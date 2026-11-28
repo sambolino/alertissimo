@@ -23,6 +23,42 @@ def test_objects_require_fixed_candidate_origins_and_optional_default_broker():
     assert result.clauses == ()
 
 
+@pytest.mark.parametrize("producer", [
+    "3hsp", "4lac", "2mass_psc", "3-HSP", "123_a", "123a", "a123", "a", "1e3",
+])
+def test_requirement_from_accepts_native_producer_slugs(producer):
+    result = parse_surface_script(
+        "objects from ztf via fink\n"
+        f"with crossmatch from {producer} via fink\n"
+    )
+    assert result.clauses[0].source == producer.lower()
+    assert result.clauses[0].via == "fink"
+    assert result.candidates.origins == ("ztf",)
+
+
+@pytest.mark.parametrize("source, line, invalid", [
+    ("objects from ztf via 3fink", 1, "3fink"),
+    ("objects from 3ztf via fink", 1, "3ztf"),
+    ("object ZTF20abc from 3ztf via fink", 1, "3ztf"),
+    ("objects from ztf, 3lsst via fink", 1, "3lsst"),
+    ("objects from ztf\nwith crossmatch from 123", 2, "123"),
+    ("objects from ztf\nwith crossmatch from 123_4", 2, "123_4"),
+    ("objects from ztf\nwith crossmatch from 123-4", 2, "123-4"),
+    ("objects from ztf\nwith crossmatch from _3hsp", 2, "_3hsp"),
+    ("objects from ztf\nwith crossmatch from 3hsp via 3fink", 2, "3fink"),
+    ("objects from ztf\nwith classification via fink, 3fink", 2, "3fink"),
+    ("objects from ztf\nconfirm by 2 via fink, 3fink", 2, "3fink"),
+    # MATCH FROM names a counterpart origin, not a catalogue/producer.
+    ("objects from ztf\nmatch from 3hsp on position inside 1arcsec", 2, "3hsp"),
+    ("objects from ztf\nwith classification using 3method", 2, "3method"),
+])
+def test_native_producer_admission_does_not_widen_other_name_slots(source, line, invalid):
+    with pytest.raises(DSLParseError) as error:
+        parse_surface_script(source)
+    assert error.value.line == line
+    assert error.value.column == source.splitlines()[line - 1].index(invalid) + 1
+
+
 @pytest.mark.parametrize(
     ("source", "kind", "ids", "singular"),
     [

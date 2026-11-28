@@ -55,6 +55,15 @@ Coverage remains partial. Fink and ANTARES have targeted retrievals; ALeRCE has 
 admitted crossmatch Get. Lasair has mappings/recipes but generic public requests
 are ambiguous; ZTF targeted TNS is also ambiguous, while LSST targeted TNS plans.
 
+**D5 / native names — done:** producer/catalogue slugs may start with a digit and
+must contain a letter, in requirement `from` and the first reference qualifier
+after `@`. No names are renamed, and no IR/schema/version change is needed.
+Origin/broker/channel/method/parameter/numeric rules and `match from` counterpart
+origins are unchanged. Fink/ZTF `3hsp`/`4lac` now reach capability validation but
+remain unsupported on the targeted `objects` recipe. The [native-name accounting](provider_field_coverage.md#native-producer-names-d5)
+records that route gap, the separate LSST `x3hsp`/`x4lac` naming proposal and the
+fixture audit for digit-only slugs.
+
 **Target/work:** follow [field coverage](provider_field_coverage.md). Map every
 scientifically established field possible, correct existing mappings, resolve
 uncertain units/identity/scope, preserve provenance and discuss genuinely missing

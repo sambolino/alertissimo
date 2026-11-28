@@ -13,6 +13,7 @@ from alertissimo.dsl import (
     extract_semantic_record_references,
     iter_references,
     parse_expression,
+    parse_surface_fragment,
     parse_surface_script,
     resolve_expression_references,
 )
@@ -124,6 +125,76 @@ def test_explicit_semantic_reference_resolves_absolutely():
     assert reference.channel is None
     assert reference.field_path == "best.class"
     assert reference.resolution == "absolute"
+
+
+@pytest.mark.parametrize("clause", ["where", "filter"])
+@pytest.mark.parametrize("condition, producer, channel, field", [
+    ("crossmatch@2mass_psc.separation.angular < 1", "2mass_psc", None, "separation.angular"),
+    ("crossmatch@3hsp:fink.identity.object_id exists", "3hsp", "fink", "identity.object_id"),
+    ("crossmatch@4lac:fink.identity.object_id exists", "4lac", "fink", "identity.object_id"),
+    ("measurement@ztf:fink.photometry.g.psf.mag < 19", "ztf", "fink", "photometry.g.psf.mag"),
+])
+def test_native_qualifiers_parse_and_resolve_in_both_predicate_slots(
+    clause, condition, producer, channel, field,
+):
+    surface = parse_surface_script("objects from ztf via fink\n" + clause + " " + condition)
+    expression = parse_expression(surface.clauses[0].condition)
+    resolved = resolve_expression_references(expression, _RECORD_TYPES | {"measurement"})
+    reference, = iter_references(resolved)
+    assert (reference.producer, reference.channel, reference.field_path) == (producer, channel, field)
+    assert reference.resolution == "absolute"
+
+
+@pytest.mark.parametrize("reference", [
+    "crossmatch@123.identity.object_id",
+    "crossmatch@123:fink.identity.object_id",
+    "crossmatch@123_4:fink.identity.object_id",
+    "crossmatch@123-4:fink.identity.object_id",
+    "crossmatch@_3hsp:fink.identity.object_id",
+    "crossmatch@3hsp:3fink.identity.object_id",
+    "3crossmatch@3hsp:fink.identity.object_id",
+])
+def test_digit_leading_producer_rule_does_not_admit_numeric_names_or_channels(reference):
+    with pytest.raises(ExpressionParseError):
+        parse_expression(reference + " exists")
+
+
+def test_digit_leading_producer_keeps_numeric_literals_distinct():
+    expression = parse_expression(
+        "crossmatch@3hsp:fink.separation.angular < 123 and "
+        "crossmatch@2mass_psc.separation.angular >= -1.2e-3"
+    )
+    assert [node.right.value for node in expression.operands] == [123, -0.0012]
+    assert all(isinstance(node.right, LiteralExpression) for node in expression.operands)
+
+    exponent = parse_expression("crossmatch@1e3:fink.separation.angular < 1e3")
+    assert exponent.left.producer == "1e3"
+    assert isinstance(exponent.right, LiteralExpression)
+    assert exponent.right.value == 1000
+
+
+def test_native_producer_names_in_scoped_requirements_and_fragments():
+    fragment = parse_surface_fragment(
+        "with crossmatch from 3hsp via fink where identity.object_id exists\n"
+        "filter crossmatch@3hsp:fink.identity.object_id exists\n"
+    )
+    assert fragment.clauses[0].source == "3hsp"
+    assert fragment.clauses[0].predicates == ("identity.object_id exists",)
+    reference, = iter_references(parse_expression(fragment.clauses[1].condition))
+    assert (reference.producer, reference.channel) == ("3hsp", "fink")
+
+
+@pytest.mark.parametrize("clause", ["where", "filter"])
+def test_native_qualifier_preserves_original_multiline_error_position(clause):
+    lines = [
+        "objects from ztf via fink",
+        f"    {clause} (crossmatch@2mass_psc.separation.angular < 1 and",
+        "        crossmatch@3hsp:fink.identity.object_id exists and @)",
+    ]
+    with pytest.raises(DSLParseError) as error:
+        parse_surface_script("\n".join(lines))
+    assert error.value.line == 3
+    assert error.value.column == lines[2].rindex("@") + 1
 
 
 def test_record_root_without_qualifier_resolves_absolutely():
