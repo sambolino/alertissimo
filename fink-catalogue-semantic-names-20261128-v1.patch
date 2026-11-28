@@ -1,0 +1,144 @@
+diff --git a/alertissimo/data_layer/providers/fink/lsst/mappings.yaml b/alertissimo/data_layer/providers/fink/lsst/mappings.yaml
+--- a/alertissimo/data_layer/providers/fink/lsst/mappings.yaml
++++ b/alertissimo/data_layer/providers/fink/lsst/mappings.yaml
+@@ -792,10 +792,10 @@
+   crossmatch@spicy:fink.classification.best.class:
+   - sources#f:xm_spicy_class
+   - conesearch#f:xm_spicy_class
+-  crossmatch@x3hsp:fink.classification.best.class:
++  crossmatch@3hsp:fink.classification.best.class:
+   - sources#f:xm_x3hsp_type
+   - conesearch#f:xm_x3hsp_type
+-  crossmatch@x4lac:fink.classification.best.class:
++  crossmatch@4lac:fink.classification.best.class:
+   - sources#f:xm_x4lac_type
+   - conesearch#f:xm_x4lac_type
+   crossmatch@tns:fink.identity.object_id:
+diff --git a/tests/test_fink_lsst_authoritative_payloads.py b/tests/test_fink_lsst_authoritative_payloads.py
+--- a/tests/test_fink_lsst_authoritative_payloads.py
++++ b/tests/test_fink_lsst_authoritative_payloads.py
+@@ -188,6 +188,28 @@
+     ids = count()
+     result = ExecutionResult(payload=payload, execution_provenance=InternalExecutionProvenance(internal_execution_id=InternalExecutionId("execution:fixture"), broker="fink", origin="lsst", endpoint=endpoint))
+     return build_portfolio_from_execution(result, mappings_path=path, internal_portfolio_id=InternalPortfolioId("portfolio:fixture"), record_id_factory=lambda: InternalRecordId(f"record:{next(ids)}"), validate_semantic_model=True)
++
++
++@pytest.mark.parametrize("endpoint", ["sources", "conesearch"])
++@pytest.mark.parametrize("catalog", ["3hsp", "4lac"])
++def test_real_catalog_qualifiers_keep_native_type_label_fields(tmp_path, endpoint, catalog):
++    # Populate an absent/null optional catalogue type with a controlled label.
++    row = copy.deepcopy(fixture(endpoint)[0])
++    row[f"f:xm_x{catalog}_type"] = "synthetic-type-label"
++    path = f"crossmatch@{catalog}:fink.classification.best.class"
++    mappings = registry()["mappings"]
++    assert mappings[path] == [f"sources#f:xm_x{catalog}_type", f"conesearch#f:xm_x{catalog}_type"]
++    assert not any(key.startswith(f"crossmatch@x{catalog}:fink.") for key in mappings)
++    portfolio = _build_filtered(tmp_path, endpoint, [row], [path])
++    record, = portfolio.records
++    assert record.semantic_type == f"crossmatch@{catalog}:fink"
++    assert dict(record.fields) == {"classification.best.class": "synthetic-type-label"}
++
++    # Align catalogue identity, not field meaning: ZTF still carries a matched ID.
++    ztf = yaml.safe_load((MAPPINGS.parents[1] / "ztf/mappings.yaml").read_text())
++    assert ztf["mappings"][f"crossmatch@{catalog}:fink.identity.object_id"] == [
++        f"sso#d:x{catalog}", f"latests#d:x{catalog}", f"anomaly#d:x{catalog}",
++    ]
+ 
+ 
+ def test_real_source_and_boolean_not_end_to_end(tmp_path):
+diff --git a/tests/test_dsl_crossmatch_recipes.py b/tests/test_dsl_crossmatch_recipes.py
+--- a/tests/test_dsl_crossmatch_recipes.py
++++ b/tests/test_dsl_crossmatch_recipes.py
+@@ -38,6 +38,24 @@
+     assert requirement.evidence == ()
+     assert result.lowering_error.code == "unsupported_capability"
+     assert reason in str(result.lowering_error)
++
++
++@pytest.mark.parametrize("catalog", ["3hsp", "4lac"])
++def test_fink_lsst_uses_real_catalog_names_without_x_aliases(graph, catalog):
++    prefix = "object 170587117485817955 from lsst via fink\nwith crossmatch from "
++    result = validate_dsl(prefix + catalog, graph=graph, continue_from=None)
++    assert result.is_valid and result.is_runnable, result.lowering_error
++    assert result.compilation.workflow.steps[-1].catalog == catalog
++    requirement, = (check for check in result.capabilities.checks if check.subject == "requirement")
++    assert requirement.status is SurfaceCapabilityStatus.SUPPORTED
++    assert {item.semantic_record_type for item in requirement.evidence} == {f"crossmatch@{catalog}:fink"}
++    assert {endpoint for item in requirement.evidence for endpoint in item.endpoints} == {"sources"}
++
++    old_name = "x" + catalog
++    old = validate_dsl(prefix + old_name, graph=graph, continue_from=None)
++    assert old.is_valid and not old.is_runnable
++    assert old.lowering_error.code == "unsupported_capability"
++    assert f"no crossmatch recipe produces requested catalog {old_name!r}" in str(old.lowering_error)
+ 
+ 
+ @pytest.mark.parametrize("broker, origin, catalog, status", [
+diff --git a/docs/provider_field_coverage.md b/docs/provider_field_coverage.md
+--- a/docs/provider_field_coverage.md
++++ b/docs/provider_field_coverage.md
+@@ -69,15 +69,16 @@
+ Checked through `validate_dsl(..., continue_from=None)` and offline planning after
+ explicit-ID lookup and unwindowed cone, at main `b7f9905`. This is not live acceptance,
+ complete field coverage or an exhaustive native catalogue list.
+-The D5 follow-up updates only native-name admission and the affected Fink/ZTF
+-recipe status against the `c85019f` declarations; it is not a new all-provider run.
++The D5 follow-up updates native-name admission and Fink/ZTF recipe eligibility;
++the Fink/LSST semantic-name alignment below uses the `724bd7b` declarations as its
++base. These targeted changes are not a new all-provider run.
+ 
+ | Pair | Targeted catalogue requests that plan | Remaining distinction/gap |
+ |---|---|---|
+ | ALeRCE/ZTF | None | No admitted crossmatch Get/mappings. Investigate verified catalogue/catsHTM inputs, outputs and association/ownership semantics. |
+ | ALeRCE/LSST | None | Separate Rubin investigation; no inherited ZTF contract. |
+ | Fink/ZTF | `gaia_dr1`, `mangrove`, `panstarrs`, `simbad`, `tns` | Mapped `gaia_dr3`, `gaia_variability`, `gcvs`, `spicy`, `vsx` are not eligible on the checked targeted route. D5 admits `3hsp`/`4lac` lexically, but targeted retrieval is unsupported: `no crossmatch recipe produces requested catalog '3hsp'` (likewise `'4lac'`). Their mappings belong to `sso`/`latests`/`anomaly`, not the recipe's `objects` call. |
+-| Fink/LSST | `gaia`, `gcvs`, `legacydr8`, `mangrove`, `simbad`, `spicy`, `tns`, `vsx`, `x3hsp`, `x4lac` | Planning does not establish complete mapping or presence for each object. |
++| Fink/LSST | `gaia`, `gcvs`, `legacydr8`, `mangrove`, `simbad`, `spicy`, `tns`, `vsx`, `3hsp`, `4lac` | Planning does not establish complete mapping or presence for each object. |
+ | Lasair/ZTF | None in the checked sources | Generic routes are ambiguous; targeted TNS also has object/batch ambiguity. Targeted Gaia has only dynamically unproven producer evidence. |
+ | Lasair/LSST | `tns` | Generic object/Sherlock ambiguity; Gaia dynamic-producer restriction. |
+ | ANTARES/ZTF | `allwise`, `bailer_jones`, `gaia`, `gaia_variability`, `gsc`, `twomass` | Preserve catalogue scope, including Gaia probabilities/variability classes. |
+@@ -112,19 +113,19 @@
+ channel or field path. The saved ALeRCE classifier and Lasair catalogue labels
+ contain no digit-only producer slug under the current normalization rule.
+ 
+-The current Fink naming mismatch is recorded here without changing declarations:
++Fink uses the semantic catalogue names `3hsp`/`4lac` on both surveys:
+ 
+ | Catalogue | ZTF mapping and native response fields | LSST mapping and native response fields |
+ |---|---|---|
+-| 3HSP | `crossmatch@3hsp:fink.identity.object_id` from `sso`/`latests`/`anomaly` field `d:x3hsp` | `crossmatch@x3hsp:fink.classification.best.class` from `sources`/`conesearch` field `f:xm_x3hsp_type` |
+-| 4LAC | `crossmatch@4lac:fink.identity.object_id` from `sso`/`latests`/`anomaly` field `d:x4lac` | `crossmatch@x4lac:fink.classification.best.class` from `sources`/`conesearch` field `f:xm_x4lac_type` |
++| 3HSP | `crossmatch@3hsp:fink.identity.object_id` from `sso`/`latests`/`anomaly` field `d:x3hsp` | `crossmatch@3hsp:fink.classification.best.class` from `sources`/`conesearch` field `f:xm_x3hsp_type` |
++| 4LAC | `crossmatch@4lac:fink.identity.object_id` from `sso`/`latests`/`anomaly` field `d:x4lac` | `crossmatch@4lac:fink.classification.best.class` from `sources`/`conesearch` field `f:xm_x4lac_type` |
+ 
+-These are response-field names, not declared catalogue request parameter values;
+-the endpoint declarations contain no `3hsp`/`4lac` catalogue enum. ZTF's identity
+-and LSST's matched-source class remain different quantities. Proposed follow-up:
+-align semantic catalogue qualifiers on `3hsp`/`4lac`, preserving raw field names
+-and the two field meanings. Review compatibility aliases/migration for existing
+-`x3hsp`/`x4lac` references before any rename; D5 implements no such alignment.
++The leading `x` is native Fink column spelling, not part of the semantic catalogue
++name. Native response keys and endpoint parameter values remain unchanged; these
++endpoint declarations contain no `3hsp`/`4lac` catalogue enum. ZTF's matched
++identifier and LSST's matched-source type label retain their different paths and
++meanings. The LSST qualifier rename is clean, with no compatibility aliases.
++It does not enable the missing ZTF targeted retrieval.
+ 
+ ## Completion and maintenance
+ 
+diff --git a/docs/next_functional_work.md b/docs/next_functional_work.md
+--- a/docs/next_functional_work.md
++++ b/docs/next_functional_work.md
+@@ -61,8 +61,10 @@
+ Origin/broker/channel/method/parameter/numeric rules and `match from` counterpart
+ origins are unchanged. Fink/ZTF `3hsp`/`4lac` now reach capability validation but
+ remain unsupported on the targeted `objects` recipe. The [native-name accounting](provider_field_coverage.md#native-producer-names-d5)
+-records that route gap, the separate LSST `x3hsp`/`x4lac` naming proposal and the
+-fixture audit for digit-only slugs.
++records that route gap and the fixture audit for digit-only slugs. Fink's semantic
++catalogue qualifiers are now `3hsp`/`4lac` on both surveys, with no aliases. Native
++Fink keys/parameter values keep their spelling; ZTF matched-identifier paths and
++LSST type-label paths retain their different meanings.
+ 
+ **Target/work:** follow [field coverage](provider_field_coverage.md). Map every
+ scientifically established field possible, correct existing mappings, resolve
