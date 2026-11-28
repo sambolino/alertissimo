@@ -190,6 +190,28 @@ def _build_filtered(tmp_path, endpoint, payload, semantic_paths):
     return build_portfolio_from_execution(result, mappings_path=path, internal_portfolio_id=InternalPortfolioId("portfolio:fixture"), record_id_factory=lambda: InternalRecordId(f"record:{next(ids)}"), validate_semantic_model=True)
 
 
+@pytest.mark.parametrize("endpoint", ["sources", "conesearch"])
+@pytest.mark.parametrize("catalog", ["3hsp", "4lac"])
+def test_real_catalog_qualifiers_keep_native_type_label_fields(tmp_path, endpoint, catalog):
+    # Populate an absent/null optional catalogue type with a controlled label.
+    row = copy.deepcopy(fixture(endpoint)[0])
+    row[f"f:xm_x{catalog}_type"] = "synthetic-type-label"
+    path = f"crossmatch@{catalog}:fink.classification.best.class"
+    mappings = registry()["mappings"]
+    assert mappings[path] == [f"sources#f:xm_x{catalog}_type", f"conesearch#f:xm_x{catalog}_type"]
+    assert not any(key.startswith(f"crossmatch@x{catalog}:fink.") for key in mappings)
+    portfolio = _build_filtered(tmp_path, endpoint, [row], [path])
+    record, = portfolio.records
+    assert record.semantic_type == f"crossmatch@{catalog}:fink"
+    assert dict(record.fields) == {"classification.best.class": "synthetic-type-label"}
+
+    # Align catalogue identity, not field meaning: ZTF still carries a matched ID.
+    ztf = yaml.safe_load((MAPPINGS.parents[1] / "ztf/mappings.yaml").read_text())
+    assert ztf["mappings"][f"crossmatch@{catalog}:fink.identity.object_id"] == [
+        f"sso#d:x{catalog}", f"latests#d:x{catalog}", f"anomaly#d:x{catalog}",
+    ]
+
+
 def test_real_source_and_boolean_not_end_to_end(tmp_path):
     paths = [path for path in registry()["mappings"] if path.startswith("measurement@lsst:fink.") and any(ref.startswith("sources#") for ref in registry()["mappings"][path]) and not any(token in path for token in ("solar_system", "classification", "crossmatch"))]
     row = next(row for row in fixture("sources") if row["r:diaSourceId"] != row["r:diaObjectId"])

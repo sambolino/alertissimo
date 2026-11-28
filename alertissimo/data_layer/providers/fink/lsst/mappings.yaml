@@ -792,10 +792,10 @@ mappings:
   crossmatch@spicy:fink.classification.best.class:
   - sources#f:xm_spicy_class
   - conesearch#f:xm_spicy_class
-  crossmatch@x3hsp:fink.classification.best.class:
+  crossmatch@3hsp:fink.classification.best.class:
   - sources#f:xm_x3hsp_type
   - conesearch#f:xm_x3hsp_type
-  crossmatch@x4lac:fink.classification.best.class:
+  crossmatch@4lac:fink.classification.best.class:
   - sources#f:xm_x4lac_type
   - conesearch#f:xm_x4lac_type
   crossmatch@tns:fink.identity.object_id:

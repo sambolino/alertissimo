@@ -61,8 +61,10 @@ after `@`. No names are renamed, and no IR/schema/version change is needed.
 Origin/broker/channel/method/parameter/numeric rules and `match from` counterpart
 origins are unchanged. Fink/ZTF `3hsp`/`4lac` now reach capability validation but
 remain unsupported on the targeted `objects` recipe. The [native-name accounting](provider_field_coverage.md#native-producer-names-d5)
-records that route gap, the separate LSST `x3hsp`/`x4lac` naming proposal and the
-fixture audit for digit-only slugs.
+records that route gap and the fixture audit for digit-only slugs. Fink's semantic
+catalogue qualifiers are now `3hsp`/`4lac` on both surveys, with no aliases. Native
+Fink keys/parameter values keep their spelling; ZTF matched-identifier paths and
+LSST type-label paths retain their different meanings.
 
 **Target/work:** follow [field coverage](provider_field_coverage.md). Map every
 scientifically established field possible, correct existing mappings, resolve

@@ -69,15 +69,16 @@ radius. Similar timestamps/positions do not prove duplicate record identity.
 Checked through `validate_dsl(..., continue_from=None)` and offline planning after
 explicit-ID lookup and unwindowed cone, at main `b7f9905`. This is not live acceptance,
 complete field coverage or an exhaustive native catalogue list.
-The D5 follow-up updates only native-name admission and the affected Fink/ZTF
-recipe status against the `c85019f` declarations; it is not a new all-provider run.
+The D5 follow-up updates native-name admission and Fink/ZTF recipe eligibility;
+the Fink/LSST semantic-name alignment below uses the `724bd7b` declarations as its
+base. These targeted changes are not a new all-provider run.
 
 | Pair | Targeted catalogue requests that plan | Remaining distinction/gap |
 |---|---|---|
 | ALeRCE/ZTF | None | No admitted crossmatch Get/mappings. Investigate verified catalogue/catsHTM inputs, outputs and association/ownership semantics. |
 | ALeRCE/LSST | None | Separate Rubin investigation; no inherited ZTF contract. |
 | Fink/ZTF | `gaia_dr1`, `mangrove`, `panstarrs`, `simbad`, `tns` | Mapped `gaia_dr3`, `gaia_variability`, `gcvs`, `spicy`, `vsx` are not eligible on the checked targeted route. D5 admits `3hsp`/`4lac` lexically, but targeted retrieval is unsupported: `no crossmatch recipe produces requested catalog '3hsp'` (likewise `'4lac'`). Their mappings belong to `sso`/`latests`/`anomaly`, not the recipe's `objects` call. |
-| Fink/LSST | `gaia`, `gcvs`, `legacydr8`, `mangrove`, `simbad`, `spicy`, `tns`, `vsx`, `x3hsp`, `x4lac` | Planning does not establish complete mapping or presence for each object. |
+| Fink/LSST | `gaia`, `gcvs`, `legacydr8`, `mangrove`, `simbad`, `spicy`, `tns`, `vsx`, `3hsp`, `4lac` | Planning does not establish complete mapping or presence for each object. |
 | Lasair/ZTF | None in the checked sources | Generic routes are ambiguous; targeted TNS also has object/batch ambiguity. Targeted Gaia has only dynamically unproven producer evidence. |
 | Lasair/LSST | `tns` | Generic object/Sherlock ambiguity; Gaia dynamic-producer restriction. |
 | ANTARES/ZTF | `allwise`, `bailer_jones`, `gaia`, `gaia_variability`, `gsc`, `twomass` | Preserve catalogue scope, including Gaia probabilities/variability classes. |
@@ -112,19 +113,19 @@ Purely numeric producer names remain invalid, including before a letter-bearing
 channel or field path. The saved ALeRCE classifier and Lasair catalogue labels
 contain no digit-only producer slug under the current normalization rule.
 
-The current Fink naming mismatch is recorded here without changing declarations:
+Fink uses the semantic catalogue names `3hsp`/`4lac` on both surveys:
 
 | Catalogue | ZTF mapping and native response fields | LSST mapping and native response fields |
 |---|---|---|
-| 3HSP | `crossmatch@3hsp:fink.identity.object_id` from `sso`/`latests`/`anomaly` field `d:x3hsp` | `crossmatch@x3hsp:fink.classification.best.class` from `sources`/`conesearch` field `f:xm_x3hsp_type` |
-| 4LAC | `crossmatch@4lac:fink.identity.object_id` from `sso`/`latests`/`anomaly` field `d:x4lac` | `crossmatch@x4lac:fink.classification.best.class` from `sources`/`conesearch` field `f:xm_x4lac_type` |
+| 3HSP | `crossmatch@3hsp:fink.identity.object_id` from `sso`/`latests`/`anomaly` field `d:x3hsp` | `crossmatch@3hsp:fink.classification.best.class` from `sources`/`conesearch` field `f:xm_x3hsp_type` |
+| 4LAC | `crossmatch@4lac:fink.identity.object_id` from `sso`/`latests`/`anomaly` field `d:x4lac` | `crossmatch@4lac:fink.classification.best.class` from `sources`/`conesearch` field `f:xm_x4lac_type` |
 
-These are response-field names, not declared catalogue request parameter values;
-the endpoint declarations contain no `3hsp`/`4lac` catalogue enum. ZTF's identity
-and LSST's matched-source class remain different quantities. Proposed follow-up:
-align semantic catalogue qualifiers on `3hsp`/`4lac`, preserving raw field names
-and the two field meanings. Review compatibility aliases/migration for existing
-`x3hsp`/`x4lac` references before any rename; D5 implements no such alignment.
+The leading `x` is native Fink column spelling, not part of the semantic catalogue
+name. Native response keys and endpoint parameter values remain unchanged; these
+endpoint declarations contain no `3hsp`/`4lac` catalogue enum. ZTF's matched
+identifier and LSST's matched-source type label retain their different paths and
+meanings. The LSST qualifier rename is clean, with no compatibility aliases.
+It does not enable the missing ZTF targeted retrieval.
 
 ## Completion and maintenance
 
