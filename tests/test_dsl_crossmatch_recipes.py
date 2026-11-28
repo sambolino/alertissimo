@@ -40,6 +40,24 @@ def test_fink_ztf_native_catalog_reaches_actual_recipe_validation(graph, catalog
     assert reason in str(result.lowering_error)
 
 
+@pytest.mark.parametrize("catalog", ["3hsp", "4lac"])
+def test_fink_lsst_uses_real_catalog_names_without_x_aliases(graph, catalog):
+    prefix = "object 170587117485817955 from lsst via fink\nwith crossmatch from "
+    result = validate_dsl(prefix + catalog, graph=graph, continue_from=None)
+    assert result.is_valid and result.is_runnable, result.lowering_error
+    assert result.compilation.workflow.steps[-1].catalog == catalog
+    requirement, = (check for check in result.capabilities.checks if check.subject == "requirement")
+    assert requirement.status is SurfaceCapabilityStatus.SUPPORTED
+    assert {item.semantic_record_type for item in requirement.evidence} == {f"crossmatch@{catalog}:fink"}
+    assert {endpoint for item in requirement.evidence for endpoint in item.endpoints} == {"sources"}
+
+    old_name = "x" + catalog
+    old = validate_dsl(prefix + old_name, graph=graph, continue_from=None)
+    assert old.is_valid and not old.is_runnable
+    assert old.lowering_error.code == "unsupported_capability"
+    assert f"no crossmatch recipe produces requested catalog {old_name!r}" in str(old.lowering_error)
+
+
 @pytest.mark.parametrize("broker, origin, catalog, status", [
     ("antares", "ztf", "gaia", "supported"),
     ("antares", "lsst", "gaia", "supported"),
