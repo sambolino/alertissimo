@@ -57,7 +57,9 @@ COMP_OP: ">=" | "<=" | "!=" | "=" | ">" | "<"
 
 // Producer and channel qualifiers intentionally exclude "." so the first dot
 // unambiguously begins the semantic field path.
-REFERENCE.1: /[A-Za-z][A-Za-z0-9_-]*(?:@[A-Za-z][A-Za-z0-9_-]*(?::[A-Za-z][A-Za-z0-9_-]*)?)?(?:\.[A-Za-z0-9_{}-]+)*/
+// Scope digit-leading names to the first qualifier; roots/channels stay unchanged.
+PRODUCER_NAME: /(?=[A-Za-z0-9_-]*[A-Za-z])[A-Za-z0-9][A-Za-z0-9_-]*/
+REFERENCE.1: /[A-Za-z][A-Za-z0-9_-]*/ ("@" PRODUCER_NAME (":" /[A-Za-z][A-Za-z0-9_-]*/)?)? /(?:\.[A-Za-z0-9_{}-]+)*/
 STRING: /"(?:\\.|[^"\\])*"/ | /'(?:\\.|[^'\\])*'/
 
 %import common.SIGNED_NUMBER

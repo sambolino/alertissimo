@@ -5,6 +5,7 @@ import shutil
 import pytest
 import yaml
 
+from alertissimo.api import validate_dsl
 from alertissimo.data_layer.paths import PROVIDERS_ROOT
 from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
 from alertissimo.dsl import (
@@ -18,6 +19,25 @@ from alertissimo.orchestration.validation import validate_step_capabilities
 @pytest.fixture(scope="module")
 def graph():
     return build_capability_graph()
+
+
+@pytest.mark.parametrize("catalog", ["3hsp", "4lac"])
+def test_fink_ztf_native_catalog_reaches_actual_recipe_validation(graph, catalog):
+    result = validate_dsl(
+        "object ZTF20abc from ztf via fink\n"
+        f"with crossmatch from {catalog}\n",
+        graph=graph, continue_from=None,
+    )
+    assert result.parse_error is None
+    assert result.is_valid and not result.is_runnable
+    requirement, = (check for check in result.capabilities.checks if check.subject == "requirement")
+    reason = f"no crossmatch recipe produces requested catalog {catalog!r}"
+    assert requirement.status is SurfaceCapabilityStatus.UNSUPPORTED
+    assert requirement.producer == catalog
+    assert requirement.reason == reason
+    assert requirement.evidence == ()
+    assert result.lowering_error.code == "unsupported_capability"
+    assert reason in str(result.lowering_error)
 
 
 @pytest.mark.parametrize("broker, origin, catalog, status", [
