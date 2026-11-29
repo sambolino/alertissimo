@@ -1,0 +1,313 @@
+diff --git a/alertissimo/dsl/lowering.py b/alertissimo/dsl/lowering.py
+--- a/alertissimo/dsl/lowering.py
++++ b/alertissimo/dsl/lowering.py
+@@ -312,8 +312,21 @@
+                 for requirement in clause.broker_requirements()
+             )):
+             return None
+-    if any(isinstance(clause, (ConfirmClause, MatchClause)) for clause in initial):
++    if any(isinstance(clause, MatchClause) for clause in initial):
+         return None
++    if any(isinstance(clause, ConfirmClause) for clause in initial):
++        # Preserve already-admitted search/lookup confirmation behavior. Only a
++        # search lacking its initial predicate material enters shared scheduling.
++        from alertissimo.orchestration.ir.predicates import contains_collection_predicate
++        from alertissimo.orchestration.validation import validate_step_capabilities
++        try:
++            candidate, _ = _candidate_operation(surface, record_types=record_types)
++        except SurfaceLoweringError:
++            return None  # Preserve the existing candidate-placement diagnostic.
++        if (graph is None or not isinstance(candidate, SearchStep)
++            or contains_collection_predicate(predicate)
++            or validate_step_capabilities(candidate, graph).status == "supported"):
++            return None
+     classification_only = all(ref.semantic_type in {"summary", "classification"}
+                               for ref in iter_semantic_references(predicate))
+     if classification_only:
+@@ -451,7 +464,7 @@
+     if not step.sources or any(source.broker is None for source in step.sources):
+         return None
+     initial = surface.clauses[:_first_filter_index(surface)]
+-    if any(isinstance(clause, (ConfirmClause, MatchClause)) for clause in initial):
++    if any(isinstance(clause, MatchClause) or not shared and isinstance(clause, ConfirmClause) for clause in initial):
+         return None
+     references = tuple(iter_semantic_references(predicate))
+     if any(ref.semantic_type not in {"summary", "classification"} for ref in references):
+diff --git a/alertissimo/dsl/capability_validation.py b/alertissimo/dsl/capability_validation.py
+--- a/alertissimo/dsl/capability_validation.py
++++ b/alertissimo/dsl/capability_validation.py
+@@ -768,7 +768,16 @@
+                         reason=reason, clause_index=index,
+                     ) for index, reason in problems))
+                 checks = []
++                confirmations = iter((index, clause) for index, clause in enumerate(surface.clauses)
++                                     if isinstance(clause, ConfirmClause))
+                 for index, step in enumerate(workflow.steps):
++                    if isinstance(step, ConfirmStep):
++                        clause_index, clause = next(confirmations)
++                        checks.extend(_confirm_checks(
++                            surface, clause, clause_index=clause_index, graph=capability_graph,
++                            record_types=semantic_model.record_types,
++                        ))
++                        continue
+                     if not isinstance(step, GetStep) and index != 0:
+                         continue
+                     result = validate_step_capabilities(step, capability_graph)
+diff --git a/tests/test_dsl_initial_classification_evidence.py b/tests/test_dsl_initial_classification_evidence.py
+--- a/tests/test_dsl_initial_classification_evidence.py
++++ b/tests/test_dsl_initial_classification_evidence.py
+@@ -12,7 +12,9 @@
+ from alertissimo.data_layer.execution.policy import ExecutionPolicy
+ from alertissimo.data_layer.representations import InternalExecutionId, InternalExecutionProvenance
+ from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
++from alertissimo.dsl import SurfaceLoweringError
+ from alertissimo.orchestration.ir import GetClassificationStep, WorkflowIR
++from alertissimo.orchestration.local_semantics import finalize_local_semantics
+ from alertissimo.orchestration.normalization import normalize_workflow_execution, summary_object_identity
+ from alertissimo.orchestration.runtime import WorkflowExecutionError
+ 
+@@ -252,3 +254,128 @@
+     assert validation.is_runnable, validation.lowering_error
+     assert [step.op for step in validation.compilation.workflow.steps] == ["lookup", "confirm"]
+     assert all(not isinstance(step, GetClassificationStep) for step in validation.compilation.workflow.steps)
++
++
++class ConfirmingExecutor(Executor):
++    def __init__(self, *, confirm_fail=False, **kwargs):
++        super().__init__(**kwargs)
++        self.confirm_fail = confirm_fail
++
++    def execute(self, broker, origin, endpoint, params=None, headers=None):
++        if broker != "fink":
++            return super().execute(broker, origin, endpoint, params, headers)
++        assert (origin, endpoint) == ("ztf", "objects")
++        params = deepcopy(dict(params or {}))
++        self.calls.append((endpoint, params))
++        if self.confirm_fail:
++            raise RuntimeError("controlled strict confirmation outage")
++        # Fink supports B and C. A passes ALeRCE's initial condition but fails
++        # confirmation; C must fail the initial ALeRCE condition before voting.
++        payload = [{"i:objectId": oid, "i:candid": 100 + IDS.index(oid),
++                    "i:jd": 2460000.5, "i:ra": 10.0, "i:dec": 20.0, "i:fid": 1,
++                    "i:magpsf": 19.0, "i:sigmapsf": 0.1,
++                    "v:classification": "AGN" if oid == IDS[0] else "SN candidate"}
++                   for oid in params["objectId"].split(",")]
++        return ExecutionResult(payload=payload, execution_provenance=InternalExecutionProvenance(
++            internal_execution_id=InternalExecutionId(f"attached-confirm:{next(self.sequence)}"),
++            broker=broker, origin=origin, endpoint=endpoint, params=params,
++        ))
++
++
++@pytest.mark.parametrize("tail", [
++    "latest 1\nwhere " + TAXON + "\nconfirm by 1 via fink\n",
++    "where " + TAXON + "\nconfirm by 1 via fink\nlatest 1\n",
++])
++def test_missing_initial_material_precedes_attached_confirmation_and_latest(graph, tail):
++    source = CONE + tail
++    validation = validate_dsl(source, graph=graph, continue_from=None)
++    assert validation.is_runnable, validation.lowering_error
++    workflow = validation.compilation.workflow
++    assert [step.op for step in workflow.steps] == ["cone_search", "get_classification", "filter", "confirm"]
++    assert workflow.dsl_version == 5 and workflow.steps[1].evidence_for == 2
++    assert workflow.steps[0].selection.after_step == 3
++    assert workflow.steps[2].predicate == workflow.steps[3].predicate
++    checks = [check for check in validation.capabilities.checks if check.subject == "confirm"]
++    assert len(checks) == 1 and checks[0].broker == "fink" and checks[0].clause_index is not None
++    assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
++    executor = ConfirmingExecutor()
++    result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
++    assert identities(result.result.steps[2].portfolios) == set(IDS[:2])
++    assert identities(result.portfolios) == {IDS[1]}
++    assert [params["objectId"] for endpoint, params in executor.calls if endpoint == "objects"] == [",".join(IDS[:2])]
++    replayed = finalize_local_semantics(normalize_workflow_execution(result.staged.execution, graph=graph))
++    assert identities(replayed.steps[-1].portfolios) == {IDS[1]}
++    saved, calls = result.to_dict(), deepcopy(executor.calls)
++    child = execute_dsl("filter exists summary.identity.object_id", graph=graph, executor=executor, continue_from=result)
++    assert identities(child.portfolios) == {IDS[1]} and executor.calls == calls
++    assert result.to_dict() == saved and child.workflow.steps[:len(workflow.steps)] == workflow.steps
++
++
++def test_partial_initial_outage_is_not_asked_to_confirm_but_confirm_itself_stays_strict(graph):
++    source = CONE + "where " + TAXON + "\nconfirm by 1 via fink\nlatest 1\n"
++    executor = ConfirmingExecutor(fail=[("query_objects", IDS[0], "lc_classifier")])
++    result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
++    assert identities(result.portfolios) == {IDS[1]}
++    assert len(warnings(result)) == 1 and IDS[0] in warnings(result)[0]
++    assert [params["objectId"] for endpoint, params in executor.calls if endpoint == "objects"] == [IDS[1]]
++    with pytest.raises(WorkflowExecutionError, match="controlled strict confirmation outage"):
++        execute_dsl(source, graph=graph, executor=ConfirmingExecutor(confirm_fail=True), continue_from=None)
++
++
++def test_attached_evidence_serves_one_initial_filter_before_multiple_confirmations(graph):
++    source = CONE + "where " + TAXON + "\nconfirm by 1 via fink\nconfirm by 1 via fink\nlatest 1\n"
++    validation = validate_dsl(source, graph=graph, continue_from=None)
++    assert validation.is_runnable, validation.lowering_error
++    workflow = validation.compilation.workflow
++    assert [step.op for step in workflow.steps] == ["cone_search", "get_classification", "filter", "confirm", "confirm"]
++    assert workflow.steps[1].evidence_for == 2 and workflow.steps[0].selection.after_step == 4
++    checks = [check for check in validation.capabilities.checks if check.subject == "confirm"]
++    assert len(checks) == 2 and len({check.clause_index for check in checks}) == 2
++    executor = ConfirmingExecutor()
++    result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
++    assert identities(result.portfolios) == {IDS[1]}
++    assert [params["objectId"] for endpoint, params in executor.calls if endpoint == "objects"] == [",".join(IDS[:2]), IDS[1]]
++
++
++def test_explicit_initial_classification_is_strict_without_a_duplicate_before_confirmation(graph):
++    source = CONE + "with classification\nwhere " + TAXON + "\nconfirm by 1 via fink\n"
++    validation = validate_dsl(source, graph=graph, continue_from=None)
++    assert validation.is_runnable, validation.lowering_error
++    gets = [step for step in validation.compilation.workflow.steps if isinstance(step, GetClassificationStep)]
++    assert len(gets) == 1 and gets[0].evidence_for is None
++    executor = ConfirmingExecutor(fail=[("query_probabilities", IDS[0], None)])
++    with pytest.raises(WorkflowExecutionError, match="controlled classification evidence outage"):
++        execute_dsl(source, graph=graph, executor=executor, continue_from=None)
++    assert not any(endpoint == "objects" for endpoint, _ in executor.calls)
++
++
++def test_systemic_initial_outage_fails_before_any_confirmation(graph):
++    source = CONE + "where " + TAXON + "\nconfirm by 1 via fink\n"
++    executor = ConfirmingExecutor(fail=[("query_probabilities", oid, None) for oid in IDS])
++    with pytest.raises(WorkflowExecutionError, match="all requested candidates"):
++        execute_dsl(source, graph=graph, executor=executor, continue_from=None)
++    assert not any(endpoint == "objects" for endpoint, _ in executor.calls)
++
++
++@pytest.mark.parametrize("source", [
++    CONE + "where " + TAXON + "\nconfirm by 1 via unknown_broker\n",
++    CONE + "where count(measurement@ztf:alerce) >= 1\nconfirm by 1 via fink\n",
++    "objects from ztf via alerce\nwhere " + TAXON + "\nconfirm by 1 via fink\n",
++])
++def test_unavailable_confirmation_collection_votes_and_unbounded_taxon_make_no_calls(graph, source):
++    validation = validate_dsl(source, graph=graph, continue_from=None)
++    assert validation.is_valid and not validation.is_runnable
++    executor = ConfirmingExecutor()
++    with pytest.raises(SurfaceLoweringError):
++        execute_dsl(source, graph=graph, executor=executor, continue_from=None)
++    assert executor.calls == []
++
++
++def test_existing_lookup_confirmation_retains_its_voter_only_proposition(graph):
++    source = LOOKUP + "where " + TAXON + "\nconfirm by 1 via fink\n"
++    executor = ConfirmingExecutor()
++    result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
++    assert [step.op for step in result.workflow.steps] == ["lookup", "confirm"]
++    assert identities(result.portfolios) == set(IDS[1:])
++    assert [params["objectId"] for endpoint, params in executor.calls if endpoint == "objects"] == [",".join(IDS)]
++    assert not any(endpoint == "query_probabilities" for endpoint, _ in executor.calls)
+diff --git a/ARCHITECTURE.md b/ARCHITECTURE.md
+--- a/ARCHITECTURE.md
++++ b/ARCHITECTURE.md
+@@ -132,8 +132,13 @@
+ required call must succeed for the candidate, even when another method returned a
+ supporting label. Successful empty material stays unknown. Existing producer/channel
+ and method-selection guards remain; native scalar discovery retains its residual
+-boundary when it already supplies the condition. Attached confirmation acquisition
+-stays strict; missing-material compositions remain item-4a follow-up work.
++boundary when it already supplies the condition. A single-source search previously
++unable to evaluate its initial material may schedule these Gets before the initial
++Filter and attached Confirm. Confirmation capability checks still validate each
++voter's own recipe, and confirmation acquisition stays strict. Already-admitted
++search and lookup confirmation retain their existing proposition behavior; lookup
++questions do not acquire an additional source-broker condition. Collection voting
++and unbounded, unaudited taxon discovery remain outside admission.
+ 
+ An abstract-family request expands deterministically into supported concrete Gets
+ using the supplied capability graph and candidate origins. Identical explicit or
+diff --git a/.github/ai-context.md b/.github/ai-context.md
+--- a/.github/ai-context.md
++++ b/.github/ai-context.md
+@@ -18,8 +18,11 @@
+   Classification-only conditions use that shared failure policy, including all
+   required calls of a composite recipe. Empty success stays unknown; a failed
+   method cannot trigger fallback. Existing method/channel guards remain.
+-  Missing-material attached-confirm admission stays unchanged; the version-5
+-  ordering exception is recorded below. Remaining combinations stay item 4a.
++  Previously unsupported single-source searches can schedule missing initial
++  material before attached confirmation. Already-admitted search/lookup questions
++  keep their existing proposition behavior; lookups add no source-broker condition.
++  Each confirmation route is validated and its acquisition stays strict. Remaining
++  discovery expansions stay item 4a; the version-5 ordering exception is below.
+   Collection confirmation is outside scope.
+ - [Item 7](../docs/next_functional_work.md#7-measurements-non-detections-and-lightcurve-boundaries)
+   is complete for its agreed scope: `with measurement` has all eight acquisition
+diff --git a/docs/next_functional_work.md b/docs/next_functional_work.md
+--- a/docs/next_functional_work.md
++++ b/docs/next_functional_work.md
+@@ -99,10 +99,9 @@
+ receipts reproduce exclusions during normalization and continuation.
+ 
+ This stored field bumps new workflows to 4; old versions retain their shape and
+-version. The approved broker/origin lists must bump to 6 in chunk 4. Missing-material
+-attached-confirm admission retains its existing behavior; extending shared initial scheduling to that
+-composition, audited taxon narrowing, multi-broker syntax, absence/top-ups and the
+-newest-first walk remain subsequent item-4a work.
++version. The approved broker/origin lists must bump to 6 in chunk 4. Audited taxon
++narrowing, multi-broker syntax, absence/top-ups and the newest-first walk remain
++subsequent item-4a work.
+ Mapped-but-incomplete collection evidence stays unknown unless existing proofs
+ establish the claim. The walk budget is validated but inactive. Per-broker evidence
+ latencies remain unmeasured: offline fixtures are not live acceptance timing.
+@@ -132,10 +131,27 @@
+ population sizes remaining unknown; `confirmation_before_latest:` makes the cost
+ ordering explicit. Existing global evidence budgets still apply. No newest-first
+ walk is enabled: chunk 6 will walk declared recency streams and confirm until N
+-pass. Broker/origin lists get their own subsequent version bump to 6. Missing
+-initial-material scheduling attached to confirmation retains its earlier admission
+-limits and remains a separate follow-up; collection propositions in confirm stay
+-out of scope. Existing later filters and matches do not refill latest.
++pass. Broker/origin lists get their own subsequent version bump to 6. Collection
++propositions in confirm stay out of scope. Existing later filters and matches do
++not refill latest.
++
++**Item 4a, chunk 2d — missing search evidence before attached confirmation:**
++single-source searches that previously lacked their initial predicate material
++can schedule existing Gets, evaluate the whole condition, confirm from each
++voter's own evidence, and then rank. This applies to admitted cones, temporal
++populations and native narrowing; it does not open an unbounded archive scan.
++Automatic Gets point at the one initial Filter; the search's latest boundary
++points at the final initial Confirm. Explicit requirements stay strict and are
++not duplicated. Partial automatic outages remove unknown candidates before
++confirmation; systemic initial failure and strict confirmation failure remain fatal.
++Capabilities validate the confirmation routes as well as the initial acquisitions.
++
++Already-admitted search and lookup confirmation preserve their proposition and
++acquisition behavior. In particular, a lookup question remains a question for its
++declared voters and does not add a source-broker classification condition. Existing
++method/channel guards, collection-confirm rejection and the taxon audit requirement
++remain. No new workflow fields or version bump: version 5 and the future version-6
++broker/origin lists remain as recorded above.
+ 
+ **Current:** unwindowed cones and lookup plan for all eight pairs. Semantic routes
+ are uneven: ALeRCE supports object/class/selected-summary search; Fink/ZTF has eight
+diff --git a/docs/dsl_collections.md b/docs/dsl_collections.md
+--- a/docs/dsl_collections.md
++++ b/docs/dsl_collections.md
+@@ -441,9 +441,24 @@
+ Version-5 latest ranks after initial confirmation, independently of clause order;
+ saved workflows through version 4 retain their existing ordering and continuation.
+ An explicit later filter does not refill the confirmed/ranked population.
+-Missing-material attached-confirm admission retains its existing limits. Initial scheduling
+-combined with confirmation, audited unbounded taxon discovery,
+-multi-broker populations and newest-first walking remain subsequent item-4a work.
++Previously unsupported single-source searches may schedule missing non-collection
++evidence before attached confirmation. The whole initial condition selects first;
++each voter must then support the proposition from its own evidence. Confirmation
++routes are validated, explicit retrievals and confirmation stay strict, and only
++automatic initial evidence uses per-candidate outage exclusion. Already-admitted
++search and lookup questions retain their existing behavior. For example:
++
++```text
++objects from ztf via alerce
++inside (10, 20, 30arcsec)
++where classification.best.taxon = "supernova"
++confirm by 1 via fink
++latest 1
++```
++
++This uses the bounded source population and existing classification recipe, not
++native taxon back-translation. Audited unbounded taxon discovery, multi-broker
++populations and newest-first walking remain subsequent item-4a work.
+ 
+ Collection propositions in `confirm` are rejected, including conditions attached
+ through `where` or a scoped material request. A bare confirm after an explicit
