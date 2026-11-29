@@ -8,7 +8,7 @@ supplementary plans may fail without failing an otherwise satisfied semantic Ste
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from alertissimo.data_layer.execution.executor import RegistryEndpointExecutor, EndpointPaginationError, ExecutionPolicyLimitError
 from alertissimo.data_layer.execution.policy import load_execution_policy
@@ -83,6 +83,34 @@ def execute_bound_call(
 def _is_evidence_plan(step, plan: EndpointPlan) -> bool:
     """Shared accounting hook for Gets, confirmation and discovery follow-ups."""
     return isinstance(step, (ConfirmStep, GetStep)) or plan.candidate_input_from_plan is not None
+
+
+def _execute_evidence_call(step, call, executor, *, budget=None, normalized_cache=None,
+                           validate_semantic_model=True):
+    """One acquisition path for strict confirmation/Gets and automatic evidence."""
+    automatic = isinstance(step, GetStep) and step.evidence_for is not None and call.endpoint_plan.required
+    try:
+        result = execute_bound_call(call, executor, **({"evidence_budget": budget} if budget is not None else {}))
+        if automatic:
+            # Bound parameters are actual invocation evidence even when a fake or
+            # client executor omits them. Native expanded parameters win.
+            provenance = result.execution_provenance
+            result = replace(result, execution_provenance=replace(
+                provenance, params={**dict(call.params), **dict(provenance.params)},
+            ))
+            from alertissimo.orchestration.normalization.normalize import normalize_execution
+            identity = result.internal_execution_id.value
+            if normalized_cache is None or identity not in normalized_cache:
+                portfolios = normalize_execution(result, validate_semantic_model=validate_semantic_model)
+                if normalized_cache is not None:
+                    normalized_cache[identity] = portfolios
+        return (result,)
+    except EndpointPaginationError:
+        raise  # Limits and unverified/truncated populations are always fatal.
+    except Exception:
+        if not automatic:
+            raise
+        return ()  # Missing required receipts identify failed candidates on replay.
 
 
 def _plan_identity(plan: EndpointPlan) -> tuple[str, str, str]:
@@ -237,9 +265,10 @@ def execute_workflow_run(
             try:
                 reference = plan.execution_reuse_from
                 if reference is None:
-                    produced = (execute_bound_call(call, executor, **(
-                        {"evidence_budget": evidence_budget} if _is_evidence_plan(step, plan) else {}
-                    )),)
+                    produced = _execute_evidence_call(
+                        step, call, executor,
+                        budget=evidence_budget if _is_evidence_plan(step, plan) else None,
+                    )
                 else:
                     cache_key = (reference.step_index, reference.plan_index)
                     try:

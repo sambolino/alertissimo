@@ -285,6 +285,123 @@ def _scoped_requirement_predicate(
     return and_predicates(predicates)
 
 
+def _initial_evidence_predicate(surface, *, record_types, graph=None):
+    """Single-source initial conditions newly requiring shared evidence scheduling."""
+    if len(_candidate_sources(surface)) != 1 or surface.candidates.broker is None:
+        return None
+    initial = surface.clauses[:_first_filter_index(surface)]
+    conditions = [_semantic_predicate(clause.condition, record_types=record_types, clause_index=index)
+                  for index, clause in enumerate(initial) if isinstance(clause, WhereClause)]
+    conditions.extend(_scoped_requirement_predicate(
+        surface, clause, noun=resolve_record_type(clause.product, record_types),
+        record_types=record_types, clause_index=index,
+    ) for index, clause in enumerate(initial) if isinstance(clause, RequirementClause) and clause.predicates)
+    predicate = and_predicates(conditions)
+    if predicate is None:
+        return None
+    # Component references still cannot invent a parent retrieval. Leave these
+    # programs on their existing pure-lowering/admission path: lowering emits no
+    # implicit parent, while capability validation reports the item-4a deferral.
+    for reference in iter_semantic_references(predicate):
+        if (reference.semantic_type == "lightcurve"
+            and reference.field_path.split(".")[0] == "forced_photometry_points"
+            and not any(
+                resolve_record_type(requirement.product, record_types) == "lightcurve"
+                and reference.channel in (None, requirement.via or surface.candidates.broker)
+                for clause in initial if isinstance(clause, RequirementClause)
+                for requirement in clause.broker_requirements()
+            )):
+            return None
+    # Existing classification-only/confirm lowering retains its current behavior.
+    if not any(ref.semantic_type not in {"summary", "classification"}
+               for ref in iter_semantic_references(predicate)):
+        return None
+    if any(isinstance(clause, (ConfirmClause, MatchClause)) for clause in initial):
+        return None
+    if graph is not None:
+        from alertissimo.orchestration.ir.predicates import contains_collection_predicate
+        from alertissimo.orchestration.validation import initial_material_gaps
+        # Preserve discovery's existing scalar residual boundary when every
+        # requested field is already supplied there. Enrichment then receives
+        # only survivors. Collections still need their explicit local stage.
+        if not contains_collection_predicate(predicate):
+            try:
+                candidate, _ = _candidate_operation(surface, record_types=record_types)
+            except SurfaceLoweringError:
+                return predicate  # Canonical lowering retains the candidate diagnostic.
+            if not initial_material_gaps(predicate, (candidate,), graph):
+                return None
+    return predicate
+
+
+def _initial_evidence_candidate(step, predicate, graph):
+    """Keep safe conjunctive native narrowing, then verify the whole question."""
+    from alertissimo.orchestration.validation import validate_step_capabilities
+    from alertissimo.orchestration.planner.predicate_realization import realize_predicate
+    if isinstance(step, LookupStep):
+        return step
+    parts = predicate.operands if isinstance(predicate, BooleanPredicate) and predicate.operator == "and" else (predicate,)
+    native = []
+    for part in parts:
+        probe = step.model_copy(update={"predicate": part, "selection": None})
+        validation = validate_step_capabilities(probe, graph)
+        if validation.status == "supported" and validation.candidates and all(
+            realize_predicate(part, endpoint=endpoint, graph=graph).pushdown is not None
+            for endpoint in validation.candidates
+        ):
+            native.append(part)
+    if not native and not isinstance(step, ConeSearchStep) and step.time_context is None:
+        raise SurfaceLoweringError(
+            "item 4a: initial evidence requires a cone, a supported temporal population or native narrowing",
+            code="initial_evidence_population_unavailable",
+        )
+    return step.model_copy(update={"predicate": and_predicates(native)})
+
+
+def _append_initial_evidence(steps, predicate, graph, surface, record_types):
+    """Explicit material wins; add only missing Get recipes before one Filter."""
+    from alertissimo.orchestration.validation import initial_material_gaps
+    # Promote components on existing explicit Gets first, without making them soft.
+    preview = _require_referenced_components(WorkflowIR(steps=steps + [FilterStep(predicate=predicate)]), graph)
+    steps[:] = list(preview.steps[:-1])
+    missing = set(initial_material_gaps(predicate, steps, graph))
+    references = tuple(iter_semantic_references(predicate))
+    groups = {}
+    for ref in references:
+        label = ref.qualified_record_type + ("." + ref.field_path if ref.field_path else "")
+        if label not in missing or ref.semantic_type == "summary":
+            continue
+        channel = ref.channel or surface.candidates.broker
+        producer = ref.producer
+        if ref.semantic_type in {"measurement", "lightcurve"} and producer in surface.candidates.origins:
+            producer = None
+        if ref.semantic_type == "classification":
+            producer = None  # Retain alternatives needed by the whole condition.
+        groups.setdefault((ref.semantic_type, producer, channel), []).append(ref)
+    automatic = []
+    for (noun, producer, channel), refs in groups.items():
+        if noun == "lightcurve" and any(ref.field_path.startswith("forced_photometry_points") for ref in refs):
+            raise SurfaceLoweringError("item 4a: forced components require an explicit parent retrieval",
+                                       code="initial_evidence_component_parent")
+        requirement = RequirementClause(product=noun, source=producer, via=channel)
+        retrieval = _lower_requirement(surface, requirement, clause_index=0, record_types=record_types)
+        if not isinstance(retrieval, GetStep):
+            raise SurfaceLoweringError("initial evidence needs an existing Get recipe", code="initial_evidence_unavailable")
+        # Exact requested leaves prevent reuse of a partial discovery projection
+        # merely because it emitted another field in the same top-level branch.
+        components = tuple(dict.fromkeys(ref for ref in refs if ref.field_path and not headline_reference(ref)))
+        retrieval = type(retrieval).model_validate({**retrieval.model_dump(), "required_components": components})
+        automatic.append(len(steps))
+        steps.append(retrieval)
+    missing = initial_material_gaps(predicate, steps, graph)
+    if missing:
+        raise SurfaceLoweringError("initial evidence has no guaranteed recipe material: " + repr(missing),
+                                   code="initial_evidence_unavailable")
+    target = len(steps)
+    for index in automatic:
+        steps[index] = steps[index].model_copy(update={"evidence_for": target})
+
+
 def _initial_material_predicate(surface: SurfaceScript, step) -> Predicate | None:
     """Identify cone- or time-bounded discovery needing broker classification.
 
@@ -1011,9 +1128,11 @@ def _lower_surface_intent(
         surface,
         record_types=record_types,
     )
-    material_predicate = _initial_material_predicate(surface, candidate_step)
+    evidence_predicate = _initial_evidence_predicate(surface, record_types=record_types, graph=graph) if graph is not None else None
+    material_predicate = evidence_predicate or _initial_material_predicate(surface, candidate_step)
     if material_predicate is not None:
-        candidate_step = candidate_step.model_copy(update={"predicate": None})
+        candidate_step = (_initial_evidence_candidate(candidate_step, evidence_predicate, graph)
+                          if evidence_predicate is not None else candidate_step.model_copy(update={"predicate": None}))
     steps = [candidate_step]
     first_filter = _first_filter_index(surface)
     lookup = isinstance(candidate_step, LookupStep)
@@ -1024,7 +1143,9 @@ def _lower_surface_intent(
     def flush_initial_predicates() -> None:
         predicate = and_predicates(initial_predicates)
         if predicate is not None:
-            if material_predicate is not None and candidate_step.selection is not None:
+            if evidence_predicate is not None:
+                _append_initial_evidence(steps, predicate, graph, surface, record_types)
+            if material_predicate is not None and isinstance(candidate_step, SearchStep) and candidate_step.selection is not None:
                 steps[0] = candidate_step.model_copy(update={"selection": candidate_step.selection.model_copy(
                     update={"after_step": len(steps)},
                 )})
@@ -1056,6 +1177,8 @@ def _lower_surface_intent(
             )
             continue
         if index in consumed or (lookup and isinstance(clause, WhereClause)):
+            if evidence_predicate is not None and isinstance(clause, WhereClause):
+                continue  # Whole initial question is scheduled once, after explicit Gets.
             if isinstance(clause, WhereClause) and index not in confirmed_where:
                 for implied in _implicit_requirements_from_where(
                     surface,
@@ -1120,7 +1243,8 @@ def _lower_surface_intent(
                 )
                 if scoped is not None:
                     if lookup and index < first_filter:
-                        initial_predicates.append(scoped)
+                        if evidence_predicate is None:
+                            initial_predicates.append(scoped)
                     else:
                         steps.append(FilterStep(predicate=scoped))
         elif isinstance(clause, FilterClause):

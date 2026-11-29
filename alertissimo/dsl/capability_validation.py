@@ -755,6 +755,60 @@ def _validate_surface_capabilities(
             else clause.predicates if isinstance(clause, RequirementClause) else ()))
     )
     capability_graph = graph or build_capability_graph()
+    if base_workflow is None:
+        from .lowering import _initial_evidence_predicate, _lower_surface_intent, SurfaceLoweringError
+        if _initial_evidence_predicate(surface, record_types=semantic_model.record_types, graph=capability_graph) is not None:
+            try:
+                workflow = _lower_surface_intent(surface, record_types=semantic_model.record_types,
+                                                graph=capability_graph, semantic_paths=semantic_model).workflow
+                problems = collection_workflow_issues(workflow, capability_graph)
+                if problems:
+                    return SurfaceCapabilityReport(checks=tuple(SurfaceCapabilityCheck(
+                        subject="selection", status=SurfaceCapabilityStatus.DEFERRED,
+                        reason=reason, clause_index=index,
+                    ) for index, reason in problems))
+                checks = []
+                for index, step in enumerate(workflow.steps):
+                    if not isinstance(step, GetStep) and index != 0:
+                        continue
+                    result = validate_step_capabilities(step, capability_graph)
+                    for item in result.source_results:
+                        checks.append(SurfaceCapabilityCheck(
+                            subject="candidates" if index == 0 else "requirement",
+                            status=SurfaceCapabilityStatus(item.status), reason=item.reason,
+                            broker=item.source.broker if item.source else None,
+                            origin=item.source.origin if item.source else None,
+                            semantic_noun=getattr(step, "op", "").removeprefix("get_"),
+                            evidence=_endpoint_evidence(item.candidates),
+                        ))
+                return SurfaceCapabilityReport(checks=tuple(checks))
+            except SurfaceLoweringError as error:
+                if error.code == "initial_evidence_unavailable":
+                    # A failed material proof must retain the specific Get
+                    # capability diagnostic, including its catalogue and source
+                    # clause, rather than become a generic selection deferral.
+                    from .lowering import _first_filter_index
+                    failed_requirements = []
+                    for index, clause in enumerate(surface.clauses[:_first_filter_index(surface)]):
+                        if isinstance(clause, RequirementClause):
+                            requirements = clause.broker_requirements()
+                        elif isinstance(clause, WhereClause):
+                            requirements = tuple(RequirementClause(
+                                product=ref.noun, source=ref.producer, via=ref.channel,
+                            ) for ref in extract_semantic_record_references(clause.condition, semantic_model.record_types))
+                        else:
+                            continue
+                        for requirement in requirements:
+                            failed_requirements.extend(check for check in _requirement_checks(
+                                surface, requirement, clause_index=index, graph=capability_graph,
+                                record_types=semantic_model.record_types, semantic_paths=semantic_model,
+                            ) if check.status in {SurfaceCapabilityStatus.UNSUPPORTED, SurfaceCapabilityStatus.DEFERRED})
+                    if failed_requirements:
+                        return SurfaceCapabilityReport(checks=tuple(failed_requirements))
+                return SurfaceCapabilityReport(checks=(SurfaceCapabilityCheck(
+                    subject="selection", status=SurfaceCapabilityStatus.DEFERRED,
+                    reason=str(error), clause_index=error.clause_index,
+                ),))
     collection_checks = []
     if collection_clauses:
         from .lowering import (

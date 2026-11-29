@@ -318,11 +318,13 @@ placement rules below without changing these scientific decisions.
    `every` for all/none; existing scalar, existence, Boolean, taxon and confirm
    semantics must not be reinterpreted.
 10. **Language version.** No text marker is added. Newly constructed WorkflowIR
-    defaults to integer `dsl_version: 3`; serialized IR missing the field loads
+    defaults to integer `dsl_version: 4`; serialized IR missing the field loads
     as pre-collection version 1, including within a WorkflowRun. A runtime refuses
     a newer version. Scalar continuation preserves the existing version. Version
     2 remains sufficient for collection syntax; `get_measurement` and nonempty
-    `required_components` require version 3. Neither version metadata alone asserts that a request is runnable.
+    `required_components` require version 3; automatic initial evidence requires
+    version 4. Every later stored-shape change gets a separate bump (broker/origin
+    lists will require 5). Version metadata alone never asserts runnability.
 
 ## Representation and validation
 
@@ -395,12 +397,36 @@ Matching a bound `{filter}`/`{output}` path proves possible mapped material, not
 that every branch or value is present. Missing values remain unknown at evaluation.
 Classification method selection removes other methods from the material proof.
 
-An initial collection `where` with `latest` explicitly reports deferred **item 4a**.
-Without latest, an initial discovery predicate can use its required discovery-call
-material; supplementary calls cannot supply its residual. Existing lookup lowering
-may schedule an implied retrieval before its initial filter. Other placements
-without guaranteed material also report **item 4a**. A later filter after latest
-refines that already selected population without refilling it.
+Single-source initial measurement/product conditions can schedule existing Get
+recipes for missing mapped material before a whole-condition Filter and then
+`latest`. A cone, supported temporal population or native narrowing must establish
+the population; this never opens an unbounded collection/taxon archive scan.
+Guaranteed discovery material avoids an additional retrieval. Fields already
+mapped but insufficient to prove a collection claim keep their existing unknown
+semantics; this slice does not infer history completeness or add repeated fetches.
+Other placements without guaranteed material retain an explicit item-4a diagnostic.
+A later filter after latest refines the selected population without refilling it.
+
+```text
+objects from ztf via alerce
+inside (10, 20, 30arcsec)
+where count(measurement@ztf:alerce where photometry.g.psf.mag < 19) >= 3
+latest 1
+```
+
+Only automatically added Gets carry `evidence_for`, the index of their later
+initial Filter. An explicit `with measurement` or component request that supplies
+the needed evidence wins without a second Get, keeps strict failure behavior and
+has no marker. One failed automatic required call excludes that candidate with a
+bounded `evidence_unavailable:` warning naming the Filter, route, count and at
+most ten IDs; failure across every requested candidate is fatal. Policy limits
+remain fatal. Empty success is distinguished from failure by existing bound-request
+receipts. Normalization replay derives the same exclusions without new result
+fields; continuation preserves indices and the selected immutable prefix.
+
+Classification-only and attached-confirm lowering retain their existing behavior
+in this slice. Initial scheduling combined with confirmation, taxon discovery,
+multi-broker populations and newest-first walking remain subsequent item-4a work.
 
 Collection propositions in `confirm` are rejected, including conditions attached
 through `where` or a scoped material request. A bare confirm after an explicit
@@ -427,7 +453,7 @@ continuation under the existing safety rule.
 | Bright limiting magnitude on an upper-limit point | Does not satisfy a predicate explicitly excluding limits. |
 | Missing upper-limit flag | Does not automatically satisfy `upper_limit = false`. |
 | Duplicate representations of an observation | No implicit observation double-count. |
-| Initial collection predicate plus latest | Explicitly deferred to item 4a; no partial evaluation before ranking. |
+| Initial collection predicate plus latest | Admitted for single-source scheduled measurement/product evidence; evaluate the whole condition before ranking. Other item-4a placements stay explicit. |
 | Equivalent later filter | Refine existing candidates without refill. |
 
 Flag mappings follow explicit broker status; missing status stays unknown (item 7). Current grammar is
@@ -517,7 +543,7 @@ the required-component rule above.
 | D3.6 actual route completeness and delivered bands | ALeRCE/ZTF, Lasair/ZTF and ANTARES/ZTF detection-scoped routes and audited band delivery are implemented under item 7. LSST and measurement completeness remain open. |
 | D3.9 scalar/exists/Boolean/taxon compatibility | Done: existing semantics and taxon validator retained, with maintainer-run regression acceptance through #361. |
 | Later filter, continuation, non-refill, facade acceptance | Done in #361 with controlled native payloads, selected downstream IDs, immutable continuation, failure propagation and non-refilling latest. |
-| Initial where/latest and missing-material placements | Explicit guards done in #361; expanded scheduling remains item 4a. Initial discovery uses only its discovery call, not supplementary evidence. |
+| Initial where/latest and missing-material placements | Single-source measurement/product conditions can schedule existing Gets before the initial Filter and latest. Explicit requirements remain strict; residual discovery predicates still use only discovery-call material. Remaining combinations stay under item 4a. |
 | Collection confirm | Explicit rejection done in #361, including attached propositions; bare existence confirm after a filter remains independent. Collection voting is out of scope. |
 | Measurement acquisition, named binders, FP policy | Measurement acquisition and broker-held FP component requests are implemented under item 7. Named binders remain item 10; on-demand FP services remain item 11. |
 | Provider mappings and route metadata | Item 7 adds status mappings, measurement recipes, Lasair forced rows and audited delivery metadata; endpoints, transports and execution policy stay unchanged. |

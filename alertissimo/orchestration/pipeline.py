@@ -14,7 +14,7 @@ from typing import Protocol
 from alertissimo.data_layer.execution import EndpointRegistry, ExecutionResult
 from alertissimo.data_layer.execution.executor import EndpointPaginationError
 from alertissimo.data_layer.execution.policy import load_execution_policy
-from alertissimo.orchestration.runtime.runner import _is_evidence_plan
+from alertissimo.orchestration.runtime.runner import _is_evidence_plan, _execute_evidence_call
 from alertissimo.data_layer.transforms.temporal import utc_instant
 from alertissimo.data_layer.representations import Portfolio
 from alertissimo.orchestration.binding import bind_endpoint_calls
@@ -24,6 +24,7 @@ from alertissimo.orchestration.normalization.selection import (
 )
 from alertissimo.orchestration.normalization.normalize import (
     _component_empty_evidence, _detection_collection_evidence, filter_execution_groups,
+    _initial_evidence_availability, _prune_unavailable_evidence,
 )
 from alertissimo.orchestration.confirmation.confirm import confirm_step_portfolios
 from alertissimo.orchestration.ir import ConfirmStep, DeriveStep, FilterStep, GetStep, MatchStep
@@ -610,10 +611,12 @@ def execute_staged_workflow_run(
                 try:
                     reuse_reference = plan.execution_reuse_from
                     if reuse_reference is None:
-                        produced = (execute_bound_call(call, executor, **(
-                            {"evidence_budget": evidence_budget}
-                            if step_index >= len(_prior_steps) and _is_evidence_plan(step, plan) else {}
-                        )),)  # type: ignore[arg-type]
+                        produced = _execute_evidence_call(
+                            step, call, executor,
+                            budget=evidence_budget if step_index >= len(_prior_steps) and _is_evidence_plan(step, plan) else None,
+                            normalized_cache=normalized_execution_cache,
+                            validate_semantic_model=validate_semantic_model,
+                        )
                     else:
                         key = (
                             reuse_reference.step_index,
@@ -696,6 +699,19 @@ def execute_staged_workflow_run(
 
         result = StepExecutionResult(step_index=step_index, executions=tuple(executions))
         step_results.append(result)
+        unavailable = frozenset()
+        if isinstance(step, GetStep) and step.evidence_for is not None and step_index >= len(_prior_steps):
+            receipt = original_step_run.model_copy(update={"execution_plan_indexes": tuple(execution_plan_indexes),
+                                                           "vacuous_plan_indexes": tuple(vacuous_plan_indexes)})
+            source = candidate_views_by_step[original_step_run.material_input_from.step_index]
+            try:
+                unavailable, messages = _initial_evidence_availability(step, receipt, tuple(executions), source, registry)
+                warnings.extend(messages)
+            except Exception as error:
+                failed = original_step_run.model_copy(update={"state": StepRunState.FAILED, "error": _error_description(error)})
+                updated_run = _updated_run(updated_run, failed)
+                raise WorkflowExecutionError(f"step_index {step_index} execution failed: {_error_description(error)}",
+                                             workflow_run=updated_run, completed_steps=tuple(step_results)) from error
         succeeded = original_step_run.model_copy(
             update={
                 "state": StepRunState.SUCCEEDED,
@@ -735,6 +751,7 @@ def execute_staged_workflow_run(
                 normalized_execution_cache=normalized_execution_cache,
                 validate_semantic_model=validate_semantic_model, diagnostics=warnings,
             )
+            view = _prune_unavailable_evidence(view, unavailable)
             if tuple(warnings) != succeeded.warnings:
                 succeeded = succeeded.model_copy(update={"warnings": tuple(warnings)})
                 updated_run = _updated_run(updated_run, succeeded)

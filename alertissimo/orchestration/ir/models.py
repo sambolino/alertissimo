@@ -18,7 +18,7 @@ from .predicates import Predicate, SemanticReference
 
 NonEmptyStr = Annotated[str, Field(min_length=1, pattern=r".*\S.*")]
 PositiveFloat = Annotated[float, Field(gt=0)]
-CURRENT_DSL_VERSION = 3
+CURRENT_DSL_VERSION = 4
 
 
 class IRModel(BaseModel):
@@ -210,6 +210,8 @@ class GetStep(Step):
 
     target: TargetSelector | None = None
     required_components: tuple[SemanticReference, ...] = ()
+    # Only scheduler-added acquisition may degrade to unknown per candidate.
+    evidence_for: Annotated[StrictInt, Field(ge=0)] | None = None
 
     @model_validator(mode="after")
     def valid_required_components(self):
@@ -234,6 +236,8 @@ class GetStep(Step):
         data = handler(self)
         if not self.required_components:
             data.pop("required_components", None)
+        if self.evidence_for is None:
+            data.pop("evidence_for", None)
         return data
 
 
@@ -612,6 +616,24 @@ class WorkflowIR(IRModel):
                     raise ValueError("collection predicates require dsl_version 2")
                 validate_collection_predicate(predicate, origins=origins)
                 validate_collection_selectors(predicate, material)
+        return self
+
+    @model_validator(mode="after")
+    def initial_evidence_contract(self):
+        population = None
+        for index, step in enumerate(self.steps):
+            if isinstance(step, (SearchStep, LookupStep)):
+                population = index
+            if not isinstance(step, GetStep) or step.evidence_for is None:
+                continue
+            if self.dsl_version < 4:
+                raise ValueError("initial evidence requires dsl_version 4")
+            target = step.evidence_for
+            if not index < target < len(self.steps) or not isinstance(self.steps[target], FilterStep):
+                raise ValueError("evidence_for must reference a later Filter in the same workflow")
+            if (population is None or self.steps[target].predicate is None or step.target is not None
+                or any(not isinstance(item, GetStep) for item in self.steps[population + 1:target])):
+                raise ValueError("evidence_for must serve the first initial-condition Filter of its population")
         return self
 
     @field_validator("dsl_version")

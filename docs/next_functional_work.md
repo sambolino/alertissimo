@@ -89,11 +89,23 @@ fatal for supplementary calls. Configure the three commented evidence keys in
 `execution/policy.yaml`; no Python module owns the starting numbers. Plan metadata
 is transient, and workflow version 3 is unchanged in this slice.
 
-Initial-evidence scheduling/failure semantics, audited taxon narrowing, multi-broker
-syntax/version 4, absence/top-ups and the newest-first walk remain later item 4a
-chunks. No corresponding deferred program is newly runnable here. The walk budget
-is validated but inactive until that slice. Per-broker evidence latencies remain
-unmeasured: offline fixtures are not live acceptance timing.
+**Item 4a, chunk 2a — missing initial measurement/product material:** existing Gets
+can supply scalar and collection conditions after single-source cone, lookup or
+native-narrowed discovery. The whole initial predicate runs locally before latest.
+An explicit retrieval that covers the evidence wins without a duplicate and stays
+strict. Only automatic Gets carry `evidence_for`, pointing to their later initial
+Filter. Per-candidate failures exclude unknown candidates with bounded route
+warnings; all-candidate route failure and execution limits remain fatal. Existing
+receipts reproduce exclusions during normalization and continuation.
+
+This stored field bumps new workflows to 4; old versions retain their shape and
+version. The approved broker/origin lists must bump to 5 in chunk 4. Classification-
+only/attached-confirm lowering retains its existing behavior; extending shared
+initial scheduling to those combinations, audited taxon narrowing, multi-broker
+syntax, absence/top-ups and the newest-first walk remain subsequent item-4a work.
+Mapped-but-incomplete collection evidence stays unknown unless existing proofs
+establish the claim. The walk budget is validated but inactive. Per-broker evidence
+latencies remain unmeasured: offline fixtures are not live acceptance timing.
 
 **Current:** unwindowed cones and lookup plan for all eight pairs. Semantic routes
 are uneven: ALeRCE supports object/class/selected-summary search; Fink/ZTF has eight
@@ -182,8 +194,8 @@ survey completeness or fresh live-provider acceptance.
 
 **Current:** `with measurement` lowers to `GetMeasurementStep`/`get_measurement`
 and has declared acquisition recipes for all eight pairs. New workflows use
-`dsl_version: 3`; version-1/2 workflows still load and retain their version, but
-cannot acquire the new operation through implicit continuation upgrades.
+`dsl_version: 4`; version-1/2/3 workflows still load and retain their version.
+Measurement retrieval requires at least 3; older continuations never upgrade implicitly.
 Provider lightcurve retrieval plans on all pairs; local `LightcurveStep` construction
 explicitly remains unimplemented. Ordinary upper-limit flag mappings now cover
 all eight pairs on measurements and existing lightcurve points: ALeRCE/ZTF uses

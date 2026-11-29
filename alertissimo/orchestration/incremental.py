@@ -18,6 +18,7 @@ from datetime import datetime
 from typing import Any
 
 from alertissimo.data_layer.execution import EndpointRegistry, ExecutionResult
+from alertissimo.orchestration.ir import GetStep
 from alertissimo.orchestration.pipeline import (
     EndpointExecutor,
     StagedWorkflowResult,
@@ -57,7 +58,7 @@ class _ReplayCall:
     origin: str
     endpoint: str
     params: dict[str, Any]
-    execution: ExecutionResult
+    execution: ExecutionResult | None
 
 
 def _physical_calls(previous: StagedWorkflowResult) -> tuple[_ReplayCall, ...]:
@@ -87,6 +88,9 @@ def _physical_calls(previous: StagedWorkflowResult) -> tuple[_ReplayCall, ...]:
         for index, execution in zip(plan_indexes, step_result.executions):
             successful.setdefault(index, []).append(execution)
         pending = {index: iter(executions) for index, executions in successful.items()}
+        step = previous.run.step_at(step_run.step_index)
+        automatic = isinstance(step, GetStep) and step.evidence_for is not None
+        automatic_pending = {index: list(executions) for index, executions in successful.items()}
         if binding.plan_indexes:
             bound_indexes = binding.plan_indexes
         elif len(binding.bound_calls) == len(step_run.endpoint_plans):
@@ -112,13 +116,27 @@ def _physical_calls(previous: StagedWorkflowResult) -> tuple[_ReplayCall, ...]:
                 )
             if plan.execution_reuse_from is not None:
                 continue  # One binding can stand for an entire reused execution group.
-            try:
-                execution = next(pending.get(plan_index, iter(())))
-            except StopIteration as error:
-                raise IncrementalExecutionError(
-                    "previous physical call has no aligned successful execution at "
-                    f"step_index {step_run.step_index}, plan_index {plan_index}"
-                ) from error
+            if automatic:
+                # Failed automatic calls have no successful receipt. Match the
+                # successful ones by their retained bound arguments, never by
+                # shifting a later candidate's response into the missing slot.
+                matches = [item for item in automatic_pending.get(plan_index, ())
+                           if all(item.execution_provenance.params.get(name) == value
+                                  for name, value in call.params.items())]
+                if len(matches) > 1:
+                    raise IncrementalExecutionError("automatic evidence receipts are ambiguous")
+                execution = matches[0] if matches else None
+                if execution is not None:
+                    automatic_pending[plan_index] = [item for item in automatic_pending[plan_index]
+                                                     if item is not execution]
+            else:
+                try:
+                    execution = next(pending.get(plan_index, iter(())))
+                except StopIteration as error:
+                    raise IncrementalExecutionError(
+                        "previous physical call has no aligned successful execution at "
+                        f"step_index {step_run.step_index}, plan_index {plan_index}"
+                    ) from error
             physical.append(_ReplayCall(
                 broker=plan.broker, origin=plan.origin, endpoint=plan.endpoint,
                 params=dict(call.params), execution=execution,
@@ -131,7 +149,7 @@ def _physical_calls(previous: StagedWorkflowResult) -> tuple[_ReplayCall, ...]:
         for plan_index, remaining in pending.items():
             if step_run.endpoint_plans[plan_index].execution_reuse_from is not None:
                 continue
-            if next(remaining, None) is not None:
+            if (bool(automatic_pending.get(plan_index)) if automatic else next(remaining, None) is not None):
                 raise IncrementalExecutionError(
                     f"previous step_index {step_run.step_index} has extra successful executions at plan_index {plan_index}"
                 )
@@ -180,7 +198,9 @@ def _require_extension_prefix(
                 raise IncrementalExecutionError(
                     f"previous temporal reference is inconsistent at step_index {index}"
                 )
-        if any(not warning.startswith("ambiguous_product:") for warning in previous_step_run.warnings):
+        if any(not (warning.startswith("ambiguous_product:") or
+                    isinstance(previous_steps[index], GetStep) and previous_steps[index].evidence_for is not None
+                    and warning.startswith("evidence_unavailable:")) for warning in previous_step_run.warnings):
             # Scientific abstention preserves an immutable, fully acquired prefix.
             # Other warnings still mean supplementary acquisition may be incomplete.
             raise IncrementalExecutionError(
@@ -225,6 +245,8 @@ class _PrefixReplayExecutor:
                     f"{_call_description(*actual_identity, actual_params)}"
                 )
             self.replayed += 1
+            if previous.execution is None:
+                raise RuntimeError("replayed unavailable automatic evidence; no provider retry")
             return previous.execution
 
         return self.delegate.execute(

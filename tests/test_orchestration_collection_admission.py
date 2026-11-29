@@ -17,10 +17,10 @@ from alertissimo.dsl import (
 from alertissimo.dsl.predicate_lowering import lower_expression_predicate
 from alertissimo.data_layer.semantic_model import SemanticPathModel
 from alertissimo.orchestration.ir import (
-    ConfirmStep, FilterStep, GetLightcurveStep, LookupStep, Source, TargetSelector, WorkflowIR,
+    ConfirmStep, FilterStep, GetLightcurveStep, LookupStep, SemanticReference, Source, TargetSelector, WorkflowIR,
 )
 from alertissimo.orchestration.ir.models import CURRENT_DSL_VERSION
-from alertissimo.orchestration.normalization import summary_object_identity
+from alertissimo.orchestration.normalization import normalize_workflow_execution, summary_object_identity
 from alertissimo.orchestration.planner import PlanningDeferredError, plan_workflow
 from alertissimo.orchestration.runtime import WorkflowRun
 from alertissimo.orchestration.validation import (
@@ -175,19 +175,23 @@ def test_later_filter_after_latest_does_not_refill_the_selected_population(graph
     'where ' + COUNT + '\nlatest 1\n' + GET,
     'latest 1\n' + GET + 'where ' + COUNT,
 ])
-def test_initial_collection_latest_is_explicitly_deferred_to_item_4a(graph, tail):
+def test_initial_collection_latest_schedules_explicit_material_before_ranking(graph, tail):
     result = validate_dsl('objects from ztf via alerce\ninside (10, 20, 30arcsec)\n' + tail,
                           graph=graph, continue_from=None)
-    assert result.is_valid and not result.is_runnable
-    assert 'item 4a' in str(result.lowering_error)
-    assert result.capabilities.deferred
+    assert result.is_valid and result.is_runnable, result.lowering_error
+    steps = result.compilation.workflow.steps
+    assert steps[0].selection.after_step == len(steps) - 1
+    assert steps[-1].op == 'filter'
+    assert len([step for step in steps if step.op == 'get_lightcurve']) == 1
+    assert all(step.evidence_for is None for step in steps if step.op == 'get_lightcurve')
 
 
-def test_initial_discovery_cannot_borrow_later_history_material(graph):
+def test_initial_discovery_uses_explicit_history_before_its_initial_filter(graph):
     source = 'objects from ztf via alerce\ninside (10, 20, 30arcsec)\nwhere ' + COUNT + '\n' + GET
     result = validate_dsl(source, graph=graph, continue_from=None)
-    assert result.is_valid and not result.is_runnable
-    assert 'item 4a' in str(result.lowering_error)
+    assert result.is_valid and result.is_runnable, result.lowering_error
+    assert [step.op for step in result.compilation.workflow.steps] == ['cone_search', 'get_lightcurve', 'filter']
+    assert result.compilation.workflow.steps[1].evidence_for is None
 
 
 def test_future_retrieval_does_not_supply_an_earlier_filter(graph):
@@ -370,13 +374,33 @@ def test_runtime_ambiguity_is_visible_through_the_public_facade(graph, monkeypat
 @pytest.mark.parametrize('source', [
     LOOKUP + 'filter ' + COUNT + '\n' + GET,
     LOOKUP + 'where ' + COUNT + '\nconfirm by 1 via fink',
-    'objects from ztf via alerce\ninside (10, 20, 30arcsec)\nlatest 1\nwhere ' + COUNT,
 ])
 def test_rejected_collection_programs_make_no_provider_calls(graph, source):
     executor = Executor()
     with pytest.raises(SurfaceLoweringError):
         execute_dsl(source, graph=graph, executor=executor, continue_from=None)
     assert executor.calls == []
+
+
+def test_initial_collection_latest_fetches_all_candidates_before_ranking(graph):
+    source = 'objects from ztf via alerce\ninside (10, 20, 30arcsec)\nlatest 1\nwhere ' + COUNT
+    validation = validate_dsl(source, graph=graph, continue_from=None)
+    assert validation.is_valid and validation.is_runnable, validation.lowering_error
+    steps = validation.compilation.workflow.steps
+    retrieval, = (step for step in steps if isinstance(step, GetLightcurveStep))
+    assert retrieval.evidence_for == len(steps) - 1
+    assert steps[0].selection.after_step == retrieval.evidence_for
+
+    executor = Executor()
+    result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+    requests = [params for broker, endpoint, params in executor.calls
+                if (broker, endpoint) == ('fink', 'objects')]
+    assert len(requests) == 1
+    assert set(requests[0]['objectId'].split(',')) == set(IDS)
+    # Newest B has only four g witnesses. A qualifies and must survive ranking.
+    assert identities(result.portfolios) == [IDS[0]]
+    replay = normalize_workflow_execution(result.staged.execution, graph=graph)
+    assert identities(replay.steps[-1].portfolios) == [IDS[0]]
 
 
 def test_initial_where_without_latest_can_use_required_discovery_witnesses(graph):
@@ -396,7 +420,8 @@ def test_initial_where_without_latest_can_use_required_discovery_witnesses(graph
     validation = validate_dsl(source, graph=graph, continue_from=None)
     assert validation.is_valid and validation.is_runnable, validation.lowering_error
     plans = plan_workflow(validation.compilation.workflow, graph)
-    assert plans.steps[0].endpoint_plans[0].predicate_realization.pushdown is None
+    realization = plans.steps[0].endpoint_plans[0].predicate_realization
+    assert realization is None or realization.pushdown is None
     executor = ConeExecutor()
     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
     assert identities(result.portfolios) == [IDS[0]]
@@ -488,4 +513,21 @@ def test_collection_where_capabilities_match_the_requests_in_canonical_lowering(
     explicit = validate_dsl(LOOKUP + GET + 'filter ' + COUNT, graph=graph, continue_from=None)
     assert implicit.is_runnable, implicit.lowering_error
     assert explicit.is_runnable, explicit.lowering_error
-    assert implicit.compilation.workflow == explicit.compilation.workflow
+    implicit_workflow, explicit_workflow = implicit.compilation.workflow, explicit.compilation.workflow
+    assert [step.op for step in implicit_workflow.steps] == ['lookup', 'get_lightcurve', 'filter']
+    assert [step.op for step in explicit_workflow.steps] == ['lookup', 'get_lightcurve', 'filter']
+    automatic, strict = implicit_workflow.steps[1], explicit_workflow.steps[1]
+    fields = ('points', 'points.photometry.g.psf.mag', 'points.photometry.g.upper_limit')
+    required = tuple(SemanticReference(semantic_type='lightcurve', producer='ztf', channel='fink', field_path=field)
+                     for field in fields)
+    assert automatic.evidence_for == 2
+    assert strict.evidence_for is None
+    assert set(automatic.required_components) == set(required)
+    assert strict.required_components == (required[0],)
+    # Exact leaf requirements prevent automatic reuse of a partial projection;
+    # the marker changes failure policy. Everything else must still match.
+    expected = strict.model_copy(update={'evidence_for': 2,
+                                         'required_components': automatic.required_components})
+    assert implicit_workflow == explicit_workflow.model_copy(update={
+        'steps': [explicit_workflow.steps[0], expected, explicit_workflow.steps[2]],
+    })

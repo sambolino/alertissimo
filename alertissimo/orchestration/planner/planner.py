@@ -673,6 +673,10 @@ def _mark_candidate_dependencies(
             }
         )
         current_material_index = step_index
+        if step.evidence_for is not None:
+            # Only automatic evidence can exclude unavailable candidates before
+            # the initial predicate. Do not ask later routes about those again.
+            current_candidate_index = step_index
 
     return tuple(rewritten)
 
