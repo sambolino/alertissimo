@@ -18,8 +18,11 @@ required priorities. Cutouts are the last required feature expansion.
   Classification-only conditions use that shared failure policy, including all
   required calls of a composite recipe. Empty success stays unknown; a failed
   method cannot trigger fallback. Existing method/channel guards remain.
-  Missing-material attached-confirm admission stays unchanged; the version-5
-  ordering exception is recorded below. Remaining combinations stay item 4a.
+  Previously unsupported single-source searches can schedule missing initial
+  material before attached confirmation. Already-admitted search/lookup questions
+  keep their existing proposition behavior; lookups add no source-broker condition.
+  Each confirmation route is validated and its acquisition stays strict. Remaining
+  discovery expansions stay item 4a; the version-5 ordering exception is below.
   Collection confirmation is outside scope.
 - [Item 7](../docs/next_functional_work.md#7-measurements-non-detections-and-lightcurve-boundaries)
   is complete for its agreed scope: `with measurement` has all eight acquisition

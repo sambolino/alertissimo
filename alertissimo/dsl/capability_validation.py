@@ -768,7 +768,16 @@ def _validate_surface_capabilities(
                         reason=reason, clause_index=index,
                     ) for index, reason in problems))
                 checks = []
+                confirmations = iter((index, clause) for index, clause in enumerate(surface.clauses)
+                                     if isinstance(clause, ConfirmClause))
                 for index, step in enumerate(workflow.steps):
+                    if isinstance(step, ConfirmStep):
+                        clause_index, clause = next(confirmations)
+                        checks.extend(_confirm_checks(
+                            surface, clause, clause_index=clause_index, graph=capability_graph,
+                            record_types=semantic_model.record_types,
+                        ))
+                        continue
                     if not isinstance(step, GetStep) and index != 0:
                         continue
                     result = validate_step_capabilities(step, capability_graph)

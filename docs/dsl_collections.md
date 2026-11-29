@@ -441,9 +441,24 @@ latest 1
 Version-5 latest ranks after initial confirmation, independently of clause order;
 saved workflows through version 4 retain their existing ordering and continuation.
 An explicit later filter does not refill the confirmed/ranked population.
-Missing-material attached-confirm admission retains its existing limits. Initial scheduling
-combined with confirmation, audited unbounded taxon discovery,
-multi-broker populations and newest-first walking remain subsequent item-4a work.
+Previously unsupported single-source searches may schedule missing non-collection
+evidence before attached confirmation. The whole initial condition selects first;
+each voter must then support the proposition from its own evidence. Confirmation
+routes are validated, explicit retrievals and confirmation stay strict, and only
+automatic initial evidence uses per-candidate outage exclusion. Already-admitted
+search and lookup questions retain their existing behavior. For example:
+
+```text
+objects from ztf via alerce
+inside (10, 20, 30arcsec)
+where classification.best.taxon = "supernova"
+confirm by 1 via fink
+latest 1
+```
+
+This uses the bounded source population and existing classification recipe, not
+native taxon back-translation. Audited unbounded taxon discovery, multi-broker
+populations and newest-first walking remain subsequent item-4a work.
 
 Collection propositions in `confirm` are rejected, including conditions attached
 through `where` or a scoped material request. A bare confirm after an explicit

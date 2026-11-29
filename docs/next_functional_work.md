@@ -99,10 +99,9 @@ warnings; all-candidate route failure and execution limits remain fatal. Existin
 receipts reproduce exclusions during normalization and continuation.
 
 This stored field bumps new workflows to 4; old versions retain their shape and
-version. The approved broker/origin lists must bump to 6 in chunk 4. Missing-material
-attached-confirm admission retains its existing behavior; extending shared initial scheduling to that
-composition, audited taxon narrowing, multi-broker syntax, absence/top-ups and the
-newest-first walk remain subsequent item-4a work.
+version. The approved broker/origin lists must bump to 6 in chunk 4. Audited taxon
+narrowing, multi-broker syntax, absence/top-ups and the newest-first walk remain
+subsequent item-4a work.
 Mapped-but-incomplete collection evidence stays unknown unless existing proofs
 establish the claim. The walk budget is validated but inactive. Per-broker evidence
 latencies remain unmeasured: offline fixtures are not live acceptance timing.
@@ -132,10 +131,27 @@ Plans report confirmation evidence for the full initial population, with unknown
 population sizes remaining unknown; `confirmation_before_latest:` makes the cost
 ordering explicit. Existing global evidence budgets still apply. No newest-first
 walk is enabled: chunk 6 will walk declared recency streams and confirm until N
-pass. Broker/origin lists get their own subsequent version bump to 6. Missing
-initial-material scheduling attached to confirmation retains its earlier admission
-limits and remains a separate follow-up; collection propositions in confirm stay
-out of scope. Existing later filters and matches do not refill latest.
+pass. Broker/origin lists get their own subsequent version bump to 6. Collection
+propositions in confirm stay out of scope. Existing later filters and matches do
+not refill latest.
+
+**Item 4a, chunk 2d — missing search evidence before attached confirmation:**
+single-source searches that previously lacked their initial predicate material
+can schedule existing Gets, evaluate the whole condition, confirm from each
+voter's own evidence, and then rank. This applies to admitted cones, temporal
+populations and native narrowing; it does not open an unbounded archive scan.
+Automatic Gets point at the one initial Filter; the search's latest boundary
+points at the final initial Confirm. Explicit requirements stay strict and are
+not duplicated. Partial automatic outages remove unknown candidates before
+confirmation; systemic initial failure and strict confirmation failure remain fatal.
+Capabilities validate the confirmation routes as well as the initial acquisitions.
+
+Already-admitted search and lookup confirmation preserve their proposition and
+acquisition behavior. In particular, a lookup question remains a question for its
+declared voters and does not add a source-broker classification condition. Existing
+method/channel guards, collection-confirm rejection and the taxon audit requirement
+remain. No new workflow fields or version bump: version 5 and the future version-6
+broker/origin lists remain as recorded above.
 
 **Current:** unwindowed cones and lookup plan for all eight pairs. Semantic routes
 are uneven: ALeRCE supports object/class/selected-summary search; Fink/ZTF has eight
