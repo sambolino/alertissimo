@@ -12,6 +12,8 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping
 
+from alertissimo.data_layer.execution.policy import ExecutionPolicy, load_execution_policy
+
 from alertissimo.data_layer.runtime.recipes import (
     CallValueSource, ConstantValueSource, EncoderValueSource, RecipeCall, RecipeCapability,
     StepValueSource, LatestSelectionCapability, SqlJoinCapability,
@@ -863,7 +865,65 @@ def _plan_workflow_step(
     return plan_step(step, graph)
 
 
-def plan_workflow(workflow: WorkflowIR, graph: CapabilityGraph) -> WorkflowRun:
+def _estimate_calls(workflow, steps, graph, policy):
+    """Conservative bound-call estimates; unknown populations remain unknown."""
+    from alertissimo.orchestration.runtime.runner import _is_evidence_plan
+
+    endpoints = {(item.broker, item.origin, item.endpoint): item for item in graph.endpoint_capabilities}
+    reports = {}
+    population = {}
+    has_evidence = False
+    for step_run in steps:
+        step = workflow.steps[step_run.step_index]
+        if isinstance(step, (SearchStep, LookupStep)):
+            for plan in step_run.endpoint_plans:
+                population[plan.origin] = len(step.target.ids) if isinstance(step, LookupStep) else None
+        for plan in step_run.endpoint_plans:
+            key = f"{plan.origin}/{plan.broker}"
+            report = reports.setdefault(key, {
+                "origin": plan.origin, "broker": plan.broker,
+                "discovery_calls": 0, "discovery_page_cap": policy.max_auto_pages,
+                "evidence_calls_worst_case": 0, "evidence_calls_batched": 0,
+                # Recency alone does not activate the deferred newest-first walk.
+                "newest_first_walk": False,
+            })
+            if plan.execution_reuse_from is not None:
+                continue
+            endpoint = endpoints[(plan.broker, plan.origin, plan.endpoint)]
+            target = getattr(step, "target", None)
+            bound = len(target.ids) if target is not None else population.get(plan.origin)
+            batch = "target_id" in endpoint.collection_binding_roles
+            target_bound = (plan.candidate_input_from is not None
+                            or plan.candidate_input_from_plan is not None
+                            or target is not None)
+            calls = (0 if bound == 0 else 1) if batch or not target_bound else bound
+            if _is_evidence_plan(step, plan):
+                has_evidence = True
+                previous = report["evidence_calls_worst_case"]
+                report["evidence_calls_worst_case"] = (
+                    None if previous is None or calls is None else previous + calls
+                )
+                if batch:
+                    report["evidence_calls_batched"] += calls
+            elif isinstance(step, (SearchStep, LookupStep)):
+                report["discovery_calls"] += calls
+    estimates = [item["evidence_calls_worst_case"] for item in reports.values()]
+    unknown = any(value is None for value in estimates)
+    total = None if unknown else sum(estimates)
+    warnings = ()
+    if has_evidence and (unknown or total > policy.evidence_soft_calls):
+        warnings = (
+            "evidence_budget_soft: worst-case evidence calls "
+            f"{'are unknown' if unknown else total}; evidence_soft_calls={policy.evidence_soft_calls}; "
+            "narrow your search if this cost is too high. "
+            f"Runtime evidence_max_calls={policy.evidence_max_calls} remains enforced.",
+        )
+    return reports, warnings
+
+
+def plan_workflow(
+    workflow: WorkflowIR, graph: CapabilityGraph, *, policy: ExecutionPolicy | None = None,
+) -> WorkflowRun:
     """Plan Steps, then mark candidate dependencies and proven execution reuse."""
 
     issues = collection_workflow_issues(workflow, graph)
@@ -882,7 +942,11 @@ def plan_workflow(workflow: WorkflowIR, graph: CapabilityGraph) -> WorkflowRun:
         ))
     planned_steps = _mark_candidate_dependencies(workflow, tuple(earlier), graph)
     planned_steps = _mark_equivalent_forced_reuse(workflow, planned_steps)
-    return WorkflowRun(workflow=workflow, steps=planned_steps)
+    expected_calls, plan_warnings = _estimate_calls(
+        workflow, planned_steps, graph, policy or load_execution_policy(),
+    )
+    return WorkflowRun(workflow=workflow, steps=planned_steps,
+                       expected_calls=expected_calls, plan_warnings=plan_warnings)
 
 
 __all__ = [

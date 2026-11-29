@@ -15,6 +15,7 @@ from threading import RLock
 from typing import Any
 
 from alertissimo.data_layer.execution import EndpointRegistry, RegistryEndpointExecutor
+from alertissimo.data_layer.execution.policy import ExecutionPolicy
 from alertissimo.data_layer.representations import Portfolio
 from alertissimo.data_layer.runtime.capability_graph import (
     CapabilityGraph,
@@ -72,6 +73,8 @@ class DSLValidationResult:
     compilation: SurfaceCompilation | None = None
     parse_error: DSLParseError | None = None
     lowering_error: SurfaceLoweringError | None = None
+    # Transient planner output, separate from canonical/persisted WorkflowIR.
+    plan: WorkflowRun | None = None
 
     @property
     def is_valid(self) -> bool:
@@ -213,6 +216,7 @@ def validate_dsl(
     *,
     graph: CapabilityGraph | None = None,
     name: str | None = None,
+    policy: ExecutionPolicy | None = None,
     continue_from: DSLExecutionResult | None | _ContinuationMode = _ContinuationMode.ACTIVE,
 ) -> DSLValidationResult:
     """Validate DSL without contacting provider APIs.
@@ -276,7 +280,8 @@ def validate_dsl(
             )
             # Admission uses the same offline planner as execution. Feasible
             # capabilities alone do not establish an unambiguous physical plan.
-            plan_workflow(compilation.workflow, effective_graph)
+            plan = plan_workflow(compilation.workflow, effective_graph,
+                                 **({"policy": policy} if policy is not None else {}))
         except PlanningError as error:
             return DSLValidationResult(
                 source=source,
@@ -300,6 +305,7 @@ def validate_dsl(
             semantic=semantic,
             capabilities=capabilities,
             compilation=compilation,
+            plan=plan,
         )
 
 
@@ -344,7 +350,9 @@ def execute_dsl(
                 name=name,
             )
         )
-        run = plan_workflow(compilation.workflow, effective_graph)
+        execution_policy = getattr(executor, "policy", None)
+        run = plan_workflow(compilation.workflow, effective_graph,
+                            **({"policy": execution_policy} if execution_policy is not None else {}))
 
         effective_registry = registry if registry is not None else EndpointRegistry()
         effective_executor = (

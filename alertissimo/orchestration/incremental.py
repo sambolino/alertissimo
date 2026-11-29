@@ -206,6 +206,10 @@ class _PrefixReplayExecutor:
     delegate: EndpointExecutor
     replayed: int = 0
 
+    @property
+    def policy(self):
+        return getattr(self.delegate, "policy", None)
+
     def execute(self, broker: str, origin: str, endpoint: str, params=None, headers=None):
         if self.replayed < len(self.previous_calls):
             previous = self.previous_calls[self.replayed]

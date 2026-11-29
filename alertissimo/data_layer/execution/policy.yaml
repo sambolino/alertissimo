@@ -9,3 +9,17 @@ pagination:
   # physical endpoint execution. Reaching the limit is an error, never silent
   # truncation; callers should refine the scientific query instead.
   max_auto_pages: 3
+
+# Bound endpoint executions for evidence across every survey/broker in a run;
+# an existing ID-list batch counts once. Warn above this planning estimate so
+# users can narrow expensive searches before starting. Unknown estimates warn too.
+evidence_soft_calls: 200
+
+# The same run-wide evidence unit, excluding discovery and physical reuse.
+# Before a call would exceed this boundary the run fails: narrow your search.
+evidence_max_calls: 1000
+
+# Evidence calls available to a newest-first walk before it must fail and ask
+# for a narrower search. Reserved until the declared-recency walk is admitted;
+# it does not enable walking or silently limit the candidate population.
+evidence_latest_walk_max_calls: 1000

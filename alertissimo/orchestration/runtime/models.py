@@ -254,6 +254,17 @@ class WorkflowRun(RuntimeModel):
 
     workflow: WorkflowIR
     steps: tuple[StepRun, ...]
+    # Planner output only: recomputed on planning, never stored in workflow/run
+    # serialization or mixed into scientific/acquisition StepRun warnings.
+    expected_calls: dict[str, dict[str, Any]] = Field(default_factory=dict, exclude=True)
+    plan_warnings: tuple[str, ...] = Field(default=(), exclude=True)
+
+    def __eq__(self, other):
+        if not isinstance(other, WorkflowRun):
+            return NotImplemented
+        # Transient estimates are not execution state. Saved/reloaded runs retain
+        # their existing scientific/lifecycle equality without persisting costs.
+        return self.workflow == other.workflow and self.steps == other.steps
 
     @model_validator(mode="after")
     def validate_step_alignment(self) -> "WorkflowRun":

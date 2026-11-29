@@ -12,6 +12,9 @@ from datetime import datetime, timezone
 from typing import Protocol
 
 from alertissimo.data_layer.execution import EndpointRegistry, ExecutionResult
+from alertissimo.data_layer.execution.executor import EndpointPaginationError
+from alertissimo.data_layer.execution.policy import load_execution_policy
+from alertissimo.orchestration.runtime.runner import _is_evidence_plan
 from alertissimo.data_layer.transforms.temporal import utc_instant
 from alertissimo.data_layer.representations import Portfolio
 from alertissimo.orchestration.binding import bind_endpoint_calls
@@ -330,6 +333,8 @@ def execute_staged_workflow_run(
     candidate_views_by_step: dict[int, StepPortfolioResult] = {}
     candidate_ids_by_origin_by_step: dict[int, dict[str, tuple[str, ...]]] = {}
     candidate_sources = _candidate_source_indices(run)
+    policy = getattr(executor, "policy", None) or load_execution_policy()
+    evidence_budget = {"calls": 0, "limit": policy.evidence_max_calls, "source": policy.source_path}
 
     for original_step_run in run.steps:
         step_index = original_step_run.step_index
@@ -567,7 +572,7 @@ def execute_staged_workflow_run(
                     reference_time=step_reference,
                 )
             except Exception as error:
-                if not plan.required:
+                if not plan.required and not isinstance(error, EndpointPaginationError):
                     warnings.append(
                         _supplementary_warning(step_index, plan_index, plan, error)
                     )
@@ -605,7 +610,10 @@ def execute_staged_workflow_run(
                 try:
                     reuse_reference = plan.execution_reuse_from
                     if reuse_reference is None:
-                        produced = (execute_bound_call(call, executor),)  # type: ignore[arg-type]
+                        produced = (execute_bound_call(call, executor, **(
+                            {"evidence_budget": evidence_budget}
+                            if step_index >= len(_prior_steps) and _is_evidence_plan(step, plan) else {}
+                        )),)  # type: ignore[arg-type]
                     else:
                         key = (
                             reuse_reference.step_index,
@@ -619,7 +627,7 @@ def execute_staged_workflow_run(
                                 f"owner {key}"
                             ) from error
                 except Exception as error:
-                    if not plan.required:
+                    if not plan.required and not isinstance(error, EndpointPaginationError):
                         warnings.append(
                             _supplementary_warning(
                                 step_index, plan_index, plan, error
