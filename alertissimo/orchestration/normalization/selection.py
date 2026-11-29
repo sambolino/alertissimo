@@ -5,7 +5,7 @@ from __future__ import annotations
 import math
 from collections.abc import Mapping
 
-from alertissimo.orchestration.ir import SearchStep, Step, WorkflowIR
+from alertissimo.orchestration.ir import ConfirmStep, SearchStep, Step, WorkflowIR
 from alertissimo.orchestration.runtime.models import StepRun
 
 from .models import StepPortfolioResult, summary_object_identity
@@ -154,7 +154,7 @@ def apply_search_selection(
             raise SearchSelectionError("deferred latest requires its discovery StepRun")
         if view.step_index != step.selection.after_step:
             if view.step_index != step_run.step_index:
-                raise SearchSelectionError("deferred latest must run at discovery or its initial Filter")
+                raise SearchSelectionError("deferred latest must run at discovery or its initial Filter/Confirm")
             return view
         if recency_view is None or recency_view.step_index != step_run.step_index:
             raise SearchSelectionError("deferred latest requires its original discovery recency view")
@@ -219,7 +219,9 @@ def apply_deferred_search_selection(
     workflow: WorkflowIR, view: StepPortfolioResult,
     earlier_views: Mapping[int, StepPortfolioResult], step_runs: tuple[StepRun, ...],
 ) -> StepPortfolioResult:
-    """Finish an initial Filter using only its discovery owner's frozen recency."""
+    """Rank an initial Filter/Confirm using its discovery owner's frozen recency."""
+    if isinstance(workflow.steps[view.step_index], ConfirmStep) and workflow.dsl_version < 5:
+        return view  # Saved workflows keep the pre-version-5 ordering.
     for owner, step in enumerate(workflow.steps[:view.step_index]):
         if not isinstance(step, SearchStep) or step.selection is None:
             continue

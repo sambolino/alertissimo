@@ -16,7 +16,7 @@ from alertissimo.data_layer.runtime.classification_headline import (
     headline_reference, is_headline_record, materialize_headlines,
 )
 from alertissimo.orchestration.ir import (
-    DeriveStep, FilterStep, GetClassificationStep, GetStep, LookupStep, MatchStep, SearchStep, Step, and_predicates,
+    ConfirmStep, DeriveStep, FilterStep, GetClassificationStep, GetStep, LookupStep, MatchStep, SearchStep, Step, and_predicates,
 )
 from alertissimo.orchestration.ir.predicates import (
     Predicate, contains_collection_predicate, contains_container_reference, iter_semantic_references,
@@ -1156,6 +1156,19 @@ def normalize_workflow_execution(
                     "warnings": current.warnings + tuple(message for message in messages if message not in current.warnings),
                 })
             view = _prune_unavailable_evidence(view, unavailable)
+        if (result.run.workflow.dsl_version >= 5 and isinstance(step, ConfirmStep)
+            and step_run.material_input_from is not None):
+            # Resolve quorum before subsequent Filters consume replayed material,
+            # just as staged execution does. Pre-v5 normalization stays unchanged.
+            from alertissimo.orchestration.confirmation.confirm import confirm_step_portfolios
+            source = normalized_steps[step_run.material_input_from.step_index]
+            view = confirm_step_portfolios(
+                step, source, StepPortfolioResult(step_index=step_run.step_index, executions=view.executions),
+                step_index=step_run.step_index,
+            )
+            view = apply_deferred_search_selection(
+                result.run.workflow, view, {index: earlier for index, earlier in enumerate(normalized_steps)}, result.run.steps,
+            )
         normalized_steps.append(view)
 
     return WorkflowPortfolioResult(

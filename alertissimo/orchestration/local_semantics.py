@@ -14,6 +14,7 @@ from alertissimo.orchestration.normalization import (
     apply_classification_selection,
 )
 from alertissimo.orchestration.runtime import StepRunState
+from alertissimo.orchestration.normalization.selection import apply_deferred_search_selection
 
 
 class LocalSemanticExecutionError(ValueError):
@@ -166,6 +167,10 @@ def finalize_local_semantics(
                 step_index=step_index,
                 step_run=step_run,
                 steps=steps,
+            )
+            steps[step_index] = apply_deferred_search_selection(
+                run.workflow, steps[step_index],
+                {index: view for index, view in enumerate(steps[:step_index])}, run.steps,
             )
             continue
 

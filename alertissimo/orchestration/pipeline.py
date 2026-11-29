@@ -511,6 +511,9 @@ def execute_staged_workflow_run(
                         StepPortfolioResult(step_index=step_index, executions=()),
                         step_index=step_index,
                     )
+                    view = apply_deferred_search_selection(
+                        run.workflow, view, candidate_views_by_step, updated_run.steps,
+                    )
                 candidate_views_by_step[step_index] = view
                 candidate_ids_by_origin_by_step[step_index] = (
                     _candidate_ids_by_origin_from_view(view)
@@ -779,6 +782,9 @@ def execute_staged_workflow_run(
                         executions=view.executions,
                     ),
                     step_index=step_index,
+                )
+                view = apply_deferred_search_selection(
+                    run.workflow, view, candidate_views_by_step, updated_run.steps,
                 )
             candidate_views_by_step[step_index] = view
             candidate_ids_by_origin_by_step[step_index] = (

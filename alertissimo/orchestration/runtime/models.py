@@ -7,7 +7,7 @@ from typing import Any, Literal
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
-from alertissimo.orchestration.ir.models import FilterStep, GetStep, SearchStep, Step, WorkflowIR
+from alertissimo.orchestration.ir.models import ConfirmStep, FilterStep, GetStep, SearchStep, Step, WorkflowIR
 from alertissimo.orchestration.ir.predicates import Predicate
 
 
@@ -279,6 +279,19 @@ class WorkflowRun(RuntimeModel):
             if not owner < boundary < len(self.workflow.steps):
                 raise ValueError("latest after_step must reference a later existing initial Filter")
             selected_at = self.workflow.steps[boundary]
+            if self.workflow.dsl_version >= 5 and isinstance(selected_at, ConfirmStep):
+                initial_filter_seen = confirmation_seen = False
+                for item in self.workflow.steps[owner + 1:boundary + 1]:
+                    if isinstance(item, GetStep) and item.target is None:
+                        continue
+                    if isinstance(item, FilterStep) and item.predicate is not None and not initial_filter_seen and not confirmation_seen:
+                        initial_filter_seen = True
+                        continue
+                    if isinstance(item, ConfirmStep) and item.target is None:
+                        confirmation_seen = True
+                        continue
+                    raise ValueError("latest after_step Confirm may cross only initial evidence and confirmation")
+                continue
             if not isinstance(selected_at, FilterStep) or selected_at.predicate is None:
                 raise ValueError("latest after_step must reference an initial Filter with a predicate")
             if any(not isinstance(item, GetStep) or item.target is not None

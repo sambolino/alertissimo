@@ -315,16 +315,17 @@ placement rules below without changing these scientific decisions.
    `any {output}` preserves the existing implicit any-record binding.
 9. **Scalar compatibility.** Scalar predicates on multi-record nouns keep their
    existing implicit any-record meaning, including under NOT. Use counts or
-   `every` for all/none; existing scalar, existence, Boolean, taxon and confirm
-   semantics must not be reinterpreted.
+   `every` for all/none. Scalar, existence, Boolean, taxon and broker-local voting
+   semantics stay unchanged; version 5 changes the ordering of latest and initial confirmation.
 10. **Language version.** No text marker is added. Newly constructed WorkflowIR
-    defaults to integer `dsl_version: 4`; serialized IR missing the field loads
+    defaults to integer `dsl_version: 5`; serialized IR missing the field loads
     as pre-collection version 1, including within a WorkflowRun. A runtime refuses
     a newer version. Scalar continuation preserves the existing version. Version
     2 remains sufficient for collection syntax; `get_measurement` and nonempty
     `required_components` require version 3; automatic initial evidence requires
     version 4. Every later stored-shape change gets a separate bump (broker/origin
-    lists will require 5). Version metadata alone never asserts runnability.
+    lists will require 6). Version 5 ranks after initial confirmation; saved
+    versions through 4 retain their ordering. Version metadata alone never asserts runnability.
 
 ## Representation and validation
 
@@ -437,7 +438,10 @@ where classification@lc_classifier:alerce.assessment.snia.probability >= 0.8
 latest 1
 ```
 
-Attached-confirm lowering retains its existing behavior. Initial scheduling
+Version-5 latest ranks after initial confirmation, independently of clause order;
+saved workflows through version 4 retain their existing ordering and continuation.
+An explicit later filter does not refill the confirmed/ranked population.
+Missing-material attached-confirm admission retains its existing limits. Initial scheduling
 combined with confirmation, audited unbounded taxon discovery,
 multi-broker populations and newest-first walking remain subsequent item-4a work.
 
