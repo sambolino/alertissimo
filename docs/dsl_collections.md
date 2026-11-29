@@ -397,8 +397,8 @@ Matching a bound `{filter}`/`{output}` path proves possible mapped material, not
 that every branch or value is present. Missing values remain unknown at evaluation.
 Classification method selection removes other methods from the material proof.
 
-Single-source initial measurement/product conditions can schedule existing Get
-recipes for missing mapped material before a whole-condition Filter and then
+Single-source initial measurement, product and classification conditions can
+schedule existing Get recipes for missing mapped material before a whole-condition Filter and then
 `latest`. A cone, supported temporal population or native narrowing must establish
 the population; this never opens an unbounded collection/taxon archive scan.
 Guaranteed discovery material avoids an additional retrieval. Fields already
@@ -424,8 +424,21 @@ remain fatal. Empty success is distinguished from failure by existing bound-requ
 receipts. Normalization replay derives the same exclusions without new result
 fields; continuation preserves indices and the selected immutable prefix.
 
-Classification-only and attached-confirm lowering retain their existing behavior
-in this slice. Initial scheduling combined with confirmation, taxon discovery,
+Classification-only initial evidence uses the same policy, including bounded
+headline/taxon selection. Every required call of its classification recipe must
+succeed for the candidate; failure is not evidence for fallback to another method.
+Successful empty material stays unknown. Explicit classification remains strict,
+and existing producer/channel and method-selection guards remain. For example:
+
+```text
+objects from ztf via alerce
+inside (10, 20, 30arcsec)
+where classification@lc_classifier:alerce.assessment.snia.probability >= 0.8
+latest 1
+```
+
+Attached-confirm lowering retains its existing behavior. Initial scheduling
+combined with confirmation, audited unbounded taxon discovery,
 multi-broker populations and newest-first walking remain subsequent item-4a work.
 
 Collection propositions in `confirm` are rejected, including conditions attached
@@ -543,7 +556,7 @@ the required-component rule above.
 | D3.6 actual route completeness and delivered bands | ALeRCE/ZTF, Lasair/ZTF and ANTARES/ZTF detection-scoped routes and audited band delivery are implemented under item 7. LSST and measurement completeness remain open. |
 | D3.9 scalar/exists/Boolean/taxon compatibility | Done: existing semantics and taxon validator retained, with maintainer-run regression acceptance through #361. |
 | Later filter, continuation, non-refill, facade acceptance | Done in #361 with controlled native payloads, selected downstream IDs, immutable continuation, failure propagation and non-refilling latest. |
-| Initial where/latest and missing-material placements | Single-source measurement/product conditions can schedule existing Gets before the initial Filter and latest. Explicit requirements remain strict; residual discovery predicates still use only discovery-call material. Remaining combinations stay under item 4a. |
+| Initial where/latest and missing-material placements | Single-source measurement/product/classification conditions can schedule existing Gets before the initial Filter and latest. Explicit requirements remain strict; residual discovery predicates still use only discovery-call material. Attached-confirm composition and the remaining combinations stay under item 4a. |
 | Collection confirm | Explicit rejection done in #361, including attached propositions; bare existence confirm after a filter remains independent. Collection voting is out of scope. |
 | Measurement acquisition, named binders, FP policy | Measurement acquisition and broker-held FP component requests are implemented under item 7. Named binders remain item 10; on-demand FP services remain item 11. |
 | Provider mappings and route metadata | Item 7 adds status mappings, measurement recipes, Lasair forced rows and audited delivery metadata; endpoints, transports and execution policy stay unchanged. |

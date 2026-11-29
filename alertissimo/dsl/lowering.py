@@ -312,24 +312,31 @@ def _initial_evidence_predicate(surface, *, record_types, graph=None):
                 for requirement in clause.broker_requirements()
             )):
             return None
-    # Existing classification-only/confirm lowering retains its current behavior.
-    if not any(ref.semantic_type not in {"summary", "classification"}
-               for ref in iter_semantic_references(predicate)):
-        return None
     if any(isinstance(clause, (ConfirmClause, MatchClause)) for clause in initial):
         return None
+    classification_only = all(ref.semantic_type in {"summary", "classification"}
+                              for ref in iter_semantic_references(predicate))
+    if classification_only:
+        try:
+            candidate, _ = _candidate_operation(surface, record_types=record_types)
+        except SurfaceLoweringError:
+            return None  # Preserve the candidate's existing diagnostic.
+        if _initial_material_predicate(surface, candidate, predicate=predicate, shared=True) is None:
+            return None  # Keep the existing method/channel selection guards.
     if graph is not None:
         from alertissimo.orchestration.ir.predicates import contains_collection_predicate
         from alertissimo.orchestration.validation import initial_material_gaps
         # Preserve discovery's existing scalar residual boundary when every
         # requested field is already supplied there. Enrichment then receives
-        # only survivors. Collections still need their explicit local stage.
-        if not contains_collection_predicate(predicate):
+        # only survivors. Collections still need their explicit local stage;
+        # headline derivability alone does not prove the policy's recipe material.
+        if (not contains_collection_predicate(predicate)
+            and not any(headline_reference(ref) for ref in iter_semantic_references(predicate))):
             try:
                 candidate, _ = _candidate_operation(surface, record_types=record_types)
             except SurfaceLoweringError:
                 return predicate  # Canonical lowering retains the candidate diagnostic.
-            if not initial_material_gaps(predicate, (candidate,), graph):
+            if not initial_material_gaps(predicate, (candidate,), graph, discovery_only=True):
                 return None
     return predicate
 
@@ -366,10 +373,24 @@ def _append_initial_evidence(steps, predicate, graph, surface, record_types):
     steps[:] = list(preview.steps[:-1])
     missing = set(initial_material_gaps(predicate, steps, graph))
     references = tuple(iter_semantic_references(predicate))
+    # A classification mapping on discovery establishes derivability,
+    # not the complete material needed for the reviewed headline policy. Retain
+    # its classification request unless an existing Get already supplies it;
+    # the planner owns physical reuse of equivalent discovery acquisitions.
+    headline_labels = {
+        ref.qualified_record_type + "." + ref.field_path
+        for ref in references if headline_reference(ref)
+    }
+    retrieved_headlines = set()
+    if headline_labels:
+        for earlier in steps:
+            if isinstance(earlier, GetStep):
+                retrieved_headlines.update(headline_labels - set(initial_material_gaps(predicate, (earlier,), graph)))
     groups = {}
     for ref in references:
         label = ref.qualified_record_type + ("." + ref.field_path if ref.field_path else "")
-        if label not in missing or ref.semantic_type == "summary":
+        needs_headline = label in headline_labels - retrieved_headlines
+        if (label not in missing and not needs_headline) or ref.semantic_type == "summary":
             continue
         channel = ref.channel or surface.candidates.broker
         producer = ref.producer
@@ -402,18 +423,24 @@ def _append_initial_evidence(steps, predicate, graph, surface, record_types):
         steps[index] = steps[index].model_copy(update={"evidence_for": target})
 
 
-def _initial_material_predicate(surface: SurfaceScript, step) -> Predicate | None:
-    """Identify cone- or time-bounded discovery needing broker classification.
+def _initial_material_predicate(
+    surface: SurfaceScript, step, *, predicate: Predicate | None = None, shared: bool = False,
+) -> Predicate | None:
+    """Identify classification material without losing method/channel guards.
 
     This is semantic scheduling only. It does not choose endpoints or broaden a
     predicate-defined search stream. Retrieval capability checks prove field
     mappings separately. Temporal membership remains on discovery and uses its
     existing capability proof before any targeted retrieval. Summary conditions
     travel with the whole predicate; no Boolean branch is pruned on its own.
+    Shared scheduling also admits lookup and native-narrowed populations; its
+    candidate validation owns their population proof. Pure legacy lowering keeps
+    the existing cone/time boundary and native-only discovery behavior.
     """
-    if not isinstance(step, (ConeSearchStep, SemanticSearchStep)) or step.predicate is None:
+    predicate = predicate if predicate is not None else getattr(step, "predicate", None)
+    if not isinstance(step, (ConeSearchStep, SemanticSearchStep, LookupStep)) or predicate is None:
         return None
-    if not isinstance(step, ConeSearchStep) and not (
+    if not shared and not isinstance(step, ConeSearchStep) and not (
         isinstance(step, SemanticSearchStep)
         and step.time_context is not None
         and len(step.sources) == 1
@@ -426,16 +453,16 @@ def _initial_material_predicate(surface: SurfaceScript, step) -> Predicate | Non
     initial = surface.clauses[:_first_filter_index(surface)]
     if any(isinstance(clause, (ConfirmClause, MatchClause)) for clause in initial):
         return None
-    references = tuple(iter_semantic_references(step.predicate))
+    references = tuple(iter_semantic_references(predicate))
     if any(ref.semantic_type not in {"summary", "classification"} for ref in references):
         return None
     classifications = tuple(ref for ref in references if ref.semantic_type == "classification")
     normalized = any(headline_reference(ref) for ref in classifications)
-    channels = {ref.channel or (surface.candidates.broker if normalized else None)
+    channels = {ref.channel or (surface.candidates.broker if normalized or shared and ref.producer is None else None)
                 for ref in classifications}
     if not channels or None in channels:
         return None
-    if not normalized and channels <= {source.broker for source in step.sources}:
+    if not shared and not normalized and channels <= {source.broker for source in step.sources}:
         return None  # Preserve existing native-only discovery realization.
     if len(channels) > 1 and len(step.sources) != 1:
         return None
@@ -471,7 +498,7 @@ def _initial_material_predicate(surface: SurfaceScript, step) -> Predicate | Non
         # Several implicit model-specific Gets would successively select away
         # other needed models. Require a generic material request for this case.
         return None
-    return step.predicate
+    return predicate
 
 
 def _confirmation_scope(
@@ -1129,10 +1156,12 @@ def _lower_surface_intent(
         record_types=record_types,
     )
     evidence_predicate = _initial_evidence_predicate(surface, record_types=record_types, graph=graph) if graph is not None else None
-    material_predicate = evidence_predicate or _initial_material_predicate(surface, candidate_step)
+    legacy_material_predicate = _initial_material_predicate(surface, candidate_step)
+    material_predicate = evidence_predicate or legacy_material_predicate
     if material_predicate is not None:
         candidate_step = (_initial_evidence_candidate(candidate_step, evidence_predicate, graph)
-                          if evidence_predicate is not None else candidate_step.model_copy(update={"predicate": None}))
+                          if evidence_predicate is not None and legacy_material_predicate is None
+                          else candidate_step.model_copy(update={"predicate": None}))
     steps = [candidate_step]
     first_filter = _first_filter_index(surface)
     lookup = isinstance(candidate_step, LookupStep)

@@ -783,8 +783,8 @@ def _validate_surface_capabilities(
                         ))
                 return SurfaceCapabilityReport(checks=tuple(checks))
             except SurfaceLoweringError as error:
-                if error.code == "initial_evidence_unavailable":
-                    # A failed material proof must retain the specific Get
+                if error.code in {"initial_evidence_unavailable", "initial_evidence_population_unavailable"}:
+                    # Failed material/population proofs retain the specific Get
                     # capability diagnostic, including its catalogue and source
                     # clause, rather than become a generic selection deferral.
                     from .lowering import _first_filter_index

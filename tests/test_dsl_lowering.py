@@ -5,6 +5,7 @@ import pytest
 from alertissimo.data_layer.runtime.capability_graph import (
     CapabilityGraph,
     EndpointCapability,
+    FieldMappingCapability,
     SemanticRecordCapability,
 )
 from alertissimo.dsl import (
@@ -89,13 +90,14 @@ def _record(
     origin: str,
     semantic_record_type: str,
     *endpoints: str,
+    fields: tuple[str, ...] = (),
 ) -> SemanticRecordCapability:
     return SemanticRecordCapability(
         broker=broker,
         origin=origin,
         semantic_record_type=semantic_record_type,
         endpoints=tuple(endpoints),
-        fields=(),
+        fields=fields,
     )
 
 
@@ -164,6 +166,18 @@ def _alerce_graph() -> CapabilityGraph:
             server_filters=("classifier", "class_name", "probability"),
         ),
     )
+    # Local verification requires returned leaf mappings, as well as the record
+    # family and the server's classifier-selector parameter.
+    fields = tuple(FieldMappingCapability(
+        broker="alerce", origin="lsst",
+        semantic_path=f"classification@{{producer}}:alerce.{path}",
+        semantic_record_type="classification@{producer}:alerce", relative_field_path=path,
+        payload_key="query_objects", raw_field=raw, raw_ref=f"query_objects#{raw}",
+        endpoint="query_objects", payload_path="[]",
+    ) for path, raw in (
+        ("best.class", "class_name"), ("best.probability", "probability"),
+        ("provenance.producer.name", "classifier"),
+    ))
     records = (
         _record("alerce", "lsst", "summary@lsst:alerce", "query_objects"),
         _record(
@@ -171,9 +185,10 @@ def _alerce_graph() -> CapabilityGraph:
             "lsst",
             "classification@{producer}:alerce",
             "query_objects",
+            fields=tuple(field.relative_field_path for field in fields),
         ),
     )
-    return CapabilityGraph(endpoints, (), (), (), records)
+    return CapabilityGraph(endpoints, (), fields, (), records)
 
 
 def _lower(script: str):

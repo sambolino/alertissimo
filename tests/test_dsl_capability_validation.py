@@ -1,8 +1,11 @@
+from dataclasses import replace
+
 import pytest
 
 from alertissimo.data_layer.runtime.capability_graph import (
     CapabilityGraph,
     EndpointCapability,
+    FieldMappingCapability,
     SemanticRecordCapability,
     build_capability_graph,
 )
@@ -57,13 +60,14 @@ def _record(
     origin: str,
     semantic_record_type: str,
     *endpoints: str,
+    fields: tuple[str, ...] = (),
 ) -> SemanticRecordCapability:
     return SemanticRecordCapability(
         broker=broker,
         origin=origin,
         semantic_record_type=semantic_record_type,
         endpoints=tuple(endpoints),
-        fields=(),
+        fields=fields,
     )
 
 
@@ -88,6 +92,19 @@ def _graph() -> CapabilityGraph:
             server_filters=("classifier", "class_name", "probability"),
         ),
     )
+    # The scoped classifier tests ask whether this same discovery response can
+    # evaluate class/probability locally. Record names and server parameter names
+    # alone do not prove those leaves; declare the synthetic returned fields too.
+    classification_fields = tuple(FieldMappingCapability(
+        broker="alerce", origin="lsst",
+        semantic_path=f"classification@{{producer}}:alerce.{path}",
+        semantic_record_type="classification@{producer}:alerce", relative_field_path=path,
+        payload_key="query_objects", raw_field=raw, raw_ref=f"query_objects#{raw}",
+        endpoint="query_objects", payload_path="[]",
+    ) for path, raw in (
+        ("best.class", "class_name"), ("best.probability", "probability"),
+        ("provenance.producer.name", "classifier"),
+    ))
     records = (
         _record("fink", "lsst", "summary@lsst:fink", "objects", "conesearch"),
         _record("fink", "lsst", "classification@fink", "objects"),
@@ -102,12 +119,13 @@ def _graph() -> CapabilityGraph:
             "lsst",
             "classification@{producer}:alerce",
             "query_objects",
+            fields=tuple(field.relative_field_path for field in classification_fields),
         ),
     )
     return CapabilityGraph(
         endpoint_capabilities=endpoints,
         payload_capabilities=(),
-        field_mapping_capabilities=(),
+        field_mapping_capabilities=classification_fields,
         transform_capabilities=(),
         semantic_record_capabilities=records,
     )
@@ -193,6 +211,19 @@ def test_dynamic_classification_producer_is_supported_with_explicit_classifier_s
     assert {
         evidence.semantic_record_type for evidence in requirement.evidence
     } == {"classification@{producer}:alerce"}
+
+
+def test_scoped_classifier_cannot_use_a_leaf_missing_from_discovery_mappings():
+    graph = _graph()
+    graph = replace(graph, field_mapping_capabilities=tuple(
+        field for field in graph.field_mapping_capabilities if field.relative_field_path != "best.probability"
+    ))
+    report = validate_surface_capabilities(parse_surface_script(
+        "objects from lsst via alerce\n"
+        'with classification from lc_classifier where best.class = "SN" AND best.probability >= 0.8\n'
+    ), graph=graph, semantic_paths=_FakeSemanticPaths())
+    assert report.status is SurfaceCapabilityStatus.DEFERRED
+    assert any("initial evidence" in check.reason for check in report.deferred)
 
 
 def test_fully_qualified_general_where_implies_same_classification_capability():

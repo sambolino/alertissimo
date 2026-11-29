@@ -217,7 +217,11 @@ def test_unsupported_class_operator_remains_a_local_residual(graph):
     assert plan.predicate_realization.params == {} and plan.predicate_realization.residual == condition
 
 
-def test_wrong_channel_classification_is_rejected_before_transport(graph, monkeypatch):
+@pytest.mark.parametrize("population,clause_index", [
+    ("objects from ztf via alerce\n", 0),
+    ("objects from ztf via alerce\ninside (10, 20, 5arcsec)\n", 1),
+])
+def test_wrong_channel_classification_is_rejected_before_transport(graph, monkeypatch, population, clause_index):
     condition = ComparisonPredicate(operator="=", left=SemanticReference(
         semantic_type="classification", producer="lc_classifier", channel="fink", field_path="best.class"),
         right=PredicateLiteral(value="SN"))
@@ -228,12 +232,11 @@ def test_wrong_channel_classification_is_rejected_before_transport(graph, monkey
     # planner's residual-material guard is reached.
     with pytest.raises(SurfaceLoweringError, match="no classification recipe maps the requested classifier") as caught:
         execute_dsl(
-            'objects from ztf via alerce\n'
-            'where classification@lc_classifier:fink.best.class = "SN"\n',
+            population + 'where classification@lc_classifier:fink.best.class = "SN"\n',
             graph=graph, executor=install_client(monkeypatch, client), continue_from=None,
         )
     assert caught.value.code == "unsupported_capability"
-    assert caught.value.clause_index == 0
+    assert caught.value.clause_index == clause_index
     assert client.calls == []
 
 

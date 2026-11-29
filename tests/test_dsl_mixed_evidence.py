@@ -18,6 +18,7 @@ from alertissimo.orchestration.ir import WorkflowIR
 from alertissimo.orchestration.normalization import normalize_workflow_execution, summary_object_identity
 from alertissimo.orchestration.planner import PlanningDeferredError
 from alertissimo.orchestration.runtime import WorkflowExecutionError
+from alertissimo.orchestration.validation import initial_material_gaps
 
 
 IDS = tuple(f"ZTF20{letter * 7}" for letter in "abcd")
@@ -193,6 +194,13 @@ def test_composite_discovery_can_supply_required_summary_fields(graph):
     assert identities(result.portfolios) == [IDS[1]]
     assert result.run.steps[0].endpoint_plans[1].required
     assert [name for _, name, _ in executor.calls] == ["cone", "query", "objects"]
+    owner = (result.workflow.steps[0],)
+    predicate = result.workflow.steps[-1].predicate
+    summary = "summary@ztf:lasair.detection_count"
+    assert summary in initial_material_gaps(predicate, owner, graph, discovery_only=True)
+    assert summary not in initial_material_gaps(predicate, owner, graph)
+    replayed = normalize_workflow_execution(result.staged.execution, graph=graph)
+    assert identities(replayed.steps[-1].portfolios) == [IDS[1]]
 
 
 @pytest.mark.parametrize("change", ["optional", "projection"])

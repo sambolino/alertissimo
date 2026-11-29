@@ -99,13 +99,25 @@ warnings; all-candidate route failure and execution limits remain fatal. Existin
 receipts reproduce exclusions during normalization and continuation.
 
 This stored field bumps new workflows to 4; old versions retain their shape and
-version. The approved broker/origin lists must bump to 5 in chunk 4. Classification-
-only/attached-confirm lowering retains its existing behavior; extending shared
-initial scheduling to those combinations, audited taxon narrowing, multi-broker
-syntax, absence/top-ups and the newest-first walk remain subsequent item-4a work.
+version. The approved broker/origin lists must bump to 5 in chunk 4. Attached-confirm
+lowering retains its existing behavior; extending shared initial scheduling to that
+composition, audited taxon narrowing, multi-broker syntax, absence/top-ups and the
+newest-first walk remain subsequent item-4a work.
 Mapped-but-incomplete collection evidence stays unknown unless existing proofs
 establish the claim. The walk budget is validated but inactive. Per-broker evidence
 latencies remain unmeasured: offline fixtures are not live acceptance timing.
+
+**Item 4a, chunk 2b — classification-only initial evidence:** missing classification
+material now uses the same automatic Get scheduling and failure policy. This covers
+cones, ID lookups and native-narrowed populations, including bounded headline/taxon
+evaluation. Every required call in a composite recipe must succeed for a candidate;
+another returned method cannot rescue failed acquisition. Successful empty material
+remains unknown, and explicit classification requests stay strict without duplicate
+acquisition. Existing method/channel guards and discovery scalar residual boundaries
+remain. The regression cases cover all three ALeRCE/ZTF classification calls,
+partial/systemic failures, replay, continuation, budgets and selection before latest.
+No workflow shape changes; version 4 remains current. Attached-confirm composition
+is the remaining chunk-2 work; unaudited unbounded taxon discovery is still chunk 3.
 
 **Current:** unwindowed cones and lookup plan for all eight pairs. Semantic routes
 are uneven: ALeRCE supports object/class/selected-summary search; Fink/ZTF has eight
