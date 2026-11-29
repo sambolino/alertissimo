@@ -1,0 +1,45 @@
+diff --git a/alertissimo/dsl/lowering.py b/alertissimo/dsl/lowering.py
+--- a/alertissimo/dsl/lowering.py
++++ b/alertissimo/dsl/lowering.py
+@@ -328,8 +328,10 @@
+         from alertissimo.orchestration.validation import initial_material_gaps
+         # Preserve discovery's existing scalar residual boundary when every
+         # requested field is already supplied there. Enrichment then receives
+-        # only survivors. Collections still need their explicit local stage.
+-        if not contains_collection_predicate(predicate):
++        # only survivors. Collections still need their explicit local stage;
++        # headline derivability alone does not prove the policy's recipe material.
++        if (not contains_collection_predicate(predicate)
++            and not any(headline_reference(ref) for ref in iter_semantic_references(predicate))):
+             try:
+                 candidate, _ = _candidate_operation(surface, record_types=record_types)
+             except SurfaceLoweringError:
+diff --git a/tests/test_dsl_initial_classification_evidence.py b/tests/test_dsl_initial_classification_evidence.py
+--- a/tests/test_dsl_initial_classification_evidence.py
++++ b/tests/test_dsl_initial_classification_evidence.py
+@@ -112,19 +112,22 @@
+     assert warnings(result) == ()
+ 
+ 
++@pytest.mark.parametrize("population", [CONE, LOOKUP])
+ @pytest.mark.parametrize("failed_call", [
+     ("query_probabilities", IDS[0], None),
+     ("query_objects", IDS[0], "lc_classifier"),
+     ("query_objects", IDS[0], "stamp_classifier"),
+ ])
+-def test_every_required_classification_call_has_candidate_local_failure_semantics(graph, failed_call):
++def test_every_required_classification_call_has_candidate_local_failure_semantics(graph, failed_call, population):
+     executor = Executor(fail=[failed_call])
+-    source = CONE + "where " + TAXON + "\nlatest 1\n"
++    source = population + "where " + TAXON + ("\nlatest 1\n" if population == CONE else "\n")
+     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+     # Newest A is unavailable even if another call returned a supporting label.
+     # B passes. C has an AGN label. Failed LC evidence never triggers stamp fallback.
+     assert identities(result.portfolios) == {IDS[1]}
+-    assert result.workflow.steps[0].selection.after_step == 2
++    assert result.workflow.steps[1].evidence_for == 2
++    if population == CONE:
++        assert result.workflow.steps[0].selection.after_step == 2
+     warning, = warnings(result)
+     assert "ztf/alerce/get_classification" in warning and "count=1" in warning and IDS[0] in warning
+     replayed = normalize_workflow_execution(result.staged.execution, graph=graph)
