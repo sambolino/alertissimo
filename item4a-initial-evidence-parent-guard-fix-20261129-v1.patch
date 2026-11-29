@@ -1,0 +1,23 @@
+diff --git a/alertissimo/dsl/lowering.py b/alertissimo/dsl/lowering.py
+--- a/alertissimo/dsl/lowering.py
++++ b/alertissimo/dsl/lowering.py
+@@ -299,6 +299,19 @@
+     predicate = and_predicates(conditions)
+     if predicate is None:
+         return None
++    # Component references still cannot invent a parent retrieval. Leave these
++    # programs on their existing pure-lowering/admission path: lowering emits no
++    # implicit parent, while capability validation reports the item-4a deferral.
++    for reference in iter_semantic_references(predicate):
++        if (reference.semantic_type == "lightcurve"
++            and reference.field_path.split(".")[0] == "forced_photometry_points"
++            and not any(
++                resolve_record_type(requirement.product, record_types) == "lightcurve"
++                and reference.channel in (None, requirement.via or surface.candidates.broker)
++                for clause in initial if isinstance(clause, RequirementClause)
++                for requirement in clause.broker_requirements()
++            )):
++            return None
+     # Existing classification-only/confirm lowering retains its current behavior.
+     if not any(ref.semantic_type not in {"summary", "classification"}
+                for ref in iter_semantic_references(predicate)):
