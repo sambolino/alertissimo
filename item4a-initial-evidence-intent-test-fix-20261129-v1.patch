@@ -1,0 +1,35 @@
+diff --git a/tests/test_orchestration_collection_admission.py b/tests/test_orchestration_collection_admission.py
+--- a/tests/test_orchestration_collection_admission.py
++++ b/tests/test_orchestration_collection_admission.py
+@@ -17,7 +17,7 @@
+ from alertissimo.dsl.predicate_lowering import lower_expression_predicate
+ from alertissimo.data_layer.semantic_model import SemanticPathModel
+ from alertissimo.orchestration.ir import (
+-    ConfirmStep, FilterStep, GetLightcurveStep, LookupStep, Source, TargetSelector, WorkflowIR,
++    ConfirmStep, FilterStep, GetLightcurveStep, LookupStep, SemanticReference, Source, TargetSelector, WorkflowIR,
+ )
+ from alertissimo.orchestration.ir.models import CURRENT_DSL_VERSION
+ from alertissimo.orchestration.normalization import normalize_workflow_execution, summary_object_identity
+@@ -513,4 +513,21 @@
+     explicit = validate_dsl(LOOKUP + GET + 'filter ' + COUNT, graph=graph, continue_from=None)
+     assert implicit.is_runnable, implicit.lowering_error
+     assert explicit.is_runnable, explicit.lowering_error
+-    assert implicit.compilation.workflow == explicit.compilation.workflow
++    implicit_workflow, explicit_workflow = implicit.compilation.workflow, explicit.compilation.workflow
++    assert [step.op for step in implicit_workflow.steps] == ['lookup', 'get_lightcurve', 'filter']
++    assert [step.op for step in explicit_workflow.steps] == ['lookup', 'get_lightcurve', 'filter']
++    automatic, strict = implicit_workflow.steps[1], explicit_workflow.steps[1]
++    fields = ('points', 'points.photometry.g.psf.mag', 'points.photometry.g.upper_limit')
++    required = tuple(SemanticReference(semantic_type='lightcurve', producer='ztf', channel='fink', field_path=field)
++                     for field in fields)
++    assert automatic.evidence_for == 2
++    assert strict.evidence_for is None
++    assert set(automatic.required_components) == set(required)
++    assert strict.required_components == (required[0],)
++    # Exact leaf requirements prevent automatic reuse of a partial projection;
++    # the marker changes failure policy. Everything else must still match.
++    expected = strict.model_copy(update={'evidence_for': 2,
++                                         'required_components': automatic.required_components})
++    assert implicit_workflow == explicit_workflow.model_copy(update={
++        'steps': [explicit_workflow.steps[0], expected, explicit_workflow.steps[2]],
++    })
