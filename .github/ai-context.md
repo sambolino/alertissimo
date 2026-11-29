@@ -18,7 +18,8 @@ required priorities. Cutouts are the last required feature expansion.
   Classification-only conditions use that shared failure policy, including all
   required calls of a composite recipe. Empty success stays unknown; a failed
   method cannot trigger fallback. Existing method/channel guards remain.
-  Attached-confirm lowering stays unchanged; remaining combinations stay item 4a.
+  Missing-material attached-confirm admission stays unchanged; the version-5
+  ordering exception is recorded below. Remaining combinations stay item 4a.
   Collection confirmation is outside scope.
 - [Item 7](../docs/next_functional_work.md#7-measurements-non-detections-and-lightcurve-boundaries)
   is complete for its agreed scope: `with measurement` has all eight acquisition
@@ -34,7 +35,7 @@ required priorities. Cutouts are the last required feature expansion.
   inspection does not invoke lazy getters. Mixed nonempty totals, extrema,
   measurement collections and LSST remain open. Lasair's two original captures
   retain 688 forced epochs, native flux/error and separate calibration zero points.
-- New WorkflowIR uses version 4. Measurement retrieval and nonempty required
+- New WorkflowIR uses version 5. Measurement retrieval and nonempty required
   components need 3; collection syntax needs 2. Older workflows retain their
   version/wire shape and are never upgraded implicitly. Scalar/taxon contracts
   and the retained classification-policy interpretation stay unchanged.
@@ -44,7 +45,14 @@ required priorities. Cutouts are the last required feature expansion.
   `evidence_unavailable:` warnings; systemic failure and policy limits are fatal.
   Bound request receipts preserve exclusions through normalization and continuation.
   Unset markers are omitted; versions below 4 reject nonempty markers. Every merged
-  stored-shape change gets its own bump: broker/origin lists will require 5.
+  stored-shape change gets its own bump: broker/origin lists will require 6.
+- Version 5 ranks after all initial confirmations, regardless of latest clause
+  order, using `SearchSelection.after_step` and frozen discovery recency. Saved
+  workflows through version 4 retain their ordering and immutable continuation;
+  this is the approved exception to the earlier identical-confirm-results rule.
+  Plan warnings expose full-population confirmation costs and evidence budgets
+  remain global. No newest-first walk is activated. Explicit later Filter/Match
+  remains a boundary and cannot refill latest.
 - Use the documented scientific idioms and their limits. Exact last-limit/first-
   detection ordering and arbitrary flux/error significance multipliers still need
   separate DSL review (items 6/10); local `LightcurveStep` construction is deferred.

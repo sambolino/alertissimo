@@ -1294,6 +1294,14 @@ def _lower_surface_intent(
                     predicate=confirm_predicates[index],
                 )
             )
+            if (isinstance(steps[0], SearchStep) and steps[0].selection is not None
+                and index < first_filter
+                and not any(isinstance(previous, MatchClause) for previous in surface.clauses[:index])):
+                # Fresh version-5 programs rank after all initial confirmations,
+                # independent of where the declarative latest clause was written.
+                steps[0] = steps[0].model_copy(update={"selection": steps[0].selection.model_copy(
+                    update={"after_step": len(steps) - 1},
+                )})
         elif isinstance(clause, MatchClause):
             steps.append(_lower_match(surface, clause, clause_index=index))
         elif isinstance(clause, RankedByClause):

@@ -99,8 +99,8 @@ warnings; all-candidate route failure and execution limits remain fatal. Existin
 receipts reproduce exclusions during normalization and continuation.
 
 This stored field bumps new workflows to 4; old versions retain their shape and
-version. The approved broker/origin lists must bump to 5 in chunk 4. Attached-confirm
-lowering retains its existing behavior; extending shared initial scheduling to that
+version. The approved broker/origin lists must bump to 6 in chunk 4. Missing-material
+attached-confirm admission retains its existing behavior; extending shared initial scheduling to that
 composition, audited taxon narrowing, multi-broker syntax, absence/top-ups and the
 newest-first walk remain subsequent item-4a work.
 Mapped-but-incomplete collection evidence stays unknown unless existing proofs
@@ -116,8 +116,26 @@ remains unknown, and explicit classification requests stay strict without duplic
 acquisition. Existing method/channel guards and discovery scalar residual boundaries
 remain. The regression cases cover all three ALeRCE/ZTF classification calls,
 partial/systemic failures, replay, continuation, budgets and selection before latest.
-No workflow shape changes; version 4 remains current. Attached-confirm composition
-is the remaining chunk-2 work; unaudited unbounded taxon discovery is still chunk 3.
+No workflow shape changed in 2b. Unaudited unbounded taxon discovery is still chunk 3.
+
+**Item 4a, chunk 2c — confirmation before latest (version 5):** newly compiled
+programs rank survivors of the initial `where` and all initial `confirm` clauses,
+regardless of whether latest is written before or after confirm. The existing
+`SearchSelection.after_step` now admits the final initial Confirm in version 5.
+Example: A is newer but fails confirmation; older B confirms. `latest 1` now returns
+B. A saved version-4 workflow still selects A first and returns nothing, including
+on continuation. Workflows saved through version 4 are not rewritten or upgraded;
+older runtimes refuse version 5. This is the maintainer-approved exception to
+hard constraint 4's identical-confirm-results requirement.
+
+Plans report confirmation evidence for the full initial population, with unknown
+population sizes remaining unknown; `confirmation_before_latest:` makes the cost
+ordering explicit. Existing global evidence budgets still apply. No newest-first
+walk is enabled: chunk 6 will walk declared recency streams and confirm until N
+pass. Broker/origin lists get their own subsequent version bump to 6. Missing
+initial-material scheduling attached to confirmation retains its earlier admission
+limits and remains a separate follow-up; collection propositions in confirm stay
+out of scope. Existing later filters and matches do not refill latest.
 
 **Current:** unwindowed cones and lookup plan for all eight pairs. Semantic routes
 are uneven: ALeRCE supports object/class/selected-summary search; Fink/ZTF has eight
@@ -206,7 +224,7 @@ survey completeness or fresh live-provider acceptance.
 
 **Current:** `with measurement` lowers to `GetMeasurementStep`/`get_measurement`
 and has declared acquisition recipes for all eight pairs. New workflows use
-`dsl_version: 4`; version-1/2/3 workflows still load and retain their version.
+`dsl_version: 5`; version-1/2/3/4 workflows still load and retain their version.
 Measurement retrieval requires at least 3; older continuations never upgrade implicitly.
 Provider lightcurve retrieval plans on all pairs; local `LightcurveStep` construction
 explicitly remains unimplemented. Ordinary upper-limit flag mappings now cover

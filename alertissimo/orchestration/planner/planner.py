@@ -922,6 +922,16 @@ def _estimate_calls(workflow, steps, graph, policy):
             "narrow your search if this cost is too high. "
             f"Runtime evidence_max_calls={policy.evidence_max_calls} remains enforced.",
         )
+    if workflow.dsl_version >= 5:
+        for step in workflow.steps:
+            if (isinstance(step, SearchStep) and step.selection is not None
+                and step.selection.after_step is not None
+                and isinstance(workflow.steps[step.selection.after_step], ConfirmStep)):
+                warnings += (
+                    "confirmation_before_latest: confirmation costs cover the full initial population "
+                    f"before latest {step.selection.latest}, under evidence_max_calls={policy.evidence_max_calls}; "
+                    "no newest-first walk is active.",
+                )
     return reports, warnings
 
 

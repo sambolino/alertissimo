@@ -29,6 +29,17 @@ immutable occurrence-aligned Portfolio views. Canonical serialization feeds UI
 presentation. `WorkflowIR` owns scientific intent; `ResultViewSpec` owns display
 intent. Neither stores UI session state, raw responses or provider-native SQL.
 
+For newly compiled version-5 programs, the initial population follows discovery,
+required initial evidence, whole-condition evaluation, confirmation, then global
+`latest`. Clause order does not move latest ahead of initial confirmation.
+`SearchSelection.after_step` may name the final initial Confirm; ranking still
+uses the frozen discovery recency. A later explicit Filter/Match ends this initial
+stage and never refills it. Saved workflows through version 4 retain their original
+ordering and continuation behavior. This is the approved compatibility exception
+to the earlier identical-confirm-results requirement. Confirmation costs and
+budgets cover all initial candidates, not just the requested latest N; until the
+declared-recency walk is implemented, every candidate is evaluated before ranking.
+
 | Owner | Responsibility |
 |---|---|
 | `data_layer/semantic_model` | Ontology, semantic paths and semantic validation |
@@ -121,8 +132,8 @@ Automatic classification uses the existing classification recipe: every
 required call must succeed for the candidate, even when another method returned a
 supporting label. Successful empty material stays unknown. Existing producer/channel
 and method-selection guards remain; native scalar discovery retains its residual
-boundary when it already supplies the condition. Attached confirmation stays on its
-existing strict path pending the remaining item-4a composition work.
+boundary when it already supplies the condition. Attached confirmation acquisition
+stays strict; missing-material compositions remain item-4a follow-up work.
 
 An abstract-family request expands deterministically into supported concrete Gets
 using the supplied capability graph and candidate origins. Identical explicit or
@@ -260,8 +271,8 @@ versions through its existing declarative recipe.
   completeness remain open. Required-component receipts independently prove explicit
   empty arrays; no persisted result fields are added.
   No Portfolio/result schema or runtime layer is added. WorkflowIR carries
-  `dsl_version`: new construction uses 4; unversioned serialized IR loads as 1,
-  and newer versions are refused. Existing version-1/2/3 workflows retain their
+  `dsl_version`: new construction uses 5; unversioned serialized IR loads as 1,
+  and newer versions are refused. Existing version-1/2/3/4 workflows retain their
   versions; `get_measurement` requires 3 and cannot implicitly upgrade continuation.
   Route delivery and collection completeness are
   separate evidence; observed bands establish neither the full domain nor completeness.

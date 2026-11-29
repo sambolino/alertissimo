@@ -18,7 +18,7 @@ from .predicates import Predicate, SemanticReference
 
 NonEmptyStr = Annotated[str, Field(min_length=1, pattern=r".*\S.*")]
 PositiveFloat = Annotated[float, Field(gt=0)]
-CURRENT_DSL_VERSION = 4
+CURRENT_DSL_VERSION = 5
 
 
 class IRModel(BaseModel):
@@ -128,8 +128,9 @@ class SearchSelection(IRModel):
     A planner may push limits/order into provider parameters when equivalent, but
     must preserve global semantics when several sources participate.
 
-    ``after_step`` names the initial evidence Filter occurrence when its material
-    must arrive before selection. Recency still belongs to the discovery Step;
+    ``after_step`` names the initial evidence Filter, or in version 5 the final
+    initial Confirm occurrence, that must finish before selection.
+    Recency still belongs to the discovery Step;
     later enrichment never supplies ranking values. None selects at discovery.
     """
 
