@@ -1,0 +1,189 @@
+diff --git a/alertissimo/dsl/lowering.py b/alertissimo/dsl/lowering.py
+--- a/alertissimo/dsl/lowering.py
++++ b/alertissimo/dsl/lowering.py
+@@ -285,7 +285,7 @@
+     return and_predicates(predicates)
+ 
+ 
+-def _initial_evidence_predicate(surface, *, record_types):
++def _initial_evidence_predicate(surface, *, record_types, graph=None):
+     """Single-source initial conditions newly requiring shared evidence scheduling."""
+     if len(_candidate_sources(surface)) != 1 or surface.candidates.broker is None:
+         return None
+@@ -318,6 +318,19 @@
+         return None
+     if any(isinstance(clause, (ConfirmClause, MatchClause)) for clause in initial):
+         return None
++    if graph is not None:
++        from alertissimo.orchestration.ir.predicates import contains_collection_predicate
++        from alertissimo.orchestration.validation import initial_material_gaps
++        # Preserve discovery's existing scalar residual boundary when every
++        # requested field is already supplied there. Enrichment then receives
++        # only survivors. Collections still need their explicit local stage.
++        if not contains_collection_predicate(predicate):
++            try:
++                candidate, _ = _candidate_operation(surface, record_types=record_types)
++            except SurfaceLoweringError:
++                return predicate  # Canonical lowering retains the candidate diagnostic.
++            if not initial_material_gaps(predicate, (candidate,), graph):
++                return None
+     return predicate
+ 
+ 
+@@ -1115,7 +1128,7 @@
+         surface,
+         record_types=record_types,
+     )
+-    evidence_predicate = _initial_evidence_predicate(surface, record_types=record_types) if graph is not None else None
++    evidence_predicate = _initial_evidence_predicate(surface, record_types=record_types, graph=graph) if graph is not None else None
+     material_predicate = evidence_predicate or _initial_material_predicate(surface, candidate_step)
+     if material_predicate is not None:
+         candidate_step = (_initial_evidence_candidate(candidate_step, evidence_predicate, graph)
+diff --git a/alertissimo/dsl/capability_validation.py b/alertissimo/dsl/capability_validation.py
+--- a/alertissimo/dsl/capability_validation.py
++++ b/alertissimo/dsl/capability_validation.py
+@@ -757,7 +757,7 @@
+     capability_graph = graph or build_capability_graph()
+     if base_workflow is None:
+         from .lowering import _initial_evidence_predicate, _lower_surface_intent, SurfaceLoweringError
+-        if _initial_evidence_predicate(surface, record_types=semantic_model.record_types) is not None:
++        if _initial_evidence_predicate(surface, record_types=semantic_model.record_types, graph=capability_graph) is not None:
+             try:
+                 workflow = _lower_surface_intent(surface, record_types=semantic_model.record_types,
+                                                 graph=capability_graph, semantic_paths=semantic_model).workflow
+@@ -783,6 +783,28 @@
+                         ))
+                 return SurfaceCapabilityReport(checks=tuple(checks))
+             except SurfaceLoweringError as error:
++                if error.code == "initial_evidence_unavailable":
++                    # A failed material proof must retain the specific Get
++                    # capability diagnostic, including its catalogue and source
++                    # clause, rather than become a generic selection deferral.
++                    from .lowering import _first_filter_index
++                    failed_requirements = []
++                    for index, clause in enumerate(surface.clauses[:_first_filter_index(surface)]):
++                        if isinstance(clause, RequirementClause):
++                            requirements = clause.broker_requirements()
++                        elif isinstance(clause, WhereClause):
++                            requirements = tuple(RequirementClause(
++                                product=ref.noun, source=ref.producer, via=ref.channel,
++                            ) for ref in extract_semantic_record_references(clause.condition, semantic_model.record_types))
++                        else:
++                            continue
++                        for requirement in requirements:
++                            failed_requirements.extend(check for check in _requirement_checks(
++                                surface, requirement, clause_index=index, graph=capability_graph,
++                                record_types=semantic_model.record_types, semantic_paths=semantic_model,
++                            ) if check.status in {SurfaceCapabilityStatus.UNSUPPORTED, SurfaceCapabilityStatus.DEFERRED})
++                    if failed_requirements:
++                        return SurfaceCapabilityReport(checks=tuple(failed_requirements))
+                 return SurfaceCapabilityReport(checks=(SurfaceCapabilityCheck(
+                     subject="selection", status=SurfaceCapabilityStatus.DEFERRED,
+                     reason=str(error), clause_index=error.clause_index,
+diff --git a/tests/test_dsl_mixed_evidence.py b/tests/test_dsl_mixed_evidence.py
+--- a/tests/test_dsl_mixed_evidence.py
++++ b/tests/test_dsl_mixed_evidence.py
+@@ -17,6 +17,7 @@
+ from alertissimo.orchestration.ir import WorkflowIR
+ from alertissimo.orchestration.normalization import normalize_workflow_execution, summary_object_identity
+ from alertissimo.orchestration.planner import PlanningDeferredError
++from alertissimo.orchestration.runtime import WorkflowExecutionError
+ 
+ 
+ IDS = tuple(f"ZTF20{letter * 7}" for letter in "abcd")
+@@ -48,8 +49,9 @@
+ 
+ 
+ class Executor:
+-    def __init__(self):
++    def __init__(self, *, fail_fink=False):
+         self.calls, self.ids = [], count()
++        self.fail_fink = fail_fink
+ 
+     def execute(self, broker, origin, endpoint, params=None, headers=None):
+         params = deepcopy(dict(params or {}))
+@@ -71,16 +73,19 @@
+                        for index, oid in enumerate(IDS)]
+         else:
+             assert (broker, endpoint) == ("fink", "objects")
++            if self.fail_fink:
++                raise RuntimeError("controlled explicit classification outage")
+             payload = []
+             for oid in params["objectId"].split(","):
+                 for point in range(2):
+                     label = "SN candidate" if oid == IDS[1] or oid == IDS[0] and point == 0 else "AGN"
+                     probability = 0.2 if oid == IDS[0] and point == 0 else 0.99
+                     assertion = {} if oid == IDS[3] else {"v:classification": label, "d:snn_sn_vs_all": probability}
++                    quality = {} if oid == IDS[3] else {"i:drb": 0.95 if oid in (IDS[1], IDS[2]) else 0.2}
+                     payload.append({"i:objectId": oid, "i:candid": 1000 + IDS.index(oid) * 10 + point,
+                                     "i:jd": 2462000.5 + point, "i:fid": 1, "i:magpsf": 19.0,
+                                     "i:sigmapsf": 0.1, "i:ra": 124.88, "i:dec": -6.02,
+-                                    "i:ndethist": 50, "i:jdendhist": 2465000.5, **assertion})
++                                    "i:ndethist": 50, "i:jdendhist": 2465000.5, **assertion, **quality})
+         return ExecutionResult(payload=payload, execution_provenance=InternalExecutionProvenance(
+             internal_execution_id=InternalExecutionId(f"mixed:{next(self.ids)}"),
+             broker=broker, origin=origin, endpoint=endpoint, params=params,
+@@ -233,14 +238,34 @@
+     assert executor.calls == []
+ 
+ 
+-@pytest.mark.parametrize("condition", [
+-    f'{LABEL} = "SN candidate" and classification@lc_classifier.best.class = "SN"',
+-    f'{LABEL} = "SN candidate" and measurement@ztf:fink.quality.real_bogus >= 0.9',
+-])
+-def test_unqualified_classification_channels_and_measurement_dependencies_stay_deferred(graph, condition):
++def test_unqualified_classification_channels_stay_deferred(graph):
++    condition = f'{LABEL} = "SN candidate" and classification@lc_classifier.best.class = "SN"'
+     source = program(condition)
+     assert not validate_dsl(source, graph=graph, continue_from=None).is_runnable
+     executor = Executor()
+     with pytest.raises((SurfaceLoweringError, PlanningDeferredError)):
+         execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+     assert executor.calls == []
++
++
++def test_explicit_classification_supplies_mixed_measurement_evidence_before_latest(graph):
++    condition = f'{LABEL} = "SN candidate" and measurement@ztf:fink.quality.real_bogus >= 0.9'
++    source = program(condition, latest=1)
++    validation = validate_dsl(source, graph=graph, continue_from=None)
++    assert validation.is_runnable, validation.lowering_error
++    executor = Executor()
++    result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
++    assert [step.op for step in result.workflow.steps] == ["cone_search", "get_classification", "filter"]
++    assert result.workflow.steps[1].evidence_for is None  # The authored request stays strict.
++    assert result.workflow.steps[0].selection.after_step == 2
++    assert result.workflow.steps[2].predicate == lower_expression_predicate(
++        condition, frozenset({"classification", "measurement"}),
++    )
++    assert [name for _, name, _ in executor.calls] == ["query_objects", "objects"]
++    assert executor.calls[-1][2] == {"objectId": ",".join(IDS)}
++    # Newest A fails quality; C has high quality but the wrong class; D is unknown.
++    assert identities(result.portfolios) == [IDS[1]]
++    replayed = normalize_workflow_execution(result.staged.execution, graph=graph)
++    assert identities(replayed.steps[2].portfolios) == [IDS[1]]
++    with pytest.raises(WorkflowExecutionError, match="controlled explicit classification outage"):
++        execute_dsl(source, graph=graph, executor=Executor(fail_fink=True), continue_from=None)
+diff --git a/tests/test_dsl_crossmatch_recipes.py b/tests/test_dsl_crossmatch_recipes.py
+--- a/tests/test_dsl_crossmatch_recipes.py
++++ b/tests/test_dsl_crossmatch_recipes.py
+@@ -176,10 +176,11 @@
+ 
+ 
+ def test_implicit_catalog_requirement_cannot_inherit_another_endpoints_mapping(graph):
+-    surface = parse_surface_script(
++    source = (
+         "objects from ztf via fink\ninside (34, 33, 3arcsec)\n"
+         "where exists crossmatch@gaia_dr3.identity.object_id\n"
+     )
++    surface = parse_surface_script(source)
+     report = validate_surface_capabilities(surface, graph=graph)
+     check, = (check for check in report.checks if check.subject == "requirement")
+     result = validate_step_capabilities(GetCrossmatchStep(
+@@ -190,3 +191,7 @@
+     assert check.producer == "gaia_dr3"
+     assert check.clause_index == 1
+     assert check.evidence == ()
++    validation = validate_dsl(source, graph=graph, continue_from=None)
++    assert validation.is_valid and not validation.is_runnable
++    assert validation.lowering_error.code == "unsupported_capability"
++    assert result.source_results[0].reason in str(validation.lowering_error)
