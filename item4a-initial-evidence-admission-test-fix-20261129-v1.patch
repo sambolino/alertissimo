@@ -1,0 +1,47 @@
+diff --git a/tests/test_orchestration_collection_admission.py b/tests/test_orchestration_collection_admission.py
+--- a/tests/test_orchestration_collection_admission.py
++++ b/tests/test_orchestration_collection_admission.py
+@@ -20,7 +20,7 @@
+     ConfirmStep, FilterStep, GetLightcurveStep, LookupStep, Source, TargetSelector, WorkflowIR,
+ )
+ from alertissimo.orchestration.ir.models import CURRENT_DSL_VERSION
+-from alertissimo.orchestration.normalization import summary_object_identity
++from alertissimo.orchestration.normalization import normalize_workflow_execution, summary_object_identity
+ from alertissimo.orchestration.planner import PlanningDeferredError, plan_workflow
+ from alertissimo.orchestration.runtime import WorkflowRun
+ from alertissimo.orchestration.validation import (
+@@ -374,13 +374,33 @@
+ @pytest.mark.parametrize('source', [
+     LOOKUP + 'filter ' + COUNT + '\n' + GET,
+     LOOKUP + 'where ' + COUNT + '\nconfirm by 1 via fink',
+-    'objects from ztf via alerce\ninside (10, 20, 30arcsec)\nlatest 1\nwhere ' + COUNT,
+ ])
+ def test_rejected_collection_programs_make_no_provider_calls(graph, source):
+     executor = Executor()
+     with pytest.raises(SurfaceLoweringError):
+         execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+     assert executor.calls == []
++
++
++def test_initial_collection_latest_fetches_all_candidates_before_ranking(graph):
++    source = 'objects from ztf via alerce\ninside (10, 20, 30arcsec)\nlatest 1\nwhere ' + COUNT
++    validation = validate_dsl(source, graph=graph, continue_from=None)
++    assert validation.is_valid and validation.is_runnable, validation.lowering_error
++    steps = validation.compilation.workflow.steps
++    retrieval, = (step for step in steps if isinstance(step, GetLightcurveStep))
++    assert retrieval.evidence_for == len(steps) - 1
++    assert steps[0].selection.after_step == retrieval.evidence_for
++
++    executor = Executor()
++    result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
++    requests = [params for broker, endpoint, params in executor.calls
++                if (broker, endpoint) == ('fink', 'objects')]
++    assert len(requests) == 1
++    assert set(requests[0]['objectId'].split(',')) == set(IDS)
++    # Newest B has only four g witnesses. A qualifies and must survive ranking.
++    assert identities(result.portfolios) == [IDS[0]]
++    replay = normalize_workflow_execution(result.staged.execution, graph=graph)
++    assert identities(replay.steps[-1].portfolios) == [IDS[0]]
+ 
+ 
+ def test_initial_where_without_latest_can_use_required_discovery_witnesses(graph):
