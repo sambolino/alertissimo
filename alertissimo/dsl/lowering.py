@@ -285,7 +285,7 @@ def _scoped_requirement_predicate(
     return and_predicates(predicates)
 
 
-def _initial_evidence_predicate(surface, *, record_types):
+def _initial_evidence_predicate(surface, *, record_types, graph=None):
     """Single-source initial conditions newly requiring shared evidence scheduling."""
     if len(_candidate_sources(surface)) != 1 or surface.candidates.broker is None:
         return None
@@ -318,6 +318,19 @@ def _initial_evidence_predicate(surface, *, record_types):
         return None
     if any(isinstance(clause, (ConfirmClause, MatchClause)) for clause in initial):
         return None
+    if graph is not None:
+        from alertissimo.orchestration.ir.predicates import contains_collection_predicate
+        from alertissimo.orchestration.validation import initial_material_gaps
+        # Preserve discovery's existing scalar residual boundary when every
+        # requested field is already supplied there. Enrichment then receives
+        # only survivors. Collections still need their explicit local stage.
+        if not contains_collection_predicate(predicate):
+            try:
+                candidate, _ = _candidate_operation(surface, record_types=record_types)
+            except SurfaceLoweringError:
+                return predicate  # Canonical lowering retains the candidate diagnostic.
+            if not initial_material_gaps(predicate, (candidate,), graph):
+                return None
     return predicate
 
 
@@ -1115,7 +1128,7 @@ def _lower_surface_intent(
         surface,
         record_types=record_types,
     )
-    evidence_predicate = _initial_evidence_predicate(surface, record_types=record_types) if graph is not None else None
+    evidence_predicate = _initial_evidence_predicate(surface, record_types=record_types, graph=graph) if graph is not None else None
     material_predicate = evidence_predicate or _initial_material_predicate(surface, candidate_step)
     if material_predicate is not None:
         candidate_step = (_initial_evidence_candidate(candidate_step, evidence_predicate, graph)

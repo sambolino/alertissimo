@@ -757,7 +757,7 @@ def _validate_surface_capabilities(
     capability_graph = graph or build_capability_graph()
     if base_workflow is None:
         from .lowering import _initial_evidence_predicate, _lower_surface_intent, SurfaceLoweringError
-        if _initial_evidence_predicate(surface, record_types=semantic_model.record_types) is not None:
+        if _initial_evidence_predicate(surface, record_types=semantic_model.record_types, graph=capability_graph) is not None:
             try:
                 workflow = _lower_surface_intent(surface, record_types=semantic_model.record_types,
                                                 graph=capability_graph, semantic_paths=semantic_model).workflow
@@ -783,6 +783,28 @@ def _validate_surface_capabilities(
                         ))
                 return SurfaceCapabilityReport(checks=tuple(checks))
             except SurfaceLoweringError as error:
+                if error.code == "initial_evidence_unavailable":
+                    # A failed material proof must retain the specific Get
+                    # capability diagnostic, including its catalogue and source
+                    # clause, rather than become a generic selection deferral.
+                    from .lowering import _first_filter_index
+                    failed_requirements = []
+                    for index, clause in enumerate(surface.clauses[:_first_filter_index(surface)]):
+                        if isinstance(clause, RequirementClause):
+                            requirements = clause.broker_requirements()
+                        elif isinstance(clause, WhereClause):
+                            requirements = tuple(RequirementClause(
+                                product=ref.noun, source=ref.producer, via=ref.channel,
+                            ) for ref in extract_semantic_record_references(clause.condition, semantic_model.record_types))
+                        else:
+                            continue
+                        for requirement in requirements:
+                            failed_requirements.extend(check for check in _requirement_checks(
+                                surface, requirement, clause_index=index, graph=capability_graph,
+                                record_types=semantic_model.record_types, semantic_paths=semantic_model,
+                            ) if check.status in {SurfaceCapabilityStatus.UNSUPPORTED, SurfaceCapabilityStatus.DEFERRED})
+                    if failed_requirements:
+                        return SurfaceCapabilityReport(checks=tuple(failed_requirements))
                 return SurfaceCapabilityReport(checks=(SurfaceCapabilityCheck(
                     subject="selection", status=SurfaceCapabilityStatus.DEFERRED,
                     reason=str(error), clause_index=error.clause_index,

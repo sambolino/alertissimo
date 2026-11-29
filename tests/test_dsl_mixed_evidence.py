@@ -17,6 +17,7 @@ from alertissimo.dsl.predicate_lowering import lower_expression_predicate
 from alertissimo.orchestration.ir import WorkflowIR
 from alertissimo.orchestration.normalization import normalize_workflow_execution, summary_object_identity
 from alertissimo.orchestration.planner import PlanningDeferredError
+from alertissimo.orchestration.runtime import WorkflowExecutionError
 
 
 IDS = tuple(f"ZTF20{letter * 7}" for letter in "abcd")
@@ -48,8 +49,9 @@ def program(condition, *, latest=None, requirement_first=True, inline=False, bro
 
 
 class Executor:
-    def __init__(self):
+    def __init__(self, *, fail_fink=False):
         self.calls, self.ids = [], count()
+        self.fail_fink = fail_fink
 
     def execute(self, broker, origin, endpoint, params=None, headers=None):
         params = deepcopy(dict(params or {}))
@@ -71,16 +73,19 @@ class Executor:
                        for index, oid in enumerate(IDS)]
         else:
             assert (broker, endpoint) == ("fink", "objects")
+            if self.fail_fink:
+                raise RuntimeError("controlled explicit classification outage")
             payload = []
             for oid in params["objectId"].split(","):
                 for point in range(2):
                     label = "SN candidate" if oid == IDS[1] or oid == IDS[0] and point == 0 else "AGN"
                     probability = 0.2 if oid == IDS[0] and point == 0 else 0.99
                     assertion = {} if oid == IDS[3] else {"v:classification": label, "d:snn_sn_vs_all": probability}
+                    quality = {} if oid == IDS[3] else {"i:drb": 0.95 if oid in (IDS[1], IDS[2]) else 0.2}
                     payload.append({"i:objectId": oid, "i:candid": 1000 + IDS.index(oid) * 10 + point,
                                     "i:jd": 2462000.5 + point, "i:fid": 1, "i:magpsf": 19.0,
                                     "i:sigmapsf": 0.1, "i:ra": 124.88, "i:dec": -6.02,
-                                    "i:ndethist": 50, "i:jdendhist": 2465000.5, **assertion})
+                                    "i:ndethist": 50, "i:jdendhist": 2465000.5, **assertion, **quality})
         return ExecutionResult(payload=payload, execution_provenance=InternalExecutionProvenance(
             internal_execution_id=InternalExecutionId(f"mixed:{next(self.ids)}"),
             broker=broker, origin=origin, endpoint=endpoint, params=params,
@@ -233,14 +238,34 @@ def test_legacy_classifier_producer_does_not_borrow_another_calls_broker(graph):
     assert executor.calls == []
 
 
-@pytest.mark.parametrize("condition", [
-    f'{LABEL} = "SN candidate" and classification@lc_classifier.best.class = "SN"',
-    f'{LABEL} = "SN candidate" and measurement@ztf:fink.quality.real_bogus >= 0.9',
-])
-def test_unqualified_classification_channels_and_measurement_dependencies_stay_deferred(graph, condition):
+def test_unqualified_classification_channels_stay_deferred(graph):
+    condition = f'{LABEL} = "SN candidate" and classification@lc_classifier.best.class = "SN"'
     source = program(condition)
     assert not validate_dsl(source, graph=graph, continue_from=None).is_runnable
     executor = Executor()
     with pytest.raises((SurfaceLoweringError, PlanningDeferredError)):
         execute_dsl(source, graph=graph, executor=executor, continue_from=None)
     assert executor.calls == []
+
+
+def test_explicit_classification_supplies_mixed_measurement_evidence_before_latest(graph):
+    condition = f'{LABEL} = "SN candidate" and measurement@ztf:fink.quality.real_bogus >= 0.9'
+    source = program(condition, latest=1)
+    validation = validate_dsl(source, graph=graph, continue_from=None)
+    assert validation.is_runnable, validation.lowering_error
+    executor = Executor()
+    result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+    assert [step.op for step in result.workflow.steps] == ["cone_search", "get_classification", "filter"]
+    assert result.workflow.steps[1].evidence_for is None  # The authored request stays strict.
+    assert result.workflow.steps[0].selection.after_step == 2
+    assert result.workflow.steps[2].predicate == lower_expression_predicate(
+        condition, frozenset({"classification", "measurement"}),
+    )
+    assert [name for _, name, _ in executor.calls] == ["query_objects", "objects"]
+    assert executor.calls[-1][2] == {"objectId": ",".join(IDS)}
+    # Newest A fails quality; C has high quality but the wrong class; D is unknown.
+    assert identities(result.portfolios) == [IDS[1]]
+    replayed = normalize_workflow_execution(result.staged.execution, graph=graph)
+    assert identities(replayed.steps[2].portfolios) == [IDS[1]]
+    with pytest.raises(WorkflowExecutionError, match="controlled explicit classification outage"):
+        execute_dsl(source, graph=graph, executor=Executor(fail_fink=True), continue_from=None)
