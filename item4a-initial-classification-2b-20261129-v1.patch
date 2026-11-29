@@ -1,0 +1,500 @@
+diff --git a/alertissimo/dsl/lowering.py b/alertissimo/dsl/lowering.py
+--- a/alertissimo/dsl/lowering.py
++++ b/alertissimo/dsl/lowering.py
+@@ -312,12 +312,17 @@
+                 for requirement in clause.broker_requirements()
+             )):
+             return None
+-    # Existing classification-only/confirm lowering retains its current behavior.
+-    if not any(ref.semantic_type not in {"summary", "classification"}
+-               for ref in iter_semantic_references(predicate)):
+-        return None
+     if any(isinstance(clause, (ConfirmClause, MatchClause)) for clause in initial):
+         return None
++    classification_only = all(ref.semantic_type in {"summary", "classification"}
++                              for ref in iter_semantic_references(predicate))
++    if classification_only:
++        try:
++            candidate, _ = _candidate_operation(surface, record_types=record_types)
++        except SurfaceLoweringError:
++            return None  # Preserve the candidate's existing diagnostic.
++        if _initial_material_predicate(surface, candidate, predicate=predicate, shared=True) is None:
++            return None  # Keep the existing method/channel selection guards.
+     if graph is not None:
+         from alertissimo.orchestration.ir.predicates import contains_collection_predicate
+         from alertissimo.orchestration.validation import initial_material_gaps
+@@ -366,10 +371,24 @@
+     steps[:] = list(preview.steps[:-1])
+     missing = set(initial_material_gaps(predicate, steps, graph))
+     references = tuple(iter_semantic_references(predicate))
++    # A classification mapping on discovery establishes derivability,
++    # not the complete material needed for the reviewed headline policy. Retain
++    # its classification request unless an existing Get already supplies it;
++    # the planner owns physical reuse of equivalent discovery acquisitions.
++    headline_labels = {
++        ref.qualified_record_type + "." + ref.field_path
++        for ref in references if headline_reference(ref)
++    }
++    retrieved_headlines = set()
++    if headline_labels:
++        for earlier in steps:
++            if isinstance(earlier, GetStep):
++                retrieved_headlines.update(headline_labels - set(initial_material_gaps(predicate, (earlier,), graph)))
+     groups = {}
+     for ref in references:
+         label = ref.qualified_record_type + ("." + ref.field_path if ref.field_path else "")
+-        if label not in missing or ref.semantic_type == "summary":
++        needs_headline = label in headline_labels - retrieved_headlines
++        if (label not in missing and not needs_headline) or ref.semantic_type == "summary":
+             continue
+         channel = ref.channel or surface.candidates.broker
+         producer = ref.producer
+@@ -402,18 +421,24 @@
+         steps[index] = steps[index].model_copy(update={"evidence_for": target})
+ 
+ 
+-def _initial_material_predicate(surface: SurfaceScript, step) -> Predicate | None:
+-    """Identify cone- or time-bounded discovery needing broker classification.
++def _initial_material_predicate(
++    surface: SurfaceScript, step, *, predicate: Predicate | None = None, shared: bool = False,
++) -> Predicate | None:
++    """Identify classification material without losing method/channel guards.
+ 
+     This is semantic scheduling only. It does not choose endpoints or broaden a
+     predicate-defined search stream. Retrieval capability checks prove field
+     mappings separately. Temporal membership remains on discovery and uses its
+     existing capability proof before any targeted retrieval. Summary conditions
+     travel with the whole predicate; no Boolean branch is pruned on its own.
++    Shared scheduling also admits lookup and native-narrowed populations; its
++    candidate validation owns their population proof. Pure legacy lowering keeps
++    the existing cone/time boundary and native-only discovery behavior.
+     """
+-    if not isinstance(step, (ConeSearchStep, SemanticSearchStep)) or step.predicate is None:
++    predicate = predicate if predicate is not None else getattr(step, "predicate", None)
++    if not isinstance(step, (ConeSearchStep, SemanticSearchStep, LookupStep)) or predicate is None:
+         return None
+-    if not isinstance(step, ConeSearchStep) and not (
++    if not shared and not isinstance(step, ConeSearchStep) and not (
+         isinstance(step, SemanticSearchStep)
+         and step.time_context is not None
+         and len(step.sources) == 1
+@@ -426,16 +451,16 @@
+     initial = surface.clauses[:_first_filter_index(surface)]
+     if any(isinstance(clause, (ConfirmClause, MatchClause)) for clause in initial):
+         return None
+-    references = tuple(iter_semantic_references(step.predicate))
++    references = tuple(iter_semantic_references(predicate))
+     if any(ref.semantic_type not in {"summary", "classification"} for ref in references):
+         return None
+     classifications = tuple(ref for ref in references if ref.semantic_type == "classification")
+     normalized = any(headline_reference(ref) for ref in classifications)
+-    channels = {ref.channel or (surface.candidates.broker if normalized else None)
++    channels = {ref.channel or (surface.candidates.broker if normalized or shared and ref.producer is None else None)
+                 for ref in classifications}
+     if not channels or None in channels:
+         return None
+-    if not normalized and channels <= {source.broker for source in step.sources}:
++    if not shared and not normalized and channels <= {source.broker for source in step.sources}:
+         return None  # Preserve existing native-only discovery realization.
+     if len(channels) > 1 and len(step.sources) != 1:
+         return None
+@@ -471,7 +496,7 @@
+         # Several implicit model-specific Gets would successively select away
+         # other needed models. Require a generic material request for this case.
+         return None
+-    return step.predicate
++    return predicate
+ 
+ 
+ def _confirmation_scope(
+@@ -1129,10 +1154,12 @@
+         record_types=record_types,
+     )
+     evidence_predicate = _initial_evidence_predicate(surface, record_types=record_types, graph=graph) if graph is not None else None
+-    material_predicate = evidence_predicate or _initial_material_predicate(surface, candidate_step)
++    legacy_material_predicate = _initial_material_predicate(surface, candidate_step)
++    material_predicate = evidence_predicate or legacy_material_predicate
+     if material_predicate is not None:
+         candidate_step = (_initial_evidence_candidate(candidate_step, evidence_predicate, graph)
+-                          if evidence_predicate is not None else candidate_step.model_copy(update={"predicate": None}))
++                          if evidence_predicate is not None and legacy_material_predicate is None
++                          else candidate_step.model_copy(update={"predicate": None}))
+     steps = [candidate_step]
+     first_filter = _first_filter_index(surface)
+     lookup = isinstance(candidate_step, LookupStep)
+diff --git a/ARCHITECTURE.md b/ARCHITECTURE.md
+--- a/ARCHITECTURE.md
++++ b/ARCHITECTURE.md
+@@ -106,8 +106,9 @@
+ bounds. Empty component metadata is omitted from serialization;
+ nonempty metadata requires version 3, preserving older workflow wire formats.
+ 
+-Single-source initial measurement/product conditions may schedule missing evidence
+-through existing Get recipes before a whole-condition Filter and latest. Only
++Single-source initial measurement, product and classification conditions may
++schedule missing evidence through existing Get recipes before a whole-condition
++Filter and latest. Only
+ automatic Gets carry optional `evidence_for`, a later initial Filter index; explicit
+ requirements win without duplicate acquisition and retain strict failures. One
+ candidate's unavailable automatic evidence is excluded with a bounded route warning;
+@@ -116,6 +117,12 @@
+ Existing bound-call receipts reconstruct exclusions on replay without new result
+ fields. Marker indices survive continuation; unset markers are omitted. This field
+ requires version 4, and every subsequent stored-shape change gets a new version.
++Automatic classification uses the existing classification recipe: every
++required call must succeed for the candidate, even when another method returned a
++supporting label. Successful empty material stays unknown. Existing producer/channel
++and method-selection guards remain; native scalar discovery retains its residual
++boundary when it already supplies the condition. Attached confirmation stays on its
++existing strict path pending the remaining item-4a composition work.
+ 
+ An abstract-family request expands deterministically into supported concrete Gets
+ using the supplied capability graph and candidate origins. Identical explicit or
+diff --git a/docs/next_functional_work.md b/docs/next_functional_work.md
+--- a/docs/next_functional_work.md
++++ b/docs/next_functional_work.md
+@@ -99,13 +99,25 @@
+ receipts reproduce exclusions during normalization and continuation.
+ 
+ This stored field bumps new workflows to 4; old versions retain their shape and
+-version. The approved broker/origin lists must bump to 5 in chunk 4. Classification-
+-only/attached-confirm lowering retains its existing behavior; extending shared
+-initial scheduling to those combinations, audited taxon narrowing, multi-broker
+-syntax, absence/top-ups and the newest-first walk remain subsequent item-4a work.
++version. The approved broker/origin lists must bump to 5 in chunk 4. Attached-confirm
++lowering retains its existing behavior; extending shared initial scheduling to that
++composition, audited taxon narrowing, multi-broker syntax, absence/top-ups and the
++newest-first walk remain subsequent item-4a work.
+ Mapped-but-incomplete collection evidence stays unknown unless existing proofs
+ establish the claim. The walk budget is validated but inactive. Per-broker evidence
+ latencies remain unmeasured: offline fixtures are not live acceptance timing.
++
++**Item 4a, chunk 2b — classification-only initial evidence:** missing classification
++material now uses the same automatic Get scheduling and failure policy. This covers
++cones, ID lookups and native-narrowed populations, including bounded headline/taxon
++evaluation. Every required call in a composite recipe must succeed for a candidate;
++another returned method cannot rescue failed acquisition. Successful empty material
++remains unknown, and explicit classification requests stay strict without duplicate
++acquisition. Existing method/channel guards and discovery scalar residual boundaries
++remain. The regression cases cover all three ALeRCE/ZTF classification calls,
++partial/systemic failures, replay, continuation, budgets and selection before latest.
++No workflow shape changes; version 4 remains current. Attached-confirm composition
++is the remaining chunk-2 work; unaudited unbounded taxon discovery is still chunk 3.
+ 
+ **Current:** unwindowed cones and lookup plan for all eight pairs. Semantic routes
+ are uneven: ALeRCE supports object/class/selected-summary search; Fink/ZTF has eight
+diff --git a/docs/dsl_collections.md b/docs/dsl_collections.md
+--- a/docs/dsl_collections.md
++++ b/docs/dsl_collections.md
+@@ -397,8 +397,8 @@
+ that every branch or value is present. Missing values remain unknown at evaluation.
+ Classification method selection removes other methods from the material proof.
+ 
+-Single-source initial measurement/product conditions can schedule existing Get
+-recipes for missing mapped material before a whole-condition Filter and then
++Single-source initial measurement, product and classification conditions can
++schedule existing Get recipes for missing mapped material before a whole-condition Filter and then
+ `latest`. A cone, supported temporal population or native narrowing must establish
+ the population; this never opens an unbounded collection/taxon archive scan.
+ Guaranteed discovery material avoids an additional retrieval. Fields already
+@@ -424,8 +424,21 @@
+ receipts. Normalization replay derives the same exclusions without new result
+ fields; continuation preserves indices and the selected immutable prefix.
+ 
+-Classification-only and attached-confirm lowering retain their existing behavior
+-in this slice. Initial scheduling combined with confirmation, taxon discovery,
++Classification-only initial evidence uses the same policy, including bounded
++headline/taxon selection. Every required call of its classification recipe must
++succeed for the candidate; failure is not evidence for fallback to another method.
++Successful empty material stays unknown. Explicit classification remains strict,
++and existing producer/channel and method-selection guards remain. For example:
++
++```text
++objects from ztf via alerce
++inside (10, 20, 30arcsec)
++where classification@lc_classifier:alerce.assessment.snia.probability >= 0.8
++latest 1
++```
++
++Attached-confirm lowering retains its existing behavior. Initial scheduling
++combined with confirmation, audited unbounded taxon discovery,
+ multi-broker populations and newest-first walking remain subsequent item-4a work.
+ 
+ Collection propositions in `confirm` are rejected, including conditions attached
+@@ -543,7 +556,7 @@
+ | D3.6 actual route completeness and delivered bands | ALeRCE/ZTF, Lasair/ZTF and ANTARES/ZTF detection-scoped routes and audited band delivery are implemented under item 7. LSST and measurement completeness remain open. |
+ | D3.9 scalar/exists/Boolean/taxon compatibility | Done: existing semantics and taxon validator retained, with maintainer-run regression acceptance through #361. |
+ | Later filter, continuation, non-refill, facade acceptance | Done in #361 with controlled native payloads, selected downstream IDs, immutable continuation, failure propagation and non-refilling latest. |
+-| Initial where/latest and missing-material placements | Single-source measurement/product conditions can schedule existing Gets before the initial Filter and latest. Explicit requirements remain strict; residual discovery predicates still use only discovery-call material. Remaining combinations stay under item 4a. |
++| Initial where/latest and missing-material placements | Single-source measurement/product/classification conditions can schedule existing Gets before the initial Filter and latest. Explicit requirements remain strict; residual discovery predicates still use only discovery-call material. Attached-confirm composition and the remaining combinations stay under item 4a. |
+ | Collection confirm | Explicit rejection done in #361, including attached propositions; bare existence confirm after a filter remains independent. Collection voting is out of scope. |
+ | Measurement acquisition, named binders, FP policy | Measurement acquisition and broker-held FP component requests are implemented under item 7. Named binders remain item 10; on-demand FP services remain item 11. |
+ | Provider mappings and route metadata | Item 7 adds status mappings, measurement recipes, Lasair forced rows and audited delivery metadata; endpoints, transports and execution policy stay unchanged. |
+diff --git a/.github/ai-context.md b/.github/ai-context.md
+--- a/.github/ai-context.md
++++ b/.github/ai-context.md
+@@ -12,10 +12,14 @@
+   quantifiers use Kleene logic and exact NOT duality. Membership is branch-local.
+   Admitted filters use guaranteed preceding material and preserve non-refilling
+   latest, occurrence lineage and immutable continuation. Competing products retain
+-  visible StepRun warnings. Single-source initial measurement/product conditions
+-  can schedule missing Get material before the whole-condition Filter and latest.
+-  Classification-only/attached-confirm lowering stays unchanged in this slice;
+-  remaining combinations stay item 4a. Collection confirmation is outside scope.
++  visible StepRun warnings. Single-source initial measurement, product and
++  classification conditions can schedule missing Get material before the
++  whole-condition Filter and latest.
++  Classification-only conditions use that shared failure policy, including all
++  required calls of a composite recipe. Empty success stays unknown; a failed
++  method cannot trigger fallback. Existing method/channel guards remain.
++  Attached-confirm lowering stays unchanged; remaining combinations stay item 4a.
++  Collection confirmation is outside scope.
+ - [Item 7](../docs/next_functional_work.md#7-measurements-non-detections-and-lightcurve-boundaries)
+   is complete for its agreed scope: `with measurement` has all eight acquisition
+   recipes; native status flags keep ordinary and forced populations distinct;
+diff --git a/tests/test_dsl_initial_classification_evidence.py b/tests/test_dsl_initial_classification_evidence.py
+new file mode 100644
+--- /dev/null
++++ b/tests/test_dsl_initial_classification_evidence.py
+@@ -0,0 +1,241 @@
++"""Missing initial classification uses existing Gets and composite receipts."""
++
++from copy import deepcopy
++from datetime import datetime, timedelta, timezone
++from itertools import count
++from pathlib import Path
++
++import pytest
++
++from alertissimo.api import execute_dsl, validate_dsl
++from alertissimo.data_layer.execution import ExecutionResult
++from alertissimo.data_layer.execution.policy import ExecutionPolicy
++from alertissimo.data_layer.representations import InternalExecutionId, InternalExecutionProvenance
++from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
++from alertissimo.orchestration.ir import GetClassificationStep, WorkflowIR
++from alertissimo.orchestration.normalization import normalize_workflow_execution, summary_object_identity
++from alertissimo.orchestration.runtime import WorkflowExecutionError
++
++
++IDS = ("ZTF20aaaaaaa", "ZTF20bbbbbbb", "ZTF20ccccccc")
++CONE = "objects from ztf via alerce\ninside (10, 20, 5arcsec)\n"
++LOOKUP = "objects " + ", ".join(IDS) + " from ztf via alerce\n"
++ASSESSMENT = "classification@lc_classifier:alerce.assessment.snia"
++RAW = f'{ASSESSMENT}.class = "SNIa" and {ASSESSMENT}.probability >= 0.8'
++TAXON = 'classification.best.taxon = "supernova"'
++
++
++@pytest.fixture(scope="module")
++def graph():
++    return build_capability_graph()
++
++
++class Executor:
++    def __init__(self, *, fail=(), empty=()):
++        self.fail, self.empty = set(fail), set(empty)
++        self.calls, self.sequence = [], count()
++        self.policy = ExecutionPolicy(2, 3, Path("classification-evidence-policy"), 30, 50, 50)
++
++    def execute(self, broker, origin, endpoint, params=None, headers=None):
++        assert (broker, origin) == ("alerce", "ztf")
++        params = deepcopy(dict(params or {}))
++        self.calls.append((endpoint, params))
++        oid, method = params.get("oid"), params.get("classifier")
++        if (endpoint, oid, method) in self.fail:
++            raise RuntimeError("controlled classification evidence outage")
++
++        def label(oid):
++            return "SNIa" if oid in IDS[:2] else "AGN"
++
++        def summary(oid):
++            return {"oid": oid, "meanra": 10.0, "meandec": 20.0, "ndet": 3,
++                    "firstmjd": 59000.0, "lastmjd": 60003.0 - IDS.index(oid)}
++
++        if endpoint == "query_object":
++            payload = summary(oid)
++        elif endpoint == "query_objects":
++            chosen = tuple(str(oid).split(",")) if oid is not None else IDS
++            if "class_name" in params:
++                chosen = tuple(item for item in chosen if label(item) == params["class_name"])
++            items = []
++            for item in chosen:
++                if method is not None and item in self.empty:
++                    continue
++                row = summary(item)
++                if method is not None:
++                    row.update(classifier=method, probability=0.9, **{"class": label(item)})
++                items.append(row)
++            payload = {"items": items, "total": len(items)}
++        else:
++            assert endpoint == "query_probabilities"
++            payload = [] if oid in self.empty else [{
++                "classifier_name": "lc_classifier", "classifier_version": "v1",
++                "ranking": 1, "class_name": label(oid), "probability": 0.9,
++            }]
++        return ExecutionResult(payload=payload, execution_provenance=InternalExecutionProvenance(
++            internal_execution_id=InternalExecutionId(f"initial-classification:{next(self.sequence)}"),
++            broker=broker, origin=origin, endpoint=endpoint, params=params,
++        ))
++
++
++def identities(portfolios):
++    return {summary_object_identity(portfolio)[1] for portfolio in portfolios}
++
++
++def warnings(result):
++    return tuple(warning for step in result.run.steps for warning in step.warnings
++                 if warning.startswith("evidence_unavailable:"))
++
++
++@pytest.mark.parametrize("population", [CONE, LOOKUP])
++@pytest.mark.parametrize("condition", [RAW, TAXON])
++def test_missing_classification_is_automatic_and_replay_keeps_whole_selection(graph, population, condition):
++    source = population + "where " + condition
++    validation = validate_dsl(source, graph=graph, continue_from=None)
++    assert validation.is_runnable, validation.lowering_error
++    workflow = validation.compilation.workflow
++    assert [step.op for step in workflow.steps] == [
++        "cone_search" if population == CONE else "lookup", "get_classification", "filter",
++    ]
++    assert workflow.steps[1].evidence_for == 2
++    assert workflow.steps[1].classifier is None  # Retain the recipe's alternatives.
++    assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
++    executor = Executor()
++    result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
++    assert identities(result.portfolios) == set(IDS[:2])
++    assert {params["oid"] for endpoint, params in executor.calls if endpoint == "query_probabilities"} == set(IDS)
++    selected = [(params["oid"], params["classifier"]) for endpoint, params in executor.calls
++                if endpoint == "query_objects" and "classifier" in params]
++    assert sorted(selected) == sorted((oid, method) for oid in IDS for method in ("lc_classifier", "stamp_classifier"))
++    replayed = normalize_workflow_execution(result.staged.execution, graph=graph)
++    assert identities(replayed.steps[-1].portfolios) == set(IDS[:2])
++    assert warnings(result) == ()
++
++
++@pytest.mark.parametrize("failed_call", [
++    ("query_probabilities", IDS[0], None),
++    ("query_objects", IDS[0], "lc_classifier"),
++    ("query_objects", IDS[0], "stamp_classifier"),
++])
++def test_every_required_classification_call_has_candidate_local_failure_semantics(graph, failed_call):
++    executor = Executor(fail=[failed_call])
++    source = CONE + "where " + TAXON + "\nlatest 1\n"
++    result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
++    # Newest A is unavailable even if another call returned a supporting label.
++    # B passes. C has an AGN label. Failed LC evidence never triggers stamp fallback.
++    assert identities(result.portfolios) == {IDS[1]}
++    assert result.workflow.steps[0].selection.after_step == 2
++    warning, = warnings(result)
++    assert "ztf/alerce/get_classification" in warning and "count=1" in warning and IDS[0] in warning
++    replayed = normalize_workflow_execution(result.staged.execution, graph=graph)
++    assert identities(replayed.steps[-1].portfolios) == {IDS[1]}
++    saved, calls = result.to_dict(), deepcopy(executor.calls)
++    child = execute_dsl("filter exists summary.identity.object_id\n", graph=graph,
++                        executor=executor, continue_from=result)
++    assert identities(child.portfolios) == {IDS[1]} and executor.calls == calls
++    assert child.workflow.steps[:len(result.workflow.steps)] == result.workflow.steps
++    assert result.to_dict() == saved
++
++
++def test_successful_empty_classification_is_unknown_under_not_without_an_outage_warning(graph):
++    executor = Executor(empty=[IDS[0]])
++    condition = f"not ({ASSESSMENT}.probability < 0.8)"
++    result = execute_dsl(CONE + "where " + condition, graph=graph, executor=executor, continue_from=None)
++    assert identities(result.portfolios) == {IDS[1]}  # Empty A and absent SNIa field at C stay unknown.
++    assert warnings(result) == ()
++
++
++def test_systemic_classification_failure_is_fatal(graph):
++    executor = Executor(fail=[("query_probabilities", oid, None) for oid in IDS])
++    with pytest.raises(WorkflowExecutionError, match="all requested candidates"):
++        execute_dsl(CONE + "where " + RAW, graph=graph, executor=executor, continue_from=None)
++
++
++@pytest.mark.parametrize("requirement", ["with classification", "with classification from lc_classifier"])
++def test_explicit_classification_wins_once_and_stays_strict(graph, requirement):
++    source = CONE + requirement + "\nwhere " + RAW
++    validation = validate_dsl(source, graph=graph, continue_from=None)
++    assert validation.is_runnable, validation.lowering_error
++    gets = [step for step in validation.compilation.workflow.steps if isinstance(step, GetClassificationStep)]
++    assert len(gets) == 1 and gets[0].evidence_for is None
++    executor = Executor()
++    result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
++    assert identities(result.portfolios) == set(IDS[:2])
++    assert len([1 for endpoint, _ in executor.calls if endpoint == "query_probabilities"]) == len(IDS)
++    failed = Executor(fail=[("query_probabilities", IDS[0], None)])
++    with pytest.raises(WorkflowExecutionError, match="controlled classification evidence outage"):
++        execute_dsl(source, graph=graph, executor=failed, continue_from=None)
++
++
++def test_native_temporal_population_precedes_missing_assessment(graph):
++    source = "objects from ztf via alerce\nfirst within 10d\nwhere " + RAW
++    reference = datetime(1858, 11, 17, tzinfo=timezone.utc) + timedelta(days=59005)
++    executor = Executor()
++    result = execute_dsl(source, graph=graph, executor=executor, continue_from=None, reference_time=reference)
++    assert identities(result.portfolios) == set(IDS[:2])
++    discovery = executor.calls[0][1]
++    assert discovery["firstmjd"] == [58995.0, 59005.0]
++    assert "classifier" not in discovery and "class_name" not in discovery
++    assert {params["oid"] for endpoint, params in executor.calls if endpoint == "query_probabilities"} == set(IDS)
++    assert result.workflow.steps[1].evidence_for == 2
++
++
++def test_existing_native_class_material_needs_no_new_classification_calls(graph):
++    source = ('objects from ztf via alerce\n'
++              'where classification@lc_classifier:alerce.best.class = "SNIa"')
++    executor = Executor()
++    result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
++    assert identities(result.portfolios) == set(IDS[:2])
++    assert len(executor.calls) == 1 and executor.calls[0][0] == "query_objects"
++    assert all(step.evidence_for is None for step in result.workflow.steps if isinstance(step, GetClassificationStep))
++
++
++def test_explicit_measurements_that_supply_the_headline_need_no_second_get(graph):
++    class WithFink(Executor):
++        def execute(self, broker, origin, endpoint, params=None, headers=None):
++            if broker != "fink":
++                return super().execute(broker, origin, endpoint, params, headers)
++            assert (origin, endpoint) == ("ztf", "objects")
++            params = deepcopy(dict(params or {}))
++            self.calls.append((endpoint, params))
++            payload = [{"i:objectId": oid, "i:candid": 100 + IDS.index(oid),
++                        "i:jd": 2460000.5, "i:ra": 10.0, "i:dec": 20.0, "i:fid": 1,
++                        "i:magpsf": 19.0, "i:sigmapsf": 0.1,
++                        "v:classification": "SN candidate" if oid in IDS[:2] else "AGN"}
++                       for oid in params["objectId"].split(",")]
++            return ExecutionResult(payload=payload, execution_provenance=InternalExecutionProvenance(
++                internal_execution_id=InternalExecutionId(f"explicit-fink:{next(self.sequence)}"),
++                broker=broker, origin=origin, endpoint=endpoint, params=params,
++            ))
++
++    source = (CONE + "with measurement via fink\n"
++              'where classification@headline:fink.best.taxon = "supernova"\n')
++    executor = WithFink()
++    result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
++    assert [step.op for step in result.workflow.steps] == ["cone_search", "get_measurement", "filter"]
++    assert result.workflow.steps[1].evidence_for is None
++    assert identities(result.portfolios) == set(IDS[:2])
++    assert [endpoint for endpoint, _ in executor.calls] == ["query_objects", "objects"]
++
++
++def test_composite_classification_calls_share_the_existing_hard_budget(graph):
++    executor = Executor()
++    executor.policy = ExecutionPolicy(2, 3, Path("small-classification-budget"), 1, 2, 2)
++    with pytest.raises(WorkflowExecutionError, match="[Nn]arrow"):
++        execute_dsl(CONE + "where " + RAW, graph=graph, executor=executor, continue_from=None)
++    # One discovery plus two evidence invocations; the next attempt is refused.
++    assert len(executor.calls) == 3
++
++
++def test_unbounded_taxon_discovery_still_requires_the_later_route_audit(graph):
++    result = validate_dsl("objects from ztf via alerce\nwhere " + TAXON, graph=graph, continue_from=None)
++    assert result.is_valid and not result.is_runnable
++
++
++def test_attached_confirmation_stays_on_its_existing_strict_path(graph):
++    source = (LOOKUP + 'where classification.best.taxon = "supernova"\n'
++              'confirm by 1 via alerce\n')
++    validation = validate_dsl(source, graph=graph, continue_from=None)
++    assert validation.is_runnable, validation.lowering_error
++    assert [step.op for step in validation.compilation.workflow.steps] == ["lookup", "confirm"]
++    assert all(not isinstance(step, GetClassificationStep) for step in validation.compilation.workflow.steps)
