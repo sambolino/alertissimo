@@ -12,10 +12,14 @@ required priorities. Cutouts are the last required feature expansion.
   quantifiers use Kleene logic and exact NOT duality. Membership is branch-local.
   Admitted filters use guaranteed preceding material and preserve non-refilling
   latest, occurrence lineage and immutable continuation. Competing products retain
-  visible StepRun warnings. Single-source initial measurement/product conditions
-  can schedule missing Get material before the whole-condition Filter and latest.
-  Classification-only/attached-confirm lowering stays unchanged in this slice;
-  remaining combinations stay item 4a. Collection confirmation is outside scope.
+  visible StepRun warnings. Single-source initial measurement, product and
+  classification conditions can schedule missing Get material before the
+  whole-condition Filter and latest.
+  Classification-only conditions use that shared failure policy, including all
+  required calls of a composite recipe. Empty success stays unknown; a failed
+  method cannot trigger fallback. Existing method/channel guards remain.
+  Attached-confirm lowering stays unchanged; remaining combinations stay item 4a.
+  Collection confirmation is outside scope.
 - [Item 7](../docs/next_functional_work.md#7-measurements-non-detections-and-lightcurve-boundaries)
   is complete for its agreed scope: `with measurement` has all eight acquisition
   recipes; native status flags keep ordinary and forced populations distinct;

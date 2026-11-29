@@ -1078,8 +1078,11 @@ def normalize_workflow_execution(
     """
 
     _validate_workflow_alignment(result)
-    if any((isinstance(step, GetStep) and step.required_components)
-           or contains_collection_predicate(getattr(step, "predicate", None)) for step in result.run.workflow.steps):
+    # Graph-backed evidence helpers also need the registry for raw payload and
+    # identity declarations, including scalar headline replay without components.
+    if graph is not None or any((isinstance(step, GetStep) and step.required_components)
+                               or contains_collection_predicate(getattr(step, "predicate", None))
+                               for step in result.run.workflow.steps):
         registry = registry or EndpointRegistry()
         if graph is None:
             from alertissimo.data_layer.runtime.capability_graph import build_capability_graph

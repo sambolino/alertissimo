@@ -565,8 +565,12 @@ def predicate_material_gaps(
     ))
 
 
-def initial_material_gaps(predicate, steps, graph):
-    """Missing references after required calls, retaining alternative-route proof."""
+def initial_material_gaps(predicate, steps, graph, *, discovery_only: bool = False):
+    """Missing references after required calls, retaining alternative-route proof.
+
+    A later Filter sees every required call in each completed Step. An early
+    discovery residual must request only the primary call's projected material.
+    """
     missing = set(predicate_material_gaps(predicate, (), broker=""))
     for step in steps:
         if not isinstance(step, (SearchStep, LookupStep, GetStep)):
@@ -575,7 +579,9 @@ def initial_material_gaps(predicate, steps, graph):
         for source in result.source_results:
             if source.status != "supported":
                 continue
-            variants = required_material_variants(source, graph, discovery_only=isinstance(step, SearchStep))
+            variants = required_material_variants(
+                source, graph, discovery_only=discovery_only and isinstance(step, SearchStep),
+            )
             absent = {gap for fields in variants or ((),)
                       for gap in predicate_material_gaps(predicate, fields, broker="")}
             missing.intersection_update(absent)

@@ -106,8 +106,9 @@ nonempty histories remain open; only the audited detection subsets can close cou
 bounds. Empty component metadata is omitted from serialization;
 nonempty metadata requires version 3, preserving older workflow wire formats.
 
-Single-source initial measurement/product conditions may schedule missing evidence
-through existing Get recipes before a whole-condition Filter and latest. Only
+Single-source initial measurement, product and classification conditions may
+schedule missing evidence through existing Get recipes before a whole-condition
+Filter and latest. Only
 automatic Gets carry optional `evidence_for`, a later initial Filter index; explicit
 requirements win without duplicate acquisition and retain strict failures. One
 candidate's unavailable automatic evidence is excluded with a bounded route warning;
@@ -116,6 +117,12 @@ Confirm acquisition share the same execution owner; Confirm behavior is unchange
 Existing bound-call receipts reconstruct exclusions on replay without new result
 fields. Marker indices survive continuation; unset markers are omitted. This field
 requires version 4, and every subsequent stored-shape change gets a new version.
+Automatic classification uses the existing classification recipe: every
+required call must succeed for the candidate, even when another method returned a
+supporting label. Successful empty material stays unknown. Existing producer/channel
+and method-selection guards remain; native scalar discovery retains its residual
+boundary when it already supplies the condition. Attached confirmation stays on its
+existing strict path pending the remaining item-4a composition work.
 
 An abstract-family request expands deterministically into supported concrete Gets
 using the supplied capability graph and candidate origins. Identical explicit or
