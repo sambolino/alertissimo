@@ -1,0 +1,43 @@
+diff --git a/tests/test_dsl_initial_evidence.py b/tests/test_dsl_initial_evidence.py
+--- a/tests/test_dsl_initial_evidence.py
++++ b/tests/test_dsl_initial_evidence.py
+@@ -31,9 +31,10 @@
+ 
+ 
+ class Executor:
+-    def __init__(self, fail=(), ids=IDS):
++    def __init__(self, fail=(), ids=IDS, *, omit_params=False):
+         self.fail = set(fail)
+         self.ids = ids
++        self.omit_params = omit_params
+         self.calls = []
+         self.sequence = count()
+         self.policy = ExecutionPolicy(2, 3, Path("initial-evidence-policy"), 10, 30, 30)
+@@ -66,8 +67,9 @@
+             raise AssertionError(endpoint)
+         return ExecutionResult(payload=payload, execution_provenance=InternalExecutionProvenance(
+             InternalExecutionId(f"initial:{next(self.sequence)}"), broker, origin, endpoint,
+-            # Deliberately omit params: the shared acquisition owner retains the
+-            # known bound request for reproducible empty/failure coverage.
++            # Ordinary receipts include actual invocation parameters. Omission
++            # is opt-in for the automatic-evidence recovery regression below.
++            params={} if self.omit_params else params,
+         ))
+ 
+ 
+@@ -100,6 +102,15 @@
+     discovery = next(params for endpoint, params in executor.calls if endpoint == "query_objects")
+     assert discovery["class_name"] == "SNII"
+     assert not any("count" in str(value) or "measurement" in str(value) for value in discovery.values())
++
++
++def test_automatic_evidence_retains_bound_params_when_executor_omits_them(graph):
++    source = f"object {IDS[0]} from ztf via alerce\nwhere {MAG}"
++    result = execute_dsl(source, graph=graph, executor=Executor(omit_params=True), continue_from=None)
++    assert ids(result) == [IDS[0]]
++    retrieval = result.staged.execution.steps[1]
++    execution, = retrieval.executions
++    assert execution.execution_provenance.params["oid"] == IDS[0]
+ 
+ 
+ def test_latest_ranks_only_after_all_initial_evidence(graph):
