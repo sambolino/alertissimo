@@ -1,0 +1,653 @@
+diff --git a/alertissimo/dsl/lowering.py b/alertissimo/dsl/lowering.py
+--- a/alertissimo/dsl/lowering.py
++++ b/alertissimo/dsl/lowering.py
+@@ -1294,6 +1294,14 @@
+                     predicate=confirm_predicates[index],
+                 )
+             )
++            if (isinstance(steps[0], SearchStep) and steps[0].selection is not None
++                and index < first_filter
++                and not any(isinstance(previous, MatchClause) for previous in surface.clauses[:index])):
++                # Fresh version-5 programs rank after all initial confirmations,
++                # independent of where the declarative latest clause was written.
++                steps[0] = steps[0].model_copy(update={"selection": steps[0].selection.model_copy(
++                    update={"after_step": len(steps) - 1},
++                )})
+         elif isinstance(clause, MatchClause):
+             steps.append(_lower_match(surface, clause, clause_index=index))
+         elif isinstance(clause, RankedByClause):
+diff --git a/alertissimo/orchestration/ir/models.py b/alertissimo/orchestration/ir/models.py
+--- a/alertissimo/orchestration/ir/models.py
++++ b/alertissimo/orchestration/ir/models.py
+@@ -18,7 +18,7 @@
+ 
+ NonEmptyStr = Annotated[str, Field(min_length=1, pattern=r".*\S.*")]
+ PositiveFloat = Annotated[float, Field(gt=0)]
+-CURRENT_DSL_VERSION = 4
++CURRENT_DSL_VERSION = 5
+ 
+ 
+ class IRModel(BaseModel):
+@@ -128,8 +128,9 @@
+     A planner may push limits/order into provider parameters when equivalent, but
+     must preserve global semantics when several sources participate.
+ 
+-    ``after_step`` names the initial evidence Filter occurrence when its material
+-    must arrive before selection. Recency still belongs to the discovery Step;
++    ``after_step`` names the initial evidence Filter, or in version 5 the final
++    initial Confirm occurrence, that must finish before selection.
++    Recency still belongs to the discovery Step;
+     later enrichment never supplies ranking values. None selects at discovery.
+     """
+ 
+diff --git a/alertissimo/orchestration/runtime/models.py b/alertissimo/orchestration/runtime/models.py
+--- a/alertissimo/orchestration/runtime/models.py
++++ b/alertissimo/orchestration/runtime/models.py
+@@ -7,7 +7,7 @@
+ 
+ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
+ 
+-from alertissimo.orchestration.ir.models import FilterStep, GetStep, SearchStep, Step, WorkflowIR
++from alertissimo.orchestration.ir.models import ConfirmStep, FilterStep, GetStep, SearchStep, Step, WorkflowIR
+ from alertissimo.orchestration.ir.predicates import Predicate
+ 
+ 
+@@ -279,6 +279,19 @@
+             if not owner < boundary < len(self.workflow.steps):
+                 raise ValueError("latest after_step must reference a later existing initial Filter")
+             selected_at = self.workflow.steps[boundary]
++            if self.workflow.dsl_version >= 5 and isinstance(selected_at, ConfirmStep):
++                initial_filter_seen = confirmation_seen = False
++                for item in self.workflow.steps[owner + 1:boundary + 1]:
++                    if isinstance(item, GetStep) and item.target is None:
++                        continue
++                    if isinstance(item, FilterStep) and item.predicate is not None and not initial_filter_seen and not confirmation_seen:
++                        initial_filter_seen = True
++                        continue
++                    if isinstance(item, ConfirmStep) and item.target is None:
++                        confirmation_seen = True
++                        continue
++                    raise ValueError("latest after_step Confirm may cross only initial evidence and confirmation")
++                continue
+             if not isinstance(selected_at, FilterStep) or selected_at.predicate is None:
+                 raise ValueError("latest after_step must reference an initial Filter with a predicate")
+             if any(not isinstance(item, GetStep) or item.target is not None
+diff --git a/alertissimo/orchestration/normalization/selection.py b/alertissimo/orchestration/normalization/selection.py
+--- a/alertissimo/orchestration/normalization/selection.py
++++ b/alertissimo/orchestration/normalization/selection.py
+@@ -5,7 +5,7 @@
+ import math
+ from collections.abc import Mapping
+ 
+-from alertissimo.orchestration.ir import SearchStep, Step, WorkflowIR
++from alertissimo.orchestration.ir import ConfirmStep, SearchStep, Step, WorkflowIR
+ from alertissimo.orchestration.runtime.models import StepRun
+ 
+ from .models import StepPortfolioResult, summary_object_identity
+@@ -154,7 +154,7 @@
+             raise SearchSelectionError("deferred latest requires its discovery StepRun")
+         if view.step_index != step.selection.after_step:
+             if view.step_index != step_run.step_index:
+-                raise SearchSelectionError("deferred latest must run at discovery or its initial Filter")
++                raise SearchSelectionError("deferred latest must run at discovery or its initial Filter/Confirm")
+             return view
+         if recency_view is None or recency_view.step_index != step_run.step_index:
+             raise SearchSelectionError("deferred latest requires its original discovery recency view")
+@@ -219,7 +219,9 @@
+     workflow: WorkflowIR, view: StepPortfolioResult,
+     earlier_views: Mapping[int, StepPortfolioResult], step_runs: tuple[StepRun, ...],
+ ) -> StepPortfolioResult:
+-    """Finish an initial Filter using only its discovery owner's frozen recency."""
++    """Rank an initial Filter/Confirm using its discovery owner's frozen recency."""
++    if isinstance(workflow.steps[view.step_index], ConfirmStep) and workflow.dsl_version < 5:
++        return view  # Saved workflows keep the pre-version-5 ordering.
+     for owner, step in enumerate(workflow.steps[:view.step_index]):
+         if not isinstance(step, SearchStep) or step.selection is None:
+             continue
+diff --git a/alertissimo/orchestration/normalization/normalize.py b/alertissimo/orchestration/normalization/normalize.py
+--- a/alertissimo/orchestration/normalization/normalize.py
++++ b/alertissimo/orchestration/normalization/normalize.py
+@@ -16,7 +16,7 @@
+     headline_reference, is_headline_record, materialize_headlines,
+ )
+ from alertissimo.orchestration.ir import (
+-    DeriveStep, FilterStep, GetClassificationStep, GetStep, LookupStep, MatchStep, SearchStep, Step, and_predicates,
++    ConfirmStep, DeriveStep, FilterStep, GetClassificationStep, GetStep, LookupStep, MatchStep, SearchStep, Step, and_predicates,
+ )
+ from alertissimo.orchestration.ir.predicates import (
+     Predicate, contains_collection_predicate, contains_container_reference, iter_semantic_references,
+@@ -1156,6 +1156,19 @@
+                     "warnings": current.warnings + tuple(message for message in messages if message not in current.warnings),
+                 })
+             view = _prune_unavailable_evidence(view, unavailable)
++        if (result.run.workflow.dsl_version >= 5 and isinstance(step, ConfirmStep)
++            and step_run.material_input_from is not None):
++            # Resolve quorum before subsequent Filters consume replayed material,
++            # just as staged execution does. Pre-v5 normalization stays unchanged.
++            from alertissimo.orchestration.confirmation.confirm import confirm_step_portfolios
++            source = normalized_steps[step_run.material_input_from.step_index]
++            view = confirm_step_portfolios(
++                step, source, StepPortfolioResult(step_index=step_run.step_index, executions=view.executions),
++                step_index=step_run.step_index,
++            )
++            view = apply_deferred_search_selection(
++                result.run.workflow, view, {index: earlier for index, earlier in enumerate(normalized_steps)}, result.run.steps,
++            )
+         normalized_steps.append(view)
+ 
+     return WorkflowPortfolioResult(
+diff --git a/alertissimo/orchestration/local_semantics.py b/alertissimo/orchestration/local_semantics.py
+--- a/alertissimo/orchestration/local_semantics.py
++++ b/alertissimo/orchestration/local_semantics.py
+@@ -14,6 +14,7 @@
+     apply_classification_selection,
+ )
+ from alertissimo.orchestration.runtime import StepRunState
++from alertissimo.orchestration.normalization.selection import apply_deferred_search_selection
+ 
+ 
+ class LocalSemanticExecutionError(ValueError):
+@@ -166,6 +167,10 @@
+                 step_index=step_index,
+                 step_run=step_run,
+                 steps=steps,
++            )
++            steps[step_index] = apply_deferred_search_selection(
++                run.workflow, steps[step_index],
++                {index: view for index, view in enumerate(steps[:step_index])}, run.steps,
+             )
+             continue
+ 
+diff --git a/alertissimo/orchestration/pipeline.py b/alertissimo/orchestration/pipeline.py
+--- a/alertissimo/orchestration/pipeline.py
++++ b/alertissimo/orchestration/pipeline.py
+@@ -511,6 +511,9 @@
+                         StepPortfolioResult(step_index=step_index, executions=()),
+                         step_index=step_index,
+                     )
++                    view = apply_deferred_search_selection(
++                        run.workflow, view, candidate_views_by_step, updated_run.steps,
++                    )
+                 candidate_views_by_step[step_index] = view
+                 candidate_ids_by_origin_by_step[step_index] = (
+                     _candidate_ids_by_origin_from_view(view)
+@@ -780,6 +783,9 @@
+                     ),
+                     step_index=step_index,
+                 )
++                view = apply_deferred_search_selection(
++                    run.workflow, view, candidate_views_by_step, updated_run.steps,
++                )
+             candidate_views_by_step[step_index] = view
+             candidate_ids_by_origin_by_step[step_index] = (
+                 _candidate_ids_by_origin_from_view(view)
+diff --git a/alertissimo/orchestration/planner/planner.py b/alertissimo/orchestration/planner/planner.py
+--- a/alertissimo/orchestration/planner/planner.py
++++ b/alertissimo/orchestration/planner/planner.py
+@@ -922,6 +922,16 @@
+             "narrow your search if this cost is too high. "
+             f"Runtime evidence_max_calls={policy.evidence_max_calls} remains enforced.",
+         )
++    if workflow.dsl_version >= 5:
++        for step in workflow.steps:
++            if (isinstance(step, SearchStep) and step.selection is not None
++                and step.selection.after_step is not None
++                and isinstance(workflow.steps[step.selection.after_step], ConfirmStep)):
++                warnings += (
++                    "confirmation_before_latest: confirmation costs cover the full initial population "
++                    f"before latest {step.selection.latest}, under evidence_max_calls={policy.evidence_max_calls}; "
++                    "no newest-first walk is active.",
++                )
+     return reports, warnings
+ 
+ 
+diff --git a/tests/test_workflow_language_version.py b/tests/test_workflow_language_version.py
+--- a/tests/test_workflow_language_version.py
++++ b/tests/test_workflow_language_version.py
+@@ -12,10 +12,10 @@
+ 
+ def test_new_ir_defaults_to_current_and_round_trips_without_version_drift():
+     workflow = WorkflowIR(steps=[])
+-    assert workflow.dsl_version == CURRENT_DSL_VERSION == 4
++    assert workflow.dsl_version == CURRENT_DSL_VERSION == 5
+     assert WorkflowIR.model_validate(workflow.model_dump()) == workflow
+     assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
+-    assert WorkflowIR.model_json_schema()["properties"]["dsl_version"]["default"] == 4
++    assert WorkflowIR.model_json_schema()["properties"]["dsl_version"]["default"] == 5
+ 
+ 
+ def test_unversioned_ir_loads_as_legacy_without_mutating_the_input():
+@@ -35,7 +35,7 @@
+     assert adapter.validate_python([{"steps": []}])[0].dsl_version == 1
+     assert adapter.validate_json('[{"steps": []}]')[0].dsl_version == 1
+     workflow = WorkflowIR(steps=[])
+-    assert WorkflowRun(workflow=workflow, steps=()).workflow.dsl_version == 4
++    assert WorkflowRun(workflow=workflow, steps=()).workflow.dsl_version == 5
+ 
+ 
+ @pytest.mark.parametrize("version", [0, -1, True, False, 1.0, "1", None])
+@@ -59,7 +59,7 @@
+             load()
+ 
+ 
+-@pytest.mark.parametrize("version", [1, 2, 3, CURRENT_DSL_VERSION])
++@pytest.mark.parametrize("version", [1, 2, 3, 4, CURRENT_DSL_VERSION])
+ def test_scalar_fragment_continuation_preserves_the_existing_ir_version(version):
+     from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
+     from alertissimo.dsl import compile_surface, compile_surface_fragment, parse_surface_fragment, parse_surface_script
+diff --git a/tests/test_dsl_measurement_retrieval.py b/tests/test_dsl_measurement_retrieval.py
+--- a/tests/test_dsl_measurement_retrieval.py
++++ b/tests/test_dsl_measurement_retrieval.py
+@@ -130,7 +130,7 @@
+     result = validate_dsl(source, graph=graph, continue_from=None)
+     assert result.is_valid and result.is_runnable, result.lowering_error
+     workflow = result.compilation.workflow
+-    assert workflow.dsl_version == 4
++    assert workflow.dsl_version == 5
+     assert [step.op for step in workflow.steps] == ["lookup", "get_measurement"]
+     assert isinstance(workflow.steps[-1], GetMeasurementStep)
+     assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
+diff --git a/tests/test_dsl_initial_evidence.py b/tests/test_dsl_initial_evidence.py
+--- a/tests/test_dsl_initial_evidence.py
++++ b/tests/test_dsl_initial_evidence.py
+@@ -222,7 +222,7 @@
+ def test_evidence_version_and_unset_serialization(monkeypatch):
+     from alertissimo.orchestration.ir import models
+     workflow = evidence_workflow()
+-    assert workflow.dsl_version == 4
++    assert workflow.dsl_version == 5
+     assert "evidence_for" not in GetMeasurementStep().model_dump()
+     raw = workflow.model_dump()
+     raw["dsl_version"] = 3
+diff --git a/tests/test_orchestration_evidence_budget.py b/tests/test_orchestration_evidence_budget.py
+--- a/tests/test_orchestration_evidence_budget.py
++++ b/tests/test_orchestration_evidence_budget.py
+@@ -85,7 +85,7 @@
+     assert "expected_calls" not in result.plan.model_dump()
+     assert "plan_warnings" not in result.plan.model_dump()
+     assert WorkflowRun.model_validate_json(result.plan.model_dump_json()) == result.plan
+-    assert result.compilation.workflow.dsl_version == 4
++    assert result.compilation.workflow.dsl_version == 5
+ 
+ 
+ def test_soft_limit_is_global_and_changes_only_the_plan_warning(graph):
+diff --git a/tests/test_dsl_confirm_latest.py b/tests/test_dsl_confirm_latest.py
+new file mode 100644
+--- /dev/null
++++ b/tests/test_dsl_confirm_latest.py
+@@ -0,0 +1,205 @@
++"""Version 5 confirms the initial population before global latest ranking."""
++
++from copy import deepcopy
++from dataclasses import replace
++from itertools import count
++import json
++from pathlib import Path
++
++import pytest
++from pydantic import ValidationError
++
++from alertissimo.api import DSLExecutionResult, execute_dsl, validate_dsl
++from alertissimo.data_layer.execution import EndpointRegistry, ExecutionResult
++from alertissimo.data_layer.execution.policy import ExecutionPolicy
++from alertissimo.data_layer.representations import InternalExecutionId, InternalExecutionProvenance
++from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
++from alertissimo.dsl import parse_surface_script
++from alertissimo.orchestration.ir import WorkflowIR
++from alertissimo.orchestration.local_semantics import finalize_local_semantics
++from alertissimo.orchestration.normalization import normalize_workflow_execution, summary_object_identity
++from alertissimo.orchestration.pipeline import execute_staged_workflow_run
++from alertissimo.orchestration.planner import plan_workflow
++from alertissimo.orchestration.runtime import WorkflowExecutionError, WorkflowRun
++
++
++A, B = "ZTF20aaaaaaa", "ZTF20bbbbbbb"
++CONE = "objects from ztf via alerce\ninside (10, 20, 5arcsec)\n"
++WHERE = "where summary.identity.object_id exists\n"
++CONFIRM = "confirm by 1 via fink\n"
++
++
++@pytest.fixture(scope="module")
++def graph():
++    return build_capability_graph()
++
++
++def limits(maximum=10):
++    return ExecutionPolicy(2, 3, Path("confirm-latest-policy"), 1, maximum, maximum)
++
++
++class Executor:
++    def __init__(self, *, maximum=10, empty=False, fail=False):
++        self.policy = limits(maximum)
++        self.empty, self.fail = empty, fail
++        self.calls, self.sequence = [], count()
++
++    def execute(self, broker, origin, endpoint, params=None, headers=None):
++        assert origin == "ztf"
++        params = deepcopy(dict(params or {}))
++        self.calls.append((broker, endpoint, params))
++        if (broker, endpoint) == ("alerce", "query_objects"):
++            payload = {"items": [] if self.empty else [
++                {"oid": oid, "meanra": 10.0, "meandec": 20.0, "ndet": 2,
++                 "firstmjd": 59000.0, "lastmjd": recency}
++                for oid, recency in ((A, 61002.0), (B, 61001.0))], "total": 0 if self.empty else 2}
++        elif (broker, endpoint) == ("fink", "objects"):
++            if self.fail:
++                raise RuntimeError("controlled confirmation outage")
++            # Newest A is absent at Fink; only older B can confirm.
++            payload = [{"i:objectId": oid, "i:candid": 10, "i:fid": 1,
++                        "i:jd": 2461000.5, "i:ra": 10.0, "i:dec": 20.0,
++                        "i:magpsf": 19.0, "i:sigmapsf": 0.1}
++                       for oid in params["objectId"].split(",") if oid == B]
++        else:
++            assert (broker, endpoint) == ("antares", "get_by_ztf_object_id")
++            oid = params["ztf_object_id"]
++            payload = {"locus_id": "ANT" + oid, "ra": 10.0, "dec": 20.0,
++                       "properties": {"ztf_object_id": oid}, "alerts": []}
++        return ExecutionResult(payload=payload, execution_provenance=InternalExecutionProvenance(
++            internal_execution_id=InternalExecutionId(f"confirm-latest:{next(self.sequence)}"),
++            broker=broker, origin=origin, endpoint=endpoint, params=params,
++        ))
++
++
++def ids(portfolios):
++    return [summary_object_identity(p)[1] for p in portfolios]
++
++
++@pytest.mark.parametrize("clauses", [
++    "latest 1\n" + WHERE + CONFIRM,
++    WHERE + "latest 1\n" + CONFIRM,
++    WHERE + CONFIRM + "latest 1\n",
++])
++def test_new_programs_rank_confirmed_survivors_independently_of_clause_order(graph, clauses):
++    source = CONE + clauses
++    validation = validate_dsl(source, graph=graph, continue_from=None)
++    assert validation.is_runnable, validation.lowering_error
++    workflow = validation.compilation.workflow
++    assert workflow.dsl_version == 5
++    assert [step.op for step in workflow.steps] == ["cone_search", "confirm"]
++    assert workflow.steps[0].selection.after_step == 1
++    assert validation.plan.expected_calls["ztf/fink"]["evidence_calls_worst_case"] == 1
++    assert validation.plan.expected_calls["ztf/fink"]["evidence_calls_batched"] == 1
++    expected = validate_dsl(CONE + WHERE + CONFIRM + "latest 1\n", graph=graph, continue_from=None)
++    assert workflow == expected.compilation.workflow
++    assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
++    executor = Executor()
++    result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
++    assert ids(result.result.steps[0].portfolios) == [A, B]
++    assert ids(result.portfolios) == [B]
++    assert executor.calls[-1][2]["objectId"] == f"{A},{B}"
++    replay = finalize_local_semantics(normalize_workflow_execution(result.staged.execution, graph=graph))
++    assert ids(replay.steps[-1].portfolios) == [B]
++
++
++def test_later_filter_and_continuation_never_refill_ranked_confirmation(graph):
++    source = CONE + WHERE + CONFIRM + "latest 1\nfilter summary@ztf:alerce.detection_count >= 2\n"
++    executor = Executor()
++    parent = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
++    assert ids(parent.portfolios) == [B]
++    replay = finalize_local_semantics(normalize_workflow_execution(parent.staged.execution, graph=graph))
++    assert ids(replay.steps[-1].portfolios) == [B]
++    saved, calls = parent.to_dict(), deepcopy(executor.calls)
++    child = execute_dsl("filter summary@ztf:alerce.detection_count > 2\n", graph=graph,
++                        executor=executor, continue_from=parent)
++    assert child.portfolios == () and executor.calls == calls
++    assert child.workflow.steps[:len(parent.workflow.steps)] == parent.workflow.steps
++    assert parent.to_dict() == saved
++
++
++def test_latest_waits_for_all_initial_confirmations(graph):
++    executor = Executor()
++    source = CONE + WHERE + "confirm by 1 via antares\n" + CONFIRM + "latest 1\n"
++    result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
++    assert result.workflow.steps[0].selection.after_step == 2
++    assert ids(result.result.steps[1].portfolios) == [A, B]
++    assert ids(result.portfolios) == [B]
++    assert executor.calls[-1][2]["objectId"] == f"{A},{B}"
++    replayed = finalize_local_semantics(normalize_workflow_execution(result.staged.execution, graph=graph))
++    assert ids(replayed.steps[-1].portfolios) == [B]
++
++
++def test_confirmation_after_an_explicit_filter_does_not_refill_initial_latest(graph):
++    executor = Executor()
++    source = CONE + "latest 1\nfilter exists summary.identity.object_id\n" + CONFIRM
++    result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
++    assert result.workflow.steps[0].selection.after_step is None
++    assert result.portfolios == () and executor.calls[-1][2]["objectId"] == A
++
++
++@pytest.mark.parametrize("version", [1, 2, 3, 4])
++def test_saved_old_workflow_keeps_rank_before_confirm_including_continuation(graph, version):
++    source = CONE + WHERE + CONFIRM + "latest 1\n"
++    validation = validate_dsl(source, graph=graph, continue_from=None)
++    raw = validation.compilation.workflow.model_dump(mode="json")
++    raw["dsl_version"] = version
++    raw["steps"][0]["selection"]["after_step"] = None
++    legacy = WorkflowIR.model_validate_json(json.dumps(raw))
++    assert legacy.dsl_version == version
++    executor = Executor()
++    staged = execute_staged_workflow_run(plan_workflow(legacy, graph), EndpointRegistry(), executor, graph=graph)
++    finalized = finalize_local_semantics(staged.normalized)
++    assert finalized.steps[-1].portfolios == ()  # A was ranked first and does not confirm.
++    assert executor.calls[-1][2]["objectId"] == A
++    parent = DSLExecutionResult(source=source, surface=parse_surface_script(source),
++                                compilation=validation.compilation.model_copy(update={"workflow": legacy}),
++                                staged=replace(staged, normalized=finalized), result=finalized)
++    saved, calls = parent.to_dict(), deepcopy(executor.calls)
++    child = execute_dsl("filter exists summary.identity.object_id\n", graph=graph,
++                        executor=executor, continue_from=parent)
++    assert child.workflow.dsl_version == version and child.portfolios == ()
++    assert child.workflow.steps[:len(legacy.steps)] == legacy.steps
++    assert executor.calls == calls and parent.to_dict() == saved
++
++
++def test_version_4_runtime_refuses_version_5_workflow(graph, monkeypatch):
++    from alertissimo.orchestration.ir import models
++    workflow = validate_dsl(CONE + WHERE + CONFIRM + "latest 1\n", graph=graph,
++                            continue_from=None).compilation.workflow
++    assert workflow.dsl_version == 5
++    monkeypatch.setattr(models, "CURRENT_DSL_VERSION", 4)
++    with pytest.raises(ValidationError, match="newer than supported"):
++        WorkflowIR.model_validate_json(workflow.model_dump_json())
++
++
++def test_plan_exposes_full_population_confirmation_cost_and_budget_enforces_it(graph):
++    source = CONE + WHERE + "confirm by 1 via antares\nlatest 1\n"
++    validation = validate_dsl(source, graph=graph, policy=limits(2), continue_from=None)
++    assert validation.is_runnable, validation.lowering_error
++    report = validation.plan.expected_calls["ztf/antares"]
++    assert report["evidence_calls_worst_case"] is None  # Cone population is not known at planning time.
++    assert report["evidence_calls_batched"] == 0 and report["newest_first_walk"] is False
++    assert any("confirmation_before_latest:" in warning and "full initial population" in warning
++               for warning in validation.plan.plan_warnings)
++    executor = Executor(maximum=2)
++    result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
++    assert ids(result.portfolios) == [A]
++    assert [params["ztf_object_id"] for broker, _, params in executor.calls if broker == "antares"] == [A, B]
++    limited = Executor(maximum=1)
++    with pytest.raises(WorkflowExecutionError, match="[Nn]arrow"):
++        execute_dsl(source, graph=graph, executor=limited, continue_from=None)
++    assert len([call for call in limited.calls if call[0] == "antares"]) == 1
++    assert WorkflowRun.model_validate_json(result.run.model_dump_json()) == result.run
++
++
++@pytest.mark.parametrize("empty", [False, True])
++def test_confirmation_remains_strict_and_empty_population_is_vacuous(graph, empty):
++    executor = Executor(empty=empty, fail=True)
++    source = CONE + WHERE + CONFIRM + "latest 1\n"
++    if empty:
++        result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
++        assert result.portfolios == () and len(executor.calls) == 1
++    else:
++        with pytest.raises(WorkflowExecutionError, match="controlled confirmation outage"):
++            execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+diff --git a/ARCHITECTURE.md b/ARCHITECTURE.md
+--- a/ARCHITECTURE.md
++++ b/ARCHITECTURE.md
+@@ -28,6 +28,17 @@
+ immutable occurrence-aligned Portfolio views. Canonical serialization feeds UI
+ presentation. `WorkflowIR` owns scientific intent; `ResultViewSpec` owns display
+ intent. Neither stores UI session state, raw responses or provider-native SQL.
++
++For newly compiled version-5 programs, the initial population follows discovery,
++required initial evidence, whole-condition evaluation, confirmation, then global
++`latest`. Clause order does not move latest ahead of initial confirmation.
++`SearchSelection.after_step` may name the final initial Confirm; ranking still
++uses the frozen discovery recency. A later explicit Filter/Match ends this initial
++stage and never refills it. Saved workflows through version 4 retain their original
++ordering and continuation behavior. This is the approved compatibility exception
++to the earlier identical-confirm-results requirement. Confirmation costs and
++budgets cover all initial candidates, not just the requested latest N; until the
++declared-recency walk is implemented, every candidate is evaluated before ranking.
+ 
+ | Owner | Responsibility |
+ |---|---|
+@@ -121,8 +132,8 @@
+ required call must succeed for the candidate, even when another method returned a
+ supporting label. Successful empty material stays unknown. Existing producer/channel
+ and method-selection guards remain; native scalar discovery retains its residual
+-boundary when it already supplies the condition. Attached confirmation stays on its
+-existing strict path pending the remaining item-4a composition work.
++boundary when it already supplies the condition. Attached confirmation acquisition
++stays strict; missing-material compositions remain item-4a follow-up work.
+ 
+ An abstract-family request expands deterministically into supported concrete Gets
+ using the supplied capability graph and candidate origins. Identical explicit or
+@@ -260,8 +271,8 @@
+   completeness remain open. Required-component receipts independently prove explicit
+   empty arrays; no persisted result fields are added.
+   No Portfolio/result schema or runtime layer is added. WorkflowIR carries
+-  `dsl_version`: new construction uses 4; unversioned serialized IR loads as 1,
+-  and newer versions are refused. Existing version-1/2/3 workflows retain their
++  `dsl_version`: new construction uses 5; unversioned serialized IR loads as 1,
++  and newer versions are refused. Existing version-1/2/3/4 workflows retain their
+   versions; `get_measurement` requires 3 and cannot implicitly upgrade continuation.
+   Route delivery and collection completeness are
+   separate evidence; observed bands establish neither the full domain nor completeness.
+diff --git a/.github/ai-context.md b/.github/ai-context.md
+--- a/.github/ai-context.md
++++ b/.github/ai-context.md
+@@ -18,7 +18,8 @@
+   Classification-only conditions use that shared failure policy, including all
+   required calls of a composite recipe. Empty success stays unknown; a failed
+   method cannot trigger fallback. Existing method/channel guards remain.
+-  Attached-confirm lowering stays unchanged; remaining combinations stay item 4a.
++  Missing-material attached-confirm admission stays unchanged; the version-5
++  ordering exception is recorded below. Remaining combinations stay item 4a.
+   Collection confirmation is outside scope.
+ - [Item 7](../docs/next_functional_work.md#7-measurements-non-detections-and-lightcurve-boundaries)
+   is complete for its agreed scope: `with measurement` has all eight acquisition
+@@ -34,7 +35,7 @@
+   inspection does not invoke lazy getters. Mixed nonempty totals, extrema,
+   measurement collections and LSST remain open. Lasair's two original captures
+   retain 688 forced epochs, native flux/error and separate calibration zero points.
+-- New WorkflowIR uses version 4. Measurement retrieval and nonempty required
++- New WorkflowIR uses version 5. Measurement retrieval and nonempty required
+   components need 3; collection syntax needs 2. Older workflows retain their
+   version/wire shape and are never upgraded implicitly. Scalar/taxon contracts
+   and the retained classification-policy interpretation stay unchanged.
+@@ -44,7 +45,14 @@
+   `evidence_unavailable:` warnings; systemic failure and policy limits are fatal.
+   Bound request receipts preserve exclusions through normalization and continuation.
+   Unset markers are omitted; versions below 4 reject nonempty markers. Every merged
+-  stored-shape change gets its own bump: broker/origin lists will require 5.
++  stored-shape change gets its own bump: broker/origin lists will require 6.
++- Version 5 ranks after all initial confirmations, regardless of latest clause
++  order, using `SearchSelection.after_step` and frozen discovery recency. Saved
++  workflows through version 4 retain their ordering and immutable continuation;
++  this is the approved exception to the earlier identical-confirm-results rule.
++  Plan warnings expose full-population confirmation costs and evidence budgets
++  remain global. No newest-first walk is activated. Explicit later Filter/Match
++  remains a boundary and cannot refill latest.
+ - Use the documented scientific idioms and their limits. Exact last-limit/first-
+   detection ordering and arbitrary flux/error significance multipliers still need
+   separate DSL review (items 6/10); local `LightcurveStep` construction is deferred.
+diff --git a/docs/next_functional_work.md b/docs/next_functional_work.md
+--- a/docs/next_functional_work.md
++++ b/docs/next_functional_work.md
+@@ -99,8 +99,8 @@
+ receipts reproduce exclusions during normalization and continuation.
+ 
+ This stored field bumps new workflows to 4; old versions retain their shape and
+-version. The approved broker/origin lists must bump to 5 in chunk 4. Attached-confirm
+-lowering retains its existing behavior; extending shared initial scheduling to that
++version. The approved broker/origin lists must bump to 6 in chunk 4. Missing-material
++attached-confirm admission retains its existing behavior; extending shared initial scheduling to that
+ composition, audited taxon narrowing, multi-broker syntax, absence/top-ups and the
+ newest-first walk remain subsequent item-4a work.
+ Mapped-but-incomplete collection evidence stays unknown unless existing proofs
+@@ -116,8 +116,26 @@
+ acquisition. Existing method/channel guards and discovery scalar residual boundaries
+ remain. The regression cases cover all three ALeRCE/ZTF classification calls,
+ partial/systemic failures, replay, continuation, budgets and selection before latest.
+-No workflow shape changes; version 4 remains current. Attached-confirm composition
+-is the remaining chunk-2 work; unaudited unbounded taxon discovery is still chunk 3.
++No workflow shape changed in 2b. Unaudited unbounded taxon discovery is still chunk 3.
++
++**Item 4a, chunk 2c — confirmation before latest (version 5):** newly compiled
++programs rank survivors of the initial `where` and all initial `confirm` clauses,
++regardless of whether latest is written before or after confirm. The existing
++`SearchSelection.after_step` now admits the final initial Confirm in version 5.
++Example: A is newer but fails confirmation; older B confirms. `latest 1` now returns
++B. A saved version-4 workflow still selects A first and returns nothing, including
++on continuation. Workflows saved through version 4 are not rewritten or upgraded;
++older runtimes refuse version 5. This is the maintainer-approved exception to
++hard constraint 4's identical-confirm-results requirement.
++
++Plans report confirmation evidence for the full initial population, with unknown
++population sizes remaining unknown; `confirmation_before_latest:` makes the cost
++ordering explicit. Existing global evidence budgets still apply. No newest-first
++walk is enabled: chunk 6 will walk declared recency streams and confirm until N
++pass. Broker/origin lists get their own subsequent version bump to 6. Missing
++initial-material scheduling attached to confirmation retains its earlier admission
++limits and remains a separate follow-up; collection propositions in confirm stay
++out of scope. Existing later filters and matches do not refill latest.
+ 
+ **Current:** unwindowed cones and lookup plan for all eight pairs. Semantic routes
+ are uneven: ALeRCE supports object/class/selected-summary search; Fink/ZTF has eight
+@@ -206,7 +224,7 @@
+ 
+ **Current:** `with measurement` lowers to `GetMeasurementStep`/`get_measurement`
+ and has declared acquisition recipes for all eight pairs. New workflows use
+-`dsl_version: 4`; version-1/2/3 workflows still load and retain their version.
++`dsl_version: 5`; version-1/2/3/4 workflows still load and retain their version.
+ Measurement retrieval requires at least 3; older continuations never upgrade implicitly.
+ Provider lightcurve retrieval plans on all pairs; local `LightcurveStep` construction
+ explicitly remains unimplemented. Ordinary upper-limit flag mappings now cover
+diff --git a/docs/dsl_collections.md b/docs/dsl_collections.md
+--- a/docs/dsl_collections.md
++++ b/docs/dsl_collections.md
+@@ -315,16 +315,17 @@
+    `any {output}` preserves the existing implicit any-record binding.
+ 9. **Scalar compatibility.** Scalar predicates on multi-record nouns keep their
+    existing implicit any-record meaning, including under NOT. Use counts or
+-   `every` for all/none; existing scalar, existence, Boolean, taxon and confirm
+-   semantics must not be reinterpreted.
++   `every` for all/none. Scalar, existence, Boolean, taxon and broker-local voting
++   semantics stay unchanged; version 5 changes the ordering of latest and initial confirmation.
+ 10. **Language version.** No text marker is added. Newly constructed WorkflowIR
+-    defaults to integer `dsl_version: 4`; serialized IR missing the field loads
++    defaults to integer `dsl_version: 5`; serialized IR missing the field loads
+     as pre-collection version 1, including within a WorkflowRun. A runtime refuses
+     a newer version. Scalar continuation preserves the existing version. Version
+     2 remains sufficient for collection syntax; `get_measurement` and nonempty
+     `required_components` require version 3; automatic initial evidence requires
+     version 4. Every later stored-shape change gets a separate bump (broker/origin
+-    lists will require 5). Version metadata alone never asserts runnability.
++    lists will require 6). Version 5 ranks after initial confirmation; saved
++    versions through 4 retain their ordering. Version metadata alone never asserts runnability.
+ 
+ ## Representation and validation
+ 
+@@ -437,7 +438,10 @@
+ latest 1
+ ```
+ 
+-Attached-confirm lowering retains its existing behavior. Initial scheduling
++Version-5 latest ranks after initial confirmation, independently of clause order;
++saved workflows through version 4 retain their existing ordering and continuation.
++An explicit later filter does not refill the confirmed/ranked population.
++Missing-material attached-confirm admission retains its existing limits. Initial scheduling
+ combined with confirmation, audited unbounded taxon discovery,
+ multi-broker populations and newest-first walking remain subsequent item-4a work.
+ 
