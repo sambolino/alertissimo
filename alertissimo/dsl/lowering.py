@@ -312,8 +312,21 @@ def _initial_evidence_predicate(surface, *, record_types, graph=None):
                 for requirement in clause.broker_requirements()
             )):
             return None
-    if any(isinstance(clause, (ConfirmClause, MatchClause)) for clause in initial):
+    if any(isinstance(clause, MatchClause) for clause in initial):
         return None
+    if any(isinstance(clause, ConfirmClause) for clause in initial):
+        # Preserve already-admitted search/lookup confirmation behavior. Only a
+        # search lacking its initial predicate material enters shared scheduling.
+        from alertissimo.orchestration.ir.predicates import contains_collection_predicate
+        from alertissimo.orchestration.validation import validate_step_capabilities
+        try:
+            candidate, _ = _candidate_operation(surface, record_types=record_types)
+        except SurfaceLoweringError:
+            return None  # Preserve the existing candidate-placement diagnostic.
+        if (graph is None or not isinstance(candidate, SearchStep)
+            or contains_collection_predicate(predicate)
+            or validate_step_capabilities(candidate, graph).status == "supported"):
+            return None
     classification_only = all(ref.semantic_type in {"summary", "classification"}
                               for ref in iter_semantic_references(predicate))
     if classification_only:
@@ -451,7 +464,7 @@ def _initial_material_predicate(
     if not step.sources or any(source.broker is None for source in step.sources):
         return None
     initial = surface.clauses[:_first_filter_index(surface)]
-    if any(isinstance(clause, (ConfirmClause, MatchClause)) for clause in initial):
+    if any(isinstance(clause, MatchClause) or not shared and isinstance(clause, ConfirmClause) for clause in initial):
         return None
     references = tuple(iter_semantic_references(predicate))
     if any(ref.semantic_type not in {"summary", "classification"} for ref in references):

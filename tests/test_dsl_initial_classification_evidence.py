@@ -12,7 +12,9 @@ from alertissimo.data_layer.execution import EndpointRegistry, ExecutionResult
 from alertissimo.data_layer.execution.policy import ExecutionPolicy
 from alertissimo.data_layer.representations import InternalExecutionId, InternalExecutionProvenance
 from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
+from alertissimo.dsl import SurfaceLoweringError
 from alertissimo.orchestration.ir import GetClassificationStep, WorkflowIR
+from alertissimo.orchestration.local_semantics import finalize_local_semantics
 from alertissimo.orchestration.normalization import normalize_workflow_execution, summary_object_identity
 from alertissimo.orchestration.runtime import WorkflowExecutionError
 
@@ -252,3 +254,128 @@ def test_attached_confirmation_stays_on_its_existing_strict_path(graph):
     assert validation.is_runnable, validation.lowering_error
     assert [step.op for step in validation.compilation.workflow.steps] == ["lookup", "confirm"]
     assert all(not isinstance(step, GetClassificationStep) for step in validation.compilation.workflow.steps)
+
+
+class ConfirmingExecutor(Executor):
+    def __init__(self, *, confirm_fail=False, **kwargs):
+        super().__init__(**kwargs)
+        self.confirm_fail = confirm_fail
+
+    def execute(self, broker, origin, endpoint, params=None, headers=None):
+        if broker != "fink":
+            return super().execute(broker, origin, endpoint, params, headers)
+        assert (origin, endpoint) == ("ztf", "objects")
+        params = deepcopy(dict(params or {}))
+        self.calls.append((endpoint, params))
+        if self.confirm_fail:
+            raise RuntimeError("controlled strict confirmation outage")
+        # Fink supports B and C. A passes ALeRCE's initial condition but fails
+        # confirmation; C must fail the initial ALeRCE condition before voting.
+        payload = [{"i:objectId": oid, "i:candid": 100 + IDS.index(oid),
+                    "i:jd": 2460000.5, "i:ra": 10.0, "i:dec": 20.0, "i:fid": 1,
+                    "i:magpsf": 19.0, "i:sigmapsf": 0.1,
+                    "v:classification": "AGN" if oid == IDS[0] else "SN candidate"}
+                   for oid in params["objectId"].split(",")]
+        return ExecutionResult(payload=payload, execution_provenance=InternalExecutionProvenance(
+            internal_execution_id=InternalExecutionId(f"attached-confirm:{next(self.sequence)}"),
+            broker=broker, origin=origin, endpoint=endpoint, params=params,
+        ))
+
+
+@pytest.mark.parametrize("tail", [
+    "latest 1\nwhere " + TAXON + "\nconfirm by 1 via fink\n",
+    "where " + TAXON + "\nconfirm by 1 via fink\nlatest 1\n",
+])
+def test_missing_initial_material_precedes_attached_confirmation_and_latest(graph, tail):
+    source = CONE + tail
+    validation = validate_dsl(source, graph=graph, continue_from=None)
+    assert validation.is_runnable, validation.lowering_error
+    workflow = validation.compilation.workflow
+    assert [step.op for step in workflow.steps] == ["cone_search", "get_classification", "filter", "confirm"]
+    assert workflow.dsl_version == 5 and workflow.steps[1].evidence_for == 2
+    assert workflow.steps[0].selection.after_step == 3
+    assert workflow.steps[2].predicate == workflow.steps[3].predicate
+    checks = [check for check in validation.capabilities.checks if check.subject == "confirm"]
+    assert len(checks) == 1 and checks[0].broker == "fink" and checks[0].clause_index is not None
+    assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
+    executor = ConfirmingExecutor()
+    result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+    assert identities(result.result.steps[2].portfolios) == set(IDS[:2])
+    assert identities(result.portfolios) == {IDS[1]}
+    assert [params["objectId"] for endpoint, params in executor.calls if endpoint == "objects"] == [",".join(IDS[:2])]
+    replayed = finalize_local_semantics(normalize_workflow_execution(result.staged.execution, graph=graph))
+    assert identities(replayed.steps[-1].portfolios) == {IDS[1]}
+    saved, calls = result.to_dict(), deepcopy(executor.calls)
+    child = execute_dsl("filter exists summary.identity.object_id", graph=graph, executor=executor, continue_from=result)
+    assert identities(child.portfolios) == {IDS[1]} and executor.calls == calls
+    assert result.to_dict() == saved and child.workflow.steps[:len(workflow.steps)] == workflow.steps
+
+
+def test_partial_initial_outage_is_not_asked_to_confirm_but_confirm_itself_stays_strict(graph):
+    source = CONE + "where " + TAXON + "\nconfirm by 1 via fink\nlatest 1\n"
+    executor = ConfirmingExecutor(fail=[("query_objects", IDS[0], "lc_classifier")])
+    result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+    assert identities(result.portfolios) == {IDS[1]}
+    assert len(warnings(result)) == 1 and IDS[0] in warnings(result)[0]
+    assert [params["objectId"] for endpoint, params in executor.calls if endpoint == "objects"] == [IDS[1]]
+    with pytest.raises(WorkflowExecutionError, match="controlled strict confirmation outage"):
+        execute_dsl(source, graph=graph, executor=ConfirmingExecutor(confirm_fail=True), continue_from=None)
+
+
+def test_attached_evidence_serves_one_initial_filter_before_multiple_confirmations(graph):
+    source = CONE + "where " + TAXON + "\nconfirm by 1 via fink\nconfirm by 1 via fink\nlatest 1\n"
+    validation = validate_dsl(source, graph=graph, continue_from=None)
+    assert validation.is_runnable, validation.lowering_error
+    workflow = validation.compilation.workflow
+    assert [step.op for step in workflow.steps] == ["cone_search", "get_classification", "filter", "confirm", "confirm"]
+    assert workflow.steps[1].evidence_for == 2 and workflow.steps[0].selection.after_step == 4
+    checks = [check for check in validation.capabilities.checks if check.subject == "confirm"]
+    assert len(checks) == 2 and len({check.clause_index for check in checks}) == 2
+    executor = ConfirmingExecutor()
+    result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+    assert identities(result.portfolios) == {IDS[1]}
+    assert [params["objectId"] for endpoint, params in executor.calls if endpoint == "objects"] == [",".join(IDS[:2]), IDS[1]]
+
+
+def test_explicit_initial_classification_is_strict_without_a_duplicate_before_confirmation(graph):
+    source = CONE + "with classification\nwhere " + TAXON + "\nconfirm by 1 via fink\n"
+    validation = validate_dsl(source, graph=graph, continue_from=None)
+    assert validation.is_runnable, validation.lowering_error
+    gets = [step for step in validation.compilation.workflow.steps if isinstance(step, GetClassificationStep)]
+    assert len(gets) == 1 and gets[0].evidence_for is None
+    executor = ConfirmingExecutor(fail=[("query_probabilities", IDS[0], None)])
+    with pytest.raises(WorkflowExecutionError, match="controlled classification evidence outage"):
+        execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+    assert not any(endpoint == "objects" for endpoint, _ in executor.calls)
+
+
+def test_systemic_initial_outage_fails_before_any_confirmation(graph):
+    source = CONE + "where " + TAXON + "\nconfirm by 1 via fink\n"
+    executor = ConfirmingExecutor(fail=[("query_probabilities", oid, None) for oid in IDS])
+    with pytest.raises(WorkflowExecutionError, match="all requested candidates"):
+        execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+    assert not any(endpoint == "objects" for endpoint, _ in executor.calls)
+
+
+@pytest.mark.parametrize("source", [
+    CONE + "where " + TAXON + "\nconfirm by 1 via unknown_broker\n",
+    CONE + "where count(measurement@ztf:alerce) >= 1\nconfirm by 1 via fink\n",
+    "objects from ztf via alerce\nwhere " + TAXON + "\nconfirm by 1 via fink\n",
+])
+def test_unavailable_confirmation_collection_votes_and_unbounded_taxon_make_no_calls(graph, source):
+    validation = validate_dsl(source, graph=graph, continue_from=None)
+    assert validation.is_valid and not validation.is_runnable
+    executor = ConfirmingExecutor()
+    with pytest.raises(SurfaceLoweringError):
+        execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+    assert executor.calls == []
+
+
+def test_existing_lookup_confirmation_retains_its_voter_only_proposition(graph):
+    source = LOOKUP + "where " + TAXON + "\nconfirm by 1 via fink\n"
+    executor = ConfirmingExecutor()
+    result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+    assert [step.op for step in result.workflow.steps] == ["lookup", "confirm"]
+    assert identities(result.portfolios) == set(IDS[1:])
+    assert [params["objectId"] for endpoint, params in executor.calls if endpoint == "objects"] == [",".join(IDS)]
+    assert not any(endpoint == "query_probabilities" for endpoint, _ in executor.calls)

@@ -132,8 +132,13 @@ Automatic classification uses the existing classification recipe: every
 required call must succeed for the candidate, even when another method returned a
 supporting label. Successful empty material stays unknown. Existing producer/channel
 and method-selection guards remain; native scalar discovery retains its residual
-boundary when it already supplies the condition. Attached confirmation acquisition
-stays strict; missing-material compositions remain item-4a follow-up work.
+boundary when it already supplies the condition. A single-source search previously
+unable to evaluate its initial material may schedule these Gets before the initial
+Filter and attached Confirm. Confirmation capability checks still validate each
+voter's own recipe, and confirmation acquisition stays strict. Already-admitted
+search and lookup confirmation retain their existing proposition behavior; lookup
+questions do not acquire an additional source-broker condition. Collection voting
+and unbounded, unaudited taxon discovery remain outside admission.
 
 An abstract-family request expands deterministically into supported concrete Gets
 using the supplied capability graph and candidate origins. Identical explicit or
