@@ -1,0 +1,630 @@
+diff --git a/alertissimo/data_layer/execution/policy.yaml b/alertissimo/data_layer/execution/policy.yaml
+--- a/alertissimo/data_layer/execution/policy.yaml
++++ b/alertissimo/data_layer/execution/policy.yaml
+@@ -9,3 +9,17 @@
+   # physical endpoint execution. Reaching the limit is an error, never silent
+   # truncation; callers should refine the scientific query instead.
+   max_auto_pages: 3
++
++# Bound endpoint executions for evidence across every survey/broker in a run;
++# an existing ID-list batch counts once. Warn above this planning estimate so
++# users can narrow expensive searches before starting. Unknown estimates warn too.
++evidence_soft_calls: 200
++
++# The same run-wide evidence unit, excluding discovery and physical reuse.
++# Before a call would exceed this boundary the run fails: narrow your search.
++evidence_max_calls: 1000
++
++# Evidence calls available to a newest-first walk before it must fail and ask
++# for a narrower search. Reserved until the declared-recency walk is admitted;
++# it does not enable walking or silently limit the candidate population.
++evidence_latest_walk_max_calls: 1000
+diff --git a/alertissimo/data_layer/execution/policy.py b/alertissimo/data_layer/execution/policy.py
+--- a/alertissimo/data_layer/execution/policy.py
++++ b/alertissimo/data_layer/execution/policy.py
+@@ -23,6 +23,20 @@
+     default_auto_page_size: int
+     max_auto_pages: int
+     source_path: Path
++    evidence_soft_calls: int | None = None
++    evidence_max_calls: int | None = None
++    evidence_latest_walk_max_calls: int | None = None
++
++    def __post_init__(self) -> None:
++        # Preserve existing positional pagination-only construction; defaults
++        # still come from the packaged declaration, never Python constants.
++        names = ("evidence_soft_calls", "evidence_max_calls", "evidence_latest_walk_max_calls")
++        defaults = load_execution_policy() if any(getattr(self, name) is None for name in names) else None
++        for name in names:
++            value = getattr(self, name)
++            if value is None:
++                value = getattr(defaults, name)
++            object.__setattr__(self, name, _budget_int(value, name=name))
+ 
+ 
+ def _positive_int(value: Any, *, name: str) -> int:
+@@ -40,6 +54,12 @@
+ def _mapping(value: Any, *, name: str) -> Mapping[str, Any]:
+     if not isinstance(value, Mapping):
+         raise ExecutionPolicyError(f"{name} must be a mapping")
++    return value
++
++
++def _budget_int(value: Any, *, name: str) -> int:
++    if type(value) is not int or value <= 0:
++        raise ExecutionPolicyError(f"{name} must be a positive integer")
+     return value
+ 
+ 
+@@ -68,6 +88,11 @@
+             name="pagination.max_auto_pages",
+         ),
+         source_path=source,
++        evidence_soft_calls=_budget_int(root.get("evidence_soft_calls"), name="evidence_soft_calls"),
++        evidence_max_calls=_budget_int(root.get("evidence_max_calls"), name="evidence_max_calls"),
++        evidence_latest_walk_max_calls=_budget_int(
++            root.get("evidence_latest_walk_max_calls"), name="evidence_latest_walk_max_calls",
++        ),
+     )
+ 
+ 
+diff --git a/alertissimo/orchestration/runtime/models.py b/alertissimo/orchestration/runtime/models.py
+--- a/alertissimo/orchestration/runtime/models.py
++++ b/alertissimo/orchestration/runtime/models.py
+@@ -254,6 +254,17 @@
+ 
+     workflow: WorkflowIR
+     steps: tuple[StepRun, ...]
++    # Planner output only: recomputed on planning, never stored in workflow/run
++    # serialization or mixed into scientific/acquisition StepRun warnings.
++    expected_calls: dict[str, dict[str, Any]] = Field(default_factory=dict, exclude=True)
++    plan_warnings: tuple[str, ...] = Field(default=(), exclude=True)
++
++    def __eq__(self, other):
++        if not isinstance(other, WorkflowRun):
++            return NotImplemented
++        # Transient estimates are not execution state. Saved/reloaded runs retain
++        # their existing scientific/lifecycle equality without persisting costs.
++        return self.workflow == other.workflow and self.steps == other.steps
+ 
+     @model_validator(mode="after")
+     def validate_step_alignment(self) -> "WorkflowRun":
+diff --git a/alertissimo/orchestration/runtime/runner.py b/alertissimo/orchestration/runtime/runner.py
+--- a/alertissimo/orchestration/runtime/runner.py
++++ b/alertissimo/orchestration/runtime/runner.py
+@@ -10,13 +10,14 @@
+ 
+ from dataclasses import dataclass
+ 
+-from alertissimo.data_layer.execution.executor import RegistryEndpointExecutor
++from alertissimo.data_layer.execution.executor import RegistryEndpointExecutor, EndpointPaginationError, ExecutionPolicyLimitError
++from alertissimo.data_layer.execution.policy import load_execution_policy
+ from alertissimo.data_layer.execution.models import ExecutionResult
+ from alertissimo.orchestration.binding.models import (
+     BoundEndpointCall,
+     StepBindingResult,
+ )
+-from alertissimo.orchestration.ir.models import DeriveStep, MatchStep
++from alertissimo.orchestration.ir.models import ConfirmStep, DeriveStep, GetStep, MatchStep
+ 
+ from .models import EndpointPlan, StepRun, StepRunState, WorkflowRun
+ 
+@@ -57,17 +58,31 @@
+ 
+ 
+ def execute_bound_call(
+-    call: BoundEndpointCall, executor: RegistryEndpointExecutor
++    call: BoundEndpointCall, executor: RegistryEndpointExecutor, *, evidence_budget=None,
+ ) -> ExecutionResult:
+     """Delegate one independently owned bound call to the physical executor."""
+ 
+     plan = call.endpoint_plan
++    if evidence_budget is not None:
++        if evidence_budget["calls"] >= evidence_budget["limit"]:
++            raise ExecutionPolicyLimitError(
++                "evidence calls would exceed execution-policy limit "
++                f"evidence_max_calls={evidence_budget['limit']}; narrow your search. "
++                f"Policy source: {evidence_budget['source']}"
++            )
++        # Failed attempts consume the budget too; a bound ID-list batch is one.
++        evidence_budget["calls"] += 1
+     return executor.execute(
+         broker=plan.broker,
+         origin=plan.origin,
+         endpoint=plan.endpoint,
+         params=call.params,
+     )
++
++
++def _is_evidence_plan(step, plan: EndpointPlan) -> bool:
++    """Shared accounting hook for Gets, confirmation and discovery follow-ups."""
++    return isinstance(step, (ConfirmStep, GetStep)) or plan.candidate_input_from_plan is not None
+ 
+ 
+ def _plan_identity(plan: EndpointPlan) -> tuple[str, str, str]:
+@@ -199,6 +214,8 @@
+     updated_run = run
+     step_results: list[StepExecutionResult] = []
+     execution_cache: dict[tuple[int, int], list[ExecutionResult]] = {}
++    policy = getattr(executor, "policy", None) or load_execution_policy()
++    evidence_budget = {"calls": 0, "limit": policy.evidence_max_calls, "source": policy.source_path}
+ 
+     for step_run, binding in zip(run.steps, bindings):
+         step = run.step_at(step_run.step_index)
+@@ -220,7 +237,9 @@
+             try:
+                 reference = plan.execution_reuse_from
+                 if reference is None:
+-                    produced = (execute_bound_call(call, executor),)
++                    produced = (execute_bound_call(call, executor, **(
++                        {"evidence_budget": evidence_budget} if _is_evidence_plan(step, plan) else {}
++                    )),)
+                 else:
+                     cache_key = (reference.step_index, reference.plan_index)
+                     try:
+@@ -231,7 +250,7 @@
+                             f"{cache_key}"
+                         ) from error
+             except Exception as error:
+-                if not plan.required:
++                if not plan.required and not isinstance(error, EndpointPaginationError):
+                     warnings.append(
+                         _supplementary_warning(
+                             step_index=step_run.step_index,
+diff --git a/alertissimo/orchestration/planner/planner.py b/alertissimo/orchestration/planner/planner.py
+--- a/alertissimo/orchestration/planner/planner.py
++++ b/alertissimo/orchestration/planner/planner.py
+@@ -11,6 +11,8 @@
+ 
+ import re
+ from collections.abc import Mapping
++
++from alertissimo.data_layer.execution.policy import ExecutionPolicy, load_execution_policy
+ 
+ from alertissimo.data_layer.runtime.recipes import (
+     CallValueSource, ConstantValueSource, EncoderValueSource, RecipeCall, RecipeCapability,
+@@ -863,7 +865,65 @@
+     return plan_step(step, graph)
+ 
+ 
+-def plan_workflow(workflow: WorkflowIR, graph: CapabilityGraph) -> WorkflowRun:
++def _estimate_calls(workflow, steps, graph, policy):
++    """Conservative bound-call estimates; unknown populations remain unknown."""
++    from alertissimo.orchestration.runtime.runner import _is_evidence_plan
++
++    endpoints = {(item.broker, item.origin, item.endpoint): item for item in graph.endpoint_capabilities}
++    reports = {}
++    population = {}
++    has_evidence = False
++    for step_run in steps:
++        step = workflow.steps[step_run.step_index]
++        if isinstance(step, (SearchStep, LookupStep)):
++            for plan in step_run.endpoint_plans:
++                population[plan.origin] = len(step.target.ids) if isinstance(step, LookupStep) else None
++        for plan in step_run.endpoint_plans:
++            key = f"{plan.origin}/{plan.broker}"
++            report = reports.setdefault(key, {
++                "origin": plan.origin, "broker": plan.broker,
++                "discovery_calls": 0, "discovery_page_cap": policy.max_auto_pages,
++                "evidence_calls_worst_case": 0, "evidence_calls_batched": 0,
++                # Recency alone does not activate the deferred newest-first walk.
++                "newest_first_walk": False,
++            })
++            if plan.execution_reuse_from is not None:
++                continue
++            endpoint = endpoints[(plan.broker, plan.origin, plan.endpoint)]
++            target = getattr(step, "target", None)
++            bound = len(target.ids) if target is not None else population.get(plan.origin)
++            batch = "target_id" in endpoint.collection_binding_roles
++            target_bound = (plan.candidate_input_from is not None
++                            or plan.candidate_input_from_plan is not None
++                            or target is not None)
++            calls = (0 if bound == 0 else 1) if batch or not target_bound else bound
++            if _is_evidence_plan(step, plan):
++                has_evidence = True
++                previous = report["evidence_calls_worst_case"]
++                report["evidence_calls_worst_case"] = (
++                    None if previous is None or calls is None else previous + calls
++                )
++                if batch:
++                    report["evidence_calls_batched"] += calls
++            elif isinstance(step, (SearchStep, LookupStep)):
++                report["discovery_calls"] += calls
++    estimates = [item["evidence_calls_worst_case"] for item in reports.values()]
++    unknown = any(value is None for value in estimates)
++    total = None if unknown else sum(estimates)
++    warnings = ()
++    if has_evidence and (unknown or total > policy.evidence_soft_calls):
++        warnings = (
++            "evidence_budget_soft: worst-case evidence calls "
++            f"{'are unknown' if unknown else total}; evidence_soft_calls={policy.evidence_soft_calls}; "
++            "narrow your search if this cost is too high. "
++            f"Runtime evidence_max_calls={policy.evidence_max_calls} remains enforced.",
++        )
++    return reports, warnings
++
++
++def plan_workflow(
++    workflow: WorkflowIR, graph: CapabilityGraph, *, policy: ExecutionPolicy | None = None,
++) -> WorkflowRun:
+     """Plan Steps, then mark candidate dependencies and proven execution reuse."""
+ 
+     issues = collection_workflow_issues(workflow, graph)
+@@ -882,7 +942,11 @@
+         ))
+     planned_steps = _mark_candidate_dependencies(workflow, tuple(earlier), graph)
+     planned_steps = _mark_equivalent_forced_reuse(workflow, planned_steps)
+-    return WorkflowRun(workflow=workflow, steps=planned_steps)
++    expected_calls, plan_warnings = _estimate_calls(
++        workflow, planned_steps, graph, policy or load_execution_policy(),
++    )
++    return WorkflowRun(workflow=workflow, steps=planned_steps,
++                       expected_calls=expected_calls, plan_warnings=plan_warnings)
+ 
+ 
+ __all__ = [
+diff --git a/alertissimo/orchestration/pipeline.py b/alertissimo/orchestration/pipeline.py
+--- a/alertissimo/orchestration/pipeline.py
++++ b/alertissimo/orchestration/pipeline.py
+@@ -12,6 +12,9 @@
+ from typing import Protocol
+ 
+ from alertissimo.data_layer.execution import EndpointRegistry, ExecutionResult
++from alertissimo.data_layer.execution.executor import EndpointPaginationError
++from alertissimo.data_layer.execution.policy import load_execution_policy
++from alertissimo.orchestration.runtime.runner import _is_evidence_plan
+ from alertissimo.data_layer.transforms.temporal import utc_instant
+ from alertissimo.data_layer.representations import Portfolio
+ from alertissimo.orchestration.binding import bind_endpoint_calls
+@@ -330,6 +333,8 @@
+     candidate_views_by_step: dict[int, StepPortfolioResult] = {}
+     candidate_ids_by_origin_by_step: dict[int, dict[str, tuple[str, ...]]] = {}
+     candidate_sources = _candidate_source_indices(run)
++    policy = getattr(executor, "policy", None) or load_execution_policy()
++    evidence_budget = {"calls": 0, "limit": policy.evidence_max_calls, "source": policy.source_path}
+ 
+     for original_step_run in run.steps:
+         step_index = original_step_run.step_index
+@@ -567,7 +572,7 @@
+                     reference_time=step_reference,
+                 )
+             except Exception as error:
+-                if not plan.required:
++                if not plan.required and not isinstance(error, EndpointPaginationError):
+                     warnings.append(
+                         _supplementary_warning(step_index, plan_index, plan, error)
+                     )
+@@ -605,7 +610,10 @@
+                 try:
+                     reuse_reference = plan.execution_reuse_from
+                     if reuse_reference is None:
+-                        produced = (execute_bound_call(call, executor),)  # type: ignore[arg-type]
++                        produced = (execute_bound_call(call, executor, **(
++                            {"evidence_budget": evidence_budget}
++                            if step_index >= len(_prior_steps) and _is_evidence_plan(step, plan) else {}
++                        )),)  # type: ignore[arg-type]
+                     else:
+                         key = (
+                             reuse_reference.step_index,
+@@ -619,7 +627,7 @@
+                                 f"owner {key}"
+                             ) from error
+                 except Exception as error:
+-                    if not plan.required:
++                    if not plan.required and not isinstance(error, EndpointPaginationError):
+                         warnings.append(
+                             _supplementary_warning(
+                                 step_index, plan_index, plan, error
+diff --git a/alertissimo/orchestration/incremental.py b/alertissimo/orchestration/incremental.py
+--- a/alertissimo/orchestration/incremental.py
++++ b/alertissimo/orchestration/incremental.py
+@@ -206,6 +206,10 @@
+     delegate: EndpointExecutor
+     replayed: int = 0
+ 
++    @property
++    def policy(self):
++        return getattr(self.delegate, "policy", None)
++
+     def execute(self, broker: str, origin: str, endpoint: str, params=None, headers=None):
+         if self.replayed < len(self.previous_calls):
+             previous = self.previous_calls[self.replayed]
+diff --git a/alertissimo/api.py b/alertissimo/api.py
+--- a/alertissimo/api.py
++++ b/alertissimo/api.py
+@@ -15,6 +15,7 @@
+ from typing import Any
+ 
+ from alertissimo.data_layer.execution import EndpointRegistry, RegistryEndpointExecutor
++from alertissimo.data_layer.execution.policy import ExecutionPolicy
+ from alertissimo.data_layer.representations import Portfolio
+ from alertissimo.data_layer.runtime.capability_graph import (
+     CapabilityGraph,
+@@ -72,6 +73,8 @@
+     compilation: SurfaceCompilation | None = None
+     parse_error: DSLParseError | None = None
+     lowering_error: SurfaceLoweringError | None = None
++    # Transient planner output, separate from canonical/persisted WorkflowIR.
++    plan: WorkflowRun | None = None
+ 
+     @property
+     def is_valid(self) -> bool:
+@@ -213,6 +216,7 @@
+     *,
+     graph: CapabilityGraph | None = None,
+     name: str | None = None,
++    policy: ExecutionPolicy | None = None,
+     continue_from: DSLExecutionResult | None | _ContinuationMode = _ContinuationMode.ACTIVE,
+ ) -> DSLValidationResult:
+     """Validate DSL without contacting provider APIs.
+@@ -276,7 +280,8 @@
+             )
+             # Admission uses the same offline planner as execution. Feasible
+             # capabilities alone do not establish an unambiguous physical plan.
+-            plan_workflow(compilation.workflow, effective_graph)
++            plan = plan_workflow(compilation.workflow, effective_graph,
++                                 **({"policy": policy} if policy is not None else {}))
+         except PlanningError as error:
+             return DSLValidationResult(
+                 source=source,
+@@ -300,6 +305,7 @@
+             semantic=semantic,
+             capabilities=capabilities,
+             compilation=compilation,
++            plan=plan,
+         )
+ 
+ 
+@@ -344,7 +350,9 @@
+                 name=name,
+             )
+         )
+-        run = plan_workflow(compilation.workflow, effective_graph)
++        execution_policy = getattr(executor, "policy", None)
++        run = plan_workflow(compilation.workflow, effective_graph,
++                            **({"policy": execution_policy} if execution_policy is not None else {}))
+ 
+         effective_registry = registry if registry is not None else EndpointRegistry()
+         effective_executor = (
+diff --git a/ARCHITECTURE.md b/ARCHITECTURE.md
+--- a/ARCHITECTURE.md
++++ b/ARCHITECTURE.md
+@@ -54,6 +54,26 @@
+ requests finite recipes satisfy, with required material and completeness claims.
+ `CapabilityGraph` is their derived index, not another scientific authority.
+ Recipe failure must not fall back to unrelated legacy endpoint evidence.
++
++**Execution budgets.** Tune `data_layer/execution/policy.yaml`, not provider declarations or Python
++constants. Pagination retains its per-discovery-execution page cap. The run-wide
++`evidence_soft_calls` warns in planning; `evidence_max_calls` fails before an
++additional evidence invocation would exceed the limit, asking for a narrower
++search. Counts cover `get_*`, `confirm` and candidate-dependent discovery follow-up
++calls across every origin/broker. A bound ID-list batch counts once; physical
++reuse and replay consume no new calls. Transport pagination remains independently
++capped. Failed evidence attempts consume budget, and policy limits are fatal even
++for supplementary calls. These limits never return a truncated successful result.
++
++`validate_dsl(...).plan` and planned runs expose per-pair `expected_calls` and
++`plan_warnings`, separately from acquisition warnings. Bounds use declared batching
++and known lookup populations; unbounded populations report unknown and warn rather
++than borrow a page size as a completeness proof. Estimates do not reserve calls or
++reject a plan: actual execution enforces the hard budget. Cost metadata is omitted
++from serialization. Existing positional pagination-policy construction takes the
++new defaults from the packaged YAML; authored policy files declare all three
++positive integer evidence keys. `evidence_latest_walk_max_calls` is reserved for
++item 4a's later newest-first slice; declaring it activates no walk or new admission.
+ 
+ `with` requirements use Portfolio record nouns and admitted abstract families.
+ Ontology components and enum values do not become standalone request nouns. The
+diff --git a/docs/next_functional_work.md b/docs/next_functional_work.md
+--- a/docs/next_functional_work.md
++++ b/docs/next_functional_work.md
+@@ -78,6 +78,22 @@
+ unaccounted leaves nor a provider-wide mapping proves exhaustive coverage.
+ 
+ ## 4. Semantic discovery
++
++**Item 4a, chunk 1 — evidence budgets and cost reporting:** planning exposes
++per-origin/broker discovery invocations with their page cap, worst-case evidence
++invocations, batched evidence invocations and whether a newest-first walk applies.
++Unknown population bounds remain unknown and warn. The soft warning is global;
++the hard budget counts actual new evidence calls across all pairs, with one count
++per bound ID-list batch and none for physical reuse/replay. Policy limits remain
++fatal for supplementary calls. Configure the three commented evidence keys in
++`execution/policy.yaml`; no Python module owns the starting numbers. Plan metadata
++is transient, and workflow version 3 is unchanged in this slice.
++
++Initial-evidence scheduling/failure semantics, audited taxon narrowing, multi-broker
++syntax/version 4, absence/top-ups and the newest-first walk remain later item 4a
++chunks. No corresponding deferred program is newly runnable here. The walk budget
++is validated but inactive until that slice. Per-broker evidence latencies remain
++unmeasured: offline fixtures are not live acceptance timing.
+ 
+ **Current:** unwindowed cones and lookup plan for all eight pairs. Semantic routes
+ are uneven: ALeRCE supports object/class/selected-summary search; Fink/ZTF has eight
+diff --git a/tests/test_orchestration_evidence_budget.py b/tests/test_orchestration_evidence_budget.py
+new file mode 100644
+--- /dev/null
++++ b/tests/test_orchestration_evidence_budget.py
+@@ -0,0 +1,181 @@
++"""Evidence budgets count bound invocations globally, without changing intent."""
++
++from itertools import count
++from pathlib import Path
++
++import pytest
++import yaml
++
++from alertissimo.api import execute_dsl, validate_dsl
++from alertissimo.data_layer.execution import ExecutionResult, EndpointSpec
++from alertissimo.data_layer.execution.policy import ExecutionPolicy, ExecutionPolicyError, load_execution_policy
++from alertissimo.data_layer.representations import InternalExecutionId, InternalExecutionProvenance
++from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
++from alertissimo.orchestration.binding.models import BoundEndpointCall, StepBindingResult
++from alertissimo.orchestration.ir import GetLightcurveStep, Source, TargetSelector, WorkflowIR
++from alertissimo.orchestration.runtime import (
++    EndpointPlan, StepRun, StepRunState, WorkflowExecutionError, WorkflowRun, execute_workflow_run,
++)
++
++
++def policy(*, soft=2, maximum=3):
++    return ExecutionPolicy(2, 3, Path("injected-budget.yaml"), soft, maximum, 4)
++
++
++@pytest.fixture(scope="module")
++def graph():
++    return build_capability_graph()
++
++
++LOOKUP = "objects ZTF20aaaaaaa, ZTF20bbbbbbb from ztf via alerce\n"
++FINK = "with lightcurve via fink\n"
++LASAIR = "with lightcurve via lasair\n"
++
++
++class Executor:
++    def __init__(self, limits):
++        self.policy = limits
++        self.calls = []
++        self.sequence = count()
++
++    def execute(self, broker, origin, endpoint, params=None, headers=None):
++        params = dict(params or {})
++        self.calls.append((broker, origin, endpoint, params))
++        if broker == "alerce":
++            assert endpoint == "query_object"
++            payload = {"oid": params["oid"], "meanra": 10.0, "meandec": 20.0}
++        elif broker == "fink":
++            assert endpoint == "objects"
++            payload = [{"i:objectId": oid, "i:candid": index + 1, "i:fid": 1,
++                        "i:jd": 2460000.5, "i:magpsf": 18.0, "i:sigmapsf": 0.1,
++                        "i:ra": 10.0, "i:dec": 20.0, "d:tag": "valid"}
++                       for index, oid in enumerate(params["objectId"].split(","))]
++        else:
++            assert (broker, endpoint) == ("lasair", "lightcurves")
++            payload = [{"objectId": oid, "candidates": [], "forcedphot": []}
++                       for oid in params["objectIds"].split(",")]
++        return ExecutionResult(payload=payload, execution_provenance=InternalExecutionProvenance(
++            InternalExecutionId(f"budget:{next(self.sequence)}"), broker, origin, endpoint, params=params,
++        ))
++
++
++@pytest.mark.parametrize("key", [
++    "evidence_soft_calls", "evidence_max_calls", "evidence_latest_walk_max_calls",
++])
++@pytest.mark.parametrize("value", [None, True, 0, -1, 1.5, "2"])
++def test_budget_loader_rejects_invalid_values(tmp_path, key, value):
++    document = {"version": 1, "pagination": {"default_auto_page_size": 2, "max_auto_pages": 3},
++                "evidence_soft_calls": 2, "evidence_max_calls": 3, "evidence_latest_walk_max_calls": 4}
++    document[key] = value
++    path = tmp_path / "policy.yaml"
++    path.write_text(yaml.safe_dump(document))
++    with pytest.raises(ExecutionPolicyError, match=key):
++        load_execution_policy(path)
++
++
++def test_batching_is_one_evidence_call_and_costs_are_transient(graph):
++    result = validate_dsl(LOOKUP + FINK, graph=graph, policy=policy(soft=1), continue_from=None)
++    assert result.is_runnable, result.lowering_error
++    estimate = result.plan.expected_calls["ztf/fink"]
++    assert estimate["evidence_calls_worst_case"] == estimate["evidence_calls_batched"] == 1
++    assert estimate["newest_first_walk"] is False
++    assert result.plan.expected_calls["ztf/alerce"]["discovery_calls"] == 2
++    assert result.plan.expected_calls["ztf/alerce"]["discovery_page_cap"] == 3
++    assert result.plan.plan_warnings == ()
++    assert "expected_calls" not in result.plan.model_dump()
++    assert "plan_warnings" not in result.plan.model_dump()
++    assert WorkflowRun.model_validate_json(result.plan.model_dump_json()) == result.plan
++    assert result.compilation.workflow.dsl_version == 3
++
++
++def test_soft_limit_is_global_and_changes_only_the_plan_warning(graph):
++    source = LOOKUP + FINK + LASAIR
++    low = validate_dsl(source, graph=graph, policy=policy(soft=1), continue_from=None)
++    high = validate_dsl(source, graph=graph, policy=policy(soft=3), continue_from=None)
++    assert low.is_runnable and high.is_runnable
++    assert low.compilation.workflow == high.compilation.workflow
++    assert low.plan.expected_calls == high.plan.expected_calls
++    assert len(low.plan.plan_warnings) == 1
++    assert low.plan.plan_warnings[0].startswith("evidence_budget_soft:")
++    assert high.plan.plan_warnings == ()
++    assert all(not step.warnings for step in low.plan.steps)
++
++
++def test_unknown_population_is_not_invented_and_discovery_alone_has_no_warning(graph):
++    cone = "objects from ztf via alerce\ninside (10, 20, 30arcsec)\n"
++    result = validate_dsl(cone + "with lightcurve via antares", graph=graph,
++                          policy=policy(), continue_from=None)
++    assert result.is_runnable, result.lowering_error
++    assert result.plan.expected_calls["ztf/antares"]["evidence_calls_worst_case"] is None
++    assert "unknown" in result.plan.plan_warnings[0]
++    plain = validate_dsl(cone, graph=graph, policy=policy(), continue_from=None)
++    assert plain.is_runnable and plain.plan.plan_warnings == ()
++
++
++def test_runtime_limit_counts_batches_across_brokers_and_never_returns_a_partial_success(graph):
++    executor = Executor(policy(maximum=1))
++    with pytest.raises(WorkflowExecutionError, match="narrow your search"):
++        execute_dsl(LOOKUP + FINK + LASAIR, graph=graph, executor=executor, continue_from=None)
++    assert [broker for broker, _, _, _ in executor.calls] == ["alerce", "alerce", "fink"]
++
++    larger = Executor(policy(maximum=2))
++    result = execute_dsl(LOOKUP + FINK + LASAIR, graph=graph, executor=larger, continue_from=None)
++    assert len(result.portfolios) == 2
++    assert [broker for broker, _, _, _ in larger.calls] == ["alerce", "alerce", "fink", "lasair"]
++
++
++def test_replayed_prefix_consumes_no_new_evidence_budget(graph):
++    executor = Executor(policy(soft=1, maximum=1))
++    parent = execute_dsl(LOOKUP + FINK, graph=graph, executor=executor, continue_from=None)
++    saved = parent.to_dict()
++    child = execute_dsl(LASAIR, graph=graph, executor=executor, continue_from=parent)
++    assert len(child.portfolios) == 2
++    assert parent.to_dict() == saved
++    assert [broker for broker, _, _, _ in executor.calls] == ["alerce", "alerce", "fink", "lasair"]
++
++
++def test_low_level_runner_limit_is_global_across_origins_and_not_optional():
++    plans = (EndpointPlan(broker="fink", origin="ztf", endpoint="objects"),
++             EndpointPlan(broker="fink", origin="lsst", endpoint="sources", required=False))
++    workflow = WorkflowIR(steps=(GetLightcurveStep(target=TargetSelector(ids=["one"], kind="object"),
++        sources=[Source(broker=plan.broker, origin=plan.origin) for plan in plans]),))
++    run = WorkflowRun(workflow=workflow, steps=(StepRun(step_index=0, state=StepRunState.PLANNED,
++                                                     endpoint_plans=plans),))
++    calls = tuple(BoundEndpointCall(plan, EndpointSpec(broker=plan.broker, origin=plan.origin,
++                  endpoint=plan.endpoint, transport_kind="rest")) for plan in plans)
++
++    class MinimalExecutor:
++        policy = policy(maximum=1)
++        calls = 0
++
++        def execute(self, broker, origin, endpoint, params=None):
++            self.calls += 1
++            return ExecutionResult(payload=[], execution_provenance=InternalExecutionProvenance(
++                InternalExecutionId(f"low:{self.calls}"), broker, origin, endpoint,
++            ))
++
++    executor = MinimalExecutor()
++    with pytest.raises(WorkflowExecutionError, match="narrow your search"):
++        execute_workflow_run(run, (StepBindingResult(0, calls),), executor)
++    assert executor.calls == 1
++
++
++def test_optional_transport_pagination_limit_is_fatal():
++    from alertissimo.data_layer.execution.executor import ExecutionPolicyLimitError
++
++    plan = EndpointPlan(broker="fink", origin="ztf", endpoint="objects", required=False)
++    workflow = WorkflowIR(steps=[GetLightcurveStep(target=TargetSelector(ids=["one"], kind="object"),
++                                                 sources=[Source(broker="fink", origin="ztf")])])
++    run = WorkflowRun(workflow=workflow, steps=(StepRun(step_index=0, state=StepRunState.PLANNED,
++                                                     endpoint_plans=(plan,)),))
++    call = BoundEndpointCall(plan, EndpointSpec(broker="fink", origin="ztf", endpoint="objects",
++                                              transport_kind="rest"))
++
++    class CappedExecutor:
++        policy = policy()
++
++        def execute(self, **kwargs):
++            raise ExecutionPolicyLimitError("synthetic page cap; narrow your search")
++
++    with pytest.raises(WorkflowExecutionError, match="narrow your search"):
++        execute_workflow_run(run, (StepBindingResult(0, (call,)),), CappedExecutor())
