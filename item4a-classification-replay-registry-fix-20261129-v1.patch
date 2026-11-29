@@ -1,0 +1,46 @@
+diff --git a/alertissimo/orchestration/normalization/normalize.py b/alertissimo/orchestration/normalization/normalize.py
+--- a/alertissimo/orchestration/normalization/normalize.py
++++ b/alertissimo/orchestration/normalization/normalize.py
+@@ -1078,8 +1078,11 @@
+     """
+ 
+     _validate_workflow_alignment(result)
+-    if any((isinstance(step, GetStep) and step.required_components)
+-           or contains_collection_predicate(getattr(step, "predicate", None)) for step in result.run.workflow.steps):
++    # Graph-backed evidence helpers also need the registry for raw payload and
++    # identity declarations, including scalar headline replay without components.
++    if graph is not None or any((isinstance(step, GetStep) and step.required_components)
++                               or contains_collection_predicate(getattr(step, "predicate", None))
++                               for step in result.run.workflow.steps):
+         registry = registry or EndpointRegistry()
+         if graph is None:
+             from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
+diff --git a/tests/test_dsl_initial_classification_evidence.py b/tests/test_dsl_initial_classification_evidence.py
+--- a/tests/test_dsl_initial_classification_evidence.py
++++ b/tests/test_dsl_initial_classification_evidence.py
+@@ -8,7 +8,7 @@
+ import pytest
+ 
+ from alertissimo.api import execute_dsl, validate_dsl
+-from alertissimo.data_layer.execution import ExecutionResult
++from alertissimo.data_layer.execution import EndpointRegistry, ExecutionResult
+ from alertissimo.data_layer.execution.policy import ExecutionPolicy
+ from alertissimo.data_layer.representations import InternalExecutionId, InternalExecutionProvenance
+ from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
+@@ -145,6 +145,16 @@
+     assert warnings(result) == ()
+ 
+ 
++def test_scalar_headline_replay_agrees_for_optional_graph_and_registry_inputs(graph):
++    executor = Executor(fail=[("query_objects", IDS[0], "lc_classifier")])
++    result = execute_dsl(CONE + "where " + TAXON, graph=graph, executor=executor, continue_from=None)
++    calls = deepcopy(executor.calls)
++    for context in ({"graph": graph}, {}, {"graph": graph, "registry": EndpointRegistry()}):
++        replayed = normalize_workflow_execution(result.staged.execution, **context)
++        assert identities(replayed.steps[-1].portfolios) == {IDS[1]}
++    assert executor.calls == calls
++
++
+ def test_systemic_classification_failure_is_fatal(graph):
+     executor = Executor(fail=[("query_probabilities", oid, None) for oid in IDS])
+     with pytest.raises(WorkflowExecutionError, match="all requested candidates"):
