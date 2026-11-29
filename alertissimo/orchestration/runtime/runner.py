@@ -10,13 +10,14 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from alertissimo.data_layer.execution.executor import RegistryEndpointExecutor
+from alertissimo.data_layer.execution.executor import RegistryEndpointExecutor, EndpointPaginationError, ExecutionPolicyLimitError
+from alertissimo.data_layer.execution.policy import load_execution_policy
 from alertissimo.data_layer.execution.models import ExecutionResult
 from alertissimo.orchestration.binding.models import (
     BoundEndpointCall,
     StepBindingResult,
 )
-from alertissimo.orchestration.ir.models import DeriveStep, MatchStep
+from alertissimo.orchestration.ir.models import ConfirmStep, DeriveStep, GetStep, MatchStep
 
 from .models import EndpointPlan, StepRun, StepRunState, WorkflowRun
 
@@ -57,17 +58,31 @@ class WorkflowExecutionError(RuntimeError):
 
 
 def execute_bound_call(
-    call: BoundEndpointCall, executor: RegistryEndpointExecutor
+    call: BoundEndpointCall, executor: RegistryEndpointExecutor, *, evidence_budget=None,
 ) -> ExecutionResult:
     """Delegate one independently owned bound call to the physical executor."""
 
     plan = call.endpoint_plan
+    if evidence_budget is not None:
+        if evidence_budget["calls"] >= evidence_budget["limit"]:
+            raise ExecutionPolicyLimitError(
+                "evidence calls would exceed execution-policy limit "
+                f"evidence_max_calls={evidence_budget['limit']}; narrow your search. "
+                f"Policy source: {evidence_budget['source']}"
+            )
+        # Failed attempts consume the budget too; a bound ID-list batch is one.
+        evidence_budget["calls"] += 1
     return executor.execute(
         broker=plan.broker,
         origin=plan.origin,
         endpoint=plan.endpoint,
         params=call.params,
     )
+
+
+def _is_evidence_plan(step, plan: EndpointPlan) -> bool:
+    """Shared accounting hook for Gets, confirmation and discovery follow-ups."""
+    return isinstance(step, (ConfirmStep, GetStep)) or plan.candidate_input_from_plan is not None
 
 
 def _plan_identity(plan: EndpointPlan) -> tuple[str, str, str]:
@@ -199,6 +214,8 @@ def execute_workflow_run(
     updated_run = run
     step_results: list[StepExecutionResult] = []
     execution_cache: dict[tuple[int, int], list[ExecutionResult]] = {}
+    policy = getattr(executor, "policy", None) or load_execution_policy()
+    evidence_budget = {"calls": 0, "limit": policy.evidence_max_calls, "source": policy.source_path}
 
     for step_run, binding in zip(run.steps, bindings):
         step = run.step_at(step_run.step_index)
@@ -220,7 +237,9 @@ def execute_workflow_run(
             try:
                 reference = plan.execution_reuse_from
                 if reference is None:
-                    produced = (execute_bound_call(call, executor),)
+                    produced = (execute_bound_call(call, executor, **(
+                        {"evidence_budget": evidence_budget} if _is_evidence_plan(step, plan) else {}
+                    )),)
                 else:
                     cache_key = (reference.step_index, reference.plan_index)
                     try:
@@ -231,7 +250,7 @@ def execute_workflow_run(
                             f"{cache_key}"
                         ) from error
             except Exception as error:
-                if not plan.required:
+                if not plan.required and not isinstance(error, EndpointPaginationError):
                     warnings.append(
                         _supplementary_warning(
                             step_index=step_run.step_index,

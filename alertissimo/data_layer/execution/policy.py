@@ -23,6 +23,20 @@ class ExecutionPolicy:
     default_auto_page_size: int
     max_auto_pages: int
     source_path: Path
+    evidence_soft_calls: int | None = None
+    evidence_max_calls: int | None = None
+    evidence_latest_walk_max_calls: int | None = None
+
+    def __post_init__(self) -> None:
+        # Preserve existing positional pagination-only construction; defaults
+        # still come from the packaged declaration, never Python constants.
+        names = ("evidence_soft_calls", "evidence_max_calls", "evidence_latest_walk_max_calls")
+        defaults = load_execution_policy() if any(getattr(self, name) is None for name in names) else None
+        for name in names:
+            value = getattr(self, name)
+            if value is None:
+                value = getattr(defaults, name)
+            object.__setattr__(self, name, _budget_int(value, name=name))
 
 
 def _positive_int(value: Any, *, name: str) -> int:
@@ -40,6 +54,12 @@ def _positive_int(value: Any, *, name: str) -> int:
 def _mapping(value: Any, *, name: str) -> Mapping[str, Any]:
     if not isinstance(value, Mapping):
         raise ExecutionPolicyError(f"{name} must be a mapping")
+    return value
+
+
+def _budget_int(value: Any, *, name: str) -> int:
+    if type(value) is not int or value <= 0:
+        raise ExecutionPolicyError(f"{name} must be a positive integer")
     return value
 
 
@@ -68,6 +88,11 @@ def load_execution_policy(path: str | Path | None = None) -> ExecutionPolicy:
             name="pagination.max_auto_pages",
         ),
         source_path=source,
+        evidence_soft_calls=_budget_int(root.get("evidence_soft_calls"), name="evidence_soft_calls"),
+        evidence_max_calls=_budget_int(root.get("evidence_max_calls"), name="evidence_max_calls"),
+        evidence_latest_walk_max_calls=_budget_int(
+            root.get("evidence_latest_walk_max_calls"), name="evidence_latest_walk_max_calls",
+        ),
     )
 
 

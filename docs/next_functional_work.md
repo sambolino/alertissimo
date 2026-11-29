@@ -79,6 +79,22 @@ unaccounted leaves nor a provider-wide mapping proves exhaustive coverage.
 
 ## 4. Semantic discovery
 
+**Item 4a, chunk 1 — evidence budgets and cost reporting:** planning exposes
+per-origin/broker discovery invocations with their page cap, worst-case evidence
+invocations, batched evidence invocations and whether a newest-first walk applies.
+Unknown population bounds remain unknown and warn. The soft warning is global;
+the hard budget counts actual new evidence calls across all pairs, with one count
+per bound ID-list batch and none for physical reuse/replay. Policy limits remain
+fatal for supplementary calls. Configure the three commented evidence keys in
+`execution/policy.yaml`; no Python module owns the starting numbers. Plan metadata
+is transient, and workflow version 3 is unchanged in this slice.
+
+Initial-evidence scheduling/failure semantics, audited taxon narrowing, multi-broker
+syntax/version 4, absence/top-ups and the newest-first walk remain later item 4a
+chunks. No corresponding deferred program is newly runnable here. The walk budget
+is validated but inactive until that slice. Per-broker evidence latencies remain
+unmeasured: offline fixtures are not live acceptance timing.
+
 **Current:** unwindowed cones and lookup plan for all eight pairs. Semantic routes
 are uneven: ALeRCE supports object/class/selected-summary search; Fink/ZTF has eight
 audited ordinary class-index labels; Lasair/ZTF has selected numeric conjunctions

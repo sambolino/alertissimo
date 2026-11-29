@@ -55,6 +55,26 @@ requests finite recipes satisfy, with required material and completeness claims.
 `CapabilityGraph` is their derived index, not another scientific authority.
 Recipe failure must not fall back to unrelated legacy endpoint evidence.
 
+**Execution budgets.** Tune `data_layer/execution/policy.yaml`, not provider declarations or Python
+constants. Pagination retains its per-discovery-execution page cap. The run-wide
+`evidence_soft_calls` warns in planning; `evidence_max_calls` fails before an
+additional evidence invocation would exceed the limit, asking for a narrower
+search. Counts cover `get_*`, `confirm` and candidate-dependent discovery follow-up
+calls across every origin/broker. A bound ID-list batch counts once; physical
+reuse and replay consume no new calls. Transport pagination remains independently
+capped. Failed evidence attempts consume budget, and policy limits are fatal even
+for supplementary calls. These limits never return a truncated successful result.
+
+`validate_dsl(...).plan` and planned runs expose per-pair `expected_calls` and
+`plan_warnings`, separately from acquisition warnings. Bounds use declared batching
+and known lookup populations; unbounded populations report unknown and warn rather
+than borrow a page size as a completeness proof. Estimates do not reserve calls or
+reject a plan: actual execution enforces the hard budget. Cost metadata is omitted
+from serialization. Existing positional pagination-policy construction takes the
+new defaults from the packaged YAML; authored policy files declare all three
+positive integer evidence keys. `evidence_latest_walk_max_calls` is reserved for
+item 4a's later newest-first slice; declaring it activates no walk or new admission.
+
 `with` requirements use Portfolio record nouns and admitted abstract families.
 Ontology components and enum values do not become standalone request nouns. The
 `measurement` record, explicit `lightcurve` series product, `data_product` artifact
