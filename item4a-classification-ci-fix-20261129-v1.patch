@@ -1,0 +1,103 @@
+diff --git a/alertissimo/dsl/capability_validation.py b/alertissimo/dsl/capability_validation.py
+--- a/alertissimo/dsl/capability_validation.py
++++ b/alertissimo/dsl/capability_validation.py
+@@ -783,8 +783,8 @@
+                         ))
+                 return SurfaceCapabilityReport(checks=tuple(checks))
+             except SurfaceLoweringError as error:
+-                if error.code == "initial_evidence_unavailable":
+-                    # A failed material proof must retain the specific Get
++                if error.code in {"initial_evidence_unavailable", "initial_evidence_population_unavailable"}:
++                    # Failed material/population proofs retain the specific Get
+                     # capability diagnostic, including its catalogue and source
+                     # clause, rather than become a generic selection deferral.
+                     from .lowering import _first_filter_index
+diff --git a/tests/test_dsl_lowering.py b/tests/test_dsl_lowering.py
+--- a/tests/test_dsl_lowering.py
++++ b/tests/test_dsl_lowering.py
+@@ -5,6 +5,7 @@
+ from alertissimo.data_layer.runtime.capability_graph import (
+     CapabilityGraph,
+     EndpointCapability,
++    FieldMappingCapability,
+     SemanticRecordCapability,
+ )
+ from alertissimo.dsl import (
+@@ -89,13 +90,14 @@
+     origin: str,
+     semantic_record_type: str,
+     *endpoints: str,
++    fields: tuple[str, ...] = (),
+ ) -> SemanticRecordCapability:
+     return SemanticRecordCapability(
+         broker=broker,
+         origin=origin,
+         semantic_record_type=semantic_record_type,
+         endpoints=tuple(endpoints),
+-        fields=(),
++        fields=fields,
+     )
+ 
+ 
+@@ -164,6 +166,18 @@
+             server_filters=("classifier", "class_name", "probability"),
+         ),
+     )
++    # Local verification requires returned leaf mappings, as well as the record
++    # family and the server's classifier-selector parameter.
++    fields = tuple(FieldMappingCapability(
++        broker="alerce", origin="lsst",
++        semantic_path=f"classification@{{producer}}:alerce.{path}",
++        semantic_record_type="classification@{producer}:alerce", relative_field_path=path,
++        payload_key="query_objects", raw_field=raw, raw_ref=f"query_objects#{raw}",
++        endpoint="query_objects", payload_path="[]",
++    ) for path, raw in (
++        ("best.class", "class_name"), ("best.probability", "probability"),
++        ("provenance.producer.name", "classifier"),
++    ))
+     records = (
+         _record("alerce", "lsst", "summary@lsst:alerce", "query_objects"),
+         _record(
+@@ -171,9 +185,10 @@
+             "lsst",
+             "classification@{producer}:alerce",
+             "query_objects",
++            fields=tuple(field.relative_field_path for field in fields),
+         ),
+     )
+-    return CapabilityGraph(endpoints, (), (), (), records)
++    return CapabilityGraph(endpoints, (), fields, (), records)
+ 
+ 
+ def _lower(script: str):
+diff --git a/tests/test_alerce_semantic_search.py b/tests/test_alerce_semantic_search.py
+--- a/tests/test_alerce_semantic_search.py
++++ b/tests/test_alerce_semantic_search.py
+@@ -217,7 +217,11 @@
+     assert plan.predicate_realization.params == {} and plan.predicate_realization.residual == condition
+ 
+ 
+-def test_wrong_channel_classification_is_rejected_before_transport(graph, monkeypatch):
++@pytest.mark.parametrize("population,clause_index", [
++    ("objects from ztf via alerce\n", 0),
++    ("objects from ztf via alerce\ninside (10, 20, 5arcsec)\n", 1),
++])
++def test_wrong_channel_classification_is_rejected_before_transport(graph, monkeypatch, population, clause_index):
+     condition = ComparisonPredicate(operator="=", left=SemanticReference(
+         semantic_type="classification", producer="lc_classifier", channel="fink", field_path="best.class"),
+         right=PredicateLiteral(value="SN"))
+@@ -228,12 +232,11 @@
+     # planner's residual-material guard is reached.
+     with pytest.raises(SurfaceLoweringError, match="no classification recipe maps the requested classifier") as caught:
+         execute_dsl(
+-            'objects from ztf via alerce\n'
+-            'where classification@lc_classifier:fink.best.class = "SN"\n',
++            population + 'where classification@lc_classifier:fink.best.class = "SN"\n',
+             graph=graph, executor=install_client(monkeypatch, client), continue_from=None,
+         )
+     assert caught.value.code == "unsupported_capability"
+-    assert caught.value.clause_index == 0
++    assert caught.value.clause_index == clause_index
+     assert client.calls == []
+ 
+ 
