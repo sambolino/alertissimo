@@ -106,6 +106,17 @@ nonempty histories remain open; only the audited detection subsets can close cou
 bounds. Empty component metadata is omitted from serialization;
 nonempty metadata requires version 3, preserving older workflow wire formats.
 
+Single-source initial measurement/product conditions may schedule missing evidence
+through existing Get recipes before a whole-condition Filter and latest. Only
+automatic Gets carry optional `evidence_for`, a later initial Filter index; explicit
+requirements win without duplicate acquisition and retain strict failures. One
+candidate's unavailable automatic evidence is excluded with a bounded route warning;
+failure for every requested candidate and execution limits remain fatal. Get and
+Confirm acquisition share the same execution owner; Confirm behavior is unchanged.
+Existing bound-call receipts reconstruct exclusions on replay without new result
+fields. Marker indices survive continuation; unset markers are omitted. This field
+requires version 4, and every subsequent stored-shape change gets a new version.
+
 An abstract-family request expands deterministically into supported concrete Gets
 using the supplied capability graph and candidate origins. Identical explicit or
 continued requests are deduplicated. Deferred members are not activated, an empty
@@ -226,7 +237,7 @@ versions through its existing declarative recipe.
   The existing capability validator/planner admit filters from guaranteed preceding
   required-call outputs and projections, preserving origin and classifier scope.
   Static product ambiguity uses occurrence-local/inherited material. Initial
-  collections plus latest and unproven material report item 4a; collection confirm
+  collections can use scheduled single-source Gets before latest; remaining unproven material reports item 4a. Collection confirm
   is rejected. Scalar continuation retains its version; collections require 2.
   Ambiguity uses existing StepRun warnings, surviving
   rejected candidates, serialization and immutable continuation; acquisition
@@ -242,8 +253,8 @@ versions through its existing declarative recipe.
   completeness remain open. Required-component receipts independently prove explicit
   empty arrays; no persisted result fields are added.
   No Portfolio/result schema or runtime layer is added. WorkflowIR carries
-  `dsl_version`: new construction uses 3; unversioned serialized IR loads as 1,
-  and newer versions are refused. Existing version-1/2 workflows retain their
+  `dsl_version`: new construction uses 4; unversioned serialized IR loads as 1,
+  and newer versions are refused. Existing version-1/2/3 workflows retain their
   versions; `get_measurement` requires 3 and cannot implicitly upgrade continuation.
   Route delivery and collection completeness are
   separate evidence; observed bands establish neither the full domain nor completeness.

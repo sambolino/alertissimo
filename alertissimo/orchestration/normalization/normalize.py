@@ -123,6 +123,50 @@ def apply_classification_selection(step: Step, view: StepPortfolioResult) -> Ste
     )
 
 
+def _initial_evidence_availability(step, step_run, executions, source, registry):
+    """Recover failed identity coverage from existing required-call receipts."""
+    if not isinstance(step, GetStep) or step.evidence_for is None:
+        return frozenset(), ()
+    candidates = {identity for portfolio in source.portfolios
+                  for identity in (summary_object_identity(portfolio),) if identity is not None}
+    failed_by_route = {}
+    indexes = step_run.execution_plan_indexes or tuple(range(len(executions)))
+    for index, plan in enumerate(step_run.endpoint_plans):
+        if not plan.required or index in step_run.vacuous_plan_indexes:
+            continue
+        route = (plan.origin, plan.broker)
+        population = {identity for identity in candidates if identity[0] == plan.origin}
+        covered = set(population) if plan.execution_reuse_from is not None else set()
+        for owner, execution in zip(indexes, executions):
+            if owner == index:
+                covered.update((plan.origin, str(oid)) for oid in _bound_target_ids(
+                    execution, providers_root=registry.root,
+                ))
+        failed_by_route.setdefault(route, set()).update(population - covered)
+    warnings = []
+    failed = set()
+    for (origin, broker), missing in sorted(failed_by_route.items()):
+        if not missing:
+            continue
+        population = {identity for identity in candidates if identity[0] == origin}
+        sample = [oid for _, oid in sorted(missing)[:10]]
+        message = (f"evidence_unavailable: {origin}/{broker}/{step.op} for initial Filter "
+                   f"{step.evidence_for}: count={len(missing)}, ids={sample!r}")
+        if missing == population:
+            raise WorkflowNormalizationAlignmentError("all requested candidates lack required evidence; " + message)
+        failed.update(missing)
+        warnings.append(message)
+    return frozenset(failed), tuple(warnings)
+
+
+def _prune_unavailable_evidence(view, unavailable):
+    if not unavailable:
+        return view
+    return StepPortfolioResult(step_index=view.step_index, executions=view.executions,
+                               materialized_portfolios=tuple(p for p in view.portfolios
+                                   if summary_object_identity(p) not in unavailable))
+
+
 def normalize_execution(
     execution: ExecutionResult,
     *,
@@ -1096,11 +1140,20 @@ def normalize_workflow_execution(
                 "warnings": step_run.warnings + tuple(
                     message for message in diagnostics if message not in step_run.warnings),
             })
-        normalized_steps.append(
-            apply_classification_selection(step, _materialize_enrichment_view(
-                step_run, apply_search_selection(step, apply_time_selection(step, step_run, own), step_run), normalized_steps,
-            ))
-        )
+        view = apply_classification_selection(step, _materialize_enrichment_view(
+            step_run, apply_search_selection(step, apply_time_selection(step, step_run, own), step_run), normalized_steps,
+        ))
+        if isinstance(step, GetStep) and step.evidence_for is not None:
+            source = normalized_steps[step_run.material_input_from.step_index]
+            unavailable, messages = _initial_evidence_availability(step, step_run, step_result.executions, source,
+                                                                 registry or EndpointRegistry())
+            if messages:
+                current = updated_steps[step_run.step_index]
+                updated_steps[step_run.step_index] = current.model_copy(update={
+                    "warnings": current.warnings + tuple(message for message in messages if message not in current.warnings),
+                })
+            view = _prune_unavailable_evidence(view, unavailable)
+        normalized_steps.append(view)
 
     return WorkflowPortfolioResult(
         run=(result.run if tuple(updated_steps) == result.run.steps else

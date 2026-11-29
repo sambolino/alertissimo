@@ -12,14 +12,17 @@ required priorities. Cutouts are the last required feature expansion.
   quantifiers use Kleene logic and exact NOT duality. Membership is branch-local.
   Admitted filters use guaranteed preceding material and preserve non-refilling
   latest, occurrence lineage and immutable continuation. Competing products retain
-  visible StepRun warnings. Initial collections/latest and missing material remain
-  item 4a; collection confirmation is outside the admitted scope.
+  visible StepRun warnings. Single-source initial measurement/product conditions
+  can schedule missing Get material before the whole-condition Filter and latest.
+  Classification-only/attached-confirm lowering stays unchanged in this slice;
+  remaining combinations stay item 4a. Collection confirmation is outside scope.
 - [Item 7](../docs/next_functional_work.md#7-measurements-non-detections-and-lightcurve-boundaries)
   is complete for its agreed scope: `with measurement` has all eight acquisition
   recipes; native status flags keep ordinary and forced populations distinct;
   ontology-valid product.component requirements strengthen only that Get's own
-  producing calls. References strengthen matching unexecuted Gets, never add one
-  or rewrite a completed prefix. Required failure is visible; explicit empty
+  producing calls. Component promotion strengthens matching unexecuted Gets and
+  never adds one or rewrites a completed prefix; initial scheduling is the separate
+  item-4a rule above. Required failure is visible; explicit empty
   receipts do not fabricate records. Plain requests retain optional-call policy.
 - Detection-scoped completeness uses existing ZTF material proofs plus raw-row,
   identity and normalized-point accounting. Delivery is separate: g/r for ALeRCE
@@ -27,10 +30,17 @@ required priorities. Cutouts are the last required feature expansion.
   inspection does not invoke lazy getters. Mixed nonempty totals, extrema,
   measurement collections and LSST remain open. Lasair's two original captures
   retain 688 forced epochs, native flux/error and separate calibration zero points.
-- New WorkflowIR uses version 3. Measurement retrieval and nonempty required
+- New WorkflowIR uses version 4. Measurement retrieval and nonempty required
   components need 3; collection syntax needs 2. Older workflows retain their
   version/wire shape and are never upgraded implicitly. Scalar/taxon contracts
   and the retained classification-policy interpretation stay unchanged.
+- Only automatic Gets carry `evidence_for`, pointing to their one later initial
+  Filter. Explicit retrievals win without duplication and stay strict. Partial
+  automatic evidence failures exclude unknown candidates with bounded
+  `evidence_unavailable:` warnings; systemic failure and policy limits are fatal.
+  Bound request receipts preserve exclusions through normalization and continuation.
+  Unset markers are omitted; versions below 4 reject nonempty markers. Every merged
+  stored-shape change gets its own bump: broker/origin lists will require 5.
 - Use the documented scientific idioms and their limits. Exact last-limit/first-
   detection ordering and arbitrary flux/error significance multipliers still need
   separate DSL review (items 6/10); local `LightcurveStep` construction is deferred.

@@ -565,6 +565,23 @@ def predicate_material_gaps(
     ))
 
 
+def initial_material_gaps(predicate, steps, graph):
+    """Missing references after required calls, retaining alternative-route proof."""
+    missing = set(predicate_material_gaps(predicate, (), broker=""))
+    for step in steps:
+        if not isinstance(step, (SearchStep, LookupStep, GetStep)):
+            continue
+        result = validate_step_capabilities(step, graph)
+        for source in result.source_results:
+            if source.status != "supported":
+                continue
+            variants = required_material_variants(source, graph, discovery_only=isinstance(step, SearchStep))
+            absent = {gap for fields in variants or ((),)
+                      for gap in predicate_material_gaps(predicate, fields, broker="")}
+            missing.intersection_update(absent)
+    return tuple(sorted(missing))
+
+
 def _classification_recipe_evidence(
     step: GetClassificationStep, graph: CapabilityGraph, source: Source | None,
 ) -> _CandidateEvidence | None:
@@ -1649,8 +1666,7 @@ def collection_workflow_issues(
     for owner_index, step in enumerate(workflow.steps):
         if isinstance(step, SearchStep) and step.selection is not None:
             boundary = step.selection.after_step
-            if (contains_collection_predicate(step.predicate)
-                or boundary in targets):
+            if contains_collection_predicate(step.predicate):
                 owner = boundary if boundary in targets else owner_index
                 return ((owner, "item 4a: initial collection predicates with latest require complete selection scheduling"),)
 
