@@ -1,0 +1,21 @@
+diff --git a/tests/test_classification_native_taxon.py b/tests/test_classification_native_taxon.py
+--- a/tests/test_classification_native_taxon.py
++++ b/tests/test_classification_native_taxon.py
+@@ -347,8 +347,16 @@
+                          executor=executor, continue_from=None)
+     legacy = WorkflowIR.model_validate({**parent.workflow.model_dump(), "dsl_version": 5})
+     legacy_run = parent.run.model_copy(update={"workflow": legacy})
++    legacy_result = replace(parent.result, run=legacy_run)
++    legacy_staged = replace(parent.staged,
++                            execution=replace(parent.staged.execution, run=legacy_run),
++                            normalized=legacy_result)
+     parent = replace(parent, compilation=parent.compilation.model_copy(update={"workflow": legacy}),
+-                     result=replace(parent.result, run=legacy_run))
++                     staged=legacy_staged, result=legacy_result)
++    # Continuation uses the staged execution's canonical workflow, not compilation
++    # or the separately exposed result. Keep every view of this fixture coherent.
++    assert parent.workflow is parent.run.workflow is parent.staged.run.workflow is legacy
++    assert parent.staged.normalized is parent.result
+     calls = deepcopy(executor.calls)
+     validation = validate_dsl(f'filter classification@{BHRF}:alerce.best.taxon = "tde"',
+                               graph=graph, continue_from=parent)
