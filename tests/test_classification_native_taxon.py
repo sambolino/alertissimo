@@ -70,6 +70,22 @@ def test_bhrf_tde_is_native_evidence_and_never_replaces_the_headline():
     assert portfolio_to_dict(raw) == snapshot
 
 
+def test_native_classification_derivation_is_deterministic_and_idempotent():
+    raw = evidence(fields=ranked("TDE"), extra=(("lc_classifier", {"best.class": "AGN"}),))
+    edge = SemanticEdge(InternalEdgeId("native:edge"), "--related_to--",
+                        raw.records[1].internal_record_id, raw.records[2].internal_record_id)
+    raw = replace(raw, edges=(edge,))
+    once = policy.materialize_native_classifications(raw)
+    snapshot = portfolio_to_dict(once)
+    assert native(once).get("best.taxon") == (2243,)
+    assert native(once, "lc_classifier").get("best.taxon") == (2332,)
+    assert once.edges[0].subject == native(once).internal_record_id
+    assert once.edges[0].target == native(once, "lc_classifier").internal_record_id
+    assert policy.materialize_native_classifications(raw) == once
+    assert policy.materialize_native_classifications(once) == once
+    assert portfolio_to_dict(once) == snapshot
+
+
 def test_selected_best_wins_over_rank_one_and_missing_rank_does_not_invent_a_winner():
     p = evidence(fields={**ranked("AGN"), "best.class": "TDE"})
     assert native(policy.materialize_headlines(p)).get("best.taxon") == (2243,)
