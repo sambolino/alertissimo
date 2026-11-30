@@ -249,6 +249,11 @@ sources named by current mappings/captures, including embedded Fink assessments
 without changing their record ownership. Score annotations and tag membership
 do not become categorical candidate evidence. DeSoto's existing mapping interface
 remains unverified, and ANTARES captures do not establish Superphot+ input survey.
+Inventory producer identifiers use the existing record-builder semantic slug
+normalizer; raw names stay in descriptions, and C5 normalizes listings identically.
+Shared reviewed YAML rows retain model-specific vocabularies and parent meanings.
+Six ALeRCE branch classifiers are conditional; anomaly verdicts remain filter tags.
+The intermediary review changes no native-record/query behavior before C3.
 Native-record taxon and producer voices remain later C3/C4 work.
 
 - Headline normalization maps selected native labels to ELAsTiCC code sets plus a

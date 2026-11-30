@@ -8,7 +8,8 @@ in `-v2`. No recipes, endpoints, capabilities, grammar or acquisition rules chan
 ## Classifier inventory (C1-C2)
 
 Each pair now loads `providers/<broker>/<survey>/classifiers.yaml`, schema version
-2, through the existing loader. The JSON-subset format is retained. `classifiers`
+2, through the existing loader. ALeRCE/ZTF uses YAML anchors for shared reviewed
+rows; other files may retain the JSON-subset format. `classifiers`
 contains named entries with a kind, description, selection rules, vocabulary and
 sentinels. Its list order has no scientific meaning; `headline` alone declares
 ordered precedence, and `[]` means no default headline. Conditional models, filter
@@ -37,41 +38,86 @@ classifier a broker may ever run. C/K/U means candidate/catalogue/unreviewed row
 
 | Pair | Entries and kinds | C / K / U |
 |---|---|---|
-| ALeRCE/ZTF | 14 models, including hierarchical LC outputs, BHRF/ATAT and beta variants | 20 / 0 / 113 |
-| ALeRCE/LSST | 2 stamp models | 5 / 0 / 5 |
+| ALeRCE/ZTF | 8 models and 6 conditional branch models | 133 / 0 / 0 |
+| ALeRCE/LSST | 2 stamp models | 10 / 0 / 0 |
 | Fink/ZTF | Composite, 13 score-only sources and a transient filter flag | 10 / 711 / 0 |
-| Fink/LSST | Composite, CATS model, crossmatch context and 3 score-only sources | 5 / 0 / 3 |
+| Fink/LSST | Composite, CATS model, crossmatch context and 3 score-only sources | 10 / 0 / 0 |
 | Lasair/ZTF | Sherlock and TNS context | 6 / 0 / 1 |
 | Lasair/LSST | Sherlock, empty captured TNS context and r0b score | 6 / 0 / 0 |
-| ANTARES/ZTF | Superphot+, unverified DeSoto interface, tags and 3 anomaly outputs | 5 / 0 / 4 |
+| ANTARES/ZTF | Conditional model, unverified DeSoto interface, 3 filter-tag sources and a score | 5 / 0 / 3 |
 | ANTARES/LSST | Superphot+, unverified DeSoto interface and tags | 5 / 0 / 6 |
 
-New categorical rows are unreviewed. The only added reviewed rows repeat the five
-already-agreed Superphot+ subtype meanings for its existing LSST-delivery mapping;
-they do not establish classifier input survey. BHRF (including TDE), ATAT and beta
-meaning reviews remain deferred; BHRF is first. Native producer identifiers are
-preserved exactly, including the captured parenthesized ALeRCE beta names; those
-names are not admitted by the current unquoted DSL producer alphabet.
+### Classifier meaning review, batch 1 (before C3)
 
-Unreviewed categorical sources awaiting disposition (the inventory files retain
-each exact label; BHRF meaning review comes first):
+`producer` and `headline` now contain semantic slugs from the record builder's
+`_semantic_identifier`: lowercase, collapse each run of non-ASCII-alphanumeric
+characters to `_`, trim, and use `unknown` only for an empty result. Raw native
+names remain in descriptions; native request parameters are unchanged. C5 must
+normalize listing names with this same existing function before comparing them.
 
-- **alerce/lsst:** `stamp_classifier_rubin_beta`.
+ALeRCE uses shared reviewed label meanings across its classifiers. YAML anchors
+share identical rows, while each classifier retains its own vocabulary. The six
+Periodic/Stochastic/Transient child classifiers are `conditional_model`, with
+their branch presupposition stated explicitly. Both `_top` classifiers stay
+`model`. None is added to the headline list.
 
-- **alerce/ztf:** `LC_classifier_ATAT_forced_phot(beta)`, `LC_classifier_BHRF_forced_phot(beta)`, `lc_classifier_BHRF_forced_phot`, `lc_classifier_BHRF_forced_phot_periodic`, `lc_classifier_BHRF_forced_phot_stochastic`, `lc_classifier_BHRF_forced_phot_top`, `lc_classifier_BHRF_forced_phot_transient`, `lc_classifier_periodic`, `lc_classifier_stochastic`, `lc_classifier_top`, `lc_classifier_transient`, `stamp_classifier_2025_beta`.
+| Newly reviewed label | Codes | Subtype |
+|---|---|---|
+| TDE | 2243 | |
+| Microlensing | 2235 | |
+| SNIIn | 2224 | IIn |
+| SNIIb | 2224 | IIb |
+| SESN | 2223, 2224 | SESN |
+| EA | 2325 | EA |
+| EB/EW | 2325 | EB/EW |
+| RRLab | 2323 | RRab |
+| RRLc | 2323 | RRc |
+| RSCVn | 2321 | RS CVn |
+| satellite | 9300 | |
+| Periodic | 2320 | |
+| Transient | LC top: 2220, 2242; BHRF top: 2220, 2242, 2243 | |
+| Stochastic | LC top: 2330, 2234, 2231; BHRF top: 2330, 2234, 2231, 2235 | |
 
-- **antares/lsst:** `tags`.
+A parent label maps to the union of its own model's child meanings, compacted by
+explicit taxonomy ancestry. Codes describe the object, not the placement in
+ALeRCE's tree: microlensing is under ALeRCE Stochastic but ELAsTiCC Fast. SN IIb
+uses the spectroscopic type-II meaning; SESN retains both stripped-envelope
+readings. Code 2321's used-for description includes Periodic-Other and RS CVn
+without introducing a second `/Other` meaning. All previously reviewed common
+labels retain their codes. The non-headline Rubin stamp classifier (native 201)
+uses the five reviewed stamp meanings without changing the pinned headline.
 
-- **antares/ztf:** `tags`, `anomaly_mask`, `anomaly_type`.
+Fink/LSST CATS uses the already-agreed 11/12/13/21/22 code meanings. The pinned
+[CATS utilities](https://github.com/astrolabsoftware/fink-science/blob/cfb7ced/fink_science/rubin/cats/utilities.py)
+define the model category names (internal indices 0-4) and missing-output sentinel;
+those internal indices are not substituted for the broker's emitted codes.
+CATS `-1`, crossmatch `Fail`, and ANTARES/ZTF anomaly-mask `Fail` are sentinels.
+`anomaly_type` is a filter verdict, so its `Inlier` row remains unreviewed.
 
-- **fink/lsst:** `cats`, `crossmatch`.
+Intentionally unreviewed: ANTARES tags and anomaly-type verdicts, Lasair TNS `SN`,
+and the empty DeSoto interfaces. The captured `lantern_xgboost_t2.0.7_c0.95` value
+is a tag only. The public [ANTARES filter index](https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/)
+inspected for this review has no matching entry; no model, confidence threshold,
+or astronomical type is inferred from the spelling.
 
-- **lasair/ztf:** `tns`.
+The saved BHRF `2.1.0` probability payload contains SESN, but neither SNIbc nor
+SNIIb. The live `query_classifiers` listing could not be retrieved in this session;
+it therefore does not verify a historical replacement. No classifier listing is
+fabricated. All captured labels are accounted for, including intentional
+unreviewed rows and sentinels; listing-only labels remain unaudited.
 
+**Coverage boundary:** actual classification record qualifiers are checked against
+inventory slugs, and every inventory entry has mapped or captured source evidence.
+These are not equal materialized-record sets: e.g. Fink/ZTF has 15 inventory
+sources but only `fink` and `sextractor` record owners; Lasair/LSST annotations
+and ANTARES tags are likewise not separate records. Strict reverse materialization
+would require mapping/runtime work, outside this content-only batch. The source
+coverage assertion is retained; no records are fabricated to obtain equality.
 
-Score-only entries have no categorical vocabulary to review. The empty DeSoto
-interfaces first need upstream identification/captured evidence. No disposition
-may turn tag membership or an anomaly decision into an astronomical class by name.
+No runtime, workflow, schema or DSL-version change is made. A frozen pre-review
+headline-policy fixture plus captured material checks unchanged scientific
+headline fields (the policy digest appropriately changes). Native-record taxon
+still belongs to C3.
 
 **Superphot+ input survey:** neither pair's saved payloads contains a Superphot+
 assessment or per-assessment input-survey provenance. Delivery `survey`, locus
@@ -96,7 +142,7 @@ LVRA is the framework, not an additional emitted classifier.
 
 **ANTARES anomaly outputs:** the [published isolation-forest filter](https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/if_anomaly_detection/)
 describes anomalousness and mask decisions, not astrophysical classes. Only the
-captured `Inlier` and `Fail` labels are inventoried, unreviewed; the native score
+captured `Inlier` verdict remains unreviewed; `Fail` is a mask sentinel. The native score
 is score-only. Tags likewise preserve membership strings without class codes.
 
 ## Dictionary and scope
@@ -111,7 +157,8 @@ artificial sources; they are not ELAsTiCC classes. No comet node is introduced.
 The cached dictionary validates unique integer codes, existing parents, acyclicity,
 unique trimmed/case-folded aliases and valid referenced codes. Every `/Other`
 node has a meaning or `used_for: unused`. Only these meanings may be used by
-provider mappings: 2321 other periodic variable stars, 2331 young stellar objects,
+provider mappings: 2321 other periodic variable stars (including Periodic-Other
+and RS CVn), 2331 young stellar objects,
 2231 classical novae. `/Other` codes behave as ordinary leaves in comparison.
 A policy referencing an unused `/Other` node is a maintainer error.
 
@@ -173,10 +220,10 @@ both with the same reviewed meaning. C2's additional sources are listed above.
 - **ALeRCE/ZTF:** SNIa 2222; SNIbc 2223; SNII 2224; SLSN 2242; SN uses the
   supernova union. QSO/AGN/Blazar map to 2332; CV/Nova to 2234+2231; YSO 2331;
   LPV 2326; E 2325; DSCT 2324; RRL 2323; CEP 2322; Periodic-Other 2321;
-  VS uses variable_star; asteroid 9220; bogus 1000. Removed unreachable labels:
-  EA, EB/EW, Microlensing, Periodic, RRLab, RRLc, RSCVn, SESN, SNIIb, SNIIn,
-  Stochastic, TDE, Transient, satellite. Static inspection of the probability and
-  headline fixtures found no discrepancy: all 19 retained labels are reachable.
+  VS uses variable_star; asteroid 9220; bogus 1000. These 19 distinct labels are
+  the default LC/stamp domain, not the domain of every ALeRCE classifier. The
+  additional models use their own batch-1 reviewed vocabularies and conditional
+  branch rules above.
 - **ALeRCE/LSST:** AGN 2332, SN supernova union, VS variable_star union,
   asteroid 9220, bogus 1000. All five labels occur in declared-method fixtures.
 - **Fink/LSST:** 11→2220, 12→2230, 13→2240, 21→2320, 22→2332; −1 stays a
@@ -299,7 +346,7 @@ assertion. Heterogeneous metrics are never compared to select a headline.
 
 ## Open decisions (not implemented)
 
-1. Whether ALeRCE/ZTF should prefer `lc_classifier_BHRF_forced_phot`, which has TDE.
+1. Whether ALeRCE/ZTF should prefer `lc_classifier_bhrf_forced_phot`, which has TDE.
 2. Verification of Fink Tracklet semantics.
 3. Implementation of the approved explicit producer queries/voices in C3/C4;
    conditional Superphot+ remains excluded from headlines.

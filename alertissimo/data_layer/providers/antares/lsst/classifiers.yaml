@@ -17,7 +17,7 @@
       "version_rule": "label_contract",
       "basis": "model",
       "input_survey_field": "provenance.input_survey",
-      "description": "Superphot+ supernova-subtype assessment already named by this pair's mappings. It presupposes a supernova; delivery through an LSST-associated locus does not establish classifier input survey. The existing reviewed subtype meanings are retained, but no input provenance or headline is inferred.",
+      "description": "Native/mapped source name: superphot_plus. Superphot+ supernova-subtype assessment already named by this pair's mappings. It presupposes a supernova; delivery through an LSST-associated locus does not establish classifier input survey. The existing reviewed subtype meanings are retained, but no input provenance or headline is inferred.",
       "vocabulary": [
         {"label": "SN Ia", "codes": [2222], "scope": "candidate", "status": "candidate", "subtype": "Ia"},
         {"label": "SN II", "codes": [2224], "scope": "candidate", "status": "candidate", "subtype": "II"},
@@ -34,7 +34,7 @@
     {
       "producer": "desoto",
       "kind": "model",
-      "description": "Unverified named transient-label/probability interface in the existing mappings (desoto_transient_type and desoto_transient_prob). Captures contain neither output and an independent upstream model definition has not been established. This entry records the existing model-shaped mapping contract only; it asserts no algorithm, training set, label meaning or relationship to Superphot+.",
+      "description": "Native/mapped source name: desoto. Unverified named transient-label/probability interface in the existing mappings (desoto_transient_type and desoto_transient_prob). Captures contain neither output and an independent upstream model definition has not been established. This entry records the existing model-shaped mapping contract only; it asserts no algorithm, training set, label meaning or relationship to Superphot+.",
       "sources": [
         "alertissimo/data_layer/providers/antares/lsst/mappings.yaml"
       ],
@@ -44,7 +44,7 @@
     {
       "producer": "tags",
       "kind": "filter_tag",
-      "description": "Native locus tag membership, including filter and feature-processing tags. Each tag is preserved literally as an unreviewed label; membership is not a physical candidate class.",
+      "description": "Native/mapped source name: tags. Native locus tag membership, including filter and feature-processing tags. Each tag is preserved literally as an unreviewed label; membership is not a physical candidate class.",
       "sources": [
         "tests/fixtures/antares/lsst/capture_manifest.json",
         "tests/fixtures/antares/lsst/catalog_crossmatch_probe.json",

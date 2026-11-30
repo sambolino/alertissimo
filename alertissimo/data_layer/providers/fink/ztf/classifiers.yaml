@@ -21,7 +21,7 @@
       "version_rule": "label_contract",
       "basis": "broker_composite",
       "latest_observation": true,
-      "description": "Native Fink composite classification. Headline selection uses the latest exactly observation-linked assertion in the supplied material.",
+      "description": "Native/mapped source name: fink. Native Fink composite classification. Headline selection uses the latest exactly observation-linked assertion in the supplied material.",
       "vocabulary": [
         {"label": "(SIMBAD) **", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
         {"label": "(SIMBAD) **_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
@@ -753,7 +753,7 @@
     {
       "producer": "anomaly",
       "kind": "score_only",
-      "description": "Embedded Fink assessment anomaly, retained at classification@fink.assessment.anomaly; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
+      "description": "Native/mapped source name: anomaly. Embedded Fink assessment anomaly, retained at classification@fink.assessment.anomaly; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
       "sources": [
         "alertissimo/data_layer/providers/fink/ztf/mappings.yaml",
         "anomaly#d:anomaly_score",
@@ -766,7 +766,7 @@
     {
       "producer": "blazar_extreme_state_cdf_quantile",
       "kind": "score_only",
-      "description": "Embedded Fink assessment blazar_extreme_state_cdf_quantile, retained at classification@fink.assessment.blazar_extreme_state_cdf_quantile; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
+      "description": "Native/mapped source name: blazar_extreme_state_cdf_quantile. Embedded Fink assessment blazar_extreme_state_cdf_quantile, retained at classification@fink.assessment.blazar_extreme_state_cdf_quantile; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
       "sources": [
         "alertissimo/data_layer/providers/fink/ztf/mappings.yaml",
         "anomaly#d:blazar_stats_cdf_quantile",
@@ -780,7 +780,7 @@
     {
       "producer": "blazar_extreme_state_instantness_high",
       "kind": "score_only",
-      "description": "Embedded Fink assessment blazar_extreme_state_instantness_high, retained at classification@fink.assessment.blazar_extreme_state_instantness_high; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
+      "description": "Native/mapped source name: blazar_extreme_state_instantness_high. Embedded Fink assessment blazar_extreme_state_instantness_high, retained at classification@fink.assessment.blazar_extreme_state_instantness_high; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
       "sources": [
         "alertissimo/data_layer/providers/fink/ztf/mappings.yaml",
         "anomaly#d:blazar_stats_instantness_high",
@@ -794,7 +794,7 @@
     {
       "producer": "blazar_extreme_state_instantness_low",
       "kind": "score_only",
-      "description": "Embedded Fink assessment blazar_extreme_state_instantness_low, retained at classification@fink.assessment.blazar_extreme_state_instantness_low; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
+      "description": "Native/mapped source name: blazar_extreme_state_instantness_low. Embedded Fink assessment blazar_extreme_state_instantness_low, retained at classification@fink.assessment.blazar_extreme_state_instantness_low; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
       "sources": [
         "alertissimo/data_layer/providers/fink/ztf/mappings.yaml",
         "anomaly#d:blazar_stats_instantness_low",
@@ -808,7 +808,7 @@
     {
       "producer": "blazar_extreme_state_robustness_high",
       "kind": "score_only",
-      "description": "Embedded Fink assessment blazar_extreme_state_robustness_high, retained at classification@fink.assessment.blazar_extreme_state_robustness_high; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
+      "description": "Native/mapped source name: blazar_extreme_state_robustness_high. Embedded Fink assessment blazar_extreme_state_robustness_high, retained at classification@fink.assessment.blazar_extreme_state_robustness_high; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
       "sources": [
         "alertissimo/data_layer/providers/fink/ztf/mappings.yaml",
         "anomaly#d:blazar_stats_robustness_high",
@@ -822,7 +822,7 @@
     {
       "producer": "blazar_extreme_state_robustness_low",
       "kind": "score_only",
-      "description": "Embedded Fink assessment blazar_extreme_state_robustness_low, retained at classification@fink.assessment.blazar_extreme_state_robustness_low; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
+      "description": "Native/mapped source name: blazar_extreme_state_robustness_low. Embedded Fink assessment blazar_extreme_state_robustness_low, retained at classification@fink.assessment.blazar_extreme_state_robustness_low; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
       "sources": [
         "alertissimo/data_layer/providers/fink/ztf/mappings.yaml",
         "anomaly#d:blazar_stats_robustness_low",
@@ -836,7 +836,7 @@
     {
       "producer": "kn_vs_nonkn",
       "kind": "score_only",
-      "description": "Embedded Fink assessment kn_vs_nonkn, retained at classification@fink.assessment.kn_vs_nonkn; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
+      "description": "Native/mapped source name: kn_vs_nonkn. Embedded Fink assessment kn_vs_nonkn, retained at classification@fink.assessment.kn_vs_nonkn; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
       "sources": [
         "alertissimo/data_layer/providers/fink/ztf/mappings.yaml",
         "anomaly#d:rf_kn_vs_nonkn",
@@ -850,7 +850,7 @@
     {
       "producer": "microlensing",
       "kind": "score_only",
-      "description": "Embedded Fink assessment microlensing, retained at classification@fink.assessment.microlensing; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
+      "description": "Native/mapped source name: microlensing. Embedded Fink assessment microlensing, retained at classification@fink.assessment.microlensing; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
       "sources": [
         "alertissimo/data_layer/providers/fink/ztf/mappings.yaml",
         "anomaly#d:mulens",
@@ -864,7 +864,7 @@
     {
       "producer": "rf_snia_vs_nonia",
       "kind": "score_only",
-      "description": "Embedded Fink assessment rf_snia_vs_nonia, retained at classification@fink.assessment.rf_snia_vs_nonia; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
+      "description": "Native/mapped source name: rf_snia_vs_nonia. Embedded Fink assessment rf_snia_vs_nonia, retained at classification@fink.assessment.rf_snia_vs_nonia; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
       "sources": [
         "alertissimo/data_layer/providers/fink/ztf/mappings.yaml",
         "anomaly#d:rf_snia_vs_nonia",
@@ -878,7 +878,7 @@
     {
       "producer": "slsn",
       "kind": "score_only",
-      "description": "Embedded Fink assessment slsn, retained at classification@fink.assessment.slsn; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
+      "description": "Native/mapped source name: slsn. Embedded Fink assessment slsn, retained at classification@fink.assessment.slsn; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
       "sources": [
         "alertissimo/data_layer/providers/fink/ztf/mappings.yaml",
         "anomaly#d:slsn_score",
@@ -892,7 +892,7 @@
     {
       "producer": "sn_vs_all",
       "kind": "score_only",
-      "description": "Embedded Fink assessment sn_vs_all, retained at classification@fink.assessment.sn_vs_all; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
+      "description": "Native/mapped source name: sn_vs_all. Embedded Fink assessment sn_vs_all, retained at classification@fink.assessment.sn_vs_all; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
       "sources": [
         "alertissimo/data_layer/providers/fink/ztf/mappings.yaml",
         "anomaly#d:snn_sn_vs_all",
@@ -906,7 +906,7 @@
     {
       "producer": "snn_snia_vs_nonia",
       "kind": "score_only",
-      "description": "Embedded Fink assessment snn_snia_vs_nonia, retained at classification@fink.assessment.snn_snia_vs_nonia; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
+      "description": "Native/mapped source name: snn_snia_vs_nonia. Embedded Fink assessment snn_snia_vs_nonia, retained at classification@fink.assessment.snn_snia_vs_nonia; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
       "sources": [
         "alertissimo/data_layer/providers/fink/ztf/mappings.yaml",
         "anomaly#d:snn_snia_vs_nonia",
@@ -920,7 +920,7 @@
     {
       "producer": "transient",
       "kind": "filter_tag",
-      "description": "Embedded Fink assessment transient, retained at classification@fink.assessment.transient; this inventory entry does not create a separate native record. Its native is_transient flag is a filter decision without a selected categorical label; no class or threshold is derived.",
+      "description": "Native/mapped source name: transient. Embedded Fink assessment transient, retained at classification@fink.assessment.transient; this inventory entry does not create a separate native record. Its native is_transient flag is a filter decision without a selected categorical label; no class or threshold is derived.",
       "sources": [
         "alertissimo/data_layer/providers/fink/ztf/mappings.yaml",
         "anomaly#d:is_transient",
@@ -933,7 +933,7 @@
     {
       "producer": "sextractor",
       "kind": "score_only",
-      "description": "SExtractor star/galaxy score from i:classtar, already mapped on its own native classification record. A continuous score does not supply a categorical label or a calibrated class probability.",
+      "description": "Native/mapped source name: sextractor. SExtractor star/galaxy score from i:classtar, already mapped on its own native classification record. A continuous score does not supply a categorical label or a calibrated class probability.",
       "sources": [
         "alertissimo/data_layer/providers/fink/ztf/mappings.yaml",
         "https://sextractor.readthedocs.io/en/latest/"

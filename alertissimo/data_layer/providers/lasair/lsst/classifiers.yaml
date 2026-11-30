@@ -20,7 +20,7 @@
       "kind": "contextual",
       "version_rule": "label_contract",
       "basis": "contextual",
-      "description": "Sherlock contextual assessment of the candidate and its environment. Reliability is a native score, not a probability or acceptance threshold.",
+      "description": "Native/mapped source name: sherlock. Sherlock contextual assessment of the candidate and its environment. Reliability is a native score, not a probability or acceptance threshold.",
       "vocabulary": [
         {"label": "SN", "codes": [2220, 2242, 2246], "scope": "candidate", "status": "candidate"},
         {"label": "AGN", "codes": [2332], "scope": "candidate", "status": "candidate"},
@@ -38,7 +38,7 @@
     {
       "producer": "tns",
       "kind": "contextual",
-      "description": "TNS contextual classification source supplied by Lasair. Labels, when present, remain unreviewed here; an empty TNS object is not a candidate classification.",
+      "description": "Native/mapped source name: tns. TNS contextual classification source supplied by Lasair. Labels, when present, remain unreviewed here; an empty TNS object is not a candidate classification.",
       "sources": [
         "alertissimo/data_layer/providers/lasair/lsst/mappings.yaml",
         "tests/fixtures/lasair/lsst/capture_20260813T140948Z/object_default.json",
@@ -51,7 +51,7 @@
     {
       "producer": "r0b_lvra",
       "kind": "score_only",
-      "description": "The r0b Lasair Virtual Research Assistant annotation is a source-level real-or-bogus numeric score, serialized in the field named classification. It is not an object-level class label; no threshold or taxon is derived. LVRA is the framework, not an additional emitted classifier.",
+      "description": "Native/mapped source name: r0b_lvra. The r0b Lasair Virtual Research Assistant annotation is a source-level real-or-bogus numeric score, serialized in the field named classification. It is not an object-level class label; no threshold or taxon is derived. LVRA is the framework, not an additional emitted classifier.",
       "sources": [
         "https://lasairvras.github.io/lvra-doc/r0b.html",
         "tests/fixtures/lasair/lsst/capture_20260813T140948Z/object_default.json",

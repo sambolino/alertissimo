@@ -18,7 +18,7 @@
       "version_rule": "label_contract",
       "basis": "model",
       "input_survey_field": "provenance.input_survey",
-      "description": "Superphot+ assigns supernova subtypes assuming the object is a supernova. It is not an unconditional candidate classifier or a headline; classifier input-survey provenance remains required.",
+      "description": "Native/mapped source name: superphot_plus. Superphot+ assigns supernova subtypes assuming the object is a supernova. It is not an unconditional candidate classifier or a headline; classifier input-survey provenance remains required.",
       "vocabulary": [
         {"label": "SN Ia", "codes": [2222], "scope": "candidate", "status": "candidate", "subtype": "Ia"},
         {"label": "SN II", "codes": [2224], "scope": "candidate", "status": "candidate", "subtype": "II"},
@@ -31,7 +31,7 @@
     {
       "producer": "desoto",
       "kind": "model",
-      "description": "Unverified named transient-label/probability interface in the existing mappings (desoto_transient_type and desoto_transient_prob). Captures contain neither output and an independent upstream model definition has not been established. This entry records the existing model-shaped mapping contract only; it asserts no algorithm, training set, label meaning or relationship to Superphot+.",
+      "description": "Native/mapped source name: desoto. Unverified named transient-label/probability interface in the existing mappings (desoto_transient_type and desoto_transient_prob). Captures contain neither output and an independent upstream model definition has not been established. This entry records the existing model-shaped mapping contract only; it asserts no algorithm, training set, label meaning or relationship to Superphot+.",
       "sources": [
         "alertissimo/data_layer/providers/antares/ztf/mappings.yaml"
       ],
@@ -41,7 +41,7 @@
     {
       "producer": "tags",
       "kind": "filter_tag",
-      "description": "Native locus tag membership, including filter and feature-processing tags. Each tag is preserved literally as an unreviewed label; membership is not a physical candidate class.",
+      "description": "Native/mapped source name: tags. Native locus tag membership, including filter and feature-processing tags. Each tag is preserved literally as an unreviewed label; membership is not a physical candidate class.",
       "sources": [
         "tests/fixtures/antares/ztf/capture_manifest.json",
         "tests/fixtures/antares/ztf/cone_search.json",
@@ -58,7 +58,7 @@
     {
       "producer": "anomaly_mask",
       "kind": "filter_tag",
-      "description": "Quality/masking decision accompanying the anomaly filter. Pass/Fail are filter decisions, not candidate classes; only captured labels are inventoried.",
+      "description": "Native/mapped source name: anomaly_mask. Quality/masking decision accompanying the anomaly filter. Pass/Fail are filter decisions, not candidate classes; only captured labels are inventoried.",
       "sources": [
         "https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/if_anomaly_detection/",
         "tests/fixtures/antares/ztf/cone_search.json",
@@ -66,15 +66,15 @@
         "tests/fixtures/antares/ztf/get_by_ztf_object_id.json",
         "tests/fixtures/antares/ztf/search.json"
       ],
-      "vocabulary": [
-        {"label": "Fail", "codes": null, "scope": "candidate", "status": "unreviewed"}
-      ],
-      "sentinels": []
+      "vocabulary": [],
+      "sentinels": [
+        "Fail"
+      ]
     },
     {
       "producer": "anomaly_score",
       "kind": "score_only",
-      "description": "Native isolation-forest anomaly score. No class, acceptance threshold or probability calibration is inferred.",
+      "description": "Native/mapped source name: anomaly_score. Native isolation-forest anomaly score. No class, acceptance threshold or probability calibration is inferred.",
       "sources": [
         "https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/if_anomaly_detection/",
         "tests/fixtures/antares/ztf/cone_search.json",
@@ -87,8 +87,8 @@
     },
     {
       "producer": "anomaly_type",
-      "kind": "model",
-      "description": "Isolation-forest anomaly decision output: Inlier/Outlier/TBD describe anomalousness, not an astronomical class. Only captured labels are inventoried, unreviewed and non-voting.",
+      "kind": "filter_tag",
+      "description": "Native/mapped source name: anomaly_type. Isolation-forest anomaly decision output: Inlier/Outlier/TBD describe anomalousness, not an astronomical class. Only captured labels are inventoried, unreviewed and non-voting.",
       "sources": [
         "https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/if_anomaly_detection/",
         "tests/fixtures/antares/ztf/cone_search.json",

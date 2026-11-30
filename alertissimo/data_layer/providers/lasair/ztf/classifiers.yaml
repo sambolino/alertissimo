@@ -20,7 +20,7 @@
       "kind": "contextual",
       "version_rule": "label_contract",
       "basis": "contextual",
-      "description": "Sherlock contextual assessment of the candidate and its environment. Reliability is a native score, not a probability or acceptance threshold.",
+      "description": "Native/mapped source name: sherlock. Sherlock contextual assessment of the candidate and its environment. Reliability is a native score, not a probability or acceptance threshold.",
       "vocabulary": [
         {"label": "SN", "codes": [2220, 2242, 2246], "scope": "candidate", "status": "candidate"},
         {"label": "AGN", "codes": [2332], "scope": "candidate", "status": "candidate"},
@@ -38,7 +38,7 @@
     {
       "producer": "tns",
       "kind": "contextual",
-      "description": "TNS contextual classification source supplied by Lasair. Labels, when present, remain unreviewed here; an empty TNS object is not a candidate classification.",
+      "description": "Native/mapped source name: tns. TNS contextual classification source supplied by Lasair. Labels, when present, remain unreviewed here; an empty TNS object is not a candidate classification.",
       "sources": [
         "alertissimo/data_layer/providers/lasair/ztf/mappings.yaml",
         "tests/fixtures/lasair/ztf/capture_20260813T110413Z/object_default.json",

@@ -25,7 +25,7 @@
         "2.0.2",
         202
       ],
-      "description": "Pinned ALeRCE Rubin stamp classifier. Only the explicitly reviewed endpoint-local version identifiers are eligible.",
+      "description": "Native classifier name: stamp_classifier_rubin_beta_20260421. Pinned ALeRCE Rubin stamp classifier. Only the explicitly reviewed endpoint-local version identifiers are eligible.",
       "vocabulary": [
         {"label": "AGN", "codes": [2332], "scope": "candidate", "status": "candidate"},
         {"label": "SN", "codes": [2220, 2242, 2246], "scope": "candidate", "status": "candidate"},
@@ -38,18 +38,18 @@
     {
       "producer": "stamp_classifier_rubin_beta",
       "kind": "model",
-      "description": "Native ALeRCE classifier identifier observed in the probability/selected-summary captures. Its labels and any hierarchical conditioning remain unreviewed; no precedence, taxon or cross-model probability equivalence is inferred.",
+      "description": "Native classifier name: stamp_classifier_rubin_beta. The reviewed vocabulary retains this classifier's own label domain; it is not a default headline and no cross-model probability equivalence is inferred.",
       "sources": [
         "alertissimo/data_layer/providers/alerce/lsst/mappings.yaml",
         "tests/fixtures/alerce/lsst/query_objects.json",
         "tests/fixtures/alerce/lsst/query_probabilities.json"
       ],
       "vocabulary": [
-        {"label": "AGN", "codes": null, "scope": "candidate", "status": "unreviewed"},
-        {"label": "SN", "codes": null, "scope": "candidate", "status": "unreviewed"},
-        {"label": "VS", "codes": null, "scope": "candidate", "status": "unreviewed"},
-        {"label": "asteroid", "codes": null, "scope": "candidate", "status": "unreviewed"},
-        {"label": "bogus", "codes": null, "scope": "candidate", "status": "unreviewed"}
+        {"label": "AGN", "codes": [2332], "scope": "candidate", "status": "candidate"},
+        {"label": "SN", "codes": [2220, 2242, 2246], "scope": "candidate", "status": "candidate"},
+        {"label": "VS", "codes": [2320, 2233, 2234, 2331], "scope": "candidate", "status": "candidate"},
+        {"label": "asteroid", "codes": [9220], "scope": "candidate", "status": "candidate"},
+        {"label": "bogus", "codes": [1000], "scope": "candidate", "status": "candidate"}
       ],
       "sentinels": []
     }

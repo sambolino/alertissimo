@@ -61,7 +61,12 @@ required priorities. Cutouts are the last required feature expansion.
   classifier; only the separate headline list owns precedence. Both ANTARES pairs
   abstain by default, with Superphot+ retained as conditional_model outside the
   headline. C2 inventories 51 mapped/captured sources, retaining embedded Fink
-  assessment paths and leaving new labels unreviewed. r0b is score-only; ANTARES
+  assessment paths. Meaning review batch 1 uses semantic producer slugs, shared
+  ALeRCE reviewed rows, conditional branch kinds and the approved sentinels.
+  Native names remain in descriptions; C5 must use _semantic_identifier on listing
+  names. Headline rows/precedence are unchanged; native taxon still awaits C3.
+  Source-backed inventories are broader than actual record owners; no fake
+  records or duplicate mappings are added for reverse materialization. r0b is score-only; ANTARES
   tags/anomaly decisions are non-voting. Superphot+ input survey is not established
   by the captures; DeSoto has only unverified mapping-field evidence. C3-C6 precede
   4a chunks 3-7. The proposed values_by_producer option is withdrawn.

@@ -20,7 +20,7 @@
       "kind": "broker_composite",
       "version_rule": "label_contract",
       "basis": "broker_composite",
-      "description": "Native Fink main classifier label. Crossmatch labels and individual source assessments remain separate alternatives.",
+      "description": "Native/mapped source name: fink. Native Fink main classifier label. Crossmatch labels and individual source assessments remain separate alternatives.",
       "vocabulary": [
         {"label": 11, "codes": [2220], "scope": "candidate", "status": "candidate"},
         {"label": 12, "codes": [2230], "scope": "candidate", "status": "candidate"},
@@ -35,38 +35,44 @@
     {
       "producer": "cats",
       "kind": "model",
-      "description": "Embedded Fink assessment cats, retained at classification@fink.assessment.cats; this inventory entry does not create a separate native record. It emits a label, whose meaning is unreviewed and non-voting.",
+      "description": "Native/mapped source name: cats. Embedded CATS class and score retain their existing classification@fink.assessment.cats paths. Published native codes use the same reviewed model meanings as the main label; -1 is unavailable, not a class.",
       "sources": [
         "alertissimo/data_layer/providers/fink/lsst/mappings.yaml",
         "conesearch#f:clf_cats_class",
         "conesearch#f:clf_cats_score",
         "sources#f:clf_cats_class",
-        "sources#f:clf_cats_score"
+        "sources#f:clf_cats_score",
+        "https://github.com/astrolabsoftware/fink-science/blob/cfb7ced/fink_science/rubin/cats/utilities.py"
       ],
       "vocabulary": [
-        {"label": -1, "codes": null, "scope": "candidate", "status": "unreviewed"},
-        {"label": 11, "codes": null, "scope": "candidate", "status": "unreviewed"}
+        {"label": 11, "codes": [2220], "scope": "candidate", "status": "candidate"},
+        {"label": 12, "codes": [2230], "scope": "candidate", "status": "candidate"},
+        {"label": 13, "codes": [2240], "scope": "candidate", "status": "candidate"},
+        {"label": 21, "codes": [2320], "scope": "candidate", "status": "candidate"},
+        {"label": 22, "codes": [2332], "scope": "candidate", "status": "candidate"}
       ],
-      "sentinels": []
+      "sentinels": [
+        -1
+      ]
     },
     {
       "producer": "crossmatch",
       "kind": "contextual",
-      "description": "Embedded Fink assessment crossmatch, retained at classification@fink.assessment.crossmatch; this inventory entry does not create a separate native record. It emits a label, whose meaning is unreviewed and non-voting.",
+      "description": "Native/mapped source name: crossmatch. Embedded Fink assessment crossmatch, retained at classification@fink.assessment.crossmatch; this inventory entry does not create a separate native record. It emits a label, whose meaning is unreviewed and non-voting.",
       "sources": [
         "alertissimo/data_layer/providers/fink/lsst/mappings.yaml",
         "conesearch#f:main_label_crossmatch",
         "objects#f:main_label_crossmatch"
       ],
-      "vocabulary": [
-        {"label": "Fail", "codes": null, "scope": "catalogue_association", "status": "unreviewed"}
-      ],
-      "sentinels": []
+      "vocabulary": [],
+      "sentinels": [
+        "Fail"
+      ]
     },
     {
       "producer": "early_snia",
       "kind": "score_only",
-      "description": "Embedded Fink assessment early_snia, retained at classification@fink.assessment.early_snia; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
+      "description": "Native/mapped source name: early_snia. Embedded Fink assessment early_snia, retained at classification@fink.assessment.early_snia; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
       "sources": [
         "alertissimo/data_layer/providers/fink/lsst/mappings.yaml",
         "conesearch#f:clf_earlySNIa_score",
@@ -78,7 +84,7 @@
     {
       "producer": "elephant",
       "kind": "score_only",
-      "description": "Embedded Fink assessment elephant, retained at classification@fink.assessment.elephant; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
+      "description": "Native/mapped source name: elephant. Embedded Fink assessment elephant, retained at classification@fink.assessment.elephant; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
       "sources": [
         "alertissimo/data_layer/providers/fink/lsst/mappings.yaml",
         "conesearch#f:clf_elephant_kstest_science",
@@ -92,7 +98,7 @@
     {
       "producer": "snn_sn_vs_others",
       "kind": "score_only",
-      "description": "Embedded Fink assessment snn_sn_vs_others, retained at classification@fink.assessment.snn_sn_vs_others; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
+      "description": "Native/mapped source name: snn_sn_vs_others. Embedded Fink assessment snn_sn_vs_others, retained at classification@fink.assessment.snn_sn_vs_others; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
       "sources": [
         "alertissimo/data_layer/providers/fink/lsst/mappings.yaml",
         "conesearch#f:clf_snnSnVsOthers_score",
