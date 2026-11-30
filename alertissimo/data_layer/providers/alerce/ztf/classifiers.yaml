@@ -58,6 +58,263 @@
         {"label": "bogus", "codes": [1000], "scope": "candidate", "status": "candidate"}
       ],
       "sentinels": []
+    },
+    {
+      "producer": "LC_classifier_ATAT_forced_phot(beta)",
+      "kind": "model",
+      "description": "Native ALeRCE classifier identifier observed in the probability/selected-summary captures. Its labels and any hierarchical conditioning remain unreviewed; no precedence, taxon or cross-model probability equivalence is inferred.",
+      "sources": [
+        "alertissimo/data_layer/providers/alerce/ztf/mappings.yaml",
+        "tests/fixtures/alerce/ztf/query_probabilities.json"
+      ],
+      "vocabulary": [
+        {"label": "AGN", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "Blazar", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "CEP", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "CV/Nova", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "DSCT", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "EA", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "EB/EW", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "LPV", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "Microlensing", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "Periodic-Other", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "QSO", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "RRLab", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "RRLc", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "RSCVn", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "SLSN", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "SNII", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "SNIIb", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "SNIIn", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "SNIa", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "SNIbc", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "TDE", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "YSO", "codes": null, "scope": "candidate", "status": "unreviewed"}
+      ],
+      "sentinels": []
+    },
+    {
+      "producer": "LC_classifier_BHRF_forced_phot(beta)",
+      "kind": "model",
+      "description": "Native ALeRCE classifier identifier observed in the probability/selected-summary captures. Its labels and any hierarchical conditioning remain unreviewed; no precedence, taxon or cross-model probability equivalence is inferred.",
+      "sources": [
+        "alertissimo/data_layer/providers/alerce/ztf/mappings.yaml",
+        "tests/fixtures/alerce/ztf/query_probabilities.json"
+      ],
+      "vocabulary": [
+        {"label": "AGN", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "Blazar", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "CEP", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "CV/Nova", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "DSCT", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "EA", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "EB/EW", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "LPV", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "Microlensing", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "Periodic-Other", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "QSO", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "RRLab", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "RRLc", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "RSCVn", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "SLSN", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "SNII", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "SNIIb", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "SNIIn", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "SNIa", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "SNIbc", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "TDE", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "YSO", "codes": null, "scope": "candidate", "status": "unreviewed"}
+      ],
+      "sentinels": []
+    },
+    {
+      "producer": "lc_classifier_BHRF_forced_phot",
+      "kind": "model",
+      "description": "Native ALeRCE classifier identifier observed in the probability/selected-summary captures. Its labels and any hierarchical conditioning remain unreviewed; no precedence, taxon or cross-model probability equivalence is inferred.",
+      "sources": [
+        "alertissimo/data_layer/providers/alerce/ztf/mappings.yaml",
+        "tests/fixtures/alerce/ztf/query_probabilities.json"
+      ],
+      "vocabulary": [
+        {"label": "AGN", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "Blazar", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "CEP", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "CV/Nova", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "DSCT", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "EA", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "EB/EW", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "LPV", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "Microlensing", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "Periodic-Other", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "QSO", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "RRLab", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "RRLc", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "RSCVn", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "SESN", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "SLSN", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "SNII", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "SNIIn", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "SNIa", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "TDE", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "YSO", "codes": null, "scope": "candidate", "status": "unreviewed"}
+      ],
+      "sentinels": []
+    },
+    {
+      "producer": "lc_classifier_BHRF_forced_phot_periodic",
+      "kind": "model",
+      "description": "Native ALeRCE classifier identifier observed in the probability/selected-summary captures. Its labels and any hierarchical conditioning remain unreviewed; no precedence, taxon or cross-model probability equivalence is inferred.",
+      "sources": [
+        "alertissimo/data_layer/providers/alerce/ztf/mappings.yaml",
+        "tests/fixtures/alerce/ztf/query_probabilities.json"
+      ],
+      "vocabulary": [
+        {"label": "CEP", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "DSCT", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "EA", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "EB/EW", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "LPV", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "Periodic-Other", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "RRLab", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "RRLc", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "RSCVn", "codes": null, "scope": "candidate", "status": "unreviewed"}
+      ],
+      "sentinels": []
+    },
+    {
+      "producer": "lc_classifier_BHRF_forced_phot_stochastic",
+      "kind": "model",
+      "description": "Native ALeRCE classifier identifier observed in the probability/selected-summary captures. Its labels and any hierarchical conditioning remain unreviewed; no precedence, taxon or cross-model probability equivalence is inferred.",
+      "sources": [
+        "alertissimo/data_layer/providers/alerce/ztf/mappings.yaml",
+        "tests/fixtures/alerce/ztf/query_probabilities.json"
+      ],
+      "vocabulary": [
+        {"label": "AGN", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "Blazar", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "CV/Nova", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "Microlensing", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "QSO", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "YSO", "codes": null, "scope": "candidate", "status": "unreviewed"}
+      ],
+      "sentinels": []
+    },
+    {
+      "producer": "lc_classifier_BHRF_forced_phot_top",
+      "kind": "model",
+      "description": "Native ALeRCE classifier identifier observed in the probability/selected-summary captures. Its labels and any hierarchical conditioning remain unreviewed; no precedence, taxon or cross-model probability equivalence is inferred.",
+      "sources": [
+        "alertissimo/data_layer/providers/alerce/ztf/mappings.yaml",
+        "tests/fixtures/alerce/ztf/query_probabilities.json"
+      ],
+      "vocabulary": [
+        {"label": "Periodic", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "Stochastic", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "Transient", "codes": null, "scope": "candidate", "status": "unreviewed"}
+      ],
+      "sentinels": []
+    },
+    {
+      "producer": "lc_classifier_BHRF_forced_phot_transient",
+      "kind": "model",
+      "description": "Native ALeRCE classifier identifier observed in the probability/selected-summary captures. Its labels and any hierarchical conditioning remain unreviewed; no precedence, taxon or cross-model probability equivalence is inferred.",
+      "sources": [
+        "alertissimo/data_layer/providers/alerce/ztf/mappings.yaml",
+        "tests/fixtures/alerce/ztf/query_probabilities.json"
+      ],
+      "vocabulary": [
+        {"label": "SESN", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "SLSN", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "SNII", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "SNIIn", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "SNIa", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "TDE", "codes": null, "scope": "candidate", "status": "unreviewed"}
+      ],
+      "sentinels": []
+    },
+    {
+      "producer": "lc_classifier_periodic",
+      "kind": "model",
+      "description": "Native ALeRCE classifier identifier observed in the probability/selected-summary captures. Its labels and any hierarchical conditioning remain unreviewed; no precedence, taxon or cross-model probability equivalence is inferred.",
+      "sources": [
+        "alertissimo/data_layer/providers/alerce/ztf/mappings.yaml",
+        "tests/fixtures/alerce/ztf/query_probabilities.json"
+      ],
+      "vocabulary": [
+        {"label": "CEP", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "DSCT", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "E", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "LPV", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "Periodic-Other", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "RRL", "codes": null, "scope": "candidate", "status": "unreviewed"}
+      ],
+      "sentinels": []
+    },
+    {
+      "producer": "lc_classifier_stochastic",
+      "kind": "model",
+      "description": "Native ALeRCE classifier identifier observed in the probability/selected-summary captures. Its labels and any hierarchical conditioning remain unreviewed; no precedence, taxon or cross-model probability equivalence is inferred.",
+      "sources": [
+        "alertissimo/data_layer/providers/alerce/ztf/mappings.yaml",
+        "tests/fixtures/alerce/ztf/query_probabilities.json"
+      ],
+      "vocabulary": [
+        {"label": "AGN", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "Blazar", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "CV/Nova", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "QSO", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "YSO", "codes": null, "scope": "candidate", "status": "unreviewed"}
+      ],
+      "sentinels": []
+    },
+    {
+      "producer": "lc_classifier_top",
+      "kind": "model",
+      "description": "Native ALeRCE classifier identifier observed in the probability/selected-summary captures. Its labels and any hierarchical conditioning remain unreviewed; no precedence, taxon or cross-model probability equivalence is inferred.",
+      "sources": [
+        "alertissimo/data_layer/providers/alerce/ztf/mappings.yaml",
+        "tests/fixtures/alerce/ztf/query_probabilities.json"
+      ],
+      "vocabulary": [
+        {"label": "Periodic", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "Stochastic", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "Transient", "codes": null, "scope": "candidate", "status": "unreviewed"}
+      ],
+      "sentinels": []
+    },
+    {
+      "producer": "lc_classifier_transient",
+      "kind": "model",
+      "description": "Native ALeRCE classifier identifier observed in the probability/selected-summary captures. Its labels and any hierarchical conditioning remain unreviewed; no precedence, taxon or cross-model probability equivalence is inferred.",
+      "sources": [
+        "alertissimo/data_layer/providers/alerce/ztf/mappings.yaml",
+        "tests/fixtures/alerce/ztf/query_probabilities.json"
+      ],
+      "vocabulary": [
+        {"label": "SLSN", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "SNII", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "SNIa", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "SNIbc", "codes": null, "scope": "candidate", "status": "unreviewed"}
+      ],
+      "sentinels": []
+    },
+    {
+      "producer": "stamp_classifier_2025_beta",
+      "kind": "model",
+      "description": "Native ALeRCE classifier identifier observed in the probability/selected-summary captures. Its labels and any hierarchical conditioning remain unreviewed; no precedence, taxon or cross-model probability equivalence is inferred.",
+      "sources": [
+        "alertissimo/data_layer/providers/alerce/ztf/mappings.yaml",
+        "tests/fixtures/alerce/ztf/query_probabilities.json"
+      ],
+      "vocabulary": [
+        {"label": "AGN", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "SN", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "VS", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "asteroid", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "bogus", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "satellite", "codes": null, "scope": "candidate", "status": "unreviewed"}
+      ],
+      "sentinels": []
     }
   ],
   "note": "LC first, stamp only when no LC selected/rank-1 label exists. A present conflict, unknown label or incompatible output never triggers fallback. A broker-selected best row takes precedence over the probability table. Without that row, rank-1 versions with the same label agree and retain their versions; different labels abstain. No version ordering. Label-contract compatibility covers versions (including missing version) only for this exact producer and finite label meaning; it does not claim calibration equivalence."

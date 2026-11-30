@@ -31,6 +31,75 @@
       "sentinels": [
         -1
       ]
+    },
+    {
+      "producer": "cats",
+      "kind": "model",
+      "description": "Embedded Fink assessment cats, retained at classification@fink.assessment.cats; this inventory entry does not create a separate native record. It emits a label, whose meaning is unreviewed and non-voting.",
+      "sources": [
+        "alertissimo/data_layer/providers/fink/lsst/mappings.yaml",
+        "conesearch#f:clf_cats_class",
+        "conesearch#f:clf_cats_score",
+        "sources#f:clf_cats_class",
+        "sources#f:clf_cats_score"
+      ],
+      "vocabulary": [
+        {"label": -1, "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": 11, "codes": null, "scope": "candidate", "status": "unreviewed"}
+      ],
+      "sentinels": []
+    },
+    {
+      "producer": "crossmatch",
+      "kind": "contextual",
+      "description": "Embedded Fink assessment crossmatch, retained at classification@fink.assessment.crossmatch; this inventory entry does not create a separate native record. It emits a label, whose meaning is unreviewed and non-voting.",
+      "sources": [
+        "alertissimo/data_layer/providers/fink/lsst/mappings.yaml",
+        "conesearch#f:main_label_crossmatch",
+        "objects#f:main_label_crossmatch"
+      ],
+      "vocabulary": [
+        {"label": "Fail", "codes": null, "scope": "catalogue_association", "status": "unreviewed"}
+      ],
+      "sentinels": []
+    },
+    {
+      "producer": "early_snia",
+      "kind": "score_only",
+      "description": "Embedded Fink assessment early_snia, retained at classification@fink.assessment.early_snia; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
+      "sources": [
+        "alertissimo/data_layer/providers/fink/lsst/mappings.yaml",
+        "conesearch#f:clf_earlySNIa_score",
+        "sources#f:clf_earlySNIa_score"
+      ],
+      "vocabulary": [],
+      "sentinels": []
+    },
+    {
+      "producer": "elephant",
+      "kind": "score_only",
+      "description": "Embedded Fink assessment elephant, retained at classification@fink.assessment.elephant; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
+      "sources": [
+        "alertissimo/data_layer/providers/fink/lsst/mappings.yaml",
+        "conesearch#f:clf_elephant_kstest_science",
+        "conesearch#f:clf_elephant_kstest_template",
+        "sources#f:clf_elephant_kstest_science",
+        "sources#f:clf_elephant_kstest_template"
+      ],
+      "vocabulary": [],
+      "sentinels": []
+    },
+    {
+      "producer": "snn_sn_vs_others",
+      "kind": "score_only",
+      "description": "Embedded Fink assessment snn_sn_vs_others, retained at classification@fink.assessment.snn_sn_vs_others; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
+      "sources": [
+        "alertissimo/data_layer/providers/fink/lsst/mappings.yaml",
+        "conesearch#f:clf_snnSnVsOthers_score",
+        "sources#f:clf_snnSnVsOthers_score"
+      ],
+      "vocabulary": [],
+      "sentinels": []
     }
   ],
   "note": "Only main_label_classifier mapped to best.class, not main_label_crossmatch or per-source CATS assessments. Numeric published codes are exact; string codes are not silently coerced. Code 11 means SN-like candidate assessment, not confirmed SN. Version-independent published code contract. CATS_CLASS_DICT labels 22 as non-Periodic (AGN), supporting the 2332 mapping."

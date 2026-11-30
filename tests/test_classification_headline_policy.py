@@ -3,6 +3,7 @@
 from copy import deepcopy
 from dataclasses import replace
 import json
+import math
 from pathlib import Path
 
 import pytest
@@ -473,40 +474,88 @@ def test_taxonomy_support_opposition_and_unknown(record, query, expected):
     assert compare_taxa(record, codes, "!=") is (None if expected is None else not expected)
 
 
-def _fixture_labels(broker, origin, methods):
-    """Inspect captured native outputs, including nested and unselected rank rows."""
-    def labels(value):
-        if isinstance(value, list):
-            for item in value:
-                yield from labels(item)
-        elif isinstance(value, dict):
-            if broker == "alerce" and value.get("classifier_name", value.get("classifier")) in methods:
-                label = value.get("class_name", value.get("class"))
-                if label is not None:
-                    yield label
-            if broker == "fink":
-                keys = ("v:classification",) if origin == "ztf" else ("f:main_label_classifier", "f:clf_cats_class")
-                for key in keys:
-                    if value.get(key) is not None:
-                        yield value[key]
-            if broker == "antares" and value.get("superphot_plus_class") is not None:
-                yield value["superphot_plus_class"]
-            if broker == "lasair":
-                sherlock = value.get("sherlock", {})
-                if isinstance(sherlock, dict) and sherlock.get("classification") is not None:
-                    yield sherlock["classification"]
-                if "objectId" in value and value.get("classification") is not None:
-                    yield value["classification"]
-                # Flattened SQL and Sherlock classification endpoint shapes.
-                if value.get("sherlock_classification") is not None:
-                    yield value["sherlock_classification"]
-                classifications = value.get("classifications", {})
-                if isinstance(classifications, dict):
-                    for output in classifications.values():
-                        if isinstance(output, list) and output:
-                            yield output[0]
-            for item in value.values():
-                yield from labels(item)
+def _mapping_outputs(broker, origin):
+    """Inventory owners of existing mappings, including embedded Fink assessments."""
+    path = ROOT / "alertissimo/data_layer/providers" / broker / origin / "mappings.yaml"
+    mappings = yaml.safe_load(path.read_text())["mappings"]
+    outputs = {}
+    for semantic, refs in mappings.items():
+        record, _, field = semantic.partition(".")
+        if not record.startswith("classification@"):
+            continue
+        producer = record.partition("@")[2].partition(":")[0]
+        if "{" in producer:
+            continue  # Dynamic ALeRCE producers must be witnessed in the captures.
+        if broker == "fink" and producer == "fink" and field.startswith("assessment."):
+            producer = field.split(".")[1]
+        for ref in refs:
+            raw = ref.split("#", 1)[1]
+            outputs.setdefault(raw, set()).add((producer, field.endswith(".class")))
+    return outputs
+
+
+def _native_outputs(broker, origin, value, mapped):
+    """Read captured native label sources without executing provider/normalizer code."""
+    if isinstance(value, list):
+        for item in value:
+            yield from _native_outputs(broker, origin, item, mapped)
+    elif isinstance(value, dict):
+        if broker == "alerce":
+            producer = value.get("classifier_name", value.get("classifier"))
+            if isinstance(producer, str):
+                yield producer, value.get("class_name", value.get("class"))
+        elif broker == "fink":
+            for raw, item in value.items():
+                if raw.startswith(("f:clf_", "d:rf_", "d:snn_")):
+                    assert raw in mapped, ("new unmapped Fink classifier output", raw)
+                for producer, is_label in mapped.get(raw, ()):
+                    if item is not None:
+                        yield producer, item if is_label else None
+        elif broker == "lasair":
+            sherlock = value.get("sherlock")
+            if isinstance(sherlock, dict):
+                yield "sherlock", sherlock.get("classification")
+            if "objectId" in value and value.get("classification") is not None:
+                yield "sherlock", value["classification"]
+            if value.get("sherlock_classification") is not None:
+                yield "sherlock", value["sherlock_classification"]
+            classifications = value.get("classifications")
+            if isinstance(classifications, dict):
+                for output in classifications.values():
+                    if isinstance(output, list) and output:
+                        yield "sherlock", output[0]
+            if isinstance(value.get("TNS"), dict):
+                yield "tns", value["TNS"].get("type")
+            annotations = value.get("annotations")
+            if isinstance(annotations, list):
+                for annotation in annotations:
+                    if isinstance(annotation, dict) and isinstance(annotation.get("topic"), str):
+                        label = annotation.get("classification")
+                        # Some annotation APIs call a numeric score classification.
+                        # Keep source identity; do not enumerate score values as labels.
+                        try:
+                            numeric = not isinstance(label, bool) and math.isfinite(float(label))
+                        except (TypeError, ValueError, OverflowError):
+                            numeric = False
+                        yield annotation["topic"], None if numeric else label
+        elif broker == "antares":
+            for raw, producer in (("superphot_plus_class", "superphot_plus"),
+                                  ("desoto_transient_type", "desoto"),
+                                  ("anomaly_type", "anomaly_type"), ("anomaly_mask", "anomaly_mask")):
+                if value.get(raw) is not None:
+                    yield producer, value[raw]
+            if value.get("anomaly_score") is not None:
+                yield "anomaly_score", None
+            if isinstance(value.get("tags"), list):
+                for tag in value["tags"]:
+                    if isinstance(tag, str):
+                        yield "tags", tag
+        for item in value.values():
+            yield from _native_outputs(broker, origin, item, mapped)
+
+
+def _fixture_outputs(broker, origin):
+    mapped = _mapping_outputs(broker, origin)
     for path in (ROOT / "tests/fixtures" / broker / origin).rglob("*.json"):
         if path.name.endswith(".request.json"):
             continue
@@ -514,25 +563,38 @@ def _fixture_labels(broker, origin, methods):
             payload = json.loads(path.read_text())
         except (ValueError, UnicodeError):
             continue  # Captured HTTP-error bodies are not classification outputs.
-        for label in labels(payload):
+        for producer, label in _native_outputs(broker, origin, payload, mapped):
+            yield path, producer, label
+
+
+def _fixture_labels(broker, origin, methods):
+    for path, producer, label in _fixture_outputs(broker, origin):
+        if producer in methods and label is not None:
             yield path, label
 
 
 @pytest.mark.parametrize("broker,origin", [(b, o) for b in ("alerce", "fink", "lasair", "antares") for o in ("ztf", "lsst")])
-def test_current_classifier_fixture_outputs_are_accounted_per_producer(broker, origin):
+def test_full_inventory_covers_mappings_fixtures_and_each_classifiers_labels(broker, origin):
     policy = load_policy(broker, origin)
-    for method in policy["classifiers"]:
-        mapped = {json.dumps(r["label"]) for r in method["vocabulary"]}
-        sentinels = {json.dumps(v) for v in method["sentinels"]}
-        seen = set()
-        for path, label in _fixture_labels(broker, origin, {method["producer"]}):
-            key = json.dumps(label)
-            assert key in mapped | sentinels, (path, method["producer"], label)
-            seen.add(key)
-        if broker == "alerce":
-            assert seen and mapped <= seen, method["producer"]
-    # C1 covers the current headline classifiers and retained Superphot+ rows.
-    # C2 extends this to every mapped/observed non-headline producer.
+    inventory = {method["producer"]: method for method in policy["classifiers"]}
+    observed = tuple(_fixture_outputs(broker, origin))
+    mapped = {producer for assignments in _mapping_outputs(broker, origin).values()
+              for producer, _ in assignments}
+    seen = {producer for _, producer, _ in observed}
+    assert mapped | seen <= inventory.keys(), (broker, origin, (mapped | seen) - inventory.keys())
+    assert inventory.keys() <= mapped | seen, (broker, origin, inventory.keys() - (mapped | seen))
+    for path, producer, label in observed:
+        if label is None:
+            continue
+        method = inventory[producer]
+        declared = {json.dumps(row["label"]) for row in method["vocabulary"]}
+        declared.update(json.dumps(value) for value in method["sentinels"])
+        assert json.dumps(label) in declared, (path, producer, label)
+    if broker == "alerce":
+        for producer, method in inventory.items():
+            seen_labels = {json.dumps(label) for _, source, label in observed if source == producer and label is not None}
+            declared = {json.dumps(row["label"]) for row in method["vocabulary"]}
+            assert seen_labels and declared <= seen_labels, producer
 
 
 @pytest.mark.parametrize("broker,origin", [(b, o) for b in ("alerce", "fink", "lasair", "antares") for o in ("ztf", "lsst")])
@@ -548,6 +610,83 @@ def test_current_headline_entries_have_mapped_or_captured_producers(broker, orig
         assert any(row["status"] == "candidate" for row in method["vocabulary"])
         observed = tuple(_fixture_labels(broker, origin, {producer}))
         assert producer in produced or observed, (broker, origin, producer)
+
+
+def test_bhrf_and_atat_labels_await_review_without_displacing_the_current_headline():
+    policy = load_policy("alerce", "ztf")
+    producer = "lc_classifier_BHRF_forced_phot"
+    method = classifier(policy, producer)
+    assert any(row["label"] == "TDE" for row in method["vocabulary"])
+    for item in policy["classifiers"]:
+        if item["producer"] not in policy["headline"]:
+            assert all(row["status"] == "unreviewed" and row["codes"] is None for row in item["vocabulary"])
+    result = derive_headline_fields(portfolio(rows=[
+        (producer, ranked("TDE", probability=0.99)), ("lc_classifier", ranked("SNIa", probability=0.01)),
+    ]), broker="alerce", origin="ztf")
+    assert result["best.source_method"] == "lc_classifier" and result["best.taxon"] == (2222,)
+
+
+@pytest.mark.parametrize("origin", ["ztf", "lsst"])
+def test_superphot_inventory_does_not_fabricate_input_survey(origin):
+    policy = load_policy("antares", origin)
+    method = classifier(policy, "superphot_plus")
+    assert policy["headline"] == [] and method["kind"] == "conditional_model"
+    assert method["input_survey_field"] == "provenance.input_survey"
+    assert {row["label"] for row in method["vocabulary"]} == {"SN Ia", "SN II", "SN IIn", "SN Ibc", "SLSN-I"}
+    mapping_path = ROOT / "alertissimo/data_layer/providers/antares" / origin / "mappings.yaml"
+    mappings = yaml.safe_load(mapping_path.read_text())["mappings"]
+    assert not any(path.startswith("classification@superphot_plus:") and path.endswith(".provenance.input_survey")
+                   for path in mappings)
+    # Current captures contain neither an assessment nor classifier input-survey
+    # provenance. Delivery survey and the classifier's early/full/version name
+    # cannot supply that missing evidence. Reassess if future captures add it.
+    assert not tuple(_fixture_labels("antares", origin, {"superphot_plus"}))
+    def input_fields(value):
+        if isinstance(value, list):
+            return [key for item in value for key in input_fields(item)]
+        if isinstance(value, dict):
+            found = [key for key in value if "survey" in key.lower()
+                     and ("superphot" in key.lower() or key in {"input_survey", "classifier_input_survey"})]
+            return found + [key for item in value.values() for key in input_fields(item)]
+        return []
+    for path in (ROOT / "tests/fixtures/antares" / origin).rglob("*.json"):
+        try:
+            payload = json.loads(path.read_text())
+        except (ValueError, UnicodeError):
+            continue
+        assert not input_fields(payload), path
+
+
+@pytest.mark.parametrize("origin", ["ztf", "lsst"])
+def test_desoto_inventory_records_only_the_unverified_existing_mapping_contract(origin):
+    method = classifier(load_policy("antares", origin), "desoto")
+    assert method["vocabulary"] == [] and method["sentinels"] == []
+    assert "unverified" in method["description"].lower()
+    assert not tuple(_fixture_labels("antares", origin, {"desoto"}))
+
+
+def test_score_annotations_and_filter_tags_do_not_become_astronomical_labels():
+    annotation = {"annotations": [{"topic": "r0b_lvra", "classification": "0.1694707853916056"}]}
+    assert list(_native_outputs("lasair", "lsst", annotation, {})) == [("r0b_lvra", None)]
+    method = classifier(load_policy("lasair", "lsst"), "r0b_lvra")
+    assert method["kind"] == "score_only" and method["vocabulary"] == []
+    for origin in ("ztf", "lsst"):
+        policy = load_policy("antares", origin)
+        tags = classifier(policy, "tags")
+        assert tags["kind"] == "filter_tag" and "tags" not in policy["headline"]
+        assert all(row["status"] == "unreviewed" and row["codes"] is None for row in tags["vocabulary"])
+    assert list(_native_outputs("lasair", "ztf", {"crossmatches": [{"classification": "catalogue-only"}]}, {})) == []
+
+
+def test_fixture_drift_reader_discovers_new_sources_instead_of_filtering_them_out():
+    assert list(_native_outputs("alerce", "ztf", {
+        "classifier_name": "new_model", "class_name": "new_label",
+    }, {})) == [("new_model", "new_label")]
+    assert list(_native_outputs("lasair", "lsst", {
+        "annotations": [{"topic": "new_annotator", "classification": "new_label"}],
+    }, {})) == [("new_annotator", "new_label")]
+    with pytest.raises(AssertionError, match="new unmapped Fink classifier output"):
+        list(_native_outputs("fink", "lsst", {"f:clf_new_score": 0.5}, {}))
 
 
 @pytest.mark.parametrize("broker,origin", [(b, o) for b in ("alerce", "fink", "lasair", "antares") for o in ("ztf", "lsst")])
@@ -576,7 +715,7 @@ def test_every_reviewed_candidate_mapping_is_exact(broker, origin):
         elif broker == "fink":
             expected = {11: {2220}, 12: {2230}, 13: {2240}, 21: {2320}, 22: {2332}}
         elif broker == "antares":
-            expected = {}
+            expected = mappings["antares"]  # Same reviewed subtype meanings; input scope remains required.
     policy = load_policy(broker, origin)
     rows = [row for method in policy["classifiers"] for row in method["vocabulary"]]
     assert {r["label"]: set(r["codes"]) for r in rows if r["status"] == "candidate"} == expected

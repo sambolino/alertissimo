@@ -10,6 +10,59 @@
     "https://github.com/LSSTDESC/elasticc/blob/818ae71e78d20b6f41810d7d6d9108ba4c17bcb1/taxonomy/taxonomy.ipynb"
   ],
   "headline": [],
-  "classifiers": [],
+  "classifiers": [
+    {
+      "producer": "superphot_plus",
+      "kind": "conditional_model",
+      "version_rule": "label_contract",
+      "basis": "model",
+      "input_survey_field": "provenance.input_survey",
+      "description": "Superphot+ supernova-subtype assessment already named by this pair's mappings. It presupposes a supernova; delivery through an LSST-associated locus does not establish classifier input survey. The existing reviewed subtype meanings are retained, but no input provenance or headline is inferred.",
+      "vocabulary": [
+        {"label": "SN Ia", "codes": [2222], "scope": "candidate", "status": "candidate", "subtype": "Ia"},
+        {"label": "SN II", "codes": [2224], "scope": "candidate", "status": "candidate", "subtype": "II"},
+        {"label": "SN IIn", "codes": [2224], "scope": "candidate", "status": "candidate", "subtype": "IIn"},
+        {"label": "SN Ibc", "codes": [2223], "scope": "candidate", "status": "candidate", "subtype": "Ibc"},
+        {"label": "SLSN-I", "codes": [2242], "scope": "candidate", "status": "candidate", "subtype": "SLSN-I"}
+      ],
+      "sentinels": [],
+      "sources": [
+        "alertissimo/data_layer/providers/antares/lsst/mappings.yaml",
+        "https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/superphot_plus_ztf_v3/"
+      ]
+    },
+    {
+      "producer": "desoto",
+      "kind": "model",
+      "description": "Unverified named transient-label/probability interface in the existing mappings (desoto_transient_type and desoto_transient_prob). Captures contain neither output and an independent upstream model definition has not been established. This entry records the existing model-shaped mapping contract only; it asserts no algorithm, training set, label meaning or relationship to Superphot+.",
+      "sources": [
+        "alertissimo/data_layer/providers/antares/lsst/mappings.yaml"
+      ],
+      "vocabulary": [],
+      "sentinels": []
+    },
+    {
+      "producer": "tags",
+      "kind": "filter_tag",
+      "description": "Native locus tag membership, including filter and feature-processing tags. Each tag is preserved literally as an unreviewed label; membership is not a physical candidate class.",
+      "sources": [
+        "tests/fixtures/antares/lsst/capture_manifest.json",
+        "tests/fixtures/antares/lsst/catalog_crossmatch_probe.json",
+        "tests/fixtures/antares/lsst/cone_search.json",
+        "tests/fixtures/antares/lsst/get_by_id.json",
+        "tests/fixtures/antares/lsst/get_by_lsst_dia_object_id.json",
+        "tests/fixtures/antares/lsst/search.json"
+      ],
+      "vocabulary": [
+        {"label": "SN_candies", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "in_LSSTDDF", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "lantern_xgboost_t2.0.7_c0.95", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "lc_feature_extractor", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "lsst_scimma_quality_transient", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "young_rubin_transients", "codes": null, "scope": "candidate", "status": "unreviewed"}
+      ],
+      "sentinels": []
+    }
+  ],
   "note": "No default: classification input-survey provenance is unresolved. LSST locus membership does not establish an LSST classification."
 }

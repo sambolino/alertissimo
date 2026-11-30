@@ -171,8 +171,25 @@ rules and native evidence are preserved. Scoped offline drift checks cover the
 current classifiers; the loader rejects invalid kinds, statuses and headline
 references. No stored workflow shape changes; DSL version remains 5.
 
-**Next, in order:** C2 completes the non-headline producer inventory, DeSoto
-description and Superphot+ input-survey audit; then C3-C6. Only then resume 4a
+**C2 — full inventory for current mappings/captures:** 51 entries cover the
+dynamic ALeRCE classifiers, Fink composite/embedded assessments, Lasair TNS and
+r0b annotation, ANTARES conditional assessments, tag memberships and anomaly
+outputs. Existing headline lists and reviewed rows are preserved. Added labels
+are unreviewed, except reuse of the agreed Superphot+ subtype meanings under its
+existing LSST mapping. Offline drift checks cover mapped and observed sources
+in both directions and compare each source's own labels. Embedded Fink paths
+are retained; no duplicate native records are introduced.
+
+Both ANTARES pairs still lack captured classifier input-survey proof, so no
+provenance mapping is added. DeSoto's fields are existing mapping contracts without
+captured values or a verified upstream model definition; its empty vocabulary
+records that evidence debt without guessing labels or an alias. r0b is a numeric
+source score, and anomaly/tag decisions do not acquire astronomical codes. The
+[inventory report](classification_headline_policy.md#c2-inventory-and-evidence-limits)
+lists per-pair counts, sources, limitations and unreviewed follow-ups (BHRF first).
+No runtime/IR/schema change or new voting eligibility; DSL version remains 5.
+
+**Next, in order:** C3-C6. Only then resume 4a
 chunk 3 taxon discovery and 4a chunks 4-7. Native-record taxon, producer voices,
 network audit and native taxon discovery are not enabled by C1.
 The `values_by_producer` proposal is withdrawn.

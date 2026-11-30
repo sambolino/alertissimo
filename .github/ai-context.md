@@ -60,7 +60,10 @@ required priorities. Cutouts are the last required feature expansion.
   schema-2 classifiers.yaml inventories. Vocabulary and sentinels belong to each
   classifier; only the separate headline list owns precedence. Both ANTARES pairs
   abstain by default, with Superphot+ retained as conditional_model outside the
-  headline. C2 completes the remaining producer inventory, then C3-C6 precede
+  headline. C2 inventories 51 mapped/captured sources, retaining embedded Fink
+  assessment paths and leaving new labels unreviewed. r0b is score-only; ANTARES
+  tags/anomaly decisions are non-voting. Superphot+ input survey is not established
+  by the captures; DeSoto has only unverified mapping-field evidence. C3-C6 precede
   4a chunks 3-7. The proposed values_by_producer option is withdrawn.
   Plan warnings expose full-population confirmation costs and evidence budgets
   remain global. No newest-first walk is activated. Explicit later Filter/Match

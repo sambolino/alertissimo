@@ -34,6 +34,31 @@
         "ORPHAN",
         "UNCLEAR"
       ]
+    },
+    {
+      "producer": "tns",
+      "kind": "contextual",
+      "description": "TNS contextual classification source supplied by Lasair. Labels, when present, remain unreviewed here; an empty TNS object is not a candidate classification.",
+      "sources": [
+        "alertissimo/data_layer/providers/lasair/lsst/mappings.yaml",
+        "tests/fixtures/lasair/lsst/capture_20260813T140948Z/object_default.json",
+        "tests/fixtures/lasair/lsst/capture_20260813T140948Z/object_with_context.json",
+        "tests/fixtures/lasair/lsst/object.json"
+      ],
+      "vocabulary": [],
+      "sentinels": []
+    },
+    {
+      "producer": "r0b_lvra",
+      "kind": "score_only",
+      "description": "The r0b Lasair Virtual Research Assistant annotation is a source-level real-or-bogus numeric score, serialized in the field named classification. It is not an object-level class label; no threshold or taxon is derived. LVRA is the framework, not an additional emitted classifier.",
+      "sources": [
+        "https://lasairvras.github.io/lvra-doc/r0b.html",
+        "tests/fixtures/lasair/lsst/capture_20260813T140948Z/object_default.json",
+        "tests/fixtures/lasair/lsst/capture_20260813T140948Z/object_with_context.json"
+      ],
+      "vocabulary": [],
+      "sentinels": []
     }
   ],
   "note": "Candidate contextual assessment only. Native reliability 1=synonym, 2=association, 3=annotation stays a score; it is never a probability or acceptance threshold. No crossmatch catalogue classification is eligible. Published native-label meaning is the reviewed version-independent contract; source version, when absent, remains absent. BS (near a bright star: likely artefact or stellar) and NT (nuclear position) are contextual unions, not classes."
