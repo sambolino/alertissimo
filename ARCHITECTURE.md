@@ -244,9 +244,12 @@ Provider-local `classifiers.yaml` files (schema 2) own per-classifier vocabulari
 kinds and selection rules. The separate ordered `headline` list owns precedence;
 inventory order does not. Reviewed candidate rows can support a taxon; catalogue
 and unreviewed rows cannot. Conditional models, filter tags and score-only entries
-cannot be headlines. Both ANTARES pairs have empty headline lists. C1 inventories
-the former headline methods and retained Superphot+ rows; C2 completes producer
-coverage. Native-record taxon and producer voices remain later C3/C4 work.
+cannot be headlines. Both ANTARES pairs have empty headline lists. C2 covers all
+sources named by current mappings/captures, including embedded Fink assessments
+without changing their record ownership. Score annotations and tag membership
+do not become categorical candidate evidence. DeSoto's existing mapping interface
+remains unverified, and ANTARES captures do not establish Superphot+ input survey.
+Native-record taxon and producer voices remain later C3/C4 work.
 
 - Headline normalization maps selected native labels to ELAsTiCC code sets plus a
   reviewed local extension. Explicit ancestry gives support/opposition/unknown;

@@ -5,7 +5,7 @@ The dictionary is `alertissimo/data_layer/semantic_model/classification_taxonomy
 all eight provider policies use `mapping_version: elasticc-v1` and policy IDs ending
 in `-v2`. No recipes, endpoints, capabilities, grammar or acquisition rules change.
 
-## Classifier inventory (C1)
+## Classifier inventory (C1-C2)
 
 Each pair now loads `providers/<broker>/<survey>/classifiers.yaml`, schema version
 2, through the existing loader. The JSON-subset format is retained. `classifiers`
@@ -22,10 +22,82 @@ catalogue rows still give `best.status: recognized_no_proposition` and
 Known unreviewed outputs do not trigger fallback, and unknown labels remain explicit
 `unmapped_label` errors.
 
-C1 covers the existing headline classifiers plus retained Superphot+ rows. Offline
-tests check their fixture labels per producer and reject invalid headline entries.
-C2 adds the remaining producer inventory and full mapping/fixture drift checks;
-native-record taxon, producer voices and the weekly audit remain C3-C5.
+C2 extends this to every classifier/label source named by current mappings or
+captured fixtures. Offline tests compare both directions (emitted source to
+inventory, inventory to evidence), check each source's label domain, and detect
+new dynamic producers and annotation topics. Embedded Fink submodels keep their
+existing `classification@fink.assessment.*` paths: inventory entries describe the
+sources, without creating duplicate records or new request/voice syntax.
+Native-record taxon, producer voices and the weekly audit remain C3-C5.
+
+### C2 inventory and evidence limits
+
+Counts below are scoped to current mappings/captures, not a claim about every
+classifier a broker may ever run. C/K/U means candidate/catalogue/unreviewed rows.
+
+| Pair | Entries and kinds | C / K / U |
+|---|---|---|
+| ALeRCE/ZTF | 14 models, including hierarchical LC outputs, BHRF/ATAT and beta variants | 20 / 0 / 113 |
+| ALeRCE/LSST | 2 stamp models | 5 / 0 / 5 |
+| Fink/ZTF | Composite, 13 score-only sources and a transient filter flag | 10 / 711 / 0 |
+| Fink/LSST | Composite, CATS model, crossmatch context and 3 score-only sources | 5 / 0 / 3 |
+| Lasair/ZTF | Sherlock and TNS context | 6 / 0 / 1 |
+| Lasair/LSST | Sherlock, empty captured TNS context and r0b score | 6 / 0 / 0 |
+| ANTARES/ZTF | Superphot+, unverified DeSoto interface, tags and 3 anomaly outputs | 5 / 0 / 4 |
+| ANTARES/LSST | Superphot+, unverified DeSoto interface and tags | 5 / 0 / 6 |
+
+New categorical rows are unreviewed. The only added reviewed rows repeat the five
+already-agreed Superphot+ subtype meanings for its existing LSST-delivery mapping;
+they do not establish classifier input survey. BHRF (including TDE), ATAT and beta
+meaning reviews remain deferred; BHRF is first. Native producer identifiers are
+preserved exactly, including the captured parenthesized ALeRCE beta names; those
+names are not admitted by the current unquoted DSL producer alphabet.
+
+Unreviewed categorical sources awaiting disposition (the inventory files retain
+each exact label; BHRF meaning review comes first):
+
+- **alerce/lsst:** `stamp_classifier_rubin_beta`.
+
+- **alerce/ztf:** `LC_classifier_ATAT_forced_phot(beta)`, `LC_classifier_BHRF_forced_phot(beta)`, `lc_classifier_BHRF_forced_phot`, `lc_classifier_BHRF_forced_phot_periodic`, `lc_classifier_BHRF_forced_phot_stochastic`, `lc_classifier_BHRF_forced_phot_top`, `lc_classifier_BHRF_forced_phot_transient`, `lc_classifier_periodic`, `lc_classifier_stochastic`, `lc_classifier_top`, `lc_classifier_transient`, `stamp_classifier_2025_beta`.
+
+- **antares/lsst:** `tags`.
+
+- **antares/ztf:** `tags`, `anomaly_mask`, `anomaly_type`.
+
+- **fink/lsst:** `cats`, `crossmatch`.
+
+- **lasair/ztf:** `tns`.
+
+
+Score-only entries have no categorical vocabulary to review. The empty DeSoto
+interfaces first need upstream identification/captured evidence. No disposition
+may turn tag membership or an anomaly decision into an astronomical class by name.
+
+**Superphot+ input survey:** neither pair's saved payloads contains a Superphot+
+assessment or per-assessment input-survey provenance. Delivery `survey`, locus
+membership and a classifier early/full/version name cannot provide it. No mapping
+is added. The existing `input_survey_field: provenance.input_survey` requirement
+is retained for the later native-assessment/voice slices; missing proof must give
+`input_scope_unresolved`. Both default headline lists remain empty.
+
+**DeSoto:** the repository maps `properties.desoto_transient_type` and
+`properties.desoto_transient_prob`, but captures contain neither. Inspection of
+the public ANTARES filter documentation and exact-name source searches did not
+establish a separate upstream model definition. Its `model` inventory kind records
+the existing model-shaped mapping interface only; algorithm, training domain,
+labels, independence and any relationship to Superphot+ are unverified. No label,
+code, version rule or headline eligibility is invented. This remains evidence debt.
+
+**r0b/LVRA:** the captured `r0b_lvra` topic supplies a numeric string in the field
+named `classification`. The [author's documentation](https://lasairvras.github.io/lvra-doc/r0b.html)
+identifies a source-level real-or-bogus score, with restricted applicability.
+It is `score_only`, with no categorical vocabulary, threshold or derived taxon;
+LVRA is the framework, not an additional emitted classifier.
+
+**ANTARES anomaly outputs:** the [published isolation-forest filter](https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/if_anomaly_detection/)
+describes anomalousness and mask decisions, not astrophysical classes. Only the
+captured `Inlier` and `Fail` labels are inventoried, unreviewed; the native score
+is score-only. Tags likewise preserve membership strings without class codes.
 
 ## Dictionary and scope
 
@@ -96,7 +168,7 @@ The eight inventory files own each classifier's reviewed native-label rows.
 Candidate rows require nonempty dictionary code lists; catalogue-association and
 unreviewed rows require null codes. Reviewed codes, scope and subtype remain intact.
 ALeRCE/ZTF separates the 15 LC labels from the five stamp labels; AGN appears in
-both with the same reviewed meaning. The remaining producer inventory is C2.
+both with the same reviewed meaning. C2's additional sources are listed above.
 
 - **ALeRCE/ZTF:** SNIa 2222; SNIbc 2223; SNII 2224; SLSN 2242; SN uses the
   supernova union. QSO/AGN/Blazar map to 2332; CV/Nova to 2234+2231; YSO 2331;
@@ -129,10 +201,11 @@ both with the same reviewed meaning. The remaining producer inventory is C2.
 - **ANTARES/ZTF:** SN Ia 2222; SN II/SN IIn 2224; SN Ibc 2223; SLSN-I 2242.
   Existing subtypes remain under `kind: conditional_model`. Superphot+ presupposes
   a supernova and is never a default headline. Both ANTARES headline lists are
-  empty, returning `headline_unresolved`. No input survey is fabricated; C2 checks
-  the payload evidence, and later explicit producer queries/voices retain that
+  empty, returning `headline_unresolved`. C2 found no input-survey proof in the
+  captured payloads; later explicit producer queries/voices retain that
   input-scope requirement. DeSoto and other methods remain alternatives.
-- **ANTARES/LSST:** empty headline list; additional inventory entries follow in C2.
+- **ANTARES/LSST:** empty headline list; C2 inventories its mapped Superphot+/DeSoto
+  interfaces and observed tags without inventing classifier input survey.
 
 ## Stored fields and comparison
 

@@ -34,6 +34,23 @@
         "ORPHAN",
         "UNCLEAR"
       ]
+    },
+    {
+      "producer": "tns",
+      "kind": "contextual",
+      "description": "TNS contextual classification source supplied by Lasair. Labels, when present, remain unreviewed here; an empty TNS object is not a candidate classification.",
+      "sources": [
+        "alertissimo/data_layer/providers/lasair/ztf/mappings.yaml",
+        "tests/fixtures/lasair/ztf/capture_20260813T110413Z/object_default.json",
+        "tests/fixtures/lasair/ztf/capture_20260813T110413Z/object_lite_false.json",
+        "tests/fixtures/lasair/ztf/capture_20260813T110413Z/object_lite_true.json",
+        "tests/fixtures/lasair/ztf/capture_20260813T110413Z/objects_plural.json",
+        "tests/fixtures/lasair/ztf/object.json"
+      ],
+      "vocabulary": [
+        {"label": "SN", "codes": null, "scope": "catalogue_association", "status": "unreviewed"}
+      ],
+      "sentinels": []
     }
   ],
   "note": "Candidate contextual assessment only. Native reliability 1=synonym, 2=association, 3=annotation stays a score; it is never a probability or acceptance threshold. No crossmatch catalogue classification is eligible. Published native-label meaning is the reviewed version-independent contract; source version, when absent, remains absent. BS (near a bright star: likely artefact or stellar) and NT (nuclear position) are contextual unions, not classes."

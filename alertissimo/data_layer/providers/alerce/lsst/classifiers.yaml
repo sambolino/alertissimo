@@ -34,6 +34,24 @@
         {"label": "bogus", "codes": [1000], "scope": "candidate", "status": "candidate"}
       ],
       "sentinels": []
+    },
+    {
+      "producer": "stamp_classifier_rubin_beta",
+      "kind": "model",
+      "description": "Native ALeRCE classifier identifier observed in the probability/selected-summary captures. Its labels and any hierarchical conditioning remain unreviewed; no precedence, taxon or cross-model probability equivalence is inferred.",
+      "sources": [
+        "alertissimo/data_layer/providers/alerce/lsst/mappings.yaml",
+        "tests/fixtures/alerce/lsst/query_objects.json",
+        "tests/fixtures/alerce/lsst/query_probabilities.json"
+      ],
+      "vocabulary": [
+        {"label": "AGN", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "SN", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "VS", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "asteroid", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "bogus", "codes": null, "scope": "candidate", "status": "unreviewed"}
+      ],
+      "sentinels": []
     }
   ],
   "note": "Pinned method. Version 202 is an explicitly reviewed endpoint-local identifier from query_probabilities; 2.0.2 is the list endpoint string. No numeric/string version conversion is inferred for other models. Both native versions remain distinguishable and conflicting/multiple selected versions abstain."
