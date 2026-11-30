@@ -1,0 +1,1578 @@
+diff --git a/.github/ai-context.md b/.github/ai-context.md
+--- a/.github/ai-context.md
++++ b/.github/ai-context.md
+@@ -38,19 +38,18 @@
+   inspection does not invoke lazy getters. Mixed nonempty totals, extrema,
+   measurement collections and LSST remain open. Lasair's two original captures
+   retain 688 forced epochs, native flux/error and separate calibration zero points.
+-- New WorkflowIR uses version 5. Measurement retrieval and nonempty required
++- New WorkflowIR uses version 6. Measurement retrieval and nonempty required
+   components need 3; collection syntax needs 2. Older workflows retain their
+-  version/wire shape and are never upgraded implicitly. Scalar/taxon contracts
+-  and the retained classification-policy interpretation stay unchanged.
++  version/wire shape and are never upgraded implicitly. Raw scalar/headline contracts
++  and stored interpretations remain pinned; native/digest refusals are below.
+ - Only automatic Gets carry `evidence_for`, pointing to their one later initial
+   Filter. Explicit retrievals win without duplication and stay strict. Partial
+   automatic evidence failures exclude unknown candidates with bounded
+   `evidence_unavailable:` warnings; systemic failure and policy limits are fatal.
+   Bound request receipts preserve exclusions through normalization and continuation.
+   Unset markers are omitted; versions below 4 reject nonempty markers. Every merged
+-  stored-shape or meaning change gets its own bump: classifier work C3/C4 starts
+-  at 6 (a separately merged C4 needs its own bump), and broker/origin lists are
+-  assigned 7 in the integrated plan; keep later bumps distinct if C4 is separate.
++  stored-shape or meaning change gets its own bump: C3 takes 6; separately merged
++  C4 needs the next bump, and broker/origin lists need another later bump.
+ - Version 5 ranks after all initial confirmations, regardless of latest clause
+   order, using `SearchSelection.after_step` and frozen discovery recency. A0 removes
+   the old execution path: workflows through version 4 containing both confirm and
+@@ -64,11 +63,17 @@
+   assessment paths. Meaning review batch 1 uses semantic producer slugs, shared
+   ALeRCE reviewed rows, conditional branch kinds and the approved sentinels.
+   Native names remain in descriptions; C5 must use _semantic_identifier on listing
+-  names. Headline rows/precedence are unchanged; native taxon still awaits C3.
++  names. C3 stores native taxon/status per record/version, with semantic-slug
++  references and headline-only unqualified taxon. Digests cover only owning entries
++  plus used taxonomy ancestry (and the headline list for headlines). Version <=5
++  native-derived/best-container or interpretation-digest queries are refused with
++  the version-6 recompile message. Other older questions retain their version.
++  Native fields/status remain local, served by existing evidence recipes. C4 is
++  not implemented. Headline rows/precedence remain unchanged.
+   Source-backed inventories are broader than actual record owners; no fake
+   records or duplicate mappings are added for reverse materialization. r0b is score-only; ANTARES
+   tags/anomaly decisions are non-voting. Superphot+ input survey is not established
+-  by the captures; DeSoto has only unverified mapping-field evidence. C3-C6 precede
++  by the captures; DeSoto has only unverified mapping-field evidence. C4-C6 precede
+   4a chunks 3-7. The proposed values_by_producer option is withdrawn.
+   Plan warnings expose full-population confirmation costs and evidence budgets
+   remain global. No newest-first walk is activated. Explicit later Filter/Match
+diff --git a/ARCHITECTURE.md b/ARCHITECTURE.md
+--- a/ARCHITECTURE.md
++++ b/ARCHITECTURE.md
+@@ -37,7 +37,8 @@
+ stage and never refills it. Workflows saved through version 4 that contain both
+ `confirm` and `latest` are refused on load with
+ "this workflow's meaning changed in version 5; recompile from its DSL text".
+-All other older workflows retain their execution and continuation behavior;
++Other older workflows retain their execution and continuation behavior except
++the version-6 native-interpretation/digest refusals described below;
+ there is no legacy confirmation/selection execution path. Confirmation costs and
+ budgets cover all initial candidates, not just the requested latest N; until the
+ declared-recency walk is implemented, every candidate is evaluated before ranking.
+@@ -253,8 +254,17 @@
+ normalizer; raw names stay in descriptions, and C5 normalizes listings identically.
+ Shared reviewed YAML rows retain model-specific vocabularies and parent meanings.
+ Six ALeRCE branch classifiers are conditional; anomaly verdicts remain filter tags.
+-The intermediary review changes no native-record/query behavior before C3.
+-Native-record taxon and producer voices remain later C3/C4 work.
++Version 6 materializes each native classification record's own reviewed taxon and
++status. Supplied best wins over explicit rank 1; selection never crosses records,
++versions or producers. Qualified native taxon uses semantic slugs; unqualified
++taxon remains headline-only. Conditional input-survey proof remains mandatory.
++Native and headline policy digests cover only their owning classifier entries
++(and the headline list for headlines) plus used taxonomy nodes and ancestry.
++Raw values, immutable record/view history, edges and execution attribution are
++preserved; stored interpretations are not reloaded by presentation/continuation.
++Older workflows referencing native derived fields, producer-qualified best
++containers or classification interpretation digests must recompile with version 6.
++C4 producer voices and native taxon discovery remain separate later work.
+ 
+ - Headline normalization maps selected native labels to ELAsTiCC code sets plus a
+   reviewed local extension. Explicit ancestry gives support/opposition/unknown;
+diff --git a/alertissimo/data_layer/presentation/portfolio_classification.py b/alertissimo/data_layer/presentation/portfolio_classification.py
+--- a/alertissimo/data_layer/presentation/portfolio_classification.py
++++ b/alertissimo/data_layer/presentation/portfolio_classification.py
+@@ -62,6 +62,7 @@
+         for output in outputs or [""]:
+             attributes = {key[len(output) + 1:]: value for key, value in fields.items()
+                           if output and key.startswith(output + ".")}
++            interpreted = output == "best" and attributes.get("status") is not None
+             rows.append({
+                 "broker": execution.get("broker") or channel or None,
+                 "origin": fields.get("best.survey") if headline else execution.get("origin"),
+@@ -69,20 +70,20 @@
+                 "model": fields.get("best.source_method") if headline else fields.get("provenance.producer.name") or producer or None,
+                 "version": fields.get("best.source_version") if headline else fields.get("provenance.producer.version"),
+                 "output": output or None,
+-                "class": attributes.get("native_class") if headline else attributes.get("class"),
++                "class": attributes.get("native_class", attributes.get("class")) if interpreted else attributes.get("class"),
+                 "headline": headline,
+-                "taxon": format_taxa(attributes.get("taxon")) if headline else None,
+-                "scope": attributes.get("scope") if headline else None,
+-                "basis": attributes.get("basis") if headline else None,
+-                "candidate_status": attributes.get("candidate_status") if headline else None,
+-                "status": attributes.get("status") if headline else None,
+-                "policy": attributes.get("policy") if headline else None,
+-                "mapping_version": attributes.get("mapping_version") if headline else None,
+-                "policy_digest": attributes.get("policy_digest") if headline else None,
+-                "error": attributes.get("error_code") if headline else None,
+-                "selected_record_ids": attributes.get("selected_record_ids") if headline else None,
+-                "probability": attributes.get("native_probability") if headline else attributes.get("probability"),
+-                "score": attributes.get("native_score") if headline else attributes.get("score"),
++                "taxon": format_taxa(attributes.get("taxon")) if interpreted else None,
++                "scope": attributes.get("scope") if interpreted else None,
++                "basis": attributes.get("basis") if interpreted else None,
++                "candidate_status": attributes.get("candidate_status") if interpreted else None,
++                "status": attributes.get("status") if interpreted else None,
++                "policy": attributes.get("policy") if interpreted else None,
++                "mapping_version": attributes.get("mapping_version") if interpreted else None,
++                "policy_digest": attributes.get("policy_digest") if interpreted else None,
++                "error": attributes.get("error_code") if interpreted else None,
++                "selected_record_ids": attributes.get("selected_record_ids") if interpreted else None,
++                "probability": attributes.get("native_probability", attributes.get("probability")) if interpreted else attributes.get("probability"),
++                "score": attributes.get("native_score", attributes.get("score")) if interpreted else attributes.get("score"),
+                 "rank": attributes.get("rank"),
+                 "method": attributes.get("method", fields.get("provenance.producer.method")),
+                 "target": attributes.get("target"),
+diff --git a/alertissimo/data_layer/runtime/classification_headline.py b/alertissimo/data_layer/runtime/classification_headline.py
+--- a/alertissimo/data_layer/runtime/classification_headline.py
++++ b/alertissimo/data_layer/runtime/classification_headline.py
+@@ -1,7 +1,7 @@
+ """Broker headline derivation and immutable materialization over native evidence.
+ 
+ Provider policy and vocabulary live beside provider mappings. No network calls or
+-cross-method scoring; native best fields and earlier views remain unchanged.
++cross-method scoring; supplied best fields and earlier views remain unchanged.
+ """
+ 
+ from __future__ import annotations
+@@ -18,7 +18,7 @@
+ 
+ from alertissimo.data_layer.paths import PROVIDERS_ROOT
+ from alertissimo.data_layer.representations import (
+-    InternalPortfolioId, InternalRecordId, Portfolio, SemanticRecord,
++    InternalEdgeId, InternalPortfolioId, InternalRecordId, Portfolio, SemanticRecord,
+ )
+ 
+ 
+@@ -28,8 +28,8 @@
+ 
+ SCOPES = frozenset({"candidate", "catalogue_association"})
+ STATUSES = frozenset({"candidate", "catalogue_association", "unreviewed"})
+-# These paths belong to the separate derived headline record, never a native
+-# producer's best.class/probability fields. Shared by material capability checks.
++# Derived interpretation paths, distinct from native best.class/probability.
++# Unqualified references to these paths still select the headline only.
+ HEADLINE_FIELDS = frozenset("best." + name for name in (
+     "native_class", "taxon", "scope", "basis",
+     "candidate_status", "subtype", "source_method", "source_version",
+@@ -40,6 +40,12 @@
+ ))
+ 
+ 
++NATIVE_CLASSIFICATION_FIELDS = HEADLINE_FIELDS - frozenset("best." + name for name in (
++    "object_id", "input_record_ids", "considered_record_ids", "eligible_record_ids",
++    "selected_record_ids", "observation_mjd", "evidence_digest",
++))
++
++
+ def is_headline_record(record: SemanticRecord) -> bool:
+     return record.semantic_type.startswith("classification@headline:")
+ 
+@@ -48,6 +54,223 @@
+     return (reference.semantic_type == "classification"
+             and reference.producer in (None, "headline")
+             and reference.field_path in HEADLINE_FIELDS)
++
++
++def native_classification_reference(reference) -> bool:
++    return (reference.semantic_type == "classification"
++            and reference.producer not in (None, "headline")
++            and reference.field_path in NATIVE_CLASSIFICATION_FIELDS)
++
++
++def classification_derived_reference(reference) -> bool:
++    return headline_reference(reference) or native_classification_reference(reference)
++
++
++def classification_material_available(reference, outputs) -> bool:
++    """Prove derived native fields from that producer's mapped input material."""
++    if headline_material_available(reference, outputs):
++        return True
++    if not native_classification_reference(reference):
++        return False
++    for field in outputs:
++        noun, _, qualifiers = field.semantic_record_type.partition("@")
++        producer, _, channel = qualifiers.partition(":")
++        if (noun != "classification" or reference.channel not in (None, channel or field.broker)
++            or producer != reference.producer and not (producer.startswith("{") and producer.endswith("}"))):
++            continue
++        path = PROVIDERS_ROOT / field.broker / field.origin / "classifiers.yaml"
++        if path.is_file() and any(method["producer"] == reference.producer
++                                 for method in load_policy(field.broker, field.origin)["classifiers"]):
++            return True
++    return False
++
++
++def _interpretation_digest(policy, producers, *, headline=False):
++    """Hash only selected inventory entries and their used taxonomy ancestry.
++
++    Aliases are resolved into IR codes before execution. Unrelated taxonomy nodes,
++    non-selected classifiers and inventory-level narrative do not own this result.
++    """
++    entries = [next(method for method in policy["classifiers"] if method["producer"] == producer)
++               for producer in producers]
++    nodes = {node["code"]: node for node in load_taxonomy()["nodes"]}
++    used = set()
++    for method in entries:
++        for row in method["vocabulary"]:
++            for code in row["codes"] or ():
++                while code is not None and code not in used:
++                    used.add(code)
++                    code = nodes[code]["parent"]
++    content = {"classifiers": entries, "taxonomy": [nodes[code] for code in sorted(used)]}
++    if headline:
++        content["headline"] = list(producers)
++    return hashlib.sha256(json.dumps(content, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
++
++
++def _translate_label(result, method, label):
++    key = _key(label)
++    if key in {_key(value) for value in method["sentinels"]}:
++        return dict(result, **{"best.status": "sentinel"})
++    row = next((value for value in method["vocabulary"] if _key(value["label"]) == key), None)
++    if row is None:
++        return dict(result, **{"best.status": "error", "best.error_code": "unmapped_label"})
++    result.update({"best.scope": row["scope"], "best.candidate_status": {
++        "candidate": "candidate", "catalogue_association": "reported", "unreviewed": "unknown",
++    }[row["status"]]})
++    if row["status"] == "unreviewed":
++        return dict(result, **{"best.status": "unreviewed"})
++    if row.get("subtype") is not None:
++        result["best.subtype"] = row["subtype"]
++    if row["scope"] != "candidate" or row["codes"] is None:
++        return dict(result, **{"best.status": "recognized_no_proposition"})
++    result["best.taxon"] = tuple(sorted(row["codes"]))
++    result["best.status"] = "available"
++    return result
++
++
++def derive_native_fields(record, *, broker, origin, policy=None):
++    """Interpret this immutable assertion alone, never another version or method.
++
++    Selected best.class wins. Otherwise explicit rank 1 is admitted unless the
++    classifier disables it. Missing ranks never imply a probability maximum.
++    Conditional input scope and exact version restrictions remain mandatory.
++    """
++    policy = load_policy(broker, origin) if policy is None else policy
++    validate_policy(policy)
++    if (policy["broker"], policy["origin"]) != (broker, origin):
++        raise HeadlinePolicyError("wrong policy for requested broker/survey")
++    producer = _producer(record)
++    method = next((item for item in policy["classifiers"] if item["producer"] == producer), None)
++    digest = _interpretation_digest(policy, (producer,) if method is not None else ())
++    return _native_fields(record, broker=broker, origin=origin, policy=policy, method=method, digest=digest)
++
++
++def _native_fields(record, *, broker, origin, policy, method, digest):
++    """Translate one record with already validated, call-local inventory data."""
++    producer = _producer(record)
++    result = {"best.policy": policy["policy_id"], "best.mapping_version": policy["mapping_version"],
++              "best.status": "missing", "best.policy_digest": digest,
++              "best.source_method": producer,
++              "best.source_version": record.get("provenance.producer.version"),
++              "best.broker": broker, "best.survey": origin}
++    if method is None:
++        return dict(result, **{"best.status": "classifier_unreviewed"})
++    basis = method.get("basis")
++    if basis is None:
++        basis = ("model" if method["kind"] == "conditional_model" else method["kind"]
++                 if method["kind"] in {"model", "contextual", "broker_composite"} else None)
++    if basis is not None:
++        result["best.basis"] = basis
++    if method["kind"] == "score_only":
++        return dict(result, **{"best.status": "score_only"})
++    outputs = _outputs(record, method.get("allow_rank_one", True))
++    if not outputs:
++        return result
++    if field := method.get("input_survey_field"):
++        if record.get(field) != origin:
++            return dict(result, **{"best.status": "input_scope_unresolved"})
++    if method.get("version_rule") == "exact" and _key(record.get("provenance.producer.version")) not in {
++        _key(version) for version in method["versions"]
++    }:
++        return dict(result, **{"best.status": "unsupported_version"})
++    if len({_key(label) for _, label in outputs}) != 1:
++        return dict(result, **{"best.status": "conflict"})
++    output, label = sorted(outputs, key=lambda item: item[0])[0]
++    result.update({"best.native_class": label, "best.source_output": output})
++    for metric in ("probability", "score"):
++        values = {_key(record.get(path + "." + metric)) for path, _ in outputs}
++        value = record.get(output + "." + metric)
++        if len(values) == 1 and type(value) in (int, float) and math.isfinite(value):
++            result["best.native_" + metric] = value
++    return _translate_label(result, method, label)
++
++
++
++def _native_record_id(raw_id, fields):
++    digest = hashlib.sha256(json.dumps((raw_id.value, fields), sort_keys=True, default=str).encode()).hexdigest()
++    return InternalRecordId(f"classification:{digest}")
++
++def materialize_native_classifications(portfolio):
++    """Attach one pinned interpretation to each native record in a new view.
++
++    A changed record has a new immutable ID, with incident edges remapped. Raw
++    fields/source receipts and prior Portfolios remain intact. Stored records do
++    not reload policy during continuation or presentation.
++    """
++    protected_pairs = {(record.get("best.broker"), record.get("best.survey"))
++                       for record in portfolio.records if is_headline_record(record)
++                       and record.get("best.evidence_digest") == _headline_fingerprint(
++                           portfolio, record.get("best.broker"), record.get("best.survey"))}
++    stored = tuple(record for record in portfolio.records if record.has("best.policy_digest")
++                   and not is_headline_record(record))
++    records, replacements, policies, methods, digests = [], {}, {}, {}, {}
++    for record in portfolio.records:
++        if (_producer(record) in (None, "headline") or record.internal_source is None
++            or record.has("best.policy_digest")):
++            records.append(record)
++            continue
++        execution = portfolio.execution(record.internal_source.internal_execution_id)
++        if execution is None or record.semantic_type.partition(":")[2] not in ("", execution.broker):
++            records.append(record)
++            continue
++        pair = execution.broker, execution.origin
++        if pair in protected_pairs:
++            records.append(record)
++            continue
++        # Reused raw material can accompany its already stored interpretation.
++        # Prove that exact immutable-ID derivation; do not merge by label/source.
++        previous = next((item for item in stored if item.semantic_type == record.semantic_type
++                         and item.internal_source == record.internal_source
++                         and all(item.get(key) == value for key, value in record.fields.items())
++                         and _native_record_id(record.internal_record_id, dict(item.fields)) == item.internal_record_id), None)
++        if previous is not None:
++            replacements[record.internal_record_id] = previous.internal_record_id
++            records.append(previous)
++            continue
++        if pair not in policies:
++            path = PROVIDERS_ROOT / pair[0] / pair[1] / "classifiers.yaml"
++            policies[pair] = load_policy(*pair) if path.is_file() else None
++            methods[pair] = ({item["producer"]: item for item in policies[pair]["classifiers"]}
++                             if policies[pair] is not None else {})
++        if policies[pair] is None:
++            records.append(record)
++            continue
++        producer = _producer(record)
++        method = methods[pair].get(producer)
++        key = pair, producer
++        if key not in digests:
++            digests[key] = _interpretation_digest(policies[pair], (producer,) if method is not None else ())
++        fields = _native_fields(record, broker=pair[0], origin=pair[1], policy=policies[pair],
++                                method=method, digest=digests[key])
++        fields = {**record.fields, **fields}
++        identifier = _native_record_id(record.internal_record_id, fields)
++        replacements[record.internal_record_id] = identifier
++        records.append(replace(record, internal_record_id=identifier, fields=fields))
++    if not replacements:
++        return portfolio
++    unique = {}
++    for record in records:
++        previous = unique.setdefault(record.internal_record_id, record)
++        if previous != record:
++            raise HeadlinePolicyError("conflicting stored classification interpretation")
++    records = list(unique.values())
++    digest = hashlib.sha256((portfolio.internal_portfolio_id.value + ":" + ":".join(
++        record.internal_record_id.value for record in records)).encode()).hexdigest()
++    identifier = InternalPortfolioId(f"portfolio:classification:{digest}")
++    endpoints = {**replacements, portfolio.internal_portfolio_id: identifier}
++    edges = []
++    for edge in portfolio.edges:
++        subject, target = endpoints.get(edge.subject, edge.subject), endpoints.get(edge.target, edge.target)
++        if (subject, target) != (edge.subject, edge.target):
++            digest = hashlib.sha256((edge.internal_edge_id.value + str(subject) + str(target)).encode()).hexdigest()
++            edge = replace(edge, internal_edge_id=InternalEdgeId(f"edge:{digest}"), subject=subject, target=target)
++        edges.append(edge)
++    unique_edges = {}
++    for edge in edges:
++        previous = unique_edges.setdefault(edge.internal_edge_id, edge)
++        if previous != edge:
++            raise HeadlinePolicyError("conflicting remapped classification edge")
++    return replace(portfolio, internal_portfolio_id=identifier, records=tuple(records), edges=tuple(unique_edges.values()))
+ 
+ 
+ def headline_material_available(reference, outputs) -> bool:
+@@ -65,14 +288,49 @@
+                for broker, origin in pairs)
+ 
+ 
++def _headline_fingerprint(portfolio, broker, origin):
++    native = tuple(record for record in portfolio.records if not is_headline_record(record))
++    execution_ids = {item.internal_execution_id for item in portfolio.executions
++                     if (item.broker, item.origin) == (broker, origin)}
++    inputs = tuple(record for record in native if _producer(record) is not None
++                   and record.internal_source is not None
++                   and record.internal_source.internal_execution_id in execution_ids)
++    linked = tuple(record for record in native if record.semantic_type.partition("@")[0] == "measurement"
++                   and record.internal_source is not None
++                   and any(record.internal_source == item.internal_source for item in inputs))
++    identities = sorted({str(record.get("identity.object_id")) for record in native
++                         if record.semantic_type.partition(":")[0] == f"summary@{origin}"
++                         and record.get("identity.object_id") is not None})
++    evidence = (identities, sorted((record.internal_record_id.value, record.semantic_type, dict(record.fields))
++                                  for record in inputs + linked))
++    return hashlib.sha256(json.dumps(evidence, sort_keys=True, default=str).encode()).hexdigest()
++
++
+ def materialize_headlines(portfolio: Portfolio, *, include_missing: bool = False) -> Portfolio:
+     """Store one immutable interpretation per delivered broker/survey.
+ 
+     Reuse a stored result when its native evidence is unchanged, even if current
+     policy data changed. Deserialization/presentation never call this function.
+-    New material replaces derived records only in the new view; native records
+-    and the old view remain intact. No synthetic physical execution is invented.
++    New material replaces derived records only in the new view; supplied native
++    values and the old view remain intact. No synthetic execution is invented.
+     """
++    # A saved pre-C3 interpretation is immutable too. If its input evidence has
++    # not changed, do not reinterpret it just to attach newly available metadata.
++    stored_before = tuple(record for record in portfolio.records if is_headline_record(record))
++    if stored_before:
++        pairs = {(item.broker, item.origin) for item in portfolio.executions
++                 if include_missing or any(record.internal_source is not None
++                    and record.internal_source.internal_execution_id == item.internal_execution_id
++                    and _producer(record) is not None and not is_headline_record(record)
++                    for record in portfolio.records)}
++        stored_pairs = {(record.get("best.broker"), record.get("best.survey")) for record in stored_before}
++        if len(stored_pairs) == len(stored_before) and pairs <= stored_pairs and all(
++            record.get("best.evidence_digest") == _headline_fingerprint(
++                portfolio, record.get("best.broker"), record.get("best.survey"))
++            for record in stored_before
++        ):
++            return portfolio
++    portfolio = materialize_native_classifications(portfolio)
+     native = tuple(r for r in portfolio.records if not is_headline_record(r))
+     stored = tuple(r for r in portfolio.records if is_headline_record(r))
+     headlines = []
+@@ -91,18 +349,7 @@
+             for r in native
+         ) and not any(r.get("best.broker") == broker and r.get("best.survey") == origin for r in stored):
+             continue
+-        inputs = tuple(r for r in native if r.semantic_type.partition("@")[0] == "classification"
+-                       and r.internal_source is not None
+-                       and r.internal_source.internal_execution_id in execution_ids)
+-        linked = tuple(r for r in native if r.semantic_type.partition("@")[0] == "measurement"
+-                       and r.internal_source is not None
+-                       and any(r.internal_source == c.internal_source for c in inputs))
+-        identities = sorted({str(r.get("identity.object_id")) for r in native
+-                             if r.semantic_type.partition(":")[0] == f"summary@{origin}"
+-                             and r.get("identity.object_id") is not None})
+-        evidence = (identities, sorted((r.internal_record_id.value, r.semantic_type, dict(r.fields))
+-                                      for r in inputs + linked))
+-        fingerprint = hashlib.sha256(json.dumps(evidence, sort_keys=True, default=str).encode()).hexdigest()
++        fingerprint = _headline_fingerprint(portfolio, broker, origin)
+         previous = [r for r in stored if r.get("best.broker") == broker
+                     and r.get("best.survey") == origin
+                     and r.get("best.evidence_digest") == fingerprint]
+@@ -436,7 +683,7 @@
+     validate_policy(policy)
+     if (policy["broker"], policy["origin"]) != (broker, origin):
+         raise HeadlinePolicyError("wrong policy for requested broker/survey")
+-    digest = hashlib.sha256(json.dumps(dict(policy), sort_keys=True, ensure_ascii=False).encode()).hexdigest()
++    digest = _interpretation_digest(policy, policy["headline"], headline=True)
+     result = {"best.policy": policy["policy_id"], "best.mapping_version": policy["mapping_version"],
+               "best.policy_digest": digest, "best.status": "missing", "best.broker": broker,
+               "best.survey": origin}
+@@ -512,22 +759,5 @@
+             value = record.get(output + "." + metric)
+             if len(values) == 1 and type(value) in (int, float) and math.isfinite(value):
+                 result["best.native_" + metric] = value
+-        key = _key(label)
+-        if key in {_key(v) for v in method["sentinels"]}:
+-            return dict(result, **{"best.status": "sentinel"})
+-        row = next((v for v in method["vocabulary"] if _key(v["label"]) == key), None)
+-        if row is None:
+-            return dict(result, **{"best.status": "error", "best.error_code": "unmapped_label"})
+-        result.update({"best.scope": row["scope"], "best.candidate_status": {
+-            "candidate": "candidate", "catalogue_association": "reported", "unreviewed": "unknown",
+-        }[row["status"]]})
+-        if row["status"] == "unreviewed":
+-            return dict(result, **{"best.status": "unreviewed"})
+-        if row.get("subtype") is not None:
+-            result["best.subtype"] = row["subtype"]
+-        if row["scope"] != "candidate" or row["codes"] is None:
+-            return dict(result, **{"best.status": "recognized_no_proposition"})
+-        result["best.taxon"] = tuple(sorted(row["codes"]))
+-        result["best.status"] = "available"
+-        return result
++        return _translate_label(result, method, label)
+     return result
+diff --git a/alertissimo/data_layer/semantic_model/ontology.yaml b/alertissimo/data_layer/semantic_model/ontology.yaml
+--- a/alertissimo/data_layer/semantic_model/ontology.yaml
++++ b/alertissimo/data_layer/semantic_model/ontology.yaml
+@@ -1174,11 +1174,11 @@
+     description: "Selected or preferred classification result"
+     $ref: <_classification_core>
+     [native_class]:
+-      description: "Unchanged native label selected by the reviewed headline policy"
++      description: "Unchanged native label selected for this record or by the reviewed headline policy"
+     [taxon]:
+       description: "Candidate-scoped ELAsTiCC (plus local extension) code set from the reviewed vocabulary; not physical confirmation"
+     [status]:
+-      description: "Explicit headline outcome, including missing, conflict, unsupported_version and error"
++      description: "Explicit native or headline interpretation outcome, including missing, conflict, unsupported_version and error"
+     [error_code]:
+       description: "Explicit normalization error; unmapped_label reports vocabulary drift"
+     [scope]:
+@@ -1200,11 +1200,11 @@
+     [native_score]:
+       description: "Reported score on its original scale"
+     [policy]:
+-      description: "Headline selection policy ID"
++      description: "Classifier interpretation policy ID"
+     [mapping_version]:
+       description: "Reviewed vocabulary revision"
+     [policy_digest]:
+-      description: "Exact policy content hash"
++      description: "Scoped classifier-entry and used-taxonomy content hash; headlines also include their ordered headline list"
+     [evidence_digest]:
+       description: "Native evidence fingerprint used to preserve immutable interpretations"
+     [broker]:
+diff --git a/alertissimo/dsl/lowering.py b/alertissimo/dsl/lowering.py
+--- a/alertissimo/dsl/lowering.py
++++ b/alertissimo/dsl/lowering.py
+@@ -15,7 +15,7 @@
+ from pydantic import BaseModel, ConfigDict, ValidationError
+ 
+ from alertissimo.data_layer.runtime.capability_graph import CapabilityGraph
+-from alertissimo.data_layer.runtime.classification_headline import headline_reference
++from alertissimo.data_layer.runtime.classification_headline import classification_derived_reference, headline_reference
+ from alertissimo.orchestration.ir import (
+     BooleanPredicate,
+     ClassifyStep,
+@@ -344,7 +344,7 @@
+         # only survivors. Collections still need their explicit local stage;
+         # headline derivability alone does not prove the policy's recipe material.
+         if (not contains_collection_predicate(predicate)
+-            and not any(headline_reference(ref) for ref in iter_semantic_references(predicate))):
++            and not any(classification_derived_reference(ref) for ref in iter_semantic_references(predicate))):
+             try:
+                 candidate, _ = _candidate_operation(surface, record_types=record_types)
+             except SurfaceLoweringError:
+@@ -392,7 +392,7 @@
+     # the planner owns physical reuse of equivalent discovery acquisitions.
+     headline_labels = {
+         ref.qualified_record_type + "." + ref.field_path
+-        for ref in references if headline_reference(ref)
++        for ref in references if classification_derived_reference(ref)
+     }
+     retrieved_headlines = set()
+     if headline_labels:
+@@ -423,7 +423,7 @@
+             raise SurfaceLoweringError("initial evidence needs an existing Get recipe", code="initial_evidence_unavailable")
+         # Exact requested leaves prevent reuse of a partial discovery projection
+         # merely because it emitted another field in the same top-level branch.
+-        components = tuple(dict.fromkeys(ref for ref in refs if ref.field_path and not headline_reference(ref)))
++        components = tuple(dict.fromkeys(ref for ref in refs if ref.field_path and not classification_derived_reference(ref)))
+         retrieval = type(retrieval).model_validate({**retrieval.model_dump(), "required_components": components})
+         automatic.append(len(steps))
+         steps.append(retrieval)
+@@ -470,7 +470,7 @@
+     if any(ref.semantic_type not in {"summary", "classification"} for ref in references):
+         return None
+     classifications = tuple(ref for ref in references if ref.semantic_type == "classification")
+-    normalized = any(headline_reference(ref) for ref in classifications)
++    normalized = any(classification_derived_reference(ref) for ref in classifications)
+     channels = {ref.channel or (surface.candidates.broker if normalized or shared and ref.producer is None else None)
+                 for ref in classifications}
+     if not channels or None in channels:
+@@ -498,7 +498,7 @@
+             if requirement.source is None:
+                 generic_material.add(channel)
+                 continue
+-            if normalized:
++            if any(headline_reference(ref) for ref in classifications if ref.channel in (None, channel)):
+                 # A narrowed classifier view cannot establish default precedence.
+                 return None
+             if any(ref.producer is None or ref.producer.lower() != requirement.source.lower()
+@@ -1099,7 +1099,7 @@
+         if predicate is None or isinstance(step, ConfirmStep):
+             continue
+         for reference in iter_semantic_references(predicate):
+-            if not reference.field_path or headline_reference(reference):
++            if not reference.field_path or classification_derived_reference(reference):
+                 continue
+             component = reference.model_copy(update={"field_path": reference.field_path.split(".")[0]})
+             for owner_index in range(index - 1, population_start - 1, -1):
+@@ -1513,10 +1513,11 @@
+                             "existing retrieval has no earlier discovery context",
+                             code="missing_requirement_occurrence",
+                         )
+-                    return SurfaceCompilation(
+-                        workflow=WorkflowIR(steps=prefix, dsl_version=base_workflow.dsl_version),
+-                        view=view,
+-                    )
++                    try:
++                        workflow = WorkflowIR(steps=prefix, dsl_version=base_workflow.dsl_version)
++                    except ValueError as error:
++                        raise SurfaceLoweringError(str(error), code="workflow_language_version") from error
++                    return SurfaceCompilation(workflow=workflow, view=view)
+                 for step in requested:
+                     _append_requirement_step(steps, step, protected_prefix=len(base_workflow.steps))
+             if clause.predicates:
+@@ -1566,15 +1567,17 @@
+             "requirement has no emitted retrieval occurrence in this continuation",
+             code="missing_requirement_occurrence",
+         )
+-    return _require_components(SurfaceCompilation(
+-        workflow=WorkflowIR(
++    try:
++        workflow = WorkflowIR(
+             steps=steps,
+             name=name if name is not None else base_workflow.name,
+             description=base_workflow.description,
+             dsl_version=base_workflow.dsl_version,
+-        ),
+-        view=view,
+-    ), graph, protected_prefix=len(base_workflow.steps))
++        )
++    except ValueError as error:
++        raise SurfaceLoweringError(str(error), code="workflow_language_version") from error
++    return _require_components(SurfaceCompilation(workflow=workflow, view=view),
++                               graph, protected_prefix=len(base_workflow.steps))
+ 
+ 
+ def _requirement_prefix(
+diff --git a/alertissimo/dsl/predicate_lowering.py b/alertissimo/dsl/predicate_lowering.py
+--- a/alertissimo/dsl/predicate_lowering.py
++++ b/alertissimo/dsl/predicate_lowering.py
+@@ -15,7 +15,7 @@
+ from alertissimo.orchestration.ir.predicates import (
+     AggregateOperand, ElementReference, QuantifierPredicate, validate_collection_predicate,
+ )
+-from alertissimo.data_layer.runtime.classification_headline import resolve_taxon
++from alertissimo.data_layer.runtime.classification_headline import native_classification_reference, resolve_taxon
+ 
+ from .expression import (
+     AggregateExpression,
+@@ -40,12 +40,17 @@
+         raise PredicateLoweringError(
+             f"expression reference {reference.root!r} is not grounded in an ontology record"
+         )
+-    return SemanticReference(
++    result = SemanticReference(
+         semantic_type=reference.record_type,
+         field_path=reference.field_path,
+         producer=reference.producer,
+         channel=reference.channel,
+     )
++    if result.semantic_type == "classification" and result.field_path.endswith(".best.taxon"):
++        raise PredicateLoweringError("native taxon uses classification@producer:broker.best.taxon")
++    if native_classification_reference(result) and result.channel is None:
++        raise PredicateLoweringError("native classification interpretation requires classification@producer:broker")
++    return result
+ 
+ 
+ def _operand(value: ReferenceExpression | LiteralExpression):
+diff --git a/alertissimo/orchestration/confirmation/confirm.py b/alertissimo/orchestration/confirmation/confirm.py
+--- a/alertissimo/orchestration/confirmation/confirm.py
++++ b/alertissimo/orchestration/confirmation/confirm.py
+@@ -11,7 +11,7 @@
+ from collections import defaultdict
+ 
+ from alertissimo.data_layer.representations import Portfolio
+-from alertissimo.data_layer.runtime.classification_headline import headline_reference, materialize_headlines
++from alertissimo.data_layer.runtime.classification_headline import classification_derived_reference, materialize_headlines
+ from alertissimo.orchestration.ir.predicates import iter_semantic_references
+ from alertissimo.orchestration.ir import ConfirmStep
+ from alertissimo.orchestration.normalization.models import (
+@@ -84,7 +84,7 @@
+     declared_brokers = _declared_brokers(step)
+     votes: dict[tuple[str, str], set[str]] = defaultdict(set)
+     normalized = step.predicate is not None and any(
+-        headline_reference(ref) for ref in iter_semantic_references(step.predicate)
++        classification_derived_reference(ref) for ref in iter_semantic_references(step.predicate)
+     )
+     broker_material = defaultdict(list)
+ 
+diff --git a/alertissimo/orchestration/ir/models.py b/alertissimo/orchestration/ir/models.py
+--- a/alertissimo/orchestration/ir/models.py
++++ b/alertissimo/orchestration/ir/models.py
+@@ -18,7 +18,7 @@
+ 
+ NonEmptyStr = Annotated[str, Field(min_length=1, pattern=r".*\S.*")]
+ PositiveFloat = Annotated[float, Field(gt=0)]
+-CURRENT_DSL_VERSION = 5
++CURRENT_DSL_VERSION = 6
+ 
+ 
+ class IRModel(BaseModel):
+@@ -648,6 +648,28 @@
+             )
+         return self
+ 
++    @model_validator(mode="after")
++    def native_classification_meaning_contract(self):
++        from alertissimo.data_layer.runtime.classification_headline import headline_reference, native_classification_reference
++        from .predicates import iter_semantic_references
++        for step in self.steps:
++            predicate = getattr(step, "predicate", None)
++            references = tuple(iter_semantic_references(predicate)) if predicate is not None else ()
++            references += tuple(getattr(step, "required_components", ()))
++            if self.dsl_version < 6 and any(native_classification_reference(reference) or (
++                headline_reference(reference) and reference.field_path in {"best.policy_digest", "best.evidence_digest"}
++            ) or (
++                reference.semantic_type == "classification" and reference.producer not in (None, "headline")
++                and reference.field_path == "best"
++            ) for reference in references):
++                raise ValueError(
++                    "this workflow's meaning changed in version 6; recompile from its DSL text"
++                )
++            if self.dsl_version >= 6 and any(native_classification_reference(reference)
++                                            and reference.channel is None for reference in references):
++                raise ValueError("native classification interpretation requires classification@producer:broker")
++        return self
++
+     @field_validator("dsl_version")
+     @classmethod
+     def supported_dsl_version(cls, value: int) -> int:
+diff --git a/alertissimo/orchestration/normalization/normalize.py b/alertissimo/orchestration/normalization/normalize.py
+--- a/alertissimo/orchestration/normalization/normalize.py
++++ b/alertissimo/orchestration/normalization/normalize.py
+@@ -13,7 +13,7 @@
+     _bound_target_ids, _semantic_identifier, build_portfolios_from_execution,
+ )
+ from alertissimo.data_layer.runtime.classification_headline import (
+-    headline_reference, is_headline_record, materialize_headlines,
++    classification_derived_reference, is_headline_record, materialize_headlines, materialize_native_classifications,
+ )
+ from alertissimo.orchestration.ir import (
+     ConfirmStep, DeriveStep, FilterStep, GetClassificationStep, GetStep, LookupStep, MatchStep, SearchStep, Step, and_predicates,
+@@ -116,10 +116,11 @@
+             edges=tuple(edges),
+         ))
+     if not changed:
+-        return view
++        return StepPortfolioResult(step_index=view.step_index, executions=view.executions,
++                                   materialized_portfolios=tuple(materialize_native_classifications(p) for p in view.portfolios))
+     return StepPortfolioResult(
+         step_index=view.step_index, executions=view.executions,
+-        materialized_portfolios=tuple(selected),
++        materialized_portfolios=tuple(materialize_native_classifications(p) for p in selected),
+     )
+ 
+ 
+@@ -395,7 +396,7 @@
+     Existing scalar predicates retain their execution-local projection.
+     """
+     normalized = contains_collection_predicate(predicate) or contains_container_reference(predicate) or any(
+-        headline_reference(ref) for ref in iter_semantic_references(predicate))
++        classification_derived_reference(ref) for ref in iter_semantic_references(predicate))
+     survivors = {summary_object_identity(p) for p in materialized} - {None}
+     surviving_ids = {p.internal_portfolio_id for p in materialized}
+     return tuple(
+diff --git a/alertissimo/orchestration/normalization/predicate.py b/alertissimo/orchestration/normalization/predicate.py
+--- a/alertissimo/orchestration/normalization/predicate.py
++++ b/alertissimo/orchestration/normalization/predicate.py
+@@ -15,7 +15,7 @@
+ 
+ from alertissimo.data_layer.representations import Portfolio, SemanticRecord
+ from alertissimo.data_layer.runtime.classification_headline import (
+-    compare_taxa, headline_reference, is_headline_record, materialize_headlines,
++    HEADLINE_FIELDS, compare_taxa, headline_reference, classification_derived_reference, is_headline_record, materialize_headlines, materialize_native_classifications,
+ )
+ from alertissimo.orchestration.ir.predicates import (
+     AggregateOperand, ElementReference, QuantifierPredicate, _collection_paths,
+@@ -96,6 +96,10 @@
+             value = _lookup(record, reference.field_path)
+         if value is _MISSING:
+             values = (v for key, v in record.fields.items() if key.startswith(reference.field_path + "."))
++            if reference.semantic_type == "classification" and reference.producer is None and reference.field_path == "best":
++                # Unqualified best-container existence keeps asking about native
++                # supplied fields, not newly attached interpretation metadata.
++                values = (v for key, v in record.fields.items() if key.startswith("best.") and key not in HEADLINE_FIELDS)
+             return any(_available(v) and (bool(v) if isinstance(v, (Mapping, tuple, list)) else True) for v in values)
+         return _available(value) and (bool(value) if isinstance(value, (Mapping, tuple, list)) else True)
+     return _available(value)
+@@ -673,8 +677,11 @@
+     collection_evidence=None,
+ ) -> tuple[Portfolio, ...]:
+     """Refine existing candidates without changing their scientific records."""
+-    if any(headline_reference(ref) for ref in iter_semantic_references(predicate)):
++    references = tuple(iter_semantic_references(predicate))
++    if any(headline_reference(ref) for ref in references):
+         portfolios = tuple(materialize_headlines(p) for p in portfolios)
++    elif any(classification_derived_reference(ref) for ref in references):
++        portfolios = tuple(materialize_native_classifications(p) for p in portfolios)
+     return tuple(portfolio for portfolio in portfolios
+                  if evaluate_portfolio_predicate(portfolio, predicate, diagnostics=diagnostics,
+                                                   collection_evidence=collection_evidence))
+diff --git a/alertissimo/orchestration/planner/predicate_realization.py b/alertissimo/orchestration/planner/predicate_realization.py
+--- a/alertissimo/orchestration/planner/predicate_realization.py
++++ b/alertissimo/orchestration/planner/predicate_realization.py
+@@ -10,6 +10,7 @@
+     RequestConstraintCapability,
+     canonical_semantic_path,
+ )
++from alertissimo.data_layer.runtime.classification_headline import classification_derived_reference
+ from alertissimo.data_layer.transforms.sql import enum_comparison, numeric_comparison
+ from alertissimo.data_layer.runtime.recipes import SqlJoinCapability
+ from alertissimo.data_layer.transforms.elasticsearch import (
+@@ -100,6 +101,8 @@
+     if parts is None:
+         return PredicateRealization(residual=predicate)
+     reference, operator, value = parts
++    if classification_derived_reference(reference):
++        return PredicateRealization(residual=predicate)
+ 
+     if reference.channel is not None and reference.channel != endpoint.broker:
+         return PredicateRealization(residual=predicate)
+diff --git a/alertissimo/orchestration/validation.py b/alertissimo/orchestration/validation.py
+--- a/alertissimo/orchestration/validation.py
++++ b/alertissimo/orchestration/validation.py
+@@ -33,7 +33,7 @@
+ )
+ from alertissimo.orchestration.confirmation.capability import confirmation_endpoints
+ from alertissimo.data_layer.runtime.classification_headline import (
+-    headline_material_available, headline_reference,
++    classification_material_available, classification_derived_reference,
+ )
+ from alertissimo.orchestration.ir.predicates import (
+     Predicate, SemanticReference, iter_semantic_references, predicate_requires_reference,
+@@ -162,10 +162,10 @@
+     if not declared:
+         return None
+     if getattr(step, "predicate", None) is not None and any(
+-        headline_reference(ref) for ref in iter_semantic_references(step.predicate)
++        classification_derived_reference(ref) for ref in iter_semantic_references(step.predicate)
+     ):
+         return _CandidateEvidence(raw=(), compatible=(), recipes=(), empty_status="deferred",
+-                                  empty_reason="headline discovery requires a bounded population followed by classification retrieval")
++                                  empty_reason="derived classification discovery requires a bounded population followed by classification retrieval")
+     migrated = {(recipe.broker, recipe.origin) for recipe in declared}
+     unmigrated = (
+         _legacy_candidate_evidence_for_source(step, graph, source).compatible
+@@ -529,7 +529,7 @@
+     collection_pattern = contains_collection_predicate(predicate)
+     collections = {item.reference for item in iter_aggregate_operands(predicate) if item.function == "count"}
+     def mapped(reference: SemanticReference) -> bool:
+-        if headline_material_available(reference, outputs):
++        if classification_material_available(reference, outputs):
+             return True
+         container = bool(reference.field_path) and not _collection_paths().is_scalar_path(reference.ontology_path)
+         for field in outputs:
+@@ -923,7 +923,7 @@
+     # A normalized proposition needs the complete declared classification recipe,
+     # including selected summaries. One probability endpoint is not equivalent.
+     if step.predicate is not None and any(
+-        headline_reference(ref) for ref in iter_semantic_references(step.predicate)
++        classification_derived_reference(ref) for ref in iter_semantic_references(step.predicate)
+     ):
+         retrieval = GetClassificationStep(target=step.target, sources=step.sources)
+         evidence = _classification_recipe_evidence(retrieval, graph, source)
+diff --git a/docs/classification_headline_policy.md b/docs/classification_headline_policy.md
+--- a/docs/classification_headline_policy.md
++++ b/docs/classification_headline_policy.md
+@@ -29,7 +29,68 @@
+ new dynamic producers and annotation topics. Embedded Fink submodels keep their
+ existing `classification@fink.assessment.*` paths: inventory entries describe the
+ sources, without creating duplicate records or new request/voice syntax.
+-Native-record taxon, producer voices and the weekly audit remain C3-C5.
++Native-record taxon is implemented by C3 below. Producer voices and the weekly audit remain C4-C5.
++
++## Native-record taxon (C3, DSL version 6)
++
++Each actual `classification@<producer>:<broker>` record receives its own stored
++interpretation from that classifier's vocabulary. Producer names are semantic
++slugs. Native interpretation references require both producer and broker; no survey
++segment or alternative nested-classifier spelling is introduced. The reference form is:
++
++```text
++object ZTF20aaaaaaa from ztf via alerce
++where classification@lc_classifier_bhrf_forced_phot:alerce.best.taxon = "tde"
++```
++
++A bounded initial condition schedules missing classification material using the
++existing evidence mechanism; a later `filter` uses preceding material. Native
++taxon/status fields are local derived evidence, never physical provider parameters.
++No new acquisition route or native taxon discovery is admitted by C3.
++Unqualified `classification.best.taxon` and `classification@headline:<broker>`
++continue to select the headline alone. Inventory-only embedded outputs do not
++acquire invented records or alternate reference syntax.
++
++Selection is assertion-local: supplied `best.class` wins, otherwise an explicit
++rank-1 assessment is used unless `allow_rank_one` is false. No rank means missing
++selection, not a probability maximum. Conflicting selected labels in one record
++remain a conflict. Separate ALeRCE version records are translated separately;
++a selected summary or another version never supplies their labels. Exact version
++rules and `input_survey_field` requirements also apply to native interpretation.
++
++Reviewed candidate labels get `best.taxon`, scope, basis, candidate status and any
++reviewed subtype. The record also stores outcome/error, native label/metric,
++source method/version/output and policy attribution. Unreviewed, catalogue,
++sentinel, score-only and unmapped outputs retain explicit abstention/error
++statuses and no taxon. Missing taxon remains unknown under NOT. Conditional
++classifiers stay conditional: Superphot+ can support its subtype query only when
++its classifier input survey is explicitly established. Current ANTARES captures
++lack that proof; synthetic tests cover it. Neither ANTARES pair has a headline.
++
++For example, BHRF `TDE` gives `[2243]`; `Transient` gives `[2220, 2242]` in
++`lc_classifier_top`, and `[2220, 2242, 2243]` in
++`lc_classifier_bhrf_forced_phot_top`. Shared spellings do not erase those domains.
++
++**Digest scope:** a headline `best.policy_digest` hashes only its ordered
++`headline` list, those classifiers' full entries and the taxonomy nodes/ancestry
++used by their codes. A native digest hashes only its own classifier entry and
++its used taxonomy nodes/ancestry. Unrelated classifiers, unrelated taxonomy nodes,
++aliases and inventory-level narrative/version labels do not affect these hashes.
++Stored interpretations remain pinned; neither presentation nor deserialization
++reloads policy. Adding derived fields creates a new immutable record ID and view,
++remapping incident edges while retaining supplied fields and source provenance.
++Saved pre-C3 headline views remain unchanged until new evidence is added.
++
++**Version-6 refusals:** workflows saved through version 5 that reference native
++derived fields (including relative collection conditions), producer-qualified
++`best` containers, or classification interpretation digests must recompile from
++DSL. Their field/hash meanings changed. The error is
++`this workflow's meaning changed in version 6; recompile from its DSL text`.
++Ordinary headline/scalar/collection and raw native class/probability workflows
++still load and retain their version. The version-5 confirm/latest refusal remains.
++An older continuation cannot implicitly acquire version-6 meaning. A version-5
++runtime refuses a version-6 workflow. Producer voices remain C4, with their own
++next bump because C3 is merged separately.
+ 
+ ### C2 inventory and evidence limits
+ 
+@@ -348,8 +409,8 @@
+ 
+ 1. Whether ALeRCE/ZTF should prefer `lc_classifier_bhrf_forced_phot`, which has TDE.
+ 2. Verification of Fink Tracklet semantics.
+-3. Implementation of the approved explicit producer queries/voices in C3/C4;
+-   conditional Superphot+ remains excluded from headlines.
++3. Explicit producer voices in C4; native producer taxon queries are implemented
++   by C3. Conditional Superphot+ remains excluded from headlines.
+ 4. Review of `variable_star` union membership.
+ 5. Whether Confirm should later restrict support by `best.basis`.
+ 
+diff --git a/docs/next_functional_work.md b/docs/next_functional_work.md
+--- a/docs/next_functional_work.md
++++ b/docs/next_functional_work.md
+@@ -100,7 +100,8 @@
+ 
+ This stored field bumps new workflows to 4; old versions retain their shape and
+ version, subject to A0's meaning-change refusal below. The integrated plan assigns
+-version 6 to classifier work C3/C4 and 7 to broker/origin lists in 4a chunk 4. Audited taxon
++version 6 to C3; separately merged C4 and the broker/origin lists in 4a chunk 4
++each take their own subsequent bump. Audited taxon
+ narrowing, multi-broker syntax, absence/top-ups and the newest-first walk remain
+ subsequent item-4a work.
+ Mapped-but-incomplete collection evidence stays unknown unless existing proofs
+@@ -150,7 +151,7 @@
+ acquisition behavior. In particular, a lookup question remains a question for its
+ declared voters and does not add a source-broker classification condition. Existing
+ method/channel guards, collection-confirm rejection and the taxon audit requirement
+-remain. No new workflow fields or version bump: version 5 remains current.
++remain. That slice added no workflow fields or version bump; it used version 5.
+ 
+ **A0 — one confirmation/selection execution path:** remove the pre-version-5
+ ordering branches in selection, normalization, planning and runtime alignment.
+@@ -200,12 +201,25 @@
+ listing/lantern evidence limits and why reverse materialized-record equality is
+ outside this content-only batch; coverage is record-to-inventory plus inventory-to-source.
+ 
+-**Next, in order:** C3-C6. Only then resume 4a
+-chunk 3 taxon discovery and 4a chunks 4-7. Native-record taxon, producer voices,
+-network audit and native taxon discovery are not enabled by C1.
+-The `values_by_producer` proposal is withdrawn.
+-C3/C4 take version 6 if merged together; a separately merged C4 needs its own
+-meaning/shape bump. Keep each later stored change's bump distinct.
++**C3 — native-record taxon (version 6):** actual classification records now store
++assertion-local taxon/status interpretation from their own inventory entries.
++`classification@lc_classifier_bhrf_forced_phot:alerce.best.taxon = "tde"` uses
++BHRF's reviewed TDE code; top-model parent meanings and ALeRCE versions remain
++separate. Unqualified taxon still selects headlines. Superphot+ requires explicit
++input-survey proof; neither ANTARES pair gains a headline. Interpretation digests
++are scoped to the headline entries or one native entry plus used taxonomy ancestry.
++Native derived fields remain local; existing recipes and shared evidence scheduling
++serve bounded initial conditions and later filters. No mapping/acquisition change.
++
++Older workflows referencing newly derived native fields, producer-qualified `best`
++containers or classification interpretation digests are refused with the version-6
++recompile message. Other older workflows retain their version and behavior, subject
++to A0's existing confirm/latest refusal. Stored result interpretations stay pinned.
++
++**Next, in order:** C4-C6, then 4a chunk 3 and 4a chunks 4-7. C3 stops before
++producer voices (C4). C4 is a separate merge and needs its own next version bump;
++broker/origin lists need another later bump. Native taxon discovery remains 4a
++chunk 3. The `values_by_producer` proposal is withdrawn.
+ 
+ **Current:** unwindowed cones and lookup plan for all eight pairs. Semantic routes
+ are uneven: ALeRCE supports object/class/selected-summary search; Fink/ZTF has eight
+diff --git a/tests/test_classification_headline_integration.py b/tests/test_classification_headline_integration.py
+--- a/tests/test_classification_headline_integration.py
++++ b/tests/test_classification_headline_integration.py
+@@ -45,8 +45,14 @@
+ def test_stored_interpretation_is_pinned_and_presentation_never_loads_policy(monkeypatch):
+     raw = evidence("alerce", "lc_classifier", {"best.class": "SNIa", "best.probability": 0.01})
+     saved = policy.materialize_headlines(raw)
+-    native_ids = {r.internal_record_id for r in raw.records}
+-    assert [r for r in saved.records if r.internal_record_id in native_ids] == list(raw.records)
++    for original in raw.records:
++        enriched = next(r for r in saved.records if r.semantic_type == original.semantic_type)
++        assert all(enriched.get(key) == value for key, value in original.fields.items())
++        assert enriched.internal_source == original.internal_source
++        if original.semantic_type.startswith("classification@"):
++            assert enriched.internal_record_id != original.internal_record_id
++        else:
++            assert enriched == original
+     assert headline(saved).get("best.taxon") == (2222,)
+     before = portfolio_to_dict(saved)
+     def forbidden(*args, **kwargs):
+diff --git a/tests/test_classification_headline_policy.py b/tests/test_classification_headline_policy.py
+--- a/tests/test_classification_headline_policy.py
++++ b/tests/test_classification_headline_policy.py
+@@ -367,7 +367,7 @@
+     assert result["best.source_version"] == 202
+ 
+ 
+-def test_policy_hash_changes_with_mapping_and_no_prior_result_is_mutated():
++def test_inventory_version_metadata_does_not_change_the_scoped_digest_or_mutate_prior_results():
+     p = portfolio(rows=[("stamp_classifier", ranked("SN"))])
+     policy = load_policy("alerce", "ztf")
+     first = derive_headline_fields(p, broker="alerce", origin="ztf", policy=policy)
+@@ -376,7 +376,8 @@
+     changed["mapping_version"] = "elasticc-v2"
+     second = derive_headline_fields(p, broker="alerce", origin="ztf", policy=changed)
+     assert first == snapshot
+-    assert first["best.policy_digest"] != second["best.policy_digest"]
++    assert first["best.policy_digest"] == second["best.policy_digest"]
++    assert second["best.mapping_version"] == "elasticc-v2"
+ 
+ 
+ def test_malformed_policy_is_not_treated_as_absent_evidence():
+diff --git a/tests/test_dsl_confirm_latest.py b/tests/test_dsl_confirm_latest.py
+--- a/tests/test_dsl_confirm_latest.py
++++ b/tests/test_dsl_confirm_latest.py
+@@ -86,7 +86,7 @@
+     validation = validate_dsl(source, graph=graph, continue_from=None)
+     assert validation.is_runnable, validation.lowering_error
+     workflow = validation.compilation.workflow
+-    assert workflow.dsl_version == 5
++    assert workflow.dsl_version == 6
+     assert [step.op for step in workflow.steps] == ["cone_search", "confirm"]
+     assert workflow.steps[0].selection.after_step == 1
+     assert validation.plan.expected_calls["ztf/fink"]["evidence_calls_worst_case"] == 1
+@@ -166,12 +166,12 @@
+     assert executor.calls == calls and parent.to_dict() == saved
+ 
+ 
+-def test_version_4_runtime_refuses_version_5_workflow(graph, monkeypatch):
++def test_version_5_runtime_refuses_version_6_workflow(graph, monkeypatch):
+     from alertissimo.orchestration.ir import models
+     workflow = validate_dsl(CONE + WHERE + CONFIRM + "latest 1\n", graph=graph,
+                             continue_from=None).compilation.workflow
+-    assert workflow.dsl_version == 5
+-    monkeypatch.setattr(models, "CURRENT_DSL_VERSION", 4)
++    assert workflow.dsl_version == 6
++    monkeypatch.setattr(models, "CURRENT_DSL_VERSION", 5)
+     with pytest.raises(ValidationError, match="newer than supported"):
+         WorkflowIR.model_validate_json(workflow.model_dump_json())
+ 
+diff --git a/tests/test_dsl_initial_classification_evidence.py b/tests/test_dsl_initial_classification_evidence.py
+--- a/tests/test_dsl_initial_classification_evidence.py
++++ b/tests/test_dsl_initial_classification_evidence.py
+@@ -292,7 +292,7 @@
+     assert validation.is_runnable, validation.lowering_error
+     workflow = validation.compilation.workflow
+     assert [step.op for step in workflow.steps] == ["cone_search", "get_classification", "filter", "confirm"]
+-    assert workflow.dsl_version == 5 and workflow.steps[1].evidence_for == 2
++    assert workflow.dsl_version == 6 and workflow.steps[1].evidence_for == 2
+     assert workflow.steps[0].selection.after_step == 3
+     assert workflow.steps[2].predicate == workflow.steps[3].predicate
+     checks = [check for check in validation.capabilities.checks if check.subject == "confirm"]
+diff --git a/tests/test_dsl_initial_evidence.py b/tests/test_dsl_initial_evidence.py
+--- a/tests/test_dsl_initial_evidence.py
++++ b/tests/test_dsl_initial_evidence.py
+@@ -222,7 +222,7 @@
+ def test_evidence_version_and_unset_serialization(monkeypatch):
+     from alertissimo.orchestration.ir import models
+     workflow = evidence_workflow()
+-    assert workflow.dsl_version == 5
++    assert workflow.dsl_version == 6
+     assert "evidence_for" not in GetMeasurementStep().model_dump()
+     raw = workflow.model_dump()
+     raw["dsl_version"] = 3
+diff --git a/tests/test_dsl_measurement_retrieval.py b/tests/test_dsl_measurement_retrieval.py
+--- a/tests/test_dsl_measurement_retrieval.py
++++ b/tests/test_dsl_measurement_retrieval.py
+@@ -130,7 +130,7 @@
+     result = validate_dsl(source, graph=graph, continue_from=None)
+     assert result.is_valid and result.is_runnable, result.lowering_error
+     workflow = result.compilation.workflow
+-    assert workflow.dsl_version == 5
++    assert workflow.dsl_version == 6
+     assert [step.op for step in workflow.steps] == ["lookup", "get_measurement"]
+     assert isinstance(workflow.steps[-1], GetMeasurementStep)
+     assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
+diff --git a/tests/test_orchestration_evidence_budget.py b/tests/test_orchestration_evidence_budget.py
+--- a/tests/test_orchestration_evidence_budget.py
++++ b/tests/test_orchestration_evidence_budget.py
+@@ -85,7 +85,7 @@
+     assert "expected_calls" not in result.plan.model_dump()
+     assert "plan_warnings" not in result.plan.model_dump()
+     assert WorkflowRun.model_validate_json(result.plan.model_dump_json()) == result.plan
+-    assert result.compilation.workflow.dsl_version == 5
++    assert result.compilation.workflow.dsl_version == 6
+ 
+ 
+ def test_soft_limit_is_global_and_changes_only_the_plan_warning(graph):
+diff --git a/tests/test_workflow_language_version.py b/tests/test_workflow_language_version.py
+--- a/tests/test_workflow_language_version.py
++++ b/tests/test_workflow_language_version.py
+@@ -12,10 +12,10 @@
+ 
+ def test_new_ir_defaults_to_current_and_round_trips_without_version_drift():
+     workflow = WorkflowIR(steps=[])
+-    assert workflow.dsl_version == CURRENT_DSL_VERSION == 5
++    assert workflow.dsl_version == CURRENT_DSL_VERSION == 6
+     assert WorkflowIR.model_validate(workflow.model_dump()) == workflow
+     assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
+-    assert WorkflowIR.model_json_schema()["properties"]["dsl_version"]["default"] == 5
++    assert WorkflowIR.model_json_schema()["properties"]["dsl_version"]["default"] == 6
+ 
+ 
+ def test_unversioned_ir_loads_as_legacy_without_mutating_the_input():
+@@ -35,7 +35,7 @@
+     assert adapter.validate_python([{"steps": []}])[0].dsl_version == 1
+     assert adapter.validate_json('[{"steps": []}]')[0].dsl_version == 1
+     workflow = WorkflowIR(steps=[])
+-    assert WorkflowRun(workflow=workflow, steps=()).workflow.dsl_version == 5
++    assert WorkflowRun(workflow=workflow, steps=()).workflow.dsl_version == 6
+ 
+ 
+ @pytest.mark.parametrize("version", [0, -1, True, False, 1.0, "1", None])
+@@ -98,7 +98,7 @@
+     assert WorkflowIR.model_validate(workflow.model_dump()) == workflow
+ 
+ 
+-@pytest.mark.parametrize("version", [1, 2, 3, 4, CURRENT_DSL_VERSION])
++@pytest.mark.parametrize("version", [1, 2, 3, 4, 5, CURRENT_DSL_VERSION])
+ def test_scalar_fragment_continuation_preserves_the_existing_ir_version(version):
+     from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
+     from alertissimo.dsl import compile_surface, compile_surface_fragment, parse_surface_fragment, parse_surface_script
+diff --git a/tests/test_classification_native_taxon.py b/tests/test_classification_native_taxon.py
+new file mode 100644
+--- /dev/null
++++ b/tests/test_classification_native_taxon.py
+@@ -0,0 +1,420 @@
++"""C3 native interpretation, scoped digests and public queries; entirely offline."""
++from copy import deepcopy
++from dataclasses import replace
++from itertools import count
++import json
++
++import pytest
++from pydantic import TypeAdapter, ValidationError
++
++from alertissimo.api import execute_dsl, validate_dsl
++from alertissimo.data_layer.execution import ExecutionResult
++from alertissimo.data_layer.representations import (
++    InternalEdgeId, InternalExecutionId, InternalExecutionProvenance, InternalPortfolioId,
++    InternalRecordId, InternalRecordSource, Portfolio, SemanticEdge, SemanticRecord,
++)
++from alertissimo.data_layer.runtime import classification_headline as policy
++from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
++from alertissimo.data_layer.runtime.serialization import portfolio_to_dict, portfolio_to_json
++from alertissimo.data_layer.presentation.portfolio_classification import classification_rows
++from alertissimo.dsl.predicate_lowering import lower_expression_predicate
++from alertissimo.orchestration.ir import FilterStep, WorkflowIR
++from alertissimo.orchestration.normalization import evaluate_portfolio_predicate, summary_object_identity
++from alertissimo.orchestration.normalization.predicate import evaluate_portfolio_predicate_truth
++from alertissimo.orchestration.runtime.models import WorkflowRun
++
++
++BHRF = "lc_classifier_bhrf_forced_phot"
++IDS = ("ZTF20aaaaaaa", "ZTF20bbbbbbb")
++
++
++def evidence(producer=BHRF, fields=None, *, broker="alerce", origin="ztf", extra=()):
++    eid = InternalExecutionId("native:execution")
++    source = InternalRecordSource(eid, "fixture", ".")
++    records = [SemanticRecord(InternalRecordId("summary"), f"summary@{origin}:{broker}",
++                              {"identity.object_id": IDS[0]}, source)]
++    for index, (name, values) in enumerate(((producer, fields or {}), *extra)):
++        records.append(SemanticRecord(InternalRecordId(f"native:{index}"),
++                                      f"classification@{name}:{broker}", values, source))
++    return Portfolio(InternalPortfolioId("native:portfolio"), tuple(records), executions=(
++        InternalExecutionProvenance(eid, broker, origin, "fixture"),))
++
++
++def native(p, producer=BHRF):
++    return next(record for record in p.records
++                if record.semantic_type.partition("@")[2].partition(":")[0] == producer)
++
++
++def predicate(expression):
++    return lower_expression_predicate(expression, frozenset({"classification"}))
++
++
++def ranked(label, version="2.1.0", rank=1):
++    return {"assessment.result.class": label, "assessment.result.rank": rank,
++            "assessment.result.probability": 0.91, "provenance.producer.version": version}
++
++
++def test_bhrf_tde_is_native_evidence_and_never_replaces_the_headline():
++    raw = evidence(fields=ranked("TDE"), extra=(("lc_classifier", {"best.class": "AGN"}),))
++    snapshot = portfolio_to_dict(raw)
++    result = policy.materialize_headlines(raw)
++    record = native(result)
++    assert record.get("best.taxon") == (2243,)
++    assert record.get("best.status") == "available"
++    assert record.get("best.source_method") == BHRF
++    assert record.get("best.source_version") == "2.1.0"
++    assert record.get("best.basis") == "model"
++    assert evaluate_portfolio_predicate(result, predicate(f'classification@{BHRF}:alerce.best.taxon = "tde"'))
++    assert not evaluate_portfolio_predicate(result, predicate('classification.best.taxon = "tde"'))
++    assert evaluate_portfolio_predicate(result, predicate('classification.best.taxon = "agn"'))
++    assert portfolio_to_dict(raw) == snapshot
++
++
++def test_selected_best_wins_over_rank_one_and_missing_rank_does_not_invent_a_winner():
++    p = evidence(fields={**ranked("AGN"), "best.class": "TDE"})
++    assert native(policy.materialize_headlines(p)).get("best.taxon") == (2243,)
++    p = evidence(fields={"assessment.result.class": "TDE", "assessment.result.probability": 1.0})
++    record = native(policy.materialize_headlines(p))
++    assert record.get("best.status") == "missing" and record.get("best.taxon") is None
++    p = evidence(fields={**ranked("AGN"), "assessment.other.class": "TDE", "assessment.other.rank": 1})
++    assert native(policy.materialize_headlines(p)).get("best.status") == "conflict"
++
++
++def test_two_alerce_versions_keep_distinct_taxa_and_comparisons_bind_one_record():
++    raw = evidence(fields=ranked("TDE", "old"), extra=((BHRF, ranked("AGN", "new")),))
++    result = policy.materialize_headlines(raw)
++    records = [r for r in result.records if r.semantic_type == f"classification@{BHRF}:alerce"]
++    assert {(r.get("best.source_version"), r.get("best.taxon")) for r in records} == {
++        ("old", (2243,)), ("new", (2332,)),
++    }
++    assert all(r.get("best.status") == "available" for r in records)
++    assert not evaluate_portfolio_predicate(result, predicate(
++        f'classification@{BHRF}:alerce.best.taxon = "tde" and '
++        f'classification@{BHRF}:alerce.best.source_version = "new"'))
++
++
++def test_parent_labels_use_their_own_models_children():
++    raw = evidence("lc_classifier_top", ranked("Transient"),
++                   extra=(("lc_classifier_bhrf_forced_phot_top", ranked("Transient")),))
++    result = policy.materialize_headlines(raw)
++    assert native(result, "lc_classifier_top").get("best.taxon") == (2220, 2242)
++    assert native(result, "lc_classifier_bhrf_forced_phot_top").get("best.taxon") == (2220, 2242, 2243)
++
++
++@pytest.mark.parametrize("broker,producer,fields,status", [
++    ("lasair", "tns", {"best.class": "SN"}, "unreviewed"),
++    ("fink", "fink", {"best.class": "(TNS) Galaxy"}, "recognized_no_proposition"),
++    ("fink", "anomaly", {"assessment.result.score": 0.2}, "score_only"),
++    ("fink", "fink", {"best.class": "Unknown"}, "sentinel"),
++    ("alerce", BHRF, {"best.class": "new-unmapped-label"}, "error"),
++])
++def test_abstaining_native_records_have_explicit_status_and_not_stays_unknown(broker, producer, fields, status):
++    result = policy.materialize_headlines(evidence(producer, fields, broker=broker))
++    record = native(result, producer)
++    assert record.get("best.status") == status
++    assert record.get("best.taxon") is None
++    expression = predicate(f'classification@{producer}:{broker}.best.taxon = "supernova"')
++    negated = predicate(f'not (classification@{producer}:{broker}.best.taxon = "supernova")')
++    assert evaluate_portfolio_predicate_truth(result, expression) is None
++    assert evaluate_portfolio_predicate_truth(result, negated) is None
++    if status == "error":
++        assert record.get("best.error_code") == "unmapped_label"
++
++
++def test_native_exact_version_rule_is_not_relaxed():
++    raw = evidence("stamp_classifier_rubin_beta_20260421", {"best.class": "SN", "provenance.producer.version": 999},
++                   origin="lsst")
++    record = native(policy.materialize_headlines(raw), "stamp_classifier_rubin_beta_20260421")
++    assert record.get("best.status") == "unsupported_version" and not record.has("best.taxon")
++
++
++@pytest.mark.parametrize("origin", ["ztf", "lsst"])
++def test_superphot_is_queryable_only_with_input_scope_and_antares_has_no_headline(origin):
++    fields = {"best.class": "SN Ia", "provenance.input_survey": origin}
++    result = policy.materialize_headlines(evidence("superphot_plus", fields, broker="antares", origin=origin))
++    assert native(result, "superphot_plus").get("best.taxon") == (2222,)
++    assert evaluate_portfolio_predicate(result, predicate('classification@superphot_plus:antares.best.taxon = "snia"'))
++    assert not evaluate_portfolio_predicate(result, predicate('classification.best.taxon = "snia"'))
++    assert next(r for r in result.records if policy.is_headline_record(r)).get("best.status") == "headline_unresolved"
++    for supplied in (None, "other-survey"):
++        raw = evidence("superphot_plus", {"best.class": "SN Ia", "provenance.input_survey": supplied},
++                       broker="antares", origin=origin)
++        scoped = policy.materialize_headlines(raw)
++        record = native(scoped, "superphot_plus")
++        assert record.get("best.status") == "input_scope_unresolved" and record.get("best.taxon") is None
++        row = next(row for row in classification_rows(scoped)
++                   if row["producer"] == "superphot_plus" and row["output"] == "best")
++        assert row["class"] == "SN Ia" and row["status"] == "input_scope_unresolved" and row["taxon"] is None
++
++
++def test_scoped_digests_ignore_other_classifiers_but_track_their_own_entry():
++    original = policy.load_policy("alerce", "ztf")
++    raw = evidence(fields=ranked("TDE"), extra=(("lc_classifier", {"best.class": "SNIa"}),))
++    def digests(inventory):
++        return (policy.derive_headline_fields(raw, broker="alerce", origin="ztf", policy=inventory)["best.policy_digest"],
++                policy.derive_native_fields(native(raw), broker="alerce", origin="ztf", policy=inventory)["best.policy_digest"])
++    first = digests(original)
++    changed = deepcopy(original)
++    next(m for m in changed["classifiers"] if m["producer"] == BHRF)["description"] += " Reviewed note."
++    second = digests(changed)
++    assert second[0] == first[0] and second[1] != first[1]
++    changed = deepcopy(original)
++    next(m for m in changed["classifiers"] if m["producer"] == "lc_classifier")["description"] += " Reviewed note."
++    third = digests(changed)
++    assert third[0] != first[0] and third[1] == first[1]
++    changed = deepcopy(original)
++    changed["classifiers"].reverse()
++    assert digests(changed) == first
++    changed["headline"].reverse()
++    assert digests(changed)[0] != first[0]
++
++
++def test_digest_taxonomy_scope_includes_used_ancestors_not_unrelated_nodes_or_aliases(monkeypatch):
++    raw = evidence(fields=ranked("TDE"))
++    inventory = policy.load_policy("alerce", "ztf")
++    taxonomy = deepcopy(policy.load_taxonomy())
++    def digests():
++        return (policy.derive_headline_fields(raw, broker="alerce", origin="ztf", policy=inventory)["best.policy_digest"],
++                policy.derive_native_fields(native(raw), broker="alerce", origin="ztf", policy=inventory)["best.policy_digest"])
++    first = digests()
++    monkeypatch.setattr(policy, "load_taxonomy", lambda: taxonomy)
++    next(node for node in taxonomy["nodes"] if node["code"] == 9300)["name"] += " note"
++    taxonomy["aliases"][0]["note"] = "Aliases resolve before execution."
++    assert digests() == first
++    next(node for node in taxonomy["nodes"] if node["code"] == 2243)["name"] += " note"
++    second = digests()
++    assert second[0] == first[0] and second[1] != first[1]
++    next(node for node in taxonomy["nodes"] if node["code"] == 2000)["name"] += " note"
++    assert digests()[0] != first[0] and digests()[1] != second[1]
++
++
++def test_new_ids_remap_edges_pin_interpretation_and_keep_json_presentation_pure(monkeypatch):
++    raw = evidence(fields=ranked("TDE"))
++    edge = SemanticEdge(InternalEdgeId("edge"), "--derived_from--", raw.records[1].internal_record_id,
++                        raw.records[0].internal_record_id)
++    raw = replace(raw, edges=(edge,))
++    before = portfolio_to_dict(raw)
++    saved = policy.materialize_headlines(raw)
++    assert saved.edges[0].subject == native(saved).internal_record_id
++    assert saved.edges[0].target == raw.records[0].internal_record_id
++    assert saved.edges[0].internal_edge_id != edge.internal_edge_id
++    assert portfolio_to_dict(raw) == before
++    serialized = json.loads(portfolio_to_json(saved))
++    def forbidden(*args, **kwargs):
++        raise AssertionError("stored interpretations and presentation must not reload policy")
++    monkeypatch.setattr(policy, "load_policy", forbidden)
++    assert policy.materialize_headlines(saved) is saved
++    assert classification_rows(saved) == classification_rows(serialized)
++    row = next(row for row in classification_rows(saved) if row["producer"] == BHRF and row["output"] == "best")
++    assert row["class"] == "TDE" and "2243" in row["taxon"] and row["status"] == "available"
++
++
++def test_unqualified_best_container_keeps_native_existence_meaning():
++    result = policy.materialize_headlines(evidence(fields=ranked("TDE")))
++    assert not evaluate_portfolio_predicate(result, predicate('classification.best exists'))
++    assert evaluate_portfolio_predicate(result, predicate(f'classification@{BHRF}:alerce.best exists'))
++
++
++@pytest.fixture(scope="module")
++def graph():
++    return build_capability_graph()
++
++
++class Executor:
++    def __init__(self):
++        self.calls, self.sequence = [], count()
++
++    def execute(self, broker, origin, endpoint, params=None, headers=None):
++        assert (broker, origin) == ("alerce", "ztf")
++        params = deepcopy(dict(params or {}))
++        self.calls.append((endpoint, params))
++        oid = params.get("oid")
++        def summary(oid):
++            return {"oid": oid, "meanra": 10., "meandec": 20., "ndet": 2,
++                    "firstmjd": 59000., "lastmjd": 60000.}
++        if endpoint == "query_object":
++            payload = summary(oid)
++        elif endpoint == "query_objects":
++            items = [summary(item) for item in str(oid).split(",")] if oid else [summary(item) for item in IDS]
++            for row in items:
++                if "classifier" in params:
++                    row.update(classifier=params["classifier"], probability=0.8,
++                               **{"class": "AGN" if params["classifier"] == "lc_classifier" else "SN"})
++            payload = {"items": items, "total": len(items)}
++        else:
++            assert endpoint == "query_probabilities"
++            label = "TDE" if oid == IDS[0] else "AGN"
++            payload = [{"classifier_name": "lc_classifier_BHRF_forced_phot", "classifier_version": version,
++                        "class_name": label, "probability": 0.9, "ranking": 1}
++                       for version in ("2.0.0", "2.1.0")]
++        return ExecutionResult(payload=payload, execution_provenance=InternalExecutionProvenance(
++            InternalExecutionId(f"native-public:{next(self.sequence)}"), broker, origin, endpoint, params=params))
++
++
++@pytest.mark.parametrize("placement", ["where", "filter"])
++def test_qualified_native_taxon_runs_through_public_facade_and_continuation(graph, placement):
++    start = "objects " + ", ".join(IDS) + " from ztf via alerce\n"
++    condition = f'classification@{BHRF}:alerce.best.taxon = "tde"'
++    source = start + (("with classification\nfilter " if placement == "filter" else "where ") + condition)
++    validation = validate_dsl(source, graph=graph, continue_from=None)
++    assert validation.is_runnable, validation.lowering_error
++    assert validation.compilation.workflow.dsl_version == 6
++    executor = Executor()
++    result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
++    assert [summary_object_identity(p)[1] for p in result.portfolios] == [IDS[0]]
++    records = [r for p in result.portfolios for r in p.records if r.semantic_type == f"classification@{BHRF}:alerce"]
++    assert len(records) == 2 and all(r.get("best.taxon") == (2243,) for r in records)
++    before, calls = result.to_dict(), deepcopy(executor.calls)
++    child = execute_dsl("filter " + condition, graph=graph, executor=executor, continue_from=result)
++    assert [summary_object_identity(p)[1] for p in child.portfolios] == [IDS[0]]
++    assert child.workflow.dsl_version == 6 and executor.calls == calls and result.to_dict() == before
++    assert WorkflowIR.model_validate_json(child.workflow.model_dump_json()) == child.workflow
++    assert all("taxon" not in str(params) for _, params in executor.calls)
++
++
++def test_bounded_search_native_taxon_is_local_and_unbounded_native_taxon_stays_deferred(graph):
++    condition = f'classification@{BHRF}:alerce.best.taxon = "tde"'
++    executor = Executor()
++    source = 'objects from ztf via alerce\ninside (10, 20, 5arcsec)\nwhere ' + condition
++    result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
++    assert [summary_object_identity(p)[1] for p in result.portfolios] == [IDS[0]]
++    validation = validate_dsl('objects from ztf via alerce\nwhere ' + condition, graph=graph, continue_from=None)
++    assert validation.is_valid and not validation.is_runnable
++    assert executor.calls and all("taxon" not in str(params) for _, params in executor.calls)
++
++
++def test_superphot_reference_reaches_capability_validation_without_inventing_input_scope(graph):
++    validation = validate_dsl('object 123456 from lsst via antares\nwith classification\n'
++                              'filter classification@superphot_plus:antares.best.taxon = "snia"',
++                              graph=graph, continue_from=None)
++    assert validation.is_runnable, validation.lowering_error
++
++
++@pytest.mark.parametrize("version", [1, 2, 3, 4, 5])
++@pytest.mark.parametrize("field", ["best.taxon", "best.status", "best"])
++def test_old_native_interpretation_workflows_are_refused_on_all_loading_paths(version, field):
++    expression = f'classification@{BHRF}:alerce.{field} exists'
++    pred = predicate(expression)
++    raw = {"steps": [FilterStep(predicate=pred).model_dump(mode="json")], "dsl_version": version}
++    adapter = TypeAdapter(list[WorkflowIR])
++    loaders = (
++        lambda: WorkflowIR(**raw), lambda: WorkflowIR.model_validate(raw),
++        lambda: WorkflowIR.model_validate_json(json.dumps(raw)),
++        lambda: WorkflowRun.model_validate({"workflow": raw, "steps": []}),
++        lambda: WorkflowRun.model_validate_json(json.dumps({"workflow": raw, "steps": []})),
++        lambda: adapter.validate_python([raw]), lambda: adapter.validate_json(json.dumps([raw])),
++    )
++    for load in loaders:
++        with pytest.raises(ValidationError, match="this workflow's meaning changed in version 6; recompile from its DSL text"):
++            load()
++
++
++@pytest.mark.parametrize("version", [1, 2, 3, 4, 5])
++@pytest.mark.parametrize("expression", [
++    'classification.best.taxon = "supernova"',
++    'classification@lc_classifier_bhrf_forced_phot:alerce.best.class = "TDE"',
++    'classification@lc_classifier_bhrf_forced_phot:alerce.assessment.result.probability > 0.8',
++])
++def test_older_headline_and_raw_native_workflows_keep_loading(version, expression):
++    raw = {"steps": [FilterStep(predicate=predicate(expression)).model_dump(mode="json")], "dsl_version": version}
++    loaded = WorkflowIR.model_validate_json(json.dumps(raw))
++    assert loaded.dsl_version == version
++
++
++def test_version_five_runtime_refuses_version_six_workflow(monkeypatch):
++    from alertissimo.orchestration.ir import models
++    saved = WorkflowIR(steps=[FilterStep(predicate=predicate(f'classification@{BHRF}:alerce.best.taxon = "tde"'))])
++    monkeypatch.setattr(models, "CURRENT_DSL_VERSION", 5)
++    with pytest.raises(ValidationError, match="newer than supported"):
++        WorkflowIR.model_validate_json(saved.model_dump_json())
++
++
++@pytest.mark.parametrize("expression", [
++    'classification.best.policy_digest exists',
++    'classification@headline:alerce.best.policy_digest exists',
++    'classification@headline:alerce.best.evidence_digest exists',
++    'count(classification@lc_classifier_bhrf_forced_phot:alerce where best.status = "available") >= 1',
++])
++def test_version_five_digest_or_relative_native_interpretation_queries_need_recompilation(expression):
++    raw = {"steps": [FilterStep(predicate=predicate(expression)).model_dump(mode="json")], "dsl_version": 5}
++    with pytest.raises(ValidationError, match="meaning changed in version 6; recompile"):
++        WorkflowIR.model_validate_json(json.dumps(raw))
++
++
++def test_old_continuation_reports_recompile_without_calls_or_implicit_upgrade(graph):
++    executor = Executor()
++    parent = execute_dsl(f"object {IDS[0]} from ztf via alerce\nwith classification", graph=graph,
++                         executor=executor, continue_from=None)
++    legacy = WorkflowIR.model_validate({**parent.workflow.model_dump(), "dsl_version": 5})
++    legacy_run = parent.run.model_copy(update={"workflow": legacy})
++    parent = replace(parent, compilation=parent.compilation.model_copy(update={"workflow": legacy}),
++                     result=replace(parent.result, run=legacy_run))
++    calls = deepcopy(executor.calls)
++    validation = validate_dsl(f'filter classification@{BHRF}:alerce.best.taxon = "tde"',
++                              graph=graph, continue_from=parent)
++    assert validation.is_valid and not validation.is_runnable
++    assert "meaning changed in version 6; recompile" in str(validation.lowering_error)
++    assert parent.workflow.dsl_version == 5 and executor.calls == calls
++
++
++def test_pre_c3_stored_headline_is_not_reinterpreted_without_new_evidence(monkeypatch):
++    raw = evidence("lc_classifier", {"best.class": "SNIa"})
++    fields = policy.derive_headline_fields(raw, broker="alerce", origin="ztf")
++    fields["best.policy_digest"] = "stored-pre-c3-full-inventory-hash"
++    fields["best.evidence_digest"] = policy._headline_fingerprint(raw, "alerce", "ztf")
++    legacy = replace(raw, records=raw.records + (SemanticRecord(InternalRecordId("stored-headline"),
++                                                               "classification@headline:alerce", fields),))
++    snapshot = portfolio_to_dict(legacy)
++    def forbidden(*args, **kwargs):
++        raise AssertionError("old stored results must remain pinned")
++    monkeypatch.setattr(policy, "load_policy", forbidden)
++    assert policy.materialize_headlines(legacy) is legacy
++    assert portfolio_to_dict(legacy) == snapshot
++
++
++def test_explicit_producer_retrieval_serves_its_native_condition_without_soft_duplicate(graph):
++    from alertissimo.orchestration.ir import GetClassificationStep
++    source = (f'object {IDS[0]} from ztf via alerce\nwith classification from {BHRF}\n'
++              f'where classification@{BHRF}:alerce.best.taxon = "tde"')
++    validation = validate_dsl(source, graph=graph, continue_from=None)
++    assert validation.is_runnable, validation.lowering_error
++    retrievals = [step for step in validation.compilation.workflow.steps if isinstance(step, GetClassificationStep)]
++    assert len(retrievals) == 1 and retrievals[0].evidence_for is None
++    executor = Executor()
++    result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
++    assert [summary_object_identity(p)[1] for p in result.portfolios] == [IDS[0]]
++    assert sum(endpoint == "query_probabilities" for endpoint, _ in executor.calls) == 1
++    assert not any(policy.is_headline_record(record) for p in result.portfolios for record in p.records)
++
++
++def test_reused_raw_material_keeps_its_existing_native_interpretation(monkeypatch):
++    from alertissimo.orchestration.normalization import consolidate_portfolios
++    raw = evidence(fields=ranked("TDE"))
++    stored = policy.materialize_headlines(raw)
++    merged, = consolidate_portfolios((stored, raw))
++    def forbidden(*args, **kwargs):
++        raise AssertionError("equivalent reused raw material must reuse its pinned interpretation")
++    monkeypatch.setattr(policy, "load_policy", forbidden)
++    result = policy.materialize_headlines(merged)
++    records = [record for record in result.records if record.semantic_type == f"classification@{BHRF}:alerce"]
++    assert records == [native(stored)]
++
++
++def test_unversioned_native_interpretation_load_is_refused_and_current_construction_is_explicit():
++    steps = [FilterStep(predicate=predicate(f'classification@{BHRF}:alerce.best.taxon = "tde"'))]
++    assert WorkflowIR(steps=steps).dsl_version == 6
++    raw = {"steps": [step.model_dump(mode="json") for step in steps]}
++    with pytest.raises(ValidationError, match="meaning changed in version 6; recompile"):
++        WorkflowIR.model_validate(raw)
++    with pytest.raises(ValidationError, match="meaning changed in version 6; recompile"):
++        WorkflowIR.model_validate_json(json.dumps(raw))
++
++
++@pytest.mark.parametrize("reference", [
++    'classification@lc_classifier_bhrf_forced_phot.best.taxon',
++    'classification@ztf:alerce.lc_classifier_bhrf_forced_phot.best.taxon',
++])
++def test_no_alternate_native_taxon_reference_form_is_admitted(graph, reference):
++    validation = validate_dsl(f'object {IDS[0]} from ztf via alerce\nwith classification\nfilter {reference} = "tde"',
++                              graph=graph, continue_from=None)
++    assert not validation.is_runnable
