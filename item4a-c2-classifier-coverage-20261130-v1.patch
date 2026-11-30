@@ -1,0 +1,1252 @@
+diff --git a/alertissimo/data_layer/providers/alerce/lsst/classifiers.yaml b/alertissimo/data_layer/providers/alerce/lsst/classifiers.yaml
+--- a/alertissimo/data_layer/providers/alerce/lsst/classifiers.yaml
++++ b/alertissimo/data_layer/providers/alerce/lsst/classifiers.yaml
+@@ -34,6 +34,24 @@
+         {"label": "bogus", "codes": [1000], "scope": "candidate", "status": "candidate"}
+       ],
+       "sentinels": []
++    },
++    {
++      "producer": "stamp_classifier_rubin_beta",
++      "kind": "model",
++      "description": "Native ALeRCE classifier identifier observed in the probability/selected-summary captures. Its labels and any hierarchical conditioning remain unreviewed; no precedence, taxon or cross-model probability equivalence is inferred.",
++      "sources": [
++        "alertissimo/data_layer/providers/alerce/lsst/mappings.yaml",
++        "tests/fixtures/alerce/lsst/query_objects.json",
++        "tests/fixtures/alerce/lsst/query_probabilities.json"
++      ],
++      "vocabulary": [
++        {"label": "AGN", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "SN", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "VS", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "asteroid", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "bogus", "codes": null, "scope": "candidate", "status": "unreviewed"}
++      ],
++      "sentinels": []
+     }
+   ],
+   "note": "Pinned method. Version 202 is an explicitly reviewed endpoint-local identifier from query_probabilities; 2.0.2 is the list endpoint string. No numeric/string version conversion is inferred for other models. Both native versions remain distinguishable and conflicting/multiple selected versions abstain."
+diff --git a/alertissimo/data_layer/providers/alerce/ztf/classifiers.yaml b/alertissimo/data_layer/providers/alerce/ztf/classifiers.yaml
+--- a/alertissimo/data_layer/providers/alerce/ztf/classifiers.yaml
++++ b/alertissimo/data_layer/providers/alerce/ztf/classifiers.yaml
+@@ -58,6 +58,263 @@
+         {"label": "bogus", "codes": [1000], "scope": "candidate", "status": "candidate"}
+       ],
+       "sentinels": []
++    },
++    {
++      "producer": "LC_classifier_ATAT_forced_phot(beta)",
++      "kind": "model",
++      "description": "Native ALeRCE classifier identifier observed in the probability/selected-summary captures. Its labels and any hierarchical conditioning remain unreviewed; no precedence, taxon or cross-model probability equivalence is inferred.",
++      "sources": [
++        "alertissimo/data_layer/providers/alerce/ztf/mappings.yaml",
++        "tests/fixtures/alerce/ztf/query_probabilities.json"
++      ],
++      "vocabulary": [
++        {"label": "AGN", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "Blazar", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "CEP", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "CV/Nova", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "DSCT", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "EA", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "EB/EW", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "LPV", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "Microlensing", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "Periodic-Other", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "QSO", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "RRLab", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "RRLc", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "RSCVn", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "SLSN", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "SNII", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "SNIIb", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "SNIIn", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "SNIa", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "SNIbc", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "TDE", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "YSO", "codes": null, "scope": "candidate", "status": "unreviewed"}
++      ],
++      "sentinels": []
++    },
++    {
++      "producer": "LC_classifier_BHRF_forced_phot(beta)",
++      "kind": "model",
++      "description": "Native ALeRCE classifier identifier observed in the probability/selected-summary captures. Its labels and any hierarchical conditioning remain unreviewed; no precedence, taxon or cross-model probability equivalence is inferred.",
++      "sources": [
++        "alertissimo/data_layer/providers/alerce/ztf/mappings.yaml",
++        "tests/fixtures/alerce/ztf/query_probabilities.json"
++      ],
++      "vocabulary": [
++        {"label": "AGN", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "Blazar", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "CEP", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "CV/Nova", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "DSCT", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "EA", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "EB/EW", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "LPV", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "Microlensing", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "Periodic-Other", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "QSO", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "RRLab", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "RRLc", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "RSCVn", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "SLSN", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "SNII", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "SNIIb", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "SNIIn", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "SNIa", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "SNIbc", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "TDE", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "YSO", "codes": null, "scope": "candidate", "status": "unreviewed"}
++      ],
++      "sentinels": []
++    },
++    {
++      "producer": "lc_classifier_BHRF_forced_phot",
++      "kind": "model",
++      "description": "Native ALeRCE classifier identifier observed in the probability/selected-summary captures. Its labels and any hierarchical conditioning remain unreviewed; no precedence, taxon or cross-model probability equivalence is inferred.",
++      "sources": [
++        "alertissimo/data_layer/providers/alerce/ztf/mappings.yaml",
++        "tests/fixtures/alerce/ztf/query_probabilities.json"
++      ],
++      "vocabulary": [
++        {"label": "AGN", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "Blazar", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "CEP", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "CV/Nova", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "DSCT", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "EA", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "EB/EW", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "LPV", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "Microlensing", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "Periodic-Other", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "QSO", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "RRLab", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "RRLc", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "RSCVn", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "SESN", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "SLSN", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "SNII", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "SNIIn", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "SNIa", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "TDE", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "YSO", "codes": null, "scope": "candidate", "status": "unreviewed"}
++      ],
++      "sentinels": []
++    },
++    {
++      "producer": "lc_classifier_BHRF_forced_phot_periodic",
++      "kind": "model",
++      "description": "Native ALeRCE classifier identifier observed in the probability/selected-summary captures. Its labels and any hierarchical conditioning remain unreviewed; no precedence, taxon or cross-model probability equivalence is inferred.",
++      "sources": [
++        "alertissimo/data_layer/providers/alerce/ztf/mappings.yaml",
++        "tests/fixtures/alerce/ztf/query_probabilities.json"
++      ],
++      "vocabulary": [
++        {"label": "CEP", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "DSCT", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "EA", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "EB/EW", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "LPV", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "Periodic-Other", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "RRLab", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "RRLc", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "RSCVn", "codes": null, "scope": "candidate", "status": "unreviewed"}
++      ],
++      "sentinels": []
++    },
++    {
++      "producer": "lc_classifier_BHRF_forced_phot_stochastic",
++      "kind": "model",
++      "description": "Native ALeRCE classifier identifier observed in the probability/selected-summary captures. Its labels and any hierarchical conditioning remain unreviewed; no precedence, taxon or cross-model probability equivalence is inferred.",
++      "sources": [
++        "alertissimo/data_layer/providers/alerce/ztf/mappings.yaml",
++        "tests/fixtures/alerce/ztf/query_probabilities.json"
++      ],
++      "vocabulary": [
++        {"label": "AGN", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "Blazar", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "CV/Nova", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "Microlensing", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "QSO", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "YSO", "codes": null, "scope": "candidate", "status": "unreviewed"}
++      ],
++      "sentinels": []
++    },
++    {
++      "producer": "lc_classifier_BHRF_forced_phot_top",
++      "kind": "model",
++      "description": "Native ALeRCE classifier identifier observed in the probability/selected-summary captures. Its labels and any hierarchical conditioning remain unreviewed; no precedence, taxon or cross-model probability equivalence is inferred.",
++      "sources": [
++        "alertissimo/data_layer/providers/alerce/ztf/mappings.yaml",
++        "tests/fixtures/alerce/ztf/query_probabilities.json"
++      ],
++      "vocabulary": [
++        {"label": "Periodic", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "Stochastic", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "Transient", "codes": null, "scope": "candidate", "status": "unreviewed"}
++      ],
++      "sentinels": []
++    },
++    {
++      "producer": "lc_classifier_BHRF_forced_phot_transient",
++      "kind": "model",
++      "description": "Native ALeRCE classifier identifier observed in the probability/selected-summary captures. Its labels and any hierarchical conditioning remain unreviewed; no precedence, taxon or cross-model probability equivalence is inferred.",
++      "sources": [
++        "alertissimo/data_layer/providers/alerce/ztf/mappings.yaml",
++        "tests/fixtures/alerce/ztf/query_probabilities.json"
++      ],
++      "vocabulary": [
++        {"label": "SESN", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "SLSN", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "SNII", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "SNIIn", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "SNIa", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "TDE", "codes": null, "scope": "candidate", "status": "unreviewed"}
++      ],
++      "sentinels": []
++    },
++    {
++      "producer": "lc_classifier_periodic",
++      "kind": "model",
++      "description": "Native ALeRCE classifier identifier observed in the probability/selected-summary captures. Its labels and any hierarchical conditioning remain unreviewed; no precedence, taxon or cross-model probability equivalence is inferred.",
++      "sources": [
++        "alertissimo/data_layer/providers/alerce/ztf/mappings.yaml",
++        "tests/fixtures/alerce/ztf/query_probabilities.json"
++      ],
++      "vocabulary": [
++        {"label": "CEP", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "DSCT", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "E", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "LPV", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "Periodic-Other", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "RRL", "codes": null, "scope": "candidate", "status": "unreviewed"}
++      ],
++      "sentinels": []
++    },
++    {
++      "producer": "lc_classifier_stochastic",
++      "kind": "model",
++      "description": "Native ALeRCE classifier identifier observed in the probability/selected-summary captures. Its labels and any hierarchical conditioning remain unreviewed; no precedence, taxon or cross-model probability equivalence is inferred.",
++      "sources": [
++        "alertissimo/data_layer/providers/alerce/ztf/mappings.yaml",
++        "tests/fixtures/alerce/ztf/query_probabilities.json"
++      ],
++      "vocabulary": [
++        {"label": "AGN", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "Blazar", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "CV/Nova", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "QSO", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "YSO", "codes": null, "scope": "candidate", "status": "unreviewed"}
++      ],
++      "sentinels": []
++    },
++    {
++      "producer": "lc_classifier_top",
++      "kind": "model",
++      "description": "Native ALeRCE classifier identifier observed in the probability/selected-summary captures. Its labels and any hierarchical conditioning remain unreviewed; no precedence, taxon or cross-model probability equivalence is inferred.",
++      "sources": [
++        "alertissimo/data_layer/providers/alerce/ztf/mappings.yaml",
++        "tests/fixtures/alerce/ztf/query_probabilities.json"
++      ],
++      "vocabulary": [
++        {"label": "Periodic", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "Stochastic", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "Transient", "codes": null, "scope": "candidate", "status": "unreviewed"}
++      ],
++      "sentinels": []
++    },
++    {
++      "producer": "lc_classifier_transient",
++      "kind": "model",
++      "description": "Native ALeRCE classifier identifier observed in the probability/selected-summary captures. Its labels and any hierarchical conditioning remain unreviewed; no precedence, taxon or cross-model probability equivalence is inferred.",
++      "sources": [
++        "alertissimo/data_layer/providers/alerce/ztf/mappings.yaml",
++        "tests/fixtures/alerce/ztf/query_probabilities.json"
++      ],
++      "vocabulary": [
++        {"label": "SLSN", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "SNII", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "SNIa", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "SNIbc", "codes": null, "scope": "candidate", "status": "unreviewed"}
++      ],
++      "sentinels": []
++    },
++    {
++      "producer": "stamp_classifier_2025_beta",
++      "kind": "model",
++      "description": "Native ALeRCE classifier identifier observed in the probability/selected-summary captures. Its labels and any hierarchical conditioning remain unreviewed; no precedence, taxon or cross-model probability equivalence is inferred.",
++      "sources": [
++        "alertissimo/data_layer/providers/alerce/ztf/mappings.yaml",
++        "tests/fixtures/alerce/ztf/query_probabilities.json"
++      ],
++      "vocabulary": [
++        {"label": "AGN", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "SN", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "VS", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "asteroid", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "bogus", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "satellite", "codes": null, "scope": "candidate", "status": "unreviewed"}
++      ],
++      "sentinels": []
+     }
+   ],
+   "note": "LC first, stamp only when no LC selected/rank-1 label exists. A present conflict, unknown label or incompatible output never triggers fallback. A broker-selected best row takes precedence over the probability table. Without that row, rank-1 versions with the same label agree and retain their versions; different labels abstain. No version ordering. Label-contract compatibility covers versions (including missing version) only for this exact producer and finite label meaning; it does not claim calibration equivalence."
+diff --git a/alertissimo/data_layer/providers/antares/lsst/classifiers.yaml b/alertissimo/data_layer/providers/antares/lsst/classifiers.yaml
+--- a/alertissimo/data_layer/providers/antares/lsst/classifiers.yaml
++++ b/alertissimo/data_layer/providers/antares/lsst/classifiers.yaml
+@@ -10,6 +10,59 @@
+     "https://github.com/LSSTDESC/elasticc/blob/818ae71e78d20b6f41810d7d6d9108ba4c17bcb1/taxonomy/taxonomy.ipynb"
+   ],
+   "headline": [],
+-  "classifiers": [],
++  "classifiers": [
++    {
++      "producer": "superphot_plus",
++      "kind": "conditional_model",
++      "version_rule": "label_contract",
++      "basis": "model",
++      "input_survey_field": "provenance.input_survey",
++      "description": "Superphot+ supernova-subtype assessment already named by this pair's mappings. It presupposes a supernova; delivery through an LSST-associated locus does not establish classifier input survey. The existing reviewed subtype meanings are retained, but no input provenance or headline is inferred.",
++      "vocabulary": [
++        {"label": "SN Ia", "codes": [2222], "scope": "candidate", "status": "candidate", "subtype": "Ia"},
++        {"label": "SN II", "codes": [2224], "scope": "candidate", "status": "candidate", "subtype": "II"},
++        {"label": "SN IIn", "codes": [2224], "scope": "candidate", "status": "candidate", "subtype": "IIn"},
++        {"label": "SN Ibc", "codes": [2223], "scope": "candidate", "status": "candidate", "subtype": "Ibc"},
++        {"label": "SLSN-I", "codes": [2242], "scope": "candidate", "status": "candidate", "subtype": "SLSN-I"}
++      ],
++      "sentinels": [],
++      "sources": [
++        "alertissimo/data_layer/providers/antares/lsst/mappings.yaml",
++        "https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/superphot_plus_ztf_v3/"
++      ]
++    },
++    {
++      "producer": "desoto",
++      "kind": "model",
++      "description": "Unverified named transient-label/probability interface in the existing mappings (desoto_transient_type and desoto_transient_prob). Captures contain neither output and an independent upstream model definition has not been established. This entry records the existing model-shaped mapping contract only; it asserts no algorithm, training set, label meaning or relationship to Superphot+.",
++      "sources": [
++        "alertissimo/data_layer/providers/antares/lsst/mappings.yaml"
++      ],
++      "vocabulary": [],
++      "sentinels": []
++    },
++    {
++      "producer": "tags",
++      "kind": "filter_tag",
++      "description": "Native locus tag membership, including filter and feature-processing tags. Each tag is preserved literally as an unreviewed label; membership is not a physical candidate class.",
++      "sources": [
++        "tests/fixtures/antares/lsst/capture_manifest.json",
++        "tests/fixtures/antares/lsst/catalog_crossmatch_probe.json",
++        "tests/fixtures/antares/lsst/cone_search.json",
++        "tests/fixtures/antares/lsst/get_by_id.json",
++        "tests/fixtures/antares/lsst/get_by_lsst_dia_object_id.json",
++        "tests/fixtures/antares/lsst/search.json"
++      ],
++      "vocabulary": [
++        {"label": "SN_candies", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "in_LSSTDDF", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "lantern_xgboost_t2.0.7_c0.95", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "lc_feature_extractor", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "lsst_scimma_quality_transient", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "young_rubin_transients", "codes": null, "scope": "candidate", "status": "unreviewed"}
++      ],
++      "sentinels": []
++    }
++  ],
+   "note": "No default: classification input-survey provenance is unresolved. LSST locus membership does not establish an LSST classification."
+ }
+diff --git a/alertissimo/data_layer/providers/antares/ztf/classifiers.yaml b/alertissimo/data_layer/providers/antares/ztf/classifiers.yaml
+--- a/alertissimo/data_layer/providers/antares/ztf/classifiers.yaml
++++ b/alertissimo/data_layer/providers/antares/ztf/classifiers.yaml
+@@ -27,6 +27,79 @@
+         {"label": "SLSN-I", "codes": [2242], "scope": "candidate", "status": "candidate", "subtype": "SLSN-I"}
+       ],
+       "sentinels": []
++    },
++    {
++      "producer": "desoto",
++      "kind": "model",
++      "description": "Unverified named transient-label/probability interface in the existing mappings (desoto_transient_type and desoto_transient_prob). Captures contain neither output and an independent upstream model definition has not been established. This entry records the existing model-shaped mapping contract only; it asserts no algorithm, training set, label meaning or relationship to Superphot+.",
++      "sources": [
++        "alertissimo/data_layer/providers/antares/ztf/mappings.yaml"
++      ],
++      "vocabulary": [],
++      "sentinels": []
++    },
++    {
++      "producer": "tags",
++      "kind": "filter_tag",
++      "description": "Native locus tag membership, including filter and feature-processing tags. Each tag is preserved literally as an unreviewed label; membership is not a physical candidate class.",
++      "sources": [
++        "tests/fixtures/antares/ztf/capture_manifest.json",
++        "tests/fixtures/antares/ztf/cone_search.json",
++        "tests/fixtures/antares/ztf/get_by_id.json",
++        "tests/fixtures/antares/ztf/get_by_ztf_object_id.json",
++        "tests/fixtures/antares/ztf/search.json"
++      ],
++      "vocabulary": [
++        {"label": "dimmers", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "lc_feature_extractor", "codes": null, "scope": "candidate", "status": "unreviewed"}
++      ],
++      "sentinels": []
++    },
++    {
++      "producer": "anomaly_mask",
++      "kind": "filter_tag",
++      "description": "Quality/masking decision accompanying the anomaly filter. Pass/Fail are filter decisions, not candidate classes; only captured labels are inventoried.",
++      "sources": [
++        "https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/if_anomaly_detection/",
++        "tests/fixtures/antares/ztf/cone_search.json",
++        "tests/fixtures/antares/ztf/get_by_id.json",
++        "tests/fixtures/antares/ztf/get_by_ztf_object_id.json",
++        "tests/fixtures/antares/ztf/search.json"
++      ],
++      "vocabulary": [
++        {"label": "Fail", "codes": null, "scope": "candidate", "status": "unreviewed"}
++      ],
++      "sentinels": []
++    },
++    {
++      "producer": "anomaly_score",
++      "kind": "score_only",
++      "description": "Native isolation-forest anomaly score. No class, acceptance threshold or probability calibration is inferred.",
++      "sources": [
++        "https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/if_anomaly_detection/",
++        "tests/fixtures/antares/ztf/cone_search.json",
++        "tests/fixtures/antares/ztf/get_by_id.json",
++        "tests/fixtures/antares/ztf/get_by_ztf_object_id.json",
++        "tests/fixtures/antares/ztf/search.json"
++      ],
++      "vocabulary": [],
++      "sentinels": []
++    },
++    {
++      "producer": "anomaly_type",
++      "kind": "model",
++      "description": "Isolation-forest anomaly decision output: Inlier/Outlier/TBD describe anomalousness, not an astronomical class. Only captured labels are inventoried, unreviewed and non-voting.",
++      "sources": [
++        "https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/if_anomaly_detection/",
++        "tests/fixtures/antares/ztf/cone_search.json",
++        "tests/fixtures/antares/ztf/get_by_id.json",
++        "tests/fixtures/antares/ztf/get_by_ztf_object_id.json",
++        "tests/fixtures/antares/ztf/search.json"
++      ],
++      "vocabulary": [
++        {"label": "Inlier", "codes": null, "scope": "candidate", "status": "unreviewed"}
++      ],
++      "sentinels": []
+     }
+   ],
+   "note": "No default headline: Superphot+ presupposes a supernova. Its reviewed subtype vocabulary is retained for later explicit producer queries/voices. Delivery-survey membership does not establish classifier input-survey provenance; no provenance is fabricated."
+diff --git a/alertissimo/data_layer/providers/fink/lsst/classifiers.yaml b/alertissimo/data_layer/providers/fink/lsst/classifiers.yaml
+--- a/alertissimo/data_layer/providers/fink/lsst/classifiers.yaml
++++ b/alertissimo/data_layer/providers/fink/lsst/classifiers.yaml
+@@ -31,6 +31,75 @@
+       "sentinels": [
+         -1
+       ]
++    },
++    {
++      "producer": "cats",
++      "kind": "model",
++      "description": "Embedded Fink assessment cats, retained at classification@fink.assessment.cats; this inventory entry does not create a separate native record. It emits a label, whose meaning is unreviewed and non-voting.",
++      "sources": [
++        "alertissimo/data_layer/providers/fink/lsst/mappings.yaml",
++        "conesearch#f:clf_cats_class",
++        "conesearch#f:clf_cats_score",
++        "sources#f:clf_cats_class",
++        "sources#f:clf_cats_score"
++      ],
++      "vocabulary": [
++        {"label": -1, "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": 11, "codes": null, "scope": "candidate", "status": "unreviewed"}
++      ],
++      "sentinels": []
++    },
++    {
++      "producer": "crossmatch",
++      "kind": "contextual",
++      "description": "Embedded Fink assessment crossmatch, retained at classification@fink.assessment.crossmatch; this inventory entry does not create a separate native record. It emits a label, whose meaning is unreviewed and non-voting.",
++      "sources": [
++        "alertissimo/data_layer/providers/fink/lsst/mappings.yaml",
++        "conesearch#f:main_label_crossmatch",
++        "objects#f:main_label_crossmatch"
++      ],
++      "vocabulary": [
++        {"label": "Fail", "codes": null, "scope": "catalogue_association", "status": "unreviewed"}
++      ],
++      "sentinels": []
++    },
++    {
++      "producer": "early_snia",
++      "kind": "score_only",
++      "description": "Embedded Fink assessment early_snia, retained at classification@fink.assessment.early_snia; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
++      "sources": [
++        "alertissimo/data_layer/providers/fink/lsst/mappings.yaml",
++        "conesearch#f:clf_earlySNIa_score",
++        "sources#f:clf_earlySNIa_score"
++      ],
++      "vocabulary": [],
++      "sentinels": []
++    },
++    {
++      "producer": "elephant",
++      "kind": "score_only",
++      "description": "Embedded Fink assessment elephant, retained at classification@fink.assessment.elephant; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
++      "sources": [
++        "alertissimo/data_layer/providers/fink/lsst/mappings.yaml",
++        "conesearch#f:clf_elephant_kstest_science",
++        "conesearch#f:clf_elephant_kstest_template",
++        "sources#f:clf_elephant_kstest_science",
++        "sources#f:clf_elephant_kstest_template"
++      ],
++      "vocabulary": [],
++      "sentinels": []
++    },
++    {
++      "producer": "snn_sn_vs_others",
++      "kind": "score_only",
++      "description": "Embedded Fink assessment snn_sn_vs_others, retained at classification@fink.assessment.snn_sn_vs_others; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
++      "sources": [
++        "alertissimo/data_layer/providers/fink/lsst/mappings.yaml",
++        "conesearch#f:clf_snnSnVsOthers_score",
++        "sources#f:clf_snnSnVsOthers_score"
++      ],
++      "vocabulary": [],
++      "sentinels": []
+     }
+   ],
+   "note": "Only main_label_classifier mapped to best.class, not main_label_crossmatch or per-source CATS assessments. Numeric published codes are exact; string codes are not silently coerced. Code 11 means SN-like candidate assessment, not confirmed SN. Version-independent published code contract. CATS_CLASS_DICT labels 22 as non-Periodic (AGN), supporting the 2332 mapping."
+diff --git a/alertissimo/data_layer/providers/fink/ztf/classifiers.yaml b/alertissimo/data_layer/providers/fink/ztf/classifiers.yaml
+--- a/alertissimo/data_layer/providers/fink/ztf/classifiers.yaml
++++ b/alertissimo/data_layer/providers/fink/ztf/classifiers.yaml
+@@ -749,6 +749,197 @@
+         "Unknown",
+         "Ambiguous"
+       ]
++    },
++    {
++      "producer": "anomaly",
++      "kind": "score_only",
++      "description": "Embedded Fink assessment anomaly, retained at classification@fink.assessment.anomaly; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
++      "sources": [
++        "alertissimo/data_layer/providers/fink/ztf/mappings.yaml",
++        "anomaly#d:anomaly_score",
++        "latests#d:anomaly_score",
++        "sso#d:anomaly_score"
++      ],
++      "vocabulary": [],
++      "sentinels": []
++    },
++    {
++      "producer": "blazar_extreme_state_cdf_quantile",
++      "kind": "score_only",
++      "description": "Embedded Fink assessment blazar_extreme_state_cdf_quantile, retained at classification@fink.assessment.blazar_extreme_state_cdf_quantile; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
++      "sources": [
++        "alertissimo/data_layer/providers/fink/ztf/mappings.yaml",
++        "anomaly#d:blazar_stats_cdf_quantile",
++        "latests#d:blazar_stats_cdf_quantile",
++        "objects#d:blazar_stats_cdf_quantile",
++        "sso#d:blazar_stats_cdf_quantile"
++      ],
++      "vocabulary": [],
++      "sentinels": []
++    },
++    {
++      "producer": "blazar_extreme_state_instantness_high",
++      "kind": "score_only",
++      "description": "Embedded Fink assessment blazar_extreme_state_instantness_high, retained at classification@fink.assessment.blazar_extreme_state_instantness_high; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
++      "sources": [
++        "alertissimo/data_layer/providers/fink/ztf/mappings.yaml",
++        "anomaly#d:blazar_stats_instantness_high",
++        "latests#d:blazar_stats_instantness_high",
++        "objects#d:blazar_stats_instantness_high",
++        "sso#d:blazar_stats_instantness_high"
++      ],
++      "vocabulary": [],
++      "sentinels": []
++    },
++    {
++      "producer": "blazar_extreme_state_instantness_low",
++      "kind": "score_only",
++      "description": "Embedded Fink assessment blazar_extreme_state_instantness_low, retained at classification@fink.assessment.blazar_extreme_state_instantness_low; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
++      "sources": [
++        "alertissimo/data_layer/providers/fink/ztf/mappings.yaml",
++        "anomaly#d:blazar_stats_instantness_low",
++        "latests#d:blazar_stats_instantness_low",
++        "objects#d:blazar_stats_instantness_low",
++        "sso#d:blazar_stats_instantness_low"
++      ],
++      "vocabulary": [],
++      "sentinels": []
++    },
++    {
++      "producer": "blazar_extreme_state_robustness_high",
++      "kind": "score_only",
++      "description": "Embedded Fink assessment blazar_extreme_state_robustness_high, retained at classification@fink.assessment.blazar_extreme_state_robustness_high; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
++      "sources": [
++        "alertissimo/data_layer/providers/fink/ztf/mappings.yaml",
++        "anomaly#d:blazar_stats_robustness_high",
++        "latests#d:blazar_stats_robustness_high",
++        "objects#d:blazar_stats_robustness_high",
++        "sso#d:blazar_stats_robustness_high"
++      ],
++      "vocabulary": [],
++      "sentinels": []
++    },
++    {
++      "producer": "blazar_extreme_state_robustness_low",
++      "kind": "score_only",
++      "description": "Embedded Fink assessment blazar_extreme_state_robustness_low, retained at classification@fink.assessment.blazar_extreme_state_robustness_low; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
++      "sources": [
++        "alertissimo/data_layer/providers/fink/ztf/mappings.yaml",
++        "anomaly#d:blazar_stats_robustness_low",
++        "latests#d:blazar_stats_robustness_low",
++        "objects#d:blazar_stats_robustness_low",
++        "sso#d:blazar_stats_robustness_low"
++      ],
++      "vocabulary": [],
++      "sentinels": []
++    },
++    {
++      "producer": "kn_vs_nonkn",
++      "kind": "score_only",
++      "description": "Embedded Fink assessment kn_vs_nonkn, retained at classification@fink.assessment.kn_vs_nonkn; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
++      "sources": [
++        "alertissimo/data_layer/providers/fink/ztf/mappings.yaml",
++        "anomaly#d:rf_kn_vs_nonkn",
++        "latests#d:rf_kn_vs_nonkn",
++        "objects#d:rf_kn_vs_nonkn",
++        "sso#d:rf_kn_vs_nonkn"
++      ],
++      "vocabulary": [],
++      "sentinels": []
++    },
++    {
++      "producer": "microlensing",
++      "kind": "score_only",
++      "description": "Embedded Fink assessment microlensing, retained at classification@fink.assessment.microlensing; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
++      "sources": [
++        "alertissimo/data_layer/providers/fink/ztf/mappings.yaml",
++        "anomaly#d:mulens",
++        "latests#d:mulens",
++        "objects#d:mulens",
++        "sso#d:mulens"
++      ],
++      "vocabulary": [],
++      "sentinels": []
++    },
++    {
++      "producer": "rf_snia_vs_nonia",
++      "kind": "score_only",
++      "description": "Embedded Fink assessment rf_snia_vs_nonia, retained at classification@fink.assessment.rf_snia_vs_nonia; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
++      "sources": [
++        "alertissimo/data_layer/providers/fink/ztf/mappings.yaml",
++        "anomaly#d:rf_snia_vs_nonia",
++        "latests#d:rf_snia_vs_nonia",
++        "objects#d:rf_snia_vs_nonia",
++        "sso#d:rf_snia_vs_nonia"
++      ],
++      "vocabulary": [],
++      "sentinels": []
++    },
++    {
++      "producer": "slsn",
++      "kind": "score_only",
++      "description": "Embedded Fink assessment slsn, retained at classification@fink.assessment.slsn; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
++      "sources": [
++        "alertissimo/data_layer/providers/fink/ztf/mappings.yaml",
++        "anomaly#d:slsn_score",
++        "latests#d:slsn_score",
++        "objects#d:slsn_score",
++        "sso#d:slsn_score"
++      ],
++      "vocabulary": [],
++      "sentinels": []
++    },
++    {
++      "producer": "sn_vs_all",
++      "kind": "score_only",
++      "description": "Embedded Fink assessment sn_vs_all, retained at classification@fink.assessment.sn_vs_all; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
++      "sources": [
++        "alertissimo/data_layer/providers/fink/ztf/mappings.yaml",
++        "anomaly#d:snn_sn_vs_all",
++        "latests#d:snn_sn_vs_all",
++        "objects#d:snn_sn_vs_all",
++        "sso#d:snn_sn_vs_all"
++      ],
++      "vocabulary": [],
++      "sentinels": []
++    },
++    {
++      "producer": "snn_snia_vs_nonia",
++      "kind": "score_only",
++      "description": "Embedded Fink assessment snn_snia_vs_nonia, retained at classification@fink.assessment.snn_snia_vs_nonia; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
++      "sources": [
++        "alertissimo/data_layer/providers/fink/ztf/mappings.yaml",
++        "anomaly#d:snn_snia_vs_nonia",
++        "latests#d:snn_snia_vs_nonia",
++        "objects#d:snn_snia_vs_nonia",
++        "sso#d:snn_snia_vs_nonia"
++      ],
++      "vocabulary": [],
++      "sentinels": []
++    },
++    {
++      "producer": "transient",
++      "kind": "filter_tag",
++      "description": "Embedded Fink assessment transient, retained at classification@fink.assessment.transient; this inventory entry does not create a separate native record. Its native is_transient flag is a filter decision without a selected categorical label; no class or threshold is derived.",
++      "sources": [
++        "alertissimo/data_layer/providers/fink/ztf/mappings.yaml",
++        "anomaly#d:is_transient",
++        "latests#d:is_transient",
++        "sso#d:is_transient"
++      ],
++      "vocabulary": [],
++      "sentinels": []
++    },
++    {
++      "producer": "sextractor",
++      "kind": "score_only",
++      "description": "SExtractor star/galaxy score from i:classtar, already mapped on its own native classification record. A continuous score does not supply a categorical label or a calibrated class probability.",
++      "sources": [
++        "alertissimo/data_layer/providers/fink/ztf/mappings.yaml",
++        "https://sextractor.readthedocs.io/en/latest/"
++      ],
++      "vocabulary": [],
++      "sentinels": []
+     }
+   ],
+   "note": "Vocabulary snapshot supplied 2026-11-10: 315 SIMBAD, 43 TNS, 11 Fink labels. Unknown is an additional observed sentinel. Catalogue labels remain recognized context without a candidate taxon proposition. Latest observation-linked headline within the supplied material; never payload order and never a claim of complete/current archive coverage. Version-independent published output-label contract; no model-score interpretation. Bare catalogue labels are retained alongside prefixed labels. SIMBAD/TNS duplicates AGN, Galaxy, Nova, QSO and SN are merged into one bare row each. Tracklet maps to Moving (9000); satellite glint versus fast-moving object semantics are unverified, so narrower queries remain unresolved."
+diff --git a/alertissimo/data_layer/providers/lasair/lsst/classifiers.yaml b/alertissimo/data_layer/providers/lasair/lsst/classifiers.yaml
+--- a/alertissimo/data_layer/providers/lasair/lsst/classifiers.yaml
++++ b/alertissimo/data_layer/providers/lasair/lsst/classifiers.yaml
+@@ -34,6 +34,31 @@
+         "ORPHAN",
+         "UNCLEAR"
+       ]
++    },
++    {
++      "producer": "tns",
++      "kind": "contextual",
++      "description": "TNS contextual classification source supplied by Lasair. Labels, when present, remain unreviewed here; an empty TNS object is not a candidate classification.",
++      "sources": [
++        "alertissimo/data_layer/providers/lasair/lsst/mappings.yaml",
++        "tests/fixtures/lasair/lsst/capture_20260813T140948Z/object_default.json",
++        "tests/fixtures/lasair/lsst/capture_20260813T140948Z/object_with_context.json",
++        "tests/fixtures/lasair/lsst/object.json"
++      ],
++      "vocabulary": [],
++      "sentinels": []
++    },
++    {
++      "producer": "r0b_lvra",
++      "kind": "score_only",
++      "description": "The r0b Lasair Virtual Research Assistant annotation is a source-level real-or-bogus numeric score, serialized in the field named classification. It is not an object-level class label; no threshold or taxon is derived. LVRA is the framework, not an additional emitted classifier.",
++      "sources": [
++        "https://lasairvras.github.io/lvra-doc/r0b.html",
++        "tests/fixtures/lasair/lsst/capture_20260813T140948Z/object_default.json",
++        "tests/fixtures/lasair/lsst/capture_20260813T140948Z/object_with_context.json"
++      ],
++      "vocabulary": [],
++      "sentinels": []
+     }
+   ],
+   "note": "Candidate contextual assessment only. Native reliability 1=synonym, 2=association, 3=annotation stays a score; it is never a probability or acceptance threshold. No crossmatch catalogue classification is eligible. Published native-label meaning is the reviewed version-independent contract; source version, when absent, remains absent. BS (near a bright star: likely artefact or stellar) and NT (nuclear position) are contextual unions, not classes."
+diff --git a/alertissimo/data_layer/providers/lasair/ztf/classifiers.yaml b/alertissimo/data_layer/providers/lasair/ztf/classifiers.yaml
+--- a/alertissimo/data_layer/providers/lasair/ztf/classifiers.yaml
++++ b/alertissimo/data_layer/providers/lasair/ztf/classifiers.yaml
+@@ -34,6 +34,23 @@
+         "ORPHAN",
+         "UNCLEAR"
+       ]
++    },
++    {
++      "producer": "tns",
++      "kind": "contextual",
++      "description": "TNS contextual classification source supplied by Lasair. Labels, when present, remain unreviewed here; an empty TNS object is not a candidate classification.",
++      "sources": [
++        "alertissimo/data_layer/providers/lasair/ztf/mappings.yaml",
++        "tests/fixtures/lasair/ztf/capture_20260813T110413Z/object_default.json",
++        "tests/fixtures/lasair/ztf/capture_20260813T110413Z/object_lite_false.json",
++        "tests/fixtures/lasair/ztf/capture_20260813T110413Z/object_lite_true.json",
++        "tests/fixtures/lasair/ztf/capture_20260813T110413Z/objects_plural.json",
++        "tests/fixtures/lasair/ztf/object.json"
++      ],
++      "vocabulary": [
++        {"label": "SN", "codes": null, "scope": "catalogue_association", "status": "unreviewed"}
++      ],
++      "sentinels": []
+     }
+   ],
+   "note": "Candidate contextual assessment only. Native reliability 1=synonym, 2=association, 3=annotation stays a score; it is never a probability or acceptance threshold. No crossmatch catalogue classification is eligible. Published native-label meaning is the reviewed version-independent contract; source version, when absent, remains absent. BS (near a bright star: likely artefact or stellar) and NT (nuclear position) are contextual unions, not classes."
+diff --git a/tests/test_classification_headline_policy.py b/tests/test_classification_headline_policy.py
+--- a/tests/test_classification_headline_policy.py
++++ b/tests/test_classification_headline_policy.py
+@@ -3,6 +3,7 @@
+ from copy import deepcopy
+ from dataclasses import replace
+ import json
++import math
+ from pathlib import Path
+ 
+ import pytest
+@@ -473,40 +474,88 @@
+     assert compare_taxa(record, codes, "!=") is (None if expected is None else not expected)
+ 
+ 
+-def _fixture_labels(broker, origin, methods):
+-    """Inspect captured native outputs, including nested and unselected rank rows."""
+-    def labels(value):
+-        if isinstance(value, list):
+-            for item in value:
+-                yield from labels(item)
+-        elif isinstance(value, dict):
+-            if broker == "alerce" and value.get("classifier_name", value.get("classifier")) in methods:
+-                label = value.get("class_name", value.get("class"))
+-                if label is not None:
+-                    yield label
+-            if broker == "fink":
+-                keys = ("v:classification",) if origin == "ztf" else ("f:main_label_classifier", "f:clf_cats_class")
+-                for key in keys:
+-                    if value.get(key) is not None:
+-                        yield value[key]
+-            if broker == "antares" and value.get("superphot_plus_class") is not None:
+-                yield value["superphot_plus_class"]
+-            if broker == "lasair":
+-                sherlock = value.get("sherlock", {})
+-                if isinstance(sherlock, dict) and sherlock.get("classification") is not None:
+-                    yield sherlock["classification"]
+-                if "objectId" in value and value.get("classification") is not None:
+-                    yield value["classification"]
+-                # Flattened SQL and Sherlock classification endpoint shapes.
+-                if value.get("sherlock_classification") is not None:
+-                    yield value["sherlock_classification"]
+-                classifications = value.get("classifications", {})
+-                if isinstance(classifications, dict):
+-                    for output in classifications.values():
+-                        if isinstance(output, list) and output:
+-                            yield output[0]
+-            for item in value.values():
+-                yield from labels(item)
++def _mapping_outputs(broker, origin):
++    """Inventory owners of existing mappings, including embedded Fink assessments."""
++    path = ROOT / "alertissimo/data_layer/providers" / broker / origin / "mappings.yaml"
++    mappings = yaml.safe_load(path.read_text())["mappings"]
++    outputs = {}
++    for semantic, refs in mappings.items():
++        record, _, field = semantic.partition(".")
++        if not record.startswith("classification@"):
++            continue
++        producer = record.partition("@")[2].partition(":")[0]
++        if "{" in producer:
++            continue  # Dynamic ALeRCE producers must be witnessed in the captures.
++        if broker == "fink" and producer == "fink" and field.startswith("assessment."):
++            producer = field.split(".")[1]
++        for ref in refs:
++            raw = ref.split("#", 1)[1]
++            outputs.setdefault(raw, set()).add((producer, field.endswith(".class")))
++    return outputs
++
++
++def _native_outputs(broker, origin, value, mapped):
++    """Read captured native label sources without executing provider/normalizer code."""
++    if isinstance(value, list):
++        for item in value:
++            yield from _native_outputs(broker, origin, item, mapped)
++    elif isinstance(value, dict):
++        if broker == "alerce":
++            producer = value.get("classifier_name", value.get("classifier"))
++            if isinstance(producer, str):
++                yield producer, value.get("class_name", value.get("class"))
++        elif broker == "fink":
++            for raw, item in value.items():
++                if raw.startswith(("f:clf_", "d:rf_", "d:snn_")):
++                    assert raw in mapped, ("new unmapped Fink classifier output", raw)
++                for producer, is_label in mapped.get(raw, ()):
++                    if item is not None:
++                        yield producer, item if is_label else None
++        elif broker == "lasair":
++            sherlock = value.get("sherlock")
++            if isinstance(sherlock, dict):
++                yield "sherlock", sherlock.get("classification")
++            if "objectId" in value and value.get("classification") is not None:
++                yield "sherlock", value["classification"]
++            if value.get("sherlock_classification") is not None:
++                yield "sherlock", value["sherlock_classification"]
++            classifications = value.get("classifications")
++            if isinstance(classifications, dict):
++                for output in classifications.values():
++                    if isinstance(output, list) and output:
++                        yield "sherlock", output[0]
++            if isinstance(value.get("TNS"), dict):
++                yield "tns", value["TNS"].get("type")
++            annotations = value.get("annotations")
++            if isinstance(annotations, list):
++                for annotation in annotations:
++                    if isinstance(annotation, dict) and isinstance(annotation.get("topic"), str):
++                        label = annotation.get("classification")
++                        # Some annotation APIs call a numeric score classification.
++                        # Keep source identity; do not enumerate score values as labels.
++                        try:
++                            numeric = not isinstance(label, bool) and math.isfinite(float(label))
++                        except (TypeError, ValueError, OverflowError):
++                            numeric = False
++                        yield annotation["topic"], None if numeric else label
++        elif broker == "antares":
++            for raw, producer in (("superphot_plus_class", "superphot_plus"),
++                                  ("desoto_transient_type", "desoto"),
++                                  ("anomaly_type", "anomaly_type"), ("anomaly_mask", "anomaly_mask")):
++                if value.get(raw) is not None:
++                    yield producer, value[raw]
++            if value.get("anomaly_score") is not None:
++                yield "anomaly_score", None
++            if isinstance(value.get("tags"), list):
++                for tag in value["tags"]:
++                    if isinstance(tag, str):
++                        yield "tags", tag
++        for item in value.values():
++            yield from _native_outputs(broker, origin, item, mapped)
++
++
++def _fixture_outputs(broker, origin):
++    mapped = _mapping_outputs(broker, origin)
+     for path in (ROOT / "tests/fixtures" / broker / origin).rglob("*.json"):
+         if path.name.endswith(".request.json"):
+             continue
+@@ -514,25 +563,38 @@
+             payload = json.loads(path.read_text())
+         except (ValueError, UnicodeError):
+             continue  # Captured HTTP-error bodies are not classification outputs.
+-        for label in labels(payload):
++        for producer, label in _native_outputs(broker, origin, payload, mapped):
++            yield path, producer, label
++
++
++def _fixture_labels(broker, origin, methods):
++    for path, producer, label in _fixture_outputs(broker, origin):
++        if producer in methods and label is not None:
+             yield path, label
+ 
+ 
+ @pytest.mark.parametrize("broker,origin", [(b, o) for b in ("alerce", "fink", "lasair", "antares") for o in ("ztf", "lsst")])
+-def test_current_classifier_fixture_outputs_are_accounted_per_producer(broker, origin):
++def test_full_inventory_covers_mappings_fixtures_and_each_classifiers_labels(broker, origin):
+     policy = load_policy(broker, origin)
+-    for method in policy["classifiers"]:
+-        mapped = {json.dumps(r["label"]) for r in method["vocabulary"]}
+-        sentinels = {json.dumps(v) for v in method["sentinels"]}
+-        seen = set()
+-        for path, label in _fixture_labels(broker, origin, {method["producer"]}):
+-            key = json.dumps(label)
+-            assert key in mapped | sentinels, (path, method["producer"], label)
+-            seen.add(key)
+-        if broker == "alerce":
+-            assert seen and mapped <= seen, method["producer"]
+-    # C1 covers the current headline classifiers and retained Superphot+ rows.
+-    # C2 extends this to every mapped/observed non-headline producer.
++    inventory = {method["producer"]: method for method in policy["classifiers"]}
++    observed = tuple(_fixture_outputs(broker, origin))
++    mapped = {producer for assignments in _mapping_outputs(broker, origin).values()
++              for producer, _ in assignments}
++    seen = {producer for _, producer, _ in observed}
++    assert mapped | seen <= inventory.keys(), (broker, origin, (mapped | seen) - inventory.keys())
++    assert inventory.keys() <= mapped | seen, (broker, origin, inventory.keys() - (mapped | seen))
++    for path, producer, label in observed:
++        if label is None:
++            continue
++        method = inventory[producer]
++        declared = {json.dumps(row["label"]) for row in method["vocabulary"]}
++        declared.update(json.dumps(value) for value in method["sentinels"])
++        assert json.dumps(label) in declared, (path, producer, label)
++    if broker == "alerce":
++        for producer, method in inventory.items():
++            seen_labels = {json.dumps(label) for _, source, label in observed if source == producer and label is not None}
++            declared = {json.dumps(row["label"]) for row in method["vocabulary"]}
++            assert seen_labels and declared <= seen_labels, producer
+ 
+ 
+ @pytest.mark.parametrize("broker,origin", [(b, o) for b in ("alerce", "fink", "lasair", "antares") for o in ("ztf", "lsst")])
+@@ -548,6 +610,83 @@
+         assert any(row["status"] == "candidate" for row in method["vocabulary"])
+         observed = tuple(_fixture_labels(broker, origin, {producer}))
+         assert producer in produced or observed, (broker, origin, producer)
++
++
++def test_bhrf_and_atat_labels_await_review_without_displacing_the_current_headline():
++    policy = load_policy("alerce", "ztf")
++    producer = "lc_classifier_BHRF_forced_phot"
++    method = classifier(policy, producer)
++    assert any(row["label"] == "TDE" for row in method["vocabulary"])
++    for item in policy["classifiers"]:
++        if item["producer"] not in policy["headline"]:
++            assert all(row["status"] == "unreviewed" and row["codes"] is None for row in item["vocabulary"])
++    result = derive_headline_fields(portfolio(rows=[
++        (producer, ranked("TDE", probability=0.99)), ("lc_classifier", ranked("SNIa", probability=0.01)),
++    ]), broker="alerce", origin="ztf")
++    assert result["best.source_method"] == "lc_classifier" and result["best.taxon"] == (2222,)
++
++
++@pytest.mark.parametrize("origin", ["ztf", "lsst"])
++def test_superphot_inventory_does_not_fabricate_input_survey(origin):
++    policy = load_policy("antares", origin)
++    method = classifier(policy, "superphot_plus")
++    assert policy["headline"] == [] and method["kind"] == "conditional_model"
++    assert method["input_survey_field"] == "provenance.input_survey"
++    assert {row["label"] for row in method["vocabulary"]} == {"SN Ia", "SN II", "SN IIn", "SN Ibc", "SLSN-I"}
++    mapping_path = ROOT / "alertissimo/data_layer/providers/antares" / origin / "mappings.yaml"
++    mappings = yaml.safe_load(mapping_path.read_text())["mappings"]
++    assert not any(path.startswith("classification@superphot_plus:") and path.endswith(".provenance.input_survey")
++                   for path in mappings)
++    # Current captures contain neither an assessment nor classifier input-survey
++    # provenance. Delivery survey and the classifier's early/full/version name
++    # cannot supply that missing evidence. Reassess if future captures add it.
++    assert not tuple(_fixture_labels("antares", origin, {"superphot_plus"}))
++    def input_fields(value):
++        if isinstance(value, list):
++            return [key for item in value for key in input_fields(item)]
++        if isinstance(value, dict):
++            found = [key for key in value if "survey" in key.lower()
++                     and ("superphot" in key.lower() or key in {"input_survey", "classifier_input_survey"})]
++            return found + [key for item in value.values() for key in input_fields(item)]
++        return []
++    for path in (ROOT / "tests/fixtures/antares" / origin).rglob("*.json"):
++        try:
++            payload = json.loads(path.read_text())
++        except (ValueError, UnicodeError):
++            continue
++        assert not input_fields(payload), path
++
++
++@pytest.mark.parametrize("origin", ["ztf", "lsst"])
++def test_desoto_inventory_records_only_the_unverified_existing_mapping_contract(origin):
++    method = classifier(load_policy("antares", origin), "desoto")
++    assert method["vocabulary"] == [] and method["sentinels"] == []
++    assert "unverified" in method["description"].lower()
++    assert not tuple(_fixture_labels("antares", origin, {"desoto"}))
++
++
++def test_score_annotations_and_filter_tags_do_not_become_astronomical_labels():
++    annotation = {"annotations": [{"topic": "r0b_lvra", "classification": "0.1694707853916056"}]}
++    assert list(_native_outputs("lasair", "lsst", annotation, {})) == [("r0b_lvra", None)]
++    method = classifier(load_policy("lasair", "lsst"), "r0b_lvra")
++    assert method["kind"] == "score_only" and method["vocabulary"] == []
++    for origin in ("ztf", "lsst"):
++        policy = load_policy("antares", origin)
++        tags = classifier(policy, "tags")
++        assert tags["kind"] == "filter_tag" and "tags" not in policy["headline"]
++        assert all(row["status"] == "unreviewed" and row["codes"] is None for row in tags["vocabulary"])
++    assert list(_native_outputs("lasair", "ztf", {"crossmatches": [{"classification": "catalogue-only"}]}, {})) == []
++
++
++def test_fixture_drift_reader_discovers_new_sources_instead_of_filtering_them_out():
++    assert list(_native_outputs("alerce", "ztf", {
++        "classifier_name": "new_model", "class_name": "new_label",
++    }, {})) == [("new_model", "new_label")]
++    assert list(_native_outputs("lasair", "lsst", {
++        "annotations": [{"topic": "new_annotator", "classification": "new_label"}],
++    }, {})) == [("new_annotator", "new_label")]
++    with pytest.raises(AssertionError, match="new unmapped Fink classifier output"):
++        list(_native_outputs("fink", "lsst", {"f:clf_new_score": 0.5}, {}))
+ 
+ 
+ @pytest.mark.parametrize("broker,origin", [(b, o) for b in ("alerce", "fink", "lasair", "antares") for o in ("ztf", "lsst")])
+@@ -576,7 +715,7 @@
+         elif broker == "fink":
+             expected = {11: {2220}, 12: {2230}, 13: {2240}, 21: {2320}, 22: {2332}}
+         elif broker == "antares":
+-            expected = {}
++            expected = mappings["antares"]  # Same reviewed subtype meanings; input scope remains required.
+     policy = load_policy(broker, origin)
+     rows = [row for method in policy["classifiers"] for row in method["vocabulary"]]
+     assert {r["label"]: set(r["codes"]) for r in rows if r["status"] == "candidate"} == expected
+diff --git a/docs/classification_headline_policy.md b/docs/classification_headline_policy.md
+--- a/docs/classification_headline_policy.md
++++ b/docs/classification_headline_policy.md
+@@ -5,7 +5,7 @@
+ all eight provider policies use `mapping_version: elasticc-v1` and policy IDs ending
+ in `-v2`. No recipes, endpoints, capabilities, grammar or acquisition rules change.
+ 
+-## Classifier inventory (C1)
++## Classifier inventory (C1-C2)
+ 
+ Each pair now loads `providers/<broker>/<survey>/classifiers.yaml`, schema version
+ 2, through the existing loader. The JSON-subset format is retained. `classifiers`
+@@ -22,10 +22,82 @@
+ Known unreviewed outputs do not trigger fallback, and unknown labels remain explicit
+ `unmapped_label` errors.
+ 
+-C1 covers the existing headline classifiers plus retained Superphot+ rows. Offline
+-tests check their fixture labels per producer and reject invalid headline entries.
+-C2 adds the remaining producer inventory and full mapping/fixture drift checks;
+-native-record taxon, producer voices and the weekly audit remain C3-C5.
++C2 extends this to every classifier/label source named by current mappings or
++captured fixtures. Offline tests compare both directions (emitted source to
++inventory, inventory to evidence), check each source's label domain, and detect
++new dynamic producers and annotation topics. Embedded Fink submodels keep their
++existing `classification@fink.assessment.*` paths: inventory entries describe the
++sources, without creating duplicate records or new request/voice syntax.
++Native-record taxon, producer voices and the weekly audit remain C3-C5.
++
++### C2 inventory and evidence limits
++
++Counts below are scoped to current mappings/captures, not a claim about every
++classifier a broker may ever run. C/K/U means candidate/catalogue/unreviewed rows.
++
++| Pair | Entries and kinds | C / K / U |
++|---|---|---|
++| ALeRCE/ZTF | 14 models, including hierarchical LC outputs, BHRF/ATAT and beta variants | 20 / 0 / 113 |
++| ALeRCE/LSST | 2 stamp models | 5 / 0 / 5 |
++| Fink/ZTF | Composite, 13 score-only sources and a transient filter flag | 10 / 711 / 0 |
++| Fink/LSST | Composite, CATS model, crossmatch context and 3 score-only sources | 5 / 0 / 3 |
++| Lasair/ZTF | Sherlock and TNS context | 6 / 0 / 1 |
++| Lasair/LSST | Sherlock, empty captured TNS context and r0b score | 6 / 0 / 0 |
++| ANTARES/ZTF | Superphot+, unverified DeSoto interface, tags and 3 anomaly outputs | 5 / 0 / 4 |
++| ANTARES/LSST | Superphot+, unverified DeSoto interface and tags | 5 / 0 / 6 |
++
++New categorical rows are unreviewed. The only added reviewed rows repeat the five
++already-agreed Superphot+ subtype meanings for its existing LSST-delivery mapping;
++they do not establish classifier input survey. BHRF (including TDE), ATAT and beta
++meaning reviews remain deferred; BHRF is first. Native producer identifiers are
++preserved exactly, including the captured parenthesized ALeRCE beta names; those
++names are not admitted by the current unquoted DSL producer alphabet.
++
++Unreviewed categorical sources awaiting disposition (the inventory files retain
++each exact label; BHRF meaning review comes first):
++
++- **alerce/lsst:** `stamp_classifier_rubin_beta`.
++
++- **alerce/ztf:** `LC_classifier_ATAT_forced_phot(beta)`, `LC_classifier_BHRF_forced_phot(beta)`, `lc_classifier_BHRF_forced_phot`, `lc_classifier_BHRF_forced_phot_periodic`, `lc_classifier_BHRF_forced_phot_stochastic`, `lc_classifier_BHRF_forced_phot_top`, `lc_classifier_BHRF_forced_phot_transient`, `lc_classifier_periodic`, `lc_classifier_stochastic`, `lc_classifier_top`, `lc_classifier_transient`, `stamp_classifier_2025_beta`.
++
++- **antares/lsst:** `tags`.
++
++- **antares/ztf:** `tags`, `anomaly_mask`, `anomaly_type`.
++
++- **fink/lsst:** `cats`, `crossmatch`.
++
++- **lasair/ztf:** `tns`.
++
++
++Score-only entries have no categorical vocabulary to review. The empty DeSoto
++interfaces first need upstream identification/captured evidence. No disposition
++may turn tag membership or an anomaly decision into an astronomical class by name.
++
++**Superphot+ input survey:** neither pair's saved payloads contains a Superphot+
++assessment or per-assessment input-survey provenance. Delivery `survey`, locus
++membership and a classifier early/full/version name cannot provide it. No mapping
++is added. The existing `input_survey_field: provenance.input_survey` requirement
++is retained for the later native-assessment/voice slices; missing proof must give
++`input_scope_unresolved`. Both default headline lists remain empty.
++
++**DeSoto:** the repository maps `properties.desoto_transient_type` and
++`properties.desoto_transient_prob`, but captures contain neither. Inspection of
++the public ANTARES filter documentation and exact-name source searches did not
++establish a separate upstream model definition. Its `model` inventory kind records
++the existing model-shaped mapping interface only; algorithm, training domain,
++labels, independence and any relationship to Superphot+ are unverified. No label,
++code, version rule or headline eligibility is invented. This remains evidence debt.
++
++**r0b/LVRA:** the captured `r0b_lvra` topic supplies a numeric string in the field
++named `classification`. The [author's documentation](https://lasairvras.github.io/lvra-doc/r0b.html)
++identifies a source-level real-or-bogus score, with restricted applicability.
++It is `score_only`, with no categorical vocabulary, threshold or derived taxon;
++LVRA is the framework, not an additional emitted classifier.
++
++**ANTARES anomaly outputs:** the [published isolation-forest filter](https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/if_anomaly_detection/)
++describes anomalousness and mask decisions, not astrophysical classes. Only the
++captured `Inlier` and `Fail` labels are inventoried, unreviewed; the native score
++is score-only. Tags likewise preserve membership strings without class codes.
+ 
+ ## Dictionary and scope
+ 
+@@ -96,7 +168,7 @@
+ Candidate rows require nonempty dictionary code lists; catalogue-association and
+ unreviewed rows require null codes. Reviewed codes, scope and subtype remain intact.
+ ALeRCE/ZTF separates the 15 LC labels from the five stamp labels; AGN appears in
+-both with the same reviewed meaning. The remaining producer inventory is C2.
++both with the same reviewed meaning. C2's additional sources are listed above.
+ 
+ - **ALeRCE/ZTF:** SNIa 2222; SNIbc 2223; SNII 2224; SLSN 2242; SN uses the
+   supernova union. QSO/AGN/Blazar map to 2332; CV/Nova to 2234+2231; YSO 2331;
+@@ -129,10 +201,11 @@
+ - **ANTARES/ZTF:** SN Ia 2222; SN II/SN IIn 2224; SN Ibc 2223; SLSN-I 2242.
+   Existing subtypes remain under `kind: conditional_model`. Superphot+ presupposes
+   a supernova and is never a default headline. Both ANTARES headline lists are
+-  empty, returning `headline_unresolved`. No input survey is fabricated; C2 checks
+-  the payload evidence, and later explicit producer queries/voices retain that
++  empty, returning `headline_unresolved`. C2 found no input-survey proof in the
++  captured payloads; later explicit producer queries/voices retain that
+   input-scope requirement. DeSoto and other methods remain alternatives.
+-- **ANTARES/LSST:** empty headline list; additional inventory entries follow in C2.
++- **ANTARES/LSST:** empty headline list; C2 inventories its mapped Superphot+/DeSoto
++  interfaces and observed tags without inventing classifier input survey.
+ 
+ ## Stored fields and comparison
+ 
+diff --git a/docs/next_functional_work.md b/docs/next_functional_work.md
+--- a/docs/next_functional_work.md
++++ b/docs/next_functional_work.md
+@@ -171,8 +171,25 @@
+ current classifiers; the loader rejects invalid kinds, statuses and headline
+ references. No stored workflow shape changes; DSL version remains 5.
+ 
+-**Next, in order:** C2 completes the non-headline producer inventory, DeSoto
+-description and Superphot+ input-survey audit; then C3-C6. Only then resume 4a
++**C2 — full inventory for current mappings/captures:** 51 entries cover the
++dynamic ALeRCE classifiers, Fink composite/embedded assessments, Lasair TNS and
++r0b annotation, ANTARES conditional assessments, tag memberships and anomaly
++outputs. Existing headline lists and reviewed rows are preserved. Added labels
++are unreviewed, except reuse of the agreed Superphot+ subtype meanings under its
++existing LSST mapping. Offline drift checks cover mapped and observed sources
++in both directions and compare each source's own labels. Embedded Fink paths
++are retained; no duplicate native records are introduced.
++
++Both ANTARES pairs still lack captured classifier input-survey proof, so no
++provenance mapping is added. DeSoto's fields are existing mapping contracts without
++captured values or a verified upstream model definition; its empty vocabulary
++records that evidence debt without guessing labels or an alias. r0b is a numeric
++source score, and anomaly/tag decisions do not acquire astronomical codes. The
++[inventory report](classification_headline_policy.md#c2-inventory-and-evidence-limits)
++lists per-pair counts, sources, limitations and unreviewed follow-ups (BHRF first).
++No runtime/IR/schema change or new voting eligibility; DSL version remains 5.
++
++**Next, in order:** C3-C6. Only then resume 4a
+ chunk 3 taxon discovery and 4a chunks 4-7. Native-record taxon, producer voices,
+ network audit and native taxon discovery are not enabled by C1.
+ The `values_by_producer` proposal is withdrawn.
+diff --git a/ARCHITECTURE.md b/ARCHITECTURE.md
+--- a/ARCHITECTURE.md
++++ b/ARCHITECTURE.md
+@@ -244,9 +244,12 @@
+ kinds and selection rules. The separate ordered `headline` list owns precedence;
+ inventory order does not. Reviewed candidate rows can support a taxon; catalogue
+ and unreviewed rows cannot. Conditional models, filter tags and score-only entries
+-cannot be headlines. Both ANTARES pairs have empty headline lists. C1 inventories
+-the former headline methods and retained Superphot+ rows; C2 completes producer
+-coverage. Native-record taxon and producer voices remain later C3/C4 work.
++cannot be headlines. Both ANTARES pairs have empty headline lists. C2 covers all
++sources named by current mappings/captures, including embedded Fink assessments
++without changing their record ownership. Score annotations and tag membership
++do not become categorical candidate evidence. DeSoto's existing mapping interface
++remains unverified, and ANTARES captures do not establish Superphot+ input survey.
++Native-record taxon and producer voices remain later C3/C4 work.
+ 
+ - Headline normalization maps selected native labels to ELAsTiCC code sets plus a
+   reviewed local extension. Explicit ancestry gives support/opposition/unknown;
+diff --git a/.github/ai-context.md b/.github/ai-context.md
+--- a/.github/ai-context.md
++++ b/.github/ai-context.md
+@@ -60,7 +60,10 @@
+   schema-2 classifiers.yaml inventories. Vocabulary and sentinels belong to each
+   classifier; only the separate headline list owns precedence. Both ANTARES pairs
+   abstain by default, with Superphot+ retained as conditional_model outside the
+-  headline. C2 completes the remaining producer inventory, then C3-C6 precede
++  headline. C2 inventories 51 mapped/captured sources, retaining embedded Fink
++  assessment paths and leaving new labels unreviewed. r0b is score-only; ANTARES
++  tags/anomaly decisions are non-voting. Superphot+ input survey is not established
++  by the captures; DeSoto has only unverified mapping-field evidence. C3-C6 precede
+   4a chunks 3-7. The proposed values_by_producer option is withdrawn.
+   Plan warnings expose full-population confirmation costs and evidence budgets
+   remain global. No newest-first walk is activated. Explicit later Filter/Match
