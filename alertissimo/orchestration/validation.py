@@ -33,7 +33,7 @@ from alertissimo.data_layer.runtime.recipes import (
 )
 from alertissimo.orchestration.confirmation.capability import confirmation_endpoints
 from alertissimo.data_layer.runtime.classification_headline import (
-    headline_material_available, headline_reference,
+    classification_material_available, classification_derived_reference,
 )
 from alertissimo.orchestration.ir.predicates import (
     Predicate, SemanticReference, iter_semantic_references, predicate_requires_reference,
@@ -162,10 +162,10 @@ def _search_recipe_evidence(
     if not declared:
         return None
     if getattr(step, "predicate", None) is not None and any(
-        headline_reference(ref) for ref in iter_semantic_references(step.predicate)
+        classification_derived_reference(ref) for ref in iter_semantic_references(step.predicate)
     ):
         return _CandidateEvidence(raw=(), compatible=(), recipes=(), empty_status="deferred",
-                                  empty_reason="headline discovery requires a bounded population followed by classification retrieval")
+                                  empty_reason="derived classification discovery requires a bounded population followed by classification retrieval")
     migrated = {(recipe.broker, recipe.origin) for recipe in declared}
     unmigrated = (
         _legacy_candidate_evidence_for_source(step, graph, source).compatible
@@ -529,7 +529,7 @@ def predicate_material_gaps(
     collection_pattern = contains_collection_predicate(predicate)
     collections = {item.reference for item in iter_aggregate_operands(predicate) if item.function == "count"}
     def mapped(reference: SemanticReference) -> bool:
-        if headline_material_available(reference, outputs):
+        if classification_material_available(reference, outputs):
             return True
         container = bool(reference.field_path) and not _collection_paths().is_scalar_path(reference.ontology_path)
         for field in outputs:
@@ -923,7 +923,7 @@ def _confirmation_recipe_evidence(
     # A normalized proposition needs the complete declared classification recipe,
     # including selected summaries. One probability endpoint is not equivalent.
     if step.predicate is not None and any(
-        headline_reference(ref) for ref in iter_semantic_references(step.predicate)
+        classification_derived_reference(ref) for ref in iter_semantic_references(step.predicate)
     ):
         retrieval = GetClassificationStep(target=step.target, sources=step.sources)
         evidence = _classification_recipe_evidence(retrieval, graph, source)

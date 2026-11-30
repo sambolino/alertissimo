@@ -15,7 +15,7 @@ from typing import Protocol
 from pydantic import BaseModel, ConfigDict, ValidationError
 
 from alertissimo.data_layer.runtime.capability_graph import CapabilityGraph
-from alertissimo.data_layer.runtime.classification_headline import headline_reference
+from alertissimo.data_layer.runtime.classification_headline import classification_derived_reference, headline_reference
 from alertissimo.orchestration.ir import (
     BooleanPredicate,
     ClassifyStep,
@@ -344,7 +344,7 @@ def _initial_evidence_predicate(surface, *, record_types, graph=None):
         # only survivors. Collections still need their explicit local stage;
         # headline derivability alone does not prove the policy's recipe material.
         if (not contains_collection_predicate(predicate)
-            and not any(headline_reference(ref) for ref in iter_semantic_references(predicate))):
+            and not any(classification_derived_reference(ref) for ref in iter_semantic_references(predicate))):
             try:
                 candidate, _ = _candidate_operation(surface, record_types=record_types)
             except SurfaceLoweringError:
@@ -392,7 +392,7 @@ def _append_initial_evidence(steps, predicate, graph, surface, record_types):
     # the planner owns physical reuse of equivalent discovery acquisitions.
     headline_labels = {
         ref.qualified_record_type + "." + ref.field_path
-        for ref in references if headline_reference(ref)
+        for ref in references if classification_derived_reference(ref)
     }
     retrieved_headlines = set()
     if headline_labels:
@@ -423,7 +423,7 @@ def _append_initial_evidence(steps, predicate, graph, surface, record_types):
             raise SurfaceLoweringError("initial evidence needs an existing Get recipe", code="initial_evidence_unavailable")
         # Exact requested leaves prevent reuse of a partial discovery projection
         # merely because it emitted another field in the same top-level branch.
-        components = tuple(dict.fromkeys(ref for ref in refs if ref.field_path and not headline_reference(ref)))
+        components = tuple(dict.fromkeys(ref for ref in refs if ref.field_path and not classification_derived_reference(ref)))
         retrieval = type(retrieval).model_validate({**retrieval.model_dump(), "required_components": components})
         automatic.append(len(steps))
         steps.append(retrieval)
@@ -470,7 +470,7 @@ def _initial_material_predicate(
     if any(ref.semantic_type not in {"summary", "classification"} for ref in references):
         return None
     classifications = tuple(ref for ref in references if ref.semantic_type == "classification")
-    normalized = any(headline_reference(ref) for ref in classifications)
+    normalized = any(classification_derived_reference(ref) for ref in classifications)
     channels = {ref.channel or (surface.candidates.broker if normalized or shared and ref.producer is None else None)
                 for ref in classifications}
     if not channels or None in channels:
@@ -498,7 +498,7 @@ def _initial_material_predicate(
             if requirement.source is None:
                 generic_material.add(channel)
                 continue
-            if normalized:
+            if any(headline_reference(ref) for ref in classifications if ref.channel in (None, channel)):
                 # A narrowed classifier view cannot establish default precedence.
                 return None
             if any(ref.producer is None or ref.producer.lower() != requirement.source.lower()
@@ -1099,7 +1099,7 @@ def _require_referenced_components(workflow: WorkflowIR, graph: CapabilityGraph,
         if predicate is None or isinstance(step, ConfirmStep):
             continue
         for reference in iter_semantic_references(predicate):
-            if not reference.field_path or headline_reference(reference):
+            if not reference.field_path or classification_derived_reference(reference):
                 continue
             component = reference.model_copy(update={"field_path": reference.field_path.split(".")[0]})
             for owner_index in range(index - 1, population_start - 1, -1):
@@ -1513,10 +1513,11 @@ def _lower_fragment_intent(
                             "existing retrieval has no earlier discovery context",
                             code="missing_requirement_occurrence",
                         )
-                    return SurfaceCompilation(
-                        workflow=WorkflowIR(steps=prefix, dsl_version=base_workflow.dsl_version),
-                        view=view,
-                    )
+                    try:
+                        workflow = WorkflowIR(steps=prefix, dsl_version=base_workflow.dsl_version)
+                    except ValueError as error:
+                        raise SurfaceLoweringError(str(error), code="workflow_language_version") from error
+                    return SurfaceCompilation(workflow=workflow, view=view)
                 for step in requested:
                     _append_requirement_step(steps, step, protected_prefix=len(base_workflow.steps))
             if clause.predicates:
@@ -1566,15 +1567,17 @@ def _lower_fragment_intent(
             "requirement has no emitted retrieval occurrence in this continuation",
             code="missing_requirement_occurrence",
         )
-    return _require_components(SurfaceCompilation(
-        workflow=WorkflowIR(
+    try:
+        workflow = WorkflowIR(
             steps=steps,
             name=name if name is not None else base_workflow.name,
             description=base_workflow.description,
             dsl_version=base_workflow.dsl_version,
-        ),
-        view=view,
-    ), graph, protected_prefix=len(base_workflow.steps))
+        )
+    except ValueError as error:
+        raise SurfaceLoweringError(str(error), code="workflow_language_version") from error
+    return _require_components(SurfaceCompilation(workflow=workflow, view=view),
+                               graph, protected_prefix=len(base_workflow.steps))
 
 
 def _requirement_prefix(

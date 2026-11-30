@@ -367,7 +367,7 @@ def test_frozen_alerce_lsst_probability_capture_uses_pinned_model():
     assert result["best.source_version"] == 202
 
 
-def test_policy_hash_changes_with_mapping_and_no_prior_result_is_mutated():
+def test_inventory_version_metadata_does_not_change_the_scoped_digest_or_mutate_prior_results():
     p = portfolio(rows=[("stamp_classifier", ranked("SN"))])
     policy = load_policy("alerce", "ztf")
     first = derive_headline_fields(p, broker="alerce", origin="ztf", policy=policy)
@@ -376,7 +376,8 @@ def test_policy_hash_changes_with_mapping_and_no_prior_result_is_mutated():
     changed["mapping_version"] = "elasticc-v2"
     second = derive_headline_fields(p, broker="alerce", origin="ztf", policy=changed)
     assert first == snapshot
-    assert first["best.policy_digest"] != second["best.policy_digest"]
+    assert first["best.policy_digest"] == second["best.policy_digest"]
+    assert second["best.mapping_version"] == "elasticc-v2"
 
 
 def test_malformed_policy_is_not_treated_as_absent_evidence():

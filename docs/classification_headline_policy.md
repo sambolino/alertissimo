@@ -29,7 +29,68 @@ inventory, inventory to evidence), check each source's label domain, and detect
 new dynamic producers and annotation topics. Embedded Fink submodels keep their
 existing `classification@fink.assessment.*` paths: inventory entries describe the
 sources, without creating duplicate records or new request/voice syntax.
-Native-record taxon, producer voices and the weekly audit remain C3-C5.
+Native-record taxon is implemented by C3 below. Producer voices and the weekly audit remain C4-C5.
+
+## Native-record taxon (C3, DSL version 6)
+
+Each actual `classification@<producer>:<broker>` record receives its own stored
+interpretation from that classifier's vocabulary. Producer names are semantic
+slugs. Native interpretation references require both producer and broker; no survey
+segment or alternative nested-classifier spelling is introduced. The reference form is:
+
+```text
+object ZTF20aaaaaaa from ztf via alerce
+where classification@lc_classifier_bhrf_forced_phot:alerce.best.taxon = "tde"
+```
+
+A bounded initial condition schedules missing classification material using the
+existing evidence mechanism; a later `filter` uses preceding material. Native
+taxon/status fields are local derived evidence, never physical provider parameters.
+No new acquisition route or native taxon discovery is admitted by C3.
+Unqualified `classification.best.taxon` and `classification@headline:<broker>`
+continue to select the headline alone. Inventory-only embedded outputs do not
+acquire invented records or alternate reference syntax.
+
+Selection is assertion-local: supplied `best.class` wins, otherwise an explicit
+rank-1 assessment is used unless `allow_rank_one` is false. No rank means missing
+selection, not a probability maximum. Conflicting selected labels in one record
+remain a conflict. Separate ALeRCE version records are translated separately;
+a selected summary or another version never supplies their labels. Exact version
+rules and `input_survey_field` requirements also apply to native interpretation.
+
+Reviewed candidate labels get `best.taxon`, scope, basis, candidate status and any
+reviewed subtype. The record also stores outcome/error, native label/metric,
+source method/version/output and policy attribution. Unreviewed, catalogue,
+sentinel, score-only and unmapped outputs retain explicit abstention/error
+statuses and no taxon. Missing taxon remains unknown under NOT. Conditional
+classifiers stay conditional: Superphot+ can support its subtype query only when
+its classifier input survey is explicitly established. Current ANTARES captures
+lack that proof; synthetic tests cover it. Neither ANTARES pair has a headline.
+
+For example, BHRF `TDE` gives `[2243]`; `Transient` gives `[2220, 2242]` in
+`lc_classifier_top`, and `[2220, 2242, 2243]` in
+`lc_classifier_bhrf_forced_phot_top`. Shared spellings do not erase those domains.
+
+**Digest scope:** a headline `best.policy_digest` hashes only its ordered
+`headline` list, those classifiers' full entries and the taxonomy nodes/ancestry
+used by their codes. A native digest hashes only its own classifier entry and
+its used taxonomy nodes/ancestry. Unrelated classifiers, unrelated taxonomy nodes,
+aliases and inventory-level narrative/version labels do not affect these hashes.
+Stored interpretations remain pinned; neither presentation nor deserialization
+reloads policy. Adding derived fields creates a new immutable record ID and view,
+remapping incident edges while retaining supplied fields and source provenance.
+Saved pre-C3 headline views remain unchanged until new evidence is added.
+
+**Version-6 refusals:** workflows saved through version 5 that reference native
+derived fields (including relative collection conditions), producer-qualified
+`best` containers, or classification interpretation digests must recompile from
+DSL. Their field/hash meanings changed. The error is
+`this workflow's meaning changed in version 6; recompile from its DSL text`.
+Ordinary headline/scalar/collection and raw native class/probability workflows
+still load and retain their version. The version-5 confirm/latest refusal remains.
+An older continuation cannot implicitly acquire version-6 meaning. A version-5
+runtime refuses a version-6 workflow. Producer voices remain C4, with their own
+next bump because C3 is merged separately.
 
 ### C2 inventory and evidence limits
 
@@ -348,8 +409,8 @@ assertion. Heterogeneous metrics are never compared to select a headline.
 
 1. Whether ALeRCE/ZTF should prefer `lc_classifier_bhrf_forced_phot`, which has TDE.
 2. Verification of Fink Tracklet semantics.
-3. Implementation of the approved explicit producer queries/voices in C3/C4;
-   conditional Superphot+ remains excluded from headlines.
+3. Explicit producer voices in C4; native producer taxon queries are implemented
+   by C3. Conditional Superphot+ remains excluded from headlines.
 4. Review of `variable_star` union membership.
 5. Whether Confirm should later restrict support by `best.basis`.
 

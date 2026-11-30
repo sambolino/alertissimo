@@ -1,7 +1,7 @@
 """Broker headline derivation and immutable materialization over native evidence.
 
 Provider policy and vocabulary live beside provider mappings. No network calls or
-cross-method scoring; native best fields and earlier views remain unchanged.
+cross-method scoring; supplied best fields and earlier views remain unchanged.
 """
 
 from __future__ import annotations
@@ -18,7 +18,7 @@ import yaml
 
 from alertissimo.data_layer.paths import PROVIDERS_ROOT
 from alertissimo.data_layer.representations import (
-    InternalPortfolioId, InternalRecordId, Portfolio, SemanticRecord,
+    InternalEdgeId, InternalPortfolioId, InternalRecordId, Portfolio, SemanticRecord,
 )
 
 
@@ -28,8 +28,8 @@ class HeadlinePolicyError(ValueError):
 
 SCOPES = frozenset({"candidate", "catalogue_association"})
 STATUSES = frozenset({"candidate", "catalogue_association", "unreviewed"})
-# These paths belong to the separate derived headline record, never a native
-# producer's best.class/probability fields. Shared by material capability checks.
+# Derived interpretation paths, distinct from native best.class/probability.
+# Unqualified references to these paths still select the headline only.
 HEADLINE_FIELDS = frozenset("best." + name for name in (
     "native_class", "taxon", "scope", "basis",
     "candidate_status", "subtype", "source_method", "source_version",
@@ -37,6 +37,12 @@ HEADLINE_FIELDS = frozenset("best." + name for name in (
     "mapping_version", "policy_digest", "status", "error_code", "broker",
     "survey", "object_id", "input_record_ids", "considered_record_ids",
     "eligible_record_ids", "selected_record_ids", "observation_mjd", "evidence_digest",
+))
+
+
+NATIVE_CLASSIFICATION_FIELDS = HEADLINE_FIELDS - frozenset("best." + name for name in (
+    "object_id", "input_record_ids", "considered_record_ids", "eligible_record_ids",
+    "selected_record_ids", "observation_mjd", "evidence_digest",
 ))
 
 
@@ -48,6 +54,223 @@ def headline_reference(reference) -> bool:
     return (reference.semantic_type == "classification"
             and reference.producer in (None, "headline")
             and reference.field_path in HEADLINE_FIELDS)
+
+
+def native_classification_reference(reference) -> bool:
+    return (reference.semantic_type == "classification"
+            and reference.producer not in (None, "headline")
+            and reference.field_path in NATIVE_CLASSIFICATION_FIELDS)
+
+
+def classification_derived_reference(reference) -> bool:
+    return headline_reference(reference) or native_classification_reference(reference)
+
+
+def classification_material_available(reference, outputs) -> bool:
+    """Prove derived native fields from that producer's mapped input material."""
+    if headline_material_available(reference, outputs):
+        return True
+    if not native_classification_reference(reference):
+        return False
+    for field in outputs:
+        noun, _, qualifiers = field.semantic_record_type.partition("@")
+        producer, _, channel = qualifiers.partition(":")
+        if (noun != "classification" or reference.channel not in (None, channel or field.broker)
+            or producer != reference.producer and not (producer.startswith("{") and producer.endswith("}"))):
+            continue
+        path = PROVIDERS_ROOT / field.broker / field.origin / "classifiers.yaml"
+        if path.is_file() and any(method["producer"] == reference.producer
+                                 for method in load_policy(field.broker, field.origin)["classifiers"]):
+            return True
+    return False
+
+
+def _interpretation_digest(policy, producers, *, headline=False):
+    """Hash only selected inventory entries and their used taxonomy ancestry.
+
+    Aliases are resolved into IR codes before execution. Unrelated taxonomy nodes,
+    non-selected classifiers and inventory-level narrative do not own this result.
+    """
+    entries = [next(method for method in policy["classifiers"] if method["producer"] == producer)
+               for producer in producers]
+    nodes = {node["code"]: node for node in load_taxonomy()["nodes"]}
+    used = set()
+    for method in entries:
+        for row in method["vocabulary"]:
+            for code in row["codes"] or ():
+                while code is not None and code not in used:
+                    used.add(code)
+                    code = nodes[code]["parent"]
+    content = {"classifiers": entries, "taxonomy": [nodes[code] for code in sorted(used)]}
+    if headline:
+        content["headline"] = list(producers)
+    return hashlib.sha256(json.dumps(content, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+
+
+def _translate_label(result, method, label):
+    key = _key(label)
+    if key in {_key(value) for value in method["sentinels"]}:
+        return dict(result, **{"best.status": "sentinel"})
+    row = next((value for value in method["vocabulary"] if _key(value["label"]) == key), None)
+    if row is None:
+        return dict(result, **{"best.status": "error", "best.error_code": "unmapped_label"})
+    result.update({"best.scope": row["scope"], "best.candidate_status": {
+        "candidate": "candidate", "catalogue_association": "reported", "unreviewed": "unknown",
+    }[row["status"]]})
+    if row["status"] == "unreviewed":
+        return dict(result, **{"best.status": "unreviewed"})
+    if row.get("subtype") is not None:
+        result["best.subtype"] = row["subtype"]
+    if row["scope"] != "candidate" or row["codes"] is None:
+        return dict(result, **{"best.status": "recognized_no_proposition"})
+    result["best.taxon"] = tuple(sorted(row["codes"]))
+    result["best.status"] = "available"
+    return result
+
+
+def derive_native_fields(record, *, broker, origin, policy=None):
+    """Interpret this immutable assertion alone, never another version or method.
+
+    Selected best.class wins. Otherwise explicit rank 1 is admitted unless the
+    classifier disables it. Missing ranks never imply a probability maximum.
+    Conditional input scope and exact version restrictions remain mandatory.
+    """
+    policy = load_policy(broker, origin) if policy is None else policy
+    validate_policy(policy)
+    if (policy["broker"], policy["origin"]) != (broker, origin):
+        raise HeadlinePolicyError("wrong policy for requested broker/survey")
+    producer = _producer(record)
+    method = next((item for item in policy["classifiers"] if item["producer"] == producer), None)
+    digest = _interpretation_digest(policy, (producer,) if method is not None else ())
+    return _native_fields(record, broker=broker, origin=origin, policy=policy, method=method, digest=digest)
+
+
+def _native_fields(record, *, broker, origin, policy, method, digest):
+    """Translate one record with already validated, call-local inventory data."""
+    producer = _producer(record)
+    result = {"best.policy": policy["policy_id"], "best.mapping_version": policy["mapping_version"],
+              "best.status": "missing", "best.policy_digest": digest,
+              "best.source_method": producer,
+              "best.source_version": record.get("provenance.producer.version"),
+              "best.broker": broker, "best.survey": origin}
+    if method is None:
+        return dict(result, **{"best.status": "classifier_unreviewed"})
+    basis = method.get("basis")
+    if basis is None:
+        basis = ("model" if method["kind"] == "conditional_model" else method["kind"]
+                 if method["kind"] in {"model", "contextual", "broker_composite"} else None)
+    if basis is not None:
+        result["best.basis"] = basis
+    if method["kind"] == "score_only":
+        return dict(result, **{"best.status": "score_only"})
+    outputs = _outputs(record, method.get("allow_rank_one", True))
+    if not outputs:
+        return result
+    if field := method.get("input_survey_field"):
+        if record.get(field) != origin:
+            return dict(result, **{"best.status": "input_scope_unresolved"})
+    if method.get("version_rule") == "exact" and _key(record.get("provenance.producer.version")) not in {
+        _key(version) for version in method["versions"]
+    }:
+        return dict(result, **{"best.status": "unsupported_version"})
+    if len({_key(label) for _, label in outputs}) != 1:
+        return dict(result, **{"best.status": "conflict"})
+    output, label = sorted(outputs, key=lambda item: item[0])[0]
+    result.update({"best.native_class": label, "best.source_output": output})
+    for metric in ("probability", "score"):
+        values = {_key(record.get(path + "." + metric)) for path, _ in outputs}
+        value = record.get(output + "." + metric)
+        if len(values) == 1 and type(value) in (int, float) and math.isfinite(value):
+            result["best.native_" + metric] = value
+    return _translate_label(result, method, label)
+
+
+
+def _native_record_id(raw_id, fields):
+    digest = hashlib.sha256(json.dumps((raw_id.value, fields), sort_keys=True, default=str).encode()).hexdigest()
+    return InternalRecordId(f"classification:{digest}")
+
+def materialize_native_classifications(portfolio):
+    """Attach one pinned interpretation to each native record in a new view.
+
+    A changed record has a new immutable ID, with incident edges remapped. Raw
+    fields/source receipts and prior Portfolios remain intact. Stored records do
+    not reload policy during continuation or presentation.
+    """
+    protected_pairs = {(record.get("best.broker"), record.get("best.survey"))
+                       for record in portfolio.records if is_headline_record(record)
+                       and record.get("best.evidence_digest") == _headline_fingerprint(
+                           portfolio, record.get("best.broker"), record.get("best.survey"))}
+    stored = tuple(record for record in portfolio.records if record.has("best.policy_digest")
+                   and not is_headline_record(record))
+    records, replacements, policies, methods, digests = [], {}, {}, {}, {}
+    for record in portfolio.records:
+        if (_producer(record) in (None, "headline") or record.internal_source is None
+            or record.has("best.policy_digest")):
+            records.append(record)
+            continue
+        execution = portfolio.execution(record.internal_source.internal_execution_id)
+        if execution is None or record.semantic_type.partition(":")[2] not in ("", execution.broker):
+            records.append(record)
+            continue
+        pair = execution.broker, execution.origin
+        if pair in protected_pairs:
+            records.append(record)
+            continue
+        # Reused raw material can accompany its already stored interpretation.
+        # Prove that exact immutable-ID derivation; do not merge by label/source.
+        previous = next((item for item in stored if item.semantic_type == record.semantic_type
+                         and item.internal_source == record.internal_source
+                         and all(item.get(key) == value for key, value in record.fields.items())
+                         and _native_record_id(record.internal_record_id, dict(item.fields)) == item.internal_record_id), None)
+        if previous is not None:
+            replacements[record.internal_record_id] = previous.internal_record_id
+            records.append(previous)
+            continue
+        if pair not in policies:
+            path = PROVIDERS_ROOT / pair[0] / pair[1] / "classifiers.yaml"
+            policies[pair] = load_policy(*pair) if path.is_file() else None
+            methods[pair] = ({item["producer"]: item for item in policies[pair]["classifiers"]}
+                             if policies[pair] is not None else {})
+        if policies[pair] is None:
+            records.append(record)
+            continue
+        producer = _producer(record)
+        method = methods[pair].get(producer)
+        key = pair, producer
+        if key not in digests:
+            digests[key] = _interpretation_digest(policies[pair], (producer,) if method is not None else ())
+        fields = _native_fields(record, broker=pair[0], origin=pair[1], policy=policies[pair],
+                                method=method, digest=digests[key])
+        fields = {**record.fields, **fields}
+        identifier = _native_record_id(record.internal_record_id, fields)
+        replacements[record.internal_record_id] = identifier
+        records.append(replace(record, internal_record_id=identifier, fields=fields))
+    if not replacements:
+        return portfolio
+    unique = {}
+    for record in records:
+        previous = unique.setdefault(record.internal_record_id, record)
+        if previous != record:
+            raise HeadlinePolicyError("conflicting stored classification interpretation")
+    records = list(unique.values())
+    digest = hashlib.sha256((portfolio.internal_portfolio_id.value + ":" + ":".join(
+        record.internal_record_id.value for record in records)).encode()).hexdigest()
+    identifier = InternalPortfolioId(f"portfolio:classification:{digest}")
+    endpoints = {**replacements, portfolio.internal_portfolio_id: identifier}
+    edges = []
+    for edge in portfolio.edges:
+        subject, target = endpoints.get(edge.subject, edge.subject), endpoints.get(edge.target, edge.target)
+        if (subject, target) != (edge.subject, edge.target):
+            digest = hashlib.sha256((edge.internal_edge_id.value + str(subject) + str(target)).encode()).hexdigest()
+            edge = replace(edge, internal_edge_id=InternalEdgeId(f"edge:{digest}"), subject=subject, target=target)
+        edges.append(edge)
+    unique_edges = {}
+    for edge in edges:
+        previous = unique_edges.setdefault(edge.internal_edge_id, edge)
+        if previous != edge:
+            raise HeadlinePolicyError("conflicting remapped classification edge")
+    return replace(portfolio, internal_portfolio_id=identifier, records=tuple(records), edges=tuple(unique_edges.values()))
 
 
 def headline_material_available(reference, outputs) -> bool:
@@ -65,14 +288,49 @@ def headline_material_available(reference, outputs) -> bool:
                for broker, origin in pairs)
 
 
+def _headline_fingerprint(portfolio, broker, origin):
+    native = tuple(record for record in portfolio.records if not is_headline_record(record))
+    execution_ids = {item.internal_execution_id for item in portfolio.executions
+                     if (item.broker, item.origin) == (broker, origin)}
+    inputs = tuple(record for record in native if _producer(record) is not None
+                   and record.internal_source is not None
+                   and record.internal_source.internal_execution_id in execution_ids)
+    linked = tuple(record for record in native if record.semantic_type.partition("@")[0] == "measurement"
+                   and record.internal_source is not None
+                   and any(record.internal_source == item.internal_source for item in inputs))
+    identities = sorted({str(record.get("identity.object_id")) for record in native
+                         if record.semantic_type.partition(":")[0] == f"summary@{origin}"
+                         and record.get("identity.object_id") is not None})
+    evidence = (identities, sorted((record.internal_record_id.value, record.semantic_type, dict(record.fields))
+                                  for record in inputs + linked))
+    return hashlib.sha256(json.dumps(evidence, sort_keys=True, default=str).encode()).hexdigest()
+
+
 def materialize_headlines(portfolio: Portfolio, *, include_missing: bool = False) -> Portfolio:
     """Store one immutable interpretation per delivered broker/survey.
 
     Reuse a stored result when its native evidence is unchanged, even if current
     policy data changed. Deserialization/presentation never call this function.
-    New material replaces derived records only in the new view; native records
-    and the old view remain intact. No synthetic physical execution is invented.
+    New material replaces derived records only in the new view; supplied native
+    values and the old view remain intact. No synthetic execution is invented.
     """
+    # A saved pre-C3 interpretation is immutable too. If its input evidence has
+    # not changed, do not reinterpret it just to attach newly available metadata.
+    stored_before = tuple(record for record in portfolio.records if is_headline_record(record))
+    if stored_before:
+        pairs = {(item.broker, item.origin) for item in portfolio.executions
+                 if include_missing or any(record.internal_source is not None
+                    and record.internal_source.internal_execution_id == item.internal_execution_id
+                    and _producer(record) is not None and not is_headline_record(record)
+                    for record in portfolio.records)}
+        stored_pairs = {(record.get("best.broker"), record.get("best.survey")) for record in stored_before}
+        if len(stored_pairs) == len(stored_before) and pairs <= stored_pairs and all(
+            record.get("best.evidence_digest") == _headline_fingerprint(
+                portfolio, record.get("best.broker"), record.get("best.survey"))
+            for record in stored_before
+        ):
+            return portfolio
+    portfolio = materialize_native_classifications(portfolio)
     native = tuple(r for r in portfolio.records if not is_headline_record(r))
     stored = tuple(r for r in portfolio.records if is_headline_record(r))
     headlines = []
@@ -91,18 +349,7 @@ def materialize_headlines(portfolio: Portfolio, *, include_missing: bool = False
             for r in native
         ) and not any(r.get("best.broker") == broker and r.get("best.survey") == origin for r in stored):
             continue
-        inputs = tuple(r for r in native if r.semantic_type.partition("@")[0] == "classification"
-                       and r.internal_source is not None
-                       and r.internal_source.internal_execution_id in execution_ids)
-        linked = tuple(r for r in native if r.semantic_type.partition("@")[0] == "measurement"
-                       and r.internal_source is not None
-                       and any(r.internal_source == c.internal_source for c in inputs))
-        identities = sorted({str(r.get("identity.object_id")) for r in native
-                             if r.semantic_type.partition(":")[0] == f"summary@{origin}"
-                             and r.get("identity.object_id") is not None})
-        evidence = (identities, sorted((r.internal_record_id.value, r.semantic_type, dict(r.fields))
-                                      for r in inputs + linked))
-        fingerprint = hashlib.sha256(json.dumps(evidence, sort_keys=True, default=str).encode()).hexdigest()
+        fingerprint = _headline_fingerprint(portfolio, broker, origin)
         previous = [r for r in stored if r.get("best.broker") == broker
                     and r.get("best.survey") == origin
                     and r.get("best.evidence_digest") == fingerprint]
@@ -436,7 +683,7 @@ def derive_headline_fields(portfolio: Portfolio, *, broker: str, origin: str,
     validate_policy(policy)
     if (policy["broker"], policy["origin"]) != (broker, origin):
         raise HeadlinePolicyError("wrong policy for requested broker/survey")
-    digest = hashlib.sha256(json.dumps(dict(policy), sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+    digest = _interpretation_digest(policy, policy["headline"], headline=True)
     result = {"best.policy": policy["policy_id"], "best.mapping_version": policy["mapping_version"],
               "best.policy_digest": digest, "best.status": "missing", "best.broker": broker,
               "best.survey": origin}
@@ -512,22 +759,5 @@ def derive_headline_fields(portfolio: Portfolio, *, broker: str, origin: str,
             value = record.get(output + "." + metric)
             if len(values) == 1 and type(value) in (int, float) and math.isfinite(value):
                 result["best.native_" + metric] = value
-        key = _key(label)
-        if key in {_key(v) for v in method["sentinels"]}:
-            return dict(result, **{"best.status": "sentinel"})
-        row = next((v for v in method["vocabulary"] if _key(v["label"]) == key), None)
-        if row is None:
-            return dict(result, **{"best.status": "error", "best.error_code": "unmapped_label"})
-        result.update({"best.scope": row["scope"], "best.candidate_status": {
-            "candidate": "candidate", "catalogue_association": "reported", "unreviewed": "unknown",
-        }[row["status"]]})
-        if row["status"] == "unreviewed":
-            return dict(result, **{"best.status": "unreviewed"})
-        if row.get("subtype") is not None:
-            result["best.subtype"] = row["subtype"]
-        if row["scope"] != "candidate" or row["codes"] is None:
-            return dict(result, **{"best.status": "recognized_no_proposition"})
-        result["best.taxon"] = tuple(sorted(row["codes"]))
-        result["best.status"] = "available"
-        return result
+        return _translate_label(result, method, label)
     return result
