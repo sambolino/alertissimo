@@ -99,7 +99,8 @@ warnings; all-candidate route failure and execution limits remain fatal. Existin
 receipts reproduce exclusions during normalization and continuation.
 
 This stored field bumps new workflows to 4; old versions retain their shape and
-version. The approved broker/origin lists must bump to 6 in chunk 4. Audited taxon
+version, subject to A0's meaning-change refusal below. The integrated plan assigns
+version 6 to classifier work C3/C4 and 7 to broker/origin lists in 4a chunk 4. Audited taxon
 narrowing, multi-broker syntax, absence/top-ups and the newest-first walk remain
 subsequent item-4a work.
 Mapped-but-incomplete collection evidence stays unknown unless existing proofs
@@ -122,16 +123,15 @@ programs rank survivors of the initial `where` and all initial `confirm` clauses
 regardless of whether latest is written before or after confirm. The existing
 `SearchSelection.after_step` now admits the final initial Confirm in version 5.
 Example: A is newer but fails confirmation; older B confirms. `latest 1` now returns
-B. A saved version-4 workflow still selects A first and returns nothing, including
-on continuation. Workflows saved through version 4 are not rewritten or upgraded;
-older runtimes refuse version 5. This is the maintainer-approved exception to
-hard constraint 4's identical-confirm-results requirement.
+B. A0 below refuses older workflows that contain both confirm and latest rather
+than retaining their earlier ordering. Older runtimes refuse version 5. This is
+the maintainer-approved change to the original confirmation/selection behavior.
 
 Plans report confirmation evidence for the full initial population, with unknown
 population sizes remaining unknown; `confirmation_before_latest:` makes the cost
 ordering explicit. Existing global evidence budgets still apply. No newest-first
 walk is enabled: chunk 6 will walk declared recency streams and confirm until N
-pass. Broker/origin lists get their own subsequent version bump to 6. Collection
+pass. Broker/origin lists are assigned version 7 in the integrated plan. Collection
 propositions in confirm stay out of scope. Existing later filters and matches do
 not refill latest.
 
@@ -150,8 +150,21 @@ Already-admitted search and lookup confirmation preserve their proposition and
 acquisition behavior. In particular, a lookup question remains a question for its
 declared voters and does not add a source-broker classification condition. Existing
 method/channel guards, collection-confirm rejection and the taxon audit requirement
-remain. No new workflow fields or version bump: version 5 and the future version-6
-broker/origin lists remain as recorded above.
+remain. No new workflow fields or version bump: version 5 remains current.
+
+**A0 — one confirmation/selection execution path:** remove the pre-version-5
+ordering branches in selection, normalization, planning and runtime alignment.
+Loading a workflow through version 4 that contains both confirm and latest fails
+with "this workflow's meaning changed in version 5; recompile from its DSL text".
+Other older workflows still load, run and continue without a version upgrade.
+Older collection/measurement/component shape guards are unchanged. The A/B case
+still returns B, with full-population confirmation costs and budgets preserved.
+
+**Next, in order:** C1 converts the eight headline policies to the approved
+per-classifier inventory, followed by C2-C6; only then resume 4a chunk 3 taxon
+discovery and 4a chunks 4-7. The `values_by_producer` proposal is withdrawn.
+C3/C4 take version 6 if merged together; a separately merged C4 needs its own
+meaning/shape bump. Keep each later stored change's bump distinct.
 
 **Current:** unwindowed cones and lookup plan for all eight pairs. Semantic routes
 are uneven: ALeRCE supports object/class/selected-summary search; Fink/ZTF has eight
@@ -240,7 +253,8 @@ survey completeness or fresh live-provider acceptance.
 
 **Current:** `with measurement` lowers to `GetMeasurementStep`/`get_measurement`
 and has declared acquisition recipes for all eight pairs. New workflows use
-`dsl_version: 5`; version-1/2/3/4 workflows still load and retain their version.
+`dsl_version: 5`; version-1/2/3/4 workflows retain their version when compatible.
+The pre-version-5 combination of confirm and latest is refused under A0.
 Measurement retrieval requires at least 3; older continuations never upgrade implicitly.
 Provider lightcurve retrieval plans on all pairs; local `LightcurveStep` construction
 explicitly remains unimplemented. Ordinary upper-limit flag mappings now cover

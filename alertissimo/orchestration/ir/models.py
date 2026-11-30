@@ -637,6 +637,17 @@ class WorkflowIR(IRModel):
                 raise ValueError("evidence_for must serve the first initial-condition Filter of its population")
         return self
 
+    @model_validator(mode="after")
+    def selection_meaning_contract(self):
+        if (self.dsl_version < 5
+            and any(isinstance(step, ConfirmStep) for step in self.steps)
+            and any(isinstance(step, SearchStep) and step.selection is not None
+                    for step in self.steps)):
+            raise ValueError(
+                "this workflow's meaning changed in version 5; recompile from its DSL text"
+            )
+        return self
+
     @field_validator("dsl_version")
     @classmethod
     def supported_dsl_version(cls, value: int) -> int:

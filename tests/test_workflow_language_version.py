@@ -59,6 +59,45 @@ def test_newer_versions_are_refused_on_all_deserialization_paths():
             load()
 
 
+@pytest.mark.parametrize("version", [None, 1, 2, 3, 4])
+@pytest.mark.parametrize("after_step", [None, 1])
+def test_old_confirm_latest_workflows_are_refused_on_all_loading_paths(version, after_step):
+    raw = {"steps": [
+        {"op": "semantic_search", "semantic_type": "summary", "selection": {"latest": 1, "after_step": after_step}},
+        {"op": "confirm", "sources": [{"broker": "fink", "origin": "ztf"}]},
+    ]}
+    if version is not None:
+        raw["dsl_version"] = version
+    serialized = json.dumps(raw)
+    adapter = TypeAdapter(list[WorkflowIR])
+    loaders = [
+        lambda: WorkflowIR.model_validate(raw),
+        lambda: WorkflowIR.model_validate_json(serialized),
+        lambda: WorkflowRun.model_validate({"workflow": raw, "steps": []}),
+        lambda: WorkflowRun.model_validate_json(json.dumps({"workflow": raw, "steps": []})),
+        lambda: adapter.validate_python([raw]),
+        lambda: adapter.validate_json(json.dumps([raw])),
+    ]
+    if version is not None:
+        loaders.append(lambda: WorkflowIR(**raw))
+    for load in loaders:
+        with pytest.raises(ValidationError, match="this workflow's meaning changed in version 5; recompile from its DSL text"):
+            load()
+    assert json.dumps(raw) == serialized
+
+
+@pytest.mark.parametrize("version", [1, 2, 3, 4])
+@pytest.mark.parametrize("steps", [
+    [{"op": "semantic_search", "semantic_type": "summary", "selection": {"latest": 1}}],
+    [{"op": "semantic_search", "semantic_type": "summary"}, {"op": "confirm", "sources": [{"broker": "fink"}]}],
+])
+def test_old_workflows_with_only_latest_or_confirm_still_load(version, steps):
+    raw = {"steps": steps, "dsl_version": version}
+    workflow = WorkflowIR.model_validate_json(json.dumps(raw))
+    assert workflow.dsl_version == version
+    assert WorkflowIR.model_validate(workflow.model_dump()) == workflow
+
+
 @pytest.mark.parametrize("version", [1, 2, 3, 4, CURRENT_DSL_VERSION])
 def test_scalar_fragment_continuation_preserves_the_existing_ir_version(version):
     from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
