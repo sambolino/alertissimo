@@ -174,9 +174,9 @@ references. No stored workflow shape changes; DSL version remains 5.
 **C2 — full inventory for current mappings/captures:** 51 entries cover the
 dynamic ALeRCE classifiers, Fink composite/embedded assessments, Lasair TNS and
 r0b annotation, ANTARES conditional assessments, tag memberships and anomaly
-outputs. Existing headline lists and reviewed rows are preserved. Added labels
-are unreviewed, except reuse of the agreed Superphot+ subtype meanings under its
-existing LSST mapping. Offline drift checks cover mapped and observed sources
+outputs. Existing headline lists and reviewed rows are preserved. The subsequent
+batch-1 review below supplies the approved meanings; the C2 inventory itself
+introduced no new label meanings beyond the agreed Superphot+ subtype reuse. Offline drift checks cover mapped and observed sources
 in both directions and compare each source's own labels. Embedded Fink paths
 are retained; no duplicate native records are introduced.
 
@@ -186,8 +186,19 @@ captured values or a verified upstream model definition; its empty vocabulary
 records that evidence debt without guessing labels or an alias. r0b is a numeric
 source score, and anomaly/tag decisions do not acquire astronomical codes. The
 [inventory report](classification_headline_policy.md#c2-inventory-and-evidence-limits)
-lists per-pair counts, sources, limitations and unreviewed follow-ups (BHRF first).
+lists per-pair counts, sources, limitations and the subsequent meaning review.
 No runtime/IR/schema change or new voting eligibility; DSL version remains 5.
+
+**Intermediary meaning review, batch 1:** semantic producer slugs now match the
+existing record-builder normalizer, with raw names retained in descriptions. The
+approved ALeRCE/ZTF common/new meanings are reviewed in each emitting classifier;
+shared YAML rows do not merge the different top-model parent meanings. Six branch
+children are conditional, and anomaly-type verdicts are filter tags. The non-headline
+Rubin stamp and Fink CATS meanings are reviewed; the approved failure values are
+sentinels. Headline rows and precedence remain unchanged. No runtime, workflow,
+schema or version change; native-record taxon remains C3. The policy doc records
+listing/lantern evidence limits and why reverse materialized-record equality is
+outside this content-only batch; coverage is record-to-inventory plus inventory-to-source.
 
 **Next, in order:** C3-C6. Only then resume 4a
 chunk 3 taxon discovery and 4a chunks 4-7. Native-record taxon, producer voices,

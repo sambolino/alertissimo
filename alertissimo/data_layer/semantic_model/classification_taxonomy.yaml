@@ -42,7 +42,7 @@ nodes:
   - {"code": 2300, "name": "Recurring", "parent": 2000, "origin": "elasticc"}
   - {"code": 2310, "name": "Recurring/Other", "parent": 2300, "origin": "elasticc", "used_for": "unused"}
   - {"code": 2320, "name": "Periodic", "parent": 2300, "origin": "elasticc"}
-  - {"code": 2321, "name": "Periodic/Other", "parent": 2320, "origin": "elasticc", "used_for": "other periodic variable stars"}
+  - {"code": 2321, "name": "Periodic/Other", "parent": 2320, "origin": "elasticc", "used_for": "other periodic variable stars, including ALeRCE Periodic-Other and RS CVn"}
   - {"code": 2322, "name": "Cepheid", "parent": 2320, "origin": "elasticc"}
   - {"code": 2323, "name": "RR Lyrae", "parent": 2320, "origin": "elasticc"}
   - {"code": 2324, "name": "Delta Scuti", "parent": 2320, "origin": "elasticc"}
