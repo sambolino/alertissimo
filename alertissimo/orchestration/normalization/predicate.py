@@ -15,7 +15,7 @@ from typing import Any
 
 from alertissimo.data_layer.representations import Portfolio, SemanticRecord
 from alertissimo.data_layer.runtime.classification_headline import (
-    compare_taxa, headline_reference, is_headline_record, materialize_headlines,
+    HEADLINE_FIELDS, compare_taxa, headline_reference, classification_derived_reference, is_headline_record, materialize_headlines, materialize_native_classifications,
 )
 from alertissimo.orchestration.ir.predicates import (
     AggregateOperand, ElementReference, QuantifierPredicate, _collection_paths,
@@ -96,6 +96,10 @@ def _existing_component(record, reference, portfolio, *, value=_MISSING):
             value = _lookup(record, reference.field_path)
         if value is _MISSING:
             values = (v for key, v in record.fields.items() if key.startswith(reference.field_path + "."))
+            if reference.semantic_type == "classification" and reference.producer is None and reference.field_path == "best":
+                # Unqualified best-container existence keeps asking about native
+                # supplied fields, not newly attached interpretation metadata.
+                values = (v for key, v in record.fields.items() if key.startswith("best.") and key not in HEADLINE_FIELDS)
             return any(_available(v) and (bool(v) if isinstance(v, (Mapping, tuple, list)) else True) for v in values)
         return _available(value) and (bool(value) if isinstance(value, (Mapping, tuple, list)) else True)
     return _available(value)
@@ -673,8 +677,11 @@ def prune_portfolios(
     collection_evidence=None,
 ) -> tuple[Portfolio, ...]:
     """Refine existing candidates without changing their scientific records."""
-    if any(headline_reference(ref) for ref in iter_semantic_references(predicate)):
+    references = tuple(iter_semantic_references(predicate))
+    if any(headline_reference(ref) for ref in references):
         portfolios = tuple(materialize_headlines(p) for p in portfolios)
+    elif any(classification_derived_reference(ref) for ref in references):
+        portfolios = tuple(materialize_native_classifications(p) for p in portfolios)
     return tuple(portfolio for portfolio in portfolios
                  if evaluate_portfolio_predicate(portfolio, predicate, diagnostics=diagnostics,
                                                   collection_evidence=collection_evidence))

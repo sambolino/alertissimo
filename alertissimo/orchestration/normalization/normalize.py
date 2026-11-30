@@ -13,7 +13,7 @@ from alertissimo.data_layer.runtime.record_builder import (
     _bound_target_ids, _semantic_identifier, build_portfolios_from_execution,
 )
 from alertissimo.data_layer.runtime.classification_headline import (
-    headline_reference, is_headline_record, materialize_headlines,
+    classification_derived_reference, is_headline_record, materialize_headlines, materialize_native_classifications,
 )
 from alertissimo.orchestration.ir import (
     ConfirmStep, DeriveStep, FilterStep, GetClassificationStep, GetStep, LookupStep, MatchStep, SearchStep, Step, and_predicates,
@@ -116,10 +116,11 @@ def apply_classification_selection(step: Step, view: StepPortfolioResult) -> Ste
             edges=tuple(edges),
         ))
     if not changed:
-        return view
+        return StepPortfolioResult(step_index=view.step_index, executions=view.executions,
+                                   materialized_portfolios=tuple(materialize_native_classifications(p) for p in view.portfolios))
     return StepPortfolioResult(
         step_index=view.step_index, executions=view.executions,
-        materialized_portfolios=tuple(selected),
+        materialized_portfolios=tuple(materialize_native_classifications(p) for p in selected),
     )
 
 
@@ -395,7 +396,7 @@ def filter_execution_groups(source, predicate, materialized):
     Existing scalar predicates retain their execution-local projection.
     """
     normalized = contains_collection_predicate(predicate) or contains_container_reference(predicate) or any(
-        headline_reference(ref) for ref in iter_semantic_references(predicate))
+        classification_derived_reference(ref) for ref in iter_semantic_references(predicate))
     survivors = {summary_object_identity(p) for p in materialized} - {None}
     surviving_ids = {p.internal_portfolio_id for p in materialized}
     return tuple(

@@ -100,7 +100,8 @@ receipts reproduce exclusions during normalization and continuation.
 
 This stored field bumps new workflows to 4; old versions retain their shape and
 version, subject to A0's meaning-change refusal below. The integrated plan assigns
-version 6 to classifier work C3/C4 and 7 to broker/origin lists in 4a chunk 4. Audited taxon
+version 6 to C3; separately merged C4 and the broker/origin lists in 4a chunk 4
+each take their own subsequent bump. Audited taxon
 narrowing, multi-broker syntax, absence/top-ups and the newest-first walk remain
 subsequent item-4a work.
 Mapped-but-incomplete collection evidence stays unknown unless existing proofs
@@ -150,7 +151,7 @@ Already-admitted search and lookup confirmation preserve their proposition and
 acquisition behavior. In particular, a lookup question remains a question for its
 declared voters and does not add a source-broker classification condition. Existing
 method/channel guards, collection-confirm rejection and the taxon audit requirement
-remain. No new workflow fields or version bump: version 5 remains current.
+remain. That slice added no workflow fields or version bump; it used version 5.
 
 **A0 — one confirmation/selection execution path:** remove the pre-version-5
 ordering branches in selection, normalization, planning and runtime alignment.
@@ -200,12 +201,25 @@ schema or version change; native-record taxon remains C3. The policy doc records
 listing/lantern evidence limits and why reverse materialized-record equality is
 outside this content-only batch; coverage is record-to-inventory plus inventory-to-source.
 
-**Next, in order:** C3-C6. Only then resume 4a
-chunk 3 taxon discovery and 4a chunks 4-7. Native-record taxon, producer voices,
-network audit and native taxon discovery are not enabled by C1.
-The `values_by_producer` proposal is withdrawn.
-C3/C4 take version 6 if merged together; a separately merged C4 needs its own
-meaning/shape bump. Keep each later stored change's bump distinct.
+**C3 — native-record taxon (version 6):** actual classification records now store
+assertion-local taxon/status interpretation from their own inventory entries.
+`classification@lc_classifier_bhrf_forced_phot:alerce.best.taxon = "tde"` uses
+BHRF's reviewed TDE code; top-model parent meanings and ALeRCE versions remain
+separate. Unqualified taxon still selects headlines. Superphot+ requires explicit
+input-survey proof; neither ANTARES pair gains a headline. Interpretation digests
+are scoped to the headline entries or one native entry plus used taxonomy ancestry.
+Native derived fields remain local; existing recipes and shared evidence scheduling
+serve bounded initial conditions and later filters. No mapping/acquisition change.
+
+Older workflows referencing newly derived native fields, producer-qualified `best`
+containers or classification interpretation digests are refused with the version-6
+recompile message. Other older workflows retain their version and behavior, subject
+to A0's existing confirm/latest refusal. Stored result interpretations stay pinned.
+
+**Next, in order:** C4-C6, then 4a chunk 3 and 4a chunks 4-7. C3 stops before
+producer voices (C4). C4 is a separate merge and needs its own next version bump;
+broker/origin lists need another later bump. Native taxon discovery remains 4a
+chunk 3. The `values_by_producer` proposal is withdrawn.
 
 **Current:** unwindowed cones and lookup plan for all eight pairs. Semantic routes
 are uneven: ALeRCE supports object/class/selected-summary search; Fink/ZTF has eight

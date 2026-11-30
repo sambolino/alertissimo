@@ -11,7 +11,7 @@ from __future__ import annotations
 from collections import defaultdict
 
 from alertissimo.data_layer.representations import Portfolio
-from alertissimo.data_layer.runtime.classification_headline import headline_reference, materialize_headlines
+from alertissimo.data_layer.runtime.classification_headline import classification_derived_reference, materialize_headlines
 from alertissimo.orchestration.ir.predicates import iter_semantic_references
 from alertissimo.orchestration.ir import ConfirmStep
 from alertissimo.orchestration.normalization.models import (
@@ -84,7 +84,7 @@ def confirm_step_portfolios(
     declared_brokers = _declared_brokers(step)
     votes: dict[tuple[str, str], set[str]] = defaultdict(set)
     normalized = step.predicate is not None and any(
-        headline_reference(ref) for ref in iter_semantic_references(step.predicate)
+        classification_derived_reference(ref) for ref in iter_semantic_references(step.predicate)
     )
     broker_material = defaultdict(list)
 

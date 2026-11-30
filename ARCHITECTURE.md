@@ -37,7 +37,8 @@ uses the frozen discovery recency. A later explicit Filter/Match ends this initi
 stage and never refills it. Workflows saved through version 4 that contain both
 `confirm` and `latest` are refused on load with
 "this workflow's meaning changed in version 5; recompile from its DSL text".
-All other older workflows retain their execution and continuation behavior;
+Other older workflows retain their execution and continuation behavior except
+the version-6 native-interpretation/digest refusals described below;
 there is no legacy confirmation/selection execution path. Confirmation costs and
 budgets cover all initial candidates, not just the requested latest N; until the
 declared-recency walk is implemented, every candidate is evaluated before ranking.
@@ -253,8 +254,17 @@ Inventory producer identifiers use the existing record-builder semantic slug
 normalizer; raw names stay in descriptions, and C5 normalizes listings identically.
 Shared reviewed YAML rows retain model-specific vocabularies and parent meanings.
 Six ALeRCE branch classifiers are conditional; anomaly verdicts remain filter tags.
-The intermediary review changes no native-record/query behavior before C3.
-Native-record taxon and producer voices remain later C3/C4 work.
+Version 6 materializes each native classification record's own reviewed taxon and
+status. Supplied best wins over explicit rank 1; selection never crosses records,
+versions or producers. Qualified native taxon uses semantic slugs; unqualified
+taxon remains headline-only. Conditional input-survey proof remains mandatory.
+Native and headline policy digests cover only their owning classifier entries
+(and the headline list for headlines) plus used taxonomy nodes and ancestry.
+Raw values, immutable record/view history, edges and execution attribution are
+preserved; stored interpretations are not reloaded by presentation/continuation.
+Older workflows referencing native derived fields, producer-qualified best
+containers or classification interpretation digests must recompile with version 6.
+C4 producer voices and native taxon discovery remain separate later work.
 
 - Headline normalization maps selected native labels to ELAsTiCC code sets plus a
   reviewed local extension. Explicit ancestry gives support/opposition/unknown;

@@ -18,7 +18,7 @@ from .predicates import Predicate, SemanticReference
 
 NonEmptyStr = Annotated[str, Field(min_length=1, pattern=r".*\S.*")]
 PositiveFloat = Annotated[float, Field(gt=0)]
-CURRENT_DSL_VERSION = 5
+CURRENT_DSL_VERSION = 6
 
 
 class IRModel(BaseModel):
@@ -646,6 +646,28 @@ class WorkflowIR(IRModel):
             raise ValueError(
                 "this workflow's meaning changed in version 5; recompile from its DSL text"
             )
+        return self
+
+    @model_validator(mode="after")
+    def native_classification_meaning_contract(self):
+        from alertissimo.data_layer.runtime.classification_headline import headline_reference, native_classification_reference
+        from .predicates import iter_semantic_references
+        for step in self.steps:
+            predicate = getattr(step, "predicate", None)
+            references = tuple(iter_semantic_references(predicate)) if predicate is not None else ()
+            references += tuple(getattr(step, "required_components", ()))
+            if self.dsl_version < 6 and any(native_classification_reference(reference) or (
+                headline_reference(reference) and reference.field_path in {"best.policy_digest", "best.evidence_digest"}
+            ) or (
+                reference.semantic_type == "classification" and reference.producer not in (None, "headline")
+                and reference.field_path == "best"
+            ) for reference in references):
+                raise ValueError(
+                    "this workflow's meaning changed in version 6; recompile from its DSL text"
+                )
+            if self.dsl_version >= 6 and any(native_classification_reference(reference)
+                                            and reference.channel is None for reference in references):
+                raise ValueError("native classification interpretation requires classification@producer:broker")
         return self
 
     @field_validator("dsl_version")

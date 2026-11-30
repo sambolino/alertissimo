@@ -45,8 +45,14 @@ def predicate(text='classification.best.taxon = "supernova"'):
 def test_stored_interpretation_is_pinned_and_presentation_never_loads_policy(monkeypatch):
     raw = evidence("alerce", "lc_classifier", {"best.class": "SNIa", "best.probability": 0.01})
     saved = policy.materialize_headlines(raw)
-    native_ids = {r.internal_record_id for r in raw.records}
-    assert [r for r in saved.records if r.internal_record_id in native_ids] == list(raw.records)
+    for original in raw.records:
+        enriched = next(r for r in saved.records if r.semantic_type == original.semantic_type)
+        assert all(enriched.get(key) == value for key, value in original.fields.items())
+        assert enriched.internal_source == original.internal_source
+        if original.semantic_type.startswith("classification@"):
+            assert enriched.internal_record_id != original.internal_record_id
+        else:
+            assert enriched == original
     assert headline(saved).get("best.taxon") == (2222,)
     before = portfolio_to_dict(saved)
     def forbidden(*args, **kwargs):

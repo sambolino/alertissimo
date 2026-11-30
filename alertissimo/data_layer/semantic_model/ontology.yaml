@@ -1174,11 +1174,11 @@ levels:
     description: "Selected or preferred classification result"
     $ref: <_classification_core>
     [native_class]:
-      description: "Unchanged native label selected by the reviewed headline policy"
+      description: "Unchanged native label selected for this record or by the reviewed headline policy"
     [taxon]:
       description: "Candidate-scoped ELAsTiCC (plus local extension) code set from the reviewed vocabulary; not physical confirmation"
     [status]:
-      description: "Explicit headline outcome, including missing, conflict, unsupported_version and error"
+      description: "Explicit native or headline interpretation outcome, including missing, conflict, unsupported_version and error"
     [error_code]:
       description: "Explicit normalization error; unmapped_label reports vocabulary drift"
     [scope]:
@@ -1200,11 +1200,11 @@ levels:
     [native_score]:
       description: "Reported score on its original scale"
     [policy]:
-      description: "Headline selection policy ID"
+      description: "Classifier interpretation policy ID"
     [mapping_version]:
       description: "Reviewed vocabulary revision"
     [policy_digest]:
-      description: "Exact policy content hash"
+      description: "Scoped classifier-entry and used-taxonomy content hash; headlines also include their ordered headline list"
     [evidence_digest]:
       description: "Native evidence fingerprint used to preserve immutable interpretations"
     [broker]:

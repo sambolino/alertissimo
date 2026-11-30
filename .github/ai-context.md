@@ -38,19 +38,18 @@ required priorities. Cutouts are the last required feature expansion.
   inspection does not invoke lazy getters. Mixed nonempty totals, extrema,
   measurement collections and LSST remain open. Lasair's two original captures
   retain 688 forced epochs, native flux/error and separate calibration zero points.
-- New WorkflowIR uses version 5. Measurement retrieval and nonempty required
+- New WorkflowIR uses version 6. Measurement retrieval and nonempty required
   components need 3; collection syntax needs 2. Older workflows retain their
-  version/wire shape and are never upgraded implicitly. Scalar/taxon contracts
-  and the retained classification-policy interpretation stay unchanged.
+  version/wire shape and are never upgraded implicitly. Raw scalar/headline contracts
+  and stored interpretations remain pinned; native/digest refusals are below.
 - Only automatic Gets carry `evidence_for`, pointing to their one later initial
   Filter. Explicit retrievals win without duplication and stay strict. Partial
   automatic evidence failures exclude unknown candidates with bounded
   `evidence_unavailable:` warnings; systemic failure and policy limits are fatal.
   Bound request receipts preserve exclusions through normalization and continuation.
   Unset markers are omitted; versions below 4 reject nonempty markers. Every merged
-  stored-shape or meaning change gets its own bump: classifier work C3/C4 starts
-  at 6 (a separately merged C4 needs its own bump), and broker/origin lists are
-  assigned 7 in the integrated plan; keep later bumps distinct if C4 is separate.
+  stored-shape or meaning change gets its own bump: C3 takes 6; separately merged
+  C4 needs the next bump, and broker/origin lists need another later bump.
 - Version 5 ranks after all initial confirmations, regardless of latest clause
   order, using `SearchSelection.after_step` and frozen discovery recency. A0 removes
   the old execution path: workflows through version 4 containing both confirm and
@@ -64,11 +63,17 @@ required priorities. Cutouts are the last required feature expansion.
   assessment paths. Meaning review batch 1 uses semantic producer slugs, shared
   ALeRCE reviewed rows, conditional branch kinds and the approved sentinels.
   Native names remain in descriptions; C5 must use _semantic_identifier on listing
-  names. Headline rows/precedence are unchanged; native taxon still awaits C3.
+  names. C3 stores native taxon/status per record/version, with semantic-slug
+  references and headline-only unqualified taxon. Digests cover only owning entries
+  plus used taxonomy ancestry (and the headline list for headlines). Version <=5
+  native-derived/best-container or interpretation-digest queries are refused with
+  the version-6 recompile message. Other older questions retain their version.
+  Native fields/status remain local, served by existing evidence recipes. C4 is
+  not implemented. Headline rows/precedence remain unchanged.
   Source-backed inventories are broader than actual record owners; no fake
   records or duplicate mappings are added for reverse materialization. r0b is score-only; ANTARES
   tags/anomaly decisions are non-voting. Superphot+ input survey is not established
-  by the captures; DeSoto has only unverified mapping-field evidence. C3-C6 precede
+  by the captures; DeSoto has only unverified mapping-field evidence. C4-C6 precede
   4a chunks 3-7. The proposed values_by_producer option is withdrawn.
   Plan warnings expose full-population confirmation costs and evidence budgets
   remain global. No newest-first walk is activated. Explicit later Filter/Match

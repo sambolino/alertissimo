@@ -10,6 +10,7 @@ from alertissimo.data_layer.runtime.capability_graph import (
     RequestConstraintCapability,
     canonical_semantic_path,
 )
+from alertissimo.data_layer.runtime.classification_headline import classification_derived_reference
 from alertissimo.data_layer.transforms.sql import enum_comparison, numeric_comparison
 from alertissimo.data_layer.runtime.recipes import SqlJoinCapability
 from alertissimo.data_layer.transforms.elasticsearch import (
@@ -100,6 +101,8 @@ def _atomic_pushdown(
     if parts is None:
         return PredicateRealization(residual=predicate)
     reference, operator, value = parts
+    if classification_derived_reference(reference):
+        return PredicateRealization(residual=predicate)
 
     if reference.channel is not None and reference.channel != endpoint.broker:
         return PredicateRealization(residual=predicate)

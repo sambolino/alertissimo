@@ -15,7 +15,7 @@ from alertissimo.orchestration.ir import (
 from alertissimo.orchestration.ir.predicates import (
     AggregateOperand, ElementReference, QuantifierPredicate, validate_collection_predicate,
 )
-from alertissimo.data_layer.runtime.classification_headline import resolve_taxon
+from alertissimo.data_layer.runtime.classification_headline import native_classification_reference, resolve_taxon
 
 from .expression import (
     AggregateExpression,
@@ -40,12 +40,17 @@ def _reference(reference: ReferenceExpression) -> SemanticReference:
         raise PredicateLoweringError(
             f"expression reference {reference.root!r} is not grounded in an ontology record"
         )
-    return SemanticReference(
+    result = SemanticReference(
         semantic_type=reference.record_type,
         field_path=reference.field_path,
         producer=reference.producer,
         channel=reference.channel,
     )
+    if result.semantic_type == "classification" and result.field_path.endswith(".best.taxon"):
+        raise PredicateLoweringError("native taxon uses classification@producer:broker.best.taxon")
+    if native_classification_reference(result) and result.channel is None:
+        raise PredicateLoweringError("native classification interpretation requires classification@producer:broker")
+    return result
 
 
 def _operand(value: ReferenceExpression | LiteralExpression):
