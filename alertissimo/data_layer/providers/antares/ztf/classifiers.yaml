@@ -1,0 +1,33 @@
+# Reviewed classifier inventory; JSON is a YAML subset. No remote updates.
+{
+  "schema_version": 2,
+  "policy_id": "antares-ztf-headline-v2",
+  "mapping_version": "elasticc-v1",
+  "broker": "antares",
+  "origin": "ztf",
+  "sources": [
+    "https://antares.noirlab.edu/",
+    "https://github.com/VTDA-Group/superphot-plus",
+    "https://github.com/LSSTDESC/elasticc/blob/818ae71e78d20b6f41810d7d6d9108ba4c17bcb1/taxonomy/taxonomy.ipynb"
+  ],
+  "headline": [],
+  "classifiers": [
+    {
+      "producer": "superphot_plus",
+      "kind": "conditional_model",
+      "version_rule": "label_contract",
+      "basis": "model",
+      "input_survey_field": "provenance.input_survey",
+      "description": "Superphot+ assigns supernova subtypes assuming the object is a supernova. It is not an unconditional candidate classifier or a headline; classifier input-survey provenance remains required.",
+      "vocabulary": [
+        {"label": "SN Ia", "codes": [2222], "scope": "candidate", "status": "candidate", "subtype": "Ia"},
+        {"label": "SN II", "codes": [2224], "scope": "candidate", "status": "candidate", "subtype": "II"},
+        {"label": "SN IIn", "codes": [2224], "scope": "candidate", "status": "candidate", "subtype": "IIn"},
+        {"label": "SN Ibc", "codes": [2223], "scope": "candidate", "status": "candidate", "subtype": "Ibc"},
+        {"label": "SLSN-I", "codes": [2242], "scope": "candidate", "status": "candidate", "subtype": "SLSN-I"}
+      ],
+      "sentinels": []
+    }
+  ],
+  "note": "No default headline: Superphot+ presupposes a supernova. Its reviewed subtype vocabulary is retained for later explicit producer queries/voices. Delivery-survey membership does not establish classifier input-survey provenance; no provenance is fabricated."
+}

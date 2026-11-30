@@ -11,6 +11,7 @@ from __future__ import annotations
 from email.parser import Parser
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -32,6 +33,14 @@ def _runtime_resources() -> tuple[str, ...]:
 
 
 def _build_wheel(wheel_dir: Path) -> Path:
+    # Renamed resources must not survive from a previous setuptools build/lib
+    # or egg-info cache. Build the current source in the existing temporary tree.
+    source = wheel_dir.parent / "source"
+    source.mkdir()
+    for filename in ("setup.py", "pyproject.toml", "MANIFEST.in", "README.md", "LICENCE"):
+        shutil.copy2(ROOT / filename, source / filename)
+    shutil.copytree(ROOT / "alertissimo", source / "alertissimo",
+                    ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
     subprocess.run(
         [
             sys.executable,
@@ -44,7 +53,7 @@ def _build_wheel(wheel_dir: Path) -> Path:
             "--wheel-dir",
             str(wheel_dir),
         ],
-        cwd=ROOT,
+        cwd=source,
         check=True,
     )
     wheels = tuple(wheel_dir.glob("alertissimo-*.whl"))
@@ -57,6 +66,9 @@ def _verify_wheel(wheel: Path) -> int:
     expected_resources = _runtime_resources()
     with ZipFile(wheel) as archive:
         names = set(archive.namelist())
+        retired = sorted(name for name in names if name.endswith("/classification_headline.yaml"))
+        if retired:
+            raise RuntimeError("wheel contains retired classifier policy files: " + ", ".join(retired))
         missing = [resource for resource in expected_resources if resource not in names]
         if missing:
             raise RuntimeError(

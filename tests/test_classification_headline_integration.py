@@ -109,7 +109,7 @@ def test_confirm_combines_own_broker_calls_before_selecting_and_deduplicates_vot
     assert confirm_step_portfolios(step, source, own(stamp, stamp), step_index=1).portfolios == ()
 
 
-@pytest.mark.parametrize("survey,status", [("ztf", "input_scope_unresolved"), ("lsst", "headline_unresolved")])
+@pytest.mark.parametrize("survey,status", [("ztf", "headline_unresolved"), ("lsst", "headline_unresolved")])
 def test_antares_mixed_locus_never_invents_classifier_survey(survey, status):
     p = policy.materialize_headlines(evidence("antares", "superphot_plus", {"best.class": "SN Ia"}, survey=survey))
     assert headline(p, "antares").get("best.status") == status

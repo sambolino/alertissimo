@@ -5,6 +5,28 @@ The dictionary is `alertissimo/data_layer/semantic_model/classification_taxonomy
 all eight provider policies use `mapping_version: elasticc-v1` and policy IDs ending
 in `-v2`. No recipes, endpoints, capabilities, grammar or acquisition rules change.
 
+## Classifier inventory (C1)
+
+Each pair now loads `providers/<broker>/<survey>/classifiers.yaml`, schema version
+2, through the existing loader. The JSON-subset format is retained. `classifiers`
+contains named entries with a kind, description, selection rules, vocabulary and
+sentinels. Its list order has no scientific meaning; `headline` alone declares
+ordered precedence, and `[]` means no default headline. Conditional models, filter
+tags and score-only entries cannot be headlines.
+
+Vocabulary belongs to each classifier. A row's `status` is `candidate` (reviewed
+codes), `catalogue_association` (null codes), or `unreviewed` (null codes, always
+abstains). These inventory statuses are distinct from stored outcome fields:
+catalogue rows still give `best.status: recognized_no_proposition` and
+`best.candidate_status: reported`; unreviewed labels give `best.status: unreviewed`.
+Known unreviewed outputs do not trigger fallback, and unknown labels remain explicit
+`unmapped_label` errors.
+
+C1 covers the existing headline classifiers plus retained Superphot+ rows. Offline
+tests check their fixture labels per producer and reject invalid headline entries.
+C2 adds the remaining producer inventory and full mapping/fixture drift checks;
+native-record taxon, producer voices and the weekly audit remain C3-C5.
+
 ## Dictionary and scope
 
 Codes 0–2332 reproduce the ELAsTiCC hierarchy from Alex Malz and Rob Knop,
@@ -45,10 +67,10 @@ whose meaning is a code set, not several competing alias definitions.
 | Fink/ZTF | Native `v:classification` | Label contract; latest exactly row-linked observation; missing order or contradictory latest ties abstain |
 | Fink/LSST | Native `f:main_label_classifier` | Numeric label contract; source CATS and crossmatch assessments remain alternatives |
 | Lasair/ZTF and LSST | Sherlock | Contextual label contract; no reliability threshold |
-| ANTARES/ZTF | Superphot+ | Requires explicit classifier input survey; captured locus membership cannot supply it |
+| ANTARES/ZTF | No default | `headline: []`; conditional Superphot+ is retained outside the headline |
 | ANTARES/LSST | No default | `headline_unresolved` |
 
-ALeRCE and ANTARES defaults are Alertissimo choices, not upstream endorsements.
+ALeRCE defaults are Alertissimo choices, not upstream endorsements.
 Within a selected method, native selected summaries precede rank-1 probability
 outputs. A boolean is not a numeric rank. Scores, probability magnitudes, version
 ordering and retrieval times never choose a winner. Exact-version signatures
@@ -70,9 +92,11 @@ are unchanged. No extra calls are introduced by taxonomy comparison.
 
 ## Provider mappings and reviewed notes
 
-The eight policy files are the authoritative full native-label tables. Candidate
-rows require nonempty dictionary code lists; catalogue-association rows require
-null codes. Existing scope, status and subtype metadata remain intact.
+The eight inventory files own each classifier's reviewed native-label rows.
+Candidate rows require nonempty dictionary code lists; catalogue-association and
+unreviewed rows require null codes. Reviewed codes, scope and subtype remain intact.
+ALeRCE/ZTF separates the 15 LC labels from the five stamp labels; AGN appears in
+both with the same reviewed meaning. The remaining producer inventory is C2.
 
 - **ALeRCE/ZTF:** SNIa 2222; SNIbc 2223; SNII 2224; SLSN 2242; SN uses the
   supernova union. QSO/AGN/Blazar map to 2332; CV/Nova to 2234+2231; YSO 2331;
@@ -103,11 +127,12 @@ null codes. Existing scope, status and subtype metadata remain intact.
   score (1 synonym, 2 association, 3 annotation), not a probability. LVRA is not
   selected as a categorical label.
 - **ANTARES/ZTF:** SN Ia 2222; SN II/SN IIn 2224; SN Ibc 2223; SLSN-I 2242.
-  Existing subtypes remain. Superphot+ assumes the object is a supernova and
-  must not be enabled as a voter until a conditional-classifier rule is agreed
-  with the maintainer. No input survey is fabricated: actual material continues
-  to abstain with `input_scope_unresolved`. DeSoto and other methods remain alternatives.
-- **ANTARES/LSST:** disabled default unchanged apart from policy schema/version.
+  Existing subtypes remain under `kind: conditional_model`. Superphot+ presupposes
+  a supernova and is never a default headline. Both ANTARES headline lists are
+  empty, returning `headline_unresolved`. No input survey is fabricated; C2 checks
+  the payload evidence, and later explicit producer queries/voices retain that
+  input-scope requirement. DeSoto and other methods remain alternatives.
+- **ANTARES/LSST:** empty headline list; additional inventory entries follow in C2.
 
 ## Stored fields and comparison
 
@@ -203,7 +228,8 @@ assertion. Heterogeneous metrics are never compared to select a headline.
 
 1. Whether ALeRCE/ZTF should prefer `lc_classifier_BHRF_forced_phot`, which has TDE.
 2. Verification of Fink Tracklet semantics.
-3. An eligibility rule for conditional classifiers such as Superphot+.
+3. Implementation of the approved explicit producer queries/voices in C3/C4;
+   conditional Superphot+ remains excluded from headlines.
 4. Review of `variable_star` union membership.
 5. Whether Confirm should later restrict support by `best.basis`.
 

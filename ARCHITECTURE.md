@@ -240,6 +240,14 @@ Continuation preserves finalized prior material and its pinned policy interpreta
 now supplies broker-selected LC and stamp summaries alongside all probability
 versions through its existing declarative recipe.
 
+Provider-local `classifiers.yaml` files (schema 2) own per-classifier vocabularies,
+kinds and selection rules. The separate ordered `headline` list owns precedence;
+inventory order does not. Reviewed candidate rows can support a taxon; catalogue
+and unreviewed rows cannot. Conditional models, filter tags and score-only entries
+cannot be headlines. Both ANTARES pairs have empty headline lists. C1 inventories
+the former headline methods and retained Superphot+ rows; C2 completes producer
+coverage. Native-record taxon and producer voices remain later C3/C4 work.
+
 - Headline normalization maps selected native labels to ELAsTiCC code sets plus a
   reviewed local extension. Explicit ancestry gives support/opposition/unknown;
   aliases resolve once into strict frozen IR tuples that never reach pushdown. `best` does not choose a scientifically strongest cross-broker result.

@@ -1,0 +1,64 @@
+# Reviewed classifier inventory; JSON is a YAML subset. No remote updates.
+{
+  "schema_version": 2,
+  "policy_id": "alerce-ztf-headline-v2",
+  "mapping_version": "elasticc-v1",
+  "broker": "alerce",
+  "origin": "ztf",
+  "sources": [
+    "https://science.alerce.online/alerce-pipeline/",
+    "https://doi.org/10.1051/0004-6361/202451951",
+    "tests/fixtures/alerce/ztf/query_probabilities.json",
+    "https://github.com/alercebroker/alerce_client/blob/12f613a95340499dab89af5c5bf5416e3e1deb29/alerce/ztf_search.py",
+    "https://github.com/LSSTDESC/elasticc/blob/818ae71e78d20b6f41810d7d6d9108ba4c17bcb1/taxonomy/taxonomy.ipynb"
+  ],
+  "headline": [
+    "lc_classifier",
+    "stamp_classifier"
+  ],
+  "classifiers": [
+    {
+      "producer": "lc_classifier",
+      "kind": "model",
+      "version_rule": "label_contract",
+      "basis": "model",
+      "allow_rank_one": true,
+      "description": "ALeRCE lightcurve classifier. Selected output takes precedence over the stamp classifier; rank-1 versions are alternatives, not a probability competition.",
+      "vocabulary": [
+        {"label": "AGN", "codes": [2332], "scope": "candidate", "status": "candidate"},
+        {"label": "Blazar", "codes": [2332], "scope": "candidate", "status": "candidate"},
+        {"label": "CEP", "codes": [2322], "scope": "candidate", "status": "candidate"},
+        {"label": "CV/Nova", "codes": [2234, 2231], "scope": "candidate", "status": "candidate"},
+        {"label": "DSCT", "codes": [2324], "scope": "candidate", "status": "candidate"},
+        {"label": "E", "codes": [2325], "scope": "candidate", "status": "candidate"},
+        {"label": "LPV", "codes": [2326], "scope": "candidate", "status": "candidate"},
+        {"label": "Periodic-Other", "codes": [2321], "scope": "candidate", "status": "candidate"},
+        {"label": "QSO", "codes": [2332], "scope": "candidate", "status": "candidate"},
+        {"label": "RRL", "codes": [2323], "scope": "candidate", "status": "candidate"},
+        {"label": "SLSN", "codes": [2242], "scope": "candidate", "status": "candidate"},
+        {"label": "SNII", "codes": [2224], "scope": "candidate", "status": "candidate", "subtype": "II"},
+        {"label": "SNIa", "codes": [2222], "scope": "candidate", "status": "candidate", "subtype": "Ia"},
+        {"label": "SNIbc", "codes": [2223], "scope": "candidate", "status": "candidate", "subtype": "Ibc"},
+        {"label": "YSO", "codes": [2331], "scope": "candidate", "status": "candidate"}
+      ],
+      "sentinels": []
+    },
+    {
+      "producer": "stamp_classifier",
+      "kind": "model",
+      "version_rule": "label_contract",
+      "basis": "model",
+      "allow_rank_one": true,
+      "description": "ALeRCE stamp classifier. Supplies the headline only when no selected or rank-1 lightcurve-classifier label exists.",
+      "vocabulary": [
+        {"label": "AGN", "codes": [2332], "scope": "candidate", "status": "candidate"},
+        {"label": "SN", "codes": [2220, 2242, 2246], "scope": "candidate", "status": "candidate"},
+        {"label": "VS", "codes": [2320, 2233, 2234, 2331], "scope": "candidate", "status": "candidate"},
+        {"label": "asteroid", "codes": [9220], "scope": "candidate", "status": "candidate"},
+        {"label": "bogus", "codes": [1000], "scope": "candidate", "status": "candidate"}
+      ],
+      "sentinels": []
+    }
+  ],
+  "note": "LC first, stamp only when no LC selected/rank-1 label exists. A present conflict, unknown label or incompatible output never triggers fallback. A broker-selected best row takes precedence over the probability table. Without that row, rank-1 versions with the same label agree and retain their versions; different labels abstain. No version ordering. Label-contract compatibility covers versions (including missing version) only for this exact producer and finite label meaning; it does not claim calibration equivalence."
+}
