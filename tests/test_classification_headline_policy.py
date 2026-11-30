@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 
 import pytest
+import yaml
 
 from alertissimo.data_layer.representations import (
     InternalExecutionId, InternalExecutionProvenance, InternalPortfolioId,
@@ -19,6 +20,10 @@ from alertissimo.data_layer.execution import ExecutionResult
 
 
 ROOT = Path(__file__).parents[1]
+
+
+def classifier(policy, producer):
+    return next(item for item in policy["classifiers"] if item["producer"] == producer)
 
 
 def portfolio(broker="alerce", origin="ztf", rows=(), times=None):
@@ -46,7 +51,104 @@ def ranked(label, version="test-version", probability=0.5, rank=1):
 @pytest.mark.parametrize("broker", ["alerce", "fink", "lasair", "antares"])
 @pytest.mark.parametrize("origin", ["ztf", "lsst"])
 def test_all_eight_packaged_policies_validate(broker, origin):
-    validate_policy(load_policy(broker, origin))
+    policy = load_policy(broker, origin)
+    validate_policy(policy)
+    assert policy["schema_version"] == 2
+    path = ROOT / "alertissimo/data_layer/providers" / broker / origin / "classifiers.yaml"
+    # Keep the reviewed JSON-subset convention, including the leading comment.
+    assert json.loads(path.read_text().split("\n", 1)[1]) == policy
+    assert not path.with_name("classification_headline.yaml").exists()
+
+
+@pytest.mark.parametrize("kind", ["conditional_model", "filter_tag", "score_only"])
+def test_forbidden_classifier_kinds_cannot_be_headlines(kind):
+    policy = load_policy("alerce", "ztf")
+    classifier(policy, "lc_classifier")["kind"] = kind
+    with pytest.raises(HeadlinePolicyError, match="forbidden kind"):
+        validate_policy(policy)
+
+
+@pytest.mark.parametrize("defect,message", [
+    ("schema", "schema"), ("old_keys", "keys"), ("duplicate_producer", "duplicate"),
+    ("duplicate_headline", "duplicate"), ("missing_producer", "not in the inventory"),
+    ("no_candidate", "no reviewed candidate"), ("status", "row status"),
+    ("unreviewed_codes", "null"), ("scope", "candidate scope"),
+    ("description", "description"), ("unknown_option", "declaration"),
+    ("selection_rule", "selection rules"),
+])
+def test_inventory_loader_rejects_malformed_declarations(tmp_path, defect, message):
+    policy = load_policy("alerce", "ztf")
+    method = classifier(policy, "lc_classifier")
+    if defect == "schema":
+        policy["schema_version"] = 1
+    elif defect == "old_keys":
+        policy["methods"] = []
+    elif defect == "duplicate_producer":
+        policy["classifiers"].append(deepcopy(method))
+    elif defect == "duplicate_headline":
+        policy["headline"].append("lc_classifier")
+    elif defect == "missing_producer":
+        policy["headline"] = ["new_classifier"]
+    elif defect == "no_candidate":
+        for row in method["vocabulary"]:
+            row.update(status="unreviewed", codes=None)
+    elif defect == "status":
+        method["vocabulary"][0]["status"] = "reported"
+    elif defect == "unreviewed_codes":
+        method["vocabulary"][0]["status"] = "unreviewed"
+    elif defect == "scope":
+        method["vocabulary"][0]["scope"] = "catalogue_association"
+    elif defect == "description":
+        method["description"] = " "
+    elif defect == "unknown_option":
+        method["values_by_producer"] = {}
+    else:
+        del method["version_rule"]
+    directory = tmp_path / "alerce/ztf"
+    directory.mkdir(parents=True)
+    (directory / "classifiers.yaml").write_text(json.dumps(policy))
+    with pytest.raises(HeadlinePolicyError, match=message):
+        load_policy("alerce", "ztf", providers_root=tmp_path)
+
+
+def test_classifier_order_has_no_selection_meaning_but_headline_order_does():
+    policy = load_policy("alerce", "ztf")
+    p = portfolio(rows=[("lc_classifier", ranked("SNIa")), ("stamp_classifier", ranked("SN"))])
+    original = derive_headline_fields(p, broker="alerce", origin="ztf", policy=policy)
+    reordered = deepcopy(policy)
+    reordered["classifiers"].reverse()
+    result = derive_headline_fields(p, broker="alerce", origin="ztf", policy=reordered)
+    assert {k: v for k, v in original.items() if k != "best.policy_digest"} == {
+        k: v for k, v in result.items() if k != "best.policy_digest"}
+    reordered["headline"].reverse()
+    result = derive_headline_fields(p, broker="alerce", origin="ztf", policy=reordered)
+    assert result["best.source_method"] == "stamp_classifier"
+    assert result["best.taxon"] == (2220, 2242, 2246)
+
+
+def test_same_label_is_interpreted_in_its_own_classifier_vocabulary():
+    policy = load_policy("alerce", "ztf")
+    # Synthetic policy counterexample: a shared spelling is not a global meaning.
+    row = next(row for row in classifier(policy, "stamp_classifier")["vocabulary"] if row["label"] == "AGN")
+    row["codes"] = [1000]
+    for producer, expected in [("lc_classifier", (2332,)), ("stamp_classifier", (1000,))]:
+        result = derive_headline_fields(portfolio(rows=[(producer, ranked("AGN"))]),
+                                        broker="alerce", origin="ztf", policy=policy)
+        assert result["best.taxon"] == expected
+
+
+def test_unreviewed_rows_are_known_abstentions_and_do_not_trigger_fallback():
+    policy = load_policy("alerce", "ztf")
+    classifier(policy, "lc_classifier")["vocabulary"].append({
+        "label": "new_native_label", "codes": None, "scope": "candidate", "status": "unreviewed",
+    })
+    p = portfolio(rows=[("lc_classifier", ranked("new_native_label")), ("stamp_classifier", ranked("SN"))])
+    result = derive_headline_fields(p, broker="alerce", origin="ztf", policy=policy)
+    assert result["best.status"] == "unreviewed" and "best.taxon" not in result
+    assert result["best.source_method"] == "lc_classifier"
+    assert result["best.native_class"] == "new_native_label"
+    assert result["best.candidate_status"] == "unknown"
+    assert result["best.input_record_ids"] == ("record:0", "record:1")
 
 
 def test_lc_precedence_is_not_probability_maximization_and_does_not_mutate_inputs():
@@ -168,16 +270,19 @@ def test_fink_missing_observation_order_and_ties_abstain():
 
 def test_fink_full_catalogue_and_unknown_sentinel_are_accounted_separately():
     policy = load_policy("fink", "ztf")
+    method = classifier(policy, "fink")
     # 369 published labels, of which Ambiguous is a sentinel; Unknown is additional.
-    assert len(policy["vocabulary"]) == 721  # 368 original + 358 bare - 5 duplicates
-    assert len(policy["sentinels"]) == 2
+    assert len(method["vocabulary"]) == 721  # 368 original + 358 bare - 5 duplicates
+    assert len(method["sentinels"]) == 2
     for label in ["Unknown", "Ambiguous"]:
         result = derive_headline_fields(portfolio("fink", rows=[("fink", {"best.class": label})]), broker="fink", origin="ztf")
         assert result["best.status"] == "sentinel"
     label = "(TNS) SN Ia"
-    assert any(v["label"] == label for v in policy["vocabulary"])
+    assert any(v["label"] == label for v in method["vocabulary"])
     result = derive_headline_fields(portfolio("fink", rows=[("fink", {"best.class": label})]), broker="fink", origin="ztf")
     assert result["best.scope"] == "catalogue_association"
+    assert result["best.status"] == "recognized_no_proposition"
+    assert result["best.candidate_status"] == "reported"
     assert "best.taxon" not in result
 
 
@@ -230,11 +335,18 @@ def test_channel_or_execution_from_another_broker_cannot_supply_a_headline():
     assert derive_headline_fields(p, broker="alerce", origin="ztf")["best.status"] == "missing"
 
 
-def test_delivery_survey_is_not_classifier_input_survey():
+def test_conditional_superphot_is_inventoried_without_becoming_a_headline():
     p = portfolio("antares", rows=[("superphot_plus", {"best.class": "SN Ibc"})])
-    assert derive_headline_fields(p, broker="antares", origin="ztf")["best.status"] == "input_scope_unresolved"
+    assert derive_headline_fields(p, broker="antares", origin="ztf")["best.status"] == "headline_unresolved"
     explicit = portfolio("antares", rows=[("superphot_plus", {"best.class": "SN Ibc", "provenance.input_survey": "ztf"})])
-    assert derive_headline_fields(explicit, broker="antares", origin="ztf")["best.taxon"] == (2223,)
+    result = derive_headline_fields(explicit, broker="antares", origin="ztf")
+    assert result["best.status"] == "headline_unresolved" and "best.taxon" not in result
+    inventory = load_policy("antares", "ztf")
+    method = classifier(inventory, "superphot_plus")
+    assert inventory["headline"] == [] and method["kind"] == "conditional_model"
+    assert method["input_survey_field"] == "provenance.input_survey"
+    assert "assum" in method["description"].lower()
+    assert next(row for row in method["vocabulary"] if row["label"] == "SN Ibc")["codes"] == [2223]
     assert derive_headline_fields(p, broker="antares", origin="lsst")["best.status"] == "headline_unresolved"
 
 
@@ -265,7 +377,8 @@ def test_policy_hash_changes_with_mapping_and_no_prior_result_is_mutated():
 
 def test_malformed_policy_is_not_treated_as_absent_evidence():
     policy = load_policy("alerce", "ztf")
-    policy["vocabulary"].append(dict(policy["vocabulary"][0]))
+    method = classifier(policy, "lc_classifier")
+    method["vocabulary"].append(dict(method["vocabulary"][0]))
     with pytest.raises(HeadlinePolicyError, match="duplicate"):
         validate_policy(policy)
 
@@ -328,11 +441,11 @@ def test_malformed_taxonomy_is_a_maintainer_error(defect):
 
 def test_policy_cannot_use_unused_other_or_catalogue_codes():
     policy = load_policy("alerce", "ztf")
-    policy["vocabulary"][0]["codes"] = [2221]
+    classifier(policy, "lc_classifier")["vocabulary"][0]["codes"] = [2221]
     with pytest.raises(HeadlinePolicyError, match="used_for"):
         validate_policy(policy)
     policy = load_policy("fink", "ztf")
-    policy["vocabulary"][0]["codes"] = [2222]
+    classifier(policy, "fink")["vocabulary"][0]["codes"] = [2222]
     with pytest.raises(HeadlinePolicyError, match="catalogue"):
         validate_policy(policy)
 
@@ -406,22 +519,35 @@ def _fixture_labels(broker, origin, methods):
 
 
 @pytest.mark.parametrize("broker,origin", [(b, o) for b in ("alerce", "fink", "lasair", "antares") for o in ("ztf", "lsst")])
-def test_all_fixture_outputs_are_mapped_and_alerce_vocabulary_is_reachable(broker, origin):
+def test_current_classifier_fixture_outputs_are_accounted_per_producer(broker, origin):
     policy = load_policy(broker, origin)
-    if not policy["enabled"]:
-        return
-    methods = {m["producer"] for m in policy["methods"]}
-    mapped = {json.dumps(r["label"]) for r in policy["vocabulary"]}
-    sentinels = {json.dumps(v) for v in policy["sentinels"]}
-    seen = set()
-    for path, label in _fixture_labels(broker, origin, methods):
-        key = json.dumps(label)
-        assert key in mapped | sentinels, (path, label)
-        seen.add(key)
-    if broker == "alerce":
-        assert seen and mapped <= seen
-    # ANTARES/ZTF captures currently contain no Superphot+ label. The drift
-    # check covers any that appear later without fabricating fixture evidence.
+    for method in policy["classifiers"]:
+        mapped = {json.dumps(r["label"]) for r in method["vocabulary"]}
+        sentinels = {json.dumps(v) for v in method["sentinels"]}
+        seen = set()
+        for path, label in _fixture_labels(broker, origin, {method["producer"]}):
+            key = json.dumps(label)
+            assert key in mapped | sentinels, (path, method["producer"], label)
+            seen.add(key)
+        if broker == "alerce":
+            assert seen and mapped <= seen, method["producer"]
+    # C1 covers the current headline classifiers and retained Superphot+ rows.
+    # C2 extends this to every mapped/observed non-headline producer.
+
+
+@pytest.mark.parametrize("broker,origin", [(b, o) for b in ("alerce", "fink", "lasair", "antares") for o in ("ztf", "lsst")])
+def test_current_headline_entries_have_mapped_or_captured_producers(broker, origin):
+    policy = load_policy(broker, origin)
+    mapping_path = ROOT / "alertissimo/data_layer/providers" / broker / origin / "mappings.yaml"
+    mappings = yaml.safe_load(mapping_path.read_text())["mappings"]
+    produced = {path.split(".", 1)[0].partition("@")[2].partition(":")[0]
+                for path in mappings if path.startswith("classification@")}
+    for producer in policy["headline"]:
+        method = classifier(policy, producer)
+        assert method["kind"] in {"model", "contextual", "broker_composite"}
+        assert any(row["status"] == "candidate" for row in method["vocabulary"])
+        observed = tuple(_fixture_labels(broker, origin, {producer}))
+        assert producer in produced or observed, (broker, origin, producer)
 
 
 @pytest.mark.parametrize("broker,origin", [(b, o) for b in ("alerce", "fink", "lasair", "antares") for o in ("ztf", "lsst")])
@@ -452,12 +578,17 @@ def test_every_reviewed_candidate_mapping_is_exact(broker, origin):
         elif broker == "antares":
             expected = {}
     policy = load_policy(broker, origin)
-    assert {r["label"]: set(r["codes"]) for r in policy["vocabulary"] if r["scope"] == "candidate"} == expected
-    assert all(r["codes"] is None for r in policy["vocabulary"] if r["scope"] == "catalogue_association")
+    rows = [row for method in policy["classifiers"] for row in method["vocabulary"]]
+    assert {r["label"]: set(r["codes"]) for r in rows if r["status"] == "candidate"} == expected
+    assert all(r["codes"] is None for r in rows if r["status"] == "catalogue_association")
+    if (broker, origin) == ("alerce", "ztf"):
+        stamp = {"AGN", "SN", "VS", "asteroid", "bogus"}
+        assert {r["label"] for r in classifier(policy, "stamp_classifier")["vocabulary"]} == stamp
+        assert {r["label"] for r in classifier(policy, "lc_classifier")["vocabulary"]} == set(expected) - stamp | {"AGN"}
     assert policy["mapping_version"] == "elasticc-v1"
     assert policy["policy_id"].endswith("-v2")
     if (broker, origin) == ("fink", "ztf"):
-        rows = {r["label"]: r for r in policy["vocabulary"]}
+        rows = {r["label"]: r for r in classifier(policy, "fink")["vocabulary"]}
         for label, row in rows.items():
             if label.startswith(("(SIMBAD) ", "(TNS) ")):
                 bare = rows[label.split(" ", 1)[1]]

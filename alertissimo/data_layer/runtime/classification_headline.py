@@ -27,7 +27,7 @@ class HeadlinePolicyError(ValueError):
 
 
 SCOPES = frozenset({"candidate", "catalogue_association"})
-STATUSES = frozenset({"candidate", "reported", "unknown"})
+STATUSES = frozenset({"candidate", "catalogue_association", "unreviewed"})
 # These paths belong to the separate derived headline record, never a native
 # producer's best.class/probability fields. Shared by material capability checks.
 HEADLINE_FIELDS = frozenset("best." + name for name in (
@@ -61,7 +61,7 @@ def headline_material_available(reference, outputs) -> bool:
     pairs = {(field.broker, field.origin) for field in outputs
              if field.semantic_record_type.partition("@")[0] == "classification"
              and reference.channel in (None, field.broker)}
-    return any((PROVIDERS_ROOT / broker / origin / "classification_headline.yaml").is_file()
+    return any((PROVIDERS_ROOT / broker / origin / "classifiers.yaml").is_file()
                for broker, origin in pairs)
 
 
@@ -77,7 +77,7 @@ def materialize_headlines(portfolio: Portfolio, *, include_missing: bool = False
     stored = tuple(r for r in portfolio.records if is_headline_record(r))
     headlines = []
     for broker, origin in sorted({(e.broker, e.origin) for e in portfolio.executions}):
-        if not (PROVIDERS_ROOT / broker / origin / "classification_headline.yaml").is_file():
+        if not (PROVIDERS_ROOT / broker / origin / "classifiers.yaml").is_file():
             continue
         # Only identities belonging to this survey may acquire this headline.
         if not any(r.semantic_type.partition(":")[0] == f"summary@{origin}"
@@ -262,73 +262,92 @@ def format_taxa(codes) -> str | None:
 
 
 def validate_policy(policy: Mapping) -> None:
-    """Check the complete finite vocabulary and selection declaration eagerly."""
+    """Validate the per-classifier vocabulary and explicit headline precedence."""
     if not isinstance(policy, Mapping):
-        raise HeadlinePolicyError("headline policy must be a mapping")
+        raise HeadlinePolicyError("classifier inventory must be a mapping")
     required = {"schema_version", "policy_id", "mapping_version", "broker", "origin",
-                "sources", "methods", "vocabulary", "sentinels", "enabled"}
+                "sources", "headline", "classifiers"}
     if set(policy) - required - {"note"} or required - set(policy):
-        raise HeadlinePolicyError("unexpected or missing headline policy keys")
-    if type(policy["schema_version"]) is not int or policy["schema_version"] != 1:
-        raise HeadlinePolicyError("unsupported headline policy schema")
+        raise HeadlinePolicyError("unexpected or missing classifier inventory keys")
+    if type(policy["schema_version"]) is not int or policy["schema_version"] != 2:
+        raise HeadlinePolicyError("unsupported classifier inventory schema")
     for name in ("policy_id", "mapping_version", "broker", "origin"):
-        if not isinstance(policy[name], str) or not policy[name]:
+        if not isinstance(policy[name], str) or not policy[name].strip():
             raise HeadlinePolicyError(f"{name} must be a nonempty string")
-    if type(policy["enabled"]) is not bool:
-        raise HeadlinePolicyError("enabled must be boolean")
     if not isinstance(policy["sources"], list) or not policy["sources"] or not all(
-        isinstance(s, str) and s for s in policy["sources"]
+        isinstance(s, str) and s.strip() for s in policy["sources"]
     ):
-        raise HeadlinePolicyError("policy requires vocabulary/selection sources")
-    if not isinstance(policy["methods"], list):
-        raise HeadlinePolicyError("methods must be an ordered list")
-    producers = set()
-    for method in policy["methods"]:
-        if not isinstance(method, dict) or set(method) - {
-            "producer", "versions", "version_rule", "basis", "input_survey_field",
-            "latest_observation", "allow_rank_one",
-        } or not {"producer", "version_rule", "basis"} <= set(method):
-            raise HeadlinePolicyError("invalid method declaration")
+        raise HeadlinePolicyError("inventory requires vocabulary/selection sources")
+    if not isinstance(policy["classifiers"], list):
+        raise HeadlinePolicyError("classifiers must be a list")
+    producers = {}
+    nodes = {node["code"]: node for node in load_taxonomy()["nodes"]}
+    for method in policy["classifiers"]:
+        required_method = {"producer", "kind", "description", "vocabulary", "sentinels"}
+        if (not isinstance(method, dict) or required_method - set(method)
+            or set(method) - required_method - {
+                "versions", "version_rule", "basis", "input_survey_field",
+                "latest_observation", "allow_rank_one", "sources",
+            }):
+            raise HeadlinePolicyError("invalid classifier declaration")
         producer = method["producer"]
-        if not isinstance(producer, str) or not producer or producer in producers:
-            raise HeadlinePolicyError("method producers must be unique nonempty strings")
-        producers.add(producer)
-        if method["version_rule"] not in {"label_contract", "exact"}:
+        if not isinstance(producer, str) or not producer.strip() or producer in producers:
+            raise HeadlinePolicyError("duplicate or invalid classifier producer")
+        producers[producer] = method
+        if not isinstance(method["kind"], str) or method["kind"] not in {
+            "model", "contextual", "broker_composite", "conditional_model", "filter_tag", "score_only",
+        }:
+            raise HeadlinePolicyError("unknown classifier kind")
+        if not isinstance(method["description"], str) or not method["description"].strip():
+            raise HeadlinePolicyError("classifier requires a description")
+        if "sources" in method and (not isinstance(method["sources"], list) or not method["sources"]
+                                   or not all(isinstance(s, str) and s.strip() for s in method["sources"])):
+            raise HeadlinePolicyError("classifier sources must be nonempty strings")
+        if "version_rule" in method and (
+            not isinstance(method["version_rule"], str) or method["version_rule"] not in {"label_contract", "exact"}
+        ):
             raise HeadlinePolicyError("unknown version compatibility rule")
-        if method["version_rule"] == "exact" and (
+        if method.get("version_rule") == "exact" and (
             not isinstance(method.get("versions"), list) or not method["versions"]
             or any(_key(v) is None for v in method["versions"])
         ):
             raise HeadlinePolicyError("exact version rule requires explicit versions")
-        if method["basis"] not in {"model", "contextual", "broker_composite"}:
+        if "versions" in method and method.get("version_rule") != "exact":
+            raise HeadlinePolicyError("versions require an exact version rule")
+        if "basis" in method and (
+            not isinstance(method["basis"], str) or method["basis"] not in {"model", "contextual", "broker_composite"}
+        ):
             raise HeadlinePolicyError("unknown assessment basis")
         for flag in ("latest_observation", "allow_rank_one"):
             if flag in method and type(method[flag]) is not bool:
                 raise HeadlinePolicyError(f"{flag} must be boolean")
-        if "input_survey_field" in method and not isinstance(method["input_survey_field"], str):
+        if "input_survey_field" in method and (
+            not isinstance(method["input_survey_field"], str) or not method["input_survey_field"].strip()
+        ):
             raise HeadlinePolicyError("input survey field must be a semantic field path")
-    if policy["enabled"] and not policy["methods"]:
-        raise HeadlinePolicyError("enabled policy requires a method")
-    if not isinstance(policy["vocabulary"], list) or not isinstance(policy["sentinels"], list):
-        raise HeadlinePolicyError("vocabulary and sentinels must be lists")
-    labels = set()
-    for row in policy["vocabulary"]:
-        if not isinstance(row, dict) or set(row) - {"label", "codes", "scope", "status", "subtype"}:
-            raise HeadlinePolicyError("invalid vocabulary row")
-        key = _key(row.get("label"))
-        if key is None or key in labels:
-            raise HeadlinePolicyError("duplicate or invalid vocabulary label")
-        labels.add(key)
-        if row.get("scope") not in SCOPES or row.get("status") not in STATUSES:
-            raise HeadlinePolicyError("vocabulary must specify scope and candidate status")
-        codes = row.get("codes")
-        if "codes" not in row:
-            raise HeadlinePolicyError("vocabulary requires codes")
-        if row["scope"] == "catalogue_association":
-            if codes is not None:
-                raise HeadlinePolicyError("catalogue association codes must be null")
-        else:
-            nodes = {node["code"]: node for node in load_taxonomy()["nodes"]}
+        if not isinstance(method["vocabulary"], list) or not isinstance(method["sentinels"], list):
+            raise HeadlinePolicyError("vocabulary and sentinels must be lists")
+        labels = set()
+        for row in method["vocabulary"]:
+            if (not isinstance(row, dict) or {"label", "codes", "scope", "status"} - set(row)
+                or set(row) - {"label", "codes", "scope", "status", "subtype"}):
+                raise HeadlinePolicyError("invalid vocabulary row")
+            key = _key(row["label"])
+            if key is None or key in labels:
+                raise HeadlinePolicyError("duplicate or invalid vocabulary label")
+            labels.add(key)
+            if (not isinstance(row["scope"], str) or row["scope"] not in SCOPES
+                or not isinstance(row["status"], str) or row["status"] not in STATUSES):
+                raise HeadlinePolicyError("invalid vocabulary scope or row status")
+            if row["status"] == "catalogue_association" and row["scope"] != "catalogue_association":
+                raise HeadlinePolicyError("catalogue row requires catalogue association scope")
+            if row["status"] != "candidate":
+                if row["codes"] is not None:
+                    raise HeadlinePolicyError("catalogue/unreviewed codes must be null")
+                continue
+            if row["scope"] != "candidate":
+                raise HeadlinePolicyError("candidate row requires candidate scope")
+            codes = row["codes"]
             if not isinstance(codes, list) or not codes or any(
                 type(code) is not int or code not in nodes for code in codes
             ) or len(set(codes)) != len(codes):
@@ -337,11 +356,25 @@ def validate_policy(policy: Mapping) -> None:
                 node = nodes[code]
                 if node["name"].endswith("/Other") and node["used_for"] == "unused":
                     raise HeadlinePolicyError("referenced /Other code needs a documented used_for meaning")
-    for sentinel in policy["sentinels"]:
-        key = _key(sentinel)
-        if key is None or key in labels:
-            raise HeadlinePolicyError("duplicate sentinel or vocabulary/sentinel overlap")
-        labels.add(key)
+        for sentinel in method["sentinels"]:
+            key = _key(sentinel)
+            if key is None or key in labels:
+                raise HeadlinePolicyError("duplicate sentinel or vocabulary/sentinel overlap")
+            labels.add(key)
+    headline = policy["headline"]
+    if (not isinstance(headline, list) or any(not isinstance(p, str) or not p for p in headline)
+        or len(set(headline)) != len(headline)):
+        raise HeadlinePolicyError("headline must be a duplicate-free producer list")
+    for producer in headline:
+        method = producers.get(producer)
+        if method is None:
+            raise HeadlinePolicyError(f"headline producer {producer!r} is not in the inventory")
+        if method["kind"] in {"conditional_model", "filter_tag", "score_only"}:
+            raise HeadlinePolicyError(f"headline producer {producer!r} has a forbidden kind")
+        if not any(row["status"] == "candidate" for row in method["vocabulary"]):
+            raise HeadlinePolicyError(f"headline producer {producer!r} has no reviewed candidate rows")
+        if not {"basis", "version_rule"} <= set(method):
+            raise HeadlinePolicyError(f"headline producer {producer!r} requires selection rules")
 
 
 @lru_cache(maxsize=32)
@@ -353,7 +386,7 @@ def load_policy(broker: str, origin: str, *, providers_root: Path = PROVIDERS_RO
     """Read packaged, versioned data; no network lookup or mutable remote defaults."""
     if any(not name or not name.replace("_", "").isalnum() for name in (broker, origin)):
         raise HeadlinePolicyError("invalid provider identity")
-    path = providers_root / broker / origin / "classification_headline.yaml"
+    path = providers_root / broker / origin / "classifiers.yaml"
     try:
         policy = yaml.safe_load(_policy_text(str(path)))
     except (OSError, yaml.YAMLError) as exc:
@@ -423,12 +456,13 @@ def derive_headline_fields(portfolio: Portfolio, *, broker: str, origin: str,
         if execution is not None and (execution.broker, execution.origin) == (broker, origin):
             inputs.append(record)
     result["best.input_record_ids"] = tuple(sorted(r.internal_record_id.value for r in inputs))
-    if not policy["enabled"]:
+    if not policy["headline"]:
         return dict(result, **{"best.status": "headline_unresolved"})
     if len(identities) != 1:
         return dict(result, **{"best.status": "identity_unresolved"})
     result["best.object_id"] = next(iter(identities))
-    for method in policy["methods"]:
+    for producer in policy["headline"]:
+        method = next(item for item in policy["classifiers"] if item["producer"] == producer)
         records = [r for r in inputs if _producer(r) == method["producer"]]
         candidates = [(r, output, label) for r in records
                       for output, label in _outputs(r, method.get("allow_rank_one", False))]
@@ -479,12 +513,16 @@ def derive_headline_fields(portfolio: Portfolio, *, broker: str, origin: str,
             if len(values) == 1 and type(value) in (int, float) and math.isfinite(value):
                 result["best.native_" + metric] = value
         key = _key(label)
-        if key in {_key(v) for v in policy["sentinels"]}:
+        if key in {_key(v) for v in method["sentinels"]}:
             return dict(result, **{"best.status": "sentinel"})
-        row = next((v for v in policy["vocabulary"] if _key(v["label"]) == key), None)
+        row = next((v for v in method["vocabulary"] if _key(v["label"]) == key), None)
         if row is None:
             return dict(result, **{"best.status": "error", "best.error_code": "unmapped_label"})
-        result.update({"best.scope": row["scope"], "best.candidate_status": row["status"]})
+        result.update({"best.scope": row["scope"], "best.candidate_status": {
+            "candidate": "candidate", "catalogue_association": "reported", "unreviewed": "unknown",
+        }[row["status"]]})
+        if row["status"] == "unreviewed":
+            return dict(result, **{"best.status": "unreviewed"})
         if row.get("subtype") is not None:
             result["best.subtype"] = row["subtype"]
         if row["scope"] != "candidate" or row["codes"] is None:

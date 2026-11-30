@@ -160,9 +160,22 @@ Other older workflows still load, run and continue without a version upgrade.
 Older collection/measurement/component shape guards are unchanged. The A/B case
 still returns B, with full-population confirmation costs and budgets preserved.
 
-**Next, in order:** C1 converts the eight headline policies to the approved
-per-classifier inventory, followed by C2-C6; only then resume 4a chunk 3 taxon
-discovery and 4a chunks 4-7. The `values_by_producer` proposal is withdrawn.
+**C1 — classifier-inventory restructure:** all eight provider files are renamed
+to `classifiers.yaml` and use schema 2 in the existing JSON-subset format. Each
+classifier owns its kind, description, selection rules, vocabulary and sentinels;
+`headline` alone defines precedence. ALeRCE/ZTF has 15 LC and five stamp rows,
+preserving reviewed codes; Fink/ZTF retains its 721 rows and two sentinels.
+ANTARES/ZTF's authorized change is `headline: []`, with Superphot+ retained as
+`conditional_model`; ANTARES/LSST remains without a headline. Other selection
+rules and native evidence are preserved. Scoped offline drift checks cover the
+current classifiers; the loader rejects invalid kinds, statuses and headline
+references. No stored workflow shape changes; DSL version remains 5.
+
+**Next, in order:** C2 completes the non-headline producer inventory, DeSoto
+description and Superphot+ input-survey audit; then C3-C6. Only then resume 4a
+chunk 3 taxon discovery and 4a chunks 4-7. Native-record taxon, producer voices,
+network audit and native taxon discovery are not enabled by C1.
+The `values_by_producer` proposal is withdrawn.
 C3/C4 take version 6 if merged together; a separately merged C4 needs its own
 meaning/shape bump. Keep each later stored change's bump distinct.
 

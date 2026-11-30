@@ -56,8 +56,12 @@ required priorities. Cutouts are the last required feature expansion.
   the old execution path: workflows through version 4 containing both confirm and
   latest are refused on load with "this workflow's meaning changed in version 5;
   recompile from its DSL text". Other older workflows keep their version and
-  execution/continuation behavior. C1 (classifier-inventory restructure) is next,
-  then C2-C6, then 4a chunks 3-7. The proposed values_by_producer option is withdrawn.
+  execution/continuation behavior. C1 converts the eight provider policies to
+  schema-2 classifiers.yaml inventories. Vocabulary and sentinels belong to each
+  classifier; only the separate headline list owns precedence. Both ANTARES pairs
+  abstain by default, with Superphot+ retained as conditional_model outside the
+  headline. C2 completes the remaining producer inventory, then C3-C6 precede
+  4a chunks 3-7. The proposed values_by_producer option is withdrawn.
   Plan warnings expose full-population confirmation costs and evidence budgets
   remain global. No newest-first walk is activated. Explicit later Filter/Match
   remains a boundary and cannot refill latest.
