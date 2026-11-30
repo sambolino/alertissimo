@@ -1,0 +1,2471 @@
+diff --git a/alertissimo/data_layer/providers/alerce/lsst/classifiers.yaml b/alertissimo/data_layer/providers/alerce/lsst/classifiers.yaml
+--- a/alertissimo/data_layer/providers/alerce/lsst/classifiers.yaml
++++ b/alertissimo/data_layer/providers/alerce/lsst/classifiers.yaml
+@@ -25,7 +25,7 @@
+         "2.0.2",
+         202
+       ],
+-      "description": "Pinned ALeRCE Rubin stamp classifier. Only the explicitly reviewed endpoint-local version identifiers are eligible.",
++      "description": "Native classifier name: stamp_classifier_rubin_beta_20260421. Pinned ALeRCE Rubin stamp classifier. Only the explicitly reviewed endpoint-local version identifiers are eligible.",
+       "vocabulary": [
+         {"label": "AGN", "codes": [2332], "scope": "candidate", "status": "candidate"},
+         {"label": "SN", "codes": [2220, 2242, 2246], "scope": "candidate", "status": "candidate"},
+@@ -38,18 +38,18 @@
+     {
+       "producer": "stamp_classifier_rubin_beta",
+       "kind": "model",
+-      "description": "Native ALeRCE classifier identifier observed in the probability/selected-summary captures. Its labels and any hierarchical conditioning remain unreviewed; no precedence, taxon or cross-model probability equivalence is inferred.",
++      "description": "Native classifier name: stamp_classifier_rubin_beta. The reviewed vocabulary retains this classifier's own label domain; it is not a default headline and no cross-model probability equivalence is inferred.",
+       "sources": [
+         "alertissimo/data_layer/providers/alerce/lsst/mappings.yaml",
+         "tests/fixtures/alerce/lsst/query_objects.json",
+         "tests/fixtures/alerce/lsst/query_probabilities.json"
+       ],
+       "vocabulary": [
+-        {"label": "AGN", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "SN", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "VS", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "asteroid", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "bogus", "codes": null, "scope": "candidate", "status": "unreviewed"}
++        {"label": "AGN", "codes": [2332], "scope": "candidate", "status": "candidate"},
++        {"label": "SN", "codes": [2220, 2242, 2246], "scope": "candidate", "status": "candidate"},
++        {"label": "VS", "codes": [2320, 2233, 2234, 2331], "scope": "candidate", "status": "candidate"},
++        {"label": "asteroid", "codes": [9220], "scope": "candidate", "status": "candidate"},
++        {"label": "bogus", "codes": [1000], "scope": "candidate", "status": "candidate"}
+       ],
+       "sentinels": []
+     }
+diff --git a/alertissimo/data_layer/providers/alerce/ztf/classifiers.yaml b/alertissimo/data_layer/providers/alerce/ztf/classifiers.yaml
+--- a/alertissimo/data_layer/providers/alerce/ztf/classifiers.yaml
++++ b/alertissimo/data_layer/providers/alerce/ztf/classifiers.yaml
+@@ -1,321 +1,262 @@
+-# Reviewed classifier inventory; JSON is a YAML subset. No remote updates.
+-{
+-  "schema_version": 2,
+-  "policy_id": "alerce-ztf-headline-v2",
+-  "mapping_version": "elasticc-v1",
+-  "broker": "alerce",
+-  "origin": "ztf",
+-  "sources": [
+-    "https://science.alerce.online/alerce-pipeline/",
+-    "https://doi.org/10.1051/0004-6361/202451951",
+-    "tests/fixtures/alerce/ztf/query_probabilities.json",
+-    "https://github.com/alercebroker/alerce_client/blob/12f613a95340499dab89af5c5bf5416e3e1deb29/alerce/ztf_search.py",
+-    "https://github.com/LSSTDESC/elasticc/blob/818ae71e78d20b6f41810d7d6d9108ba4c17bcb1/taxonomy/taxonomy.ipynb"
+-  ],
+-  "headline": [
+-    "lc_classifier",
+-    "stamp_classifier"
+-  ],
+-  "classifiers": [
+-    {
+-      "producer": "lc_classifier",
+-      "kind": "model",
+-      "version_rule": "label_contract",
+-      "basis": "model",
+-      "allow_rank_one": true,
+-      "description": "ALeRCE lightcurve classifier. Selected output takes precedence over the stamp classifier; rank-1 versions are alternatives, not a probability competition.",
+-      "vocabulary": [
+-        {"label": "AGN", "codes": [2332], "scope": "candidate", "status": "candidate"},
+-        {"label": "Blazar", "codes": [2332], "scope": "candidate", "status": "candidate"},
+-        {"label": "CEP", "codes": [2322], "scope": "candidate", "status": "candidate"},
+-        {"label": "CV/Nova", "codes": [2234, 2231], "scope": "candidate", "status": "candidate"},
+-        {"label": "DSCT", "codes": [2324], "scope": "candidate", "status": "candidate"},
+-        {"label": "E", "codes": [2325], "scope": "candidate", "status": "candidate"},
+-        {"label": "LPV", "codes": [2326], "scope": "candidate", "status": "candidate"},
+-        {"label": "Periodic-Other", "codes": [2321], "scope": "candidate", "status": "candidate"},
+-        {"label": "QSO", "codes": [2332], "scope": "candidate", "status": "candidate"},
+-        {"label": "RRL", "codes": [2323], "scope": "candidate", "status": "candidate"},
+-        {"label": "SLSN", "codes": [2242], "scope": "candidate", "status": "candidate"},
+-        {"label": "SNII", "codes": [2224], "scope": "candidate", "status": "candidate", "subtype": "II"},
+-        {"label": "SNIa", "codes": [2222], "scope": "candidate", "status": "candidate", "subtype": "Ia"},
+-        {"label": "SNIbc", "codes": [2223], "scope": "candidate", "status": "candidate", "subtype": "Ibc"},
+-        {"label": "YSO", "codes": [2331], "scope": "candidate", "status": "candidate"}
+-      ],
+-      "sentinels": []
+-    },
+-    {
+-      "producer": "stamp_classifier",
+-      "kind": "model",
+-      "version_rule": "label_contract",
+-      "basis": "model",
+-      "allow_rank_one": true,
+-      "description": "ALeRCE stamp classifier. Supplies the headline only when no selected or rank-1 lightcurve-classifier label exists.",
+-      "vocabulary": [
+-        {"label": "AGN", "codes": [2332], "scope": "candidate", "status": "candidate"},
+-        {"label": "SN", "codes": [2220, 2242, 2246], "scope": "candidate", "status": "candidate"},
+-        {"label": "VS", "codes": [2320, 2233, 2234, 2331], "scope": "candidate", "status": "candidate"},
+-        {"label": "asteroid", "codes": [9220], "scope": "candidate", "status": "candidate"},
+-        {"label": "bogus", "codes": [1000], "scope": "candidate", "status": "candidate"}
+-      ],
+-      "sentinels": []
+-    },
+-    {
+-      "producer": "LC_classifier_ATAT_forced_phot(beta)",
+-      "kind": "model",
+-      "description": "Native ALeRCE classifier identifier observed in the probability/selected-summary captures. Its labels and any hierarchical conditioning remain unreviewed; no precedence, taxon or cross-model probability equivalence is inferred.",
+-      "sources": [
+-        "alertissimo/data_layer/providers/alerce/ztf/mappings.yaml",
+-        "tests/fixtures/alerce/ztf/query_probabilities.json"
+-      ],
+-      "vocabulary": [
+-        {"label": "AGN", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "Blazar", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "CEP", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "CV/Nova", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "DSCT", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "EA", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "EB/EW", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "LPV", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "Microlensing", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "Periodic-Other", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "QSO", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "RRLab", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "RRLc", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "RSCVn", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "SLSN", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "SNII", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "SNIIb", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "SNIIn", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "SNIa", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "SNIbc", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "TDE", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "YSO", "codes": null, "scope": "candidate", "status": "unreviewed"}
+-      ],
+-      "sentinels": []
+-    },
+-    {
+-      "producer": "LC_classifier_BHRF_forced_phot(beta)",
+-      "kind": "model",
+-      "description": "Native ALeRCE classifier identifier observed in the probability/selected-summary captures. Its labels and any hierarchical conditioning remain unreviewed; no precedence, taxon or cross-model probability equivalence is inferred.",
+-      "sources": [
+-        "alertissimo/data_layer/providers/alerce/ztf/mappings.yaml",
+-        "tests/fixtures/alerce/ztf/query_probabilities.json"
+-      ],
+-      "vocabulary": [
+-        {"label": "AGN", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "Blazar", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "CEP", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "CV/Nova", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "DSCT", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "EA", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "EB/EW", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "LPV", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "Microlensing", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "Periodic-Other", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "QSO", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "RRLab", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "RRLc", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "RSCVn", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "SLSN", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "SNII", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "SNIIb", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "SNIIn", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "SNIa", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "SNIbc", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "TDE", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "YSO", "codes": null, "scope": "candidate", "status": "unreviewed"}
+-      ],
+-      "sentinels": []
+-    },
+-    {
+-      "producer": "lc_classifier_BHRF_forced_phot",
+-      "kind": "model",
+-      "description": "Native ALeRCE classifier identifier observed in the probability/selected-summary captures. Its labels and any hierarchical conditioning remain unreviewed; no precedence, taxon or cross-model probability equivalence is inferred.",
+-      "sources": [
+-        "alertissimo/data_layer/providers/alerce/ztf/mappings.yaml",
+-        "tests/fixtures/alerce/ztf/query_probabilities.json"
+-      ],
+-      "vocabulary": [
+-        {"label": "AGN", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "Blazar", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "CEP", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "CV/Nova", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "DSCT", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "EA", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "EB/EW", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "LPV", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "Microlensing", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "Periodic-Other", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "QSO", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "RRLab", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "RRLc", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "RSCVn", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "SESN", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "SLSN", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "SNII", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "SNIIn", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "SNIa", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "TDE", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "YSO", "codes": null, "scope": "candidate", "status": "unreviewed"}
+-      ],
+-      "sentinels": []
+-    },
+-    {
+-      "producer": "lc_classifier_BHRF_forced_phot_periodic",
+-      "kind": "model",
+-      "description": "Native ALeRCE classifier identifier observed in the probability/selected-summary captures. Its labels and any hierarchical conditioning remain unreviewed; no precedence, taxon or cross-model probability equivalence is inferred.",
+-      "sources": [
+-        "alertissimo/data_layer/providers/alerce/ztf/mappings.yaml",
+-        "tests/fixtures/alerce/ztf/query_probabilities.json"
+-      ],
+-      "vocabulary": [
+-        {"label": "CEP", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "DSCT", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "EA", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "EB/EW", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "LPV", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "Periodic-Other", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "RRLab", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "RRLc", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "RSCVn", "codes": null, "scope": "candidate", "status": "unreviewed"}
+-      ],
+-      "sentinels": []
+-    },
+-    {
+-      "producer": "lc_classifier_BHRF_forced_phot_stochastic",
+-      "kind": "model",
+-      "description": "Native ALeRCE classifier identifier observed in the probability/selected-summary captures. Its labels and any hierarchical conditioning remain unreviewed; no precedence, taxon or cross-model probability equivalence is inferred.",
+-      "sources": [
+-        "alertissimo/data_layer/providers/alerce/ztf/mappings.yaml",
+-        "tests/fixtures/alerce/ztf/query_probabilities.json"
+-      ],
+-      "vocabulary": [
+-        {"label": "AGN", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "Blazar", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "CV/Nova", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "Microlensing", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "QSO", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "YSO", "codes": null, "scope": "candidate", "status": "unreviewed"}
+-      ],
+-      "sentinels": []
+-    },
+-    {
+-      "producer": "lc_classifier_BHRF_forced_phot_top",
+-      "kind": "model",
+-      "description": "Native ALeRCE classifier identifier observed in the probability/selected-summary captures. Its labels and any hierarchical conditioning remain unreviewed; no precedence, taxon or cross-model probability equivalence is inferred.",
+-      "sources": [
+-        "alertissimo/data_layer/providers/alerce/ztf/mappings.yaml",
+-        "tests/fixtures/alerce/ztf/query_probabilities.json"
+-      ],
+-      "vocabulary": [
+-        {"label": "Periodic", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "Stochastic", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "Transient", "codes": null, "scope": "candidate", "status": "unreviewed"}
+-      ],
+-      "sentinels": []
+-    },
+-    {
+-      "producer": "lc_classifier_BHRF_forced_phot_transient",
+-      "kind": "model",
+-      "description": "Native ALeRCE classifier identifier observed in the probability/selected-summary captures. Its labels and any hierarchical conditioning remain unreviewed; no precedence, taxon or cross-model probability equivalence is inferred.",
+-      "sources": [
+-        "alertissimo/data_layer/providers/alerce/ztf/mappings.yaml",
+-        "tests/fixtures/alerce/ztf/query_probabilities.json"
+-      ],
+-      "vocabulary": [
+-        {"label": "SESN", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "SLSN", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "SNII", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "SNIIn", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "SNIa", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "TDE", "codes": null, "scope": "candidate", "status": "unreviewed"}
+-      ],
+-      "sentinels": []
+-    },
+-    {
+-      "producer": "lc_classifier_periodic",
+-      "kind": "model",
+-      "description": "Native ALeRCE classifier identifier observed in the probability/selected-summary captures. Its labels and any hierarchical conditioning remain unreviewed; no precedence, taxon or cross-model probability equivalence is inferred.",
+-      "sources": [
+-        "alertissimo/data_layer/providers/alerce/ztf/mappings.yaml",
+-        "tests/fixtures/alerce/ztf/query_probabilities.json"
+-      ],
+-      "vocabulary": [
+-        {"label": "CEP", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "DSCT", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "E", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "LPV", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "Periodic-Other", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "RRL", "codes": null, "scope": "candidate", "status": "unreviewed"}
+-      ],
+-      "sentinels": []
+-    },
+-    {
+-      "producer": "lc_classifier_stochastic",
+-      "kind": "model",
+-      "description": "Native ALeRCE classifier identifier observed in the probability/selected-summary captures. Its labels and any hierarchical conditioning remain unreviewed; no precedence, taxon or cross-model probability equivalence is inferred.",
+-      "sources": [
+-        "alertissimo/data_layer/providers/alerce/ztf/mappings.yaml",
+-        "tests/fixtures/alerce/ztf/query_probabilities.json"
+-      ],
+-      "vocabulary": [
+-        {"label": "AGN", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "Blazar", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "CV/Nova", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "QSO", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "YSO", "codes": null, "scope": "candidate", "status": "unreviewed"}
+-      ],
+-      "sentinels": []
+-    },
+-    {
+-      "producer": "lc_classifier_top",
+-      "kind": "model",
+-      "description": "Native ALeRCE classifier identifier observed in the probability/selected-summary captures. Its labels and any hierarchical conditioning remain unreviewed; no precedence, taxon or cross-model probability equivalence is inferred.",
+-      "sources": [
+-        "alertissimo/data_layer/providers/alerce/ztf/mappings.yaml",
+-        "tests/fixtures/alerce/ztf/query_probabilities.json"
+-      ],
+-      "vocabulary": [
+-        {"label": "Periodic", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "Stochastic", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "Transient", "codes": null, "scope": "candidate", "status": "unreviewed"}
+-      ],
+-      "sentinels": []
+-    },
+-    {
+-      "producer": "lc_classifier_transient",
+-      "kind": "model",
+-      "description": "Native ALeRCE classifier identifier observed in the probability/selected-summary captures. Its labels and any hierarchical conditioning remain unreviewed; no precedence, taxon or cross-model probability equivalence is inferred.",
+-      "sources": [
+-        "alertissimo/data_layer/providers/alerce/ztf/mappings.yaml",
+-        "tests/fixtures/alerce/ztf/query_probabilities.json"
+-      ],
+-      "vocabulary": [
+-        {"label": "SLSN", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "SNII", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "SNIa", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "SNIbc", "codes": null, "scope": "candidate", "status": "unreviewed"}
+-      ],
+-      "sentinels": []
+-    },
+-    {
+-      "producer": "stamp_classifier_2025_beta",
+-      "kind": "model",
+-      "description": "Native ALeRCE classifier identifier observed in the probability/selected-summary captures. Its labels and any hierarchical conditioning remain unreviewed; no precedence, taxon or cross-model probability equivalence is inferred.",
+-      "sources": [
+-        "alertissimo/data_layer/providers/alerce/ztf/mappings.yaml",
+-        "tests/fixtures/alerce/ztf/query_probabilities.json"
+-      ],
+-      "vocabulary": [
+-        {"label": "AGN", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "SN", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "VS", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "asteroid", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "bogus", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "satellite", "codes": null, "scope": "candidate", "status": "unreviewed"}
+-      ],
+-      "sentinels": []
+-    }
+-  ],
+-  "note": "LC first, stamp only when no LC selected/rank-1 label exists. A present conflict, unknown label or incompatible output never triggers fallback. A broker-selected best row takes precedence over the probability table. Without that row, rank-1 versions with the same label agree and retain their versions; different labels abstain. No version ordering. Label-contract compatibility covers versions (including missing version) only for this exact producer and finite label meaning; it does not claim calibration equivalence."
+-}
++# Reviewed classifier inventory; shared YAML rows preserve reviewed meanings. No remote updates.
++schema_version: 2
++policy_id: alerce-ztf-headline-v2
++mapping_version: elasticc-v1
++broker: alerce
++origin: ztf
++sources:
++- https://science.alerce.online/alerce-pipeline/
++- https://doi.org/10.1051/0004-6361/202451951
++- tests/fixtures/alerce/ztf/query_probabilities.json
++- https://github.com/alercebroker/alerce_client/blob/12f613a95340499dab89af5c5bf5416e3e1deb29/alerce/ztf_search.py
++- https://github.com/LSSTDESC/elasticc/blob/818ae71e78d20b6f41810d7d6d9108ba4c17bcb1/taxonomy/taxonomy.ipynb
++headline:
++- lc_classifier
++- stamp_classifier
++classifiers:
++- producer: lc_classifier
++  kind: model
++  version_rule: label_contract
++  basis: model
++  allow_rank_one: true
++  description: 'Native classifier name: lc_classifier. ALeRCE lightcurve classifier. Selected output takes precedence over the stamp classifier; rank-1 versions are alternatives, not a probability competition.'
++  vocabulary:
++  - &id001 {label: AGN, codes: [2332], scope: candidate, status: candidate}
++  - &id002 {label: Blazar, codes: [2332], scope: candidate, status: candidate}
++  - &id003 {label: CEP, codes: [2322], scope: candidate, status: candidate}
++  - &id004 {label: CV/Nova, codes: [2234, 2231], scope: candidate, status: candidate}
++  - &id005 {label: DSCT, codes: [2324], scope: candidate, status: candidate}
++  - &id024 {label: E, codes: [2325], scope: candidate, status: candidate}
++  - &id006 {label: LPV, codes: [2326], scope: candidate, status: candidate}
++  - &id007 {label: Periodic-Other, codes: [2321], scope: candidate, status: candidate}
++  - &id008 {label: QSO, codes: [2332], scope: candidate, status: candidate}
++  - &id025 {label: RRL, codes: [2323], scope: candidate, status: candidate}
++  - &id009 {label: SLSN, codes: [2242], scope: candidate, status: candidate}
++  - &id010 {label: SNII, codes: [2224], scope: candidate, status: candidate, subtype: II}
++  - &id011 {label: SNIa, codes: [2222], scope: candidate, status: candidate, subtype: Ia}
++  - &id012 {label: SNIbc, codes: [2223], scope: candidate, status: candidate, subtype: Ibc}
++  - &id013 {label: YSO, codes: [2331], scope: candidate, status: candidate}
++  sentinels: []
++- producer: stamp_classifier
++  kind: model
++  version_rule: label_contract
++  basis: model
++  allow_rank_one: true
++  description: 'Native classifier name: stamp_classifier. ALeRCE stamp classifier. Supplies the headline only when no selected or rank-1 lightcurve-classifier label exists.'
++  vocabulary:
++  - *id001
++  - &id027 {label: SN, codes: [2220, 2242, 2246], scope: candidate, status: candidate}
++  - &id028 {label: VS, codes: [2320, 2233, 2234, 2331], scope: candidate, status: candidate}
++  - &id029 {label: asteroid, codes: [9220], scope: candidate, status: candidate}
++  - &id030 {label: bogus, codes: [1000], scope: candidate, status: candidate}
++  sentinels: []
++- producer: lc_classifier_atat_forced_phot_beta
++  kind: model
++  description: 'Native classifier name: LC_classifier_ATAT_forced_phot(beta). The reviewed vocabulary retains this classifier''s own label domain; it is not a default headline and no cross-model probability equivalence is inferred.'
++  sources:
++  - alertissimo/data_layer/providers/alerce/ztf/mappings.yaml
++  - tests/fixtures/alerce/ztf/query_probabilities.json
++  vocabulary:
++  - *id001
++  - *id002
++  - *id003
++  - *id004
++  - *id005
++  - &id014 {label: EA, codes: [2325], scope: candidate, status: candidate, subtype: EA}
++  - &id015 {label: EB/EW, codes: [2325], scope: candidate, status: candidate, subtype: EB/EW}
++  - *id006
++  - &id016 {label: Microlensing, codes: [2235], scope: candidate, status: candidate}
++  - *id007
++  - *id008
++  - &id017 {label: RRLab, codes: [2323], scope: candidate, status: candidate, subtype: RRab}
++  - &id018 {label: RRLc, codes: [2323], scope: candidate, status: candidate, subtype: RRc}
++  - &id019 {label: RSCVn, codes: [2321], scope: candidate, status: candidate, subtype: RS CVn}
++  - *id009
++  - *id010
++  - &id020 {label: SNIIb, codes: [2224], scope: candidate, status: candidate, subtype: IIb}
++  - &id021 {label: SNIIn, codes: [2224], scope: candidate, status: candidate, subtype: IIn}
++  - *id011
++  - *id012
++  - &id022 {label: TDE, codes: [2243], scope: candidate, status: candidate}
++  - *id013
++  sentinels: []
++- producer: lc_classifier_bhrf_forced_phot_beta
++  kind: model
++  description: 'Native classifier name: LC_classifier_BHRF_forced_phot(beta). The reviewed vocabulary retains this classifier''s own label domain; it is not a default headline and no cross-model probability equivalence is inferred.'
++  sources:
++  - alertissimo/data_layer/providers/alerce/ztf/mappings.yaml
++  - tests/fixtures/alerce/ztf/query_probabilities.json
++  vocabulary:
++  - *id001
++  - *id002
++  - *id003
++  - *id004
++  - *id005
++  - *id014
++  - *id015
++  - *id006
++  - *id016
++  - *id007
++  - *id008
++  - *id017
++  - *id018
++  - *id019
++  - *id009
++  - *id010
++  - *id020
++  - *id021
++  - *id011
++  - *id012
++  - *id022
++  - *id013
++  sentinels: []
++- producer: lc_classifier_bhrf_forced_phot
++  kind: model
++  description: 'Native classifier name: lc_classifier_BHRF_forced_phot. The reviewed vocabulary retains this classifier''s own label domain; it is not a default headline and no cross-model probability equivalence is inferred.'
++  sources:
++  - alertissimo/data_layer/providers/alerce/ztf/mappings.yaml
++  - tests/fixtures/alerce/ztf/query_probabilities.json
++  vocabulary:
++  - *id001
++  - *id002
++  - *id003
++  - *id004
++  - *id005
++  - *id014
++  - *id015
++  - *id006
++  - *id016
++  - *id007
++  - *id008
++  - *id017
++  - *id018
++  - *id019
++  - &id023 {label: SESN, codes: [2223, 2224], scope: candidate, status: candidate, subtype: SESN}
++  - *id009
++  - *id010
++  - *id021
++  - *id011
++  - *id022
++  - *id013
++  sentinels: []
++- producer: lc_classifier_bhrf_forced_phot_periodic
++  kind: conditional_model
++  description: 'Native classifier name: lc_classifier_BHRF_forced_phot_periodic. Classifies only within ALeRCE''s Periodic branch.'
++  sources:
++  - alertissimo/data_layer/providers/alerce/ztf/mappings.yaml
++  - tests/fixtures/alerce/ztf/query_probabilities.json
++  vocabulary:
++  - *id003
++  - *id005
++  - *id014
++  - *id015
++  - *id006
++  - *id007
++  - *id017
++  - *id018
++  - *id019
++  sentinels: []
++- producer: lc_classifier_bhrf_forced_phot_stochastic
++  kind: conditional_model
++  description: 'Native classifier name: lc_classifier_BHRF_forced_phot_stochastic. Classifies only within ALeRCE''s Stochastic branch.'
++  sources:
++  - alertissimo/data_layer/providers/alerce/ztf/mappings.yaml
++  - tests/fixtures/alerce/ztf/query_probabilities.json
++  vocabulary:
++  - *id001
++  - *id002
++  - *id004
++  - *id016
++  - *id008
++  - *id013
++  sentinels: []
++- producer: lc_classifier_bhrf_forced_phot_top
++  kind: model
++  description: 'Native classifier name: lc_classifier_BHRF_forced_phot_top. The reviewed vocabulary retains this classifier''s own label domain; it is not a default headline and no cross-model probability equivalence is inferred.'
++  sources:
++  - alertissimo/data_layer/providers/alerce/ztf/mappings.yaml
++  - tests/fixtures/alerce/ztf/query_probabilities.json
++  vocabulary:
++  - &id026 {label: Periodic, codes: [2320], scope: candidate, status: candidate}
++  - {label: Stochastic, codes: [2330, 2234, 2231, 2235], scope: candidate, status: candidate}
++  - {label: Transient, codes: [2220, 2242, 2243], scope: candidate, status: candidate}
++  sentinels: []
++- producer: lc_classifier_bhrf_forced_phot_transient
++  kind: conditional_model
++  description: 'Native classifier name: lc_classifier_BHRF_forced_phot_transient. Classifies only within ALeRCE''s Transient branch.'
++  sources:
++  - alertissimo/data_layer/providers/alerce/ztf/mappings.yaml
++  - tests/fixtures/alerce/ztf/query_probabilities.json
++  vocabulary:
++  - *id023
++  - *id009
++  - *id010
++  - *id021
++  - *id011
++  - *id022
++  sentinels: []
++- producer: lc_classifier_periodic
++  kind: conditional_model
++  description: 'Native classifier name: lc_classifier_periodic. Classifies only within ALeRCE''s Periodic branch.'
++  sources:
++  - alertissimo/data_layer/providers/alerce/ztf/mappings.yaml
++  - tests/fixtures/alerce/ztf/query_probabilities.json
++  vocabulary:
++  - *id003
++  - *id005
++  - *id024
++  - *id006
++  - *id007
++  - *id025
++  sentinels: []
++- producer: lc_classifier_stochastic
++  kind: conditional_model
++  description: 'Native classifier name: lc_classifier_stochastic. Classifies only within ALeRCE''s Stochastic branch.'
++  sources:
++  - alertissimo/data_layer/providers/alerce/ztf/mappings.yaml
++  - tests/fixtures/alerce/ztf/query_probabilities.json
++  vocabulary:
++  - *id001
++  - *id002
++  - *id004
++  - *id008
++  - *id013
++  sentinels: []
++- producer: lc_classifier_top
++  kind: model
++  description: 'Native classifier name: lc_classifier_top. The reviewed vocabulary retains this classifier''s own label domain; it is not a default headline and no cross-model probability equivalence is inferred.'
++  sources:
++  - alertissimo/data_layer/providers/alerce/ztf/mappings.yaml
++  - tests/fixtures/alerce/ztf/query_probabilities.json
++  vocabulary:
++  - *id026
++  - {label: Stochastic, codes: [2330, 2234, 2231], scope: candidate, status: candidate}
++  - {label: Transient, codes: [2220, 2242], scope: candidate, status: candidate}
++  sentinels: []
++- producer: lc_classifier_transient
++  kind: conditional_model
++  description: 'Native classifier name: lc_classifier_transient. Classifies only within ALeRCE''s Transient branch.'
++  sources:
++  - alertissimo/data_layer/providers/alerce/ztf/mappings.yaml
++  - tests/fixtures/alerce/ztf/query_probabilities.json
++  vocabulary:
++  - *id009
++  - *id010
++  - *id011
++  - *id012
++  sentinels: []
++- producer: stamp_classifier_2025_beta
++  kind: model
++  description: 'Native classifier name: stamp_classifier_2025_beta. The reviewed vocabulary retains this classifier''s own label domain; it is not a default headline and no cross-model probability equivalence is inferred.'
++  sources:
++  - alertissimo/data_layer/providers/alerce/ztf/mappings.yaml
++  - tests/fixtures/alerce/ztf/query_probabilities.json
++  vocabulary:
++  - *id001
++  - *id027
++  - *id028
++  - *id029
++  - *id030
++  - {label: satellite, codes: [9300], scope: candidate, status: candidate}
++  sentinels: []
++note: LC first, stamp only when no LC selected/rank-1 label exists. A present conflict, unknown label or incompatible output never triggers fallback. A broker-selected best row takes precedence over the probability table. Without that row, rank-1 versions with the same label agree and retain their versions; different labels abstain. No version ordering. Label-contract compatibility covers versions (including missing version) only for this exact producer and finite label meaning; it does not claim calibration equivalence.
+diff --git a/alertissimo/data_layer/providers/antares/lsst/classifiers.yaml b/alertissimo/data_layer/providers/antares/lsst/classifiers.yaml
+--- a/alertissimo/data_layer/providers/antares/lsst/classifiers.yaml
++++ b/alertissimo/data_layer/providers/antares/lsst/classifiers.yaml
+@@ -17,7 +17,7 @@
+       "version_rule": "label_contract",
+       "basis": "model",
+       "input_survey_field": "provenance.input_survey",
+-      "description": "Superphot+ supernova-subtype assessment already named by this pair's mappings. It presupposes a supernova; delivery through an LSST-associated locus does not establish classifier input survey. The existing reviewed subtype meanings are retained, but no input provenance or headline is inferred.",
++      "description": "Native/mapped source name: superphot_plus. Superphot+ supernova-subtype assessment already named by this pair's mappings. It presupposes a supernova; delivery through an LSST-associated locus does not establish classifier input survey. The existing reviewed subtype meanings are retained, but no input provenance or headline is inferred.",
+       "vocabulary": [
+         {"label": "SN Ia", "codes": [2222], "scope": "candidate", "status": "candidate", "subtype": "Ia"},
+         {"label": "SN II", "codes": [2224], "scope": "candidate", "status": "candidate", "subtype": "II"},
+@@ -34,7 +34,7 @@
+     {
+       "producer": "desoto",
+       "kind": "model",
+-      "description": "Unverified named transient-label/probability interface in the existing mappings (desoto_transient_type and desoto_transient_prob). Captures contain neither output and an independent upstream model definition has not been established. This entry records the existing model-shaped mapping contract only; it asserts no algorithm, training set, label meaning or relationship to Superphot+.",
++      "description": "Native/mapped source name: desoto. Unverified named transient-label/probability interface in the existing mappings (desoto_transient_type and desoto_transient_prob). Captures contain neither output and an independent upstream model definition has not been established. This entry records the existing model-shaped mapping contract only; it asserts no algorithm, training set, label meaning or relationship to Superphot+.",
+       "sources": [
+         "alertissimo/data_layer/providers/antares/lsst/mappings.yaml"
+       ],
+@@ -44,7 +44,7 @@
+     {
+       "producer": "tags",
+       "kind": "filter_tag",
+-      "description": "Native locus tag membership, including filter and feature-processing tags. Each tag is preserved literally as an unreviewed label; membership is not a physical candidate class.",
++      "description": "Native/mapped source name: tags. Native locus tag membership, including filter and feature-processing tags. Each tag is preserved literally as an unreviewed label; membership is not a physical candidate class.",
+       "sources": [
+         "tests/fixtures/antares/lsst/capture_manifest.json",
+         "tests/fixtures/antares/lsst/catalog_crossmatch_probe.json",
+diff --git a/alertissimo/data_layer/providers/antares/ztf/classifiers.yaml b/alertissimo/data_layer/providers/antares/ztf/classifiers.yaml
+--- a/alertissimo/data_layer/providers/antares/ztf/classifiers.yaml
++++ b/alertissimo/data_layer/providers/antares/ztf/classifiers.yaml
+@@ -18,7 +18,7 @@
+       "version_rule": "label_contract",
+       "basis": "model",
+       "input_survey_field": "provenance.input_survey",
+-      "description": "Superphot+ assigns supernova subtypes assuming the object is a supernova. It is not an unconditional candidate classifier or a headline; classifier input-survey provenance remains required.",
++      "description": "Native/mapped source name: superphot_plus. Superphot+ assigns supernova subtypes assuming the object is a supernova. It is not an unconditional candidate classifier or a headline; classifier input-survey provenance remains required.",
+       "vocabulary": [
+         {"label": "SN Ia", "codes": [2222], "scope": "candidate", "status": "candidate", "subtype": "Ia"},
+         {"label": "SN II", "codes": [2224], "scope": "candidate", "status": "candidate", "subtype": "II"},
+@@ -31,7 +31,7 @@
+     {
+       "producer": "desoto",
+       "kind": "model",
+-      "description": "Unverified named transient-label/probability interface in the existing mappings (desoto_transient_type and desoto_transient_prob). Captures contain neither output and an independent upstream model definition has not been established. This entry records the existing model-shaped mapping contract only; it asserts no algorithm, training set, label meaning or relationship to Superphot+.",
++      "description": "Native/mapped source name: desoto. Unverified named transient-label/probability interface in the existing mappings (desoto_transient_type and desoto_transient_prob). Captures contain neither output and an independent upstream model definition has not been established. This entry records the existing model-shaped mapping contract only; it asserts no algorithm, training set, label meaning or relationship to Superphot+.",
+       "sources": [
+         "alertissimo/data_layer/providers/antares/ztf/mappings.yaml"
+       ],
+@@ -41,7 +41,7 @@
+     {
+       "producer": "tags",
+       "kind": "filter_tag",
+-      "description": "Native locus tag membership, including filter and feature-processing tags. Each tag is preserved literally as an unreviewed label; membership is not a physical candidate class.",
++      "description": "Native/mapped source name: tags. Native locus tag membership, including filter and feature-processing tags. Each tag is preserved literally as an unreviewed label; membership is not a physical candidate class.",
+       "sources": [
+         "tests/fixtures/antares/ztf/capture_manifest.json",
+         "tests/fixtures/antares/ztf/cone_search.json",
+@@ -58,7 +58,7 @@
+     {
+       "producer": "anomaly_mask",
+       "kind": "filter_tag",
+-      "description": "Quality/masking decision accompanying the anomaly filter. Pass/Fail are filter decisions, not candidate classes; only captured labels are inventoried.",
++      "description": "Native/mapped source name: anomaly_mask. Quality/masking decision accompanying the anomaly filter. Pass/Fail are filter decisions, not candidate classes; only captured labels are inventoried.",
+       "sources": [
+         "https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/if_anomaly_detection/",
+         "tests/fixtures/antares/ztf/cone_search.json",
+@@ -66,15 +66,15 @@
+         "tests/fixtures/antares/ztf/get_by_ztf_object_id.json",
+         "tests/fixtures/antares/ztf/search.json"
+       ],
+-      "vocabulary": [
+-        {"label": "Fail", "codes": null, "scope": "candidate", "status": "unreviewed"}
+-      ],
+-      "sentinels": []
++      "vocabulary": [],
++      "sentinels": [
++        "Fail"
++      ]
+     },
+     {
+       "producer": "anomaly_score",
+       "kind": "score_only",
+-      "description": "Native isolation-forest anomaly score. No class, acceptance threshold or probability calibration is inferred.",
++      "description": "Native/mapped source name: anomaly_score. Native isolation-forest anomaly score. No class, acceptance threshold or probability calibration is inferred.",
+       "sources": [
+         "https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/if_anomaly_detection/",
+         "tests/fixtures/antares/ztf/cone_search.json",
+@@ -87,8 +87,8 @@
+     },
+     {
+       "producer": "anomaly_type",
+-      "kind": "model",
+-      "description": "Isolation-forest anomaly decision output: Inlier/Outlier/TBD describe anomalousness, not an astronomical class. Only captured labels are inventoried, unreviewed and non-voting.",
++      "kind": "filter_tag",
++      "description": "Native/mapped source name: anomaly_type. Isolation-forest anomaly decision output: Inlier/Outlier/TBD describe anomalousness, not an astronomical class. Only captured labels are inventoried, unreviewed and non-voting.",
+       "sources": [
+         "https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/if_anomaly_detection/",
+         "tests/fixtures/antares/ztf/cone_search.json",
+diff --git a/alertissimo/data_layer/providers/fink/lsst/classifiers.yaml b/alertissimo/data_layer/providers/fink/lsst/classifiers.yaml
+--- a/alertissimo/data_layer/providers/fink/lsst/classifiers.yaml
++++ b/alertissimo/data_layer/providers/fink/lsst/classifiers.yaml
+@@ -20,7 +20,7 @@
+       "kind": "broker_composite",
+       "version_rule": "label_contract",
+       "basis": "broker_composite",
+-      "description": "Native Fink main classifier label. Crossmatch labels and individual source assessments remain separate alternatives.",
++      "description": "Native/mapped source name: fink. Native Fink main classifier label. Crossmatch labels and individual source assessments remain separate alternatives.",
+       "vocabulary": [
+         {"label": 11, "codes": [2220], "scope": "candidate", "status": "candidate"},
+         {"label": 12, "codes": [2230], "scope": "candidate", "status": "candidate"},
+@@ -35,38 +35,44 @@
+     {
+       "producer": "cats",
+       "kind": "model",
+-      "description": "Embedded Fink assessment cats, retained at classification@fink.assessment.cats; this inventory entry does not create a separate native record. It emits a label, whose meaning is unreviewed and non-voting.",
++      "description": "Native/mapped source name: cats. Embedded CATS class and score retain their existing classification@fink.assessment.cats paths. Published native codes use the same reviewed model meanings as the main label; -1 is unavailable, not a class.",
+       "sources": [
+         "alertissimo/data_layer/providers/fink/lsst/mappings.yaml",
+         "conesearch#f:clf_cats_class",
+         "conesearch#f:clf_cats_score",
+         "sources#f:clf_cats_class",
+-        "sources#f:clf_cats_score"
++        "sources#f:clf_cats_score",
++        "https://github.com/astrolabsoftware/fink-science/blob/cfb7ced/fink_science/rubin/cats/utilities.py"
+       ],
+       "vocabulary": [
+-        {"label": -1, "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": 11, "codes": null, "scope": "candidate", "status": "unreviewed"}
++        {"label": 11, "codes": [2220], "scope": "candidate", "status": "candidate"},
++        {"label": 12, "codes": [2230], "scope": "candidate", "status": "candidate"},
++        {"label": 13, "codes": [2240], "scope": "candidate", "status": "candidate"},
++        {"label": 21, "codes": [2320], "scope": "candidate", "status": "candidate"},
++        {"label": 22, "codes": [2332], "scope": "candidate", "status": "candidate"}
+       ],
+-      "sentinels": []
++      "sentinels": [
++        -1
++      ]
+     },
+     {
+       "producer": "crossmatch",
+       "kind": "contextual",
+-      "description": "Embedded Fink assessment crossmatch, retained at classification@fink.assessment.crossmatch; this inventory entry does not create a separate native record. It emits a label, whose meaning is unreviewed and non-voting.",
++      "description": "Native/mapped source name: crossmatch. Embedded Fink assessment crossmatch, retained at classification@fink.assessment.crossmatch; this inventory entry does not create a separate native record. It emits a label, whose meaning is unreviewed and non-voting.",
+       "sources": [
+         "alertissimo/data_layer/providers/fink/lsst/mappings.yaml",
+         "conesearch#f:main_label_crossmatch",
+         "objects#f:main_label_crossmatch"
+       ],
+-      "vocabulary": [
+-        {"label": "Fail", "codes": null, "scope": "catalogue_association", "status": "unreviewed"}
+-      ],
+-      "sentinels": []
++      "vocabulary": [],
++      "sentinels": [
++        "Fail"
++      ]
+     },
+     {
+       "producer": "early_snia",
+       "kind": "score_only",
+-      "description": "Embedded Fink assessment early_snia, retained at classification@fink.assessment.early_snia; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
++      "description": "Native/mapped source name: early_snia. Embedded Fink assessment early_snia, retained at classification@fink.assessment.early_snia; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
+       "sources": [
+         "alertissimo/data_layer/providers/fink/lsst/mappings.yaml",
+         "conesearch#f:clf_earlySNIa_score",
+@@ -78,7 +84,7 @@
+     {
+       "producer": "elephant",
+       "kind": "score_only",
+-      "description": "Embedded Fink assessment elephant, retained at classification@fink.assessment.elephant; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
++      "description": "Native/mapped source name: elephant. Embedded Fink assessment elephant, retained at classification@fink.assessment.elephant; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
+       "sources": [
+         "alertissimo/data_layer/providers/fink/lsst/mappings.yaml",
+         "conesearch#f:clf_elephant_kstest_science",
+@@ -92,7 +98,7 @@
+     {
+       "producer": "snn_sn_vs_others",
+       "kind": "score_only",
+-      "description": "Embedded Fink assessment snn_sn_vs_others, retained at classification@fink.assessment.snn_sn_vs_others; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
++      "description": "Native/mapped source name: snn_sn_vs_others. Embedded Fink assessment snn_sn_vs_others, retained at classification@fink.assessment.snn_sn_vs_others; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
+       "sources": [
+         "alertissimo/data_layer/providers/fink/lsst/mappings.yaml",
+         "conesearch#f:clf_snnSnVsOthers_score",
+diff --git a/alertissimo/data_layer/providers/fink/ztf/classifiers.yaml b/alertissimo/data_layer/providers/fink/ztf/classifiers.yaml
+--- a/alertissimo/data_layer/providers/fink/ztf/classifiers.yaml
++++ b/alertissimo/data_layer/providers/fink/ztf/classifiers.yaml
+@@ -21,7 +21,7 @@
+       "version_rule": "label_contract",
+       "basis": "broker_composite",
+       "latest_observation": true,
+-      "description": "Native Fink composite classification. Headline selection uses the latest exactly observation-linked assertion in the supplied material.",
++      "description": "Native/mapped source name: fink. Native Fink composite classification. Headline selection uses the latest exactly observation-linked assertion in the supplied material.",
+       "vocabulary": [
+         {"label": "(SIMBAD) **", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
+         {"label": "(SIMBAD) **_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
+@@ -753,7 +753,7 @@
+     {
+       "producer": "anomaly",
+       "kind": "score_only",
+-      "description": "Embedded Fink assessment anomaly, retained at classification@fink.assessment.anomaly; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
++      "description": "Native/mapped source name: anomaly. Embedded Fink assessment anomaly, retained at classification@fink.assessment.anomaly; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
+       "sources": [
+         "alertissimo/data_layer/providers/fink/ztf/mappings.yaml",
+         "anomaly#d:anomaly_score",
+@@ -766,7 +766,7 @@
+     {
+       "producer": "blazar_extreme_state_cdf_quantile",
+       "kind": "score_only",
+-      "description": "Embedded Fink assessment blazar_extreme_state_cdf_quantile, retained at classification@fink.assessment.blazar_extreme_state_cdf_quantile; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
++      "description": "Native/mapped source name: blazar_extreme_state_cdf_quantile. Embedded Fink assessment blazar_extreme_state_cdf_quantile, retained at classification@fink.assessment.blazar_extreme_state_cdf_quantile; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
+       "sources": [
+         "alertissimo/data_layer/providers/fink/ztf/mappings.yaml",
+         "anomaly#d:blazar_stats_cdf_quantile",
+@@ -780,7 +780,7 @@
+     {
+       "producer": "blazar_extreme_state_instantness_high",
+       "kind": "score_only",
+-      "description": "Embedded Fink assessment blazar_extreme_state_instantness_high, retained at classification@fink.assessment.blazar_extreme_state_instantness_high; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
++      "description": "Native/mapped source name: blazar_extreme_state_instantness_high. Embedded Fink assessment blazar_extreme_state_instantness_high, retained at classification@fink.assessment.blazar_extreme_state_instantness_high; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
+       "sources": [
+         "alertissimo/data_layer/providers/fink/ztf/mappings.yaml",
+         "anomaly#d:blazar_stats_instantness_high",
+@@ -794,7 +794,7 @@
+     {
+       "producer": "blazar_extreme_state_instantness_low",
+       "kind": "score_only",
+-      "description": "Embedded Fink assessment blazar_extreme_state_instantness_low, retained at classification@fink.assessment.blazar_extreme_state_instantness_low; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
++      "description": "Native/mapped source name: blazar_extreme_state_instantness_low. Embedded Fink assessment blazar_extreme_state_instantness_low, retained at classification@fink.assessment.blazar_extreme_state_instantness_low; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
+       "sources": [
+         "alertissimo/data_layer/providers/fink/ztf/mappings.yaml",
+         "anomaly#d:blazar_stats_instantness_low",
+@@ -808,7 +808,7 @@
+     {
+       "producer": "blazar_extreme_state_robustness_high",
+       "kind": "score_only",
+-      "description": "Embedded Fink assessment blazar_extreme_state_robustness_high, retained at classification@fink.assessment.blazar_extreme_state_robustness_high; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
++      "description": "Native/mapped source name: blazar_extreme_state_robustness_high. Embedded Fink assessment blazar_extreme_state_robustness_high, retained at classification@fink.assessment.blazar_extreme_state_robustness_high; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
+       "sources": [
+         "alertissimo/data_layer/providers/fink/ztf/mappings.yaml",
+         "anomaly#d:blazar_stats_robustness_high",
+@@ -822,7 +822,7 @@
+     {
+       "producer": "blazar_extreme_state_robustness_low",
+       "kind": "score_only",
+-      "description": "Embedded Fink assessment blazar_extreme_state_robustness_low, retained at classification@fink.assessment.blazar_extreme_state_robustness_low; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
++      "description": "Native/mapped source name: blazar_extreme_state_robustness_low. Embedded Fink assessment blazar_extreme_state_robustness_low, retained at classification@fink.assessment.blazar_extreme_state_robustness_low; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
+       "sources": [
+         "alertissimo/data_layer/providers/fink/ztf/mappings.yaml",
+         "anomaly#d:blazar_stats_robustness_low",
+@@ -836,7 +836,7 @@
+     {
+       "producer": "kn_vs_nonkn",
+       "kind": "score_only",
+-      "description": "Embedded Fink assessment kn_vs_nonkn, retained at classification@fink.assessment.kn_vs_nonkn; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
++      "description": "Native/mapped source name: kn_vs_nonkn. Embedded Fink assessment kn_vs_nonkn, retained at classification@fink.assessment.kn_vs_nonkn; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
+       "sources": [
+         "alertissimo/data_layer/providers/fink/ztf/mappings.yaml",
+         "anomaly#d:rf_kn_vs_nonkn",
+@@ -850,7 +850,7 @@
+     {
+       "producer": "microlensing",
+       "kind": "score_only",
+-      "description": "Embedded Fink assessment microlensing, retained at classification@fink.assessment.microlensing; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
++      "description": "Native/mapped source name: microlensing. Embedded Fink assessment microlensing, retained at classification@fink.assessment.microlensing; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
+       "sources": [
+         "alertissimo/data_layer/providers/fink/ztf/mappings.yaml",
+         "anomaly#d:mulens",
+@@ -864,7 +864,7 @@
+     {
+       "producer": "rf_snia_vs_nonia",
+       "kind": "score_only",
+-      "description": "Embedded Fink assessment rf_snia_vs_nonia, retained at classification@fink.assessment.rf_snia_vs_nonia; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
++      "description": "Native/mapped source name: rf_snia_vs_nonia. Embedded Fink assessment rf_snia_vs_nonia, retained at classification@fink.assessment.rf_snia_vs_nonia; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
+       "sources": [
+         "alertissimo/data_layer/providers/fink/ztf/mappings.yaml",
+         "anomaly#d:rf_snia_vs_nonia",
+@@ -878,7 +878,7 @@
+     {
+       "producer": "slsn",
+       "kind": "score_only",
+-      "description": "Embedded Fink assessment slsn, retained at classification@fink.assessment.slsn; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
++      "description": "Native/mapped source name: slsn. Embedded Fink assessment slsn, retained at classification@fink.assessment.slsn; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
+       "sources": [
+         "alertissimo/data_layer/providers/fink/ztf/mappings.yaml",
+         "anomaly#d:slsn_score",
+@@ -892,7 +892,7 @@
+     {
+       "producer": "sn_vs_all",
+       "kind": "score_only",
+-      "description": "Embedded Fink assessment sn_vs_all, retained at classification@fink.assessment.sn_vs_all; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
++      "description": "Native/mapped source name: sn_vs_all. Embedded Fink assessment sn_vs_all, retained at classification@fink.assessment.sn_vs_all; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
+       "sources": [
+         "alertissimo/data_layer/providers/fink/ztf/mappings.yaml",
+         "anomaly#d:snn_sn_vs_all",
+@@ -906,7 +906,7 @@
+     {
+       "producer": "snn_snia_vs_nonia",
+       "kind": "score_only",
+-      "description": "Embedded Fink assessment snn_snia_vs_nonia, retained at classification@fink.assessment.snn_snia_vs_nonia; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
++      "description": "Native/mapped source name: snn_snia_vs_nonia. Embedded Fink assessment snn_snia_vs_nonia, retained at classification@fink.assessment.snn_snia_vs_nonia; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
+       "sources": [
+         "alertissimo/data_layer/providers/fink/ztf/mappings.yaml",
+         "anomaly#d:snn_snia_vs_nonia",
+@@ -920,7 +920,7 @@
+     {
+       "producer": "transient",
+       "kind": "filter_tag",
+-      "description": "Embedded Fink assessment transient, retained at classification@fink.assessment.transient; this inventory entry does not create a separate native record. Its native is_transient flag is a filter decision without a selected categorical label; no class or threshold is derived.",
++      "description": "Native/mapped source name: transient. Embedded Fink assessment transient, retained at classification@fink.assessment.transient; this inventory entry does not create a separate native record. Its native is_transient flag is a filter decision without a selected categorical label; no class or threshold is derived.",
+       "sources": [
+         "alertissimo/data_layer/providers/fink/ztf/mappings.yaml",
+         "anomaly#d:is_transient",
+@@ -933,7 +933,7 @@
+     {
+       "producer": "sextractor",
+       "kind": "score_only",
+-      "description": "SExtractor star/galaxy score from i:classtar, already mapped on its own native classification record. A continuous score does not supply a categorical label or a calibrated class probability.",
++      "description": "Native/mapped source name: sextractor. SExtractor star/galaxy score from i:classtar, already mapped on its own native classification record. A continuous score does not supply a categorical label or a calibrated class probability.",
+       "sources": [
+         "alertissimo/data_layer/providers/fink/ztf/mappings.yaml",
+         "https://sextractor.readthedocs.io/en/latest/"
+diff --git a/alertissimo/data_layer/providers/lasair/lsst/classifiers.yaml b/alertissimo/data_layer/providers/lasair/lsst/classifiers.yaml
+--- a/alertissimo/data_layer/providers/lasair/lsst/classifiers.yaml
++++ b/alertissimo/data_layer/providers/lasair/lsst/classifiers.yaml
+@@ -20,7 +20,7 @@
+       "kind": "contextual",
+       "version_rule": "label_contract",
+       "basis": "contextual",
+-      "description": "Sherlock contextual assessment of the candidate and its environment. Reliability is a native score, not a probability or acceptance threshold.",
++      "description": "Native/mapped source name: sherlock. Sherlock contextual assessment of the candidate and its environment. Reliability is a native score, not a probability or acceptance threshold.",
+       "vocabulary": [
+         {"label": "SN", "codes": [2220, 2242, 2246], "scope": "candidate", "status": "candidate"},
+         {"label": "AGN", "codes": [2332], "scope": "candidate", "status": "candidate"},
+@@ -38,7 +38,7 @@
+     {
+       "producer": "tns",
+       "kind": "contextual",
+-      "description": "TNS contextual classification source supplied by Lasair. Labels, when present, remain unreviewed here; an empty TNS object is not a candidate classification.",
++      "description": "Native/mapped source name: tns. TNS contextual classification source supplied by Lasair. Labels, when present, remain unreviewed here; an empty TNS object is not a candidate classification.",
+       "sources": [
+         "alertissimo/data_layer/providers/lasair/lsst/mappings.yaml",
+         "tests/fixtures/lasair/lsst/capture_20260813T140948Z/object_default.json",
+@@ -51,7 +51,7 @@
+     {
+       "producer": "r0b_lvra",
+       "kind": "score_only",
+-      "description": "The r0b Lasair Virtual Research Assistant annotation is a source-level real-or-bogus numeric score, serialized in the field named classification. It is not an object-level class label; no threshold or taxon is derived. LVRA is the framework, not an additional emitted classifier.",
++      "description": "Native/mapped source name: r0b_lvra. The r0b Lasair Virtual Research Assistant annotation is a source-level real-or-bogus numeric score, serialized in the field named classification. It is not an object-level class label; no threshold or taxon is derived. LVRA is the framework, not an additional emitted classifier.",
+       "sources": [
+         "https://lasairvras.github.io/lvra-doc/r0b.html",
+         "tests/fixtures/lasair/lsst/capture_20260813T140948Z/object_default.json",
+diff --git a/alertissimo/data_layer/providers/lasair/ztf/classifiers.yaml b/alertissimo/data_layer/providers/lasair/ztf/classifiers.yaml
+--- a/alertissimo/data_layer/providers/lasair/ztf/classifiers.yaml
++++ b/alertissimo/data_layer/providers/lasair/ztf/classifiers.yaml
+@@ -20,7 +20,7 @@
+       "kind": "contextual",
+       "version_rule": "label_contract",
+       "basis": "contextual",
+-      "description": "Sherlock contextual assessment of the candidate and its environment. Reliability is a native score, not a probability or acceptance threshold.",
++      "description": "Native/mapped source name: sherlock. Sherlock contextual assessment of the candidate and its environment. Reliability is a native score, not a probability or acceptance threshold.",
+       "vocabulary": [
+         {"label": "SN", "codes": [2220, 2242, 2246], "scope": "candidate", "status": "candidate"},
+         {"label": "AGN", "codes": [2332], "scope": "candidate", "status": "candidate"},
+@@ -38,7 +38,7 @@
+     {
+       "producer": "tns",
+       "kind": "contextual",
+-      "description": "TNS contextual classification source supplied by Lasair. Labels, when present, remain unreviewed here; an empty TNS object is not a candidate classification.",
++      "description": "Native/mapped source name: tns. TNS contextual classification source supplied by Lasair. Labels, when present, remain unreviewed here; an empty TNS object is not a candidate classification.",
+       "sources": [
+         "alertissimo/data_layer/providers/lasair/ztf/mappings.yaml",
+         "tests/fixtures/lasair/ztf/capture_20260813T110413Z/object_default.json",
+diff --git a/alertissimo/data_layer/semantic_model/classification_taxonomy.yaml b/alertissimo/data_layer/semantic_model/classification_taxonomy.yaml
+--- a/alertissimo/data_layer/semantic_model/classification_taxonomy.yaml
++++ b/alertissimo/data_layer/semantic_model/classification_taxonomy.yaml
+@@ -42,7 +42,7 @@
+   - {"code": 2300, "name": "Recurring", "parent": 2000, "origin": "elasticc"}
+   - {"code": 2310, "name": "Recurring/Other", "parent": 2300, "origin": "elasticc", "used_for": "unused"}
+   - {"code": 2320, "name": "Periodic", "parent": 2300, "origin": "elasticc"}
+-  - {"code": 2321, "name": "Periodic/Other", "parent": 2320, "origin": "elasticc", "used_for": "other periodic variable stars"}
++  - {"code": 2321, "name": "Periodic/Other", "parent": 2320, "origin": "elasticc", "used_for": "other periodic variable stars, including ALeRCE Periodic-Other and RS CVn"}
+   - {"code": 2322, "name": "Cepheid", "parent": 2320, "origin": "elasticc"}
+   - {"code": 2323, "name": "RR Lyrae", "parent": 2320, "origin": "elasticc"}
+   - {"code": 2324, "name": "Delta Scuti", "parent": 2320, "origin": "elasticc"}
+diff --git a/tests/test_classification_headline_policy.py b/tests/test_classification_headline_policy.py
+--- a/tests/test_classification_headline_policy.py
++++ b/tests/test_classification_headline_policy.py
+@@ -16,7 +16,7 @@
+ from alertissimo.data_layer.runtime.classification_headline import (
+     HeadlinePolicyError, derive_headline_fields, load_policy, validate_policy,
+ )
+-from alertissimo.data_layer.runtime.record_builder import build_portfolios_from_execution
++from alertissimo.data_layer.runtime.record_builder import _semantic_identifier, build_portfolios_from_execution
+ from alertissimo.data_layer.execution import ExecutionResult
+ 
+ 
+@@ -56,8 +56,9 @@
+     validate_policy(policy)
+     assert policy["schema_version"] == 2
+     path = ROOT / "alertissimo/data_layer/providers" / broker / origin / "classifiers.yaml"
+-    # Keep the reviewed JSON-subset convention, including the leading comment.
+-    assert json.loads(path.read_text().split("\n", 1)[1]) == policy
++    # Shared reviewed rows use YAML anchors; other files may remain JSON subsets.
++    assert yaml.safe_load(path.read_text()) == policy
++    assert all(method["producer"] == _semantic_identifier(method["producer"]) for method in policy["classifiers"])
+     assert not path.with_name("classification_headline.yaml").exists()
+ 
+ 
+@@ -130,8 +131,10 @@
+ def test_same_label_is_interpreted_in_its_own_classifier_vocabulary():
+     policy = load_policy("alerce", "ztf")
+     # Synthetic policy counterexample: a shared spelling is not a global meaning.
+-    row = next(row for row in classifier(policy, "stamp_classifier")["vocabulary"] if row["label"] == "AGN")
+-    row["codes"] = [1000]
++    vocabulary = classifier(policy, "stamp_classifier")["vocabulary"]
++    index = next(i for i, row in enumerate(vocabulary) if row["label"] == "AGN")
++    vocabulary[index] = deepcopy(vocabulary[index])  # Isolate this synthetic review from shared YAML rows.
++    vocabulary[index]["codes"] = [1000]
+     for producer, expected in [("lc_classifier", (2332,)), ("stamp_classifier", (1000,))]:
+         result = derive_headline_fields(portfolio(rows=[(producer, ranked("AGN"))]),
+                                         broker="alerce", origin="ztf", policy=policy)
+@@ -414,7 +417,7 @@
+     }
+     assert all(n["origin"] == "alertissimo" and 9000 <= n["code"] <= 9399 for n in extension)
+     used = {n["code"]: n["used_for"] for n in taxonomy["nodes"] if n.get("used_for", "unused") != "unused"}
+-    assert used == {2321: "other periodic variable stars", 2331: "young stellar objects", 2231: "classical novae"}
++    assert used == {2321: "other periodic variable stars, including ALeRCE Periodic-Other and RS CVn", 2331: "young stellar objects", 2231: "classical novae"}
+     aliases = {a["alias"] for a in taxonomy["aliases"]}
+     assert "nova" not in aliases
+     assert {str(n["code"]) for n in taxonomy["nodes"]} <= aliases
+@@ -488,6 +491,7 @@
+             continue  # Dynamic ALeRCE producers must be witnessed in the captures.
+         if broker == "fink" and producer == "fink" and field.startswith("assessment."):
+             producer = field.split(".")[1]
++        producer = _semantic_identifier(producer)
+         for ref in refs:
+             raw = ref.split("#", 1)[1]
+             outputs.setdefault(raw, set()).add((producer, field.endswith(".class")))
+@@ -503,7 +507,7 @@
+         if broker == "alerce":
+             producer = value.get("classifier_name", value.get("classifier"))
+             if isinstance(producer, str):
+-                yield producer, value.get("class_name", value.get("class"))
++                yield _semantic_identifier(producer), value.get("class_name", value.get("class"))
+         elif broker == "fink":
+             for raw, item in value.items():
+                 if raw.startswith(("f:clf_", "d:rf_", "d:snn_")):
+@@ -564,7 +568,7 @@
+         except (ValueError, UnicodeError):
+             continue  # Captured HTTP-error bodies are not classification outputs.
+         for producer, label in _native_outputs(broker, origin, payload, mapped):
+-            yield path, producer, label
++            yield path, _semantic_identifier(producer), label
+ 
+ 
+ def _fixture_labels(broker, origin, methods):
+@@ -612,14 +616,12 @@
+         assert producer in produced or observed, (broker, origin, producer)
+ 
+ 
+-def test_bhrf_and_atat_labels_await_review_without_displacing_the_current_headline():
+-    policy = load_policy("alerce", "ztf")
+-    producer = "lc_classifier_BHRF_forced_phot"
++def test_reviewed_alternatives_do_not_displace_the_current_headline():
++    policy = load_policy("alerce", "ztf")
++    producer = "lc_classifier_bhrf_forced_phot"
+     method = classifier(policy, producer)
+     assert any(row["label"] == "TDE" for row in method["vocabulary"])
+-    for item in policy["classifiers"]:
+-        if item["producer"] not in policy["headline"]:
+-            assert all(row["status"] == "unreviewed" and row["codes"] is None for row in item["vocabulary"])
++    assert all(row["status"] == "candidate" and row["codes"] for item in policy["classifiers"] for row in item["vocabulary"])
+     result = derive_headline_fields(portfolio(rows=[
+         (producer, ranked("TDE", probability=0.99)), ("lc_classifier", ranked("SNIa", probability=0.01)),
+     ]), broker="alerce", origin="ztf")
+@@ -717,7 +719,9 @@
+         elif broker == "antares":
+             expected = mappings["antares"]  # Same reviewed subtype meanings; input scope remains required.
+     policy = load_policy(broker, origin)
+-    rows = [row for method in policy["classifiers"] for row in method["vocabulary"]]
++    rows = [row for method in policy["classifiers"]
++            if method["producer"] in policy["headline"] or broker == "antares"
++            for row in method["vocabulary"]]
+     assert {r["label"]: set(r["codes"]) for r in rows if r["status"] == "candidate"} == expected
+     assert all(r["codes"] is None for r in rows if r["status"] == "catalogue_association")
+     if (broker, origin) == ("alerce", "ztf"):
+@@ -732,3 +736,116 @@
+             if label.startswith(("(SIMBAD) ", "(TNS) ")):
+                 bare = rows[label.split(" ", 1)[1]]
+                 assert bare["scope"] == "catalogue_association" and bare["codes"] is None
++
++
++@pytest.mark.parametrize("producer,branch", [
++    ("lc_classifier_periodic", "Periodic"), ("lc_classifier_stochastic", "Stochastic"),
++    ("lc_classifier_transient", "Transient"), ("lc_classifier_bhrf_forced_phot_periodic", "Periodic"),
++    ("lc_classifier_bhrf_forced_phot_stochastic", "Stochastic"),
++    ("lc_classifier_bhrf_forced_phot_transient", "Transient"),
++])
++def test_branch_models_are_conditional_and_cannot_be_headlines(producer, branch):
++    policy = load_policy("alerce", "ztf")
++    method = classifier(policy, producer)
++    assert method["kind"] == "conditional_model" and branch in method["description"]
++    policy["headline"] = [producer]
++    with pytest.raises(HeadlinePolicyError, match="forbidden kind"):
++        validate_policy(policy)
++
++
++def test_reviewed_rows_share_anchors_without_merging_model_specific_parent_meanings():
++    policy = load_policy("alerce", "ztf")
++    def row(producer, label):
++        return next(item for item in classifier(policy, producer)["vocabulary"] if item["label"] == label)
++    assert row("lc_classifier", "SNIa") is row("lc_classifier_bhrf_forced_phot", "SNIa")
++    expected = {
++        "lc_classifier_top": {"Periodic": [2320], "Transient": [2220, 2242], "Stochastic": [2330, 2234, 2231]},
++        "lc_classifier_bhrf_forced_phot_top": {"Periodic": [2320], "Transient": [2220, 2242, 2243], "Stochastic": [2330, 2234, 2231, 2235]},
++    }
++    for producer, meanings in expected.items():
++        assert classifier(policy, producer)["kind"] == "model"
++        assert {item["label"]: item["codes"] for item in classifier(policy, producer)["vocabulary"]} == meanings
++    assert row("lc_classifier_top", "Transient") is not row("lc_classifier_bhrf_forced_phot_top", "Transient")
++    reviewed = {
++        "TDE": ([2243], None), "Microlensing": ([2235], None), "SNIIn": ([2224], "IIn"),
++        "SNIIb": ([2224], "IIb"), "SESN": ([2223, 2224], "SESN"), "EA": ([2325], "EA"),
++        "EB/EW": ([2325], "EB/EW"), "RRLab": ([2323], "RRab"), "RRLc": ([2323], "RRc"),
++        "RSCVn": ([2321], "RS CVn"), "satellite": ([9300], None),
++    }
++    for method in policy["classifiers"]:
++        for item in method["vocabulary"]:
++            assert item["status"] == "candidate"
++            if item["label"] in reviewed:
++                codes, subtype = reviewed[item["label"]]
++                assert item["codes"] == codes and item.get("subtype") == subtype
++
++
++def test_reviewed_cats_codes_and_failure_sentinels():
++    policy = load_policy("fink", "lsst")
++    cats = classifier(policy, "cats")
++    assert cats["sentinels"] == [-1]
++    assert {row["label"]: row["codes"] for row in cats["vocabulary"]} == {
++        11: [2220], 12: [2230], 13: [2240], 21: [2320], 22: [2332],
++    }
++    assert classifier(policy, "crossmatch")["sentinels"] == ["Fail"]
++    anomaly = load_policy("antares", "ztf")
++    assert classifier(anomaly, "anomaly_mask")["sentinels"] == ["Fail"]
++    assert classifier(anomaly, "anomaly_type")["kind"] == "filter_tag"
++    assert all(row["status"] == "unreviewed" for row in classifier(anomaly, "anomaly_type")["vocabulary"])
++
++
++@pytest.mark.parametrize("broker,origin,endpoint,filename,params", [
++    ("alerce", "ztf", "query_probabilities", "query_probabilities.json", {"oid": "ZTF20aaelulu"}),
++    ("alerce", "lsst", "query_probabilities", "query_probabilities.json", {"oid": "170587117485817955"}),
++    ("fink", "ztf", "objects", "objects_core.json", {}), ("fink", "lsst", "objects", "objects.json", {}),
++    ("lasair", "ztf", "object", "object.json", {}), ("lasair", "lsst", "object", "object.json", {}),
++    ("antares", "ztf", "get_by_ztf_object_id", "get_by_ztf_object_id.json", {}),
++    ("antares", "lsst", "get_by_lsst_dia_object_id", "get_by_lsst_dia_object_id.json", {}),
++])
++def test_fixture_built_producer_qualifiers_are_inventory_slugs_and_headlines_are_unchanged(broker, origin, endpoint, filename, params):
++    path = ROOT / "tests/fixtures" / broker / origin / filename
++    execution = ExecutionResult(payload=json.loads(path.read_text()), execution_provenance=InternalExecutionProvenance(
++        InternalExecutionId("meaning-review-fixture"), broker, origin, endpoint, params=params,
++    ))
++    portfolios = build_portfolios_from_execution(execution)
++    assert portfolios, (broker, origin, endpoint, filename)
++    inventory = load_policy(broker, origin)
++    declared = {method["producer"] for method in inventory["classifiers"]}
++    actual = {record.semantic_type.partition("@")[2].partition(":")[0]
++              for p in portfolios for record in p.records if record.semantic_type.startswith("classification@")}
++    assert actual <= declared, (broker, origin, actual - declared)
++    assert all(producer == _semantic_identifier(producer) for producer in declared)
++    # Source-only inventory entries are covered by the bidirectional source test,
++    # not fabricated as classification records just to make these sets equal.
++    baseline = json.loads((ROOT / "tests/fixtures/classifiers/headline_policies_before_meaning_review_1.json").read_text())
++    before = next(item for item in baseline if (item["broker"], item["origin"]) == (broker, origin))
++    for p in portfolios:
++        old = derive_headline_fields(p, broker=broker, origin=origin, policy=before)
++        new = derive_headline_fields(p, broker=broker, origin=origin, policy=inventory)
++        assert {k: v for k, v in old.items() if k != "best.policy_digest"} == {
++            k: v for k, v in new.items() if k != "best.policy_digest"}
++
++
++def test_every_reviewed_code_exists_and_normalized_names_are_unique():
++    from alertissimo.data_layer.runtime.classification_headline import load_taxonomy
++    codes = {node["code"] for node in load_taxonomy()["nodes"]}
++    for broker in ("alerce", "fink", "lasair", "antares"):
++        for origin in ("ztf", "lsst"):
++            policy = load_policy(broker, origin)
++            producers = [method["producer"] for method in policy["classifiers"]]
++            assert len(producers) == len(set(producers))
++            assert all(name == _semantic_identifier(name) for name in producers)
++            for method in policy["classifiers"]:
++                assert all(set(row["codes"]) <= codes for row in method["vocabulary"] if row["codes"] is not None)
++
++
++def test_all_headline_rows_and_selection_rules_are_unchanged():
++    baseline = json.loads((ROOT / "tests/fixtures/classifiers/headline_policies_before_meaning_review_1.json").read_text())
++    for before in baseline:
++        current = load_policy(before["broker"], before["origin"])
++        assert current["headline"] == before["headline"]
++        for producer in before["headline"]:
++            previous = classifier(before, producer)
++            reviewed = classifier(current, producer)
++            assert {key: value for key, value in previous.items() if key != "description"} == {
++                key: value for key, value in reviewed.items() if key != "description"}
+diff --git a/docs/classification_headline_policy.md b/docs/classification_headline_policy.md
+--- a/docs/classification_headline_policy.md
++++ b/docs/classification_headline_policy.md
+@@ -8,7 +8,8 @@
+ ## Classifier inventory (C1-C2)
+ 
+ Each pair now loads `providers/<broker>/<survey>/classifiers.yaml`, schema version
+-2, through the existing loader. The JSON-subset format is retained. `classifiers`
++2, through the existing loader. ALeRCE/ZTF uses YAML anchors for shared reviewed
++rows; other files may retain the JSON-subset format. `classifiers`
+ contains named entries with a kind, description, selection rules, vocabulary and
+ sentinels. Its list order has no scientific meaning; `headline` alone declares
+ ordered precedence, and `[]` means no default headline. Conditional models, filter
+@@ -37,41 +38,86 @@
+ 
+ | Pair | Entries and kinds | C / K / U |
+ |---|---|---|
+-| ALeRCE/ZTF | 14 models, including hierarchical LC outputs, BHRF/ATAT and beta variants | 20 / 0 / 113 |
+-| ALeRCE/LSST | 2 stamp models | 5 / 0 / 5 |
++| ALeRCE/ZTF | 8 models and 6 conditional branch models | 133 / 0 / 0 |
++| ALeRCE/LSST | 2 stamp models | 10 / 0 / 0 |
+ | Fink/ZTF | Composite, 13 score-only sources and a transient filter flag | 10 / 711 / 0 |
+-| Fink/LSST | Composite, CATS model, crossmatch context and 3 score-only sources | 5 / 0 / 3 |
++| Fink/LSST | Composite, CATS model, crossmatch context and 3 score-only sources | 10 / 0 / 0 |
+ | Lasair/ZTF | Sherlock and TNS context | 6 / 0 / 1 |
+ | Lasair/LSST | Sherlock, empty captured TNS context and r0b score | 6 / 0 / 0 |
+-| ANTARES/ZTF | Superphot+, unverified DeSoto interface, tags and 3 anomaly outputs | 5 / 0 / 4 |
++| ANTARES/ZTF | Conditional model, unverified DeSoto interface, 3 filter-tag sources and a score | 5 / 0 / 3 |
+ | ANTARES/LSST | Superphot+, unverified DeSoto interface and tags | 5 / 0 / 6 |
+ 
+-New categorical rows are unreviewed. The only added reviewed rows repeat the five
+-already-agreed Superphot+ subtype meanings for its existing LSST-delivery mapping;
+-they do not establish classifier input survey. BHRF (including TDE), ATAT and beta
+-meaning reviews remain deferred; BHRF is first. Native producer identifiers are
+-preserved exactly, including the captured parenthesized ALeRCE beta names; those
+-names are not admitted by the current unquoted DSL producer alphabet.
+-
+-Unreviewed categorical sources awaiting disposition (the inventory files retain
+-each exact label; BHRF meaning review comes first):
+-
+-- **alerce/lsst:** `stamp_classifier_rubin_beta`.
+-
+-- **alerce/ztf:** `LC_classifier_ATAT_forced_phot(beta)`, `LC_classifier_BHRF_forced_phot(beta)`, `lc_classifier_BHRF_forced_phot`, `lc_classifier_BHRF_forced_phot_periodic`, `lc_classifier_BHRF_forced_phot_stochastic`, `lc_classifier_BHRF_forced_phot_top`, `lc_classifier_BHRF_forced_phot_transient`, `lc_classifier_periodic`, `lc_classifier_stochastic`, `lc_classifier_top`, `lc_classifier_transient`, `stamp_classifier_2025_beta`.
+-
+-- **antares/lsst:** `tags`.
+-
+-- **antares/ztf:** `tags`, `anomaly_mask`, `anomaly_type`.
+-
+-- **fink/lsst:** `cats`, `crossmatch`.
+-
+-- **lasair/ztf:** `tns`.
+-
+-
+-Score-only entries have no categorical vocabulary to review. The empty DeSoto
+-interfaces first need upstream identification/captured evidence. No disposition
+-may turn tag membership or an anomaly decision into an astronomical class by name.
++### Classifier meaning review, batch 1 (before C3)
++
++`producer` and `headline` now contain semantic slugs from the record builder's
++`_semantic_identifier`: lowercase, collapse each run of non-ASCII-alphanumeric
++characters to `_`, trim, and use `unknown` only for an empty result. Raw native
++names remain in descriptions; native request parameters are unchanged. C5 must
++normalize listing names with this same existing function before comparing them.
++
++ALeRCE uses shared reviewed label meanings across its classifiers. YAML anchors
++share identical rows, while each classifier retains its own vocabulary. The six
++Periodic/Stochastic/Transient child classifiers are `conditional_model`, with
++their branch presupposition stated explicitly. Both `_top` classifiers stay
++`model`. None is added to the headline list.
++
++| Newly reviewed label | Codes | Subtype |
++|---|---|---|
++| TDE | 2243 | |
++| Microlensing | 2235 | |
++| SNIIn | 2224 | IIn |
++| SNIIb | 2224 | IIb |
++| SESN | 2223, 2224 | SESN |
++| EA | 2325 | EA |
++| EB/EW | 2325 | EB/EW |
++| RRLab | 2323 | RRab |
++| RRLc | 2323 | RRc |
++| RSCVn | 2321 | RS CVn |
++| satellite | 9300 | |
++| Periodic | 2320 | |
++| Transient | LC top: 2220, 2242; BHRF top: 2220, 2242, 2243 | |
++| Stochastic | LC top: 2330, 2234, 2231; BHRF top: 2330, 2234, 2231, 2235 | |
++
++A parent label maps to the union of its own model's child meanings, compacted by
++explicit taxonomy ancestry. Codes describe the object, not the placement in
++ALeRCE's tree: microlensing is under ALeRCE Stochastic but ELAsTiCC Fast. SN IIb
++uses the spectroscopic type-II meaning; SESN retains both stripped-envelope
++readings. Code 2321's used-for description includes Periodic-Other and RS CVn
++without introducing a second `/Other` meaning. All previously reviewed common
++labels retain their codes. The non-headline Rubin stamp classifier (native 201)
++uses the five reviewed stamp meanings without changing the pinned headline.
++
++Fink/LSST CATS uses the already-agreed 11/12/13/21/22 code meanings. The pinned
++[CATS utilities](https://github.com/astrolabsoftware/fink-science/blob/cfb7ced/fink_science/rubin/cats/utilities.py)
++define the model category names (internal indices 0-4) and missing-output sentinel;
++those internal indices are not substituted for the broker's emitted codes.
++CATS `-1`, crossmatch `Fail`, and ANTARES/ZTF anomaly-mask `Fail` are sentinels.
++`anomaly_type` is a filter verdict, so its `Inlier` row remains unreviewed.
++
++Intentionally unreviewed: ANTARES tags and anomaly-type verdicts, Lasair TNS `SN`,
++and the empty DeSoto interfaces. The captured `lantern_xgboost_t2.0.7_c0.95` value
++is a tag only. The public [ANTARES filter index](https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/)
++inspected for this review has no matching entry; no model, confidence threshold,
++or astronomical type is inferred from the spelling.
++
++The saved BHRF `2.1.0` probability payload contains SESN, but neither SNIbc nor
++SNIIb. The live `query_classifiers` listing could not be retrieved in this session;
++it therefore does not verify a historical replacement. No classifier listing is
++fabricated. All captured labels are accounted for, including intentional
++unreviewed rows and sentinels; listing-only labels remain unaudited.
++
++**Coverage boundary:** actual classification record qualifiers are checked against
++inventory slugs, and every inventory entry has mapped or captured source evidence.
++These are not equal materialized-record sets: e.g. Fink/ZTF has 15 inventory
++sources but only `fink` and `sextractor` record owners; Lasair/LSST annotations
++and ANTARES tags are likewise not separate records. Strict reverse materialization
++would require mapping/runtime work, outside this content-only batch. The source
++coverage assertion is retained; no records are fabricated to obtain equality.
++
++No runtime, workflow, schema or DSL-version change is made. A frozen pre-review
++headline-policy fixture plus captured material checks unchanged scientific
++headline fields (the policy digest appropriately changes). Native-record taxon
++still belongs to C3.
+ 
+ **Superphot+ input survey:** neither pair's saved payloads contains a Superphot+
+ assessment or per-assessment input-survey provenance. Delivery `survey`, locus
+@@ -96,7 +142,7 @@
+ 
+ **ANTARES anomaly outputs:** the [published isolation-forest filter](https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/if_anomaly_detection/)
+ describes anomalousness and mask decisions, not astrophysical classes. Only the
+-captured `Inlier` and `Fail` labels are inventoried, unreviewed; the native score
++captured `Inlier` verdict remains unreviewed; `Fail` is a mask sentinel. The native score
+ is score-only. Tags likewise preserve membership strings without class codes.
+ 
+ ## Dictionary and scope
+@@ -111,7 +157,8 @@
+ The cached dictionary validates unique integer codes, existing parents, acyclicity,
+ unique trimmed/case-folded aliases and valid referenced codes. Every `/Other`
+ node has a meaning or `used_for: unused`. Only these meanings may be used by
+-provider mappings: 2321 other periodic variable stars, 2331 young stellar objects,
++provider mappings: 2321 other periodic variable stars (including Periodic-Other
++and RS CVn), 2331 young stellar objects,
+ 2231 classical novae. `/Other` codes behave as ordinary leaves in comparison.
+ A policy referencing an unused `/Other` node is a maintainer error.
+ 
+@@ -173,10 +220,10 @@
+ - **ALeRCE/ZTF:** SNIa 2222; SNIbc 2223; SNII 2224; SLSN 2242; SN uses the
+   supernova union. QSO/AGN/Blazar map to 2332; CV/Nova to 2234+2231; YSO 2331;
+   LPV 2326; E 2325; DSCT 2324; RRL 2323; CEP 2322; Periodic-Other 2321;
+-  VS uses variable_star; asteroid 9220; bogus 1000. Removed unreachable labels:
+-  EA, EB/EW, Microlensing, Periodic, RRLab, RRLc, RSCVn, SESN, SNIIb, SNIIn,
+-  Stochastic, TDE, Transient, satellite. Static inspection of the probability and
+-  headline fixtures found no discrepancy: all 19 retained labels are reachable.
++  VS uses variable_star; asteroid 9220; bogus 1000. These 19 distinct labels are
++  the default LC/stamp domain, not the domain of every ALeRCE classifier. The
++  additional models use their own batch-1 reviewed vocabularies and conditional
++  branch rules above.
+ - **ALeRCE/LSST:** AGN 2332, SN supernova union, VS variable_star union,
+   asteroid 9220, bogus 1000. All five labels occur in declared-method fixtures.
+ - **Fink/LSST:** 11→2220, 12→2230, 13→2240, 21→2320, 22→2332; −1 stays a
+@@ -299,7 +346,7 @@
+ 
+ ## Open decisions (not implemented)
+ 
+-1. Whether ALeRCE/ZTF should prefer `lc_classifier_BHRF_forced_phot`, which has TDE.
++1. Whether ALeRCE/ZTF should prefer `lc_classifier_bhrf_forced_phot`, which has TDE.
+ 2. Verification of Fink Tracklet semantics.
+ 3. Implementation of the approved explicit producer queries/voices in C3/C4;
+    conditional Superphot+ remains excluded from headlines.
+diff --git a/docs/next_functional_work.md b/docs/next_functional_work.md
+--- a/docs/next_functional_work.md
++++ b/docs/next_functional_work.md
+@@ -174,9 +174,9 @@
+ **C2 — full inventory for current mappings/captures:** 51 entries cover the
+ dynamic ALeRCE classifiers, Fink composite/embedded assessments, Lasair TNS and
+ r0b annotation, ANTARES conditional assessments, tag memberships and anomaly
+-outputs. Existing headline lists and reviewed rows are preserved. Added labels
+-are unreviewed, except reuse of the agreed Superphot+ subtype meanings under its
+-existing LSST mapping. Offline drift checks cover mapped and observed sources
++outputs. Existing headline lists and reviewed rows are preserved. The subsequent
++batch-1 review below supplies the approved meanings; the C2 inventory itself
++introduced no new label meanings beyond the agreed Superphot+ subtype reuse. Offline drift checks cover mapped and observed sources
+ in both directions and compare each source's own labels. Embedded Fink paths
+ are retained; no duplicate native records are introduced.
+ 
+@@ -186,8 +186,19 @@
+ records that evidence debt without guessing labels or an alias. r0b is a numeric
+ source score, and anomaly/tag decisions do not acquire astronomical codes. The
+ [inventory report](classification_headline_policy.md#c2-inventory-and-evidence-limits)
+-lists per-pair counts, sources, limitations and unreviewed follow-ups (BHRF first).
++lists per-pair counts, sources, limitations and the subsequent meaning review.
+ No runtime/IR/schema change or new voting eligibility; DSL version remains 5.
++
++**Intermediary meaning review, batch 1:** semantic producer slugs now match the
++existing record-builder normalizer, with raw names retained in descriptions. The
++approved ALeRCE/ZTF common/new meanings are reviewed in each emitting classifier;
++shared YAML rows do not merge the different top-model parent meanings. Six branch
++children are conditional, and anomaly-type verdicts are filter tags. The non-headline
++Rubin stamp and Fink CATS meanings are reviewed; the approved failure values are
++sentinels. Headline rows and precedence remain unchanged. No runtime, workflow,
++schema or version change; native-record taxon remains C3. The policy doc records
++listing/lantern evidence limits and why reverse materialized-record equality is
++outside this content-only batch; coverage is record-to-inventory plus inventory-to-source.
+ 
+ **Next, in order:** C3-C6. Only then resume 4a
+ chunk 3 taxon discovery and 4a chunks 4-7. Native-record taxon, producer voices,
+diff --git a/ARCHITECTURE.md b/ARCHITECTURE.md
+--- a/ARCHITECTURE.md
++++ b/ARCHITECTURE.md
+@@ -249,6 +249,11 @@
+ without changing their record ownership. Score annotations and tag membership
+ do not become categorical candidate evidence. DeSoto's existing mapping interface
+ remains unverified, and ANTARES captures do not establish Superphot+ input survey.
++Inventory producer identifiers use the existing record-builder semantic slug
++normalizer; raw names stay in descriptions, and C5 normalizes listings identically.
++Shared reviewed YAML rows retain model-specific vocabularies and parent meanings.
++Six ALeRCE branch classifiers are conditional; anomaly verdicts remain filter tags.
++The intermediary review changes no native-record/query behavior before C3.
+ Native-record taxon and producer voices remain later C3/C4 work.
+ 
+ - Headline normalization maps selected native labels to ELAsTiCC code sets plus a
+diff --git a/.github/ai-context.md b/.github/ai-context.md
+--- a/.github/ai-context.md
++++ b/.github/ai-context.md
+@@ -61,7 +61,12 @@
+   classifier; only the separate headline list owns precedence. Both ANTARES pairs
+   abstain by default, with Superphot+ retained as conditional_model outside the
+   headline. C2 inventories 51 mapped/captured sources, retaining embedded Fink
+-  assessment paths and leaving new labels unreviewed. r0b is score-only; ANTARES
++  assessment paths. Meaning review batch 1 uses semantic producer slugs, shared
++  ALeRCE reviewed rows, conditional branch kinds and the approved sentinels.
++  Native names remain in descriptions; C5 must use _semantic_identifier on listing
++  names. Headline rows/precedence are unchanged; native taxon still awaits C3.
++  Source-backed inventories are broader than actual record owners; no fake
++  records or duplicate mappings are added for reverse materialization. r0b is score-only; ANTARES
+   tags/anomaly decisions are non-voting. Superphot+ input survey is not established
+   by the captures; DeSoto has only unverified mapping-field evidence. C3-C6 precede
+   4a chunks 3-7. The proposed values_by_producer option is withdrawn.
+diff --git a/tests/fixtures/classifiers/headline_policies_before_meaning_review_1.json b/tests/fixtures/classifiers/headline_policies_before_meaning_review_1.json
+new file mode 100644
+--- /dev/null
++++ b/tests/fixtures/classifiers/headline_policies_before_meaning_review_1.json
+@@ -0,0 +1,993 @@
++[
++  {
++    "schema_version": 2,
++    "policy_id": "alerce-lsst-headline-v2",
++    "mapping_version": "elasticc-v1",
++    "broker": "alerce",
++    "origin": "lsst",
++    "sources": [
++      "https://science.alerce.online/alerce-pipeline/",
++      "tests/fixtures/alerce/lsst/query_probabilities.json",
++      "https://api-lsst.alerce.online/object_api/list_objects?oid=170587117485817955&survey=lsst&page_size=2",
++      "https://github.com/LSSTDESC/elasticc/blob/818ae71e78d20b6f41810d7d6d9108ba4c17bcb1/taxonomy/taxonomy.ipynb"
++    ],
++    "headline": [
++      "stamp_classifier_rubin_beta_20260421"
++    ],
++    "classifiers": [
++      {
++        "producer": "stamp_classifier_rubin_beta_20260421",
++        "kind": "model",
++        "version_rule": "exact",
++        "basis": "model",
++        "allow_rank_one": true,
++        "versions": [
++          "2.0.2",
++          202
++        ],
++        "description": "Pinned ALeRCE Rubin stamp classifier. Only the explicitly reviewed endpoint-local version identifiers are eligible.",
++        "vocabulary": [
++          {"label": "AGN", "codes": [2332], "scope": "candidate", "status": "candidate"},
++          {"label": "SN", "codes": [2220, 2242, 2246], "scope": "candidate", "status": "candidate"},
++          {"label": "VS", "codes": [2320, 2233, 2234, 2331], "scope": "candidate", "status": "candidate"},
++          {"label": "asteroid", "codes": [9220], "scope": "candidate", "status": "candidate"},
++          {"label": "bogus", "codes": [1000], "scope": "candidate", "status": "candidate"}
++        ],
++        "sentinels": []
++      }
++    ]
++  },
++  {
++    "schema_version": 2,
++    "policy_id": "alerce-ztf-headline-v2",
++    "mapping_version": "elasticc-v1",
++    "broker": "alerce",
++    "origin": "ztf",
++    "sources": [
++      "https://science.alerce.online/alerce-pipeline/",
++      "https://doi.org/10.1051/0004-6361/202451951",
++      "tests/fixtures/alerce/ztf/query_probabilities.json",
++      "https://github.com/alercebroker/alerce_client/blob/12f613a95340499dab89af5c5bf5416e3e1deb29/alerce/ztf_search.py",
++      "https://github.com/LSSTDESC/elasticc/blob/818ae71e78d20b6f41810d7d6d9108ba4c17bcb1/taxonomy/taxonomy.ipynb"
++    ],
++    "headline": [
++      "lc_classifier",
++      "stamp_classifier"
++    ],
++    "classifiers": [
++      {
++        "producer": "lc_classifier",
++        "kind": "model",
++        "version_rule": "label_contract",
++        "basis": "model",
++        "allow_rank_one": true,
++        "description": "ALeRCE lightcurve classifier. Selected output takes precedence over the stamp classifier; rank-1 versions are alternatives, not a probability competition.",
++        "vocabulary": [
++          {"label": "AGN", "codes": [2332], "scope": "candidate", "status": "candidate"},
++          {"label": "Blazar", "codes": [2332], "scope": "candidate", "status": "candidate"},
++          {"label": "CEP", "codes": [2322], "scope": "candidate", "status": "candidate"},
++          {"label": "CV/Nova", "codes": [2234, 2231], "scope": "candidate", "status": "candidate"},
++          {"label": "DSCT", "codes": [2324], "scope": "candidate", "status": "candidate"},
++          {"label": "E", "codes": [2325], "scope": "candidate", "status": "candidate"},
++          {"label": "LPV", "codes": [2326], "scope": "candidate", "status": "candidate"},
++          {"label": "Periodic-Other", "codes": [2321], "scope": "candidate", "status": "candidate"},
++          {"label": "QSO", "codes": [2332], "scope": "candidate", "status": "candidate"},
++          {"label": "RRL", "codes": [2323], "scope": "candidate", "status": "candidate"},
++          {"label": "SLSN", "codes": [2242], "scope": "candidate", "status": "candidate"},
++          {"label": "SNII", "codes": [2224], "scope": "candidate", "status": "candidate", "subtype": "II"},
++          {"label": "SNIa", "codes": [2222], "scope": "candidate", "status": "candidate", "subtype": "Ia"},
++          {"label": "SNIbc", "codes": [2223], "scope": "candidate", "status": "candidate", "subtype": "Ibc"},
++          {"label": "YSO", "codes": [2331], "scope": "candidate", "status": "candidate"}
++        ],
++        "sentinels": []
++      },
++      {
++        "producer": "stamp_classifier",
++        "kind": "model",
++        "version_rule": "label_contract",
++        "basis": "model",
++        "allow_rank_one": true,
++        "description": "ALeRCE stamp classifier. Supplies the headline only when no selected or rank-1 lightcurve-classifier label exists.",
++        "vocabulary": [
++          {"label": "AGN", "codes": [2332], "scope": "candidate", "status": "candidate"},
++          {"label": "SN", "codes": [2220, 2242, 2246], "scope": "candidate", "status": "candidate"},
++          {"label": "VS", "codes": [2320, 2233, 2234, 2331], "scope": "candidate", "status": "candidate"},
++          {"label": "asteroid", "codes": [9220], "scope": "candidate", "status": "candidate"},
++          {"label": "bogus", "codes": [1000], "scope": "candidate", "status": "candidate"}
++        ],
++        "sentinels": []
++      }
++    ]
++  },
++  {
++    "schema_version": 2,
++    "policy_id": "antares-lsst-headline-v2",
++    "mapping_version": "elasticc-v1",
++    "broker": "antares",
++    "origin": "lsst",
++    "sources": [
++      "https://antares.noirlab.edu/",
++      "https://github.com/LSSTDESC/elasticc/blob/818ae71e78d20b6f41810d7d6d9108ba4c17bcb1/taxonomy/taxonomy.ipynb"
++    ],
++    "headline": [],
++    "classifiers": []
++  },
++  {
++    "schema_version": 2,
++    "policy_id": "antares-ztf-headline-v2",
++    "mapping_version": "elasticc-v1",
++    "broker": "antares",
++    "origin": "ztf",
++    "sources": [
++      "https://antares.noirlab.edu/",
++      "https://github.com/VTDA-Group/superphot-plus",
++      "https://github.com/LSSTDESC/elasticc/blob/818ae71e78d20b6f41810d7d6d9108ba4c17bcb1/taxonomy/taxonomy.ipynb"
++    ],
++    "headline": [],
++    "classifiers": []
++  },
++  {
++    "schema_version": 2,
++    "policy_id": "fink-lsst-headline-v2",
++    "mapping_version": "elasticc-v1",
++    "broker": "fink",
++    "origin": "lsst",
++    "sources": [
++      "https://lsst.fink-portal.org/schemas",
++      "tests/fixtures/fink/lsst/objects.json",
++      "https://github.com/astrolabsoftware/fink-science/blob/cfb7ced/fink_science/rubin/cats/utilities.py",
++      "https://github.com/LSSTDESC/elasticc/blob/818ae71e78d20b6f41810d7d6d9108ba4c17bcb1/taxonomy/taxonomy.ipynb"
++    ],
++    "headline": [
++      "fink"
++    ],
++    "classifiers": [
++      {
++        "producer": "fink",
++        "kind": "broker_composite",
++        "version_rule": "label_contract",
++        "basis": "broker_composite",
++        "description": "Native Fink main classifier label. Crossmatch labels and individual source assessments remain separate alternatives.",
++        "vocabulary": [
++          {"label": 11, "codes": [2220], "scope": "candidate", "status": "candidate"},
++          {"label": 12, "codes": [2230], "scope": "candidate", "status": "candidate"},
++          {"label": 13, "codes": [2240], "scope": "candidate", "status": "candidate"},
++          {"label": 21, "codes": [2320], "scope": "candidate", "status": "candidate"},
++          {"label": 22, "codes": [2332], "scope": "candidate", "status": "candidate"}
++        ],
++        "sentinels": [
++          -1
++        ]
++      }
++    ]
++  },
++  {
++    "schema_version": 2,
++    "policy_id": "fink-ztf-headline-v2",
++    "mapping_version": "elasticc-v1",
++    "broker": "fink",
++    "origin": "ztf",
++    "sources": [
++      "https://api.fink-portal.org/api/v1/classes",
++      "https://doc.ztf.fink-broker.org/broker/classification/",
++      "https://github.com/astrolabsoftware/fink-object-api/blob/a10923b0626aa7b73ef41e684e198c96713f2dd3/assets/fink_types.csv",
++      "https://github.com/LSSTDESC/elasticc/blob/818ae71e78d20b6f41810d7d6d9108ba4c17bcb1/taxonomy/taxonomy.ipynb"
++    ],
++    "headline": [
++      "fink"
++    ],
++    "classifiers": [
++      {
++        "producer": "fink",
++        "kind": "broker_composite",
++        "version_rule": "label_contract",
++        "basis": "broker_composite",
++        "latest_observation": true,
++        "description": "Native Fink composite classification. Headline selection uses the latest exactly observation-linked assertion in the supplied material.",
++        "vocabulary": [
++          {"label": "(SIMBAD) **", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) **_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Ae*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Ae*_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) AGB*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) AGB*_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) AGN", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) AGN_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) alf2CVnV*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Assoc*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Association", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) bCepV*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) BClG", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Be*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Be*_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) BH_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Blazar", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Blazar_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Blend", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) BLLac", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) BLLac_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Blue", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) blue", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) BlueCompactG", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) BlueCompG", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) BlueSG", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) BlueSG*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) BlueStraggler", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) BrightestCG", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) BrownD*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) brownD*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) brownD*_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) BSG*_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) BSS_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Bubble", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) BYDra", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) BYDraV*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) C*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) C*_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Candidate_**", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Candidate_Ae*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Candidate_AGB*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Candidate_Be*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Candidate_BH", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Candidate_brownD*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Candidate_BSG*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Candidate_BSS", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Candidate_C*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Candidate_Cepheid", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Candidate_CV*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Candidate_EB*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Candidate_HB*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Candidate_HMXB", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Candidate_Hsd", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Candidate_Lens", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Candidate_LensSystem", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Candidate_LMXB", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Candidate_low-mass*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Candidate_LP*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Candidate_Mi*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Candidate_Nova", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Candidate_NS", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Candidate_OH", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Candidate_post-AGB*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Candidate_RGB*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Candidate_RRLyr", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Candidate_RSG*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Candidate_S*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Candidate_SG*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Candidate_SN*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Candidate_Symb*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Candidate_TTau*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Candidate_WD*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Candidate_WR*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Candidate_XB*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Candidate_YSG*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Candidate_YSO", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) CataclyV*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Cepheid", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Cepheid_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) ChemPec*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Cl*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) ClassicalCep", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) ClG", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) ClG_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Cloud", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Cluster*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) cmRad", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) ComGlob", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Compact_Gr_G", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) CV*_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) DarkNeb", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) delSctV*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) deltaCep", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) denseCore", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) DkNeb", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) EB*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) EB*_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) EclBin", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) EllipVar", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Em*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) EmG", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) EmissionG", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) EmLine*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) EmObj", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Erupt*RCrB", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Eruptive*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) FarIR", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) G_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Galaxy", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) GalNeb", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) gamma", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) gammaBurst", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) gammaDor", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) gammaDorV*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) GinCl", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) GinGroup", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) GinPair", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) GlCl", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) GlCl?", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) GlCl_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) GlobCluster", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Globule", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Gravitation", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) GravLens", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) GravLensSystem", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) GravWaveEvent", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) GrG_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) GroupG", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) GtowardsCl", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) GtowardsGroup", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) HB*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) HB*_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) HerbigHaroObj", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) HH", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) HI", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) HighMassXBin", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) HighPM*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) HighVel*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) HII", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) HII_G", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) HIIG", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) HIIReg", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) HIshell", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) HMXB", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) HMXB_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) HorBranch*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) HotSubdwarf", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Hsd_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) HV*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) HVCld", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) IG", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Inexistent", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Infrared", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) InteractingG", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) IR", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) IR<10um", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) IR>30um", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Irregular_V*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) IrregularV*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) ISM", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Lens_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) LensedG", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) LensedImage", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) LensedQ", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) lensImage_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) LensingEv", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) LensSystem_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) LINER", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) LMXB", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) LMXB_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) LongPeriodV*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Low-Mass*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) low-mass*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) low-mass*_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) LowMassXBin", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) LowSurfBrghtG", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) LP*_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) LPV*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) LSB_G", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Maser", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) metricRad", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Mi*_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Mira", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) mmRad", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) MolCld", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) MouvGroup", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) multiple_object", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) NearIR", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Neutron*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Nova", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Nova_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) NS_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) OH/IR", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) OH/IR*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) OH_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) OpCl", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) OpenCluster", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Orion_V*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) OrionV*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Outflow", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) outflow?", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) outflow_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) PairG", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) PartofCloud", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) PartofG", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Pec*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Planet", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Planet?", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Planet_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) PlanetaryNeb", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) PM*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) PN", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) PN?", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) PN_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Possible_ClG", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Possible_G", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Possible_GrG", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Possible_lensImage", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Possible_SClG", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) post-AGB*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) post-AGB*_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Pulsar", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) PulsV*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) PulsV*bCep", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) PulsV*delSct", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) PulsV*RVTau", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) pulsV*SX", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) PulsV*WVir", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) QSO", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) QSO_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Radio", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Radio(cm)", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Radio(m)", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Radio(mm)", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Radio(sub-mm)", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) radioBurst", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) RadioG", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) RCrB_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) RCrBV*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) RedSG", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) RedSG*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) RefNeb", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Region", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) RfNeb", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) RGB*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) RGB*_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) RotV*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) RotV*alf2CVn", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) RRLyr", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) RRLyr_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) RRLyrae", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) RSCVn", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) RSCVnV*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) RSG*_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) RVTauV*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) S*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) S*_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) SB*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) SClG_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Seyfert", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Seyfert1", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Seyfert2", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Seyfert_1", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Seyfert_2", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) SFregion", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) SG*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) SG*_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) smmRad", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) SN", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) SN*_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) SNR", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) SNR?", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) SNR_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) SNRemnant", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Star", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) StarburstG", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) StarFormingReg", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Stream", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Stream*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) SuperClG", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Supergiant", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Supernova", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) SXPheV*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Symb*_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Symbiotic*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Transient", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) TTau*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) TTau*_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) TTauri*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Type2Cep", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) ULX", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) ULX?", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) ULX_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) UV", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) V*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) V*?", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) V*_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Variable*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) Void", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) WD*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) WD*_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) WhiteDwarf", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) WolfRayet*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) WR*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) WR*_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) X", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) XB", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) XB*_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) XrayBin", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) YellowSG", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) YellowSG*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) YSG*_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) YSO", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(SIMBAD) YSO_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(TNS) Afterglow", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(TNS) AGN", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(TNS) CV", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(TNS) FRB", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(TNS) Galaxy", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(TNS) ILRT", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(TNS) Impostor-SN", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(TNS) Kilonova", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(TNS) LBV", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(TNS) Light-Echo", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(TNS) LRN", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(TNS) M dwarf", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(TNS) Nova", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(TNS) Other", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(TNS) QSO", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(TNS) SLSN-I", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(TNS) SLSN-II", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(TNS) SN", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(TNS) SN I", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(TNS) SN Ia", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(TNS) SN Ia-91bg-like", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(TNS) SN Ia-91T-like", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(TNS) SN Ia-CSM", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(TNS) SN Ia-pec", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(TNS) SN Iax[02cx-like]", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(TNS) SN Ib", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(TNS) SN Ib-Ca-rich", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(TNS) SN Ib-pec", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(TNS) SN Ib/c", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(TNS) SN Ibn", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(TNS) SN Ic", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(TNS) SN Ic-BL", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(TNS) SN Ic-pec", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(TNS) SN Icn", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(TNS) SN II", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(TNS) SN II-pec", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(TNS) SN IIb", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(TNS) SN IIL", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(TNS) SN IIn", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(TNS) SN IIn-pec", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(TNS) SN IIP", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(TNS) TDE", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(TNS) Varstar", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "(CTA) Blazar high state", "codes": [2332], "scope": "candidate", "status": "candidate"},
++          {"label": "(CTA) Blazar low state", "codes": [2332], "scope": "candidate", "status": "candidate"},
++          {"label": "Early SN Ia candidate", "codes": [2222], "scope": "candidate", "status": "candidate", "subtype": "Ia"},
++          {"label": "Kilonova candidate", "codes": [2232], "scope": "candidate", "status": "candidate"},
++          {"label": "Microlensing candidate", "codes": [2235], "scope": "candidate", "status": "candidate"},
++          {"label": "SLSN candidate", "codes": [2242], "scope": "candidate", "status": "candidate"},
++          {"label": "SN candidate", "codes": [2220, 2242, 2246], "scope": "candidate", "status": "candidate"},
++          {"label": "Solar System candidate", "codes": [9200], "scope": "candidate", "status": "candidate"},
++          {"label": "Solar System MPC", "codes": [9200], "scope": "candidate", "status": "candidate"},
++          {"label": "Tracklet", "codes": [9000], "scope": "candidate", "status": "candidate"},
++          {"label": "**", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "**_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Ae*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Ae*_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "AGB*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "AGB*_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "AGN", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "AGN_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "alf2CVnV*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Assoc*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Association", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "bCepV*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "BClG", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Be*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Be*_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "BH_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Blazar", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Blazar_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Blend", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "BLLac", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "BLLac_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Blue", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "blue", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "BlueCompactG", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "BlueCompG", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "BlueSG", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "BlueSG*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "BlueStraggler", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "BrightestCG", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "BrownD*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "brownD*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "brownD*_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "BSG*_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "BSS_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Bubble", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "BYDra", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "BYDraV*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "C*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "C*_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Candidate_**", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Candidate_Ae*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Candidate_AGB*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Candidate_Be*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Candidate_BH", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Candidate_brownD*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Candidate_BSG*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Candidate_BSS", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Candidate_C*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Candidate_Cepheid", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Candidate_CV*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Candidate_EB*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Candidate_HB*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Candidate_HMXB", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Candidate_Hsd", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Candidate_Lens", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Candidate_LensSystem", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Candidate_LMXB", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Candidate_low-mass*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Candidate_LP*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Candidate_Mi*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Candidate_Nova", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Candidate_NS", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Candidate_OH", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Candidate_post-AGB*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Candidate_RGB*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Candidate_RRLyr", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Candidate_RSG*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Candidate_S*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Candidate_SG*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Candidate_SN*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Candidate_Symb*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Candidate_TTau*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Candidate_WD*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Candidate_WR*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Candidate_XB*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Candidate_YSG*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Candidate_YSO", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "CataclyV*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Cepheid", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Cepheid_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "ChemPec*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Cl*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "ClassicalCep", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "ClG", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "ClG_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Cloud", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Cluster*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "cmRad", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "ComGlob", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Compact_Gr_G", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "CV*_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "DarkNeb", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "delSctV*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "deltaCep", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "denseCore", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "DkNeb", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "EB*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "EB*_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "EclBin", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "EllipVar", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Em*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "EmG", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "EmissionG", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "EmLine*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "EmObj", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Erupt*RCrB", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Eruptive*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "FarIR", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "G_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Galaxy", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "GalNeb", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "gamma", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "gammaBurst", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "gammaDor", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "gammaDorV*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "GinCl", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "GinGroup", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "GinPair", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "GlCl", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "GlCl?", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "GlCl_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "GlobCluster", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Globule", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Gravitation", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "GravLens", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "GravLensSystem", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "GravWaveEvent", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "GrG_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "GroupG", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "GtowardsCl", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "GtowardsGroup", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "HB*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "HB*_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "HerbigHaroObj", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "HH", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "HI", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "HighMassXBin", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "HighPM*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "HighVel*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "HII", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "HII_G", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "HIIG", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "HIIReg", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "HIshell", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "HMXB", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "HMXB_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "HorBranch*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "HotSubdwarf", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Hsd_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "HV*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "HVCld", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "IG", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Inexistent", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Infrared", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "InteractingG", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "IR", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "IR<10um", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "IR>30um", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Irregular_V*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "IrregularV*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "ISM", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Lens_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "LensedG", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "LensedImage", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "LensedQ", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "lensImage_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "LensingEv", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "LensSystem_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "LINER", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "LMXB", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "LMXB_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "LongPeriodV*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Low-Mass*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "low-mass*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "low-mass*_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "LowMassXBin", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "LowSurfBrghtG", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "LP*_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "LPV*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "LSB_G", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Maser", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "metricRad", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Mi*_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Mira", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "mmRad", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "MolCld", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "MouvGroup", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "multiple_object", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "NearIR", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Neutron*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Nova", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Nova_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "NS_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "OH/IR", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "OH/IR*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "OH_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "OpCl", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "OpenCluster", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Orion_V*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "OrionV*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Outflow", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "outflow?", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "outflow_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "PairG", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "PartofCloud", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "PartofG", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Pec*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Planet", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Planet?", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Planet_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "PlanetaryNeb", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "PM*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "PN", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "PN?", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "PN_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Possible_ClG", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Possible_G", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Possible_GrG", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Possible_lensImage", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Possible_SClG", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "post-AGB*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "post-AGB*_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Pulsar", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "PulsV*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "PulsV*bCep", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "PulsV*delSct", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "PulsV*RVTau", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "pulsV*SX", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "PulsV*WVir", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "QSO", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "QSO_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Radio", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Radio(cm)", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Radio(m)", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Radio(mm)", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Radio(sub-mm)", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "radioBurst", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "RadioG", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "RCrB_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "RCrBV*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "RedSG", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "RedSG*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "RefNeb", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Region", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "RfNeb", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "RGB*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "RGB*_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "RotV*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "RotV*alf2CVn", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "RRLyr", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "RRLyr_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "RRLyrae", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "RSCVn", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "RSCVnV*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "RSG*_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "RVTauV*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "S*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "S*_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "SB*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "SClG_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Seyfert", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Seyfert1", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Seyfert2", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Seyfert_1", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Seyfert_2", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "SFregion", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "SG*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "SG*_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "smmRad", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "SN", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "SN*_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "SNR", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "SNR?", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "SNR_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "SNRemnant", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Star", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "StarburstG", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "StarFormingReg", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Stream", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Stream*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "SuperClG", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Supergiant", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Supernova", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "SXPheV*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Symb*_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Symbiotic*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Transient", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "TTau*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "TTau*_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "TTauri*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Type2Cep", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "ULX", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "ULX?", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "ULX_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "UV", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "V*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "V*?", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "V*_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Variable*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Void", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "WD*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "WD*_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "WhiteDwarf", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "WolfRayet*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "WR*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "WR*_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "X", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "XB", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "XB*_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "XrayBin", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "YellowSG", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "YellowSG*", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "YSG*_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "YSO", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "YSO_Candidate", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Afterglow", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "CV", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "FRB", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "ILRT", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Impostor-SN", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Kilonova", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "LBV", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Light-Echo", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "LRN", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "M dwarf", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Other", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "SLSN-I", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "SLSN-II", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "SN I", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "SN Ia", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "SN Ia-91bg-like", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "SN Ia-91T-like", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "SN Ia-CSM", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "SN Ia-pec", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "SN Iax[02cx-like]", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "SN Ib", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "SN Ib-Ca-rich", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "SN Ib-pec", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "SN Ib/c", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "SN Ibn", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "SN Ic", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "SN Ic-BL", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "SN Ic-pec", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "SN Icn", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "SN II", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "SN II-pec", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "SN IIb", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "SN IIL", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "SN IIn", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "SN IIn-pec", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "SN IIP", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "TDE", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"},
++          {"label": "Varstar", "codes": null, "scope": "catalogue_association", "status": "catalogue_association"}
++        ],
++        "sentinels": [
++          "Unknown",
++          "Ambiguous"
++        ]
++      }
++    ]
++  },
++  {
++    "schema_version": 2,
++    "policy_id": "lasair-lsst-headline-v2",
++    "mapping_version": "elasticc-v1",
++    "broker": "lasair",
++    "origin": "lsst",
++    "sources": [
++      "https://lasair.readthedocs.io/en/main/core_functions/sherlock.html",
++      "https://github.com/thespacedoctor/sherlock/blob/v2.2.0/sherlock/transient_catalogue_crossmatch.py#L481",
++      "https://github.com/thespacedoctor/sherlock/blob/vv3.1.0/sherlock/transient_catalogue_crossmatch.py#L474",
++      "https://github.com/LSSTDESC/elasticc/blob/818ae71e78d20b6f41810d7d6d9108ba4c17bcb1/taxonomy/taxonomy.ipynb"
++    ],
++    "headline": [
++      "sherlock"
++    ],
++    "classifiers": [
++      {
++        "producer": "sherlock",
++        "kind": "contextual",
++        "version_rule": "label_contract",
++        "basis": "contextual",
++        "description": "Sherlock contextual assessment of the candidate and its environment. Reliability is a native score, not a probability or acceptance threshold.",
++        "vocabulary": [
++          {"label": "SN", "codes": [2220, 2242, 2246], "scope": "candidate", "status": "candidate"},
++          {"label": "AGN", "codes": [2332], "scope": "candidate", "status": "candidate"},
++          {"label": "VS", "codes": [2320, 2233, 2234, 2331], "scope": "candidate", "status": "candidate"},
++          {"label": "CV", "codes": [2234, 2231], "scope": "candidate", "status": "candidate"},
++          {"label": "BS", "codes": [1000, 2320, 2233], "scope": "candidate", "status": "candidate"},
++          {"label": "NT", "codes": [2332, 2243, 2220], "scope": "candidate", "status": "candidate"}
++        ],
++        "sentinels": [
++          "NULL",
++          "ORPHAN",
++          "UNCLEAR"
++        ]
++      }
++    ]
++  },
++  {
++    "schema_version": 2,
++    "policy_id": "lasair-ztf-headline-v2",
++    "mapping_version": "elasticc-v1",
++    "broker": "lasair",
++    "origin": "ztf",
++    "sources": [
++      "https://lasair.readthedocs.io/en/main/core_functions/sherlock.html",
++      "https://github.com/thespacedoctor/sherlock/blob/v2.2.0/sherlock/transient_catalogue_crossmatch.py#L481",
++      "https://github.com/thespacedoctor/sherlock/blob/vv3.1.0/sherlock/transient_catalogue_crossmatch.py#L474",
++      "https://github.com/LSSTDESC/elasticc/blob/818ae71e78d20b6f41810d7d6d9108ba4c17bcb1/taxonomy/taxonomy.ipynb"
++    ],
++    "headline": [
++      "sherlock"
++    ],
++    "classifiers": [
++      {
++        "producer": "sherlock",
++        "kind": "contextual",
++        "version_rule": "label_contract",
++        "basis": "contextual",
++        "description": "Sherlock contextual assessment of the candidate and its environment. Reliability is a native score, not a probability or acceptance threshold.",
++        "vocabulary": [
++          {"label": "SN", "codes": [2220, 2242, 2246], "scope": "candidate", "status": "candidate"},
++          {"label": "AGN", "codes": [2332], "scope": "candidate", "status": "candidate"},
++          {"label": "VS", "codes": [2320, 2233, 2234, 2331], "scope": "candidate", "status": "candidate"},
++          {"label": "CV", "codes": [2234, 2231], "scope": "candidate", "status": "candidate"},
++          {"label": "BS", "codes": [1000, 2320, 2233], "scope": "candidate", "status": "candidate"},
++          {"label": "NT", "codes": [2332, 2243, 2220], "scope": "candidate", "status": "candidate"}
++        ],
++        "sentinels": [
++          "NULL",
++          "ORPHAN",
++          "UNCLEAR"
++        ]
++      }
++    ]
++  }
++]
