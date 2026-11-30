@@ -279,7 +279,7 @@ class WorkflowRun(RuntimeModel):
             if not owner < boundary < len(self.workflow.steps):
                 raise ValueError("latest after_step must reference a later existing initial Filter")
             selected_at = self.workflow.steps[boundary]
-            if self.workflow.dsl_version >= 5 and isinstance(selected_at, ConfirmStep):
+            if isinstance(selected_at, ConfirmStep):
                 initial_filter_seen = confirmation_seen = False
                 for item in self.workflow.steps[owner + 1:boundary + 1]:
                     if isinstance(item, GetStep) and item.target is None:

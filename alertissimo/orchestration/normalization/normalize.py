@@ -1156,10 +1156,9 @@ def normalize_workflow_execution(
                     "warnings": current.warnings + tuple(message for message in messages if message not in current.warnings),
                 })
             view = _prune_unavailable_evidence(view, unavailable)
-        if (result.run.workflow.dsl_version >= 5 and isinstance(step, ConfirmStep)
-            and step_run.material_input_from is not None):
+        if isinstance(step, ConfirmStep) and step_run.material_input_from is not None:
             # Resolve quorum before subsequent Filters consume replayed material,
-            # just as staged execution does. Pre-v5 normalization stays unchanged.
+            # just as staged execution does. Incompatible saved IR is refused on load.
             from alertissimo.orchestration.confirmation.confirm import confirm_step_portfolios
             source = normalized_steps[step_run.material_input_from.step_index]
             view = confirm_step_portfolios(

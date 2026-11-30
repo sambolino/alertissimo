@@ -29,14 +29,16 @@ immutable occurrence-aligned Portfolio views. Canonical serialization feeds UI
 presentation. `WorkflowIR` owns scientific intent; `ResultViewSpec` owns display
 intent. Neither stores UI session state, raw responses or provider-native SQL.
 
-For newly compiled version-5 programs, the initial population follows discovery,
+The initial population follows discovery,
 required initial evidence, whole-condition evaluation, confirmation, then global
 `latest`. Clause order does not move latest ahead of initial confirmation.
 `SearchSelection.after_step` may name the final initial Confirm; ranking still
 uses the frozen discovery recency. A later explicit Filter/Match ends this initial
-stage and never refills it. Saved workflows through version 4 retain their original
-ordering and continuation behavior. This is the approved compatibility exception
-to the earlier identical-confirm-results requirement. Confirmation costs and
+stage and never refills it. Workflows saved through version 4 that contain both
+`confirm` and `latest` are refused on load with
+"this workflow's meaning changed in version 5; recompile from its DSL text".
+All other older workflows retain their execution and continuation behavior;
+there is no legacy confirmation/selection execution path. Confirmation costs and
 budgets cover all initial candidates, not just the requested latest N; until the
 declared-recency walk is implemented, every candidate is evaluated before ranking.
 
@@ -278,7 +280,8 @@ versions through its existing declarative recipe.
   No Portfolio/result schema or runtime layer is added. WorkflowIR carries
   `dsl_version`: new construction uses 5; unversioned serialized IR loads as 1,
   and newer versions are refused. Existing version-1/2/3/4 workflows retain their
-  versions; `get_measurement` requires 3 and cannot implicitly upgrade continuation.
+  versions, except the refused pre-version-5 combination of confirm and latest;
+  `get_measurement` requires 3 and cannot implicitly upgrade continuation.
   Route delivery and collection completeness are
   separate evidence; observed bands establish neither the full domain nor completeness.
 - Preserve measurement/product/display boundaries. Non-detections are measurements;

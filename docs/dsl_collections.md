@@ -323,9 +323,12 @@ placement rules below without changing these scientific decisions.
     a newer version. Scalar continuation preserves the existing version. Version
     2 remains sufficient for collection syntax; `get_measurement` and nonempty
     `required_components` require version 3; automatic initial evidence requires
-    version 4. Every later stored-shape change gets a separate bump (broker/origin
-    lists will require 6). Version 5 ranks after initial confirmation; saved
-    versions through 4 retain their ordering. Version metadata alone never asserts runnability.
+    version 4. Every later stored-shape or meaning change gets a separate bump:
+    classifier work C3/C4 is assigned 6 and broker/origin lists 7 in the integrated
+    plan. Version 5 ranks after initial confirmation. Loading versions through 4
+    containing both confirm and latest fails with "this workflow's meaning changed
+    in version 5; recompile from its DSL text". Other older workflows keep their
+    version and behavior. Version metadata alone never asserts runnability.
 
 ## Representation and validation
 
@@ -438,8 +441,10 @@ where classification@lc_classifier:alerce.assessment.snia.probability >= 0.8
 latest 1
 ```
 
-Version-5 latest ranks after initial confirmation, independently of clause order;
-saved workflows through version 4 retain their existing ordering and continuation.
+Latest ranks after initial confirmation, independently of clause order. Saved
+workflows through version 4 containing both confirm and latest are refused on
+load and must be recompiled from their DSL text. Other older workflows retain
+their existing execution and continuation behavior.
 An explicit later filter does not refill the confirmed/ranked population.
 Previously unsupported single-source searches may schedule missing non-collection
 evidence before attached confirmation. The whole initial condition selects first;

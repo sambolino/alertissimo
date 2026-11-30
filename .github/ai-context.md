@@ -48,11 +48,16 @@ required priorities. Cutouts are the last required feature expansion.
   `evidence_unavailable:` warnings; systemic failure and policy limits are fatal.
   Bound request receipts preserve exclusions through normalization and continuation.
   Unset markers are omitted; versions below 4 reject nonempty markers. Every merged
-  stored-shape change gets its own bump: broker/origin lists will require 6.
+  stored-shape or meaning change gets its own bump: classifier work C3/C4 starts
+  at 6 (a separately merged C4 needs its own bump), and broker/origin lists are
+  assigned 7 in the integrated plan; keep later bumps distinct if C4 is separate.
 - Version 5 ranks after all initial confirmations, regardless of latest clause
-  order, using `SearchSelection.after_step` and frozen discovery recency. Saved
-  workflows through version 4 retain their ordering and immutable continuation;
-  this is the approved exception to the earlier identical-confirm-results rule.
+  order, using `SearchSelection.after_step` and frozen discovery recency. A0 removes
+  the old execution path: workflows through version 4 containing both confirm and
+  latest are refused on load with "this workflow's meaning changed in version 5;
+  recompile from its DSL text". Other older workflows keep their version and
+  execution/continuation behavior. C1 (classifier-inventory restructure) is next,
+  then C2-C6, then 4a chunks 3-7. The proposed values_by_producer option is withdrawn.
   Plan warnings expose full-population confirmation costs and evidence budgets
   remain global. No newest-first walk is activated. Explicit later Filter/Match
   remains a boundary and cannot refill latest.

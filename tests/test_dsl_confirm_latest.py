@@ -138,27 +138,30 @@ def test_confirmation_after_an_explicit_filter_does_not_refill_initial_latest(gr
     assert result.portfolios == () and executor.calls[-1][2]["objectId"] == A
 
 
-@pytest.mark.parametrize("version", [1, 2, 3, 4])
-def test_saved_old_workflow_keeps_rank_before_confirm_including_continuation(graph, version):
-    source = CONE + WHERE + CONFIRM + "latest 1\n"
+@pytest.mark.parametrize("clauses,expected", [
+    (WHERE + "latest 1\n", [A]),
+    (WHERE + CONFIRM, [B]),
+])
+def test_version_4_workflows_without_combined_confirm_latest_keep_execution_and_continuation(graph, clauses, expected):
+    source = CONE + clauses
     validation = validate_dsl(source, graph=graph, continue_from=None)
     raw = validation.compilation.workflow.model_dump(mode="json")
-    raw["dsl_version"] = version
-    raw["steps"][0]["selection"]["after_step"] = None
+    raw["dsl_version"] = 4
     legacy = WorkflowIR.model_validate_json(json.dumps(raw))
-    assert legacy.dsl_version == version
+    assert legacy.dsl_version == 4
     executor = Executor()
     staged = execute_staged_workflow_run(plan_workflow(legacy, graph), EndpointRegistry(), executor, graph=graph)
     finalized = finalize_local_semantics(staged.normalized)
-    assert finalized.steps[-1].portfolios == ()  # A was ranked first and does not confirm.
-    assert executor.calls[-1][2]["objectId"] == A
+    assert ids(finalized.steps[-1].portfolios) == expected
+    replayed = finalize_local_semantics(normalize_workflow_execution(staged.execution, graph=graph))
+    assert ids(replayed.steps[-1].portfolios) == expected
     parent = DSLExecutionResult(source=source, surface=parse_surface_script(source),
                                 compilation=validation.compilation.model_copy(update={"workflow": legacy}),
                                 staged=replace(staged, normalized=finalized), result=finalized)
     saved, calls = parent.to_dict(), deepcopy(executor.calls)
     child = execute_dsl("filter exists summary.identity.object_id\n", graph=graph,
                         executor=executor, continue_from=parent)
-    assert child.workflow.dsl_version == version and child.portfolios == ()
+    assert child.workflow.dsl_version == 4 and ids(child.portfolios) == expected
     assert child.workflow.steps[:len(legacy.steps)] == legacy.steps
     assert executor.calls == calls and parent.to_dict() == saved
 
