@@ -1,0 +1,1341 @@
+C4 producer voices — UNVERIFIED CANDIDATE
+Base: main f9166880d3b11c9014badf993dbd87637c419c4d (#384).
+
+Execution environment unavailable for this turn.
+NOT RUN: Python syntax checks, pytest, release-package check, Git commands, live broker calls.
+Performed: GitHub source inspection, version-assertion audit, manual control-flow review,
+and JavaScript verification that generated unified hunks reconstruct all original/edited source snapshots.
+Those integrity checks do not establish Python correctness or runtime acceptance.
+
+Scope:
+- Approved optional Source.producer, permitted only on Confirm sources, omitted on the wire when unset.
+- dsl_version 7; compatible old broker-only programs keep their stored versions.
+- Producer sources in older workflows require recompilation; newer workflows are refused by older runtimes.
+- Confirm voice syntax stays confined to confirm; requirement broker lists are unchanged.
+- A producer names a classifier, never a candidate origin. ztf:alerce is a named-classifier validation error.
+- Validation requires reviewed candidate rows in at least one candidate survey.
+- A classifier missing/unreviewed in another candidate survey abstains there, including BHRF on LSST.
+- Physical classification acquisition is shared per broker/survey; explicit voices count once per candidate.
+- Local producer voting uses its own native assertions and an assertion-local available-status gate.
+- Conditional Superphot+ input scope stays mandatory; no provenance mapping was invented.
+- Existing planner reuses completed producer-Confirm endpoint plans on continuation to keep stored interpretation pinned.
+- No new modules, files, provider YAML, IR operations, persisted result/portfolio/StepRun fields, or taxonomy codes.
+
+Regressions added (NOT EXECUTED):
+- Source round trips with/without producer; rejection on every concrete non-Confirm operation.
+- Version-7/6 refusal and old producer-voice workflow recompile errors on nested/adapter load paths.
+- Named invalid/unreviewed voice errors, including ztf:alerce.
+- Shared ALeRCE recipe for headline plus BHRF; two explicit ALeRCE classifier voices.
+- Full public-facade confirmation, serialization, continuation and pinned prior interpretation.
+- BHRF abstention on LSST alongside successful ZTF votes; survey scope is never inferred from classifier names.
+- Superphot+ unresolved/wrong/proven input survey; default ANTARES headline abstention.
+- Unknown evidence under NOT, duplicate versions/records, foreign assertion isolation and same-version status witness.
+- Updated only the existing tests' current-version expectations; C3 legacy-version refusals stay at 6.
+
+Files:
+ARCHITECTURE.md: +10 -5
+alertissimo/api.py: +6 -0
+alertissimo/dsl/capability_validation.py: +21 -38
+alertissimo/dsl/grammar.lark: +3 -1
+alertissimo/dsl/lowering.py: +3 -2
+alertissimo/dsl/parser.py: +6 -0
+alertissimo/dsl/surface.py: +1 -1
+alertissimo/orchestration/confirmation/capability.py: +80 -2
+alertissimo/orchestration/confirmation/confirm.py: +46 -11
+alertissimo/orchestration/ir/models.py: +34 -8
+alertissimo/orchestration/planner/planner.py: +24 -5
+alertissimo/orchestration/validation.py: +63 -8
+docs/classification_headline_policy.md: +48 -9
+tests/test_classification_headline_integration.py: +201 -0
+tests/test_classification_native_taxon.py: +5 -4
+tests/test_dsl_confirm.py: +66 -0
+tests/test_dsl_confirm_latest.py: +2 -2
+tests/test_dsl_initial_classification_evidence.py: +1 -1
+tests/test_dsl_initial_evidence.py: +1 -1
+tests/test_dsl_measurement_retrieval.py: +1 -1
+tests/test_orchestration_evidence_budget.py: +1 -1
+tests/test_orchestration_ir_models.py: +57 -0
+tests/test_workflow_language_version.py: +4 -4
+
+Required local checks are supplied with the delivery commands. Do not merge until those and CI pass.
+
+Implementation patch follows.
+
+diff --git a/ARCHITECTURE.md b/ARCHITECTURE.md
+--- a/ARCHITECTURE.md
++++ b/ARCHITECTURE.md
+@@ -185,8 +185,7 @@
+ - Candidate filters select objects; measurement display controls select plotted
+   values. Neither deletes evidence from a surviving object.
+ - Compare label/metric on the same assertion. Missing evidence is unknown, not a
+-  positive NOT result or a quorum vote. Confirm counts brokers, not proven
+-  independent methods.
++  positive NOT result or a quorum vote. Confirm counts explicit voices, not proven independent methods.
+ - Stage selected IDs for downstream requests and finalize immutable material views
+   afterward. Execution reuse does not erase scientific Step occurrences.
+ - Fresh and reused targetless enrichment extend only the source candidate
+@@ -280,7 +279,13 @@
+ preserved; stored interpretations are not reloaded by presentation/continuation.
+ Older workflows referencing native derived fields, producer-qualified best
+ containers or classification interpretation digests must recompile with version 6.
+-C4 producer voices and native taxon discovery remain separate later work.
++Version 7 adds optional Source.producer only on Confirm sources, omitted on
++the wire when unset. Explicit classifier voices use their own reviewed native
++assessment and keep the candidate survey. A classifier absent in that survey
++abstains, even if another candidate survey admits it. Voices from one broker share
++classification acquisition and are not independent opinions. Compatible older
++broker-only workflows keep their meaning; producer voices in older workflows
++require recompilation. Native taxon discovery remains later work.
+ 
+ - Headline normalization maps selected native labels to ELAsTiCC code sets plus a
+   reviewed local extension. Explicit ancestry gives support/opposition/unknown;
+@@ -288,7 +293,7 @@
+   Prefer the broker-designated headline; use the reviewed Alertissimo method
+   default where designated. Keep native outputs, scope, conflicts and alternatives.
+   No cross-method score comparison or additional probability threshold is used.
+-  Confirm retains broker-local evidence and counts each broker at most once.
++  Confirm retains broker-local evidence and counts each explicit voice at most once.
+ - Catalogue coverage is a major workstream. Extend existing debt/audit machinery,
+   mapping every scientifically established field possible and correcting existing
+   meanings. Preserve catalogue-source scope and producer/channel attribution.
+@@ -320,7 +325,7 @@
+   completeness remain open. Required-component receipts independently prove explicit
+   empty arrays; no persisted result fields are added.
+   No Portfolio/result schema or runtime layer is added. WorkflowIR carries
+-  `dsl_version`: new construction uses 5; unversioned serialized IR loads as 1,
++  `dsl_version`: new construction uses 7; unversioned serialized IR loads as 1,
+   and newer versions are refused. Existing version-1/2/3/4 workflows retain their
+   versions, except the refused pre-version-5 combination of confirm and latest;
+   `get_measurement` requires 3 and cannot implicitly upgrade continuation.
+diff --git a/alertissimo/api.py b/alertissimo/api.py
+--- a/alertissimo/api.py
++++ b/alertissimo/api.py
+@@ -281,6 +281,9 @@
+             # Admission uses the same offline planner as execution. Feasible
+             # capabilities alone do not establish an unambiguous physical plan.
+             plan = plan_workflow(compilation.workflow, effective_graph,
++                                 **({"previous_run": previous.run} if previous is not None and any(
++                                     source.producer is not None for step in previous.run.workflow.steps
++                                     for source in step.sources) else {}),
+                                  **({"policy": policy} if policy is not None else {}))
+         except PlanningError as error:
+             return DSLValidationResult(
+@@ -352,6 +355,9 @@
+         )
+         execution_policy = getattr(executor, "policy", None)
+         run = plan_workflow(compilation.workflow, effective_graph,
++                            **({"previous_run": previous.run} if previous is not None and any(
++                                source.producer is not None for step in previous.run.workflow.steps
++                                for source in step.sources) else {}),
+                             **({"policy": execution_policy} if execution_policy is not None else {}))
+ 
+         effective_registry = registry if registry is not None else EndpointRegistry()
+diff --git a/alertissimo/dsl/capability_validation.py b/alertissimo/dsl/capability_validation.py
+--- a/alertissimo/dsl/capability_validation.py
++++ b/alertissimo/dsl/capability_validation.py
+@@ -620,7 +620,7 @@
+     graph: CapabilityGraph,
+     record_types: frozenset[str],
+ ) -> tuple[SurfaceCapabilityCheck, ...]:
+-    from .lowering import SurfaceLoweringError, _confirmation_scope
++    from .lowering import SurfaceLoweringError, _confirmation_scope, _lower_confirm
+ 
+     try:
+         propositions, _ = _confirmation_scope(surface, record_types=record_types)
+@@ -628,45 +628,28 @@
+         return tuple(SurfaceCapabilityCheck(
+             subject="confirm", status=SurfaceCapabilityStatus.DEFERRED,
+             reason=str(error), clause_index=error.clause_index, origin=origin,
+-            broker=broker, channel=broker,
+-        ) for origin in surface.candidates.origins for broker in clause.brokers)
++            broker=voice.rsplit(":", 1)[-1], channel=voice.rsplit(":", 1)[-1],
++        ) for origin in surface.candidates.origins for voice in clause.brokers)
+     predicate = propositions[clause_index]
+-    checks: list[SurfaceCapabilityCheck] = []
+-    for origin in surface.candidates.origins:
+-        for broker in clause.brokers:
+-            result = validate_step_capabilities(
+-                ConfirmStep(sources=[Source(broker=broker, origin=origin)], predicate=predicate),
+-                graph,
+-            )
+-            endpoints = result.candidates
+-            supported = bool(endpoints)
+-            if predicate is None:
+-                positive_reason = "registered target-bindable object evidence capability found"
+-                semantic_noun = "summary"
+-            else:
+-                positive_reason = "registered target-bindable proposition evidence capability found"
+-                semantic_noun = None
+-            checks.append(
+-                SurfaceCapabilityCheck(
+-                    subject="confirm",
+-                    status=(
+-                        SurfaceCapabilityStatus.SUPPORTED
+-                        if supported
+-                        else SurfaceCapabilityStatus.DEFERRED if result.status == "deferred"
+-                        else SurfaceCapabilityStatus.UNSUPPORTED
+-                    ),
+-                    reason=positive_reason if supported else (result.source_results[0].reason if result.source_results else result.reason),
+-                    clause_index=clause_index,
+-                    origin=origin,
+-                    broker=broker,
+-                    semantic_noun=semantic_noun,
+-                    channel=broker,
+-                    evidence=_endpoint_evidence(endpoints),
+-                )
+-            )
+-    return tuple(checks)
++    step = _lower_confirm(surface, clause, predicate=predicate)
++    result = validate_step_capabilities(step, graph)
++    if not result.source_results:
++        return (SurfaceCapabilityCheck(
++            subject="confirm", status=SurfaceCapabilityStatus(result.status),
++            reason=result.reason, clause_index=clause_index,
++        ),)
++    return tuple(SurfaceCapabilityCheck(
++        subject="confirm", status=SurfaceCapabilityStatus(item.status),
++        reason=(("registered target-bindable object evidence capability found" if predicate is None
++                 else "registered target-bindable proposition evidence capability found")
++                if item.status == "supported" else item.reason), clause_index=clause_index,
++        origin=item.source.origin if item.source else None,
++        broker=item.source.broker if item.source else None,
++        channel=item.source.broker if item.source else None,
++        semantic_noun="summary" if predicate is None else None,
++        evidence=_endpoint_evidence(item.candidates),
++    ) for item in result.source_results)
+ 
+-
+ def _match_checks(
+     surface: SurfaceScript,
+     clause: MatchClause,
+diff --git a/alertissimo/dsl/grammar.lark b/alertissimo/dsl/grammar.lark
+--- a/alertissimo/dsl/grammar.lark
++++ b/alertissimo/dsl/grammar.lark
+@@ -74,7 +74,9 @@
+ latest_clause: "latest"i INT
+ where_clause: "where"i predicate_text
+ filter_clause: "filter"i predicate_text
+-confirm_clause: "confirm"i "by"i INT "via"i broker_list
++confirm_clause: "confirm"i "by"i INT "via"i voice_list
++voice_list: voice ("," voice)*
++voice: NAME (":" NAME)?
+ 
+ // WITH predicates are inline and explicit. There is no indentation-based scope
+ // and no implicit conjunction between physical lines.
+diff --git a/alertissimo/dsl/lowering.py b/alertissimo/dsl/lowering.py
+--- a/alertissimo/dsl/lowering.py
++++ b/alertissimo/dsl/lowering.py
+@@ -958,9 +958,10 @@
+     predicate: Predicate | None = None,
+ ) -> ConfirmStep:
+     sources = [
+-        Source(origin=origin, broker=broker)
++        Source(origin=origin, broker=voice.rsplit(":", 1)[-1],
++               producer=voice.split(":", 1)[0] if ":" in voice else None)
+         for origin in surface.candidates.origins
+-        for broker in clause.brokers
++        for voice in clause.brokers
+     ]
+     return ConfirmStep(
+         sources=sources,
+diff --git a/alertissimo/dsl/parser.py b/alertissimo/dsl/parser.py
+--- a/alertissimo/dsl/parser.py
++++ b/alertissimo/dsl/parser.py
+@@ -163,6 +163,12 @@
+     def broker_list(self, items):
+         return tuple(str(item).lower() for item in items)
+ 
++    def voice(self, items):
++        return ":".join(str(item).lower() for item in items)
++
++    def voice_list(self, items):
++        return tuple(items)
++
+     def via_clause(self, items):
+         return "via", str(items[0]).lower()
+ 
+diff --git a/alertissimo/dsl/surface.py b/alertissimo/dsl/surface.py
+--- a/alertissimo/dsl/surface.py
++++ b/alertissimo/dsl/surface.py
+@@ -237,7 +237,7 @@
+ 
+ 
+ class ConfirmClause(SurfaceModel):
+-    """Require an existence quorum from explicitly named independent brokers."""
++    """Require a quorum from explicit broker or producer:broker voices."""
+ 
+     kind: Literal["confirm"] = "confirm"
+     required_agreement: int = Field(ge=1)
+diff --git a/alertissimo/orchestration/confirmation/capability.py b/alertissimo/orchestration/confirmation/capability.py
+--- a/alertissimo/orchestration/confirmation/capability.py
++++ b/alertissimo/orchestration/confirmation/capability.py
+@@ -9,9 +9,87 @@
+     EndpointCapability,
+     semantic_record_noun_matches,
+ )
+-from alertissimo.orchestration.ir.predicates import Predicate, iter_semantic_references
++from alertissimo.orchestration.ir.predicates import (
++    BooleanPredicate, ComparisonPredicate, Predicate, PredicateLiteral,
++    SemanticReference, iter_semantic_references,
++)
+ 
+ 
++def reviewed_classifier_voice(broker, origin, producer) -> bool:
++    """Availability belongs to this classifier and survey, never an origin alias."""
++    from alertissimo.data_layer.runtime import classification_headline as policy
++
++    if origin is None or not (policy.PROVIDERS_ROOT / broker / origin / "classifiers.yaml").is_file():
++        return False
++    inventory = policy.load_policy(broker, origin)
++    return any(method["producer"] == producer and any(
++        row["status"] == "candidate" for row in method["vocabulary"]
++    ) for method in inventory["classifiers"])
++
++
++def classifier_voice_error(sources, graph, *, candidate_origins=None) -> str | None:
++    """Each explicit classifier must be reviewed in at least one candidate survey."""
++    from alertissimo.data_layer.runtime import classification_headline as policy
++
++    groups = {(source.broker, source.producer) for source in sources if source.producer is not None}
++    for broker, producer in sorted(groups):
++        selected = [source for source in sources if (source.broker, source.producer) == (broker, producer)]
++        origins = {source.origin for source in selected if source.origin is not None}
++        if any(source.origin is None for source in selected):
++            origins.update(candidate_origins if candidate_origins is not None else (
++                endpoint.origin for endpoint in graph.query_endpoints(broker=broker)))
++        if candidate_origins is not None:
++            origins.intersection_update(candidate_origins)
++        if any(reviewed_classifier_voice(broker, origin, producer) for origin in origins):
++            continue
++        found = any(
++            any(method["producer"] == producer for method in policy.load_policy(broker, origin)["classifiers"])
++            for origin in origins
++            if (policy.PROVIDERS_ROOT / broker / origin / "classifiers.yaml").is_file()
++        )
++        if not found:
++            return f"{broker} has no classifier named {producer} (voice {producer}:{broker})"
++        return f"voice {producer}:{broker} has no reviewed candidate rows in the candidate surveys"
++    return None
++
++
++def voice_predicate(predicate, source):
++    """Bind a classifier voice's unqualified assessment to its own native record.
++
++    Explicit foreign qualifiers retain their meaning and cannot borrow another
++    classifier's assertion. The available-status conjunct shares the classifier
++    witness with its condition, so unreviewed versions cannot supply a vote.
++    Bare broker sources preserve their existing predicate unchanged.
++    """
++    if source.producer is None:
++        return predicate
++
++    def bind(node):
++        if isinstance(node, SemanticReference):
++            if node.semantic_type == "classification" and node.producer in (None, "headline", source.producer):
++                return node.model_copy(update={
++                    "producer": source.producer, "channel": node.channel or source.broker,
++                })
++        elif getattr(node, "kind", None) == "comparison":
++            return node.model_copy(update={"left": bind(node.left), "right": bind(node.right)})
++        elif getattr(node, "kind", None) == "boolean":
++            return node.model_copy(update={"operands": tuple(bind(item) for item in node.operands)})
++        elif getattr(node, "kind", None) == "exists":
++            return node.model_copy(update={"reference": bind(node.reference)})
++        elif getattr(node, "kind", None) == "not":
++            return node.model_copy(update={"operand": bind(node.operand)})
++        return node
++
++    available = ComparisonPredicate(
++        left=SemanticReference(semantic_type="classification", producer=source.producer,
++                               channel=source.broker, field_path="best.status"),
++        operator="=", right=PredicateLiteral(value="available"),
++    )
++    return available if predicate is None else BooleanPredicate(
++        operator="and", operands=(available, bind(predicate)),
++    )
++
++
+ _HISTORY_OPERATIONS = frozenset({"lightcurve", "lightcurve_lookup"})
+ _DYNAMIC_QUALIFIER = re.compile(r"^\{[^{}]+\}$")
+ 
+@@ -184,4 +262,4 @@
+     )
+ 
+ 
+-__all__ = ["confirmation_endpoints"]
++__all__ = ["confirmation_endpoints", "classifier_voice_error", "reviewed_classifier_voice", "voice_predicate"]
+diff --git a/alertissimo/orchestration/confirmation/confirm.py b/alertissimo/orchestration/confirmation/confirm.py
+--- a/alertissimo/orchestration/confirmation/confirm.py
++++ b/alertissimo/orchestration/confirmation/confirm.py
+@@ -1,19 +1,22 @@
+ """Existence- and proposition-quorum semantics for ``ConfirmStep``.
+ 
+ A Confirm occurrence owns real provider lookup/evidence executions, then evaluates a
+-local quorum over those normalized execution-local Portfolios. One broker contributes
+-at most one vote for one exact semantic object identity, regardless of how many
+-records or execution-local Portfolios that broker returned.
++local quorum over normalized execution-local Portfolios. Each explicit
++(broker, classifier producer) voice contributes at most one vote per exact
++(survey, object ID), regardless of returned rows, versions or repeated executions.
++An unset producer retains the broker's existing headline/existence behavior.
+ """
+ 
+ from __future__ import annotations
+ 
+ from collections import defaultdict
++from dataclasses import replace
+ 
+ from alertissimo.data_layer.representations import Portfolio
+ from alertissimo.data_layer.runtime.classification_headline import classification_derived_reference, materialize_headlines
+ from alertissimo.orchestration.ir.predicates import iter_semantic_references
+-from alertissimo.orchestration.ir import ConfirmStep
++from alertissimo.orchestration.ir import ConfirmStep, Source
++from .capability import reviewed_classifier_voice, voice_predicate
+ from alertissimo.orchestration.normalization.models import (
+     StepPortfolioResult,
+     consolidate_portfolios,
+@@ -51,6 +54,33 @@
+     return evaluate_portfolio_predicate(portfolio, step.predicate)
+ 
+ 
++def _voices_for_candidate(step, broker, origin):
++    if not step.sources:
++        return (Source(broker=broker, origin=origin),)
++    return tuple(source for source in step.sources
++                 if source.broker in (None, broker) and source.origin in (None, origin))
++
++
++def _voice_attests(step, portfolio, voice, identity):
++    if voice.producer is None:
++        return _portfolio_attests(step, portfolio)
++    if not reviewed_classifier_voice(voice.broker, identity[0], voice.producer):
++        return False  # Unavailable in this survey, even when another survey admits it.
++    # Read-only witness projection. Keep every original assertion in stored output;
++    # only this classifier's records may witness its vote. Status and condition
++    # bind the same assertion through the existing scalar predicate evaluator.
++    records = tuple(record for record in portfolio.records
++                    if record.semantic_type.partition("@")[0] != "classification"
++                    or record.semantic_type.partition("@")[2].partition(":")[0] == voice.producer)
++    removed = {record.internal_record_id for record in portfolio.records} - {
++        record.internal_record_id for record in records
++    }
++    edges = tuple(edge for edge in portfolio.edges
++                  if not any(value in removed for value in (edge.subject, edge.target)))
++    witness = replace(portfolio, records=records, edges=edges)
++    return evaluate_portfolio_predicate(witness, voice_predicate(step.predicate, voice))
++
++
+ def confirm_step_portfolios(
+     step: ConfirmStep,
+     source: StepPortfolioResult,
+@@ -58,7 +88,7 @@
+     *,
+     step_index: int,
+ ) -> StepPortfolioResult:
+-    """Return the Confirm occurrence view after distinct-broker quorum.
++    """Return the Confirm occurrence view after an explicit-voice quorum.
+ 
+     ``source`` is the immutable candidate/material view entering Confirm. ``own``
+     contains only this Confirm occurrence's normalized physical executions. For bare
+@@ -82,9 +112,11 @@
+         if identity is not None
+     }
+     declared_brokers = _declared_brokers(step)
+-    votes: dict[tuple[str, str], set[str]] = defaultdict(set)
+-    normalized = step.predicate is not None and any(
+-        classification_derived_reference(ref) for ref in iter_semantic_references(step.predicate)
++    votes: dict[tuple[str, str], set[tuple[str, str | None]]] = defaultdict(set)
++    normalized = any(source.producer is not None for source in step.sources) or (
++        step.predicate is not None and any(
++            classification_derived_reference(ref) for ref in iter_semantic_references(step.predicate)
++        )
+     )
+     broker_material = defaultdict(list)
+ 
+@@ -106,7 +138,8 @@
+                 and identity in candidate_identities
+                 and _portfolio_attests(step, portfolio)
+             ):
+-                votes[identity].add(broker)
++                if _voices_for_candidate(step, broker, identity[0]):
++                    votes[identity].add((broker, None))
+ 
+     # Compose only this occurrence's evidence within one broker. Inherited
+     # candidate assertions and another broker's methods cannot supply its vote.
+@@ -114,8 +147,10 @@
+         for portfolio in consolidate_portfolios(tuple(portfolios)):
+             portfolio = materialize_headlines(portfolio)
+             identity = summary_object_identity(portfolio)
+-            if identity in candidate_identities and _portfolio_attests(step, portfolio):
+-                votes[identity].add(broker)
++            if identity in candidate_identities:
++                for voice in _voices_for_candidate(step, broker, identity[0]):
++                    if _voice_attests(step, portfolio, voice, identity):
++                        votes[identity].add((broker, voice.producer))
+ 
+     survivors = {
+         identity
+diff --git a/alertissimo/orchestration/ir/models.py b/alertissimo/orchestration/ir/models.py
+--- a/alertissimo/orchestration/ir/models.py
++++ b/alertissimo/orchestration/ir/models.py
+@@ -18,7 +18,7 @@
+ 
+ NonEmptyStr = Annotated[str, Field(min_length=1, pattern=r".*\S.*")]
+ PositiveFloat = Annotated[float, Field(gt=0)]
+-CURRENT_DSL_VERSION = 6
++CURRENT_DSL_VERSION = 7
+ 
+ 
+ class IRModel(BaseModel):
+@@ -32,11 +32,21 @@
+ 
+     broker: NonEmptyStr | None = None
+     origin: NonEmptyStr | None = None
++    producer: NonEmptyStr | None = None
+ 
++    @model_serializer(mode="wrap")
++    def serialize_source(self, handler):
++        data = handler(self)
++        if self.producer is None:
++            data.pop("producer", None)
++        return data
++
+     @model_validator(mode="after")
+     def require_constraint(self) -> Source:
+         if self.broker is None and self.origin is None:
+             raise ValueError("source requires at least one of broker or origin")
++        if self.producer is not None and self.broker is None:
++            raise ValueError("a classifier producer source requires an explicit broker")
+         return self
+ 
+ 
+@@ -76,6 +86,8 @@
+     @model_validator(mode="after")
+     def collection_predicate_scope(self):
+         from .predicates import validate_collection_predicate
++        if getattr(self, "op", None) != "confirm" and any(source.producer is not None for source in self.sources):
++            raise ValueError("Source.producer is permitted only in ConfirmStep sources")
+         predicate = getattr(self, "predicate", None)
+         if predicate is not None:
+             validate_collection_predicate(predicate, origins=tuple(
+@@ -484,11 +496,11 @@
+ 
+ 
+ class ConfirmStep(Step):
+-    """Require corroboration from distinct brokers over an entity or proposition.
++    """Require corroboration from explicit broker/headline or classifier voices.
+ 
+-    ``predicate=None`` is existence confirmation for the selected semantic target.
+-    When ``predicate`` is present, each broker contributes a vote only when its own
+-    normalized evidence satisfies that canonical predicate.
++    Bare broker sources retain existence/proposition confirmation. An explicit
++    producer source is one reviewed classifier assessment in the candidate survey.
++    Several explicitly listed voices from one broker are not independent opinions.
+     """
+ 
+     op: Literal["confirm"] = "confirm"
+@@ -503,10 +515,11 @@
+         explicit_brokers = [source.broker for source in self.sources if source.broker is not None]
+         if len(explicit_brokers) != len(self.sources):
+             return self
+-        distinct_brokers = set(explicit_brokers)
+-        if self.required_agreement > len(distinct_brokers):
++        distinct_voices = {(source.broker, source.producer) for source in self.sources}
++        if self.required_agreement > len(distinct_voices):
++            label = "voice" if any(source.producer is not None for source in self.sources) else "broker"
+             raise ValueError(
+-                "required_agreement cannot exceed the distinct explicit broker count"
++                f"required_agreement cannot exceed the distinct explicit {label} count"
+             )
+         return self
+ 
+@@ -670,6 +683,19 @@
+                 raise ValueError("native classification interpretation requires classification@producer:broker")
+         return self
+ 
++    @model_validator(mode="after")
++    def producer_voice_contract(self):
++        for step in self.steps:
++            if not any(source.producer is not None for source in step.sources):
++                continue
++            if not isinstance(step, ConfirmStep):
++                raise ValueError("Source.producer is permitted only in ConfirmStep sources")
++            if self.dsl_version < 7:
++                raise ValueError(
++                    "this workflow's meaning changed in version 7; recompile from its DSL text"
++                )
++        return self
++
+     @field_validator("dsl_version")
+     @classmethod
+     def supported_dsl_version(cls, value: int) -> int:
+diff --git a/alertissimo/orchestration/planner/planner.py b/alertissimo/orchestration/planner/planner.py
+--- a/alertissimo/orchestration/planner/planner.py
++++ b/alertissimo/orchestration/planner/planner.py
+@@ -59,6 +59,7 @@
+     SourceCapabilityResult,
+     classification_material_capabilities,
+     collection_workflow_issues,
++    confirmation_voice_issues,
+     predicate_material_gaps,
+     retrieval_record_requirement as _get_record_requirement,
+     validate_step_capabilities,
+@@ -936,9 +937,20 @@
+ 
+ def plan_workflow(
+     workflow: WorkflowIR, graph: CapabilityGraph, *, policy: ExecutionPolicy | None = None,
++    previous_run: WorkflowRun | None = None,
+ ) -> WorkflowRun:
+     """Plan Steps, then mark candidate dependencies and proven execution reuse."""
+ 
++    previous_count = len(previous_run.workflow.steps) if previous_run is not None else 0
++    if previous_run is not None and (
++        workflow.steps[:previous_count] != previous_run.workflow.steps
++        or workflow.dsl_version != previous_run.workflow.dsl_version
++    ):
++        raise PlanningError("continuation changes the previously executed semantic workflow prefix")
++    voice_issues = confirmation_voice_issues(workflow, graph, start_index=previous_count)
++    if voice_issues:
++        index, reason = voice_issues[0]
++        raise _unsupported(CapabilityValidationResult("confirm", None, "unsupported", (), f"step_index {index}: {reason}"))
+     issues = collection_workflow_issues(workflow, graph)
+     if issues:
+         index, reason = issues[0]
+@@ -946,12 +958,19 @@
+     pending_run = WorkflowRun.from_workflow(workflow)
+     earlier: list[StepRun] = []
+     for step_run in pending_run.steps:
++        step = pending_run.step_at(step_run.step_index)
++        if (previous_run is not None and step_run.step_index < previous_count
++            and isinstance(step, ConfirmStep) and any(source.producer is not None for source in step.sources)
++            and previous_run.steps[step_run.step_index].state == StepRunState.SUCCEEDED):
++            # A completed producer assessment is pinned, like its prior material.
++            # Reuse only this new kind of Confirm; existing continuation planning
++            # and its physical-prefix checks remain unchanged for other Steps.
++            endpoint_plans = previous_run.steps[step_run.step_index].endpoint_plans
++        else:
++            endpoint_plans = _plan_workflow_step(step, graph, workflow, earlier)
+         earlier.append(StepRun(
+-            step_index=step_run.step_index,
+-            state=StepRunState.PLANNED,
+-            endpoint_plans=_plan_workflow_step(
+-                pending_run.step_at(step_run.step_index), graph, workflow, earlier,
+-            ),
++            step_index=step_run.step_index, state=StepRunState.PLANNED,
++            endpoint_plans=endpoint_plans,
+         ))
+     planned_steps = _mark_candidate_dependencies(workflow, tuple(earlier), graph)
+     planned_steps = _mark_equivalent_forced_reuse(workflow, planned_steps)
+diff --git a/alertissimo/orchestration/validation.py b/alertissimo/orchestration/validation.py
+--- a/alertissimo/orchestration/validation.py
++++ b/alertissimo/orchestration/validation.py
+@@ -31,7 +31,9 @@
+ from alertissimo.data_layer.runtime.recipes import (
+     CallValueSource, ConstantValueSource, EncoderValueSource, RecipeCapability, StepValueSource,
+ )
+-from alertissimo.orchestration.confirmation.capability import confirmation_endpoints
++from alertissimo.orchestration.confirmation.capability import (
++    confirmation_endpoints, classifier_voice_error, reviewed_classifier_voice, voice_predicate,
++)
+ from alertissimo.data_layer.runtime.classification_headline import (
+     classification_material_available, classification_derived_reference,
+ )
+@@ -121,7 +123,17 @@
+ 
+ 
+ def _sources(step: Step) -> tuple[Source | None, ...]:
+-    return tuple(step.sources) if step.sources else (None,)
++    if not isinstance(step, ConfirmStep) or not step.sources:
++        return tuple(step.sources) if step.sources else (None,)
++    physical = {}
++    for source in step.sources:
++        if (source.producer is not None and source.origin is not None
++            and not reviewed_classifier_voice(source.broker, source.origin, source.producer)):
++            continue  # This voice abstains here; another candidate survey may admit it.
++        physical.setdefault((source.broker, source.origin), Source(
++            broker=source.broker, origin=source.origin,
++        ))
++    return tuple(physical.values())
+ 
+ 
+ def _query(
+@@ -922,19 +934,37 @@
+ ) -> _CandidateEvidence | None:
+     # A normalized proposition needs the complete declared classification recipe,
+     # including selected summaries. One probability endpoint is not equivalent.
+-    if step.predicate is not None and any(
++    producer_voice = any(item.producer is not None
++                         and (source is None or source.broker in (None, item.broker))
++                         and (source is None or source.origin is None or item.origin in (None, source.origin))
++                         and (source is None or source.origin is None or reviewed_classifier_voice(
++                             source.broker or item.broker, source.origin, item.producer))
++                         for item in step.sources)
++    if producer_voice or step.predicate is not None and any(
+         classification_derived_reference(ref) for ref in iter_semantic_references(step.predicate)
+     ):
+-        retrieval = GetClassificationStep(target=step.target, sources=step.sources)
++        retrieval = GetClassificationStep(target=step.target, sources=[
++            item for item in _sources(step) if item is not None
++        ])
+         evidence = _classification_recipe_evidence(retrieval, graph, source)
+         if evidence is None:
+             return _CandidateEvidence(raw=(), compatible=(), recipes=(),
+                                       empty_status="unsupported",
+                                       empty_reason="no targeted headline evidence recipe")
+-        recipes = tuple(recipe for recipe in evidence.recipes if not predicate_material_gaps(
+-            step.predicate, tuple(field for call in recipe.calls for field in call.outputs),
+-            broker=recipe.broker,
+-        ))
++        def supplies_voices(recipe):
++            fields = tuple(field for call in recipe.calls for field in call.outputs)
++            voices = tuple(item for item in step.sources
++                           if item.broker in (None, recipe.broker) and item.origin in (None, recipe.origin)
++                           and (item.producer is None or reviewed_classifier_voice(
++                               recipe.broker, recipe.origin, item.producer)))
++            if step.sources and not voices:
++                return False
++            predicates = (tuple(voice_predicate(step.predicate, item) for item in voices)
++                          if voices else (step.predicate,))
++            return all(predicate is None or not predicate_material_gaps(
++                predicate, fields, broker=recipe.broker,
++            ) for predicate in predicates)
++        recipes = tuple(recipe for recipe in evidence.recipes if supplies_voices(recipe))
+         keys = {(r.broker, r.origin, r.calls[0].endpoint) for r in recipes}
+         return replace(evidence,
+                        compatible=tuple(e for e in evidence.compatible
+@@ -1414,6 +1444,10 @@
+     """Validate one step against provider declarations without any I/O."""
+     operation = getattr(step, "op", type(step).__name__)
+     semantic_type = getattr(step, "semantic_type", None)
++    if isinstance(step, ConfirmStep):
++        voice_error = classifier_voice_error(step.sources, graph)
++        if voice_error is not None:
++            return CapabilityValidationResult(operation, semantic_type, "unsupported", (), voice_error)
+     from .ir.predicates import contains_collection_predicate
+     if contains_collection_predicate(getattr(step, "predicate", None)):
+         if isinstance(step, ConfirmStep):
+@@ -1744,11 +1778,31 @@
+     return tuple(issues)
+ 
+ 
++def confirmation_voice_issues(
++    workflow: WorkflowIR, graph: CapabilityGraph, *, start_index: int = 0,
++) -> tuple[tuple[int, str], ...]:
++    """Validate voices against candidate surveys, not a producer-inferred origin."""
++    origins = None
++    issues = []
++    for index, step in enumerate(workflow.steps):
++        if isinstance(step, (SearchStep, LookupStep)):
++            known = tuple(dict.fromkeys(source.origin for source in step.sources if source.origin is not None))
++            origins = known or None
++        if index >= start_index and isinstance(step, ConfirmStep):
++            error = classifier_voice_error(step.sources, graph, candidate_origins=origins)
++            if error is not None:
++                issues.append((index, error))
++    return tuple(issues)
++
++
+ def validate_workflow_capabilities(
+     workflow: WorkflowIR, graph: CapabilityGraph
+ ) -> tuple[CapabilityValidationResult, ...]:
++    voice_issues = dict(confirmation_voice_issues(workflow, graph))
+     issues = dict(collection_workflow_issues(workflow, graph))
+     return tuple(
++        CapabilityValidationResult(step.op, getattr(step, "semantic_type", None), "unsupported", (), voice_issues[index])
++        if index in voice_issues else
+         CapabilityValidationResult(step.op, getattr(step, "semantic_type", None), "deferred", (), issues[index])
+         if index in issues else validate_step_capabilities(step, graph)
+         for index, step in enumerate(workflow.steps)
+@@ -1767,4 +1821,5 @@
+     "retrieval_record_requirement",
+     "validate_step_capabilities",
+     "validate_workflow_capabilities",
++    "confirmation_voice_issues",
+ ]
+diff --git a/docs/classification_headline_policy.md b/docs/classification_headline_policy.md
+--- a/docs/classification_headline_policy.md
++++ b/docs/classification_headline_policy.md
+@@ -29,7 +29,7 @@
+ new dynamic producers and annotation topics. Embedded Fink submodels keep their
+ existing `classification@fink.assessment.*` paths: inventory entries describe the
+ sources, without creating duplicate records or new request/voice syntax.
+-Native-record taxon is implemented by C3 below. Producer voices and the weekly audit remain C4-C5.
++Native-record taxon is implemented by C3 below and explicit producer voices by C4 (version 7). The weekly audit remains C5.
+ 
+ ## Native-record taxon (C3, DSL version 6)
+ 
+@@ -89,8 +89,8 @@
+ Ordinary headline/scalar/collection and raw native class/probability workflows
+ still load and retain their version. The version-5 confirm/latest refusal remains.
+ An older continuation cannot implicitly acquire version-6 meaning. A version-5
+-runtime refuses a version-6 workflow. Producer voices remain C4, with their own
+-next bump because C3 is merged separately.
++runtime refuses a version-6 workflow. Producer voices are separately versioned
++at 7, as described below.
+ 
+ ### C2 inventory and evidence limits
+ 
+@@ -184,7 +184,7 @@
+ assessment or per-assessment input-survey provenance. Delivery `survey`, locus
+ membership and a classifier early/full/version name cannot provide it. No mapping
+ is added. The existing `input_survey_field: provenance.input_survey` requirement
+-is retained for the later native-assessment/voice slices; missing proof must give
++is retained for native assessments and explicit voices; missing proof must give
+ `input_scope_unresolved`. Both default headline lists remain empty.
+ 
+ **DeSoto:** the repository maps `properties.desoto_transient_type` and
+@@ -310,7 +310,7 @@
+   Existing subtypes remain under `kind: conditional_model`. Superphot+ presupposes
+   a supernova and is never a default headline. Both ANTARES headline lists are
+   empty, returning `headline_unresolved`. C2 found no input-survey proof in the
+-  captured payloads; later explicit producer queries/voices retain that
++  captured payloads; explicit producer queries/voices retain that
+   input-scope requirement. DeSoto and other methods remain alternatives.
+ - **ANTARES/LSST:** empty headline list; C2 inventories its mapped Superphot+/DeSoto
+   interfaces and observed tags without inventing classifier input survey.
+@@ -409,10 +409,8 @@
+ 
+ 1. Whether ALeRCE/ZTF should prefer `lc_classifier_bhrf_forced_phot`, which has TDE.
+ 2. Verification of Fink Tracklet semantics.
+-3. Explicit producer voices in C4; native producer taxon queries are implemented
+-   by C3. Conditional Superphot+ remains excluded from headlines.
+-4. Review of `variable_star` union membership.
+-5. Whether Confirm should later restrict support by `best.basis`.
++3. Review of `variable_star` union membership.
++4. Whether Confirm should later restrict support by `best.basis`.
+ 
+ ## Sources and captured evidence
+ 
+@@ -461,3 +459,44 @@
+   crossmatch. The [ANTARES FAQ](https://antares.noirlab.edu/faq) describes tags as
+   filter membership, not physical classes or probabilities. Existing ZTF captures
+   contain no Superphot+ labels; those mappings have synthetic coverage only.
++
++
++## Explicit classifier voices in confirmation (version 7)
++
++A confirmation entry is a broker name, such as `alerce`, or a classifier producer
++and broker, such as `lc_classifier_bhrf_forced_phot:alerce`. The latter is always
++the metamodel's classifier producer and broker channel; it never selects or
++overrides the candidate survey. For example:
++
++```text
++object ZTF20aaaaaaa from ztf via fink
++where classification.best.taxon = "supernova"
++confirm by 2 via alerce, lc_classifier_bhrf_forced_phot:alerce
++```
++
++The initial condition retains its discovery meaning. During confirmation, an
++explicit classifier evaluates that condition on its own translated assessment.
++Its available status and condition must share one native assertion witness.
++Unreviewed labels, catalogue-only assessments, missing evidence and unresolved
++conditional-model input scope cannot supply support. An explicit foreign
++qualifier cannot borrow another classifier's records.
++
++A producer must have reviewed candidate rows in at least one candidate survey.
++If another candidate survey lacks that classifier, the voice abstains there:
++unknown, never support. In particular, the ZTF BHRF classifier cannot support an
++LSST candidate. `ztf:alerce` means a classifier named `ztf` and is rejected;
++there is no producer-versus-origin precedence rule.
++
++Several explicitly named classifiers from one broker can count separately, and
++their classification recipe is acquired once for that broker/survey. They are
++**not independent opinions**. Rows, model versions and duplicate executions never
++multiply a voice. Bare broker entries retain their existing existence/raw
++proposition behavior and headline binding for unqualified taxon conditions;
++default broker lists never expand into every classifier. Omitting `via` remains
++part of the later multi-broker discovery slice.
++
++The canonical source adds optional `producer` only for Confirm; unset values are
++omitted from serialization. Version 7 preserves compatible older broker-only
++workflows and refuses older workflows carrying producer voices with a recompile
++message. A version-6 runtime refuses a version-7 workflow. No provider declaration,
++taxonomy code or new conditional-model provenance mapping is introduced here.
+diff --git a/tests/test_classification_headline_integration.py b/tests/test_classification_headline_integration.py
+--- a/tests/test_classification_headline_integration.py
++++ b/tests/test_classification_headline_integration.py
+@@ -279,3 +279,204 @@
+     from alertissimo.orchestration.ir import ComparisonPredicate
+     predicates = [s.predicate for s in restored.steps if isinstance(getattr(s, "predicate", None), ComparisonPredicate)]
+     assert predicates and all(evaluate_portfolio_predicate(p, pred) for pred in predicates)
++
++
++BHRF_VOICE = "lc_classifier_bhrf_forced_phot"
++
++
++class ProducerVoiceExecutor(Executor):
++    def __init__(self, *, headline_label="SNIa", producer_label="SNII"):
++        super().__init__()
++        self.headline_label, self.producer_label = headline_label, producer_label
++
++    def execute(self, broker, origin, endpoint, params=None, headers=None):
++        result = super().execute(broker, origin, endpoint, params, headers)
++        if broker == "alerce" and endpoint == "query_probabilities":
++            result.payload.append({
++                "classifier_name": "lc_classifier_BHRF_forced_phot",
++                "classifier_version": "fixture", "class_name": self.producer_label,
++                "probability": 0.6, "ranking": 1,
++            })
++        if broker == "alerce" and endpoint == "query_objects" and params["classifier"] == "lc_classifier":
++            result.payload["items"][0]["class"] = self.headline_label
++        return result
++
++
++@pytest.mark.parametrize("headline_label,quorum,expected", [
++    ("SNIa", 2, 1), ("AGN", 2, 0), ("AGN", 1, 1),
++])
++def test_public_confirm_counts_explicit_producer_and_headline_separately_with_one_recipe(
++    graph, headline_label, quorum, expected,
++):
++    executor = ProducerVoiceExecutor(headline_label=headline_label)
++    source = ('object ZTF20aaaaaaa from ztf via fink\n'
++              'where classification.best.taxon = "supernova"\n'
++              f'confirm by {quorum} via alerce, {BHRF_VOICE}:alerce')
++    validation = validate_dsl(source, graph=graph, continue_from=None)
++    assert validation.is_runnable, validation.lowering_error
++    result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
++    assert len(result.portfolios) == expected
++    calls = [call for call in executor.calls if call[0] == "alerce"]
++    assert len(calls) == 3  # Shared classification recipe, not one copy per voice.
++    if expected:
++        portfolio, = result.portfolios
++        record = next(record for record in portfolio.records
++                      if record.semantic_type == f"classification@{BHRF_VOICE}:alerce")
++        assert record.get("best.taxon") == (2224,)
++        assert any(record.semantic_type == "classification@headline:alerce" for record in portfolio.records)
++        before, count_before = result.to_dict(), len(executor.calls)
++        restored = type(result.workflow).model_validate_json(result.workflow.model_dump_json())
++        assert restored == result.workflow
++        child = execute_dsl('filter classification.best.taxon = "supernova"',
++                            graph=graph, executor=executor, continue_from=result)
++        assert result.to_dict() == before and len(executor.calls) == count_before
++        assert len(child.portfolios) == expected
++
++
++def test_two_explicit_alerce_classifier_voices_can_support_when_headline_opposes():
++    from alertissimo.orchestration.validation import validate_step_capabilities
++
++    raw = evidence("alerce", "lc_classifier", {"best.class": "AGN"})
++    bhrf = evidence("alerce", BHRF_VOICE, {"best.class": "SNII"}, execution="bhrf")
++    stamp = evidence("alerce", "stamp_classifier", {"best.class": "SN"}, execution="stamp")
++    source = StepPortfolioResult(0, (), (raw,))
++    own = StepPortfolioResult(1, tuple(ExecutionPortfolioResult(
++        p.executions[0].internal_execution_id.value, (p,),
++    ) for p in (raw, bhrf, stamp)))
++    step = ConfirmStep(required_agreement=2, predicate=predicate(), sources=[
++        Source(broker="alerce", origin="ztf", producer=BHRF_VOICE),
++        Source(broker="alerce", origin="ztf", producer="stamp_classifier"),
++    ])
++    assert validate_step_capabilities(step, build_capability_graph()).status == "supported"
++    result = confirm_step_portfolios(step, source, own, step_index=1)
++    assert len(result.portfolios) == 1
++    assert headline(result.portfolios[0]).get("best.taxon") == (2332,)
++
++
++def test_bhrf_voice_abstains_on_lsst_even_when_same_broker_headline_supports(graph):
++    from alertissimo.orchestration.validation import validate_step_capabilities
++
++    ztf = evidence("alerce", "lc_classifier", {"best.class": "SNIa"}, execution="ztf-lc")
++    ztf_bhrf = evidence("alerce", BHRF_VOICE, {"best.class": "SNII"}, execution="ztf-bhrf")
++    lsst = evidence("alerce", "stamp_classifier_rubin_beta_20260421",
++                    {"best.class": "SN", "provenance.producer.version": 201},
++                    execution="lsst", survey="lsst")
++    source = StepPortfolioResult(0, (), (ztf, lsst))
++    snapshots = tuple(portfolio_to_dict(p) for p in source.portfolios)
++    own = StepPortfolioResult(1, tuple(ExecutionPortfolioResult(
++        p.executions[0].internal_execution_id.value, (p,),
++    ) for p in (ztf, ztf_bhrf, lsst)))
++    step = ConfirmStep(required_agreement=2, predicate=predicate(), sources=[
++        Source(broker="alerce", origin=origin, producer=producer)
++        for origin in ("ztf", "lsst") for producer in (None, BHRF_VOICE)
++    ])
++    assert validate_step_capabilities(step, graph).status == "supported"
++    result = confirm_step_portfolios(step, source, own, step_index=1)
++    assert [summary_object_identity(p)[0] for p in result.portfolios] == ["ztf"]
++    assert tuple(portfolio_to_dict(p) for p in source.portfolios) == snapshots
++
++
++@pytest.mark.parametrize("scope,expected", [(None, 0), ("other-survey", 0), ("ztf", 1)])
++def test_superphot_explicit_voice_needs_proven_input_scope_and_headline_still_abstains(scope, expected):
++    alerce = evidence("alerce", "lc_classifier", {"best.class": "SNIa"})
++    antares = evidence("antares", "superphot_plus",
++                      {"best.class": "SN Ia", "provenance.input_survey": scope})
++    source = StepPortfolioResult(0, (), (alerce,))
++    own = StepPortfolioResult(1, tuple(ExecutionPortfolioResult(
++        p.executions[0].internal_execution_id.value, (p,),
++    ) for p in (alerce, antares)))
++    step = ConfirmStep(required_agreement=2, predicate=predicate(), sources=[
++        Source(broker="alerce", origin="ztf"),
++        Source(broker="antares", origin="ztf", producer="superphot_plus"),
++    ])
++    result = confirm_step_portfolios(step, source, own, step_index=1)
++    assert len(result.portfolios) == expected
++    default = step.model_copy(update={"sources": [
++        Source(broker="alerce", origin="ztf"), Source(broker="antares", origin="ztf"),
++    ]})
++    assert confirm_step_portfolios(default, source, own, step_index=1).portfolios == ()
++
++
++@pytest.mark.parametrize("condition", [
++    'classification.best.taxon = "supernova"',
++    'not (classification.best.taxon = "agn")',
++])
++def test_duplicate_versions_and_unknown_producer_evidence_never_add_voices(condition):
++    drift = evidence("alerce", BHRF_VOICE, {"best.class": "unreviewed drift"})
++    source = StepPortfolioResult(0, (), (drift,))
++    own = StepPortfolioResult(1, (ExecutionPortfolioResult(
++        drift.executions[0].internal_execution_id.value, (drift,),
++    ),))
++    step = ConfirmStep(predicate=predicate(condition), sources=[
++        Source(broker="alerce", origin="ztf", producer=BHRF_VOICE),
++    ])
++    assert confirm_step_portfolios(step, source, own, step_index=1).portfolios == ()
++    known = evidence("alerce", BHRF_VOICE, {"best.class": "SNII"}, execution="known")
++    duplicate = StepPortfolioResult(1, (
++        ExecutionPortfolioResult(known.executions[0].internal_execution_id.value, (known, known)),
++    ))
++    quorum = ConfirmStep(required_agreement=2, predicate=predicate(condition), sources=[
++        Source(broker="alerce", origin="ztf", producer=BHRF_VOICE),
++        Source(broker="alerce", origin="ztf"),
++    ])
++    assert confirm_step_portfolios(quorum, source, duplicate, step_index=1).portfolios == ()
++
++
++def test_classifier_from_another_origin_cannot_validate_an_lsst_only_program(graph):
++    from alertissimo.orchestration.ir import LookupStep, TargetSelector, WorkflowIR
++    from alertissimo.orchestration.validation import validate_workflow_capabilities
++
++    workflow = WorkflowIR(steps=[
++        LookupStep(target=TargetSelector(ids=["123456"], kind="object"),
++                   sources=[Source(broker="alerce", origin="lsst")]),
++        ConfirmStep(sources=[Source(broker="alerce", producer=BHRF_VOICE)]),
++    ])
++    result = validate_workflow_capabilities(workflow, graph)[-1]
++    assert result.status == "unsupported" and BHRF_VOICE in result.reason
++
++
++def test_completed_producer_confirmation_stays_pinned_in_continuation(graph, monkeypatch):
++    executor = ProducerVoiceExecutor()
++    result = execute_dsl(
++        'object ZTF20aaaaaaa from ztf via fink\n'
++        'where classification.best.taxon = "supernova"\n'
++        f'confirm by 2 via alerce, {BHRF_VOICE}:alerce',
++        graph=graph, executor=executor, continue_from=None,
++    )
++    snapshot, calls = result.to_dict(), len(executor.calls)
++
++    def forbidden(*args, **kwargs):
++        raise AssertionError("completed producer confirmations must keep their pinned interpretation")
++
++    monkeypatch.setattr(policy, "load_policy", forbidden)
++    validation = validate_dsl('filter classification.best.taxon = "supernova"',
++                              graph=graph, continue_from=result)
++    assert validation.is_runnable, validation.lowering_error
++    child = execute_dsl('filter classification.best.taxon = "supernova"',
++                         graph=graph, executor=executor, continue_from=result)
++    assert len(child.portfolios) == 1
++    assert result.to_dict() == snapshot and len(executor.calls) == calls
++
++
++def test_producer_voice_cannot_borrow_an_explicitly_qualified_other_classifier_assertion():
++    bhrf = evidence("alerce", BHRF_VOICE, {"best.class": "AGN"}, execution="bhrf-only")
++    lc = evidence("alerce", "lc_classifier", {"best.class": "SNIa"}, execution="foreign-lc")
++    source = StepPortfolioResult(0, (), (bhrf,))
++    own = StepPortfolioResult(1, tuple(ExecutionPortfolioResult(
++        p.executions[0].internal_execution_id.value, (p,),
++    ) for p in (bhrf, lc)))
++    step = ConfirmStep(predicate=predicate('classification@lc_classifier:alerce.best.taxon = "supernova"'),
++                       sources=[Source(broker="alerce", origin="ztf", producer=BHRF_VOICE)])
++    assert confirm_step_portfolios(step, source, own, step_index=1).portfolios == ()
++
++
++def test_available_status_and_producer_condition_share_one_version_witness():
++    known = evidence("alerce", BHRF_VOICE, {"best.class": "SNII"}, execution="known-version")
++    drift = evidence("alerce", BHRF_VOICE, {"best.class": "unreviewed drift"}, execution="drift-version")
++    source = StepPortfolioResult(0, (), (known,))
++    own = StepPortfolioResult(1, tuple(ExecutionPortfolioResult(
++        p.executions[0].internal_execution_id.value, (p,),
++    ) for p in (known, drift)))
++    step = ConfirmStep(predicate=predicate('classification.best.class = "unreviewed drift"'),
++                       sources=[Source(broker="alerce", origin="ztf", producer=BHRF_VOICE)])
++    assert confirm_step_portfolios(step, source, own, step_index=1).portfolios == ()
+diff --git a/tests/test_classification_native_taxon.py b/tests/test_classification_native_taxon.py
+--- a/tests/test_classification_native_taxon.py
++++ b/tests/test_classification_native_taxon.py
+@@ -274,7 +274,7 @@
+     source = start + (("with classification\nfilter " if placement == "filter" else "where ") + condition)
+     validation = validate_dsl(source, graph=graph, continue_from=None)
+     assert validation.is_runnable, validation.lowering_error
+-    assert validation.compilation.workflow.dsl_version == 6
++    assert validation.compilation.workflow.dsl_version == 7
+     executor = Executor()
+     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+     assert [summary_object_identity(p)[1] for p in result.portfolios] == [IDS[0]]
+@@ -283,7 +283,7 @@
+     before, calls = result.to_dict(), deepcopy(executor.calls)
+     child = execute_dsl("filter " + condition, graph=graph, executor=executor, continue_from=result)
+     assert [summary_object_identity(p)[1] for p in child.portfolios] == [IDS[0]]
+-    assert child.workflow.dsl_version == 6 and executor.calls == calls and result.to_dict() == before
++    assert child.workflow.dsl_version == 7 and executor.calls == calls and result.to_dict() == before
+     assert WorkflowIR.model_validate_json(child.workflow.model_dump_json()) == child.workflow
+     assert all("taxon" not in str(params) for _, params in executor.calls)
+ 
+@@ -339,7 +339,8 @@
+ 
+ def test_version_five_runtime_refuses_version_six_workflow(monkeypatch):
+     from alertissimo.orchestration.ir import models
+-    saved = WorkflowIR(steps=[FilterStep(predicate=predicate(f'classification@{BHRF}:alerce.best.taxon = "tde"'))])
++    saved = WorkflowIR(steps=[FilterStep(predicate=predicate(f'classification@{BHRF}:alerce.best.taxon = "tde"'))],
++                       dsl_version=6)
+     monkeypatch.setattr(models, "CURRENT_DSL_VERSION", 5)
+     with pytest.raises(ValidationError, match="newer than supported"):
+         WorkflowIR.model_validate_json(saved.model_dump_json())
+@@ -426,7 +427,7 @@
+ 
+ def test_unversioned_native_interpretation_load_is_refused_and_current_construction_is_explicit():
+     steps = [FilterStep(predicate=predicate(f'classification@{BHRF}:alerce.best.taxon = "tde"'))]
+-    assert WorkflowIR(steps=steps).dsl_version == 6
++    assert WorkflowIR(steps=steps).dsl_version == 7
+     raw = {"steps": [step.model_dump(mode="json") for step in steps]}
+     with pytest.raises(ValidationError, match="meaning changed in version 6; recompile"):
+         WorkflowIR.model_validate(raw)
+diff --git a/tests/test_dsl_confirm.py b/tests/test_dsl_confirm.py
+--- a/tests/test_dsl_confirm.py
++++ b/tests/test_dsl_confirm.py
+@@ -210,3 +210,69 @@
+     check, = [item for item in report.checks if item.subject == "confirm"]
+     assert check.status is SurfaceCapabilityStatus.DEFERRED
+     assert "does not bind the candidate identities" in check.reason
++
++
++def test_producer_voice_syntax_keeps_candidate_origin_and_broker_separate():
++    from alertissimo.api import validate_dsl
++
++    result = validate_dsl(
++        'object ZTF20aaaaaaa from ztf via fink\n'
++        'confirm by 2 via alerce, lc_classifier_bhrf_forced_phot:alerce',
++        continue_from=None,
++    )
++    assert result.is_runnable, result.lowering_error
++    step = result.compilation.workflow.steps[-1]
++    assert result.compilation.workflow.dsl_version == 7
++    assert [(source.origin, source.broker, source.producer) for source in step.sources] == [
++        ("ztf", "alerce", None), ("ztf", "alerce", "lc_classifier_bhrf_forced_phot"),
++    ]
++    assert len(result.plan.steps[-1].endpoint_plans) == 3
++
++
++@pytest.mark.parametrize("voice,reason", [
++    ("ztf:alerce", "alerce has no classifier named ztf"),
++    ("missing_classifier:alerce", "alerce has no classifier named missing_classifier"),
++    ("tns:lasair", "no reviewed candidate rows"),
++])
++def test_invalid_or_unreviewed_classifier_voice_is_a_named_validation_error(voice, reason):
++    from alertissimo.api import validate_dsl
++
++    result = validate_dsl(f'object ZTF20aaaaaaa from ztf via fink\nconfirm by 1 via {voice}',
++                          continue_from=None)
++    assert not result.is_runnable
++    assert reason in str(result.lowering_error) + str(result.capabilities)
++
++
++def test_superphot_explicit_voice_is_plannable_but_no_implicit_classifier_defaults_are_added():
++    from alertissimo.api import validate_dsl
++
++    result = validate_dsl(
++        'object ZTF20aaaaaaa from ztf via fink\n'
++        'where classification.best.taxon = "supernova"\n'
++        'confirm by 2 via alerce, superphot_plus:antares',
++        continue_from=None,
++    )
++    assert result.is_runnable, result.lowering_error
++    sources = result.compilation.workflow.steps[-1].sources
++    assert [(source.broker, source.producer) for source in sources] == [
++        ("alerce", None), ("antares", "superphot_plus"),
++    ]
++    plain = validate_dsl('object ZTF20aaaaaaa from ztf via fink\nconfirm by 1 via alerce',
++                         continue_from=None)
++    assert plain.is_runnable, plain.lowering_error
++    assert all(source.producer is None for source in plain.compilation.workflow.steps[-1].sources)
++
++
++def test_survey_name_is_never_reinterpreted_as_classifier_or_prioritized_over_candidate_origin():
++    from alertissimo.api import validate_dsl
++
++    result = validate_dsl('object 123456 from lsst via alerce\nconfirm by 1 via ztf:alerce',
++                          continue_from=None)
++    assert not result.is_runnable
++    assert "alerce has no classifier named ztf" in str(result.lowering_error) + str(result.capabilities)
++
++
++def test_producer_voices_do_not_expand_requirement_broker_list_syntax():
++    with pytest.raises(DSLParseError):
++        parse_surface_script('object ZTF20aaaaaaa from ztf via alerce\n'
++                             'with classification via lc_classifier:alerce')
+diff --git a/tests/test_dsl_confirm_latest.py b/tests/test_dsl_confirm_latest.py
+--- a/tests/test_dsl_confirm_latest.py
++++ b/tests/test_dsl_confirm_latest.py
+@@ -86,7 +86,7 @@
+     validation = validate_dsl(source, graph=graph, continue_from=None)
+     assert validation.is_runnable, validation.lowering_error
+     workflow = validation.compilation.workflow
+-    assert workflow.dsl_version == 6
++    assert workflow.dsl_version == 7
+     assert [step.op for step in workflow.steps] == ["cone_search", "confirm"]
+     assert workflow.steps[0].selection.after_step == 1
+     assert validation.plan.expected_calls["ztf/fink"]["evidence_calls_worst_case"] == 1
+@@ -170,7 +170,7 @@
+     from alertissimo.orchestration.ir import models
+     workflow = validate_dsl(CONE + WHERE + CONFIRM + "latest 1\n", graph=graph,
+                             continue_from=None).compilation.workflow
+-    assert workflow.dsl_version == 6
++    assert workflow.dsl_version == 7
+     monkeypatch.setattr(models, "CURRENT_DSL_VERSION", 5)
+     with pytest.raises(ValidationError, match="newer than supported"):
+         WorkflowIR.model_validate_json(workflow.model_dump_json())
+diff --git a/tests/test_dsl_initial_classification_evidence.py b/tests/test_dsl_initial_classification_evidence.py
+--- a/tests/test_dsl_initial_classification_evidence.py
++++ b/tests/test_dsl_initial_classification_evidence.py
+@@ -292,7 +292,7 @@
+     assert validation.is_runnable, validation.lowering_error
+     workflow = validation.compilation.workflow
+     assert [step.op for step in workflow.steps] == ["cone_search", "get_classification", "filter", "confirm"]
+-    assert workflow.dsl_version == 6 and workflow.steps[1].evidence_for == 2
++    assert workflow.dsl_version == 7 and workflow.steps[1].evidence_for == 2
+     assert workflow.steps[0].selection.after_step == 3
+     assert workflow.steps[2].predicate == workflow.steps[3].predicate
+     checks = [check for check in validation.capabilities.checks if check.subject == "confirm"]
+diff --git a/tests/test_dsl_initial_evidence.py b/tests/test_dsl_initial_evidence.py
+--- a/tests/test_dsl_initial_evidence.py
++++ b/tests/test_dsl_initial_evidence.py
+@@ -222,7 +222,7 @@
+ def test_evidence_version_and_unset_serialization(monkeypatch):
+     from alertissimo.orchestration.ir import models
+     workflow = evidence_workflow()
+-    assert workflow.dsl_version == 6
++    assert workflow.dsl_version == 7
+     assert "evidence_for" not in GetMeasurementStep().model_dump()
+     raw = workflow.model_dump()
+     raw["dsl_version"] = 3
+diff --git a/tests/test_dsl_measurement_retrieval.py b/tests/test_dsl_measurement_retrieval.py
+--- a/tests/test_dsl_measurement_retrieval.py
++++ b/tests/test_dsl_measurement_retrieval.py
+@@ -130,7 +130,7 @@
+     result = validate_dsl(source, graph=graph, continue_from=None)
+     assert result.is_valid and result.is_runnable, result.lowering_error
+     workflow = result.compilation.workflow
+-    assert workflow.dsl_version == 6
++    assert workflow.dsl_version == 7
+     assert [step.op for step in workflow.steps] == ["lookup", "get_measurement"]
+     assert isinstance(workflow.steps[-1], GetMeasurementStep)
+     assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
+diff --git a/tests/test_orchestration_evidence_budget.py b/tests/test_orchestration_evidence_budget.py
+--- a/tests/test_orchestration_evidence_budget.py
++++ b/tests/test_orchestration_evidence_budget.py
+@@ -85,7 +85,7 @@
+     assert "expected_calls" not in result.plan.model_dump()
+     assert "plan_warnings" not in result.plan.model_dump()
+     assert WorkflowRun.model_validate_json(result.plan.model_dump_json()) == result.plan
+-    assert result.compilation.workflow.dsl_version == 6
++    assert result.compilation.workflow.dsl_version == 7
+ 
+ 
+ def test_soft_limit_is_global_and_changes_only_the_plan_warning(graph):
+diff --git a/tests/test_orchestration_ir_models.py b/tests/test_orchestration_ir_models.py
+--- a/tests/test_orchestration_ir_models.py
++++ b/tests/test_orchestration_ir_models.py
+@@ -274,3 +274,60 @@
+         CompareStep(comparison_target="  ")
+     with pytest.raises(ValidationError):
+         CompareStep(target="classification")
++
++
++@pytest.mark.parametrize("producer", [None, "lc_classifier_bhrf_forced_phot"])
++def test_confirm_producer_source_round_trip_and_unset_wire_omission(producer):
++    import json
++    from pydantic import TypeAdapter
++
++    source = Source(broker="alerce", origin="ztf", producer=producer)
++    workflow = WorkflowIR(steps=[ConfirmStep(sources=[source])])
++    raw = workflow.model_dump(mode="json")
++    assert workflow.dsl_version == 7
++    assert ("producer" in raw["steps"][0]["sources"][0]) is (producer is not None)
++    assert WorkflowIR.model_validate(raw) == workflow
++    assert WorkflowIR.model_validate_json(json.dumps(raw)) == workflow
++    assert TypeAdapter(list[WorkflowIR]).validate_json(json.dumps([raw])) == [workflow]
++
++
++@pytest.mark.parametrize("step", [item for item in concrete_steps() if not isinstance(item, ConfirmStep)],
++                         ids=lambda item: item.op)
++def test_classifier_producer_is_rejected_on_every_non_confirm_source(step):
++    raw = step.model_dump()
++    raw["sources"] = [{"broker": "alerce", "origin": "ztf", "producer": "lc_classifier"}]
++    with pytest.raises(ValidationError, match="permitted only in ConfirmStep"):
++        type(step).model_validate(raw)
++
++
++@pytest.mark.parametrize("version", [1, 2, 3, 4, 5, 6])
++def test_producer_voice_older_workflow_requires_recompile_on_all_load_paths(version):
++    import json
++    from pydantic import TypeAdapter
++    from alertissimo.orchestration.runtime.models import WorkflowRun
++
++    raw = {"dsl_version": version, "steps": [{"op": "confirm", "sources": [{
++        "broker": "alerce", "origin": "ztf", "producer": "lc_classifier",
++    }]}]}
++    adapter = TypeAdapter(list[WorkflowIR])
++    for load in (
++        lambda: WorkflowIR(**raw),
++        lambda: WorkflowIR.model_validate(raw),
++        lambda: WorkflowIR.model_validate_json(json.dumps(raw)),
++        lambda: WorkflowRun.model_validate({"workflow": raw, "steps": []}),
++        lambda: adapter.validate_python([raw]),
++        lambda: adapter.validate_json(json.dumps([raw])),
++    ):
++        with pytest.raises(ValidationError, match="meaning changed in version 7; recompile"):
++            load()
++
++
++def test_version_six_runtime_refuses_version_seven_producer_workflow(monkeypatch):
++    from alertissimo.orchestration.ir import models
++
++    saved = WorkflowIR(steps=[ConfirmStep(sources=[
++        Source(broker="alerce", origin="ztf", producer="lc_classifier"),
++    ])]).model_dump_json()
++    monkeypatch.setattr(models, "CURRENT_DSL_VERSION", 6)
++    with pytest.raises(ValidationError, match="newer than supported"):
++        WorkflowIR.model_validate_json(saved)
+diff --git a/tests/test_workflow_language_version.py b/tests/test_workflow_language_version.py
+--- a/tests/test_workflow_language_version.py
++++ b/tests/test_workflow_language_version.py
+@@ -12,10 +12,10 @@
+ 
+ def test_new_ir_defaults_to_current_and_round_trips_without_version_drift():
+     workflow = WorkflowIR(steps=[])
+-    assert workflow.dsl_version == CURRENT_DSL_VERSION == 6
++    assert workflow.dsl_version == CURRENT_DSL_VERSION == 7
+     assert WorkflowIR.model_validate(workflow.model_dump()) == workflow
+     assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
+-    assert WorkflowIR.model_json_schema()["properties"]["dsl_version"]["default"] == 6
++    assert WorkflowIR.model_json_schema()["properties"]["dsl_version"]["default"] == 7
+ 
+ 
+ def test_unversioned_ir_loads_as_legacy_without_mutating_the_input():
+@@ -35,7 +35,7 @@
+     assert adapter.validate_python([{"steps": []}])[0].dsl_version == 1
+     assert adapter.validate_json('[{"steps": []}]')[0].dsl_version == 1
+     workflow = WorkflowIR(steps=[])
+-    assert WorkflowRun(workflow=workflow, steps=()).workflow.dsl_version == 6
++    assert WorkflowRun(workflow=workflow, steps=()).workflow.dsl_version == 7
+ 
+ 
+ @pytest.mark.parametrize("version", [0, -1, True, False, 1.0, "1", None])
+@@ -98,7 +98,7 @@
+     assert WorkflowIR.model_validate(workflow.model_dump()) == workflow
+ 
+ 
+-@pytest.mark.parametrize("version", [1, 2, 3, 4, 5, CURRENT_DSL_VERSION])
++@pytest.mark.parametrize("version", [1, 2, 3, 4, 5, 6, CURRENT_DSL_VERSION])
+ def test_scalar_fragment_continuation_preserves_the_existing_ir_version(version):
+     from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
+     from alertissimo.dsl import compile_surface, compile_surface_fragment, parse_surface_fragment, parse_surface_script
