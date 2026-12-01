@@ -1,0 +1,367 @@
+Alertissimo phase 2, item 1: runnable validation matches executable behavior
+Base: ab68e5b656ec73c32355dc61093088932f0811a6 (main after #394; DSL v10)
+
+Stop claiming order by is runnable while its result-view ordering is unapplied.
+The existing transient capability report now identifies deferred ordering intent.
+Use the positional match runtime contract in surface admission and canonical
+workflow planning. Remove the blanket deferred-match lowering bypass. Temporal
+matching reports the missing object-level anchors, even with an external source.
+Registered counterpart endpoints do not imply executable counterpart matching.
+Local positional matching stays runnable and keeps its symmetric relation.
+
+Fresh and continuation rejections occur before provider calls; retained intent
+and the completed prefix stay unchanged. Ranked-by remains loudly deferred.
+Document and test that discovery absence shortcuts are scoped to multi-broker
+headline-taxon equality. Ordering execution and external counterparts are the
+next agreed slices; no permanent deferral of those features is introduced here.
+
+Existing files only. No persisted schema, YAML, IR operation or version changes.
+
+Offline verification, Python 3.12.14:
+PYTHONPATH=. python -m pytest -q -x --tb=short -p no:warnings \
+  tests/test_api_continuation.py \
+  tests/test_dsl_capability_validation.py \
+  tests/test_dsl_source_lists.py \
+  tests/test_orchestration_match_pipeline.py \
+  tests/test_orchestration_planner.py
+119 passed in 7.89s.
+PYTHONPATH=. python -m pytest -q -x --tb=short -p no:warnings tests/test_dsl_confirm_scope.py
+21 passed in 4.88s.
+Full CI selection, release-package check and live provider calls were not run.
+
+diff --git a/alertissimo/dsl/capability_validation.py b/alertissimo/dsl/capability_validation.py
+index 1b80e86429ce22ef1ecb88f5f237cdb2f63d17f2..f2394b3b436acf6aa5002270678d9af145a89ab1 100644
+--- a/alertissimo/dsl/capability_validation.py
++++ b/alertissimo/dsl/capability_validation.py
+@@ -32,6 +32,7 @@ from .surface import (
+     FilterClause,
+     LatestClause,
+     MatchClause,
++    OrderByClause,
+     RankedByClause,
+     RequirementClause,
+     SurfaceFragment,
+@@ -81,6 +82,7 @@ class SurfaceCapabilityCheck(BaseModel):
+         "match_counterpart",
+         "match_local",
+         "ranking",
++        "ordering",
+         "selection",
+     ]
+     status: SurfaceCapabilityStatus
+@@ -688,14 +690,21 @@ def _match_checks(
+             )
+         )
+ 
++    # Reuse the executor's offline contract, not the existence of a provider.
++    # Lowering preserves counterpart/time intent but cannot execute it yet.
++    from .lowering import SurfaceLoweringError, _lower_match
++    from alertissimo.orchestration.matching.match import UnsupportedMatchError, _position_match_contract
++    try:
++        _position_match_contract(_lower_match(surface, clause, clause_index=clause_index))
++    except (SurfaceLoweringError, UnsupportedMatchError) as error:
++        status, reason = SurfaceCapabilityStatus.DEFERRED, str(error)
++    else:
++        status, reason = SurfaceCapabilityStatus.SUPPORTED, "executable local positional match contract"
+     checks.append(
+         SurfaceCapabilityCheck(
+             subject="match_local",
+-            status=SurfaceCapabilityStatus.DEFERRED,
+-            reason=(
+-                "association is local orchestration behavior; executable match "
+-                "methods/predicates are not modeled by the provider CapabilityGraph"
+-            ),
++            status=status,
++            reason=reason,
+             clause_index=clause_index,
+             broker=broker,
+         )
+@@ -979,6 +988,12 @@ def _validate_surface_capabilities(
+                     graph=capability_graph,
+                 )
+             )
++        elif isinstance(clause, OrderByClause):
++            checks.append(SurfaceCapabilityCheck(
++                subject="ordering", status=SurfaceCapabilityStatus.DEFERRED,
++                reason="order by execution is not implemented yet; result-view intent must not be silently ignored",
++                clause_index=index,
++            ))
+         elif isinstance(clause, RankedByClause):
+             checks.append(
+                 SurfaceCapabilityCheck(
+diff --git a/alertissimo/dsl/lowering.py b/alertissimo/dsl/lowering.py
+index 9a29091e1bf1a3c01bc4c2924c715c1db7780d39..6ea1e5a6cb339a5cc52590e96aff26e5df22e940 100644
+--- a/alertissimo/dsl/lowering.py
++++ b/alertissimo/dsl/lowering.py
+@@ -1401,8 +1401,8 @@ def _deferred_check_is_lowerable(
+     check: SurfaceCapabilityCheck,
+     record_types: frozenset[str],
+ ) -> bool:
+-    if check.subject == "match_local":
+-        return True
++    # Executable local matches are supported by their shared runtime contract.
++    # A deferred match must not bypass admission merely because it can lower.
+     if check.subject != "requirement" or check.clause_index is None:
+         return False
+     clause = surface.clauses[check.clause_index]
+diff --git a/alertissimo/orchestration/matching/match.py b/alertissimo/orchestration/matching/match.py
+index 128f6a16cbfc0113418462fd580dc38f1765081c..db4c49026593dad42467925694148cf10ae0c029 100644
+--- a/alertissimo/orchestration/matching/match.py
++++ b/alertissimo/orchestration/matching/match.py
+@@ -207,14 +207,14 @@ def _position_match_contract(
+ ) -> tuple[tuple[str, ...], float]:
+     if step.target is not None:
+         raise UnsupportedMatchError("target-scoped MatchStep is not implemented yet")
+-    if step.sources or step.params.get("counterpart_origin") is not None:
+-        raise UnsupportedMatchError(
+-            "external-counterpart MatchStep execution is not implemented yet"
+-        )
+     if step.params.get("max_time_delta") is not None:
+         raise UnsupportedMatchError(
+             "temporal MatchStep execution is deferred until object-level time anchors are defined"
+         )
++    if step.sources or step.params.get("counterpart_origin") is not None:
++        raise UnsupportedMatchError(
++            "external-counterpart MatchStep execution is not implemented yet"
++        )
+ 
+     predicate_threshold = _predicate_position_threshold(step.params.get("predicate"))
+     if step.method not in (None, "position"):
+diff --git a/alertissimo/orchestration/planner/planner.py b/alertissimo/orchestration/planner/planner.py
+index a68de08390b6af1d86d314d90880ef00f42f1e7d..5b08c24398047557258b92add65197eaeddaa03a 100644
+--- a/alertissimo/orchestration/planner/planner.py
++++ b/alertissimo/orchestration/planner/planner.py
+@@ -947,7 +947,14 @@ def _plan_workflow_step(
+ ) -> tuple[EndpointPlan, ...]:
+     """Plan one workflow occurrence, admitting orchestrated local steps."""
+ 
+-    if isinstance(step, (FilterStep, MatchStep)):
++    if isinstance(step, MatchStep):
++        from alertissimo.orchestration.matching.match import UnsupportedMatchError, _position_match_contract
++        try:
++            _position_match_contract(step)
++        except UnsupportedMatchError as error:
++            raise PlanningDeferredError(str(error)) from error
++        return ()
++    if isinstance(step, FilterStep):
+         return ()
+     candidates = initial_discovery_steps(workflow, graph) if not earlier else None
+     if candidates is not None:
+diff --git a/docs/next_functional_work.md b/docs/next_functional_work.md
+index d0eb7eb13485760a2978b07955b3cf5f85cdf4e6..0748a42e1737298fc15f98e2d27a9762c5fc5ab0 100644
+--- a/docs/next_functional_work.md
++++ b/docs/next_functional_work.md
+@@ -100,6 +100,10 @@ later Filter/Match refines the selected population without refill.
+ | Absence, top-ups and cross-pair latest (#392; version 9) | Stored `discovery_evidence_from` references share discovery decisions and completed classification receipts. Exact, exhausted searches with declared native time proof can settle misses; other misses receive top-ups or remain unknown with `evidence_topup_budget:` when the shared budget is spent. Latest ranks globally over admitted pairs. |
+ | Newest-first walk (#393; version 10) | Every discovery stream must explicitly declare `order: newest_first`. The walk checks temporal membership, obtains required evidence, evaluates the whole condition and confirms until N pass. `StepRun.latest_walk` records exhaustion, cutoff and discarded attempts for safe replay and continuation. |
+ 
++The absence shortcut is attached only to **multi-broker discovery whose initial
++question is a headline-taxon equality**. It does not extend to single-broker
++searches, raw class questions or arbitrary predicates.
++
+ An exact absence requires **every used binding to be exact**, complete discovery
+ without a page-cap failure, and any time window to be proved on its declared
+ binding path. Walked plans additionally need their own index in
+@@ -210,8 +214,13 @@ Preserve actual input, identity, projection and completeness contracts when
+ expanding routes. The [discovery baseline](discovery_integration.md) distinguishes
+ contract inspection and offline evidence from live acceptance.
+ 
+-**Next:** phases 2–6 of the maintainer's pre-freeze instruction each require a
+-separate go. This closeout does not start their code, declarations or docs work.
++**Phase 2 is authorized.** Its first slice makes runnable validation respect
++execution: `order by` is deferred until its ordering implementation lands;
++external-counterpart and temporal match forms are rejected before provider calls.
++Executable local positional matching remains admitted. The next slices implement
++final-result ordering, then ZTF↔LSST external counterparts, in that order. Temporal
++matching still needs object-level time anchors; `ranked by` stays loudly deferred.
++Phases 3–6 still require their separate go.
+ 
+ ## 5. Uniform temporal selection and global latest
+ 
+diff --git a/tests/test_api_continuation.py b/tests/test_api_continuation.py
+index 68c4fcc9094a062abbf9e00e42b957a9983a997c..df719c5be8bd644326c0c612ac5cb48660f161a5 100644
+--- a/tests/test_api_continuation.py
++++ b/tests/test_api_continuation.py
+@@ -2,7 +2,7 @@ import pytest
+ 
+ import alertissimo.api as api
+ from alertissimo.api import IncrementalExecutionError, execute_dsl, validate_dsl
+-from alertissimo.dsl import DSLParseError
++from alertissimo.dsl import DSLParseError, SurfaceLoweringError
+ from alertissimo.orchestration.runtime import WorkflowExecutionError
+ from scripts.smoke.executors import FixtureEndpointExecutor, fixture_key
+ 
+@@ -174,3 +174,32 @@ def test_explicit_continuation_rejects_a_complete_program_without_provider_calls
+     with pytest.raises(DSLParseError, match="continuation clauses only"):
+         execute_dsl(FIRST_PASS, executor=executor, continue_from=first)
+     assert len(executor.calls) == 3
++
++
++@pytest.mark.parametrize("clause,reason", [
++    ("order by summary.time.last_mjd desc", "order by execution is not implemented"),
++    ("match from lsst via fink on position inside 1arcsec", "external-counterpart"),
++    ("match within 3d on position inside 1arcsec", "object-level time anchors"),
++    ("match from lsst via fink within 3d on position inside 1arcsec", "object-level time anchors"),
++    ("match on probability above 0.9", "position inside"),
++    ("ranked by chance coincidence", "ranking methods are not yet registered"),
++])
++def test_unexecutable_clauses_are_deferred_before_calls_for_fresh_and_continued_work(clause, reason):
++    executor = _executor()
++    source = FIRST_PASS + clause + "\n"
++    validation = validate_dsl(source, continue_from=None)
++    assert validation.is_valid and not validation.is_runnable
++    assert reason in str(validation.lowering_error)
++    assert validation.lowering_error.clause_index is not None
++    with pytest.raises(SurfaceLoweringError, match=reason):
++        execute_dsl(source, executor=executor, continue_from=None)
++    assert executor.calls == []
++
++    parent = execute_dsl(FIRST_PASS, executor=executor, continue_from=None)
++    snapshot, calls = parent.to_dict(), tuple(executor.calls)
++    validation = validate_dsl(clause, continue_from=parent)
++    assert validation.is_valid and not validation.is_runnable
++    assert reason in str(validation.lowering_error)
++    with pytest.raises(SurfaceLoweringError, match=reason):
++        execute_dsl(clause, executor=executor, continue_from=parent)
++    assert tuple(executor.calls) == calls and parent.to_dict() == snapshot
+diff --git a/tests/test_dsl_capability_validation.py b/tests/test_dsl_capability_validation.py
+index d03d35349e01ceb3bd721fd96c67b071f8060df3..d5d88e9084efc6c0af10d72f5ac6b115ea9877c7 100644
+--- a/tests/test_dsl_capability_validation.py
++++ b/tests/test_dsl_capability_validation.py
+@@ -375,3 +375,25 @@ def test_real_alerce_lsst_classifier_selector_supports_scoped_classification():
+     )
+     assert requirement.status is SurfaceCapabilityStatus.SUPPORTED
+     assert requirement.producer == "lc_classifier"
++
++
++@pytest.mark.parametrize("clause,subject,reason", [
++    ("order by summary.time.last_mjd asc", "ordering", "order by execution is not implemented"),
++    ("match from lsst via fink on position inside 1arcsec", "match_local", "external-counterpart"),
++    ("match within 3d on position inside 1arcsec", "match_local", "object-level time anchors"),
++])
++def test_surface_reports_unexecutable_intent_as_deferred(clause, subject, reason):
++    graph = build_capability_graph()
++    report = validate_surface_capabilities(parse_surface_script(
++        "objects ZTF20abc from ztf via alerce\n" + clause), graph=graph)
++    check, = (check for check in report.checks if check.subject == subject)
++    assert check.status is SurfaceCapabilityStatus.DEFERRED
++    assert reason in check.reason and check.clause_index == 0
++
++
++def test_executable_local_match_is_supported_by_the_same_runtime_contract():
++    report = validate_surface_capabilities(parse_surface_script(
++        "objects ZTF20abc from ztf via alerce\nmatch on position inside 1arcsec"),
++        graph=build_capability_graph())
++    check, = (check for check in report.checks if check.subject == "match_local")
++    assert check.status is SurfaceCapabilityStatus.SUPPORTED
+diff --git a/tests/test_dsl_confirm_scope.py b/tests/test_dsl_confirm_scope.py
+index 3c26a0227b08b9dced8e3c56dacde08a1cdd02e4..3e1a592c00cae02aed1798ec16e5ca0277b3f6dc 100644
+--- a/tests/test_dsl_confirm_scope.py
++++ b/tests/test_dsl_confirm_scope.py
+@@ -83,7 +83,6 @@ class Executor:
+     "", "\n    \n",
+     "with lightcurve via fink\n", "with classification via fink\n",
+     "with classification via fink\nwith lightcurve via fink\n",
+-    "order by summary.detection_count desc\n",
+ ])
+ def test_general_proposition_survives_layout_and_material_and_counts_distinct_brokers(graph, gap):
+     source = LOOKUP + f"where {CONDITION}\n" + gap + "confirm by 2 via fink, lasair\n"
+@@ -103,6 +102,22 @@ def test_general_proposition_survives_layout_and_material_and_counts_distinct_br
+     assert WorkflowIR.model_validate_json(result.workflow.model_dump_json()) == result.workflow
+ 
+ 
++def test_deferred_ordering_retains_confirmation_intent_but_cannot_execute(graph):
++    source = (LOOKUP + f"where {CONDITION}\norder by summary.detection_count desc\n"
++              + "confirm by 2 via fink, lasair\n")
++    intent = lower_surface(parse_surface_script(source), graph=graph)
++    assert intent.workflow.steps[-1].predicate == lower_expression_predicate(CONDITION, frozenset({"classification"}))
++    assert intent.view.order_by.expression == "summary.detection_count"
++    assert intent.view.order_by.direction == "desc"
++    validated = validate_dsl(source, graph=graph, continue_from=None)
++    assert validated.is_valid and not validated.is_runnable
++    assert "order by execution is not implemented" in str(validated.lowering_error)
++    executor = Executor()
++    with pytest.raises(SurfaceLoweringError, match="order by execution is not implemented"):
++        execute_dsl(source, graph=graph, executor=executor, continue_from=None)
++    assert executor.calls == []
++
++
+ @pytest.mark.parametrize("quorum,expected", [(1, [IDS[1], IDS[2]]), (2, [])])
+ def test_missing_class_stays_unknown_under_negation_in_attached_proposition(graph, quorum, expected):
+     source = LOOKUP + f'where not ({CONDITION})\nwith lightcurve via fink\nconfirm by {quorum} via fink, lasair\n'
+diff --git a/tests/test_dsl_source_lists.py b/tests/test_dsl_source_lists.py
+index 5377b3c2411a823838c29809e17af871c65f69b0..4a37549f1303fd135be6034595448810f6646b27 100644
+--- a/tests/test_dsl_source_lists.py
++++ b/tests/test_dsl_source_lists.py
+@@ -742,3 +742,19 @@ def test_exact_absence_needs_exhaustion_and_native_time_proof(graph):
+         changed = result.run.model_copy(update={"steps": tuple(steps), "workflow": workflow})
+         settled, _ = discovery_evidence(changed, index, plan, views, result.staged.execution.steps, registry)
+         assert ("ztf", FINK_ONLY) not in settled
++
++
++@pytest.mark.parametrize("brokers,question,shortcut", [
++    ("fink, alerce", 'classification.best.taxon = "supernova"', True),
++    ("alerce", 'classification.best.taxon = "supernova"', False),
++    ("fink, alerce", 'classification.best.class = "SNIa"', False),
++    ("fink, alerce", 'classification.best.taxon != "supernova"', False),
++    ("fink, alerce", 'classification.best.taxon = "supernova" and summary.detection_count >= 0', False),
++])
++def test_discovery_absence_shortcut_is_scoped_to_multi_broker_headline_equality(graph, brokers, question, shortcut):
++    result = validate_dsl(f"objects from ztf via {brokers}\n" + CONE + "where " + question,
++                          graph=graph, continue_from=None)
++    assert result.is_runnable, result
++    references = [plan.discovery_evidence_from for owner in result.plan.steps for plan in owner.endpoint_plans
++                  if plan.discovery_evidence_from]
++    assert bool(references) is shortcut
+diff --git a/tests/test_orchestration_match_pipeline.py b/tests/test_orchestration_match_pipeline.py
+index 4b30afbff01e765238edde36c281c9e6f4c97f27..4a31766d4096d409bb121f56dc5701106d367ce4 100644
+--- a/tests/test_orchestration_match_pipeline.py
++++ b/tests/test_orchestration_match_pipeline.py
+@@ -270,3 +270,20 @@ def test_literal_single_survey_dsl_can_match_distinct_object_ids_locally():
+         for portfolio in match_view.portfolios
+         for execution in portfolio.executions
+     } == {"lsst"}
++
++
++def test_public_runnable_local_match_executes_with_the_expected_symmetric_relation():
++    from alertissimo.api import execute_dsl, validate_dsl
++    from alertissimo.orchestration.normalization import summary_object_identity
++    graph = build_capability_graph()
++    executor = _MultisurveyMatchExecutor()
++    validated = validate_dsl(DSL, graph=graph, continue_from=None)
++    assert validated.is_runnable, validated
++    assert executor.calls == []
++    result = execute_dsl(DSL, graph=graph, executor=executor, continue_from=None)
++    assert {summary_object_identity(p) for p in result.portfolios} == {
++        ("lsst", "170000000000000001"), ("ztf", "ZTF20match")}
++    assert len(executor.calls) == 2
++    left, right = result.portfolios
++    assert left.edges[0].internal_edge_id == right.edges[0].internal_edge_id
++    assert left.edges[0].edge_type == "--spatially_near--"
+diff --git a/tests/test_orchestration_planner.py b/tests/test_orchestration_planner.py
+index f0d36525dee30e529ecbd08319799a038276aee3..947d7413b4ac555fe6cd291151427b84b9988fff 100644
+--- a/tests/test_orchestration_planner.py
++++ b/tests/test_orchestration_planner.py
+@@ -461,3 +461,22 @@ def test_lasair_sherlock_planning_preserves_real_ambiguity(step_type, graph):
+             parameter_sources={"objectId": ("target", "ids")},
+         ),
+     )
++
++
++@pytest.mark.parametrize("match,reason", [
++    (MatchStep(sources=[Source(origin="lsst", broker="fink")],
++               params={"candidate_origins": ["ztf"], "counterpart_origin": "lsst",
++                       "predicate": "position inside 1arcsec"}), "external-counterpart"),
++    (MatchStep(params={"candidate_origins": ["ztf"], "max_time_delta": 3,
++                       "predicate": "position inside 1arcsec"}), "object-level time anchors"),
++    (MatchStep(params={"candidate_origins": ["ztf"], "predicate": "probability above 0.9"}), "position inside"),
++    (MatchStep(method="position", params={"candidate_origins": ["ztf"],
++                                         "max_angular_separation_arcsec": 0}), "must be positive"),
++])
++def test_canonical_workflow_admission_reuses_the_match_runtime_contract(graph, match, reason):
++    workflow = WorkflowIR(steps=[
++        LookupStep(target=TargetSelector(ids=["ZTF20abc"], kind="object"),
++                   sources=[Source(broker="alerce", origin="ztf")]), match,
++    ])
++    with pytest.raises(PlanningDeferredError, match=reason):
++        plan_workflow(workflow, graph)
