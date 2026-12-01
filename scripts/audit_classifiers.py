@@ -33,7 +33,8 @@ PENDING_END = "\n-->"
 
 def mapping_outputs(broker, origin, providers_root=PROVIDERS_ROOT):
     """Inventory owners of mapped fields, including embedded Fink assessments."""
-    mappings = safe_load_yaml((providers_root / broker / origin / "mappings.yaml").read_bytes())["mappings"]
+    path = providers_root / broker / origin / "mappings.yaml"
+    mappings = safe_load_yaml(path.read_bytes(), source=path)["mappings"]
     outputs = {}
     for semantic, refs in mappings.items():
         record, _, field = semantic.partition(".")
@@ -359,7 +360,8 @@ def collect(policy, *, executor=None, registry=None, graph=None, pending=None):
     if listing:
         try:
             if listing.startswith("/"):
-                document = safe_load_yaml((registry.root / broker / origin / "endpoints.yaml").read_bytes())
+                path = registry.root / broker / origin / "endpoints.yaml"
+                document = safe_load_yaml(path.read_bytes(), source=path)
                 with urlopen(document["baseurl"].rstrip("/") + listing, timeout=30) as response:
                     payload = json.load(response)
             else:

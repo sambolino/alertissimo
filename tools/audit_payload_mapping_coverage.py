@@ -9,13 +9,13 @@ import sys
 from pathlib import Path
 from typing import Any
 
-import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from alertissimo.data_layer.execution import ExecutionResult
 from alertissimo.data_layer.paths import PROVIDERS_ROOT
 from alertissimo.data_layer.representations import InternalExecutionId, InternalExecutionProvenance
+from alertissimo.data_layer.runtime import safe_load_yaml
 from alertissimo.data_layer.runtime.edge_builder import connect_portfolio_records
 from alertissimo.data_layer.runtime.payload_paths import RawFieldMissing, extract_raw_field, resolve_payload_items
 from alertissimo.data_layer.runtime.record_builder import build_portfolios_from_execution
@@ -57,7 +57,7 @@ def _delegated_roots(payload_path: str, definitions: dict[str, Any]) -> set[str]
 def _mapping_document(broker: str, origin: str, providers_root: Path) -> tuple[Path, dict[str, Any]]:
     path = providers_root / broker / origin / "mappings.yaml"
     with path.open(encoding="utf-8") as stream:
-        document = yaml.safe_load(stream)
+        document = safe_load_yaml(stream)
     return path, document
 
 
@@ -86,7 +86,7 @@ def audit_payload(
                 refs_by_payload[payload_key].append((semantic_path, raw_path))
 
     unmapped_path = mappings_path.with_name("unmapped_fields.yaml")
-    unmapped_document = yaml.safe_load(unmapped_path.read_text(encoding="utf-8"))
+    unmapped_document = safe_load_yaml(unmapped_path.read_bytes(), source=unmapped_path)
     unmapped_by_payload: dict[str, set[str]] = {key: set() for key in definitions}
     for entry in unmapped_document.get("unmapped", []):
         reference = next(iter(entry))

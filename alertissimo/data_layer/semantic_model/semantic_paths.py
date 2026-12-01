@@ -78,14 +78,16 @@ class SemanticPathModel:
         ))
 
     @classmethod
-    def from_ontology(cls, path: str | Path | None = None) -> "SemanticPathModel":
+    def from_ontology(cls, path: str | Path | None = None, *, content: bytes | None = None) -> "SemanticPathModel":
         source = Path(path) if path is not None else ONTOLOGY_PATH
         roots: dict[str, _Node] = {}
         stack: list[tuple[int, _Node]] = []
         record_types: set[str] = set()
         domain_owner: tuple[int, _Node] | None = None
 
-        for source_line in source.read_text(encoding="utf-8").splitlines():
+        # A content-keyed caller can parse exactly the bytes it fingerprinted.
+        text = source.read_text(encoding="utf-8") if content is None else content.decode("utf-8")
+        for source_line in text.splitlines():
             line = source_line.split("#", 1)[0].rstrip()
             if not line:
                 continue

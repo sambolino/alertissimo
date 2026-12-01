@@ -449,7 +449,7 @@ def validate_taxonomy(taxonomy: Mapping) -> None:
 @lru_cache(maxsize=8)
 def _cached_taxonomy(path: Path, digest: bytes, content: bytes) -> dict:
     """Validate the exact hashed snapshot; only defensive copies escape this cache."""
-    taxonomy = safe_load_yaml(content)
+    taxonomy = safe_load_yaml(content, source=path)
     validate_taxonomy(taxonomy)
     return taxonomy
 
@@ -461,7 +461,7 @@ def load_taxonomy() -> dict:
         content = path.read_bytes()
         taxonomy = _cached_taxonomy(path, hashlib.sha256(content).digest(), content)
     except (OSError, yaml.YAMLError) as exc:
-        raise HeadlinePolicyError("cannot read classification taxonomy") from exc
+        raise HeadlinePolicyError(f"cannot read classification taxonomy: {exc}") from exc
     return deepcopy(taxonomy)
 
 
@@ -647,7 +647,7 @@ def validate_policy(policy: Mapping) -> None:
 @lru_cache(maxsize=32)
 def _cached_policy(path: Path, digest: bytes, content: bytes, taxonomy_key: tuple) -> dict:
     """Revalidate when either the inventory or its taxonomy changes content."""
-    policy = safe_load_yaml(content)
+    policy = safe_load_yaml(content, source=path)
     validate_policy(policy)
     return policy
 
@@ -663,7 +663,7 @@ def load_policy(broker: str, origin: str, *, providers_root: Path = PROVIDERS_RO
         taxonomy_key = (taxonomy_path, hashlib.sha256(taxonomy_path.read_bytes()).digest())
         policy = _cached_policy(path, hashlib.sha256(content).digest(), content, taxonomy_key)
     except (OSError, yaml.YAMLError) as exc:
-        raise HeadlinePolicyError(f"cannot read headline policy for {broker}/{origin}") from exc
+        raise HeadlinePolicyError(f"cannot read headline policy for {broker}/{origin}: {exc}") from exc
     if (policy["broker"], policy["origin"]) != (broker, origin):
         raise HeadlinePolicyError("policy provider identity does not match its location")
     return deepcopy(policy)

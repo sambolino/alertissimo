@@ -589,3 +589,75 @@ def test_malformed_alternate_time_context_binding_is_rejected(tmp_path, valid_ma
     write_yaml(tmp_path / "endpoints.yaml", {"endpoints": {"objects": {"params": {"conditions": param}}}})
     with pytest.raises(MappingSchemaError, match="invalid time_context binding"):
         validate_mapping_file(write_yaml(tmp_path / "mappings.yaml", valid_mapping))
+
+
+@pytest.mark.parametrize("loader", [yaml.SafeLoader, getattr(yaml, "CSafeLoader", yaml.SafeLoader)])
+@pytest.mark.parametrize("content,line", [
+    ("same: 1\nsame: 2\n", 2),
+    ("outer:\n  nested: 1\n  nested: 2\n", 3),
+    ("map:\n  -1: null\n  -1.0: null\n", 3),
+    ("defaults: &defaults {same: 1}\nother: {<<: *defaults, same: 2}\n", 2),
+])
+def test_shared_yaml_parser_rejects_duplicate_keys_with_file_and_line(tmp_path, loader, content, line):
+    path = tmp_path / "any-declaration.yaml"
+    path.write_text(content)
+    for data in (content, content.encode()):
+        with pytest.raises(yaml.constructor.ConstructorError, match="duplicate YAML key") as error:
+            runtime.safe_load_yaml(data, loader=loader, source=path)
+        assert str(path) in str(error.value) and f"line {line}" in str(error.value)
+    with path.open() as stream:
+        with pytest.raises(yaml.constructor.ConstructorError) as error:
+            runtime.safe_load_yaml(stream, loader=loader)
+        assert str(path) in str(error.value) and f"line {line}" in str(error.value)
+
+
+@pytest.mark.parametrize("owner", ["mapping", "endpoint", "graph", "recipe", "inventory", "taxonomy", "execution"])
+def test_duplicate_keys_fail_at_every_runtime_loader_with_source_location(tmp_path, monkeypatch, owner):
+    from alertissimo.data_layer.execution import EndpointRegistry, load_execution_policy
+    from alertissimo.data_layer.runtime import classification_headline, capability_graph, recipes
+
+    providers = tmp_path / "providers"
+    directory = providers / "example" / "ztf"
+    directory.mkdir(parents=True)
+    semantic = tmp_path / "semantic_model"
+    semantic.mkdir()
+    taxonomy = semantic / "classification_taxonomy.yaml"
+    taxonomy.write_bytes((PROVIDERS_ROOT.parent / "semantic_model/classification_taxonomy.yaml").read_bytes())
+    monkeypatch.setattr(classification_headline, "PROVIDERS_ROOT", providers)
+    filename = {"mapping":"mappings.yaml", "endpoint":"endpoints.yaml", "graph":"endpoints.yaml",
+                "recipe":"capabilities.yaml", "inventory":"classifiers.yaml", "taxonomy":"classification_taxonomy.yaml",
+                "execution":"policy.yaml"}[owner]
+    path = taxonomy if owner == "taxonomy" else directory / filename
+    path.write_text("duplicate: first\nduplicate: second\n")
+    calls = {
+        "mapping": lambda: schema._load_yaml(path),
+        "endpoint": lambda: EndpointRegistry(providers).resolve("example", "ztf", "test"),
+        "graph": lambda: capability_graph._load_mapping(path),
+        "recipe": lambda: recipes.load_provider_capabilities(path, None, {}, broker="example", origin="ztf"),
+        "inventory": lambda: classification_headline.load_policy("example", "ztf", providers_root=providers),
+        "taxonomy": classification_headline.load_taxonomy,
+        "execution": lambda: load_execution_policy(path),
+    }
+    with pytest.raises((ValueError, yaml.YAMLError)) as error:
+        calls[owner]()
+    message = str(error.value)
+    assert "duplicate YAML key" in message and str(path) in message and "line 2" in message
+
+
+@pytest.mark.parametrize("path", YAML_SOURCES, ids=lambda path: "/".join(path.parts[-3:]))
+def test_strict_provider_yaml_has_the_same_values_order_and_aliases_as_safe_yaml(path):
+    content = path.read_bytes()
+    expected = yaml.safe_load(content)
+    actual = runtime.safe_load_yaml(content, source=path)
+    assert actual == expected
+    assert yaml.safe_dump(actual, sort_keys=False) == yaml.safe_dump(expected, sort_keys=False)
+
+
+def test_strict_yaml_keeps_numeric_string_keys_distinct_and_alias_identity():
+    value = runtime.safe_load_yaml("a: &map {1: one, '1': string-one}\nb: *map\n")
+    assert value["a"] is value["b"]
+    assert value["a"] == {1: "one", "1": "string-one"}
+    # The shared helper does not change external PyYAML callers or enable unsafe tags.
+    assert yaml.safe_load("same: 1\nsame: 2") == {"same": 2}
+    with pytest.raises(yaml.constructor.ConstructorError):
+        runtime.safe_load_yaml("!!python/object:builtins.object {}")

@@ -482,15 +482,6 @@ transforms:
         3: i
         '3': i
       default: unknown
-      type: value_map
-      map:
-        1: g
-        '1': g
-        2: r
-        '2': r
-        3: i
-        '3': i
-      default: unknown
   summary@ztf:alerce.photometry.{filter}:
     query_magstats#fid:
       type: value_map

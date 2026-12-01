@@ -1382,7 +1382,6 @@ transforms:
       type: value_map
       map: &blazar_cdf_unavailable
         -1: null
-        -1.0: null
       skip_null: true
     sso#d:blazar_stats_cdf_quantile:
       type: value_map
@@ -1401,100 +1400,84 @@ transforms:
       type: value_map
       map:
         -1: null
-        -1.0: null
       skip_null: true
     sso#d:blazar_stats_instantness_low:
       type: value_map
       map:
         -1: null
-        -1.0: null
       skip_null: true
     latests#d:blazar_stats_instantness_low:
       type: value_map
       map:
         -1: null
-        -1.0: null
       skip_null: true
     anomaly#d:blazar_stats_instantness_low:
       type: value_map
       map:
         -1: null
-        -1.0: null
       skip_null: true
   classification@fink.assessment.blazar_extreme_state_robustness_low.value:
     objects#d:blazar_stats_robustness_low:
       type: value_map
       map:
         -1: null
-        -1.0: null
       skip_null: true
     sso#d:blazar_stats_robustness_low:
       type: value_map
       map:
         -1: null
-        -1.0: null
       skip_null: true
     latests#d:blazar_stats_robustness_low:
       type: value_map
       map:
         -1: null
-        -1.0: null
       skip_null: true
     anomaly#d:blazar_stats_robustness_low:
       type: value_map
       map:
         -1: null
-        -1.0: null
       skip_null: true
   classification@fink.assessment.blazar_extreme_state_instantness_high.value:
     objects#d:blazar_stats_instantness_high:
       type: value_map
       map:
         -1: null
-        -1.0: null
       skip_null: true
     sso#d:blazar_stats_instantness_high:
       type: value_map
       map:
         -1: null
-        -1.0: null
       skip_null: true
     latests#d:blazar_stats_instantness_high:
       type: value_map
       map:
         -1: null
-        -1.0: null
       skip_null: true
     anomaly#d:blazar_stats_instantness_high:
       type: value_map
       map:
         -1: null
-        -1.0: null
       skip_null: true
   classification@fink.assessment.blazar_extreme_state_robustness_high.value:
     objects#d:blazar_stats_robustness_high:
       type: value_map
       map:
         -1: null
-        -1.0: null
       skip_null: true
     sso#d:blazar_stats_robustness_high:
       type: value_map
       map:
         -1: null
-        -1.0: null
       skip_null: true
     latests#d:blazar_stats_robustness_high:
       type: value_map
       map:
         -1: null
-        -1.0: null
       skip_null: true
     anomaly#d:blazar_stats_robustness_high:
       type: value_map
       map:
         -1: null
-        -1.0: null
       skip_null: true
   measurement@ztf:fink.photometry.{filter}:
     objects#i:fid:
