@@ -65,7 +65,7 @@ from alertissimo.orchestration.validation import (
     validate_step_capabilities,
 )
 
-from .predicate_realization import realize_predicate
+from .predicate_realization import realize_predicate, discovery_predicate_variants
 
 
 class PlanningError(ValueError):
@@ -202,6 +202,21 @@ def _recipe_plans(
     graph: CapabilityGraph, *, plan_offset: int,
 ) -> tuple[EndpointPlan, ...]:
     """Expand authored calls in order using existing physical plan dependencies."""
+    predicate = getattr(step, "predicate", None)
+    variants = discovery_predicate_variants(predicate) if isinstance(step, SearchStep) and predicate is not None else ()
+    if len(variants) > 1:
+        plans = []
+        for variant in variants:
+            endpoint = next(item for item in graph.endpoints_for(recipe.broker, recipe.origin)
+                            if item.endpoint == recipe.calls[0].endpoint)
+            realization = realize_predicate(variant, endpoint=endpoint, graph=graph,
+                                             constraints=recipe.calls[0].predicate_bindings,
+                                             sql_join=recipe.calls[0].sql_join)
+            if realization.pushdown is None:
+                raise PlanningDeferredError("every native union branch requires declared search narrowing")
+            plans.extend(_recipe_plans(step.model_copy(update={"predicate": variant}), recipe,
+                                       validation, graph, plan_offset=plan_offset + len(plans)))
+        return tuple(plans)
     endpoints = {
         endpoint.endpoint: endpoint
         for endpoint in graph.endpoints_for(recipe.broker, recipe.origin)

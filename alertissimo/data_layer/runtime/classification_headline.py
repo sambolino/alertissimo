@@ -88,6 +88,73 @@ def classification_material_available(reference, outputs) -> bool:
     return False
 
 
+def headline_search_predicate(predicate, *, broker, origin, graph):
+    """Back-translate a positive headline taxon into reviewed native class voices.
+
+    The existing non-exact class and producer bindings own the native contract.
+    Latest-observation policies and exact-version policies have separate unresolved
+    discovery audits and cannot borrow this rank-one label-contract realization.
+    No resolved code tuple or unreviewed label becomes a provider parameter.
+    """
+    from alertissimo.orchestration.ir.predicates import (
+        BooleanPredicate, ComparisonPredicate, PredicateLiteral, SemanticReference,
+    )
+    if not isinstance(predicate, ComparisonPredicate) or predicate.operator != "=":
+        return None, "taxon discovery currently requires a positive headline equality"
+    reference, literal = predicate.left, predicate.right
+    if isinstance(reference, PredicateLiteral):
+        reference, literal = literal, reference
+    if (not isinstance(reference, SemanticReference) or not headline_reference(reference)
+        or reference.field_path != "best.taxon" or reference.channel not in (None, broker)
+        or not isinstance(literal, PredicateLiteral) or not isinstance(literal.value, tuple)):
+        return None, "native classifier taxon discovery has no reviewed headline search audit"
+    endpoints = graph.endpoints_for(broker, origin)
+    if not endpoints or not (PROVIDERS_ROOT / broker / origin / "classifiers.yaml").is_file():
+        return None, "taxon discovery requires a declared provider and reviewed classifier inventory"
+    policy = load_policy(broker, origin)
+    methods = [next(method for method in policy["classifiers"] if method["producer"] == producer)
+               for producer in policy["headline"]]
+    if not methods:
+        return None, "taxon discovery has no headline classifiers"
+    if any(method.get("latest_observation") for method in methods):
+        return None, "taxon discovery deferred: native class index searches historical alerts while the headline selects the latest supplied observation; no supporter-complete search audit"
+    if any(method.get("version_rule") != "label_contract" for method in methods):
+        return None, "taxon discovery deferred: native classifier search is not audited against the headline classifier versions"
+    translated = None
+    for endpoint in endpoints:
+        bindings = graph.request_constraints_for(broker, origin, endpoint.endpoint)
+        classes = [item for item in bindings if item.semantic_path == "classification.best.class"
+                   and item.operator == "=" and not item.exact and item.sql_column is None
+                   and item.elasticsearch_field is None]
+        producers = [item for item in bindings if item.semantic_path == "classification.provenance.producer.name"
+                     and item.operator == "=" and not item.exact and item.sql_column is None
+                     and item.elasticsearch_field is None]
+        if len(classes) != 1 or len(producers) != 1:
+            continue
+        leaves = []
+        for method in methods:
+            for row in method["vocabulary"]:
+                if row["status"] != "candidate" or compare_taxa(tuple(row["codes"]), literal.value) is not True:
+                    continue
+                if ((classes[0].values is not None and not any(type(value) is type(row["label"]) and value == row["label"] for value in classes[0].values))
+                    or producers[0].values is not None and method["producer"] not in producers[0].values):
+                    return None, "taxon discovery native bindings do not cover every reviewed headline label"
+                leaves.append(ComparisonPredicate(
+                    left=SemanticReference(semantic_type="classification", field_path="best.class",
+                                           producer=method["producer"], channel=broker),
+                    operator="=", right=PredicateLiteral(value=row["label"]),
+                ))
+        if not leaves:
+            return None, "taxon discovery has no reviewed headline labels inside the requested code set"
+        candidate = leaves[0] if len(leaves) == 1 else BooleanPredicate(operator="or", operands=tuple(leaves))
+        if translated is not None and translated != candidate:
+            return None, "taxon discovery has ambiguous native classifier search contracts"
+        translated = candidate
+    return (translated, None) if translated is not None else (
+        None, "taxon discovery has no audited non-exact native class and classifier bindings",
+    )
+
+
 def _interpretation_digest(policy, producers, *, headline=False):
     """Hash only selected inventory entries and their used taxonomy ancestry.
 

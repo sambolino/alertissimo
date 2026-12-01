@@ -241,6 +241,33 @@ def _realize_predicate(
     )
 
 
+def discovery_predicate_variants(predicate):
+    """Distribute a finite native union into complete conjunctive requests.
+
+    Each branch retains its own assertion-local residual. No unsupported OR arm
+    can disappear into a broad scan; callers must prove every branch's pushdown.
+    """
+    if isinstance(predicate, BooleanPredicate):
+        if predicate.operator == "or":
+            branches = tuple(branch for operand in predicate.operands
+                             for branch in discovery_predicate_variants(operand))
+            # This slice realizes finite, explicitly qualified native class
+            # unions. Other OR predicates keep their existing residual behavior.
+            parts = tuple(_comparison_parts(branch) if isinstance(branch, ComparisonPredicate) else None
+                          for branch in branches)
+            if not all(part is not None and part[0].semantic_type == "classification"
+                       and part[0].field_path == "best.class" and part[0].producer is not None
+                       and part[0].channel is not None and part[1] == "=" for part in parts):
+                return (predicate,)
+            return tuple(dict.fromkeys(branches))
+        combinations = ((),)
+        for operand in predicate.operands:
+            combinations = tuple((*prefix, branch) for prefix in combinations
+                                 for branch in discovery_predicate_variants(operand))
+        return tuple(and_predicates(parts) for parts in combinations)
+    return (predicate,)
+
+
 def realize_predicate(
     predicate: Predicate, *, endpoint: EndpointCapability, graph: CapabilityGraph,
     constraints: tuple[RequestConstraintCapability, ...] | None = None,

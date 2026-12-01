@@ -92,7 +92,7 @@ endpoints:
       ranking:
         type: integer
         required: false
-        description: Physical ranking parameter accepted by query_objects.
+        description: Physical ranking parameter accepted by query_objects. The API defaults to rank 1 when omitted (taxon discovery audit; raw requests retain that default).
       n_det:
         type: integer
         required: false

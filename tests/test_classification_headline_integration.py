@@ -194,8 +194,8 @@ def test_public_confirm_uses_composed_alerce_recipe_and_broker_local_headlines(g
     assert normalized.portfolios == result.portfolios
 
 
-def test_unbounded_normalized_discovery_is_not_silently_broadened(graph):
-    result = validate_dsl('objects from ztf via alerce\nwhere classification.best.taxon = "supernova"',
+def test_unaudited_negative_taxon_discovery_is_not_silently_broadened(graph):
+    result = validate_dsl('objects from ztf via alerce\nwhere classification.best.taxon != "supernova"',
                           graph=graph, continue_from=None)
     assert not result.is_runnable
 

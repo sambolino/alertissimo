@@ -357,21 +357,32 @@ def _initial_evidence_predicate(surface, *, record_types, graph=None):
 def _initial_evidence_candidate(step, predicate, graph):
     """Keep safe conjunctive native narrowing, then verify the whole question."""
     from alertissimo.orchestration.validation import validate_step_capabilities
-    from alertissimo.orchestration.planner.predicate_realization import realize_predicate
+    from alertissimo.orchestration.planner.predicate_realization import realize_predicate, discovery_predicate_variants
+    from alertissimo.data_layer.runtime.classification_headline import headline_search_predicate
     if isinstance(step, LookupStep):
         return step
     parts = predicate.operands if isinstance(predicate, BooleanPredicate) and predicate.operator == "and" else (predicate,)
-    native = []
+    native, taxon_reasons = [], []
     for part in parts:
-        probe = step.model_copy(update={"predicate": part, "selection": None})
+        narrowed = part
+        if any(classification_derived_reference(ref) for ref in iter_semantic_references(part)):
+            source = step.sources[0] if len(step.sources) == 1 else None
+            if source is not None and source.broker and source.origin:
+                narrowed, reason = headline_search_predicate(part, broker=source.broker,
+                                                           origin=source.origin, graph=graph)
+                if narrowed is None:
+                    taxon_reasons.append(reason)
+                    continue
+        probe = step.model_copy(update={"predicate": narrowed, "selection": None})
         validation = validate_step_capabilities(probe, graph)
         if validation.status == "supported" and validation.candidates and all(
-            realize_predicate(part, endpoint=endpoint, graph=graph).pushdown is not None
-            for endpoint in validation.candidates
+            realize_predicate(branch, endpoint=endpoint, graph=graph).pushdown is not None
+            for endpoint in validation.candidates for branch in discovery_predicate_variants(narrowed)
         ):
-            native.append(part)
+            native.append(narrowed)
     if not native and not isinstance(step, ConeSearchStep) and step.time_context is None:
         raise SurfaceLoweringError(
+            "item 4a: " + "; ".join(dict.fromkeys(taxon_reasons)) if taxon_reasons else
             "item 4a: initial evidence requires a cone, a supported temporal population or native narrowing",
             code="initial_evidence_population_unavailable",
         )

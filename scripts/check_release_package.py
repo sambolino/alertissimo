@@ -204,6 +204,18 @@ if {step.op for step in family.compilation.workflow.steps} != {
     raise RuntimeError("installed-wheel enrichment expansion lost supported concrete retrievals")
 plan_workflow(family.compilation.workflow, graph)
 
+taxon = validate_dsl(
+    'objects from ztf via alerce\nwhere classification.best.taxon = "supernova"',
+    graph=graph, continue_from=None,
+)
+if not taxon.is_runnable:
+    raise RuntimeError(f"installed-wheel taxon discovery failed: {taxon!r}")
+if [step.op for step in taxon.compilation.workflow.steps] != ["semantic_search", "get_classification", "filter"]:
+    raise RuntimeError("installed-wheel taxon discovery lost shared evidence/local verification")
+taxon_run = plan_workflow(taxon.compilation.workflow, graph)
+if len(taxon_run.steps[0].endpoint_plans) != 5:
+    raise RuntimeError("installed-wheel supernova discovery lost a reviewed headline label stream")
+
 print(package_path)
 '''
     environment = dict(os.environ)
