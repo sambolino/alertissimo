@@ -216,6 +216,20 @@ Explicit NOT EXISTS checks all matching records in the current material view; a 
 prove absence if another supplies the field. This is not evidence of absence at
 an unqueried provider or proof of retrieval completeness.
 
+Version 8 admits discovery and lookup origin/broker lists. Lowering writes the
+explicit Cartesian product into existing Step.sources; every listed pair must
+plan, and failures name that pair. The existing normalization owner merges only
+matching survey/object IDs, retaining all broker assertions and execution evidence.
+Found-by is read from the discovery occurrence's portfolios/executions, not from
+all later enrichment provenance. With multiple explicit discovery brokers,
+omitted confirm via lowers exactly like their explicit broker list, with no
+producer voices; bare confirmation keeps its existence meaning, and unqualified
+classification conditions use headlines. A single discovery broker still requires
+via. Compatible older explicit-source workflows retain their version; default
+confirm in an older continuation requires recompilation. Exact-search absence,
+top-ups, multi-pair taxon discovery and the newest-first walk remain subsequent
+item-4a work. No result field, declaration shape or execution path is added.
+
 One authored confirmation condition survives intervening material requests,
 initial selectors and view ordering. Filter, Match or an earlier Confirm ends
 attachment; a new API fragment does not inherit a prior call's proposition.
@@ -347,7 +361,7 @@ No kind is guessed and no PR auto-merges. The classifier policy guide owns the
   completeness remain open. Required-component receipts independently prove explicit
   empty arrays; no persisted result fields are added.
   No Portfolio/result schema or runtime layer is added. WorkflowIR carries
-  `dsl_version`: new construction uses 7; unversioned serialized IR loads as 1,
+  `dsl_version`: new construction uses 8; unversioned serialized IR loads as 1,
   and newer versions are refused. Existing version-1/2/3/4 workflows retain their
   versions, except the refused pre-version-5 combination of confirm and latest;
   `get_measurement` requires 3 and cannot implicitly upgrade continuation.

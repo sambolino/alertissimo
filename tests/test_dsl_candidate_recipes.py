@@ -45,7 +45,14 @@ def test_public_candidate_validation_matches_the_lowered_operation(graph, source
     assert len(checks) == len(ir_result.source_results)
     for check, result in zip(checks, ir_result.source_results):
         assert check.status.value == result.status
-        assert check.reason == result.reason
+        # Surface failures name the requested pair while retaining the exact IR
+        # diagnostic. Supported checks still expose the unchanged IR reason.
+        expected_reason = (
+            f"{result.source.broker}/{result.source.origin}: {result.reason}"
+            if result.status != "supported" and result.source is not None
+            else result.reason
+        )
+        assert check.reason == expected_reason
         assert (check.broker, check.origin) == (result.source.broker, result.source.origin)
         assert check.semantic_noun == ir_result.semantic_type
         assert {endpoint for evidence in check.evidence for endpoint in evidence.endpoints} == {

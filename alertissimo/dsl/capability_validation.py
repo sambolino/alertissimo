@@ -270,7 +270,9 @@ def _candidate_checks(
     return tuple(
         SurfaceCapabilityCheck(
             subject="candidates", status=SurfaceCapabilityStatus(item.status),
-            reason=item.reason,
+            reason=(f"{item.source.broker}/{item.source.origin}: {item.reason}"
+                    if item.status != "supported" and item.source is not None
+                    else item.reason),
             origin=item.source.origin if item.source is not None else None,
             broker=item.source.broker if item.source is not None else None,
             semantic_noun=result.semantic_type,
@@ -629,7 +631,8 @@ def _confirm_checks(
             subject="confirm", status=SurfaceCapabilityStatus.DEFERRED,
             reason=str(error), clause_index=error.clause_index, origin=origin,
             broker=voice.rsplit(":", 1)[-1], channel=voice.rsplit(":", 1)[-1],
-        ) for origin in surface.candidates.origins for voice in clause.brokers)
+        ) for origin in surface.candidates.origins
+          for voice in (clause.brokers or surface.candidates.effective_brokers))
     predicate = propositions[clause_index]
     step = _lower_confirm(surface, clause, predicate=predicate)
     result = validate_step_capabilities(step, graph)

@@ -23,16 +23,21 @@ def fragment_surface_context(
         raise ValueError(
             "base WorkflowIR does not expose candidate origins for DSL continuation"
         )
-    brokers = {source.broker for source in sources if source.broker is not None}
-    if len(brokers) > 1:
+    brokers = tuple(dict.fromkeys(
+        source.broker for source in sources if source.broker is not None
+    ))
+    if len(brokers) > 1 and {
+        (source.origin, source.broker) for source in sources
+    } != {(origin, broker) for origin in origins for broker in brokers}:
         raise ValueError(
-            "base WorkflowIR has multiple candidate brokers and cannot supply one "
-            "unqualified DSL continuation context"
+            "base WorkflowIR candidate sources are not a complete origin/broker "
+            "product and cannot supply one unqualified DSL continuation context"
         )
     return SurfaceScript(
         candidates=CandidateSet(
             origins=origins,
-            broker=next(iter(brokers), None),
+            broker=brokers[0] if len(brokers) == 1 else None,
+            brokers=brokers if len(brokers) > 1 else (),
         ),
         clauses=fragment.clauses,
     )

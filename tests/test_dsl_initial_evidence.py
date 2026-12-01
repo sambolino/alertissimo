@@ -222,7 +222,7 @@ def test_evidence_index_requires_an_initial_filter_and_only_gets_accept_it():
 def test_evidence_version_and_unset_serialization(monkeypatch):
     from alertissimo.orchestration.ir import models
     workflow = evidence_workflow()
-    assert workflow.dsl_version == 7
+    assert workflow.dsl_version == 8
     assert "evidence_for" not in GetMeasurementStep().model_dump()
     raw = workflow.model_dump()
     raw["dsl_version"] = 3

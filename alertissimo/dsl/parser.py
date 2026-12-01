@@ -172,6 +172,10 @@ class _SurfaceTransformer(Transformer):
     def via_clause(self, items):
         return "via", str(items[0]).lower()
 
+    def candidate_via(self, items):
+        brokers = items[0]
+        return {"broker": brokers[0]} if len(brokers) == 1 else {"brokers": brokers}
+
     def requirement_via(self, items):
         brokers = items[0]
         return ("via", brokers[0]) if len(brokers) == 1 else ("brokers", brokers)
@@ -184,22 +188,22 @@ class _SurfaceTransformer(Transformer):
 
     def search_statement(self, items):
         origins = items[0]
-        broker = items[1][1] if len(items) > 1 else None
-        return CandidateSet(origins=origins, broker=broker)
+        qualifiers = items[1] if len(items) > 1 else {}
+        return CandidateSet(origins=origins, **qualifiers)
 
     def lookup_id_list(self, items):
         return tuple(str(item) for item in items)
 
     def _lookup_candidates(self, items, *, target_kind, singular):
         ids = items[0]
-        origin = str(items[1]).lower()
-        broker = items[2][1] if len(items) > 2 else None
+        origins = items[1]
+        qualifiers = items[2] if len(items) > 2 else {}
         return LookupCandidateSet(
             target_kind=target_kind,
             ids=ids,
-            origin=origin,
-            broker=broker,
+            origins=origins,
             singular=singular,
+            **qualifiers,
         )
 
     def object_lookup_statement(self, items):
@@ -253,7 +257,7 @@ class _SurfaceTransformer(Transformer):
     def confirm_clause(self, items):
         return ConfirmClause(
             required_agreement=int(str(items[0])),
-            brokers=items[1],
+            brokers=items[1] if len(items) > 1 else (),
         )
 
     def requirement(self, items):

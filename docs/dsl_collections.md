@@ -318,14 +318,14 @@ placement rules below without changing these scientific decisions.
    `every` for all/none. Scalar, existence, Boolean, taxon and broker-local voting
    semantics stay unchanged; version 5 changes the ordering of latest and initial confirmation.
 10. **Language version.** No text marker is added. Newly constructed WorkflowIR
-    defaults to integer `dsl_version: 5`; serialized IR missing the field loads
+    defaults to integer `dsl_version: 8`; serialized IR missing the field loads
     as pre-collection version 1, including within a WorkflowRun. A runtime refuses
     a newer version. Scalar continuation preserves the existing version. Version
     2 remains sufficient for collection syntax; `get_measurement` and nonempty
     `required_components` require version 3; automatic initial evidence requires
     version 4. Every later stored-shape or meaning change gets a separate bump:
-    classifier work C3/C4 is assigned 6 and broker/origin lists 7 in the integrated
-    plan. Version 5 ranks after initial confirmation. Loading versions through 4
+    native classifier interpretation C3 uses 6, producer voices C4 use 7, and
+    broker/origin lists with default confirmation use 8. Version 5 ranks after initial confirmation. Loading versions through 4
     containing both confirm and latest fails with "this workflow's meaning changed
     in version 5; recompile from its DSL text". Other older workflows keep their
     version and behavior. Version metadata alone never asserts runnability.
