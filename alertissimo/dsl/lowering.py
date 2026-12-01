@@ -148,12 +148,11 @@ def _candidate_sources(
     *,
     broker: str | None = None,
 ) -> list[Source]:
-    effective_broker = broker if broker is not None else surface.candidates.broker
+    brokers = (broker,) if broker is not None else surface.candidates.effective_brokers
     return [
         Source(origin=origin, broker=effective_broker)
-        if effective_broker is not None
-        else Source(origin=origin)
         for origin in surface.candidates.origins
+        for effective_broker in (brokers or (None,))
     ]
 
 
@@ -897,8 +896,8 @@ def _lower_requirements(
             "family retrieval requires concrete requirements for producer, method or predicate constraints",
             code="constrained_family_requirement", clause_index=clause_index,
         )
-    broker = clause.via or surface.candidates.broker
-    if broker is None:
+    brokers = (clause.via,) if clause.via is not None else surface.candidates.effective_brokers
+    if not brokers:
         raise SurfaceLoweringError(
             "family retrieval requires a broker through via or the candidate clause",
             code="family_broker_required", clause_index=clause_index,
@@ -928,7 +927,7 @@ def _lower_requirements(
             steps.append(step.model_copy(update={"sources": supported}))
     if not steps:
         raise SurfaceLoweringError(
-            f"broker {broker!r} has no supported retrievals in ontology family {noun!r} for the candidate origins",
+            f"broker {brokers[0] if len(brokers) == 1 else brokers!r} has no supported retrievals in ontology family {noun!r} for the candidate origins",
             code="unsupported_family_requirement", clause_index=clause_index,
         )
     return tuple(steps)
@@ -972,7 +971,8 @@ def _lower_confirm(
         Source(origin=origin, broker=voice.rsplit(":", 1)[-1],
                producer=voice.split(":", 1)[0] if ":" in voice else None)
         for origin in surface.candidates.origins
-        for voice in clause.brokers
+        # An omitted via is exactly the explicit broker list: no producer voices.
+        for voice in (clause.brokers or surface.candidates.effective_brokers)
     ]
     return ConfirmStep(
         sources=sources,
@@ -1480,6 +1480,13 @@ def _lower_fragment_intent(
     semantic_paths=None, graph: CapabilityGraph | None = None,
 ) -> SurfaceCompilation:
     """Lower continuation intent using its actual canonical base."""
+    if base_workflow.dsl_version < 8:
+        for index, clause in enumerate(context.clauses):
+            if isinstance(clause, ConfirmClause) and not clause.brokers:
+                raise SurfaceLoweringError(
+                    "default confirm requires dsl_version 8; recompile from its DSL text",
+                    code="default_confirm_language_version", clause_index=index,
+                )
     if base_workflow.dsl_version < 2:
         from .expression import contains_collection_expression, parse_expression
         for index, clause in enumerate(context.clauses):

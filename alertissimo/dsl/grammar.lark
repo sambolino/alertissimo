@@ -39,14 +39,15 @@ fragment: _NL* continuation_clause (_NL continuation_clause)* _NL*
                     | objects_lookup_statement
                     | alert_lookup_statement
                     | alerts_lookup_statement
-search_statement: "objects"i "from"i origin_list via_clause?
-object_lookup_statement: "object"i lookup_id_list "from"i NAME via_clause?
-objects_lookup_statement: "objects"i lookup_id_list "from"i NAME via_clause?
-alert_lookup_statement: "alert"i lookup_id_list "from"i NAME via_clause?
-alerts_lookup_statement: "alerts"i lookup_id_list "from"i NAME via_clause?
+search_statement: "objects"i "from"i origin_list candidate_via?
+object_lookup_statement: "object"i lookup_id_list "from"i origin_list candidate_via?
+objects_lookup_statement: "objects"i lookup_id_list "from"i origin_list candidate_via?
+alert_lookup_statement: "alert"i lookup_id_list "from"i origin_list candidate_via?
+alerts_lookup_statement: "alerts"i lookup_id_list "from"i origin_list candidate_via?
 lookup_id_list: LOOKUP_ID ("," LOOKUP_ID)*
 origin_list: NAME ("," NAME)*
 broker_list: NAME ("," NAME)*
+candidate_via: "via"i broker_list
 
 ?clause: simple_clause
        | with_clause
@@ -74,7 +75,7 @@ within_mode: "first"i -> first_within_mode
 latest_clause: "latest"i INT
 where_clause: "where"i predicate_text
 filter_clause: "filter"i predicate_text
-confirm_clause: "confirm"i "by"i INT "via"i voice_list
+confirm_clause: "confirm"i "by"i INT ("via"i voice_list)?
 voice_list: voice ("," voice)*
 voice: NAME (":" NAME)?
 
@@ -91,7 +92,7 @@ PREDICATE_CHUNK: /(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^#()'"\r\n])+/
 
 requirement: PRODUCT from_clause? requirement_via? using_clause?
 // The surface model currently admits broker lists for classification only.
-// Candidate and match broker qualifiers remain singular.
+// Candidate lists name all origin/broker pairs; match qualifiers stay singular.
 requirement_via: "via"i broker_list
 from_clause: "from"i PRODUCER_NAME
 via_clause: "via"i NAME

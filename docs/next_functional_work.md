@@ -102,8 +102,8 @@ This stored field bumps new workflows to 4; old versions retain their shape and
 version, subject to A0's meaning-change refusal below. The integrated plan assigns
 version 6 to C3; separately merged C4 and the broker/origin lists in 4a chunk 4
 each take their own subsequent bump. Audited ALeRCE/ZTF headline-taxon narrowing
-is now implemented in chunk 3 below; multi-broker syntax, absence/top-ups and the
-newest-first walk remain subsequent item-4a work.
+is now implemented in chunk 3 below; chunk 4 adds source lists. Absence/top-ups
+and the newest-first walk remain subsequent item-4a work.
 Mapped-but-incomplete collection evidence stays unknown unless existing proofs
 establish the claim. The walk budget is validated but inactive. Per-broker evidence
 latencies remain unmeasured: offline fixtures are not live acceptance timing.
@@ -133,7 +133,7 @@ Plans report confirmation evidence for the full initial population, with unknown
 population sizes remaining unknown; `confirmation_before_latest:` makes the cost
 ordering explicit. Existing global evidence budgets still apply. No newest-first
 walk is enabled: chunk 6 will walk declared recency streams and confirm until N
-pass. Broker/origin lists are assigned version 7 in the integrated plan. Collection
+pass. Broker/origin lists take version 8, after C4's producer voices at version 7. Collection
 propositions in confirm stay out of scope. Existing later filters and matches do
 not refill latest.
 
@@ -229,9 +229,31 @@ rejected. Fink/ZTF is deferred for historical class-index/latest-headline mismat
 ALeRCE/LSST is deferred for classifier-version alignment. The policy guide owns the
 rank-one source audit. No new schema/IR operation or workflow meaning is added.
 
-**Next, in order:** 4a chunks 4–7. Broker/origin lists and default confirm take
-version 8. The `values_by_producer` proposal stays withdrawn; no cross-survey merge
-or newest-first walk is implied by chunk 3.
+**Item 4a, chunk 4 — source lists and default confirm (version 8):**
+Discovery and lookup accept origin and broker lists, lowering their Cartesian
+product into existing source lists. Every listed pair must plan; validation names
+a failing pair. The existing Portfolio consolidation keeps survey/ID identity,
+independent broker assertions and physical execution provenance. Found-by is
+recoverable from the discovery occurrence's material, including after replay.
+
+For example, `objects from lsst, ztf via fink, alerce` with an unwindowed cone
+plans all four pairs. `object 1234567890123 from lsst via fink, alerce` requests
+both lookups. Multi-broker `confirm by 2` equals explicitly naming those discovery
+brokers; it never adds classifier producers. Bare confirmation remains existence;
+an unqualified classification proposition still refers to headline evidence.
+Single-broker discovery requires explicit confirm via. Saved pair lists supply
+continuation context without reconstructing source text or changing earlier steps.
+Older compatible explicit-source workflows retain their version; adding default
+confirm requires recompilation at version 8.
+
+The offline regressions cover two/four-pair public execution, same-ID survey
+separation, found-by, conflicting assertions, pair validation, default confirmation,
+serialization, continuation and refusal by a version-7 runtime. This is not new
+live-provider acceptance. Exact/complete absence, selective evidence top-ups,
+multi-pair taxon discovery and cross-pair latest remain chunk 5.
+
+**Next, in order:** 4a chunks 5–7. The `values_by_producer` proposal stays withdrawn;
+no cross-survey merge or newest-first walk is implied by source-list admission.
 
 **Current:** unwindowed cones and lookup plan for all eight pairs. Semantic routes
 are uneven: ALeRCE supports object/class/selected-summary search; Fink/ZTF has eight
@@ -320,7 +342,7 @@ survey completeness or fresh live-provider acceptance.
 
 **Current:** `with measurement` lowers to `GetMeasurementStep`/`get_measurement`
 and has declared acquisition recipes for all eight pairs. New workflows use
-`dsl_version: 5`; version-1/2/3/4 workflows retain their version when compatible.
+`dsl_version: 8`; versions 1–7 retain their version when compatible.
 The pre-version-5 combination of confirm and latest is refused under A0.
 Measurement retrieval requires at least 3; older continuations never upgrade implicitly.
 Provider lightcurve retrieval plans on all pairs; local `LightcurveStep` construction

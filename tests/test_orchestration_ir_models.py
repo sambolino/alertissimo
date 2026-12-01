@@ -284,7 +284,7 @@ def test_confirm_producer_source_round_trip_and_unset_wire_omission(producer):
     source = Source(broker="alerce", origin="ztf", producer=producer)
     workflow = WorkflowIR(steps=[ConfirmStep(sources=[source])])
     raw = workflow.model_dump(mode="json")
-    assert workflow.dsl_version == 7
+    assert workflow.dsl_version == 8
     assert ("producer" in raw["steps"][0]["sources"][0]) is (producer is not None)
     assert WorkflowIR.model_validate(raw) == workflow
     assert WorkflowIR.model_validate_json(json.dumps(raw)) == workflow
@@ -327,7 +327,7 @@ def test_version_six_runtime_refuses_version_seven_producer_workflow(monkeypatch
 
     saved = WorkflowIR(steps=[ConfirmStep(sources=[
         Source(broker="alerce", origin="ztf", producer="lc_classifier"),
-    ])]).model_dump_json()
+    ])], dsl_version=7).model_dump_json()
     monkeypatch.setattr(models, "CURRENT_DSL_VERSION", 6)
     with pytest.raises(ValidationError, match="newer than supported"):
         WorkflowIR.model_validate_json(saved)

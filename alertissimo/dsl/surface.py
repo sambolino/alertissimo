@@ -60,6 +60,22 @@ class CandidateSet(SurfaceModel):
     kind: Literal["objects"] = "objects"
     origins: tuple[str, ...]
     broker: str | None = None
+    brokers: tuple[str, ...] = ()
+
+    @model_validator(mode="after")
+    def validate_broker_list(self) -> "CandidateSet":
+        if self.brokers:
+            if self.broker is not None or len(self.brokers) < 2:
+                raise ValueError("candidates require one broker or a list of at least two")
+            if any(not broker.strip() for broker in self.brokers):
+                raise ValueError("candidate brokers must be non-empty")
+            if len({broker.lower() for broker in self.brokers}) != len(self.brokers):
+                raise ValueError("candidate brokers must be unique")
+        return self
+
+    @property
+    def effective_brokers(self) -> tuple[str, ...]:
+        return self.brokers or ((self.broker,) if self.broker is not None else ())
 
     @field_validator("origins")
     @classmethod
@@ -71,15 +87,24 @@ class CandidateSet(SurfaceModel):
         return value
 
 
-class LookupCandidateSet(SurfaceModel):
+class LookupCandidateSet(CandidateSet):
     """Initial population named by explicit object or alert identifiers."""
 
     kind: Literal["lookup"] = "lookup"
     target_kind: Literal["object", "alert"]
     ids: tuple[str, ...]
-    origin: str
-    broker: str | None = None
     singular: bool = False
+
+    @model_validator(mode="before")
+    @classmethod
+    def accept_single_origin(cls, value):
+        # Preserve callers constructing the previous single-origin surface model.
+        if isinstance(value, dict) and "origin" in value:
+            if "origins" in value:
+                raise ValueError("lookup must use either origin or origins")
+            value = dict(value)
+            value["origins"] = (value.pop("origin"),)
+        return value
 
     @field_validator("ids")
     @classmethod
@@ -97,10 +122,10 @@ class LookupCandidateSet(SurfaceModel):
         return self
 
     @property
-    def origins(self) -> tuple[str, ...]:
-        """Expose the common candidate-origin interface used by later clauses."""
+    def origin(self) -> str | None:
+        """Retain the single-origin convenience without choosing from a list."""
 
-        return (self.origin,)
+        return self.origins[0] if len(self.origins) == 1 else None
 
 
 class AngularRadius(SurfaceModel):
@@ -237,19 +262,17 @@ class RequirementClause(SurfaceModel):
 
 
 class ConfirmClause(SurfaceModel):
-    """Require a quorum from explicit broker or producer:broker voices."""
+    """Require explicit voices, or the multi-broker discovery defaults."""
 
     kind: Literal["confirm"] = "confirm"
     required_agreement: int = Field(ge=1)
-    brokers: tuple[str, ...]
+    brokers: tuple[str, ...] = ()
 
     @model_validator(mode="after")
     def validate_quorum(self) -> "ConfirmClause":
-        if not self.brokers:
-            raise ValueError("confirm requires at least one broker after via")
         if len(set(self.brokers)) != len(self.brokers):
             raise ValueError("confirm brokers must be unique")
-        if self.required_agreement > len(self.brokers):
+        if self.brokers and self.required_agreement > len(self.brokers):
             raise ValueError("confirm quorum cannot exceed the broker count")
         return self
 
@@ -302,7 +325,7 @@ SurfaceClause = Annotated[
 class SurfaceScript(SurfaceModel):
     """Ordered user intent before capability resolution and WorkflowIR lowering."""
 
-    candidates: CandidateSet | LookupCandidateSet
+    candidates: LookupCandidateSet | CandidateSet
     clauses: tuple[SurfaceClause, ...] = ()
 
     @model_validator(mode="after")
@@ -321,6 +344,13 @@ class SurfaceScript(SurfaceModel):
                     "lookup candidates cannot carry search constraints: "
                     + ", ".join(forbidden)
                 )
+        for clause in self.clauses:
+            if isinstance(clause, ConfirmClause) and not clause.brokers:
+                brokers = self.candidates.effective_brokers
+                if len(brokers) < 2:
+                    raise ValueError("confirm requires via unless discovery names multiple brokers")
+                if clause.required_agreement > len(brokers):
+                    raise ValueError("confirm quorum cannot exceed the discovery broker count")
         where_count = sum(isinstance(clause, WhereClause) for clause in self.clauses)
         if where_count > 1:
             raise ValueError("only one general where clause is allowed")

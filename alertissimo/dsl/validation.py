@@ -518,10 +518,12 @@ def validate_surface_semantics(
                                   for source in step.sources if source.broker is not None
                                   for origin in surface.candidates.origins)
                 material = inherited + tuple((resolve_record_type(req.product, model.record_types), req.source or origin,
-                                  req.via or surface.candidates.broker, origin)
+                                  broker, origin)
                                  for item in scope if isinstance(item, RequirementClause)
                                  for req in item.broker_requirements()
-                                 for origin in surface.candidates.origins)
+                                 for origin in surface.candidates.origins
+                                 for broker in ((req.via,) if req.via is not None
+                                                else surface.candidates.effective_brokers or (None,)))
                 validate_collection_selectors(predicate, material)
             except ValueError as error:
                 if not any(issue.clause_index == index for issue in issues):
