@@ -1,0 +1,70 @@
+Alertissimo result-view ordering v2: UI continuation test contract
+Incremental patch: apply AFTER p2-2-result-view-ordering-20261201-v1.patch,
+on the existing feat/result-view-ordering branch. Do not apply to plain main.
+Main base of v1: e1e45e0561cfe8cfb5801e6a40c304d031df02ef.
+
+Give UI execution test doubles their actual ResultViewSpec and assert that both
+initial rendering and widget reruns pass the visible result's view to the pure
+presentation helper. Production code is unchanged.
+
+Actually run:
+PYTHONPATH=. /workspace/scratch/e2c9d607e4e2/s1-venv/bin/python -m pytest -q -x --tb=short -p no:warnings tests/test_app_search_portfolios.py
+20 passed in 6.39s.
+Full CI selection and release-package check not run here.
+
+diff --git a/tests/test_app_search_portfolios.py b/tests/test_app_search_portfolios.py
+index 29a64ecbabb7cafeb300be325ba31c9dbc90e652..56ac9c591d87114a64872db7441a30f65470195e 100644
+--- a/tests/test_app_search_portfolios.py
++++ b/tests/test_app_search_portfolios.py
+@@ -21,6 +21,7 @@ from alertissimo.app_plot import summary_table_rows
+ from alertissimo.dsl.blocks import BlockRequirement, render_block_dsl
+ from alertissimo.dsl import SurfaceLoweringError, parse_surface_script
+ from alertissimo.orchestration.ir import ConeSearchStep
++from alertissimo.orchestration.results import ResultViewSpec
+ from alertissimo.ui_portfolios import load_ui_portfolio, portfolio_to_display, records_by_family
+ import alertissimo.app_search as app_search
+ import scripts.build_ui_fixtures as fixture_builder
+@@ -378,8 +379,8 @@ def test_filter_dsl_entry_continues_from_the_visible_live_result(monkeypatch, ou
+         def divider(self):
+             pass
+ 
+-    previous_result = SimpleNamespace(portfolios=(object(),), run=SimpleNamespace(steps=()))
+-    old_result = SimpleNamespace(portfolios=(object(),), run=SimpleNamespace(steps=()))
++    previous_result = SimpleNamespace(portfolios=(object(),), run=SimpleNamespace(steps=()), view=ResultViewSpec())
++    old_result = SimpleNamespace(portfolios=(object(),), run=SimpleNamespace(steps=()), view=ResultViewSpec())
+     FakeStreamlit.session_state = {
+         "parent_dsl_execution": old_result,
+         "parent_next_dsl_execution": old_result,
+@@ -392,8 +393,16 @@ def test_filter_dsl_entry_continues_from_the_visible_live_result(monkeypatch, ou
+     validations = []
+     nested = []
+     editor_modes = []
++    view_calls = []
++    original_apply_view = app_search.apply_result_view
+     original_render = app_search.render_dsl_entry
+ 
++    def apply_view(portfolios, view):
++        view_calls.append((portfolios, view))
++        return original_apply_view(portfolios, view)
++
++    monkeypatch.setattr(app_search, "apply_result_view", apply_view)
++
+     monkeypatch.setattr(app_search, "st", FakeStreamlit())
+     def filter_editor(*, key, filter_only=False):
+         editor_modes.append((key, filter_only))
+@@ -443,6 +452,7 @@ def test_filter_dsl_entry_continues_from_the_visible_live_result(monkeypatch, ou
+     assert calls == ([] if outcome == "validation-error" else expected_calls)
+     displayed = previous_result if outcome == "success" else old_result
+     assert nested[0]["continue_from"] is displayed
++    assert view_calls == [(displayed.portfolios, displayed.view)]
+     assert FakeStreamlit.session_state["parent_dsl_execution"] is displayed
+     assert ("parent_next_dsl_execution" in FakeStreamlit.session_state) == (outcome != "success")
+     assert bool(FakeStreamlit.errors) == (outcome != "success")
+@@ -460,6 +470,7 @@ def test_filter_dsl_entry_continues_from_the_visible_live_result(monkeypatch, ou
+     FakeStreamlit.successes.clear()
+     FakeStreamlit.warnings.clear()
+     original_render([], key="parent", continue_from=parent)
++    assert view_calls == [(displayed.portfolios, displayed.view)] * 2
+     assert validations == expected_calls
+     assert calls == ([] if outcome == "validation-error" else expected_calls)
+     assert bool(FakeStreamlit.errors) == (outcome != "success")
