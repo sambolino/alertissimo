@@ -1,11 +1,14 @@
-# Classification headline policy: ELAsTiCC code sets
+# Classifier inventory, taxon and confirmation policy
 
-Reviewed decision: 13 November 2026. Stable work items **1 and 2**.
-The dictionary is `alertissimo/data_layer/semantic_model/classification_taxonomy.yaml`;
-all eight provider policies use `mapping_version: elasticc-v1` and policy IDs ending
-in `-v2`. No recipes, endpoints, capabilities, grammar or acquisition rules change.
+Current contract after C1–C5, documented by C6 on 1 December 2026; stable work
+items **1 and 2**. The dictionary is
+`alertissimo/data_layer/semantic_model/classification_taxonomy.yaml`. All eight
+provider inventories use `mapping_version: elasticc-v1` and policy IDs ending in
+`-v2`. Native taxon took DSL version 6, explicit producer voices took version 7,
+and the operational audit does not change workflow meaning. Taxon discovery and
+multi-broker discovery remain later item-4a work; these docs do not enable them.
 
-## Classifier inventory (C1-C2)
+## Classifier inventory
 
 Each pair now loads `providers/<broker>/<survey>/classifiers.yaml`, schema version
 2, through the existing loader. ALeRCE/ZTF uses YAML anchors for shared reviewed
@@ -14,6 +17,20 @@ contains named entries with a kind, description, selection rules, vocabulary and
 sentinels. Its list order has no scientific meaning; `headline` alone declares
 ordered precedence, and `[]` means no default headline. Conditional models, filter
 tags and score-only entries cannot be headlines.
+
+| Kind | Meaning and default-headline eligibility |
+|---|---|
+| `model` | Model assessment; eligible only with reviewed candidate rows and an explicit headline entry |
+| `contextual` | Object-context assessment; the same explicit eligibility rule applies |
+| `broker_composite` | Broker-computed assessment; the same explicit eligibility rule applies |
+| `conditional_model` | Presupposes a class or input scope; never a default headline |
+| `filter_tag` | Filter membership or verdict; never a default headline |
+| `score_only` | Supplied score without an established categorical label; never a default headline |
+
+Conditional models may supply explicit native taxon/voices only under their own
+reviewed label, version and input-scope requirements. A kind alone grants no vote.
+The loader rejects duplicate producers, invalid row statuses, absent headline
+entries, forbidden headline kinds and headlines without reviewed candidate rows.
 
 Vocabulary belongs to each classifier. A row's `status` is `candidate` (reviewed
 codes), `catalogue_association` (null codes), or `unreviewed` (null codes, always
@@ -29,7 +46,8 @@ inventory, inventory to evidence), check each source's label domain, and detect
 new dynamic producers and annotation topics. Embedded Fink submodels keep their
 existing `classification@fink.assessment.*` paths: inventory entries describe the
 sources, without creating duplicate records or new request/voice syntax.
-Native-record taxon is implemented by C3 below and explicit producer voices by C4 (version 7). The weekly audit remains C5.
+Native-record taxon and explicit producer voices are described below. The weekly
+audit and its human review procedure are implemented by C5 and documented here.
 
 ## Native-record taxon (C3, DSL version 6)
 
@@ -113,8 +131,8 @@ classifier a broker may ever run. C/K/U means candidate/catalogue/unreviewed row
 `producer` and `headline` now contain semantic slugs from the record builder's
 `_semantic_identifier`: lowercase, collapse each run of non-ASCII-alphanumeric
 characters to `_`, trim, and use `unknown` only for an empty result. Raw native
-names remain in descriptions; native request parameters are unchanged. C5 must
-normalize listing names with this same existing function before comparing them.
+names remain in descriptions; native request parameters are unchanged. The audit
+normalizes listing names with this same function before comparing them.
 
 ALeRCE uses shared reviewed label meanings across its classifiers. YAML anchors
 share identical rows, while each classifier retains its own vocabulary. The six
@@ -162,10 +180,11 @@ inspected for this review has no matching entry; no model, confidence threshold,
 or astronomical type is inferred from the spelling.
 
 The saved BHRF `2.1.0` probability payload contains SESN, but neither SNIbc nor
-SNIIb. The live `query_classifiers` listing could not be retrieved in this session;
-it therefore does not verify a historical replacement. No classifier listing is
-fabricated. All captured labels are accounted for, including intentional
-unreviewed rows and sentinels; listing-only labels remain unaudited.
+SNIIb. C5's [recorded ALeRCE/ZTF listing](../tests/fixtures/classifiers/alerce_ztf_listing.json),
+captured on 1 December 2026, supplies the advertised classifier versions and label
+sets used as an audit baseline. It does not establish a historical replacement,
+the label of every object, or live service completeness. Captured labels remain
+accounted for by per-classifier rows or sentinels.
 
 **Coverage boundary:** actual classification record qualifiers are checked against
 inventory slugs, and every inventory entry has mapped or captured source evidence.
@@ -175,10 +194,9 @@ and ANTARES tags are likewise not separate records. Strict reverse materializati
 would require mapping/runtime work, outside this content-only batch. The source
 coverage assertion is retained; no records are fabricated to obtain equality.
 
-No runtime, workflow, schema or DSL-version change is made. A frozen pre-review
-headline-policy fixture plus captured material checks unchanged scientific
-headline fields (the policy digest appropriately changes). Native-record taxon
-still belongs to C3.
+The frozen pre-review headline-policy fixture and captured material protect the
+reviewed scientific headline outcomes. Native interpretation and digest scoping
+are the version-6 contract above; producer voices use the version-7 contract below.
 
 **Superphot+ input survey:** neither pair's saved payloads contains a Superphot+
 assessment or per-assessment input-survey provenance. Delivery `survey`, locus
@@ -337,8 +355,9 @@ For record set R and query set Q, `classification.best.taxon = <literal>` gives:
 3. **Unknown:** all remaining cases, including a broader record against a narrower query.
 
 `!=` inverts True/False and preserves unknown. NOT preserves unknown. Only True
-selects or votes; Confirm retains broker-local evidence and counts each broker
-at most once. Any other taxon comparison operator is a validation error.
+selects or votes; Confirm retains broker-local evidence and counts each explicit
+voice at most once. A bare broker is its headline voice for unqualified taxon;
+explicit same-broker classifiers can be distinct voices, as described below. Any other taxon comparison operator is a validation error.
 SNIa supports snia and supernova but opposes snii. CATS 11 supports supernova but
 is unknown against snia. Sherlock SN supports supernova; NT is unknown against
 tde and opposes solar_system.
@@ -399,11 +418,164 @@ latest 1
 filter classification.best.taxon != 2222
 ```
 
-A broader SN result remains unknown in the final example. Normalized discovery
+The final `filter` example is a continuation fragment and requires preceding
+classification material. A broader SN result remains unknown in that example.
+The object IDs above are illustrative; parse/plan admission is not live acceptance.
+Normalized discovery
 still acquires the required material before filtering and before global latest;
 a normalized condition alone never authorizes an unbounded archive scan.
 Headline metrics use `best.native_probability`/`best.native_score` on the same
 assertion. Heterogeneous metrics are never compared to select a headline.
+
+## Drift checks, weekly audit and review
+
+### Offline test CI
+
+`tests/test_classification_headline_policy.py` checks that each fixture-emitted
+label is a row or sentinel of its own classifier, that headline entries are
+eligible, and that mappings/fixtures and inventory sources cover each other.
+`tests/test_audit_classifiers.py` feeds frozen listing/probe responses and fake
+GitHub operations into the same audit code. It covers urgent missing headlines,
+new ANTARES classifiers, unknown-kind suggestions and carry-forward, safe draft
+additions, failure handling and no-drift behavior. These tests never call brokers
+or publish GitHub artifacts. The live audit is not a step in any test workflow.
+
+### Schedule, listings and probe coverage
+
+[`classifier-audit.yml`](../.github/workflows/classifier-audit.yml) runs on Mondays
+at **06:23 UTC**, or from Actions → Classifier drift audit → Run workflow with
+`main` selected. Its main-only job invokes
+[`scripts/audit_classifiers.py`](../scripts/audit_classifiers.py) with `--publish`.
+It reads each pair's `audit` block and uses the existing classification recipe
+for its probe object IDs; it adds no scientific retrieval route.
+
+| Pair | Listing | Probe IDs from existing fixtures |
+|---|---|---|
+| ALeRCE/ZTF | `query_classifiers` | `ZTF18abbuksn`, `ZTF20aaelulu` |
+| ALeRCE/LSST | None; declared listing is disabled | `170587117485817955` |
+| Fink/ZTF | `/api/v1/classes` | `ZTF21abfmbix` |
+| Fink/LSST | None confirmed | `170587117485817955` |
+| Lasair/ZTF | None confirmed | `ZTF20acpwljl` |
+| Lasair/LSST | None confirmed | `313761042336317573` |
+| ANTARES/ZTF | None confirmed | `ZTF20aafqubg` |
+| ANTARES/LSST | None confirmed | `170587117485817955` |
+
+The ALeRCE listing describes classifiers and their label/version sets. Fink's
+listing describes the composite label domain, not all of its models. The
+[recorded Fink listing](../tests/fixtures/classifiers/fink_ztf_listing.json) and
+ALeRCE listing retain their source URL and capture date. All other pairs are
+probe-only. Missing classifier coverage is printed per pair; the current ANTARES
+captures do not exercise DeSoto or establish Superphot+ input survey. A successful
+probe is a finite observation, not proof of every classifier's output domain.
+
+Only a successful complete listing can establish a removed classifier or an
+absent advertised label. Probe absence never does. Advertised-label removals
+compare against the captured listing where available, so Fink's intentionally
+accepted bare catalogue aliases do not become false removal findings. Newly
+observed version strings compare against exact reviewed versions and recorded
+responses; they are reported, never automatically admitted to an exact rule.
+A headline missing from the listing or emitting no labels in the probes is
+**urgent**. A listing failure, failed probe or empty classifier response is
+reported explicitly, with credentials and transport exception text omitted.
+
+To add coverage, capture a real object response under the existing pair's fixture
+directory, verify that its classifier output is exercised by the classification
+recipe, then add that object's ID to the pair's existing `audit.probes` list.
+Keep the list small and unique. For example, ALeRCE/ZTF currently declares:
+
+```yaml
+audit:
+  listing: query_classifiers
+  probes: [ZTF18abbuksn, ZTF20aaelulu]
+```
+
+Use `audit.listing: null` until a listing and its response contract are confirmed.
+The current decoders support the two listings above; naming an arbitrary new
+endpoint does not add a decoder. Add its evidence and tests in a separate reviewed
+change. Audit metadata has no part in native or headline interpretation digests.
+
+### Credentials and a local report
+
+A maintainer sets repository Actions secrets `LASAIR_ZTF_TOKEN` and
+`LASAIR_LSST_TOKEN` with the raw tokens, without the `Token ` prefix. Use repository
+Settings → Secrets and variables → Actions → Secrets → New repository secret;
+the [GitHub secret instructions](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-secrets)
+also describe the interactive `gh secret set` alternative. The executor adds
+the declared authorization prefix. Missing credentials are reported as failed
+Lasair probes; neither token is printed.
+
+For a read-only local report, with the normal project dependencies installed and
+any Lasair tokens exported in the environment, run:
+
+```bash
+PYTHONPATH=. python scripts/audit_classifiers.py --dry-run
+```
+
+This contacts the configured brokers and prints Markdown; it makes no GitHub
+writes. It reports current observations. Published runs additionally read the
+rolling GitHub issue and carry its unresolved observations forward. `--publish`
+is the scheduled job's write mode and needs GitHub CLI authentication plus
+`GITHUB_REPOSITORY` and a pinned `GITHUB_SHA`; ordinary tests use neither mode to
+contact the network.
+
+The workflow supplies `GH_TOKEN` from the repository's `GITHUB_TOKEN` and grants
+only its audit job `contents`, `issues` and `pull-requests` write permissions.
+Draft creation also depends on the repository policy allowing Actions to create
+pull requests; see [GitHub's workflow permission settings](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-github-actions-settings-for-a-repository).
+The script never changes settings, approves or merges a PR. For automation-created
+PRs, follow any **Approve workflows to run** banner before assessing CI, as
+[documented for GITHUB_TOKEN](https://docs.github.com/en/actions/concepts/security/github_token).
+An absent or approval-pending run is not a passing check.
+
+### Issue, suggestions and draft review
+
+Drift updates the rolling issue titled **Classifier drift audit**, reopening it
+if needed. It reports each pair's coverage, new labels/classifiers/versions,
+removals, urgent headline gaps, failures and headline suggestions. No findings
+means no new issue or PR. Safe additions produce a draft PR on a dated,
+content-addressed `audit/classifiers-…` branch; retries of the same source/content
+reuse it. Removed labels/classifiers and version rules are never edited
+implicitly, and reviewed rows, sentinels and headline precedence are preserved.
+The audit never auto-merges.
+
+For a pair with an empty or missing/non-emitting headline, the issue suggests
+classifiers of kind `model`, `contextual` or `broker_composite` whose reviewed
+codes span at least two broad taxonomy branches (for example 2200/2300 or
+2000/9000), or that have no reviewed candidate codes and emit at least three
+distinct labels.
+Conditional models, filter tags and score-only sources are not suggested.
+A new classifier with **unknown kind** and at least three distinct labels is
+still suggested, marked **kind unknown, needs review**. It is omitted from the
+draft inventory until its kind is established; no name-based kind is guessed.
+Its observations are carried in the issue across runs, even if later samples
+stop emitting it, until a maintainer adds it to the inventory with a reviewed
+kind. Preserve the issue's machine-readable unresolved-evidence comment when
+editing the report. Adding a reviewed kind removes the pending-kind warning from
+new audit output; it does not by itself grant a taxon or a headline slot. If a run
+has no findings, it creates no GitHub update, so review any retained issue text
+against the source revision and run link rather than treating it as a live view.
+
+Review the issue and draft as follows:
+
+1. Investigate **urgent** missing/non-emitting headline methods first, including
+   endpoint/probe failures. Fix the reviewed contract in a separate PR where
+   needed; never silently promote an alternative or infer a global retirement
+   from a few empty probes.
+2. For each new label, establish reviewed codes or an explicit sentinel from
+   source evidence. Catalogue associations retain their catalogue scope and null
+   codes. Leave unresolved rows `unreviewed` with null codes; they cannot vote.
+3. For each new classifier, review its kind, source identity, scope, presupposition
+   and version/selection rules. Keep unknown kinds in the issue. Even an entry
+   with an established kind stays non-voting until its vocabulary is reviewed;
+   no classifier is automatically appended to `headline`.
+4. Verify that the draft contains only safe unreviewed additions, that shared
+   YAML vocabularies did not add labels to unrelated models, and that existing
+   reviewed rows, sentinels, conditional input scope and precedence are intact.
+   Review advertised removals and new versions separately; update captured
+   baselines only with evidence, never merely to suppress a report.
+5. Run the offline inventory/audit, native-taxon and confirmation regressions,
+   mapping validation and package check before merging. Resolve approval-pending
+   CI and require all checks to pass. Retain unresolved findings until reviewed.
 
 ## Open decisions (not implemented)
 
@@ -411,6 +583,9 @@ assertion. Heterogeneous metrics are never compared to select a headline.
 2. Verification of Fink Tracklet semantics.
 3. Review of `variable_star` union membership.
 4. Whether Confirm should later restrict support by `best.basis`.
+5. Whether TNS labels become candidate assessments or explicit voices. Lasair TNS
+   remains unreviewed where captured, and Fink/TNS catalogue associations retain
+   null codes and cannot vote.
 
 ## Sources and captured evidence
 
@@ -473,6 +648,17 @@ object ZTF20aaaaaaa from ztf via fink
 where classification.best.taxon = "supernova"
 confirm by 2 via alerce, lc_classifier_bhrf_forced_phot:alerce
 ```
+
+A conditional voice can be named explicitly as well:
+
+```text
+object ZTF20aaaaaaa from ztf via fink
+where classification.best.taxon = "supernova"
+confirm by 2 via alerce, superphot_plus:antares
+```
+
+This is admitted syntax, not evidence of an ANTARES vote: the current captures
+lack Superphot+ input-survey proof, so its explicit voice abstains there.
 
 The initial condition retains its discovery meaning. During confirmation, an
 explicit classifier evaluates that condition on its own translated assessment.
