@@ -1,0 +1,63 @@
+4a chunk 4 — source lists, incremental v2 correction
+Apply after: 4a-chunk4-source-lists-20261201-v1.patch
+Underlying main: 95c3dde58c7240eab2cecc937f0f1a964c8bb868
+
+Changes only existing tests:
+- Preserve independent ZTF counts (Fink 3, ALeRCE 9), and explicitly require
+  the ALeRCE/LSST search count to stay unknown because its mapping only supplies
+  n_det on query_object. No provider mapping or runtime change.
+- Require candidate failure diagnostics to include broker/origin plus the exact
+  canonical IR reason; supported diagnostics remain unchanged.
+
+Validation on Python 3.12.14 against main + v1 + this correction:
+- Original focused group: 135 passed in 2.01 s.
+- Original adjacent group: 471 passed in 30.17 s.
+- Corrected source-list and candidate-recipe modules: 53 passed in 2.12 s.
+- .github/workflows/dsl.yml's DSL/orchestration test selection:
+  pytest -q -n 4 --dist loadfile --timeout=600 --durations=25
+  2425 passed in 38.99 s. This is a local run, not a GitHub CI result.
+- PYTHONPATH=. python scripts/check_release_package.py: PASS.
+- Fresh detached checkout: v1 and incremental v2 both pass git apply --check,
+  git apply --index and git diff --cached --check. Delivered files match tested files.
+- No provider APIs contacted.
+
+This is an incremental patch for the existing feat/4a-source-lists branch,
+not a replacement for applying v1 to main.
+
+diff --git a/tests/test_dsl_candidate_recipes.py b/tests/test_dsl_candidate_recipes.py
+index 5aab663..2eb36b3 100644
+--- a/tests/test_dsl_candidate_recipes.py
++++ b/tests/test_dsl_candidate_recipes.py
+@@ -45,7 +45,14 @@ def test_public_candidate_validation_matches_the_lowered_operation(graph, source
+     assert len(checks) == len(ir_result.source_results)
+     for check, result in zip(checks, ir_result.source_results):
+         assert check.status.value == result.status
+-        assert check.reason == result.reason
++        # Surface failures name the requested pair while retaining the exact IR
++        # diagnostic. Supported checks still expose the unchanged IR reason.
++        expected_reason = (
++            f"{result.source.broker}/{result.source.origin}: {result.reason}"
++            if result.status != "supported" and result.source is not None
++            else result.reason
++        )
++        assert check.reason == expected_reason
+         assert (check.broker, check.origin) == (result.source.broker, result.source.origin)
+         assert check.semantic_noun == ir_result.semantic_type
+         assert {endpoint for evidence in check.evidence for endpoint in evidence.endpoints} == {
+diff --git a/tests/test_dsl_source_lists.py b/tests/test_dsl_source_lists.py
+index 158a75f..06a710b 100644
+--- a/tests/test_dsl_source_lists.py
++++ b/tests/test_dsl_source_lists.py
+@@ -110,7 +110,11 @@ def test_each_cone_pair_runs_and_merges_only_within_its_survey(graph, origins, b
+             f"summary@{origin}:{broker}" for broker in brokers_found}
+         # Conflicting values remain independent assertions, never one fused row.
+         if oid == SHARED:
+-            assert {r.get("detection_count") for r in summaries} == {3, 9}
++            assert {r.semantic_type: r.get("detection_count") for r in summaries} == {
++                f"summary@{origin}:fink": 3,
++                # LSST search rows do not map n_det; only query_object does.
++                f"summary@{origin}:alerce": 9 if origin == "ztf" else None,
++            }
+         for record in portfolio.records:
+             if record.internal_source is not None:
+                 assert portfolio.execution(record.internal_source.internal_execution_id).origin == origin
