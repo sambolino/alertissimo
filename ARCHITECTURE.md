@@ -77,13 +77,17 @@ nested transform maps; callers can use dataclass replacement for isolated varian
 Execution and classifier policies remain outside graph construction.
 
 Runtime YAML parsing shares the safe LibYAML loader when available, with the
-Python safe loader as fallback; recipe duplicate-key checks remain enforced.
+Python safe loader as fallback; the shared helper rejects duplicate mapping keys
+with source file and line, including cached byte loads. Ordered ontology directives
+retain their separate reader and meaningful repetition.
 Classifier inventories, taxonomy, normalization mappings and endpoint declarations
 cache parsed content under resolved paths and byte digests, returning defensive
 copies so callers retain ordinary dict/list behavior without sharing mutable state.
 Mapping validation also keys on optional endpoint/unmapped siblings and ontology;
 inventory validation keys on taxonomy content. File edits and sibling lifecycle
-changes invalidate cached validation without relying on timestamps.
+changes invalidate cached validation without relying on timestamps. Canonical IR
+collection-path validation likewise caches by resolved ontology path and content
+digest, parsing that exact snapshot so edits are visible within one process.
 
 **Execution budgets.** Tune `data_layer/execution/policy.yaml`, not provider declarations or Python
 constants. Pagination retains its per-discovery-execution page cap. The run-wide
@@ -286,6 +290,16 @@ abstains, even if another candidate survey admits it. Voices from one broker sha
 classification acquisition and are not independent opinions. Compatible older
 broker-only workflows keep their meaning; producer voices in older workflows
 require recompilation. Native taxon discovery remains later work.
+
+The weekly/manual classifier audit is an operational tool, separate from offline
+test CI. It reuses existing classification recipes, compares confirmed listings
+and finite probes, and reports drift in one rolling issue. Only complete listings
+establish removals. Safe additions go to draft PRs as unreviewed rows; reviewed
+meaning, versions and headline precedence are never changed automatically.
+Unknown-kind classifiers remain issue-only, with three-label headline suggestions
+marked for kind review and carried forward even when later probes omit them.
+No kind is guessed and no PR auto-merges. The classifier policy guide owns the
+[credentials, probe coverage and review procedure](docs/classification_headline_policy.md#drift-checks-weekly-audit-and-review).
 
 - Headline normalization maps selected native labels to ELAsTiCC code sets plus a
   reviewed local extension. Explicit ancestry gives support/opposition/unknown;
