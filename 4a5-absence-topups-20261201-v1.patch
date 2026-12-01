@@ -1,0 +1,1034 @@
+4a chunk 5: discovery evidence, absence, top-ups and global latest
+Base: 16224fba9ffc995f892bdb78576e78b75a898bcc (current main; checked 2026-12-01)
+
+Add the approved optional EndpointPlan.discovery_evidence_from tuple, omitted
+when empty, at DSL version 9. Run validation requires earlier same-survey/broker
+root discovery plans and rejects whole-call reuse combined with these references.
+They qualify existing candidate inputs instead of becoming a fourth exclusive
+dependency mode. No older workflow/run refusal is added; version-8 plans load and
+continue with their previous physical prefix and without new serialized fields.
+
+Only exact, successful/exhausted searches may settle misses, with complete native
+time proof matching the declared mode for temporal searches. Discovery hits keep
+whole-headline verification, including ALeRCE stamp/LC precedence. Completed
+classification receipts supply confirmation without duplicate evidence calls.
+Unacquired budget-limited evidence is unknown, masked per broker rather than
+pruning another broker's supported candidate, with bounded warnings. Replay and
+continuation derive decisions from stored receipts and make no new provider calls.
+Global latest is verified after confirmation across declared ZTF/LSST fixture
+routes; no production LSST temporal admission or newest-first walk is added.
+All changed files already exist. No YAML content/structure or IR operations added.
+
+Focused sandbox tests only (Python 3.12.14, PYTHONPATH=.):
+python -m pytest -q -x --tb=short -p no:warnings tests/test_dsl_source_lists.py
+Result: 52 passed in 6.70s.
+python -m pytest -q -x --tb=short -p no:warnings tests/test_classification_native_taxon.py tests/test_dsl_confirm.py tests/test_dsl_confirm_latest.py tests/test_dsl_initial_classification_evidence.py tests/test_dsl_initial_evidence.py tests/test_dsl_measurement_retrieval.py tests/test_dsl_taxon_discovery.py tests/test_orchestration_evidence_budget.py tests/test_orchestration_ir_models.py tests/test_workflow_language_version.py
+Result: 336 passed in 13.84s.
+After the final immutable snapshot-ID correction and additional v8-runtime check:
+python -m pytest -q -x --tb=short -p no:warnings 'tests/test_dsl_source_lists.py::test_discovery_evidence_topups_and_receipt_only_replay[budget]' tests/test_dsl_source_lists.py::test_discovery_evidence_reference_model_validation
+Result: 2 passed in 1.48s.
+Actual interpreter: /workspace/scratch/e2c9d607e4e2/s1-venv/bin/python
+All changed Python files parsed with ast.parse; git diff --check passed.
+Full CI selections and release-package checks were not run in this sandbox,
+following the revised working-economy instruction. No broker APIs contacted.
+
+diff --git a/ARCHITECTURE.md b/ARCHITECTURE.md
+index 90c3edccc00d0f3291a91c990d2c28a7456269b5..97db6db4eb46e27ad83f88cebe3f900b2e46eeec 100644
+--- a/ARCHITECTURE.md
++++ b/ARCHITECTURE.md
+@@ -234,6 +234,20 @@ names exactly one survey; stored canonical source lists retain their meaning.
+ Lowering writes the explicit Cartesian product into existing Step.sources; every listed pair must
+ plan, and failures name that pair. The existing normalization owner merges only
+ matching survey/object IDs, retaining all broker assertions and execution evidence.
++Version 9 adds optional `EndpointPlan.discovery_evidence_from`, omitted when empty.
++These earlier same-survey/broker discovery-plan references qualify a candidate
++input; they are not a fourth dependency mode. The existing exclusive dependency
++check remains, with an additional rejection of discovery evidence plus whole-call
++execution reuse. Earlier runs load and continue without adding these references.
++Exact, exhausted searches may settle misses only with complete native temporal
++membership on the declared mode; supersets require shared evidence top-ups.
++Discovery hits retain whole-headline verification. Completed classification
++receipts are shared with confirmation; unacquired budget-limited evidence remains
++unknown with bounded diagnostics. Replay resolves the same decisions from stored
++receipts and never calls providers. Cross-pair `latest` remains one global ranking
++of confirmed survivors, using the original discovery recency and each pair's
++existing admission rules; this does not grant LSST routes a new temporal contract.
++
+ `result.found_by(portfolio)` reads the discovery occurrence's own root executions.
+ Later enrichment, confirmation and evidence calls never add discovery credit.
+ An individual discovery stream cannot be reused as evidence for a same-survey
+diff --git a/alertissimo/data_layer/runtime/classification_headline.py b/alertissimo/data_layer/runtime/classification_headline.py
+index 2e7d2d59535dcb872b9a4b057fb153b8055a9055..d96dd974ac78d2495b21e8cd307f2d7ae74ba6d6 100644
+--- a/alertissimo/data_layer/runtime/classification_headline.py
++++ b/alertissimo/data_layer/runtime/classification_headline.py
+@@ -124,10 +124,10 @@ def headline_search_predicate(predicate, *, broker, origin, graph):
+     for endpoint in endpoints:
+         bindings = graph.request_constraints_for(broker, origin, endpoint.endpoint)
+         classes = [item for item in bindings if item.semantic_path == "classification.best.class"
+-                   and item.operator == "=" and not item.exact and item.sql_column is None
++                   and item.operator == "=" and item.sql_column is None
+                    and item.elasticsearch_field is None]
+         producers = [item for item in bindings if item.semantic_path == "classification.provenance.producer.name"
+-                     and item.operator == "=" and not item.exact and item.sql_column is None
++                     and item.operator == "=" and item.sql_column is None
+                      and item.elasticsearch_field is None]
+         if len(classes) != 1 or len(producers) != 1:
+             continue
+diff --git a/alertissimo/orchestration/confirmation/confirm.py b/alertissimo/orchestration/confirmation/confirm.py
+index ab2271540f5da83180010a46a42f1cf8e27ef179..9c6dab9ae279099256bdf411069c5a4dd32fcf34 100644
+--- a/alertissimo/orchestration/confirmation/confirm.py
++++ b/alertissimo/orchestration/confirmation/confirm.py
+@@ -81,12 +81,93 @@ def _voice_attests(step, portfolio, voice, identity):
+     return evaluate_portfolio_predicate(witness, voice_predicate(step.predicate, voice))
+ 
+ 
++
++def discovery_evidence(run, step_index, plan, views, results, registry):
++    """Resolve pair-local decisions solely from stored plans and execution receipts.
++
++    Presence is always locally verified. Exact absence may settle a miss; a
++    complete earlier classification recipe may settle either truth or unknown.
++    No invented execution or derived negative classification is stored.
++    """
++    from alertissimo.orchestration.ir import GetClassificationStep, FilterStep
++    from alertissimo.orchestration.runtime import StepRunState
++    from alertissimo.data_layer.runtime.record_builder import _bound_target_ids
++    refs = plan.discovery_evidence_from
++    if not refs or plan.candidate_input_from is None:
++        return frozenset(), ()
++    population = {summary_object_identity(portfolio)
++                  for portfolio in views[plan.candidate_input_from.step_index].portfolios}
++    population = {identity for identity in population if identity is not None and identity[0] == plan.origin}
++    seen, complete = set(), True
++    for reference in refs:
++        owner = run.steps[reference.step_index]
++        root = owner.endpoint_plans[reference.plan_index]
++        indexes = owner.execution_plan_indexes or tuple(range(len(results[reference.step_index].executions)))
++        receipts = {execution.internal_execution_id.value for index, execution in
++                    zip(indexes, results[reference.step_index].executions) if index == reference.plan_index}
++        complete &= owner.state == StepRunState.SUCCEEDED and bool(receipts)
++        realization = root.predicate_realization
++        complete &= (realization is not None and realization.pushdown is not None and realization.residual is None)
++        complete &= not bool({"page", "offset", "limit", "count"} & set(root.request_params))
++        search = run.workflow.steps[reference.step_index]
++        if getattr(search, "time_context", None) is not None:
++            complete &= (root.time_selection is not None and root.time_selection.complete
++                         and root.time_selection.method == "native"
++                         and root.time_selection.mode == search.time_context.mode)
++        for execution in views[reference.step_index].executions:
++            if execution.execution_id in receipts:
++                seen.update(summary_object_identity(portfolio) for portfolio in execution.portfolios)
++    settled = population - seen if complete else set()
++    step = run.workflow.steps[step_index]
++    condition = (run.workflow.steps[step.evidence_for].predicate
++                 if isinstance(step, GetClassificationStep) and step.evidence_for is not None
++                 else getattr(step, "predicate", None))
++    inherited = []
++    for index, earlier in enumerate(run.workflow.steps[:step_index]):
++        if not isinstance(earlier, GetClassificationStep) or earlier.evidence_for is None:
++            continue
++        if run.workflow.steps[earlier.evidence_for].predicate != condition:
++            continue
++        owner = run.steps[index]
++        relevant = [(position, item) for position, item in enumerate(owner.endpoint_plans)
++                    if item.required and (item.broker, item.origin) == (plan.broker, plan.origin)]
++        if not relevant or any(item.discovery_evidence_from != refs for _, item in relevant):
++            continue
++        indexes = owner.execution_plan_indexes or tuple(range(len(results[index].executions)))
++        covered = set(population)
++        for position, item in relevant:
++            received = {(plan.origin, str(oid)) for current, execution in zip(indexes, results[index].executions)
++                        if current == position for oid in _bound_target_ids(execution, providers_root=registry.root)}
++            covered &= received
++        settled.update(covered)
++        inherited.extend(portfolio for execution in views[index].executions for portfolio in execution.portfolios
++                         if summary_object_identity(portfolio) in covered
++                         and all(provenance.broker == plan.broker and provenance.origin == plan.origin
++                                 for provenance in portfolio.executions))
++    return frozenset(settled), tuple(inherited)
++
++
++def prior_confirmation_evidence(run, step_index, views, results, registry):
++    material = []
++    for plan in run.steps[step_index].endpoint_plans:
++        if plan.discovery_evidence_from:
++            settled, portfolios = discovery_evidence(run, step_index, plan, views, results, registry)
++            if run.steps[step_index].endpoint_plans.index(plan) in run.steps[step_index].vacuous_plan_indexes:
++                population = {summary_object_identity(portfolio) for portfolio in
++                              views[plan.candidate_input_from.step_index].portfolios}
++                if any(identity is not None and identity[0] == plan.origin and identity not in settled for identity in population):
++                    raise ConfirmExecutionError("vacuous discovery evidence has unresolved candidate inputs")
++            material.extend(portfolios)
++    return tuple(material)
++
++
+ def confirm_step_portfolios(
+     step: ConfirmStep,
+     source: StepPortfolioResult,
+     own: StepPortfolioResult,
+     *,
+     step_index: int,
++    prior_evidence: tuple[Portfolio, ...] = (),
+ ) -> StepPortfolioResult:
+     """Return the Confirm occurrence view after an explicit-voice quorum.
+ 
+@@ -119,6 +200,11 @@ def confirm_step_portfolios(
+         )
+     )
+     broker_material = defaultdict(list)
++    for portfolio in prior_evidence:
++        brokers = {execution.broker for execution in portfolio.executions}
++        if len(brokers) != 1:
++            raise ConfirmExecutionError("prior confirmation evidence must be broker-local")
++        broker_material[next(iter(brokers))].append(portfolio)
+ 
+     for execution in own.executions:
+         if not execution.portfolios:
+diff --git a/alertissimo/orchestration/incremental.py b/alertissimo/orchestration/incremental.py
+index 5eb9101ee6d2a594fab83465f6d554316c549f52..7dab4f156e345b26dd47c4925928fefbf1c5fcd3 100644
+--- a/alertissimo/orchestration/incremental.py
++++ b/alertissimo/orchestration/incremental.py
+@@ -89,7 +89,8 @@ def _physical_calls(previous: StagedWorkflowResult) -> tuple[_ReplayCall, ...]:
+             successful.setdefault(index, []).append(execution)
+         pending = {index: iter(executions) for index, executions in successful.items()}
+         step = previous.run.step_at(step_run.step_index)
+-        automatic = isinstance(step, GetStep) and step.evidence_for is not None
++        automatic = (isinstance(step, GetStep) and step.evidence_for is not None
++                     or any(plan.discovery_evidence_from for plan in step_run.endpoint_plans))
+         automatic_pending = {index: list(executions) for index, executions in successful.items()}
+         if binding.plan_indexes:
+             bound_indexes = binding.plan_indexes
+@@ -200,7 +201,9 @@ def _require_extension_prefix(
+                 )
+         if any(not (warning.startswith("ambiguous_product:") or
+                     isinstance(previous_steps[index], GetStep) and previous_steps[index].evidence_for is not None
+-                    and warning.startswith("evidence_unavailable:")) for warning in previous_step_run.warnings):
++                    and warning.startswith("evidence_unavailable:") or
++                    any(plan.discovery_evidence_from for plan in previous_step_run.endpoint_plans)
++                    and warning.startswith("evidence_topup_budget:")) for warning in previous_step_run.warnings):
+             # Scientific abstention preserves an immutable, fully acquired prefix.
+             # Other warnings still mean supplementary acquisition may be incomplete.
+             raise IncrementalExecutionError(
+diff --git a/alertissimo/orchestration/ir/models.py b/alertissimo/orchestration/ir/models.py
+index ff553b64972dd7e19ab81d3dd686cd3ced79d373..34f339de06dfb01b51f50c542e24f6cbbb8a3794 100644
+--- a/alertissimo/orchestration/ir/models.py
++++ b/alertissimo/orchestration/ir/models.py
+@@ -18,7 +18,7 @@ from .predicates import Predicate, SemanticReference
+ 
+ NonEmptyStr = Annotated[str, Field(min_length=1, pattern=r".*\S.*")]
+ PositiveFloat = Annotated[float, Field(gt=0)]
+-CURRENT_DSL_VERSION = 8
++CURRENT_DSL_VERSION = 9
+ 
+ 
+ class IRModel(BaseModel):
+diff --git a/alertissimo/orchestration/local_semantics.py b/alertissimo/orchestration/local_semantics.py
+index 7e57e9032e3160e8a7d9d16e348eed2519d0b5cb..afe434feaa333b26d10cb434c6ad4e32f42151ed 100644
+--- a/alertissimo/orchestration/local_semantics.py
++++ b/alertissimo/orchestration/local_semantics.py
+@@ -66,6 +66,11 @@ def _rematerialize_provider_step(
+ ) -> None:
+     """Rebuild one provider Step snapshot from its now-finalized semantic input."""
+ 
++    if (any(plan.discovery_evidence_from for plan in step_run.endpoint_plans)
++        and steps[step_index].materialized_portfolios is not None):
++        # Initial evidence was already composed and masked from its receipts by
++        # normalization; rebuilding it from partial calls would erase unknowns.
++        return
+     reference = step_run.material_input_from
+     if reference is None or not step_run.endpoint_plans:
+         return
+@@ -110,6 +115,10 @@ def _apply_confirmation(
+ ) -> None:
+     """Apply quorum to Confirm's own provider evidence without losing audit ownership."""
+ 
++    if (any(plan.discovery_evidence_from for plan in step_run.endpoint_plans)
++        and steps[step_index].materialized_portfolios is not None):
++        # The receipt-aware normalization owner has already resolved this quorum.
++        return
+     reference = step_run.material_input_from
+     if reference is None or reference.step_index >= step_index:
+         raise LocalSemanticExecutionError(
+diff --git a/alertissimo/orchestration/normalization/normalize.py b/alertissimo/orchestration/normalization/normalize.py
+index 69ee14436fcf9e4c51208d6b1333418305156a9e..6b4d9f971d29c494541383e92230fc4442cd5fe3 100644
+--- a/alertissimo/orchestration/normalization/normalize.py
++++ b/alertissimo/orchestration/normalization/normalize.py
+@@ -3,6 +3,7 @@
+ from __future__ import annotations
+ 
+ from dataclasses import replace
++from hashlib import sha256
+ from uuid import uuid4
+ 
+ from alertissimo.data_layer.execution import EndpointRegistry, ExecutionResult
+@@ -124,20 +125,28 @@ def apply_classification_selection(step: Step, view: StepPortfolioResult) -> Ste
+     )
+ 
+ 
+-def _initial_evidence_availability(step, step_run, executions, source, registry):
++def _initial_evidence_availability(step, step_run, executions, source, registry, *, run=None, earlier=(), results=()):
+     """Recover failed identity coverage from existing required-call receipts."""
+     if not isinstance(step, GetStep) or step.evidence_for is None:
+         return frozenset(), ()
+     candidates = {identity for portfolio in source.portfolios
+                   for identity in (summary_object_identity(portfolio),) if identity is not None}
+     failed_by_route = {}
++    discovery_routes = set()
+     indexes = step_run.execution_plan_indexes or tuple(range(len(executions)))
+     for index, plan in enumerate(step_run.endpoint_plans):
+-        if not plan.required or index in step_run.vacuous_plan_indexes:
++        if not plan.required or index in step_run.vacuous_plan_indexes and not plan.discovery_evidence_from:
+             continue
+         route = (plan.origin, plan.broker)
+         population = {identity for identity in candidates if identity[0] == plan.origin}
+         covered = set(population) if plan.execution_reuse_from is not None else set()
++        if plan.discovery_evidence_from and run is not None:
++            from alertissimo.orchestration.confirmation.confirm import discovery_evidence
++            settled, _ = discovery_evidence(run, step_run.step_index, plan, earlier, results, registry)
++            covered.update(settled)
++            if index in step_run.vacuous_plan_indexes and population - set(settled):
++                raise WorkflowNormalizationAlignmentError("vacuous discovery evidence has unresolved candidate inputs")
++            discovery_routes.add(route)
+         for owner, execution in zip(indexes, executions):
+             if owner == index:
+                 covered.update((plan.origin, str(oid)) for oid in _bound_target_ids(
+@@ -153,9 +162,13 @@ def _initial_evidence_availability(step, step_run, executions, source, registry)
+         sample = [oid for _, oid in sorted(missing)[:10]]
+         message = (f"evidence_unavailable: {origin}/{broker}/{step.op} for initial Filter "
+                    f"{step.evidence_for}: count={len(missing)}, ids={sample!r}")
+-        if missing == population:
++        budget_unknown = any(warning.startswith("evidence_topup_budget:") for warning in step_run.warnings)
++        if missing == population and not budget_unknown:
+             raise WorkflowNormalizationAlignmentError("all requested candidates lack required evidence; " + message)
+-        failed.update(missing)
++        if (origin, broker) in discovery_routes:
++            failed.update((survey, oid, broker) for survey, oid in missing)
++        else:
++            failed.update(missing)
+         warnings.append(message)
+     return frozenset(failed), tuple(warnings)
+ 
+@@ -163,9 +176,35 @@ def _initial_evidence_availability(step, step_run, executions, source, registry)
+ def _prune_unavailable_evidence(view, unavailable):
+     if not unavailable:
+         return view
++    selected = []
++    for portfolio in view.portfolios:
++        identity = summary_object_identity(portfolio)
++        if identity in unavailable:
++            continue
++        masked = {item[2] for item in unavailable if len(item) == 3 and item[:2] == identity}
++        records = tuple(record for record in portfolio.records
++                        if not (record.semantic_type.startswith("classification@")
++                                and record.semantic_type.partition(":")[2] in masked))
++        removed = {record.internal_record_id for record in portfolio.records} - {record.internal_record_id for record in records}
++        if not removed:
++            selected.append(portfolio)
++            continue
++        digest = sha256((portfolio.internal_portfolio_id.value + ":unknown:" +
++                         ",".join(sorted(item.value for item in removed))).encode()).hexdigest()
++        identifier = InternalPortfolioId(f"portfolio:{digest}")
++        edges = []
++        for edge in portfolio.edges:
++            if edge.subject in removed or edge.target in removed:
++                continue
++            subject = identifier if edge.subject == portfolio.internal_portfolio_id else edge.subject
++            target = identifier if edge.target == portfolio.internal_portfolio_id else edge.target
++            if (subject, target) != (edge.subject, edge.target):
++                edge = replace(edge, subject=subject, target=target, internal_edge_id=InternalEdgeId(
++                    "edge:" + sha256((edge.internal_edge_id.value + digest).encode()).hexdigest()))
++            edges.append(edge)
++        selected.append(replace(portfolio, internal_portfolio_id=identifier, records=records, edges=tuple(edges)))
+     return StepPortfolioResult(step_index=view.step_index, executions=view.executions,
+-                               materialized_portfolios=tuple(p for p in view.portfolios
+-                                   if summary_object_identity(p) not in unavailable))
++                               materialized_portfolios=tuple(selected))
+ 
+ 
+ def normalize_execution(
+@@ -1002,6 +1041,8 @@ def _validate_workflow_alignment(result: WorkflowExecutionResult) -> None:
+             for index in sorted(missing_plan_indexes)
+             if step_run.endpoint_plans[index].required
+             and index not in step_run.vacuous_plan_indexes
++            and not (step_run.endpoint_plans[index].discovery_evidence_from
++                     and any(warning.startswith("evidence_topup_budget:") for warning in step_run.warnings))
+         )
+         if missing_required:
+             raise WorkflowNormalizationAlignmentError(
+@@ -1150,7 +1191,8 @@ def normalize_workflow_execution(
+         if isinstance(step, GetStep) and step.evidence_for is not None:
+             source = normalized_steps[step_run.material_input_from.step_index]
+             unavailable, messages = _initial_evidence_availability(step, step_run, step_result.executions, source,
+-                                                                 registry or EndpointRegistry())
++                                                                 registry or EndpointRegistry(), run=result.run,
++                                                                 earlier=normalized_steps, results=result.steps)
+             if messages:
+                 current = updated_steps[step_run.step_index]
+                 updated_steps[step_run.step_index] = current.model_copy(update={
+@@ -1160,11 +1202,13 @@ def normalize_workflow_execution(
+         if isinstance(step, ConfirmStep) and step_run.material_input_from is not None:
+             # Resolve quorum before subsequent Filters consume replayed material,
+             # just as staged execution does. Incompatible saved IR is refused on load.
+-            from alertissimo.orchestration.confirmation.confirm import confirm_step_portfolios
++            from alertissimo.orchestration.confirmation.confirm import confirm_step_portfolios, prior_confirmation_evidence
+             source = normalized_steps[step_run.material_input_from.step_index]
+             view = confirm_step_portfolios(
+                 step, source, StepPortfolioResult(step_index=step_run.step_index, executions=view.executions),
+                 step_index=step_run.step_index,
++                prior_evidence=prior_confirmation_evidence(
++                    result.run, step_run.step_index, normalized_steps, result.steps, registry or EndpointRegistry()),
+             )
+             view = apply_deferred_search_selection(
+                 result.run.workflow, view, {index: earlier for index, earlier in enumerate(normalized_steps)}, result.run.steps,
+diff --git a/alertissimo/orchestration/pipeline.py b/alertissimo/orchestration/pipeline.py
+index d0ffa2428206e2b32c89bb952ddabba83a36b133..8b54d7a09e70988d6ab5475787927715997becd8 100644
+--- a/alertissimo/orchestration/pipeline.py
++++ b/alertissimo/orchestration/pipeline.py
+@@ -26,7 +26,9 @@ from alertissimo.orchestration.normalization.normalize import (
+     _component_empty_evidence, _detection_collection_evidence, filter_execution_groups,
+     _initial_evidence_availability, _prune_unavailable_evidence,
+ )
+-from alertissimo.orchestration.confirmation.confirm import confirm_step_portfolios
++from alertissimo.orchestration.confirmation.confirm import (
++    confirm_step_portfolios, discovery_evidence, prior_confirmation_evidence,
++)
+ from alertissimo.orchestration.ir import ConfirmStep, DeriveStep, FilterStep, GetStep, MatchStep
+ from alertissimo.orchestration.ir.predicates import contains_collection_predicate
+ from alertissimo.orchestration.matching import match_step_portfolios
+@@ -132,6 +134,12 @@ def _execution_plan_indexes(
+         return step_run.execution_plan_indexes
+     if len(step_run.endpoint_plans) == len(result.executions):
+         return tuple(range(len(result.executions)))
++    if not result.executions and all(
++        index in step_run.vacuous_plan_indexes
++        or plan.discovery_evidence_from and any(warning.startswith("evidence_topup_budget:") for warning in step_run.warnings)
++        for index, plan in enumerate(step_run.endpoint_plans)
++    ):
++        return ()
+     raise CandidateFlowError(
+         f"candidate source step_index {step_run.step_index} is not execution-aligned"
+     )
+@@ -510,6 +518,8 @@ def execute_staged_workflow_run(
+                         source_view,
+                         StepPortfolioResult(step_index=step_index, executions=()),
+                         step_index=step_index,
++                        prior_evidence=prior_confirmation_evidence(updated_run, step_index,
++                            candidate_views_by_step, step_results, registry),
+                     )
+                     view = apply_deferred_search_selection(
+                         run.workflow, view, candidate_views_by_step, updated_run.steps,
+@@ -547,6 +557,13 @@ def execute_staged_workflow_run(
+                 if not candidate_ids:
+                     vacuous_plan_indexes.append(plan_index)
+                     continue
++                if plan.discovery_evidence_from:
++                    settled, _ = discovery_evidence(updated_run, step_index, plan,
++                                                    candidate_views_by_step, step_results, registry)
++                    candidate_ids = tuple(oid for oid in candidate_ids if (plan.origin, oid) not in settled)
++                    if not candidate_ids:
++                        vacuous_plan_indexes.append(plan_index)
++                        continue
+                 runtime_values = {"target_id": candidate_ids}
+ 
+             plan_reference = plan.candidate_input_from_plan
+@@ -613,7 +630,14 @@ def execute_staged_workflow_run(
+             for call in bound:
+                 try:
+                     reuse_reference = plan.execution_reuse_from
+-                    if reuse_reference is None:
++                    if (plan.discovery_evidence_from and step_index >= len(_prior_steps)
++                        and evidence_budget["calls"] >= evidence_budget["limit"]):
++                        message = (f"evidence_topup_budget: {plan.broker}/{plan.origin}; "
++                                   "unacquired evidence is unknown; narrow your search")
++                        if message not in warnings:
++                            warnings.append(message)
++                        produced = ()
++                    elif reuse_reference is None:
+                         produced = _execute_evidence_call(
+                             step, call, executor,
+                             budget=evidence_budget if step_index >= len(_prior_steps) and _is_evidence_plan(step, plan) else None,
+@@ -705,10 +729,11 @@ def execute_staged_workflow_run(
+         unavailable = frozenset()
+         if isinstance(step, GetStep) and step.evidence_for is not None and step_index >= len(_prior_steps):
+             receipt = original_step_run.model_copy(update={"execution_plan_indexes": tuple(execution_plan_indexes),
+-                                                           "vacuous_plan_indexes": tuple(vacuous_plan_indexes)})
++                                                           "vacuous_plan_indexes": tuple(vacuous_plan_indexes), "warnings": tuple(warnings)})
+             source = candidate_views_by_step[original_step_run.material_input_from.step_index]
+             try:
+-                unavailable, messages = _initial_evidence_availability(step, receipt, tuple(executions), source, registry)
++                unavailable, messages = _initial_evidence_availability(step, receipt, tuple(executions), source, registry,
++                    run=updated_run, earlier=candidate_views_by_step, results=step_results)
+                 warnings.extend(messages)
+             except Exception as error:
+                 failed = original_step_run.model_copy(update={"state": StepRunState.FAILED, "error": _error_description(error)})
+@@ -782,6 +807,8 @@ def execute_staged_workflow_run(
+                         executions=view.executions,
+                     ),
+                     step_index=step_index,
++                    prior_evidence=prior_confirmation_evidence(updated_run, step_index,
++                        candidate_views_by_step, step_results, registry),
+                 )
+                 view = apply_deferred_search_selection(
+                     run.workflow, view, candidate_views_by_step, updated_run.steps,
+diff --git a/alertissimo/orchestration/planner/planner.py b/alertissimo/orchestration/planner/planner.py
+index 8e4222c86d5bb13645ab465fe9bf94b819bd3d7e..b952c81e4e4dd1368348acb6000e4aaf2690e288 100644
+--- a/alertissimo/orchestration/planner/planner.py
++++ b/alertissimo/orchestration/planner/planner.py
+@@ -725,6 +725,51 @@ def _mark_candidate_dependencies(
+     return tuple(rewritten)
+ 
+ 
++
++def _mark_discovery_evidence(workflow, steps, graph, *, previous_count=0):
++    """Declare pair-local evidence inputs without replacing physical call ownership."""
++    from alertissimo.orchestration.ir import ComparisonPredicate
++    if workflow.dsl_version < 9 or initial_discovery_steps(workflow, graph) is None:
++        return steps  # The optional format extension is absent in saved older plans.
++    rewritten = list(steps)
++    discovery = None
++    question = None
++    for index, step in enumerate(workflow.steps):
++        if isinstance(step, SearchStep):
++            discovery = index if len({s.broker for s in step.sources}) > 1 else None
++            question = None
++        if discovery is None:
++            continue
++        if isinstance(step, GetClassificationStep) and step.evidence_for is not None:
++            question = workflow.steps[step.evidence_for].predicate
++        elif isinstance(step, FilterStep):
++            if question != step.predicate:
++                discovery = None
++            continue
++        elif isinstance(step, ConfirmStep):
++            if step.predicate != question or any(source.producer for source in step.sources):
++                continue
++        else:
++            continue
++        if index < previous_count or not isinstance(question, ComparisonPredicate) or question.operator != "=":
++            continue
++        refs = tuple(iter_semantic_references(question))
++        if len(refs) != 1 or refs[0].semantic_type != "classification" or refs[0].field_path != "best.taxon" or refs[0].producer not in (None, "headline"):
++            continue
++        plans = []
++        for plan in steps[index].endpoint_plans:
++            roots = tuple(EndpointPlanRef(step_index=discovery, plan_index=position)
++                          for position, root in enumerate(steps[discovery].endpoint_plans)
++                          if (root.broker, root.origin) == (plan.broker, plan.origin)
++                          and root.required and root.candidate_input_from_plan is None
++                          and root.execution_reuse_from is None)
++            if roots and plan.candidate_input_from is not None and plan.execution_reuse_from is None:
++                plan = plan.model_copy(update={"discovery_evidence_from": roots})
++            plans.append(plan)
++        rewritten[index] = steps[index].model_copy(update={"endpoint_plans": tuple(plans)})
++    return tuple(rewritten)
++
++
+ def _same_forced_retrieval_input(
+     owner_step: GetForcedPhotometryStep,
+     owner_plan: EndpointPlan,
+@@ -1061,6 +1106,13 @@ def plan_workflow(
+         ))
+     planned_steps = _mark_candidate_dependencies(workflow, tuple(earlier), graph)
+     planned_steps = _mark_equivalent_forced_reuse(workflow, planned_steps)
++    planned_steps = _mark_discovery_evidence(workflow, planned_steps, graph, previous_count=previous_count)
++    if previous_run is not None:
++        planned_steps = tuple(step_run.model_copy(update={"endpoint_plans": tuple(
++            plan.model_copy(update={"discovery_evidence_from": previous_run.steps[index].endpoint_plans[position].discovery_evidence_from})
++            if position < len(previous_run.steps[index].endpoint_plans) else plan
++            for position, plan in enumerate(step_run.endpoint_plans))})
++            if index < previous_count else step_run for index, step_run in enumerate(planned_steps))
+     expected_calls, plan_warnings = _estimate_calls(
+         workflow, planned_steps, graph, policy or load_execution_policy(),
+         previous_run=previous_run,
+diff --git a/alertissimo/orchestration/runtime/models.py b/alertissimo/orchestration/runtime/models.py
+index f739427341d5bb4b7a54dd14def32fb353aa59de..e5128214855eb7ebb6d17949aa206de47391d4cf 100644
+--- a/alertissimo/orchestration/runtime/models.py
++++ b/alertissimo/orchestration/runtime/models.py
+@@ -5,7 +5,7 @@ from __future__ import annotations
+ from enum import StrEnum
+ from typing import Any, Literal
+ 
+-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
++from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator, model_serializer
+ 
+ from alertissimo.orchestration.ir.models import ConfirmStep, FilterStep, GetStep, SearchStep, Step, WorkflowIR
+ from alertissimo.orchestration.ir.predicates import Predicate
+@@ -147,12 +147,26 @@ class EndpointPlan(RuntimeModel):
+         str, tuple[str, ...] | dict[str, tuple[str, ...]] | Literal["target_id"]
+     ] | None = None
+     execution_reuse_from: EndpointPlanRef | None = None
++    discovery_evidence_from: tuple[EndpointPlanRef, ...] = ()
+     candidate_input_from: CandidateInputRef | None = None
+     candidate_input_from_plan: PlanCandidateInputRef | None = None
+     required: bool = True
+ 
++    @model_serializer(mode="wrap")
++    def omit_empty_discovery_evidence(self, handler):
++        data = handler(self)
++        if not self.discovery_evidence_from:
++            data.pop("discovery_evidence_from", None)
++        return data
++
+     @model_validator(mode="after")
+     def require_one_dependency_mode(self) -> "EndpointPlan":
++        if self.discovery_evidence_from and self.execution_reuse_from is not None:
++            raise ValueError("discovery evidence cannot combine with execution reuse")
++        if len(set((ref.step_index, ref.plan_index) for ref in self.discovery_evidence_from)) != len(self.discovery_evidence_from):
++            raise ValueError("discovery evidence references must be distinct")
++        # Discovery evidence qualifies a candidate input; it is not a fourth
++        # mutually exclusive physical dependency mode.
+         dependencies = (
+             self.execution_reuse_from,
+             self.candidate_input_from,
+@@ -190,8 +204,8 @@ class StepRun(RuntimeModel):
+ 
+     ``vacuous_plan_indexes`` records candidate-dependent physical plans that were
+     deliberately not invoked because their referenced runtime candidate partition
+-    was empty. This is distinct from endpoint failure or supplementary omission and
+-    lets normalization prove why a required physical plan legitimately has no
++    was empty (after receipt-proven discovery decisions, when declared). This is
++    distinct from endpoint failure or supplementary omission and lets normalization prove why a required physical plan legitimately has no
+     execution result.
+     """
+ 
+@@ -328,6 +342,20 @@ class WorkflowRun(RuntimeModel):
+                     raise ValueError("material input references unknown Step occurrence")
+ 
+             for plan_index, plan in enumerate(step_run.endpoint_plans):
++                for evidence in plan.discovery_evidence_from:
++                    if evidence.step_index >= step_run.step_index:
++                        raise ValueError("discovery evidence must reference an earlier Step")
++                    owner = self.steps[evidence.step_index]
++                    if not isinstance(self.workflow.steps[evidence.step_index], SearchStep):
++                        raise ValueError("discovery evidence must reference a discovery Search")
++                    if evidence.plan_index >= len(owner.endpoint_plans):
++                        raise ValueError("discovery evidence references unknown endpoint plan")
++                    root = owner.endpoint_plans[evidence.plan_index]
++                    if (root.candidate_input_from is not None or root.candidate_input_from_plan is not None
++                        or root.execution_reuse_from is not None or not root.required):
++                        raise ValueError("discovery evidence must reference a root discovery plan")
++                    if root.origin != plan.origin or root.broker != plan.broker:
++                        raise ValueError("discovery evidence must belong to the same survey and broker")
+                 reference = plan.execution_reuse_from
+                 if reference is not None:
+                     if reference.step_index >= step_run.step_index:
+diff --git a/alertissimo/orchestration/runtime/runner.py b/alertissimo/orchestration/runtime/runner.py
+index ae41a87bf3c73870304a508b21e12bee8bbac763..7a03a056ae19835beef6a4e9f0dd3e57c6daec84 100644
+--- a/alertissimo/orchestration/runtime/runner.py
++++ b/alertissimo/orchestration/runtime/runner.py
+@@ -88,7 +88,9 @@ def _is_evidence_plan(step, plan: EndpointPlan) -> bool:
+ def _execute_evidence_call(step, call, executor, *, budget=None, normalized_cache=None,
+                            validate_semantic_model=True):
+     """One acquisition path for strict confirmation/Gets and automatic evidence."""
+-    automatic = isinstance(step, GetStep) and step.evidence_for is not None and call.endpoint_plan.required
++    automatic = call.endpoint_plan.required and (
++        isinstance(step, GetStep) and step.evidence_for is not None or bool(call.endpoint_plan.discovery_evidence_from)
++    )
+     try:
+         result = execute_bound_call(call, executor, **({"evidence_budget": budget} if budget is not None else {}))
+         if automatic:
+diff --git a/tests/test_classification_native_taxon.py b/tests/test_classification_native_taxon.py
+index 22c8ad7effd8a8b3b3f12b403319c3d9cf0ee9b3..01e3eda9b489998158ca2d7d234c30701af64d35 100644
+--- a/tests/test_classification_native_taxon.py
++++ b/tests/test_classification_native_taxon.py
+@@ -274,7 +274,7 @@ def test_qualified_native_taxon_runs_through_public_facade_and_continuation(grap
+     source = start + (("with classification\nfilter " if placement == "filter" else "where ") + condition)
+     validation = validate_dsl(source, graph=graph, continue_from=None)
+     assert validation.is_runnable, validation.lowering_error
+-    assert validation.compilation.workflow.dsl_version == 8
++    assert validation.compilation.workflow.dsl_version == 9
+     executor = Executor()
+     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+     assert [summary_object_identity(p)[1] for p in result.portfolios] == [IDS[0]]
+@@ -283,7 +283,7 @@ def test_qualified_native_taxon_runs_through_public_facade_and_continuation(grap
+     before, calls = result.to_dict(), deepcopy(executor.calls)
+     child = execute_dsl("filter " + condition, graph=graph, executor=executor, continue_from=result)
+     assert [summary_object_identity(p)[1] for p in child.portfolios] == [IDS[0]]
+-    assert child.workflow.dsl_version == 8 and executor.calls == calls and result.to_dict() == before
++    assert child.workflow.dsl_version == 9 and executor.calls == calls and result.to_dict() == before
+     assert WorkflowIR.model_validate_json(child.workflow.model_dump_json()) == child.workflow
+     assert all("taxon" not in str(params) for _, params in executor.calls)
+ 
+@@ -427,7 +427,7 @@ def test_reused_raw_material_keeps_its_existing_native_interpretation(monkeypatc
+ 
+ def test_unversioned_native_interpretation_load_is_refused_and_current_construction_is_explicit():
+     steps = [FilterStep(predicate=predicate(f'classification@{BHRF}:alerce.best.taxon = "tde"'))]
+-    assert WorkflowIR(steps=steps).dsl_version == 8
++    assert WorkflowIR(steps=steps).dsl_version == 9
+     raw = {"steps": [step.model_dump(mode="json") for step in steps]}
+     with pytest.raises(ValidationError, match="meaning changed in version 6; recompile"):
+         WorkflowIR.model_validate(raw)
+diff --git a/tests/test_dsl_confirm.py b/tests/test_dsl_confirm.py
+index c0bbcdf901cb81d93a0b9831bf8b8d1f2c710a94..1761323793d53c7a091b12e71c3781df7530e4e0 100644
+--- a/tests/test_dsl_confirm.py
++++ b/tests/test_dsl_confirm.py
+@@ -222,7 +222,7 @@ def test_producer_voice_syntax_keeps_candidate_origin_and_broker_separate():
+     )
+     assert result.is_runnable, result.lowering_error
+     step = result.compilation.workflow.steps[-1]
+-    assert result.compilation.workflow.dsl_version == 8
++    assert result.compilation.workflow.dsl_version == 9
+     assert [(source.origin, source.broker, source.producer) for source in step.sources] == [
+         ("ztf", "alerce", None), ("ztf", "alerce", "lc_classifier_bhrf_forced_phot"),
+     ]
+diff --git a/tests/test_dsl_confirm_latest.py b/tests/test_dsl_confirm_latest.py
+index 8bbfa20be66b33766acbd13f944c70ed2c44647a..ac7559966a600ce7a33955fd62a16686a34d197a 100644
+--- a/tests/test_dsl_confirm_latest.py
++++ b/tests/test_dsl_confirm_latest.py
+@@ -86,7 +86,7 @@ def test_new_programs_rank_confirmed_survivors_independently_of_clause_order(gra
+     validation = validate_dsl(source, graph=graph, continue_from=None)
+     assert validation.is_runnable, validation.lowering_error
+     workflow = validation.compilation.workflow
+-    assert workflow.dsl_version == 8
++    assert workflow.dsl_version == 9
+     assert [step.op for step in workflow.steps] == ["cone_search", "confirm"]
+     assert workflow.steps[0].selection.after_step == 1
+     assert validation.plan.expected_calls["ztf/fink"]["evidence_calls_worst_case"] == 1
+@@ -170,7 +170,7 @@ def test_version_5_runtime_refuses_version_6_workflow(graph, monkeypatch):
+     from alertissimo.orchestration.ir import models
+     workflow = validate_dsl(CONE + WHERE + CONFIRM + "latest 1\n", graph=graph,
+                             continue_from=None).compilation.workflow
+-    assert workflow.dsl_version == 8
++    assert workflow.dsl_version == 9
+     monkeypatch.setattr(models, "CURRENT_DSL_VERSION", 5)
+     with pytest.raises(ValidationError, match="newer than supported"):
+         WorkflowIR.model_validate_json(workflow.model_dump_json())
+diff --git a/tests/test_dsl_initial_classification_evidence.py b/tests/test_dsl_initial_classification_evidence.py
+index abcffca513439a30d0e42d9548774ce2c6e866a2..a42e879c9c2893d5a2903791c79b6d924528202d 100644
+--- a/tests/test_dsl_initial_classification_evidence.py
++++ b/tests/test_dsl_initial_classification_evidence.py
+@@ -293,7 +293,7 @@ def test_missing_initial_material_precedes_attached_confirmation_and_latest(grap
+     assert validation.is_runnable, validation.lowering_error
+     workflow = validation.compilation.workflow
+     assert [step.op for step in workflow.steps] == ["cone_search", "get_classification", "filter", "confirm"]
+-    assert workflow.dsl_version == 8 and workflow.steps[1].evidence_for == 2
++    assert workflow.dsl_version == 9 and workflow.steps[1].evidence_for == 2
+     assert workflow.steps[0].selection.after_step == 3
+     assert workflow.steps[2].predicate == workflow.steps[3].predicate
+     checks = [check for check in validation.capabilities.checks if check.subject == "confirm"]
+diff --git a/tests/test_dsl_initial_evidence.py b/tests/test_dsl_initial_evidence.py
+index 65979c2dda12dc603f208bf5bbef32d7a66f5c3f..eb5a13fd78a3c564a647bc6433f6612f3f60e229 100644
+--- a/tests/test_dsl_initial_evidence.py
++++ b/tests/test_dsl_initial_evidence.py
+@@ -222,7 +222,7 @@ def test_evidence_index_requires_an_initial_filter_and_only_gets_accept_it():
+ def test_evidence_version_and_unset_serialization(monkeypatch):
+     from alertissimo.orchestration.ir import models
+     workflow = evidence_workflow()
+-    assert workflow.dsl_version == 8
++    assert workflow.dsl_version == 9
+     assert "evidence_for" not in GetMeasurementStep().model_dump()
+     raw = workflow.model_dump()
+     raw["dsl_version"] = 3
+diff --git a/tests/test_dsl_measurement_retrieval.py b/tests/test_dsl_measurement_retrieval.py
+index 74319b2c0045aa5976140262f6e4941b75893034..696694a37b03c832493ce609a63fc6e4384ebe4b 100644
+--- a/tests/test_dsl_measurement_retrieval.py
++++ b/tests/test_dsl_measurement_retrieval.py
+@@ -130,7 +130,7 @@ def test_measurement_is_a_distinct_step_with_a_declared_bound_recipe(graph, brok
+     result = validate_dsl(source, graph=graph, continue_from=None)
+     assert result.is_valid and result.is_runnable, result.lowering_error
+     workflow = result.compilation.workflow
+-    assert workflow.dsl_version == 8
++    assert workflow.dsl_version == 9
+     assert [step.op for step in workflow.steps] == ["lookup", "get_measurement"]
+     assert isinstance(workflow.steps[-1], GetMeasurementStep)
+     assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
+diff --git a/tests/test_dsl_source_lists.py b/tests/test_dsl_source_lists.py
+index b42c9a10b5da9583765253de5b4b938d90a4bdd9..4f38ac75e7289296838efb5facb76e67db285c62 100644
+--- a/tests/test_dsl_source_lists.py
++++ b/tests/test_dsl_source_lists.py
+@@ -89,7 +89,7 @@ def test_each_cone_pair_runs_and_merges_only_within_its_survey(graph, origins, b
+     expected = {(origin, broker) for origin in origins.split(", ")
+                 for broker in brokers.split(", ")}
+     workflow = validated.compilation.workflow
+-    assert workflow.dsl_version == 8
++    assert workflow.dsl_version == 9
+     assert {(s.origin, s.broker) for s in workflow.steps[0].sources} == expected
+     assert {(p.origin, p.broker) for p in validated.plan.steps[0].endpoint_plans} == expected
+     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+@@ -231,7 +231,7 @@ def test_multi_broker_continuation_uses_saved_pairs_and_leaves_the_prefix_immuta
+     assert extended.steps[:len(saved.steps)] == saved.steps
+     assert [(s.broker, s.producer) for s in extended.steps[-1].sources] == [
+         ("fink", None), ("alerce", None)]
+-    assert extended.dsl_version == 8
++    assert extended.dsl_version == 9
+     # Neither record supplies the other's value to a conjunctive scalar witness.
+     rejected = execute_dsl("filter summary.detection_count >= 8 and summary.time.first_mjd > 59000",
+                            graph=graph, executor=executor, continue_from=first)
+@@ -252,13 +252,13 @@ def test_compatible_older_explicit_pairs_keep_their_version_and_explicit_confirm
+         compile_surface_fragment(parse_surface_fragment("confirm by 2"), old, graph=graph)
+ 
+ 
+-def test_version_seven_runtime_refuses_version_eight_on_every_loading_path(graph, monkeypatch):
++def test_version_eight_runtime_refuses_version_nine_on_every_loading_path(graph, monkeypatch):
+     from alertissimo.orchestration.ir import models
+ 
+     workflow = validate_dsl("objects from lsst, ztf via fink, alerce\n" + CONE,
+                             graph=graph, continue_from=None).compilation.workflow
+     raw, encoded = workflow.model_dump(mode="json"), workflow.model_dump_json()
+-    monkeypatch.setattr(models, "CURRENT_DSL_VERSION", 7)
++    monkeypatch.setattr(models, "CURRENT_DSL_VERSION", 8)
+     adapter = TypeAdapter(list[WorkflowIR])
+     for load in (
+         lambda: WorkflowIR(**raw),
+@@ -546,3 +546,196 @@ def test_initial_evidence_is_proved_for_each_origin_and_broker(graph):
+                  if getattr(step, "evidence_for", None) is not None]
+     assert {(source.origin, source.broker) for step in automatic for source in step.sources} == {
+         (origin, broker) for origin in ("lsst", "ztf") for broker in ("fink", "alerce")}
++
++
++def _exact_alerce_classes(graph):
++    def exact(binding):
++        return replace(binding, exact=True) if (binding.broker, binding.origin) == ("alerce", "ztf") else binding
++    return replace(graph,
++        request_constraint_capabilities=tuple(exact(item) for item in graph.request_constraint_capabilities),
++        recipe_capabilities=tuple(replace(recipe, calls=tuple(
++            replace(call, predicate_bindings=tuple(exact(item) for item in call.predicate_bindings))
++            for call in recipe.calls)) for recipe in graph.recipe_capabilities))
++
++
++@pytest.mark.parametrize("case", ["exact", "superset", "budget"])
++def test_discovery_evidence_topups_and_receipt_only_replay(graph, case, monkeypatch):
++    from pathlib import Path
++    from alertissimo.data_layer.execution.policy import ExecutionPolicy
++    from alertissimo.orchestration.normalization.predicate import evaluate_portfolio_predicate_truth
++    from alertissimo.orchestration.ir import ComparisonPredicate, PredicateLiteral, SemanticReference
++    from alertissimo.orchestration.confirmation.confirm import discovery_evidence
++    from alertissimo.data_layer.execution import EndpointRegistry
++
++    effective = _exact_alerce_classes(graph) if case == "exact" else graph
++    brokers = "alerce, fink" if case == "budget" else "fink, alerce"
++    source = (f"objects from ztf via {brokers}\n" + CONE
++              + 'where classification.best.taxon = "supernova"\nconfirm by 2')
++    executor = EvidenceExecutor()
++    if case == "budget":
++        executor.policy = ExecutionPolicy(2, 3, Path("topup-budget"), 1, 9, 9)
++    result = execute_dsl(source, graph=effective, executor=executor, continue_from=None)
++    assert result.workflow.dsl_version == 9
++    refs = [plan for step in result.run.steps for plan in step.endpoint_plans if plan.discovery_evidence_from]
++    assert refs
++    assert all(plan.candidate_input_from is not None and plan.execution_reuse_from is None for plan in refs)
++    # ALeRCE returns SHARED and ALERCE_ONLY. Only FINK_ONLY is its top-up target;
++    # hit verification is retained because stamp-only discovery is a superset.
++    alerce_targets = [params["oid"] for broker, _, endpoint, params in executor.calls
++                      if broker == "alerce" and endpoint == "query_probabilities"]
++    assert set(alerce_targets) == ({SHARED, ALERCE_ONLY} if case == "exact" else {SHARED, FINK_ONLY, ALERCE_ONLY})
++    assert len(alerce_targets) == len(set(alerce_targets))
++    confirm_index = len(result.run.steps) - 1
++    assert result.staged.execution.steps[confirm_index].executions == ()
++    assert identities(result.portfolios) == (set() if case == "budget" else {("ztf", SHARED)})
++    views = {step.step_index: step for step in result.staged.normalized.steps}
++    registry = EndpointRegistry()
++    plan = next(plan for plan in result.run.steps[1].endpoint_plans if plan.broker == brokers.split(", ")[0])
++    # Exact absence is a settled decision; the same miss is not settled by a superset.
++    if case != "budget":
++        index = next(index for index, step in enumerate(result.workflow.steps)
++                     if step.op == "get_classification" and step.sources[0].broker == "alerce")
++        plan = result.run.steps[index].endpoint_plans[0]
++        settled, _ = discovery_evidence(result.run, index, plan, views, result.staged.execution.steps, registry)
++        assert (("ztf", FINK_ONLY) in settled) == (case == "exact")
++    else:
++        assert len(executor.calls) - len(result.staged.execution.steps[0].executions) <= 9
++        assert any(warning.startswith("evidence_topup_budget:") for step in result.run.steps for warning in step.warnings)
++        before_confirm = views[confirm_index - 1]
++        portfolio = next(p for p in before_confirm.portfolios if summary_object_identity(p) == ("ztf", SHARED))
++        condition = ComparisonPredicate(operator="=", left=SemanticReference(
++            semantic_type="classification", producer="headline", channel="fink", field_path="best.taxon"),
++            right=result.workflow.steps[confirm_index].predicate.right)
++        assert evaluate_portfolio_predicate_truth(portfolio, condition) is None
++    saved, calls = result.to_dict(), deepcopy(executor.calls)
++    def forbidden(*args, **kwargs):
++        raise AssertionError("replay must never call a provider")
++    monkeypatch.setattr(executor, "execute", forbidden)
++    replay = normalize_workflow_execution(result.staged.execution, graph=effective)
++    assert identities(replay.steps[-1].portfolios) == identities(result.portfolios)
++    child = execute_dsl("filter exists summary.identity.object_id", graph=effective,
++                        executor=executor, continue_from=result)
++    assert identities(child.portfolios) == identities(result.portfolios)
++    assert executor.calls == calls and result.to_dict() == saved
++    assert WorkflowRun.model_validate_json(result.run.model_dump_json()) == result.run
++
++
++def test_version_eight_run_loads_and_continues_without_new_plan_fields(graph):
++    from alertissimo.api import DSLExecutionResult
++    from alertissimo.orchestration.pipeline import execute_staged_workflow_run
++    from alertissimo.orchestration.planner import plan_workflow
++    from alertissimo.data_layer.execution import EndpointRegistry
++    source = 'objects from ztf via fink, alerce\n' + CONE + 'where classification.best.taxon = "supernova"\nconfirm by 2'
++    validation = validate_dsl(source, graph=graph, continue_from=None)
++    old = WorkflowIR.model_validate({**validation.compilation.workflow.model_dump(), "dsl_version": 8})
++    plan = plan_workflow(old, graph)
++    assert all(not item.discovery_evidence_from for step in plan.steps for item in step.endpoint_plans)
++    assert "discovery_evidence_from" not in plan.model_dump_json()
++    assert WorkflowRun.model_validate_json(plan.model_dump_json()) == plan
++    executor = EvidenceExecutor()
++    staged = execute_staged_workflow_run(plan, EndpointRegistry(), executor, graph=graph)
++    parent = DSLExecutionResult(source=source, surface=parse_surface_script(source),
++        compilation=validation.compilation.model_copy(update={"workflow": old}), staged=staged, result=staged.normalized)
++    snapshot, calls = parent.to_dict(), deepcopy(executor.calls)
++    child = execute_dsl("filter exists summary.identity.object_id", graph=graph, executor=executor, continue_from=parent)
++    assert child.workflow.dsl_version == 8
++    assert identities(child.portfolios) == identities(parent.portfolios) == {("ztf", SHARED)}
++    assert executor.calls == calls and parent.to_dict() == snapshot
++
++
++def test_discovery_evidence_reference_model_validation(graph, monkeypatch):
++    from alertissimo.orchestration.runtime import EndpointPlanRef
++    source = 'objects from ztf via fink, alerce\n' + CONE + 'where classification.best.taxon = "supernova"\nconfirm by 2'
++    raw = validate_dsl(source, graph=graph, continue_from=None).plan.model_dump()
++    owner_index, plan_index = next((index, position) for index, step in enumerate(raw["steps"])
++                                 for position, plan in enumerate(step["endpoint_plans"]) if plan.get("discovery_evidence_from"))
++    assert WorkflowRun.model_validate(raw)
++    for reference in ({"step_index": owner_index, "plan_index": 0},
++                      {"step_index": 0, "plan_index": 1000}):
++        changed = deepcopy(raw)
++        changed["steps"][owner_index]["endpoint_plans"][plan_index]["discovery_evidence_from"] = [reference]
++        with pytest.raises(ValidationError, match="discovery evidence"):
++            WorkflowRun.model_validate(changed)
++    changed = deepcopy(raw)
++    item = changed["steps"][owner_index]["endpoint_plans"][plan_index]
++    item["execution_reuse_from"] = item["discovery_evidence_from"][0]
++    item["candidate_input_from"] = None
++    with pytest.raises(ValidationError, match="discovery evidence cannot combine"):
++        WorkflowRun.model_validate(changed)
++    # Discovery references are same-pair even when the bare object ID is shared.
++    changed = deepcopy(raw)
++    changed["steps"][0]["endpoint_plans"][0]["origin"] = "lsst"
++    with pytest.raises(ValidationError, match="same survey"):
++        WorkflowRun.model_validate(changed)
++    changed = deepcopy(raw)
++    changed["steps"][-1]["endpoint_plans"][0]["discovery_evidence_from"] = [
++        {"step_index": owner_index, "plan_index": plan_index}]
++    with pytest.raises(ValidationError, match="discovery Search"):
++        WorkflowRun.model_validate(changed)
++    from alertissimo.orchestration.ir import models
++    monkeypatch.setattr(models, "CURRENT_DSL_VERSION", 8)
++    with pytest.raises(ValidationError, match="newer than supported version 8"):
++        WorkflowRun.model_validate(raw)
++
++
++def test_cross_survey_latest_is_global_on_declared_routes_and_names_missing_pair(graph):
++    from alertissimo.data_layer.runtime.recipes import LatestSelectionCapability
++    binding = graph.latest_selection_for("alerce", "ztf", "query_objects")
++    # LSST admission is still future route work. This isolated declared fixture
++    # verifies global selection without granting production LSST a recency claim.
++    lsst = replace(binding, origin="lsst")
++    declared = replace(graph,
++        latest_selection_capabilities=graph.latest_selection_capabilities + (lsst,),
++        recipe_capabilities=tuple(replace(recipe, calls=(replace(recipe.calls[0], latest_selection=lsst),))
++            if (recipe.broker, recipe.origin, recipe.op) == ("alerce", "lsst", "cone_search")
++            else recipe for recipe in graph.recipe_capabilities))
++    class RankedExecutor(Executor):
++        def execute(self, broker, origin, endpoint, params=None, headers=None):
++            execution = super().execute(broker, origin, endpoint, params, headers)
++            if broker != "alerce":
++                return execution
++            rows = execution.payload["items"] if origin == "ztf" else execution.payload
++            rows[:] = [dict(rows[0], oid=str(index), lastmjd=59000. + index * 2 + (origin == "lsst"))
++                       for index in range(8)]
++            return execution
++    source = 'objects from ztf, lsst via alerce\n' + CONE + 'latest 10\nconfirm by 1 via fink'
++    validation = validate_dsl(source, graph=declared, continue_from=None)
++    assert validation.is_runnable, validation
++    result = execute_dsl(source, graph=declared, executor=RankedExecutor(), continue_from=None)
++    assert [summary_object_identity(p) for p in result.portfolios] == [
++        (origin, str(index)) for index in range(7, 2, -1) for origin in ("lsst", "ztf")]
++    assert len(result.portfolios) == 10
++    rejected = validate_dsl(source, graph=graph, continue_from=None)
++    assert not rejected.is_runnable and "alerce/lsst" in str(rejected.lowering_error)
++
++
++def test_exact_absence_needs_exhaustion_and_native_time_proof(graph):
++    from datetime import timedelta
++    from alertissimo.data_layer.execution import EndpointRegistry
++    from alertissimo.orchestration.confirmation.confirm import discovery_evidence
++    from alertissimo.orchestration.ir import TimeContext
++    from alertissimo.orchestration.runtime import StepRunState
++    effective = _exact_alerce_classes(graph)
++    source = 'objects from ztf via fink, alerce\n' + CONE + 'where classification.best.taxon = "supernova"'
++    result = execute_dsl(source, graph=effective, executor=EvidenceExecutor(), continue_from=None)
++    index = next(index for index, step in enumerate(result.workflow.steps)
++                 if step.op == "get_classification" and step.sources[0].broker == "alerce")
++    plan = result.run.steps[index].endpoint_plans[0]
++    views = {step.step_index: step for step in result.staged.normalized.steps}
++    registry = EndpointRegistry()
++    for failure in ("unfinished", "explicit_page", "unproven_time"):
++        steps = list(result.run.steps)
++        workflow = result.workflow
++        if failure == "unfinished":
++            steps[0] = steps[0].model_copy(update={"state": StepRunState.FAILED})
++        elif failure == "explicit_page":
++            steps[0] = steps[0].model_copy(update={"endpoint_plans": tuple(
++                item.model_copy(update={"request_params": {**item.request_params, "page": 1}})
++                for item in steps[0].endpoint_plans)})
++        else:
++            workflow = workflow.model_copy(update={"steps": [
++                workflow.steps[0].model_copy(update={"time_context": TimeContext(window=timedelta(days=7))}),
++                *workflow.steps[1:]]})
++        changed = result.run.model_copy(update={"steps": tuple(steps), "workflow": workflow})
++        settled, _ = discovery_evidence(changed, index, plan, views, result.staged.execution.steps, registry)
++        assert ("ztf", FINK_ONLY) not in settled
+diff --git a/tests/test_dsl_taxon_discovery.py b/tests/test_dsl_taxon_discovery.py
+index b98efc243c123eaa0293d639b0a54973ef402992..01f502b849a2fc8744144f3e33db3836eb0dab4a 100644
+--- a/tests/test_dsl_taxon_discovery.py
++++ b/tests/test_dsl_taxon_discovery.py
+@@ -178,7 +178,7 @@ def test_native_union_snapshot_replans_and_replays_through_canonical_ir(graph):
+     saved=WorkflowIR.model_validate_json(validation.compilation.workflow.model_dump_json())
+     replanned=plan_workflow(saved,graph)
+     assert replanned.steps[0].endpoint_plans==validation.plan.steps[0].endpoint_plans
+-    assert saved.dsl_version==8
++    assert saved.dsl_version==9
+ 
+ 
+ def test_a_failed_native_label_stream_never_returns_a_partial_success(graph):
+diff --git a/tests/test_orchestration_evidence_budget.py b/tests/test_orchestration_evidence_budget.py
+index 19d358fe9693b10f2a79bdafe89b2775b4e0cbf0..9f69798901de281045a4ee5b0c2727ae8bcfdd6c 100644
+--- a/tests/test_orchestration_evidence_budget.py
++++ b/tests/test_orchestration_evidence_budget.py
+@@ -85,7 +85,7 @@ def test_batching_is_one_evidence_call_and_costs_are_transient(graph):
+     assert "expected_calls" not in result.plan.model_dump()
+     assert "plan_warnings" not in result.plan.model_dump()
+     assert WorkflowRun.model_validate_json(result.plan.model_dump_json()) == result.plan
+-    assert result.compilation.workflow.dsl_version == 8
++    assert result.compilation.workflow.dsl_version == 9
+ 
+ 
+ def test_soft_limit_is_global_and_changes_only_the_plan_warning(graph):
+diff --git a/tests/test_orchestration_ir_models.py b/tests/test_orchestration_ir_models.py
+index 2f73bebc822f9f2cc7baadedc47189dfbf89b8dd..f442fa053b81878a61aa63146d1b8ab356114c04 100644
+--- a/tests/test_orchestration_ir_models.py
++++ b/tests/test_orchestration_ir_models.py
+@@ -284,7 +284,7 @@ def test_confirm_producer_source_round_trip_and_unset_wire_omission(producer):
+     source = Source(broker="alerce", origin="ztf", producer=producer)
+     workflow = WorkflowIR(steps=[ConfirmStep(sources=[source])])
+     raw = workflow.model_dump(mode="json")
+-    assert workflow.dsl_version == 8
++    assert workflow.dsl_version == 9
+     assert ("producer" in raw["steps"][0]["sources"][0]) is (producer is not None)
+     assert WorkflowIR.model_validate(raw) == workflow
+     assert WorkflowIR.model_validate_json(json.dumps(raw)) == workflow
+diff --git a/tests/test_workflow_language_version.py b/tests/test_workflow_language_version.py
+index b3cae8cae2e8798b182102c2280c8f33ecff9ff3..b13371d5aabfc016c8e09472c53ee54a8153f637 100644
+--- a/tests/test_workflow_language_version.py
++++ b/tests/test_workflow_language_version.py
+@@ -12,10 +12,10 @@ from alertissimo.orchestration.runtime.models import WorkflowRun
+ 
+ def test_new_ir_defaults_to_current_and_round_trips_without_version_drift():
+     workflow = WorkflowIR(steps=[])
+-    assert workflow.dsl_version == CURRENT_DSL_VERSION == 8
++    assert workflow.dsl_version == CURRENT_DSL_VERSION == 9
+     assert WorkflowIR.model_validate(workflow.model_dump()) == workflow
+     assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
+-    assert WorkflowIR.model_json_schema()["properties"]["dsl_version"]["default"] == 8
++    assert WorkflowIR.model_json_schema()["properties"]["dsl_version"]["default"] == 9
+ 
+ 
+ def test_unversioned_ir_loads_as_legacy_without_mutating_the_input():
+@@ -35,7 +35,7 @@ def test_nested_and_adapter_deserialization_also_use_the_legacy_version():
+     assert adapter.validate_python([{"steps": []}])[0].dsl_version == 1
+     assert adapter.validate_json('[{"steps": []}]')[0].dsl_version == 1
+     workflow = WorkflowIR(steps=[])
+-    assert WorkflowRun(workflow=workflow, steps=()).workflow.dsl_version == 8
++    assert WorkflowRun(workflow=workflow, steps=()).workflow.dsl_version == 9
+ 
+ 
+ @pytest.mark.parametrize("version", [0, -1, True, False, 1.0, "1", None])
