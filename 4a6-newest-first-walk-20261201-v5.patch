@@ -1,0 +1,163 @@
+Alertissimo item 4a chunk 6, incremental v5 fix (apply AFTER v1 through v4)
+
+Temporal selection and recency-history checks must align only active execution
+metadata with their already-filtered normalized views. Reuse the existing
+active_step_execution helper for metadata-only checks and payload validation.
+Discarded executions remain in the original run and raw audit receipts.
+
+Cover ordered and deliberately broken native summary-time streams. Add fallback
+snapshots where only discarded rows supply an in-window witness: fallback results,
+replay and continuation must stay empty without new calls. Also exercise the
+existing evidence-bearing order-violation regression with a native time window.
+Expected candidate identities are preserved. No new files, YAML changes, schema
+extensions, IR operations or version bump.
+
+Offline verification, Python 3.12.14:
+PYTHONPATH=. python -m pytest -q -x --tb=short -p no:warnings tests/test_orchestration_time_membership.py tests/test_dsl_latest_walk.py
+40 passed in 12.23s.
+Full CI selection, release-package check and live broker calls were not run here.
+
+diff --git a/alertissimo/orchestration/normalization/selection.py b/alertissimo/orchestration/normalization/selection.py
+index ec91f8c48fd2d5748720e09c1e6a6016b1519351..bb0fd5a134405c886dff193bc7bcd775903b6702 100644
+--- a/alertissimo/orchestration/normalization/selection.py
++++ b/alertissimo/orchestration/normalization/selection.py
+@@ -11,20 +11,24 @@ from alertissimo.orchestration.runtime.models import StepRun
+ from .models import StepPortfolioResult, summary_object_identity
+ 
+ 
+-def active_step_execution(step_run, result):
+-    """Keep discarded same-step receipts auditable, but outside semantic inputs."""
++def active_step_execution(step_run, result=None):
++    """Exclude discarded receipts from semantic inputs or metadata-only checks."""
+     from dataclasses import replace
+     receipt = step_run.latest_walk
+     if receipt is None or not receipt.discarded_execution_ids:
+         return step_run, result
+     discarded = set(receipt.discarded_execution_ids)
+-    indexes = step_run.execution_plan_indexes or tuple(range(len(result.executions)))
+-    retained = [(index, execution) for index, execution in zip(indexes, result.executions)
+-                if execution.internal_execution_id.value not in discarded]
+-    return step_run.model_copy(update={
+-        "execution_ids": tuple(execution.internal_execution_id.value for _, execution in retained),
++    indexes = step_run.execution_plan_indexes or tuple(range(len(step_run.execution_ids)))
++    retained = [(index, execution_id) for index, execution_id in zip(indexes, step_run.execution_ids)
++                if execution_id not in discarded]
++    owner = step_run.model_copy(update={
++        "execution_ids": tuple(execution_id for _, execution_id in retained),
+         "execution_plan_indexes": tuple(index for index, _ in retained), "latest_walk": None,
+-    }), replace(result, executions=tuple(execution for _, execution in retained))
++    })
++    active_result = (replace(result, executions=tuple(execution for execution in result.executions
++                        if execution.internal_execution_id.value not in discarded))
++                     if result is not None else None)
++    return owner, active_result
+ 
+ 
+ def walk_position(portfolio):
+@@ -58,6 +62,7 @@ class SearchSelectionError(ValueError):
+ def validate_latest_selection_payloads(step_run: StepRun, result) -> None:
+     """Check exact coverage before a required summary can establish recency."""
+     from alertissimo.data_layer.runtime.payload_paths import extract_raw_field, RawFieldMissing
++    step_run, result = active_step_execution(step_run, result)
+     indexes = step_run.execution_plan_indexes or tuple(range(len(step_run.endpoint_plans)))
+     for owner, plan in enumerate(step_run.endpoint_plans):
+         proof = plan.latest_selection
+@@ -143,6 +148,7 @@ def validate_latest_selection_payloads(step_run: StepRun, result) -> None:
+ 
+ def _latest_history_scopes(step_run: StepRun, view: StepPortfolioResult):
+     """Locate complete histories and the normalized population that owns them."""
++    step_run, _ = active_step_execution(step_run)
+     plans = tuple((i, p) for i, p in enumerate(step_run.endpoint_plans)
+                   if p.latest_selection is not None and p.latest_selection.history is not None)
+     if not plans:
+@@ -283,6 +289,7 @@ def validate_time_selection_payloads(step_run: StepRun, result) -> None:
+     compiled evidence branch; do not validate unrelated optional provider fields.
+     """
+     from alertissimo.data_layer.runtime.payload_paths import RawFieldMissing, extract_raw_field
++    step_run, result = active_step_execution(step_run, result)
+ 
+     def require_path(value, path):
+         if path.startswith("[]."):
+@@ -396,6 +403,7 @@ def apply_time_selection(step: Step, step_run: StepRun, view: StepPortfolioResul
+     from the number of returned rows or a summary history overlap.
+     """
+     from alertissimo.data_layer.transforms.temporal import resolve_time_context, time_bound
++    step_run, _ = active_step_execution(step_run)
+ 
+     proofs = tuple((index, plan) for index, plan in enumerate(step_run.endpoint_plans) if plan.time_selection is not None)
+     if not proofs:
+diff --git a/tests/test_dsl_latest_walk.py b/tests/test_dsl_latest_walk.py
+index bc59ed6cf0113a97ec76d06269e4d70cc95b8f8e..3946759e00f0be0878795420ea208f63a37a7de6 100644
+--- a/tests/test_dsl_latest_walk.py
++++ b/tests/test_dsl_latest_walk.py
+@@ -153,9 +153,12 @@ def test_taxon_label_streams_share_one_global_walk_and_confirmation(graph):
+     assert len([call for call in executor.calls if call[0] == "fink"]) == 3
+ 
+ 
+-def test_out_of_order_fallback_retains_discarded_calls_only_as_audit(graph, monkeypatch):
++@pytest.mark.parametrize("temporal", [False, True])
++def test_out_of_order_fallback_retains_discarded_calls_only_as_audit(graph, monkeypatch, temporal):
+     executor = Executor(size=40, broken=True, page_size=7)
+     source = COUNT_DSL.replace("latest 20", "latest 10")
++    if temporal:
++        source = source.replace("where ", 'last within ["2023-01-01T00:00:00Z", "2024-01-01T00:00:00Z"]\nwhere ', 1)
+     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+     expected = [identity for identity in reversed(executor.ids) if executor.ids.index(identity) % 3][:10]
+     assert ids(result.portfolios) == expected
+diff --git a/tests/test_orchestration_time_membership.py b/tests/test_orchestration_time_membership.py
+index 237be9b7a9edf7927367b9eabc9f4cd502b4d853..76abb52ad386fc496ee4acef2d86152cfb8a18b3 100644
+--- a/tests/test_orchestration_time_membership.py
++++ b/tests/test_orchestration_time_membership.py
+@@ -139,15 +139,48 @@ def test_history_overlap_is_not_a_match_and_nondetections_do_not_supply_a_witnes
+     assert identities(offline.steps[-1].portfolios) == identities(result.portfolios)
+ 
+ 
++@pytest.mark.parametrize("ordered", [False, True])
+ @pytest.mark.parametrize("mode,expected", [("first", IDS[2]), ("last", IDS[3])])
+-def test_native_summary_evidence_is_rechecked_before_latest_without_history_calls(tmp_path, mode, expected):
+-    result, executor, _, _, _ = run(tmp_path, mode=mode, tail="latest 1\n")
++def test_native_summary_evidence_is_rechecked_before_latest_without_history_calls(tmp_path, mode, expected, ordered):
++    rows = sorted(ROWS, key=lambda row: -row["lastmjd"]) if ordered else ROWS
++    result, executor, _, _, _ = run(tmp_path, mode=mode, tail="latest 1\n", executor=FixtureExecutor(rows=rows))
+     assert identities(result.portfolios) == {expected}
+-    assert [endpoint for endpoint, _ in executor.calls] == ["query_objects"]
+-    assert executor.calls[0][1]["fixture_window"] == [59010.0, 59020.0]
++    assert [endpoint for endpoint, _ in executor.calls] == ["query_objects"] * (1 if ordered else 2)
++    assert all(params["fixture_window"] == [59010.0, 59020.0] for _, params in executor.calls)
++    receipt = result.run.steps[0].latest_walk
++    assert receipt.status == ("completed" if ordered else "fell_back")
++    if not ordered:
++        assert receipt.discarded_execution_ids == (result.run.steps[0].execution_ids[0],)
++        assert executor.calls[-1][1]["order_by"] == "oid"
+     assert identities(normalize_workflow_execution(result.staged.execution).steps[0].portfolios) == {expected}
+ 
+ 
++@pytest.mark.parametrize("mode,field", [("first", "firstmjd"), ("last", "lastmjd")])
++def test_discarded_native_window_cannot_supply_a_fallback_witness_or_replay_result(tmp_path, monkeypatch, mode, field):
++    class ChangedFallback(FixtureExecutor):
++        def execute(self, broker, origin, endpoint, params=None, headers=None):
++            if self.calls:
++                # Only the discarded, out-of-order attempt has an in-window
++                # candidate. The identity-ordered fallback proves none qualify.
++                self.rows = [dict(row, **{field: 59000}) for row in self.rows]
++            return super().execute(broker, origin, endpoint, params, headers)
++
++    result, executor, graph, registry, _ = run(tmp_path, mode=mode, tail="latest 1\n", executor=ChangedFallback())
++    assert result.portfolios == () and len(executor.calls) == 2
++    receipt = result.run.steps[0].latest_walk
++    assert receipt.status == "fell_back" and receipt.cutoff is None and receipt.exhausted_plan_indexes == (0,)
++    discarded = set(receipt.discarded_execution_ids)
++    assert discarded and discarded <= set(result.run.steps[0].execution_ids)
++    assert not discarded & {item.execution_id for item in result.result.steps[0].executions}
++    snapshot, calls = result.to_dict(), deepcopy(executor.calls)
++    monkeypatch.setattr(executor, "execute", lambda *a, **k: pytest.fail("replay/continuation called provider"))
++    replay = normalize_workflow_execution(result.staged.execution, graph=graph, registry=registry)
++    assert replay.steps[0].portfolios == ()
++    child = execute_dsl("filter exists summary.identity.object_id", graph=graph, registry=registry,
++                        executor=executor, continue_from=result)
++    assert child.portfolios == () and executor.calls == calls and result.to_dict() == snapshot
++
++
+ def test_positive_witness_needs_no_negative_coverage_claim(tmp_path):
+     result, _, _, _, _ = run(tmp_path, complete=False, executor=FixtureExecutor(rows=ROWS[:1]))
+     assert identities(result.portfolios) == {IDS[0]}
