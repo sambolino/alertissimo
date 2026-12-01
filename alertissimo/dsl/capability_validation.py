@@ -620,7 +620,7 @@ def _confirm_checks(
     graph: CapabilityGraph,
     record_types: frozenset[str],
 ) -> tuple[SurfaceCapabilityCheck, ...]:
-    from .lowering import SurfaceLoweringError, _confirmation_scope
+    from .lowering import SurfaceLoweringError, _confirmation_scope, _lower_confirm
 
     try:
         propositions, _ = _confirmation_scope(surface, record_types=record_types)
@@ -628,44 +628,27 @@ def _confirm_checks(
         return tuple(SurfaceCapabilityCheck(
             subject="confirm", status=SurfaceCapabilityStatus.DEFERRED,
             reason=str(error), clause_index=error.clause_index, origin=origin,
-            broker=broker, channel=broker,
-        ) for origin in surface.candidates.origins for broker in clause.brokers)
+            broker=voice.rsplit(":", 1)[-1], channel=voice.rsplit(":", 1)[-1],
+        ) for origin in surface.candidates.origins for voice in clause.brokers)
     predicate = propositions[clause_index]
-    checks: list[SurfaceCapabilityCheck] = []
-    for origin in surface.candidates.origins:
-        for broker in clause.brokers:
-            result = validate_step_capabilities(
-                ConfirmStep(sources=[Source(broker=broker, origin=origin)], predicate=predicate),
-                graph,
-            )
-            endpoints = result.candidates
-            supported = bool(endpoints)
-            if predicate is None:
-                positive_reason = "registered target-bindable object evidence capability found"
-                semantic_noun = "summary"
-            else:
-                positive_reason = "registered target-bindable proposition evidence capability found"
-                semantic_noun = None
-            checks.append(
-                SurfaceCapabilityCheck(
-                    subject="confirm",
-                    status=(
-                        SurfaceCapabilityStatus.SUPPORTED
-                        if supported
-                        else SurfaceCapabilityStatus.DEFERRED if result.status == "deferred"
-                        else SurfaceCapabilityStatus.UNSUPPORTED
-                    ),
-                    reason=positive_reason if supported else (result.source_results[0].reason if result.source_results else result.reason),
-                    clause_index=clause_index,
-                    origin=origin,
-                    broker=broker,
-                    semantic_noun=semantic_noun,
-                    channel=broker,
-                    evidence=_endpoint_evidence(endpoints),
-                )
-            )
-    return tuple(checks)
-
+    step = _lower_confirm(surface, clause, predicate=predicate)
+    result = validate_step_capabilities(step, graph)
+    if not result.source_results:
+        return (SurfaceCapabilityCheck(
+            subject="confirm", status=SurfaceCapabilityStatus(result.status),
+            reason=result.reason, clause_index=clause_index,
+        ),)
+    return tuple(SurfaceCapabilityCheck(
+        subject="confirm", status=SurfaceCapabilityStatus(item.status),
+        reason=(("registered target-bindable object evidence capability found" if predicate is None
+                 else "registered target-bindable proposition evidence capability found")
+                if item.status == "supported" else item.reason), clause_index=clause_index,
+        origin=item.source.origin if item.source else None,
+        broker=item.source.broker if item.source else None,
+        channel=item.source.broker if item.source else None,
+        semantic_noun="summary" if predicate is None else None,
+        evidence=_endpoint_evidence(item.candidates),
+    ) for item in result.source_results)
 
 def _match_checks(
     surface: SurfaceScript,

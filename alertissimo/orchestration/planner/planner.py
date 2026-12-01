@@ -59,6 +59,7 @@ from alertissimo.orchestration.validation import (
     SourceCapabilityResult,
     classification_material_capabilities,
     collection_workflow_issues,
+    confirmation_voice_issues,
     predicate_material_gaps,
     retrieval_record_requirement as _get_record_requirement,
     validate_step_capabilities,
@@ -936,9 +937,20 @@ def _estimate_calls(workflow, steps, graph, policy):
 
 def plan_workflow(
     workflow: WorkflowIR, graph: CapabilityGraph, *, policy: ExecutionPolicy | None = None,
+    previous_run: WorkflowRun | None = None,
 ) -> WorkflowRun:
     """Plan Steps, then mark candidate dependencies and proven execution reuse."""
 
+    previous_count = len(previous_run.workflow.steps) if previous_run is not None else 0
+    if previous_run is not None and (
+        workflow.steps[:previous_count] != previous_run.workflow.steps
+        or workflow.dsl_version != previous_run.workflow.dsl_version
+    ):
+        raise PlanningError("continuation changes the previously executed semantic workflow prefix")
+    voice_issues = confirmation_voice_issues(workflow, graph, start_index=previous_count)
+    if voice_issues:
+        index, reason = voice_issues[0]
+        raise _unsupported(CapabilityValidationResult("confirm", None, "unsupported", (), f"step_index {index}: {reason}"))
     issues = collection_workflow_issues(workflow, graph)
     if issues:
         index, reason = issues[0]
@@ -946,12 +958,19 @@ def plan_workflow(
     pending_run = WorkflowRun.from_workflow(workflow)
     earlier: list[StepRun] = []
     for step_run in pending_run.steps:
+        step = pending_run.step_at(step_run.step_index)
+        if (previous_run is not None and step_run.step_index < previous_count
+            and isinstance(step, ConfirmStep) and any(source.producer is not None for source in step.sources)
+            and previous_run.steps[step_run.step_index].state == StepRunState.SUCCEEDED):
+            # A completed producer assessment is pinned, like its prior material.
+            # Reuse only this new kind of Confirm; existing continuation planning
+            # and its physical-prefix checks remain unchanged for other Steps.
+            endpoint_plans = previous_run.steps[step_run.step_index].endpoint_plans
+        else:
+            endpoint_plans = _plan_workflow_step(step, graph, workflow, earlier)
         earlier.append(StepRun(
-            step_index=step_run.step_index,
-            state=StepRunState.PLANNED,
-            endpoint_plans=_plan_workflow_step(
-                pending_run.step_at(step_run.step_index), graph, workflow, earlier,
-            ),
+            step_index=step_run.step_index, state=StepRunState.PLANNED,
+            endpoint_plans=endpoint_plans,
         ))
     planned_steps = _mark_candidate_dependencies(workflow, tuple(earlier), graph)
     planned_steps = _mark_equivalent_forced_reuse(workflow, planned_steps)

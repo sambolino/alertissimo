@@ -1,19 +1,22 @@
 """Existence- and proposition-quorum semantics for ``ConfirmStep``.
 
 A Confirm occurrence owns real provider lookup/evidence executions, then evaluates a
-local quorum over those normalized execution-local Portfolios. One broker contributes
-at most one vote for one exact semantic object identity, regardless of how many
-records or execution-local Portfolios that broker returned.
+local quorum over normalized execution-local Portfolios. Each explicit
+(broker, classifier producer) voice contributes at most one vote per exact
+(survey, object ID), regardless of returned rows, versions or repeated executions.
+An unset producer retains the broker's existing headline/existence behavior.
 """
 
 from __future__ import annotations
 
 from collections import defaultdict
+from dataclasses import replace
 
 from alertissimo.data_layer.representations import Portfolio
 from alertissimo.data_layer.runtime.classification_headline import classification_derived_reference, materialize_headlines
 from alertissimo.orchestration.ir.predicates import iter_semantic_references
-from alertissimo.orchestration.ir import ConfirmStep
+from alertissimo.orchestration.ir import ConfirmStep, Source
+from .capability import reviewed_classifier_voice, voice_predicate
 from alertissimo.orchestration.normalization.models import (
     StepPortfolioResult,
     consolidate_portfolios,
@@ -51,6 +54,33 @@ def _portfolio_attests(step: ConfirmStep, portfolio: Portfolio) -> bool:
     return evaluate_portfolio_predicate(portfolio, step.predicate)
 
 
+def _voices_for_candidate(step, broker, origin):
+    if not step.sources:
+        return (Source(broker=broker, origin=origin),)
+    return tuple(source for source in step.sources
+                 if source.broker in (None, broker) and source.origin in (None, origin))
+
+
+def _voice_attests(step, portfolio, voice, identity):
+    if voice.producer is None:
+        return _portfolio_attests(step, portfolio)
+    if not reviewed_classifier_voice(voice.broker, identity[0], voice.producer):
+        return False  # Unavailable in this survey, even when another survey admits it.
+    # Read-only witness projection. Keep every original assertion in stored output;
+    # only this classifier's records may witness its vote. Status and condition
+    # bind the same assertion through the existing scalar predicate evaluator.
+    records = tuple(record for record in portfolio.records
+                    if record.semantic_type.partition("@")[0] != "classification"
+                    or record.semantic_type.partition("@")[2].partition(":")[0] == voice.producer)
+    removed = {record.internal_record_id for record in portfolio.records} - {
+        record.internal_record_id for record in records
+    }
+    edges = tuple(edge for edge in portfolio.edges
+                  if not any(value in removed for value in (edge.subject, edge.target)))
+    witness = replace(portfolio, records=records, edges=edges)
+    return evaluate_portfolio_predicate(witness, voice_predicate(step.predicate, voice))
+
+
 def confirm_step_portfolios(
     step: ConfirmStep,
     source: StepPortfolioResult,
@@ -58,7 +88,7 @@ def confirm_step_portfolios(
     *,
     step_index: int,
 ) -> StepPortfolioResult:
-    """Return the Confirm occurrence view after distinct-broker quorum.
+    """Return the Confirm occurrence view after an explicit-voice quorum.
 
     ``source`` is the immutable candidate/material view entering Confirm. ``own``
     contains only this Confirm occurrence's normalized physical executions. For bare
@@ -82,9 +112,11 @@ def confirm_step_portfolios(
         if identity is not None
     }
     declared_brokers = _declared_brokers(step)
-    votes: dict[tuple[str, str], set[str]] = defaultdict(set)
-    normalized = step.predicate is not None and any(
-        classification_derived_reference(ref) for ref in iter_semantic_references(step.predicate)
+    votes: dict[tuple[str, str], set[tuple[str, str | None]]] = defaultdict(set)
+    normalized = any(source.producer is not None for source in step.sources) or (
+        step.predicate is not None and any(
+            classification_derived_reference(ref) for ref in iter_semantic_references(step.predicate)
+        )
     )
     broker_material = defaultdict(list)
 
@@ -106,7 +138,8 @@ def confirm_step_portfolios(
                 and identity in candidate_identities
                 and _portfolio_attests(step, portfolio)
             ):
-                votes[identity].add(broker)
+                if _voices_for_candidate(step, broker, identity[0]):
+                    votes[identity].add((broker, None))
 
     # Compose only this occurrence's evidence within one broker. Inherited
     # candidate assertions and another broker's methods cannot supply its vote.
@@ -114,8 +147,10 @@ def confirm_step_portfolios(
         for portfolio in consolidate_portfolios(tuple(portfolios)):
             portfolio = materialize_headlines(portfolio)
             identity = summary_object_identity(portfolio)
-            if identity in candidate_identities and _portfolio_attests(step, portfolio):
-                votes[identity].add(broker)
+            if identity in candidate_identities:
+                for voice in _voices_for_candidate(step, broker, identity[0]):
+                    if _voice_attests(step, portfolio, voice, identity):
+                        votes[identity].add((broker, voice.producer))
 
     survivors = {
         identity

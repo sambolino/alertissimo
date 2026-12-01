@@ -274,3 +274,60 @@ def test_compare_comparison_target_validation_and_deferred_entity_context():
         CompareStep(comparison_target="  ")
     with pytest.raises(ValidationError):
         CompareStep(target="classification")
+
+
+@pytest.mark.parametrize("producer", [None, "lc_classifier_bhrf_forced_phot"])
+def test_confirm_producer_source_round_trip_and_unset_wire_omission(producer):
+    import json
+    from pydantic import TypeAdapter
+
+    source = Source(broker="alerce", origin="ztf", producer=producer)
+    workflow = WorkflowIR(steps=[ConfirmStep(sources=[source])])
+    raw = workflow.model_dump(mode="json")
+    assert workflow.dsl_version == 7
+    assert ("producer" in raw["steps"][0]["sources"][0]) is (producer is not None)
+    assert WorkflowIR.model_validate(raw) == workflow
+    assert WorkflowIR.model_validate_json(json.dumps(raw)) == workflow
+    assert TypeAdapter(list[WorkflowIR]).validate_json(json.dumps([raw])) == [workflow]
+
+
+@pytest.mark.parametrize("step", [item for item in concrete_steps() if not isinstance(item, ConfirmStep)],
+                         ids=lambda item: item.op)
+def test_classifier_producer_is_rejected_on_every_non_confirm_source(step):
+    raw = step.model_dump()
+    raw["sources"] = [{"broker": "alerce", "origin": "ztf", "producer": "lc_classifier"}]
+    with pytest.raises(ValidationError, match="permitted only in ConfirmStep"):
+        type(step).model_validate(raw)
+
+
+@pytest.mark.parametrize("version", [1, 2, 3, 4, 5, 6])
+def test_producer_voice_older_workflow_requires_recompile_on_all_load_paths(version):
+    import json
+    from pydantic import TypeAdapter
+    from alertissimo.orchestration.runtime.models import WorkflowRun
+
+    raw = {"dsl_version": version, "steps": [{"op": "confirm", "sources": [{
+        "broker": "alerce", "origin": "ztf", "producer": "lc_classifier",
+    }]}]}
+    adapter = TypeAdapter(list[WorkflowIR])
+    for load in (
+        lambda: WorkflowIR(**raw),
+        lambda: WorkflowIR.model_validate(raw),
+        lambda: WorkflowIR.model_validate_json(json.dumps(raw)),
+        lambda: WorkflowRun.model_validate({"workflow": raw, "steps": []}),
+        lambda: adapter.validate_python([raw]),
+        lambda: adapter.validate_json(json.dumps([raw])),
+    ):
+        with pytest.raises(ValidationError, match="meaning changed in version 7; recompile"):
+            load()
+
+
+def test_version_six_runtime_refuses_version_seven_producer_workflow(monkeypatch):
+    from alertissimo.orchestration.ir import models
+
+    saved = WorkflowIR(steps=[ConfirmStep(sources=[
+        Source(broker="alerce", origin="ztf", producer="lc_classifier"),
+    ])]).model_dump_json()
+    monkeypatch.setattr(models, "CURRENT_DSL_VERSION", 6)
+    with pytest.raises(ValidationError, match="newer than supported"):
+        WorkflowIR.model_validate_json(saved)

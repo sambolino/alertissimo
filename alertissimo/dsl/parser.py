@@ -163,6 +163,12 @@ class _SurfaceTransformer(Transformer):
     def broker_list(self, items):
         return tuple(str(item).lower() for item in items)
 
+    def voice(self, items):
+        return ":".join(str(item).lower() for item in items)
+
+    def voice_list(self, items):
+        return tuple(items)
+
     def via_clause(self, items):
         return "via", str(items[0]).lower()
 
