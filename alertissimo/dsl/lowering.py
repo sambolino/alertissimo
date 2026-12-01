@@ -73,6 +73,7 @@ from .surface import (
     WithinClause,
 )
 from .validation import (
+    resolve_order_reference,
     extract_semantic_record_references,
     resolve_record_type,
     validate_surface_semantics,
@@ -1260,12 +1261,10 @@ def _lower_surface_intent(
             # before any explicit later operation consumes the candidate view.
             flush_initial_predicates()
         if isinstance(clause, OrderByClause):
-            view = ResultViewSpec(
-                order_by=ResultOrderSpec(
-                    expression=clause.expression,
-                    direction=clause.direction,
-                )
-            )
+            view = ResultViewSpec(order_by=tuple(
+                ResultOrderSpec(expression=resolve_order_reference(key.expression, surface, semantic_paths),
+                                direction=key.direction) for key in clause.keys
+            ))
             continue
         if index in consumed or (lookup and isinstance(clause, WhereClause)):
             if evidence_predicate is not None and isinstance(clause, WhereClause):
@@ -1545,12 +1544,10 @@ def _lower_fragment_intent(
     view = ResultViewSpec()
     for index, clause in enumerate(context.clauses):
         if isinstance(clause, OrderByClause):
-            view = ResultViewSpec(
-                order_by=ResultOrderSpec(
-                    expression=clause.expression,
-                    direction=clause.direction,
-                )
-            )
+            view = ResultViewSpec(order_by=tuple(
+                ResultOrderSpec(expression=resolve_order_reference(key.expression, context, semantic_paths, base_workflow=base_workflow),
+                                direction=key.direction) for key in clause.keys
+            ))
             continue
         if isinstance(clause, RequirementClause):
             for requirement in clause.broker_requirements():
@@ -1634,7 +1631,7 @@ def _lower_fragment_intent(
             steps=steps,
             name=name if name is not None else base_workflow.name,
             description=base_workflow.description,
-            dsl_version=base_workflow.dsl_version,
+            dsl_version=max(base_workflow.dsl_version, 11) if view.order_by else base_workflow.dsl_version,
         )
     except ValueError as error:
         raise SurfaceLoweringError(str(error), code="workflow_language_version") from error

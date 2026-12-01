@@ -86,11 +86,6 @@ class _SemanticPaths(Protocol):
 
 
 _WORD = re.compile(r"[A-Za-z][A-Za-z0-9_-]*")
-_ORDER_PATH = re.compile(
-    r"^(?P<root>[A-Za-z][A-Za-z0-9_-]*(?:@[A-Za-z][A-Za-z0-9_-]*"
-    r"(?::[A-Za-z][A-Za-z0-9_-]*)?)?)"
-    r"\.(?P<tail>[A-Za-z0-9_{}-]+(?:\.[A-Za-z0-9_{}-]+)*)$"
-)
 
 
 def _semantic_path_model() -> _SemanticPaths:
@@ -295,20 +290,52 @@ def extract_semantic_record_references(
     return tuple(refs)
 
 
-def _order_path_valid(
-    path: str,
-    semantic_paths: _SemanticPaths,
-) -> bool | None:
-    match = _ORDER_PATH.fullmatch(path)
-    if match is None:
-        return None
-    root = match.group("root")
-    tail = match.group("tail")
-    noun, _, _ = _reference_parts(root)
-    noun = _normalize_noun(noun)
-    if noun in semantic_paths.record_types:
-        return semantic_paths.is_valid(f"{noun}@dsl.{tail}")
-    return None
+def resolve_order_reference(expression, surface, semantic_paths, *, base_workflow=None):
+    """Resolve one scalar in the final material scope; never choose a broker."""
+    from alertissimo.orchestration.results import ResultOrderSpec
+    from alertissimo.orchestration.ir import GetStep, SearchStep, LookupStep
+
+    key = ResultOrderSpec(expression=expression)
+    reference = key.reference
+    material = set()
+    for origin in surface.candidates.origins:
+        if reference.semantic_type == "summary":
+            material.update((origin, broker, origin)
+                            for broker in surface.candidates.effective_brokers or (None,))
+    for clause in surface.clauses:
+        if not isinstance(clause, RequirementClause):
+            continue
+        for req in clause.broker_requirements():
+            if resolve_record_type(req.product, semantic_paths.record_types) != reference.semantic_type:
+                continue
+            for origin in surface.candidates.origins:
+                for broker in ((req.via,) if req.via else surface.candidates.effective_brokers or (None,)):
+                    if reference.semantic_type == "classification" and req.source is None and broker:
+                        from alertissimo.data_layer.runtime.classification_headline import load_policy
+                        producers = ("headline", *(item["producer"] for item in load_policy(broker, origin)["classifiers"]))
+                    else:
+                        producers = (req.source or origin,)
+                    material.update((producer, broker, origin) for producer in producers)
+    for step in base_workflow.steps if base_workflow is not None else ():
+        noun = ("summary" if isinstance(step, (SearchStep, LookupStep))
+                else step.op.removeprefix("get_") if isinstance(step, GetStep) else None)
+        if noun != reference.semantic_type:
+            continue
+        for source in step.sources:
+            for origin in ((source.origin,) if source.origin else surface.candidates.origins):
+                material.add((getattr(step, "classifier", None) or origin, source.broker, origin))
+    matches = {(producer, channel, origin) for producer, channel, origin in material
+               if (reference.producer is None or reference.producer == producer)
+               and (reference.channel is None or reference.channel == channel)}
+    if any(len({(producer, channel) for producer, channel, survey in matches if survey == origin}) > 1
+           for origin in surface.candidates.origins):
+        raise ValueError(f"ambiguous order by reference {expression!r}; qualify the record producer and broker")
+    products = {(producer, channel) for producer, channel, _ in matches}
+    if len(products) == 1:
+        producer, channel = next(iter(products))
+        reference = reference.model_copy(update={"producer": reference.producer or producer,
+                                                 "channel": reference.channel or channel})
+    return reference.qualified_record_type + "." + reference.field_path
 
 
 def _reference_display(reference: ReferenceExpression) -> str:
@@ -465,19 +492,17 @@ def validate_surface_semantics(
                     )
 
         if isinstance(clause, OrderByClause):
-            valid = _order_path_valid(clause.expression, model)
-            if valid is False:
-                issues.append(
-                    SurfaceValidationIssue(
-                        severity=ValidationSeverity.ERROR,
-                        code="invalid_order_path",
-                        message=(
-                            "order by path is not valid in the ontology: "
-                            f"{clause.expression!r}"
-                        ),
-                        clause_index=index,
-                    )
-                )
+            try:
+                from alertissimo.orchestration.results import ResultViewSpec, ResultOrderSpec
+                ResultViewSpec(order_by=tuple(ResultOrderSpec(
+                    expression=resolve_order_reference(key.expression, surface, model, base_workflow=base_workflow),
+                    direction=key.direction,
+                ) for key in clause.keys))
+            except ValueError as error:
+                issues.append(SurfaceValidationIssue(
+                    severity=ValidationSeverity.ERROR, code="invalid_order_path",
+                    message=str(error), clause_index=index,
+                ))
 
         if isinstance(clause, (WhereClause, FilterClause)):
             issues.extend(

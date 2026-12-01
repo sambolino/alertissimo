@@ -3,6 +3,7 @@
 from types import SimpleNamespace
 
 from alertissimo.api import DSLExecutionResult
+from alertissimo.orchestration.results import ResultViewSpec
 from alertissimo.data_layer.representations import InternalPortfolioId, Portfolio
 
 
@@ -31,7 +32,7 @@ def test_public_json_exports_only_final_semantic_portfolios_as_primary_result():
         surface=_Dumpable({"candidates": {"kind": "objects"}}),
         compilation=SimpleNamespace(
             workflow=_Dumpable({"steps": []}),
-            view=_Dumpable({}),
+            view=ResultViewSpec(),
         ),
         staged=object(),
         result=result,

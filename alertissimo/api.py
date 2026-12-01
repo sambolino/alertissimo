@@ -52,7 +52,7 @@ from alertissimo.orchestration.pipeline import (
     execute_staged_workflow_run,
 )
 from alertissimo.orchestration.planner import PlanningError, plan_workflow
-from alertissimo.orchestration.results import ResultViewSpec
+from alertissimo.orchestration.results import ResultViewSpec, apply_result_view
 from alertissimo.orchestration.runtime import WorkflowRun
 
 
@@ -151,7 +151,7 @@ class DSLExecutionResult:
             "run": self.run.model_dump(mode="json", exclude={"workflow"}),
             "result_step_index": self.result_step_index,
             "portfolios": [
-                portfolio_to_dict(portfolio) for portfolio in self.portfolios
+                portfolio_to_dict(portfolio) for portfolio in apply_result_view(self.portfolios, self.view)
             ],
         }
 

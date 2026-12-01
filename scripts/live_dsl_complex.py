@@ -5,9 +5,8 @@ The default acceptance path deliberately avoids the Fink/LSST service.  It uses 
 known ZTF cone through Lasair, then late-binds the normalized candidate population
 into independent Fink/ZTF and Lasair/ZTF lightcurve retrievals.
 
-The ordered default exits 2 with DEFERRED before provider work until result
-ordering is executable. Retrieval-only workflows can exercise the same composite
-cone and lightcurve contracts independently.
+Ordering is result-view intent, outside workflow execution. The final displayed
+object list uses the shared presentation helper.
 
 Run from the repository root:
 
@@ -26,6 +25,7 @@ from alertissimo.data_layer.runtime.capability_graph import build_capability_gra
 from alertissimo.dsl import SurfaceLoweringError, compile_surface, parse_surface_script
 from alertissimo.orchestration.pipeline import execute_staged_workflow_run
 from alertissimo.orchestration.planner import plan_workflow
+from alertissimo.orchestration.results import apply_result_view
 from alertissimo.orchestration.runtime import PlanCandidateInputRef
 
 
@@ -239,7 +239,11 @@ def main() -> int:
     )
     print("OK: semantic Step Portfolio views expose the normalized object identities")
     print(f"Unique physical execution IDs observed: {len(unique_execution_ids)}")
-    print("Result ordering remains view-only:", compilation.view.model_dump())
+    print("Ordered result object IDs:", [
+        record.get("identity.object_id")
+        for portfolio in apply_result_view(staged.normalized.steps[-1].portfolios, compilation.view)
+        for record in portfolio.records if record.semantic_type.startswith("summary@")
+    ])
     print(
         "NOTE: this ZTF path uses one endpoint per lightcurve Step with registry batching; "
         "it validates the semantic Portfolio view but does not exercise the "

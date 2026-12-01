@@ -32,7 +32,6 @@ from .surface import (
     FilterClause,
     LatestClause,
     MatchClause,
-    OrderByClause,
     RankedByClause,
     RequirementClause,
     SurfaceFragment,
@@ -82,7 +81,6 @@ class SurfaceCapabilityCheck(BaseModel):
         "match_counterpart",
         "match_local",
         "ranking",
-        "ordering",
         "selection",
     ]
     status: SurfaceCapabilityStatus
@@ -988,12 +986,6 @@ def _validate_surface_capabilities(
                     graph=capability_graph,
                 )
             )
-        elif isinstance(clause, OrderByClause):
-            checks.append(SurfaceCapabilityCheck(
-                subject="ordering", status=SurfaceCapabilityStatus.DEFERRED,
-                reason="order by execution is not implemented yet; result-view intent must not be silently ignored",
-                clause_index=index,
-            ))
         elif isinstance(clause, RankedByClause):
             checks.append(
                 SurfaceCapabilityCheck(

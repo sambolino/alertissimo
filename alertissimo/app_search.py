@@ -16,6 +16,7 @@ import streamlit as st
 from dotenv import load_dotenv
 
 from alertissimo.api import DSLExecutionResult, IncrementalExecutionError, execute_dsl, validate_dsl
+from alertissimo.orchestration.results import apply_result_view
 from alertissimo.app_plot import load_lightcurve_document, render_object_portfolio
 from alertissimo.data_layer.execution import MissingEndpointCredentialError
 from alertissimo.data_layer.runtime.serialization import portfolio_to_dict
@@ -614,7 +615,7 @@ def render_dsl_entry(
             st.info("The live query completed successfully but returned no objects.")
             return
         displays = []
-        for portfolio in execution.portfolios:
+        for portfolio in apply_result_view(execution.portfolios, execution.view):
             display = load_lightcurve_document(portfolio_to_dict(portfolio))
             display["evidenceLabel"] = "live broker execution"
             displays.append(display)
