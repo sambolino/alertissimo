@@ -1,0 +1,189 @@
+4a chunks 3-4 polish v2: keep continuation headline diagnostics pinned
+Incremental fix for PR #391; apply ON TOP OF v1, not directly to main.
+Base: 0d8ada623581498c3c1d15a460bf0a495c6fb14a (feat/4a-pair-evidence-polish)
+Main base remains f2d8b9508da33c43d6a6e0ea3a7c679c94cb2d1c.
+
+Fix both Semantic registry failures in classification_headline_integration:
+the new headline-warning pass must not reload current classifier policy for
+completed material during local continuation. Pass the prior run for every
+public continuation, preserve prior headline warnings, and check current policy
+only for new acquisitions or assessments. Add regressions for warning retention
+without a policy read and warnings on newly acquired ANTARES classification.
+Existing files only; no YAML, schema, result field or IR changes in this delta.
+
+Tests run with Python 3.12.14, PYTHONPATH=., PYTEST_XDIST_AUTO_NUM_WORKERS=4:
+/workspace/scratch/e2c9d607e4e2/s1-venv/bin/python -m pytest -q -n auto --dist loadfile -x --timeout=600 --durations=25 tests/test_classification_headline_integration.py tests/test_dsl_source_lists.py tests/test_api_continuation.py
+Result: 85 passed in 4.50s.
+Combined CI selection: expand and deduplicate tests/ arguments in every pytest
+step of .github/workflows/dsl.yml and .github/workflows/semantic-registry.yml,
+including test_ci_change_scope.py (156 files). Invoke the same interpreter with
+-m pytest -q -n auto --dist loadfile -x --timeout=600 --durations=25 and those files.
+Result: 3422 passed in 57.55s. Includes both formerly failing tests unchanged.
+PYTHONPATH=. /workspace/scratch/e2c9d607e4e2/s1-venv/bin/python scripts/check_release_package.py
+Result: PASS; 45 runtime resources; all 8 cone pairs planned; no provider API calls.
+git diff --check
+Result: PASS.
+
+diff --git a/ARCHITECTURE.md b/ARCHITECTURE.md
+index 8607ac2decb89f7c8e59576b011d4badb130cb77..90c3edccc00d0f3291a91c990d2c28a7456269b5 100644
+--- a/ARCHITECTURE.md
++++ b/ARCHITECTURE.md
+@@ -244,7 +244,10 @@ classification conditions use headlines. A single discovery broker still require
+ via. Compatible older explicit-source workflows retain their version; default
+ confirm in an older continuation requires recompilation. A headline-taxon condition
+ targeting an empty headline inventory is admitted with an always-unknown plan
+-warning; it never becomes support, including under NOT. Exact-search absence,
++warning; it never becomes support, including under NOT.
++On continuation, prior headline warnings remain pinned with the completed prefix;
++only new acquisitions or assessments consult the current classifier inventory.
++Local filters over prior material do not reload policy. Exact-search absence,
+ selective top-ups, cross-pair latest and the newest-first walk remain subsequent
+ item-4a work. No result fields, IR operations or runtime layers are added; optional
+ predicate-binding `params` is the approved declaration extension described above.
+diff --git a/alertissimo/api.py b/alertissimo/api.py
+index 9a9fa7920856249c0e64bb9b8a43e35633e42005..a92d3534e3810bea0f0903bee833ff13d9311b47 100644
+--- a/alertissimo/api.py
++++ b/alertissimo/api.py
+@@ -286,9 +286,7 @@ def validate_dsl(
+             # Admission uses the same offline planner as execution. Feasible
+             # capabilities alone do not establish an unambiguous physical plan.
+             plan = plan_workflow(compilation.workflow, effective_graph,
+-                                 **({"previous_run": previous.run} if previous is not None and any(
+-                                     source.producer is not None for step in previous.run.workflow.steps
+-                                     for source in step.sources) else {}),
++                                 **({"previous_run": previous.run} if previous is not None else {}),
+                                  **({"policy": policy} if policy is not None else {}))
+         except PlanningError as error:
+             return DSLValidationResult(
+@@ -360,9 +358,7 @@ def execute_dsl(
+         )
+         execution_policy = getattr(executor, "policy", None)
+         run = plan_workflow(compilation.workflow, effective_graph,
+-                            **({"previous_run": previous.run} if previous is not None and any(
+-                                source.producer is not None for step in previous.run.workflow.steps
+-                                for source in step.sources) else {}),
++                            **({"previous_run": previous.run} if previous is not None else {}),
+                             **({"policy": execution_policy} if execution_policy is not None else {}))
+ 
+         effective_registry = registry if registry is not None else EndpointRegistry()
+diff --git a/alertissimo/orchestration/planner/planner.py b/alertissimo/orchestration/planner/planner.py
+index 3ab87e25f965bfdca280559ba89342b0bfbdc150..8e4222c86d5bb13645ab465fe9bf94b819bd3d7e 100644
+--- a/alertissimo/orchestration/planner/planner.py
++++ b/alertissimo/orchestration/planner/planner.py
+@@ -919,7 +919,7 @@ def _plan_workflow_step(
+     return plan_step(step, graph)
+ 
+ 
+-def _estimate_calls(workflow, steps, graph, policy):
++def _estimate_calls(workflow, steps, graph, policy, *, previous_run=None):
+     """Conservative bound-call estimates; unknown populations remain unknown."""
+     from alertissimo.orchestration.runtime.runner import _is_evidence_plan
+ 
+@@ -983,28 +983,42 @@ def _estimate_calls(workflow, steps, graph, policy):
+             )
+     from alertissimo.data_layer.runtime.classification_headline import headline_reference, load_policy
+     from alertissimo.data_layer.paths import PROVIDERS_ROOT
++    previous_count = len(previous_run.workflow.steps) if previous_run is not None else 0
++    if previous_run is not None:
++        warnings += tuple(warning for warning in previous_run.plan_warnings
++                          if warning.startswith("headline_unknown:"))
+     candidate_pairs, classification_pairs, warned = set(), set(), set()
+-    for step in workflow.steps:
++    fresh_pairs = set()
++    for index, step in enumerate(workflow.steps):
+         pairs = {(source.broker, source.origin) for source in step.sources
+                  if source.broker is not None and source.origin is not None}
+         if isinstance(step, (SearchStep, LookupStep)):
+             candidate_pairs = pairs
+             classification_pairs = set()
++            fresh_pairs = set()
+         if isinstance(step, GetClassificationStep):
+             classification_pairs.update(pairs)
++        if index < previous_count:
++            continue
++        if isinstance(step, (SearchStep, LookupStep, GetClassificationStep, ConfirmStep)):
++            fresh_pairs.update(pairs)
+         for reference in iter_semantic_references(getattr(step, "predicate", None)):
+             if not headline_reference(reference) or reference.field_path != "best.taxon":
+                 continue
+             targets = pairs if pairs else candidate_pairs | classification_pairs
+             for broker, origin in sorted(targets):
+                 pair = (broker, origin)
+-                if (pair in warned or reference.channel not in (None, broker)
++                # Local continuation consumes pinned material, not today's policy.
++                # Only new acquisitions/assessments may inspect the current inventory.
++                if (pair not in fresh_pairs or pair in warned or reference.channel not in (None, broker)
+                     or not (PROVIDERS_ROOT / broker / origin / "classifiers.yaml").is_file()):
+                     continue
+                 if not load_policy(broker, origin)["headline"]:
+                     warned.add(pair)
+-                    warnings += (f"headline_unknown: {broker}/{origin} has no headline classifiers; "
+-                                 "classification.best.taxon is always unknown there.",)
++                    warning = (f"headline_unknown: {broker}/{origin} has no headline classifiers; "
++                               "classification.best.taxon is always unknown there.")
++                    if warning not in warnings:
++                        warnings += (warning,)
+     return reports, warnings
+ 
+ 
+@@ -1049,6 +1063,7 @@ def plan_workflow(
+     planned_steps = _mark_equivalent_forced_reuse(workflow, planned_steps)
+     expected_calls, plan_warnings = _estimate_calls(
+         workflow, planned_steps, graph, policy or load_execution_policy(),
++        previous_run=previous_run,
+     )
+     return WorkflowRun(workflow=workflow, steps=planned_steps,
+                        expected_calls=expected_calls, plan_warnings=plan_warnings)
+diff --git a/tests/test_dsl_source_lists.py b/tests/test_dsl_source_lists.py
+index e72bab1f2065a6e4c7c49439f7765391214f15a1..b42c9a10b5da9583765253de5b4b938d90a4bdd9 100644
+--- a/tests/test_dsl_source_lists.py
++++ b/tests/test_dsl_source_lists.py
+@@ -466,6 +466,48 @@ def test_empty_headline_taxon_is_plannable_with_an_unknown_warning(graph, origin
+                for warning in validation.plan.plan_warnings)
+ 
+ 
++def test_continuation_preserves_headline_warning_without_reloading_policy(graph, monkeypatch):
++    from alertissimo.data_layer.runtime import classification_headline as policy
++    from alertissimo.orchestration.ir import FilterStep
++    from alertissimo.orchestration.planner import plan_workflow
++
++    validation = validate_dsl(f'object {SHARED} from ztf via antares\n'
++                              'where classification.best.taxon = "supernova"',
++                              graph=graph, continue_from=None)
++    assert validation.is_runnable, validation
++    workflow = validation.compilation.workflow
++    condition = workflow.steps[-1].predicate
++    continued = workflow.model_copy(update={"steps": [*workflow.steps, FilterStep(predicate=condition)]})
++    snapshot = validation.plan.model_dump_json()
++
++    def forbidden(*args, **kwargs):
++        raise AssertionError("local continuation must not inspect current classifier policy")
++
++    monkeypatch.setattr(policy, "load_policy", forbidden)
++    plan = plan_workflow(continued, graph, previous_run=validation.plan)
++    assert plan.plan_warnings == validation.plan.plan_warnings
++    assert validation.plan.model_dump_json() == snapshot
++
++
++def test_continuation_warns_for_new_classification_acquisition(graph):
++    from alertissimo.orchestration.ir import FilterStep, GetClassificationStep, Source
++    from alertissimo.orchestration.planner import plan_workflow
++
++    prior = validate_dsl(f"object {SHARED} from ztf via fink", graph=graph, continue_from=None)
++    question = validate_dsl(f'object {SHARED} from ztf via antares\n'
++                            'where classification.best.taxon = "supernova"',
++                            graph=graph, continue_from=None)
++    assert prior.is_runnable and question.is_runnable
++    continued = prior.compilation.workflow.model_copy(update={"steps": [
++        *prior.compilation.workflow.steps,
++        GetClassificationStep(sources=[Source(broker="antares", origin="ztf")]),
++        FilterStep(predicate=question.compilation.workflow.steps[-1].predicate),
++    ]})
++    plan = plan_workflow(continued, graph, previous_run=prior.plan)
++    assert not prior.plan.plan_warnings
++    assert any("headline_unknown: antares/ztf" in warning for warning in plan.plan_warnings)
++
++
+ def test_independently_supported_native_narrowing_survives_multi_pair_round_trip(graph):
+     from alertissimo.orchestration.planner import plan_workflow, PlanningError
+     from alertissimo.orchestration.ir import FilterStep
