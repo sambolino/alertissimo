@@ -1,0 +1,1981 @@
+C5 — Weekly classifier drift audit
+Base: 7282d466e29a3eb3e73f6664c877d730216a1a0c (main after #385)
+Patch: c5-weekly-classifier-audit-20261201-v1.patch
+
+Changes
+- Adds only the two permitted non-test files: scripts/audit_classifiers.py and
+  .github/workflows/classifier-audit.yml; audit metadata in all eight inventories.
+- Weekly Monday 06:23 UTC and manual dispatch on main; no network audit in test CI.
+- Reports new/removed advertised labels, classifiers, versions, urgent missing or
+  non-emitting headline methods, failed/empty probes, and partial coverage.
+- Reuses existing classification recipes and the fixture drift reader. Complete
+  listings, never partial probes, establish removals. Frozen advertised listings
+  prevent intentional Fink bare aliases being misreported as removed labels.
+- One rolling audit issue, reopened if necessary. Unresolved classifier evidence
+  survives in that issue across runs with no new emissions, until inventory review.
+- Unknown-kind sources with >=3 distinct labels get explicit headline suggestions
+  marked 'kind unknown, needs review'. No guessed kind enters any draft PR.
+- Safe additions are unreviewed/null-code rows only. Existing reviewed content,
+  sentinels, versions and headline choices are retained. Shared YAML vocabularies
+  are isolated before additions. Drafts use dated, content-addressed branches;
+  retries reuse the same branch/PR. Nothing auto-merges.
+- No runtime schema/meaning change; dsl_version remains 7. Audit metadata is outside
+  the scientific interpretation digests. No endpoint/mapping/capability changes.
+
+Audit coverage and configured probes
+| Pair | Listing | Existing-fixture probe IDs |
+| alerce/ztf | query_classifiers | ZTF18abbuksn, ZTF20aaelulu |
+| alerce/lsst | none; declared listing disabled | 170587117485817955 |
+| fink/ztf | /api/v1/classes | ZTF21abfmbix |
+| fink/lsst | none confirmed; probe-only | 170587117485817955 |
+| lasair/ztf | none confirmed; probe-only | ZTF20acpwljl |
+| lasair/lsst | none confirmed; probe-only | 313761042336317573 |
+| antares/ztf | none confirmed; probe-only | ZTF20aafqubg |
+| antares/lsst | none confirmed; probe-only | 170587117485817955 |
+These are finite samples, not a claim that every conditional classifier emits on
+one of them. Missing coverage is reported explicitly, including DeSoto/Superphot+
+on the current ANTARES captures. No new input-survey evidence or classifier meaning
+is invented. Lasair credentials are read from LASAIR_ZTF_TOKEN/LASAIR_LSST_TOKEN;
+exceptions and reports do not disclose them. Workflow permissions are job-scoped
+contents/issues/pull-requests write; the script never changes settings or merges.
+
+Verification actually run (Python 3.12.14, ../s1-venv/bin/python from c5 checkout)
+1. GITHUB_REPOSITORY=sambolino/alertissimo GITHUB_SHA=ci-offline-context PYTHONPATH=.
+   ../s1-venv/bin/python -m pytest -q -x --ff --durations=25
+   tests/test_audit_classifiers.py tests/test_classification_headline_policy.py
+   -> 194 passed in 3.43s. External I/O forbidden in audit tests; fake publication
+      includes draft-only writes, retries, no-drift, secrets and issue carry-forward.
+2. PYTHONPATH=. ../s1-venv/bin/python -m pytest -q -x --ff --durations=25
+   tests/test_classification_native_taxon.py
+   tests/test_classification_headline_integration.py tests/test_mapping_schema.py
+   tests/test_capability_graph.py tests/test_ci_change_scope.py
+   -> 313 passed in 12.59s.
+3. PYTHONPATH=. ../s1-venv/bin/python -m
+   alertissimo.data_layer.runtime.mapping_schema --all -> all eight passed.
+4. PYTHONPATH=. ../s1-venv/bin/python scripts/check_release_package.py -> PASS,
+   including 45 runtime resources preserved from the checkout and eight planned pairs.
+5. git diff --check; fresh-main git apply --check; git apply --index;
+   git diff --cached --check; applied-source byte comparisons -> PASS.
+6. All eight inventories parsed and compared against base with audit removed:
+   all original scientific declarations are identical.
+
+The two public listing responses were read to capture the dated offline fixtures.
+No live object probes, workflow dispatch, issue/PR publication, or implementation
+push was performed. Only this patch is delivered to artifact-delivery. Live broker
+credentials and actual scheduled publication still need the maintainer's run.
+
+diff --git a/.github/workflows/classifier-audit.yml b/.github/workflows/classifier-audit.yml
+new file mode 100644
+index 0000000..ad2574b
+--- /dev/null
++++ b/.github/workflows/classifier-audit.yml
+@@ -0,0 +1,41 @@
++name: Classifier drift audit
++
++on:
++  schedule:
++    - cron: '23 6 * * 1'
++  workflow_dispatch:
++
++permissions: {}
++
++concurrency:
++  group: classifier-drift-audit
++  cancel-in-progress: false
++
++jobs:
++  audit:
++    if: github.ref == 'refs/heads/main'
++    runs-on: ubuntu-latest
++    timeout-minutes: 25
++    permissions:
++      contents: write
++      issues: write
++      pull-requests: write
++    steps:
++      - uses: actions/checkout@v4
++        with:
++          persist-credentials: false
++      - uses: actions/setup-python@v5
++        with:
++          python-version: '3.11'
++      - name: Install audit dependencies
++        run: >-
++          python -m pip install --disable-pip-version-check
++          PyYAML 'pydantic==2.11.7' 'python-dotenv==1.1.1' 'lark==1.2.2'
++          'alerce>=2.3.0' 'antares-client==1.14.0'
++          'marshmallow==3.21.1' 'marshmallow-jsonapi==0.24.0'
++      - name: Compare live classifier inventories and probe responses
++        env:
++          GH_TOKEN: ${{ github.token }}
++          LASAIR_ZTF_TOKEN: ${{ secrets.LASAIR_ZTF_TOKEN }}
++          LASAIR_LSST_TOKEN: ${{ secrets.LASAIR_LSST_TOKEN }}
++        run: PYTHONPATH=. python scripts/audit_classifiers.py --publish
+diff --git a/.github/workflows/semantic-registry.yml b/.github/workflows/semantic-registry.yml
+index 81165fc..64c2dae 100644
+--- a/.github/workflows/semantic-registry.yml
++++ b/.github/workflows/semantic-registry.yml
+@@ -4,6 +4,10 @@ on:
+   pull_request:
+     paths:
+       - '**/*.md'
++      - 'scripts/audit_classifiers.py'
++      - 'tests/test_audit_classifiers.py'
++      - 'tests/fixtures/classifiers/**'
++      - '.github/workflows/classifier-audit.yml'
+       - 'scripts/ci_change_scope.py'
+       - 'tests/test_ci_change_scope.py'
+       - 'alertissimo/data_layer/**'
+@@ -123,6 +127,7 @@ jobs:
+           PYTHONPATH=. pytest -q -n auto --dist loadfile --timeout=600 --durations=25 \
+             tests/test_mapping_schema.py \
+             tests/test_classification_headline_policy.py \
++            tests/test_audit_classifiers.py \
+             tests/test_classification_headline_integration.py \
+             tests/test_semantic_paths.py \
+             tests/test_semantic_families.py \
+diff --git a/alertissimo/data_layer/providers/alerce/lsst/classifiers.yaml b/alertissimo/data_layer/providers/alerce/lsst/classifiers.yaml
+index 248a7e4..d5b3788 100644
+--- a/alertissimo/data_layer/providers/alerce/lsst/classifiers.yaml
++++ b/alertissimo/data_layer/providers/alerce/lsst/classifiers.yaml
+@@ -54,5 +54,6 @@
+       "sentinels": []
+     }
+   ],
+-  "note": "Pinned method. Version 202 is an explicitly reviewed endpoint-local identifier from query_probabilities; 2.0.2 is the list endpoint string. No numeric/string version conversion is inferred for other models. Both native versions remain distinguishable and conflicting/multiple selected versions abstain."
++  "note": "Pinned method. Version 202 is an explicitly reviewed endpoint-local identifier from query_probabilities; 2.0.2 is the list endpoint string. No numeric/string version conversion is inferred for other models. Both native versions remain distinguishable and conflicting/multiple selected versions abstain.",
++  "audit": {"listing": null, "probes": ["170587117485817955"]}
+ }
+diff --git a/alertissimo/data_layer/providers/alerce/ztf/classifiers.yaml b/alertissimo/data_layer/providers/alerce/ztf/classifiers.yaml
+index 78785ef..44c2969 100644
+--- a/alertissimo/data_layer/providers/alerce/ztf/classifiers.yaml
++++ b/alertissimo/data_layer/providers/alerce/ztf/classifiers.yaml
+@@ -260,3 +260,8 @@ classifiers:
+   - {label: satellite, codes: [9300], scope: candidate, status: candidate}
+   sentinels: []
+ note: LC first, stamp only when no LC selected/rank-1 label exists. A present conflict, unknown label or incompatible output never triggers fallback. A broker-selected best row takes precedence over the probability table. Without that row, rank-1 versions with the same label agree and retain their versions; different labels abstain. No version ordering. Label-contract compatibility covers versions (including missing version) only for this exact producer and finite label meaning; it does not claim calibration equivalence.
++audit:
++  listing: query_classifiers
++  probes:
++  - ZTF18abbuksn
++  - ZTF20aaelulu
+diff --git a/alertissimo/data_layer/providers/antares/lsst/classifiers.yaml b/alertissimo/data_layer/providers/antares/lsst/classifiers.yaml
+index c35ea50..289f325 100644
+--- a/alertissimo/data_layer/providers/antares/lsst/classifiers.yaml
++++ b/alertissimo/data_layer/providers/antares/lsst/classifiers.yaml
+@@ -64,5 +64,6 @@
+       "sentinels": []
+     }
+   ],
+-  "note": "No default: classification input-survey provenance is unresolved. LSST locus membership does not establish an LSST classification."
++  "note": "No default: classification input-survey provenance is unresolved. LSST locus membership does not establish an LSST classification.",
++  "audit": {"listing": null, "probes": ["170587117485817955"]}
+ }
+diff --git a/alertissimo/data_layer/providers/antares/ztf/classifiers.yaml b/alertissimo/data_layer/providers/antares/ztf/classifiers.yaml
+index 6b1c988..f8473aa 100644
+--- a/alertissimo/data_layer/providers/antares/ztf/classifiers.yaml
++++ b/alertissimo/data_layer/providers/antares/ztf/classifiers.yaml
+@@ -102,5 +102,6 @@
+       "sentinels": []
+     }
+   ],
+-  "note": "No default headline: Superphot+ presupposes a supernova. Its reviewed subtype vocabulary is retained for later explicit producer queries/voices. Delivery-survey membership does not establish classifier input-survey provenance; no provenance is fabricated."
++  "note": "No default headline: Superphot+ presupposes a supernova. Its reviewed subtype vocabulary is retained for later explicit producer queries/voices. Delivery-survey membership does not establish classifier input-survey provenance; no provenance is fabricated.",
++  "audit": {"listing": null, "probes": ["ZTF20aafqubg"]}
+ }
+diff --git a/alertissimo/data_layer/providers/fink/lsst/classifiers.yaml b/alertissimo/data_layer/providers/fink/lsst/classifiers.yaml
+index a5c5d9d..15ecead 100644
+--- a/alertissimo/data_layer/providers/fink/lsst/classifiers.yaml
++++ b/alertissimo/data_layer/providers/fink/lsst/classifiers.yaml
+@@ -108,5 +108,6 @@
+       "sentinels": []
+     }
+   ],
+-  "note": "Only main_label_classifier mapped to best.class, not main_label_crossmatch or per-source CATS assessments. Numeric published codes are exact; string codes are not silently coerced. Code 11 means SN-like candidate assessment, not confirmed SN. Version-independent published code contract. CATS_CLASS_DICT labels 22 as non-Periodic (AGN), supporting the 2332 mapping."
++  "note": "Only main_label_classifier mapped to best.class, not main_label_crossmatch or per-source CATS assessments. Numeric published codes are exact; string codes are not silently coerced. Code 11 means SN-like candidate assessment, not confirmed SN. Version-independent published code contract. CATS_CLASS_DICT labels 22 as non-Periodic (AGN), supporting the 2332 mapping.",
++  "audit": {"listing": null, "probes": ["170587117485817955"]}
+ }
+diff --git a/alertissimo/data_layer/providers/fink/ztf/classifiers.yaml b/alertissimo/data_layer/providers/fink/ztf/classifiers.yaml
+index 4e78c4a..c5a97d6 100644
+--- a/alertissimo/data_layer/providers/fink/ztf/classifiers.yaml
++++ b/alertissimo/data_layer/providers/fink/ztf/classifiers.yaml
+@@ -942,5 +942,6 @@
+       "sentinels": []
+     }
+   ],
+-  "note": "Vocabulary snapshot supplied 2026-11-10: 315 SIMBAD, 43 TNS, 11 Fink labels. Unknown is an additional observed sentinel. Catalogue labels remain recognized context without a candidate taxon proposition. Latest observation-linked headline within the supplied material; never payload order and never a claim of complete/current archive coverage. Version-independent published output-label contract; no model-score interpretation. Bare catalogue labels are retained alongside prefixed labels. SIMBAD/TNS duplicates AGN, Galaxy, Nova, QSO and SN are merged into one bare row each. Tracklet maps to Moving (9000); satellite glint versus fast-moving object semantics are unverified, so narrower queries remain unresolved."
++  "note": "Vocabulary snapshot supplied 2026-11-10: 315 SIMBAD, 43 TNS, 11 Fink labels. Unknown is an additional observed sentinel. Catalogue labels remain recognized context without a candidate taxon proposition. Latest observation-linked headline within the supplied material; never payload order and never a claim of complete/current archive coverage. Version-independent published output-label contract; no model-score interpretation. Bare catalogue labels are retained alongside prefixed labels. SIMBAD/TNS duplicates AGN, Galaxy, Nova, QSO and SN are merged into one bare row each. Tracklet maps to Moving (9000); satellite glint versus fast-moving object semantics are unverified, so narrower queries remain unresolved.",
++  "audit": {"listing": "/api/v1/classes", "probes": ["ZTF21abfmbix"]}
+ }
+diff --git a/alertissimo/data_layer/providers/lasair/lsst/classifiers.yaml b/alertissimo/data_layer/providers/lasair/lsst/classifiers.yaml
+index 5fe4fce..803dcd3 100644
+--- a/alertissimo/data_layer/providers/lasair/lsst/classifiers.yaml
++++ b/alertissimo/data_layer/providers/lasair/lsst/classifiers.yaml
+@@ -61,5 +61,6 @@
+       "sentinels": []
+     }
+   ],
+-  "note": "Candidate contextual assessment only. Native reliability 1=synonym, 2=association, 3=annotation stays a score; it is never a probability or acceptance threshold. No crossmatch catalogue classification is eligible. Published native-label meaning is the reviewed version-independent contract; source version, when absent, remains absent. BS (near a bright star: likely artefact or stellar) and NT (nuclear position) are contextual unions, not classes."
++  "note": "Candidate contextual assessment only. Native reliability 1=synonym, 2=association, 3=annotation stays a score; it is never a probability or acceptance threshold. No crossmatch catalogue classification is eligible. Published native-label meaning is the reviewed version-independent contract; source version, when absent, remains absent. BS (near a bright star: likely artefact or stellar) and NT (nuclear position) are contextual unions, not classes.",
++  "audit": {"listing": null, "probes": ["313761042336317573"]}
+ }
+diff --git a/alertissimo/data_layer/providers/lasair/ztf/classifiers.yaml b/alertissimo/data_layer/providers/lasair/ztf/classifiers.yaml
+index 84dcf97..7162d46 100644
+--- a/alertissimo/data_layer/providers/lasair/ztf/classifiers.yaml
++++ b/alertissimo/data_layer/providers/lasair/ztf/classifiers.yaml
+@@ -53,5 +53,6 @@
+       "sentinels": []
+     }
+   ],
+-  "note": "Candidate contextual assessment only. Native reliability 1=synonym, 2=association, 3=annotation stays a score; it is never a probability or acceptance threshold. No crossmatch catalogue classification is eligible. Published native-label meaning is the reviewed version-independent contract; source version, when absent, remains absent. BS (near a bright star: likely artefact or stellar) and NT (nuclear position) are contextual unions, not classes."
++  "note": "Candidate contextual assessment only. Native reliability 1=synonym, 2=association, 3=annotation stays a score; it is never a probability or acceptance threshold. No crossmatch catalogue classification is eligible. Published native-label meaning is the reviewed version-independent contract; source version, when absent, remains absent. BS (near a bright star: likely artefact or stellar) and NT (nuclear position) are contextual unions, not classes.",
++  "audit": {"listing": null, "probes": ["ZTF20acpwljl"]}
+ }
+diff --git a/alertissimo/data_layer/runtime/classification_headline.py b/alertissimo/data_layer/runtime/classification_headline.py
+index 12910b0..85300b7 100644
+--- a/alertissimo/data_layer/runtime/classification_headline.py
++++ b/alertissimo/data_layer/runtime/classification_headline.py
+@@ -525,8 +525,17 @@ def validate_policy(policy: Mapping) -> None:
+         raise HeadlinePolicyError("classifier inventory must be a mapping")
+     required = {"schema_version", "policy_id", "mapping_version", "broker", "origin",
+                 "sources", "headline", "classifiers"}
+-    if set(policy) - required - {"note"} or required - set(policy):
++    if set(policy) - required - {"note", "audit"} or required - set(policy):
+         raise HeadlinePolicyError("unexpected or missing classifier inventory keys")
++    if "audit" in policy:
++        audit = policy["audit"]
++        if (not isinstance(audit, dict) or set(audit) != {"listing", "probes"}
++            or audit["listing"] is not None and (
++                not isinstance(audit["listing"], str) or not audit["listing"].strip())
++            or not isinstance(audit["probes"], list)
++            or any(not isinstance(value, str) or not value.strip() for value in audit["probes"])
++            or len(set(audit["probes"])) != len(audit["probes"])):
++            raise HeadlinePolicyError("invalid classifier audit declaration")
+     if type(policy["schema_version"]) is not int or policy["schema_version"] != 2:
+         raise HeadlinePolicyError("unsupported classifier inventory schema")
+     for name in ("policy_id", "mapping_version", "broker", "origin"):
+diff --git a/scripts/audit_classifiers.py b/scripts/audit_classifiers.py
+new file mode 100644
+index 0000000..8a6bca2
+--- /dev/null
++++ b/scripts/audit_classifiers.py
+@@ -0,0 +1,540 @@
++#!/usr/bin/env python3
++"""Audit classifier drift; --dry-run reports only, --publish writes review artifacts.
++
++Only this scheduled/manual tool contacts providers. Probe calls use existing
++classification recipes. Partial probe samples never prove a removal. Unknown
++classifier kinds need human review; no scientific meaning is inferred from names.
++"""
++from __future__ import annotations
++
++import argparse
++from copy import deepcopy
++from datetime import datetime, timezone
++import hashlib
++import json
++import math
++import os
++from pathlib import Path
++import subprocess
++import tempfile
++from urllib.request import urlopen
++
++from alertissimo.data_layer.paths import PROVIDERS_ROOT
++from alertissimo.data_layer.runtime import safe_load_yaml
++from alertissimo.data_layer.runtime.classification_headline import load_policy, load_taxonomy, validate_policy
++from alertissimo.data_layer.runtime.record_builder import _semantic_identifier
++
++ROOT = Path(__file__).resolve().parents[1]
++TITLE = "Classifier drift audit"
++ELIGIBLE_KINDS = {"model", "contextual", "broker_composite"}
++PENDING_START = "<!-- classifier-audit-unresolved\n"
++PENDING_END = "\n-->"
++
++
++def mapping_outputs(broker, origin, providers_root=PROVIDERS_ROOT):
++    """Inventory owners of mapped fields, including embedded Fink assessments."""
++    mappings = safe_load_yaml((providers_root / broker / origin / "mappings.yaml").read_bytes())["mappings"]
++    outputs = {}
++    for semantic, refs in mappings.items():
++        record, _, field = semantic.partition(".")
++        if not record.startswith("classification@"):
++            continue
++        producer = record.partition("@")[2].partition(":")[0]
++        if "{" in producer:
++            continue
++        if broker == "fink" and producer == "fink" and field.startswith("assessment."):
++            producer = field.split(".")[1]
++        for ref in refs:
++            raw = ref.split("#", 1)[1]
++            outputs.setdefault(raw, set()).add((_semantic_identifier(producer), field.endswith(".class")))
++    return outputs
++
++
++def native_outputs(broker, origin, value, mapped):
++    """Read captured native label sources without executing provider/normalizer code."""
++    if isinstance(value, (list, tuple)):
++        for item in value:
++            yield from native_outputs(broker, origin, item, mapped)
++    elif isinstance(value, dict):
++        if broker == "alerce":
++            producer = value.get("classifier_name", value.get("classifier"))
++            if isinstance(producer, str):
++                yield _semantic_identifier(producer), value.get("class_name", value.get("class"))
++        elif broker == "fink":
++            for raw, item in value.items():
++                if raw.startswith(("f:clf_", "d:rf_", "d:snn_")):
++                    assert raw in mapped, ("new unmapped Fink classifier output", raw)
++                for producer, is_label in mapped.get(raw, ()):
++                    if item is not None:
++                        yield producer, item if is_label else None
++        elif broker == "lasair":
++            sherlock = value.get("sherlock")
++            if isinstance(sherlock, dict):
++                yield "sherlock", sherlock.get("classification")
++            if "objectId" in value and value.get("classification") is not None:
++                yield "sherlock", value["classification"]
++            if value.get("sherlock_classification") is not None:
++                yield "sherlock", value["sherlock_classification"]
++            classifications = value.get("classifications")
++            if isinstance(classifications, dict):
++                for output in classifications.values():
++                    if isinstance(output, list) and output:
++                        yield "sherlock", output[0]
++            if isinstance(value.get("TNS"), dict):
++                yield "tns", value["TNS"].get("type")
++            annotations = value.get("annotations")
++            if isinstance(annotations, list):
++                for annotation in annotations:
++                    if isinstance(annotation, dict) and isinstance(annotation.get("topic"), str):
++                        label = annotation.get("classification")
++                        # Some annotation APIs call a numeric score classification.
++                        # Keep source identity; do not enumerate score values as labels.
++                        try:
++                            numeric = not isinstance(label, bool) and math.isfinite(float(label))
++                        except (TypeError, ValueError, OverflowError):
++                            numeric = False
++                        yield annotation["topic"], None if numeric else label
++        elif broker == "antares":
++            for raw, producer in (("superphot_plus_class", "superphot_plus"),
++                                  ("desoto_transient_type", "desoto"),
++                                  ("anomaly_type", "anomaly_type"), ("anomaly_mask", "anomaly_mask")):
++                if value.get(raw) is not None:
++                    yield producer, value[raw]
++            if value.get("anomaly_score") is not None:
++                yield "anomaly_score", None
++            if isinstance(value.get("tags"), list):
++                for tag in value["tags"]:
++                    if isinstance(tag, str):
++                        yield "tags", tag
++        for item in value.values():
++            yield from native_outputs(broker, origin, item, mapped)
++
++
++def key(value):
++    if isinstance(value, bool) or not isinstance(value, (str, int, float)):
++        raise ValueError("labels and versions must be finite scalars")
++    if isinstance(value, float) and not math.isfinite(value):
++        raise ValueError("labels and versions must be finite scalars")
++    return json.dumps(value, ensure_ascii=False, allow_nan=False)
++
++
++def add(observed, producer, label=None, version=None, kind=None):
++    producer = _semantic_identifier(producer)
++    item = observed.setdefault(producer, {"labels": {}, "versions": {}, "kind": None})
++    if label is not None:
++        item["labels"][key(label)] = label
++    if version is not None:
++        item["versions"][key(version)] = version
++    if kind is not None:
++        if item["kind"] not in (None, kind):
++            raise ValueError("conflicting classifier kinds")
++        item["kind"] = kind
++
++
++def observe_probe(broker, origin, payload, mapped):
++    if broker == "antares" and payload is not None and not isinstance(payload, (dict, list, tuple)):
++        # Official client Locus models expose these supplied attributes. Do not
++        # touch lazy alerts/catalogue getters just to inspect classifier outputs.
++        from alertissimo.data_layer.runtime.payload_paths import extract_raw_field, RawFieldMissing
++        supplied = {}
++        for field in ("properties", "tags"):
++            try:
++                supplied[field] = extract_raw_field(payload, field)
++            except RawFieldMissing:
++                pass
++        if not supplied:
++            raise ValueError("unsupported ANTARES probe payload")
++        payload = supplied
++    observed = {}
++    # The frozen-fixture reader remains strict about unmapped Fink outputs.
++    # In live audits report these raw source names instead of losing the probe.
++    def inspect(value):
++        if isinstance(value, (list, tuple)):
++            for row in value:
++                inspect(row)
++        elif isinstance(value, dict):
++            producer = value.get("classifier_name", value.get("classifier"))
++            if isinstance(producer, str):
++                add(observed, producer, value.get("class_name", value.get("class")),
++                    value.get("classifier_version", value.get("version")), value.get("kind"))
++            if broker == "antares":
++                # Discover new property-based classifier labels without guessing
++                # a general/conditional kind. Restrict this to explicit label fields.
++                properties = value.get("properties")
++                if isinstance(properties, dict):
++                    for raw, output in properties.items():
++                        for suffix in ("_class", "_classification", "_type"):
++                            if (raw.endswith(suffix) and "properties." + raw not in mapped
++                                and output is not None and isinstance(output, (str, int, float))):
++                                add(observed, raw[:-len(suffix)], output,
++                                    properties.get(raw[:-len(suffix)] + "_version"))
++                                break
++            if broker == "fink":
++                for raw, output in value.items():
++                    if raw.startswith(("f:clf_", "d:rf_", "d:snn_")) and raw not in mapped:
++                        # Keep an unresolved upstream field visible, never guess its model or kind.
++                        add(observed, raw)
++            for row in value.values():
++                inspect(row)
++    inspect(payload)
++    # Use a copy of the source map to acknowledge newly seen Fink fields without
++    # classifying numeric scores as labels or suppressing the remaining outputs.
++    live_map = dict(mapped)
++    def acknowledge(value):
++        if isinstance(value, (list, tuple)):
++            for row in value:
++                acknowledge(row)
++        elif isinstance(value, dict):
++            for raw, row in value.items():
++                if raw.startswith(("f:clf_", "d:rf_", "d:snn_")):
++                    live_map.setdefault(raw, set())
++                acknowledge(row)
++    acknowledge(payload)
++    for producer, label in native_outputs(broker, origin, payload, live_map):
++        add(observed, producer, label)
++    return observed
++
++
++def parse_listing(broker, payload):
++    """Decode only confirmed complete listings; malformed data is a failed listing."""
++    observed = {}
++    if broker == "alerce":
++        if not isinstance(payload, list):
++            raise ValueError("expected ALeRCE classifier list")
++        for row in payload:
++            if (not isinstance(row, dict) or not isinstance(row.get("classifier_name"), str)
++                or not isinstance(row.get("classes"), list) or "classifier_version" not in row):
++                raise ValueError("malformed ALeRCE classifier listing")
++            add(observed, row["classifier_name"], version=row["classifier_version"], kind=row.get("kind"))
++            for label in row["classes"]:
++                add(observed, row["classifier_name"], label)
++        return observed, set(observed), True
++    if broker == "fink":
++        if not isinstance(payload, dict) or not payload or any(
++            not isinstance(labels, list) for labels in payload.values()
++        ):
++            raise ValueError("expected Fink category-to-label-list mapping")
++        add(observed, "fink")
++        for labels in payload.values():
++            for label in labels:
++                add(observed, "fink", label)
++        return observed, {"fink"}, False  # Complete composite label list, not a model listing.
++    raise ValueError("no confirmed listing decoder")
++
++
++def merge_observations(target, source):
++    for producer, item in source.items():
++        add(target, producer, kind=item["kind"])
++        target[producer]["labels"].update(item["labels"])
++        target[producer]["versions"].update(item["versions"])
++
++
++def fixture_observations(broker, origin, mapped, root=ROOT):
++    observed = {}
++    for path in sorted((root / "tests/fixtures" / broker / origin).rglob("*.json")):
++        if path.name.endswith(".request.json"):
++            continue
++        try:
++            payload = json.loads(path.read_text())
++        except (ValueError, UnicodeError):
++            continue
++        merge_observations(observed, observe_probe(broker, origin, payload, mapped))
++    return observed
++
++
++def broad_codes(codes, taxonomy):
++    """Keep the first split below Variable (2200/2300), otherwise root branches."""
++    parents = {node["code"]: node["parent"] for node in taxonomy["nodes"]}
++    branches = set()
++    for code in codes:
++        while parents[code] not in (None, 2000):
++            code = parents[code]
++        branches.add(code)
++    return branches
++
++
++def compare(policy, observed, *, listed=None, complete_models=False, baseline=None, failures=(), probed=None, advertised=None):
++    """Pure snapshot diff. Only successful complete listings establish removals."""
++    inventory = {m["producer"]: m for m in policy["classifiers"]}
++    baseline = baseline or {}
++    listed = listed or {}
++    probed = observed if probed is None else probed
++    findings, additions, suggestions = [], {}, []
++    missing = set(inventory) - set(listed) if complete_models else set()
++    for producer in sorted(set(inventory) | set(observed)):
++        method, item = inventory.get(producer), observed.get(producer)
++        prefix = "URGENT: " if producer in policy["headline"] else ""
++        if producer in missing:
++            findings.append(f"{prefix}classifier missing from complete listing: {producer}")
++        if item is None:
++            continue
++        declared = ({key(row["label"]) for row in method["vocabulary"]}
++                    | {key(value) for value in method["sentinels"]}) if method else set()
++        new = {k: v for k, v in item["labels"].items() if k not in declared}
++        if method is None:
++            findings.append(f"new classifier/source: {producer}")
++        if new:
++            findings.append(f"new labels for {producer}: " + ", ".join(sorted(new)))
++        if new or method is None:
++            additions[producer] = {**deepcopy(item), "labels": new}
++        if producer in listed and method is not None:
++            # Inventories can intentionally include accepted aliases absent from
++            # a listing (Fink's bare catalogue labels). Compare advertised labels
++            # against the frozen complete listing when one has been captured.
++            expected = advertised[producer]["labels"].keys() if advertised is not None and producer in advertised else declared
++            removed = expected - listed[producer]["labels"].keys()
++            if removed:
++                findings.append(f"labels absent from complete listing for {producer}: " + ", ".join(sorted(removed)))
++        known_versions = {key(v) for v in (method or {}).get("versions", [])}
++        known_versions.update(baseline.get(producer, {}).get("versions", {}))
++        versions = item["versions"].keys() - known_versions
++        if versions:
++            findings.append(f"new version strings for {producer}: " + ", ".join(sorted(versions)))
++    for producer in policy["headline"]:
++        if not probed.get(producer, {}).get("labels"):
++            findings.append(f"URGENT: headline method missing or emitting no labels: {producer}")
++    if not policy["headline"] or set(policy["headline"]) & missing or any(
++        not probed.get(p, {}).get("labels") for p in policy["headline"]
++    ):
++        for producer, item in sorted(observed.items()):
++            method = inventory.get(producer)
++            kind = method["kind"] if method else item["kind"]
++            unknown_kind = method is None and kind not in {
++                "model", "contextual", "broker_composite", "conditional_model", "filter_tag", "score_only",
++            }
++            if kind not in ELIGIBLE_KINDS and not unknown_kind:
++                continue
++            reviewed = {code for row in (method or {}).get("vocabulary", [])
++                        if row["status"] == "candidate" for code in row["codes"]}
++            if len(broad_codes(reviewed, load_taxonomy())) >= 2 or (not reviewed and len(item["labels"]) >= 3):
++                suggestions.append(producer)
++                findings.append(f"possible headline for {policy['broker']}/{policy['origin']}: {producer} ("
++                                + ("kind unknown, needs review" if unknown_kind else "manual review only") + ")")
++    findings.extend(f"failed probe/listing: {failure}" for failure in failures)
++    return {"findings": findings, "additions": additions, "suggestions": suggestions}
++
++
++def candidate_policy(policy, additions):
++    """Add non-voting rows only. Never edit/remove reviewed content or headline."""
++    updated, unresolved = deepcopy(policy), []
++    methods = {m["producer"]: m for m in updated["classifiers"]}
++    for producer, item in sorted(additions.items()):
++        method = methods.get(producer)
++        if method is None:
++            # A native classifier name alone cannot establish general/conditional kind.
++            if item["kind"] not in {"model", "contextual", "broker_composite", "conditional_model", "filter_tag", "score_only"}:
++                unresolved.append(producer)
++                continue
++            method = {"producer": producer, "kind": item["kind"],
++                      "description": "Discovered by classifier audit; upstream kind supplied, scientific meaning unreviewed.",
++                      "vocabulary": [], "sentinels": []}
++            updated["classifiers"].append(method)
++            methods[producer] = method
++        # Shared YAML anchors must not add this classifier's new label to peers.
++        method["vocabulary"] = deepcopy(method["vocabulary"])
++        existing = {key(row["label"]) for row in method["vocabulary"]} | {key(v) for v in method["sentinels"]}
++        for k, label in sorted(item["labels"].items()):
++            if k not in existing:
++                method["vocabulary"].append({"label": label, "codes": None, "scope": "candidate", "status": "unreviewed"})
++    validate_policy(updated)
++    return updated, unresolved
++
++
++def collect(policy, *, executor=None, registry=None, graph=None, pending=None):
++    """Return raw observations through existing declarations/recipes; no normalization loss."""
++    from alertissimo.data_layer.execution import EndpointRegistry, RegistryEndpointExecutor
++    from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
++    from alertissimo.orchestration.binding import bind_endpoint_calls
++    from alertissimo.orchestration.ir import GetClassificationStep, Source, TargetSelector
++    from alertissimo.orchestration.planner import plan_step
++
++    broker, origin = policy["broker"], policy["origin"]
++    registry = registry or EndpointRegistry()
++    executor = executor or RegistryEndpointExecutor(registry=registry)
++    graph = graph or build_capability_graph()
++    mapped = mapping_outputs(broker, origin, registry.root)
++    observed, probed, listed, failures, empty_probes = {}, {}, {}, [], []
++    complete_models = False
++    listing = policy["audit"]["listing"]
++    if listing:
++        try:
++            if listing.startswith("/"):
++                document = safe_load_yaml((registry.root / broker / origin / "endpoints.yaml").read_bytes())
++                with urlopen(document["baseurl"].rstrip("/") + listing, timeout=30) as response:
++                    payload = json.load(response)
++            else:
++                payload = executor.execute(broker, origin, listing, {}).payload
++            listed, _, complete_models = parse_listing(broker, payload)
++            merge_observations(observed, listed)
++        except Exception:
++            # Transport exceptions may embed headers/tokens or response bodies.
++            failures.append("listing unavailable or malformed")
++    for object_id in policy["audit"]["probes"]:
++        step = GetClassificationStep(sources=[Source(broker=broker, origin=origin)],
++                                     target=TargetSelector(ids=[object_id], kind="object"))
++        try:
++            plans = plan_step(step, graph)
++        except Exception:
++            failures.append(f"{object_id}: classification recipe unavailable")
++            continue
++        for plan in plans:
++            try:
++                for call in bind_endpoint_calls(step, plan, registry):
++                    result = executor.execute(broker, origin, plan.endpoint, dict(call.params))
++                    values = observe_probe(broker, origin, result.payload, mapped)
++                    if not values:
++                        empty_probes.append(f"probe emitted no classifier output: {object_id}/{plan.endpoint}")
++                    merge_observations(probed, values)
++            except Exception:
++                failures.append(f"{object_id}/{plan.endpoint}: request or extraction failed")
++    merge_observations(observed, probed)
++    covered = set(observed)
++    # The rolling issue retains unresolved observations even if this week's
++    # samples no longer emit them. Inventory admission is the only resolution.
++    inventory = {m["producer"] for m in policy["classifiers"]}
++    carried = {p: item for p, item in (pending or {}).items() if p not in inventory}
++    merge_observations(observed, carried)
++    baseline = fixture_observations(broker, origin, mapped)
++    reference = ROOT / "tests/fixtures/classifiers" / f"{broker}_{origin}_listing.json"
++    advertised = None
++    if reference.is_file():
++        advertised, _, _ = parse_listing(broker, json.loads(reference.read_text())["payload"])
++        merge_observations(baseline, advertised)
++    result = compare(policy, observed, listed=listed, complete_models=complete_models, baseline=baseline,
++                     failures=failures, probed=probed, advertised=advertised)
++    updated, unresolved = candidate_policy(policy, result["additions"])
++    result["unresolved"] = {p: deepcopy(observed[p]) for p in unresolved}
++    result["findings"].extend(f"previously observed; still awaiting kind review: {p}" for p in sorted(carried))
++    result["findings"].extend(empty_probes)
++    result["findings"].extend(f"kind unresolved; manual review required: {p}" for p in unresolved)
++    # Coverage is explicit even without a complete upstream inventory.
++    result["coverage"] = (f"listing={listing or 'none (probe-only)'}; probes={', '.join(policy['audit']['probes'])}; "
++                          f"not observed={', '.join(sorted({m['producer'] for m in policy['classifiers']} - covered)) or 'none'}")
++    return result, updated
++
++
++def render(results):
++    lines = ["# Classifier drift audit", "", "Probe absence is not a removal; only complete listings can report removals.",
++             "Suggestions need manual review and never change headline selection."]
++    for pair, result in sorted(results.items()):
++        lines += ["", f"## {pair}", "", result["coverage"], ""]
++        suggestions = [finding for finding in result["findings"] if finding.startswith("possible headline for ")]
++        changes = [finding for finding in result["findings"] if finding not in suggestions]
++        lines += ["- " + finding.replace("\n", " ").replace("\r", " ") for finding in changes] or ["No drift detected."]
++        if suggestions:
++            lines += ["", "### Headline suggestions", ""]
++            lines += ["- " + finding.replace("\n", " ").replace("\r", " ") for finding in suggestions]
++    pending = {pair: result["unresolved"] for pair, result in results.items() if result.get("unresolved")}
++    if pending:
++        # This is audit issue evidence, never a runtime declaration. Escape brackets
++        # so an upstream label cannot terminate the HTML comment.
++        evidence = json.dumps(pending, sort_keys=True, ensure_ascii=True).replace("<", "\\u003c").replace(">", "\\u003e")
++        lines += ["", PENDING_START + evidence + PENDING_END]
++    report = "\n".join(lines) + "\n"
++    for name in ("LASAIR_ZTF_TOKEN", "LASAIR_LSST_TOKEN", "GH_TOKEN", "GITHUB_TOKEN"):
++        if secret := os.environ.get(name):
++            report = report.replace(secret, "<redacted>")
++    return report
++
++
++def gh(*args, input_text=None):
++    completed = subprocess.run(["gh", *args], input=input_text, text=True, capture_output=True, check=False)
++    if completed.returncode:
++        raise RuntimeError("GitHub audit publication failed (credentials and response omitted)")
++    return completed.stdout
++
++
++def find_issues(repository):
++    issues = json.loads(gh("issue", "list", "--repo", repository, "--state", "all", "--search", TITLE + " in:title", "--json", "number,title,body,state", "--limit", "1000"))
++    if len(issues) >= 1000:
++        raise ValueError("audit issue lookup limit reached; narrow your search")
++    return sorted((item for item in issues if item["title"] == TITLE), key=lambda item: item["number"], reverse=True)[:1]
++
++
++def pending_observations(issues):
++    """Recover unresolved evidence from the rolling issue; malformed state fails visibly."""
++    pending = {}
++    for issue in issues:
++        body = issue.get("body", "")
++        if PENDING_START not in body:
++            continue
++        evidence = body.split(PENDING_START, 1)[1].split(PENDING_END, 1)[0]
++        for pair, classifiers in json.loads(evidence).items():
++            for producer, item in classifiers.items():
++                # Carry observations only, never a kind inferred from issue text.
++                add(pending.setdefault(pair, {}), producer)
++                for label in item["labels"].values():
++                    add(pending[pair], producer, label)
++                for version in item["versions"].values():
++                    add(pending[pair], producer, version=version)
++    return pending
++
++
++def publish(report, changes, *, repository, revision, now=None, issues=None):
++    """One rolling issue and idempotent dated draft PR, via GitHub API (no git pushes)."""
++    if not repository.strip() or not revision.strip():
++        raise ValueError("publication requires repository and pinned main revision")
++    # Resolve the rolling issue before writes; reuse the same read from main.
++    matches = find_issues(repository) if issues is None else issues
++    with tempfile.TemporaryDirectory(prefix="classifier-audit-") as tmp:
++        body = Path(tmp) / "report.md"
++        run_url = os.environ.get("GITHUB_SERVER_URL", "https://github.com") + "/" + repository + "/actions/runs/" + os.environ.get("GITHUB_RUN_ID", "local")
++        body.write_text(report + "\nSource revision: " + revision + "\nRun: " + run_url + "\n")
++        if matches:
++            if matches[0].get("state", "OPEN") == "CLOSED":
++                gh("issue", "reopen", str(matches[0]["number"]), "--repo", repository)
++            gh("issue", "edit", str(matches[0]["number"]), "--repo", repository, "--body-file", str(body))
++        else:
++            gh("issue", "create", "--repo", repository, "--title", TITLE, "--body-file", str(body))
++        if not changes:
++            return
++        # Include the content hash: retries of the same run reuse exactly one branch/PR.
++        day = (now or datetime.now(timezone.utc)).strftime("%Y%m%d")
++        digest = hashlib.sha256((revision + json.dumps(changes, sort_keys=True)).encode()).hexdigest()[:12]
++        branch = f"audit/classifiers-{day}-{digest}"
++        prs = json.loads(gh("pr", "list", "--repo", repository, "--state", "all", "--head", branch, "--json", "number", "--limit", "1000"))
++        if len(prs) >= 1000:
++            raise ValueError("audit PR lookup limit reached; narrow your search")
++        if prs:
++            return
++        def api(path, payload):
++            return json.loads(gh("api", "--method", "POST", f"repos/{repository}/{path}", "--input", "-", input_text=json.dumps(payload)))
++        blobs = [{"path": path, "mode": "100644", "type": "blob", "content": content} for path, content in sorted(changes.items())]
++        base = json.loads(gh("api", f"repos/{repository}/git/commits/{revision}"))
++        tree = api("git/trees", {"base_tree": base["tree"]["sha"], "tree": blobs})
++        commit = api("git/commits", {"message": "Inventory unreviewed classifier drift", "tree": tree["sha"], "parents": [revision]})
++        # A previous interrupted publication can already have created this exact ref.
++        refs = json.loads(gh("api", f"repos/{repository}/git/matching-refs/heads/{branch}"))
++        if not any(ref["ref"] == "refs/heads/" + branch for ref in refs):
++            api("git/refs", {"ref": "refs/heads/" + branch, "sha": commit["sha"]})
++        gh("pr", "create", "--repo", repository, "--base", "main", "--head", branch,
++           "--draft", "--title", "Classifier drift: unreviewed additions " + day, "--body-file", str(body))
++
++
++def main(argv=None):
++    parser = argparse.ArgumentParser(description=__doc__)
++    mode = parser.add_mutually_exclusive_group()
++    mode.add_argument("--dry-run", action="store_true", help="report to stdout; no GitHub writes (default)")
++    mode.add_argument("--publish", action="store_true", help="publish issue and safe draft additions")
++    args = parser.parse_args(argv)
++    repository = os.environ.get("GITHUB_REPOSITORY", "")
++    issues = find_issues(repository) if args.publish and repository else []
++    pending = pending_observations(issues)
++    results, changes = {}, {}
++    for path in sorted(PROVIDERS_ROOT.glob("*/*/classifiers.yaml")):
++        policy = load_policy(path.parent.parent.name, path.parent.name)
++        pair = f"{policy['broker']}/{policy['origin']}"
++        result, updated = collect(policy, **({"pending": pending[pair]} if pair in pending else {}))
++        results[pair] = result
++        if updated != policy:
++            import yaml
++            changes[path.relative_to(ROOT).as_posix()] = yaml.safe_dump(updated, sort_keys=False, allow_unicode=True)
++    report = render(results)
++    print(report)
++    if args.publish and any(result["findings"] for result in results.values()):
++        publish(report, changes, repository=os.environ.get("GITHUB_REPOSITORY", ""), revision=os.environ.get("GITHUB_SHA", ""), issues=issues)
++    return 0
++
++
++if __name__ == "__main__":
++    raise SystemExit(main())
+diff --git a/tests/fixtures/classifiers/alerce_ztf_listing.json b/tests/fixtures/classifiers/alerce_ztf_listing.json
+new file mode 100644
+index 0000000..c5985e9
+--- /dev/null
++++ b/tests/fixtures/classifiers/alerce_ztf_listing.json
+@@ -0,0 +1,234 @@
++{
++  "source": "https://api.alerce.online/ztf/v1/classifiers",
++  "captured_at": "2026-12-01T02:55:20.447136+00:00",
++  "payload": [
++    {
++      "classifier_name": "lc_classifier_transient",
++      "classifier_version": "hierarchical_random_forest_1.0.0",
++      "classes": [
++        "SNIa",
++        "SNIbc",
++        "SNII",
++        "SLSN"
++      ]
++    },
++    {
++      "classifier_name": "lc_classifier_stochastic",
++      "classifier_version": "hierarchical_random_forest_1.0.0",
++      "classes": [
++        "QSO",
++        "AGN",
++        "Blazar",
++        "CV/Nova",
++        "YSO"
++      ]
++    },
++    {
++      "classifier_name": "lc_classifier_periodic",
++      "classifier_version": "hierarchical_random_forest_1.0.0",
++      "classes": [
++        "LPV",
++        "E",
++        "DSCT",
++        "RRL",
++        "CEP",
++        "Periodic-Other"
++      ]
++    },
++    {
++      "classifier_name": "LC_classifier_ATAT_forced_phot(beta)",
++      "classifier_version": "beta",
++      "classes": [
++        "SNIa",
++        "SNIbc",
++        "SNIIb",
++        "SNII",
++        "SNIIn",
++        "SLSN",
++        "TDE",
++        "Microlensing",
++        "QSO",
++        "AGN",
++        "Blazar",
++        "YSO",
++        "CV/Nova",
++        "LPV",
++        "EA",
++        "EB/EW",
++        "Periodic-Other",
++        "RSCVn",
++        "CEP",
++        "RRLab",
++        "RRLc",
++        "DSCT"
++      ]
++    },
++    {
++      "classifier_name": "LC_classifier_BHRF_forced_phot(beta)",
++      "classifier_version": "beta",
++      "classes": [
++        "SNIa",
++        "SNIbc",
++        "SNIIb",
++        "SNII",
++        "SNIIn",
++        "SLSN",
++        "TDE",
++        "Microlensing",
++        "QSO",
++        "AGN",
++        "Blazar",
++        "YSO",
++        "CV/Nova",
++        "LPV",
++        "EA",
++        "EB/EW",
++        "Periodic-Other",
++        "RSCVn",
++        "CEP",
++        "RRLab",
++        "RRLc",
++        "DSCT"
++      ]
++    },
++    {
++      "classifier_name": "lc_classifier",
++      "classifier_version": "hierarchical_random_forest_1.0.0",
++      "classes": [
++        "SNIa",
++        "SNIbc",
++        "SNII",
++        "SLSN",
++        "QSO",
++        "AGN",
++        "Blazar",
++        "CV/Nova",
++        "YSO",
++        "LPV",
++        "E",
++        "DSCT",
++        "RRL",
++        "CEP",
++        "Periodic-Other"
++      ]
++    },
++    {
++      "classifier_name": "lc_classifier_top",
++      "classifier_version": "hierarchical_random_forest_1.0.0",
++      "classes": [
++        "Transient",
++        "Stochastic",
++        "Periodic"
++      ]
++    },
++    {
++      "classifier_name": "stamp_classifier",
++      "classifier_version": "stamp_classifier_1.0.0",
++      "classes": [
++        "SN",
++        "AGN",
++        "VS",
++        "asteroid",
++        "bogus"
++      ]
++    },
++    {
++      "classifier_name": "stamp_classifier",
++      "classifier_version": "stamp_classifier_1.0.4",
++      "classes": [
++        "SN",
++        "AGN",
++        "VS",
++        "asteroid",
++        "bogus"
++      ]
++    },
++    {
++      "classifier_name": "lc_classifier_BHRF_forced_phot",
++      "classifier_version": "2.1.0",
++      "classes": [
++        "SNIa",
++        "SESN",
++        "SNII",
++        "SNIIn",
++        "SLSN",
++        "TDE",
++        "Microlensing",
++        "QSO",
++        "AGN",
++        "Blazar",
++        "YSO",
++        "CV/Nova",
++        "LPV",
++        "EA",
++        "EB/EW",
++        "Periodic-Other",
++        "RSCVn",
++        "CEP",
++        "RRLab",
++        "RRLc",
++        "DSCT"
++      ]
++    },
++    {
++      "classifier_name": "lc_classifier_BHRF_forced_phot_top",
++      "classifier_version": "2.1.0",
++      "classes": [
++        "Transient",
++        "Stochastic",
++        "Periodic"
++      ]
++    },
++    {
++      "classifier_name": "lc_classifier_BHRF_forced_phot_periodic",
++      "classifier_version": "2.1.0",
++      "classes": [
++        "LPV",
++        "EA",
++        "EB/EW",
++        "Periodic-Other",
++        "RSCVn",
++        "CEP",
++        "RRLab",
++        "RRLc",
++        "DSCT"
++      ]
++    },
++    {
++      "classifier_name": "lc_classifier_BHRF_forced_phot_stochastic",
++      "classifier_version": "2.1.0",
++      "classes": [
++        "Microlensing",
++        "QSO",
++        "AGN",
++        "Blazar",
++        "YSO",
++        "CV/Nova"
++      ]
++    },
++    {
++      "classifier_name": "lc_classifier_BHRF_forced_phot_transient",
++      "classifier_version": "2.1.0",
++      "classes": [
++        "SNIa",
++        "SESN",
++        "SNII",
++        "SNIIn",
++        "SLSN",
++        "TDE"
++      ]
++    },
++    {
++      "classifier_name": "stamp_classifier_2025_beta",
++      "classifier_version": "beta",
++      "classes": [
++        "SN",
++        "AGN",
++        "VS",
++        "asteroid",
++        "bogus",
++        "satellite"
++      ]
++    }
++  ]
++}
+diff --git a/tests/fixtures/classifiers/fink_ztf_listing.json b/tests/fixtures/classifiers/fink_ztf_listing.json
+new file mode 100644
+index 0000000..ae87157
+--- /dev/null
++++ b/tests/fixtures/classifiers/fink_ztf_listing.json
+@@ -0,0 +1,381 @@
++{
++  "source": "https://api.ztf.fink-portal.org/api/v1/classes",
++  "captured_at": "2026-12-01T02:55:23.727860+00:00",
++  "payload": {
++    "Cross-match with SIMBAD (see http://simbad.u-strasbg.fr/simbad/sim-display?data=otypes)": [
++      "(SIMBAD) **",
++      "(SIMBAD) **_Candidate",
++      "(SIMBAD) Ae*",
++      "(SIMBAD) Ae*_Candidate",
++      "(SIMBAD) AGB*",
++      "(SIMBAD) AGB*_Candidate",
++      "(SIMBAD) AGN",
++      "(SIMBAD) AGN_Candidate",
++      "(SIMBAD) alf2CVnV*",
++      "(SIMBAD) Assoc*",
++      "(SIMBAD) Association",
++      "(SIMBAD) bCepV*",
++      "(SIMBAD) BClG",
++      "(SIMBAD) Be*",
++      "(SIMBAD) Be*_Candidate",
++      "(SIMBAD) BH_Candidate",
++      "(SIMBAD) Blazar",
++      "(SIMBAD) Blazar_Candidate",
++      "(SIMBAD) Blend",
++      "(SIMBAD) BLLac",
++      "(SIMBAD) BLLac_Candidate",
++      "(SIMBAD) Blue",
++      "(SIMBAD) blue",
++      "(SIMBAD) BlueCompactG",
++      "(SIMBAD) BlueCompG",
++      "(SIMBAD) BlueSG",
++      "(SIMBAD) BlueSG*",
++      "(SIMBAD) BlueStraggler",
++      "(SIMBAD) BrightestCG",
++      "(SIMBAD) BrownD*",
++      "(SIMBAD) brownD*",
++      "(SIMBAD) brownD*_Candidate",
++      "(SIMBAD) BSG*_Candidate",
++      "(SIMBAD) BSS_Candidate",
++      "(SIMBAD) Bubble",
++      "(SIMBAD) BYDra",
++      "(SIMBAD) BYDraV*",
++      "(SIMBAD) C*",
++      "(SIMBAD) C*_Candidate",
++      "(SIMBAD) Candidate_**",
++      "(SIMBAD) Candidate_Ae*",
++      "(SIMBAD) Candidate_AGB*",
++      "(SIMBAD) Candidate_Be*",
++      "(SIMBAD) Candidate_BH",
++      "(SIMBAD) Candidate_brownD*",
++      "(SIMBAD) Candidate_BSG*",
++      "(SIMBAD) Candidate_BSS",
++      "(SIMBAD) Candidate_C*",
++      "(SIMBAD) Candidate_Cepheid",
++      "(SIMBAD) Candidate_CV*",
++      "(SIMBAD) Candidate_EB*",
++      "(SIMBAD) Candidate_HB*",
++      "(SIMBAD) Candidate_HMXB",
++      "(SIMBAD) Candidate_Hsd",
++      "(SIMBAD) Candidate_Lens",
++      "(SIMBAD) Candidate_LensSystem",
++      "(SIMBAD) Candidate_LMXB",
++      "(SIMBAD) Candidate_low-mass*",
++      "(SIMBAD) Candidate_LP*",
++      "(SIMBAD) Candidate_Mi*",
++      "(SIMBAD) Candidate_Nova",
++      "(SIMBAD) Candidate_NS",
++      "(SIMBAD) Candidate_OH",
++      "(SIMBAD) Candidate_post-AGB*",
++      "(SIMBAD) Candidate_RGB*",
++      "(SIMBAD) Candidate_RRLyr",
++      "(SIMBAD) Candidate_RSG*",
++      "(SIMBAD) Candidate_S*",
++      "(SIMBAD) Candidate_SG*",
++      "(SIMBAD) Candidate_SN*",
++      "(SIMBAD) Candidate_Symb*",
++      "(SIMBAD) Candidate_TTau*",
++      "(SIMBAD) Candidate_WD*",
++      "(SIMBAD) Candidate_WR*",
++      "(SIMBAD) Candidate_XB*",
++      "(SIMBAD) Candidate_YSG*",
++      "(SIMBAD) Candidate_YSO",
++      "(SIMBAD) CataclyV*",
++      "(SIMBAD) Cepheid",
++      "(SIMBAD) Cepheid_Candidate",
++      "(SIMBAD) ChemPec*",
++      "(SIMBAD) Cl*",
++      "(SIMBAD) ClassicalCep",
++      "(SIMBAD) ClG",
++      "(SIMBAD) ClG_Candidate",
++      "(SIMBAD) Cloud",
++      "(SIMBAD) Cluster*",
++      "(SIMBAD) cmRad",
++      "(SIMBAD) ComGlob",
++      "(SIMBAD) Compact_Gr_G",
++      "(SIMBAD) CV*_Candidate",
++      "(SIMBAD) DarkNeb",
++      "(SIMBAD) delSctV*",
++      "(SIMBAD) deltaCep",
++      "(SIMBAD) denseCore",
++      "(SIMBAD) DkNeb",
++      "(SIMBAD) EB*",
++      "(SIMBAD) EB*_Candidate",
++      "(SIMBAD) EclBin",
++      "(SIMBAD) EllipVar",
++      "(SIMBAD) Em*",
++      "(SIMBAD) EmG",
++      "(SIMBAD) EmissionG",
++      "(SIMBAD) EmLine*",
++      "(SIMBAD) EmObj",
++      "(SIMBAD) Erupt*RCrB",
++      "(SIMBAD) Eruptive*",
++      "(SIMBAD) FarIR",
++      "(SIMBAD) G_Candidate",
++      "(SIMBAD) Galaxy",
++      "(SIMBAD) GalNeb",
++      "(SIMBAD) gamma",
++      "(SIMBAD) gammaBurst",
++      "(SIMBAD) gammaDor",
++      "(SIMBAD) gammaDorV*",
++      "(SIMBAD) GinCl",
++      "(SIMBAD) GinGroup",
++      "(SIMBAD) GinPair",
++      "(SIMBAD) GlCl",
++      "(SIMBAD) GlCl?",
++      "(SIMBAD) GlCl_Candidate",
++      "(SIMBAD) GlobCluster",
++      "(SIMBAD) Globule",
++      "(SIMBAD) Gravitation",
++      "(SIMBAD) GravLens",
++      "(SIMBAD) GravLensSystem",
++      "(SIMBAD) GravWaveEvent",
++      "(SIMBAD) GrG_Candidate",
++      "(SIMBAD) GroupG",
++      "(SIMBAD) GtowardsCl",
++      "(SIMBAD) GtowardsGroup",
++      "(SIMBAD) HB*",
++      "(SIMBAD) HB*_Candidate",
++      "(SIMBAD) HerbigHaroObj",
++      "(SIMBAD) HH",
++      "(SIMBAD) HI",
++      "(SIMBAD) HighMassXBin",
++      "(SIMBAD) HighPM*",
++      "(SIMBAD) HighVel*",
++      "(SIMBAD) HII",
++      "(SIMBAD) HII_G",
++      "(SIMBAD) HIIG",
++      "(SIMBAD) HIIReg",
++      "(SIMBAD) HIshell",
++      "(SIMBAD) HMXB",
++      "(SIMBAD) HMXB_Candidate",
++      "(SIMBAD) HorBranch*",
++      "(SIMBAD) HotSubdwarf",
++      "(SIMBAD) Hsd_Candidate",
++      "(SIMBAD) HV*",
++      "(SIMBAD) HVCld",
++      "(SIMBAD) IG",
++      "(SIMBAD) Inexistent",
++      "(SIMBAD) Infrared",
++      "(SIMBAD) InteractingG",
++      "(SIMBAD) IR",
++      "(SIMBAD) IR<10um",
++      "(SIMBAD) IR>30um",
++      "(SIMBAD) Irregular_V*",
++      "(SIMBAD) IrregularV*",
++      "(SIMBAD) ISM",
++      "(SIMBAD) Lens_Candidate",
++      "(SIMBAD) LensedG",
++      "(SIMBAD) LensedImage",
++      "(SIMBAD) LensedQ",
++      "(SIMBAD) lensImage_Candidate",
++      "(SIMBAD) LensingEv",
++      "(SIMBAD) LensSystem_Candidate",
++      "(SIMBAD) LINER",
++      "(SIMBAD) LMXB",
++      "(SIMBAD) LMXB_Candidate",
++      "(SIMBAD) LongPeriodV*",
++      "(SIMBAD) Low-Mass*",
++      "(SIMBAD) low-mass*",
++      "(SIMBAD) low-mass*_Candidate",
++      "(SIMBAD) LowMassXBin",
++      "(SIMBAD) LowSurfBrghtG",
++      "(SIMBAD) LP*_Candidate",
++      "(SIMBAD) LPV*",
++      "(SIMBAD) LSB_G",
++      "(SIMBAD) Maser",
++      "(SIMBAD) metricRad",
++      "(SIMBAD) Mi*_Candidate",
++      "(SIMBAD) Mira",
++      "(SIMBAD) mmRad",
++      "(SIMBAD) MolCld",
++      "(SIMBAD) MouvGroup",
++      "(SIMBAD) multiple_object",
++      "(SIMBAD) NearIR",
++      "(SIMBAD) Neutron*",
++      "(SIMBAD) Nova",
++      "(SIMBAD) Nova_Candidate",
++      "(SIMBAD) NS_Candidate",
++      "(SIMBAD) OH/IR",
++      "(SIMBAD) OH/IR*",
++      "(SIMBAD) OH_Candidate",
++      "(SIMBAD) OpCl",
++      "(SIMBAD) OpenCluster",
++      "(SIMBAD) Orion_V*",
++      "(SIMBAD) OrionV*",
++      "(SIMBAD) Outflow",
++      "(SIMBAD) outflow?",
++      "(SIMBAD) outflow_Candidate",
++      "(SIMBAD) PairG",
++      "(SIMBAD) PartofCloud",
++      "(SIMBAD) PartofG",
++      "(SIMBAD) Pec*",
++      "(SIMBAD) Planet",
++      "(SIMBAD) Planet?",
++      "(SIMBAD) Planet_Candidate",
++      "(SIMBAD) PlanetaryNeb",
++      "(SIMBAD) PM*",
++      "(SIMBAD) PN",
++      "(SIMBAD) PN?",
++      "(SIMBAD) PN_Candidate",
++      "(SIMBAD) Possible_ClG",
++      "(SIMBAD) Possible_G",
++      "(SIMBAD) Possible_GrG",
++      "(SIMBAD) Possible_lensImage",
++      "(SIMBAD) Possible_SClG",
++      "(SIMBAD) post-AGB*",
++      "(SIMBAD) post-AGB*_Candidate",
++      "(SIMBAD) Pulsar",
++      "(SIMBAD) PulsV*",
++      "(SIMBAD) PulsV*bCep",
++      "(SIMBAD) PulsV*delSct",
++      "(SIMBAD) PulsV*RVTau",
++      "(SIMBAD) pulsV*SX",
++      "(SIMBAD) PulsV*WVir",
++      "(SIMBAD) QSO",
++      "(SIMBAD) QSO_Candidate",
++      "(SIMBAD) Radio",
++      "(SIMBAD) Radio(cm)",
++      "(SIMBAD) Radio(m)",
++      "(SIMBAD) Radio(mm)",
++      "(SIMBAD) Radio(sub-mm)",
++      "(SIMBAD) radioBurst",
++      "(SIMBAD) RadioG",
++      "(SIMBAD) RCrB_Candidate",
++      "(SIMBAD) RCrBV*",
++      "(SIMBAD) RedSG",
++      "(SIMBAD) RedSG*",
++      "(SIMBAD) RefNeb",
++      "(SIMBAD) Region",
++      "(SIMBAD) RfNeb",
++      "(SIMBAD) RGB*",
++      "(SIMBAD) RGB*_Candidate",
++      "(SIMBAD) RotV*",
++      "(SIMBAD) RotV*alf2CVn",
++      "(SIMBAD) RRLyr",
++      "(SIMBAD) RRLyr_Candidate",
++      "(SIMBAD) RRLyrae",
++      "(SIMBAD) RSCVn",
++      "(SIMBAD) RSCVnV*",
++      "(SIMBAD) RSG*_Candidate",
++      "(SIMBAD) RVTauV*",
++      "(SIMBAD) S*",
++      "(SIMBAD) S*_Candidate",
++      "(SIMBAD) SB*",
++      "(SIMBAD) SClG_Candidate",
++      "(SIMBAD) Seyfert",
++      "(SIMBAD) Seyfert1",
++      "(SIMBAD) Seyfert2",
++      "(SIMBAD) Seyfert_1",
++      "(SIMBAD) Seyfert_2",
++      "(SIMBAD) SFregion",
++      "(SIMBAD) SG*",
++      "(SIMBAD) SG*_Candidate",
++      "(SIMBAD) smmRad",
++      "(SIMBAD) SN",
++      "(SIMBAD) SN*_Candidate",
++      "(SIMBAD) SNR",
++      "(SIMBAD) SNR?",
++      "(SIMBAD) SNR_Candidate",
++      "(SIMBAD) SNRemnant",
++      "(SIMBAD) Star",
++      "(SIMBAD) StarburstG",
++      "(SIMBAD) StarFormingReg",
++      "(SIMBAD) Stream",
++      "(SIMBAD) Stream*",
++      "(SIMBAD) SuperClG",
++      "(SIMBAD) Supergiant",
++      "(SIMBAD) Supernova",
++      "(SIMBAD) SXPheV*",
++      "(SIMBAD) Symb*_Candidate",
++      "(SIMBAD) Symbiotic*",
++      "(SIMBAD) Transient",
++      "(SIMBAD) TTau*",
++      "(SIMBAD) TTau*_Candidate",
++      "(SIMBAD) TTauri*",
++      "(SIMBAD) Type2Cep",
++      "(SIMBAD) ULX",
++      "(SIMBAD) ULX?",
++      "(SIMBAD) ULX_Candidate",
++      "(SIMBAD) UV",
++      "(SIMBAD) V*",
++      "(SIMBAD) V*?",
++      "(SIMBAD) V*_Candidate",
++      "(SIMBAD) Variable*",
++      "(SIMBAD) Void",
++      "(SIMBAD) WD*",
++      "(SIMBAD) WD*_Candidate",
++      "(SIMBAD) WhiteDwarf",
++      "(SIMBAD) WolfRayet*",
++      "(SIMBAD) WR*",
++      "(SIMBAD) WR*_Candidate",
++      "(SIMBAD) X",
++      "(SIMBAD) XB",
++      "(SIMBAD) XB*_Candidate",
++      "(SIMBAD) XrayBin",
++      "(SIMBAD) YellowSG",
++      "(SIMBAD) YellowSG*",
++      "(SIMBAD) YSG*_Candidate",
++      "(SIMBAD) YSO",
++      "(SIMBAD) YSO_Candidate"
++    ],
++    "Cross-match with TNS": [
++      "(TNS) Afterglow",
++      "(TNS) AGN",
++      "(TNS) CV",
++      "(TNS) FRB",
++      "(TNS) Galaxy",
++      "(TNS) ILRT",
++      "(TNS) Impostor-SN",
++      "(TNS) Kilonova",
++      "(TNS) LBV",
++      "(TNS) Light-Echo",
++      "(TNS) LRN",
++      "(TNS) M dwarf",
++      "(TNS) Nova",
++      "(TNS) Other",
++      "(TNS) QSO",
++      "(TNS) SLSN-I",
++      "(TNS) SLSN-II",
++      "(TNS) SN",
++      "(TNS) SN I",
++      "(TNS) SN Ia",
++      "(TNS) SN Ia-91bg-like",
++      "(TNS) SN Ia-91T-like",
++      "(TNS) SN Ia-CSM",
++      "(TNS) SN Ia-pec",
++      "(TNS) SN Iax[02cx-like]",
++      "(TNS) SN Ib",
++      "(TNS) SN Ib-Ca-rich",
++      "(TNS) SN Ib-pec",
++      "(TNS) SN Ib/c",
++      "(TNS) SN Ibn",
++      "(TNS) SN Ic",
++      "(TNS) SN Ic-BL",
++      "(TNS) SN Ic-pec",
++      "(TNS) SN Icn",
++      "(TNS) SN II",
++      "(TNS) SN II-pec",
++      "(TNS) SN IIb",
++      "(TNS) SN IIL",
++      "(TNS) SN IIn",
++      "(TNS) SN IIn-pec",
++      "(TNS) SN IIP",
++      "(TNS) TDE",
++      "(TNS) Varstar"
++    ],
++    "Fink classifiers": [
++      "(CTA) Blazar high state",
++      "(CTA) Blazar low state",
++      "Ambiguous",
++      "Early SN Ia candidate",
++      "Kilonova candidate",
++      "Microlensing candidate",
++      "SLSN candidate",
++      "SN candidate",
++      "Solar System candidate",
++      "Solar System MPC",
++      "Tracklet"
++    ]
++  }
++}
+diff --git a/tests/test_audit_classifiers.py b/tests/test_audit_classifiers.py
+new file mode 100644
+index 0000000..ffdab6a
+--- /dev/null
++++ b/tests/test_audit_classifiers.py
+@@ -0,0 +1,455 @@
++"""Classifier audit contracts: frozen responses and fake transports/publication only."""
++from copy import deepcopy
++import json
++from pathlib import Path
++from types import SimpleNamespace
++
++import pytest
++import yaml
++
++from scripts import audit_classifiers as audit
++from alertissimo.data_layer.execution import EndpointRegistry
++from alertissimo.data_layer.runtime.classification_headline import (
++    HeadlinePolicyError, load_policy, validate_policy, derive_headline_fields,
++)
++from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
++
++ROOT = Path(__file__).parents[1]
++
++
++@pytest.fixture(autouse=True)
++def no_network(monkeypatch):
++    # GitHub Actions sets these even for ordinary offline PR test jobs.
++    # Only tests explicitly exercising publication supply an audit context.
++    monkeypatch.delenv("GITHUB_REPOSITORY", raising=False)
++    monkeypatch.delenv("GITHUB_SHA", raising=False)
++    def forbidden(*args, **kwargs):
++        raise AssertionError("offline audit test attempted external I/O")
++    monkeypatch.setattr(audit, "urlopen", forbidden)
++    monkeypatch.setattr(audit.subprocess, "run", forbidden)
++
++
++def observed(producer, labels=(), *, versions=(), kind=None):
++    result = {}
++    audit.add(result, producer, kind=kind)
++    for value in labels:
++        audit.add(result, producer, value)
++    for value in versions:
++        audit.add(result, producer, version=value)
++    return result
++
++
++def frozen(name):
++    return json.loads((ROOT / "tests/fixtures/classifiers" / (name + ".json")).read_text())["payload"]
++
++
++def test_recorded_alerce_listing_normalizes_producers_and_versions():
++    values, listed, complete = audit.parse_listing("alerce", frozen("alerce_ztf_listing"))
++    assert complete and set(values) == listed
++    assert '"TDE"' in values["lc_classifier_bhrf_forced_phot"]["labels"]
++    assert '"2.1.0"' in values["lc_classifier_bhrf_forced_phot"]["versions"]
++    assert "lc_classifier_bhrf_forced_phot_beta" in values
++    baseline = audit.fixture_observations("alerce", "ztf", audit.mapping_outputs("alerce", "ztf"))
++    result = audit.compare(load_policy("alerce", "ztf"), values, listed=values, complete_models=True, baseline=baseline)
++    assert not result["additions"]
++    assert not any("URGENT" in f for f in result["findings"])
++
++
++def test_recorded_fink_listing_is_labels_not_a_complete_model_inventory():
++    values, listed, complete = audit.parse_listing("fink", frozen("fink_ztf_listing"))
++    assert not complete and listed == {"fink"}
++    assert len(values["fink"]["labels"]) > 300
++    result = audit.compare(load_policy("fink", "ztf"), values, listed=values)
++    assert not any("classifier missing from" in f for f in result["findings"])
++
++
++@pytest.mark.parametrize("payload", [{}, {"classifier_name": "model"}, [None], [{"classifier_name":"m", "classes":"SN", "classifier_version":"1"}]])
++def test_malformed_listing_cannot_prove_removals(payload):
++    with pytest.raises(ValueError):
++        audit.parse_listing("alerce", payload)
++
++
++def test_new_antares_model_with_three_labels_suggested_without_changing_headline():
++    policy = load_policy("antares", "ztf")
++    # Synthetic upstream future model advertises its kind explicitly; no name-based inference.
++    payload = [{"classifier_name":"General-Model", "class_name":label, "kind":"model", "classifier_version":"1"}
++               for label in ("SN", "AGN", "Star")]
++    values = audit.observe_probe("antares", "ztf", payload, audit.mapping_outputs("antares", "ztf"))
++    result = audit.compare(policy, values)
++    assert result["suggestions"] == ["general_model"]
++    assert any("possible headline for antares/ztf" in f for f in result["findings"])
++    updated, unresolved = audit.candidate_policy(policy, result["additions"])
++    assert not unresolved and updated["headline"] == []
++    assert policy["classifiers"] == updated["classifiers"][:-1]
++    assert all(row["status"] == "unreviewed" and row["codes"] is None for row in updated["classifiers"][-1]["vocabulary"])
++
++
++def test_unknown_kind_is_reported_for_manual_review_safe_labels_still_drafted():
++    policy = load_policy("antares", "ztf")
++    snapshot = deepcopy(policy)
++    values = observed("mystery", ("a", "b", "c"))
++    audit.merge_observations(values, observed("superphot_plus", ("new label",)))
++    result = audit.compare(policy, values)
++    updated, unresolved = audit.candidate_policy(policy, result["additions"])
++    assert unresolved == ["mystery"]
++    assert "mystery" in result["suggestions"]
++    assert any("mystery (kind unknown, needs review)" in f for f in result["findings"])
++    # Repeat against the safely amended inventory: the unresolved classifier is
++    # still absent and therefore remains visible on every audit.
++    again = audit.compare(updated, values)
++    assert "mystery" in again["suggestions"]
++    assert audit.candidate_policy(updated, again["additions"])[1] == ["mystery"]
++    report = audit.render({"antares/ztf": {**again, "coverage": "probe-only"}})
++    assert "### Headline suggestions" in report and "kind unknown, needs review" in report
++    assert updated["classifiers"][0]["vocabulary"][-1]["status"] == "unreviewed"
++    assert policy == snapshot
++
++
++def test_missing_headline_is_urgent_only_complete_listing_proves_model_removal():
++    policy = load_policy("alerce", "ztf")
++    values = observed("lc_classifier", ("SNIa",))
++    result = audit.compare(policy, values, listed=values, complete_models=True)
++    assert "URGENT: classifier missing from complete listing: stamp_classifier" in result["findings"]
++    assert any("URGENT: headline method" in f for f in result["findings"])
++    sampled = audit.compare(policy, values)
++    assert not any("classifier missing from complete listing" in f for f in sampled["findings"])
++    assert not any("labels absent" in f for f in sampled["findings"])
++
++
++def test_listing_does_not_hide_headline_emitting_nothing_in_successful_probes():
++    policy = load_policy("alerce", "ztf")
++    listed = audit.parse_listing("alerce", frozen("alerce_ztf_listing"))[0]
++    result = audit.compare(policy, listed, listed=listed, complete_models=True, probed={})
++    assert sum(f.startswith("URGENT: headline method") for f in result["findings"]) == 2
++
++
++def test_versions_are_compared_to_frozen_captures_and_reviewed_exact_rules():
++    policy = load_policy("alerce", "lsst")
++    name = policy["headline"][0]
++    values = observed(name, ("SN",), versions=(202, "2.0.2", "new-version"))
++    baseline = observed(name, versions=(201,))
++    result = audit.compare(policy, values, baseline=baseline)
++    assert [f for f in result["findings"] if "new version strings" in f] == [f'new version strings for {name}: "new-version"']
++
++
++@pytest.mark.parametrize("kind", ["conditional_model", "filter_tag", "score_only"])
++def test_forbidden_kinds_never_suggested_even_with_many_labels(kind):
++    values = observed("new_model", ("a", "b", "c", "d"), kind=kind)
++    assert not audit.compare(load_policy("antares", "ztf"), values)["suggestions"]
++
++
++def test_reviewed_broad_classifier_suggested_by_taxonomy_branches():
++    policy = load_policy("alerce", "ztf")
++    policy["headline"] = []
++    assert "lc_classifier" in audit.compare(policy, observed("lc_classifier", ("SNIa",)))["suggestions"]
++    assert audit.broad_codes([2222, 2332], audit.load_taxonomy()) == {2200,2300}
++    assert audit.broad_codes([2222, 9300], audit.load_taxonomy()) == {2200,9000}
++
++
++def test_new_labels_never_change_reviewed_rows_sentinels_versions_or_selection():
++    policy = load_policy("alerce", "lsst")
++    snapshot = deepcopy(policy)
++    name = policy["headline"][0]
++    result = audit.compare(policy, observed(name, ("new label",)))
++    updated, unresolved = audit.candidate_policy(policy, result["additions"])
++    assert not unresolved and updated["headline"] == policy["headline"]
++    for before, after in zip(policy["classifiers"], updated["classifiers"]):
++        assert {k:v for k,v in before.items() if k != "vocabulary"} == {k:v for k,v in after.items() if k != "vocabulary"}
++        assert after["vocabulary"][:len(before["vocabulary"])] == before["vocabulary"]
++    assert policy == snapshot
++
++
++def test_probe_reader_preserves_numeric_label_types_and_detects_new_fink_sources():
++    values = audit.observe_probe("fink", "lsst", [{"f:clf_cats_class":11,"f:clf_brandNew_score":0.8}], audit.mapping_outputs("fink", "lsst"))
++    assert values["cats"]["labels"] == {"11":11}
++    assert values["f_clf_brandnew_score"]["labels"] == {}
++    assert audit.key(11) != audit.key("11")
++
++
++def test_official_antares_object_attributes_without_lazy_access():
++    class Locus:
++        properties = {"superphot_plus_class":"SN Ia"}
++        tags = ["tag"]
++        @property
++        def alerts(self):
++            raise AssertionError("unexpected lazy network access")
++    result = audit.observe_probe("antares", "ztf", Locus(), {})
++    assert result["superphot_plus"]["labels"] == {'"SN Ia"':"SN Ia"}
++
++
++class FakeExecutor:
++    def __init__(self, broker, origin, *, fail=False):
++        self.broker, self.origin, self.fail = broker, origin, fail
++        self.calls = []
++    def execute(self, broker, origin, endpoint, params):
++        self.calls.append((broker,origin,endpoint,params))
++        if self.fail:
++            raise RuntimeError("LASAIR-SECRET-MUST-NOT-LEAK")
++        if endpoint == "query_classifiers":
++            payload = frozen("alerce_ztf_listing")
++        elif broker == "alerce" and origin == "ztf" and endpoint == "query_objects" and params.get("oid") == "ZTF20aaelulu":
++            selected = "lc" if params["classifier"] == "lc_classifier" else "stamp"
++            payload = json.loads((ROOT/"tests/fixtures/alerce/ztf/headlines"/(selected+".json")).read_text())["payload"]
++        else:
++            filenames = {("fink","ztf","objects"):"objects_core.json", ("lasair","ztf","objects"):"capture_20260813T110413Z/objects_plural.json", ("lasair","lsst","object"):"capture_20260813T140948Z/object_default.json"}
++            filename = filenames.get((broker,origin,endpoint), endpoint + ".json")
++            payload = json.loads((ROOT / "tests/fixtures" / broker / origin / filename).read_text())
++        return SimpleNamespace(payload=payload)
++
++
++@pytest.mark.parametrize("broker,origin", [(b,o) for b in ("alerce","fink","lasair","antares") for o in ("ztf","lsst")])
++def test_probe_collection_uses_existing_bound_recipes_and_reports_coverage(broker,origin,monkeypatch):
++    executor = FakeExecutor(broker,origin)
++    if (broker,origin)==("fink","ztf"):
++        class Response:
++            def __enter__(self):
++                from io import StringIO
++                return StringIO(json.dumps(frozen("fink_ztf_listing")))
++            def __exit__(self,*args):pass
++        monkeypatch.setattr(audit,"urlopen",lambda *args,**kwargs:Response())
++    result, updated = audit.collect(load_policy(broker,origin),executor=executor,registry=EndpointRegistry(),graph=build_capability_graph())
++    assert executor.calls
++    assert not any("failed probe" in f for f in result["findings"]), result["findings"]
++    assert "not observed=" in result["coverage"]
++    validate_policy(updated)
++
++
++def test_failed_probes_report_without_exception_text_and_do_not_prove_removals():
++    policy = load_policy("lasair","ztf")
++    result, updated = audit.collect(policy,executor=FakeExecutor("lasair","ztf",fail=True))
++    report = audit.render({"lasair/ztf":result})
++    assert "failed probe" in report and "URGENT" in report
++    assert "LASAIR-SECRET" not in report
++    assert "labels absent" not in report
++    assert updated == policy
++
++
++@pytest.mark.parametrize("audit_block", [None,{}, {"listing":4,"probes":[]}, {"listing":None,"probes":[1]}, {"listing":None,"probes":["x","x"]}, {"listing":"","probes":[]}])
++def test_invalid_audit_block_rejected(audit_block):
++    policy = load_policy("alerce","ztf")
++    policy["audit"] = audit_block
++    with pytest.raises(HeadlinePolicyError,match="audit declaration"):
++        validate_policy(policy)
++
++
++def test_all_audit_probe_ids_have_existing_fixture_evidence():
++    for path in audit.PROVIDERS_ROOT.glob("*/*/classifiers.yaml"):
++        policy = load_policy(path.parent.parent.name,path.parent.name)
++        contents = "\n".join(p.read_text() for p in (ROOT/"tests/fixtures"/policy["broker"]/policy["origin"]).rglob("*.json"))
++        assert policy["audit"]["probes"]
++        assert all(object_id in contents for object_id in policy["audit"]["probes"])
++        assert policy["audit"]["listing"] is None or (policy["broker"],policy["origin"]) in {("alerce","ztf"),("fink","ztf")}
++
++
++def test_audit_metadata_does_not_change_interpretation_digests():
++    # Audit settings are operational metadata outside native/headline digest scope.
++    from tests.test_classification_headline_policy import portfolio, ranked
++    policy = load_policy("alerce","ztf")
++    data = portfolio(rows=[("lc_classifier",ranked("SNIa"))])
++    before = derive_headline_fields(data,broker="alerce",origin="ztf",policy=policy)
++    policy["audit"]["probes"].append("different probe")
++    assert before == derive_headline_fields(data,broker="alerce",origin="ztf",policy=policy)
++
++
++def test_workflow_is_manual_weekly_only_and_tests_are_offline_ci():
++    workflow = yaml.load((ROOT/".github/workflows/classifier-audit.yml").read_text(),Loader=yaml.BaseLoader)
++    assert set(workflow["on"]) == {"schedule","workflow_dispatch"}
++    assert workflow["permissions"] == {}
++    job = workflow["jobs"]["audit"]
++    assert set(job["permissions"]) == {"contents","issues","pull-requests"}
++    assert job["if"] == "github.ref == 'refs/heads/main'"
++    assert job["steps"][-1]["env"]["LASAIR_ZTF_TOKEN"] == "${{ secrets.LASAIR_ZTF_TOKEN }}"
++    registry=(ROOT/".github/workflows/semantic-registry.yml").read_text()
++    assert 'tests/test_audit_classifiers.py' in registry
++    assert 'scripts/audit_classifiers.py --publish' not in registry
++
++
++def test_no_drift_creates_nothing_and_dry_run_never_publishes(monkeypatch,capsys):
++    def collect(policy):
++        return {"findings":[],"coverage":"frozen offline snapshot"},policy
++    monkeypatch.setattr(audit,"collect",collect)
++    monkeypatch.setattr(audit,"publish",lambda *a,**k:pytest.fail("unexpected write"))
++    assert audit.main(["--publish"])==0
++    assert audit.main(["--dry-run"])==0
++    assert "No drift detected" in capsys.readouterr().out
++
++
++def test_report_redacts_credentials_even_if_a_provider_echoes_them(monkeypatch):
++    monkeypatch.setenv("LASAIR_ZTF_TOKEN","SENTINEL-SECRET")
++    report=audit.render({"lasair/ztf":{"coverage":"probe-only", "findings":["new label SENTINEL-SECRET"]}})
++    assert "SENTINEL-SECRET" not in report and "<redacted>" in report
++
++def test_property_based_unknown_antares_classifier_is_reported_each_run():
++    policy=load_policy("antares","ztf")
++    payload=[{"properties":{"new_general_class":label,"new_general_version":"1"}} for label in ("SN","AGN","Star")]
++    values=audit.observe_probe("antares","ztf",payload,audit.mapping_outputs("antares","ztf"))
++    for _ in range(2):
++        result=audit.compare(policy,values)
++        assert result["suggestions"] == ["new_general"]
++        assert any("kind unknown, needs review" in f for f in result["findings"])
++        unchanged,unresolved=audit.candidate_policy(policy,result["additions"])
++        assert unchanged==policy and unresolved==["new_general"]
++
++
++def test_aliased_vocabulary_changes_only_its_own_classifier():
++    policy=load_policy("alerce","ztf")
++    original=deepcopy(policy)
++    name="lc_classifier_bhrf_forced_phot"
++    result=audit.compare(policy,observed(name,("new-native-label",)))
++    updated,_=audit.candidate_policy(policy,result["additions"])
++    for before,after in zip(original["classifiers"],updated["classifiers"]):
++        if before["producer"] != name:
++            assert before == after
++    assert policy==original
++
++
++class FakeGithub:
++    def __init__(self, *, existing_issue=True, existing_pr=False, interrupted=False):
++        self.existing_issue,self.existing_pr,self.interrupted=existing_issue,existing_pr,interrupted
++        self.calls=[]
++        self.payloads=[]
++        self.report=None
++    def __call__(self,*args,input_text=None):
++        self.calls.append(args)
++        if args[:2]==("issue","list"):
++            return json.dumps([{"title":audit.TITLE,"number":42}] if self.existing_issue else [])
++        if args[:2] == ("issue","reopen"):
++            return ""
++        if args[:2] in (("issue","edit"),("issue","create"),("pr","create")):
++            self.report=Path(args[args.index("--body-file")+1]).read_text()
++            return ""
++        if args[:2]==("pr","list"):
++            return json.dumps([{"number":12}] if self.existing_pr else [])
++        if args[0]=="api" and "--input" in args:
++            payload=json.loads(input_text)
++            self.payloads.append((args,payload))
++            return json.dumps({"sha":"written-sha"})
++        if args[0]=="api" and "/git/commits/" in args[-1]:
++            return json.dumps({"tree":{"sha":"base-tree"}})
++        if args[0]=="api" and "/git/matching-refs/" in args[-1]:
++            branch=args[-1].split("/git/matching-refs/heads/",1)[1]
++            return json.dumps([{"ref":"refs/heads/"+branch}] if self.interrupted else [])
++        pytest.fail("unexpected GitHub command: "+repr(args))
++
++
++def test_publish_deduplicates_issue_and_creates_only_additive_draft(monkeypatch):
++    fake=FakeGithub()
++    monkeypatch.setattr(audit,"gh",fake)
++    path="alertissimo/data_layer/providers/alerce/ztf/classifiers.yaml"
++    audit.publish("report",{path:"safe contents"},repository="owner/repo",revision="base")
++    assert sum(c[:2]==("issue","edit") for c in fake.calls)==1
++    assert not any(c[:2]==("issue","create") for c in fake.calls)
++    create=next(c for c in fake.calls if c[:2]==("pr","create"))
++    assert "--draft" in create and create[create.index("--base")+1]=="main"
++    trees=[p for c,p in fake.payloads if c[-3].endswith("git/trees")]
++    assert trees==[{"base_tree":"base-tree","tree":[{"path":path,"mode":"100644","type":"blob","content":"safe contents"}]}]
++    assert "Source revision: base" in fake.report
++
++
++@pytest.mark.parametrize("interrupted",[False,True])
++def test_publication_retry_reuses_dated_branch_or_existing_pr(monkeypatch,interrupted):
++    fake=FakeGithub(existing_pr=not interrupted,interrupted=interrupted)
++    monkeypatch.setattr(audit,"gh",fake)
++    audit.publish("report",{"inventory":"contents"},repository="owner/repo",revision="base")
++    assert not any(c[-3].endswith("git/refs") for c,p in fake.payloads)
++    assert sum(c[:2]==("pr","create") for c in fake.calls)==int(interrupted)
++
++
++def test_unresolved_only_issue_is_created_without_branch_or_pr(monkeypatch):
++    fake=FakeGithub(existing_issue=False)
++    monkeypatch.setattr(audit,"gh",fake)
++    audit.publish("kind unknown, needs review",{},repository="owner/repo",revision="base")
++    assert any(c[:2]==("issue","create") for c in fake.calls)
++    assert not any(c[0]=="api" or c[0]=="pr" for c in fake.calls)
++
++
++def test_drift_dry_run_writes_report_without_publication(monkeypatch,capsys):
++    def collect(policy):
++        result={"coverage":"offline", "findings":["kind unknown, needs review"]}
++        return result,{**policy,"note":"safe synthetic amendment"}
++    monkeypatch.setattr(audit,"collect",collect)
++    monkeypatch.setattr(audit,"publish",lambda *a,**k:pytest.fail("dry run wrote to GitHub"))
++    assert audit.main(["--dry-run"])==0
++    assert "kind unknown, needs review" in capsys.readouterr().out
++
++def test_empty_probe_response_is_reported_even_when_headline_is_empty():
++    class EmptyExecutor:
++        def execute(self,*args,**kwargs):
++            return SimpleNamespace(payload=None)
++    result,updated=audit.collect(load_policy("antares","ztf"),executor=EmptyExecutor())
++    assert any("no classifier output" in f for f in result["findings"])
++    assert updated==load_policy("antares","ztf")
++
++def test_unresolved_observations_survive_runs_without_new_emissions_until_inventory_review():
++    policy=load_policy("antares","ztf")
++    values=observed("new_general",("SN","AGN","Star"))
++    initial=audit.compare(policy,values)
++    report=audit.render({"antares/ztf":{**initial,"coverage":"probe-only","unresolved":values}})
++    pending=audit.pending_observations([{"body":report}])["antares/ztf"]
++    class EmptyExecutor:
++        def execute(self,*args,**kwargs):return SimpleNamespace(payload={})
++    result,updated=audit.collect(policy,executor=EmptyExecutor(),pending=pending)
++    assert updated==policy
++    assert result["suggestions"]==["new_general"]
++    assert any("kind unknown, needs review" in f for f in result["findings"])
++    assert any("previously observed" in f for f in result["findings"])
++    next_pending=audit.pending_observations([{"body":audit.render({"antares/ztf":result})}])["antares/ztf"]
++    assert next_pending==pending
++    reviewed=deepcopy(policy)
++    reviewed["classifiers"].append({"producer":"new_general","kind":"model","description":"Maintainer-reviewed kind.","vocabulary":[],"sentinels":[]})
++    result,_=audit.collect(reviewed,executor=EmptyExecutor(),pending=next_pending)
++    assert not result["unresolved"]
++    assert not any("kind unresolved" in f or "previously observed" in f for f in result["findings"])
++
++
++def test_pending_evidence_is_safe_json_and_never_supplies_a_guessed_kind():
++    values=observed("unknown",("a --> <script>","b","c"),kind="model")
++    report=audit.render({"antares/ztf":{"coverage":"offline", "findings":[],"unresolved":values}})
++    evidence=report.split(audit.PENDING_START)[1].split(audit.PENDING_END)[0]
++    assert "-->" not in evidence and "<script>" not in evidence
++    pending=audit.pending_observations([{"body":report}])
++    assert pending["antares/ztf"]["unknown"]["kind"] is None
++    assert '"a --> <script>"' in pending["antares/ztf"]["unknown"]["labels"]
++
++
++def test_publish_continues_prior_unresolved_issue_with_no_new_emissions(monkeypatch,capsys):
++    fake=FakeGithub()
++    monkeypatch.setenv("GITHUB_REPOSITORY","owner/repo")
++    monkeypatch.setenv("GITHUB_SHA","base")
++    values=observed("new_general",("a","b","c"))
++    saved=audit.render({"antares/ztf":{"coverage":"offline","findings":[],"unresolved":values}})
++    original=fake.__call__
++    def gh(*args,**kwargs):
++        if args[:2]==("issue","list"):
++            return json.dumps([{"title":audit.TITLE,"number":42,"body":saved}])
++        return original(*args,**kwargs)
++    monkeypatch.setattr(audit,"gh",gh)
++    received=[]
++    def collect(policy,**kwargs):
++        received.append(kwargs.get("pending",{}))
++        return {"coverage":"offline","findings":["previously observed; kind unknown, needs review"],"unresolved":kwargs.get("pending",{})},policy
++    monkeypatch.setattr(audit,"collect",collect)
++    assert audit.main(["--publish"])==0
++    assert values in received
++    assert any(c[:2]==("issue","edit") for c in fake.calls)
++    assert not any(c[0]=="pr" for c in fake.calls)
++    assert "previously observed" in capsys.readouterr().out
++
++def test_closed_audit_issue_retains_unknowns_and_is_reopened(monkeypatch):
++    fake=FakeGithub()
++    monkeypatch.setattr(audit,"gh",fake)
++    audit.publish("unresolved",{},repository="owner/repo",revision="base",issues=[{"number":42,"state":"CLOSED"}])
++    assert any(c[:2]==("issue","reopen") for c in fake.calls)
++    assert any(c[:2]==("issue","edit") for c in fake.calls)
++
++def test_removals_use_recorded_advertised_labels_without_flagging_known_fink_aliases():
++    policy=load_policy("fink","ztf")
++    reference=audit.parse_listing("fink",frozen("fink_ztf_listing"))[0]
++    result=audit.compare(policy,reference,listed=reference,advertised=reference,baseline=reference)
++    assert not any("labels absent" in f for f in result["findings"])
++    current=deepcopy(reference)
++    removed_key=next(iter(current["fink"]["labels"]))
++    current["fink"]["labels"].pop(removed_key)
++    result=audit.compare(policy,current,listed=current,advertised=reference)
++    removals=[f for f in result["findings"] if "labels absent" in f]
++    assert removals==["labels absent from complete listing for fink: "+removed_key]
+diff --git a/tests/test_classification_headline_policy.py b/tests/test_classification_headline_policy.py
+index e321a07..7c18e7d 100644
+--- a/tests/test_classification_headline_policy.py
++++ b/tests/test_classification_headline_policy.py
+@@ -556,85 +556,7 @@ def test_taxonomy_support_opposition_and_unknown(record, query, expected):
+     assert compare_taxa(record, codes, "!=") is (None if expected is None else not expected)
+ 
+ 
+-def _mapping_outputs(broker, origin):
+-    """Inventory owners of existing mappings, including embedded Fink assessments."""
+-    path = ROOT / "alertissimo/data_layer/providers" / broker / origin / "mappings.yaml"
+-    mappings = yaml.safe_load(path.read_text())["mappings"]
+-    outputs = {}
+-    for semantic, refs in mappings.items():
+-        record, _, field = semantic.partition(".")
+-        if not record.startswith("classification@"):
+-            continue
+-        producer = record.partition("@")[2].partition(":")[0]
+-        if "{" in producer:
+-            continue  # Dynamic ALeRCE producers must be witnessed in the captures.
+-        if broker == "fink" and producer == "fink" and field.startswith("assessment."):
+-            producer = field.split(".")[1]
+-        producer = _semantic_identifier(producer)
+-        for ref in refs:
+-            raw = ref.split("#", 1)[1]
+-            outputs.setdefault(raw, set()).add((producer, field.endswith(".class")))
+-    return outputs
+-
+-
+-def _native_outputs(broker, origin, value, mapped):
+-    """Read captured native label sources without executing provider/normalizer code."""
+-    if isinstance(value, list):
+-        for item in value:
+-            yield from _native_outputs(broker, origin, item, mapped)
+-    elif isinstance(value, dict):
+-        if broker == "alerce":
+-            producer = value.get("classifier_name", value.get("classifier"))
+-            if isinstance(producer, str):
+-                yield _semantic_identifier(producer), value.get("class_name", value.get("class"))
+-        elif broker == "fink":
+-            for raw, item in value.items():
+-                if raw.startswith(("f:clf_", "d:rf_", "d:snn_")):
+-                    assert raw in mapped, ("new unmapped Fink classifier output", raw)
+-                for producer, is_label in mapped.get(raw, ()):
+-                    if item is not None:
+-                        yield producer, item if is_label else None
+-        elif broker == "lasair":
+-            sherlock = value.get("sherlock")
+-            if isinstance(sherlock, dict):
+-                yield "sherlock", sherlock.get("classification")
+-            if "objectId" in value and value.get("classification") is not None:
+-                yield "sherlock", value["classification"]
+-            if value.get("sherlock_classification") is not None:
+-                yield "sherlock", value["sherlock_classification"]
+-            classifications = value.get("classifications")
+-            if isinstance(classifications, dict):
+-                for output in classifications.values():
+-                    if isinstance(output, list) and output:
+-                        yield "sherlock", output[0]
+-            if isinstance(value.get("TNS"), dict):
+-                yield "tns", value["TNS"].get("type")
+-            annotations = value.get("annotations")
+-            if isinstance(annotations, list):
+-                for annotation in annotations:
+-                    if isinstance(annotation, dict) and isinstance(annotation.get("topic"), str):
+-                        label = annotation.get("classification")
+-                        # Some annotation APIs call a numeric score classification.
+-                        # Keep source identity; do not enumerate score values as labels.
+-                        try:
+-                            numeric = not isinstance(label, bool) and math.isfinite(float(label))
+-                        except (TypeError, ValueError, OverflowError):
+-                            numeric = False
+-                        yield annotation["topic"], None if numeric else label
+-        elif broker == "antares":
+-            for raw, producer in (("superphot_plus_class", "superphot_plus"),
+-                                  ("desoto_transient_type", "desoto"),
+-                                  ("anomaly_type", "anomaly_type"), ("anomaly_mask", "anomaly_mask")):
+-                if value.get(raw) is not None:
+-                    yield producer, value[raw]
+-            if value.get("anomaly_score") is not None:
+-                yield "anomaly_score", None
+-            if isinstance(value.get("tags"), list):
+-                for tag in value["tags"]:
+-                    if isinstance(tag, str):
+-                        yield "tags", tag
+-        for item in value.values():
+-            yield from _native_outputs(broker, origin, item, mapped)
++from scripts.audit_classifiers import mapping_outputs as _mapping_outputs, native_outputs as _native_outputs
+ 
+ 
+ def _fixture_outputs(broker, origin):
