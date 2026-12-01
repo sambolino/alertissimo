@@ -109,10 +109,10 @@ Important provider limits:
 
 ## Initial material and selection
 
-For admitted bounded cone or single-source temporal discovery, required
-classification Gets precede evaluation of the whole initial condition and global
-latest. Mixed OR/NOT conditions are not partially pruned against discovery-only
-material. Required projected call outputs must cover each reference across all
+For admitted bounded cone or native/temporal discovery, required evidence Gets
+are scheduled per origin/broker pair before local evaluation of the whole initial
+condition, confirmation and global latest. Mixed OR/NOT conditions are not
+partially pruned against discovery-only material. Required projected call outputs must cover each reference across all
 eligible routes; later refinements and optional supplements cannot supply proof.
 Latest uses the original discovery recency, not newer enrichment dates. A general
 `where` may follow initial `with` clauses; explicit `filter` ends that initial
@@ -127,9 +127,12 @@ of upper limits. `within ["start", "end"]` uses explicit closed bounds.
 `first within` and `last within` test the corresponding detection extrema only
 where the declared native summary or complete-history contract proves them.
 
-`latest N` selects candidates globally after complete discovery, residual/time
-membership and object consolidation, using declared object recency. ANTARES derives
-that recency from complete ordinary-detection history; ALeRCE/Lasair use their
+`latest N` selects candidates globally after residual/time membership, the whole
+initial condition, confirmation and object consolidation, using declared object
+recency. Simple ALeRCE/ZTF and Lasair/ZTF streams that all explicitly declare
+newest-first order can establish the result from an ordered prefix; other routes
+retain complete evaluation. Native temporal windows are rechecked before an
+examined candidate can fill a latest slot. ANTARES derives that recency from complete ordinary-detection history; ALeRCE/Lasair use their
 verified mapped object-summary evidence. Ties use survey/object identity. All
 returned measurements of each survivor remain available, including dates outside
 the selection interval. Candidate selection is not measurement restriction.
@@ -141,8 +144,12 @@ so malformed history cannot be ignored merely because another point is valid.
 Observable saturation, required-call failure, invalid coverage or exhausted
 pagination policy cannot become successful completeness or a successful empty
 population. A genuine complete empty response can. Fink has an explicit row-limit
-guard; paginated services exhaust their declared pages. This proves neither an
-atomic snapshot across changing requests nor all physical observations ever made.
+guard; complete paginated scans exhaust their declared pages. An early-stopped
+walk is explicitly unexhausted and cannot settle exact absence for its misses;
+those require top-ups or remain unknown under the shared budget. Order violations
+trigger visible bounded fallback; discarded attempts supply no semantic evidence.
+See the [item 4a closeout](next_functional_work.md#4-semantic-discovery). This proves
+neither an atomic snapshot across changing requests nor all physical observations ever made.
 Lasair's upstream cone helper can hide a database error as an empty response;
 the client cannot distinguish an error the service does not expose.
 
