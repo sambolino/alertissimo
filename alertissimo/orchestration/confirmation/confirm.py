@@ -81,12 +81,93 @@ def _voice_attests(step, portfolio, voice, identity):
     return evaluate_portfolio_predicate(witness, voice_predicate(step.predicate, voice))
 
 
+
+def discovery_evidence(run, step_index, plan, views, results, registry):
+    """Resolve pair-local decisions solely from stored plans and execution receipts.
+
+    Presence is always locally verified. Exact absence may settle a miss; a
+    complete earlier classification recipe may settle either truth or unknown.
+    No invented execution or derived negative classification is stored.
+    """
+    from alertissimo.orchestration.ir import GetClassificationStep, FilterStep
+    from alertissimo.orchestration.runtime import StepRunState
+    from alertissimo.data_layer.runtime.record_builder import _bound_target_ids
+    refs = plan.discovery_evidence_from
+    if not refs or plan.candidate_input_from is None:
+        return frozenset(), ()
+    population = {summary_object_identity(portfolio)
+                  for portfolio in views[plan.candidate_input_from.step_index].portfolios}
+    population = {identity for identity in population if identity is not None and identity[0] == plan.origin}
+    seen, complete = set(), True
+    for reference in refs:
+        owner = run.steps[reference.step_index]
+        root = owner.endpoint_plans[reference.plan_index]
+        indexes = owner.execution_plan_indexes or tuple(range(len(results[reference.step_index].executions)))
+        receipts = {execution.internal_execution_id.value for index, execution in
+                    zip(indexes, results[reference.step_index].executions) if index == reference.plan_index}
+        complete &= owner.state == StepRunState.SUCCEEDED and bool(receipts)
+        realization = root.predicate_realization
+        complete &= (realization is not None and realization.pushdown is not None and realization.residual is None)
+        complete &= not bool({"page", "offset", "limit", "count"} & set(root.request_params))
+        search = run.workflow.steps[reference.step_index]
+        if getattr(search, "time_context", None) is not None:
+            complete &= (root.time_selection is not None and root.time_selection.complete
+                         and root.time_selection.method == "native"
+                         and root.time_selection.mode == search.time_context.mode)
+        for execution in views[reference.step_index].executions:
+            if execution.execution_id in receipts:
+                seen.update(summary_object_identity(portfolio) for portfolio in execution.portfolios)
+    settled = population - seen if complete else set()
+    step = run.workflow.steps[step_index]
+    condition = (run.workflow.steps[step.evidence_for].predicate
+                 if isinstance(step, GetClassificationStep) and step.evidence_for is not None
+                 else getattr(step, "predicate", None))
+    inherited = []
+    for index, earlier in enumerate(run.workflow.steps[:step_index]):
+        if not isinstance(earlier, GetClassificationStep) or earlier.evidence_for is None:
+            continue
+        if run.workflow.steps[earlier.evidence_for].predicate != condition:
+            continue
+        owner = run.steps[index]
+        relevant = [(position, item) for position, item in enumerate(owner.endpoint_plans)
+                    if item.required and (item.broker, item.origin) == (plan.broker, plan.origin)]
+        if not relevant or any(item.discovery_evidence_from != refs for _, item in relevant):
+            continue
+        indexes = owner.execution_plan_indexes or tuple(range(len(results[index].executions)))
+        covered = set(population)
+        for position, item in relevant:
+            received = {(plan.origin, str(oid)) for current, execution in zip(indexes, results[index].executions)
+                        if current == position for oid in _bound_target_ids(execution, providers_root=registry.root)}
+            covered &= received
+        settled.update(covered)
+        inherited.extend(portfolio for execution in views[index].executions for portfolio in execution.portfolios
+                         if summary_object_identity(portfolio) in covered
+                         and all(provenance.broker == plan.broker and provenance.origin == plan.origin
+                                 for provenance in portfolio.executions))
+    return frozenset(settled), tuple(inherited)
+
+
+def prior_confirmation_evidence(run, step_index, views, results, registry):
+    material = []
+    for plan in run.steps[step_index].endpoint_plans:
+        if plan.discovery_evidence_from:
+            settled, portfolios = discovery_evidence(run, step_index, plan, views, results, registry)
+            if run.steps[step_index].endpoint_plans.index(plan) in run.steps[step_index].vacuous_plan_indexes:
+                population = {summary_object_identity(portfolio) for portfolio in
+                              views[plan.candidate_input_from.step_index].portfolios}
+                if any(identity is not None and identity[0] == plan.origin and identity not in settled for identity in population):
+                    raise ConfirmExecutionError("vacuous discovery evidence has unresolved candidate inputs")
+            material.extend(portfolios)
+    return tuple(material)
+
+
 def confirm_step_portfolios(
     step: ConfirmStep,
     source: StepPortfolioResult,
     own: StepPortfolioResult,
     *,
     step_index: int,
+    prior_evidence: tuple[Portfolio, ...] = (),
 ) -> StepPortfolioResult:
     """Return the Confirm occurrence view after an explicit-voice quorum.
 
@@ -119,6 +200,11 @@ def confirm_step_portfolios(
         )
     )
     broker_material = defaultdict(list)
+    for portfolio in prior_evidence:
+        brokers = {execution.broker for execution in portfolio.executions}
+        if len(brokers) != 1:
+            raise ConfirmExecutionError("prior confirmation evidence must be broker-local")
+        broker_material[next(iter(brokers))].append(portfolio)
 
     for execution in own.executions:
         if not execution.portfolios:

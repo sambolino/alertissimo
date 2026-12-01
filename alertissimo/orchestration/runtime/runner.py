@@ -88,7 +88,9 @@ def _is_evidence_plan(step, plan: EndpointPlan) -> bool:
 def _execute_evidence_call(step, call, executor, *, budget=None, normalized_cache=None,
                            validate_semantic_model=True):
     """One acquisition path for strict confirmation/Gets and automatic evidence."""
-    automatic = isinstance(step, GetStep) and step.evidence_for is not None and call.endpoint_plan.required
+    automatic = call.endpoint_plan.required and (
+        isinstance(step, GetStep) and step.evidence_for is not None or bool(call.endpoint_plan.discovery_evidence_from)
+    )
     try:
         result = execute_bound_call(call, executor, **({"evidence_budget": budget} if budget is not None else {}))
         if automatic:

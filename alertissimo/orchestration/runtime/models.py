@@ -5,7 +5,7 @@ from __future__ import annotations
 from enum import StrEnum
 from typing import Any, Literal
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator, model_serializer
 
 from alertissimo.orchestration.ir.models import ConfirmStep, FilterStep, GetStep, SearchStep, Step, WorkflowIR
 from alertissimo.orchestration.ir.predicates import Predicate
@@ -147,12 +147,26 @@ class EndpointPlan(RuntimeModel):
         str, tuple[str, ...] | dict[str, tuple[str, ...]] | Literal["target_id"]
     ] | None = None
     execution_reuse_from: EndpointPlanRef | None = None
+    discovery_evidence_from: tuple[EndpointPlanRef, ...] = ()
     candidate_input_from: CandidateInputRef | None = None
     candidate_input_from_plan: PlanCandidateInputRef | None = None
     required: bool = True
 
+    @model_serializer(mode="wrap")
+    def omit_empty_discovery_evidence(self, handler):
+        data = handler(self)
+        if not self.discovery_evidence_from:
+            data.pop("discovery_evidence_from", None)
+        return data
+
     @model_validator(mode="after")
     def require_one_dependency_mode(self) -> "EndpointPlan":
+        if self.discovery_evidence_from and self.execution_reuse_from is not None:
+            raise ValueError("discovery evidence cannot combine with execution reuse")
+        if len(set((ref.step_index, ref.plan_index) for ref in self.discovery_evidence_from)) != len(self.discovery_evidence_from):
+            raise ValueError("discovery evidence references must be distinct")
+        # Discovery evidence qualifies a candidate input; it is not a fourth
+        # mutually exclusive physical dependency mode.
         dependencies = (
             self.execution_reuse_from,
             self.candidate_input_from,
@@ -190,8 +204,8 @@ class StepRun(RuntimeModel):
 
     ``vacuous_plan_indexes`` records candidate-dependent physical plans that were
     deliberately not invoked because their referenced runtime candidate partition
-    was empty. This is distinct from endpoint failure or supplementary omission and
-    lets normalization prove why a required physical plan legitimately has no
+    was empty (after receipt-proven discovery decisions, when declared). This is
+    distinct from endpoint failure or supplementary omission and lets normalization prove why a required physical plan legitimately has no
     execution result.
     """
 
@@ -328,6 +342,20 @@ class WorkflowRun(RuntimeModel):
                     raise ValueError("material input references unknown Step occurrence")
 
             for plan_index, plan in enumerate(step_run.endpoint_plans):
+                for evidence in plan.discovery_evidence_from:
+                    if evidence.step_index >= step_run.step_index:
+                        raise ValueError("discovery evidence must reference an earlier Step")
+                    owner = self.steps[evidence.step_index]
+                    if not isinstance(self.workflow.steps[evidence.step_index], SearchStep):
+                        raise ValueError("discovery evidence must reference a discovery Search")
+                    if evidence.plan_index >= len(owner.endpoint_plans):
+                        raise ValueError("discovery evidence references unknown endpoint plan")
+                    root = owner.endpoint_plans[evidence.plan_index]
+                    if (root.candidate_input_from is not None or root.candidate_input_from_plan is not None
+                        or root.execution_reuse_from is not None or not root.required):
+                        raise ValueError("discovery evidence must reference a root discovery plan")
+                    if root.origin != plan.origin or root.broker != plan.broker:
+                        raise ValueError("discovery evidence must belong to the same survey and broker")
                 reference = plan.execution_reuse_from
                 if reference is not None:
                     if reference.step_index >= step_run.step_index:

@@ -86,7 +86,7 @@ def test_new_programs_rank_confirmed_survivors_independently_of_clause_order(gra
     validation = validate_dsl(source, graph=graph, continue_from=None)
     assert validation.is_runnable, validation.lowering_error
     workflow = validation.compilation.workflow
-    assert workflow.dsl_version == 8
+    assert workflow.dsl_version == 9
     assert [step.op for step in workflow.steps] == ["cone_search", "confirm"]
     assert workflow.steps[0].selection.after_step == 1
     assert validation.plan.expected_calls["ztf/fink"]["evidence_calls_worst_case"] == 1
@@ -170,7 +170,7 @@ def test_version_5_runtime_refuses_version_6_workflow(graph, monkeypatch):
     from alertissimo.orchestration.ir import models
     workflow = validate_dsl(CONE + WHERE + CONFIRM + "latest 1\n", graph=graph,
                             continue_from=None).compilation.workflow
-    assert workflow.dsl_version == 8
+    assert workflow.dsl_version == 9
     monkeypatch.setattr(models, "CURRENT_DSL_VERSION", 5)
     with pytest.raises(ValidationError, match="newer than supported"):
         WorkflowIR.model_validate_json(workflow.model_dump_json())

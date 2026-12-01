@@ -89,7 +89,8 @@ def _physical_calls(previous: StagedWorkflowResult) -> tuple[_ReplayCall, ...]:
             successful.setdefault(index, []).append(execution)
         pending = {index: iter(executions) for index, executions in successful.items()}
         step = previous.run.step_at(step_run.step_index)
-        automatic = isinstance(step, GetStep) and step.evidence_for is not None
+        automatic = (isinstance(step, GetStep) and step.evidence_for is not None
+                     or any(plan.discovery_evidence_from for plan in step_run.endpoint_plans))
         automatic_pending = {index: list(executions) for index, executions in successful.items()}
         if binding.plan_indexes:
             bound_indexes = binding.plan_indexes
@@ -200,7 +201,9 @@ def _require_extension_prefix(
                 )
         if any(not (warning.startswith("ambiguous_product:") or
                     isinstance(previous_steps[index], GetStep) and previous_steps[index].evidence_for is not None
-                    and warning.startswith("evidence_unavailable:")) for warning in previous_step_run.warnings):
+                    and warning.startswith("evidence_unavailable:") or
+                    any(plan.discovery_evidence_from for plan in previous_step_run.endpoint_plans)
+                    and warning.startswith("evidence_topup_budget:")) for warning in previous_step_run.warnings):
             # Scientific abstention preserves an immutable, fully acquired prefix.
             # Other warnings still mean supplementary acquisition may be incomplete.
             raise IncrementalExecutionError(

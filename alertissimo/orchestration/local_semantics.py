@@ -66,6 +66,11 @@ def _rematerialize_provider_step(
 ) -> None:
     """Rebuild one provider Step snapshot from its now-finalized semantic input."""
 
+    if (any(plan.discovery_evidence_from for plan in step_run.endpoint_plans)
+        and steps[step_index].materialized_portfolios is not None):
+        # Initial evidence was already composed and masked from its receipts by
+        # normalization; rebuilding it from partial calls would erase unknowns.
+        return
     reference = step_run.material_input_from
     if reference is None or not step_run.endpoint_plans:
         return
@@ -110,6 +115,10 @@ def _apply_confirmation(
 ) -> None:
     """Apply quorum to Confirm's own provider evidence without losing audit ownership."""
 
+    if (any(plan.discovery_evidence_from for plan in step_run.endpoint_plans)
+        and steps[step_index].materialized_portfolios is not None):
+        # The receipt-aware normalization owner has already resolved this quorum.
+        return
     reference = step_run.material_input_from
     if reference is None or reference.step_index >= step_index:
         raise LocalSemanticExecutionError(

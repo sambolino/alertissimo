@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import replace
+from hashlib import sha256
 from uuid import uuid4
 
 from alertissimo.data_layer.execution import EndpointRegistry, ExecutionResult
@@ -124,20 +125,28 @@ def apply_classification_selection(step: Step, view: StepPortfolioResult) -> Ste
     )
 
 
-def _initial_evidence_availability(step, step_run, executions, source, registry):
+def _initial_evidence_availability(step, step_run, executions, source, registry, *, run=None, earlier=(), results=()):
     """Recover failed identity coverage from existing required-call receipts."""
     if not isinstance(step, GetStep) or step.evidence_for is None:
         return frozenset(), ()
     candidates = {identity for portfolio in source.portfolios
                   for identity in (summary_object_identity(portfolio),) if identity is not None}
     failed_by_route = {}
+    discovery_routes = set()
     indexes = step_run.execution_plan_indexes or tuple(range(len(executions)))
     for index, plan in enumerate(step_run.endpoint_plans):
-        if not plan.required or index in step_run.vacuous_plan_indexes:
+        if not plan.required or index in step_run.vacuous_plan_indexes and not plan.discovery_evidence_from:
             continue
         route = (plan.origin, plan.broker)
         population = {identity for identity in candidates if identity[0] == plan.origin}
         covered = set(population) if plan.execution_reuse_from is not None else set()
+        if plan.discovery_evidence_from and run is not None:
+            from alertissimo.orchestration.confirmation.confirm import discovery_evidence
+            settled, _ = discovery_evidence(run, step_run.step_index, plan, earlier, results, registry)
+            covered.update(settled)
+            if index in step_run.vacuous_plan_indexes and population - set(settled):
+                raise WorkflowNormalizationAlignmentError("vacuous discovery evidence has unresolved candidate inputs")
+            discovery_routes.add(route)
         for owner, execution in zip(indexes, executions):
             if owner == index:
                 covered.update((plan.origin, str(oid)) for oid in _bound_target_ids(
@@ -153,9 +162,13 @@ def _initial_evidence_availability(step, step_run, executions, source, registry)
         sample = [oid for _, oid in sorted(missing)[:10]]
         message = (f"evidence_unavailable: {origin}/{broker}/{step.op} for initial Filter "
                    f"{step.evidence_for}: count={len(missing)}, ids={sample!r}")
-        if missing == population:
+        budget_unknown = any(warning.startswith("evidence_topup_budget:") for warning in step_run.warnings)
+        if missing == population and not budget_unknown:
             raise WorkflowNormalizationAlignmentError("all requested candidates lack required evidence; " + message)
-        failed.update(missing)
+        if (origin, broker) in discovery_routes:
+            failed.update((survey, oid, broker) for survey, oid in missing)
+        else:
+            failed.update(missing)
         warnings.append(message)
     return frozenset(failed), tuple(warnings)
 
@@ -163,9 +176,35 @@ def _initial_evidence_availability(step, step_run, executions, source, registry)
 def _prune_unavailable_evidence(view, unavailable):
     if not unavailable:
         return view
+    selected = []
+    for portfolio in view.portfolios:
+        identity = summary_object_identity(portfolio)
+        if identity in unavailable:
+            continue
+        masked = {item[2] for item in unavailable if len(item) == 3 and item[:2] == identity}
+        records = tuple(record for record in portfolio.records
+                        if not (record.semantic_type.startswith("classification@")
+                                and record.semantic_type.partition(":")[2] in masked))
+        removed = {record.internal_record_id for record in portfolio.records} - {record.internal_record_id for record in records}
+        if not removed:
+            selected.append(portfolio)
+            continue
+        digest = sha256((portfolio.internal_portfolio_id.value + ":unknown:" +
+                         ",".join(sorted(item.value for item in removed))).encode()).hexdigest()
+        identifier = InternalPortfolioId(f"portfolio:{digest}")
+        edges = []
+        for edge in portfolio.edges:
+            if edge.subject in removed or edge.target in removed:
+                continue
+            subject = identifier if edge.subject == portfolio.internal_portfolio_id else edge.subject
+            target = identifier if edge.target == portfolio.internal_portfolio_id else edge.target
+            if (subject, target) != (edge.subject, edge.target):
+                edge = replace(edge, subject=subject, target=target, internal_edge_id=InternalEdgeId(
+                    "edge:" + sha256((edge.internal_edge_id.value + digest).encode()).hexdigest()))
+            edges.append(edge)
+        selected.append(replace(portfolio, internal_portfolio_id=identifier, records=records, edges=tuple(edges)))
     return StepPortfolioResult(step_index=view.step_index, executions=view.executions,
-                               materialized_portfolios=tuple(p for p in view.portfolios
-                                   if summary_object_identity(p) not in unavailable))
+                               materialized_portfolios=tuple(selected))
 
 
 def normalize_execution(
@@ -1002,6 +1041,8 @@ def _validate_workflow_alignment(result: WorkflowExecutionResult) -> None:
             for index in sorted(missing_plan_indexes)
             if step_run.endpoint_plans[index].required
             and index not in step_run.vacuous_plan_indexes
+            and not (step_run.endpoint_plans[index].discovery_evidence_from
+                     and any(warning.startswith("evidence_topup_budget:") for warning in step_run.warnings))
         )
         if missing_required:
             raise WorkflowNormalizationAlignmentError(
@@ -1150,7 +1191,8 @@ def normalize_workflow_execution(
         if isinstance(step, GetStep) and step.evidence_for is not None:
             source = normalized_steps[step_run.material_input_from.step_index]
             unavailable, messages = _initial_evidence_availability(step, step_run, step_result.executions, source,
-                                                                 registry or EndpointRegistry())
+                                                                 registry or EndpointRegistry(), run=result.run,
+                                                                 earlier=normalized_steps, results=result.steps)
             if messages:
                 current = updated_steps[step_run.step_index]
                 updated_steps[step_run.step_index] = current.model_copy(update={
@@ -1160,11 +1202,13 @@ def normalize_workflow_execution(
         if isinstance(step, ConfirmStep) and step_run.material_input_from is not None:
             # Resolve quorum before subsequent Filters consume replayed material,
             # just as staged execution does. Incompatible saved IR is refused on load.
-            from alertissimo.orchestration.confirmation.confirm import confirm_step_portfolios
+            from alertissimo.orchestration.confirmation.confirm import confirm_step_portfolios, prior_confirmation_evidence
             source = normalized_steps[step_run.material_input_from.step_index]
             view = confirm_step_portfolios(
                 step, source, StepPortfolioResult(step_index=step_run.step_index, executions=view.executions),
                 step_index=step_run.step_index,
+                prior_evidence=prior_confirmation_evidence(
+                    result.run, step_run.step_index, normalized_steps, result.steps, registry or EndpointRegistry()),
             )
             view = apply_deferred_search_selection(
                 result.run.workflow, view, {index: earlier for index, earlier in enumerate(normalized_steps)}, result.run.steps,

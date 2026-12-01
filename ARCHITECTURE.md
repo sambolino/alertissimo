@@ -234,6 +234,20 @@ names exactly one survey; stored canonical source lists retain their meaning.
 Lowering writes the explicit Cartesian product into existing Step.sources; every listed pair must
 plan, and failures name that pair. The existing normalization owner merges only
 matching survey/object IDs, retaining all broker assertions and execution evidence.
+Version 9 adds optional `EndpointPlan.discovery_evidence_from`, omitted when empty.
+These earlier same-survey/broker discovery-plan references qualify a candidate
+input; they are not a fourth dependency mode. The existing exclusive dependency
+check remains, with an additional rejection of discovery evidence plus whole-call
+execution reuse. Earlier runs load and continue without adding these references.
+Exact, exhausted searches may settle misses only with complete native temporal
+membership on the declared mode; supersets require shared evidence top-ups.
+Discovery hits retain whole-headline verification. Completed classification
+receipts are shared with confirmation; unacquired budget-limited evidence remains
+unknown with bounded diagnostics. Replay resolves the same decisions from stored
+receipts and never calls providers. Cross-pair `latest` remains one global ranking
+of confirmed survivors, using the original discovery recency and each pair's
+existing admission rules; this does not grant LSST routes a new temporal contract.
+
 `result.found_by(portfolio)` reads the discovery occurrence's own root executions.
 Later enrichment, confirmation and evidence calls never add discovery credit.
 An individual discovery stream cannot be reused as evidence for a same-survey
