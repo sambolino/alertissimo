@@ -139,13 +139,46 @@ def test_history_overlap_is_not_a_match_and_nondetections_do_not_supply_a_witnes
     assert identities(offline.steps[-1].portfolios) == identities(result.portfolios)
 
 
+@pytest.mark.parametrize("ordered", [False, True])
 @pytest.mark.parametrize("mode,expected", [("first", IDS[2]), ("last", IDS[3])])
-def test_native_summary_evidence_is_rechecked_before_latest_without_history_calls(tmp_path, mode, expected):
-    result, executor, _, _, _ = run(tmp_path, mode=mode, tail="latest 1\n")
+def test_native_summary_evidence_is_rechecked_before_latest_without_history_calls(tmp_path, mode, expected, ordered):
+    rows = sorted(ROWS, key=lambda row: -row["lastmjd"]) if ordered else ROWS
+    result, executor, _, _, _ = run(tmp_path, mode=mode, tail="latest 1\n", executor=FixtureExecutor(rows=rows))
     assert identities(result.portfolios) == {expected}
-    assert [endpoint for endpoint, _ in executor.calls] == ["query_objects"]
-    assert executor.calls[0][1]["fixture_window"] == [59010.0, 59020.0]
+    assert [endpoint for endpoint, _ in executor.calls] == ["query_objects"] * (1 if ordered else 2)
+    assert all(params["fixture_window"] == [59010.0, 59020.0] for _, params in executor.calls)
+    receipt = result.run.steps[0].latest_walk
+    assert receipt.status == ("completed" if ordered else "fell_back")
+    if not ordered:
+        assert receipt.discarded_execution_ids == (result.run.steps[0].execution_ids[0],)
+        assert executor.calls[-1][1]["order_by"] == "oid"
     assert identities(normalize_workflow_execution(result.staged.execution).steps[0].portfolios) == {expected}
+
+
+@pytest.mark.parametrize("mode,field", [("first", "firstmjd"), ("last", "lastmjd")])
+def test_discarded_native_window_cannot_supply_a_fallback_witness_or_replay_result(tmp_path, monkeypatch, mode, field):
+    class ChangedFallback(FixtureExecutor):
+        def execute(self, broker, origin, endpoint, params=None, headers=None):
+            if self.calls:
+                # Only the discarded, out-of-order attempt has an in-window
+                # candidate. The identity-ordered fallback proves none qualify.
+                self.rows = [dict(row, **{field: 59000}) for row in self.rows]
+            return super().execute(broker, origin, endpoint, params, headers)
+
+    result, executor, graph, registry, _ = run(tmp_path, mode=mode, tail="latest 1\n", executor=ChangedFallback())
+    assert result.portfolios == () and len(executor.calls) == 2
+    receipt = result.run.steps[0].latest_walk
+    assert receipt.status == "fell_back" and receipt.cutoff is None and receipt.exhausted_plan_indexes == (0,)
+    discarded = set(receipt.discarded_execution_ids)
+    assert discarded and discarded <= set(result.run.steps[0].execution_ids)
+    assert not discarded & {item.execution_id for item in result.result.steps[0].executions}
+    snapshot, calls = result.to_dict(), deepcopy(executor.calls)
+    monkeypatch.setattr(executor, "execute", lambda *a, **k: pytest.fail("replay/continuation called provider"))
+    replay = normalize_workflow_execution(result.staged.execution, graph=graph, registry=registry)
+    assert replay.steps[0].portfolios == ()
+    child = execute_dsl("filter exists summary.identity.object_id", graph=graph, registry=registry,
+                        executor=executor, continue_from=result)
+    assert child.portfolios == () and executor.calls == calls and result.to_dict() == snapshot
 
 
 def test_positive_witness_needs_no_negative_coverage_claim(tmp_path):

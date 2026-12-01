@@ -200,6 +200,7 @@ def _require_extension_prefix(
                     f"previous temporal reference is inconsistent at step_index {index}"
                 )
         if any(not (warning.startswith("ambiguous_product:") or
+                    previous_step_run.latest_walk is not None and warning.startswith("recency_order_violation:") or
                     isinstance(previous_steps[index], GetStep) and previous_steps[index].evidence_for is not None
                     and warning.startswith("evidence_unavailable:") or
                     any(plan.discovery_evidence_from for plan in previous_step_run.endpoint_plans)
@@ -292,6 +293,13 @@ def execute_incremental_workflow_run(
         step.model_copy(update={"warnings": previous.run.steps[index].warnings})
         if index < prior_count else step for index, step in enumerate(run.steps)
     )})
+    if any(step.latest_walk is not None for step in previous.run.steps):
+        return execute_staged_workflow_run(
+            run, registry, executor, validate_semantic_model=validate_semantic_model,
+            reference_time=reference_time, _prior_steps=previous.normalized.steps,
+            _preserved_execution=previous, _disable_walk=True,
+            **({"graph": graph} if graph is not None else {}),
+        )
     replay = _PrefixReplayExecutor(_physical_calls(previous), executor)
     staged = execute_staged_workflow_run(
         run,

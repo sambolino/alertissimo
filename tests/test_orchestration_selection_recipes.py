@@ -1,6 +1,7 @@
 """Latest selects a complete semantic population, never one provider page."""
 
 from itertools import count
+from dataclasses import replace
 from datetime import timedelta
 from pathlib import Path
 import shutil
@@ -336,6 +337,10 @@ class PageTransport:
 @pytest.mark.parametrize("max_pages", [1, 3])
 def test_pagination_is_exhaustive_and_policy_exhaustion_cannot_return_false_latest(max_pages):
     graph, registry, transport = build_capability_graph(), EndpointRegistry(), PageTransport()
+    # This test owns the exhaustive non-walk contract; ordered prefixes have
+    # separate early-stop and fallback regressions in test_dsl_latest_walk.
+    graph = replace(graph, latest_selection_capabilities=tuple(replace(binding, order=None)
+                                                              for binding in graph.latest_selection_capabilities))
     executor = RegistryEndpointExecutor(
         registry, transports={"python_client": transport},
         policy=ExecutionPolicy(2, max_pages, Path("selection-fixture")),
@@ -344,10 +349,43 @@ def test_pagination_is_exhaustive_and_policy_exhaustion_cannot_return_false_late
     run = plan_workflow(WorkflowIR(steps=[search()]), graph)
     if max_pages == 1:
         with pytest.raises(WorkflowExecutionError) as error:
-            execute_staged_workflow_run(run, registry, executor)
+            execute_staged_workflow_run(run, registry, executor, graph=graph)
         assert isinstance(error.value.__cause__, ExecutionPolicyLimitError)
     else:
-        result = execute_staged_workflow_run(run, registry, executor)
+        result = execute_staged_workflow_run(run, registry, executor, graph=graph)
         assert [summary_object_identity(item)[1] for item in result.normalized.steps[0].portfolios] == ["D"]
         assert len(transport.calls) == 3
         assert all(item["page_size"] == 2 and item["order_by"] == "lastmjd" for item in transport.calls)
+
+
+@pytest.mark.parametrize("value", ["oldest_first", "", True, 1, None, {}])
+def test_latest_order_rejects_every_value_except_newest_first(tmp_path, value):
+    root, destination = local_provider(tmp_path)
+    edit_yaml(destination / "capabilities.yaml", lambda doc:
+              doc["selection_bindings"]["query_objects"]["latest"].update(order=value))
+    with pytest.raises(CapabilityGraphError, match="latest order must be newest_first"):
+        build_capability_graph(root)
+
+
+def test_latest_order_is_explicit_and_missing_claim_keeps_existing_params(tmp_path):
+    root, destination = local_provider(tmp_path)
+    declared = build_capability_graph(root)
+    assert declared.latest_selection_for("alerce", "ztf", "query_objects").order == "newest_first"
+    edit_yaml(destination / "capabilities.yaml", lambda doc:
+              doc["selection_bindings"]["query_objects"]["latest"].pop("order"))
+    unclaimed = build_capability_graph(root)
+    assert unclaimed.latest_selection_for("alerce", "ztf", "query_objects").order is None
+    assert plan_step(search(latest=7), declared)[0].request_params == plan_step(search(latest=7), unclaimed)[0].request_params
+
+
+@pytest.mark.parametrize("placement", ["predicate", "outer"])
+def test_order_is_only_a_latest_selection_option(tmp_path, placement):
+    root, destination = local_provider(tmp_path)
+    def change(doc):
+        if placement == "predicate":
+            doc["predicate_bindings"]["query_objects"][0]["order"] = "newest_first"
+        else:
+            doc["selection_bindings"]["query_objects"]["order"] = "newest_first"
+    edit_yaml(destination / "capabilities.yaml", change)
+    with pytest.raises(CapabilityGraphError, match="order"):
+        build_capability_graph(root)

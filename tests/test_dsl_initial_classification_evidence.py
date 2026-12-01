@@ -293,7 +293,7 @@ def test_missing_initial_material_precedes_attached_confirmation_and_latest(grap
     assert validation.is_runnable, validation.lowering_error
     workflow = validation.compilation.workflow
     assert [step.op for step in workflow.steps] == ["cone_search", "get_classification", "filter", "confirm"]
-    assert workflow.dsl_version == 9 and workflow.steps[1].evidence_for == 2
+    assert workflow.dsl_version == 10 and workflow.steps[1].evidence_for == 2
     assert workflow.steps[0].selection.after_step == 3
     assert workflow.steps[2].predicate == workflow.steps[3].predicate
     checks = [check for check in validation.capabilities.checks if check.subject == "confirm"]
@@ -303,7 +303,7 @@ def test_missing_initial_material_precedes_attached_confirmation_and_latest(grap
     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
     assert identities(result.result.steps[2].portfolios) == set(IDS[:2])
     assert identities(result.portfolios) == {IDS[1]}
-    assert [params["objectId"] for endpoint, params in executor.calls if endpoint == "objects"] == [",".join(IDS[:2])]
+    assert [params["objectId"] for endpoint, params in executor.calls if endpoint == "objects"] == list(IDS[:2])
     replayed = finalize_local_semantics(normalize_workflow_execution(result.staged.execution, graph=graph))
     assert identities(replayed.steps[-1].portfolios) == {IDS[1]}
     saved, calls = result.to_dict(), deepcopy(executor.calls)
@@ -335,7 +335,7 @@ def test_attached_evidence_serves_one_initial_filter_before_multiple_confirmatio
     executor = ConfirmingExecutor()
     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
     assert identities(result.portfolios) == {IDS[1]}
-    assert [params["objectId"] for endpoint, params in executor.calls if endpoint == "objects"] == [",".join(IDS[:2]), IDS[1]]
+    assert [params["objectId"] for endpoint, params in executor.calls if endpoint == "objects"] == [IDS[0], IDS[1], IDS[1]]
 
 
 def test_explicit_initial_classification_is_strict_without_a_duplicate_before_confirmation(graph):

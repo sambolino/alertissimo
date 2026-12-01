@@ -41,6 +41,7 @@ from .models import (
 )
 from .predicate import prune_portfolios
 from .selection import (
+    active_step_execution, apply_walk_cutoff,
     apply_deferred_search_selection, apply_search_selection, apply_time_selection,
     validate_time_selection_payloads, validate_latest_selection_payloads,
 )
@@ -125,7 +126,7 @@ def apply_classification_selection(step: Step, view: StepPortfolioResult) -> Ste
     )
 
 
-def _initial_evidence_availability(step, step_run, executions, source, registry, *, run=None, earlier=(), results=()):
+def _initial_evidence_availability(step, step_run, executions, source, registry, *, run=None, earlier=(), results=(), allow_all_unknown=False):
     """Recover failed identity coverage from existing required-call receipts."""
     if not isinstance(step, GetStep) or step.evidence_for is None:
         return frozenset(), ()
@@ -163,7 +164,7 @@ def _initial_evidence_availability(step, step_run, executions, source, registry,
         message = (f"evidence_unavailable: {origin}/{broker}/{step.op} for initial Filter "
                    f"{step.evidence_for}: count={len(missing)}, ids={sample!r}")
         budget_unknown = any(warning.startswith("evidence_topup_budget:") for warning in step_run.warnings)
-        if missing == population and not budget_unknown:
+        if missing == population and not budget_unknown and not allow_all_unknown:
             raise WorkflowNormalizationAlignmentError("all requested candidates lack required evidence; " + message)
         if (origin, broker) in discovery_routes:
             failed.update((survey, oid, broker) for survey, oid in missing)
@@ -366,6 +367,7 @@ def _normalize_planned_step(
 ) -> StepPortfolioResult:
     """Normalize successful executions against their owning endpoint plans."""
 
+    step_run, result = active_step_execution(step_run, result)
     plan_indexes = _execution_plan_indexes(step_run, result)
     validate_time_selection_payloads(step_run, result)
     validate_latest_selection_payloads(step_run, result)
@@ -849,12 +851,12 @@ def _validate_reuse_alignment(
     owner_plan = _plan_at(result.run, reference)
     owner_step_run = result.run.steps[reference.step_index]
     owner_step_result = result.steps[reference.step_index]
+    owner_step_run, owner_step_result = active_step_execution(owner_step_run, owner_step_result)
     owner_executions = _executions_for_plan(
         owner_step_run, owner_step_result, reference.plan_index
     )
-    consumer_executions = _executions_for_plan(
-        result.run.steps[step_index], result.steps[step_index], plan_index,
-    )
+    consumer_run, consumer_result = active_step_execution(result.run.steps[step_index], result.steps[step_index])
+    consumer_executions = _executions_for_plan(consumer_run, consumer_result, plan_index)
 
     if (
         owner_plan.broker,
@@ -878,7 +880,7 @@ def _validate_reuse_alignment(
         )
 
 
-def _validate_workflow_alignment(result: WorkflowExecutionResult) -> None:
+def _validate_workflow_alignment(result: WorkflowExecutionResult, *, allow_partial_evidence=False) -> None:
     run = result.run
     if len(result.steps) != len(run.steps):
         raise WorkflowNormalizationAlignmentError(
@@ -1027,7 +1029,7 @@ def _validate_workflow_alignment(result: WorkflowExecutionResult) -> None:
             )
 
         overlap = tuple(
-            sorted(set(plan_indexes) & set(step_run.vacuous_plan_indexes))
+            sorted(set(step_run.active_execution_plan_indexes) & set(step_run.vacuous_plan_indexes))
         )
         if overlap:
             raise WorkflowNormalizationAlignmentError(
@@ -1035,12 +1037,13 @@ def _validate_workflow_alignment(result: WorkflowExecutionResult) -> None:
                 "cannot be both executed and vacuous"
             )
 
-        missing_plan_indexes = set(range(len(step_run.endpoint_plans))) - set(plan_indexes)
+        missing_plan_indexes = set(range(len(step_run.endpoint_plans))) - set(step_run.active_execution_plan_indexes)
         missing_required = tuple(
             index
             for index in sorted(missing_plan_indexes)
             if step_run.endpoint_plans[index].required
             and index not in step_run.vacuous_plan_indexes
+            and not (allow_partial_evidence and isinstance(step, GetStep) and step.evidence_for is not None)
             and not (step_run.endpoint_plans[index].discovery_evidence_from
                      and any(warning.startswith("evidence_topup_budget:") for warning in step_run.warnings))
         )
@@ -1097,6 +1100,7 @@ def normalize_workflow_execution(
     preserved_steps: tuple[StepPortfolioResult, ...] = (),
     graph=None,
     registry=None,
+    _allow_partial_evidence: bool = False,
 ) -> WorkflowPortfolioResult:
     """Normalize physical executions once, then expose Step-specific semantic views.
 
@@ -1119,7 +1123,7 @@ def normalize_workflow_execution(
     never stored back as the base normalization.
     """
 
-    _validate_workflow_alignment(result)
+    _validate_workflow_alignment(result, allow_partial_evidence=_allow_partial_evidence)
     # Graph-backed evidence helpers also need the registry for raw payload and
     # identity declarations, including scalar headline replay without components.
     if graph is not None or any((isinstance(step, GetStep) and step.required_components)
@@ -1185,14 +1189,17 @@ def normalize_workflow_execution(
                 "warnings": step_run.warnings + tuple(
                     message for message in diagnostics if message not in step_run.warnings),
             })
+        if isinstance(step, SearchStep):
+            own = apply_walk_cutoff(step_run, own)
         view = apply_classification_selection(step, _materialize_enrichment_view(
             step_run, apply_search_selection(step, apply_time_selection(step, step_run, own), step_run), normalized_steps,
         ))
         if isinstance(step, GetStep) and step.evidence_for is not None:
             source = normalized_steps[step_run.material_input_from.step_index]
-            unavailable, messages = _initial_evidence_availability(step, step_run, step_result.executions, source,
+            active_run, active_result = active_step_execution(step_run, step_result)
+            unavailable, messages = _initial_evidence_availability(step, active_run, active_result.executions, source,
                                                                  registry or EndpointRegistry(), run=result.run,
-                                                                 earlier=normalized_steps, results=result.steps)
+                                                                 earlier=normalized_steps, results=result.steps, allow_all_unknown=_allow_partial_evidence)
             if messages:
                 current = updated_steps[step_run.step_index]
                 updated_steps[step_run.step_index] = current.model_copy(update={

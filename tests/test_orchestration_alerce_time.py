@@ -210,8 +210,16 @@ def test_native_summary_dates_are_rechecked_before_latest(graph, monkeypatch, mo
     client = NativeClient(ignore_ranges=True)
     result = execute_dsl(program(mode, tail="latest 1\n"), graph=graph,
                          executor=executor(monkeypatch, client), continue_from=None, reference_time=NOW)
-    assert identities(result.portfolios) == {IDS[2] if mode == "first" else IDS[3]}
+    expected = IDS[2] if mode == "first" else IDS[3]
+    assert identities(result.portfolios) == {expected}
     assert all(name == "query_objects" for name, _ in client.calls)
+    assert result.run.steps[0].latest_walk.cutoff.object_id == expected
+    replay = normalize_workflow_execution(result.staged.execution, graph=graph)
+    assert identities(replay.steps[0].portfolios) == {expected}
+    snapshot, calls = result.to_dict(), deepcopy(client.calls)
+    later = execute_dsl(f'filter summary.identity.object_id != "{expected}"', graph=graph,
+                        executor=executor(monkeypatch, client), continue_from=result)
+    assert later.portfolios == () and client.calls == calls and result.to_dict() == snapshot
 
 
 @pytest.mark.parametrize("broken", ["missing", "null", "request"])

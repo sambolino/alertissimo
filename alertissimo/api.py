@@ -368,8 +368,11 @@ def execute_dsl(
             else RegistryEndpointExecutor(registry=effective_registry)
         )
         from alertissimo.orchestration.ir.predicates import contains_collection_predicate
+        # Selection claims must come from the same graph used for planning.
+        # Rebuilding it in staging would silently ignore caller-supplied claims.
         component_options = ({"graph": effective_graph} if any(
-            getattr(step, "required_components", ()) or contains_collection_predicate(getattr(step, "predicate", None))
+            getattr(step, "selection", None) is not None
+            or getattr(step, "required_components", ()) or contains_collection_predicate(getattr(step, "predicate", None))
             for step in getattr(compilation.workflow, "steps", ())
         ) else {})
         if previous is None:

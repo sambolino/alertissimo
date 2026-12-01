@@ -86,11 +86,11 @@ def test_new_programs_rank_confirmed_survivors_independently_of_clause_order(gra
     validation = validate_dsl(source, graph=graph, continue_from=None)
     assert validation.is_runnable, validation.lowering_error
     workflow = validation.compilation.workflow
-    assert workflow.dsl_version == 9
+    assert workflow.dsl_version == 10
     assert [step.op for step in workflow.steps] == ["cone_search", "confirm"]
     assert workflow.steps[0].selection.after_step == 1
-    assert validation.plan.expected_calls["ztf/fink"]["evidence_calls_worst_case"] == 1
-    assert validation.plan.expected_calls["ztf/fink"]["evidence_calls_batched"] == 1
+    assert validation.plan.expected_calls["ztf/fink"]["evidence_calls_worst_case"] is None
+    assert validation.plan.expected_calls["ztf/fink"]["evidence_calls_batched"] is None
     expected = validate_dsl(CONE + WHERE + CONFIRM + "latest 1\n", graph=graph, continue_from=None)
     assert workflow == expected.compilation.workflow
     assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
@@ -98,7 +98,7 @@ def test_new_programs_rank_confirmed_survivors_independently_of_clause_order(gra
     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
     assert ids(result.result.steps[0].portfolios) == [A, B]
     assert ids(result.portfolios) == [B]
-    assert executor.calls[-1][2]["objectId"] == f"{A},{B}"
+    assert [params["objectId"] for broker, _, params in executor.calls if broker == "fink"] == [A, B]
     replay = finalize_local_semantics(normalize_workflow_execution(result.staged.execution, graph=graph))
     assert ids(replay.steps[-1].portfolios) == [B]
 
@@ -125,7 +125,7 @@ def test_latest_waits_for_all_initial_confirmations(graph):
     assert result.workflow.steps[0].selection.after_step == 2
     assert ids(result.result.steps[1].portfolios) == [A, B]
     assert ids(result.portfolios) == [B]
-    assert executor.calls[-1][2]["objectId"] == f"{A},{B}"
+    assert [params["objectId"] for broker, _, params in executor.calls if broker == "fink"] == [A, B]
     replayed = finalize_local_semantics(normalize_workflow_execution(result.staged.execution, graph=graph))
     assert ids(replayed.steps[-1].portfolios) == [B]
 
@@ -170,29 +170,29 @@ def test_version_5_runtime_refuses_version_6_workflow(graph, monkeypatch):
     from alertissimo.orchestration.ir import models
     workflow = validate_dsl(CONE + WHERE + CONFIRM + "latest 1\n", graph=graph,
                             continue_from=None).compilation.workflow
-    assert workflow.dsl_version == 9
+    assert workflow.dsl_version == 10
     monkeypatch.setattr(models, "CURRENT_DSL_VERSION", 5)
     with pytest.raises(ValidationError, match="newer than supported"):
         WorkflowIR.model_validate_json(workflow.model_dump_json())
 
 
-def test_plan_exposes_full_population_confirmation_cost_and_budget_enforces_it(graph):
+def test_plan_exposes_walk_confirmation_cost_and_budget_enforces_it(graph):
     source = CONE + WHERE + "confirm by 1 via antares\nlatest 1\n"
     validation = validate_dsl(source, graph=graph, policy=limits(2), continue_from=None)
     assert validation.is_runnable, validation.lowering_error
     report = validation.plan.expected_calls["ztf/antares"]
     assert report["evidence_calls_worst_case"] is None  # Cone population is not known at planning time.
-    assert report["evidence_calls_batched"] == 0 and report["newest_first_walk"] is False
-    assert any("confirmation_before_latest:" in warning and "full initial population" in warning
+    assert report["evidence_calls_batched"] == 0 and report["newest_first_walk"] is True
+    assert any("confirmation_before_latest:" in warning and "ordered walk" in warning
                for warning in validation.plan.plan_warnings)
     executor = Executor(maximum=2)
     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
     assert ids(result.portfolios) == [A]
-    assert [params["ztf_object_id"] for broker, _, params in executor.calls if broker == "antares"] == [A, B]
+    assert [params["ztf_object_id"] for broker, _, params in executor.calls if broker == "antares"] == [A]
     limited = Executor(maximum=1)
     with pytest.raises(WorkflowExecutionError, match="[Nn]arrow"):
         execute_dsl(source, graph=graph, executor=limited, continue_from=None)
-    assert len([call for call in limited.calls if call[0] == "antares"]) == 1
+    assert len([call for call in limited.calls if call[0] == "antares"]) == 0
     assert WorkflowRun.model_validate_json(result.run.model_dump_json()) == result.run
 
 

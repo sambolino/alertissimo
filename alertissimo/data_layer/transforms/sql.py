@@ -132,5 +132,24 @@ def conjoin_ordered_conditions(left: str, right: str) -> str:
     return f"({parts[0]}) AND ({parts[1]}) ORDER BY {ordering}"
 
 
+def newest_first_conditions(conditions: str, *, recency_column: str, identity_column: str) -> str:
+    """Order a compiler-owned scan after identity-ordered fragments are conjoined.
+
+    This never changes the non-walk identity-ordered completeness path. Column
+    identifiers come from mapped declarations, never public raw SQL.
+    """
+    if (not isinstance(recency_column, str) or not _COLUMN.fullmatch(recency_column)
+        or not isinstance(identity_column, str) or not _COLUMN.fullmatch(identity_column)
+        or recency_column == identity_column):
+        raise ValueError("newest-first ordering requires distinct mapped recency and identity columns")
+    if not isinstance(conditions, str) or conditions.count(" ORDER BY ") != 1:
+        raise ValueError("newest-first ordering requires one compiled identity ordering")
+    body, _, ordering = conditions.partition(" ORDER BY ")
+    expected = f"{recency_column} DESC, {identity_column}"
+    if not body.strip() or ordering not in (identity_column, expected):
+        raise ValueError("newest-first ordering conflicts with compiled identity ordering")
+    return f"{body} ORDER BY {expected}"
+
+
 __all__ = ["string_membership_condition", "numeric_comparison", "enum_comparison", "time_window_condition",
-           "validate_time_window_options", "conjoin_ordered_conditions"]
+           "validate_time_window_options", "conjoin_ordered_conditions", "newest_first_conditions"]

@@ -89,7 +89,7 @@ def test_each_cone_pair_runs_and_merges_only_within_its_survey(graph, origins, b
     expected = {(origin, broker) for origin in origins.split(", ")
                 for broker in brokers.split(", ")}
     workflow = validated.compilation.workflow
-    assert workflow.dsl_version == 9
+    assert workflow.dsl_version == 10
     assert {(s.origin, s.broker) for s in workflow.steps[0].sources} == expected
     assert {(p.origin, p.broker) for p in validated.plan.steps[0].endpoint_plans} == expected
     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
@@ -231,7 +231,7 @@ def test_multi_broker_continuation_uses_saved_pairs_and_leaves_the_prefix_immuta
     assert extended.steps[:len(saved.steps)] == saved.steps
     assert [(s.broker, s.producer) for s in extended.steps[-1].sources] == [
         ("fink", None), ("alerce", None)]
-    assert extended.dsl_version == 9
+    assert extended.dsl_version == 10
     # Neither record supplies the other's value to a conjunctive scalar witness.
     rejected = execute_dsl("filter summary.detection_count >= 8 and summary.time.first_mjd > 59000",
                            graph=graph, executor=executor, continue_from=first)
@@ -575,7 +575,7 @@ def test_discovery_evidence_topups_and_receipt_only_replay(graph, case, monkeypa
     if case == "budget":
         executor.policy = ExecutionPolicy(2, 3, Path("topup-budget"), 1, 9, 9)
     result = execute_dsl(source, graph=effective, executor=executor, continue_from=None)
-    assert result.workflow.dsl_version == 9
+    assert result.workflow.dsl_version == 10
     refs = [plan for step in result.run.steps for plan in step.endpoint_plans if plan.discovery_evidence_from]
     assert refs
     assert all(plan.candidate_input_from is not None and plan.execution_reuse_from is None for plan in refs)
@@ -683,7 +683,9 @@ def test_cross_survey_latest_is_global_on_declared_routes_and_names_missing_pair
     binding = graph.latest_selection_for("alerce", "ztf", "query_objects")
     # LSST admission is still future route work. This isolated declared fixture
     # verifies global selection without granting production LSST a recency claim.
-    lsst = replace(binding, origin="lsst")
+    # This fixture claims complete ranking only; its synthetic LSST rows do
+    # not declare a newest-first stream. One unclaimed stream disables walking.
+    lsst = replace(binding, origin="lsst", order=None)
     declared = replace(graph,
         latest_selection_capabilities=graph.latest_selection_capabilities + (lsst,),
         recipe_capabilities=tuple(replace(recipe, calls=(replace(recipe.calls[0], latest_selection=lsst),))
@@ -705,6 +707,7 @@ def test_cross_survey_latest_is_global_on_declared_routes_and_names_missing_pair
     assert [summary_object_identity(p) for p in result.portfolios] == [
         (origin, str(index)) for index in range(7, 2, -1) for origin in ("lsst", "ztf")]
     assert len(result.portfolios) == 10
+    assert result.run.steps[0].latest_walk is None
     rejected = validate_dsl(source, graph=graph, continue_from=None)
     assert not rejected.is_runnable and "alerce/lsst" in str(rejected.lowering_error)
 

@@ -382,7 +382,11 @@ def test_rejected_collection_programs_make_no_provider_calls(graph, source):
     assert executor.calls == []
 
 
-def test_initial_collection_latest_fetches_all_candidates_before_ranking(graph):
+@pytest.mark.parametrize('ordered', [False, True])
+def test_initial_collection_latest_checks_evidence_before_ranking(graph, ordered):
+    if not ordered:
+        graph = replace(graph, latest_selection_capabilities=tuple(
+            replace(binding, order=None) for binding in graph.latest_selection_capabilities))
     source = 'objects from ztf via alerce\ninside (10, 20, 30arcsec)\nlatest 1\nwhere ' + COUNT
     validation = validate_dsl(source, graph=graph, continue_from=None)
     assert validation.is_valid and validation.is_runnable, validation.lowering_error
@@ -395,8 +399,13 @@ def test_initial_collection_latest_fetches_all_candidates_before_ranking(graph):
     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
     requests = [params for broker, endpoint, params in executor.calls
                 if (broker, endpoint) == ('fink', 'objects')]
-    assert len(requests) == 1
-    assert set(requests[0]['objectId'].split(',')) == set(IDS)
+    if ordered:
+        assert [params['objectId'] for params in requests] == list(reversed(IDS))
+        assert result.run.steps[0].latest_walk.cutoff.object_id == IDS[0]
+    else:
+        assert len(requests) == 1
+        assert set(requests[0]['objectId'].split(',')) == set(IDS)
+        assert result.run.steps[0].latest_walk is None
     # Newest B has only four g witnesses. A qualifies and must survive ranking.
     assert identities(result.portfolios) == [IDS[0]]
     replay = normalize_workflow_execution(result.staged.execution, graph=graph)

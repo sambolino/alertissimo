@@ -1,4 +1,4 @@
-"""Latest ranks initial evidence survivors by frozen, completely paged discovery.
+"""Latest ranks initial evidence survivors by frozen discovery recency.
 
 Synthetic transports exercise production registry execution without provider calls.
 """
@@ -45,7 +45,7 @@ def program(count=2, tail=None):
 
 class ReplayTransport:
     def __init__(self, *, labels=None, recencies=(61004, 61003, 61002, 61002), empty=False,
-                 missing_recency=False, fail_classification=False, omit_summary=False):
+                 missing_recency=False, fail_classification=False, omit_summary=False, repeated=False):
         self.calls = []
         self.labels = labels if labels is not None else {IDS[0]: "AGN", **dict.fromkeys(IDS[1:], "SN candidate")}
         self.rows = [
@@ -53,8 +53,9 @@ class ReplayTransport:
              "firstmjd": 58000, "lastmjd": date, "ndet": 10 * index}
             for index, (oid, date) in enumerate(zip(IDS, recencies))
         ]
-        # A repeated object across pages must not consume a latest slot.
-        self.rows.insert(2, deepcopy(self.rows[1]))
+        # Optional unstable paging exercises the visible complete fallback.
+        if repeated:
+            self.rows.insert(2, deepcopy(self.rows[1]))
         if empty:
             self.rows = []
         if missing_recency:
@@ -83,11 +84,15 @@ class ReplayTransport:
             ])
         if spec.broker == "alerce":
             assert spec.endpoint == "query_objects" and params["survey"] == "ztf"
-            assert params["order_by"] == "lastmjd" and params["order_mode"] == "DESC"
+            assert (params["order_by"], params["order_mode"]) in {("lastmjd", "DESC"), ("oid", "ASC")}
             assert "count" not in params
+            # Malformed recency appears in the first received page, so it
+            # cannot be hidden behind a valid ordered prefix in that test.
+            rows = sorted(self.rows, key=lambda row: row.get(params["order_by"], float("inf")),
+                          reverse=params["order_mode"] == "DESC")
             page, size = params.get("page", 1), params["page_size"]
-            more = page * size < len(self.rows)
-            return TransportResult({"items": deepcopy(self.rows[(page - 1) * size:page * size]),
+            more = page * size < len(rows)
+            return TransportResult({"items": deepcopy(rows[(page - 1) * size:page * size]),
                                     "page": page, "has_next": more,
                                     "next": page + 1 if more else None})
         assert (spec.broker, spec.endpoint) == ("fink", "objects")
@@ -125,11 +130,12 @@ def test_latest_waits_for_initial_predicate_and_uses_only_discovery_recency(grap
     assert [step.op for step in result.workflow.steps] == ["cone_search", "get_classification", "filter"]
     assert result.workflow.steps[0].selection == SearchSelection(latest=2, after_step=2)
     assert result.workflow.steps[0].predicate is None
-    assert identities(result.result.steps[0].portfolios) == list(IDS)
-    assert identities(result.result.steps[1].portfolios) == list(IDS)
+    assert identities(result.result.steps[0].portfolios) == list(IDS[:3])
+    assert identities(result.result.steps[1].portfolios) == list(IDS[:3])
     assert identities(result.portfolios) == list(IDS[1:3])
-    assert [name for _, name, _ in transport.calls] == ["query_objects"] * 3 + ["objects"]
-    assert transport.calls[-1][2]["objectId"] == ",".join(IDS)
+    assert [name for _, name, _ in transport.calls] == ["query_objects", "objects", "query_objects", "objects", "objects"]
+    assert [params["objectId"] for owner, _, params in transport.calls if owner == "fink"] == list(IDS[:3])
+    assert result.run.steps[0].latest_walk.cutoff.object_id == IDS[2]
     assert sum(record.semantic_type == "measurement@ztf:fink"
                for portfolio in result.portfolios for record in portfolio.records) == 4
     enriched = {summary_object_identity(p)[1]: max(r.get("time.last_mjd") for r in p.records
@@ -199,8 +205,13 @@ def test_empty_initial_population_does_not_fetch_downstream_or_invent_a_match(gr
     result = execute_dsl(program() + "filter exists summary.identity.object_id\nwith lightcurve via fink\n",
                          graph=graph, executor=executor(transport), continue_from=None)
     assert result.portfolios == ()
-    assert [name for _, name, _ in transport.calls] == (["query_objects"] if empty_discovery
-                                                      else ["query_objects"] * 3 + ["objects"])
+    if empty_discovery:
+        assert [name for _, name, _ in transport.calls] == ["query_objects"]
+    else:
+        assert [params["page"] for _, name, params in transport.calls if name == "query_objects"] == [1, 2]
+        assert [params["objectId"] for owner, _, params in transport.calls if owner == "fink"] == list(IDS)
+    assert result.run.steps[0].latest_walk.cutoff is None
+    assert result.run.steps[0].latest_walk.exhausted_plan_indexes == (0,)
 
 
 def test_tied_recency_uses_identity_after_evidence_pruning(graph):
@@ -217,7 +228,27 @@ def test_partial_or_missing_required_evidence_never_becomes_a_latest_success(gra
                     continue_from=None)
     if broken == "paging":
         assert isinstance(error.value.__cause__, ExecutionPolicyLimitError)
-        assert len(transport.calls) == 1
+        # The first candidate was checked, but no bounded partial result escaped.
+        assert [name for _, name, _ in transport.calls] == ["query_objects", "objects"]
+    elif broken == "recency":
+        assert isinstance(error.value.__cause__, SearchSelectionError)
+        failed = error.value.workflow_run.steps[0]
+        assert failed.state.value == "failed" and failed.latest_walk is None
+        assert len(failed.execution_ids) == len(error.value.completed_steps[0].executions) == 1
+        assert [name for _, name, _ in transport.calls] == ["query_objects"]
+
+
+def test_repeated_page_identity_falls_back_without_consuming_an_extra_latest_slot(graph):
+    transport = ReplayTransport(repeated=True)
+    result = execute_dsl(program(count=1), graph=graph, executor=executor(transport), continue_from=None)
+    assert identities(result.portfolios) == [IDS[1]]
+    receipt = result.run.steps[0].latest_walk
+    assert receipt.status == "fell_back" and receipt.discarded_execution_ids
+    assert any(warning.startswith("recency_order_violation: alerce/ztf/query_objects")
+               for warning in result.run.steps[0].warnings)
+    assert any(params["order_by"] == "oid" for _, name, params in transport.calls if name == "query_objects")
+    replay = normalize_workflow_execution(result.staged.execution, graph=graph)
+    assert identities(replay.steps[-1].portfolios) == [IDS[1]]
 
 
 @pytest.mark.parametrize("prefix", [CONE.replace("via alerce", "via fink"), CONE.replace("from ztf", "from lsst")])

@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 from enum import StrEnum
+import math
 from typing import Any, Literal
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator, model_serializer
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StrictInt, field_validator, model_validator, model_serializer
 
 from alertissimo.orchestration.ir.models import ConfirmStep, FilterStep, GetStep, SearchStep, Step, WorkflowIR
 from alertissimo.orchestration.ir.predicates import Predicate
@@ -189,6 +190,46 @@ class StepRunState(StrEnum):
     FAILED = "failed"
 
 
+class LatestWalkCutoff(RuntimeModel):
+    """Last examined candidate in (-MJD, survey, object ID) walk order.
+
+    Examined means its identity was visited once and its discovery residual was
+    assessed; if still eligible, its whole initial condition and every initial
+    confirmation were assessed from required evidence, including permitted unknown
+    outcomes. A proven discovery rejection also completes examination. Merely
+    fetching a page, looking ahead or seeing a duplicate is not examination.
+    """
+    mjd: float
+    origin: str = Field(min_length=1)
+    object_id: str = Field(min_length=1)
+
+    @field_validator("mjd", mode="before")
+    @classmethod
+    def finite_mjd(cls, value):
+        if type(value) not in (int, float) or not math.isfinite(value):
+            raise ValueError("walk cutoff requires finite MJD")
+        return value
+
+
+class LatestWalkReceipt(RuntimeModel):
+    """Receipt for an ordered prefix or its complete fallback, never a new IR operation."""
+    status: Literal["completed", "fell_back"]
+    exhausted_plan_indexes: tuple[StrictInt, ...] = ()
+    cutoff: LatestWalkCutoff | None = None
+    discarded_execution_ids: tuple[str, ...] = ()
+
+    @model_validator(mode="after")
+    def distinct_receipts(self):
+        for values in (self.exhausted_plan_indexes, self.discarded_execution_ids):
+            if len(set(values)) != len(values):
+                raise ValueError("latest walk receipt indexes and IDs must be distinct")
+        if any(not value for value in self.discarded_execution_ids):
+            raise ValueError("latest walk discarded execution ID cannot be empty")
+        if self.status == "completed" and self.discarded_execution_ids:
+            raise ValueError("only a fallback may discard walk executions")
+        return self
+
+
 class StepRun(RuntimeModel):
     """Runtime state for one semantic Step occurrence.
 
@@ -221,9 +262,41 @@ class StepRun(RuntimeModel):
     vacuous_plan_indexes: tuple[int, ...] = ()
     warnings: tuple[str, ...] = ()
     error: str | None = None
+    latest_walk: LatestWalkReceipt | None = None
+
+    @model_serializer(mode="wrap")
+    def omit_unset_latest_walk(self, handler):
+        data = handler(self)
+        if self.latest_walk is None:
+            data.pop("latest_walk", None)
+        return data
+
+    @property
+    def active_execution_plan_indexes(self):
+        discarded = set(self.latest_walk.discarded_execution_ids) if self.latest_walk else set()
+        indexes = self.execution_plan_indexes or tuple(range(len(self.execution_ids)))
+        return tuple(index for index, eid in zip(indexes, self.execution_ids) if eid not in discarded)
 
     @model_validator(mode="after")
     def validate_execution_alignment_metadata(self) -> "StepRun":
+        if self.latest_walk is not None:
+            receipt = self.latest_walk
+            if self.state != StepRunState.SUCCEEDED:
+                raise ValueError("latest walk receipt requires succeeded execution")
+            if any(index < 0 or index >= len(self.endpoint_plans) for index in receipt.exhausted_plan_indexes):
+                raise ValueError("latest walk references an unknown exhausted plan index")
+            if not set(receipt.discarded_execution_ids) <= set(self.execution_ids):
+                raise ValueError("discarded executions must belong to the same step")
+            walked = {index for index, plan in enumerate(self.endpoint_plans)
+                      if plan.candidate_input_from is None and plan.candidate_input_from_plan is None
+                      and plan.execution_reuse_from is None}
+            if receipt.cutoff is None and not walked <= set(receipt.exhausted_plan_indexes):
+                raise ValueError("null cutoff requires every walked plan to be exhausted")
+            if receipt.status == "fell_back":
+                active = set(self.active_execution_plan_indexes) | set(self.vacuous_plan_indexes)
+                required = {index for index, plan in enumerate(self.endpoint_plans) if plan.required}
+                if not required <= active or not walked <= set(receipt.exhausted_plan_indexes):
+                    raise ValueError("fell_back requires completed fallback results")
         if self.execution_plan_indexes:
             if len(self.execution_plan_indexes) != len(self.execution_ids):
                 raise ValueError(
@@ -247,7 +320,7 @@ class StepRun(RuntimeModel):
                 for index in self.vacuous_plan_indexes
             ):
                 raise ValueError("vacuous_plan_indexes reference unknown endpoint plans")
-            if set(self.execution_plan_indexes) & set(self.vacuous_plan_indexes):
+            if set(self.active_execution_plan_indexes) & set(self.vacuous_plan_indexes):
                 raise ValueError(
                     "endpoint plan cannot be both executed and vacuous"
                 )

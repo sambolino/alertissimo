@@ -40,8 +40,9 @@ stage and never refills it. Workflows saved through version 4 that contain both
 Other older workflows retain their execution and continuation behavior except
 the version-6 native-interpretation/digest refusals described below;
 there is no legacy confirmation/selection execution path. Confirmation costs and
-budgets cover all initial candidates, not just the requested latest N; until the
-declared-recency walk is implemented, every candidate is evaluated before ranking.
+budgets bound evidence acquisition before ranking. Routes with an explicit
+newest-first claim may examine a proven ordered prefix; other routes evaluate
+the complete initial population before applying the same global ranking.
 
 | Owner | Responsibility |
 |---|---|
@@ -115,8 +116,34 @@ than borrow a page size as a completeness proof. Estimates do not reserve calls 
 reject a plan: actual execution enforces the hard budget. Cost metadata is omitted
 from serialization. Existing positional pagination-policy construction takes the
 new defaults from the packaged YAML; authored policy files declare all three
-positive integer evidence keys. `evidence_latest_walk_max_calls` is reserved for
-item 4a's later newest-first slice; declaring it activates no walk or new admission.
+positive integer evidence keys. `evidence_latest_walk_max_calls` bounds the
+declared newest-first walk, including
+its discovery page requests and fallback attempts. It fails with "narrow your
+search" before another call exceeds the bound; ordinary evidence and pagination
+limits remain independently enforced. A route without `order: newest_first` in
+`selection_bindings.latest` retains complete evaluation followed by local ranking.
+Ordering is never inferred from physical parameter names. Lasair's walk compiles
+`ORDER BY objects.jdmax DESC, objects.objectId` only after all identity-ordered SQL
+fragments are conjoined; its existing identity-ordered scan remains the complete
+non-walk/fallback path. ALeRCE's API accepts one sort column, so the walk reads an
+entire equal-MJD group before sorting survey/object IDs locally. Repeated IDs across pages or
+non-monotone received pages cause fallback, not trusted partial selection; a tie
+group exceeding a limit fails rather than being cut short.
+
+Version 10 adds optional `StepRun.latest_walk`, omitted when unset. `completed`
+records `exhausted_plan_indexes` and the last examined `cutoff` (MJD, survey,
+object ID). "Examined" means one candidate's discovery residual and, if eligible,
+whole initial condition and every initial confirmation were assessed, including
+permitted unknown outcomes. Fetching/lookahead and duplicate membership do not
+advance the cutoff. A null cutoff requires all walked discovery plans exhausted.
+Later work consumes the selected view and never refills beyond that frontier.
+Chunk-5 exact absence can use a walked plan only if its index is explicitly
+exhausted. A `fell_back` receipt requires completed fallback results; the step's
+own `discarded_execution_ids` remain raw audit receipts but are excluded from all
+views, absence proofs, reuse and replay. Owning evidence steps also retain their
+own discarded attempt receipts. A bounded `recency_order_violation:` warning
+names the route. Fallback and new acquisitions share the original call budgets.
+Older runs load without refusal and their completed prefix remains immutable.
 
 `with` requirements use Portfolio record nouns and admitted abstract families.
 Ontology components and enum values do not become standalone request nouns. The
@@ -261,10 +288,11 @@ targeting an empty headline inventory is admitted with an always-unknown plan
 warning; it never becomes support, including under NOT.
 On continuation, prior headline warnings remain pinned with the completed prefix;
 only new acquisitions or assessments consult the current classifier inventory.
-Local filters over prior material do not reload policy. Exact-search absence,
-selective top-ups, cross-pair latest and the newest-first walk remain subsequent
-item-4a work. No result fields, IR operations or runtime layers are added; optional
-predicate-binding `params` is the approved declaration extension described above.
+Local filters over prior material do not reload policy. Exact-search absence and selective top-ups share discovery receipts; cross-pair
+latest ranks the resulting candidates globally. The declared newest-first walk
+and its version-10 receipt are described above. No IR operations or runtime
+layers are added; optional predicate-binding `params` is the approved declaration
+extension described above.
 
 One authored confirmation condition survives intervening material requests,
 initial selectors and view ordering. Filter, Match or an earlier Confirm ends

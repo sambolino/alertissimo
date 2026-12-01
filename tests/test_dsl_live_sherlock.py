@@ -88,8 +88,10 @@ def test_native_runner_saves_join_assertions_and_full_survivor_history(isolated,
     query, = [params for endpoint, params in transport.calls if endpoint == "query"]
     assert query["tables"] == "objects,sherlock_classifications"
     assert 'sherlock_classifications.classification = "AGN"' in query["conditions"]
-    assert query["conditions"].endswith("ORDER BY objects.objectId")
+    assert query["conditions"].endswith("ORDER BY objects.jdmax DESC, objects.objectId")
     exported = json.loads((tmp_path / SCENARIO / "00.result.json").read_text())
+    receipt = exported["run"]["steps"][0]["latest_walk"]
+    assert receipt["status"] == "completed" and receipt["cutoff"]["object_id"] == OID
     portfolio, = exported["portfolios"]
     measurements = [r for r in portfolio["records"] if r["semantic_type"] == "measurement@ztf:lasair"]
     assert {r["fields"]["time.mjd"] for r in measurements} == {59000.0, 59018.0}

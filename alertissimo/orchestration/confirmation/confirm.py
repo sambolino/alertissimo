@@ -105,6 +105,9 @@ def discovery_evidence(run, step_index, plan, views, results, registry):
         indexes = owner.execution_plan_indexes or tuple(range(len(results[reference.step_index].executions)))
         receipts = {execution.internal_execution_id.value for index, execution in
                     zip(indexes, results[reference.step_index].executions) if index == reference.plan_index}
+        if owner.latest_walk is not None:
+            receipts.difference_update(owner.latest_walk.discarded_execution_ids)
+            complete &= reference.plan_index in owner.latest_walk.exhausted_plan_indexes
         complete &= owner.state == StepRunState.SUCCEEDED and bool(receipts)
         realization = root.predicate_realization
         complete &= (realization is not None and realization.pushdown is not None and realization.residual is None)
@@ -137,7 +140,8 @@ def discovery_evidence(run, step_index, plan, views, results, registry):
         covered = set(population)
         for position, item in relevant:
             received = {(plan.origin, str(oid)) for current, execution in zip(indexes, results[index].executions)
-                        if current == position for oid in _bound_target_ids(execution, providers_root=registry.root)}
+                        if current == position and (owner.latest_walk is None or execution.internal_execution_id.value not in owner.latest_walk.discarded_execution_ids)
+                        for oid in _bound_target_ids(execution, providers_root=registry.root)}
             covered &= received
         settled.update(covered)
         inherited.extend(portfolio for execution in views[index].executions for portfolio in execution.portfolios
