@@ -11,6 +11,50 @@ from alertissimo.orchestration.runtime.models import StepRun
 from .models import StepPortfolioResult, summary_object_identity
 
 
+def active_step_execution(step_run, result=None):
+    """Exclude discarded receipts from semantic inputs or metadata-only checks."""
+    from dataclasses import replace
+    receipt = step_run.latest_walk
+    if receipt is None or not receipt.discarded_execution_ids:
+        return step_run, result
+    discarded = set(receipt.discarded_execution_ids)
+    indexes = step_run.execution_plan_indexes or tuple(range(len(step_run.execution_ids)))
+    retained = [(index, execution_id) for index, execution_id in zip(indexes, step_run.execution_ids)
+                if execution_id not in discarded]
+    owner = step_run.model_copy(update={
+        "execution_ids": tuple(execution_id for _, execution_id in retained),
+        "execution_plan_indexes": tuple(index for index, _ in retained), "latest_walk": None,
+    })
+    active_result = (replace(result, executions=tuple(execution for execution in result.executions
+                        if execution.internal_execution_id.value not in discarded))
+                     if result is not None else None)
+    return owner, active_result
+
+
+def walk_position(portfolio):
+    identity = summary_object_identity(portfolio)
+    if identity is None:
+        raise SearchSelectionError("walk candidate lacks an unambiguous survey/object ID")
+    origin, oid = identity
+    values = [record.get("time.last_mjd") for record in portfolio.records
+              if record.semantic_type.startswith(f"summary@{origin}:")
+              and str(record.get("identity.object_id")) == oid and record.get("time.last_mjd") is not None]
+    if not values or any(type(value) not in (int, float) or not math.isfinite(value) for value in values):
+        raise SearchSelectionError("walk candidate lacks finite mapped recency")
+    return -max(values), origin, oid
+
+
+def apply_walk_cutoff(step_run, view):
+    receipt = step_run.latest_walk
+    if receipt is None or receipt.cutoff is None:
+        return view
+    cutoff = receipt.cutoff
+    position = (-cutoff.mjd, cutoff.origin, cutoff.object_id)
+    return StepPortfolioResult(step_index=view.step_index, executions=view.executions,
+                               materialized_portfolios=tuple(portfolio for portfolio in view.portfolios
+                                   if walk_position(portfolio) <= position))
+
+
 class SearchSelectionError(ValueError):
     """A candidate has no trustworthy identity or numeric recency value."""
 
@@ -18,6 +62,7 @@ class SearchSelectionError(ValueError):
 def validate_latest_selection_payloads(step_run: StepRun, result) -> None:
     """Check exact coverage before a required summary can establish recency."""
     from alertissimo.data_layer.runtime.payload_paths import extract_raw_field, RawFieldMissing
+    step_run, result = active_step_execution(step_run, result)
     indexes = step_run.execution_plan_indexes or tuple(range(len(step_run.endpoint_plans)))
     for owner, plan in enumerate(step_run.endpoint_plans):
         proof = plan.latest_selection
@@ -103,6 +148,7 @@ def validate_latest_selection_payloads(step_run: StepRun, result) -> None:
 
 def _latest_history_scopes(step_run: StepRun, view: StepPortfolioResult):
     """Locate complete histories and the normalized population that owns them."""
+    step_run, _ = active_step_execution(step_run)
     plans = tuple((i, p) for i, p in enumerate(step_run.endpoint_plans)
                   if p.latest_selection is not None and p.latest_selection.history is not None)
     if not plans:
@@ -243,6 +289,7 @@ def validate_time_selection_payloads(step_run: StepRun, result) -> None:
     compiled evidence branch; do not validate unrelated optional provider fields.
     """
     from alertissimo.data_layer.runtime.payload_paths import RawFieldMissing, extract_raw_field
+    step_run, result = active_step_execution(step_run, result)
 
     def require_path(value, path):
         if path.startswith("[]."):
@@ -356,6 +403,7 @@ def apply_time_selection(step: Step, step_run: StepRun, view: StepPortfolioResul
     from the number of returned rows or a summary history overlap.
     """
     from alertissimo.data_layer.transforms.temporal import resolve_time_context, time_bound
+    step_run, _ = active_step_execution(step_run)
 
     proofs = tuple((index, plan) for index, plan in enumerate(step_run.endpoint_plans) if plan.time_selection is not None)
     if not proofs:

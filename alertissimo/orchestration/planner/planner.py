@@ -969,6 +969,12 @@ def _estimate_calls(workflow, steps, graph, policy, *, previous_run=None):
     from alertissimo.orchestration.runtime.runner import _is_evidence_plan
 
     endpoints = {(item.broker, item.origin, item.endpoint): item for item in graph.endpoint_capabilities}
+    initial = workflow.steps[0] if workflow.steps else None
+    walk_enabled = (workflow.dsl_version >= 10 and isinstance(initial, SearchStep)
+                    and initial.selection is not None and bool(steps[0].endpoint_plans)
+                    and all(plan.candidate_input_from_plan is None and plan.execution_reuse_from is None
+                        and (binding := graph.latest_selection_for(plan.broker, plan.origin, plan.endpoint)) is not None
+                        and binding.order == "newest_first" for plan in steps[0].endpoint_plans))
     reports = {}
     population = {}
     has_evidence = False
@@ -983,8 +989,8 @@ def _estimate_calls(workflow, steps, graph, policy, *, previous_run=None):
                 "origin": plan.origin, "broker": plan.broker,
                 "discovery_calls": 0, "discovery_page_cap": policy.max_auto_pages,
                 "evidence_calls_worst_case": 0, "evidence_calls_batched": 0,
-                # Recency alone does not activate the deferred newest-first walk.
-                "newest_first_walk": False,
+                # Only explicit route claims activate the newest-first walk.
+                "newest_first_walk": walk_enabled,
             })
             if plan.execution_reuse_from is not None:
                 continue
@@ -996,6 +1002,10 @@ def _estimate_calls(workflow, steps, graph, policy, *, previous_run=None):
                             or plan.candidate_input_from_plan is not None
                             or target is not None)
             calls = (0 if bound == 0 else 1) if batch or not target_bound else bound
+            if walk_enabled and target_bound:
+                # Ordered candidates can require separate batches. Unknown
+                # population cannot be advertised as one worst-case invocation.
+                calls = bound
             if _is_evidence_plan(step, plan):
                 has_evidence = True
                 previous = report["evidence_calls_worst_case"]
@@ -1003,7 +1013,9 @@ def _estimate_calls(workflow, steps, graph, policy, *, previous_run=None):
                     None if previous is None or calls is None else previous + calls
                 )
                 if batch:
-                    report["evidence_calls_batched"] += calls
+                    previous_batched = report["evidence_calls_batched"]
+                    report["evidence_calls_batched"] = (None if previous_batched is None or calls is None
+                                                        else previous_batched + calls)
             elif isinstance(step, (SearchStep, LookupStep)):
                 report["discovery_calls"] += calls
     estimates = [item["evidence_calls_worst_case"] for item in reports.values()]
@@ -1022,9 +1034,11 @@ def _estimate_calls(workflow, steps, graph, policy, *, previous_run=None):
             and step.selection.after_step is not None
             and isinstance(workflow.steps[step.selection.after_step], ConfirmStep)):
             warnings += (
-                "confirmation_before_latest: confirmation costs cover the full initial population "
-                f"before latest {step.selection.latest}, under evidence_max_calls={policy.evidence_max_calls}; "
-                "no newest-first walk is active.",
+                (f"confirmation_before_latest: ordered walk confirms examined candidates before latest {step.selection.latest}; "
+                 f"evidence_latest_walk_max_calls={policy.evidence_latest_walk_max_calls}." if walk_enabled else
+                 "confirmation_before_latest: confirmation costs cover the full initial population "
+                 f"before latest {step.selection.latest}, under evidence_max_calls={policy.evidence_max_calls}; "
+                 "no newest-first walk is active."),
             )
     from alertissimo.data_layer.runtime.classification_headline import headline_reference, load_policy
     from alertissimo.data_layer.paths import PROVIDERS_ROOT

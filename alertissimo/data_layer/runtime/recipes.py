@@ -13,7 +13,7 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 from types import MappingProxyType
-from typing import TYPE_CHECKING, Annotated, Any, Mapping, get_args, get_origin
+from typing import TYPE_CHECKING, Annotated, Any, Mapping, get_args, get_origin, Literal
 
 import yaml
 from pydantic import BaseModel, ValidationError
@@ -66,7 +66,7 @@ class RecipeParameter:
 
 @dataclass(frozen=True)
 class LatestSelectionCapability:
-    """Prove a fully paginated discovery; semantic top-N remains local."""
+    """Admit complete local ranking, optionally with an explicit newest-first claim."""
 
     broker: str
     origin: str
@@ -80,6 +80,7 @@ class LatestSelectionCapability:
     history: TimeSelectionCapability | None = None
     discovery_partition: str | None = None
     evidence_partition: str | None = None
+    order: Literal["newest_first"] | None = None
 
 
 @dataclass(frozen=True)
@@ -552,7 +553,9 @@ def _latest_selections(
         if "latest" not in SearchSelection.model_fields:
             raise RecipeRegistryError(f"{where}: latest is not an IR selector")
         latest = _mapping(selectors["latest"], where)
-        _keys(latest, {"path", "params"}, {"path", "params"}, where)
+        _keys(latest, {"path", "params", "order"}, {"path", "params"}, where)
+        if "order" in latest and latest["order"] != "newest_first":
+            raise RecipeRegistryError(f"{where}: latest order must be newest_first")
         path = latest["path"]
         if path != "summary.time.last_mjd":
             raise RecipeRegistryError(f"{where}: latest requires summary.time.last_mjd")
@@ -620,7 +623,8 @@ def _latest_selections(
                 raise RecipeRegistryError(f"{where}: offset latest requires mapped SQL identity ordering and empty params")
         elif len(values) != 2 or "DESC" not in values or not any(value in raw_fields for value in values if isinstance(value, str)):
             raise RecipeRegistryError(f"{where}: latest requires the mapped raw ordering field and DESC")
-        compiled.append(LatestSelectionCapability(broker, origin, endpoint, path, tuple(assignments)))
+        compiled.append(LatestSelectionCapability(broker, origin, endpoint, path, tuple(assignments),
+                                                  order=latest.get("order")))
     return tuple(compiled)
 
 

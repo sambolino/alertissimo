@@ -29,6 +29,7 @@ selection_bindings:
   query_objects:
     latest:
       path: summary.time.last_mjd
+      order: newest_first
       params:
         order_by: {value: lastmjd}
         order_mode: {value: DESC}

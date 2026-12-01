@@ -61,8 +61,9 @@ def program(broker="alerce", mode="detection", latest=2, *, general=False, extra
 
 
 class TemporalTransport:
-    def __init__(self, *, failure=None):
+    def __init__(self, *, failure=None, ignore_ranges=False):
         self.failure, self.calls = failure, []
+        self.ignore_ranges = ignore_ranges
         self.rows = [{"oid": oid, "meanra": 124.88, "meandec": -6.02, "ndet": COUNTS[i],
                       "firstmjd": min(HISTORY[oid]), "lastmjd": max(HISTORY[oid])}
                      for i, oid in enumerate(IDS)]
@@ -96,7 +97,7 @@ class TemporalTransport:
             rows = deepcopy(self.rows)
             for name in ("firstmjd", "lastmjd"):
                 bounds = params.get(name)
-                if bounds is not None:
+                if bounds is not None and not self.ignore_ranges:
                     rows = [row for row in rows if row[name] >= bounds[0]
                             and (len(bounds) == 1 or row[name] <= bounds[1])]
             if "order_by" in params:
@@ -171,7 +172,13 @@ def test_time_membership_precedes_classification_then_optional_latest(graph, mon
         assert result.workflow.steps[0].selection.after_step == 2
         assert identities(result.portfolios) == sorted(candidates, key=lambda oid: (-max(HISTORY[oid]), oid))[:latest]
     fink_calls = [params for owner, _, params in transport.calls if owner == "fink"]
-    assert len(fink_calls) == 1 and set(fink_calls[0]["objectId"].split(",")) == TEMPORAL[mode]
+    walks = latest is not None and mode != "detection" and (broker == "alerce" or not spatial)
+    assert (result.run.steps[0].latest_walk is not None) == walks
+    if walks:
+        examined = sorted(TEMPORAL[mode], key=lambda oid: (-max(HISTORY[oid]), oid))
+        assert [params["objectId"] for params in fink_calls] == examined
+    else:
+        assert len(fink_calls) == 1 and set(fink_calls[0]["objectId"].split(",")) == TEMPORAL[mode]
     history_calls = [params for _, name, params in transport.calls if name in {"query_lightcurve", "lightcurves"}]
     assert len(history_calls) == ((len(IDS) if broker == "alerce" else 1) if mode == "detection" else 0)
     for portfolio in result.portfolios:
@@ -183,6 +190,31 @@ def test_time_membership_precedes_classification_then_optional_latest(graph, mon
     rebuilt = normalize_workflow_execution(result.staged.execution)
     assert identities(rebuilt.steps[2].portfolios) == identities(result.portfolios)
     assert WorkflowIR.model_validate_json(result.workflow.model_dump_json()) == result.workflow
+
+
+@pytest.mark.parametrize("mode,expected", [("first", IDS[2]), ("last", IDS[4])])
+@pytest.mark.parametrize("spatial", [True, False])
+@pytest.mark.parametrize("confirm", [False, True])
+def test_walk_rechecks_native_time_before_initial_evidence_and_confirmation(graph, monkeypatch, mode, expected, spatial, confirm):
+    transport = TemporalTransport(ignore_ranges=True)
+    source = program(mode=mode, latest=1, spatial=spatial,
+                     extra="confirm by 1 via fink\n" if confirm else "")
+    endpoint_executor = executor(monkeypatch, transport)
+    result = execute_dsl(source, graph=graph, executor=endpoint_executor,
+                         continue_from=None, reference_time=NOW)
+    assert identities(result.portfolios) == [expected]
+    # More recent objects were returned despite the requested window. None may
+    # enter classification or confirmation, or consume the latest slot.
+    calls = [params for broker, _, params in transport.calls if broker == "fink"]
+    assert calls and all(params["objectId"] == expected for params in calls)
+    walk = result.run.steps[0].latest_walk
+    assert walk.status == "completed" and walk.cutoff.object_id == expected
+    replay = normalize_workflow_execution(result.staged.execution, graph=graph)
+    assert identities(replay.steps[-1].portfolios) == [expected]
+    snapshot, calls = result.to_dict(), deepcopy(transport.calls)
+    later = execute_dsl(f'filter summary.identity.object_id != "{expected}"', graph=graph,
+                        executor=endpoint_executor, continue_from=result)
+    assert later.portfolios == () and transport.calls == calls and result.to_dict() == snapshot
 
 
 @pytest.mark.parametrize("broker", ["alerce", "lasair"])

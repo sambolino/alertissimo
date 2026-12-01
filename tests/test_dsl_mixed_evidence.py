@@ -269,8 +269,10 @@ def test_explicit_classification_supplies_mixed_measurement_evidence_before_late
     assert result.workflow.steps[2].predicate == lower_expression_predicate(
         condition, frozenset({"classification", "measurement"}),
     )
-    assert [name for _, name, _ in executor.calls] == ["query_objects", "objects"]
-    assert executor.calls[-1][2] == {"objectId": ",".join(IDS)}
+    assert [name for _, name, _ in executor.calls] == ["query_objects", "objects", "objects"]
+    assert [params for broker, _, params in executor.calls if broker == "fink"] == [
+        {"objectId": oid} for oid in IDS[:2]]
+    assert result.run.steps[0].latest_walk.cutoff.object_id == IDS[1]
     # Newest A fails quality; C has high quality but the wrong class; D is unknown.
     assert identities(result.portfolios) == [IDS[1]]
     replayed = normalize_workflow_execution(result.staged.execution, graph=graph)

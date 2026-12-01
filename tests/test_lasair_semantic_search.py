@@ -188,16 +188,29 @@ def test_normalized_recheck_protects_against_a_server_ignoring_conditions(graph,
     assert len(transport.calls) == 2  # 3 raw rows, then short page, then local pruning
 
 
-def test_numeric_discovery_latest_exhausts_identity_order_before_ranking(graph, monkeypatch):
+@pytest.mark.parametrize("ordered", [False, True])
+def test_numeric_discovery_latest_respects_the_explicit_order_claim(graph, monkeypatch, ordered):
     rows = recorded_and_synthetic_rows()
     transport, registry, executor = replay(monkeypatch, rows)
+    # Keep this a multi-page population even when the walk owns pagination.
+    executor.policy = replace(executor.policy, default_auto_page_size=2)
+    if not ordered:
+        graph = replace(graph, latest_selection_capabilities=tuple(
+            replace(binding, order=None) for binding in graph.latest_selection_capabilities))
     result = execute_dsl("objects from ztf via lasair\nwhere summary.detection_count >= 0\nlatest 1\nwith lightcurve via lasair\n",
                          graph=graph, registry=registry, executor=executor, continue_from=None)
     expected = sorted(rows, key=lambda row: (-row["jdmax"], row["objectId"]))[0]["objectId"]
     assert {summary_object_identity(p)[1] for p in result.portfolios} == {expected}
     queries = [p for name, p in transport.calls if name == "query"]
-    assert [p["offset"] for p in queries] == [0, 2]
-    assert all(p["limit"] == 2 and p["conditions"].endswith("ORDER BY objects.objectId") for p in queries)
+    assert [p["offset"] for p in queries] == ([0] if ordered else [0, 2])
+    ordering = "ORDER BY objects.jdmax DESC, objects.objectId" if ordered else "ORDER BY objects.objectId"
+    assert all(p["limit"] == 2 and p["conditions"].endswith(ordering) for p in queries)
+    receipt = result.run.steps[0].latest_walk
+    if ordered:
+        assert receipt.status == "completed" and receipt.exhausted_plan_indexes == ()
+        assert receipt.cutoff.object_id == expected
+    else:
+        assert receipt is None
     assert [p for name, p in transport.calls if name == "lightcurves"] == [{"objectIds": expected}]
 
 
@@ -407,9 +420,14 @@ def test_native_sherlock_join_matches_complete_local_filter(graph, monkeypatch, 
     assert all(p["tables"] == "objects" for name, p in local_transport.calls if name == "query")
 
 
+@pytest.mark.parametrize("ordered", [False, True])
 @pytest.mark.parametrize("mode", [None, "first", "last", "detection"])
-def test_join_plan_keeps_conjunction_qualifiers_serialization_and_selection_order(graph, monkeypatch, mode):
+def test_join_plan_keeps_conjunction_qualifiers_serialization_and_selection_order(graph, monkeypatch, mode, ordered):
     transport, registry, executor = sherlock_replay(monkeypatch)
+    executor.policy = replace(executor.policy, default_auto_page_size=2)
+    if not ordered:
+        graph = replace(graph, latest_selection_capabilities=tuple(
+            replace(binding, order=None) for binding in graph.latest_selection_capabilities))
     context = "" if mode is None else f'{mode + " " if mode != "detection" else ""}within 10d\n'
     source = ('objects from ztf via lasair\n' + context + 'latest 1\n'
               'where classification@sherlock:lasair.best.class = "AGN" and summary.detection_count >= 5\n'
@@ -426,8 +444,17 @@ def test_join_plan_keeps_conjunction_qualifiers_serialization_and_selection_orde
     # First/detection membership does not bound an object's last detection.
     expected = "ZTF20bbbbbbb" if mode == "last" else "ZTF20ggggggg"
     assert {summary_object_identity(p)[1] for p in result.portfolios} == {expected}
-    assert all(p["conditions"].endswith("ORDER BY objects.objectId") for name, p in transport.calls if name == "query")
-    assert len([1 for name, p in transport.calls if name == "query"]) >= 2
+    # Detection membership still requires the complete composite history path.
+    walks = ordered and mode != "detection"
+    ordering = "ORDER BY objects.jdmax DESC, objects.objectId" if walks else "ORDER BY objects.objectId"
+    queries = [p for name, p in transport.calls if name == "query"]
+    assert all(p["conditions"].endswith(ordering) for p in queries)
+    assert (result.run.steps[0].latest_walk is not None) == walks
+    if walks:
+        assert [p["offset"] for p in queries] == [0]
+        assert result.run.steps[0].latest_walk.exhausted_plan_indexes == ()
+    else:
+        assert len(queries) >= 2
 
 
 @pytest.mark.parametrize("predicate", [
@@ -583,11 +610,20 @@ def test_complete_empty_join_is_distinct_from_failed_coverage(graph, monkeypatch
     'latest 1\nwith classification from sherlock via lasair where best.class = "AGN"\n',
     'with classification from sherlock via lasair where best.class = "AGN"\nlatest 1\n',
 ])
-def test_native_join_preserves_scoped_class_conditions_and_latest_clause_order(graph, monkeypatch, tail):
+@pytest.mark.parametrize("ordered", [False, True])
+def test_native_join_preserves_scoped_class_conditions_and_latest_clause_order(graph, monkeypatch, tail, ordered):
     transport, registry, executor = sherlock_replay(monkeypatch)
+    executor.policy = replace(executor.policy, default_auto_page_size=2)
+    if not ordered:
+        graph = replace(graph, latest_selection_capabilities=tuple(
+            replace(binding, order=None) for binding in graph.latest_selection_capabilities))
     source = 'objects from ztf via lasair\nlast within 10d\n' + tail + 'with lightcurve via lasair\n'
     result = execute_dsl(source, graph=graph, registry=registry, executor=executor, reference_time=NOW, continue_from=None)
     assert {summary_object_identity(p)[1] for p in result.portfolios} == {"ZTF20bbbbbbb"}
-    assert [p["offset"] for name, p in transport.calls if name == "query"] == [0, 2]
-    assert all(p["tables"] == "objects,sherlock_classifications" for name, p in transport.calls if name == "query")
+    queries = [p for name, p in transport.calls if name == "query"]
+    assert [p["offset"] for p in queries] == ([0] if ordered else [0, 2])
+    ordering = "ORDER BY objects.jdmax DESC, objects.objectId" if ordered else "ORDER BY objects.objectId"
+    assert all(p["conditions"].endswith(ordering) for p in queries)
+    assert (result.run.steps[0].latest_walk is not None) == ordered
+    assert all(p["tables"] == "objects,sherlock_classifications" for p in queries)
     assert all(p["objectIds"] == "ZTF20bbbbbbb" for name, p in transport.calls if name != "query")

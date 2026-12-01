@@ -284,3 +284,29 @@ def test_rubin_time_windows_need_their_own_provider_evidence():
     for prefix in ("", "first ", "last "):
         result = validate_dsl(f"objects from lsst via lasair\n{prefix}within 7d\n", graph=graph, continue_from=None)
         assert not result.is_runnable
+
+
+def test_newest_first_sql_has_stable_ties_and_preserves_identity_scans():
+    from alertissimo.data_layer.transforms.sql import newest_first_conditions
+    original = "1=1 ORDER BY objects.objectId"
+    ordered = newest_first_conditions(original, recency_column="objects.jdmax", identity_column="objects.objectId")
+    assert ordered == "1=1 ORDER BY objects.jdmax DESC, objects.objectId"
+    with sqlite3.connect(":memory:") as database:
+        database.execute("CREATE TABLE objects (objectId TEXT PRIMARY KEY, jdmax REAL)")
+        database.executemany("INSERT INTO objects VALUES (?, ?)", [("C", 100), ("B", 110), ("A", 100)])
+        pages = [database.execute("SELECT objectId FROM objects WHERE " + ordered +
+                                  f" LIMIT 1 OFFSET {index}").fetchone()[0] for index in range(3)]
+        assert pages == ["B", "A", "C"]
+        assert database.execute("SELECT objectId FROM objects WHERE " + original).fetchall() == [("A",), ("B",), ("C",)]
+    assert newest_first_conditions(ordered, recency_column="objects.jdmax", identity_column="objects.objectId") == ordered
+
+
+@pytest.mark.parametrize("conditions,recency,identity", [
+    ("1=1", "objects.jdmax", "objects.objectId"),
+    ("1=1 ORDER BY other.objectId", "objects.jdmax", "objects.objectId"),
+    ("1=1 ORDER BY objects.objectId", "objects.jdmax DESC", "objects.objectId"),
+])
+def test_newest_first_sql_rejects_unproved_columns(conditions, recency, identity):
+    from alertissimo.data_layer.transforms.sql import newest_first_conditions
+    with pytest.raises(ValueError, match="newest-first ordering"):
+        newest_first_conditions(conditions, recency_column=recency, identity_column=identity)

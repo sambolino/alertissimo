@@ -319,9 +319,14 @@ def test_unmaterialized_cone_predicates_and_latest_remain_explicitly_deferred(gr
         assert not result.is_runnable
 
 
+@pytest.mark.parametrize("ordered", [False, True])
 @pytest.mark.parametrize("mode,expected", [("detection", IDS[2]), ("first", IDS[2]), ("last", IDS[3])])
-def test_semantic_latest_ranks_after_complete_time_membership(graph, monkeypatch, mode, expected):
+def test_semantic_latest_ranks_after_time_membership(graph, monkeypatch, mode, expected, ordered):
     transport, registry, executor = replay(monkeypatch)
+    executor.policy = replace(executor.policy, default_auto_page_size=2)
+    if not ordered:
+        graph = replace(graph, latest_selection_capabilities=tuple(
+            replace(binding, order=None) for binding in graph.latest_selection_capabilities))
     source = program(mode, tail="latest 1\n")
     validation = validate_dsl(source, graph=graph, continue_from=None)
     assert validation.is_runnable, validation.lowering_error
@@ -330,7 +335,10 @@ def test_semantic_latest_ranks_after_complete_time_membership(graph, monkeypatch
     assert identities(result.portfolios) == {expected}
     queries = [p for name, p in transport.calls if name == "query"]
     assert [p["offset"] for p in queries] == ([0, 2, 4] if mode == "detection" else [0])
-    assert all(p["limit"] == 2 and p["conditions"].endswith("ORDER BY objects.objectId") for p in queries)
+    walks = ordered and mode != "detection"
+    ordering = "ORDER BY objects.jdmax DESC, objects.objectId" if walks else "ORDER BY objects.objectId"
+    assert all(p["limit"] == 2 and p["conditions"].endswith(ordering) for p in queries)
+    assert (result.run.steps[0].latest_walk is not None) == walks
     histories = [p for name, p in transport.calls if name == "lightcurves"]
     assert len(histories) == (1 if mode == "detection" else 0)
     if mode == "detection":

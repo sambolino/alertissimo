@@ -12,7 +12,7 @@ from alertissimo.data_layer.representations import InternalExecutionId, Internal
 from alertissimo.data_layer.runtime import classification_headline as policy
 from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
 from alertissimo.orchestration.ir import WorkflowIR
-from alertissimo.orchestration.normalization import summary_object_identity
+from alertissimo.orchestration.normalization import normalize_workflow_execution, summary_object_identity
 from alertissimo.orchestration.planner import plan_workflow
 
 ROOT=Path(__file__).parents[1]
@@ -50,6 +50,8 @@ class Executor:
                 rows.append({"oid":oid,"meanra":10.,"meandec":20.,"ndet":3,
                              "firstmjd":59000.,"lastmjd":source["last"],
                              "classifier":classifier,"class":label,"probability":0.9})
+            if "order_by" in params:
+                rows.sort(key=lambda row: row[params["order_by"]], reverse=params["order_mode"] == "DESC")
             payload={"items":rows,"has_next":False}
         elif endpoint=="query_probabilities":
             source=OBJECTS[params["oid"]]
@@ -130,8 +132,11 @@ def test_latest_is_global_after_verification_not_per_label_stream(graph):
     result=execute_dsl(DSL+'\nlatest 1',graph=graph,executor=executor,continue_from=None)
     assert [summary_object_identity(p) for p in result.portfolios]==[("ztf","ZTF20stampaa")]
     assert result.workflow.steps[0].selection.after_step==2
-    assert {p["oid"] for e,p in executor.calls if e=="query_probabilities"}=={
-        "ZTF20stampaa","ZTF20shareda","ZTF20opposea"}
+    assert [p["oid"] for e,p in executor.calls if e=="query_probabilities"]==[
+        "ZTF20opposea","ZTF20stampaa"]
+    assert result.run.steps[0].latest_walk.cutoff.object_id=="ZTF20stampaa"
+    replay=normalize_workflow_execution(result.staged.execution,graph=graph)
+    assert [summary_object_identity(p) for p in replay.steps[-1].portfolios]==[("ztf","ZTF20stampaa")]
 
 
 def test_raw_class_search_keeps_one_request_and_explicitly_pins_best_rank(graph):
@@ -178,7 +183,7 @@ def test_native_union_snapshot_replans_and_replays_through_canonical_ir(graph):
     saved=WorkflowIR.model_validate_json(validation.compilation.workflow.model_dump_json())
     replanned=plan_workflow(saved,graph)
     assert replanned.steps[0].endpoint_plans==validation.plan.steps[0].endpoint_plans
-    assert saved.dsl_version==9
+    assert saved.dsl_version==10
 
 
 def test_a_failed_native_label_stream_never_returns_a_partial_success(graph):

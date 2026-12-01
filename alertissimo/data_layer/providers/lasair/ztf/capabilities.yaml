@@ -7,7 +7,8 @@ selection_bindings:
   query:
     latest:
       path: summary.time.last_mjd
-      # Exhaust the compiled identity-ordered SQL scan; rank objects locally.
+      order: newest_first
+      # Walks compile recency DESC plus identity; complete scans retain identity ordering.
       params: {}
 recipes:
   semantic_search:
