@@ -1,0 +1,150 @@
+Alertissimo phase 2 item 1, incremental v2 (apply AFTER v1)
+
+The direct live examples retain their authored order-by clauses. They now report
+DEFERRED and exit 2 before provider execution while that clause is not executable.
+Unsupported-capability errors still raise; no failure becomes a green acceptance.
+The composite discovery tests use an explicitly retrieval-only program, retaining
+all four physical-call assertions and both optional-summary success/failure cases.
+Separate tests cover both ordered live defaults, zero calls, and error propagation.
+No validator bypass, query rewriting, persisted shape or version change.
+
+Offline verification, Python 3.12.14:
+PYTHONPATH=. python -m pytest -q -x --tb=short -p no:warnings tests/test_dsl_live_composite_acceptance.py
+10 passed in 1.06s.
+Full CI selection, release-package check and live provider calls were not run.
+
+diff --git a/scripts/live_dsl_complex.py b/scripts/live_dsl_complex.py
+index 50cd3eb09fabcca2d58f32cbdbf1d6f58f831856..5f2f528b41931825d1ae55ccc184af60756ac3cb 100644
+--- a/scripts/live_dsl_complex.py
++++ b/scripts/live_dsl_complex.py
+@@ -5,6 +5,10 @@ The default acceptance path deliberately avoids the Fink/LSST service.  It uses
+ known ZTF cone through Lasair, then late-binds the normalized candidate population
+ into independent Fink/ZTF and Lasair/ZTF lightcurve retrievals.
+ 
++The ordered default exits 2 with DEFERRED before provider work until result
++ordering is executable. Retrieval-only workflows can exercise the same composite
++cone and lightcurve contracts independently.
++
+ Run from the repository root:
+ 
+     PYTHONPATH=. python scripts/live_dsl_complex.py
+@@ -19,7 +23,7 @@ from dotenv import load_dotenv
+ 
+ from alertissimo.data_layer.execution import EndpointRegistry, RegistryEndpointExecutor
+ from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
+-from alertissimo.dsl import compile_surface, parse_surface_script
++from alertissimo.dsl import SurfaceLoweringError, compile_surface, parse_surface_script
+ from alertissimo.orchestration.pipeline import execute_staged_workflow_run
+ from alertissimo.orchestration.planner import plan_workflow
+ from alertissimo.orchestration.runtime import PlanCandidateInputRef
+@@ -98,7 +102,13 @@ def main() -> int:
+ 
+     graph = build_capability_graph()
+     surface = parse_surface_script(DSL)
+-    compilation = compile_surface(surface, graph=graph)
++    try:
++        compilation = compile_surface(surface, graph=graph)
++    except SurfaceLoweringError as error:
++        if error.code != "deferred_capability":
++            raise
++        print(f"DEFERRED: {error}")
++        return 2
+     workflow = compilation.workflow
+ 
+     print("=== LOWERED SEMANTIC WORKFLOW ===")
+diff --git a/scripts/live_dsl_fink_lsst.py b/scripts/live_dsl_fink_lsst.py
+index 88480e907e77cc8791b1b3669d1e06a3c305b8d8..6fad2370d129e2a74bfbad935d914d99d597d621 100644
+--- a/scripts/live_dsl_fink_lsst.py
++++ b/scripts/live_dsl_fink_lsst.py
+@@ -6,6 +6,9 @@ healthy ZTF fallback in ``live_dsl_complex.py``.  It is expected to report a
+ provider failure while Fink/LSST is unavailable; when the service is healthy it
+ verifies classifier-search reuse, late binding, sources+forced-photometry
+ completeness, and Step-level semantic Portfolio consolidation.
++
++The ordered default exits 2 with DEFERRED before provider work until result
++ordering is executable; this is not a provider-availability result.
+ """
+ 
+ from __future__ import annotations
+@@ -14,7 +17,7 @@ from dotenv import load_dotenv
+ 
+ from alertissimo.data_layer.execution import EndpointRegistry, RegistryEndpointExecutor
+ from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
+-from alertissimo.dsl import compile_surface, parse_surface_script
++from alertissimo.dsl import SurfaceLoweringError, compile_surface, parse_surface_script
+ from alertissimo.orchestration.pipeline import execute_staged_workflow_run
+ from alertissimo.orchestration.planner import plan_workflow
+ 
+@@ -52,7 +55,13 @@ def main() -> int:
+     print()
+ 
+     graph = build_capability_graph()
+-    compilation = compile_surface(parse_surface_script(DSL), graph=graph)
++    try:
++        compilation = compile_surface(parse_surface_script(DSL), graph=graph)
++    except SurfaceLoweringError as error:
++        if error.code != "deferred_capability":
++            raise
++        print(f"DEFERRED: {error}")
++        return 2
+     workflow = compilation.workflow
+     run = plan_workflow(workflow, graph)
+ 
+diff --git a/tests/test_dsl_live_composite_acceptance.py b/tests/test_dsl_live_composite_acceptance.py
+index 9111b6aa43d96b11e24ebc9f0e27e370a2c7125a..dd51ceac28e4b5acf0e1c8e06b707b01cb97c0af 100644
+--- a/tests/test_dsl_live_composite_acceptance.py
++++ b/tests/test_dsl_live_composite_acceptance.py
+@@ -5,7 +5,8 @@ from types import SimpleNamespace
+ import pytest
+ 
+ from alertissimo.api import IncrementalExecutionError
+-from scripts import live_dsl_complex, live_dsl_continuation
++from alertissimo.dsl import SurfaceLoweringError
++from scripts import live_dsl_complex, live_dsl_continuation, live_dsl_fink_lsst
+ from scripts.smoke.executors import FixtureEndpointExecutor, fixture_key
+ 
+ 
+@@ -33,6 +34,13 @@ def test_cross_provider_live_script_accepts_composite_discovery(monkeypatch, fai
+     executor = fixture_executor(fail_call)
+     monkeypatch.setattr(live_dsl_complex, "load_dotenv", lambda **kwargs: None)
+     monkeypatch.setattr(live_dsl_complex, "RegistryEndpointExecutor", lambda **kwargs: executor)
++    # Exercise retrieval independently of the default's currently deferred order
++    # request. The ordered default has its own explicit no-call regression below.
++    monkeypatch.setattr(live_dsl_complex, "DSL", """objects from ztf via lasair
++inside (124.87996115142856, -6.0205001, 5arcsec)
++with lightcurve via fink
++with lightcurve via lasair
++""")
+ 
+     assert live_dsl_complex.main() == 0
+     assert [call[2] for call in executor.calls] == ["cone", "query", "objects", "lightcurves"]
+@@ -91,3 +99,29 @@ with lightcurve via fink
+     live_dsl_continuation._assert_first_pass_calls(first, calls)
+     with pytest.raises(RuntimeError, match="differ from staged physical bindings"):
+         live_dsl_continuation._assert_first_pass_calls(first, calls + calls[:1])
++
++
++@pytest.mark.parametrize("runner", [live_dsl_complex, live_dsl_fink_lsst])
++def test_ordered_live_default_is_explicitly_deferred_before_provider_calls(monkeypatch, capsys, runner):
++    executor = fixture_executor(None)
++    monkeypatch.setattr(runner, "load_dotenv", lambda **kwargs: None)
++    monkeypatch.setattr(runner, "RegistryEndpointExecutor", lambda **kwargs: executor)
++    assert "order by" in runner.DSL
++    assert runner.main() == 2
++    assert executor.calls == []
++    output = capsys.readouterr().out
++    assert "DEFERRED:" in output and "order by execution is not implemented" in output
++    assert "=== PHYSICAL" not in output and "=== INVARIANTS" not in output
++
++
++@pytest.mark.parametrize("runner", [live_dsl_complex, live_dsl_fink_lsst])
++def test_live_runner_does_not_relabel_invalid_programs_as_deferrals(monkeypatch, runner):
++    executor = fixture_executor(None)
++    monkeypatch.setattr(runner, "load_dotenv", lambda **kwargs: None)
++    monkeypatch.setattr(runner, "RegistryEndpointExecutor", lambda **kwargs: executor)
++    def unsupported(*args, **kwargs):
++        raise SurfaceLoweringError("controlled unsupported capability", code="unsupported_capability")
++    monkeypatch.setattr(runner, "compile_surface", unsupported)
++    with pytest.raises(SurfaceLoweringError, match="controlled unsupported capability"):
++        runner.main()
++    assert executor.calls == []
