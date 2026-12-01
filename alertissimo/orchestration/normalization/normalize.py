@@ -924,7 +924,7 @@ def _validate_workflow_alignment(result: WorkflowExecutionResult, *, allow_parti
                 )
             continue
 
-        if isinstance(step, MatchStep):
+        if isinstance(step, MatchStep) and not step.sources:
             if step_run.state is not StepRunState.PLANNED:
                 raise WorkflowNormalizationAlignmentError(
                     f"match step_index {step_run.step_index} is {step_run.state.value}; "
@@ -976,7 +976,7 @@ def _validate_workflow_alignment(result: WorkflowExecutionResult, *, allow_parti
                 )
             continue
 
-        if step_run.candidate_input_from is not None:
+        if step_run.candidate_input_from is not None and not (isinstance(step, MatchStep) and step.sources):
             raise WorkflowNormalizationAlignmentError(
                 f"provider step_index {step_run.step_index} must not carry a StepRun "
                 "candidate input; candidate IDs belong on EndpointPlans"
@@ -1145,6 +1145,14 @@ def normalize_workflow_execution(
             normalized_steps.append(preserved_steps[step_run.step_index])
             continue
         step = result.run.step_at(step_run.step_index)
+        if isinstance(step, MatchStep) and step.sources:
+            from alertissimo.orchestration.matching import match_step_portfolios
+            own = normalize_step_execution(step_result, validate_semantic_model=validate_semantic_model)
+            source = normalized_steps[step_run.candidate_input_from.step_index]
+            normalized_steps.append(match_step_portfolios(
+                step, source, step_index=step_run.step_index, counterparts=own,
+            ))
+            continue
         if isinstance(step, (DeriveStep, MatchStep)):
             normalized_steps.append(
                 normalize_step_execution(

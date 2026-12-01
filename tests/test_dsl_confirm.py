@@ -222,7 +222,7 @@ def test_producer_voice_syntax_keeps_candidate_origin_and_broker_separate():
     )
     assert result.is_runnable, result.lowering_error
     step = result.compilation.workflow.steps[-1]
-    assert result.compilation.workflow.dsl_version == 11
+    assert result.compilation.workflow.dsl_version == 12
     assert [(source.origin, source.broker, source.producer) for source in step.sources] == [
         ("ztf", "alerce", None), ("ztf", "alerce", "lc_classifier_bhrf_forced_phot"),
     ]

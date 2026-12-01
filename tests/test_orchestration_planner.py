@@ -464,9 +464,9 @@ def test_lasair_sherlock_planning_preserves_real_ambiguity(step_type, graph):
 
 
 @pytest.mark.parametrize("match,reason", [
-    (MatchStep(sources=[Source(origin="lsst", broker="fink")],
-               params={"candidate_origins": ["ztf"], "counterpart_origin": "lsst",
-                       "predicate": "position inside 1arcsec"}), "external-counterpart"),
+    (MatchStep(sources=[Source(origin="ztf", broker="fink")],
+               params={"candidate_origins": ["ztf"], "counterpart_origin": "ztf",
+                       "predicate": "position inside 1arcsec"}), "opposite ZTF/LSST"),
     (MatchStep(params={"candidate_origins": ["ztf"], "max_time_delta": 3,
                        "predicate": "position inside 1arcsec"}), "object-level time anchors"),
     (MatchStep(params={"candidate_origins": ["ztf"], "predicate": "probability above 0.9"}), "position inside"),

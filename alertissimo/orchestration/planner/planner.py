@@ -39,6 +39,7 @@ from alertissimo.orchestration.ir.models import (
     SearchStep,
     Source,
     Step,
+    TargetSelector,
     WorkflowIR,
 )
 from alertissimo.orchestration.ir.predicates import (
@@ -546,6 +547,13 @@ def _mark_candidate_dependencies(
                     )
                 }
             )
+            if step.sources:
+                rewritten[step_index] = rewritten[step_index].model_copy(update={
+                    "endpoint_plans": tuple(plan.model_copy(update={
+                        "candidate_input_from": CandidateInputRef(step_index=current_material_index)
+                    }) if plan.candidate_input_from_plan is None else plan
+                        for plan in rewritten[step_index].endpoint_plans),
+                })
             current_candidate_index = step_index
             current_material_index = step_index
             continue
@@ -942,6 +950,43 @@ def _classification_material_plans(
     return tuple(plans)
 
 
+def _counterpart_plans(step, graph):
+    """Reuse declared cone/lookup recipes; never infer an object position from epochs."""
+    from alertissimo.orchestration.matching.match import _counterpart_cone
+    source = step.sources[0]
+    pair = f"{source.broker}/{source.origin}"
+
+    def provides_position(plan):
+        endpoint = _capability_for_plan(graph, plan)
+        projection = plan.request_params.get(endpoint.projection_param) if endpoint.supports_projection else None
+        columns = ({column.strip().split(".")[-1] for column in projection.split(",")}
+                   if isinstance(projection, str) else None)
+        fields = {field.relative_field_path for field in graph.fields_for_endpoint(
+            plan.broker, plan.origin, plan.endpoint)
+            if field.semantic_record_type == f"summary@{plan.origin}:{plan.broker}"
+            and (columns is None or field.raw_field in columns)}
+        return {"position.ra", "position.dec"} <= fields
+
+    try:
+        plans = list(plan_step(_counterpart_cone(step), graph))
+        if not any(provides_position(plan) for plan in plans):
+            # This is physical realization inside Match, not a hidden workflow
+            # lookup. Bound IDs come from the cone's own normalized receipts.
+            lookup = LookupStep(sources=step.sources,
+                target=TargetSelector(kind="object", ids=["0"]))
+            supplements = list(plan_step(lookup, graph, plan_offset=len(plans)))
+            if not any(provides_position(plan) for plan in supplements):
+                raise PlanningDeferredError("no declared object-level summary position; measurement positions cannot substitute")
+            supplements[0] = supplements[0].model_copy(update={
+                "candidate_input_from_plan": PlanCandidateInputRef(plan_index=0),
+            })
+            plans.extend(supplements)
+        return tuple(plan.model_copy(update={"required": True}) if provides_position(plan) else plan
+                     for plan in plans)
+    except PlanningError as error:
+        raise PlanningDeferredError(f"counterpart {pair}: {error}") from error
+
+
 def _plan_workflow_step(
     step: Step, graph: CapabilityGraph, workflow: WorkflowIR, earlier: list[StepRun],
 ) -> tuple[EndpointPlan, ...]:
@@ -953,6 +998,10 @@ def _plan_workflow_step(
             _position_match_contract(step)
         except UnsupportedMatchError as error:
             raise PlanningDeferredError(str(error)) from error
+        if step.sources:
+            if workflow.dsl_version < 12:
+                raise PlanningDeferredError("external counterpart acquisition requires version 12; recompile from its DSL text")
+            return _counterpart_plans(step, graph)
         return ()
     if isinstance(step, FilterStep):
         return ()
@@ -1004,11 +1053,19 @@ def _estimate_calls(workflow, steps, graph, policy, *, previous_run=None):
             endpoint = endpoints[(plan.broker, plan.origin, plan.endpoint)]
             target = getattr(step, "target", None)
             bound = len(target.ids) if target is not None else population.get(plan.origin)
+            if isinstance(step, MatchStep) and step.sources:
+                counts = [population.get(origin) for origin in step.params["candidate_origins"]]
+                bound = (sum(counts) if all(count is not None for count in counts)
+                         and plan.candidate_input_from_plan is None else None)
             batch = "target_id" in endpoint.collection_binding_roles
             target_bound = (plan.candidate_input_from is not None
                             or plan.candidate_input_from_plan is not None
                             or target is not None)
             calls = (0 if bound == 0 else 1) if batch or not target_bound else bound
+            if isinstance(step, MatchStep) and plan.candidate_input_from_plan is not None:
+                # A cone can return multiple objects per candidate. Their lookup
+                # batch count is unknown until its receipt is normalized.
+                calls = None
             if walk_enabled and target_bound:
                 # Ordered candidates can require separate batches. Unknown
                 # population cannot be advertised as one worst-case invocation.

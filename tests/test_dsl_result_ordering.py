@@ -176,7 +176,8 @@ def test_version_11_result_refused_by_version_10_runtime_and_legacy_workflow_unc
     from alertissimo.orchestration.ir import models
     result = execute_dsl(SOURCE + f"order by {COUNT}", executor=Executor(), continue_from=None)
     raw = result.to_dict()
-    assert raw["workflow"]["dsl_version"] == 11
+    assert raw["workflow"]["dsl_version"] == 12
+    raw["workflow"]["dsl_version"] = 11  # The version-11 view remains a readable saved result.
     legacy = WorkflowIR.model_validate({**raw["workflow"], "dsl_version": 10})
     assert legacy.dsl_version == 10
     extended = compile_surface_fragment(parse_surface_fragment(f"order by {COUNT}"), legacy)

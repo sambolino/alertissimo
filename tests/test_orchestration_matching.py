@@ -217,7 +217,7 @@ def test_conflicting_structured_and_predicate_thresholds_are_rejected():
         )
 
 
-def test_first_match_executor_refuses_temporal_and_external_semantics():
+def test_local_match_refuses_temporal_semantics_without_time_anchors():
     lsst = _portfolio("portfolio:lsst", "lsst", "LSST1", 10.0, 20.0)
     ztf = _portfolio("portfolio:ztf", "ztf", "ZTF1", 10.0, 20.0)
 

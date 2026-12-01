@@ -18,7 +18,7 @@ from datetime import datetime
 from typing import Any
 
 from alertissimo.data_layer.execution import EndpointRegistry, ExecutionResult
-from alertissimo.orchestration.ir import GetStep
+from alertissimo.orchestration.ir import GetStep, MatchStep
 from alertissimo.orchestration.pipeline import (
     EndpointExecutor,
     StagedWorkflowResult,
@@ -89,7 +89,8 @@ def _physical_calls(previous: StagedWorkflowResult) -> tuple[_ReplayCall, ...]:
             successful.setdefault(index, []).append(execution)
         pending = {index: iter(executions) for index, executions in successful.items()}
         step = previous.run.step_at(step_run.step_index)
-        automatic = (isinstance(step, GetStep) and step.evidence_for is not None
+        automatic = (isinstance(step, MatchStep) and bool(step.sources)
+                     or isinstance(step, GetStep) and step.evidence_for is not None
                      or any(plan.discovery_evidence_from for plan in step_run.endpoint_plans))
         automatic_pending = {index: list(executions) for index, executions in successful.items()}
         if binding.plan_indexes:
@@ -201,7 +202,8 @@ def _require_extension_prefix(
                 )
         if any(not (warning.startswith("ambiguous_product:") or
                     previous_step_run.latest_walk is not None and warning.startswith("recency_order_violation:") or
-                    isinstance(previous_steps[index], GetStep) and previous_steps[index].evidence_for is not None
+                    ((isinstance(previous_steps[index], GetStep) and previous_steps[index].evidence_for is not None)
+                     or isinstance(previous_steps[index], MatchStep) and bool(previous_steps[index].sources))
                     and warning.startswith("evidence_unavailable:") or
                     any(plan.discovery_evidence_from for plan in previous_step_run.endpoint_plans)
                     and warning.startswith("evidence_topup_budget:")) for warning in previous_step_run.warnings):

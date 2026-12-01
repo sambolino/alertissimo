@@ -177,7 +177,6 @@ def test_explicit_continuation_rejects_a_complete_program_without_provider_calls
 
 
 @pytest.mark.parametrize("clause,reason", [
-    ("match from lsst via fink on position inside 1arcsec", "external-counterpart"),
     ("match within 3d on position inside 1arcsec", "object-level time anchors"),
     ("match from lsst via fink within 3d on position inside 1arcsec", "object-level time anchors"),
     ("match on probability above 0.9", "position inside"),

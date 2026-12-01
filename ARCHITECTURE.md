@@ -34,6 +34,15 @@ is a pure presentation helper used by UI and JSON export. Execution preserves
 its scientific result order. An `order by` clause never selects candidates or
 refills latest slots.
 
+Version 12 admits ZTF↔LSST external `MatchStep` acquisition. Its existing source
+and geometry select declared cone recipes; each unique candidate summary position
+is bound through those recipes, with calls and receipts owned by the Match step.
+The shared evidence budget includes these calls. Exact survey identities stay
+separate, and the existing positional matcher emits symmetric adjacency, retaining
+only participants. Local-only Match remains execution-free. Failed acquisition is
+unknown with a bounded warning; systemic failures and page/budget limits fail.
+Replay uses stored receipts and continuation never retries a completed Match.
+
 The initial population follows discovery, required per-candidate evidence,
 local evaluation of the whole `where`, initial confirmation, then global `latest`.
 Native temporal membership is rechecked locally before evidence acquisition or a

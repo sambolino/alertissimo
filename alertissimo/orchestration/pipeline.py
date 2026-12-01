@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 from typing import Protocol
 
 from alertissimo.data_layer.execution import EndpointRegistry, ExecutionResult
-from alertissimo.data_layer.execution.executor import EndpointPaginationError
+from alertissimo.data_layer.execution.executor import EndpointPaginationError, ExecutionPolicyLimitError
 from alertissimo.data_layer.execution.policy import load_execution_policy
 from alertissimo.orchestration.runtime.runner import _is_evidence_plan, _execute_evidence_call
 from alertissimo.data_layer.transforms.temporal import utc_instant
@@ -397,6 +397,109 @@ def execute_staged_workflow_run(
         if isinstance(step, DeriveStep):
             bindings.append(StepBindingResult(step_index=step_index, bound_calls=()))
             step_results.append(StepExecutionResult(step_index=step_index, executions=()))
+            continue
+
+        if isinstance(step, MatchStep) and step.sources:
+            # Acquisitions belong to this Match occurrence. Reuse cone planning,
+            # binding, evidence accounting and normalizers; no hidden IR Step.
+            from alertissimo.orchestration.matching.match import _groups, _counterpart_cone
+            reference = original_step_run.candidate_input_from
+            if reference is None or reference.step_index not in candidate_views_by_step:
+                raise CandidateFlowError("external Match requires an earlier candidate/material view")
+            source_view = candidate_views_by_step[reference.step_index]
+            groups = tuple(group for group in _groups(source_view)
+                           if group.identity[0] in step.params["candidate_origins"])
+            calls, call_indexes, executions, execution_indexes, vacuous = [], [], [], [], []
+            warnings = list(original_step_run.warnings)
+            by_plan = {}
+            try:
+                for plan_index, plan in enumerate(original_step_run.endpoint_plans):
+                    failed_ids = []
+                    if plan.candidate_input_from_plan is None:
+                        inputs = []
+                        centres = set()
+                        for group in groups:
+                            if group.position is None:
+                                failed_ids.append(group.identity)
+                            elif group.position not in centres:
+                                centres.add(group.position)
+                                inputs.append((_counterpart_cone(step, ra=group.position[0], dec=group.position[1]), {}, group.identity))
+                    else:
+                        parent = by_plan.get(plan.candidate_input_from_plan.plan_index, ())
+                        portfolios = tuple(portfolio for result in parent
+                                           for portfolio in normalized_execution_cache[result.internal_execution_id.value])
+                        ids = _candidate_ids_by_origin_from_view(StepPortfolioResult(
+                            step_index=step_index, executions=(), materialized_portfolios=portfolios,
+                        )).get(plan.origin, ())
+                        from alertissimo.orchestration.ir import LookupStep, TargetSelector
+                        context = LookupStep(sources=step.sources,
+                            target=TargetSelector(kind="object", ids=list(ids))) if ids else None
+                        inputs = [(context, {"target_id": ids}, None)] if ids else []
+                    attempts, acquired = 0, 0
+                    by_plan[plan_index] = []
+                    for cone, runtime, identity in inputs:
+                        for call in bind_endpoint_calls(cone, plan, registry, runtime_values=runtime):
+                            calls.append(call)
+                            call_indexes.append(plan_index)
+                            attempts += 1
+                            try:
+                                produced = _execute_evidence_call(
+                                    step, call, executor,
+                                    budget=evidence_budget if step_index >= len(_prior_steps) else None,
+                                    normalized_cache=normalized_execution_cache,
+                                    validate_semantic_model=validate_semantic_model,
+                                )
+                            except (EndpointPaginationError, ExecutionPolicyLimitError):
+                                raise
+                            except Exception as error:
+                                if plan.required:
+                                    raise
+                                warnings.append(_supplementary_warning(step_index, plan_index, plan, error))
+                                produced = ()
+                            if not produced and plan.required:
+                                failed_ids.append(identity)
+                            for result in produced:
+                                acquired += 1
+                                if result.internal_execution_id.value not in normalized_execution_cache:
+                                    normalized_execution_cache[result.internal_execution_id.value] = normalize_execution(
+                                        result, validate_semantic_model=validate_semantic_model)
+                                by_plan[plan_index].append(result)
+                                executions.append(result)
+                                execution_indexes.append(plan_index)
+                    if attempts and not acquired and plan.required:
+                        raise CandidateFlowError(f"counterpart evidence unavailable for every candidate: {plan.broker}/{plan.origin}/{plan.endpoint}")
+                    if not attempts:
+                        vacuous.append(plan_index)
+                    if failed_ids:
+                        warning = (f"evidence_unavailable: {plan.broker}/{plan.origin}/{plan.endpoint} "
+                                   f"for Match {step_index}: count={len(failed_ids)}, ids={failed_ids[:10]!r}")
+                        if warning not in warnings:
+                            warnings.append(warning)
+                receipt = original_step_run.model_copy(update={
+                    "state": StepRunState.SUCCEEDED,
+                    "execution_ids": tuple(item.internal_execution_id.value for item in executions),
+                    "execution_plan_indexes": tuple(execution_indexes),
+                    "vacuous_plan_indexes": tuple(vacuous), "warnings": tuple(warnings),
+                })
+                updated_run = _updated_run(updated_run, receipt)
+                own = StepPortfolioResult(step_index=step_index, executions=tuple(
+                    ExecutionPortfolioResult(item.internal_execution_id.value,
+                        normalized_execution_cache[item.internal_execution_id.value]) for item in executions
+                ))
+                view = (_prior_steps[step_index] if step_index < len(_prior_steps)
+                        else match_step_portfolios(step, source_view, step_index=step_index, counterparts=own))
+                bindings.append(StepBindingResult(step_index=step_index, bound_calls=tuple(calls), plan_indexes=tuple(call_indexes)))
+                step_results.append(StepExecutionResult(step_index=step_index, executions=tuple(executions)))
+                candidate_views_by_step[step_index] = view
+                candidate_ids_by_origin_by_step[step_index] = _candidate_ids_by_origin_from_view(view)
+            except Exception as error:
+                failed = original_step_run.model_copy(update={"state": StepRunState.FAILED,
+                    "execution_ids": tuple(item.internal_execution_id.value for item in executions),
+                    "execution_plan_indexes": tuple(execution_indexes), "error": _error_description(error)})
+                raise WorkflowExecutionError(
+                    f"step_index {step_index} execution failed: {_error_description(error)}",
+                    workflow_run=_updated_run(updated_run, failed), completed_steps=tuple(step_results),
+                ) from error
             continue
 
         if isinstance(step, MatchStep):

@@ -18,7 +18,7 @@ from .predicates import Predicate, SemanticReference
 
 NonEmptyStr = Annotated[str, Field(min_length=1, pattern=r".*\S.*")]
 PositiveFloat = Annotated[float, Field(gt=0)]
-CURRENT_DSL_VERSION = 11
+CURRENT_DSL_VERSION = 12
 
 
 class IRModel(BaseModel):
@@ -427,6 +427,11 @@ class MatchStep(Step):
     which retrieves somebody else's result, and from CompareStep, which asks how
     already-selected values or assertions agree or differ. Geometry and input-set
     models remain intentionally provisional pending the use-case census.
+
+    An external ZTF/LSST source acquires counterpart cones from each candidate's
+    summary position before the local association. Its provider receipts belong
+    to this occurrence; it never fuses survey identities. Temporal matching stays
+    deferred until object-level time anchors are defined.
     """
 
     op: Literal["match"] = "match"
