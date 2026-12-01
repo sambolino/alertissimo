@@ -1,0 +1,1197 @@
+Alertissimo phase 2 item 2: multi-key result-view ordering (v11)
+Base: e1e45e0561cfe8cfb5801e6a40c304d031df02ef (main, #395)
+
+Revert only #395's ordering deferral; its matching changes remain intact.
+Normalize ordered view keys and provide pure presentation ordering for UI/export.
+Workflow execution, candidate selection and provider requests do not sort for a view.
+Legacy single-key views remain readable; new results use DSL version 11.
+
+Validation actually run from this checkout:
+PYTHONPATH=. /workspace/scratch/e2c9d607e4e2/s1-venv/bin/python -m pytest -q -x --tb=short -p no:warnings tests/test_dsl_result_ordering.py tests/test_api_continuation.py tests/test_classification_native_taxon.py tests/test_dsl_capability_validation.py tests/test_dsl_confirm.py tests/test_dsl_confirm_latest.py tests/test_dsl_confirm_scope.py tests/test_dsl_formal_grammar.py tests/test_dsl_initial_classification_evidence.py tests/test_dsl_initial_evidence.py tests/test_dsl_ir_integration.py tests/test_dsl_latest_walk.py tests/test_dsl_live_composite_acceptance.py tests/test_dsl_lowering.py tests/test_dsl_measurement_retrieval.py tests/test_dsl_public_api_serialization.py tests/test_dsl_source_lists.py tests/test_dsl_surface.py tests/test_dsl_taxon_discovery.py tests/test_orchestration_evidence_budget.py tests/test_orchestration_ir_models.py tests/test_workflow_language_version.py
+582 passed in 36.96s.
+Full CI selection, release-package check and live provider tests were not run here.
+
+diff --git a/ARCHITECTURE.md b/ARCHITECTURE.md
+index 7251d6aac6fcafa66be70f57e04cde8c2673e03a..6da136b50ed087c9f685571ee4b1aab1d0673244 100644
+--- a/ARCHITECTURE.md
++++ b/ARCHITECTURE.md
+@@ -28,6 +28,11 @@ IDs and calls registry transports. Normalization and local semantics produce
+ immutable occurrence-aligned Portfolio views. Canonical serialization feeds UI
+ presentation. `WorkflowIR` owns scientific intent; `ResultViewSpec` owns display
+ intent. Neither stores UI session state, raw responses or provider-native SQL.
++Version 11 normalizes multi-key result ordering to a list with explicit directions;
++legacy single-key views remain readable. `orchestration.results.apply_result_view`
++is a pure presentation helper used by UI and JSON export. Execution preserves
++its scientific result order. An `order by` clause never selects candidates or
++refills latest slots.
+ 
+ The initial population follows discovery, required per-candidate evidence,
+ local evaluation of the whole `where`, initial confirmation, then global `latest`.
+diff --git a/alertissimo/api.py b/alertissimo/api.py
+index cf1e250111586c51bdea6d2d16925cfabe6d48ea..59104158eb8a1d76e243719a3ce72686b0e1387f 100644
+--- a/alertissimo/api.py
++++ b/alertissimo/api.py
+@@ -52,7 +52,7 @@ from alertissimo.orchestration.pipeline import (
+     execute_staged_workflow_run,
+ )
+ from alertissimo.orchestration.planner import PlanningError, plan_workflow
+-from alertissimo.orchestration.results import ResultViewSpec
++from alertissimo.orchestration.results import ResultViewSpec, apply_result_view
+ from alertissimo.orchestration.runtime import WorkflowRun
+ 
+ 
+@@ -151,7 +151,7 @@ class DSLExecutionResult:
+             "run": self.run.model_dump(mode="json", exclude={"workflow"}),
+             "result_step_index": self.result_step_index,
+             "portfolios": [
+-                portfolio_to_dict(portfolio) for portfolio in self.portfolios
++                portfolio_to_dict(portfolio) for portfolio in apply_result_view(self.portfolios, self.view)
+             ],
+         }
+ 
+diff --git a/alertissimo/app_search.py b/alertissimo/app_search.py
+index 2813b08fb76a3c0caa97c4679c46fb8a312ad329..7ec61d40c73c66544133204cf54fc8d88b0adb8d 100644
+--- a/alertissimo/app_search.py
++++ b/alertissimo/app_search.py
+@@ -16,6 +16,7 @@ import streamlit as st
+ from dotenv import load_dotenv
+ 
+ from alertissimo.api import DSLExecutionResult, IncrementalExecutionError, execute_dsl, validate_dsl
++from alertissimo.orchestration.results import apply_result_view
+ from alertissimo.app_plot import load_lightcurve_document, render_object_portfolio
+ from alertissimo.data_layer.execution import MissingEndpointCredentialError
+ from alertissimo.data_layer.runtime.serialization import portfolio_to_dict
+@@ -614,7 +615,7 @@ def render_dsl_entry(
+             st.info("The live query completed successfully but returned no objects.")
+             return
+         displays = []
+-        for portfolio in execution.portfolios:
++        for portfolio in apply_result_view(execution.portfolios, execution.view):
+             display = load_lightcurve_document(portfolio_to_dict(portfolio))
+             display["evidenceLabel"] = "live broker execution"
+             displays.append(display)
+diff --git a/alertissimo/dsl/capability_validation.py b/alertissimo/dsl/capability_validation.py
+index f2394b3b436acf6aa5002270678d9af145a89ab1..5ae02b4e7b90e402eb6f128ed1c463be1b2f04d6 100644
+--- a/alertissimo/dsl/capability_validation.py
++++ b/alertissimo/dsl/capability_validation.py
+@@ -32,7 +32,6 @@ from .surface import (
+     FilterClause,
+     LatestClause,
+     MatchClause,
+-    OrderByClause,
+     RankedByClause,
+     RequirementClause,
+     SurfaceFragment,
+@@ -82,7 +81,6 @@ class SurfaceCapabilityCheck(BaseModel):
+         "match_counterpart",
+         "match_local",
+         "ranking",
+-        "ordering",
+         "selection",
+     ]
+     status: SurfaceCapabilityStatus
+@@ -988,12 +986,6 @@ def _validate_surface_capabilities(
+                     graph=capability_graph,
+                 )
+             )
+-        elif isinstance(clause, OrderByClause):
+-            checks.append(SurfaceCapabilityCheck(
+-                subject="ordering", status=SurfaceCapabilityStatus.DEFERRED,
+-                reason="order by execution is not implemented yet; result-view intent must not be silently ignored",
+-                clause_index=index,
+-            ))
+         elif isinstance(clause, RankedByClause):
+             checks.append(
+                 SurfaceCapabilityCheck(
+diff --git a/alertissimo/dsl/lowering.py b/alertissimo/dsl/lowering.py
+index 6ea1e5a6cb339a5cc52590e96aff26e5df22e940..f4254267e734ad5213be33b6d49114ec3f5aa042 100644
+--- a/alertissimo/dsl/lowering.py
++++ b/alertissimo/dsl/lowering.py
+@@ -73,6 +73,7 @@ from .surface import (
+     WithinClause,
+ )
+ from .validation import (
++    resolve_order_reference,
+     extract_semantic_record_references,
+     resolve_record_type,
+     validate_surface_semantics,
+@@ -1260,12 +1261,10 @@ def _lower_surface_intent(
+             # before any explicit later operation consumes the candidate view.
+             flush_initial_predicates()
+         if isinstance(clause, OrderByClause):
+-            view = ResultViewSpec(
+-                order_by=ResultOrderSpec(
+-                    expression=clause.expression,
+-                    direction=clause.direction,
+-                )
+-            )
++            view = ResultViewSpec(order_by=tuple(
++                ResultOrderSpec(expression=resolve_order_reference(key.expression, surface, semantic_paths),
++                                direction=key.direction) for key in clause.keys
++            ))
+             continue
+         if index in consumed or (lookup and isinstance(clause, WhereClause)):
+             if evidence_predicate is not None and isinstance(clause, WhereClause):
+@@ -1545,12 +1544,10 @@ def _lower_fragment_intent(
+     view = ResultViewSpec()
+     for index, clause in enumerate(context.clauses):
+         if isinstance(clause, OrderByClause):
+-            view = ResultViewSpec(
+-                order_by=ResultOrderSpec(
+-                    expression=clause.expression,
+-                    direction=clause.direction,
+-                )
+-            )
++            view = ResultViewSpec(order_by=tuple(
++                ResultOrderSpec(expression=resolve_order_reference(key.expression, context, semantic_paths, base_workflow=base_workflow),
++                                direction=key.direction) for key in clause.keys
++            ))
+             continue
+         if isinstance(clause, RequirementClause):
+             for requirement in clause.broker_requirements():
+@@ -1634,7 +1631,7 @@ def _lower_fragment_intent(
+             steps=steps,
+             name=name if name is not None else base_workflow.name,
+             description=base_workflow.description,
+-            dsl_version=base_workflow.dsl_version,
++            dsl_version=max(base_workflow.dsl_version, 11) if view.order_by else base_workflow.dsl_version,
+         )
+     except ValueError as error:
+         raise SurfaceLoweringError(str(error), code="workflow_language_version") from error
+diff --git a/alertissimo/dsl/parser.py b/alertissimo/dsl/parser.py
+index 7abf5c371accfb8e0c63832d395fec77510c5b66..778158cda43feb30a14df6f1c5579cb4e248a2ac 100644
+--- a/alertissimo/dsl/parser.py
++++ b/alertissimo/dsl/parser.py
+@@ -299,8 +299,11 @@ class _SurfaceTransformer(Transformer):
+         )
+ 
+     def order_clause(self, items):
+-        expression, direction = _split_direction(str(items[0]))
+-        return OrderByClause(expression=expression, direction=direction)
++        keys = []
++        for part in str(items[0]).split(","):
++            expression, direction = _split_direction(part)
++            keys.append({"expression": expression, "direction": direction or "asc"})
++        return OrderByClause(keys=keys)
+ 
+     def ranked_clause(self, items):
+         criterion, direction = _split_direction(str(items[0]))
+diff --git a/alertissimo/dsl/surface.py b/alertissimo/dsl/surface.py
+index 5c4c05a7cb1f11ba046c6b8b93c671da33b23bae..c1181877e41d04b52e45d54579c5c318834c7e04 100644
+--- a/alertissimo/dsl/surface.py
++++ b/alertissimo/dsl/surface.py
+@@ -12,6 +12,8 @@ from typing import Annotated, Literal
+ 
+ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+ 
++from alertissimo.orchestration.results import ResultOrderSpec, ResultViewSpec
++
+ from .expression import ExpressionParseError, parse_expression
+ 
+ 
+@@ -299,8 +301,21 @@ class OrderByClause(SurfaceModel):
+     """Result-view ordering; this does not create scientific workflow content."""
+ 
+     kind: Literal["order_by"] = "order_by"
+-    expression: str
+-    direction: Literal["asc", "desc"] | None = None
++    keys: tuple[ResultOrderSpec, ...] = Field(min_length=1)
++
++    @model_validator(mode="before")
++    @classmethod
++    def legacy_single_key(cls, value):
++        if isinstance(value, dict) and "expression" in value:
++            value = dict(value)
++            key = {"expression": value.pop("expression"), "direction": value.pop("direction", "asc")}
++            value["keys"] = [key]
++        return value
++
++    @model_validator(mode="after")
++    def unique_keys(self):
++        ResultViewSpec(order_by=self.keys)
++        return self
+ 
+ 
+ class RankedByClause(SurfaceModel):
+diff --git a/alertissimo/dsl/validation.py b/alertissimo/dsl/validation.py
+index b7175c6bad059a49e93f2986bfb5428ba5c11bae..b253107afb68c6e99e6848a03beb99d739aec4d9 100644
+--- a/alertissimo/dsl/validation.py
++++ b/alertissimo/dsl/validation.py
+@@ -86,11 +86,6 @@ class _SemanticPaths(Protocol):
+ 
+ 
+ _WORD = re.compile(r"[A-Za-z][A-Za-z0-9_-]*")
+-_ORDER_PATH = re.compile(
+-    r"^(?P<root>[A-Za-z][A-Za-z0-9_-]*(?:@[A-Za-z][A-Za-z0-9_-]*"
+-    r"(?::[A-Za-z][A-Za-z0-9_-]*)?)?)"
+-    r"\.(?P<tail>[A-Za-z0-9_{}-]+(?:\.[A-Za-z0-9_{}-]+)*)$"
+-)
+ 
+ 
+ def _semantic_path_model() -> _SemanticPaths:
+@@ -295,20 +290,52 @@ def extract_semantic_record_references(
+     return tuple(refs)
+ 
+ 
+-def _order_path_valid(
+-    path: str,
+-    semantic_paths: _SemanticPaths,
+-) -> bool | None:
+-    match = _ORDER_PATH.fullmatch(path)
+-    if match is None:
+-        return None
+-    root = match.group("root")
+-    tail = match.group("tail")
+-    noun, _, _ = _reference_parts(root)
+-    noun = _normalize_noun(noun)
+-    if noun in semantic_paths.record_types:
+-        return semantic_paths.is_valid(f"{noun}@dsl.{tail}")
+-    return None
++def resolve_order_reference(expression, surface, semantic_paths, *, base_workflow=None):
++    """Resolve one scalar in the final material scope; never choose a broker."""
++    from alertissimo.orchestration.results import ResultOrderSpec
++    from alertissimo.orchestration.ir import GetStep, SearchStep, LookupStep
++
++    key = ResultOrderSpec(expression=expression)
++    reference = key.reference
++    material = set()
++    for origin in surface.candidates.origins:
++        if reference.semantic_type == "summary":
++            material.update((origin, broker, origin)
++                            for broker in surface.candidates.effective_brokers or (None,))
++    for clause in surface.clauses:
++        if not isinstance(clause, RequirementClause):
++            continue
++        for req in clause.broker_requirements():
++            if resolve_record_type(req.product, semantic_paths.record_types) != reference.semantic_type:
++                continue
++            for origin in surface.candidates.origins:
++                for broker in ((req.via,) if req.via else surface.candidates.effective_brokers or (None,)):
++                    if reference.semantic_type == "classification" and req.source is None and broker:
++                        from alertissimo.data_layer.runtime.classification_headline import load_policy
++                        producers = ("headline", *(item["producer"] for item in load_policy(broker, origin)["classifiers"]))
++                    else:
++                        producers = (req.source or origin,)
++                    material.update((producer, broker, origin) for producer in producers)
++    for step in base_workflow.steps if base_workflow is not None else ():
++        noun = ("summary" if isinstance(step, (SearchStep, LookupStep))
++                else step.op.removeprefix("get_") if isinstance(step, GetStep) else None)
++        if noun != reference.semantic_type:
++            continue
++        for source in step.sources:
++            for origin in ((source.origin,) if source.origin else surface.candidates.origins):
++                material.add((getattr(step, "classifier", None) or origin, source.broker, origin))
++    matches = {(producer, channel, origin) for producer, channel, origin in material
++               if (reference.producer is None or reference.producer == producer)
++               and (reference.channel is None or reference.channel == channel)}
++    if any(len({(producer, channel) for producer, channel, survey in matches if survey == origin}) > 1
++           for origin in surface.candidates.origins):
++        raise ValueError(f"ambiguous order by reference {expression!r}; qualify the record producer and broker")
++    products = {(producer, channel) for producer, channel, _ in matches}
++    if len(products) == 1:
++        producer, channel = next(iter(products))
++        reference = reference.model_copy(update={"producer": reference.producer or producer,
++                                                 "channel": reference.channel or channel})
++    return reference.qualified_record_type + "." + reference.field_path
+ 
+ 
+ def _reference_display(reference: ReferenceExpression) -> str:
+@@ -465,19 +492,17 @@ def validate_surface_semantics(
+                     )
+ 
+         if isinstance(clause, OrderByClause):
+-            valid = _order_path_valid(clause.expression, model)
+-            if valid is False:
+-                issues.append(
+-                    SurfaceValidationIssue(
+-                        severity=ValidationSeverity.ERROR,
+-                        code="invalid_order_path",
+-                        message=(
+-                            "order by path is not valid in the ontology: "
+-                            f"{clause.expression!r}"
+-                        ),
+-                        clause_index=index,
+-                    )
+-                )
++            try:
++                from alertissimo.orchestration.results import ResultViewSpec, ResultOrderSpec
++                ResultViewSpec(order_by=tuple(ResultOrderSpec(
++                    expression=resolve_order_reference(key.expression, surface, model, base_workflow=base_workflow),
++                    direction=key.direction,
++                ) for key in clause.keys))
++            except ValueError as error:
++                issues.append(SurfaceValidationIssue(
++                    severity=ValidationSeverity.ERROR, code="invalid_order_path",
++                    message=str(error), clause_index=index,
++                ))
+ 
+         if isinstance(clause, (WhereClause, FilterClause)):
+             issues.extend(
+diff --git a/alertissimo/orchestration/ir/models.py b/alertissimo/orchestration/ir/models.py
+index 274b53f74e15cd934e984b9980a6062be26590cc..0a00e978a889822b1c19d893124898f7b5484523 100644
+--- a/alertissimo/orchestration/ir/models.py
++++ b/alertissimo/orchestration/ir/models.py
+@@ -18,7 +18,7 @@ from .predicates import Predicate, SemanticReference
+ 
+ NonEmptyStr = Annotated[str, Field(min_length=1, pattern=r".*\S.*")]
+ PositiveFloat = Annotated[float, Field(gt=0)]
+-CURRENT_DSL_VERSION = 10
++CURRENT_DSL_VERSION = 11
+ 
+ 
+ class IRModel(BaseModel):
+diff --git a/alertissimo/orchestration/results/__init__.py b/alertissimo/orchestration/results/__init__.py
+index 3c93fc8423328b848f62373d6b03f9fa5680809f..48ef3a8ab49266e39b0fdb76bc99e63d39956525 100644
+--- a/alertissimo/orchestration/results/__init__.py
++++ b/alertissimo/orchestration/results/__init__.py
+@@ -1,5 +1,58 @@
+-"""Result-view models kept separate from scientific workflow IR and Portfolios."""
++"""Result-view intent and pure presentation of already selected portfolios."""
+ 
+ from .models import ResultOrderSpec, ResultViewSpec
+ 
+-__all__ = ["ResultOrderSpec", "ResultViewSpec"]
++
++def apply_result_view(portfolios, view: ResultViewSpec):
++    """Return an ordered tuple without changing membership, records or inputs.
++
++    Each key needs exactly one matching record and a finite scalar. Missing or
++    duplicate records are unknown (even equal duplicates). Incompatible scalar
++    types within a key are unknown too. Unknowns sort last in either direction;
++    survey/object identity breaks ties. No ordering leaves the input order intact.
++    This helper performs no evidence calls, selection, latest ranking or refill.
++    """
++    import math
++    from functools import cmp_to_key
++    from alertissimo.orchestration.normalization import summary_object_identity
++    from alertissimo.orchestration.normalization.predicate import _record_matches, _record_value
++
++    items = tuple(portfolios)
++    if view.order_by is None:
++        return items
++    columns = []
++    for key in view.order_by:
++        reference = key.reference
++        values = []
++        for portfolio in items:
++            records = [record for record in portfolio.records
++                       if _record_matches(record, reference, portfolio)]
++            value = _record_value(records[0], reference, portfolio) if len(records) == 1 else None
++            if (type(value) not in (int, float, str, bool)
++                or isinstance(value, float) and not math.isfinite(value)):
++                value = None
++            values.append(value)
++        families = {"number" if type(value) in (int, float) else type(value)
++                    for value in values if value is not None}
++        if len(families) > 1:
++            values = [None] * len(items)
++        columns.append((key.direction, values))
++    identities = [summary_object_identity(item) or ("", "") for item in items]
++
++    def compare(left, right):
++        for direction, values in columns:
++            a, b = values[left], values[right]
++            if a is None or b is None:
++                comparison = (a is None) - (b is None)
++            else:
++                comparison = (a > b) - (a < b)
++                if direction == "desc":
++                    comparison = -comparison
++            if comparison:
++                return comparison
++        return (identities[left] > identities[right]) - (identities[left] < identities[right])
++
++    return tuple(items[index] for index in sorted(range(len(items)), key=cmp_to_key(compare)))
++
++
++__all__ = ["ResultOrderSpec", "ResultViewSpec", "apply_result_view"]
+diff --git a/alertissimo/orchestration/results/models.py b/alertissimo/orchestration/results/models.py
+index c563043fe3b892b6d7f510785b54d8871e34d094..1ec9eed8929cc35f135528ce9c4e9772f7b2cf2d 100644
+--- a/alertissimo/orchestration/results/models.py
++++ b/alertissimo/orchestration/results/models.py
+@@ -1,15 +1,10 @@
+-"""Non-scientific result-view instructions for workflow outputs.
+-
+-These models describe how already-produced workflow results should be presented.
+-They do not alter Portfolio scientific content and are intentionally outside
+-``WorkflowIR``.
+-"""
++"""Non-scientific presentation intent, deliberately outside WorkflowIR."""
+ 
+ from __future__ import annotations
+ 
+ from typing import Literal
+ 
+-from pydantic import BaseModel, ConfigDict, Field
++from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+ 
+ 
+ class ResultViewModel(BaseModel):
+@@ -17,16 +12,67 @@ class ResultViewModel(BaseModel):
+ 
+ 
+ class ResultOrderSpec(ResultViewModel):
+-    """Order a result view by one deterministic candidate-level scalar."""
++    """One ontology scalar; no computation, selection or provider pushdown."""
+ 
+     expression: str = Field(min_length=1)
+-    direction: Literal["asc", "desc"] | None = None
++    direction: Literal["asc", "desc"] = "asc"
++
++    @field_validator("direction", mode="before")
++    @classmethod
++    def legacy_default_direction(cls, value):
++        return "asc" if value is None else value
++
++    @field_validator("expression")
++    @classmethod
++    def canonical_reference(cls, value):
++        # Reuse the language's reference grammar and ontology, including aliases.
++        # Imports stay local: the DSL surface also uses these value objects.
++        from alertissimo.dsl.expression import ExistsExpression, ReferenceExpression, parse_expression
++        from alertissimo.dsl.validation import resolve_expression_references, _reference_display
++        from alertissimo.orchestration.ir.predicates import _collection_paths
++
++        paths = _collection_paths()
++        expression = resolve_expression_references(
++            parse_expression(f"exists {value.strip()}"), paths.record_types,
++        )
++        if not isinstance(expression, ExistsExpression) or not isinstance(expression.operand, ReferenceExpression):
++            raise ValueError("order by requires one ontology scalar reference")
++        reference = expression.operand
++        text = _reference_display(reference)
++        if (reference.resolution != "absolute" or not reference.field_path
++            or not paths.is_valid(f"{reference.record_type}@dsl.{reference.field_path}")
++            or not paths.is_scalar_path(text) or paths.array_boundaries(text)
++            or "{" in text or "}" in text):
++            raise ValueError("order by requires one ontology scalar reference")
++        return text
++
++    @property
++    def reference(self):
++        from alertissimo.orchestration.ir.predicates import SemanticReference
++        root, _, field_path = self.expression.partition(".")
++        noun, at, qualifier = root.partition("@")
++        producer, colon, channel = qualifier.partition(":")
++        return SemanticReference(semantic_type=noun, field_path=field_path,
++                                 producer=producer if at else None,
++                                 channel=channel if colon else None)
+ 
+ 
+ class ResultViewSpec(ResultViewModel):
+-    """Presentation instructions associated with a workflow result."""
++    """Version-11 ordered keys; legacy single-key objects normalize on reading."""
++
++    order_by: tuple[ResultOrderSpec, ...] | None = Field(default=None, min_length=1)
++
++    @field_validator("order_by", mode="before")
++    @classmethod
++    def legacy_single_key(cls, value):
++        return (value,) if isinstance(value, (dict, ResultOrderSpec)) else value
+ 
+-    order_by: ResultOrderSpec | None = None
++    @model_validator(mode="after")
++    def unique_expressions(self):
++        expressions = [key.expression for key in self.order_by or ()]
++        if len(expressions) != len(set(expressions)):
++            raise ValueError("duplicate order by expression")
++        return self
+ 
+ 
+ __all__ = ["ResultOrderSpec", "ResultViewSpec"]
+diff --git a/docs/next_functional_work.md b/docs/next_functional_work.md
+index 0748a42e1737298fc15f98e2d27a9762c5fc5ab0..8fa8d63a0e020efb9c6ce58b3dc5c2d9d15f27d2 100644
+--- a/docs/next_functional_work.md
++++ b/docs/next_functional_work.md
+@@ -214,12 +214,20 @@ Preserve actual input, identity, projection and completeness contracts when
+ expanding routes. The [discovery baseline](discovery_integration.md) distinguishes
+ contract inspection and offline evidence from live acceptance.
+ 
+-**Phase 2 is authorized.** Its first slice makes runnable validation respect
+-execution: `order by` is deferred until its ordering implementation lands;
+-external-counterpart and temporal match forms are rejected before provider calls.
+-Executable local positional matching remains admitted. The next slices implement
+-final-result ordering, then ZTF↔LSST external counterparts, in that order. Temporal
+-matching still needs object-level time anchors; `ranked by` stays loudly deferred.
++**Phase 2 is authorized.** #395 fixed matching validation: external-counterpart
++and temporal match forms are deferred before provider calls; executable local
++positional matching remains admitted. Its ordering deferral was a wrong diagnosis
++and is reverted: `order by` is runnable result-view intent in `ResultViewSpec`,
++outside `WorkflowIR`, applied by presentation, never workflow execution.
++Version 11 stores a non-empty, duplicate-free `view.order_by` list (or `null`),
++with canonical scalar references and explicit directions (default `asc`). Legacy
++single-key views normalize to lists. The shared pure `apply_result_view` helper
++orders the already-selected results key by key, unknowns last in either direction,
++then survey/object ID. Duplicate matching records give unknown; statically
++ambiguous unqualified references require qualification. UI and JSON export use
++this helper; `execute_dsl` preserves scientific result order and latest membership.
++The next slice implements ZTF↔LSST external counterparts. Temporal matching still
++needs object-level time anchors; `ranked by` stays loudly deferred.
+ Phases 3–6 still require their separate go.
+ 
+ ## 5. Uniform temporal selection and global latest
+diff --git a/scripts/live_dsl_complex.py b/scripts/live_dsl_complex.py
+index 5f2f528b41931825d1ae55ccc184af60756ac3cb..46a83aac7c1445216c049294fda83899374ba817 100644
+--- a/scripts/live_dsl_complex.py
++++ b/scripts/live_dsl_complex.py
+@@ -5,9 +5,8 @@ The default acceptance path deliberately avoids the Fink/LSST service.  It uses
+ known ZTF cone through Lasair, then late-binds the normalized candidate population
+ into independent Fink/ZTF and Lasair/ZTF lightcurve retrievals.
+ 
+-The ordered default exits 2 with DEFERRED before provider work until result
+-ordering is executable. Retrieval-only workflows can exercise the same composite
+-cone and lightcurve contracts independently.
++Ordering is result-view intent, outside workflow execution. The final displayed
++object list uses the shared presentation helper.
+ 
+ Run from the repository root:
+ 
+@@ -26,6 +25,7 @@ from alertissimo.data_layer.runtime.capability_graph import build_capability_gra
+ from alertissimo.dsl import SurfaceLoweringError, compile_surface, parse_surface_script
+ from alertissimo.orchestration.pipeline import execute_staged_workflow_run
+ from alertissimo.orchestration.planner import plan_workflow
++from alertissimo.orchestration.results import apply_result_view
+ from alertissimo.orchestration.runtime import PlanCandidateInputRef
+ 
+ 
+@@ -239,7 +239,11 @@ def main() -> int:
+     )
+     print("OK: semantic Step Portfolio views expose the normalized object identities")
+     print(f"Unique physical execution IDs observed: {len(unique_execution_ids)}")
+-    print("Result ordering remains view-only:", compilation.view.model_dump())
++    print("Ordered result object IDs:", [
++        record.get("identity.object_id")
++        for portfolio in apply_result_view(staged.normalized.steps[-1].portfolios, compilation.view)
++        for record in portfolio.records if record.semantic_type.startswith("summary@")
++    ])
+     print(
+         "NOTE: this ZTF path uses one endpoint per lightcurve Step with registry batching; "
+         "it validates the semantic Portfolio view but does not exercise the "
+diff --git a/scripts/live_dsl_fink_lsst.py b/scripts/live_dsl_fink_lsst.py
+index 6fad2370d129e2a74bfbad935d914d99d597d621..cab9321e5a653f28993df7a1c134a6f5b719879c 100644
+--- a/scripts/live_dsl_fink_lsst.py
++++ b/scripts/live_dsl_fink_lsst.py
+@@ -7,8 +7,8 @@ provider failure while Fink/LSST is unavailable; when the service is healthy it
+ verifies classifier-search reuse, late binding, sources+forced-photometry
+ completeness, and Step-level semantic Portfolio consolidation.
+ 
+-The ordered default exits 2 with DEFERRED before provider work until result
+-ordering is executable; this is not a provider-availability result.
++Ordering is result-view intent, outside workflow execution. The final displayed
++object list uses the shared presentation helper.
+ """
+ 
+ from __future__ import annotations
+@@ -20,6 +20,7 @@ from alertissimo.data_layer.runtime.capability_graph import build_capability_gra
+ from alertissimo.dsl import SurfaceLoweringError, compile_surface, parse_surface_script
+ from alertissimo.orchestration.pipeline import execute_staged_workflow_run
+ from alertissimo.orchestration.planner import plan_workflow
++from alertissimo.orchestration.results import apply_result_view
+ 
+ 
+ CLASSIFIER = "stamp_classifier_rubin_beta_20260421"
+@@ -196,7 +197,11 @@ def main() -> int:
+ 
+     print("OK: cross-execution Portfolio occurrences consolidated by semantic object identity")
+     print(f"Unique physical execution IDs observed: {len(unique_execution_ids)}")
+-    print("Result ordering remains view-only:", compilation.view.model_dump())
++    print("Ordered result object IDs:", [
++        record.get("identity.object_id")
++        for portfolio in apply_result_view(staged.normalized.steps[-1].portfolios, compilation.view)
++        for record in portfolio.records if record.semantic_type.startswith("summary@")
++    ])
+     print()
+     print("FINK/LSST CONSOLIDATION ACCEPTANCE PASSED")
+     return 0
+diff --git a/tests/test_api_continuation.py b/tests/test_api_continuation.py
+index df719c5be8bd644326c0c612ac5cb48660f161a5..f6ca5eb97c16a312ec01989b10729d01978a70f2 100644
+--- a/tests/test_api_continuation.py
++++ b/tests/test_api_continuation.py
+@@ -177,7 +177,6 @@ def test_explicit_continuation_rejects_a_complete_program_without_provider_calls
+ 
+ 
+ @pytest.mark.parametrize("clause,reason", [
+-    ("order by summary.time.last_mjd desc", "order by execution is not implemented"),
+     ("match from lsst via fink on position inside 1arcsec", "external-counterpart"),
+     ("match within 3d on position inside 1arcsec", "object-level time anchors"),
+     ("match from lsst via fink within 3d on position inside 1arcsec", "object-level time anchors"),
+diff --git a/tests/test_classification_native_taxon.py b/tests/test_classification_native_taxon.py
+index d71080fed7c0ead990ec97fc98e04a6ab7d8553b..c6741b401e8a499c3a9d4f37e02e7474c6a4dffb 100644
+--- a/tests/test_classification_native_taxon.py
++++ b/tests/test_classification_native_taxon.py
+@@ -274,7 +274,7 @@ def test_qualified_native_taxon_runs_through_public_facade_and_continuation(grap
+     source = start + (("with classification\nfilter " if placement == "filter" else "where ") + condition)
+     validation = validate_dsl(source, graph=graph, continue_from=None)
+     assert validation.is_runnable, validation.lowering_error
+-    assert validation.compilation.workflow.dsl_version == 10
++    assert validation.compilation.workflow.dsl_version == 11
+     executor = Executor()
+     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+     assert [summary_object_identity(p)[1] for p in result.portfolios] == [IDS[0]]
+@@ -283,7 +283,7 @@ def test_qualified_native_taxon_runs_through_public_facade_and_continuation(grap
+     before, calls = result.to_dict(), deepcopy(executor.calls)
+     child = execute_dsl("filter " + condition, graph=graph, executor=executor, continue_from=result)
+     assert [summary_object_identity(p)[1] for p in child.portfolios] == [IDS[0]]
+-    assert child.workflow.dsl_version == 10 and executor.calls == calls and result.to_dict() == before
++    assert child.workflow.dsl_version == 11 and executor.calls == calls and result.to_dict() == before
+     assert WorkflowIR.model_validate_json(child.workflow.model_dump_json()) == child.workflow
+     assert all("taxon" not in str(params) for _, params in executor.calls)
+ 
+@@ -427,7 +427,7 @@ def test_reused_raw_material_keeps_its_existing_native_interpretation(monkeypatc
+ 
+ def test_unversioned_native_interpretation_load_is_refused_and_current_construction_is_explicit():
+     steps = [FilterStep(predicate=predicate(f'classification@{BHRF}:alerce.best.taxon = "tde"'))]
+-    assert WorkflowIR(steps=steps).dsl_version == 10
++    assert WorkflowIR(steps=steps).dsl_version == 11
+     raw = {"steps": [step.model_dump(mode="json") for step in steps]}
+     with pytest.raises(ValidationError, match="meaning changed in version 6; recompile"):
+         WorkflowIR.model_validate(raw)
+diff --git a/tests/test_dsl_capability_validation.py b/tests/test_dsl_capability_validation.py
+index d5d88e9084efc6c0af10d72f5ac6b115ea9877c7..9f63af29dfdf1d6ff5b488642f2ca45bed507b1d 100644
+--- a/tests/test_dsl_capability_validation.py
++++ b/tests/test_dsl_capability_validation.py
+@@ -378,7 +378,6 @@ def test_real_alerce_lsst_classifier_selector_supports_scoped_classification():
+ 
+ 
+ @pytest.mark.parametrize("clause,subject,reason", [
+-    ("order by summary.time.last_mjd asc", "ordering", "order by execution is not implemented"),
+     ("match from lsst via fink on position inside 1arcsec", "match_local", "external-counterpart"),
+     ("match within 3d on position inside 1arcsec", "match_local", "object-level time anchors"),
+ ])
+diff --git a/tests/test_dsl_confirm.py b/tests/test_dsl_confirm.py
+index c8d04b1636cd4b959a6cdf777c07157d6d327d97..00a9f4dda327fb1adb5448b59d03dc2948d599c3 100644
+--- a/tests/test_dsl_confirm.py
++++ b/tests/test_dsl_confirm.py
+@@ -222,7 +222,7 @@ def test_producer_voice_syntax_keeps_candidate_origin_and_broker_separate():
+     )
+     assert result.is_runnable, result.lowering_error
+     step = result.compilation.workflow.steps[-1]
+-    assert result.compilation.workflow.dsl_version == 10
++    assert result.compilation.workflow.dsl_version == 11
+     assert [(source.origin, source.broker, source.producer) for source in step.sources] == [
+         ("ztf", "alerce", None), ("ztf", "alerce", "lc_classifier_bhrf_forced_phot"),
+     ]
+diff --git a/tests/test_dsl_confirm_latest.py b/tests/test_dsl_confirm_latest.py
+index 5c9b0e90111e58b5dd9506eea417b63e05e57d63..a77694add2cdbf5f39f0e6eb82a984fb9b732ad9 100644
+--- a/tests/test_dsl_confirm_latest.py
++++ b/tests/test_dsl_confirm_latest.py
+@@ -86,7 +86,7 @@ def test_new_programs_rank_confirmed_survivors_independently_of_clause_order(gra
+     validation = validate_dsl(source, graph=graph, continue_from=None)
+     assert validation.is_runnable, validation.lowering_error
+     workflow = validation.compilation.workflow
+-    assert workflow.dsl_version == 10
++    assert workflow.dsl_version == 11
+     assert [step.op for step in workflow.steps] == ["cone_search", "confirm"]
+     assert workflow.steps[0].selection.after_step == 1
+     assert validation.plan.expected_calls["ztf/fink"]["evidence_calls_worst_case"] is None
+@@ -170,7 +170,7 @@ def test_version_5_runtime_refuses_version_6_workflow(graph, monkeypatch):
+     from alertissimo.orchestration.ir import models
+     workflow = validate_dsl(CONE + WHERE + CONFIRM + "latest 1\n", graph=graph,
+                             continue_from=None).compilation.workflow
+-    assert workflow.dsl_version == 10
++    assert workflow.dsl_version == 11
+     monkeypatch.setattr(models, "CURRENT_DSL_VERSION", 5)
+     with pytest.raises(ValidationError, match="newer than supported"):
+         WorkflowIR.model_validate_json(workflow.model_dump_json())
+diff --git a/tests/test_dsl_confirm_scope.py b/tests/test_dsl_confirm_scope.py
+index 3e1a592c00cae02aed1798ec16e5ca0277b3f6dc..16e8749167cca9be15cc6b6fc25643c6af8f86a1 100644
+--- a/tests/test_dsl_confirm_scope.py
++++ b/tests/test_dsl_confirm_scope.py
+@@ -102,20 +102,19 @@ def test_general_proposition_survives_layout_and_material_and_counts_distinct_br
+     assert WorkflowIR.model_validate_json(result.workflow.model_dump_json()) == result.workflow
+ 
+ 
+-def test_deferred_ordering_retains_confirmation_intent_but_cannot_execute(graph):
++def test_view_ordering_preserves_confirmation_intent_and_execution(graph):
+     source = (LOOKUP + f"where {CONDITION}\norder by summary.detection_count desc\n"
+               + "confirm by 2 via fink, lasair\n")
+     intent = lower_surface(parse_surface_script(source), graph=graph)
+     assert intent.workflow.steps[-1].predicate == lower_expression_predicate(CONDITION, frozenset({"classification"}))
+-    assert intent.view.order_by.expression == "summary.detection_count"
+-    assert intent.view.order_by.direction == "desc"
++    assert intent.view.order_by[0].expression == "summary@ztf:alerce.detection_count"
++    assert intent.view.order_by[0].direction == "desc"
+     validated = validate_dsl(source, graph=graph, continue_from=None)
+-    assert validated.is_valid and not validated.is_runnable
+-    assert "order by execution is not implemented" in str(validated.lowering_error)
++    assert validated.is_runnable, validated.lowering_error
+     executor = Executor()
+-    with pytest.raises(SurfaceLoweringError, match="order by execution is not implemented"):
+-        execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+-    assert executor.calls == []
++    result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
++    assert identities(result.portfolios) == [IDS[0]]
++    assert executor.calls
+ 
+ 
+ @pytest.mark.parametrize("quorum,expected", [(1, [IDS[1], IDS[2]]), (2, [])])
+diff --git a/tests/test_dsl_formal_grammar.py b/tests/test_dsl_formal_grammar.py
+index 48f76b311ba67a01ca2052b117f9fc2bb7f1a676..cd984a82cc7eb243e95f61149f5d4074af6e8cc1 100644
+--- a/tests/test_dsl_formal_grammar.py
++++ b/tests/test_dsl_formal_grammar.py
+@@ -140,14 +140,10 @@ def test_static_validation_rejects_unknown_requirement_product():
+ 
+ 
+ def test_static_validation_rejects_invalid_explicit_order_path():
+-    surface = parse_surface_script(
+-        "objects from lsst\norder by summary.photometry.r.mag.maximum\n"
+-    )
+-
+-    report = validate_surface_semantics(surface, semantic_paths=_FakeSemanticPaths())
+-
+-    assert not report.is_valid
+-    assert report.errors[0].code == "invalid_order_path"
++    with pytest.raises(DSLParseError, match="ontology scalar reference"):
++        parse_surface_script(
++            "objects from lsst\norder by summary.photometry.r.mag.maximum\n"
++        )
+ 
+ 
+ def test_static_validation_resolves_spaced_compound_record_noun():
+diff --git a/tests/test_dsl_initial_classification_evidence.py b/tests/test_dsl_initial_classification_evidence.py
+index df3bbdbecf5d602bbafc58b9054d1f7f2506483d..7bd959d1408742c0b805b766925c0f25177c0468 100644
+--- a/tests/test_dsl_initial_classification_evidence.py
++++ b/tests/test_dsl_initial_classification_evidence.py
+@@ -293,7 +293,7 @@ def test_missing_initial_material_precedes_attached_confirmation_and_latest(grap
+     assert validation.is_runnable, validation.lowering_error
+     workflow = validation.compilation.workflow
+     assert [step.op for step in workflow.steps] == ["cone_search", "get_classification", "filter", "confirm"]
+-    assert workflow.dsl_version == 10 and workflow.steps[1].evidence_for == 2
++    assert workflow.dsl_version == 11 and workflow.steps[1].evidence_for == 2
+     assert workflow.steps[0].selection.after_step == 3
+     assert workflow.steps[2].predicate == workflow.steps[3].predicate
+     checks = [check for check in validation.capabilities.checks if check.subject == "confirm"]
+diff --git a/tests/test_dsl_initial_evidence.py b/tests/test_dsl_initial_evidence.py
+index ecea5a458309823c81834424b5601af236af2a13..308fcbe882d74bb5376346291add0572451812c8 100644
+--- a/tests/test_dsl_initial_evidence.py
++++ b/tests/test_dsl_initial_evidence.py
+@@ -222,7 +222,7 @@ def test_evidence_index_requires_an_initial_filter_and_only_gets_accept_it():
+ def test_evidence_version_and_unset_serialization(monkeypatch):
+     from alertissimo.orchestration.ir import models
+     workflow = evidence_workflow()
+-    assert workflow.dsl_version == 10
++    assert workflow.dsl_version == 11
+     assert "evidence_for" not in GetMeasurementStep().model_dump()
+     raw = workflow.model_dump()
+     raw["dsl_version"] = 3
+diff --git a/tests/test_dsl_ir_integration.py b/tests/test_dsl_ir_integration.py
+index 53fcd5a8b3c932a0d465abc0b54b69aa991ea552..50ff64d20d2c6820c666cbba1df6859f3d96d9e4 100644
+--- a/tests/test_dsl_ir_integration.py
++++ b/tests/test_dsl_ir_integration.py
+@@ -58,8 +58,8 @@ def test_order_by_is_result_view_and_never_workflow_ir():
+ 
+     assert len(compilation.workflow.steps) == 1
+     assert isinstance(compilation.workflow.steps[0], SemanticSearchStep)
+-    assert compilation.view.order_by.expression == "summary.time.last_mjd"
+-    assert compilation.view.order_by.direction == "desc"
++    assert compilation.view.order_by[0].expression == "summary@lsst:alerce.time.last_mjd"
++    assert compilation.view.order_by[0].direction == "desc"
+ 
+ 
+ def test_public_dsl_validation_reports_latest_deferral_and_preserves_supported_case():
+diff --git a/tests/test_dsl_latest_walk.py b/tests/test_dsl_latest_walk.py
+index 3946759e00f0be0878795420ea208f63a37a7de6..006bc8513a4bdb81e935aedb13862e4d492df38d 100644
+--- a/tests/test_dsl_latest_walk.py
++++ b/tests/test_dsl_latest_walk.py
+@@ -114,7 +114,7 @@ def test_alerce_walk_verifies_only_an_ordered_prefix_and_never_refills(graph, mo
+     assert walk.status == "completed" and walk.cutoff is not None and walk.exhausted_plan_indexes == ()
+     assert walk.cutoff.object_id == expected[-1]
+     assert walk.cutoff.mjd == executor.recency[expected[-1]]
+-    assert result.workflow.dsl_version == 10
++    assert result.workflow.dsl_version == 11
+     assert WorkflowRun.model_validate_json(result.run.model_dump_json()) == result.run
+     snapshot, calls = result.to_dict(), deepcopy(executor.calls)
+     def forbidden(*args, **kwargs):
+diff --git a/tests/test_dsl_live_composite_acceptance.py b/tests/test_dsl_live_composite_acceptance.py
+index dd51ceac28e4b5acf0e1c8e06b707b01cb97c0af..b69938077af39b286d0a311563eac7d3f705e479 100644
+--- a/tests/test_dsl_live_composite_acceptance.py
++++ b/tests/test_dsl_live_composite_acceptance.py
+@@ -34,14 +34,6 @@ def test_cross_provider_live_script_accepts_composite_discovery(monkeypatch, fai
+     executor = fixture_executor(fail_call)
+     monkeypatch.setattr(live_dsl_complex, "load_dotenv", lambda **kwargs: None)
+     monkeypatch.setattr(live_dsl_complex, "RegistryEndpointExecutor", lambda **kwargs: executor)
+-    # Exercise retrieval independently of the default's currently deferred order
+-    # request. The ordered default has its own explicit no-call regression below.
+-    monkeypatch.setattr(live_dsl_complex, "DSL", """objects from ztf via lasair
+-inside (124.87996115142856, -6.0205001, 5arcsec)
+-with lightcurve via fink
+-with lightcurve via lasair
+-""")
+-
+     assert live_dsl_complex.main() == 0
+     assert [call[2] for call in executor.calls] == ["cone", "query", "objects", "lightcurves"]
+ 
+@@ -102,16 +94,11 @@ with lightcurve via fink
+ 
+ 
+ @pytest.mark.parametrize("runner", [live_dsl_complex, live_dsl_fink_lsst])
+-def test_ordered_live_default_is_explicitly_deferred_before_provider_calls(monkeypatch, capsys, runner):
+-    executor = fixture_executor(None)
+-    monkeypatch.setattr(runner, "load_dotenv", lambda **kwargs: None)
+-    monkeypatch.setattr(runner, "RegistryEndpointExecutor", lambda **kwargs: executor)
+-    assert "order by" in runner.DSL
+-    assert runner.main() == 2
+-    assert executor.calls == []
+-    output = capsys.readouterr().out
+-    assert "DEFERRED:" in output and "order by execution is not implemented" in output
+-    assert "=== PHYSICAL" not in output and "=== INVARIANTS" not in output
++def test_ordered_live_defaults_compile_as_runnable_view_intent(runner):
++    from alertissimo.api import validate_dsl
++    validation = validate_dsl(runner.DSL, continue_from=None)
++    assert validation.is_runnable, validation.lowering_error
++    assert validation.compilation.view.order_by[0].direction == "desc"
+ 
+ 
+ @pytest.mark.parametrize("runner", [live_dsl_complex, live_dsl_fink_lsst])
+diff --git a/tests/test_dsl_lowering.py b/tests/test_dsl_lowering.py
+index 401da1ab4649acf556263327ef7f6a3db9c98eab..09cc07de48f37e3b72a0311f5392c4df657536a3 100644
+--- a/tests/test_dsl_lowering.py
++++ b/tests/test_dsl_lowering.py
+@@ -270,8 +270,8 @@ def test_order_by_lowers_only_to_result_view_not_workflow_step():
+ 
+     assert len(compilation.workflow.steps) == 1
+     assert isinstance(compilation.workflow.steps[0], SemanticSearchStep)
+-    assert compilation.view.order_by.expression == "summary.time.last_mjd"
+-    assert compilation.view.order_by.direction == "desc"
++    assert compilation.view.order_by[0].expression == "summary@lsst.time.last_mjd"
++    assert compilation.view.order_by[0].direction == "desc"
+ 
+ 
+ def test_workflow_only_compatibility_helper_refuses_to_drop_result_view():
+diff --git a/tests/test_dsl_measurement_retrieval.py b/tests/test_dsl_measurement_retrieval.py
+index 06ae12f3ee0856ade9f10fce7c5141358070b4c7..46acb82960106d13f7b0fe6f31355bf034dac426 100644
+--- a/tests/test_dsl_measurement_retrieval.py
++++ b/tests/test_dsl_measurement_retrieval.py
+@@ -130,7 +130,7 @@ def test_measurement_is_a_distinct_step_with_a_declared_bound_recipe(graph, brok
+     result = validate_dsl(source, graph=graph, continue_from=None)
+     assert result.is_valid and result.is_runnable, result.lowering_error
+     workflow = result.compilation.workflow
+-    assert workflow.dsl_version == 10
++    assert workflow.dsl_version == 11
+     assert [step.op for step in workflow.steps] == ["lookup", "get_measurement"]
+     assert isinstance(workflow.steps[-1], GetMeasurementStep)
+     assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
+diff --git a/tests/test_dsl_public_api_serialization.py b/tests/test_dsl_public_api_serialization.py
+index 87207caf45483690167037af8565279078da997e..03555bc66606407a29ebe7b467393a94747fab73 100644
+--- a/tests/test_dsl_public_api_serialization.py
++++ b/tests/test_dsl_public_api_serialization.py
+@@ -3,6 +3,7 @@
+ from types import SimpleNamespace
+ 
+ from alertissimo.api import DSLExecutionResult
++from alertissimo.orchestration.results import ResultViewSpec
+ from alertissimo.data_layer.representations import InternalPortfolioId, Portfolio
+ 
+ 
+@@ -31,7 +32,7 @@ def test_public_json_exports_only_final_semantic_portfolios_as_primary_result():
+         surface=_Dumpable({"candidates": {"kind": "objects"}}),
+         compilation=SimpleNamespace(
+             workflow=_Dumpable({"steps": []}),
+-            view=_Dumpable({}),
++            view=ResultViewSpec(),
+         ),
+         staged=object(),
+         result=result,
+diff --git a/tests/test_dsl_result_ordering.py b/tests/test_dsl_result_ordering.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..f53325f8d171d00e679197b09178991f39c2a496
+--- /dev/null
++++ b/tests/test_dsl_result_ordering.py
+@@ -0,0 +1,188 @@
++"""Result ordering is presentation, independent of scientific workflow execution."""
++
++import json
++from dataclasses import replace
++from itertools import count
++
++import pytest
++from pydantic import ValidationError
++
++from alertissimo.api import execute_dsl, validate_dsl
++from alertissimo.data_layer.execution import ExecutionResult
++from alertissimo.data_layer.representations import (
++    InternalExecutionId, InternalExecutionProvenance, InternalPortfolioId,
++    InternalRecordId, Portfolio, SemanticRecord,
++)
++from alertissimo.dsl import (
++    DSLParseError, OrderByClause, SurfaceScript, compile_surface_fragment,
++    parse_surface_fragment, parse_surface_script,
++)
++from alertissimo.orchestration.ir import WorkflowIR
++from alertissimo.orchestration.normalization import summary_object_identity
++from alertissimo.orchestration.results import ResultViewSpec, apply_result_view
++from alertissimo.orchestration.runtime import WorkflowRun
++
++
++COUNT = "summary.detection_count"
++TIME = "summary.time.last_mjd"
++SOURCE = "objects ZTF20bbbbbbb, ZTF20aaaaaaa from ztf via alerce\n"
++
++
++def portfolio(oid, count_value, time_value, *, origin="ztf", duplicate=False):
++    fields = {"identity.object_id": oid, "detection_count": count_value,
++              "time.last_mjd": time_value}
++    return Portfolio(
++        internal_portfolio_id=InternalPortfolioId(f"{origin}:{oid}"),
++        records=tuple(SemanticRecord(
++            internal_record_id=InternalRecordId(f"{origin}:{oid}:{index}"),
++            semantic_type=f"summary@{origin}:alerce", fields=fields,
++        ) for index in range(2 if duplicate else 1)),
++    )
++
++
++def ids(items):
++    return [summary_object_identity(item) for item in items]
++
++
++def test_two_key_helper_preserves_inputs_unknowns_last_and_stable_identity_ties():
++    items = [portfolio("B", 2, 20), portfolio("F", 2, None),
++             portfolio("A", 2, 20), portfolio("C", 2, 10),
++             portfolio("D", 1, 30), portfolio("E", None, 10),
++             portfolio("G", 2, 0, duplicate=True), portfolio("H", 2, 20, origin="lsst")]
++    original = tuple(items)
++    view = ResultViewSpec(order_by=[{"expression": COUNT, "direction": "desc"},
++                                    {"expression": TIME}])
++    ordered = apply_result_view(items, view)
++    assert ids(ordered) == [("ztf", "C"), ("lsst", "H"), ("ztf", "A"), ("ztf", "B"),
++                            ("ztf", "F"), ("ztf", "D"), ("ztf", "E"), ("ztf", "G")]
++    assert tuple(items) == original
++    assert {id(item) for item in ordered} == {id(item) for item in items}
++    assert apply_result_view(items, ResultViewSpec()) == original
++    assert apply_result_view(reversed(items), view) == ordered
++
++
++@pytest.mark.parametrize("direction,expected", [("asc", ["B", "A"]), ("desc", ["A", "B"])])
++def test_unknowns_including_duplicate_records_are_last_in_both_directions(direction, expected):
++    items = [portfolio("missing", None, 0), portfolio("A", 2, 0),
++             portfolio("B", 1, 0), portfolio("duplicate", 99, 0, duplicate=True),
++             portfolio("nonfinite", float("nan"), 0), portfolio("nonscalar", [1], 0)]
++    ordered = apply_result_view(items, ResultViewSpec(order_by=[{
++        "expression": COUNT, "direction": direction,
++    }]))
++    assert [oid for _, oid in ids(ordered)] == expected + ["duplicate", "missing", "nonfinite", "nonscalar"]
++
++
++def test_qualified_helper_never_chooses_between_independent_assertions():
++    item = portfolio("A", 100, 0)
++    other = SemanticRecord(internal_record_id=InternalRecordId("fink"),
++                           semantic_type="summary@ztf:fink",
++                           fields={"identity.object_id": "A", "detection_count": 1})
++    item = replace(item, records=(*item.records, other))
++    low = portfolio("B", 2, 0)
++    assert ids(apply_result_view([item, low], ResultViewSpec(order_by={"expression": COUNT}))) == [("ztf", "B"), ("ztf", "A")]
++    assert ids(apply_result_view([item, low], ResultViewSpec(order_by={
++        "expression": "summary@ztf:fink.detection_count",
++    }))) == [("ztf", "A"), ("ztf", "B")]
++
++
++def test_legacy_view_round_trip_normalizes_explicit_direction_and_does_not_mutate_input():
++    raw = {"order_by": {"expression": " SUMMARY.time.last_mjd ", "direction": None}}
++    before = json.dumps(raw)
++    view = ResultViewSpec.model_validate(raw)
++    assert view.model_dump(mode="json") == {"order_by": [{"expression": TIME, "direction": "asc"}]}
++    assert ResultViewSpec.model_validate_json(view.model_dump_json()) == view
++    assert json.dumps(raw) == before
++    assert ResultViewSpec().model_dump(mode="json") == {"order_by": None}
++    assert OrderByClause.model_validate({"kind": "order_by", **raw["order_by"]}).keys == view.order_by
++
++
++@pytest.mark.parametrize("raw", [[], [{"expression": COUNT}, {"expression": "SUMMARY.detection_count"}]])
++def test_empty_or_duplicate_keys_are_rejected(raw):
++    with pytest.raises(ValidationError):
++        ResultViewSpec(order_by=raw)
++
++
++@pytest.mark.parametrize("expression", ["", "summary", "summary.time", "summary.no_such_container.no_such_field",
++                                         "lightcurve.points", "lightcurve.points.time.mjd", "count(lightcurve.points)",
++                                         'summary.detection_count = 1 or summary.detection_count'])
++def test_view_accepts_only_valid_single_scalar_references(expression):
++    with pytest.raises(ValueError):
++        ResultViewSpec(order_by={"expression": expression})
++
++
++def test_multi_key_parser_and_saved_surface_use_canonical_explicit_keys():
++    surface = parse_surface_script(SOURCE + "order by SUMMARY.time.last_mjd desc, summary.detection_count\n")
++    raw = surface.model_dump(mode="json")
++    assert raw["clauses"][0]["keys"] == [
++        {"expression": TIME, "direction": "desc"}, {"expression": COUNT, "direction": "asc"},
++    ]
++    assert SurfaceScript.model_validate_json(surface.model_dump_json()) == surface
++    with pytest.raises(DSLParseError, match="duplicate order by expression"):
++        parse_surface_script(SOURCE + f"order by {COUNT}, SUMMARY.detection_count desc")
++
++
++class Executor:
++    def __init__(self):
++        self.calls = []
++        self.sequence = count()
++
++    def execute(self, broker, origin, endpoint, params=None, headers=None):
++        assert (broker, origin, endpoint) == ("alerce", "ztf", "query_object")
++        self.calls.append(dict(params))
++        oid = params["oid"]
++        return ExecutionResult(payload={
++            "oid": oid, "ndet": 2 if "bbbb" in oid else 1,
++            "meanra": 120., "meandec": -6., "firstmjd": 59000., "lastmjd": 59002.,
++        }, execution_provenance=InternalExecutionProvenance(
++            internal_execution_id=InternalExecutionId(f"order:{next(self.sequence)}"),
++            broker=broker, origin=origin, endpoint=endpoint, params=params,
++        ))
++
++
++def test_runnable_order_intent_never_changes_execution_and_export_uses_pure_helper():
++    source = SOURCE + f"order by {COUNT}, {TIME} desc\n"
++    validation = validate_dsl(source, continue_from=None)
++    assert validation.is_runnable, validation.lowering_error
++    assert validation.compilation.view.model_dump(mode="json") == {"order_by": [
++        {"expression": "summary@ztf:alerce.detection_count", "direction": "asc"},
++        {"expression": "summary@ztf:alerce.time.last_mjd", "direction": "desc"},
++    ]}
++    plain_executor, ordered_executor = Executor(), Executor()
++    plain = execute_dsl(SOURCE, executor=plain_executor, continue_from=None)
++    ordered = execute_dsl(source, executor=ordered_executor, continue_from=None)
++    assert plain.workflow == ordered.workflow
++    assert plain_executor.calls == ordered_executor.calls
++    assert ids(plain.portfolios) == ids(ordered.portfolios)
++    before = ordered.portfolios
++    output = ordered.to_dict()
++    assert output["view"] == validation.compilation.view.model_dump(mode="json")
++    # Serialization is a presentation/export boundary, not a mutation of the run.
++    from alertissimo.data_layer.runtime.serialization import portfolio_to_dict
++    assert output["portfolios"] == [portfolio_to_dict(item) for item in apply_result_view(before, ordered.view)]
++    assert ordered.portfolios == before
++    assert ids(apply_result_view(before, ordered.view)) == [("ztf", "ZTF20aaaaaaa"), ("ztf", "ZTF20bbbbbbb")]
++
++
++def test_ambiguous_unqualified_multi_broker_reference_requires_qualifier():
++    source = SOURCE.replace("via alerce", "via alerce, fink")
++    invalid = validate_dsl(source + f"order by {COUNT}", continue_from=None)
++    assert not invalid.is_valid
++    assert "qualify" in str(invalid.lowering_error or invalid.semantic.errors)
++    qualified = validate_dsl(source + "order by summary@ztf:alerce.detection_count", continue_from=None)
++    assert qualified.is_runnable, qualified.lowering_error
++
++
++def test_version_11_result_refused_by_version_10_runtime_and_legacy_workflow_unchanged(monkeypatch):
++    from alertissimo.orchestration.ir import models
++    result = execute_dsl(SOURCE + f"order by {COUNT}", executor=Executor(), continue_from=None)
++    raw = result.to_dict()
++    assert raw["workflow"]["dsl_version"] == 11
++    legacy = WorkflowIR.model_validate({**raw["workflow"], "dsl_version": 10})
++    assert legacy.dsl_version == 10
++    extended = compile_surface_fragment(parse_surface_fragment(f"order by {COUNT}"), legacy)
++    assert extended.workflow.steps == legacy.steps and extended.workflow.dsl_version == 11
++    monkeypatch.setattr(models, "CURRENT_DSL_VERSION", 10)
++    with pytest.raises(ValidationError, match="newer than supported version 10"):
++        WorkflowIR.model_validate(raw["workflow"])
++    with pytest.raises(ValidationError, match="newer than supported version 10"):
++        WorkflowRun.model_validate({**raw["run"], "workflow": raw["workflow"]})
+diff --git a/tests/test_dsl_source_lists.py b/tests/test_dsl_source_lists.py
+index 4a37549f1303fd135be6034595448810f6646b27..f241acbcb67f2098ce12272d1098a823a1352b82 100644
+--- a/tests/test_dsl_source_lists.py
++++ b/tests/test_dsl_source_lists.py
+@@ -89,7 +89,7 @@ def test_each_cone_pair_runs_and_merges_only_within_its_survey(graph, origins, b
+     expected = {(origin, broker) for origin in origins.split(", ")
+                 for broker in brokers.split(", ")}
+     workflow = validated.compilation.workflow
+-    assert workflow.dsl_version == 10
++    assert workflow.dsl_version == 11
+     assert {(s.origin, s.broker) for s in workflow.steps[0].sources} == expected
+     assert {(p.origin, p.broker) for p in validated.plan.steps[0].endpoint_plans} == expected
+     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+@@ -231,7 +231,7 @@ def test_multi_broker_continuation_uses_saved_pairs_and_leaves_the_prefix_immuta
+     assert extended.steps[:len(saved.steps)] == saved.steps
+     assert [(s.broker, s.producer) for s in extended.steps[-1].sources] == [
+         ("fink", None), ("alerce", None)]
+-    assert extended.dsl_version == 10
++    assert extended.dsl_version == 11
+     # Neither record supplies the other's value to a conjunctive scalar witness.
+     rejected = execute_dsl("filter summary.detection_count >= 8 and summary.time.first_mjd > 59000",
+                            graph=graph, executor=executor, continue_from=first)
+@@ -575,7 +575,7 @@ def test_discovery_evidence_topups_and_receipt_only_replay(graph, case, monkeypa
+     if case == "budget":
+         executor.policy = ExecutionPolicy(2, 3, Path("topup-budget"), 1, 9, 9)
+     result = execute_dsl(source, graph=effective, executor=executor, continue_from=None)
+-    assert result.workflow.dsl_version == 10
++    assert result.workflow.dsl_version == 11
+     refs = [plan for step in result.run.steps for plan in step.endpoint_plans if plan.discovery_evidence_from]
+     assert refs
+     assert all(plan.candidate_input_from is not None and plan.execution_reuse_from is None for plan in refs)
+diff --git a/tests/test_dsl_surface.py b/tests/test_dsl_surface.py
+index cc1387422a635ff3c7ead9674e541e4efcc85689..0c93e9a89026e61114941717572e1ba57f2ec279 100644
+--- a/tests/test_dsl_surface.py
++++ b/tests/test_dsl_surface.py
+@@ -159,7 +159,7 @@ def test_first_pass_preserves_selection_enrichment_and_view_clauses():
+     assert crossmatch.source == "gaia"
+     assert crossmatch.via == "fink"
+     assert isinstance(result.clauses[6], OrderByClause)
+-    assert result.clauses[6].direction == "asc"
++    assert result.clauses[6].keys[0].direction == "asc"
+     assert isinstance(result.clauses[7], RankedByClause)
+ 
+ 
+diff --git a/tests/test_dsl_taxon_discovery.py b/tests/test_dsl_taxon_discovery.py
+index 8fd89fee2bb91a17c9ba30b7c7653258d97dca21..cadedf3454d3ab4ba69ad46fc2adedca10931a14 100644
+--- a/tests/test_dsl_taxon_discovery.py
++++ b/tests/test_dsl_taxon_discovery.py
+@@ -183,7 +183,7 @@ def test_native_union_snapshot_replans_and_replays_through_canonical_ir(graph):
+     saved=WorkflowIR.model_validate_json(validation.compilation.workflow.model_dump_json())
+     replanned=plan_workflow(saved,graph)
+     assert replanned.steps[0].endpoint_plans==validation.plan.steps[0].endpoint_plans
+-    assert saved.dsl_version==10
++    assert saved.dsl_version==11
+ 
+ 
+ def test_a_failed_native_label_stream_never_returns_a_partial_success(graph):
+diff --git a/tests/test_orchestration_evidence_budget.py b/tests/test_orchestration_evidence_budget.py
+index 3b9f96b2b60990870a9854a8adcfbc30ba48d467..3b5c3c2b6cae48f671a4ef23126dcd799b16ddf4 100644
+--- a/tests/test_orchestration_evidence_budget.py
++++ b/tests/test_orchestration_evidence_budget.py
+@@ -85,7 +85,7 @@ def test_batching_is_one_evidence_call_and_costs_are_transient(graph):
+     assert "expected_calls" not in result.plan.model_dump()
+     assert "plan_warnings" not in result.plan.model_dump()
+     assert WorkflowRun.model_validate_json(result.plan.model_dump_json()) == result.plan
+-    assert result.compilation.workflow.dsl_version == 10
++    assert result.compilation.workflow.dsl_version == 11
+ 
+ 
+ def test_soft_limit_is_global_and_changes_only_the_plan_warning(graph):
+diff --git a/tests/test_orchestration_ir_models.py b/tests/test_orchestration_ir_models.py
+index 660ba29372dba68dafe89deb2a95922b3f40676f..0760438259f9cd0cd6371fb47652fcabe02aa8bc 100644
+--- a/tests/test_orchestration_ir_models.py
++++ b/tests/test_orchestration_ir_models.py
+@@ -284,7 +284,7 @@ def test_confirm_producer_source_round_trip_and_unset_wire_omission(producer):
+     source = Source(broker="alerce", origin="ztf", producer=producer)
+     workflow = WorkflowIR(steps=[ConfirmStep(sources=[source])])
+     raw = workflow.model_dump(mode="json")
+-    assert workflow.dsl_version == 10
++    assert workflow.dsl_version == 11
+     assert ("producer" in raw["steps"][0]["sources"][0]) is (producer is not None)
+     assert WorkflowIR.model_validate(raw) == workflow
+     assert WorkflowIR.model_validate_json(json.dumps(raw)) == workflow
+diff --git a/tests/test_workflow_language_version.py b/tests/test_workflow_language_version.py
+index 152173443715ee1e625d90510842f6fe96a4d530..626e72bc1529c54b934f77ef652d7b0678c4a903 100644
+--- a/tests/test_workflow_language_version.py
++++ b/tests/test_workflow_language_version.py
+@@ -12,10 +12,10 @@ from alertissimo.orchestration.runtime.models import WorkflowRun
+ 
+ def test_new_ir_defaults_to_current_and_round_trips_without_version_drift():
+     workflow = WorkflowIR(steps=[])
+-    assert workflow.dsl_version == CURRENT_DSL_VERSION == 10
++    assert workflow.dsl_version == CURRENT_DSL_VERSION == 11
+     assert WorkflowIR.model_validate(workflow.model_dump()) == workflow
+     assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
+-    assert WorkflowIR.model_json_schema()["properties"]["dsl_version"]["default"] == 10
++    assert WorkflowIR.model_json_schema()["properties"]["dsl_version"]["default"] == 11
+ 
+ 
+ def test_unversioned_ir_loads_as_legacy_without_mutating_the_input():
+@@ -35,7 +35,7 @@ def test_nested_and_adapter_deserialization_also_use_the_legacy_version():
+     assert adapter.validate_python([{"steps": []}])[0].dsl_version == 1
+     assert adapter.validate_json('[{"steps": []}]')[0].dsl_version == 1
+     workflow = WorkflowIR(steps=[])
+-    assert WorkflowRun(workflow=workflow, steps=()).workflow.dsl_version == 10
++    assert WorkflowRun(workflow=workflow, steps=()).workflow.dsl_version == 11
+ 
+ 
+ @pytest.mark.parametrize("version", [0, -1, True, False, 1.0, "1", None])
