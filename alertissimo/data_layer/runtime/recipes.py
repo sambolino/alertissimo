@@ -18,6 +18,8 @@ from typing import TYPE_CHECKING, Annotated, Any, Mapping, get_args, get_origin
 import yaml
 from pydantic import BaseModel, ValidationError
 
+from . import SAFE_YAML_LOADER, safe_load_yaml
+
 from ..transforms.request import (
     RequestTransformError, binding_roles, load_binding_adapter, time_binding_bounds,
     time_context_declaration,
@@ -142,7 +144,7 @@ class ProviderCapabilities:
     latest_selections: tuple[LatestSelectionCapability, ...] = ()
 
 
-class _UniqueKeyLoader(yaml.SafeLoader):
+class _UniqueKeyLoader(SAFE_YAML_LOADER):
     pass
 
 
@@ -877,7 +879,7 @@ def load_provider_capabilities(
     """Compile recipes and endpoint predicate translations from one declaration."""
     try:
         with path.open(encoding="utf-8") as stream:
-            document = _mapping(yaml.load(stream, Loader=_UniqueKeyLoader), str(path))
+            document = _mapping(safe_load_yaml(stream, loader=_UniqueKeyLoader), str(path))
         _keys(
             document, {"broker", "origin", "description", "recipes", "predicate_bindings", "selection_bindings", "delivered_bands"},
             {"broker", "origin", "recipes"}, str(path),

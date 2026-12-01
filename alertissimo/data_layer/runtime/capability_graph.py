@@ -17,6 +17,7 @@ from typing import Any, Mapping
 import yaml
 
 from ..paths import PROVIDERS_ROOT
+from . import safe_load_yaml
 from .recipes import (
     LatestSelectionCapability, RecipeCapability, RecipeRegistryError, load_provider_capabilities,
 )
@@ -309,7 +310,7 @@ def semantic_record_noun_matches(semantic_record_type: str, noun: str) -> bool:
 def _load_mapping(path: Path) -> dict[str, Any]:
     try:
         with path.open(encoding="utf-8") as stream:
-            value = yaml.safe_load(stream)
+            value = safe_load_yaml(stream)
     except (OSError, yaml.YAMLError) as exc:
         raise CapabilityGraphError(f"{path}: cannot read YAML: {exc}") from exc
     if not isinstance(value, dict):

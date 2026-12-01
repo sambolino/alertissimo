@@ -35,7 +35,7 @@ from .intrinsic_array_collector import (
     IntrinsicArrayCollectionError,
     collect_intrinsic_array_records,
 )
-from .mapping_schema import validate_mapping_file
+from .mapping_schema import _load_yaml, validate_mapping_file
 from .payload_paths import RawFieldMissing, extract_raw_field, resolve_payload_items
 
 
@@ -424,8 +424,7 @@ def build_portfolios_from_execution(
 
     try:
         validate_mapping_file(mappings_path)
-        with mappings_path.open(encoding="utf-8") as stream:
-            document = yaml.safe_load(stream)
+        document = _load_yaml(mappings_path)
     except (OSError, yaml.YAMLError) as error:
         raise PortfolioBuildError(
             f"cannot load portfolio mappings from {mappings_path}: {error}"

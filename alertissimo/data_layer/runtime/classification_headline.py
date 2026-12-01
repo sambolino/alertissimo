@@ -7,6 +7,7 @@ cross-method scoring; supplied best fields and earlier views remain unchanged.
 from __future__ import annotations
 
 from collections.abc import Mapping
+from copy import deepcopy
 from dataclasses import replace
 from functools import lru_cache
 import hashlib
@@ -15,6 +16,8 @@ import math
 from pathlib import Path
 
 import yaml
+
+from . import safe_load_yaml
 
 from alertissimo.data_layer.paths import PROVIDERS_ROOT
 from alertissimo.data_layer.representations import (
@@ -443,15 +446,23 @@ def validate_taxonomy(taxonomy: Mapping) -> None:
             raise HeadlinePolicyError("duplicate alias codes")
 
 
-@lru_cache(maxsize=1)
-def load_taxonomy() -> dict:
-    path = PROVIDERS_ROOT.parent / "semantic_model" / "classification_taxonomy.yaml"
-    try:
-        taxonomy = yaml.safe_load(path.read_text(encoding="utf-8"))
-    except (OSError, yaml.YAMLError) as exc:
-        raise HeadlinePolicyError("cannot read classification taxonomy") from exc
+@lru_cache(maxsize=8)
+def _cached_taxonomy(path: Path, digest: bytes, content: bytes) -> dict:
+    """Validate the exact hashed snapshot; only defensive copies escape this cache."""
+    taxonomy = safe_load_yaml(content)
     validate_taxonomy(taxonomy)
     return taxonomy
+
+
+def load_taxonomy() -> dict:
+    """Return a defensive copy of the validated content revision, never shared state."""
+    path = (PROVIDERS_ROOT.parent / "semantic_model" / "classification_taxonomy.yaml").resolve()
+    try:
+        content = path.read_bytes()
+        taxonomy = _cached_taxonomy(path, hashlib.sha256(content).digest(), content)
+    except (OSError, yaml.YAMLError) as exc:
+        raise HeadlinePolicyError("cannot read classification taxonomy") from exc
+    return deepcopy(taxonomy)
 
 
 def resolve_taxon(value) -> tuple[int, ...]:
@@ -625,23 +636,28 @@ def validate_policy(policy: Mapping) -> None:
 
 
 @lru_cache(maxsize=32)
-def _policy_text(path: str) -> str:
-    return Path(path).read_text(encoding="utf-8")
+def _cached_policy(path: Path, digest: bytes, content: bytes, taxonomy_key: tuple) -> dict:
+    """Revalidate when either the inventory or its taxonomy changes content."""
+    policy = safe_load_yaml(content)
+    validate_policy(policy)
+    return policy
 
 
 def load_policy(broker: str, origin: str, *, providers_root: Path = PROVIDERS_ROOT) -> dict:
     """Read packaged, versioned data; no network lookup or mutable remote defaults."""
     if any(not name or not name.replace("_", "").isalnum() for name in (broker, origin)):
         raise HeadlinePolicyError("invalid provider identity")
-    path = providers_root / broker / origin / "classifiers.yaml"
+    path = (providers_root / broker / origin / "classifiers.yaml").resolve()
     try:
-        policy = yaml.safe_load(_policy_text(str(path)))
+        content = path.read_bytes()
+        taxonomy_path = (PROVIDERS_ROOT.parent / "semantic_model" / "classification_taxonomy.yaml").resolve()
+        taxonomy_key = (taxonomy_path, hashlib.sha256(taxonomy_path.read_bytes()).digest())
+        policy = _cached_policy(path, hashlib.sha256(content).digest(), content, taxonomy_key)
     except (OSError, yaml.YAMLError) as exc:
         raise HeadlinePolicyError(f"cannot read headline policy for {broker}/{origin}") from exc
-    validate_policy(policy)
     if (policy["broker"], policy["origin"]) != (broker, origin):
         raise HeadlinePolicyError("policy provider identity does not match its location")
-    return policy
+    return deepcopy(policy)
 
 
 def _producer(record: SemanticRecord) -> str | None:

@@ -3,12 +3,18 @@
 from __future__ import annotations
 
 import argparse
+from copy import deepcopy
+from functools import lru_cache
+import hashlib
 from pathlib import Path
 from typing import Any
 
 import yaml
 
 from alertissimo.data_layer.semantic_model import SemanticPathModel
+from alertissimo.data_layer.semantic_model import semantic_paths
+
+from . import safe_load_yaml
 
 
 class MappingSchemaError(ValueError):
@@ -54,10 +60,17 @@ BINDING_KEYS = {
 }
 
 
+@lru_cache(maxsize=64)
+def _parsed_yaml(path: Path, digest: bytes, content: bytes) -> Any:
+    """Parse the hashed bytes, not a second read that could describe another revision."""
+    return safe_load_yaml(content)
+
+
 def _load_yaml(path: Path) -> Any:
     try:
-        with path.open(encoding="utf-8") as stream:
-            return yaml.safe_load(stream)
+        path = path.resolve()
+        content = path.read_bytes()
+        return deepcopy(_parsed_yaml(path, hashlib.sha256(content).digest(), content))
     except (OSError, yaml.YAMLError) as exc:
         raise MappingSchemaError(f"{path}: cannot read YAML: {exc}") from exc
 
@@ -284,7 +297,20 @@ def _validate_unmapped(path: Path, broker: str, origin: str, payloads: set[str])
 
 def validate_mapping_file(path: str | Path) -> None:
     """Validate one mappings.yaml and its sibling registry files, if present."""
-    path = Path(path)
+    path = Path(path).resolve()
+    dependencies = (path, path.with_name("endpoints.yaml"), path.with_name("unmapped_fields.yaml"),
+                    Path(semantic_paths.ONTOLOGY_PATH).resolve())
+    try:
+        revision = tuple((source, hashlib.sha256(source.read_bytes()).digest() if source.exists() else None)
+                         for source in dependencies)
+    except OSError as exc:
+        raise MappingSchemaError(f"{path}: cannot read YAML dependencies: {exc}") from exc
+    _validate_mapping_file(path, revision)
+
+
+@lru_cache(maxsize=64)
+def _validate_mapping_file(path: Path, revision: tuple) -> None:
+    """Cache successful validation only, including optional siblings and ontology."""
     document = _mapping(_load_yaml(path), str(path))
     _allowed_keys(document, MAPPING_KEYS, str(path))
     for required in ("broker", "origin", "payloads", "mappings"):

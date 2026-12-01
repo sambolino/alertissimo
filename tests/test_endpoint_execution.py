@@ -18,6 +18,42 @@ REGISTRY = Path(__file__).parents[1] / "alertissimo/data_layer/providers"
 DYNAMIC_TIME_SENTINELS = {"now", "today"}
 
 
+def test_endpoint_yaml_cache_reuses_parsing_and_isolates_nested_spec_mutations(tmp_path, monkeypatch):
+    from alertissimo.data_layer.execution import registry as owner
+
+    directory = tmp_path / "example" / "ztf"
+    directory.mkdir(parents=True)
+    path = directory / "endpoints.yaml"
+    path.write_text(yaml.safe_dump({
+        "broker": "example", "origin": "ztf", "base_url": "https://example.invalid",
+        "endpoints": {"objects": {"method": "GET", "path": "/objects",
+                                   "params": {"limit": {"default": 10}}}},
+    }))
+    registry = EndpointRegistry(tmp_path)
+    first = registry.resolve("example", "ztf", "objects")
+    first.params["limit"]["default"] = 999
+
+    def forbidden(*args, **kwargs):
+        raise AssertionError("unchanged endpoint YAML must not be reparsed")
+
+    monkeypatch.setattr(owner, "safe_load_yaml", forbidden)
+    assert registry.resolve("example", "ztf", "objects").params["limit"]["default"] == 10
+
+
+def test_endpoint_yaml_edits_reload_instead_of_reusing_stale_spec(tmp_path):
+    directory = tmp_path / "example" / "ztf"
+    directory.mkdir(parents=True)
+    path = directory / "endpoints.yaml"
+    document = {"endpoints": {"objects": {"method": "GET", "path": "/objects",
+                                           "params": {"limit": {"default": 10}}}}}
+    path.write_text(yaml.safe_dump(document))
+    registry = EndpointRegistry(tmp_path)
+    assert registry.resolve("example", "ztf", "objects").params["limit"]["default"] == 10
+    document["endpoints"]["objects"]["params"]["limit"]["default"] = 20
+    path.write_text(yaml.safe_dump(document))
+    assert registry.resolve("example", "ztf", "objects").params["limit"]["default"] == 20
+
+
 def test_registry_does_not_encode_dynamic_time_sentinels_as_client_defaults():
     offenders = []
 

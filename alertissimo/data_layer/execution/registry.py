@@ -2,14 +2,22 @@
 
 from __future__ import annotations
 
+from copy import deepcopy
+from functools import lru_cache
+import hashlib
 from pathlib import Path
 from typing import Any, Mapping
 from urllib.parse import urljoin
 
-import yaml
-
 from ..paths import PROVIDERS_ROOT
+from ..runtime import safe_load_yaml
 from .models import EndpointSpec
+
+
+@lru_cache(maxsize=32)
+def _endpoint_document(path: Path, digest: bytes, content: bytes) -> dict:
+    """Keep parsed snapshots private; each resolved spec receives a deep copy."""
+    return safe_load_yaml(content) or {}
 
 
 class EndpointRegistry:
@@ -17,9 +25,9 @@ class EndpointRegistry:
         self.root = Path(root) if root else PROVIDERS_ROOT
 
     def resolve(self, broker: str, origin: str, endpoint: str) -> EndpointSpec:
-        path = self.root / broker / origin / "endpoints.yaml"
-        with path.open(encoding="utf-8") as stream:
-            document = yaml.safe_load(stream) or {}
+        path = (self.root / broker / origin / "endpoints.yaml").resolve()
+        content = path.read_bytes()
+        document = deepcopy(_endpoint_document(path, hashlib.sha256(content).digest(), content))
         try:
             endpoint_data = document["endpoints"][endpoint]
         except KeyError as error:

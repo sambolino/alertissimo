@@ -4,7 +4,9 @@ from copy import deepcopy
 from dataclasses import replace
 import json
 import math
+import os
 from pathlib import Path
+from shutil import copy2
 
 import pytest
 import yaml
@@ -21,6 +23,82 @@ from alertissimo.data_layer.execution import ExecutionResult
 
 
 ROOT = Path(__file__).parents[1]
+
+
+@pytest.fixture
+def policy_tree(tmp_path, monkeypatch):
+    from alertissimo.data_layer.runtime import classification_headline as owner
+
+    root = tmp_path / "providers"
+    directory = root / "alerce" / "ztf"
+    directory.mkdir(parents=True)
+    copy2(owner.PROVIDERS_ROOT / "alerce" / "ztf" / "classifiers.yaml", directory)
+    semantic = tmp_path / "semantic_model"
+    semantic.mkdir()
+    copy2(owner.PROVIDERS_ROOT.parent / "semantic_model" / "classification_taxonomy.yaml", semantic)
+    monkeypatch.setattr(owner, "PROVIDERS_ROOT", root)
+    return owner, root
+
+
+def test_policy_and_taxonomy_cache_hits_do_not_parse_or_validate_again(policy_tree, monkeypatch):
+    owner, root = policy_tree
+    expected = owner.load_policy("alerce", "ztf", providers_root=root)
+    taxonomy = owner.load_taxonomy()
+
+    def forbidden(*args, **kwargs):
+        raise AssertionError("unchanged policy/taxonomy must reuse parsed, validated content")
+
+    monkeypatch.setattr(owner, "safe_load_yaml", forbidden)
+    monkeypatch.setattr(owner, "validate_policy", forbidden)
+    monkeypatch.setattr(owner, "validate_taxonomy", forbidden)
+    assert owner.load_policy("alerce", "ztf", providers_root=root) == expected
+    assert owner.load_taxonomy() == taxonomy
+
+
+def test_policy_and_taxonomy_results_are_defensive_copies():
+    from alertissimo.data_layer.runtime import classification_headline as owner
+
+    expected = owner.load_policy("fink", "ztf")
+    changed = owner.load_policy("fink", "ztf")
+    changed["headline"].clear()
+    changed["classifiers"][0]["vocabulary"][0]["label"] = "caller mutation"
+    assert owner.load_policy("fink", "ztf") == expected
+    taxonomy = owner.load_taxonomy()
+    snapshot = deepcopy(taxonomy)
+    taxonomy["nodes"][0]["name"] = "caller mutation"
+    taxonomy["aliases"][0]["codes"].clear()
+    assert owner.load_taxonomy() == snapshot
+
+
+def test_edited_policy_reloads_with_preserved_size_and_timestamp(policy_tree):
+    owner, root = policy_tree
+    path = root / "alerce" / "ztf" / "classifiers.yaml"
+    document = owner.load_policy("alerce", "ztf", providers_root=root)
+    document["note"] = "cache revision one"
+    path.write_text(yaml.safe_dump(document, sort_keys=False))
+    first = owner.load_policy("alerce", "ztf", providers_root=root)
+    stat = path.stat()
+    path.write_bytes(path.read_bytes().replace(b"cache revision one", b"cache revision two"))
+    os.utime(path, ns=(stat.st_atime_ns, stat.st_mtime_ns))
+    assert path.stat().st_size == stat.st_size and path.stat().st_mtime_ns == stat.st_mtime_ns
+    second = owner.load_policy("alerce", "ztf", providers_root=root)
+    assert first["note"] == "cache revision one"
+    assert second["note"] == "cache revision two"
+
+
+def test_taxonomy_edits_reload_and_invalidate_policy_validation(policy_tree):
+    owner, root = policy_tree
+    owner.load_policy("alerce", "ztf", providers_root=root)
+    taxonomy = owner.load_taxonomy()
+    path = root.parent / "semantic_model" / "classification_taxonomy.yaml"
+    taxonomy["nodes"][0]["name"] += " edited"
+    path.write_text(yaml.safe_dump(taxonomy, sort_keys=False))
+    assert owner.load_taxonomy()["nodes"][0]["name"] == taxonomy["nodes"][0]["name"]
+    owner.load_policy("alerce", "ztf", providers_root=root)
+    taxonomy["nodes"][0]["parent"] = 999999
+    path.write_text(yaml.safe_dump(taxonomy, sort_keys=False))
+    with pytest.raises(HeadlinePolicyError, match="parent does not exist"):
+        owner.load_policy("alerce", "ztf", providers_root=root)
 
 
 def classifier(policy, producer):
