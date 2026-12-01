@@ -919,7 +919,7 @@ def _plan_workflow_step(
     return plan_step(step, graph)
 
 
-def _estimate_calls(workflow, steps, graph, policy):
+def _estimate_calls(workflow, steps, graph, policy, *, previous_run=None):
     """Conservative bound-call estimates; unknown populations remain unknown."""
     from alertissimo.orchestration.runtime.runner import _is_evidence_plan
 
@@ -983,28 +983,42 @@ def _estimate_calls(workflow, steps, graph, policy):
             )
     from alertissimo.data_layer.runtime.classification_headline import headline_reference, load_policy
     from alertissimo.data_layer.paths import PROVIDERS_ROOT
+    previous_count = len(previous_run.workflow.steps) if previous_run is not None else 0
+    if previous_run is not None:
+        warnings += tuple(warning for warning in previous_run.plan_warnings
+                          if warning.startswith("headline_unknown:"))
     candidate_pairs, classification_pairs, warned = set(), set(), set()
-    for step in workflow.steps:
+    fresh_pairs = set()
+    for index, step in enumerate(workflow.steps):
         pairs = {(source.broker, source.origin) for source in step.sources
                  if source.broker is not None and source.origin is not None}
         if isinstance(step, (SearchStep, LookupStep)):
             candidate_pairs = pairs
             classification_pairs = set()
+            fresh_pairs = set()
         if isinstance(step, GetClassificationStep):
             classification_pairs.update(pairs)
+        if index < previous_count:
+            continue
+        if isinstance(step, (SearchStep, LookupStep, GetClassificationStep, ConfirmStep)):
+            fresh_pairs.update(pairs)
         for reference in iter_semantic_references(getattr(step, "predicate", None)):
             if not headline_reference(reference) or reference.field_path != "best.taxon":
                 continue
             targets = pairs if pairs else candidate_pairs | classification_pairs
             for broker, origin in sorted(targets):
                 pair = (broker, origin)
-                if (pair in warned or reference.channel not in (None, broker)
+                # Local continuation consumes pinned material, not today's policy.
+                # Only new acquisitions/assessments may inspect the current inventory.
+                if (pair not in fresh_pairs or pair in warned or reference.channel not in (None, broker)
                     or not (PROVIDERS_ROOT / broker / origin / "classifiers.yaml").is_file()):
                     continue
                 if not load_policy(broker, origin)["headline"]:
                     warned.add(pair)
-                    warnings += (f"headline_unknown: {broker}/{origin} has no headline classifiers; "
-                                 "classification.best.taxon is always unknown there.",)
+                    warning = (f"headline_unknown: {broker}/{origin} has no headline classifiers; "
+                               "classification.best.taxon is always unknown there.")
+                    if warning not in warnings:
+                        warnings += (warning,)
     return reports, warnings
 
 
@@ -1049,6 +1063,7 @@ def plan_workflow(
     planned_steps = _mark_equivalent_forced_reuse(workflow, planned_steps)
     expected_calls, plan_warnings = _estimate_calls(
         workflow, planned_steps, graph, policy or load_execution_policy(),
+        previous_run=previous_run,
     )
     return WorkflowRun(workflow=workflow, steps=planned_steps,
                        expected_calls=expected_calls, plan_warnings=plan_warnings)

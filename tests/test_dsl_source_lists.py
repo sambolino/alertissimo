@@ -466,6 +466,48 @@ def test_empty_headline_taxon_is_plannable_with_an_unknown_warning(graph, origin
                for warning in validation.plan.plan_warnings)
 
 
+def test_continuation_preserves_headline_warning_without_reloading_policy(graph, monkeypatch):
+    from alertissimo.data_layer.runtime import classification_headline as policy
+    from alertissimo.orchestration.ir import FilterStep
+    from alertissimo.orchestration.planner import plan_workflow
+
+    validation = validate_dsl(f'object {SHARED} from ztf via antares\n'
+                              'where classification.best.taxon = "supernova"',
+                              graph=graph, continue_from=None)
+    assert validation.is_runnable, validation
+    workflow = validation.compilation.workflow
+    condition = workflow.steps[-1].predicate
+    continued = workflow.model_copy(update={"steps": [*workflow.steps, FilterStep(predicate=condition)]})
+    snapshot = validation.plan.model_dump_json()
+
+    def forbidden(*args, **kwargs):
+        raise AssertionError("local continuation must not inspect current classifier policy")
+
+    monkeypatch.setattr(policy, "load_policy", forbidden)
+    plan = plan_workflow(continued, graph, previous_run=validation.plan)
+    assert plan.plan_warnings == validation.plan.plan_warnings
+    assert validation.plan.model_dump_json() == snapshot
+
+
+def test_continuation_warns_for_new_classification_acquisition(graph):
+    from alertissimo.orchestration.ir import FilterStep, GetClassificationStep, Source
+    from alertissimo.orchestration.planner import plan_workflow
+
+    prior = validate_dsl(f"object {SHARED} from ztf via fink", graph=graph, continue_from=None)
+    question = validate_dsl(f'object {SHARED} from ztf via antares\n'
+                            'where classification.best.taxon = "supernova"',
+                            graph=graph, continue_from=None)
+    assert prior.is_runnable and question.is_runnable
+    continued = prior.compilation.workflow.model_copy(update={"steps": [
+        *prior.compilation.workflow.steps,
+        GetClassificationStep(sources=[Source(broker="antares", origin="ztf")]),
+        FilterStep(predicate=question.compilation.workflow.steps[-1].predicate),
+    ]})
+    plan = plan_workflow(continued, graph, previous_run=prior.plan)
+    assert not prior.plan.plan_warnings
+    assert any("headline_unknown: antares/ztf" in warning for warning in plan.plan_warnings)
+
+
 def test_independently_supported_native_narrowing_survives_multi_pair_round_trip(graph):
     from alertissimo.orchestration.planner import plan_workflow, PlanningError
     from alertissimo.orchestration.ir import FilterStep

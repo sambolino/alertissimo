@@ -244,7 +244,10 @@ classification conditions use headlines. A single discovery broker still require
 via. Compatible older explicit-source workflows retain their version; default
 confirm in an older continuation requires recompilation. A headline-taxon condition
 targeting an empty headline inventory is admitted with an always-unknown plan
-warning; it never becomes support, including under NOT. Exact-search absence,
+warning; it never becomes support, including under NOT.
+On continuation, prior headline warnings remain pinned with the completed prefix;
+only new acquisitions or assessments consult the current classifier inventory.
+Local filters over prior material do not reload policy. Exact-search absence,
 selective top-ups, cross-pair latest and the newest-first walk remain subsequent
 item-4a work. No result fields, IR operations or runtime layers are added; optional
 predicate-binding `params` is the approved declaration extension described above.
