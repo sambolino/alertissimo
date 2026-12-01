@@ -2,6 +2,7 @@
 
 import os
 from pathlib import Path
+import shlex
 import subprocess
 
 import pytest
@@ -189,3 +190,20 @@ def test_existing_validate_checks_run_scope_tests_before_conditioning_backend(fi
     assert {s["name"] for s in actual_backend} == backend_steps
     assert all(s["if"] == "steps.scope.outputs.run_backend == 'true'" for s in actual_backend)
     assert all(steps.index(classifier) < steps.index(s) for s in actual_backend)
+
+
+@pytest.mark.parametrize("filename", ["dsl.yml", "semantic-registry.yml", "ui.yml"])
+def test_test_workflows_install_parallel_plugins_before_running_pytest(filename):
+    path = Path(__file__).resolve().parents[1] / ".github/workflows" / filename
+    steps = yaml.safe_load(path.read_text())["jobs"]["validate"]["steps"]
+    installed = set()
+    for step in steps:
+        tokens = shlex.split(step.get("run", "").replace("\\\n", " "))
+        if "pip" in tokens and "install" in tokens:
+            installed.update(tokens)
+        if "pytest" not in tokens or "install" in tokens:
+            continue
+        assert {"pytest-xdist", "pytest-timeout"} <= installed
+        assert tokens[tokens.index("-n") + 1] == "auto"
+        assert tokens[tokens.index("--dist") + 1] == "loadfile"
+        assert "--timeout=600" in tokens and "--durations=25" in tokens

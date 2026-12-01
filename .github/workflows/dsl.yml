@@ -64,9 +64,9 @@ jobs:
         with:
           python-version: '3.11'
       - name: Install CI scope dependencies
-        run: python -m pip install --disable-pip-version-check pytest PyYAML
+        run: python -m pip install --disable-pip-version-check pytest pytest-xdist pytest-timeout PyYAML
       - name: Verify CI scope contracts
-        run: PYTHONPATH=. python -m pytest -q tests/test_ci_change_scope.py
+        run: PYTHONPATH=. python -m pytest -q -n auto --dist loadfile --timeout=600 --durations=25 tests/test_ci_change_scope.py
       - name: Classify pull request changes
         id: scope
         env:
@@ -77,12 +77,12 @@ jobs:
         if: steps.scope.outputs.run_backend == 'true'
         run: >-
           python -m pip install --disable-pip-version-check
-          pytest PyYAML 'pydantic==2.11.7' 'python-dotenv==1.1.1' 'lark==1.2.2'
+          pytest pytest-xdist pytest-timeout PyYAML 'pydantic==2.11.7' 'python-dotenv==1.1.1' 'lark==1.2.2'
           'setuptools>=69.5.1' wheel
       - name: Run DSL and touched orchestration contracts
         if: steps.scope.outputs.run_backend == 'true'
         run: |
-          PYTHONPATH=. pytest -q --durations=25 \
+          PYTHONPATH=. pytest -q -n auto --dist loadfile --timeout=600 --durations=25 \
             tests/test_dsl_*.py \
             tests/test_api_continuation.py \
             tests/test_discovery_integration_acceptance.py \

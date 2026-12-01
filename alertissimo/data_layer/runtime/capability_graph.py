@@ -8,7 +8,10 @@ always grounded in the same ontology paths used by response mappings.
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
+from functools import lru_cache
+import hashlib
 from pathlib import Path
+from types import MappingProxyType
 from typing import Any, Mapping
 
 import yaml
@@ -76,6 +79,20 @@ class TransformCapability:
     raw_ref: str
     transform_type: str
     transform_map: Mapping[Any, Any] | None
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "transform_map", _freeze_transform_value(self.transform_map))
+
+
+def _freeze_transform_value(value: Any) -> Any:
+    """Freeze YAML containers left inside otherwise frozen graph declarations."""
+    if isinstance(value, Mapping):
+        return MappingProxyType({key: _freeze_transform_value(item) for key, item in value.items()})
+    if isinstance(value, (list, tuple)):
+        return tuple(_freeze_transform_value(item) for item in value)
+    if isinstance(value, (set, frozenset)):
+        return frozenset(_freeze_transform_value(item) for item in value)
+    return value
 
 
 @dataclass(frozen=True)
@@ -332,8 +349,34 @@ def _parameter_binding_roles(declaration: Any) -> tuple[str, ...]:
 
 
 def build_capability_graph(registry_root: Path | str | None = None) -> CapabilityGraph:
-    """Build a deterministic graph from every data-layer provider declaration."""
-    root = Path(registry_root) if registry_root is not None else PROVIDERS_ROOT
+    """Reuse an immutable graph while its provider and ontology bytes match.
+
+    Hash names and content on every call, so edits, additions and deletions cannot
+    reuse stale declarations, even when file sizes and timestamps are preserved.
+    Recipes read the ontology for delivered-band validation; no execution or
+    classifier policy is read by graph construction. Include all provider YAMLs
+    conservatively. The bounded process-local cache retains no mutable graph data.
+    """
+    from ..semantic_model import semantic_paths
+
+    root = (Path(registry_root) if registry_root is not None else PROVIDERS_ROOT).resolve()
+    digest = hashlib.sha256()
+    paths = [path for path in sorted(root.glob("*/*/*.yaml")) if path.is_file()]
+    # Use the same source as SemanticPathModel.from_ontology, including overrides.
+    paths.append(Path(semantic_paths.ONTOLOGY_PATH).resolve())
+    for path in paths:
+        try:
+            digest.update(str(path).encode("utf-8"))
+            digest.update(b"\0")
+            digest.update(hashlib.sha256(path.read_bytes()).digest())
+        except OSError as exc:
+            raise CapabilityGraphError(f"{path}: cannot read declaration: {exc}") from exc
+    return _build_capability_graph(root, digest.digest())
+
+
+@lru_cache(maxsize=8)
+def _build_capability_graph(root: Path, content_digest: bytes) -> CapabilityGraph:
+    """Compile one content revision; content_digest is the cache key, not mtime."""
     endpoint_items: list[EndpointCapability] = []
     payload_items: list[PayloadCapability] = []
     field_items: list[FieldMappingCapability] = []
