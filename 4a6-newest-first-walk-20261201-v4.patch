@@ -1,0 +1,111 @@
+Alertissimo item 4a chunk 6, incremental v4 fix (apply AFTER v1, v2 and v3)
+
+Fix the walk's per-candidate temporal gate. Use the existing apply_time_selection
+on the normalized discovery snapshot before acquiring initial evidence or counting
+a passing candidate. A server returning out-of-window rows must not fill a latest
+slot with a candidate that final normalization would remove.
+
+Keep the original first/last native-time regression's expected IDs and add cutoff,
+replay and continuation checks. Add overbroad native responses with first/last,
+cone/non-cone and optional confirmation: rejected candidates must receive no
+classification or confirmation calls; the selected candidate survives replay and
+later filters cannot refill it. No new files, YAML, schemas or version changes.
+
+Offline verification, Python 3.12.14:
+PYTHONPATH=. python -m pytest -q -x --tb=short -p no:warnings tests/test_orchestration_alerce_time.py tests/test_dsl_temporal_evidence.py
+113 passed in 15.44s.
+Full CI selection, release-package check and live broker calls were not run here.
+
+diff --git a/alertissimo/orchestration/pipeline.py b/alertissimo/orchestration/pipeline.py
+index a0aef89034cd16590750fe145c0daa542134a519..0722f1333a02f688b1b755427df4d8662d91e96e 100644
+--- a/alertissimo/orchestration/pipeline.py
++++ b/alertissimo/orchestration/pipeline.py
+@@ -1186,6 +1186,10 @@ def _execute_latest_walk(run, registry, executor, graph, *, validate_semantic_mo
+                 probe_run = prefix_run.model_copy(update={"steps": (root_owner, *prefix_run.steps[1:])})
+                 own = _normalize_planned_step(root_result, root_owner, probe_run, normalized_cache,
+                                               validate_semantic_model=validate_semantic_model)
++                # A native window can be an overbroad response. Recheck its
++                # membership before acquiring evidence or counting a survivor;
++                # the preserved probe view will not be selected again later.
++                own = apply_time_selection(search, root_owner, own)
+                 view = StepPortfolioResult(step_index=0, executions=own.executions,
+                     materialized_portfolios=tuple(p for p in own.portfolios if summary_object_identity(p) == identity))
+                 mini = execute_staged_workflow_run(prefix_run, registry, counted, graph=graph,
+diff --git a/tests/test_dsl_temporal_evidence.py b/tests/test_dsl_temporal_evidence.py
+index 44fc38966c723da6b001aec7e726ae6fd9083310..80ff57b234b0ca15adbc9ddbeff942dbb3c7c53c 100644
+--- a/tests/test_dsl_temporal_evidence.py
++++ b/tests/test_dsl_temporal_evidence.py
+@@ -61,8 +61,9 @@ def program(broker="alerce", mode="detection", latest=2, *, general=False, extra
+ 
+ 
+ class TemporalTransport:
+-    def __init__(self, *, failure=None):
++    def __init__(self, *, failure=None, ignore_ranges=False):
+         self.failure, self.calls = failure, []
++        self.ignore_ranges = ignore_ranges
+         self.rows = [{"oid": oid, "meanra": 124.88, "meandec": -6.02, "ndet": COUNTS[i],
+                       "firstmjd": min(HISTORY[oid]), "lastmjd": max(HISTORY[oid])}
+                      for i, oid in enumerate(IDS)]
+@@ -96,7 +97,7 @@ class TemporalTransport:
+             rows = deepcopy(self.rows)
+             for name in ("firstmjd", "lastmjd"):
+                 bounds = params.get(name)
+-                if bounds is not None:
++                if bounds is not None and not self.ignore_ranges:
+                     rows = [row for row in rows if row[name] >= bounds[0]
+                             and (len(bounds) == 1 or row[name] <= bounds[1])]
+             if "order_by" in params:
+@@ -191,6 +192,31 @@ def test_time_membership_precedes_classification_then_optional_latest(graph, mon
+     assert WorkflowIR.model_validate_json(result.workflow.model_dump_json()) == result.workflow
+ 
+ 
++@pytest.mark.parametrize("mode,expected", [("first", IDS[2]), ("last", IDS[4])])
++@pytest.mark.parametrize("spatial", [True, False])
++@pytest.mark.parametrize("confirm", [False, True])
++def test_walk_rechecks_native_time_before_initial_evidence_and_confirmation(graph, monkeypatch, mode, expected, spatial, confirm):
++    transport = TemporalTransport(ignore_ranges=True)
++    source = program(mode=mode, latest=1, spatial=spatial,
++                     extra="confirm by 1 via fink\n" if confirm else "")
++    endpoint_executor = executor(monkeypatch, transport)
++    result = execute_dsl(source, graph=graph, executor=endpoint_executor,
++                         continue_from=None, reference_time=NOW)
++    assert identities(result.portfolios) == [expected]
++    # More recent objects were returned despite the requested window. None may
++    # enter classification or confirmation, or consume the latest slot.
++    calls = [params for broker, _, params in transport.calls if broker == "fink"]
++    assert calls and all(params["objectId"] == expected for params in calls)
++    walk = result.run.steps[0].latest_walk
++    assert walk.status == "completed" and walk.cutoff.object_id == expected
++    replay = normalize_workflow_execution(result.staged.execution, graph=graph)
++    assert identities(replay.steps[-1].portfolios) == [expected]
++    snapshot, calls = result.to_dict(), deepcopy(transport.calls)
++    later = execute_dsl(f'filter summary.identity.object_id != "{expected}"', graph=graph,
++                        executor=endpoint_executor, continue_from=result)
++    assert later.portfolios == () and transport.calls == calls and result.to_dict() == snapshot
++
++
+ @pytest.mark.parametrize("broker", ["alerce", "lasair"])
+ @pytest.mark.parametrize("spatial", [True, False])
+ def test_general_where_after_with_uses_the_same_window_and_selection(graph, monkeypatch, broker, spatial):
+diff --git a/tests/test_orchestration_alerce_time.py b/tests/test_orchestration_alerce_time.py
+index 915204763bc11cb27910611b5b5ba2d84373cb34..f1ce3feaba06b3add86d59f8359aa9f09ab12268 100644
+--- a/tests/test_orchestration_alerce_time.py
++++ b/tests/test_orchestration_alerce_time.py
+@@ -210,8 +210,16 @@ def test_native_summary_dates_are_rechecked_before_latest(graph, monkeypatch, mo
+     client = NativeClient(ignore_ranges=True)
+     result = execute_dsl(program(mode, tail="latest 1\n"), graph=graph,
+                          executor=executor(monkeypatch, client), continue_from=None, reference_time=NOW)
+-    assert identities(result.portfolios) == {IDS[2] if mode == "first" else IDS[3]}
++    expected = IDS[2] if mode == "first" else IDS[3]
++    assert identities(result.portfolios) == {expected}
+     assert all(name == "query_objects" for name, _ in client.calls)
++    assert result.run.steps[0].latest_walk.cutoff.object_id == expected
++    replay = normalize_workflow_execution(result.staged.execution, graph=graph)
++    assert identities(replay.steps[0].portfolios) == {expected}
++    snapshot, calls = result.to_dict(), deepcopy(client.calls)
++    later = execute_dsl(f'filter summary.identity.object_id != "{expected}"', graph=graph,
++                        executor=executor(monkeypatch, client), continue_from=result)
++    assert later.portfolios == () and client.calls == calls and result.to_dict() == snapshot
+ 
+ 
+ @pytest.mark.parametrize("broken", ["missing", "null", "request"])
