@@ -230,8 +230,9 @@ ALeRCE/LSST is deferred for classifier-version alignment. The policy guide owns 
 rank-one source audit. No new schema/IR operation or workflow meaning is added.
 
 **Item 4a, chunk 4 — source lists and default confirm (version 8):**
-Discovery and lookup accept origin and broker lists, lowering their Cartesian
-product into existing source lists. Every listed pair must plan; validation names
+Discovery accepts origin and broker lists; lookup statements name one survey and
+may list brokers. Lowering writes their Cartesian product into existing source
+lists. Every listed pair must plan; validation names
 a failing pair. The existing Portfolio consolidation keeps survey/ID identity,
 independent broker assertions and physical execution provenance. Found-by is
 recoverable from the discovery occurrence's material, including after replay.
@@ -249,8 +250,34 @@ confirm requires recompilation at version 8.
 The offline regressions cover two/four-pair public execution, same-ID survey
 separation, found-by, conflicting assertions, pair validation, default confirmation,
 serialization, continuation and refusal by a version-7 runtime. This is not new
-live-provider acceptance. Exact/complete absence, selective evidence top-ups,
-multi-pair taxon discovery and cross-pair latest remain chunk 5.
+live-provider acceptance. Exact/complete absence, selective evidence top-ups and
+cross-pair latest remain chunk 5.
+
+**Chunks 3–4 polish:** initial evidence is scheduled and proved per origin/broker
+pair, then the full condition is evaluated after all required material. For example:
+
+```text
+objects from ztf via fink, alerce
+inside (124.879961, -6.020500, 300arcsec)
+where classification.best.taxon = "supernova"
+confirm by 2
+```
+
+Qualified collection conditions use the same scheduling; product arrays remain
+separate. Native supersets are realized per pair through the existing recipes.
+One stream's discovery response cannot prove evidence coverage for the full union.
+`result.found_by(portfolio)` counts only root discovery executions, including on
+replay and continuation; later lightcurve, classification and confirm calls do not
+add finders. Empty headline inventories produce an always-unknown plan warning,
+not a policy-based rejection. Other route/population requirements still apply.
+
+Predicate bindings accept optional `params` in the existing constant form. Loader
+validation checks endpoint parameter names and constant types and forbids repeating
+the binding's primary parameter. Conflicting realized values fail planning.
+ALeRCE/ZTF raw `best.class` and taxon-derived queries explicitly send `ranking=1`;
+the meaning stays top-ranked class. No IR/result fields or operations are added.
+Use a cone or supported `within 7d` window: broad taxon searches can hit the page
+cap until the newest-first walk in chunk 6; a cap always fails rather than truncates.
 
 **Next, in order:** 4a chunks 5–7. The `values_by_producer` proposal stays withdrawn;
 no cross-survey merge or newest-first walk is implied by source-list admission.

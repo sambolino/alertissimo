@@ -385,7 +385,7 @@ def _predicate_bindings(
         for index, raw_binding in enumerate(bindings):
             location = f"{where}[{index}]"
             binding = _mapping(raw_binding, location)
-            _keys(binding, {"path", "operator", "parameter", "values", "exact", "sql", "elasticsearch"}, {"path", "operator", "parameter"}, location)
+            _keys(binding, {"path", "operator", "parameter", "values", "exact", "sql", "elasticsearch", "params"}, {"path", "operator", "parameter"}, location)
             parameter, path, operator = binding["parameter"], binding["path"], binding["operator"]
             if not isinstance(parameter, str) or parameter not in parameters:
                 raise RecipeRegistryError(f"{location}: parameter must name a declared parameter")
@@ -503,6 +503,16 @@ def _predicate_bindings(
                     _constant(value, _mapping(parameters[parameter], location), location).value
                     for value in raw_values
                 )
+            assignments = []
+            for name, raw_assignment in sorted(_mapping(binding.get("params", {}), location + ".params").items()):
+                if name not in parameters:
+                    raise RecipeRegistryError(f"{location}.params: unknown parameter {name!r}")
+                if name == parameter:
+                    raise RecipeRegistryError(f"{location}.params: cannot repeat the binding parameter {name!r}")
+                assignment = _mapping(raw_assignment, location + ".params." + name)
+                _keys(assignment, {"value"}, {"value"}, location + ".params." + name)
+                constant = _constant(assignment["value"], _mapping(parameters[name], location), location + ".params." + name)
+                assignments.append(RecipeParameter(name, constant))
             key = (path, operator)
             previous = tuple(item for item in compiled if item.endpoint == endpoint and item.parameter == parameter)
             same_representation = (
@@ -519,6 +529,7 @@ def _predicate_bindings(
                 sql_column, sql_subtract, sql_order_by,
                 elasticsearch_field,
                 elasticsearch_identity,
+                tuple(assignments),
             ))
     return tuple(compiled)
 

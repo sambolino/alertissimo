@@ -156,6 +156,14 @@ def _candidate_sources(
     ]
 
 
+def _candidate_pair_surface(surface, source):
+    """Transient proof context; authored confirmation voices stay on the full surface."""
+    candidates = surface.candidates.model_copy(update={
+        "origins": (source.origin,), "broker": source.broker, "brokers": (),
+    })
+    return surface.model_copy(update={"candidates": candidates})
+
+
 def _counterpart_source(origin: str, broker: str | None) -> Source:
     return (
         Source(origin=origin, broker=broker)
@@ -285,8 +293,9 @@ def _scoped_requirement_predicate(
 
 
 def _initial_evidence_predicate(surface, *, record_types, graph=None):
-    """Single-source initial conditions newly requiring shared evidence scheduling."""
-    if len(_candidate_sources(surface)) != 1 or surface.candidates.broker is None:
+    """Initial conditions requiring shared evidence, proved separately per pair."""
+    sources = _candidate_sources(surface)
+    if any(source.broker is None or source.origin is None for source in sources):
         return None
     initial = surface.clauses[:_first_filter_index(surface)]
     conditions = [_semantic_predicate(clause.condition, record_types=record_types, clause_index=index)
@@ -298,6 +307,10 @@ def _initial_evidence_predicate(surface, *, record_types, graph=None):
     predicate = and_predicates(conditions)
     if predicate is None:
         return None
+    if len(sources) > 1:
+        return predicate if any(_initial_evidence_predicate(
+            _candidate_pair_surface(surface, source), record_types=record_types, graph=graph,
+        ) is not None for source in sources) else None
     # Component references still cannot invent a parent retrieval. Leave these
     # programs on their existing pure-lowering/admission path: lowering emits no
     # implicit parent, while capability validation reports the item-4a deferral.
@@ -354,47 +367,73 @@ def _initial_evidence_predicate(surface, *, record_types, graph=None):
 
 
 def _initial_evidence_candidate(step, predicate, graph):
-    """Keep safe conjunctive native narrowing, then verify the whole question."""
-    from alertissimo.orchestration.validation import validate_step_capabilities
-    from alertissimo.orchestration.planner.predicate_realization import realize_predicate, discovery_predicate_variants
-    from alertissimo.data_layer.runtime.classification_headline import headline_search_predicate
-    if isinstance(step, LookupStep):
-        return step
-    parts = predicate.operands if isinstance(predicate, BooleanPredicate) and predicate.operator == "and" else (predicate,)
-    native, taxon_reasons = [], []
-    for part in parts:
-        narrowed = part
-        if any(classification_derived_reference(ref) for ref in iter_semantic_references(part)):
-            source = step.sources[0] if len(step.sources) == 1 else None
-            if source is not None and source.broker and source.origin:
-                narrowed, reason = headline_search_predicate(part, broker=source.broker,
-                                                           origin=source.origin, graph=graph)
-                if narrowed is None:
-                    taxon_reasons.append(reason)
-                    continue
-        probe = step.model_copy(update={"predicate": narrowed, "selection": None})
-        validation = validate_step_capabilities(probe, graph)
-        if validation.status == "supported" and validation.candidates and all(
-            realize_predicate(branch, endpoint=endpoint, graph=graph).pushdown is not None
-            for endpoint in validation.candidates for branch in discovery_predicate_variants(narrowed)
-        ):
-            native.append(narrowed)
-    if not native and not isinstance(step, ConeSearchStep) and step.time_context is None:
-        raise SurfaceLoweringError(
-            "item 4a: " + "; ".join(dict.fromkeys(taxon_reasons)) if taxon_reasons else
-            "item 4a: initial evidence requires a cone, a supported temporal population or native narrowing",
-            code="initial_evidence_population_unavailable",
-        )
-    return step.model_copy(update={"predicate": and_predicates(native)})
+    """Retain each pair's native superset using the shared population proof."""
+    from alertissimo.orchestration.validation import initial_discovery_candidate, _InitialEvidencePopulationError
+    narrowed = []
+    for source in step.sources:
+        try:
+            narrowed.append(initial_discovery_candidate(
+                step.model_copy(update={"sources": [source]}), predicate, graph,
+            ))
+        except _InitialEvidencePopulationError as error:
+            raise SurfaceLoweringError(f"{source.broker}/{source.origin}: {error}",
+                                       code="initial_evidence_population_unavailable") from error
+    if len(narrowed) == 1:
+        return narrowed[0]
+    return step.model_copy(update={"predicate": and_predicates(
+        candidate.predicate for candidate in narrowed if candidate.predicate is not None
+    )})
 
 
 def _append_initial_evidence(steps, predicate, graph, surface, record_types):
-    """Explicit material wins; add only missing Get recipes before one Filter."""
-    from alertissimo.orchestration.validation import initial_material_gaps
-    # Promote components on existing explicit Gets first, without making them soft.
+    """Explicit material wins; schedule missing evidence for every candidate pair."""
     preview = _require_referenced_components(WorkflowIR(steps=steps + [FilterStep(predicate=predicate)]), graph)
     steps[:] = list(preview.steps[:-1])
-    missing = set(initial_material_gaps(predicate, steps, graph))
+    sources = _candidate_sources(surface)
+    automatic = []
+    for source in sources:
+        context = _candidate_pair_surface(surface, source) if len(sources) > 1 else surface
+        try:
+            automatic.extend(_append_pair_initial_evidence(
+                steps, predicate, graph, context, record_types,
+                pair=source if len(sources) > 1 else None,
+            ))
+        except SurfaceLoweringError as error:
+            raise SurfaceLoweringError(f"{source.broker}/{source.origin}: {error}",
+                                       code=error.code, clause_index=error.clause_index) from error
+    target = len(steps)
+    for index in automatic:
+        steps[index] = steps[index].model_copy(update={"evidence_for": target})
+
+
+def _append_pair_initial_evidence(steps, predicate, graph, surface, record_types, *, pair=None):
+    """Prove one pair's material without borrowing another pair's assertions."""
+    from alertissimo.orchestration.validation import initial_material_gaps
+    def material_steps():
+        if pair is None:
+            return steps
+        channels = {pair.broker} | {ref.channel for ref in iter_semantic_references(predicate)
+                                   if ref.channel is not None}
+        material = []
+        for earlier in steps:
+            # A discovery stream alone does not cover the union population.
+            if not isinstance(earlier, GetStep):
+                continue
+            sources = [source for source in earlier.sources
+                       if source.origin in (None, pair.origin) and source.broker in channels]
+            if sources:
+                material.append(earlier.model_copy(update={"sources": sources}))
+        return material
+    def material_gaps():
+        absent = set(initial_material_gaps(predicate, material_steps(), graph))
+        if pair is not None:
+            summaries = {ref.qualified_record_type + ("." + ref.field_path if ref.field_path else "")
+                         for ref in iter_semantic_references(predicate) if ref.semantic_type == "summary"}
+            discovery = [step.model_copy(update={"sources": [pair]}) for step in steps
+                         if isinstance(step, (SearchStep, LookupStep))]
+            absent.difference_update(summaries - set(initial_material_gaps(predicate, discovery, graph)))
+        return tuple(sorted(absent))
+    missing = set(material_gaps())
     references = tuple(iter_semantic_references(predicate))
     # A classification mapping on discovery establishes derivability,
     # not the complete material needed for the reviewed headline policy. Retain
@@ -406,7 +445,7 @@ def _append_initial_evidence(steps, predicate, graph, surface, record_types):
     }
     retrieved_headlines = set()
     if headline_labels:
-        for earlier in steps:
+        for earlier in material_steps():
             if isinstance(earlier, GetStep):
                 retrieved_headlines.update(headline_labels - set(initial_material_gaps(predicate, (earlier,), graph)))
     groups = {}
@@ -437,13 +476,11 @@ def _append_initial_evidence(steps, predicate, graph, surface, record_types):
         retrieval = type(retrieval).model_validate({**retrieval.model_dump(), "required_components": components})
         automatic.append(len(steps))
         steps.append(retrieval)
-    missing = initial_material_gaps(predicate, steps, graph)
+    missing = material_gaps()
     if missing:
         raise SurfaceLoweringError("initial evidence has no guaranteed recipe material: " + repr(missing),
                                    code="initial_evidence_unavailable")
-    target = len(steps)
-    for index in automatic:
-        steps[index] = steps[index].model_copy(update={"evidence_for": target})
+    return automatic
 
 
 def _initial_material_predicate(
@@ -1377,6 +1414,12 @@ def _deferred_check_is_lowerable(
     return clause.method is not None or noun in _LOCAL_REQUIREMENTS
 
 
+def _capability_reason(check):
+    """Keep resolver reasons intact while naming the pair in public errors."""
+    prefix = f"{check.broker}/{check.origin}: " if check.broker and check.origin else ""
+    return check.reason if not prefix or check.reason.startswith(prefix) else prefix + check.reason
+
+
 def compile_surface(
     surface: SurfaceScript,
     *,
@@ -1397,7 +1440,7 @@ def compile_surface(
     if capability_report.unsupported:
         first = capability_report.unsupported[0]
         raise SurfaceLoweringError(
-            first.reason,
+            _capability_reason(first),
             code="unsupported_capability",
             clause_index=first.clause_index,
         )
@@ -1409,7 +1452,7 @@ def compile_surface(
             semantic_model.record_types,
         ):
             raise SurfaceLoweringError(
-                check.reason,
+                _capability_reason(check),
                 code="deferred_capability",
                 clause_index=check.clause_index,
             )
@@ -1451,7 +1494,7 @@ def compile_surface_fragment(
     if capability_report.unsupported:
         first = capability_report.unsupported[0]
         raise SurfaceLoweringError(
-            first.reason,
+            _capability_reason(first),
             code="unsupported_capability",
             clause_index=first.clause_index,
         )
@@ -1462,7 +1505,7 @@ def compile_surface_fragment(
             semantic_model.record_types,
         ):
             raise SurfaceLoweringError(
-                check.reason,
+                _capability_reason(check),
                 code="deferred_capability",
                 clause_index=check.clause_index,
             )

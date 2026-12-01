@@ -261,3 +261,83 @@ def test_transport_fixed_values_satisfy_required_params_but_cannot_be_overridden
     write_recipes(destination, {"cone_search": [{"calls": [call]}]})
     with pytest.raises(CapabilityGraphError, match="conflicts with fixed parameter"):
         build_capability_graph(root)
+
+
+@pytest.mark.parametrize("params,message", [
+    ({"not_declared": {"value": 1}}, "unknown parameter"),
+    ({"class_name": {"value": "SNIa"}}, "binding parameter"),
+    ({"ranking": {"value": True}}, "physical type"),
+    ({"ranking": {"value": "1"}}, "physical type"),
+    ({"ranking": {"from": "step.radius"}}, "value"),
+])
+def test_predicate_constants_use_existing_declared_constant_validation(tmp_path, params, message):
+    root, destination = provider(tmp_path, "alerce", "ztf")
+    document = yaml.safe_load((PROVIDERS_ROOT / "alerce/ztf/capabilities.yaml").read_text())
+    binding = next(item for item in document["predicate_bindings"]["query_objects"]
+                   if item["parameter"] == "class_name")
+    binding["params"] = params
+    (destination / "capabilities.yaml").write_text(yaml.safe_dump(document), encoding="utf-8")
+    with pytest.raises(CapabilityGraphError, match=message):
+        build_capability_graph(root)
+
+
+@pytest.mark.parametrize("source", ["another_binding", "recipe", "selection"])
+def test_conflicting_binding_constants_fail_planning(tmp_path, source):
+    from alertissimo.api import validate_dsl
+    from alertissimo.orchestration.ir import (
+        ComparisonPredicate, PredicateLiteral, SemanticReference, SemanticSearchStep, Source, SearchSelection,
+    )
+    from alertissimo.orchestration.planner import PlanningError, plan_step
+
+    root, destination = provider(tmp_path, "alerce", "ztf")
+    document = yaml.safe_load((PROVIDERS_ROOT / "alerce/ztf/capabilities.yaml").read_text())
+    bindings = document["predicate_bindings"]["query_objects"]
+    class_binding = next(item for item in bindings if item["parameter"] == "class_name")
+    class_binding["params"] = {"ranking": {"value": 1}}
+    if source == "another_binding":
+        next(item for item in bindings if item["parameter"] == "classifier")["params"] = {
+            "ranking": {"value": 2},
+        }
+    elif source == "recipe":
+        document["recipes"]["semantic_search"][0]["calls"][0]["params"] = {"ranking": {"value": 2}}
+    else:
+        class_binding["params"]["order_mode"] = {"value": "ASC"}
+    (destination / "capabilities.yaml").write_text(yaml.safe_dump(document), encoding="utf-8")
+    graph = build_capability_graph(root)
+    condition = ComparisonPredicate(operator="=", left=SemanticReference(
+        semantic_type="classification", producer="lc_classifier", channel="alerce", field_path="best.class",
+    ), right=PredicateLiteral(value="SNIa"))
+    step = SemanticSearchStep(sources=[Source(broker="alerce", origin="ztf")],
+                              semantic_type="summary", predicate=condition,
+                              selection=SearchSelection(latest=1) if source == "selection" else None)
+    with pytest.raises(PlanningError, match="conflicting planned parameter"):
+        plan_step(step, graph)
+    text = 'objects from ztf via alerce\nwhere classification@lc_classifier:alerce.best.class = "SNIa"'
+    if source == "selection":
+        text += "\nlatest 1"
+    validation = validate_dsl(text, graph=graph, continue_from=None)
+    assert not validation.is_runnable
+    assert validation.lowering_error.code == "planning_error"
+    assert "conflicting planned parameter" in str(validation.lowering_error)
+
+
+def test_equal_constants_agree_and_unrealized_bindings_send_nothing(tmp_path):
+    from alertissimo.api import validate_dsl
+
+    root, destination = provider(tmp_path, "alerce", "ztf")
+    document = yaml.safe_load((PROVIDERS_ROOT / "alerce/ztf/capabilities.yaml").read_text())
+    document["recipes"]["semantic_search"][0]["calls"][0]["params"] = {"ranking": {"value": 1}}
+    (destination / "capabilities.yaml").write_text(yaml.safe_dump(document), encoding="utf-8")
+    graph = build_capability_graph(root)
+    validation = validate_dsl('objects from ztf via alerce\n'
+                              'where classification@lc_classifier:alerce.best.class = "SNIa"',
+                              graph=graph, continue_from=None)
+    assert validation.is_runnable, validation
+    plan, = validation.plan.steps[0].endpoint_plans
+    assert plan.request_params["ranking"] == plan.predicate_realization.params["ranking"] == 1
+    plain = validate_dsl("objects from ztf via alerce\ninside (10, 20, 5arcsec)",
+                         graph=graph, continue_from=None)
+    assert plain.is_runnable, plain
+    plan, = plain.plan.steps[0].endpoint_plans
+    assert not plan.predicate_realization or "ranking" not in plan.predicate_realization.params
+    assert "ranking" not in plan.request_params

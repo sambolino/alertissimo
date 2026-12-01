@@ -128,6 +128,10 @@ class DSLExecutionResult:
 
         return self.result.steps[-1].portfolios if self.result.steps else ()
 
+    def found_by(self, portfolio: Portfolio) -> tuple[str, ...]:
+        """Return discovery brokers from the original occurrence, without new wire fields."""
+        return self.result.found_by(portfolio)
+
     def to_dict(self) -> dict[str, Any]:
         """Return the browser-safe final semantic result plus workflow metadata.
 
@@ -254,16 +258,17 @@ def validate_dsl(
             )
 
         effective_graph = graph if graph is not None else build_capability_graph()
-        capabilities = (
-            validate_surface_capabilities(surface, graph=effective_graph)
-            if previous is None
-            else validate_surface_fragment_capabilities(
-                surface,
-                previous.run.workflow,
-                graph=effective_graph,
-            )
-        )
+        capabilities = None
         try:
+            capabilities = (
+                validate_surface_capabilities(surface, graph=effective_graph)
+                if previous is None
+                else validate_surface_fragment_capabilities(
+                    surface,
+                    previous.run.workflow,
+                    graph=effective_graph,
+                )
+            )
             compilation = (
                 compile_surface(
                     surface,
@@ -281,9 +286,7 @@ def validate_dsl(
             # Admission uses the same offline planner as execution. Feasible
             # capabilities alone do not establish an unambiguous physical plan.
             plan = plan_workflow(compilation.workflow, effective_graph,
-                                 **({"previous_run": previous.run} if previous is not None and any(
-                                     source.producer is not None for step in previous.run.workflow.steps
-                                     for source in step.sources) else {}),
+                                 **({"previous_run": previous.run} if previous is not None else {}),
                                  **({"policy": policy} if policy is not None else {}))
         except PlanningError as error:
             return DSLValidationResult(
@@ -355,9 +358,7 @@ def execute_dsl(
         )
         execution_policy = getattr(executor, "policy", None)
         run = plan_workflow(compilation.workflow, effective_graph,
-                            **({"previous_run": previous.run} if previous is not None and any(
-                                source.producer is not None for step in previous.run.workflow.steps
-                                for source in step.sources) else {}),
+                            **({"previous_run": previous.run} if previous is not None else {}),
                             **({"policy": execution_policy} if execution_policy is not None else {}))
 
         effective_registry = registry if registry is not None else EndpointRegistry()

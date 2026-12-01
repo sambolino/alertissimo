@@ -19,7 +19,7 @@ import yaml
 from ..paths import PROVIDERS_ROOT
 from . import safe_load_yaml
 from .recipes import (
-    LatestSelectionCapability, RecipeCapability, RecipeRegistryError, load_provider_capabilities,
+    LatestSelectionCapability, RecipeCapability, RecipeParameter, RecipeRegistryError, load_provider_capabilities,
 )
 
 
@@ -125,6 +125,8 @@ class RequestConstraintCapability:
     # Structured numeric query representation; no raw query language in IR.
     elasticsearch_field: str | None = None
     elasticsearch_identity: str | None = None
+    # Physical constants sent whenever this binding is realized.
+    params: tuple[RecipeParameter, ...] = ()
 
 
 @dataclass(frozen=True)

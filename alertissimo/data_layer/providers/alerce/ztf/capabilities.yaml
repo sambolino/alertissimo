@@ -4,7 +4,7 @@ delivered_bands:
   query_lightcurve:
     lightcurve@ztf:alerce.points: [g, r]
 # Taxon-search audit (4a chunk 3): query_objects selects each classifier's
-# rank-1 class by default. These non-exact class/name bindings support a union
+# rank-1 class explicitly through binding constants. These bindings support a union
 # of reviewed headline labels only; the whole condition is verified after the
 # existing classification recipe. See docs/classification_headline_policy.md.
 predicate_bindings:
@@ -17,6 +17,8 @@ predicate_bindings:
       operator: "="
       parameter: class_name
       exact: false
+      params:
+        ranking: {value: 1}
     - path: summary.time.first_mjd
       operator: ">="
       parameter: firstmjd
