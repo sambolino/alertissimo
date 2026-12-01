@@ -1,0 +1,635 @@
+S2 validation report
+Base: main 5aa39e83b776cdf9fb02b48568774ae7b504c03a (S1, #383).
+
+Changes and isolation:
+- Shared safe parser helper in the existing runtime/__init__.py: CSafeLoader if available, SafeLoader fallback.
+- Existing recipe loader retains its duplicate-key constructor on the selected safe loader.
+- Parsed/validated classifier inventories and taxonomy use bounded path/content caches.
+- Inventory validation also keys on the taxonomy's path and bytes.
+- Normalization mapping parses and successful validation are cached; validation includes mapping, endpoints, unmapped ledger and ontology content/existence.
+- EndpointRegistry declaration reads are cached as well, because normalization/execution repeatedly resolves them.
+- New public load results are deep defensive copies, retaining dict/list shapes and YAML alias sharing within a load. Cached graphs remain immutable.
+- Bytes are hashed on each load; same-size, same-mtime edits and optional-file lifecycle changes invalidate caches.
+- No YAML content/structure, workflow IR, persisted schema or dsl_version changes. Eleven existing files only.
+
+Measured before/after on this runner (Python 3.12.14, PyYAML 6.0.4 with LibYAML):
+Temporal evidence: identical 67-case serial selection, 259.52s -> 10.16s.
+DSL CI test selection: identical 2339 cases, 4 auto workers, 497.26s -> 40.00s.
+Some runs overlapped other validation work; these are measured wall-clock samples, not an isolated CPU benchmark.
+
+GitHub CI baseline:
+https://github.com/sambolino/alertissimo/actions/runs/46549357145
+validate job: 2026-12-01T00:56:58Z -> 2026-12-01T01:16:08Z (1150s = 19m10s).
+DSL pytest step: 2339 passed in 1131.06s (18m51s).
+Updated GitHub job time: pending the maintainer's S2 PR. No PR, workflow dispatch or settings change was made by this delivery.
+
+Exact validation scopes:
+All Python invocations used ../s1-venv/bin/python; pytest in workflow commands resolved from the same environment via PATH.
+PYTHONPATH=. python -m pytest -q -x --ff --durations=25 tests/test_dsl_temporal_evidence.py
+  Run once on main and once on S2, both 67 passed.
+PYTHONPATH=. python -m pytest -q -x --ff --durations=25 tests/test_classification_headline_policy.py tests/test_mapping_schema.py tests/test_capability_graph.py tests/test_recipe_registry.py tests/test_endpoint_execution.py
+  381 passed in 13.20s.
+PYTHONPATH=. PYTEST_XDIST_AUTO_NUM_WORKERS=4 python -m pytest -q -x --ff -n auto --dist loadfile --timeout=600 --durations=25 tests/test_classification_headline_policy.py tests/test_classification_native_taxon.py tests/test_mapping_schema.py tests/test_semantic_record_builder.py tests/test_endpoint_execution.py
+  438 passed in 10.30s.
+
+Executed the unmodified run-step commands/test selections in:
+  .github/workflows/dsl.yml: Run DSL and touched orchestration contracts
+  .github/workflows/semantic-registry.yml: Run semantic core and Lasair live-capture tests
+  .github/workflows/ui.yml: Run offline UI and continuation contracts
+Flags: -q -n auto --dist loadfile --timeout=600 --durations=25; local auto worker count = 4.
+dsl: 2339 passed in 40.00s
+registry: 1436 passed in 28.15s
+ui: 126 passed, 5 warnings in 16.44s
+All passed; no serial module exceptions.
+
+Additional checks:
+- Both safe loaders compared on all 40 provider YAML files (including all 8 classifiers.yaml files) and classification_taxonomy.yaml.
+- The comparison checks values, mapping order, and alias sharing via canonical safe dumps; Python fallback explicitly exercised.
+- Repeated unchanged loads do not invoke parsing/validation; edited temporary copies reload.
+- Returned policy/taxonomy/mapping/spec mutations do not contaminate subsequent loads.
+- Taxonomy dependency edits and optional mapping sibling additions/edits/removals invalidate successful validation.
+- PYTHONPATH=. python scripts/check_release_package.py: PASS (including final documentation-only edits).
+- PYTHONPATH=. python -m alertissimo.data_layer.runtime.mapping_schema --all: all 8 pairs PASS.
+- git diff --check and patch application against current main: PASS.
+All tests are offline; no broker APIs were contacted.
+
+New 25 slowest test cases across the updated workflow selections (maximum phase per node ID):
+6.12s call tests/test_ui_fixtures.py::test_deterministic
+5.88s call tests/test_fink_lsst_authoritative_payloads.py::test_real_source_and_boolean_not_end_to_end
+3.67s call tests/test_app_search_portfolios.py::test_frozen_fink_history_projects_one_current_count_without_removing_snapshots
+3.58s setup tests/test_ui_fixtures.py::test_complete_portfolio_only_corpus
+3.46s call tests/test_app_plot_semantic_records.py::test_portfolio_adapter_exposes_ontology_record_families
+3.46s call tests/test_app_classification_comparison.py::test_frozen_brokers_preserve_model_versions_numeric_labels_and_reliability
+3.26s call tests/test_ui_fixtures.py::test_old_generated_ui_files_are_rebuilt_and_current_files_are_reused
+2.04s call tests/test_fink_semantic_search.py::test_recorded_class_response_partitions_objects_and_rechecks_qualified_evidence[classification.best.class]
+1.28s call tests/test_orchestration_normalization.py::test_one_multi_id_execution_normalizes_to_two_object_portfolios
+1.03s call tests/test_capability_graph.py::test_endpoint_edit_changes_the_cached_graph
+0.94s call tests/test_lasair_lsst_live_capture.py::test_live_object_variants_are_fully_accounted_and_build_records
+0.92s call tests/test_capability_graph.py::test_provider_bytes_invalidate_cache_even_with_same_size_and_mtime[mappings.yaml]
+0.88s call tests/test_capability_graph.py::test_provider_bytes_invalidate_cache_even_with_same_size_and_mtime[classifiers.yaml]
+0.85s call tests/test_fink_semantic_search.py::test_fink_continuation_replays_the_original_window_and_fresh_search_resolves_again
+0.85s call tests/test_dsl_temporal_evidence.py::test_time_membership_precedes_classification_then_optional_latest[True-None-detection-alerce]
+0.85s call tests/test_capability_graph.py::test_ontology_content_invalidates_graph_cache
+0.84s setup tests/test_fink_semantic_search.py::test_exact_required_query_validates_and_binds_without_sampling_a_clock
+0.84s call tests/test_capability_graph.py::test_provider_bytes_invalidate_cache_even_with_same_size_and_mtime[endpoints.yaml]
+0.83s call tests/test_smoke_scenarios.py::test_html_portfolio_filename_uses_normalized_step_index
+0.83s call tests/test_smoke_scenarios.py::test_html_dir_writes_separate_portfolios_and_resolving_index[multi-provider]
+0.83s call tests/test_dsl_live_match_downstream.py::test_live_match_downstream_plan_only_uses_match_as_candidate_owner
+0.83s call tests/test_dsl_confirm_scope.py::test_general_proposition_survives_layout_and_material_and_counts_distinct_brokers[with classification via fink\nwith lightcurve via fink\n]
+0.83s call tests/test_capability_graph.py::test_provider_bytes_invalidate_cache_even_with_same_size_and_mtime[capabilities.yaml]
+0.75s call tests/test_capability_graph.py::test_provider_bytes_invalidate_cache_even_with_same_size_and_mtime[unmapped_fields.yaml]
+0.68s call tests/test_mapping_schema.py::test_c_and_python_safe_parsers_agree_on_all_provider_yaml_and_taxonomy[antares/ztf/unmapped_fields.yaml]
+
+Implementation patch follows.
+
+diff --git a/ARCHITECTURE.md b/ARCHITECTURE.md
+index 0e5f345..40ed0fa 100644
+--- a/ARCHITECTURE.md
++++ b/ARCHITECTURE.md
+@@ -76,6 +76,15 @@ cache independently of timestamps. Cached graphs are deeply immutable, including
+ nested transform maps; callers can use dataclass replacement for isolated variants.
+ Execution and classifier policies remain outside graph construction.
+ 
++Runtime YAML parsing shares the safe LibYAML loader when available, with the
++Python safe loader as fallback; recipe duplicate-key checks remain enforced.
++Classifier inventories, taxonomy, normalization mappings and endpoint declarations
++cache parsed content under resolved paths and byte digests, returning defensive
++copies so callers retain ordinary dict/list behavior without sharing mutable state.
++Mapping validation also keys on optional endpoint/unmapped siblings and ontology;
++inventory validation keys on taxonomy content. File edits and sibling lifecycle
++changes invalidate cached validation without relying on timestamps.
++
+ **Execution budgets.** Tune `data_layer/execution/policy.yaml`, not provider declarations or Python
+ constants. Pagination retains its per-discovery-execution page cap. The run-wide
+ `evidence_soft_calls` warns in planning; `evidence_max_calls` fails before an
+diff --git a/alertissimo/data_layer/execution/registry.py b/alertissimo/data_layer/execution/registry.py
+index 1b9004a..192afb0 100644
+--- a/alertissimo/data_layer/execution/registry.py
++++ b/alertissimo/data_layer/execution/registry.py
+@@ -2,24 +2,32 @@
+ 
+ from __future__ import annotations
+ 
++from copy import deepcopy
++from functools import lru_cache
++import hashlib
+ from pathlib import Path
+ from typing import Any, Mapping
+ from urllib.parse import urljoin
+ 
+-import yaml
+-
+ from ..paths import PROVIDERS_ROOT
++from ..runtime import safe_load_yaml
+ from .models import EndpointSpec
+ 
+ 
++@lru_cache(maxsize=32)
++def _endpoint_document(path: Path, digest: bytes, content: bytes) -> dict:
++    """Keep parsed snapshots private; each resolved spec receives a deep copy."""
++    return safe_load_yaml(content) or {}
++
++
+ class EndpointRegistry:
+     def __init__(self, root: str | Path | None = None) -> None:
+         self.root = Path(root) if root else PROVIDERS_ROOT
+ 
+     def resolve(self, broker: str, origin: str, endpoint: str) -> EndpointSpec:
+-        path = self.root / broker / origin / "endpoints.yaml"
+-        with path.open(encoding="utf-8") as stream:
+-            document = yaml.safe_load(stream) or {}
++        path = (self.root / broker / origin / "endpoints.yaml").resolve()
++        content = path.read_bytes()
++        document = deepcopy(_endpoint_document(path, hashlib.sha256(content).digest(), content))
+         try:
+             endpoint_data = document["endpoints"][endpoint]
+         except KeyError as error:
+diff --git a/alertissimo/data_layer/runtime/__init__.py b/alertissimo/data_layer/runtime/__init__.py
+index 83ce3c4..18707cf 100644
+--- a/alertissimo/data_layer/runtime/__init__.py
++++ b/alertissimo/data_layer/runtime/__init__.py
+@@ -1 +1,11 @@
+ """Runtime interpretation of normalized data-layer registry declarations."""
++
++import yaml
++
++
++SAFE_YAML_LOADER = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
++
++
++def safe_load_yaml(stream, *, loader=None):
++    """Use LibYAML's safe parser when installed, preserving safe constructors."""
++    return yaml.load(stream, Loader=loader or SAFE_YAML_LOADER)
+diff --git a/alertissimo/data_layer/runtime/capability_graph.py b/alertissimo/data_layer/runtime/capability_graph.py
+index 56cda06..11dcfc5 100644
+--- a/alertissimo/data_layer/runtime/capability_graph.py
++++ b/alertissimo/data_layer/runtime/capability_graph.py
+@@ -17,6 +17,7 @@ from typing import Any, Mapping
+ import yaml
+ 
+ from ..paths import PROVIDERS_ROOT
++from . import safe_load_yaml
+ from .recipes import (
+     LatestSelectionCapability, RecipeCapability, RecipeRegistryError, load_provider_capabilities,
+ )
+@@ -309,7 +310,7 @@ def semantic_record_noun_matches(semantic_record_type: str, noun: str) -> bool:
+ def _load_mapping(path: Path) -> dict[str, Any]:
+     try:
+         with path.open(encoding="utf-8") as stream:
+-            value = yaml.safe_load(stream)
++            value = safe_load_yaml(stream)
+     except (OSError, yaml.YAMLError) as exc:
+         raise CapabilityGraphError(f"{path}: cannot read YAML: {exc}") from exc
+     if not isinstance(value, dict):
+diff --git a/alertissimo/data_layer/runtime/classification_headline.py b/alertissimo/data_layer/runtime/classification_headline.py
+index 6d3d5e2..12910b0 100644
+--- a/alertissimo/data_layer/runtime/classification_headline.py
++++ b/alertissimo/data_layer/runtime/classification_headline.py
+@@ -7,6 +7,7 @@ cross-method scoring; supplied best fields and earlier views remain unchanged.
+ from __future__ import annotations
+ 
+ from collections.abc import Mapping
++from copy import deepcopy
+ from dataclasses import replace
+ from functools import lru_cache
+ import hashlib
+@@ -16,6 +17,8 @@ from pathlib import Path
+ 
+ import yaml
+ 
++from . import safe_load_yaml
++
+ from alertissimo.data_layer.paths import PROVIDERS_ROOT
+ from alertissimo.data_layer.representations import (
+     InternalEdgeId, InternalPortfolioId, InternalRecordId, Portfolio, SemanticRecord,
+@@ -443,15 +446,23 @@ def validate_taxonomy(taxonomy: Mapping) -> None:
+             raise HeadlinePolicyError("duplicate alias codes")
+ 
+ 
+-@lru_cache(maxsize=1)
++@lru_cache(maxsize=8)
++def _cached_taxonomy(path: Path, digest: bytes, content: bytes) -> dict:
++    """Validate the exact hashed snapshot; only defensive copies escape this cache."""
++    taxonomy = safe_load_yaml(content)
++    validate_taxonomy(taxonomy)
++    return taxonomy
++
++
+ def load_taxonomy() -> dict:
+-    path = PROVIDERS_ROOT.parent / "semantic_model" / "classification_taxonomy.yaml"
++    """Return a defensive copy of the validated content revision, never shared state."""
++    path = (PROVIDERS_ROOT.parent / "semantic_model" / "classification_taxonomy.yaml").resolve()
+     try:
+-        taxonomy = yaml.safe_load(path.read_text(encoding="utf-8"))
++        content = path.read_bytes()
++        taxonomy = _cached_taxonomy(path, hashlib.sha256(content).digest(), content)
+     except (OSError, yaml.YAMLError) as exc:
+         raise HeadlinePolicyError("cannot read classification taxonomy") from exc
+-    validate_taxonomy(taxonomy)
+-    return taxonomy
++    return deepcopy(taxonomy)
+ 
+ 
+ def resolve_taxon(value) -> tuple[int, ...]:
+@@ -625,23 +636,28 @@ def validate_policy(policy: Mapping) -> None:
+ 
+ 
+ @lru_cache(maxsize=32)
+-def _policy_text(path: str) -> str:
+-    return Path(path).read_text(encoding="utf-8")
++def _cached_policy(path: Path, digest: bytes, content: bytes, taxonomy_key: tuple) -> dict:
++    """Revalidate when either the inventory or its taxonomy changes content."""
++    policy = safe_load_yaml(content)
++    validate_policy(policy)
++    return policy
+ 
+ 
+ def load_policy(broker: str, origin: str, *, providers_root: Path = PROVIDERS_ROOT) -> dict:
+     """Read packaged, versioned data; no network lookup or mutable remote defaults."""
+     if any(not name or not name.replace("_", "").isalnum() for name in (broker, origin)):
+         raise HeadlinePolicyError("invalid provider identity")
+-    path = providers_root / broker / origin / "classifiers.yaml"
++    path = (providers_root / broker / origin / "classifiers.yaml").resolve()
+     try:
+-        policy = yaml.safe_load(_policy_text(str(path)))
++        content = path.read_bytes()
++        taxonomy_path = (PROVIDERS_ROOT.parent / "semantic_model" / "classification_taxonomy.yaml").resolve()
++        taxonomy_key = (taxonomy_path, hashlib.sha256(taxonomy_path.read_bytes()).digest())
++        policy = _cached_policy(path, hashlib.sha256(content).digest(), content, taxonomy_key)
+     except (OSError, yaml.YAMLError) as exc:
+         raise HeadlinePolicyError(f"cannot read headline policy for {broker}/{origin}") from exc
+-    validate_policy(policy)
+     if (policy["broker"], policy["origin"]) != (broker, origin):
+         raise HeadlinePolicyError("policy provider identity does not match its location")
+-    return policy
++    return deepcopy(policy)
+ 
+ 
+ def _producer(record: SemanticRecord) -> str | None:
+diff --git a/alertissimo/data_layer/runtime/mapping_schema.py b/alertissimo/data_layer/runtime/mapping_schema.py
+index 9053eea..1a1ed31 100644
+--- a/alertissimo/data_layer/runtime/mapping_schema.py
++++ b/alertissimo/data_layer/runtime/mapping_schema.py
+@@ -3,12 +3,18 @@
+ from __future__ import annotations
+ 
+ import argparse
++from copy import deepcopy
++from functools import lru_cache
++import hashlib
+ from pathlib import Path
+ from typing import Any
+ 
+ import yaml
+ 
+ from alertissimo.data_layer.semantic_model import SemanticPathModel
++from alertissimo.data_layer.semantic_model import semantic_paths
++
++from . import safe_load_yaml
+ 
+ 
+ class MappingSchemaError(ValueError):
+@@ -54,10 +60,17 @@ BINDING_KEYS = {
+ }
+ 
+ 
++@lru_cache(maxsize=64)
++def _parsed_yaml(path: Path, digest: bytes, content: bytes) -> Any:
++    """Parse the hashed bytes, not a second read that could describe another revision."""
++    return safe_load_yaml(content)
++
++
+ def _load_yaml(path: Path) -> Any:
+     try:
+-        with path.open(encoding="utf-8") as stream:
+-            return yaml.safe_load(stream)
++        path = path.resolve()
++        content = path.read_bytes()
++        return deepcopy(_parsed_yaml(path, hashlib.sha256(content).digest(), content))
+     except (OSError, yaml.YAMLError) as exc:
+         raise MappingSchemaError(f"{path}: cannot read YAML: {exc}") from exc
+ 
+@@ -284,7 +297,20 @@ def _validate_unmapped(path: Path, broker: str, origin: str, payloads: set[str])
+ 
+ def validate_mapping_file(path: str | Path) -> None:
+     """Validate one mappings.yaml and its sibling registry files, if present."""
+-    path = Path(path)
++    path = Path(path).resolve()
++    dependencies = (path, path.with_name("endpoints.yaml"), path.with_name("unmapped_fields.yaml"),
++                    Path(semantic_paths.ONTOLOGY_PATH).resolve())
++    try:
++        revision = tuple((source, hashlib.sha256(source.read_bytes()).digest() if source.exists() else None)
++                         for source in dependencies)
++    except OSError as exc:
++        raise MappingSchemaError(f"{path}: cannot read YAML dependencies: {exc}") from exc
++    _validate_mapping_file(path, revision)
++
++
++@lru_cache(maxsize=64)
++def _validate_mapping_file(path: Path, revision: tuple) -> None:
++    """Cache successful validation only, including optional siblings and ontology."""
+     document = _mapping(_load_yaml(path), str(path))
+     _allowed_keys(document, MAPPING_KEYS, str(path))
+     for required in ("broker", "origin", "payloads", "mappings"):
+diff --git a/alertissimo/data_layer/runtime/recipes.py b/alertissimo/data_layer/runtime/recipes.py
+index 2a42d7a..682d88d 100644
+--- a/alertissimo/data_layer/runtime/recipes.py
++++ b/alertissimo/data_layer/runtime/recipes.py
+@@ -18,6 +18,8 @@ from typing import TYPE_CHECKING, Annotated, Any, Mapping, get_args, get_origin
+ import yaml
+ from pydantic import BaseModel, ValidationError
+ 
++from . import SAFE_YAML_LOADER, safe_load_yaml
++
+ from ..transforms.request import (
+     RequestTransformError, binding_roles, load_binding_adapter, time_binding_bounds,
+     time_context_declaration,
+@@ -142,7 +144,7 @@ class ProviderCapabilities:
+     latest_selections: tuple[LatestSelectionCapability, ...] = ()
+ 
+ 
+-class _UniqueKeyLoader(yaml.SafeLoader):
++class _UniqueKeyLoader(SAFE_YAML_LOADER):
+     pass
+ 
+ 
+@@ -877,7 +879,7 @@ def load_provider_capabilities(
+     """Compile recipes and endpoint predicate translations from one declaration."""
+     try:
+         with path.open(encoding="utf-8") as stream:
+-            document = _mapping(yaml.load(stream, Loader=_UniqueKeyLoader), str(path))
++            document = _mapping(safe_load_yaml(stream, loader=_UniqueKeyLoader), str(path))
+         _keys(
+             document, {"broker", "origin", "description", "recipes", "predicate_bindings", "selection_bindings", "delivered_bands"},
+             {"broker", "origin", "recipes"}, str(path),
+diff --git a/alertissimo/data_layer/runtime/record_builder.py b/alertissimo/data_layer/runtime/record_builder.py
+index 6104a73..e67c905 100644
+--- a/alertissimo/data_layer/runtime/record_builder.py
++++ b/alertissimo/data_layer/runtime/record_builder.py
+@@ -35,7 +35,7 @@ from .intrinsic_array_collector import (
+     IntrinsicArrayCollectionError,
+     collect_intrinsic_array_records,
+ )
+-from .mapping_schema import validate_mapping_file
++from .mapping_schema import _load_yaml, validate_mapping_file
+ from .payload_paths import RawFieldMissing, extract_raw_field, resolve_payload_items
+ 
+ 
+@@ -424,8 +424,7 @@ def build_portfolios_from_execution(
+ 
+     try:
+         validate_mapping_file(mappings_path)
+-        with mappings_path.open(encoding="utf-8") as stream:
+-            document = yaml.safe_load(stream)
++        document = _load_yaml(mappings_path)
+     except (OSError, yaml.YAMLError) as error:
+         raise PortfolioBuildError(
+             f"cannot load portfolio mappings from {mappings_path}: {error}"
+diff --git a/tests/test_classification_headline_policy.py b/tests/test_classification_headline_policy.py
+index f0f72ca..e321a07 100644
+--- a/tests/test_classification_headline_policy.py
++++ b/tests/test_classification_headline_policy.py
+@@ -4,7 +4,9 @@ from copy import deepcopy
+ from dataclasses import replace
+ import json
+ import math
++import os
+ from pathlib import Path
++from shutil import copy2
+ 
+ import pytest
+ import yaml
+@@ -23,6 +25,82 @@ from alertissimo.data_layer.execution import ExecutionResult
+ ROOT = Path(__file__).parents[1]
+ 
+ 
++@pytest.fixture
++def policy_tree(tmp_path, monkeypatch):
++    from alertissimo.data_layer.runtime import classification_headline as owner
++
++    root = tmp_path / "providers"
++    directory = root / "alerce" / "ztf"
++    directory.mkdir(parents=True)
++    copy2(owner.PROVIDERS_ROOT / "alerce" / "ztf" / "classifiers.yaml", directory)
++    semantic = tmp_path / "semantic_model"
++    semantic.mkdir()
++    copy2(owner.PROVIDERS_ROOT.parent / "semantic_model" / "classification_taxonomy.yaml", semantic)
++    monkeypatch.setattr(owner, "PROVIDERS_ROOT", root)
++    return owner, root
++
++
++def test_policy_and_taxonomy_cache_hits_do_not_parse_or_validate_again(policy_tree, monkeypatch):
++    owner, root = policy_tree
++    expected = owner.load_policy("alerce", "ztf", providers_root=root)
++    taxonomy = owner.load_taxonomy()
++
++    def forbidden(*args, **kwargs):
++        raise AssertionError("unchanged policy/taxonomy must reuse parsed, validated content")
++
++    monkeypatch.setattr(owner, "safe_load_yaml", forbidden)
++    monkeypatch.setattr(owner, "validate_policy", forbidden)
++    monkeypatch.setattr(owner, "validate_taxonomy", forbidden)
++    assert owner.load_policy("alerce", "ztf", providers_root=root) == expected
++    assert owner.load_taxonomy() == taxonomy
++
++
++def test_policy_and_taxonomy_results_are_defensive_copies():
++    from alertissimo.data_layer.runtime import classification_headline as owner
++
++    expected = owner.load_policy("fink", "ztf")
++    changed = owner.load_policy("fink", "ztf")
++    changed["headline"].clear()
++    changed["classifiers"][0]["vocabulary"][0]["label"] = "caller mutation"
++    assert owner.load_policy("fink", "ztf") == expected
++    taxonomy = owner.load_taxonomy()
++    snapshot = deepcopy(taxonomy)
++    taxonomy["nodes"][0]["name"] = "caller mutation"
++    taxonomy["aliases"][0]["codes"].clear()
++    assert owner.load_taxonomy() == snapshot
++
++
++def test_edited_policy_reloads_with_preserved_size_and_timestamp(policy_tree):
++    owner, root = policy_tree
++    path = root / "alerce" / "ztf" / "classifiers.yaml"
++    document = owner.load_policy("alerce", "ztf", providers_root=root)
++    document["note"] = "cache revision one"
++    path.write_text(yaml.safe_dump(document, sort_keys=False))
++    first = owner.load_policy("alerce", "ztf", providers_root=root)
++    stat = path.stat()
++    path.write_bytes(path.read_bytes().replace(b"cache revision one", b"cache revision two"))
++    os.utime(path, ns=(stat.st_atime_ns, stat.st_mtime_ns))
++    assert path.stat().st_size == stat.st_size and path.stat().st_mtime_ns == stat.st_mtime_ns
++    second = owner.load_policy("alerce", "ztf", providers_root=root)
++    assert first["note"] == "cache revision one"
++    assert second["note"] == "cache revision two"
++
++
++def test_taxonomy_edits_reload_and_invalidate_policy_validation(policy_tree):
++    owner, root = policy_tree
++    owner.load_policy("alerce", "ztf", providers_root=root)
++    taxonomy = owner.load_taxonomy()
++    path = root.parent / "semantic_model" / "classification_taxonomy.yaml"
++    taxonomy["nodes"][0]["name"] += " edited"
++    path.write_text(yaml.safe_dump(taxonomy, sort_keys=False))
++    assert owner.load_taxonomy()["nodes"][0]["name"] == taxonomy["nodes"][0]["name"]
++    owner.load_policy("alerce", "ztf", providers_root=root)
++    taxonomy["nodes"][0]["parent"] = 999999
++    path.write_text(yaml.safe_dump(taxonomy, sort_keys=False))
++    with pytest.raises(HeadlinePolicyError, match="parent does not exist"):
++        owner.load_policy("alerce", "ztf", providers_root=root)
++
++
+ def classifier(policy, producer):
+     return next(item for item in policy["classifiers"] if item["producer"] == producer)
+ 
+diff --git a/tests/test_endpoint_execution.py b/tests/test_endpoint_execution.py
+index b457c40..93499e9 100644
+--- a/tests/test_endpoint_execution.py
++++ b/tests/test_endpoint_execution.py
+@@ -18,6 +18,42 @@ REGISTRY = Path(__file__).parents[1] / "alertissimo/data_layer/providers"
+ DYNAMIC_TIME_SENTINELS = {"now", "today"}
+ 
+ 
++def test_endpoint_yaml_cache_reuses_parsing_and_isolates_nested_spec_mutations(tmp_path, monkeypatch):
++    from alertissimo.data_layer.execution import registry as owner
++
++    directory = tmp_path / "example" / "ztf"
++    directory.mkdir(parents=True)
++    path = directory / "endpoints.yaml"
++    path.write_text(yaml.safe_dump({
++        "broker": "example", "origin": "ztf", "base_url": "https://example.invalid",
++        "endpoints": {"objects": {"method": "GET", "path": "/objects",
++                                   "params": {"limit": {"default": 10}}}},
++    }))
++    registry = EndpointRegistry(tmp_path)
++    first = registry.resolve("example", "ztf", "objects")
++    first.params["limit"]["default"] = 999
++
++    def forbidden(*args, **kwargs):
++        raise AssertionError("unchanged endpoint YAML must not be reparsed")
++
++    monkeypatch.setattr(owner, "safe_load_yaml", forbidden)
++    assert registry.resolve("example", "ztf", "objects").params["limit"]["default"] == 10
++
++
++def test_endpoint_yaml_edits_reload_instead_of_reusing_stale_spec(tmp_path):
++    directory = tmp_path / "example" / "ztf"
++    directory.mkdir(parents=True)
++    path = directory / "endpoints.yaml"
++    document = {"endpoints": {"objects": {"method": "GET", "path": "/objects",
++                                           "params": {"limit": {"default": 10}}}}}
++    path.write_text(yaml.safe_dump(document))
++    registry = EndpointRegistry(tmp_path)
++    assert registry.resolve("example", "ztf", "objects").params["limit"]["default"] == 10
++    document["endpoints"]["objects"]["params"]["limit"]["default"] = 20
++    path.write_text(yaml.safe_dump(document))
++    assert registry.resolve("example", "ztf", "objects").params["limit"]["default"] == 20
++
++
+ def test_registry_does_not_encode_dynamic_time_sentinels_as_client_defaults():
+     offenders = []
+ 
+diff --git a/tests/test_mapping_schema.py b/tests/test_mapping_schema.py
+index 274ad2b..5c1c24d 100644
+--- a/tests/test_mapping_schema.py
++++ b/tests/test_mapping_schema.py
+@@ -5,6 +5,11 @@ from pathlib import Path
+ import pytest
+ import yaml
+ 
++from alertissimo.data_layer.paths import PROVIDERS_ROOT
++from alertissimo.data_layer import runtime
++from alertissimo.data_layer.runtime import mapping_schema as schema
++from alertissimo.data_layer.semantic_model import semantic_paths
++
+ from alertissimo.data_layer.runtime.mapping_schema import (
+     InvalidSemanticPathError,
+     MappingSchemaError,
+@@ -30,6 +35,87 @@ def valid_mapping():
+     }
+ 
+ 
++YAML_SOURCES = sorted(PROVIDERS_ROOT.rglob("*.yaml")) + [
++    PROVIDERS_ROOT.parent / "semantic_model" / "classification_taxonomy.yaml",
++]
++
++
++@pytest.mark.parametrize("path", YAML_SOURCES, ids=lambda path: "/".join(path.parts[-3:]))
++def test_c_and_python_safe_parsers_agree_on_all_provider_yaml_and_taxonomy(path):
++    c_loader = getattr(yaml, "CSafeLoader", None)
++    if c_loader is None:
++        pytest.skip("LibYAML is not installed")
++    content = path.read_bytes()
++    python = runtime.safe_load_yaml(content, loader=yaml.SafeLoader)
++    native = runtime.safe_load_yaml(content, loader=c_loader)
++    assert python == native
++    # Equality alone would miss reordered mapping keys or changed alias sharing.
++    assert yaml.safe_dump(python, sort_keys=False) == yaml.safe_dump(native, sort_keys=False)
++
++
++def test_shared_yaml_parser_falls_back_to_python_safe_loader(monkeypatch):
++    monkeypatch.setattr(runtime, "SAFE_YAML_LOADER", yaml.SafeLoader)
++    assert runtime.safe_load_yaml("first: &row [1, true, null]\nsecond: *row") == {
++        "first": [1, True, None], "second": [1, True, None],
++    }
++
++
++def test_mapping_loads_and_validation_reuse_content_without_leaking_mutations(tmp_path, valid_mapping, monkeypatch):
++    path = write_yaml(tmp_path / "mappings.yaml", valid_mapping)
++    validate_mapping_file(path)
++    loaded = schema._load_yaml(path)
++    loaded["mappings"]["measurement@ztf:example.identity.source_id"].append("objects#changed")
++
++    def forbidden(*args, **kwargs):
++        raise AssertionError("unchanged mapping dependencies must not be parsed/validated again")
++
++    monkeypatch.setattr(schema, "safe_load_yaml", forbidden)
++    monkeypatch.setattr(schema, "_validate_endpoints", forbidden)
++    monkeypatch.setattr(schema.SemanticPathModel, "from_ontology", forbidden)
++    assert validate_mapping_file(path) is None
++    assert schema._load_yaml(path) == valid_mapping
++
++
++def test_mapping_edits_invalidate_successful_validation(tmp_path, valid_mapping):
++    path = write_yaml(tmp_path / "mappings.yaml", valid_mapping)
++    validate_mapping_file(path)
++    valid_mapping["mappings"] = {"measurement@ztf:example.no_such_field.child": ["objects#oid"]}
++    write_yaml(path, valid_mapping)
++    with pytest.raises(InvalidSemanticPathError, match="no_such_field"):
++        validate_mapping_file(path)
++
++
++def test_mapping_validation_tracks_optional_sibling_additions_edits_and_removals(tmp_path, valid_mapping):
++    path = write_yaml(tmp_path / "mappings.yaml", valid_mapping)
++    validate_mapping_file(path)
++    endpoints = write_yaml(tmp_path / "endpoints.yaml", {"endpoints": {"objects": {}}})
++    validate_mapping_file(path)
++    write_yaml(endpoints, {"endpoints": {"other": {}}})
++    with pytest.raises(MappingSchemaError, match="unknown endpoint"):
++        validate_mapping_file(path)
++    endpoints.unlink()
++    validate_mapping_file(path)
++    debt = write_yaml(tmp_path / "unmapped_fields.yaml", {
++        "broker": "example", "origin": "ztf",
++        "unmapped": [{"objects#oid": {"reason": "already mapped"}}],
++    })
++    with pytest.raises(MappingSchemaError, match="both mapped and unmapped"):
++        validate_mapping_file(path)
++    debt.unlink()
++    validate_mapping_file(path)
++
++
++def test_mapping_validation_tracks_ontology_content(tmp_path, valid_mapping, monkeypatch):
++    ontology = tmp_path / "ontology.yaml"
++    ontology.write_bytes(semantic_paths.ONTOLOGY_PATH.read_bytes())
++    monkeypatch.setattr(semantic_paths, "ONTOLOGY_PATH", ontology)
++    path = write_yaml(tmp_path / "mappings.yaml", valid_mapping)
++    validate_mapping_file(path)
++    ontology.write_text(ontology.read_text().replace("<measurement>:", "<removed_measurement>:"))
++    with pytest.raises(InvalidSemanticPathError, match="source_id"):
++        validate_mapping_file(path)
++
++
+ def test_valid_minimal_mapping_and_default_endpoint_pass(tmp_path, valid_mapping):
+     write_yaml(tmp_path / "endpoints.yaml", {"endpoints": {"objects": {}}})
+     validate_mapping_file(write_yaml(tmp_path / "mappings.yaml", valid_mapping))
