@@ -108,5 +108,6 @@
       "sentinels": []
     }
   ],
-  "note": "Only main_label_classifier mapped to best.class, not main_label_crossmatch or per-source CATS assessments. Numeric published codes are exact; string codes are not silently coerced. Code 11 means SN-like candidate assessment, not confirmed SN. Version-independent published code contract. CATS_CLASS_DICT labels 22 as non-Periodic (AGN), supporting the 2332 mapping."
+  "note": "Only main_label_classifier mapped to best.class, not main_label_crossmatch or per-source CATS assessments. Numeric published codes are exact; string codes are not silently coerced. Code 11 means SN-like candidate assessment, not confirmed SN. Version-independent published code contract. CATS_CLASS_DICT labels 22 as non-Periodic (AGN), supporting the 2332 mapping.",
+  "audit": {"listing": null, "probes": ["170587117485817955"]}
 }

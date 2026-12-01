@@ -525,8 +525,17 @@ def validate_policy(policy: Mapping) -> None:
         raise HeadlinePolicyError("classifier inventory must be a mapping")
     required = {"schema_version", "policy_id", "mapping_version", "broker", "origin",
                 "sources", "headline", "classifiers"}
-    if set(policy) - required - {"note"} or required - set(policy):
+    if set(policy) - required - {"note", "audit"} or required - set(policy):
         raise HeadlinePolicyError("unexpected or missing classifier inventory keys")
+    if "audit" in policy:
+        audit = policy["audit"]
+        if (not isinstance(audit, dict) or set(audit) != {"listing", "probes"}
+            or audit["listing"] is not None and (
+                not isinstance(audit["listing"], str) or not audit["listing"].strip())
+            or not isinstance(audit["probes"], list)
+            or any(not isinstance(value, str) or not value.strip() for value in audit["probes"])
+            or len(set(audit["probes"])) != len(audit["probes"])):
+            raise HeadlinePolicyError("invalid classifier audit declaration")
     if type(policy["schema_version"]) is not int or policy["schema_version"] != 2:
         raise HeadlinePolicyError("unsupported classifier inventory schema")
     for name in ("policy_id", "mapping_version", "broker", "origin"):

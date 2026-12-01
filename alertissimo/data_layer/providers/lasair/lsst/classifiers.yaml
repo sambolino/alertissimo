@@ -61,5 +61,6 @@
       "sentinels": []
     }
   ],
-  "note": "Candidate contextual assessment only. Native reliability 1=synonym, 2=association, 3=annotation stays a score; it is never a probability or acceptance threshold. No crossmatch catalogue classification is eligible. Published native-label meaning is the reviewed version-independent contract; source version, when absent, remains absent. BS (near a bright star: likely artefact or stellar) and NT (nuclear position) are contextual unions, not classes."
+  "note": "Candidate contextual assessment only. Native reliability 1=synonym, 2=association, 3=annotation stays a score; it is never a probability or acceptance threshold. No crossmatch catalogue classification is eligible. Published native-label meaning is the reviewed version-independent contract; source version, when absent, remains absent. BS (near a bright star: likely artefact or stellar) and NT (nuclear position) are contextual unions, not classes.",
+  "audit": {"listing": null, "probes": ["313761042336317573"]}
 }

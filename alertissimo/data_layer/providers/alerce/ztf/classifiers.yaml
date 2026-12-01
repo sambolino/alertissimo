@@ -260,3 +260,8 @@ classifiers:
   - {label: satellite, codes: [9300], scope: candidate, status: candidate}
   sentinels: []
 note: LC first, stamp only when no LC selected/rank-1 label exists. A present conflict, unknown label or incompatible output never triggers fallback. A broker-selected best row takes precedence over the probability table. Without that row, rank-1 versions with the same label agree and retain their versions; different labels abstain. No version ordering. Label-contract compatibility covers versions (including missing version) only for this exact producer and finite label meaning; it does not claim calibration equivalence.
+audit:
+  listing: query_classifiers
+  probes:
+  - ZTF18abbuksn
+  - ZTF20aaelulu
