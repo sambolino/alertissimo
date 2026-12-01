@@ -1,0 +1,1193 @@
+Alertissimo phase 2 item 3: external ZTF/LSST counterpart matching (v12)
+Base: 3323e1d6dd305ddf68898581da8a2e977aa9dd21 (main, #396)
+
+Realize Match sources with existing cone and object-lookup recipes, shared evidence
+accounting, normalized receipts, and the existing symmetric positional matcher.
+No new non-test file, YAML structure, model field, IR operation, or provider switch.
+Seven counterpart pairs plan. Fink/ZTF is explicitly deferred, as authorized:
+its positions are measurement-level, with no reviewed object-summary position rule.
+Fink/LSST and Lasair/LSST use declared lookups; Lasair/ZTF uses its compact query.
+
+Actually run from this checkout:
+PYTHONPATH=. /workspace/scratch/e2c9d607e4e2/s1-venv/bin/python -m pytest -q -x --tb=short -p no:warnings tests/test_dsl_counterpart_match.py tests/test_api_continuation.py tests/test_classification_native_taxon.py tests/test_dsl_capability_validation.py tests/test_dsl_confirm.py tests/test_dsl_confirm_latest.py tests/test_dsl_initial_classification_evidence.py tests/test_dsl_initial_evidence.py tests/test_dsl_latest_walk.py tests/test_dsl_measurement_retrieval.py tests/test_dsl_result_ordering.py tests/test_dsl_source_lists.py tests/test_dsl_taxon_discovery.py tests/test_orchestration_evidence_budget.py tests/test_orchestration_ir_models.py tests/test_orchestration_matching.py tests/test_orchestration_planner.py tests/test_workflow_language_version.py
+515 passed in 29.71s.
+Full CI selection, release-package check and live provider calls were not run here.
+
+diff --git a/ARCHITECTURE.md b/ARCHITECTURE.md
+index 6da136b50ed087c9f685571ee4b1aab1d0673244..369a63f1bf06306dc596b7701dd7f4a87bd7f889 100644
+--- a/ARCHITECTURE.md
++++ b/ARCHITECTURE.md
+@@ -34,6 +34,15 @@ is a pure presentation helper used by UI and JSON export. Execution preserves
+ its scientific result order. An `order by` clause never selects candidates or
+ refills latest slots.
+ 
++Version 12 admits ZTF↔LSST external `MatchStep` acquisition. Its existing source
++and geometry select declared cone recipes; each unique candidate summary position
++is bound through those recipes, with calls and receipts owned by the Match step.
++The shared evidence budget includes these calls. Exact survey identities stay
++separate, and the existing positional matcher emits symmetric adjacency, retaining
++only participants. Local-only Match remains execution-free. Failed acquisition is
++unknown with a bounded warning; systemic failures and page/budget limits fail.
++Replay uses stored receipts and continuation never retries a completed Match.
++
+ The initial population follows discovery, required per-candidate evidence,
+ local evaluation of the whole `where`, initial confirmation, then global `latest`.
+ Native temporal membership is rechecked locally before evidence acquisition or a
+diff --git a/alertissimo/dsl/capability_validation.py b/alertissimo/dsl/capability_validation.py
+index 5ae02b4e7b90e402eb6f128ed1c463be1b2f04d6..6d9f670053161c7a1008ae4a431be40c12d4c535 100644
+--- a/alertissimo/dsl/capability_validation.py
++++ b/alertissimo/dsl/capability_validation.py
+@@ -673,7 +673,8 @@ def _match_checks(
+                 status=(
+                     SurfaceCapabilityStatus.SUPPORTED
+                     if endpoints
+-                    else SurfaceCapabilityStatus.UNSUPPORTED
++                    else (SurfaceCapabilityStatus.DEFERRED if clause.counterpart_origin not in {"ztf", "lsst"}
++                          else SurfaceCapabilityStatus.UNSUPPORTED)
+                 ),
+                 reason=(
+                     "registered counterpart source capability found"
+@@ -689,12 +690,17 @@ def _match_checks(
+         )
+ 
+     # Reuse the executor's offline contract, not the existence of a provider.
+-    # Lowering preserves counterpart/time intent but cannot execute it yet.
++    # Temporal intent remains deferred; external geometry uses declared cone recipes.
+     from .lowering import SurfaceLoweringError, _lower_match
++    from alertissimo.orchestration.planner import PlanningError
+     from alertissimo.orchestration.matching.match import UnsupportedMatchError, _position_match_contract
+     try:
+-        _position_match_contract(_lower_match(surface, clause, clause_index=clause_index))
+-    except (SurfaceLoweringError, UnsupportedMatchError) as error:
++        match = _lower_match(surface, clause, clause_index=clause_index)
++        _position_match_contract(match)
++        if match.sources:
++            from alertissimo.orchestration.planner.planner import _counterpart_plans
++            _counterpart_plans(match, graph)
++    except (SurfaceLoweringError, UnsupportedMatchError, PlanningError) as error:
+         status, reason = SurfaceCapabilityStatus.DEFERRED, str(error)
+     else:
+         status, reason = SurfaceCapabilityStatus.SUPPORTED, "executable local positional match contract"
+diff --git a/alertissimo/orchestration/incremental.py b/alertissimo/orchestration/incremental.py
+index da0d5a3b8d847c6d1b3be565145d417dd434f293..8618b462bdec4b3e445779ddb88d6b6537452b9e 100644
+--- a/alertissimo/orchestration/incremental.py
++++ b/alertissimo/orchestration/incremental.py
+@@ -18,7 +18,7 @@ from datetime import datetime
+ from typing import Any
+ 
+ from alertissimo.data_layer.execution import EndpointRegistry, ExecutionResult
+-from alertissimo.orchestration.ir import GetStep
++from alertissimo.orchestration.ir import GetStep, MatchStep
+ from alertissimo.orchestration.pipeline import (
+     EndpointExecutor,
+     StagedWorkflowResult,
+@@ -89,7 +89,8 @@ def _physical_calls(previous: StagedWorkflowResult) -> tuple[_ReplayCall, ...]:
+             successful.setdefault(index, []).append(execution)
+         pending = {index: iter(executions) for index, executions in successful.items()}
+         step = previous.run.step_at(step_run.step_index)
+-        automatic = (isinstance(step, GetStep) and step.evidence_for is not None
++        automatic = (isinstance(step, MatchStep) and bool(step.sources)
++                     or isinstance(step, GetStep) and step.evidence_for is not None
+                      or any(plan.discovery_evidence_from for plan in step_run.endpoint_plans))
+         automatic_pending = {index: list(executions) for index, executions in successful.items()}
+         if binding.plan_indexes:
+@@ -201,7 +202,8 @@ def _require_extension_prefix(
+                 )
+         if any(not (warning.startswith("ambiguous_product:") or
+                     previous_step_run.latest_walk is not None and warning.startswith("recency_order_violation:") or
+-                    isinstance(previous_steps[index], GetStep) and previous_steps[index].evidence_for is not None
++                    ((isinstance(previous_steps[index], GetStep) and previous_steps[index].evidence_for is not None)
++                     or isinstance(previous_steps[index], MatchStep) and bool(previous_steps[index].sources))
+                     and warning.startswith("evidence_unavailable:") or
+                     any(plan.discovery_evidence_from for plan in previous_step_run.endpoint_plans)
+                     and warning.startswith("evidence_topup_budget:")) for warning in previous_step_run.warnings):
+diff --git a/alertissimo/orchestration/ir/models.py b/alertissimo/orchestration/ir/models.py
+index 0a00e978a889822b1c19d893124898f7b5484523..071e3d030717bdc65bdc8df0d1c48b12c4738ac2 100644
+--- a/alertissimo/orchestration/ir/models.py
++++ b/alertissimo/orchestration/ir/models.py
+@@ -18,7 +18,7 @@ from .predicates import Predicate, SemanticReference
+ 
+ NonEmptyStr = Annotated[str, Field(min_length=1, pattern=r".*\S.*")]
+ PositiveFloat = Annotated[float, Field(gt=0)]
+-CURRENT_DSL_VERSION = 11
++CURRENT_DSL_VERSION = 12
+ 
+ 
+ class IRModel(BaseModel):
+@@ -427,6 +427,11 @@ class MatchStep(Step):
+     which retrieves somebody else's result, and from CompareStep, which asks how
+     already-selected values or assertions agree or differ. Geometry and input-set
+     models remain intentionally provisional pending the use-case census.
++
++    An external ZTF/LSST source acquires counterpart cones from each candidate's
++    summary position before the local association. Its provider receipts belong
++    to this occurrence; it never fuses survey identities. Temporal matching stays
++    deferred until object-level time anchors are defined.
+     """
+ 
+     op: Literal["match"] = "match"
+diff --git a/alertissimo/orchestration/local_semantics.py b/alertissimo/orchestration/local_semantics.py
+index afe434feaa333b26d10cb434c6ad4e32f42151ed..db0953ea410eb01d313b4d5e8a5cce19f1881412 100644
+--- a/alertissimo/orchestration/local_semantics.py
++++ b/alertissimo/orchestration/local_semantics.py
+@@ -147,7 +147,8 @@ def finalize_local_semantics(
+ ) -> WorkflowPortfolioResult:
+     """Finalize local operations and semantic material lineage in workflow order.
+ 
+-    Filter/Match remain execution-free local candidate operations. Derive is an
++    Filter and local-only Match remain execution-free candidate operations.
++    External Match owns cone-acquisition receipts before local positional matching. Derive is an
+     execution-free material transform that owns a new occurrence-aligned Portfolio
+     snapshot while leaving its input Step unchanged. Confirm is a hybrid semantic
+     Step: its real provider executions are already normalized, then the local
+@@ -183,6 +184,9 @@ def finalize_local_semantics(
+             )
+             continue
+ 
++        if isinstance(step, MatchStep) and step.sources and steps[step_index].materialized_portfolios is not None:
++            continue  # Receipt-aware normalization resolves this before downstream Filters.
++
+         if not isinstance(step, (DeriveStep, MatchStep)):
+             _rematerialize_provider_step(
+                 step_index=step_index,
+@@ -192,7 +196,8 @@ def finalize_local_semantics(
+             steps[step_index] = apply_classification_selection(step, steps[step_index])
+             continue
+ 
+-        if step_run.state is not StepRunState.PLANNED:
++        expected = StepRunState.SUCCEEDED if isinstance(step, MatchStep) and step.sources else StepRunState.PLANNED
++        if step_run.state is not expected:
+             raise LocalSemanticExecutionError(
+                 f"local semantic step_index {step_index} must be planned before execution"
+             )
+@@ -222,6 +227,7 @@ def finalize_local_semantics(
+                 step,
+                 source,
+                 step_index=step_index,
++                counterparts=steps[step_index] if step.sources else None,
+             )
+ 
+         run = _mark_succeeded(run, step_index)
+diff --git a/alertissimo/orchestration/matching/match.py b/alertissimo/orchestration/matching/match.py
+index db4c49026593dad42467925694148cf10ae0c029..4545daa14449fed5bd90581c4dd53e64b3fc3ba2 100644
+--- a/alertissimo/orchestration/matching/match.py
++++ b/alertissimo/orchestration/matching/match.py
+@@ -16,7 +16,7 @@ from alertissimo.data_layer.representations import (
+     SemanticEdge,
+ )
+ from alertissimo.data_layer.semantic_model import validate_portfolio_against_semantic_model
+-from alertissimo.orchestration.ir import MatchStep
++from alertissimo.orchestration.ir import ConeSearchStep, MatchStep
+ from alertissimo.orchestration.normalization.models import (
+     ExecutionPortfolioResult,
+     StepPortfolioResult,
+@@ -211,11 +211,6 @@ def _position_match_contract(
+         raise UnsupportedMatchError(
+             "temporal MatchStep execution is deferred until object-level time anchors are defined"
+         )
+-    if step.sources or step.params.get("counterpart_origin") is not None:
+-        raise UnsupportedMatchError(
+-            "external-counterpart MatchStep execution is not implemented yet"
+-        )
+-
+     predicate_threshold = _predicate_position_threshold(step.params.get("predicate"))
+     if step.method not in (None, "position"):
+         raise UnsupportedMatchError(
+@@ -266,14 +261,32 @@ def _position_match_contract(
+         ) from exc
+     if not isfinite(threshold) or threshold <= 0.0:
+         raise UnsupportedMatchError("max_angular_separation_arcsec must be positive")
++    counterpart = step.params.get("counterpart_origin")
++    if step.sources or counterpart is not None:
++        if (counterpart not in {"ztf", "lsst"} or not set(origins) <= {"ztf", "lsst"}
++            or counterpart in origins or len(step.sources) != 1
++            or step.sources[0].origin != counterpart or step.sources[0].broker is None):
++            raise UnsupportedMatchError("external counterpart matching requires opposite ZTF/LSST surveys and one explicit broker")
+     return origins, threshold
+ 
+ 
++def _counterpart_cone(step, *, ra=0.0, dec=0.0):
++    """Bind existing cone recipes to Match geometry; never add a workflow Step.
++
++    The zero centre is used only for offline route selection. Each actual call
++    binds the candidate's proven summary position through the same recipe.
++    """
++    _, radius = _position_match_contract(step)
++    return ConeSearchStep(sources=step.sources, ra=ra, dec=dec, radius=radius,
++                          semantic_type="summary")
++
++
+ def match_step_portfolios(
+     step: MatchStep,
+     source: StepPortfolioResult,
+     *,
+     step_index: int,
++    counterparts: StepPortfolioResult | None = None,
+ ) -> StepPortfolioResult:
+     """Return the relationally filtered MatchStep semantic view.
+ 
+@@ -290,6 +303,20 @@ def match_step_portfolios(
+ 
+     origins, threshold = _position_match_contract(step)
+     allowed_origins = frozenset(origins)
++    candidate_ids = {group.identity for group in _groups(source) if group.identity[0] in allowed_origins}
++    counterpart_ids = set()
++    own_executions = ()
++    if step.sources:
++        if counterparts is None:
++            raise UnsupportedMatchError("external-counterpart MatchStep requires acquired counterpart evidence")
++        from alertissimo.orchestration.normalization.models import consolidate_portfolios
++        own_executions = counterparts.executions
++        counterpart_ids = {group.identity for group in _groups(counterparts)
++                           if group.identity[0] == step.params["counterpart_origin"]}
++        combined = consolidate_portfolios((*source.portfolios, *counterparts.portfolios))
++        source = StepPortfolioResult(step_index=source.step_index, executions=(),
++                                     materialized_portfolios=combined)
++        allowed_origins |= {step.params["counterpart_origin"]}
+     groups = tuple(
+         group
+         for group in _groups(source)
+@@ -309,6 +336,11 @@ def match_step_portfolios(
+ 
+     matched_portfolio_ids: set[InternalPortfolioId] = set()
+     for left, right in combinations(groups, 2):
++        if step.sources and not (
++            left.identity in candidate_ids and right.identity in counterpart_ids
++            or right.identity in candidate_ids and left.identity in counterpart_ids
++        ):
++            continue
+         separation = _angular_separation_arcsec(left.position, right.position)
+         if separation > threshold:
+             continue
+@@ -353,7 +385,7 @@ def match_step_portfolios(
+         )
+         return StepPortfolioResult(
+             step_index=step_index,
+-            executions=(),
++            executions=own_executions,
+             materialized_portfolios=materialized,
+         )
+ 
+diff --git a/alertissimo/orchestration/normalization/normalize.py b/alertissimo/orchestration/normalization/normalize.py
+index 38776d6546646a02a1ac13601c514df9f0a46026..1d2c1f824218fad9d699e3d60b4fe791c9057fe6 100644
+--- a/alertissimo/orchestration/normalization/normalize.py
++++ b/alertissimo/orchestration/normalization/normalize.py
+@@ -924,7 +924,7 @@ def _validate_workflow_alignment(result: WorkflowExecutionResult, *, allow_parti
+                 )
+             continue
+ 
+-        if isinstance(step, MatchStep):
++        if isinstance(step, MatchStep) and not step.sources:
+             if step_run.state is not StepRunState.PLANNED:
+                 raise WorkflowNormalizationAlignmentError(
+                     f"match step_index {step_run.step_index} is {step_run.state.value}; "
+@@ -976,7 +976,7 @@ def _validate_workflow_alignment(result: WorkflowExecutionResult, *, allow_parti
+                 )
+             continue
+ 
+-        if step_run.candidate_input_from is not None:
++        if step_run.candidate_input_from is not None and not (isinstance(step, MatchStep) and step.sources):
+             raise WorkflowNormalizationAlignmentError(
+                 f"provider step_index {step_run.step_index} must not carry a StepRun "
+                 "candidate input; candidate IDs belong on EndpointPlans"
+@@ -1145,6 +1145,14 @@ def normalize_workflow_execution(
+             normalized_steps.append(preserved_steps[step_run.step_index])
+             continue
+         step = result.run.step_at(step_run.step_index)
++        if isinstance(step, MatchStep) and step.sources:
++            from alertissimo.orchestration.matching import match_step_portfolios
++            own = normalize_step_execution(step_result, validate_semantic_model=validate_semantic_model)
++            source = normalized_steps[step_run.candidate_input_from.step_index]
++            normalized_steps.append(match_step_portfolios(
++                step, source, step_index=step_run.step_index, counterparts=own,
++            ))
++            continue
+         if isinstance(step, (DeriveStep, MatchStep)):
+             normalized_steps.append(
+                 normalize_step_execution(
+diff --git a/alertissimo/orchestration/pipeline.py b/alertissimo/orchestration/pipeline.py
+index 0722f1333a02f688b1b755427df4d8662d91e96e..dc3952488cac03a9e861d716539eb8062a04058e 100644
+--- a/alertissimo/orchestration/pipeline.py
++++ b/alertissimo/orchestration/pipeline.py
+@@ -12,7 +12,7 @@ from datetime import datetime, timezone
+ from typing import Protocol
+ 
+ from alertissimo.data_layer.execution import EndpointRegistry, ExecutionResult
+-from alertissimo.data_layer.execution.executor import EndpointPaginationError
++from alertissimo.data_layer.execution.executor import EndpointPaginationError, ExecutionPolicyLimitError
+ from alertissimo.data_layer.execution.policy import load_execution_policy
+ from alertissimo.orchestration.runtime.runner import _is_evidence_plan, _execute_evidence_call
+ from alertissimo.data_layer.transforms.temporal import utc_instant
+@@ -399,6 +399,109 @@ def execute_staged_workflow_run(
+             step_results.append(StepExecutionResult(step_index=step_index, executions=()))
+             continue
+ 
++        if isinstance(step, MatchStep) and step.sources:
++            # Acquisitions belong to this Match occurrence. Reuse cone planning,
++            # binding, evidence accounting and normalizers; no hidden IR Step.
++            from alertissimo.orchestration.matching.match import _groups, _counterpart_cone
++            reference = original_step_run.candidate_input_from
++            if reference is None or reference.step_index not in candidate_views_by_step:
++                raise CandidateFlowError("external Match requires an earlier candidate/material view")
++            source_view = candidate_views_by_step[reference.step_index]
++            groups = tuple(group for group in _groups(source_view)
++                           if group.identity[0] in step.params["candidate_origins"])
++            calls, call_indexes, executions, execution_indexes, vacuous = [], [], [], [], []
++            warnings = list(original_step_run.warnings)
++            by_plan = {}
++            try:
++                for plan_index, plan in enumerate(original_step_run.endpoint_plans):
++                    failed_ids = []
++                    if plan.candidate_input_from_plan is None:
++                        inputs = []
++                        centres = set()
++                        for group in groups:
++                            if group.position is None:
++                                failed_ids.append(group.identity)
++                            elif group.position not in centres:
++                                centres.add(group.position)
++                                inputs.append((_counterpart_cone(step, ra=group.position[0], dec=group.position[1]), {}, group.identity))
++                    else:
++                        parent = by_plan.get(plan.candidate_input_from_plan.plan_index, ())
++                        portfolios = tuple(portfolio for result in parent
++                                           for portfolio in normalized_execution_cache[result.internal_execution_id.value])
++                        ids = _candidate_ids_by_origin_from_view(StepPortfolioResult(
++                            step_index=step_index, executions=(), materialized_portfolios=portfolios,
++                        )).get(plan.origin, ())
++                        from alertissimo.orchestration.ir import LookupStep, TargetSelector
++                        context = LookupStep(sources=step.sources,
++                            target=TargetSelector(kind="object", ids=list(ids))) if ids else None
++                        inputs = [(context, {"target_id": ids}, None)] if ids else []
++                    attempts, acquired = 0, 0
++                    by_plan[plan_index] = []
++                    for cone, runtime, identity in inputs:
++                        for call in bind_endpoint_calls(cone, plan, registry, runtime_values=runtime):
++                            calls.append(call)
++                            call_indexes.append(plan_index)
++                            attempts += 1
++                            try:
++                                produced = _execute_evidence_call(
++                                    step, call, executor,
++                                    budget=evidence_budget if step_index >= len(_prior_steps) else None,
++                                    normalized_cache=normalized_execution_cache,
++                                    validate_semantic_model=validate_semantic_model,
++                                )
++                            except (EndpointPaginationError, ExecutionPolicyLimitError):
++                                raise
++                            except Exception as error:
++                                if plan.required:
++                                    raise
++                                warnings.append(_supplementary_warning(step_index, plan_index, plan, error))
++                                produced = ()
++                            if not produced and plan.required:
++                                failed_ids.append(identity)
++                            for result in produced:
++                                acquired += 1
++                                if result.internal_execution_id.value not in normalized_execution_cache:
++                                    normalized_execution_cache[result.internal_execution_id.value] = normalize_execution(
++                                        result, validate_semantic_model=validate_semantic_model)
++                                by_plan[plan_index].append(result)
++                                executions.append(result)
++                                execution_indexes.append(plan_index)
++                    if attempts and not acquired and plan.required:
++                        raise CandidateFlowError(f"counterpart evidence unavailable for every candidate: {plan.broker}/{plan.origin}/{plan.endpoint}")
++                    if not attempts:
++                        vacuous.append(plan_index)
++                    if failed_ids:
++                        warning = (f"evidence_unavailable: {plan.broker}/{plan.origin}/{plan.endpoint} "
++                                   f"for Match {step_index}: count={len(failed_ids)}, ids={failed_ids[:10]!r}")
++                        if warning not in warnings:
++                            warnings.append(warning)
++                receipt = original_step_run.model_copy(update={
++                    "state": StepRunState.SUCCEEDED,
++                    "execution_ids": tuple(item.internal_execution_id.value for item in executions),
++                    "execution_plan_indexes": tuple(execution_indexes),
++                    "vacuous_plan_indexes": tuple(vacuous), "warnings": tuple(warnings),
++                })
++                updated_run = _updated_run(updated_run, receipt)
++                own = StepPortfolioResult(step_index=step_index, executions=tuple(
++                    ExecutionPortfolioResult(item.internal_execution_id.value,
++                        normalized_execution_cache[item.internal_execution_id.value]) for item in executions
++                ))
++                view = (_prior_steps[step_index] if step_index < len(_prior_steps)
++                        else match_step_portfolios(step, source_view, step_index=step_index, counterparts=own))
++                bindings.append(StepBindingResult(step_index=step_index, bound_calls=tuple(calls), plan_indexes=tuple(call_indexes)))
++                step_results.append(StepExecutionResult(step_index=step_index, executions=tuple(executions)))
++                candidate_views_by_step[step_index] = view
++                candidate_ids_by_origin_by_step[step_index] = _candidate_ids_by_origin_from_view(view)
++            except Exception as error:
++                failed = original_step_run.model_copy(update={"state": StepRunState.FAILED,
++                    "execution_ids": tuple(item.internal_execution_id.value for item in executions),
++                    "execution_plan_indexes": tuple(execution_indexes), "error": _error_description(error)})
++                raise WorkflowExecutionError(
++                    f"step_index {step_index} execution failed: {_error_description(error)}",
++                    workflow_run=_updated_run(updated_run, failed), completed_steps=tuple(step_results),
++                ) from error
++            continue
++
+         if isinstance(step, MatchStep):
+             bindings.append(StepBindingResult(step_index=step_index, bound_calls=()))
+             step_results.append(StepExecutionResult(step_index=step_index, executions=()))
+diff --git a/alertissimo/orchestration/planner/planner.py b/alertissimo/orchestration/planner/planner.py
+index 5b08c24398047557258b92add65197eaeddaa03a..5922b0dca7878f8c937908ce74d52faf57699813 100644
+--- a/alertissimo/orchestration/planner/planner.py
++++ b/alertissimo/orchestration/planner/planner.py
+@@ -39,6 +39,7 @@ from alertissimo.orchestration.ir.models import (
+     SearchStep,
+     Source,
+     Step,
++    TargetSelector,
+     WorkflowIR,
+ )
+ from alertissimo.orchestration.ir.predicates import (
+@@ -546,6 +547,13 @@ def _mark_candidate_dependencies(
+                     )
+                 }
+             )
++            if step.sources:
++                rewritten[step_index] = rewritten[step_index].model_copy(update={
++                    "endpoint_plans": tuple(plan.model_copy(update={
++                        "candidate_input_from": CandidateInputRef(step_index=current_material_index)
++                    }) if plan.candidate_input_from_plan is None else plan
++                        for plan in rewritten[step_index].endpoint_plans),
++                })
+             current_candidate_index = step_index
+             current_material_index = step_index
+             continue
+@@ -942,6 +950,43 @@ def _classification_material_plans(
+     return tuple(plans)
+ 
+ 
++def _counterpart_plans(step, graph):
++    """Reuse declared cone/lookup recipes; never infer an object position from epochs."""
++    from alertissimo.orchestration.matching.match import _counterpart_cone
++    source = step.sources[0]
++    pair = f"{source.broker}/{source.origin}"
++
++    def provides_position(plan):
++        endpoint = _capability_for_plan(graph, plan)
++        projection = plan.request_params.get(endpoint.projection_param) if endpoint.supports_projection else None
++        columns = ({column.strip().split(".")[-1] for column in projection.split(",")}
++                   if isinstance(projection, str) else None)
++        fields = {field.relative_field_path for field in graph.fields_for_endpoint(
++            plan.broker, plan.origin, plan.endpoint)
++            if field.semantic_record_type == f"summary@{plan.origin}:{plan.broker}"
++            and (columns is None or field.raw_field in columns)}
++        return {"position.ra", "position.dec"} <= fields
++
++    try:
++        plans = list(plan_step(_counterpart_cone(step), graph))
++        if not any(provides_position(plan) for plan in plans):
++            # This is physical realization inside Match, not a hidden workflow
++            # lookup. Bound IDs come from the cone's own normalized receipts.
++            lookup = LookupStep(sources=step.sources,
++                target=TargetSelector(kind="object", ids=["0"]))
++            supplements = list(plan_step(lookup, graph, plan_offset=len(plans)))
++            if not any(provides_position(plan) for plan in supplements):
++                raise PlanningDeferredError("no declared object-level summary position; measurement positions cannot substitute")
++            supplements[0] = supplements[0].model_copy(update={
++                "candidate_input_from_plan": PlanCandidateInputRef(plan_index=0),
++            })
++            plans.extend(supplements)
++        return tuple(plan.model_copy(update={"required": True}) if provides_position(plan) else plan
++                     for plan in plans)
++    except PlanningError as error:
++        raise PlanningDeferredError(f"counterpart {pair}: {error}") from error
++
++
+ def _plan_workflow_step(
+     step: Step, graph: CapabilityGraph, workflow: WorkflowIR, earlier: list[StepRun],
+ ) -> tuple[EndpointPlan, ...]:
+@@ -953,6 +998,10 @@ def _plan_workflow_step(
+             _position_match_contract(step)
+         except UnsupportedMatchError as error:
+             raise PlanningDeferredError(str(error)) from error
++        if step.sources:
++            if workflow.dsl_version < 12:
++                raise PlanningDeferredError("external counterpart acquisition requires version 12; recompile from its DSL text")
++            return _counterpart_plans(step, graph)
+         return ()
+     if isinstance(step, FilterStep):
+         return ()
+@@ -1004,11 +1053,19 @@ def _estimate_calls(workflow, steps, graph, policy, *, previous_run=None):
+             endpoint = endpoints[(plan.broker, plan.origin, plan.endpoint)]
+             target = getattr(step, "target", None)
+             bound = len(target.ids) if target is not None else population.get(plan.origin)
++            if isinstance(step, MatchStep) and step.sources:
++                counts = [population.get(origin) for origin in step.params["candidate_origins"]]
++                bound = (sum(counts) if all(count is not None for count in counts)
++                         and plan.candidate_input_from_plan is None else None)
+             batch = "target_id" in endpoint.collection_binding_roles
+             target_bound = (plan.candidate_input_from is not None
+                             or plan.candidate_input_from_plan is not None
+                             or target is not None)
+             calls = (0 if bound == 0 else 1) if batch or not target_bound else bound
++            if isinstance(step, MatchStep) and plan.candidate_input_from_plan is not None:
++                # A cone can return multiple objects per candidate. Their lookup
++                # batch count is unknown until its receipt is normalized.
++                calls = None
+             if walk_enabled and target_bound:
+                 # Ordered candidates can require separate batches. Unknown
+                 # population cannot be advertised as one worst-case invocation.
+diff --git a/alertissimo/orchestration/runtime/models.py b/alertissimo/orchestration/runtime/models.py
+index b1c885e691980a8867ea789eb83964a14eb0879e..f989afa062c9933cf6b978b9e371a67b4624cd20 100644
+--- a/alertissimo/orchestration/runtime/models.py
++++ b/alertissimo/orchestration/runtime/models.py
+@@ -8,7 +8,7 @@ from typing import Any, Literal
+ 
+ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StrictInt, field_validator, model_validator, model_serializer
+ 
+-from alertissimo.orchestration.ir.models import ConfirmStep, FilterStep, GetStep, SearchStep, Step, WorkflowIR
++from alertissimo.orchestration.ir.models import ConfirmStep, FilterStep, GetStep, MatchStep, SearchStep, Step, WorkflowIR
+ from alertissimo.orchestration.ir.predicates import Predicate
+ 
+ 
+@@ -51,7 +51,8 @@ class CandidateInputRef(RuntimeModel):
+ 
+     On an :class:`EndpointPlan` this is a physical binding dependency. On a local
+     candidate-transforming :class:`StepRun` it identifies the earlier candidate
+-    population consumed by Filter/Match. It says nothing about provider execution
++    population consumed by Filter/Match. External Match binds its summary positions
++    rather than survey IDs to the counterpart cone. It says nothing about provider execution
+     reuse or semantic evidence accumulation.
+     """
+ 
+@@ -392,6 +393,22 @@ class WorkflowRun(RuntimeModel):
+                 f"(expected {expected}, got {actual})"
+             )
+         for step_run in self.steps:
++            step = self.workflow.steps[step_run.step_index]
++            if isinstance(step, MatchStep) and step.sources and step_run.endpoint_plans and self.workflow.dsl_version < 12:
++                raise ValueError("external counterpart acquisition requires version 12; recompile from its DSL text")
++            if isinstance(step, MatchStep) and step.sources and step_run.endpoint_plans:
++                from alertissimo.orchestration.matching.match import _position_match_contract
++                _position_match_contract(step)
++                if step_run.candidate_input_from is None or step_run.material_input_from is not None:
++                    raise ValueError("external Match requires one candidate/material input on its StepRun")
++                for plan in step_run.endpoint_plans:
++                    source = step.sources[0]
++                    if (plan.broker, plan.origin) != (source.broker, source.origin):
++                        raise ValueError("counterpart endpoint plans must belong to the declared source pair")
++                    if plan.execution_reuse_from is not None or plan.discovery_evidence_from:
++                        raise ValueError("external Match cones cannot reuse discovery or ID-targeted executions")
++                    if plan.candidate_input_from_plan is None and plan.candidate_input_from != step_run.candidate_input_from:
++                        raise ValueError("counterpart cone must consume the Match candidate input")
+             candidate_reference = step_run.candidate_input_from
+             if candidate_reference is not None:
+                 if candidate_reference.step_index >= step_run.step_index:
+diff --git a/alertissimo/orchestration/runtime/runner.py b/alertissimo/orchestration/runtime/runner.py
+index 7a03a056ae19835beef6a4e9f0dd3e57c6daec84..f78b8f93692b6e2767cf2ceb6fb6725c350e42e4 100644
+--- a/alertissimo/orchestration/runtime/runner.py
++++ b/alertissimo/orchestration/runtime/runner.py
+@@ -82,7 +82,8 @@ def execute_bound_call(
+ 
+ def _is_evidence_plan(step, plan: EndpointPlan) -> bool:
+     """Shared accounting hook for Gets, confirmation and discovery follow-ups."""
+-    return isinstance(step, (ConfirmStep, GetStep)) or plan.candidate_input_from_plan is not None
++    return (isinstance(step, (ConfirmStep, GetStep)) or isinstance(step, MatchStep) and bool(step.sources)
++            or plan.candidate_input_from_plan is not None)
+ 
+ 
+ def _execute_evidence_call(step, call, executor, *, budget=None, normalized_cache=None,
+@@ -90,6 +91,7 @@ def _execute_evidence_call(step, call, executor, *, budget=None, normalized_cach
+     """One acquisition path for strict confirmation/Gets and automatic evidence."""
+     automatic = call.endpoint_plan.required and (
+         isinstance(step, GetStep) and step.evidence_for is not None or bool(call.endpoint_plan.discovery_evidence_from)
++        or isinstance(step, MatchStep) and bool(step.sources)
+     )
+     try:
+         result = execute_bound_call(call, executor, **({"evidence_budget": budget} if budget is not None else {}))
+@@ -107,7 +109,7 @@ def _execute_evidence_call(step, call, executor, *, budget=None, normalized_cach
+                 if normalized_cache is not None:
+                     normalized_cache[identity] = portfolios
+         return (result,)
+-    except EndpointPaginationError:
++    except (EndpointPaginationError, ExecutionPolicyLimitError):
+         raise  # Limits and unverified/truncated populations are always fatal.
+     except Exception:
+         if not automatic:
+diff --git a/docs/next_functional_work.md b/docs/next_functional_work.md
+index 8fa8d63a0e020efb9c6ce58b3dc5c2d9d15f27d2..37915621ae6dbac25e8dc6f7ee3e14accaeb8ae7 100644
+--- a/docs/next_functional_work.md
++++ b/docs/next_functional_work.md
+@@ -226,8 +226,19 @@ orders the already-selected results key by key, unknowns last in either directio
+ then survey/object ID. Duplicate matching records give unknown; statically
+ ambiguous unqualified references require qualification. UI and JSON export use
+ this helper; `execute_dsl` preserves scientific result order and latest membership.
+-The next slice implements ZTF↔LSST external counterparts. Temporal matching still
+-needs object-level time anchors; `ranked by` stays loudly deferred.
++ZTF↔LSST external counterparts are admitted at version 12: `match from lsst via
++fink on position inside 1arcsec` acquires cones from each candidate's summary
++position through existing recipes and the shared evidence budget. Matched objects
++retain separate survey identities and symmetric `--spatially_near--` edges;
++unmatched and unknown candidates do not survive. Physical receipts stay auditable,
++including rows outside the accepted relation. Replay and continuation use those
++receipts without new provider calls. Fink/LSST and Lasair/LSST use their existing
++object lookups to supply summary positions; Lasair/ZTF uses its existing compact
++summary query. Fink/ZTF is explicitly deferred: its mapped positions belong to
++measurements, and no reviewed object-position selection/derivation rule exists.
++Local-only Match is unchanged. Temporal
++matching still needs object-level time anchors; multi-messenger matching and
++`ranked by` stay deferred.
+ Phases 3–6 still require their separate go.
+ 
+ ## 5. Uniform temporal selection and global latest
+diff --git a/tests/test_api_continuation.py b/tests/test_api_continuation.py
+index f6ca5eb97c16a312ec01989b10729d01978a70f2..401c658fe5cdbb1d5a549c16187194e5c63963ef 100644
+--- a/tests/test_api_continuation.py
++++ b/tests/test_api_continuation.py
+@@ -177,7 +177,6 @@ def test_explicit_continuation_rejects_a_complete_program_without_provider_calls
+ 
+ 
+ @pytest.mark.parametrize("clause,reason", [
+-    ("match from lsst via fink on position inside 1arcsec", "external-counterpart"),
+     ("match within 3d on position inside 1arcsec", "object-level time anchors"),
+     ("match from lsst via fink within 3d on position inside 1arcsec", "object-level time anchors"),
+     ("match on probability above 0.9", "position inside"),
+diff --git a/tests/test_classification_native_taxon.py b/tests/test_classification_native_taxon.py
+index c6741b401e8a499c3a9d4f37e02e7474c6a4dffb..60cda7f2527d81d6da7082f1be93cb07f604440b 100644
+--- a/tests/test_classification_native_taxon.py
++++ b/tests/test_classification_native_taxon.py
+@@ -274,7 +274,7 @@ def test_qualified_native_taxon_runs_through_public_facade_and_continuation(grap
+     source = start + (("with classification\nfilter " if placement == "filter" else "where ") + condition)
+     validation = validate_dsl(source, graph=graph, continue_from=None)
+     assert validation.is_runnable, validation.lowering_error
+-    assert validation.compilation.workflow.dsl_version == 11
++    assert validation.compilation.workflow.dsl_version == 12
+     executor = Executor()
+     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+     assert [summary_object_identity(p)[1] for p in result.portfolios] == [IDS[0]]
+@@ -283,7 +283,7 @@ def test_qualified_native_taxon_runs_through_public_facade_and_continuation(grap
+     before, calls = result.to_dict(), deepcopy(executor.calls)
+     child = execute_dsl("filter " + condition, graph=graph, executor=executor, continue_from=result)
+     assert [summary_object_identity(p)[1] for p in child.portfolios] == [IDS[0]]
+-    assert child.workflow.dsl_version == 11 and executor.calls == calls and result.to_dict() == before
++    assert child.workflow.dsl_version == 12 and executor.calls == calls and result.to_dict() == before
+     assert WorkflowIR.model_validate_json(child.workflow.model_dump_json()) == child.workflow
+     assert all("taxon" not in str(params) for _, params in executor.calls)
+ 
+@@ -427,7 +427,7 @@ def test_reused_raw_material_keeps_its_existing_native_interpretation(monkeypatc
+ 
+ def test_unversioned_native_interpretation_load_is_refused_and_current_construction_is_explicit():
+     steps = [FilterStep(predicate=predicate(f'classification@{BHRF}:alerce.best.taxon = "tde"'))]
+-    assert WorkflowIR(steps=steps).dsl_version == 11
++    assert WorkflowIR(steps=steps).dsl_version == 12
+     raw = {"steps": [step.model_dump(mode="json") for step in steps]}
+     with pytest.raises(ValidationError, match="meaning changed in version 6; recompile"):
+         WorkflowIR.model_validate(raw)
+diff --git a/tests/test_dsl_capability_validation.py b/tests/test_dsl_capability_validation.py
+index 9f63af29dfdf1d6ff5b488642f2ca45bed507b1d..ef297ab7bdbcc65ea77c438c3a742e90b437ca69 100644
+--- a/tests/test_dsl_capability_validation.py
++++ b/tests/test_dsl_capability_validation.py
+@@ -325,7 +325,7 @@ def test_match_counterpart_checks_external_origin_without_mutating_candidates():
+         check for check in report.checks if check.subject == "match_local"
+     )
+     assert counterpart.origin == "icecube"
+-    assert counterpart.status is SurfaceCapabilityStatus.UNSUPPORTED
++    assert counterpart.status is SurfaceCapabilityStatus.DEFERRED
+     assert local.status is SurfaceCapabilityStatus.DEFERRED
+ 
+ 
+@@ -378,7 +378,6 @@ def test_real_alerce_lsst_classifier_selector_supports_scoped_classification():
+ 
+ 
+ @pytest.mark.parametrize("clause,subject,reason", [
+-    ("match from lsst via fink on position inside 1arcsec", "match_local", "external-counterpart"),
+     ("match within 3d on position inside 1arcsec", "match_local", "object-level time anchors"),
+ ])
+ def test_surface_reports_unexecutable_intent_as_deferred(clause, subject, reason):
+diff --git a/tests/test_dsl_confirm.py b/tests/test_dsl_confirm.py
+index 00a9f4dda327fb1adb5448b59d03dc2948d599c3..4b03b2e4f3ff8653dd52badb698ac3ec7f2fb71a 100644
+--- a/tests/test_dsl_confirm.py
++++ b/tests/test_dsl_confirm.py
+@@ -222,7 +222,7 @@ def test_producer_voice_syntax_keeps_candidate_origin_and_broker_separate():
+     )
+     assert result.is_runnable, result.lowering_error
+     step = result.compilation.workflow.steps[-1]
+-    assert result.compilation.workflow.dsl_version == 11
++    assert result.compilation.workflow.dsl_version == 12
+     assert [(source.origin, source.broker, source.producer) for source in step.sources] == [
+         ("ztf", "alerce", None), ("ztf", "alerce", "lc_classifier_bhrf_forced_phot"),
+     ]
+diff --git a/tests/test_dsl_confirm_latest.py b/tests/test_dsl_confirm_latest.py
+index a77694add2cdbf5f39f0e6eb82a984fb9b732ad9..4429404fc3fb2938ff5538c057caa8e6a665f9f4 100644
+--- a/tests/test_dsl_confirm_latest.py
++++ b/tests/test_dsl_confirm_latest.py
+@@ -86,7 +86,7 @@ def test_new_programs_rank_confirmed_survivors_independently_of_clause_order(gra
+     validation = validate_dsl(source, graph=graph, continue_from=None)
+     assert validation.is_runnable, validation.lowering_error
+     workflow = validation.compilation.workflow
+-    assert workflow.dsl_version == 11
++    assert workflow.dsl_version == 12
+     assert [step.op for step in workflow.steps] == ["cone_search", "confirm"]
+     assert workflow.steps[0].selection.after_step == 1
+     assert validation.plan.expected_calls["ztf/fink"]["evidence_calls_worst_case"] is None
+@@ -170,7 +170,7 @@ def test_version_5_runtime_refuses_version_6_workflow(graph, monkeypatch):
+     from alertissimo.orchestration.ir import models
+     workflow = validate_dsl(CONE + WHERE + CONFIRM + "latest 1\n", graph=graph,
+                             continue_from=None).compilation.workflow
+-    assert workflow.dsl_version == 11
++    assert workflow.dsl_version == 12
+     monkeypatch.setattr(models, "CURRENT_DSL_VERSION", 5)
+     with pytest.raises(ValidationError, match="newer than supported"):
+         WorkflowIR.model_validate_json(workflow.model_dump_json())
+diff --git a/tests/test_dsl_counterpart_match.py b/tests/test_dsl_counterpart_match.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..c0a58ab8a695c9a2534977137648969237fd3107
+--- /dev/null
++++ b/tests/test_dsl_counterpart_match.py
+@@ -0,0 +1,262 @@
++"""Counterpart acquisition owns receipts; geometric association keeps identities separate."""
++from copy import deepcopy
++from dataclasses import replace
++from itertools import count
++
++import pytest
++from pydantic import ValidationError
++
++from alertissimo.api import DSLExecutionResult, execute_dsl, validate_dsl
++from alertissimo.data_layer.execution import EndpointRegistry, ExecutionResult
++from alertissimo.data_layer.execution.executor import EndpointPaginationError
++from alertissimo.data_layer.execution.policy import load_execution_policy
++from alertissimo.data_layer.representations import InternalExecutionId, InternalExecutionProvenance
++from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
++from alertissimo.orchestration.ir import WorkflowIR
++from alertissimo.orchestration.local_semantics import finalize_local_semantics
++from alertissimo.orchestration.normalization import normalize_workflow_execution, summary_object_identity
++from alertissimo.orchestration.pipeline import execute_staged_workflow_run
++from alertissimo.orchestration.planner import plan_workflow
++from alertissimo.orchestration.runtime import WorkflowExecutionError, WorkflowRun
++
++IDS = ("123456789123456789", "123456789123456790")
++OUTSIDE = "923456789123456789"
++LASAIR_IDS = ("ZTF20aaaaaaa", "ZTF20ccccccc")
++
++
++@pytest.fixture(scope="module")
++def graph():
++    return build_capability_graph()
++
++
++def program(origin="ztf", broker="alerce", *, ids=IDS):
++    other = "lsst" if origin == "ztf" else "ztf"
++    return (f'objects {", ".join(ids)} from {origin} via alerce\n'
++            f'match from {other} via {broker} on position inside 1arcsec\n')
++
++
++def identities(portfolios):
++    return {summary_object_identity(item) for item in portfolios}
++
++
++class Executor:
++    def __init__(self, origin="ztf", *, mode="normal", policy=None):
++        self.origin, self.mode, self.calls = origin, mode, []
++        self.serial = count()
++        self.policy = policy or load_execution_policy()
++
++    def execute(self, broker, origin, endpoint, params=None, headers=None):
++        params = deepcopy(dict(params or {}))
++        self.calls.append((broker, origin, endpoint, params))
++        if origin == self.origin:
++            assert (broker, endpoint) == ("alerce", "query_object")
++            oid = str(params["oid"])
++            index = IDS.index(oid)
++            ra = 120. if self.mode == "same-position" else 120. + index
++            payload = {"oid": oid, "meanra": ra, "meandec": -6., "ndet": 3, "n_det": 3,
++                       "firstmjd": 59000., "lastmjd": 59002.}
++            if self.mode == "missing-position" and index:
++                payload.pop("meanra")
++        else:
++            if self.mode == "page-cap":
++                raise EndpointPaginationError("counterpart page cap; narrow your search")
++            if self.mode == "outage" or self.mode == "partial-outage" and params.get("ra") == 121.:
++                raise RuntimeError("synthetic unavailable cone")
++            # Include an out-of-cone result: normalization keeps it, the local
++            # geometric test rejects it. Its ID never becomes a new candidate.
++            rows = ([(IDS[0], 120.00005), (OUTSIDE, 140.)]
++                    if params.get("ra", 120.) == 120. and self.mode != "empty" else [])
++            if broker == "alerce":
++                assert endpoint == "query_objects"
++                values = [{"oid": oid, "meanra": ra, "meandec": -6., "ndet": 4, "n_det": 4,
++                           "firstmjd": 59001., "lastmjd": 59002.} for oid, ra in rows]
++                payload = {"items": values, "has_next": False} if origin == "ztf" else values
++            elif broker == "fink" and endpoint == "objects":
++                assert origin == "lsst"
++                payload = [{"r:diaObjectId": oid, "r:ra": 120.00005 if oid == IDS[0] else 140.,
++                            "r:dec": -6., "r:nDiaSources": 4}
++                           for oid in params["diaObjectId"].split(",")]
++            elif broker == "fink":
++                assert endpoint == "conesearch"
++                payload = ([{"i:objectId": oid, "i:candid": 100 + i, "i:ra": ra, "i:dec": -6.,
++                             "i:jd": 2459002.5, "i:ndethist": 4, "i:fid": 1, "i:magpsf": 19.}
++                            for i, (oid, ra) in enumerate(rows)] if origin == "ztf" else
++                           [{"r:diaObjectId": oid, "r:ra": ra, "r:dec": -6., "r:nDiaSources": 4,
++                             "r:midpointMjdTai": 59002.} for oid, ra in rows])
++            else:
++                assert (broker, origin) == ("lasair", "ztf")
++                if endpoint == "cone":
++                    payload = [{"object": LASAIR_IDS[0] if oid == IDS[0] else LASAIR_IDS[1]} for oid, _ in rows]
++                else:
++                    assert endpoint == "query"
++                    payload = [{"objectId": LASAIR_IDS[0], "ramean": 120.00005, "decmean": -6., "ncand": 4,
++                                "jdmin": 2459001.5, "jdmax": 2459002.5},
++                               {"objectId": LASAIR_IDS[1], "ramean": 140., "decmean": -6., "ncand": 4,
++                                "jdmin": 2459001.5, "jdmax": 2459002.5}]
++        return ExecutionResult(payload=payload, execution_provenance=InternalExecutionProvenance(
++            internal_execution_id=InternalExecutionId(f"counterpart:{next(self.serial)}"),
++            broker=broker, origin=origin, endpoint=endpoint, params=params,
++        ))
++
++
++@pytest.mark.parametrize("origin,broker", [("ztf", "alerce"), ("lsst", "alerce"), ("ztf", "fink")])
++def test_counterparts_acquired_per_candidate_with_symmetric_edges_and_no_identity_fusion(graph, origin, broker):
++    source = program(origin, broker)
++    validation = validate_dsl(source, graph=graph, continue_from=None)
++    assert validation.is_runnable, validation.lowering_error
++    executor = Executor(origin)
++    assert executor.calls == []
++    result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
++    other = "lsst" if origin == "ztf" else "ztf"
++    assert len(result.workflow.steps) == 2 and result.workflow.steps[1].op == "match"
++    assert result.workflow.dsl_version == 12
++    assert identities(result.portfolios) == {(origin, IDS[0]), (other, IDS[0])}
++    cones = [call for call in executor.calls if call[1] == other and call[2] != "objects"]
++    assert len(cones) == 2 and [call[3]["ra"] for call in cones] == [120., 121.]
++    assert all(call[3]["dec"] == -6. and call[3]["radius"] == 1. for call in cones)
++    assert result.run.steps[1].execution_plan_indexes == ((0, 0, 1) if broker == "fink" else (0, 0))
++    assert len(result.result.steps[1].executions) == (3 if broker == "fink" else 2)
++    assert OUTSIDE in {summary_object_identity(p)[1] for e in result.result.steps[1].executions for p in e.portfolios}
++    assert identities(result.result.steps[0].portfolios) == {(origin, oid) for oid in IDS}
++    assert all(not p.edges for p in result.result.steps[0].portfolios)
++    left, right = result.portfolios
++    edge, = left.edges
++    reverse, = right.edges
++    assert edge.internal_edge_id == reverse.internal_edge_id
++    assert edge.subject == reverse.target and edge.target == reverse.subject
++    assert edge.edge_type == "--spatially_near--" and 0 < edge.fields["angular_separation"] < 1
++    assert result.found_by(next(p for p in result.portfolios if summary_object_identity(p)[0] == origin)) == ("alerce",)
++    assert result.found_by(next(p for p in result.portfolios if summary_object_identity(p)[0] == other)) == ()
++    assert WorkflowRun.model_validate_json(result.run.model_dump_json()) == result.run
++
++
++@pytest.mark.parametrize("mode,expected_count", [("normal", 2), ("empty", 0), ("partial-outage", 2), ("missing-position", 2), ("same-position", 3)])
++def test_replay_and_continuation_make_no_new_calls_and_keep_completed_views(graph, monkeypatch, mode, expected_count):
++    executor = Executor(mode=mode)
++    source = program() + 'filter exists summary.identity.object_id\n'
++    result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
++    assert len(result.portfolios) == expected_count
++    if mode in {"partial-outage", "missing-position"}:
++        assert any(warning.startswith("evidence_unavailable:") for warning in result.run.steps[1].warnings)
++    before, calls = result.to_dict(), deepcopy(executor.calls)
++    if mode == "same-position":
++        assert len([c for c in calls if c[1] == "lsst"]) == 1
++    def forbidden(*args, **kwargs):
++        raise AssertionError("provider must not be called during replay or continuation")
++    monkeypatch.setattr(executor, "execute", forbidden)
++    replay = finalize_local_semantics(normalize_workflow_execution(result.staged.execution, graph=graph))
++    assert identities(replay.steps[-1].portfolios) == identities(result.portfolios)
++    child = execute_dsl('filter exists summary.identity.object_id', graph=graph, executor=executor, continue_from=result)
++    assert identities(child.portfolios) == identities(result.portfolios)
++    assert executor.calls == calls and result.to_dict() == before
++    assert child.workflow.steps[:len(result.workflow.steps)] == result.workflow.steps
++
++
++def test_composite_counterpart_cone_uses_declared_supplement_and_keeps_both_receipts(graph):
++    executor = Executor("lsst")
++    result = execute_dsl(program("lsst", "lasair"), graph=graph, executor=executor, continue_from=None)
++    assert identities(result.portfolios) == {("lsst", IDS[0]), ("ztf", LASAIR_IDS[0])}
++    assert [call[2] for call in executor.calls] == ["query_object", "query_object", "cone", "cone", "query"]
++    assert result.run.steps[1].execution_plan_indexes == (0, 0, 1)
++    assert LASAIR_IDS[0] in executor.calls[-1][3]["conditions"]
++    assert LASAIR_IDS[1] in executor.calls[-1][3]["conditions"]
++
++
++@pytest.mark.parametrize("mode,reason", [("page-cap", "narrow your search"), ("outage", "every candidate")])
++def test_operational_limits_and_systemic_outages_fail_instead_of_becoming_absence(graph, mode, reason):
++    with pytest.raises(WorkflowExecutionError, match=reason):
++        execute_dsl(program(), graph=graph, executor=Executor(mode=mode), continue_from=None)
++
++
++def test_counterpart_calls_share_the_global_evidence_budget(graph):
++    policy = replace(load_execution_policy(), evidence_soft_calls=1, evidence_max_calls=1)
++    executor = Executor(policy=policy)
++    with pytest.raises(WorkflowExecutionError, match="evidence_max_calls=1.*narrow your search"):
++        execute_dsl(program(), graph=graph, executor=executor, continue_from=None)
++    assert len([call for call in executor.calls if call[1] == "lsst"]) == 1
++
++
++@pytest.mark.parametrize("origin", ["ztf", "lsst"])
++@pytest.mark.parametrize("broker", ["alerce", "fink", "lasair", "antares"])
++def test_counterpart_pairs_plan_without_provider_calls_or_name_the_position_gap(graph, origin, broker):
++    validation = validate_dsl(program(origin, broker), graph=graph, continue_from=None)
++    if origin == "lsst" and broker == "fink":
++        assert not validation.is_runnable
++        assert "fink/ztf" in str(validation.lowering_error)
++        assert "measurement positions cannot substitute" in str(validation.lowering_error)
++        return
++    assert validation.is_runnable, validation.lowering_error
++    assert validation.plan.steps[1].candidate_input_from.step_index == 0
++    root = validation.plan.steps[1].endpoint_plans[0]
++    assert root.broker == broker and root.origin != origin
++    assert root.candidate_input_from.step_index == 0
++    estimate = validation.plan.expected_calls[f"{root.origin}/{broker}"]["evidence_calls_worst_case"]
++    assert estimate == (None if broker in {"fink", "lasair"} else 2)
++
++
++@pytest.mark.parametrize("clause,reason", [
++    ("match from lsst via fink within 3d on position inside 1arcsec", "time anchors"),
++    ("match from icecube via fink on position inside 1arcsec", "counterpart"),
++    ("ranked by chance coincidence", "ranking methods are not yet registered"),
++])
++def test_unimplemented_science_remains_not_runnable_before_calls(graph, clause, reason):
++    source = program().split('match from')[0] + clause
++    validation = validate_dsl(source, graph=graph, continue_from=None)
++    assert not validation.is_runnable
++    assert reason in str(validation.lowering_error)
++
++
++def test_version_11_local_run_still_loads_and_continues_while_version_12_refuses_11_runtime(graph, monkeypatch):
++    from alertissimo.orchestration.ir import models
++    source = program().split('match from')[0]
++    validation = validate_dsl(source, graph=graph, continue_from=None)
++    legacy = WorkflowIR.model_validate({**validation.compilation.workflow.model_dump(), "dsl_version": 11})
++    run = plan_workflow(legacy, graph)
++    executor = Executor()
++    staged = execute_staged_workflow_run(run, EndpointRegistry(), executor, graph=graph)
++    finalized = finalize_local_semantics(staged.normalized)
++    previous = DSLExecutionResult(source=source, surface=validation.surface,
++        compilation=validation.compilation.model_copy(update={"workflow": legacy}),
++        staged=staged, result=finalized)
++    calls = deepcopy(executor.calls)
++    child = execute_dsl('filter exists summary.identity.object_id', graph=graph, executor=executor, continue_from=previous)
++    assert child.workflow.dsl_version == 11 and executor.calls == calls
++    current = execute_dsl(program(), graph=graph, executor=Executor(), continue_from=None)
++    monkeypatch.setattr(models, "CURRENT_DSL_VERSION", 11)
++    with pytest.raises(ValidationError, match="newer than supported version 11"):
++        WorkflowRun.model_validate_json(current.run.model_dump_json())
++
++
++def test_empty_current_population_makes_counterpart_plans_vacuous(graph):
++    source = program("lsst", "lasair").replace("match from", "filter summary.detection_count > 999\nmatch from")
++    executor = Executor("lsst")
++    result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
++    assert result.portfolios == ()
++    assert len(executor.calls) == 2  # Lookups only, no cones or supplements.
++    assert result.run.steps[-1].vacuous_plan_indexes == (0, 1)
++    assert WorkflowRun.model_validate_json(result.run.model_dump_json()) == result.run
++
++
++def test_later_filter_uses_the_matched_material_without_refilling_or_repeating_cones(graph):
++    source = program() + "filter summary@ztf:alerce.detection_count > 2\n"
++    executor = Executor()
++    result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
++    assert identities(result.portfolios) == {("ztf", IDS[0])}
++    assert identities(result.result.steps[1].portfolios) == {("ztf", IDS[0]), ("lsst", IDS[0])}
++    assert len(executor.calls) == 4
++    replay = finalize_local_semantics(normalize_workflow_execution(result.staged.execution, graph=graph))
++    assert identities(replay.steps[-1].portfolios) == identities(result.portfolios)
++
++
++def test_new_match_does_not_treat_an_inherited_counterpart_as_fresh_membership(graph):
++    class Recheck(Executor):
++        def execute(self, broker, origin, endpoint, params=None, headers=None):
++            if origin == "lsst" and len(self.calls) >= 4:
++                self.mode = "empty"
++            return super().execute(broker, origin, endpoint, params=params, headers=headers)
++    source = program() + "match from lsst via alerce on position inside 1arcsec\n"
++    result = execute_dsl(source, graph=graph, executor=Recheck(), continue_from=None)
++    assert len(result.result.steps[1].portfolios) == 2
++    assert result.portfolios == ()
++    replay = finalize_local_semantics(normalize_workflow_execution(result.staged.execution, graph=graph))
++    assert replay.steps[-1].portfolios == ()
+diff --git a/tests/test_dsl_initial_classification_evidence.py b/tests/test_dsl_initial_classification_evidence.py
+index 7bd959d1408742c0b805b766925c0f25177c0468..4aa4242b143273d0f018695b3779415da580e34f 100644
+--- a/tests/test_dsl_initial_classification_evidence.py
++++ b/tests/test_dsl_initial_classification_evidence.py
+@@ -293,7 +293,7 @@ def test_missing_initial_material_precedes_attached_confirmation_and_latest(grap
+     assert validation.is_runnable, validation.lowering_error
+     workflow = validation.compilation.workflow
+     assert [step.op for step in workflow.steps] == ["cone_search", "get_classification", "filter", "confirm"]
+-    assert workflow.dsl_version == 11 and workflow.steps[1].evidence_for == 2
++    assert workflow.dsl_version == 12 and workflow.steps[1].evidence_for == 2
+     assert workflow.steps[0].selection.after_step == 3
+     assert workflow.steps[2].predicate == workflow.steps[3].predicate
+     checks = [check for check in validation.capabilities.checks if check.subject == "confirm"]
+diff --git a/tests/test_dsl_initial_evidence.py b/tests/test_dsl_initial_evidence.py
+index 308fcbe882d74bb5376346291add0572451812c8..4989e10cda8156e966b035d107f4517ff25fa20f 100644
+--- a/tests/test_dsl_initial_evidence.py
++++ b/tests/test_dsl_initial_evidence.py
+@@ -222,7 +222,7 @@ def test_evidence_index_requires_an_initial_filter_and_only_gets_accept_it():
+ def test_evidence_version_and_unset_serialization(monkeypatch):
+     from alertissimo.orchestration.ir import models
+     workflow = evidence_workflow()
+-    assert workflow.dsl_version == 11
++    assert workflow.dsl_version == 12
+     assert "evidence_for" not in GetMeasurementStep().model_dump()
+     raw = workflow.model_dump()
+     raw["dsl_version"] = 3
+diff --git a/tests/test_dsl_latest_walk.py b/tests/test_dsl_latest_walk.py
+index 006bc8513a4bdb81e935aedb13862e4d492df38d..448ab2c424633c5dd4be840ce0f0eeadb0ace5b2 100644
+--- a/tests/test_dsl_latest_walk.py
++++ b/tests/test_dsl_latest_walk.py
+@@ -114,7 +114,7 @@ def test_alerce_walk_verifies_only_an_ordered_prefix_and_never_refills(graph, mo
+     assert walk.status == "completed" and walk.cutoff is not None and walk.exhausted_plan_indexes == ()
+     assert walk.cutoff.object_id == expected[-1]
+     assert walk.cutoff.mjd == executor.recency[expected[-1]]
+-    assert result.workflow.dsl_version == 11
++    assert result.workflow.dsl_version == 12
+     assert WorkflowRun.model_validate_json(result.run.model_dump_json()) == result.run
+     snapshot, calls = result.to_dict(), deepcopy(executor.calls)
+     def forbidden(*args, **kwargs):
+diff --git a/tests/test_dsl_measurement_retrieval.py b/tests/test_dsl_measurement_retrieval.py
+index 46acb82960106d13f7b0fe6f31355bf034dac426..e73a8c46b88d711fa81075f755cb75788f8367ae 100644
+--- a/tests/test_dsl_measurement_retrieval.py
++++ b/tests/test_dsl_measurement_retrieval.py
+@@ -130,7 +130,7 @@ def test_measurement_is_a_distinct_step_with_a_declared_bound_recipe(graph, brok
+     result = validate_dsl(source, graph=graph, continue_from=None)
+     assert result.is_valid and result.is_runnable, result.lowering_error
+     workflow = result.compilation.workflow
+-    assert workflow.dsl_version == 11
++    assert workflow.dsl_version == 12
+     assert [step.op for step in workflow.steps] == ["lookup", "get_measurement"]
+     assert isinstance(workflow.steps[-1], GetMeasurementStep)
+     assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
+diff --git a/tests/test_dsl_result_ordering.py b/tests/test_dsl_result_ordering.py
+index f53325f8d171d00e679197b09178991f39c2a496..2d317ea382a20747766138c86369e73d78d55fd7 100644
+--- a/tests/test_dsl_result_ordering.py
++++ b/tests/test_dsl_result_ordering.py
+@@ -176,7 +176,8 @@ def test_version_11_result_refused_by_version_10_runtime_and_legacy_workflow_unc
+     from alertissimo.orchestration.ir import models
+     result = execute_dsl(SOURCE + f"order by {COUNT}", executor=Executor(), continue_from=None)
+     raw = result.to_dict()
+-    assert raw["workflow"]["dsl_version"] == 11
++    assert raw["workflow"]["dsl_version"] == 12
++    raw["workflow"]["dsl_version"] = 11  # The version-11 view remains a readable saved result.
+     legacy = WorkflowIR.model_validate({**raw["workflow"], "dsl_version": 10})
+     assert legacy.dsl_version == 10
+     extended = compile_surface_fragment(parse_surface_fragment(f"order by {COUNT}"), legacy)
+diff --git a/tests/test_dsl_source_lists.py b/tests/test_dsl_source_lists.py
+index f241acbcb67f2098ce12272d1098a823a1352b82..b339280a1313f6343ecae66fdb13dfcaf03f1db8 100644
+--- a/tests/test_dsl_source_lists.py
++++ b/tests/test_dsl_source_lists.py
+@@ -89,7 +89,7 @@ def test_each_cone_pair_runs_and_merges_only_within_its_survey(graph, origins, b
+     expected = {(origin, broker) for origin in origins.split(", ")
+                 for broker in brokers.split(", ")}
+     workflow = validated.compilation.workflow
+-    assert workflow.dsl_version == 11
++    assert workflow.dsl_version == 12
+     assert {(s.origin, s.broker) for s in workflow.steps[0].sources} == expected
+     assert {(p.origin, p.broker) for p in validated.plan.steps[0].endpoint_plans} == expected
+     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+@@ -231,7 +231,7 @@ def test_multi_broker_continuation_uses_saved_pairs_and_leaves_the_prefix_immuta
+     assert extended.steps[:len(saved.steps)] == saved.steps
+     assert [(s.broker, s.producer) for s in extended.steps[-1].sources] == [
+         ("fink", None), ("alerce", None)]
+-    assert extended.dsl_version == 11
++    assert extended.dsl_version == 12
+     # Neither record supplies the other's value to a conjunctive scalar witness.
+     rejected = execute_dsl("filter summary.detection_count >= 8 and summary.time.first_mjd > 59000",
+                            graph=graph, executor=executor, continue_from=first)
+@@ -575,7 +575,7 @@ def test_discovery_evidence_topups_and_receipt_only_replay(graph, case, monkeypa
+     if case == "budget":
+         executor.policy = ExecutionPolicy(2, 3, Path("topup-budget"), 1, 9, 9)
+     result = execute_dsl(source, graph=effective, executor=executor, continue_from=None)
+-    assert result.workflow.dsl_version == 11
++    assert result.workflow.dsl_version == 12
+     refs = [plan for step in result.run.steps for plan in step.endpoint_plans if plan.discovery_evidence_from]
+     assert refs
+     assert all(plan.candidate_input_from is not None and plan.execution_reuse_from is None for plan in refs)
+diff --git a/tests/test_dsl_taxon_discovery.py b/tests/test_dsl_taxon_discovery.py
+index cadedf3454d3ab4ba69ad46fc2adedca10931a14..4414a34cf7636c6db36add74a57cbb021a95fddd 100644
+--- a/tests/test_dsl_taxon_discovery.py
++++ b/tests/test_dsl_taxon_discovery.py
+@@ -183,7 +183,7 @@ def test_native_union_snapshot_replans_and_replays_through_canonical_ir(graph):
+     saved=WorkflowIR.model_validate_json(validation.compilation.workflow.model_dump_json())
+     replanned=plan_workflow(saved,graph)
+     assert replanned.steps[0].endpoint_plans==validation.plan.steps[0].endpoint_plans
+-    assert saved.dsl_version==11
++    assert saved.dsl_version==12
+ 
+ 
+ def test_a_failed_native_label_stream_never_returns_a_partial_success(graph):
+diff --git a/tests/test_orchestration_evidence_budget.py b/tests/test_orchestration_evidence_budget.py
+index 3b5c3c2b6cae48f671a4ef23126dcd799b16ddf4..2767d48e39560e32e1521271481fb0e54b86120a 100644
+--- a/tests/test_orchestration_evidence_budget.py
++++ b/tests/test_orchestration_evidence_budget.py
+@@ -85,7 +85,7 @@ def test_batching_is_one_evidence_call_and_costs_are_transient(graph):
+     assert "expected_calls" not in result.plan.model_dump()
+     assert "plan_warnings" not in result.plan.model_dump()
+     assert WorkflowRun.model_validate_json(result.plan.model_dump_json()) == result.plan
+-    assert result.compilation.workflow.dsl_version == 11
++    assert result.compilation.workflow.dsl_version == 12
+ 
+ 
+ def test_soft_limit_is_global_and_changes_only_the_plan_warning(graph):
+diff --git a/tests/test_orchestration_ir_models.py b/tests/test_orchestration_ir_models.py
+index 0760438259f9cd0cd6371fb47652fcabe02aa8bc..2803ffbc1d6dce06c0b60486014be83410935e17 100644
+--- a/tests/test_orchestration_ir_models.py
++++ b/tests/test_orchestration_ir_models.py
+@@ -284,7 +284,7 @@ def test_confirm_producer_source_round_trip_and_unset_wire_omission(producer):
+     source = Source(broker="alerce", origin="ztf", producer=producer)
+     workflow = WorkflowIR(steps=[ConfirmStep(sources=[source])])
+     raw = workflow.model_dump(mode="json")
+-    assert workflow.dsl_version == 11
++    assert workflow.dsl_version == 12
+     assert ("producer" in raw["steps"][0]["sources"][0]) is (producer is not None)
+     assert WorkflowIR.model_validate(raw) == workflow
+     assert WorkflowIR.model_validate_json(json.dumps(raw)) == workflow
+diff --git a/tests/test_orchestration_matching.py b/tests/test_orchestration_matching.py
+index 77a254f351b328325acbe1e0cdc61d4c6ef0c481..8388de70cc74ce2c54bac5fb24b0d76aa6b3489f 100644
+--- a/tests/test_orchestration_matching.py
++++ b/tests/test_orchestration_matching.py
+@@ -217,7 +217,7 @@ def test_conflicting_structured_and_predicate_thresholds_are_rejected():
+         )
+ 
+ 
+-def test_first_match_executor_refuses_temporal_and_external_semantics():
++def test_local_match_refuses_temporal_semantics_without_time_anchors():
+     lsst = _portfolio("portfolio:lsst", "lsst", "LSST1", 10.0, 20.0)
+     ztf = _portfolio("portfolio:ztf", "ztf", "ZTF1", 10.0, 20.0)
+ 
+diff --git a/tests/test_orchestration_planner.py b/tests/test_orchestration_planner.py
+index 947d7413b4ac555fe6cd291151427b84b9988fff..325d3c3e92799f139768c2656bc5376482ccce6f 100644
+--- a/tests/test_orchestration_planner.py
++++ b/tests/test_orchestration_planner.py
+@@ -464,9 +464,9 @@ def test_lasair_sherlock_planning_preserves_real_ambiguity(step_type, graph):
+ 
+ 
+ @pytest.mark.parametrize("match,reason", [
+-    (MatchStep(sources=[Source(origin="lsst", broker="fink")],
+-               params={"candidate_origins": ["ztf"], "counterpart_origin": "lsst",
+-                       "predicate": "position inside 1arcsec"}), "external-counterpart"),
++    (MatchStep(sources=[Source(origin="ztf", broker="fink")],
++               params={"candidate_origins": ["ztf"], "counterpart_origin": "ztf",
++                       "predicate": "position inside 1arcsec"}), "opposite ZTF/LSST"),
+     (MatchStep(params={"candidate_origins": ["ztf"], "max_time_delta": 3,
+                        "predicate": "position inside 1arcsec"}), "object-level time anchors"),
+     (MatchStep(params={"candidate_origins": ["ztf"], "predicate": "probability above 0.9"}), "position inside"),
+diff --git a/tests/test_workflow_language_version.py b/tests/test_workflow_language_version.py
+index 626e72bc1529c54b934f77ef652d7b0678c4a903..10e000bf81be20b31eeefda6199a223628d32c4e 100644
+--- a/tests/test_workflow_language_version.py
++++ b/tests/test_workflow_language_version.py
+@@ -12,10 +12,10 @@ from alertissimo.orchestration.runtime.models import WorkflowRun
+ 
+ def test_new_ir_defaults_to_current_and_round_trips_without_version_drift():
+     workflow = WorkflowIR(steps=[])
+-    assert workflow.dsl_version == CURRENT_DSL_VERSION == 11
++    assert workflow.dsl_version == CURRENT_DSL_VERSION == 12
+     assert WorkflowIR.model_validate(workflow.model_dump()) == workflow
+     assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
+-    assert WorkflowIR.model_json_schema()["properties"]["dsl_version"]["default"] == 11
++    assert WorkflowIR.model_json_schema()["properties"]["dsl_version"]["default"] == 12
+ 
+ 
+ def test_unversioned_ir_loads_as_legacy_without_mutating_the_input():
+@@ -35,7 +35,7 @@ def test_nested_and_adapter_deserialization_also_use_the_legacy_version():
+     assert adapter.validate_python([{"steps": []}])[0].dsl_version == 1
+     assert adapter.validate_json('[{"steps": []}]')[0].dsl_version == 1
+     workflow = WorkflowIR(steps=[])
+-    assert WorkflowRun(workflow=workflow, steps=()).workflow.dsl_version == 11
++    assert WorkflowRun(workflow=workflow, steps=()).workflow.dsl_version == 12
+ 
+ 
+ @pytest.mark.parametrize("version", [0, -1, True, False, 1.0, "1", None])
