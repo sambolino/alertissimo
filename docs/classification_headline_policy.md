@@ -1,13 +1,15 @@
 # Classifier inventory, taxon and confirmation policy
 
-Current contract after C1–C5, documented by C6 on 1 December 2026; stable work
+Current contract after C1–C6 and item 4a, checked on 1 December 2026; stable work
 items **1 and 2**. The dictionary is
 `alertissimo/data_layer/semantic_model/classification_taxonomy.yaml`. All eight
 provider inventories use `mapping_version: elasticc-v1` and policy IDs ending in
 `-v2`. Native taxon took DSL version 6, explicit producer voices took version 7,
 and the operational audit does not change workflow meaning. Item-4a chunk 3 now
-admits reviewed headline-taxon discovery for ALeRCE/ZTF below. Multi-broker/origin
-lists, absence/top-ups and the newest-first walk remain later item-4a work.
+admits reviewed headline-taxon discovery for ALeRCE/ZTF below. Item 4a also
+implements source lists, exact absence/selective top-ups and declared newest-first
+walks; current workflows use version 10. The [closeout](next_functional_work.md#4-semantic-discovery)
+records the remaining route-specific limits.
 
 ## Classifier inventory
 
@@ -457,12 +459,18 @@ has no selected/rank-1 output. An LC=AGN/stamp=SN object is discovered by the st
 stream and rejected locally. Neither an unsupported label stream nor a page-cap
 failure can be dropped to manufacture successful partial results.
 
-Existing `latest` remains global after verification and confirmation; it is not
-a per-label result limit. All candidates are evaluated under the existing evidence
-budget before ranking. Until the newest-first walk in chunk 6, broad taxon searches
-can hit the discovery page cap; use a cone or a supported window such as
-`within 7d`. Hitting a cap fails with a request to narrow the search, never a
-truncated success. ID lookups are already bounded and name one survey; they do not
+`latest` remains global after verification and confirmation, never a per-label
+limit. When every discovery stream explicitly declares newest-first order, the
+version-10 walk merges the label streams and examines candidates until N pass.
+Unclaimed/composite routes evaluate the complete population before ranking.
+Broad searches still reach page/evidence caps when no walk applies or insufficient
+candidates pass; use a cone or a supported window such as `within 7d`. Hitting a
+cap fails with a request to narrow the search, never truncated success. ALeRCE
+buffers complete equal-MJD groups before sorting object IDs, so ties also need
+budget. Order violations retain discarded audit receipts, use bounded fallback
+and report `recency_order_violation:`. Early-stopped streams cannot settle absence;
+only exact, exhausted searches with the declared time proof may do so. Other
+misses require top-up evidence or remain unknown with a bounded budget warning. ID lookups are already bounded and name one survey; they do not
 take cone or temporal clauses. Raw native `best.class` equality keeps its existing
 meaning and residual rules, and now explicitly sends `ranking=1`.
 The same lowering supports an explicit `classification@headline:alerce` equality
@@ -474,7 +482,11 @@ queries still need another admitted bounded/natively narrowed population.
 | ALeRCE/ZTF | Enabled for positive headline equality | Reviewed LC/stamp label-contract policy; non-exact native class and producer bindings; explicit `ranking=1` |
 | Fink/ZTF | Deferred | Class index searches historical alerts while the headline selects the latest supplied observation; no proof that every supporter is found |
 | ALeRCE/LSST | Deferred | Native search has not been aligned with the exact reviewed headline classifier versions |
-| Other pairs | Deferred | No reviewed compatible native class/producer search contract for this realization |
+| Fink/LSST | Deferred | No reviewed compatible native class/producer search realization |
+| Lasair/ZTF | Deferred | Raw Sherlock equality has a separate SQL contract; no reviewed headline-taxon realization |
+| Lasair/LSST | Deferred | No reviewed compatible native class/producer search realization |
+| ANTARES/ZTF | No headline classifiers | Bounded headline conditions are always unknown with a plan warning; no native headline-taxon search |
+| ANTARES/LSST | No headline classifiers | Same headline abstention; no candidate scope or search contract is inferred |
 
 The [recorded contract audit](../tests/fixtures/alerce/ztf/headlines/taxon_search_contract.json)
 retains the API's rank-1 description and a source excerpt. The class binding now
@@ -490,11 +502,12 @@ These are contract inspection and offline regressions, not new nonempty live
 object acceptance. A future route or headline selection-rule change needs its own
 supporter-completeness audit; a generic class parameter does not establish one.
 
-The canonical workflow uses existing Search/Get/Filter operations and retains
-the current version 8: native search intent is explicit in the IR and the original code-set
-condition remains its local Filter. No stored field or existing operation meaning
-changes. Discovery now supports broker/origin lists with initial evidence planned
-independently for each pair. Default confirmation uses those discovery brokers;
+The taxon realization uses existing Search/Get/Filter operations: native intent
+is explicit in the IR and the original code-set condition remains its local
+Filter. It adds no operation. Current workflows use version 10: source lists use
+8, discovery-evidence plan references use 9, and walk receipts use 10. Compatible
+older runs load without a new refusal or implicit upgrade. Discovery supports
+broker/origin lists with initial evidence planned independently for each pair. Default confirmation uses those discovery brokers;
 explicit classifier taxon discovery remains separate work. A headline taxon
 condition on a pair with no headline classifiers emits a plan warning: it is
 always unknown for that pair.

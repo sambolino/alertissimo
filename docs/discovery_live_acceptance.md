@@ -39,8 +39,10 @@ exact spherical cone. This runner rejects fields crossing coordinate boundaries.
 
 `--window-hours N` changes the short windows, not the original seven-day Fink
 regression. `--latest N` changes candidate selection on the three `*-ztf-time`
-scenarios and native Sherlock; it does not truncate discovery early or override
-physical row limits.
+scenarios and native Sherlock. The backend may stop a declared newest-first walk
+after N candidates pass temporal checks, the whole initial condition and
+confirmation. Other routes retain complete evaluation. This never overrides
+physical row limits or turns an early stop into exhausted-search absence.
 `--time-mode first` or `--time-mode last` applies only to those three scenarios.
 Fink remains on its admitted default detection-window semantics. Histories retain
 all measurements of survivors, including times outside the membership interval.

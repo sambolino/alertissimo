@@ -10,74 +10,76 @@ required priorities. Cutouts are the last required feature expansion.
 
 - [Collection contract](../docs/dsl_collections.md): counts/extrema use ranges;
   quantifiers use Kleene logic and exact NOT duality. Membership is branch-local.
-  Admitted filters use guaranteed preceding material and preserve non-refilling
-  latest, occurrence lineage and immutable continuation. Competing products retain
-  visible StepRun warnings. Single-source initial measurement, product and
-  classification conditions can schedule missing Get material before the
-  whole-condition Filter and latest.
-  Classification-only conditions use that shared failure policy, including all
-  required calls of a composite recipe. Empty success stays unknown; a failed
-  method cannot trigger fallback. Existing method/channel guards remain.
-  Previously unsupported single-source searches can schedule missing initial
-  material before attached confirmation. Already-admitted search/lookup questions
-  keep their existing proposition behavior; lookups add no source-broker condition.
-  Each confirmation route is validated and its acquisition stays strict. Remaining
-  discovery expansions stay item 4a; the version-5 ordering exception is below.
-  Collection confirmation is outside scope.
+  Guaranteed material, occurrence lineage, immutable continuation and non-refilling
+  latest remain mandatory. Competing products retain `ambiguous_product` warnings.
+  Item 4a now supplies admitted initial measurement/product/classification evidence
+  per origin/broker pair before the whole condition, confirmation and latest.
+  Components strengthen their own unexecuted Get; they never rewrite a prefix.
+  Collection propositions in confirmation remain outside scope.
+- Item 4a is complete through #393 plus its docs closeout. Discovery origin/broker
+  lists form explicit pairs; lookups name one survey and may list brokers. Every
+  pair must plan, with a named diagnostic on failure. Survey/object identities and
+  assertions remain separate. `found_by` counts root discovery executions only.
+  Default confirm names discovery brokers, never all their classifiers. A lookup
+  question remains for its declared voters, without adding a source-broker condition.
+- New WorkflowIR uses version 10. Collections need 2, measurement/components 3,
+  automatic initial evidence 4, confirm-before-latest 5, native interpretation 6,
+  producer voices 7, source lists/default confirm 8, discovery plan references 9,
+  and optional walk receipts 10. Compatible older workflows keep their version;
+  continuations never upgrade implicitly. The version-5 refusal of older combined
+  confirm/latest and version-6 native/digest refusals remain. Versions 9/10 add no
+  new refusal of compatible older runs. Older runtimes refuse newer workflows.
+- Automatic Gets alone carry `evidence_for`; explicit requirements stay strict and
+  avoid duplicates. Failed automatic required calls exclude unknown candidates
+  with bounded `evidence_unavailable:` warnings; failed methods never justify
+  selecting another model. Systemic outages and ordinary operational limits fail.
+  Discovery evidence shares receipts: exact exhausted searches with the declared
+  native time proof can settle misses. Supersets require top-ups; unacquired
+  budget-limited top-ups stay unknown with `evidence_topup_budget:`. No missing
+  evidence becomes support or exact absence. Replay uses stored receipts.
+- Newest-first walking requires every stream's explicit `order: newest_first`.
+  Simple ALeRCE/ZTF `query_objects` and Lasair/ZTF `query` routes currently claim
+  it; unclaimed/composite routes retain complete evaluation then global ranking.
+  Native temporal membership is rechecked before evidence or counting a survivor.
+  Recency stays frozen to discovery. Lasair uses recency DESC plus ID in the walk
+  and identity order for complete scans; ALeRCE buffers complete recency ties.
+  `StepRun.latest_walk` stores exhaustion/cutoff and discarded receipt IDs.
+  Early-stopped plans cannot settle absence. Discarded calls stay raw audit only;
+  temporal checks, views, reuse and replay exclude them. Order violations trigger
+  bounded `recency_order_violation:` fallback under the original budgets. Later
+  filters and continuation never refill. A single-broker confirm is not rewritten
+  as multi-broker discovery; there is no cross-survey merge.
+- [Classifier policy](../docs/classification_headline_policy.md): C1–C6 are done.
+  Inventories own classifier kinds, vocabularies and sentinels; headline lists
+  alone own precedence. Native taxon/status and interpretation digests are scoped
+  to their own record/entry/version; unqualified taxon remains headline-based.
+  `producer:broker` names a classifier/channel and never overrides origin. Missing
+  classifiers in a candidate survey abstain; multiple explicit voices from one
+  broker are not independent opinions. Both ANTARES headline lists remain empty.
+  Superphot+ input-survey proof and DeSoto meaning remain evidence debt.
+- Only ALeRCE/ZTF has an audited native positive headline-taxon realization today.
+  Fink/ZTF's historical index/latest-headline mismatch and ALeRCE/LSST's exact
+  version rule need separate audits; other pairs lack the matching realization.
+  Bounded evidence/local interpretation are separate capabilities. Raw ALeRCE
+  best-class and taxon-derived requests explicitly send `ranking=1`. Predicate
+  binding constants validate against endpoint parameters and conflicts fail planning.
+  Empty headline lists warn that a condition is always unknown, without inventing
+  policy-based support. The `values_by_producer` proposal stays withdrawn.
+- The weekly classifier audit uses semantic producer slugs. Unknown kinds persist
+  in every issue until reviewed; at least three distinct labels still produce a
+  headline suggestion marked "kind unknown, needs review". Draft additions never
+  guess kind, codes, precedence, removals or version rules. Follow the existing
+  review procedure; inventory drift is not automatic scientific authorization.
 - [Item 7](../docs/next_functional_work.md#7-measurements-non-detections-and-lightcurve-boundaries)
-  is complete for its agreed scope: `with measurement` has all eight acquisition
-  recipes; native status flags keep ordinary and forced populations distinct;
-  ontology-valid product.component requirements strengthen only that Get's own
-  producing calls. Component promotion strengthens matching unexecuted Gets and
-  never adds one or rewrites a completed prefix; initial scheduling is the separate
-  item-4a rule above. Required failure is visible; explicit empty
-  receipts do not fabricate records. Plain requests retain optional-call policy.
-- Detection-scoped completeness uses existing ZTF material proofs plus raw-row,
-  identity and normalized-point accounting. Delivery is separate: g/r for ALeRCE
-  and ANTARES, g/r/i for Lasair. Unknown/dropped rows withhold closure; proof
-  inspection does not invoke lazy getters. Mixed nonempty totals, extrema,
-  measurement collections and LSST remain open. Lasair's two original captures
-  retain 688 forced epochs, native flux/error and separate calibration zero points.
-- New WorkflowIR uses version 6. Measurement retrieval and nonempty required
-  components need 3; collection syntax needs 2. Older workflows retain their
-  version/wire shape and are never upgraded implicitly. Raw scalar/headline contracts
-  and stored interpretations remain pinned; native/digest refusals are below.
-- Only automatic Gets carry `evidence_for`, pointing to their one later initial
-  Filter. Explicit retrievals win without duplication and stay strict. Partial
-  automatic evidence failures exclude unknown candidates with bounded
-  `evidence_unavailable:` warnings; systemic failure and policy limits are fatal.
-  Bound request receipts preserve exclusions through normalization and continuation.
-  Unset markers are omitted; versions below 4 reject nonempty markers. Every merged
-  stored-shape or meaning change gets its own bump: C3 takes 6; separately merged
-  C4 needs the next bump, and broker/origin lists need another later bump.
-- Version 5 ranks after all initial confirmations, regardless of latest clause
-  order, using `SearchSelection.after_step` and frozen discovery recency. A0 removes
-  the old execution path: workflows through version 4 containing both confirm and
-  latest are refused on load with "this workflow's meaning changed in version 5;
-  recompile from its DSL text". Other older workflows keep their version and
-  execution/continuation behavior. C1 converts the eight provider policies to
-  schema-2 classifiers.yaml inventories. Vocabulary and sentinels belong to each
-  classifier; only the separate headline list owns precedence. Both ANTARES pairs
-  abstain by default, with Superphot+ retained as conditional_model outside the
-  headline. C2 inventories 51 mapped/captured sources, retaining embedded Fink
-  assessment paths. Meaning review batch 1 uses semantic producer slugs, shared
-  ALeRCE reviewed rows, conditional branch kinds and the approved sentinels.
-  Native names remain in descriptions; C5 must use _semantic_identifier on listing
-  names. C3 stores native taxon/status per record/version, with semantic-slug
-  references and headline-only unqualified taxon. Digests cover only owning entries
-  plus used taxonomy ancestry (and the headline list for headlines). Version <=5
-  native-derived/best-container or interpretation-digest queries are refused with
-  the version-6 recompile message. Other older questions retain their version.
-  Native fields/status remain local, served by existing evidence recipes. C4 is
-  not implemented. Headline rows/precedence remain unchanged.
-  Source-backed inventories are broader than actual record owners; no fake
-  records or duplicate mappings are added for reverse materialization. r0b is score-only; ANTARES
-  tags/anomaly decisions are non-voting. Superphot+ input survey is not established
-  by the captures; DeSoto has only unverified mapping-field evidence. C4-C6 precede
-  4a chunks 3-7. The proposed values_by_producer option is withdrawn.
-  Plan warnings expose full-population confirmation costs and evidence budgets
-  remain global. No newest-first walk is activated. Explicit later Filter/Match
-  remains a boundary and cannot refill latest.
+  remains complete for its agreed scope: eight measurement acquisition recipes,
+  attributable ordinary/forced status and own-recipe component promotion.
+  Required empty receipts do not fabricate records. Detection-scoped completeness
+  uses existing ZTF proofs plus raw-row/identity/point accounting; delivery is
+  separate (g/r for ALeRCE/ANTARES, g/r/i for Lasair). Unknown/dropped rows withhold
+  closure. Mixed totals, extrema, measurement collections and LSST stay open.
+  Lasair's 688 captured forced epochs retain native flux/error and calibration.
+- Phases 2–6 of the maintainer's pre-freeze instruction each require a separate go.
+  Item-4a closeout does not authorize their code, YAML or docs work.
 - Use the documented scientific idioms and their limits. Exact last-limit/first-
   detection ordering and arbitrary flux/error significance multipliers still need
   separate DSL review (items 6/10); local `LightcurveStep` construction is deferred.

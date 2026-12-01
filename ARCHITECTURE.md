@@ -29,9 +29,11 @@ immutable occurrence-aligned Portfolio views. Canonical serialization feeds UI
 presentation. `WorkflowIR` owns scientific intent; `ResultViewSpec` owns display
 intent. Neither stores UI session state, raw responses or provider-native SQL.
 
-The initial population follows discovery,
-required initial evidence, whole-condition evaluation, confirmation, then global
-`latest`. Clause order does not move latest ahead of initial confirmation.
+The initial population follows discovery, required per-candidate evidence,
+local evaluation of the whole `where`, initial confirmation, then global `latest`.
+Native temporal membership is rechecked locally before evidence acquisition or a
+walk candidate filling a latest slot. A rejected candidate cannot stop the walk.
+Clause order does not move latest ahead of initial confirmation.
 `SearchSelection.after_step` may name the final initial Confirm; ranking still
 uses the frozen discovery recency. A later explicit Filter/Match ends this initial
 stage and never refills it. Workflows saved through version 4 that contain both
@@ -107,7 +109,10 @@ search. Counts cover `get_*`, `confirm` and candidate-dependent discovery follow
 calls across every origin/broker. A bound ID-list batch counts once; physical
 reuse and replay consume no new calls. Transport pagination remains independently
 capped. Failed evidence attempts consume budget, and policy limits are fatal even
-for supplementary calls. These limits never return a truncated successful result.
+for supplementary calls. The approved discovery-evidence top-up case is explicit:
+unacquired evidence stays unknown with `evidence_topup_budget:`; it never becomes
+support or exact absence. Other evidence-limit failures remain fatal. No limit
+silently truncates a successful result.
 
 `validate_dsl(...).plan` and planned runs expose per-pair `expected_calls` and
 `plan_warnings`, separately from acquisition warnings. Bounds use declared batching
@@ -117,18 +122,22 @@ reject a plan: actual execution enforces the hard budget. Cost metadata is omitt
 from serialization. Existing positional pagination-policy construction takes the
 new defaults from the packaged YAML; authored policy files declare all three
 positive integer evidence keys. `evidence_latest_walk_max_calls` bounds the
-declared newest-first walk, including
-its discovery page requests and fallback attempts. It fails with "narrow your
-search" before another call exceeds the bound; ordinary evidence and pagination
+declared newest-first walk, including its discovery page requests and fallback
+attempts. It fails with "narrow your search" before another call exceeds the
+bound; ordinary evidence and pagination
 limits remain independently enforced. A route without `order: newest_first` in
 `selection_bindings.latest` retains complete evaluation followed by local ranking.
+The loader accepts only that value, only on a latest binding with a recency path.
+Every discovery stream must carry the claim; composite summary/history plans keep
+evaluate-then-rank. Current simple walk routes are ALeRCE/ZTF `query_objects` and
+Lasair/ZTF `query`, including ALeRCE's audited taxon label streams.
 Ordering is never inferred from physical parameter names. Lasair's walk compiles
 `ORDER BY objects.jdmax DESC, objects.objectId` only after all identity-ordered SQL
 fragments are conjoined; its existing identity-ordered scan remains the complete
 non-walk/fallback path. ALeRCE's API accepts one sort column, so the walk reads an
-entire equal-MJD group before sorting survey/object IDs locally. Repeated IDs across pages or
-non-monotone received pages cause fallback, not trusted partial selection; a tie
-group exceeding a limit fails rather than being cut short.
+entire equal-MJD group before sorting survey/object IDs locally. Repeated IDs
+across pages or non-monotone received pages cause fallback, not trusted partial
+selection; a tie group exceeding a limit fails rather than being cut short.
 
 Version 10 adds optional `StepRun.latest_walk`, omitted when unset. `completed`
 records `exhausted_plan_indexes` and the last examined `cutoff` (MJD, survey,
@@ -140,10 +149,13 @@ Later work consumes the selected view and never refills beyond that frontier.
 Chunk-5 exact absence can use a walked plan only if its index is explicitly
 exhausted. A `fell_back` receipt requires completed fallback results; the step's
 own `discarded_execution_ids` remain raw audit receipts but are excluded from all
-views, absence proofs, reuse and replay. Owning evidence steps also retain their
-own discarded attempt receipts. A bounded `recency_order_violation:` warning
-names the route. Fallback and new acquisitions share the original call budgets.
-Older runs load without refusal and their completed prefix remains immutable.
+views, temporal proofs, absence decisions, reuse and replay. Temporal validation
+and recency-history alignment use only active execution IDs. Owning evidence
+steps also retain their own discarded attempt receipts. A bounded
+`recency_order_violation:` warning names the route. Fallback and new acquisitions share the original call budgets.
+Compatible older runs load without a new refusal or implicit version upgrade;
+their completed prefix remains immutable. This is the completed item-4a contract;
+future route admission still needs its own ordering and completeness proof.
 
 `with` requirements use Portfolio record nouns and admitted abstract families.
 Ontology components and enum values do not become standalone request nouns. The
@@ -410,11 +422,13 @@ No kind is guessed and no PR auto-merges. The classifier policy guide owns the
   required-call outputs and projections, preserving origin and classifier scope.
   Static product ambiguity uses occurrence-local/inherited material. Initial
   collections can use scheduled Gets per candidate origin/broker pair before latest;
-  remaining unproven material reports item 4a. Collection confirm
-  is rejected. Scalar continuation retains its version; collections require 2.
-  Ambiguity uses existing StepRun warnings, surviving
-  rejected candidates, serialization and immutable continuation; acquisition
-  warnings still block continuation. Physical audit projection follows the
+  unsupported populations or unproven material still fail admission after item
+  4a's closeout. Collection confirm is rejected. Scalar continuation retains its
+  version; collections require 2. Ambiguity uses existing StepRun warnings,
+  surviving rejected candidates, serialization and immutable continuation.
+  Recorded initial-evidence abstentions, budget-unknown top-ups and receipt-backed
+  recency fallback warnings are retained; other acquisition warnings still block
+  continuation. Physical audit projection follows the
   material decision rather than re-evaluating collection fragments. Synthetic
   transient evidence exercises complete bounds. Existing ZTF material detection
   proofs plus raw-row/normalized-point accounting can close detection-only counts

@@ -80,9 +80,18 @@ superset; existing OR, NOT, conflicting-value, and qualifier restrictions remain
 
 selection_bindings declares verified object recency on ALeRCE/ZTF and Lasair/ZTF;
 latest_selection also supports required summary/history evidence, including the
-ANTARES/ZTF scoped coordinate route. Latest remains global after complete discovery,
-residual/time selection and object consolidation. A page or batch limit is not a
-global latest-N result. See the [route matrix](discovery_integration.md).
+ANTARES/ZTF scoped coordinate route. Latest remains global after residual/time
+membership, whole-condition evaluation, confirmation and object consolidation.
+A latest binding may explicitly claim `order: newest_first`; the loader accepts
+that value only on a recency-path latest binding. Every discovery stream must
+claim it for the walk to stop after N pass. ALeRCE/ZTF `query_objects` and Lasair/ZTF
+`query` currently do; unclaimed/composite routes retain complete evaluation.
+Lasair compiles recency DESC plus object ID for the walk and keeps identity order
+for exhaustive/fallback scans. ALeRCE reads complete tied-recency groups before
+sorting their IDs. `StepRun.latest_walk` distinguishes an ordered prefix from
+exhaustion; discarded executions never supply selection evidence. A page or batch
+limit is not a global latest-N result. See [item 4a](next_functional_work.md#4-semantic-discovery)
+and the [route matrix](discovery_integration.md).
 
 ## Validation, planning, and execution
 
