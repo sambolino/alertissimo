@@ -1,0 +1,1006 @@
+4a chunk 4 — Source lists and default confirmation (DSL version 8)
+Base: 95c3dde58c7240eab2cecc937f0f1a964c8bb868 (main after #389)
+Patch: 4a-chunk4-source-lists-20261201-v1.patch
+
+UNVERIFIED CANDIDATE
+No Python, pytest, git apply, or release-package checks ran: the execution
+environment is unavailable. The patch hunks were reconstructed against the
+pinned repository contents in JavaScript; that is not Python/runtime verification.
+
+Change
+- Discovery and lookup accept broker and origin lists. The existing IR sources
+  encode every Cartesian pair, and unsupported candidate checks name broker/origin.
+- Reuse existing per-source recipes, exact survey/object-ID consolidation,
+  independent broker assertions and physical execution provenance for found-by.
+- Omitted confirm via defaults only with multiple explicit discovery brokers.
+  It lowers exactly like those explicit broker voices, without producer defaults.
+  Bare confirmation retains existence meaning; classification taxon uses headlines.
+- Continuation recovers complete pair lists from canonical IR without source text
+  or prefix mutation. Irregular pair sets are never expanded into invented pairs.
+- New construction is version 8; compatible older explicit lists keep their version.
+  Adding default confirm to an older continuation requires recompilation.
+- Add offline public-facade regressions for two/four pair cones and lookups,
+  found-by/replay/serialization, no cross-survey merge or assertion fusion,
+  pair diagnostics, default confirmation, continuation and runtime version refusal.
+- No provider YAML, result/Portfolio fields, new IR operation or execution path.
+  Exact-and-complete absence, top-ups, multi-pair taxon discovery and cross-pair
+  latest remain chunk 5; newest-first walking remains chunk 6.
+
+diff --git a/ARCHITECTURE.md b/ARCHITECTURE.md
+--- a/ARCHITECTURE.md
++++ b/ARCHITECTURE.md
+@@ -216,6 +216,20 @@
+ prove absence if another supplies the field. This is not evidence of absence at
+ an unqueried provider or proof of retrieval completeness.
+ 
++Version 8 admits discovery and lookup origin/broker lists. Lowering writes the
++explicit Cartesian product into existing Step.sources; every listed pair must
++plan, and failures name that pair. The existing normalization owner merges only
++matching survey/object IDs, retaining all broker assertions and execution evidence.
++Found-by is read from the discovery occurrence's portfolios/executions, not from
++all later enrichment provenance. With multiple explicit discovery brokers,
++omitted confirm via lowers exactly like their explicit broker list, with no
++producer voices; bare confirmation keeps its existence meaning, and unqualified
++classification conditions use headlines. A single discovery broker still requires
++via. Compatible older explicit-source workflows retain their version; default
++confirm in an older continuation requires recompilation. Exact-search absence,
++top-ups, multi-pair taxon discovery and the newest-first walk remain subsequent
++item-4a work. No result field, declaration shape or execution path is added.
++
+ One authored confirmation condition survives intervening material requests,
+ initial selectors and view ordering. Filter, Match or an earlier Confirm ends
+ attachment; a new API fragment does not inherit a prior call's proposition.
+@@ -347,7 +361,7 @@
+   completeness remain open. Required-component receipts independently prove explicit
+   empty arrays; no persisted result fields are added.
+   No Portfolio/result schema or runtime layer is added. WorkflowIR carries
+-  `dsl_version`: new construction uses 7; unversioned serialized IR loads as 1,
++  `dsl_version`: new construction uses 8; unversioned serialized IR loads as 1,
+   and newer versions are refused. Existing version-1/2/3/4 workflows retain their
+   versions, except the refused pre-version-5 combination of confirm and latest;
+   `get_measurement` requires 3 and cannot implicitly upgrade continuation.
+diff --git a/alertissimo/dsl/capability_validation.py b/alertissimo/dsl/capability_validation.py
+--- a/alertissimo/dsl/capability_validation.py
++++ b/alertissimo/dsl/capability_validation.py
+@@ -270,7 +270,9 @@
+     return tuple(
+         SurfaceCapabilityCheck(
+             subject="candidates", status=SurfaceCapabilityStatus(item.status),
+-            reason=item.reason,
++            reason=(f"{item.source.broker}/{item.source.origin}: {item.reason}"
++                    if item.status != "supported" and item.source is not None
++                    else item.reason),
+             origin=item.source.origin if item.source is not None else None,
+             broker=item.source.broker if item.source is not None else None,
+             semantic_noun=result.semantic_type,
+@@ -629,7 +631,8 @@
+             subject="confirm", status=SurfaceCapabilityStatus.DEFERRED,
+             reason=str(error), clause_index=error.clause_index, origin=origin,
+             broker=voice.rsplit(":", 1)[-1], channel=voice.rsplit(":", 1)[-1],
+-        ) for origin in surface.candidates.origins for voice in clause.brokers)
++        ) for origin in surface.candidates.origins
++          for voice in (clause.brokers or surface.candidates.effective_brokers))
+     predicate = propositions[clause_index]
+     step = _lower_confirm(surface, clause, predicate=predicate)
+     result = validate_step_capabilities(step, graph)
+diff --git a/alertissimo/dsl/fragment.py b/alertissimo/dsl/fragment.py
+--- a/alertissimo/dsl/fragment.py
++++ b/alertissimo/dsl/fragment.py
+@@ -23,16 +23,21 @@
+         raise ValueError(
+             "base WorkflowIR does not expose candidate origins for DSL continuation"
+         )
+-    brokers = {source.broker for source in sources if source.broker is not None}
+-    if len(brokers) > 1:
++    brokers = tuple(dict.fromkeys(
++        source.broker for source in sources if source.broker is not None
++    ))
++    if len(brokers) > 1 and {
++        (source.origin, source.broker) for source in sources
++    } != {(origin, broker) for origin in origins for broker in brokers}:
+         raise ValueError(
+-            "base WorkflowIR has multiple candidate brokers and cannot supply one "
+-            "unqualified DSL continuation context"
++            "base WorkflowIR candidate sources are not a complete origin/broker "
++            "product and cannot supply one unqualified DSL continuation context"
+         )
+     return SurfaceScript(
+         candidates=CandidateSet(
+             origins=origins,
+-            broker=next(iter(brokers), None),
++            broker=brokers[0] if len(brokers) == 1 else None,
++            brokers=brokers if len(brokers) > 1 else (),
+         ),
+         clauses=fragment.clauses,
+     )
+diff --git a/alertissimo/dsl/grammar.lark b/alertissimo/dsl/grammar.lark
+--- a/alertissimo/dsl/grammar.lark
++++ b/alertissimo/dsl/grammar.lark
+@@ -39,14 +39,15 @@
+                     | objects_lookup_statement
+                     | alert_lookup_statement
+                     | alerts_lookup_statement
+-search_statement: "objects"i "from"i origin_list via_clause?
+-object_lookup_statement: "object"i lookup_id_list "from"i NAME via_clause?
+-objects_lookup_statement: "objects"i lookup_id_list "from"i NAME via_clause?
+-alert_lookup_statement: "alert"i lookup_id_list "from"i NAME via_clause?
+-alerts_lookup_statement: "alerts"i lookup_id_list "from"i NAME via_clause?
++search_statement: "objects"i "from"i origin_list candidate_via?
++object_lookup_statement: "object"i lookup_id_list "from"i origin_list candidate_via?
++objects_lookup_statement: "objects"i lookup_id_list "from"i origin_list candidate_via?
++alert_lookup_statement: "alert"i lookup_id_list "from"i origin_list candidate_via?
++alerts_lookup_statement: "alerts"i lookup_id_list "from"i origin_list candidate_via?
+ lookup_id_list: LOOKUP_ID ("," LOOKUP_ID)*
+ origin_list: NAME ("," NAME)*
+ broker_list: NAME ("," NAME)*
++candidate_via: "via"i broker_list
+ 
+ ?clause: simple_clause
+        | with_clause
+@@ -74,7 +75,7 @@
+ latest_clause: "latest"i INT
+ where_clause: "where"i predicate_text
+ filter_clause: "filter"i predicate_text
+-confirm_clause: "confirm"i "by"i INT "via"i voice_list
++confirm_clause: "confirm"i "by"i INT ("via"i voice_list)?
+ voice_list: voice ("," voice)*
+ voice: NAME (":" NAME)?
+ 
+@@ -91,7 +92,7 @@
+ 
+ requirement: PRODUCT from_clause? requirement_via? using_clause?
+ // The surface model currently admits broker lists for classification only.
+-// Candidate and match broker qualifiers remain singular.
++// Candidate lists name all origin/broker pairs; match qualifiers stay singular.
+ requirement_via: "via"i broker_list
+ from_clause: "from"i PRODUCER_NAME
+ via_clause: "via"i NAME
+diff --git a/alertissimo/dsl/lowering.py b/alertissimo/dsl/lowering.py
+--- a/alertissimo/dsl/lowering.py
++++ b/alertissimo/dsl/lowering.py
+@@ -148,12 +148,11 @@
+     *,
+     broker: str | None = None,
+ ) -> list[Source]:
+-    effective_broker = broker if broker is not None else surface.candidates.broker
++    brokers = (broker,) if broker is not None else surface.candidates.effective_brokers
+     return [
+         Source(origin=origin, broker=effective_broker)
+-        if effective_broker is not None
+-        else Source(origin=origin)
+         for origin in surface.candidates.origins
++        for effective_broker in (brokers or (None,))
+     ]
+ 
+ 
+@@ -897,8 +896,8 @@
+             "family retrieval requires concrete requirements for producer, method or predicate constraints",
+             code="constrained_family_requirement", clause_index=clause_index,
+         )
+-    broker = clause.via or surface.candidates.broker
+-    if broker is None:
++    brokers = (clause.via,) if clause.via is not None else surface.candidates.effective_brokers
++    if not brokers:
+         raise SurfaceLoweringError(
+             "family retrieval requires a broker through via or the candidate clause",
+             code="family_broker_required", clause_index=clause_index,
+@@ -928,7 +927,7 @@
+             steps.append(step.model_copy(update={"sources": supported}))
+     if not steps:
+         raise SurfaceLoweringError(
+-            f"broker {broker!r} has no supported retrievals in ontology family {noun!r} for the candidate origins",
++            f"broker {brokers[0] if len(brokers) == 1 else brokers!r} has no supported retrievals in ontology family {noun!r} for the candidate origins",
+             code="unsupported_family_requirement", clause_index=clause_index,
+         )
+     return tuple(steps)
+@@ -972,7 +971,8 @@
+         Source(origin=origin, broker=voice.rsplit(":", 1)[-1],
+                producer=voice.split(":", 1)[0] if ":" in voice else None)
+         for origin in surface.candidates.origins
+-        for voice in clause.brokers
++        # An omitted via is exactly the explicit broker list: no producer voices.
++        for voice in (clause.brokers or surface.candidates.effective_brokers)
+     ]
+     return ConfirmStep(
+         sources=sources,
+@@ -1480,6 +1480,13 @@
+     semantic_paths=None, graph: CapabilityGraph | None = None,
+ ) -> SurfaceCompilation:
+     """Lower continuation intent using its actual canonical base."""
++    if base_workflow.dsl_version < 8:
++        for index, clause in enumerate(context.clauses):
++            if isinstance(clause, ConfirmClause) and not clause.brokers:
++                raise SurfaceLoweringError(
++                    "default confirm requires dsl_version 8; recompile from its DSL text",
++                    code="default_confirm_language_version", clause_index=index,
++                )
+     if base_workflow.dsl_version < 2:
+         from .expression import contains_collection_expression, parse_expression
+         for index, clause in enumerate(context.clauses):
+diff --git a/alertissimo/dsl/parser.py b/alertissimo/dsl/parser.py
+--- a/alertissimo/dsl/parser.py
++++ b/alertissimo/dsl/parser.py
+@@ -172,6 +172,10 @@
+     def via_clause(self, items):
+         return "via", str(items[0]).lower()
+ 
++    def candidate_via(self, items):
++        brokers = items[0]
++        return {"broker": brokers[0]} if len(brokers) == 1 else {"brokers": brokers}
++
+     def requirement_via(self, items):
+         brokers = items[0]
+         return ("via", brokers[0]) if len(brokers) == 1 else ("brokers", brokers)
+@@ -184,22 +188,22 @@
+ 
+     def search_statement(self, items):
+         origins = items[0]
+-        broker = items[1][1] if len(items) > 1 else None
+-        return CandidateSet(origins=origins, broker=broker)
++        qualifiers = items[1] if len(items) > 1 else {}
++        return CandidateSet(origins=origins, **qualifiers)
+ 
+     def lookup_id_list(self, items):
+         return tuple(str(item) for item in items)
+ 
+     def _lookup_candidates(self, items, *, target_kind, singular):
+         ids = items[0]
+-        origin = str(items[1]).lower()
+-        broker = items[2][1] if len(items) > 2 else None
++        origins = items[1]
++        qualifiers = items[2] if len(items) > 2 else {}
+         return LookupCandidateSet(
+             target_kind=target_kind,
+             ids=ids,
+-            origin=origin,
+-            broker=broker,
++            origins=origins,
+             singular=singular,
++            **qualifiers,
+         )
+ 
+     def object_lookup_statement(self, items):
+@@ -253,7 +257,7 @@
+     def confirm_clause(self, items):
+         return ConfirmClause(
+             required_agreement=int(str(items[0])),
+-            brokers=items[1],
++            brokers=items[1] if len(items) > 1 else (),
+         )
+ 
+     def requirement(self, items):
+diff --git a/alertissimo/dsl/surface.py b/alertissimo/dsl/surface.py
+--- a/alertissimo/dsl/surface.py
++++ b/alertissimo/dsl/surface.py
+@@ -60,7 +60,23 @@
+     kind: Literal["objects"] = "objects"
+     origins: tuple[str, ...]
+     broker: str | None = None
++    brokers: tuple[str, ...] = ()
+ 
++    @model_validator(mode="after")
++    def validate_broker_list(self) -> "CandidateSet":
++        if self.brokers:
++            if self.broker is not None or len(self.brokers) < 2:
++                raise ValueError("candidates require one broker or a list of at least two")
++            if any(not broker.strip() for broker in self.brokers):
++                raise ValueError("candidate brokers must be non-empty")
++            if len({broker.lower() for broker in self.brokers}) != len(self.brokers):
++                raise ValueError("candidate brokers must be unique")
++        return self
++
++    @property
++    def effective_brokers(self) -> tuple[str, ...]:
++        return self.brokers or ((self.broker,) if self.broker is not None else ())
++
+     @field_validator("origins")
+     @classmethod
+     def require_unique_origins(cls, value: tuple[str, ...]) -> tuple[str, ...]:
+@@ -71,16 +87,25 @@
+         return value
+ 
+ 
+-class LookupCandidateSet(SurfaceModel):
++class LookupCandidateSet(CandidateSet):
+     """Initial population named by explicit object or alert identifiers."""
+ 
+     kind: Literal["lookup"] = "lookup"
+     target_kind: Literal["object", "alert"]
+     ids: tuple[str, ...]
+-    origin: str
+-    broker: str | None = None
+     singular: bool = False
+ 
++    @model_validator(mode="before")
++    @classmethod
++    def accept_single_origin(cls, value):
++        # Preserve callers constructing the previous single-origin surface model.
++        if isinstance(value, dict) and "origin" in value:
++            if "origins" in value:
++                raise ValueError("lookup must use either origin or origins")
++            value = dict(value)
++            value["origins"] = (value.pop("origin"),)
++        return value
++
+     @field_validator("ids")
+     @classmethod
+     def require_unique_ids(cls, value: tuple[str, ...]) -> tuple[str, ...]:
+@@ -97,10 +122,10 @@
+         return self
+ 
+     @property
+-    def origins(self) -> tuple[str, ...]:
+-        """Expose the common candidate-origin interface used by later clauses."""
++    def origin(self) -> str | None:
++        """Retain the single-origin convenience without choosing from a list."""
+ 
+-        return (self.origin,)
++        return self.origins[0] if len(self.origins) == 1 else None
+ 
+ 
+ class AngularRadius(SurfaceModel):
+@@ -237,19 +262,17 @@
+ 
+ 
+ class ConfirmClause(SurfaceModel):
+-    """Require a quorum from explicit broker or producer:broker voices."""
++    """Require explicit voices, or the multi-broker discovery defaults."""
+ 
+     kind: Literal["confirm"] = "confirm"
+     required_agreement: int = Field(ge=1)
+-    brokers: tuple[str, ...]
++    brokers: tuple[str, ...] = ()
+ 
+     @model_validator(mode="after")
+     def validate_quorum(self) -> "ConfirmClause":
+-        if not self.brokers:
+-            raise ValueError("confirm requires at least one broker after via")
+         if len(set(self.brokers)) != len(self.brokers):
+             raise ValueError("confirm brokers must be unique")
+-        if self.required_agreement > len(self.brokers):
++        if self.brokers and self.required_agreement > len(self.brokers):
+             raise ValueError("confirm quorum cannot exceed the broker count")
+         return self
+ 
+@@ -302,7 +325,7 @@
+ class SurfaceScript(SurfaceModel):
+     """Ordered user intent before capability resolution and WorkflowIR lowering."""
+ 
+-    candidates: CandidateSet | LookupCandidateSet
++    candidates: LookupCandidateSet | CandidateSet
+     clauses: tuple[SurfaceClause, ...] = ()
+ 
+     @model_validator(mode="after")
+@@ -321,6 +344,13 @@
+                     "lookup candidates cannot carry search constraints: "
+                     + ", ".join(forbidden)
+                 )
++        for clause in self.clauses:
++            if isinstance(clause, ConfirmClause) and not clause.brokers:
++                brokers = self.candidates.effective_brokers
++                if len(brokers) < 2:
++                    raise ValueError("confirm requires via unless discovery names multiple brokers")
++                if clause.required_agreement > len(brokers):
++                    raise ValueError("confirm quorum cannot exceed the discovery broker count")
+         where_count = sum(isinstance(clause, WhereClause) for clause in self.clauses)
+         if where_count > 1:
+             raise ValueError("only one general where clause is allowed")
+diff --git a/alertissimo/dsl/validation.py b/alertissimo/dsl/validation.py
+--- a/alertissimo/dsl/validation.py
++++ b/alertissimo/dsl/validation.py
+@@ -518,10 +518,12 @@
+                                   for source in step.sources if source.broker is not None
+                                   for origin in surface.candidates.origins)
+                 material = inherited + tuple((resolve_record_type(req.product, model.record_types), req.source or origin,
+-                                  req.via or surface.candidates.broker, origin)
++                                  broker, origin)
+                                  for item in scope if isinstance(item, RequirementClause)
+                                  for req in item.broker_requirements()
+-                                 for origin in surface.candidates.origins)
++                                 for origin in surface.candidates.origins
++                                 for broker in ((req.via,) if req.via is not None
++                                                else surface.candidates.effective_brokers or (None,)))
+                 validate_collection_selectors(predicate, material)
+             except ValueError as error:
+                 if not any(issue.clause_index == index for issue in issues):
+diff --git a/alertissimo/orchestration/ir/models.py b/alertissimo/orchestration/ir/models.py
+--- a/alertissimo/orchestration/ir/models.py
++++ b/alertissimo/orchestration/ir/models.py
+@@ -18,7 +18,7 @@
+ 
+ NonEmptyStr = Annotated[str, Field(min_length=1, pattern=r".*\S.*")]
+ PositiveFloat = Annotated[float, Field(gt=0)]
+-CURRENT_DSL_VERSION = 7
++CURRENT_DSL_VERSION = 8
+ 
+ 
+ class IRModel(BaseModel):
+diff --git a/docs/dsl_collections.md b/docs/dsl_collections.md
+--- a/docs/dsl_collections.md
++++ b/docs/dsl_collections.md
+@@ -318,14 +318,14 @@
+    `every` for all/none. Scalar, existence, Boolean, taxon and broker-local voting
+    semantics stay unchanged; version 5 changes the ordering of latest and initial confirmation.
+ 10. **Language version.** No text marker is added. Newly constructed WorkflowIR
+-    defaults to integer `dsl_version: 5`; serialized IR missing the field loads
++    defaults to integer `dsl_version: 8`; serialized IR missing the field loads
+     as pre-collection version 1, including within a WorkflowRun. A runtime refuses
+     a newer version. Scalar continuation preserves the existing version. Version
+     2 remains sufficient for collection syntax; `get_measurement` and nonempty
+     `required_components` require version 3; automatic initial evidence requires
+     version 4. Every later stored-shape or meaning change gets a separate bump:
+-    classifier work C3/C4 is assigned 6 and broker/origin lists 7 in the integrated
+-    plan. Version 5 ranks after initial confirmation. Loading versions through 4
++    native classifier interpretation C3 uses 6, producer voices C4 use 7, and
++    broker/origin lists with default confirmation use 8. Version 5 ranks after initial confirmation. Loading versions through 4
+     containing both confirm and latest fails with "this workflow's meaning changed
+     in version 5; recompile from its DSL text". Other older workflows keep their
+     version and behavior. Version metadata alone never asserts runnability.
+diff --git a/docs/next_functional_work.md b/docs/next_functional_work.md
+--- a/docs/next_functional_work.md
++++ b/docs/next_functional_work.md
+@@ -102,8 +102,8 @@
+ version, subject to A0's meaning-change refusal below. The integrated plan assigns
+ version 6 to C3; separately merged C4 and the broker/origin lists in 4a chunk 4
+ each take their own subsequent bump. Audited ALeRCE/ZTF headline-taxon narrowing
+-is now implemented in chunk 3 below; multi-broker syntax, absence/top-ups and the
+-newest-first walk remain subsequent item-4a work.
++is now implemented in chunk 3 below; chunk 4 adds source lists. Absence/top-ups
++and the newest-first walk remain subsequent item-4a work.
+ Mapped-but-incomplete collection evidence stays unknown unless existing proofs
+ establish the claim. The walk budget is validated but inactive. Per-broker evidence
+ latencies remain unmeasured: offline fixtures are not live acceptance timing.
+@@ -133,7 +133,7 @@
+ population sizes remaining unknown; `confirmation_before_latest:` makes the cost
+ ordering explicit. Existing global evidence budgets still apply. No newest-first
+ walk is enabled: chunk 6 will walk declared recency streams and confirm until N
+-pass. Broker/origin lists are assigned version 7 in the integrated plan. Collection
++pass. Broker/origin lists take version 8, after C4's producer voices at version 7. Collection
+ propositions in confirm stay out of scope. Existing later filters and matches do
+ not refill latest.
+ 
+@@ -229,10 +229,32 @@
+ ALeRCE/LSST is deferred for classifier-version alignment. The policy guide owns the
+ rank-one source audit. No new schema/IR operation or workflow meaning is added.
+ 
+-**Next, in order:** 4a chunks 4–7. Broker/origin lists and default confirm take
+-version 8. The `values_by_producer` proposal stays withdrawn; no cross-survey merge
+-or newest-first walk is implied by chunk 3.
++**Item 4a, chunk 4 — source lists and default confirm (version 8):**
++Discovery and lookup accept origin and broker lists, lowering their Cartesian
++product into existing source lists. Every listed pair must plan; validation names
++a failing pair. The existing Portfolio consolidation keeps survey/ID identity,
++independent broker assertions and physical execution provenance. Found-by is
++recoverable from the discovery occurrence's material, including after replay.
+ 
++For example, `objects from lsst, ztf via fink, alerce` with an unwindowed cone
++plans all four pairs. `object 1234567890123 from lsst via fink, alerce` requests
++both lookups. Multi-broker `confirm by 2` equals explicitly naming those discovery
++brokers; it never adds classifier producers. Bare confirmation remains existence;
++an unqualified classification proposition still refers to headline evidence.
++Single-broker discovery requires explicit confirm via. Saved pair lists supply
++continuation context without reconstructing source text or changing earlier steps.
++Older compatible explicit-source workflows retain their version; adding default
++confirm requires recompilation at version 8.
++
++The offline regressions cover two/four-pair public execution, same-ID survey
++separation, found-by, conflicting assertions, pair validation, default confirmation,
++serialization, continuation and refusal by a version-7 runtime. This is not new
++live-provider acceptance. Exact/complete absence, selective evidence top-ups,
++multi-pair taxon discovery and cross-pair latest remain chunk 5.
++
++**Next, in order:** 4a chunks 5–7. The `values_by_producer` proposal stays withdrawn;
++no cross-survey merge or newest-first walk is implied by source-list admission.
++
+ **Current:** unwindowed cones and lookup plan for all eight pairs. Semantic routes
+ are uneven: ALeRCE supports object/class/selected-summary search; Fink/ZTF has eight
+ audited ordinary class-index labels; Lasair/ZTF has selected numeric conjunctions
+@@ -320,7 +342,7 @@
+ 
+ **Current:** `with measurement` lowers to `GetMeasurementStep`/`get_measurement`
+ and has declared acquisition recipes for all eight pairs. New workflows use
+-`dsl_version: 5`; version-1/2/3/4 workflows retain their version when compatible.
++`dsl_version: 8`; versions 1–7 retain their version when compatible.
+ The pre-version-5 combination of confirm and latest is refused under A0.
+ Measurement retrieval requires at least 3; older continuations never upgrade implicitly.
+ Provider lightcurve retrieval plans on all pairs; local `LightcurveStep` construction
+diff --git a/tests/test_classification_native_taxon.py b/tests/test_classification_native_taxon.py
+--- a/tests/test_classification_native_taxon.py
++++ b/tests/test_classification_native_taxon.py
+@@ -274,7 +274,7 @@
+     source = start + (("with classification\nfilter " if placement == "filter" else "where ") + condition)
+     validation = validate_dsl(source, graph=graph, continue_from=None)
+     assert validation.is_runnable, validation.lowering_error
+-    assert validation.compilation.workflow.dsl_version == 7
++    assert validation.compilation.workflow.dsl_version == 8
+     executor = Executor()
+     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+     assert [summary_object_identity(p)[1] for p in result.portfolios] == [IDS[0]]
+@@ -283,7 +283,7 @@
+     before, calls = result.to_dict(), deepcopy(executor.calls)
+     child = execute_dsl("filter " + condition, graph=graph, executor=executor, continue_from=result)
+     assert [summary_object_identity(p)[1] for p in child.portfolios] == [IDS[0]]
+-    assert child.workflow.dsl_version == 7 and executor.calls == calls and result.to_dict() == before
++    assert child.workflow.dsl_version == 8 and executor.calls == calls and result.to_dict() == before
+     assert WorkflowIR.model_validate_json(child.workflow.model_dump_json()) == child.workflow
+     assert all("taxon" not in str(params) for _, params in executor.calls)
+ 
+@@ -427,7 +427,7 @@
+ 
+ def test_unversioned_native_interpretation_load_is_refused_and_current_construction_is_explicit():
+     steps = [FilterStep(predicate=predicate(f'classification@{BHRF}:alerce.best.taxon = "tde"'))]
+-    assert WorkflowIR(steps=steps).dsl_version == 7
++    assert WorkflowIR(steps=steps).dsl_version == 8
+     raw = {"steps": [step.model_dump(mode="json") for step in steps]}
+     with pytest.raises(ValidationError, match="meaning changed in version 6; recompile"):
+         WorkflowIR.model_validate(raw)
+diff --git a/tests/test_dsl_confirm.py b/tests/test_dsl_confirm.py
+--- a/tests/test_dsl_confirm.py
++++ b/tests/test_dsl_confirm.py
+@@ -222,7 +222,7 @@
+     )
+     assert result.is_runnable, result.lowering_error
+     step = result.compilation.workflow.steps[-1]
+-    assert result.compilation.workflow.dsl_version == 7
++    assert result.compilation.workflow.dsl_version == 8
+     assert [(source.origin, source.broker, source.producer) for source in step.sources] == [
+         ("ztf", "alerce", None), ("ztf", "alerce", "lc_classifier_bhrf_forced_phot"),
+     ]
+diff --git a/tests/test_dsl_confirm_latest.py b/tests/test_dsl_confirm_latest.py
+--- a/tests/test_dsl_confirm_latest.py
++++ b/tests/test_dsl_confirm_latest.py
+@@ -86,7 +86,7 @@
+     validation = validate_dsl(source, graph=graph, continue_from=None)
+     assert validation.is_runnable, validation.lowering_error
+     workflow = validation.compilation.workflow
+-    assert workflow.dsl_version == 7
++    assert workflow.dsl_version == 8
+     assert [step.op for step in workflow.steps] == ["cone_search", "confirm"]
+     assert workflow.steps[0].selection.after_step == 1
+     assert validation.plan.expected_calls["ztf/fink"]["evidence_calls_worst_case"] == 1
+@@ -170,7 +170,7 @@
+     from alertissimo.orchestration.ir import models
+     workflow = validate_dsl(CONE + WHERE + CONFIRM + "latest 1\n", graph=graph,
+                             continue_from=None).compilation.workflow
+-    assert workflow.dsl_version == 7
++    assert workflow.dsl_version == 8
+     monkeypatch.setattr(models, "CURRENT_DSL_VERSION", 5)
+     with pytest.raises(ValidationError, match="newer than supported"):
+         WorkflowIR.model_validate_json(workflow.model_dump_json())
+diff --git a/tests/test_dsl_initial_classification_evidence.py b/tests/test_dsl_initial_classification_evidence.py
+--- a/tests/test_dsl_initial_classification_evidence.py
++++ b/tests/test_dsl_initial_classification_evidence.py
+@@ -293,7 +293,7 @@
+     assert validation.is_runnable, validation.lowering_error
+     workflow = validation.compilation.workflow
+     assert [step.op for step in workflow.steps] == ["cone_search", "get_classification", "filter", "confirm"]
+-    assert workflow.dsl_version == 7 and workflow.steps[1].evidence_for == 2
++    assert workflow.dsl_version == 8 and workflow.steps[1].evidence_for == 2
+     assert workflow.steps[0].selection.after_step == 3
+     assert workflow.steps[2].predicate == workflow.steps[3].predicate
+     checks = [check for check in validation.capabilities.checks if check.subject == "confirm"]
+diff --git a/tests/test_dsl_initial_evidence.py b/tests/test_dsl_initial_evidence.py
+--- a/tests/test_dsl_initial_evidence.py
++++ b/tests/test_dsl_initial_evidence.py
+@@ -222,7 +222,7 @@
+ def test_evidence_version_and_unset_serialization(monkeypatch):
+     from alertissimo.orchestration.ir import models
+     workflow = evidence_workflow()
+-    assert workflow.dsl_version == 7
++    assert workflow.dsl_version == 8
+     assert "evidence_for" not in GetMeasurementStep().model_dump()
+     raw = workflow.model_dump()
+     raw["dsl_version"] = 3
+diff --git a/tests/test_dsl_measurement_retrieval.py b/tests/test_dsl_measurement_retrieval.py
+--- a/tests/test_dsl_measurement_retrieval.py
++++ b/tests/test_dsl_measurement_retrieval.py
+@@ -130,7 +130,7 @@
+     result = validate_dsl(source, graph=graph, continue_from=None)
+     assert result.is_valid and result.is_runnable, result.lowering_error
+     workflow = result.compilation.workflow
+-    assert workflow.dsl_version == 7
++    assert workflow.dsl_version == 8
+     assert [step.op for step in workflow.steps] == ["lookup", "get_measurement"]
+     assert isinstance(workflow.steps[-1], GetMeasurementStep)
+     assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
+diff --git a/tests/test_dsl_multi_broker_classification.py b/tests/test_dsl_multi_broker_classification.py
+--- a/tests/test_dsl_multi_broker_classification.py
++++ b/tests/test_dsl_multi_broker_classification.py
+@@ -58,7 +58,6 @@
+     LOOKUP + "with classification via,fink\n",
+     LOOKUP + "with classification via\n",
+     LOOKUP + "with lightcurve via alerce, fink\n",
+-    "objects from ztf via alerce, fink\n",
+ ])
+ def test_invalid_or_out_of_scope_lists_fail_at_parsing(source):
+     with pytest.raises(DSLParseError):
+diff --git a/tests/test_dsl_source_lists.py b/tests/test_dsl_source_lists.py
+new file mode 100644
+--- /dev/null
++++ b/tests/test_dsl_source_lists.py
+@@ -0,0 +1,306 @@
++"""4a chunk 4: explicit source pairs through the public facade, offline."""
++
++from copy import deepcopy
++from dataclasses import replace
++from itertools import count
++import json
++
++import pytest
++from pydantic import TypeAdapter, ValidationError
++
++from alertissimo.api import execute_dsl, validate_dsl
++from alertissimo.data_layer.execution import ExecutionResult
++from alertissimo.data_layer.representations import InternalExecutionId, InternalExecutionProvenance
++from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
++from alertissimo.dsl import (
++    DSLParseError, SurfaceLoweringError, SurfaceScript, compile_surface_fragment,
++    lower_surface, parse_surface_fragment, parse_surface_script,
++)
++from alertissimo.orchestration.ir import WorkflowIR, iter_semantic_references
++from alertissimo.orchestration.normalization import normalize_workflow_execution, summary_object_identity
++from alertissimo.orchestration.runtime import WorkflowRun
++
++# Deliberately identical bare IDs in both surveys: these must remain two objects.
++SHARED, FINK_ONLY, ALERCE_ONLY = "1234567890123", "1234567890124", "1234567890125"
++CONE = "inside (120, -6, 5arcsec)\n"
++
++
++@pytest.fixture(scope="module")
++def graph():
++    return build_capability_graph()
++
++
++class Executor:
++    def __init__(self):
++        self.calls, self.ids = [], count()
++
++    def execute(self, broker, origin, endpoint, params=None, headers=None):
++        params = deepcopy(dict(params or {}))
++        self.calls.append((broker, origin, endpoint, params))
++        assert origin in {"ztf", "lsst"}
++        if broker == "fink":
++            assert endpoint in {"objects", "conesearch"}
++            key = "objectId" if origin == "ztf" else "diaObjectId"
++            object_ids = params[key].split(",") if key in params else [SHARED, FINK_ONLY]
++            if origin == "ztf":
++                payload = [{"i:objectId": oid, "i:candid": index + 100,
++                            "i:jd": 2459001.5, "i:fid": 1,
++                            "i:ra": 120., "i:dec": -6., "i:magpsf": 19.,
++                            "i:sigmapsf": 0.1, "i:ndethist": 3,
++                            "i:jdstarthist": 2459001.5}
++                           for index, oid in enumerate(object_ids)]
++            else:
++                payload = [{"r:diaObjectId": oid, "r:nDiaSources": 3,
++                            "r:ra": 120., "r:dec": -6.,
++                            "r:firstDiaSourceMjdTai": 59001.}
++                           for oid in object_ids]
++        else:
++            assert broker == "alerce"
++            assert endpoint in {"query_objects", "query_object"}
++            object_ids = [params["oid"]] if "oid" in params else [SHARED, ALERCE_ONLY]
++            rows = [{"oid": oid, "meanra": 120., "meandec": -6.,
++                     "firstmjd": 59000., "lastmjd": 59002.,
++                     "ndet": 9, "n_det": 9} for oid in object_ids]
++            payload = (rows[0] if endpoint == "query_object" else
++                       {"items": rows, "has_next": False} if origin == "ztf" else rows)
++        return ExecutionResult(payload=payload, execution_provenance=InternalExecutionProvenance(
++            internal_execution_id=InternalExecutionId(f"source-list:{next(self.ids)}"),
++            broker=broker, origin=origin, endpoint=endpoint, params=params,
++        ))
++
++
++def identities(portfolios):
++    return {summary_object_identity(p) for p in portfolios}
++
++
++def found_by(portfolio):
++    # Discovery occurrence provenance, rather than all later enrichment executions,
++    # supplies found-by without a new Portfolio/result field.
++    return {(execution.origin, execution.broker) for execution in portfolio.executions}
++
++
++@pytest.mark.parametrize("origins", ["ztf", "lsst, ztf"])
++@pytest.mark.parametrize("brokers", ["fink, alerce", "alerce, fink"])
++def test_each_cone_pair_runs_and_merges_only_within_its_survey(graph, origins, brokers):
++    source = f"objects from {origins} via {brokers}\n" + CONE
++    executor = Executor()
++    validated = validate_dsl(source, graph=graph, continue_from=None)
++    assert validated.is_runnable, validated
++    assert executor.calls == []
++    expected = {(origin, broker) for origin in origins.split(", ")
++                for broker in brokers.split(", ")}
++    workflow = validated.compilation.workflow
++    assert workflow.dsl_version == 8
++    assert {(s.origin, s.broker) for s in workflow.steps[0].sources} == expected
++    assert {(p.origin, p.broker) for p in validated.plan.steps[0].endpoint_plans} == expected
++    result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
++    assert len(executor.calls) == len(expected)
++    assert {(origin, broker) for broker, origin, _, _ in executor.calls} == expected
++    assert identities(result.portfolios) == {
++        (origin, oid) for origin in origins.split(", ")
++        for oid in (SHARED, FINK_ONLY, ALERCE_ONLY)
++    }
++    for portfolio in result.portfolios:
++        origin, oid = summary_object_identity(portfolio)
++        brokers_found = {"fink", "alerce"} if oid == SHARED else (
++            {"fink"} if oid == FINK_ONLY else {"alerce"})
++        assert found_by(portfolio) == {(origin, broker) for broker in brokers_found}
++        summaries = [r for r in portfolio.records if r.semantic_type.startswith("summary@")]
++        assert {r.semantic_type for r in summaries} == {
++            f"summary@{origin}:{broker}" for broker in brokers_found}
++        # Conflicting values remain independent assertions, never one fused row.
++        if oid == SHARED:
++            assert {r.get("detection_count") for r in summaries} == {3, 9}
++        for record in portfolio.records:
++            if record.internal_source is not None:
++                assert portfolio.execution(record.internal_source.internal_execution_id).origin == origin
++    # Existing run and Portfolio serializers retain the source pairs and found-by.
++    assert WorkflowRun.model_validate_json(result.run.model_dump_json()) == result.run
++    wire = json.loads(result.to_json())
++    assert wire["workflow"] == result.workflow.model_dump(mode="json")
++    for original, serialized in zip(result.portfolios, wire["portfolios"]):
++        assert {(item["origin"], item["broker"]) for item in serialized["executions"]} == found_by(original)
++    replay = normalize_workflow_execution(result.staged.execution)
++    assert identities(replay.steps[-1].portfolios) == identities(result.portfolios)
++    assert {summary_object_identity(p): found_by(p) for p in replay.steps[0].portfolios} == {
++        summary_object_identity(p): found_by(p) for p in result.result.steps[0].portfolios}
++
++
++@pytest.mark.parametrize("origins", ["ztf", "lsst, ztf"])
++def test_lookup_runs_each_named_pair_and_preserves_identifier_and_ast_round_trip(graph, origins):
++    source = f"object {SHARED} from {origins} via fink, alerce"
++    surface = parse_surface_script(source)
++    assert surface.candidates.ids == (SHARED,)
++    assert surface.candidates.effective_brokers == ("fink", "alerce")
++    assert SurfaceScript.model_validate_json(surface.model_dump_json()) == surface
++    executor = Executor()
++    result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
++    assert identities(result.portfolios) == {(origin, SHARED) for origin in origins.split(", ")}
++    assert len(executor.calls) == 2 * len(origins.split(", "))
++    assert all(len(found_by(p)) == 2 for p in result.portfolios)
++    assert result.workflow.steps[0].target.ids == [SHARED]
++    assert WorkflowIR.model_validate_json(result.workflow.model_dump_json()) == result.workflow
++
++
++@pytest.mark.parametrize("origins", ["ztf", "lsst, ztf"])
++def test_default_confirm_is_the_explicit_broker_list_without_producers(graph, origins):
++    source = f"objects from {origins} via fink, alerce\n" + CONE
++    implicit = validate_dsl(source + "confirm by 2", graph=graph, continue_from=None)
++    explicit = validate_dsl(source + "confirm by 2 via fink, alerce", graph=graph, continue_from=None)
++    assert implicit.is_runnable and explicit.is_runnable, (implicit, explicit)
++    assert implicit.compilation.workflow == explicit.compilation.workflow
++    voices = implicit.compilation.workflow.steps[-1].sources
++    assert [(s.origin, s.broker, s.producer) for s in voices] == [
++        (origin, broker, None) for origin in origins.split(", ")
++        for broker in ("fink", "alerce")]
++    result = execute_dsl(source + "confirm by 2", graph=graph, executor=Executor(), continue_from=None)
++    assert identities(result.portfolios) == {
++        (origin, oid) for origin in origins.split(", ")
++        for oid in (SHARED, FINK_ONLY, ALERCE_ONLY)}
++    # The default attaches the same unqualified headline proposition as explicit via.
++    question = f"object {SHARED} from ztf via fink, alerce\nwhere classification.best.taxon = \"supernova\"\n"
++    implicit_ir = lower_surface(parse_surface_script(question + "confirm by 2")).workflow
++    explicit_ir = lower_surface(parse_surface_script(question + "confirm by 2 via fink, alerce")).workflow
++    assert implicit_ir == explicit_ir
++    assert all(ref.producer is None and ref.channel is None
++               for ref in iter_semantic_references(implicit_ir.steps[-1].predicate))
++
++
++@pytest.mark.parametrize("source", [
++    "objects from ztf via fink\nconfirm by 2",
++    "objects from lsst, ztf via fink\nconfirm by 1",
++    "objects from ztf\nconfirm by 1",
++    "object A from ztf via alerce\nconfirm by 1",
++])
++def test_default_confirm_requires_multiple_explicit_discovery_brokers(source):
++    with pytest.raises(DSLParseError, match="requires via"):
++        parse_surface_script(source)
++
++
++@pytest.mark.parametrize("source", [
++    "objects from ztf via fink, FINK",
++    "object A from ztf, ztf via fink, alerce",
++    "objects from ztf via fink,",
++    "objects from ztf via ,fink",
++    "objects from ztf via fink, alerce\nconfirm by 3",
++    "objects from ztf via fink, alerce\nmatch from lsst via fink, alerce on position inside 1arcsec",
++])
++def test_duplicate_malformed_and_non_candidate_lists_are_rejected(source):
++    with pytest.raises(DSLParseError):
++        parse_surface_script(source)
++
++
++@pytest.mark.parametrize("candidate", [
++    "objects from lsst, ztf via fink, alerce\n" + CONE,
++    f"object {SHARED} from lsst, ztf via fink, alerce",
++])
++def test_unplannable_pair_is_named_and_never_silently_dropped(graph, candidate):
++    operation = "lookup" if candidate.startswith("object ") else "cone_search"
++    missing = replace(graph, recipe_capabilities=tuple(
++        replace(recipe, calls=tuple(replace(call, params=()) for call in recipe.calls))
++        if (recipe.op, recipe.origin, recipe.broker) == (operation, "lsst", "alerce")
++        else recipe for recipe in graph.recipe_capabilities))
++    result = validate_dsl(candidate, graph=missing, continue_from=None)
++    assert not result.is_runnable
++    assert "alerce/lsst" in str(result.lowering_error)
++    checks = [c for c in result.capabilities.checks if c.subject == "candidates"]
++    assert len(checks) == 4
++    assert any(c.origin == "lsst" and c.broker == "alerce"
++               and c.status.value != "supported" for c in checks)
++    executor = Executor()
++    with pytest.raises(SurfaceLoweringError, match="alerce/lsst"):
++        execute_dsl(candidate, graph=missing, executor=executor, continue_from=None)
++    assert executor.calls == []
++
++
++def test_multi_broker_continuation_uses_saved_pairs_and_leaves_the_prefix_immutable(graph):
++    source = f"object {SHARED} from ztf via fink, alerce"
++    executor = Executor()
++    first = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
++    snapshot, calls = first.to_dict(), deepcopy(executor.calls)
++    second = execute_dsl("filter summary.detection_count >= 1", graph=graph,
++                         executor=executor, continue_from=first)
++    assert executor.calls == calls
++    assert identities(second.portfolios) == {("ztf", SHARED)}
++    assert first.to_dict() == snapshot
++    saved = WorkflowIR.model_validate_json(first.workflow.model_dump_json())
++    extended = compile_surface_fragment(parse_surface_fragment("confirm by 2"), saved, graph=graph).workflow
++    assert extended.steps[:len(saved.steps)] == saved.steps
++    assert [(s.broker, s.producer) for s in extended.steps[-1].sources] == [
++        ("fink", None), ("alerce", None)]
++    assert extended.dsl_version == 8
++    # Neither record supplies the other's value to a conjunctive scalar witness.
++    rejected = execute_dsl("filter summary.detection_count >= 8 and summary.time.first_mjd > 59000",
++                           graph=graph, executor=executor, continue_from=first)
++    assert rejected.portfolios == () and executor.calls == calls
++    assert first.to_dict() == snapshot
++
++
++@pytest.mark.parametrize("version", [1, 2, 3, 4, 5, 6, 7])
++def test_compatible_older_explicit_pairs_keep_their_version_and_explicit_confirm(graph, version):
++    first = validate_dsl(f"object {SHARED} from ztf via fink, alerce",
++                         graph=graph, continue_from=None).compilation.workflow
++    old = WorkflowIR.model_validate({**first.model_dump(), "dsl_version": version})
++    assert WorkflowIR.model_validate_json(old.model_dump_json()) == old
++    explicit = compile_surface_fragment(parse_surface_fragment("confirm by 2 via fink, alerce"),
++                                        old, graph=graph).workflow
++    assert explicit.dsl_version == version and explicit.steps[:1] == old.steps
++    with pytest.raises(SurfaceLoweringError, match="dsl_version 8; recompile"):
++        compile_surface_fragment(parse_surface_fragment("confirm by 2"), old, graph=graph)
++
++
++def test_version_seven_runtime_refuses_version_eight_on_every_loading_path(graph, monkeypatch):
++    from alertissimo.orchestration.ir import models
++
++    workflow = validate_dsl("objects from lsst, ztf via fink, alerce\n" + CONE,
++                            graph=graph, continue_from=None).compilation.workflow
++    raw, encoded = workflow.model_dump(mode="json"), workflow.model_dump_json()
++    monkeypatch.setattr(models, "CURRENT_DSL_VERSION", 7)
++    adapter = TypeAdapter(list[WorkflowIR])
++    for load in (
++        lambda: WorkflowIR(**raw),
++        lambda: WorkflowIR.model_validate(raw),
++        lambda: WorkflowIR.model_validate_json(encoded),
++        lambda: WorkflowRun.model_validate({"workflow": raw, "steps": []}),
++        lambda: WorkflowRun.model_validate_json(json.dumps({"workflow": raw, "steps": []})),
++        lambda: adapter.validate_python([raw]),
++        lambda: adapter.validate_json(json.dumps([raw])),
++    ):
++        with pytest.raises(ValidationError, match="newer than supported"):
++            load()
++
++
++def test_single_origin_surface_constructor_remains_compatible():
++    from alertissimo.dsl import LookupCandidateSet
++
++    candidates = LookupCandidateSet(target_kind="object", ids=("A",), origin="ztf", broker="fink")
++    assert candidates.origin == "ztf" and candidates.origins == ("ztf",)
++    surface = SurfaceScript(candidates=candidates)
++    assert surface.candidates.kind == "lookup"
++    assert SurfaceScript.model_validate_json(surface.model_dump_json()) == surface
++    assert surface.model_dump()["candidates"]["ids"] == ("A",)
++
++
++@pytest.mark.parametrize("suffix,expected", [
++    ("with lightcurve", {"fink", "alerce"}),
++    ("with lightcurve via fink", {"fink"}),
++])
++def test_retrieval_defaults_do_not_pick_the_first_discovery_broker(graph, suffix, expected):
++    result = validate_dsl(f"object {SHARED} from ztf via fink, alerce\n{suffix}",
++                          graph=graph, continue_from=None)
++    assert result.is_runnable, result
++    assert {source.broker for source in result.compilation.workflow.steps[-1].sources} == expected
++
++
++def test_ir_context_never_invents_cross_pairs_for_an_irregular_explicit_source_list(graph):
++    full = validate_dsl("objects from lsst, ztf via fink, alerce\n" + CONE,
++                        graph=graph, continue_from=None).compilation.workflow
++    first = full.steps[0]
++    irregular = WorkflowIR(steps=[first.model_copy(update={"sources": [
++        source for source in first.sources
++        if (source.origin, source.broker) in {("lsst", "fink"), ("ztf", "alerce")}
++    ]})])
++    before = irregular.model_dump_json()
++    with pytest.raises(SurfaceLoweringError, match="not a complete origin/broker product"):
++        compile_surface_fragment(parse_surface_fragment("confirm by 2"), irregular, graph=graph)
++    assert irregular.model_dump_json() == before
+diff --git a/tests/test_dsl_taxon_discovery.py b/tests/test_dsl_taxon_discovery.py
+--- a/tests/test_dsl_taxon_discovery.py
++++ b/tests/test_dsl_taxon_discovery.py
+@@ -176,7 +176,7 @@
+     saved=WorkflowIR.model_validate_json(validation.compilation.workflow.model_dump_json())
+     replanned=plan_workflow(saved,graph)
+     assert replanned.steps[0].endpoint_plans==validation.plan.steps[0].endpoint_plans
+-    assert saved.dsl_version==7
++    assert saved.dsl_version==8
+ 
+ 
+ def test_a_failed_native_label_stream_never_returns_a_partial_success(graph):
+diff --git a/tests/test_orchestration_evidence_budget.py b/tests/test_orchestration_evidence_budget.py
+--- a/tests/test_orchestration_evidence_budget.py
++++ b/tests/test_orchestration_evidence_budget.py
+@@ -85,7 +85,7 @@
+     assert "expected_calls" not in result.plan.model_dump()
+     assert "plan_warnings" not in result.plan.model_dump()
+     assert WorkflowRun.model_validate_json(result.plan.model_dump_json()) == result.plan
+-    assert result.compilation.workflow.dsl_version == 7
++    assert result.compilation.workflow.dsl_version == 8
+ 
+ 
+ def test_soft_limit_is_global_and_changes_only_the_plan_warning(graph):
+diff --git a/tests/test_orchestration_ir_models.py b/tests/test_orchestration_ir_models.py
+--- a/tests/test_orchestration_ir_models.py
++++ b/tests/test_orchestration_ir_models.py
+@@ -284,7 +284,7 @@
+     source = Source(broker="alerce", origin="ztf", producer=producer)
+     workflow = WorkflowIR(steps=[ConfirmStep(sources=[source])])
+     raw = workflow.model_dump(mode="json")
+-    assert workflow.dsl_version == 7
++    assert workflow.dsl_version == 8
+     assert ("producer" in raw["steps"][0]["sources"][0]) is (producer is not None)
+     assert WorkflowIR.model_validate(raw) == workflow
+     assert WorkflowIR.model_validate_json(json.dumps(raw)) == workflow
+@@ -327,7 +327,7 @@
+ 
+     saved = WorkflowIR(steps=[ConfirmStep(sources=[
+         Source(broker="alerce", origin="ztf", producer="lc_classifier"),
+-    ])]).model_dump_json()
++    ])], dsl_version=7).model_dump_json()
+     monkeypatch.setattr(models, "CURRENT_DSL_VERSION", 6)
+     with pytest.raises(ValidationError, match="newer than supported"):
+         WorkflowIR.model_validate_json(saved)
+diff --git a/tests/test_workflow_language_version.py b/tests/test_workflow_language_version.py
+--- a/tests/test_workflow_language_version.py
++++ b/tests/test_workflow_language_version.py
+@@ -12,10 +12,10 @@
+ 
+ def test_new_ir_defaults_to_current_and_round_trips_without_version_drift():
+     workflow = WorkflowIR(steps=[])
+-    assert workflow.dsl_version == CURRENT_DSL_VERSION == 7
++    assert workflow.dsl_version == CURRENT_DSL_VERSION == 8
+     assert WorkflowIR.model_validate(workflow.model_dump()) == workflow
+     assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
+-    assert WorkflowIR.model_json_schema()["properties"]["dsl_version"]["default"] == 7
++    assert WorkflowIR.model_json_schema()["properties"]["dsl_version"]["default"] == 8
+ 
+ 
+ def test_unversioned_ir_loads_as_legacy_without_mutating_the_input():
+@@ -35,7 +35,7 @@
+     assert adapter.validate_python([{"steps": []}])[0].dsl_version == 1
+     assert adapter.validate_json('[{"steps": []}]')[0].dsl_version == 1
+     workflow = WorkflowIR(steps=[])
+-    assert WorkflowRun(workflow=workflow, steps=()).workflow.dsl_version == 7
++    assert WorkflowRun(workflow=workflow, steps=()).workflow.dsl_version == 8
+ 
+ 
+ @pytest.mark.parametrize("version", [0, -1, True, False, 1.0, "1", None])
+@@ -98,7 +98,7 @@
+     assert WorkflowIR.model_validate(workflow.model_dump()) == workflow
+ 
+ 
+-@pytest.mark.parametrize("version", [1, 2, 3, 4, 5, 6, CURRENT_DSL_VERSION])
++@pytest.mark.parametrize("version", [1, 2, 3, 4, 5, 6, 7, CURRENT_DSL_VERSION])
+ def test_scalar_fragment_continuation_preserves_the_existing_ir_version(version):
+     from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
+     from alertissimo.dsl import compile_surface, compile_surface_fragment, parse_surface_fragment, parse_surface_script
