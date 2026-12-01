@@ -1,0 +1,234 @@
+Alertissimo phase 2 item 4: retained ranked-by intent stays outside the beta DSL
+Base: e14b4963e19aee5d11ef2d8c93650327019faea9 (main, #397; DSL version 12 unchanged)
+
+Keep grammar and future RankedByClause intent. Reject beta admission with the
+specified derive-then-order guidance, including unchecked lowering and continuations.
+Document custom ranking as derivation plus ordinary presentation ordering; top-N
+score selection remains post-beta. Generator changes are reserved for the phase-6
+NLP handoff, as explicitly directed. Existing feature/nlp generation already keeps
+only validate_dsl(...).is_runnable candidates and has no ranked-by template.
+
+Actually run:
+PYTHONPATH=. /workspace/scratch/e2c9d607e4e2/s1-venv/bin/python -m pytest -q -x --tb=short -p no:warnings tests/test_dsl_capability_validation.py tests/test_dsl_lowering.py tests/test_api_continuation.py tests/test_dsl_counterpart_match.py
+85 passed in 2.73s.
+Full CI selection and release-package check were not run here.
+
+diff --git a/ARCHITECTURE.md b/ARCHITECTURE.md
+index 369a63f1bf06306dc596b7701dd7f4a87bd7f889..20c83ab4db1fe4ea70bb063d74b6166ebc5ea5dc 100644
+--- a/ARCHITECTURE.md
++++ b/ARCHITECTURE.md
+@@ -34,6 +34,12 @@ is a pure presentation helper used by UI and JSON export. Execution preserves
+ its scientific result order. An `order by` clause never selects candidates or
+ refills latest slots.
+ 
++Beta ranking composes `with <product> using <method>` (registered local derivation
++into a separate `@alertissimo` product) and ordinary `order by` on one produced
++attribute. `ranked by` remains in grammar/code as retained, unscoped future custom
++ranking intent, but validation rejects it as outside the beta DSL and NLP generation
++must never emit it. Top-N selection by score is post-beta.
++
+ Version 12 admits ZTF↔LSST external `MatchStep` acquisition. Its existing source
+ and geometry select declared cone recipes; each unique candidate summary position
+ is bound through those recipes, with calls and receipts owned by the Match step.
+diff --git a/alertissimo/dsl/capability_validation.py b/alertissimo/dsl/capability_validation.py
+index 6d9f670053161c7a1008ae4a431be40c12d4c535..3b4972478f3d9f62c7f70bd96bf0d5cb5f1f38ea 100644
+--- a/alertissimo/dsl/capability_validation.py
++++ b/alertissimo/dsl/capability_validation.py
+@@ -33,6 +33,7 @@ from .surface import (
+     LatestClause,
+     MatchClause,
+     RankedByClause,
++    RANKED_BY_BETA_MESSAGE,
+     RequirementClause,
+     SurfaceFragment,
+     SurfaceScript,
+@@ -996,11 +997,8 @@ def _validate_surface_capabilities(
+             checks.append(
+                 SurfaceCapabilityCheck(
+                     subject="ranking",
+-                    status=SurfaceCapabilityStatus.DEFERRED,
+-                    reason=(
+-                        "ranking methods are not yet registered as local/provider "
+-                        "capabilities"
+-                    ),
++                    status=SurfaceCapabilityStatus.UNSUPPORTED,
++                    reason=RANKED_BY_BETA_MESSAGE,
+                     clause_index=index,
+                 )
+             )
+diff --git a/alertissimo/dsl/lowering.py b/alertissimo/dsl/lowering.py
+index f4254267e734ad5213be33b6d49114ec3f5aa042..0784fc06fae752e831147ba43a2522c873b39036 100644
+--- a/alertissimo/dsl/lowering.py
++++ b/alertissimo/dsl/lowering.py
+@@ -66,6 +66,7 @@ from .surface import (
+     MatchClause,
+     OrderByClause,
+     RankedByClause,
++    RANKED_BY_BETA_MESSAGE,
+     RequirementClause,
+     SurfaceFragment,
+     SurfaceScript,
+@@ -1367,7 +1368,7 @@ def _lower_surface_intent(
+             steps.append(_lower_match(surface, clause, clause_index=index))
+         elif isinstance(clause, RankedByClause):
+             raise SurfaceLoweringError(
+-                "ranked by requires a registered ranking/score semantic before it can be lowered canonically",
++                RANKED_BY_BETA_MESSAGE,
+                 code="ranking_semantics_deferred",
+                 clause_index=index,
+             )
+@@ -1611,7 +1612,7 @@ def _lower_fragment_intent(
+             continue
+         if isinstance(clause, RankedByClause):
+             raise SurfaceLoweringError(
+-                "ranked by requires a registered ranking/score semantic before it can be lowered canonically",
++                RANKED_BY_BETA_MESSAGE,
+                 code="ranking_semantics_deferred",
+                 clause_index=index,
+             )
+diff --git a/alertissimo/dsl/surface.py b/alertissimo/dsl/surface.py
+index c1181877e41d04b52e45d54579c5c318834c7e04..e51fc1f1d8bb985977f913864d54af0815cb8029 100644
+--- a/alertissimo/dsl/surface.py
++++ b/alertissimo/dsl/surface.py
+@@ -318,7 +318,15 @@ class OrderByClause(SurfaceModel):
+         return self
+ 
+ 
++RANKED_BY_BETA_MESSAGE = (
++    "ranked by is not part of the beta DSL; derive with "
++    "`with <product> using <method>`, then sort with `order by <attribute path>`"
++)
++
++
+ class RankedByClause(SurfaceModel):
++    """Retained, unscoped future custom-ranking intent; outside the beta DSL."""
++
+     kind: Literal["ranked_by"] = "ranked_by"
+     criterion: str
+     direction: Literal["asc", "desc"] | None = None
+diff --git a/docs/next_functional_work.md b/docs/next_functional_work.md
+index 37915621ae6dbac25e8dc6f7ee3e14accaeb8ae7..19b241a9ae2036cbfa7a257659855eb1d8fedfcb 100644
+--- a/docs/next_functional_work.md
++++ b/docs/next_functional_work.md
+@@ -237,9 +237,22 @@ object lookups to supply summary positions; Lasair/ZTF uses its existing compact
+ summary query. Fink/ZTF is explicitly deferred: its mapped positions belong to
+ measurements, and no reviewed object-position selection/derivation rule exists.
+ Local-only Match is unchanged. Temporal
+-matching still needs object-level time anchors; multi-messenger matching and
+-`ranked by` stay deferred.
+-Phases 3–6 still require their separate go.
++matching still needs object-level time anchors; multi-messenger matching stays
++deferred. Phases 3–6 still require their separate go.
++
++**Ranking in the beta DSL** uses two existing clauses: derive values with
++`with <product> using <method>`, then sort by an attribute of the separate
++`@alertissimo` product with `order by <attribute path> asc|desc`. A method may
++produce several attributes; ordering chooses one without adding scientific work.
++Only registered, executable methods are admitted. For example, a future
++`chance_coincidence_v1` method could populate
++`crossmatch@alertissimo:<broker>.association.chance_probability`; this example
++is a design illustration, not an implemented crossmatch derivation.
++
++`ranked by` stays in grammar and code as a retained, unscoped mechanism for possible
++future custom ranking, outside the beta DSL. Validation rejects it with guidance
++to derive and then order. The NLP generator must never emit it; this exclusion is
++part of the phase-6 NLP handoff. Keeping only the best N by score is also post-beta.
+ 
+ ## 5. Uniform temporal selection and global latest
+ 
+diff --git a/docs/ui/README.md b/docs/ui/README.md
+index e1e6419e65b107acf1e9305e3c5c0410df632af8..55ba7897757073e9194116138cba6ebcd3f1c699 100644
+--- a/docs/ui/README.md
++++ b/docs/ui/README.md
+@@ -167,7 +167,13 @@ A `from` model applies to every listed broker; it does not define model aliases.
+ 
+ ## Deferred syntax and future work
+ 
+-`ranked by` parses but canonical ranking remains deferred. Unsupported selectors,
++`ranked by` is retained in grammar and code as an unscoped mechanism for possible
++future custom ranking, outside the beta DSL. Validation rejects it. Beta ranking
++uses two existing clauses: `with <product> using <method>` derives a separate
++`@alertissimo` product, then `order by <attribute path> asc|desc` sorts by one of
++its attributes. This requires a registered, executable derivation method; it does
++not admit arbitrary method names. Keeping only the best N by score is post-beta.
++NLP generation must never emit `ranked by`. Unsupported selectors,
+ local construction methods or products must remain visibly deferred/unsupported;
+ parsing is not execution support. Collection aggregates/quantifiers and optional
+ element bindings follow the [collection contract](../dsl_collections.md); do not
+diff --git a/tests/test_api_continuation.py b/tests/test_api_continuation.py
+index 401c658fe5cdbb1d5a549c16187194e5c63963ef..be796d10749d4603a9405a3666f884fbb795055f 100644
+--- a/tests/test_api_continuation.py
++++ b/tests/test_api_continuation.py
+@@ -180,7 +180,7 @@ def test_explicit_continuation_rejects_a_complete_program_without_provider_calls
+     ("match within 3d on position inside 1arcsec", "object-level time anchors"),
+     ("match from lsst via fink within 3d on position inside 1arcsec", "object-level time anchors"),
+     ("match on probability above 0.9", "position inside"),
+-    ("ranked by chance coincidence", "ranking methods are not yet registered"),
++    ("ranked by chance coincidence", "not part of the beta DSL"),
+ ])
+ def test_unexecutable_clauses_are_deferred_before_calls_for_fresh_and_continued_work(clause, reason):
+     executor = _executor()
+diff --git a/tests/test_dsl_capability_validation.py b/tests/test_dsl_capability_validation.py
+index ef297ab7bdbcc65ea77c438c3a742e90b437ca69..f92183311ed6cda5c25e75dd5e323188c3a45f22 100644
+--- a/tests/test_dsl_capability_validation.py
++++ b/tests/test_dsl_capability_validation.py
+@@ -395,3 +395,26 @@ def test_executable_local_match_is_supported_by_the_same_runtime_contract():
+         graph=build_capability_graph())
+     check, = (check for check in report.checks if check.subject == "match_local")
+     assert check.status is SurfaceCapabilityStatus.SUPPORTED
++
++
++@pytest.mark.parametrize("direction", ["", " asc", " desc"])
++def test_retained_ranked_by_is_outside_beta_and_explains_derive_then_order(direction):
++    """Parsing preserves future intent; beta admission never promises execution."""
++    from alertissimo.api import validate_dsl
++    from alertissimo.dsl import RankedByClause, SurfaceLoweringError, lower_surface
++
++    text = "objects ZTF20abc from ztf via alerce\nranked by chance coincidence" + direction
++    surface = parse_surface_script(text)
++    clause, = surface.clauses
++    assert isinstance(clause, RankedByClause)
++    assert clause.criterion == "chance coincidence"
++    message = ("not part of the beta DSL; derive with `with <product> using <method>`, "
++               "then sort with `order by <attribute path>`")
++    validation = validate_dsl(text, continue_from=None)
++    assert not validation.is_runnable
++    assert message in str(validation.lowering_error)
++    ranking, = (check for check in validation.capabilities.checks if check.subject == "ranking")
++    assert ranking.status is SurfaceCapabilityStatus.UNSUPPORTED
++    assert message in ranking.reason
++    with pytest.raises(SurfaceLoweringError, match="not part of the beta DSL"):
++        lower_surface(surface)
+diff --git a/tests/test_dsl_counterpart_match.py b/tests/test_dsl_counterpart_match.py
+index c0a58ab8a695c9a2534977137648969237fd3107..e30669463bf701bd28bd213331def7b5a2d0d344 100644
+--- a/tests/test_dsl_counterpart_match.py
++++ b/tests/test_dsl_counterpart_match.py
+@@ -197,7 +197,7 @@ def test_counterpart_pairs_plan_without_provider_calls_or_name_the_position_gap(
+ @pytest.mark.parametrize("clause,reason", [
+     ("match from lsst via fink within 3d on position inside 1arcsec", "time anchors"),
+     ("match from icecube via fink on position inside 1arcsec", "counterpart"),
+-    ("ranked by chance coincidence", "ranking methods are not yet registered"),
++    ("ranked by chance coincidence", "not part of the beta DSL"),
+ ])
+ def test_unimplemented_science_remains_not_runnable_before_calls(graph, clause, reason):
+     source = program().split('match from')[0] + clause
+diff --git a/tests/test_dsl_lowering.py b/tests/test_dsl_lowering.py
+index 09cc07de48f37e3b72a0311f5392c4df657536a3..b143c4f69cb652bb394e45fd86f93b5b5d721604 100644
+--- a/tests/test_dsl_lowering.py
++++ b/tests/test_dsl_lowering.py
+@@ -504,11 +504,14 @@ def test_external_match_uses_counterpart_source_without_mutating_candidates():
+     ]
+ 
+ 
+-def test_ranked_by_remains_unlowered_until_ranking_semantics_exist():
++def test_ranked_by_remains_preserved_but_outside_the_beta_dsl():
+     with pytest.raises(SurfaceLoweringError) as exc:
+         _lower("objects from lsst\nranked by followup utility\n")
+ 
+     assert exc.value.code == "ranking_semantics_deferred"
++    assert "not part of the beta DSL" in str(exc.value)
++    assert "`with <product> using <method>`" in str(exc.value)
++    assert "`order by <attribute path>`" in str(exc.value)
+ 
+ 
+ def test_search_selection_classifier_and_predicate_round_trip_through_workflow_union():
