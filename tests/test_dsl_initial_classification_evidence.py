@@ -242,9 +242,10 @@ def test_composite_classification_calls_share_the_existing_hard_budget(graph):
     assert len(executor.calls) == 3
 
 
-def test_unbounded_taxon_discovery_still_requires_the_later_route_audit(graph):
+def test_reviewed_headline_taxon_discovery_uses_native_narrowing_before_shared_evidence(graph):
     result = validate_dsl("objects from ztf via alerce\nwhere " + TAXON, graph=graph, continue_from=None)
-    assert result.is_valid and not result.is_runnable
+    assert result.is_valid and result.is_runnable
+    assert [step.op for step in result.compilation.workflow.steps] == ["semantic_search", "get_classification", "filter"]
 
 
 def test_attached_confirmation_stays_on_its_existing_strict_path(graph):
@@ -360,9 +361,9 @@ def test_systemic_initial_outage_fails_before_any_confirmation(graph):
 @pytest.mark.parametrize("source", [
     CONE + "where " + TAXON + "\nconfirm by 1 via unknown_broker\n",
     CONE + "where count(measurement@ztf:alerce) >= 1\nconfirm by 1 via fink\n",
-    "objects from ztf via alerce\nwhere " + TAXON + "\nconfirm by 1 via fink\n",
+    "objects from lsst via alerce\nwhere " + TAXON + "\nconfirm by 1 via fink\n",
 ])
-def test_unavailable_confirmation_collection_votes_and_unbounded_taxon_make_no_calls(graph, source):
+def test_unavailable_confirmation_collection_votes_and_unaudited_taxon_make_no_calls(graph, source):
     validation = validate_dsl(source, graph=graph, continue_from=None)
     assert validation.is_valid and not validation.is_runnable
     executor = ConfirmingExecutor()

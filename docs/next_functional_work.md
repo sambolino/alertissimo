@@ -101,9 +101,9 @@ receipts reproduce exclusions during normalization and continuation.
 This stored field bumps new workflows to 4; old versions retain their shape and
 version, subject to A0's meaning-change refusal below. The integrated plan assigns
 version 6 to C3; separately merged C4 and the broker/origin lists in 4a chunk 4
-each take their own subsequent bump. Audited taxon
-narrowing, multi-broker syntax, absence/top-ups and the newest-first walk remain
-subsequent item-4a work.
+each take their own subsequent bump. Audited ALeRCE/ZTF headline-taxon narrowing
+is now implemented in chunk 3 below; multi-broker syntax, absence/top-ups and the
+newest-first walk remain subsequent item-4a work.
 Mapped-but-incomplete collection evidence stays unknown unless existing proofs
 establish the claim. The walk budget is validated but inactive. Per-broker evidence
 latencies remain unmeasured: offline fixtures are not live acceptance timing.
@@ -117,7 +117,8 @@ remains unknown, and explicit classification requests stay strict without duplic
 acquisition. Existing method/channel guards and discovery scalar residual boundaries
 remain. The regression cases cover all three ALeRCE/ZTF classification calls,
 partial/systemic failures, replay, continuation, budgets and selection before latest.
-No workflow shape changed in 2b. Unaudited unbounded taxon discovery is still chunk 3.
+No workflow shape changed in 2b. Chunk 3 below admits only audited headline-taxon
+narrowing; unaudited routes still require a bounded or otherwise native population.
 
 **Item 4a, chunk 2c — confirmation before latest (version 5):** newly compiled
 programs rank survivors of the initial `where` and all initial `confirm` clauses,
@@ -216,10 +217,21 @@ containers or classification interpretation digests are refused with the version
 recompile message. Other older workflows retain their version and behavior, subject
 to A0's existing confirm/latest refusal. Stored result interpretations stay pinned.
 
-**Next, in order:** C4-C6, then 4a chunk 3 and 4a chunks 4-7. C3 stops before
-producer voices (C4). C4 is a separate merge and needs its own next version bump;
-broker/origin lists need another later bump. Native taxon discovery remains 4a
-chunk 3. The `values_by_producer` proposal is withdrawn.
+**C4–C6:** producer voices (version 7), weekly audit and classifier documentation
+are merged. The audit's unresolved-kind suggestions persist without guessed kinds.
+
+**Item 4a, chunk 3 — audited headline-taxon discovery:** ALeRCE/ZTF translates
+reviewed labels from the headline classifiers into an existing Boolean native
+class union. Physical queries reuse the non-exact class and classifier bindings;
+shared classification evidence and a whole-condition Filter retain scientific
+verification before confirm/latest. Stamp-only SN survives; LC=AGN/stamp=SN is
+rejected. Fink/ZTF is deferred for historical class-index/latest-headline mismatch;
+ALeRCE/LSST is deferred for classifier-version alignment. The policy guide owns the
+rank-one source audit. No new schema/IR operation or workflow meaning is added.
+
+**Next, in order:** 4a chunks 4–7. Broker/origin lists and default confirm take
+version 8. The `values_by_producer` proposal stays withdrawn; no cross-survey merge
+or newest-first walk is implied by chunk 3.
 
 **Current:** unwindowed cones and lookup plan for all eight pairs. Semantic routes
 are uneven: ALeRCE supports object/class/selected-summary search; Fink/ZTF has eight

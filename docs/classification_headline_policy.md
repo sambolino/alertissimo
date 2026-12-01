@@ -5,8 +5,9 @@ items **1 and 2**. The dictionary is
 `alertissimo/data_layer/semantic_model/classification_taxonomy.yaml`. All eight
 provider inventories use `mapping_version: elasticc-v1` and policy IDs ending in
 `-v2`. Native taxon took DSL version 6, explicit producer voices took version 7,
-and the operational audit does not change workflow meaning. Taxon discovery and
-multi-broker discovery remain later item-4a work; these docs do not enable them.
+and the operational audit does not change workflow meaning. Item-4a chunk 3 now
+admits reviewed headline-taxon discovery for ALeRCE/ZTF below. Multi-broker/origin
+lists, absence/top-ups and the newest-first walk remain later item-4a work.
 
 ## Classifier inventory
 
@@ -426,6 +427,67 @@ still acquires the required material before filtering and before global latest;
 a normalized condition alone never authorizes an unbounded archive scan.
 Headline metrics use `best.native_probability`/`best.native_score` on the same
 assertion. Heterogeneous metrics are never compared to select a headline.
+
+## Audited headline-taxon discovery (4a chunk 3)
+
+A positive headline equality can now define an ALeRCE/ZTF candidate population:
+
+```text
+objects from ztf via alerce
+where classification.best.taxon = "supernova"
+```
+
+For each classifier in that pair's ordered `headline` list, the existing policy
+interpreter takes only reviewed `candidate` rows whose entire code sets fall
+inside the query's code set. It produces an explicitly qualified native class
+union using existing Boolean IR nodes; the planner expands that union into
+requests through the existing `exact: false` class/producer bindings. No code
+tuple is sent upstream and no `values_by_producer` structure is added. With the
+current inventory this query searches LC SNIa/SNIbc/SNII/SLSN and stamp SN, one
+request per classifier/label combination. Inventory-only BHRF or unreviewed rows
+are never silently added to headline discovery.
+
+The existing candidate view merges duplicate results by **survey and object ID**,
+retaining separate native assertions and execution provenance. The shared
+classification Get recipe then supplies authoritative selected summaries and
+probability alternatives, and an ordinary Filter evaluates the **whole original
+condition** against recomputed headlines. A stamp-only SN is retained when LC
+has no selected/rank-1 output. An LC=AGN/stamp=SN object is discovered by the stamp
+stream and rejected locally. Neither an unsupported label stream nor a page-cap
+failure can be dropped to manufacture successful partial results.
+
+Existing `latest` remains global after verification and confirmation; it is not
+a per-label result limit. All candidates are evaluated under the existing evidence
+budget before ranking. This slice does not add a newest-first walk. Raw native
+`best.class` equality requests keep their existing parameter and residual rules.
+The same lowering supports an explicit `classification@headline:alerce` equality
+and a literal on the left. Negative/NOT-only, non-headline-producer and unaudited
+queries still need another admitted bounded/natively narrowed population.
+
+| Route | Headline taxon discovery | Audit boundary |
+|---|---|---|
+| ALeRCE/ZTF | Enabled for positive headline equality | Reviewed LC/stamp label-contract policy; non-exact native class and producer bindings; native rank-1 default |
+| Fink/ZTF | Deferred | Class index searches historical alerts while the headline selects the latest supplied observation; no proof that every supporter is found |
+| ALeRCE/LSST | Deferred | Native search has not been aligned with the exact reviewed headline classifier versions |
+| Other pairs | Deferred | No reviewed compatible native class/producer search contract for this realization |
+
+The [recorded contract audit](../tests/fixtures/alerce/ztf/headlines/taxon_search_contract.json)
+retains the API's rank-1-default description and a source excerpt. The pinned
+[ALeRCE SQL repository](https://github.com/alercebroker/ztf_api/blob/a5fc62292190894276f084049f3b400e3fe6e7cf/astroobject/core/infrastructure/astroobject_sql_repository.py)
+uses `ranking == 1` when omitted and filters classifier/class on that same native
+probability query. The existing LC/stamp headline captures record returned
+selected labels. Offline controlled populations cover the stamp fallback,
+contradictory LC, rank-2 alternatives, duplicate IDs, full local probability
+conditions, pagination failure, continuation, confirmation and latest.
+These are contract inspection and offline regressions, not new nonempty live
+object acceptance. A future route or headline selection-rule change needs its own
+supporter-completeness audit; a generic class parameter does not establish one.
+
+The canonical workflow uses existing Search/Get/Filter operations and retains
+version 7: native search intent is explicit in the IR and the original code-set
+condition remains its local Filter. No stored field or existing operation meaning
+changes. Explicit classifier taxon discovery, broker/origin lists and default
+confirmation remain separate later work.
 
 ## Drift checks, weekly audit and review
 

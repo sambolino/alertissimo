@@ -1,0 +1,18 @@
+{
+  "broker": "alerce",
+  "origin": "ztf",
+  "endpoint": "query_objects",
+  "audited_at": "2026-12-01",
+  "openapi_source": "https://api.alerce.online/ztf/v1/swagger.json",
+  "ranking_default": 1,
+  "openapi_ranking_description": "Class ordering by probability from highest to lowest. (Default 1)",
+  "source_commit": "a5fc62292190894276f084049f3b400e3fe6e7cf",
+  "source_file": "astroobject/core/infrastructure/astroobject_sql_repository.py",
+  "source_excerpt": "        if filters[\"probability\"]:\n            probability = ProbabilityORM.probability >= filters[\"probability\"]\n        if filters[\"ranking\"]:\n            ranking = ProbabilityORM.ranking == filters[\"ranking\"]\n        else:\n            # Default ranking 1\n            ranking = ProbabilityORM.ranking == 1\n\n",
+  "selection_evidence": [
+    "tests/fixtures/alerce/ztf/headlines/lc.json",
+    "tests/fixtures/alerce/ztf/headlines/stamp.json"
+  ],
+  "scope": "Reviewed LC/stamp label-contract headlines, non-exact class and producer bindings. Rank-one queries union by survey/object ID; full classification recipe and whole-condition Filter remain mandatory.",
+  "live_object_acceptance": false
+}
