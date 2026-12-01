@@ -64,5 +64,6 @@
       "sentinels": []
     }
   ],
-  "note": "No default: classification input-survey provenance is unresolved. LSST locus membership does not establish an LSST classification."
+  "note": "No default: classification input-survey provenance is unresolved. LSST locus membership does not establish an LSST classification.",
+  "audit": {"listing": null, "probes": ["170587117485817955"]}
 }

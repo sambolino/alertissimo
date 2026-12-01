@@ -1,0 +1,41 @@
+name: Classifier drift audit
+
+on:
+  schedule:
+    - cron: '23 6 * * 1'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: classifier-drift-audit
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install audit dependencies
+        run: >-
+          python -m pip install --disable-pip-version-check
+          PyYAML 'pydantic==2.11.7' 'python-dotenv==1.1.1' 'lark==1.2.2'
+          'alerce>=2.3.0' 'antares-client==1.14.0'
+          'marshmallow==3.21.1' 'marshmallow-jsonapi==0.24.0'
+      - name: Compare live classifier inventories and probe responses
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LASAIR_ZTF_TOKEN: ${{ secrets.LASAIR_ZTF_TOKEN }}
+          LASAIR_LSST_TOKEN: ${{ secrets.LASAIR_LSST_TOKEN }}
+        run: PYTHONPATH=. python scripts/audit_classifiers.py --publish

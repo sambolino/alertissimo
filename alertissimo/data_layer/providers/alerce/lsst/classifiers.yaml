@@ -54,5 +54,6 @@
       "sentinels": []
     }
   ],
-  "note": "Pinned method. Version 202 is an explicitly reviewed endpoint-local identifier from query_probabilities; 2.0.2 is the list endpoint string. No numeric/string version conversion is inferred for other models. Both native versions remain distinguishable and conflicting/multiple selected versions abstain."
+  "note": "Pinned method. Version 202 is an explicitly reviewed endpoint-local identifier from query_probabilities; 2.0.2 is the list endpoint string. No numeric/string version conversion is inferred for other models. Both native versions remain distinguishable and conflicting/multiple selected versions abstain.",
+  "audit": {"listing": null, "probes": ["170587117485817955"]}
 }

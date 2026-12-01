@@ -102,5 +102,6 @@
       "sentinels": []
     }
   ],
-  "note": "No default headline: Superphot+ presupposes a supernova. Its reviewed subtype vocabulary is retained for later explicit producer queries/voices. Delivery-survey membership does not establish classifier input-survey provenance; no provenance is fabricated."
+  "note": "No default headline: Superphot+ presupposes a supernova. Its reviewed subtype vocabulary is retained for later explicit producer queries/voices. Delivery-survey membership does not establish classifier input-survey provenance; no provenance is fabricated.",
+  "audit": {"listing": null, "probes": ["ZTF20aafqubg"]}
 }

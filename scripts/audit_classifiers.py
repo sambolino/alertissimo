@@ -1,0 +1,540 @@
+#!/usr/bin/env python3
+"""Audit classifier drift; --dry-run reports only, --publish writes review artifacts.
+
+Only this scheduled/manual tool contacts providers. Probe calls use existing
+classification recipes. Partial probe samples never prove a removal. Unknown
+classifier kinds need human review; no scientific meaning is inferred from names.
+"""
+from __future__ import annotations
+
+import argparse
+from copy import deepcopy
+from datetime import datetime, timezone
+import hashlib
+import json
+import math
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+from urllib.request import urlopen
+
+from alertissimo.data_layer.paths import PROVIDERS_ROOT
+from alertissimo.data_layer.runtime import safe_load_yaml
+from alertissimo.data_layer.runtime.classification_headline import load_policy, load_taxonomy, validate_policy
+from alertissimo.data_layer.runtime.record_builder import _semantic_identifier
+
+ROOT = Path(__file__).resolve().parents[1]
+TITLE = "Classifier drift audit"
+ELIGIBLE_KINDS = {"model", "contextual", "broker_composite"}
+PENDING_START = "<!-- classifier-audit-unresolved\n"
+PENDING_END = "\n-->"
+
+
+def mapping_outputs(broker, origin, providers_root=PROVIDERS_ROOT):
+    """Inventory owners of mapped fields, including embedded Fink assessments."""
+    mappings = safe_load_yaml((providers_root / broker / origin / "mappings.yaml").read_bytes())["mappings"]
+    outputs = {}
+    for semantic, refs in mappings.items():
+        record, _, field = semantic.partition(".")
+        if not record.startswith("classification@"):
+            continue
+        producer = record.partition("@")[2].partition(":")[0]
+        if "{" in producer:
+            continue
+        if broker == "fink" and producer == "fink" and field.startswith("assessment."):
+            producer = field.split(".")[1]
+        for ref in refs:
+            raw = ref.split("#", 1)[1]
+            outputs.setdefault(raw, set()).add((_semantic_identifier(producer), field.endswith(".class")))
+    return outputs
+
+
+def native_outputs(broker, origin, value, mapped):
+    """Read captured native label sources without executing provider/normalizer code."""
+    if isinstance(value, (list, tuple)):
+        for item in value:
+            yield from native_outputs(broker, origin, item, mapped)
+    elif isinstance(value, dict):
+        if broker == "alerce":
+            producer = value.get("classifier_name", value.get("classifier"))
+            if isinstance(producer, str):
+                yield _semantic_identifier(producer), value.get("class_name", value.get("class"))
+        elif broker == "fink":
+            for raw, item in value.items():
+                if raw.startswith(("f:clf_", "d:rf_", "d:snn_")):
+                    assert raw in mapped, ("new unmapped Fink classifier output", raw)
+                for producer, is_label in mapped.get(raw, ()):
+                    if item is not None:
+                        yield producer, item if is_label else None
+        elif broker == "lasair":
+            sherlock = value.get("sherlock")
+            if isinstance(sherlock, dict):
+                yield "sherlock", sherlock.get("classification")
+            if "objectId" in value and value.get("classification") is not None:
+                yield "sherlock", value["classification"]
+            if value.get("sherlock_classification") is not None:
+                yield "sherlock", value["sherlock_classification"]
+            classifications = value.get("classifications")
+            if isinstance(classifications, dict):
+                for output in classifications.values():
+                    if isinstance(output, list) and output:
+                        yield "sherlock", output[0]
+            if isinstance(value.get("TNS"), dict):
+                yield "tns", value["TNS"].get("type")
+            annotations = value.get("annotations")
+            if isinstance(annotations, list):
+                for annotation in annotations:
+                    if isinstance(annotation, dict) and isinstance(annotation.get("topic"), str):
+                        label = annotation.get("classification")
+                        # Some annotation APIs call a numeric score classification.
+                        # Keep source identity; do not enumerate score values as labels.
+                        try:
+                            numeric = not isinstance(label, bool) and math.isfinite(float(label))
+                        except (TypeError, ValueError, OverflowError):
+                            numeric = False
+                        yield annotation["topic"], None if numeric else label
+        elif broker == "antares":
+            for raw, producer in (("superphot_plus_class", "superphot_plus"),
+                                  ("desoto_transient_type", "desoto"),
+                                  ("anomaly_type", "anomaly_type"), ("anomaly_mask", "anomaly_mask")):
+                if value.get(raw) is not None:
+                    yield producer, value[raw]
+            if value.get("anomaly_score") is not None:
+                yield "anomaly_score", None
+            if isinstance(value.get("tags"), list):
+                for tag in value["tags"]:
+                    if isinstance(tag, str):
+                        yield "tags", tag
+        for item in value.values():
+            yield from native_outputs(broker, origin, item, mapped)
+
+
+def key(value):
+    if isinstance(value, bool) or not isinstance(value, (str, int, float)):
+        raise ValueError("labels and versions must be finite scalars")
+    if isinstance(value, float) and not math.isfinite(value):
+        raise ValueError("labels and versions must be finite scalars")
+    return json.dumps(value, ensure_ascii=False, allow_nan=False)
+
+
+def add(observed, producer, label=None, version=None, kind=None):
+    producer = _semantic_identifier(producer)
+    item = observed.setdefault(producer, {"labels": {}, "versions": {}, "kind": None})
+    if label is not None:
+        item["labels"][key(label)] = label
+    if version is not None:
+        item["versions"][key(version)] = version
+    if kind is not None:
+        if item["kind"] not in (None, kind):
+            raise ValueError("conflicting classifier kinds")
+        item["kind"] = kind
+
+
+def observe_probe(broker, origin, payload, mapped):
+    if broker == "antares" and payload is not None and not isinstance(payload, (dict, list, tuple)):
+        # Official client Locus models expose these supplied attributes. Do not
+        # touch lazy alerts/catalogue getters just to inspect classifier outputs.
+        from alertissimo.data_layer.runtime.payload_paths import extract_raw_field, RawFieldMissing
+        supplied = {}
+        for field in ("properties", "tags"):
+            try:
+                supplied[field] = extract_raw_field(payload, field)
+            except RawFieldMissing:
+                pass
+        if not supplied:
+            raise ValueError("unsupported ANTARES probe payload")
+        payload = supplied
+    observed = {}
+    # The frozen-fixture reader remains strict about unmapped Fink outputs.
+    # In live audits report these raw source names instead of losing the probe.
+    def inspect(value):
+        if isinstance(value, (list, tuple)):
+            for row in value:
+                inspect(row)
+        elif isinstance(value, dict):
+            producer = value.get("classifier_name", value.get("classifier"))
+            if isinstance(producer, str):
+                add(observed, producer, value.get("class_name", value.get("class")),
+                    value.get("classifier_version", value.get("version")), value.get("kind"))
+            if broker == "antares":
+                # Discover new property-based classifier labels without guessing
+                # a general/conditional kind. Restrict this to explicit label fields.
+                properties = value.get("properties")
+                if isinstance(properties, dict):
+                    for raw, output in properties.items():
+                        for suffix in ("_class", "_classification", "_type"):
+                            if (raw.endswith(suffix) and "properties." + raw not in mapped
+                                and output is not None and isinstance(output, (str, int, float))):
+                                add(observed, raw[:-len(suffix)], output,
+                                    properties.get(raw[:-len(suffix)] + "_version"))
+                                break
+            if broker == "fink":
+                for raw, output in value.items():
+                    if raw.startswith(("f:clf_", "d:rf_", "d:snn_")) and raw not in mapped:
+                        # Keep an unresolved upstream field visible, never guess its model or kind.
+                        add(observed, raw)
+            for row in value.values():
+                inspect(row)
+    inspect(payload)
+    # Use a copy of the source map to acknowledge newly seen Fink fields without
+    # classifying numeric scores as labels or suppressing the remaining outputs.
+    live_map = dict(mapped)
+    def acknowledge(value):
+        if isinstance(value, (list, tuple)):
+            for row in value:
+                acknowledge(row)
+        elif isinstance(value, dict):
+            for raw, row in value.items():
+                if raw.startswith(("f:clf_", "d:rf_", "d:snn_")):
+                    live_map.setdefault(raw, set())
+                acknowledge(row)
+    acknowledge(payload)
+    for producer, label in native_outputs(broker, origin, payload, live_map):
+        add(observed, producer, label)
+    return observed
+
+
+def parse_listing(broker, payload):
+    """Decode only confirmed complete listings; malformed data is a failed listing."""
+    observed = {}
+    if broker == "alerce":
+        if not isinstance(payload, list):
+            raise ValueError("expected ALeRCE classifier list")
+        for row in payload:
+            if (not isinstance(row, dict) or not isinstance(row.get("classifier_name"), str)
+                or not isinstance(row.get("classes"), list) or "classifier_version" not in row):
+                raise ValueError("malformed ALeRCE classifier listing")
+            add(observed, row["classifier_name"], version=row["classifier_version"], kind=row.get("kind"))
+            for label in row["classes"]:
+                add(observed, row["classifier_name"], label)
+        return observed, set(observed), True
+    if broker == "fink":
+        if not isinstance(payload, dict) or not payload or any(
+            not isinstance(labels, list) for labels in payload.values()
+        ):
+            raise ValueError("expected Fink category-to-label-list mapping")
+        add(observed, "fink")
+        for labels in payload.values():
+            for label in labels:
+                add(observed, "fink", label)
+        return observed, {"fink"}, False  # Complete composite label list, not a model listing.
+    raise ValueError("no confirmed listing decoder")
+
+
+def merge_observations(target, source):
+    for producer, item in source.items():
+        add(target, producer, kind=item["kind"])
+        target[producer]["labels"].update(item["labels"])
+        target[producer]["versions"].update(item["versions"])
+
+
+def fixture_observations(broker, origin, mapped, root=ROOT):
+    observed = {}
+    for path in sorted((root / "tests/fixtures" / broker / origin).rglob("*.json")):
+        if path.name.endswith(".request.json"):
+            continue
+        try:
+            payload = json.loads(path.read_text())
+        except (ValueError, UnicodeError):
+            continue
+        merge_observations(observed, observe_probe(broker, origin, payload, mapped))
+    return observed
+
+
+def broad_codes(codes, taxonomy):
+    """Keep the first split below Variable (2200/2300), otherwise root branches."""
+    parents = {node["code"]: node["parent"] for node in taxonomy["nodes"]}
+    branches = set()
+    for code in codes:
+        while parents[code] not in (None, 2000):
+            code = parents[code]
+        branches.add(code)
+    return branches
+
+
+def compare(policy, observed, *, listed=None, complete_models=False, baseline=None, failures=(), probed=None, advertised=None):
+    """Pure snapshot diff. Only successful complete listings establish removals."""
+    inventory = {m["producer"]: m for m in policy["classifiers"]}
+    baseline = baseline or {}
+    listed = listed or {}
+    probed = observed if probed is None else probed
+    findings, additions, suggestions = [], {}, []
+    missing = set(inventory) - set(listed) if complete_models else set()
+    for producer in sorted(set(inventory) | set(observed)):
+        method, item = inventory.get(producer), observed.get(producer)
+        prefix = "URGENT: " if producer in policy["headline"] else ""
+        if producer in missing:
+            findings.append(f"{prefix}classifier missing from complete listing: {producer}")
+        if item is None:
+            continue
+        declared = ({key(row["label"]) for row in method["vocabulary"]}
+                    | {key(value) for value in method["sentinels"]}) if method else set()
+        new = {k: v for k, v in item["labels"].items() if k not in declared}
+        if method is None:
+            findings.append(f"new classifier/source: {producer}")
+        if new:
+            findings.append(f"new labels for {producer}: " + ", ".join(sorted(new)))
+        if new or method is None:
+            additions[producer] = {**deepcopy(item), "labels": new}
+        if producer in listed and method is not None:
+            # Inventories can intentionally include accepted aliases absent from
+            # a listing (Fink's bare catalogue labels). Compare advertised labels
+            # against the frozen complete listing when one has been captured.
+            expected = advertised[producer]["labels"].keys() if advertised is not None and producer in advertised else declared
+            removed = expected - listed[producer]["labels"].keys()
+            if removed:
+                findings.append(f"labels absent from complete listing for {producer}: " + ", ".join(sorted(removed)))
+        known_versions = {key(v) for v in (method or {}).get("versions", [])}
+        known_versions.update(baseline.get(producer, {}).get("versions", {}))
+        versions = item["versions"].keys() - known_versions
+        if versions:
+            findings.append(f"new version strings for {producer}: " + ", ".join(sorted(versions)))
+    for producer in policy["headline"]:
+        if not probed.get(producer, {}).get("labels"):
+            findings.append(f"URGENT: headline method missing or emitting no labels: {producer}")
+    if not policy["headline"] or set(policy["headline"]) & missing or any(
+        not probed.get(p, {}).get("labels") for p in policy["headline"]
+    ):
+        for producer, item in sorted(observed.items()):
+            method = inventory.get(producer)
+            kind = method["kind"] if method else item["kind"]
+            unknown_kind = method is None and kind not in {
+                "model", "contextual", "broker_composite", "conditional_model", "filter_tag", "score_only",
+            }
+            if kind not in ELIGIBLE_KINDS and not unknown_kind:
+                continue
+            reviewed = {code for row in (method or {}).get("vocabulary", [])
+                        if row["status"] == "candidate" for code in row["codes"]}
+            if len(broad_codes(reviewed, load_taxonomy())) >= 2 or (not reviewed and len(item["labels"]) >= 3):
+                suggestions.append(producer)
+                findings.append(f"possible headline for {policy['broker']}/{policy['origin']}: {producer} ("
+                                + ("kind unknown, needs review" if unknown_kind else "manual review only") + ")")
+    findings.extend(f"failed probe/listing: {failure}" for failure in failures)
+    return {"findings": findings, "additions": additions, "suggestions": suggestions}
+
+
+def candidate_policy(policy, additions):
+    """Add non-voting rows only. Never edit/remove reviewed content or headline."""
+    updated, unresolved = deepcopy(policy), []
+    methods = {m["producer"]: m for m in updated["classifiers"]}
+    for producer, item in sorted(additions.items()):
+        method = methods.get(producer)
+        if method is None:
+            # A native classifier name alone cannot establish general/conditional kind.
+            if item["kind"] not in {"model", "contextual", "broker_composite", "conditional_model", "filter_tag", "score_only"}:
+                unresolved.append(producer)
+                continue
+            method = {"producer": producer, "kind": item["kind"],
+                      "description": "Discovered by classifier audit; upstream kind supplied, scientific meaning unreviewed.",
+                      "vocabulary": [], "sentinels": []}
+            updated["classifiers"].append(method)
+            methods[producer] = method
+        # Shared YAML anchors must not add this classifier's new label to peers.
+        method["vocabulary"] = deepcopy(method["vocabulary"])
+        existing = {key(row["label"]) for row in method["vocabulary"]} | {key(v) for v in method["sentinels"]}
+        for k, label in sorted(item["labels"].items()):
+            if k not in existing:
+                method["vocabulary"].append({"label": label, "codes": None, "scope": "candidate", "status": "unreviewed"})
+    validate_policy(updated)
+    return updated, unresolved
+
+
+def collect(policy, *, executor=None, registry=None, graph=None, pending=None):
+    """Return raw observations through existing declarations/recipes; no normalization loss."""
+    from alertissimo.data_layer.execution import EndpointRegistry, RegistryEndpointExecutor
+    from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
+    from alertissimo.orchestration.binding import bind_endpoint_calls
+    from alertissimo.orchestration.ir import GetClassificationStep, Source, TargetSelector
+    from alertissimo.orchestration.planner import plan_step
+
+    broker, origin = policy["broker"], policy["origin"]
+    registry = registry or EndpointRegistry()
+    executor = executor or RegistryEndpointExecutor(registry=registry)
+    graph = graph or build_capability_graph()
+    mapped = mapping_outputs(broker, origin, registry.root)
+    observed, probed, listed, failures, empty_probes = {}, {}, {}, [], []
+    complete_models = False
+    listing = policy["audit"]["listing"]
+    if listing:
+        try:
+            if listing.startswith("/"):
+                document = safe_load_yaml((registry.root / broker / origin / "endpoints.yaml").read_bytes())
+                with urlopen(document["baseurl"].rstrip("/") + listing, timeout=30) as response:
+                    payload = json.load(response)
+            else:
+                payload = executor.execute(broker, origin, listing, {}).payload
+            listed, _, complete_models = parse_listing(broker, payload)
+            merge_observations(observed, listed)
+        except Exception:
+            # Transport exceptions may embed headers/tokens or response bodies.
+            failures.append("listing unavailable or malformed")
+    for object_id in policy["audit"]["probes"]:
+        step = GetClassificationStep(sources=[Source(broker=broker, origin=origin)],
+                                     target=TargetSelector(ids=[object_id], kind="object"))
+        try:
+            plans = plan_step(step, graph)
+        except Exception:
+            failures.append(f"{object_id}: classification recipe unavailable")
+            continue
+        for plan in plans:
+            try:
+                for call in bind_endpoint_calls(step, plan, registry):
+                    result = executor.execute(broker, origin, plan.endpoint, dict(call.params))
+                    values = observe_probe(broker, origin, result.payload, mapped)
+                    if not values:
+                        empty_probes.append(f"probe emitted no classifier output: {object_id}/{plan.endpoint}")
+                    merge_observations(probed, values)
+            except Exception:
+                failures.append(f"{object_id}/{plan.endpoint}: request or extraction failed")
+    merge_observations(observed, probed)
+    covered = set(observed)
+    # The rolling issue retains unresolved observations even if this week's
+    # samples no longer emit them. Inventory admission is the only resolution.
+    inventory = {m["producer"] for m in policy["classifiers"]}
+    carried = {p: item for p, item in (pending or {}).items() if p not in inventory}
+    merge_observations(observed, carried)
+    baseline = fixture_observations(broker, origin, mapped)
+    reference = ROOT / "tests/fixtures/classifiers" / f"{broker}_{origin}_listing.json"
+    advertised = None
+    if reference.is_file():
+        advertised, _, _ = parse_listing(broker, json.loads(reference.read_text())["payload"])
+        merge_observations(baseline, advertised)
+    result = compare(policy, observed, listed=listed, complete_models=complete_models, baseline=baseline,
+                     failures=failures, probed=probed, advertised=advertised)
+    updated, unresolved = candidate_policy(policy, result["additions"])
+    result["unresolved"] = {p: deepcopy(observed[p]) for p in unresolved}
+    result["findings"].extend(f"previously observed; still awaiting kind review: {p}" for p in sorted(carried))
+    result["findings"].extend(empty_probes)
+    result["findings"].extend(f"kind unresolved; manual review required: {p}" for p in unresolved)
+    # Coverage is explicit even without a complete upstream inventory.
+    result["coverage"] = (f"listing={listing or 'none (probe-only)'}; probes={', '.join(policy['audit']['probes'])}; "
+                          f"not observed={', '.join(sorted({m['producer'] for m in policy['classifiers']} - covered)) or 'none'}")
+    return result, updated
+
+
+def render(results):
+    lines = ["# Classifier drift audit", "", "Probe absence is not a removal; only complete listings can report removals.",
+             "Suggestions need manual review and never change headline selection."]
+    for pair, result in sorted(results.items()):
+        lines += ["", f"## {pair}", "", result["coverage"], ""]
+        suggestions = [finding for finding in result["findings"] if finding.startswith("possible headline for ")]
+        changes = [finding for finding in result["findings"] if finding not in suggestions]
+        lines += ["- " + finding.replace("\n", " ").replace("\r", " ") for finding in changes] or ["No drift detected."]
+        if suggestions:
+            lines += ["", "### Headline suggestions", ""]
+            lines += ["- " + finding.replace("\n", " ").replace("\r", " ") for finding in suggestions]
+    pending = {pair: result["unresolved"] for pair, result in results.items() if result.get("unresolved")}
+    if pending:
+        # This is audit issue evidence, never a runtime declaration. Escape brackets
+        # so an upstream label cannot terminate the HTML comment.
+        evidence = json.dumps(pending, sort_keys=True, ensure_ascii=True).replace("<", "\\u003c").replace(">", "\\u003e")
+        lines += ["", PENDING_START + evidence + PENDING_END]
+    report = "\n".join(lines) + "\n"
+    for name in ("LASAIR_ZTF_TOKEN", "LASAIR_LSST_TOKEN", "GH_TOKEN", "GITHUB_TOKEN"):
+        if secret := os.environ.get(name):
+            report = report.replace(secret, "<redacted>")
+    return report
+
+
+def gh(*args, input_text=None):
+    completed = subprocess.run(["gh", *args], input=input_text, text=True, capture_output=True, check=False)
+    if completed.returncode:
+        raise RuntimeError("GitHub audit publication failed (credentials and response omitted)")
+    return completed.stdout
+
+
+def find_issues(repository):
+    issues = json.loads(gh("issue", "list", "--repo", repository, "--state", "all", "--search", TITLE + " in:title", "--json", "number,title,body,state", "--limit", "1000"))
+    if len(issues) >= 1000:
+        raise ValueError("audit issue lookup limit reached; narrow your search")
+    return sorted((item for item in issues if item["title"] == TITLE), key=lambda item: item["number"], reverse=True)[:1]
+
+
+def pending_observations(issues):
+    """Recover unresolved evidence from the rolling issue; malformed state fails visibly."""
+    pending = {}
+    for issue in issues:
+        body = issue.get("body", "")
+        if PENDING_START not in body:
+            continue
+        evidence = body.split(PENDING_START, 1)[1].split(PENDING_END, 1)[0]
+        for pair, classifiers in json.loads(evidence).items():
+            for producer, item in classifiers.items():
+                # Carry observations only, never a kind inferred from issue text.
+                add(pending.setdefault(pair, {}), producer)
+                for label in item["labels"].values():
+                    add(pending[pair], producer, label)
+                for version in item["versions"].values():
+                    add(pending[pair], producer, version=version)
+    return pending
+
+
+def publish(report, changes, *, repository, revision, now=None, issues=None):
+    """One rolling issue and idempotent dated draft PR, via GitHub API (no git pushes)."""
+    if not repository.strip() or not revision.strip():
+        raise ValueError("publication requires repository and pinned main revision")
+    # Resolve the rolling issue before writes; reuse the same read from main.
+    matches = find_issues(repository) if issues is None else issues
+    with tempfile.TemporaryDirectory(prefix="classifier-audit-") as tmp:
+        body = Path(tmp) / "report.md"
+        run_url = os.environ.get("GITHUB_SERVER_URL", "https://github.com") + "/" + repository + "/actions/runs/" + os.environ.get("GITHUB_RUN_ID", "local")
+        body.write_text(report + "\nSource revision: " + revision + "\nRun: " + run_url + "\n")
+        if matches:
+            if matches[0].get("state", "OPEN") == "CLOSED":
+                gh("issue", "reopen", str(matches[0]["number"]), "--repo", repository)
+            gh("issue", "edit", str(matches[0]["number"]), "--repo", repository, "--body-file", str(body))
+        else:
+            gh("issue", "create", "--repo", repository, "--title", TITLE, "--body-file", str(body))
+        if not changes:
+            return
+        # Include the content hash: retries of the same run reuse exactly one branch/PR.
+        day = (now or datetime.now(timezone.utc)).strftime("%Y%m%d")
+        digest = hashlib.sha256((revision + json.dumps(changes, sort_keys=True)).encode()).hexdigest()[:12]
+        branch = f"audit/classifiers-{day}-{digest}"
+        prs = json.loads(gh("pr", "list", "--repo", repository, "--state", "all", "--head", branch, "--json", "number", "--limit", "1000"))
+        if len(prs) >= 1000:
+            raise ValueError("audit PR lookup limit reached; narrow your search")
+        if prs:
+            return
+        def api(path, payload):
+            return json.loads(gh("api", "--method", "POST", f"repos/{repository}/{path}", "--input", "-", input_text=json.dumps(payload)))
+        blobs = [{"path": path, "mode": "100644", "type": "blob", "content": content} for path, content in sorted(changes.items())]
+        base = json.loads(gh("api", f"repos/{repository}/git/commits/{revision}"))
+        tree = api("git/trees", {"base_tree": base["tree"]["sha"], "tree": blobs})
+        commit = api("git/commits", {"message": "Inventory unreviewed classifier drift", "tree": tree["sha"], "parents": [revision]})
+        # A previous interrupted publication can already have created this exact ref.
+        refs = json.loads(gh("api", f"repos/{repository}/git/matching-refs/heads/{branch}"))
+        if not any(ref["ref"] == "refs/heads/" + branch for ref in refs):
+            api("git/refs", {"ref": "refs/heads/" + branch, "sha": commit["sha"]})
+        gh("pr", "create", "--repo", repository, "--base", "main", "--head", branch,
+           "--draft", "--title", "Classifier drift: unreviewed additions " + day, "--body-file", str(body))
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--dry-run", action="store_true", help="report to stdout; no GitHub writes (default)")
+    mode.add_argument("--publish", action="store_true", help="publish issue and safe draft additions")
+    args = parser.parse_args(argv)
+    repository = os.environ.get("GITHUB_REPOSITORY", "")
+    issues = find_issues(repository) if args.publish and repository else []
+    pending = pending_observations(issues)
+    results, changes = {}, {}
+    for path in sorted(PROVIDERS_ROOT.glob("*/*/classifiers.yaml")):
+        policy = load_policy(path.parent.parent.name, path.parent.name)
+        pair = f"{policy['broker']}/{policy['origin']}"
+        result, updated = collect(policy, **({"pending": pending[pair]} if pair in pending else {}))
+        results[pair] = result
+        if updated != policy:
+            import yaml
+            changes[path.relative_to(ROOT).as_posix()] = yaml.safe_dump(updated, sort_keys=False, allow_unicode=True)
+    report = render(results)
+    print(report)
+    if args.publish and any(result["findings"] for result in results.values()):
+        publish(report, changes, repository=os.environ.get("GITHUB_REPOSITORY", ""), revision=os.environ.get("GITHUB_SHA", ""), issues=issues)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

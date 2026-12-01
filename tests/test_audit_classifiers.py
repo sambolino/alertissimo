@@ -1,0 +1,455 @@
+"""Classifier audit contracts: frozen responses and fake transports/publication only."""
+from copy import deepcopy
+import json
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+import yaml
+
+from scripts import audit_classifiers as audit
+from alertissimo.data_layer.execution import EndpointRegistry
+from alertissimo.data_layer.runtime.classification_headline import (
+    HeadlinePolicyError, load_policy, validate_policy, derive_headline_fields,
+)
+from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
+
+ROOT = Path(__file__).parents[1]
+
+
+@pytest.fixture(autouse=True)
+def no_network(monkeypatch):
+    # GitHub Actions sets these even for ordinary offline PR test jobs.
+    # Only tests explicitly exercising publication supply an audit context.
+    monkeypatch.delenv("GITHUB_REPOSITORY", raising=False)
+    monkeypatch.delenv("GITHUB_SHA", raising=False)
+    def forbidden(*args, **kwargs):
+        raise AssertionError("offline audit test attempted external I/O")
+    monkeypatch.setattr(audit, "urlopen", forbidden)
+    monkeypatch.setattr(audit.subprocess, "run", forbidden)
+
+
+def observed(producer, labels=(), *, versions=(), kind=None):
+    result = {}
+    audit.add(result, producer, kind=kind)
+    for value in labels:
+        audit.add(result, producer, value)
+    for value in versions:
+        audit.add(result, producer, version=value)
+    return result
+
+
+def frozen(name):
+    return json.loads((ROOT / "tests/fixtures/classifiers" / (name + ".json")).read_text())["payload"]
+
+
+def test_recorded_alerce_listing_normalizes_producers_and_versions():
+    values, listed, complete = audit.parse_listing("alerce", frozen("alerce_ztf_listing"))
+    assert complete and set(values) == listed
+    assert '"TDE"' in values["lc_classifier_bhrf_forced_phot"]["labels"]
+    assert '"2.1.0"' in values["lc_classifier_bhrf_forced_phot"]["versions"]
+    assert "lc_classifier_bhrf_forced_phot_beta" in values
+    baseline = audit.fixture_observations("alerce", "ztf", audit.mapping_outputs("alerce", "ztf"))
+    result = audit.compare(load_policy("alerce", "ztf"), values, listed=values, complete_models=True, baseline=baseline)
+    assert not result["additions"]
+    assert not any("URGENT" in f for f in result["findings"])
+
+
+def test_recorded_fink_listing_is_labels_not_a_complete_model_inventory():
+    values, listed, complete = audit.parse_listing("fink", frozen("fink_ztf_listing"))
+    assert not complete and listed == {"fink"}
+    assert len(values["fink"]["labels"]) > 300
+    result = audit.compare(load_policy("fink", "ztf"), values, listed=values)
+    assert not any("classifier missing from" in f for f in result["findings"])
+
+
+@pytest.mark.parametrize("payload", [{}, {"classifier_name": "model"}, [None], [{"classifier_name":"m", "classes":"SN", "classifier_version":"1"}]])
+def test_malformed_listing_cannot_prove_removals(payload):
+    with pytest.raises(ValueError):
+        audit.parse_listing("alerce", payload)
+
+
+def test_new_antares_model_with_three_labels_suggested_without_changing_headline():
+    policy = load_policy("antares", "ztf")
+    # Synthetic upstream future model advertises its kind explicitly; no name-based inference.
+    payload = [{"classifier_name":"General-Model", "class_name":label, "kind":"model", "classifier_version":"1"}
+               for label in ("SN", "AGN", "Star")]
+    values = audit.observe_probe("antares", "ztf", payload, audit.mapping_outputs("antares", "ztf"))
+    result = audit.compare(policy, values)
+    assert result["suggestions"] == ["general_model"]
+    assert any("possible headline for antares/ztf" in f for f in result["findings"])
+    updated, unresolved = audit.candidate_policy(policy, result["additions"])
+    assert not unresolved and updated["headline"] == []
+    assert policy["classifiers"] == updated["classifiers"][:-1]
+    assert all(row["status"] == "unreviewed" and row["codes"] is None for row in updated["classifiers"][-1]["vocabulary"])
+
+
+def test_unknown_kind_is_reported_for_manual_review_safe_labels_still_drafted():
+    policy = load_policy("antares", "ztf")
+    snapshot = deepcopy(policy)
+    values = observed("mystery", ("a", "b", "c"))
+    audit.merge_observations(values, observed("superphot_plus", ("new label",)))
+    result = audit.compare(policy, values)
+    updated, unresolved = audit.candidate_policy(policy, result["additions"])
+    assert unresolved == ["mystery"]
+    assert "mystery" in result["suggestions"]
+    assert any("mystery (kind unknown, needs review)" in f for f in result["findings"])
+    # Repeat against the safely amended inventory: the unresolved classifier is
+    # still absent and therefore remains visible on every audit.
+    again = audit.compare(updated, values)
+    assert "mystery" in again["suggestions"]
+    assert audit.candidate_policy(updated, again["additions"])[1] == ["mystery"]
+    report = audit.render({"antares/ztf": {**again, "coverage": "probe-only"}})
+    assert "### Headline suggestions" in report and "kind unknown, needs review" in report
+    assert updated["classifiers"][0]["vocabulary"][-1]["status"] == "unreviewed"
+    assert policy == snapshot
+
+
+def test_missing_headline_is_urgent_only_complete_listing_proves_model_removal():
+    policy = load_policy("alerce", "ztf")
+    values = observed("lc_classifier", ("SNIa",))
+    result = audit.compare(policy, values, listed=values, complete_models=True)
+    assert "URGENT: classifier missing from complete listing: stamp_classifier" in result["findings"]
+    assert any("URGENT: headline method" in f for f in result["findings"])
+    sampled = audit.compare(policy, values)
+    assert not any("classifier missing from complete listing" in f for f in sampled["findings"])
+    assert not any("labels absent" in f for f in sampled["findings"])
+
+
+def test_listing_does_not_hide_headline_emitting_nothing_in_successful_probes():
+    policy = load_policy("alerce", "ztf")
+    listed = audit.parse_listing("alerce", frozen("alerce_ztf_listing"))[0]
+    result = audit.compare(policy, listed, listed=listed, complete_models=True, probed={})
+    assert sum(f.startswith("URGENT: headline method") for f in result["findings"]) == 2
+
+
+def test_versions_are_compared_to_frozen_captures_and_reviewed_exact_rules():
+    policy = load_policy("alerce", "lsst")
+    name = policy["headline"][0]
+    values = observed(name, ("SN",), versions=(202, "2.0.2", "new-version"))
+    baseline = observed(name, versions=(201,))
+    result = audit.compare(policy, values, baseline=baseline)
+    assert [f for f in result["findings"] if "new version strings" in f] == [f'new version strings for {name}: "new-version"']
+
+
+@pytest.mark.parametrize("kind", ["conditional_model", "filter_tag", "score_only"])
+def test_forbidden_kinds_never_suggested_even_with_many_labels(kind):
+    values = observed("new_model", ("a", "b", "c", "d"), kind=kind)
+    assert not audit.compare(load_policy("antares", "ztf"), values)["suggestions"]
+
+
+def test_reviewed_broad_classifier_suggested_by_taxonomy_branches():
+    policy = load_policy("alerce", "ztf")
+    policy["headline"] = []
+    assert "lc_classifier" in audit.compare(policy, observed("lc_classifier", ("SNIa",)))["suggestions"]
+    assert audit.broad_codes([2222, 2332], audit.load_taxonomy()) == {2200,2300}
+    assert audit.broad_codes([2222, 9300], audit.load_taxonomy()) == {2200,9000}
+
+
+def test_new_labels_never_change_reviewed_rows_sentinels_versions_or_selection():
+    policy = load_policy("alerce", "lsst")
+    snapshot = deepcopy(policy)
+    name = policy["headline"][0]
+    result = audit.compare(policy, observed(name, ("new label",)))
+    updated, unresolved = audit.candidate_policy(policy, result["additions"])
+    assert not unresolved and updated["headline"] == policy["headline"]
+    for before, after in zip(policy["classifiers"], updated["classifiers"]):
+        assert {k:v for k,v in before.items() if k != "vocabulary"} == {k:v for k,v in after.items() if k != "vocabulary"}
+        assert after["vocabulary"][:len(before["vocabulary"])] == before["vocabulary"]
+    assert policy == snapshot
+
+
+def test_probe_reader_preserves_numeric_label_types_and_detects_new_fink_sources():
+    values = audit.observe_probe("fink", "lsst", [{"f:clf_cats_class":11,"f:clf_brandNew_score":0.8}], audit.mapping_outputs("fink", "lsst"))
+    assert values["cats"]["labels"] == {"11":11}
+    assert values["f_clf_brandnew_score"]["labels"] == {}
+    assert audit.key(11) != audit.key("11")
+
+
+def test_official_antares_object_attributes_without_lazy_access():
+    class Locus:
+        properties = {"superphot_plus_class":"SN Ia"}
+        tags = ["tag"]
+        @property
+        def alerts(self):
+            raise AssertionError("unexpected lazy network access")
+    result = audit.observe_probe("antares", "ztf", Locus(), {})
+    assert result["superphot_plus"]["labels"] == {'"SN Ia"':"SN Ia"}
+
+
+class FakeExecutor:
+    def __init__(self, broker, origin, *, fail=False):
+        self.broker, self.origin, self.fail = broker, origin, fail
+        self.calls = []
+    def execute(self, broker, origin, endpoint, params):
+        self.calls.append((broker,origin,endpoint,params))
+        if self.fail:
+            raise RuntimeError("LASAIR-SECRET-MUST-NOT-LEAK")
+        if endpoint == "query_classifiers":
+            payload = frozen("alerce_ztf_listing")
+        elif broker == "alerce" and origin == "ztf" and endpoint == "query_objects" and params.get("oid") == "ZTF20aaelulu":
+            selected = "lc" if params["classifier"] == "lc_classifier" else "stamp"
+            payload = json.loads((ROOT/"tests/fixtures/alerce/ztf/headlines"/(selected+".json")).read_text())["payload"]
+        else:
+            filenames = {("fink","ztf","objects"):"objects_core.json", ("lasair","ztf","objects"):"capture_20260813T110413Z/objects_plural.json", ("lasair","lsst","object"):"capture_20260813T140948Z/object_default.json"}
+            filename = filenames.get((broker,origin,endpoint), endpoint + ".json")
+            payload = json.loads((ROOT / "tests/fixtures" / broker / origin / filename).read_text())
+        return SimpleNamespace(payload=payload)
+
+
+@pytest.mark.parametrize("broker,origin", [(b,o) for b in ("alerce","fink","lasair","antares") for o in ("ztf","lsst")])
+def test_probe_collection_uses_existing_bound_recipes_and_reports_coverage(broker,origin,monkeypatch):
+    executor = FakeExecutor(broker,origin)
+    if (broker,origin)==("fink","ztf"):
+        class Response:
+            def __enter__(self):
+                from io import StringIO
+                return StringIO(json.dumps(frozen("fink_ztf_listing")))
+            def __exit__(self,*args):pass
+        monkeypatch.setattr(audit,"urlopen",lambda *args,**kwargs:Response())
+    result, updated = audit.collect(load_policy(broker,origin),executor=executor,registry=EndpointRegistry(),graph=build_capability_graph())
+    assert executor.calls
+    assert not any("failed probe" in f for f in result["findings"]), result["findings"]
+    assert "not observed=" in result["coverage"]
+    validate_policy(updated)
+
+
+def test_failed_probes_report_without_exception_text_and_do_not_prove_removals():
+    policy = load_policy("lasair","ztf")
+    result, updated = audit.collect(policy,executor=FakeExecutor("lasair","ztf",fail=True))
+    report = audit.render({"lasair/ztf":result})
+    assert "failed probe" in report and "URGENT" in report
+    assert "LASAIR-SECRET" not in report
+    assert "labels absent" not in report
+    assert updated == policy
+
+
+@pytest.mark.parametrize("audit_block", [None,{}, {"listing":4,"probes":[]}, {"listing":None,"probes":[1]}, {"listing":None,"probes":["x","x"]}, {"listing":"","probes":[]}])
+def test_invalid_audit_block_rejected(audit_block):
+    policy = load_policy("alerce","ztf")
+    policy["audit"] = audit_block
+    with pytest.raises(HeadlinePolicyError,match="audit declaration"):
+        validate_policy(policy)
+
+
+def test_all_audit_probe_ids_have_existing_fixture_evidence():
+    for path in audit.PROVIDERS_ROOT.glob("*/*/classifiers.yaml"):
+        policy = load_policy(path.parent.parent.name,path.parent.name)
+        contents = "\n".join(p.read_text() for p in (ROOT/"tests/fixtures"/policy["broker"]/policy["origin"]).rglob("*.json"))
+        assert policy["audit"]["probes"]
+        assert all(object_id in contents for object_id in policy["audit"]["probes"])
+        assert policy["audit"]["listing"] is None or (policy["broker"],policy["origin"]) in {("alerce","ztf"),("fink","ztf")}
+
+
+def test_audit_metadata_does_not_change_interpretation_digests():
+    # Audit settings are operational metadata outside native/headline digest scope.
+    from tests.test_classification_headline_policy import portfolio, ranked
+    policy = load_policy("alerce","ztf")
+    data = portfolio(rows=[("lc_classifier",ranked("SNIa"))])
+    before = derive_headline_fields(data,broker="alerce",origin="ztf",policy=policy)
+    policy["audit"]["probes"].append("different probe")
+    assert before == derive_headline_fields(data,broker="alerce",origin="ztf",policy=policy)
+
+
+def test_workflow_is_manual_weekly_only_and_tests_are_offline_ci():
+    workflow = yaml.load((ROOT/".github/workflows/classifier-audit.yml").read_text(),Loader=yaml.BaseLoader)
+    assert set(workflow["on"]) == {"schedule","workflow_dispatch"}
+    assert workflow["permissions"] == {}
+    job = workflow["jobs"]["audit"]
+    assert set(job["permissions"]) == {"contents","issues","pull-requests"}
+    assert job["if"] == "github.ref == 'refs/heads/main'"
+    assert job["steps"][-1]["env"]["LASAIR_ZTF_TOKEN"] == "${{ secrets.LASAIR_ZTF_TOKEN }}"
+    registry=(ROOT/".github/workflows/semantic-registry.yml").read_text()
+    assert 'tests/test_audit_classifiers.py' in registry
+    assert 'scripts/audit_classifiers.py --publish' not in registry
+
+
+def test_no_drift_creates_nothing_and_dry_run_never_publishes(monkeypatch,capsys):
+    def collect(policy):
+        return {"findings":[],"coverage":"frozen offline snapshot"},policy
+    monkeypatch.setattr(audit,"collect",collect)
+    monkeypatch.setattr(audit,"publish",lambda *a,**k:pytest.fail("unexpected write"))
+    assert audit.main(["--publish"])==0
+    assert audit.main(["--dry-run"])==0
+    assert "No drift detected" in capsys.readouterr().out
+
+
+def test_report_redacts_credentials_even_if_a_provider_echoes_them(monkeypatch):
+    monkeypatch.setenv("LASAIR_ZTF_TOKEN","SENTINEL-SECRET")
+    report=audit.render({"lasair/ztf":{"coverage":"probe-only", "findings":["new label SENTINEL-SECRET"]}})
+    assert "SENTINEL-SECRET" not in report and "<redacted>" in report
+
+def test_property_based_unknown_antares_classifier_is_reported_each_run():
+    policy=load_policy("antares","ztf")
+    payload=[{"properties":{"new_general_class":label,"new_general_version":"1"}} for label in ("SN","AGN","Star")]
+    values=audit.observe_probe("antares","ztf",payload,audit.mapping_outputs("antares","ztf"))
+    for _ in range(2):
+        result=audit.compare(policy,values)
+        assert result["suggestions"] == ["new_general"]
+        assert any("kind unknown, needs review" in f for f in result["findings"])
+        unchanged,unresolved=audit.candidate_policy(policy,result["additions"])
+        assert unchanged==policy and unresolved==["new_general"]
+
+
+def test_aliased_vocabulary_changes_only_its_own_classifier():
+    policy=load_policy("alerce","ztf")
+    original=deepcopy(policy)
+    name="lc_classifier_bhrf_forced_phot"
+    result=audit.compare(policy,observed(name,("new-native-label",)))
+    updated,_=audit.candidate_policy(policy,result["additions"])
+    for before,after in zip(original["classifiers"],updated["classifiers"]):
+        if before["producer"] != name:
+            assert before == after
+    assert policy==original
+
+
+class FakeGithub:
+    def __init__(self, *, existing_issue=True, existing_pr=False, interrupted=False):
+        self.existing_issue,self.existing_pr,self.interrupted=existing_issue,existing_pr,interrupted
+        self.calls=[]
+        self.payloads=[]
+        self.report=None
+    def __call__(self,*args,input_text=None):
+        self.calls.append(args)
+        if args[:2]==("issue","list"):
+            return json.dumps([{"title":audit.TITLE,"number":42}] if self.existing_issue else [])
+        if args[:2] == ("issue","reopen"):
+            return ""
+        if args[:2] in (("issue","edit"),("issue","create"),("pr","create")):
+            self.report=Path(args[args.index("--body-file")+1]).read_text()
+            return ""
+        if args[:2]==("pr","list"):
+            return json.dumps([{"number":12}] if self.existing_pr else [])
+        if args[0]=="api" and "--input" in args:
+            payload=json.loads(input_text)
+            self.payloads.append((args,payload))
+            return json.dumps({"sha":"written-sha"})
+        if args[0]=="api" and "/git/commits/" in args[-1]:
+            return json.dumps({"tree":{"sha":"base-tree"}})
+        if args[0]=="api" and "/git/matching-refs/" in args[-1]:
+            branch=args[-1].split("/git/matching-refs/heads/",1)[1]
+            return json.dumps([{"ref":"refs/heads/"+branch}] if self.interrupted else [])
+        pytest.fail("unexpected GitHub command: "+repr(args))
+
+
+def test_publish_deduplicates_issue_and_creates_only_additive_draft(monkeypatch):
+    fake=FakeGithub()
+    monkeypatch.setattr(audit,"gh",fake)
+    path="alertissimo/data_layer/providers/alerce/ztf/classifiers.yaml"
+    audit.publish("report",{path:"safe contents"},repository="owner/repo",revision="base")
+    assert sum(c[:2]==("issue","edit") for c in fake.calls)==1
+    assert not any(c[:2]==("issue","create") for c in fake.calls)
+    create=next(c for c in fake.calls if c[:2]==("pr","create"))
+    assert "--draft" in create and create[create.index("--base")+1]=="main"
+    trees=[p for c,p in fake.payloads if c[-3].endswith("git/trees")]
+    assert trees==[{"base_tree":"base-tree","tree":[{"path":path,"mode":"100644","type":"blob","content":"safe contents"}]}]
+    assert "Source revision: base" in fake.report
+
+
+@pytest.mark.parametrize("interrupted",[False,True])
+def test_publication_retry_reuses_dated_branch_or_existing_pr(monkeypatch,interrupted):
+    fake=FakeGithub(existing_pr=not interrupted,interrupted=interrupted)
+    monkeypatch.setattr(audit,"gh",fake)
+    audit.publish("report",{"inventory":"contents"},repository="owner/repo",revision="base")
+    assert not any(c[-3].endswith("git/refs") for c,p in fake.payloads)
+    assert sum(c[:2]==("pr","create") for c in fake.calls)==int(interrupted)
+
+
+def test_unresolved_only_issue_is_created_without_branch_or_pr(monkeypatch):
+    fake=FakeGithub(existing_issue=False)
+    monkeypatch.setattr(audit,"gh",fake)
+    audit.publish("kind unknown, needs review",{},repository="owner/repo",revision="base")
+    assert any(c[:2]==("issue","create") for c in fake.calls)
+    assert not any(c[0]=="api" or c[0]=="pr" for c in fake.calls)
+
+
+def test_drift_dry_run_writes_report_without_publication(monkeypatch,capsys):
+    def collect(policy):
+        result={"coverage":"offline", "findings":["kind unknown, needs review"]}
+        return result,{**policy,"note":"safe synthetic amendment"}
+    monkeypatch.setattr(audit,"collect",collect)
+    monkeypatch.setattr(audit,"publish",lambda *a,**k:pytest.fail("dry run wrote to GitHub"))
+    assert audit.main(["--dry-run"])==0
+    assert "kind unknown, needs review" in capsys.readouterr().out
+
+def test_empty_probe_response_is_reported_even_when_headline_is_empty():
+    class EmptyExecutor:
+        def execute(self,*args,**kwargs):
+            return SimpleNamespace(payload=None)
+    result,updated=audit.collect(load_policy("antares","ztf"),executor=EmptyExecutor())
+    assert any("no classifier output" in f for f in result["findings"])
+    assert updated==load_policy("antares","ztf")
+
+def test_unresolved_observations_survive_runs_without_new_emissions_until_inventory_review():
+    policy=load_policy("antares","ztf")
+    values=observed("new_general",("SN","AGN","Star"))
+    initial=audit.compare(policy,values)
+    report=audit.render({"antares/ztf":{**initial,"coverage":"probe-only","unresolved":values}})
+    pending=audit.pending_observations([{"body":report}])["antares/ztf"]
+    class EmptyExecutor:
+        def execute(self,*args,**kwargs):return SimpleNamespace(payload={})
+    result,updated=audit.collect(policy,executor=EmptyExecutor(),pending=pending)
+    assert updated==policy
+    assert result["suggestions"]==["new_general"]
+    assert any("kind unknown, needs review" in f for f in result["findings"])
+    assert any("previously observed" in f for f in result["findings"])
+    next_pending=audit.pending_observations([{"body":audit.render({"antares/ztf":result})}])["antares/ztf"]
+    assert next_pending==pending
+    reviewed=deepcopy(policy)
+    reviewed["classifiers"].append({"producer":"new_general","kind":"model","description":"Maintainer-reviewed kind.","vocabulary":[],"sentinels":[]})
+    result,_=audit.collect(reviewed,executor=EmptyExecutor(),pending=next_pending)
+    assert not result["unresolved"]
+    assert not any("kind unresolved" in f or "previously observed" in f for f in result["findings"])
+
+
+def test_pending_evidence_is_safe_json_and_never_supplies_a_guessed_kind():
+    values=observed("unknown",("a --> <script>","b","c"),kind="model")
+    report=audit.render({"antares/ztf":{"coverage":"offline", "findings":[],"unresolved":values}})
+    evidence=report.split(audit.PENDING_START)[1].split(audit.PENDING_END)[0]
+    assert "-->" not in evidence and "<script>" not in evidence
+    pending=audit.pending_observations([{"body":report}])
+    assert pending["antares/ztf"]["unknown"]["kind"] is None
+    assert '"a --> <script>"' in pending["antares/ztf"]["unknown"]["labels"]
+
+
+def test_publish_continues_prior_unresolved_issue_with_no_new_emissions(monkeypatch,capsys):
+    fake=FakeGithub()
+    monkeypatch.setenv("GITHUB_REPOSITORY","owner/repo")
+    monkeypatch.setenv("GITHUB_SHA","base")
+    values=observed("new_general",("a","b","c"))
+    saved=audit.render({"antares/ztf":{"coverage":"offline","findings":[],"unresolved":values}})
+    original=fake.__call__
+    def gh(*args,**kwargs):
+        if args[:2]==("issue","list"):
+            return json.dumps([{"title":audit.TITLE,"number":42,"body":saved}])
+        return original(*args,**kwargs)
+    monkeypatch.setattr(audit,"gh",gh)
+    received=[]
+    def collect(policy,**kwargs):
+        received.append(kwargs.get("pending",{}))
+        return {"coverage":"offline","findings":["previously observed; kind unknown, needs review"],"unresolved":kwargs.get("pending",{})},policy
+    monkeypatch.setattr(audit,"collect",collect)
+    assert audit.main(["--publish"])==0
+    assert values in received
+    assert any(c[:2]==("issue","edit") for c in fake.calls)
+    assert not any(c[0]=="pr" for c in fake.calls)
+    assert "previously observed" in capsys.readouterr().out
+
+def test_closed_audit_issue_retains_unknowns_and_is_reopened(monkeypatch):
+    fake=FakeGithub()
+    monkeypatch.setattr(audit,"gh",fake)
+    audit.publish("unresolved",{},repository="owner/repo",revision="base",issues=[{"number":42,"state":"CLOSED"}])
+    assert any(c[:2]==("issue","reopen") for c in fake.calls)
+    assert any(c[:2]==("issue","edit") for c in fake.calls)
+
+def test_removals_use_recorded_advertised_labels_without_flagging_known_fink_aliases():
+    policy=load_policy("fink","ztf")
+    reference=audit.parse_listing("fink",frozen("fink_ztf_listing"))[0]
+    result=audit.compare(policy,reference,listed=reference,advertised=reference,baseline=reference)
+    assert not any("labels absent" in f for f in result["findings"])
+    current=deepcopy(reference)
+    removed_key=next(iter(current["fink"]["labels"]))
+    current["fink"]["labels"].pop(removed_key)
+    result=audit.compare(policy,current,listed=current,advertised=reference)
+    removals=[f for f in result["findings"] if "labels absent" in f]
+    assert removals==["labels absent from complete listing for fink: "+removed_key]

@@ -942,5 +942,6 @@
       "sentinels": []
     }
   ],
-  "note": "Vocabulary snapshot supplied 2026-11-10: 315 SIMBAD, 43 TNS, 11 Fink labels. Unknown is an additional observed sentinel. Catalogue labels remain recognized context without a candidate taxon proposition. Latest observation-linked headline within the supplied material; never payload order and never a claim of complete/current archive coverage. Version-independent published output-label contract; no model-score interpretation. Bare catalogue labels are retained alongside prefixed labels. SIMBAD/TNS duplicates AGN, Galaxy, Nova, QSO and SN are merged into one bare row each. Tracklet maps to Moving (9000); satellite glint versus fast-moving object semantics are unverified, so narrower queries remain unresolved."
+  "note": "Vocabulary snapshot supplied 2026-11-10: 315 SIMBAD, 43 TNS, 11 Fink labels. Unknown is an additional observed sentinel. Catalogue labels remain recognized context without a candidate taxon proposition. Latest observation-linked headline within the supplied material; never payload order and never a claim of complete/current archive coverage. Version-independent published output-label contract; no model-score interpretation. Bare catalogue labels are retained alongside prefixed labels. SIMBAD/TNS duplicates AGN, Galaxy, Nova, QSO and SN are merged into one bare row each. Tracklet maps to Moving (9000); satellite glint versus fast-moving object semantics are unverified, so narrower queries remain unresolved.",
+  "audit": {"listing": "/api/v1/classes", "probes": ["ZTF21abfmbix"]}
 }
