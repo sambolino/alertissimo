@@ -5,6 +5,11 @@ from pathlib import Path
 import pytest
 import yaml
 
+from alertissimo.data_layer.paths import PROVIDERS_ROOT
+from alertissimo.data_layer import runtime
+from alertissimo.data_layer.runtime import mapping_schema as schema
+from alertissimo.data_layer.semantic_model import semantic_paths
+
 from alertissimo.data_layer.runtime.mapping_schema import (
     InvalidSemanticPathError,
     MappingSchemaError,
@@ -28,6 +33,87 @@ def valid_mapping():
         "payloads": {"objects": {"path": ".", "description": "Rows", "object_partition": {"mode": "single"}}},
         "mappings": {"measurement@ztf:example.identity.source_id": ["objects#oid"]},
     }
+
+
+YAML_SOURCES = sorted(PROVIDERS_ROOT.rglob("*.yaml")) + [
+    PROVIDERS_ROOT.parent / "semantic_model" / "classification_taxonomy.yaml",
+]
+
+
+@pytest.mark.parametrize("path", YAML_SOURCES, ids=lambda path: "/".join(path.parts[-3:]))
+def test_c_and_python_safe_parsers_agree_on_all_provider_yaml_and_taxonomy(path):
+    c_loader = getattr(yaml, "CSafeLoader", None)
+    if c_loader is None:
+        pytest.skip("LibYAML is not installed")
+    content = path.read_bytes()
+    python = runtime.safe_load_yaml(content, loader=yaml.SafeLoader)
+    native = runtime.safe_load_yaml(content, loader=c_loader)
+    assert python == native
+    # Equality alone would miss reordered mapping keys or changed alias sharing.
+    assert yaml.safe_dump(python, sort_keys=False) == yaml.safe_dump(native, sort_keys=False)
+
+
+def test_shared_yaml_parser_falls_back_to_python_safe_loader(monkeypatch):
+    monkeypatch.setattr(runtime, "SAFE_YAML_LOADER", yaml.SafeLoader)
+    assert runtime.safe_load_yaml("first: &row [1, true, null]\nsecond: *row") == {
+        "first": [1, True, None], "second": [1, True, None],
+    }
+
+
+def test_mapping_loads_and_validation_reuse_content_without_leaking_mutations(tmp_path, valid_mapping, monkeypatch):
+    path = write_yaml(tmp_path / "mappings.yaml", valid_mapping)
+    validate_mapping_file(path)
+    loaded = schema._load_yaml(path)
+    loaded["mappings"]["measurement@ztf:example.identity.source_id"].append("objects#changed")
+
+    def forbidden(*args, **kwargs):
+        raise AssertionError("unchanged mapping dependencies must not be parsed/validated again")
+
+    monkeypatch.setattr(schema, "safe_load_yaml", forbidden)
+    monkeypatch.setattr(schema, "_validate_endpoints", forbidden)
+    monkeypatch.setattr(schema.SemanticPathModel, "from_ontology", forbidden)
+    assert validate_mapping_file(path) is None
+    assert schema._load_yaml(path) == valid_mapping
+
+
+def test_mapping_edits_invalidate_successful_validation(tmp_path, valid_mapping):
+    path = write_yaml(tmp_path / "mappings.yaml", valid_mapping)
+    validate_mapping_file(path)
+    valid_mapping["mappings"] = {"measurement@ztf:example.no_such_field.child": ["objects#oid"]}
+    write_yaml(path, valid_mapping)
+    with pytest.raises(InvalidSemanticPathError, match="no_such_field"):
+        validate_mapping_file(path)
+
+
+def test_mapping_validation_tracks_optional_sibling_additions_edits_and_removals(tmp_path, valid_mapping):
+    path = write_yaml(tmp_path / "mappings.yaml", valid_mapping)
+    validate_mapping_file(path)
+    endpoints = write_yaml(tmp_path / "endpoints.yaml", {"endpoints": {"objects": {}}})
+    validate_mapping_file(path)
+    write_yaml(endpoints, {"endpoints": {"other": {}}})
+    with pytest.raises(MappingSchemaError, match="unknown endpoint"):
+        validate_mapping_file(path)
+    endpoints.unlink()
+    validate_mapping_file(path)
+    debt = write_yaml(tmp_path / "unmapped_fields.yaml", {
+        "broker": "example", "origin": "ztf",
+        "unmapped": [{"objects#oid": {"reason": "already mapped"}}],
+    })
+    with pytest.raises(MappingSchemaError, match="both mapped and unmapped"):
+        validate_mapping_file(path)
+    debt.unlink()
+    validate_mapping_file(path)
+
+
+def test_mapping_validation_tracks_ontology_content(tmp_path, valid_mapping, monkeypatch):
+    ontology = tmp_path / "ontology.yaml"
+    ontology.write_bytes(semantic_paths.ONTOLOGY_PATH.read_bytes())
+    monkeypatch.setattr(semantic_paths, "ONTOLOGY_PATH", ontology)
+    path = write_yaml(tmp_path / "mappings.yaml", valid_mapping)
+    validate_mapping_file(path)
+    ontology.write_text(ontology.read_text().replace("<measurement>:", "<removed_measurement>:"))
+    with pytest.raises(InvalidSemanticPathError, match="source_id"):
+        validate_mapping_file(path)
 
 
 def test_valid_minimal_mapping_and_default_endpoint_pass(tmp_path, valid_mapping):

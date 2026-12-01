@@ -76,6 +76,15 @@ cache independently of timestamps. Cached graphs are deeply immutable, including
 nested transform maps; callers can use dataclass replacement for isolated variants.
 Execution and classifier policies remain outside graph construction.
 
+Runtime YAML parsing shares the safe LibYAML loader when available, with the
+Python safe loader as fallback; recipe duplicate-key checks remain enforced.
+Classifier inventories, taxonomy, normalization mappings and endpoint declarations
+cache parsed content under resolved paths and byte digests, returning defensive
+copies so callers retain ordinary dict/list behavior without sharing mutable state.
+Mapping validation also keys on optional endpoint/unmapped siblings and ontology;
+inventory validation keys on taxonomy content. File edits and sibling lifecycle
+changes invalidate cached validation without relying on timestamps.
+
 **Execution budgets.** Tune `data_layer/execution/policy.yaml`, not provider declarations or Python
 constants. Pagination retains its per-discovery-execution page cap. The run-wide
 `evidence_soft_calls` warns in planning; `evidence_max_calls` fails before an
