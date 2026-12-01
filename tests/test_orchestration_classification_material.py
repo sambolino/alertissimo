@@ -5,7 +5,9 @@ from dataclasses import replace
 import pytest
 
 from alertissimo.data_layer.runtime.capability_graph import build_capability_graph, canonical_semantic_noun
+from alertissimo.data_layer.runtime.classification_headline import materialize_native_classifications
 from alertissimo.data_layer.runtime.recipes import ConstantValueSource, RecipeParameter
+from alertissimo.data_layer.runtime.serialization import portfolio_to_dict
 from alertissimo.data_layer.representations import (
     InternalEdgeId, InternalExecutionId, InternalExecutionProvenance,
     InternalPortfolioId, InternalRecordId, InternalRecordSource, Portfolio,
@@ -165,7 +167,8 @@ def test_positive_reference_proof_preserves_qualifiers_and_conjunctions():
     assert not predicate_requires_reference(owner.predicate, requirement.model_copy(update={"channel": "other"}))
 
 
-def test_local_classifier_selection_preserves_other_sources_edges_and_prior_snapshots():
+@pytest.fixture
+def classification_portfolios():
     portfolios = []
     for broker, origin in (("alerce", "ztf"), ("alerce", "lsst"), ("fink", "ztf")):
         prefix = f"{broker}:{origin}"
@@ -186,16 +189,47 @@ def test_local_classifier_selection_preserves_other_sources_edges_and_prior_snap
             identifier, records=records, edges=edges,
             executions=(InternalExecutionProvenance(execution_id, broker, origin, "probabilities"),),
         ))
+    return tuple(portfolios)
+
+
+def test_local_classifier_selection_preserves_other_sources_edges_and_prior_snapshots(classification_portfolios):
+    portfolios = classification_portfolios
+    original_records = tuple(portfolio.records for portfolio in portfolios)
+    expected = tuple(materialize_native_classifications(portfolio) for portfolio in portfolios)
     view = StepPortfolioResult(1, (), tuple(portfolios))
     step = GetClassificationStep(classifier="lc_classifier", sources=[Source(broker="alerce", origin="ztf")])
     selected = apply_classification_selection(step, view)
     actual, lsst, fink = selected.portfolios
-    assert actual.records == portfolios[0].records[:1]
+    assert actual.records == expected[0].records[:1]
     assert actual.internal_portfolio_id != portfolios[0].internal_portfolio_id
     assert actual.executions == portfolios[0].executions
     assert len(actual.edges) == 1
     assert actual.edges[0].subject == actual.internal_portfolio_id
     assert actual.edges[0].target == portfolios[0].edges[0].target
-    assert lsst is portfolios[1] and fink is portfolios[2]
+    assert lsst == expected[1] and fink == expected[2]
     assert view.portfolios[0] is portfolios[0]
     assert len(view.portfolios[0].records) == len(view.portfolios[0].edges) == 2
+    for portfolio, records in zip(view.portfolios, original_records):
+        assert all(actual is original for actual, original in zip(portfolio.records, records))
+        assert all(dict(record.fields) == {"provenance.producer.name": record.get("provenance.producer.name")}
+                   for record in records)
+
+
+@pytest.mark.parametrize("broker", ["alerce", "lasair"])
+def test_classification_selection_and_derivation_do_not_mutate_input_portfolios(classification_portfolios, broker):
+    # ALeRCE exercises record removal; Lasair exercises the no-removal path.
+    view = StepPortfolioResult(1, (), classification_portfolios)
+    snapshots = tuple(portfolio_to_dict(portfolio) for portfolio in view.portfolios)
+    records = tuple(portfolio.records for portfolio in view.portfolios)
+    edges = tuple(portfolio.edges for portfolio in view.portfolios)
+    step = GetClassificationStep(classifier="lc_classifier", sources=[Source(broker=broker, origin="ztf")])
+    selected = apply_classification_selection(step, view)
+    for portfolio in (*view.portfolios, *selected.portfolios):
+        materialize_native_classifications(portfolio)
+    assert tuple(portfolio_to_dict(portfolio) for portfolio in view.portfolios) == snapshots
+    for portfolio, original_records, original_edges in zip(view.portfolios, records, edges):
+        assert portfolio.records is original_records
+        assert portfolio.edges is original_edges
+    selected_snapshots = tuple(portfolio_to_dict(portfolio) for portfolio in selected.portfolios)
+    apply_classification_selection(step, selected)
+    assert tuple(portfolio_to_dict(portfolio) for portfolio in selected.portfolios) == selected_snapshots
