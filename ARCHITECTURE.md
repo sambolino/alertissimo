@@ -69,6 +69,13 @@ requests finite recipes satisfy, with required material and completeness claims.
 `CapabilityGraph` is their derived index, not another scientific authority.
 Recipe failure must not fall back to unrelated legacy endpoint evidence.
 
+Graph construction reuses a bounded process-local cache keyed by provider root
+and a digest of every provider YAML's path and bytes, plus the ontology used to
+validate recipe delivery domains. Edits, additions and deletions invalidate the
+cache independently of timestamps. Cached graphs are deeply immutable, including
+nested transform maps; callers can use dataclass replacement for isolated variants.
+Execution and classifier policies remain outside graph construction.
+
 **Execution budgets.** Tune `data_layer/execution/policy.yaml`, not provider declarations or Python
 constants. Pagination retains its per-discovery-execution page cap. The run-wide
 `evidence_soft_calls` warns in planning; `evidence_max_calls` fails before an
