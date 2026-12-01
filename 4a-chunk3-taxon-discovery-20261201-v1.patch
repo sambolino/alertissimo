@@ -1,0 +1,792 @@
+4a chunk 3 — Audited headline-taxon discovery
+Base: e9e09431c778b50b987fa67eeee82c0712b5a647 (main after #388)
+Patch: 4a-chunk3-taxon-discovery-20261201-v1.patch
+
+Change
+- Admit ALeRCE/ZTF positive headline taxon equality as native candidate discovery.
+  Translate reviewed candidate rows of each headline classifier into existing
+  qualified native-class Boolean IR. Reuse existing non-exact class/producer
+  bindings, native rank-one behavior and physical recipe planning.
+- Current supernova query uses five classifier/label streams: LC SNIa/SNIbc/SNII/
+  SLSN and stamp SN. Native search union merges by survey/object ID without fusing
+  assertions. The existing shared classification Get and whole original local
+  Filter verify every candidate; global latest follows verification/confirmation.
+- Stamp-only SN survives; LC=AGN/stamp=SN is discovered and excluded. Duplicate
+  discovery IDs get one classification recipe execution per candidate. Reviewed label
+  additions are derived from inventory; unreviewed labels never become search terms.
+- Existing native class equality requests are unchanged. Taxonomy tuples never
+  become request values; all native parameters use reviewed scalar labels.
+- Fink/ZTF remains deferred: historical class index versus latest supplied headline.
+  ALeRCE/LSST remains deferred: native search/headline classifier version alignment.
+  Other routes, negative/NOT-only and explicit native-classifier taxon discovery
+  retain their admission boundary unless independently bounded/natively narrowed.
+- No new schema fields, IR operations, runtime modules or YAML structure. Only a
+  native-rank parameter description and audit comments change in provider YAML.
+  Existing Boolean IR, Search/Get/Filter operations and dsl_version 7 are retained.
+  The only new files are an offline regression module and a test audit fixture.
+- Update current policy/architecture/next-work guidance and installed-wheel checks.
+  Multi-broker/origin syntax (version 8), absence/top-ups and newest-first walk are
+  not included in this patch.
+
+Audit evidence
+- ALeRCE live OpenAPI metadata was read (no object query) and describes ranking's
+  default as 1. Official ztf_api source inspected at
+  a5fc62292190894276f084049f3b400e3fe6e7cf:
+  astroobject/core/infrastructure/astroobject_sql_repository.py::_parse_filters
+  filters classifier, class and ranking; omitted ranking is explicitly == 1.
+- tests/fixtures/alerce/ztf/headlines/taxon_search_contract.json records this scoped
+  audit and links the existing selected LC/stamp response captures. This establishes
+  the reviewed rank-one label-contract route, not new nonempty live object acceptance.
+- No provider credentials, live object queries, GitHub workflow dispatch or issue/PR
+  publication were used. Only this patch is written to artifact-delivery.
+
+Actual verification (Python 3.12.14, ../s1-venv/bin/python, PYTHONPATH=.)
+1. python -m pytest -q -x --ff --durations=25
+   tests/test_dsl_taxon_discovery.py tests/test_classification_headline_integration.py
+   tests/test_dsl_initial_classification_evidence.py tests/test_dsl_predicate_realization.py
+   -> 89 passed in 7.90s. Taxon tests include fallback, contradiction, rank-2 records,
+      duplicate IDs, code tuples, reviewed/unreviewed label edits, incomplete binding
+      domains, local probability condition, qualified/reversed equality, failures,
+      canonical IR round trip/replanning, immutable continuation, confirm and latest.
+2. python -m pytest -q -x --ff --durations=25
+   tests/test_dsl_lowering.py tests/test_dsl_capability_validation.py
+   tests/test_dsl_initial_evidence.py tests/test_dsl_confirm.py tests/test_dsl_confirm_latest.py
+   tests/test_dsl_alerce_classification.py tests/test_classification_native_taxon.py
+   tests/test_orchestration_search_recipes.py tests/test_orchestration_predicate_recipes.py
+   tests/test_orchestration_planner.py tests/test_api_continuation.py
+   -> 238 passed in 6.09s.
+3. Full DSL CI selection, with four local workers:
+   python -m pytest -q -x --ff -n 4 --dist loadfile --timeout=600 --durations=25
+   tests/test_dsl_*.py tests/test_api_continuation.py
+   tests/test_discovery_integration_acceptance.py tests/test_discovery_time_bindings.py
+   tests/test_fink_semantic_search.py tests/test_alerce_semantic_search.py
+   tests/test_lasair_semantic_search.py tests/test_antares_semantic_search.py
+   tests/test_antares_ztf_classification_context.py tests/test_capability_graph.py
+   tests/test_recipe_registry.py tests/test_lasair_ztf_compact_cone_summary.py
+   tests/test_orchestration_*.py
+   -> 2393 passed in 37.90s (local job selection, not a new GitHub CI run).
+4. python -m pytest -q -x --ff --durations=25
+   tests/test_classification_headline_policy.py tests/test_alerce_ztf_endpoint_contracts.py
+   -> 148 passed in 2.59s.
+5. python -m alertissimo.data_layer.runtime.mapping_schema --all -> 8 passed.
+6. python scripts/check_release_package.py -> PASS, 45 runtime resources preserved
+   from checkout; includes installed-wheel taxon admission and all five streams.
+7. Seven policy-guide DSL examples checked (six standalone runnable plans plus a
+   continuation predicate); all relative Markdown links resolve.
+8. Extra public-facade checks: explicit classification wins without a duplicate Get;
+   an unsupported unbounded OR cannot lose its other arm behind taxon narrowing.
+9. git diff --check; fresh-main git apply --check; git apply --index;
+   git diff --cached --check; applied-source byte comparison -> PASS.
+
+Local DSL selection: 25 slowest tests
+ =============================
+1.37s call     tests/test_orchestration_normalization.py::test_one_multi_id_execution_normalizes_to_two_object_portfolios
+0.85s call     tests/test_capability_graph.py::test_endpoint_edit_changes_the_cached_graph
+0.84s call     tests/test_capability_graph.py::test_ontology_content_invalidates_graph_cache
+0.82s call     tests/test_capability_graph.py::test_provider_bytes_invalidate_cache_even_with_same_size_and_mtime[unmapped_fields.yaml]
+0.76s call     tests/test_capability_graph.py::test_provider_bytes_invalidate_cache_even_with_same_size_and_mtime[capabilities.yaml]
+0.74s call     tests/test_capability_graph.py::test_provider_bytes_invalidate_cache_even_with_same_size_and_mtime[endpoints.yaml]
+0.73s call     tests/test_capability_graph.py::test_provider_bytes_invalidate_cache_even_with_same_size_and_mtime[mappings.yaml]
+0.73s call     tests/test_fink_semantic_search.py::test_fink_continuation_replays_the_original_window_and_fresh_search_resolves_again
+0.71s call     tests/test_capability_graph.py::test_provider_bytes_invalidate_cache_even_with_same_size_and_mtime[classifiers.yaml]
+0.70s call     tests/test_dsl_confirm_scope.py::test_general_proposition_survives_layout_and_material_and_counts_distinct_brokers[with classification via fink\nwith lightcurve via fink\n]
+0.67s call     tests/test_fink_semantic_search.py::test_recorded_class_response_partitions_objects_and_rechecks_qualified_evidence[classification.best.class]
+0.65s call     tests/test_dsl_temporal_evidence.py::test_time_membership_precedes_classification_then_optional_latest[True-None-detection-alerce]
+0.61s call     tests/test_dsl_multi_broker_cone_evidence.py::test_all_initial_broker_evidence_arrives_before_whole_predicate_evaluation[True-]
+0.56s call     tests/test_dsl_live_match_downstream.py::test_live_match_downstream_plan_only_uses_match_as_candidate_owner
+0.56s call     tests/test_dsl_confirm_scope.py::test_equivalent_qualified_general_and_scoped_conditions_bind_same_proposition
+0.52s call     tests/test_dsl_confirm_scope.py::test_scoped_proposition_has_same_qualifiers_in_fresh_and_continuation_execution
+0.51s call     tests/test_dsl_initial_classification_evidence.py::test_attached_evidence_serves_one_initial_filter_before_multiple_confirmations
+0.50s call     tests/test_fink_semantic_search.py::test_native_selection_and_complete_local_recheck_agree_with_duplicate_objects_and_full_history[True-Tracklet]
+0.48s call     tests/test_fink_semantic_search.py::test_native_selection_and_complete_local_recheck_agree_with_duplicate_objects_and_full_history[False-Solar System candidate]
+0.48s call     tests/test_dsl_measurement_retrieval.py::test_measurement_is_a_distinct_step_with_a_declared_bound_recipe[alerce-ztf]
+0.47s call     tests/test_dsl_temporal_evidence.py::test_continuation_preserves_clock_and_never_refills_a_filtered_latest[False-alerce]
+0.46s call     tests/test_dsl_multi_broker_cone_evidence.py::test_all_initial_broker_evidence_arrives_before_whole_predicate_evaluation[False-with classification via alerce\nwith classification via fink\n]
+0.46s call     tests/test_dsl_multi_broker_cone_evidence.py::test_all_initial_broker_evidence_arrives_before_whole_predicate_evaluation[True-with classification via alerce\nwith classification via fink\n]
+0.46s call     tests/test_dsl_multi_broker_cone_evidence.py::test_all_initial_broker_evidence_arrives_before_whole_predicate_evaluation[True-with classification via alerce, fink\n]
+0.45s call     tests/test_dsl_initial_classification_evidence.py::test_missing_initial_material_precedes_attached_confirmation_and_latest[where classification.best.taxon = "supernova"\nconfirm by 1 via fink\nlatest 1\n]
+2393 passed in 37.90s
+
+diff --git a/ARCHITECTURE.md b/ARCHITECTURE.md
+index 52cc954..cc3b17f 100644
+--- a/ARCHITECTURE.md
++++ b/ARCHITECTURE.md
+@@ -289,7 +289,15 @@ assessment and keep the candidate survey. A classifier absent in that survey
+ abstains, even if another candidate survey admits it. Voices from one broker share
+ classification acquisition and are not independent opinions. Compatible older
+ broker-only workflows keep their meaning; producer voices in older workflows
+-require recompilation. Native taxon discovery remains later work.
++require recompilation. Explicit native-classifier taxon discovery remains later
++work. Reviewed positive headline equality can now narrow ALeRCE/ZTF discovery:
++classifier-local reviewed labels form a native class union through existing
++non-exact bindings, merged by survey/object ID. Shared classification retrieval
++and the whole original local condition verify every survivor before confirm/latest.
++Fink/ZTF remains deferred for historical-index/latest-headline misalignment;
++ALeRCE/LSST remains deferred for native/headline-version alignment. The classifier
++policy guide records the per-route audit and native rank-1 contract. This uses
++existing Boolean IR and Search/Get/Filter operations without a version bump.
+ 
+ The weekly/manual classifier audit is an operational tool, separate from offline
+ test CI. It reuses existing classification recipes, compares confirmed listings
+diff --git a/alertissimo/data_layer/providers/alerce/ztf/capabilities.yaml b/alertissimo/data_layer/providers/alerce/ztf/capabilities.yaml
+index 4e271ca..6c5623f 100644
+--- a/alertissimo/data_layer/providers/alerce/ztf/capabilities.yaml
++++ b/alertissimo/data_layer/providers/alerce/ztf/capabilities.yaml
+@@ -3,6 +3,10 @@ origin: ztf
+ delivered_bands:
+   query_lightcurve:
+     lightcurve@ztf:alerce.points: [g, r]
++# Taxon-search audit (4a chunk 3): query_objects selects each classifier's
++# rank-1 class by default. These non-exact class/name bindings support a union
++# of reviewed headline labels only; the whole condition is verified after the
++# existing classification recipe. See docs/classification_headline_policy.md.
+ predicate_bindings:
+   query_objects:
+     - path: classification.provenance.producer.name
+diff --git a/alertissimo/data_layer/providers/alerce/ztf/endpoints.yaml b/alertissimo/data_layer/providers/alerce/ztf/endpoints.yaml
+index 23f4047..e8ba831 100644
+--- a/alertissimo/data_layer/providers/alerce/ztf/endpoints.yaml
++++ b/alertissimo/data_layer/providers/alerce/ztf/endpoints.yaml
+@@ -92,7 +92,7 @@ endpoints:
+       ranking:
+         type: integer
+         required: false
+-        description: Physical ranking parameter accepted by query_objects.
++        description: Physical ranking parameter accepted by query_objects. The API defaults to rank 1 when omitted (taxon discovery audit; raw requests retain that default).
+       n_det:
+         type: integer
+         required: false
+diff --git a/alertissimo/data_layer/runtime/classification_headline.py b/alertissimo/data_layer/runtime/classification_headline.py
+index d635cb5..2e7d2d5 100644
+--- a/alertissimo/data_layer/runtime/classification_headline.py
++++ b/alertissimo/data_layer/runtime/classification_headline.py
+@@ -88,6 +88,73 @@ def classification_material_available(reference, outputs) -> bool:
+     return False
+ 
+ 
++def headline_search_predicate(predicate, *, broker, origin, graph):
++    """Back-translate a positive headline taxon into reviewed native class voices.
++
++    The existing non-exact class and producer bindings own the native contract.
++    Latest-observation policies and exact-version policies have separate unresolved
++    discovery audits and cannot borrow this rank-one label-contract realization.
++    No resolved code tuple or unreviewed label becomes a provider parameter.
++    """
++    from alertissimo.orchestration.ir.predicates import (
++        BooleanPredicate, ComparisonPredicate, PredicateLiteral, SemanticReference,
++    )
++    if not isinstance(predicate, ComparisonPredicate) or predicate.operator != "=":
++        return None, "taxon discovery currently requires a positive headline equality"
++    reference, literal = predicate.left, predicate.right
++    if isinstance(reference, PredicateLiteral):
++        reference, literal = literal, reference
++    if (not isinstance(reference, SemanticReference) or not headline_reference(reference)
++        or reference.field_path != "best.taxon" or reference.channel not in (None, broker)
++        or not isinstance(literal, PredicateLiteral) or not isinstance(literal.value, tuple)):
++        return None, "native classifier taxon discovery has no reviewed headline search audit"
++    endpoints = graph.endpoints_for(broker, origin)
++    if not endpoints or not (PROVIDERS_ROOT / broker / origin / "classifiers.yaml").is_file():
++        return None, "taxon discovery requires a declared provider and reviewed classifier inventory"
++    policy = load_policy(broker, origin)
++    methods = [next(method for method in policy["classifiers"] if method["producer"] == producer)
++               for producer in policy["headline"]]
++    if not methods:
++        return None, "taxon discovery has no headline classifiers"
++    if any(method.get("latest_observation") for method in methods):
++        return None, "taxon discovery deferred: native class index searches historical alerts while the headline selects the latest supplied observation; no supporter-complete search audit"
++    if any(method.get("version_rule") != "label_contract" for method in methods):
++        return None, "taxon discovery deferred: native classifier search is not audited against the headline classifier versions"
++    translated = None
++    for endpoint in endpoints:
++        bindings = graph.request_constraints_for(broker, origin, endpoint.endpoint)
++        classes = [item for item in bindings if item.semantic_path == "classification.best.class"
++                   and item.operator == "=" and not item.exact and item.sql_column is None
++                   and item.elasticsearch_field is None]
++        producers = [item for item in bindings if item.semantic_path == "classification.provenance.producer.name"
++                     and item.operator == "=" and not item.exact and item.sql_column is None
++                     and item.elasticsearch_field is None]
++        if len(classes) != 1 or len(producers) != 1:
++            continue
++        leaves = []
++        for method in methods:
++            for row in method["vocabulary"]:
++                if row["status"] != "candidate" or compare_taxa(tuple(row["codes"]), literal.value) is not True:
++                    continue
++                if ((classes[0].values is not None and not any(type(value) is type(row["label"]) and value == row["label"] for value in classes[0].values))
++                    or producers[0].values is not None and method["producer"] not in producers[0].values):
++                    return None, "taxon discovery native bindings do not cover every reviewed headline label"
++                leaves.append(ComparisonPredicate(
++                    left=SemanticReference(semantic_type="classification", field_path="best.class",
++                                           producer=method["producer"], channel=broker),
++                    operator="=", right=PredicateLiteral(value=row["label"]),
++                ))
++        if not leaves:
++            return None, "taxon discovery has no reviewed headline labels inside the requested code set"
++        candidate = leaves[0] if len(leaves) == 1 else BooleanPredicate(operator="or", operands=tuple(leaves))
++        if translated is not None and translated != candidate:
++            return None, "taxon discovery has ambiguous native classifier search contracts"
++        translated = candidate
++    return (translated, None) if translated is not None else (
++        None, "taxon discovery has no audited non-exact native class and classifier bindings",
++    )
++
++
+ def _interpretation_digest(policy, producers, *, headline=False):
+     """Hash only selected inventory entries and their used taxonomy ancestry.
+ 
+diff --git a/alertissimo/dsl/lowering.py b/alertissimo/dsl/lowering.py
+index 89ddcc4..b590d1f 100644
+--- a/alertissimo/dsl/lowering.py
++++ b/alertissimo/dsl/lowering.py
+@@ -357,21 +357,32 @@ def _initial_evidence_predicate(surface, *, record_types, graph=None):
+ def _initial_evidence_candidate(step, predicate, graph):
+     """Keep safe conjunctive native narrowing, then verify the whole question."""
+     from alertissimo.orchestration.validation import validate_step_capabilities
+-    from alertissimo.orchestration.planner.predicate_realization import realize_predicate
++    from alertissimo.orchestration.planner.predicate_realization import realize_predicate, discovery_predicate_variants
++    from alertissimo.data_layer.runtime.classification_headline import headline_search_predicate
+     if isinstance(step, LookupStep):
+         return step
+     parts = predicate.operands if isinstance(predicate, BooleanPredicate) and predicate.operator == "and" else (predicate,)
+-    native = []
++    native, taxon_reasons = [], []
+     for part in parts:
+-        probe = step.model_copy(update={"predicate": part, "selection": None})
++        narrowed = part
++        if any(classification_derived_reference(ref) for ref in iter_semantic_references(part)):
++            source = step.sources[0] if len(step.sources) == 1 else None
++            if source is not None and source.broker and source.origin:
++                narrowed, reason = headline_search_predicate(part, broker=source.broker,
++                                                           origin=source.origin, graph=graph)
++                if narrowed is None:
++                    taxon_reasons.append(reason)
++                    continue
++        probe = step.model_copy(update={"predicate": narrowed, "selection": None})
+         validation = validate_step_capabilities(probe, graph)
+         if validation.status == "supported" and validation.candidates and all(
+-            realize_predicate(part, endpoint=endpoint, graph=graph).pushdown is not None
+-            for endpoint in validation.candidates
++            realize_predicate(branch, endpoint=endpoint, graph=graph).pushdown is not None
++            for endpoint in validation.candidates for branch in discovery_predicate_variants(narrowed)
+         ):
+-            native.append(part)
++            native.append(narrowed)
+     if not native and not isinstance(step, ConeSearchStep) and step.time_context is None:
+         raise SurfaceLoweringError(
++            "item 4a: " + "; ".join(dict.fromkeys(taxon_reasons)) if taxon_reasons else
+             "item 4a: initial evidence requires a cone, a supported temporal population or native narrowing",
+             code="initial_evidence_population_unavailable",
+         )
+diff --git a/alertissimo/orchestration/planner/planner.py b/alertissimo/orchestration/planner/planner.py
+index 6659e16..03a0e41 100644
+--- a/alertissimo/orchestration/planner/planner.py
++++ b/alertissimo/orchestration/planner/planner.py
+@@ -65,7 +65,7 @@ from alertissimo.orchestration.validation import (
+     validate_step_capabilities,
+ )
+ 
+-from .predicate_realization import realize_predicate
++from .predicate_realization import realize_predicate, discovery_predicate_variants
+ 
+ 
+ class PlanningError(ValueError):
+@@ -202,6 +202,21 @@ def _recipe_plans(
+     graph: CapabilityGraph, *, plan_offset: int,
+ ) -> tuple[EndpointPlan, ...]:
+     """Expand authored calls in order using existing physical plan dependencies."""
++    predicate = getattr(step, "predicate", None)
++    variants = discovery_predicate_variants(predicate) if isinstance(step, SearchStep) and predicate is not None else ()
++    if len(variants) > 1:
++        plans = []
++        for variant in variants:
++            endpoint = next(item for item in graph.endpoints_for(recipe.broker, recipe.origin)
++                            if item.endpoint == recipe.calls[0].endpoint)
++            realization = realize_predicate(variant, endpoint=endpoint, graph=graph,
++                                             constraints=recipe.calls[0].predicate_bindings,
++                                             sql_join=recipe.calls[0].sql_join)
++            if realization.pushdown is None:
++                raise PlanningDeferredError("every native union branch requires declared search narrowing")
++            plans.extend(_recipe_plans(step.model_copy(update={"predicate": variant}), recipe,
++                                       validation, graph, plan_offset=plan_offset + len(plans)))
++        return tuple(plans)
+     endpoints = {
+         endpoint.endpoint: endpoint
+         for endpoint in graph.endpoints_for(recipe.broker, recipe.origin)
+diff --git a/alertissimo/orchestration/planner/predicate_realization.py b/alertissimo/orchestration/planner/predicate_realization.py
+index 9a049e2..c1c90f4 100644
+--- a/alertissimo/orchestration/planner/predicate_realization.py
++++ b/alertissimo/orchestration/planner/predicate_realization.py
+@@ -241,6 +241,33 @@ def _realize_predicate(
+     )
+ 
+ 
++def discovery_predicate_variants(predicate):
++    """Distribute a finite native union into complete conjunctive requests.
++
++    Each branch retains its own assertion-local residual. No unsupported OR arm
++    can disappear into a broad scan; callers must prove every branch's pushdown.
++    """
++    if isinstance(predicate, BooleanPredicate):
++        if predicate.operator == "or":
++            branches = tuple(branch for operand in predicate.operands
++                             for branch in discovery_predicate_variants(operand))
++            # This slice realizes finite, explicitly qualified native class
++            # unions. Other OR predicates keep their existing residual behavior.
++            parts = tuple(_comparison_parts(branch) if isinstance(branch, ComparisonPredicate) else None
++                          for branch in branches)
++            if not all(part is not None and part[0].semantic_type == "classification"
++                       and part[0].field_path == "best.class" and part[0].producer is not None
++                       and part[0].channel is not None and part[1] == "=" for part in parts):
++                return (predicate,)
++            return tuple(dict.fromkeys(branches))
++        combinations = ((),)
++        for operand in predicate.operands:
++            combinations = tuple((*prefix, branch) for prefix in combinations
++                                 for branch in discovery_predicate_variants(operand))
++        return tuple(and_predicates(parts) for parts in combinations)
++    return (predicate,)
++
++
+ def realize_predicate(
+     predicate: Predicate, *, endpoint: EndpointCapability, graph: CapabilityGraph,
+     constraints: tuple[RequestConstraintCapability, ...] | None = None,
+diff --git a/docs/classification_headline_policy.md b/docs/classification_headline_policy.md
+index 183227c..3d062fe 100644
+--- a/docs/classification_headline_policy.md
++++ b/docs/classification_headline_policy.md
+@@ -5,8 +5,9 @@ items **1 and 2**. The dictionary is
+ `alertissimo/data_layer/semantic_model/classification_taxonomy.yaml`. All eight
+ provider inventories use `mapping_version: elasticc-v1` and policy IDs ending in
+ `-v2`. Native taxon took DSL version 6, explicit producer voices took version 7,
+-and the operational audit does not change workflow meaning. Taxon discovery and
+-multi-broker discovery remain later item-4a work; these docs do not enable them.
++and the operational audit does not change workflow meaning. Item-4a chunk 3 now
++admits reviewed headline-taxon discovery for ALeRCE/ZTF below. Multi-broker/origin
++lists, absence/top-ups and the newest-first walk remain later item-4a work.
+ 
+ ## Classifier inventory
+ 
+@@ -427,6 +428,67 @@ a normalized condition alone never authorizes an unbounded archive scan.
+ Headline metrics use `best.native_probability`/`best.native_score` on the same
+ assertion. Heterogeneous metrics are never compared to select a headline.
+ 
++## Audited headline-taxon discovery (4a chunk 3)
++
++A positive headline equality can now define an ALeRCE/ZTF candidate population:
++
++```text
++objects from ztf via alerce
++where classification.best.taxon = "supernova"
++```
++
++For each classifier in that pair's ordered `headline` list, the existing policy
++interpreter takes only reviewed `candidate` rows whose entire code sets fall
++inside the query's code set. It produces an explicitly qualified native class
++union using existing Boolean IR nodes; the planner expands that union into
++requests through the existing `exact: false` class/producer bindings. No code
++tuple is sent upstream and no `values_by_producer` structure is added. With the
++current inventory this query searches LC SNIa/SNIbc/SNII/SLSN and stamp SN, one
++request per classifier/label combination. Inventory-only BHRF or unreviewed rows
++are never silently added to headline discovery.
++
++The existing candidate view merges duplicate results by **survey and object ID**,
++retaining separate native assertions and execution provenance. The shared
++classification Get recipe then supplies authoritative selected summaries and
++probability alternatives, and an ordinary Filter evaluates the **whole original
++condition** against recomputed headlines. A stamp-only SN is retained when LC
++has no selected/rank-1 output. An LC=AGN/stamp=SN object is discovered by the stamp
++stream and rejected locally. Neither an unsupported label stream nor a page-cap
++failure can be dropped to manufacture successful partial results.
++
++Existing `latest` remains global after verification and confirmation; it is not
++a per-label result limit. All candidates are evaluated under the existing evidence
++budget before ranking. This slice does not add a newest-first walk. Raw native
++`best.class` equality requests keep their existing parameter and residual rules.
++The same lowering supports an explicit `classification@headline:alerce` equality
++and a literal on the left. Negative/NOT-only, non-headline-producer and unaudited
++queries still need another admitted bounded/natively narrowed population.
++
++| Route | Headline taxon discovery | Audit boundary |
++|---|---|---|
++| ALeRCE/ZTF | Enabled for positive headline equality | Reviewed LC/stamp label-contract policy; non-exact native class and producer bindings; native rank-1 default |
++| Fink/ZTF | Deferred | Class index searches historical alerts while the headline selects the latest supplied observation; no proof that every supporter is found |
++| ALeRCE/LSST | Deferred | Native search has not been aligned with the exact reviewed headline classifier versions |
++| Other pairs | Deferred | No reviewed compatible native class/producer search contract for this realization |
++
++The [recorded contract audit](../tests/fixtures/alerce/ztf/headlines/taxon_search_contract.json)
++retains the API's rank-1-default description and a source excerpt. The pinned
++[ALeRCE SQL repository](https://github.com/alercebroker/ztf_api/blob/a5fc62292190894276f084049f3b400e3fe6e7cf/astroobject/core/infrastructure/astroobject_sql_repository.py)
++uses `ranking == 1` when omitted and filters classifier/class on that same native
++probability query. The existing LC/stamp headline captures record returned
++selected labels. Offline controlled populations cover the stamp fallback,
++contradictory LC, rank-2 alternatives, duplicate IDs, full local probability
++conditions, pagination failure, continuation, confirmation and latest.
++These are contract inspection and offline regressions, not new nonempty live
++object acceptance. A future route or headline selection-rule change needs its own
++supporter-completeness audit; a generic class parameter does not establish one.
++
++The canonical workflow uses existing Search/Get/Filter operations and retains
++version 7: native search intent is explicit in the IR and the original code-set
++condition remains its local Filter. No stored field or existing operation meaning
++changes. Explicit classifier taxon discovery, broker/origin lists and default
++confirmation remain separate later work.
++
+ ## Drift checks, weekly audit and review
+ 
+ ### Offline test CI
+diff --git a/docs/next_functional_work.md b/docs/next_functional_work.md
+index fea5d2f..5224661 100644
+--- a/docs/next_functional_work.md
++++ b/docs/next_functional_work.md
+@@ -101,9 +101,9 @@ receipts reproduce exclusions during normalization and continuation.
+ This stored field bumps new workflows to 4; old versions retain their shape and
+ version, subject to A0's meaning-change refusal below. The integrated plan assigns
+ version 6 to C3; separately merged C4 and the broker/origin lists in 4a chunk 4
+-each take their own subsequent bump. Audited taxon
+-narrowing, multi-broker syntax, absence/top-ups and the newest-first walk remain
+-subsequent item-4a work.
++each take their own subsequent bump. Audited ALeRCE/ZTF headline-taxon narrowing
++is now implemented in chunk 3 below; multi-broker syntax, absence/top-ups and the
++newest-first walk remain subsequent item-4a work.
+ Mapped-but-incomplete collection evidence stays unknown unless existing proofs
+ establish the claim. The walk budget is validated but inactive. Per-broker evidence
+ latencies remain unmeasured: offline fixtures are not live acceptance timing.
+@@ -117,7 +117,8 @@ remains unknown, and explicit classification requests stay strict without duplic
+ acquisition. Existing method/channel guards and discovery scalar residual boundaries
+ remain. The regression cases cover all three ALeRCE/ZTF classification calls,
+ partial/systemic failures, replay, continuation, budgets and selection before latest.
+-No workflow shape changed in 2b. Unaudited unbounded taxon discovery is still chunk 3.
++No workflow shape changed in 2b. Chunk 3 below admits only audited headline-taxon
++narrowing; unaudited routes still require a bounded or otherwise native population.
+ 
+ **Item 4a, chunk 2c — confirmation before latest (version 5):** newly compiled
+ programs rank survivors of the initial `where` and all initial `confirm` clauses,
+@@ -216,10 +217,21 @@ containers or classification interpretation digests are refused with the version
+ recompile message. Other older workflows retain their version and behavior, subject
+ to A0's existing confirm/latest refusal. Stored result interpretations stay pinned.
+ 
+-**Next, in order:** C4-C6, then 4a chunk 3 and 4a chunks 4-7. C3 stops before
+-producer voices (C4). C4 is a separate merge and needs its own next version bump;
+-broker/origin lists need another later bump. Native taxon discovery remains 4a
+-chunk 3. The `values_by_producer` proposal is withdrawn.
++**C4–C6:** producer voices (version 7), weekly audit and classifier documentation
++are merged. The audit's unresolved-kind suggestions persist without guessed kinds.
++
++**Item 4a, chunk 3 — audited headline-taxon discovery:** ALeRCE/ZTF translates
++reviewed labels from the headline classifiers into an existing Boolean native
++class union. Physical queries reuse the non-exact class and classifier bindings;
++shared classification evidence and a whole-condition Filter retain scientific
++verification before confirm/latest. Stamp-only SN survives; LC=AGN/stamp=SN is
++rejected. Fink/ZTF is deferred for historical class-index/latest-headline mismatch;
++ALeRCE/LSST is deferred for classifier-version alignment. The policy guide owns the
++rank-one source audit. No new schema/IR operation or workflow meaning is added.
++
++**Next, in order:** 4a chunks 4–7. Broker/origin lists and default confirm take
++version 8. The `values_by_producer` proposal stays withdrawn; no cross-survey merge
++or newest-first walk is implied by chunk 3.
+ 
+ **Current:** unwindowed cones and lookup plan for all eight pairs. Semantic routes
+ are uneven: ALeRCE supports object/class/selected-summary search; Fink/ZTF has eight
+diff --git a/scripts/check_release_package.py b/scripts/check_release_package.py
+index 4d5a90e..261d318 100644
+--- a/scripts/check_release_package.py
++++ b/scripts/check_release_package.py
+@@ -204,6 +204,18 @@ if {step.op for step in family.compilation.workflow.steps} != {
+     raise RuntimeError("installed-wheel enrichment expansion lost supported concrete retrievals")
+ plan_workflow(family.compilation.workflow, graph)
+ 
++taxon = validate_dsl(
++    'objects from ztf via alerce\nwhere classification.best.taxon = "supernova"',
++    graph=graph, continue_from=None,
++)
++if not taxon.is_runnable:
++    raise RuntimeError(f"installed-wheel taxon discovery failed: {taxon!r}")
++if [step.op for step in taxon.compilation.workflow.steps] != ["semantic_search", "get_classification", "filter"]:
++    raise RuntimeError("installed-wheel taxon discovery lost shared evidence/local verification")
++taxon_run = plan_workflow(taxon.compilation.workflow, graph)
++if len(taxon_run.steps[0].endpoint_plans) != 5:
++    raise RuntimeError("installed-wheel supernova discovery lost a reviewed headline label stream")
++
+ print(package_path)
+ '''
+     environment = dict(os.environ)
+diff --git a/tests/fixtures/alerce/ztf/headlines/taxon_search_contract.json b/tests/fixtures/alerce/ztf/headlines/taxon_search_contract.json
+new file mode 100644
+index 0000000..8aed15e
+--- /dev/null
++++ b/tests/fixtures/alerce/ztf/headlines/taxon_search_contract.json
+@@ -0,0 +1,18 @@
++{
++  "broker": "alerce",
++  "origin": "ztf",
++  "endpoint": "query_objects",
++  "audited_at": "2026-12-01",
++  "openapi_source": "https://api.alerce.online/ztf/v1/swagger.json",
++  "ranking_default": 1,
++  "openapi_ranking_description": "Class ordering by probability from highest to lowest. (Default 1)",
++  "source_commit": "a5fc62292190894276f084049f3b400e3fe6e7cf",
++  "source_file": "astroobject/core/infrastructure/astroobject_sql_repository.py",
++  "source_excerpt": "        if filters[\"probability\"]:\n            probability = ProbabilityORM.probability >= filters[\"probability\"]\n        if filters[\"ranking\"]:\n            ranking = ProbabilityORM.ranking == filters[\"ranking\"]\n        else:\n            # Default ranking 1\n            ranking = ProbabilityORM.ranking == 1\n\n",
++  "selection_evidence": [
++    "tests/fixtures/alerce/ztf/headlines/lc.json",
++    "tests/fixtures/alerce/ztf/headlines/stamp.json"
++  ],
++  "scope": "Reviewed LC/stamp label-contract headlines, non-exact class and producer bindings. Rank-one queries union by survey/object ID; full classification recipe and whole-condition Filter remain mandatory.",
++  "live_object_acceptance": false
++}
+diff --git a/tests/test_classification_headline_integration.py b/tests/test_classification_headline_integration.py
+index a633e30..5957de1 100644
+--- a/tests/test_classification_headline_integration.py
++++ b/tests/test_classification_headline_integration.py
+@@ -194,8 +194,8 @@ def test_public_confirm_uses_composed_alerce_recipe_and_broker_local_headlines(g
+     assert normalized.portfolios == result.portfolios
+ 
+ 
+-def test_unbounded_normalized_discovery_is_not_silently_broadened(graph):
+-    result = validate_dsl('objects from ztf via alerce\nwhere classification.best.taxon = "supernova"',
++def test_unaudited_negative_taxon_discovery_is_not_silently_broadened(graph):
++    result = validate_dsl('objects from ztf via alerce\nwhere classification.best.taxon != "supernova"',
+                           graph=graph, continue_from=None)
+     assert not result.is_runnable
+ 
+diff --git a/tests/test_dsl_initial_classification_evidence.py b/tests/test_dsl_initial_classification_evidence.py
+index 8f9425a..4026ebd 100644
+--- a/tests/test_dsl_initial_classification_evidence.py
++++ b/tests/test_dsl_initial_classification_evidence.py
+@@ -242,9 +242,10 @@ def test_composite_classification_calls_share_the_existing_hard_budget(graph):
+     assert len(executor.calls) == 3
+ 
+ 
+-def test_unbounded_taxon_discovery_still_requires_the_later_route_audit(graph):
++def test_reviewed_headline_taxon_discovery_uses_native_narrowing_before_shared_evidence(graph):
+     result = validate_dsl("objects from ztf via alerce\nwhere " + TAXON, graph=graph, continue_from=None)
+-    assert result.is_valid and not result.is_runnable
++    assert result.is_valid and result.is_runnable
++    assert [step.op for step in result.compilation.workflow.steps] == ["semantic_search", "get_classification", "filter"]
+ 
+ 
+ def test_attached_confirmation_stays_on_its_existing_strict_path(graph):
+@@ -360,9 +361,9 @@ def test_systemic_initial_outage_fails_before_any_confirmation(graph):
+ @pytest.mark.parametrize("source", [
+     CONE + "where " + TAXON + "\nconfirm by 1 via unknown_broker\n",
+     CONE + "where count(measurement@ztf:alerce) >= 1\nconfirm by 1 via fink\n",
+-    "objects from ztf via alerce\nwhere " + TAXON + "\nconfirm by 1 via fink\n",
++    "objects from lsst via alerce\nwhere " + TAXON + "\nconfirm by 1 via fink\n",
+ ])
+-def test_unavailable_confirmation_collection_votes_and_unbounded_taxon_make_no_calls(graph, source):
++def test_unavailable_confirmation_collection_votes_and_unaudited_taxon_make_no_calls(graph, source):
+     validation = validate_dsl(source, graph=graph, continue_from=None)
+     assert validation.is_valid and not validation.is_runnable
+     executor = ConfirmingExecutor()
+diff --git a/tests/test_dsl_taxon_discovery.py b/tests/test_dsl_taxon_discovery.py
+new file mode 100644
+index 0000000..2151143
+--- /dev/null
++++ b/tests/test_dsl_taxon_discovery.py
+@@ -0,0 +1,206 @@
++"""4a chunk 3: reviewed native supersets and whole headline verification; offline."""
++from copy import deepcopy
++from itertools import count
++import json
++from pathlib import Path
++
++import pytest
++
++from alertissimo.api import execute_dsl, validate_dsl
++from alertissimo.data_layer.execution import ExecutionResult
++from alertissimo.data_layer.representations import InternalExecutionId, InternalExecutionProvenance
++from alertissimo.data_layer.runtime import classification_headline as policy
++from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
++from alertissimo.orchestration.ir import WorkflowIR
++from alertissimo.orchestration.normalization import summary_object_identity
++from alertissimo.orchestration.planner import plan_workflow
++
++ROOT=Path(__file__).parents[1]
++CONTRACT=json.loads((ROOT/"tests/fixtures/alerce/ztf/headlines/taxon_search_contract.json").read_text())
++# A stamp-only fallback, a contradictory LC/stamp pair, and a duplicate across
++# two discovery streams. A rank-2 SN and unreviewed label cannot enter the union.
++OBJECTS={
++    "ZTF20stampaa": {"lc_classifier":None,"stamp_classifier":"SN","last":59003},
++    "ZTF20opposea": {"lc_classifier":"AGN","stamp_classifier":"SN","last":59005},
++    "ZTF20shareda": {"lc_classifier":"SNIa","stamp_classifier":"SN","last":59002},
++    "ZTF20ranktwo": {"lc_classifier":"AGN","stamp_classifier":"AGN","last":59004},
++}
++DSL='objects from ztf via alerce\nwhere classification.best.taxon = "supernova"'
++
++
++class Executor:
++    def __init__(self):
++        self.calls=[]
++        self.ids=count()
++    def execute(self,broker,origin,endpoint,params=None,headers=None):
++        assert (broker,origin)==("alerce","ztf")
++        params=dict(params or {})
++        self.calls.append((endpoint,params))
++        if endpoint=="query_objects":
++            classifier=params["classifier"]
++            assert params.get("ranking",CONTRACT["ranking_default"])==1
++            rows=[]
++            for oid,source in OBJECTS.items():
++                if "oid" in params and oid!=params["oid"]:
++                    continue
++                label=source[classifier]
++                if "class_name" in params and label!=params["class_name"]:
++                    continue
++                rows.append({"oid":oid,"meanra":10.,"meandec":20.,"ndet":3,
++                             "firstmjd":59000.,"lastmjd":source["last"],
++                             "classifier":classifier,"class":label,"probability":0.9})
++            payload={"items":rows,"has_next":False}
++        elif endpoint=="query_probabilities":
++            source=OBJECTS[params["oid"]]
++            payload=[{"classifier_name":name,"classifier_version":"fixture",
++                      "class_name":label,"ranking":1,"probability":0.9}
++                     for name,label in source.items() if name!="last" and label is not None]
++            payload.append({"classifier_name":"lc_classifier","classifier_version":"fixture",
++                            "class_name":"SNIa","ranking":2,"probability":0.1})
++        else:
++            raise AssertionError((endpoint,params))
++        return ExecutionResult(payload,InternalExecutionProvenance(
++            InternalExecutionId(f"taxon:{next(self.ids)}"),broker,origin,endpoint,params))
++
++
++@pytest.fixture(scope="module")
++def graph():return build_capability_graph()
++
++
++def test_public_taxon_discovery_finds_stamp_fallback_rejects_contradiction_and_deduplicates(graph):
++    validated=validate_dsl(DSL,graph=graph,continue_from=None)
++    assert validated.is_runnable,validated
++    assert [s.op for s in validated.compilation.workflow.steps]==["semantic_search","get_classification","filter"]
++    executor=Executor()
++    result=execute_dsl(DSL,graph=graph,executor=executor,continue_from=None)
++    assert {summary_object_identity(p) for p in result.portfolios}=={("ztf","ZTF20stampaa"),("ztf","ZTF20shareda")}
++    discovered=[params for endpoint,params in executor.calls if endpoint=="query_objects" and "class_name" in params]
++    assert {(p["classifier"],p["class_name"]) for p in discovered}=={
++        ("lc_classifier","SNIa"),("lc_classifier","SNIbc"),("lc_classifier","SNII"),
++        ("lc_classifier","SLSN"),("stamp_classifier","SN"),
++    }
++    assert len(discovered)==5
++    # Native rank-one filter contract is the audited API default; no resolved
++    # taxonomy tuple or cross-model probability threshold reaches any request.
++    assert all("probability" not in params for params in discovered)
++    assert all(not isinstance(v,tuple) for _,params in executor.calls for v in params.values())
++    retrieved=[p["oid"] for e,p in executor.calls if e=="query_probabilities"]
++    assert sorted(retrieved)==sorted(["ZTF20stampaa","ZTF20shareda","ZTF20opposea"])
++    for p in result.portfolios:
++        native=[r for r in p.records if policy.is_headline_record(r)]
++        assert len(native)==1 and policy.compare_taxa(native[0].get("best.taxon"),policy.resolve_taxon("supernova")) is True
++    assert len(result.portfolios)==2
++    snapshot=result.to_dict()
++    assert WorkflowIR.model_validate_json(result.workflow.model_dump_json())==result.workflow
++    calls=len(executor.calls)
++    continued=execute_dsl('filter classification.best.taxon = "supernova"',graph=graph,executor=executor,continue_from=result)
++    assert len(continued.portfolios)==2 and len(executor.calls)==calls
++    assert result.to_dict()==snapshot
++
++
++@pytest.mark.parametrize("broker,origin,reason",[
++    ("fink","ztf","historical alerts"),("alerce","lsst","headline classifier versions"),
++])
++def test_unaudited_routes_rejected_with_their_audit_reason(graph,broker,origin,reason):
++    result=validate_dsl(f'objects from {origin} via {broker}\nwhere classification.best.taxon = "supernova"',graph=graph,continue_from=None)
++    assert result.is_valid and not result.is_runnable
++    assert reason in str(result.lowering_error)
++
++
++def test_labels_are_derived_from_current_policy_candidate_rows_only(graph,monkeypatch):
++    original=policy.load_policy("alerce","ztf")
++    revised=deepcopy(original)
++    lc=next(m for m in revised["classifiers"] if m["producer"]=="lc_classifier")
++    lc["vocabulary"]=deepcopy(lc["vocabulary"])
++    lc["vocabulary"].append({"label":"new-reviewed-sn","codes":[2224],"scope":"candidate","status":"candidate"})
++    lc["vocabulary"].append({"label":"new-unreviewed-sn","codes":None,"scope":"candidate","status":"unreviewed"})
++    monkeypatch.setattr(policy,"load_policy",lambda *args,**kwargs:deepcopy(revised))
++    validation=validate_dsl(DSL,graph=graph,continue_from=None)
++    assert validation.is_runnable,validation
++    calls=[p.predicate_realization.params for p in validation.plan.steps[0].endpoint_plans]
++    assert {"classifier":"lc_classifier","class_name":"new-reviewed-sn"} in calls
++    assert all(p["class_name"]!="new-unreviewed-sn" for p in calls)
++    assert original["classifiers"]!=revised["classifiers"]
++
++
++def test_latest_is_global_after_verification_not_per_label_stream(graph):
++    executor=Executor()
++    result=execute_dsl(DSL+'\nlatest 1',graph=graph,executor=executor,continue_from=None)
++    assert [summary_object_identity(p) for p in result.portfolios]==[("ztf","ZTF20stampaa")]
++    assert result.workflow.steps[0].selection.after_step==2
++    assert {p["oid"] for e,p in executor.calls if e=="query_probabilities"}=={
++        "ZTF20stampaa","ZTF20shareda","ZTF20opposea"}
++
++
++def test_raw_class_search_keeps_its_single_native_request(graph):
++    validation=validate_dsl('objects from ztf via alerce\nwhere classification@lc_classifier:alerce.best.class = "SNIa"',graph=graph,continue_from=None)
++    assert validation.is_runnable,validation
++    assert len(validation.plan.steps[0].endpoint_plans)==1
++    assert validation.plan.steps[0].endpoint_plans[0].predicate_realization.params=={
++        "classifier":"lc_classifier","class_name":"SNIa"}
++
++
++def test_whole_probability_condition_is_verified_locally_without_native_threshold(graph):
++    executor=Executor()
++    result=execute_dsl(DSL+' and classification.best.native_probability >= 0.95',graph=graph,executor=executor,continue_from=None)
++    assert result.portfolios==()
++    searches=[p for e,p in executor.calls if e=="query_objects" and "class_name" in p]
++    assert len(searches)==5 and all("probability" not in p for p in searches)
++
++
++@pytest.mark.parametrize("condition",[
++    'classification@headline:alerce.best.taxon = "supernova"',
++    '"supernova" = classification.best.taxon',
++])
++def test_qualified_headline_and_reversed_equality_keep_same_population(graph,condition):
++    result=execute_dsl('objects from ztf via alerce\nwhere '+condition,graph=graph,executor=Executor(),continue_from=None)
++    assert {summary_object_identity(p) for p in result.portfolios}=={("ztf","ZTF20stampaa"),("ztf","ZTF20shareda")}
++
++
++def test_binding_domain_cannot_drop_a_supporting_headline_label(graph):
++    from dataclasses import replace
++    def restrict(binding):
++        if (binding.broker,binding.origin,binding.semantic_path)==("alerce","ztf","classification.best.class"):
++            return replace(binding,values=("SNIa",))
++        return binding
++    restricted=replace(graph,request_constraint_capabilities=tuple(restrict(b) for b in graph.request_constraint_capabilities),
++                       recipe_capabilities=tuple(replace(r,calls=tuple(replace(c,predicate_bindings=tuple(restrict(b) for b in c.predicate_bindings))
++                                                                     for c in r.calls)) for r in graph.recipe_capabilities))
++    validation=validate_dsl(DSL,graph=restricted,continue_from=None)
++    assert not validation.is_runnable
++    assert "every reviewed headline label" in str(validation.lowering_error)
++
++
++def test_native_union_snapshot_replans_and_replays_through_canonical_ir(graph):
++    validation=validate_dsl(DSL,graph=graph,continue_from=None)
++    saved=WorkflowIR.model_validate_json(validation.compilation.workflow.model_dump_json())
++    replanned=plan_workflow(saved,graph)
++    assert replanned.steps[0].endpoint_plans==validation.plan.steps[0].endpoint_plans
++    assert saved.dsl_version==7
++
++
++def test_a_failed_native_label_stream_never_returns_a_partial_success(graph):
++    from alertissimo.data_layer.execution import EndpointPaginationError
++    from alertissimo.orchestration.runtime import WorkflowExecutionError
++    class CappedExecutor(Executor):
++        def execute(self,broker,origin,endpoint,params=None,headers=None):
++            if endpoint=="query_objects" and (params or {}).get("class_name")=="SNII":
++                raise EndpointPaginationError("native search page cap reached; narrow your search")
++            return super().execute(broker,origin,endpoint,params,headers)
++    executor=CappedExecutor()
++    with pytest.raises(WorkflowExecutionError,match="narrow your search"):
++        execute_dsl(DSL,graph=graph,executor=executor,continue_from=None)
++    assert not any(e=="query_probabilities" for e,p in executor.calls)
++
++
++def test_confirmation_and_latest_consume_the_verified_union(graph):
++    executor=Executor()
++    result=execute_dsl(DSL+'\nconfirm by 1 via alerce\nlatest 1',graph=graph,executor=executor,continue_from=None)
++    assert [summary_object_identity(p) for p in result.portfolios]==[("ztf","ZTF20stampaa")]
++    assert [s.op for s in result.workflow.steps]==["semantic_search","get_classification","filter","confirm"]
++    assert result.workflow.steps[0].selection.after_step==3
++
++
++def test_an_explicit_narrowed_classification_view_cannot_remove_fallback_material(graph):
++    validation=validate_dsl(DSL+'\nwith classification from lc_classifier',graph=graph,continue_from=None)
++    assert not validation.is_runnable
