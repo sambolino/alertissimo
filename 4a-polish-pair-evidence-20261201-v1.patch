@@ -1,0 +1,1462 @@
+4a chunks 3-4: polish pair evidence and request contracts
+Base: f2d8b9508da33c43d6a6e0ea3a7c679c94cb2d1c (current main, checked 2026-12-01)
+
+Schedule initial evidence independently for every discovery origin/broker pair,
+reject lookup origin lists, send approved predicate-binding constants with strict
+validation/conflict checks, count only root discovery executions in found_by,
+and warn for headline taxon conditions on empty headline inventories. ALeRCE/ZTF
+best.class requests explicitly send ranking=1. Update bounded taxon examples and
+the audit note. Existing files only; chunk 5 remains next.
+
+Validation (Python 3.12.14, local environment; no provider API calls):
+PYTEST_XDIST_AUTO_NUM_WORKERS=4 PYTHONPATH=. /workspace/scratch/e2c9d607e4e2/s1-venv/bin/python -m pytest -q -n auto --dist loadfile -x --timeout=600 --durations=25 tests/test_dsl_*.py tests/test_orchestration_*.py tests/test_api_continuation.py tests/test_discovery_integration_acceptance.py tests/test_discovery_time_bindings.py tests/test_fink_semantic_search.py tests/test_alerce_semantic_search.py tests/test_lasair_semantic_search.py tests/test_antares_semantic_search.py tests/test_antares_ztf_classification_context.py tests/test_capability_graph.py tests/test_recipe_registry.py tests/test_lasair_ztf_compact_cone_summary.py
+Result: 2444 passed in 39.02s.
+PYTHONPATH=. /workspace/scratch/e2c9d607e4e2/s1-venv/bin/python -m alertissimo.data_layer.runtime.mapping_schema --all
+Result: all 8 provider/survey pairs passed.
+PYTHONPATH=. /workspace/scratch/e2c9d607e4e2/s1-venv/bin/python scripts/check_release_package.py
+Result: PASS; 45 runtime resources packaged; all 8 cone pairs planned.
+git diff --check
+Result: PASS.
+
+diff --git a/ARCHITECTURE.md b/ARCHITECTURE.md
+index 3d21a89b41118d2df8e7896a6eb4050902121087..8607ac2decb89f7c8e59576b011d4badb130cb77 100644
+--- a/ARCHITECTURE.md
++++ b/ARCHITECTURE.md
+@@ -69,6 +69,15 @@ requests finite recipes satisfy, with required material and completeness claims.
+ `CapabilityGraph` is their derived index, not another scientific authority.
+ Recipe failure must not fall back to unrelated legacy endpoint evidence.
+ 
++Predicate bindings may include physical constant `params`, using the same
++`{value: ...}` form as latest-selection bindings. Each name must be a declared
++endpoint parameter distinct from that binding's primary parameter; the existing
++constant validator checks types, enums and finite JSON values. Constants are sent
++whenever their binding is realized, including implied producer selectors. Different
++values from realized bindings, recipes or selection bindings fail planning. The
++ALeRCE/ZTF `best.class` binding explicitly sends `ranking=1` for both raw class
++and taxon-derived queries, preserving the previous top-class meaning.
++
+ Graph construction reuses a bounded process-local cache keyed by provider root
+ and a digest of every provider YAML's path and bytes, plus the ontology used to
+ validate recipe delivery domains. Edits, additions and deletions invalidate the
+@@ -140,9 +149,13 @@ nonempty histories remain open; only the audited detection subsets can close cou
+ bounds. Empty component metadata is omitted from serialization;
+ nonempty metadata requires version 3, preserving older workflow wire formats.
+ 
+-Single-source initial measurement, product and classification conditions may
++Initial measurement, product and classification conditions may
+ schedule missing evidence through existing Get recipes before a whole-condition
+-Filter and latest. Only
++Filter and latest. Multi-source discovery proves each origin/broker pair through
++the same population and material checks as single-source discovery. The existing
++Search/Get/Filter IR retains each pair's native superset plus the full question;
++the planner verifies that correspondence before realizing source-specific calls.
++Only
+ automatic Gets carry optional `evidence_for`, a later initial Filter index; explicit
+ requirements win without duplicate acquisition and retain strict failures. One
+ candidate's unavailable automatic evidence is excluded with a bounded route warning;
+@@ -155,7 +168,7 @@ Automatic classification uses the existing classification recipe: every
+ required call must succeed for the candidate, even when another method returned a
+ supporting label. Successful empty material stays unknown. Existing producer/channel
+ and method-selection guards remain; native scalar discovery retains its residual
+-boundary when it already supplies the condition. A single-source search previously
++boundary when it already supplies the condition. A search previously
+ unable to evaluate its initial material may schedule these Gets before the initial
+ Filter and attached Confirm. Confirmation capability checks still validate each
+ voter's own recipe, and confirmation acquisition stays strict. Already-admitted
+@@ -216,19 +229,25 @@ Explicit NOT EXISTS checks all matching records in the current material view; a
+ prove absence if another supplies the field. This is not evidence of absence at
+ an unqueried provider or proof of retrieval completeness.
+ 
+-Version 8 admits discovery and lookup origin/broker lists. Lowering writes the
+-explicit Cartesian product into existing Step.sources; every listed pair must
++Version 8 admits discovery origin/broker lists and lookup broker lists. A lookup
++names exactly one survey; stored canonical source lists retain their meaning.
++Lowering writes the explicit Cartesian product into existing Step.sources; every listed pair must
+ plan, and failures name that pair. The existing normalization owner merges only
+ matching survey/object IDs, retaining all broker assertions and execution evidence.
+-Found-by is read from the discovery occurrence's portfolios/executions, not from
+-all later enrichment provenance. With multiple explicit discovery brokers,
++`result.found_by(portfolio)` reads the discovery occurrence's own root executions.
++Later enrichment, confirmation and evidence calls never add discovery credit.
++An individual discovery stream cannot be reused as evidence for a same-survey
++union containing objects found only by another stream. With multiple explicit discovery brokers,
+ omitted confirm via lowers exactly like their explicit broker list, with no
+ producer voices; bare confirmation keeps its existence meaning, and unqualified
+ classification conditions use headlines. A single discovery broker still requires
+ via. Compatible older explicit-source workflows retain their version; default
+-confirm in an older continuation requires recompilation. Exact-search absence,
+-top-ups, multi-pair taxon discovery and the newest-first walk remain subsequent
+-item-4a work. No result field, declaration shape or execution path is added.
++confirm in an older continuation requires recompilation. A headline-taxon condition
++targeting an empty headline inventory is admitted with an always-unknown plan
++warning; it never becomes support, including under NOT. Exact-search absence,
++selective top-ups, cross-pair latest and the newest-first walk remain subsequent
++item-4a work. No result fields, IR operations or runtime layers are added; optional
++predicate-binding `params` is the approved declaration extension described above.
+ 
+ One authored confirmation condition survives intervening material requests,
+ initial selectors and view ordering. Filter, Match or an earlier Confirm ends
+@@ -345,7 +364,8 @@ No kind is guessed and no PR auto-merges. The classifier policy guide owns the
+   The existing capability validator/planner admit filters from guaranteed preceding
+   required-call outputs and projections, preserving origin and classifier scope.
+   Static product ambiguity uses occurrence-local/inherited material. Initial
+-  collections can use scheduled single-source Gets before latest; remaining unproven material reports item 4a. Collection confirm
++  collections can use scheduled Gets per candidate origin/broker pair before latest;
++  remaining unproven material reports item 4a. Collection confirm
+   is rejected. Scalar continuation retains its version; collections require 2.
+   Ambiguity uses existing StepRun warnings, surviving
+   rejected candidates, serialization and immutable continuation; acquisition
+diff --git a/alertissimo/api.py b/alertissimo/api.py
+index a56a20419baccf89b45da71511fa8ba8526560b7..9a9fa7920856249c0e64bb9b8a43e35633e42005 100644
+--- a/alertissimo/api.py
++++ b/alertissimo/api.py
+@@ -128,6 +128,10 @@ class DSLExecutionResult:
+ 
+         return self.result.steps[-1].portfolios if self.result.steps else ()
+ 
++    def found_by(self, portfolio: Portfolio) -> tuple[str, ...]:
++        """Return discovery brokers from the original occurrence, without new wire fields."""
++        return self.result.found_by(portfolio)
++
+     def to_dict(self) -> dict[str, Any]:
+         """Return the browser-safe final semantic result plus workflow metadata.
+ 
+@@ -254,16 +258,17 @@ def validate_dsl(
+             )
+ 
+         effective_graph = graph if graph is not None else build_capability_graph()
+-        capabilities = (
+-            validate_surface_capabilities(surface, graph=effective_graph)
+-            if previous is None
+-            else validate_surface_fragment_capabilities(
+-                surface,
+-                previous.run.workflow,
+-                graph=effective_graph,
+-            )
+-        )
++        capabilities = None
+         try:
++            capabilities = (
++                validate_surface_capabilities(surface, graph=effective_graph)
++                if previous is None
++                else validate_surface_fragment_capabilities(
++                    surface,
++                    previous.run.workflow,
++                    graph=effective_graph,
++                )
++            )
+             compilation = (
+                 compile_surface(
+                     surface,
+diff --git a/alertissimo/data_layer/providers/alerce/ztf/capabilities.yaml b/alertissimo/data_layer/providers/alerce/ztf/capabilities.yaml
+index 6c5623f40d0088eea14ea00a10b34c07bf09b589..f7493e422d5c46cd582382801c1a21ae158752fe 100644
+--- a/alertissimo/data_layer/providers/alerce/ztf/capabilities.yaml
++++ b/alertissimo/data_layer/providers/alerce/ztf/capabilities.yaml
+@@ -4,7 +4,7 @@ delivered_bands:
+   query_lightcurve:
+     lightcurve@ztf:alerce.points: [g, r]
+ # Taxon-search audit (4a chunk 3): query_objects selects each classifier's
+-# rank-1 class by default. These non-exact class/name bindings support a union
++# rank-1 class explicitly through binding constants. These bindings support a union
+ # of reviewed headline labels only; the whole condition is verified after the
+ # existing classification recipe. See docs/classification_headline_policy.md.
+ predicate_bindings:
+@@ -17,6 +17,8 @@ predicate_bindings:
+       operator: "="
+       parameter: class_name
+       exact: false
++      params:
++        ranking: {value: 1}
+     - path: summary.time.first_mjd
+       operator: ">="
+       parameter: firstmjd
+diff --git a/alertissimo/data_layer/providers/alerce/ztf/endpoints.yaml b/alertissimo/data_layer/providers/alerce/ztf/endpoints.yaml
+index e8ba831aa592f853022ddf7fbc77f6195e6e5f70..d094c8c4074a2effc6f3b9e29a4ebd4c388ba511 100644
+--- a/alertissimo/data_layer/providers/alerce/ztf/endpoints.yaml
++++ b/alertissimo/data_layer/providers/alerce/ztf/endpoints.yaml
+@@ -92,7 +92,7 @@ endpoints:
+       ranking:
+         type: integer
+         required: false
+-        description: Physical ranking parameter accepted by query_objects. The API defaults to rank 1 when omitted (taxon discovery audit; raw requests retain that default).
++        description: Physical ranking parameter accepted by query_objects. The best.class binding explicitly sends ranking=1 for raw class and taxon-derived searches, independently of the API default.
+       n_det:
+         type: integer
+         required: false
+diff --git a/alertissimo/data_layer/runtime/capability_graph.py b/alertissimo/data_layer/runtime/capability_graph.py
+index 11dcfc55e91566fc5c97c77ab3a5ff7a016bcb22..ce06ecbccca316e449ab8f3d4dfc1f5325ecbe63 100644
+--- a/alertissimo/data_layer/runtime/capability_graph.py
++++ b/alertissimo/data_layer/runtime/capability_graph.py
+@@ -19,7 +19,7 @@ import yaml
+ from ..paths import PROVIDERS_ROOT
+ from . import safe_load_yaml
+ from .recipes import (
+-    LatestSelectionCapability, RecipeCapability, RecipeRegistryError, load_provider_capabilities,
++    LatestSelectionCapability, RecipeCapability, RecipeParameter, RecipeRegistryError, load_provider_capabilities,
+ )
+ 
+ 
+@@ -125,6 +125,8 @@ class RequestConstraintCapability:
+     # Structured numeric query representation; no raw query language in IR.
+     elasticsearch_field: str | None = None
+     elasticsearch_identity: str | None = None
++    # Physical constants sent whenever this binding is realized.
++    params: tuple[RecipeParameter, ...] = ()
+ 
+ 
+ @dataclass(frozen=True)
+diff --git a/alertissimo/data_layer/runtime/recipes.py b/alertissimo/data_layer/runtime/recipes.py
+index eecee1ce4abb2532171ed44421a9371c808cf826..2855ac10fbefd494712585fec024c9d05c0cedac 100644
+--- a/alertissimo/data_layer/runtime/recipes.py
++++ b/alertissimo/data_layer/runtime/recipes.py
+@@ -385,7 +385,7 @@ def _predicate_bindings(
+         for index, raw_binding in enumerate(bindings):
+             location = f"{where}[{index}]"
+             binding = _mapping(raw_binding, location)
+-            _keys(binding, {"path", "operator", "parameter", "values", "exact", "sql", "elasticsearch"}, {"path", "operator", "parameter"}, location)
++            _keys(binding, {"path", "operator", "parameter", "values", "exact", "sql", "elasticsearch", "params"}, {"path", "operator", "parameter"}, location)
+             parameter, path, operator = binding["parameter"], binding["path"], binding["operator"]
+             if not isinstance(parameter, str) or parameter not in parameters:
+                 raise RecipeRegistryError(f"{location}: parameter must name a declared parameter")
+@@ -503,6 +503,16 @@ def _predicate_bindings(
+                     _constant(value, _mapping(parameters[parameter], location), location).value
+                     for value in raw_values
+                 )
++            assignments = []
++            for name, raw_assignment in sorted(_mapping(binding.get("params", {}), location + ".params").items()):
++                if name not in parameters:
++                    raise RecipeRegistryError(f"{location}.params: unknown parameter {name!r}")
++                if name == parameter:
++                    raise RecipeRegistryError(f"{location}.params: cannot repeat the binding parameter {name!r}")
++                assignment = _mapping(raw_assignment, location + ".params." + name)
++                _keys(assignment, {"value"}, {"value"}, location + ".params." + name)
++                constant = _constant(assignment["value"], _mapping(parameters[name], location), location + ".params." + name)
++                assignments.append(RecipeParameter(name, constant))
+             key = (path, operator)
+             previous = tuple(item for item in compiled if item.endpoint == endpoint and item.parameter == parameter)
+             same_representation = (
+@@ -519,6 +529,7 @@ def _predicate_bindings(
+                 sql_column, sql_subtract, sql_order_by,
+                 elasticsearch_field,
+                 elasticsearch_identity,
++                tuple(assignments),
+             ))
+     return tuple(compiled)
+ 
+diff --git a/alertissimo/dsl/capability_validation.py b/alertissimo/dsl/capability_validation.py
+index ae5ff8cb573451b9f4e45feb35eed5994e47f130..1b80e86429ce22ef1ecb88f5f237cdb2f63d17f2 100644
+--- a/alertissimo/dsl/capability_validation.py
++++ b/alertissimo/dsl/capability_validation.py
+@@ -744,6 +744,7 @@ def _validate_surface_capabilities(
+     if base_workflow is None:
+         from .lowering import _initial_evidence_predicate, _lower_surface_intent, SurfaceLoweringError
+         if _initial_evidence_predicate(surface, record_types=semantic_model.record_types, graph=capability_graph) is not None:
++            multi_pair = len(surface.candidates.origins) * len(surface.candidates.effective_brokers or (None,)) > 1
+             try:
+                 workflow = _lower_surface_intent(surface, record_types=semantic_model.record_types,
+                                                 graph=capability_graph, semantic_paths=semantic_model).workflow
+@@ -766,11 +767,16 @@ def _validate_surface_capabilities(
+                         continue
+                     if not isinstance(step, GetStep) and index != 0:
+                         continue
+-                    result = validate_step_capabilities(step, capability_graph)
+-                    for item in result.source_results:
++                    from alertissimo.orchestration.validation import initial_discovery_steps
++                    candidates = initial_discovery_steps(workflow, capability_graph) if index == 0 else None
++                    source_results = tuple(item for candidate in (candidates or (step,))
++                                           for item in validate_step_capabilities(candidate, capability_graph).source_results)
++                    for item in source_results:
+                         checks.append(SurfaceCapabilityCheck(
+                             subject="candidates" if index == 0 else "requirement",
+-                            status=SurfaceCapabilityStatus(item.status), reason=item.reason,
++                            status=SurfaceCapabilityStatus(item.status),
++                            reason=(f"{item.source.broker}/{item.source.origin}: {item.reason}"
++                                    if multi_pair and item.status != "supported" and item.source is not None else item.reason),
+                             broker=item.source.broker if item.source else None,
+                             origin=item.source.origin if item.source else None,
+                             semantic_noun=getattr(step, "op", "").removeprefix("get_"),
+@@ -799,7 +805,9 @@ def _validate_surface_capabilities(
+                                 record_types=semantic_model.record_types, semantic_paths=semantic_model,
+                             ) if check.status in {SurfaceCapabilityStatus.UNSUPPORTED, SurfaceCapabilityStatus.DEFERRED})
+                     if failed_requirements:
+-                        return SurfaceCapabilityReport(checks=tuple(failed_requirements))
++                        return SurfaceCapabilityReport(checks=tuple(check.model_copy(update={
++                            "reason": f"{check.broker}/{check.origin}: {check.reason}",
++                        }) if multi_pair and check.broker and check.origin else check for check in failed_requirements))
+                 return SurfaceCapabilityReport(checks=(SurfaceCapabilityCheck(
+                     subject="selection", status=SurfaceCapabilityStatus.DEFERRED,
+                     reason=str(error), clause_index=error.clause_index,
+diff --git a/alertissimo/dsl/lowering.py b/alertissimo/dsl/lowering.py
+index f4143feb4932a06ede446c5431fe076be563c84c..9a29091e1bf1a3c01bc4c2924c715c1db7780d39 100644
+--- a/alertissimo/dsl/lowering.py
++++ b/alertissimo/dsl/lowering.py
+@@ -156,6 +156,14 @@ def _candidate_sources(
+     ]
+ 
+ 
++def _candidate_pair_surface(surface, source):
++    """Transient proof context; authored confirmation voices stay on the full surface."""
++    candidates = surface.candidates.model_copy(update={
++        "origins": (source.origin,), "broker": source.broker, "brokers": (),
++    })
++    return surface.model_copy(update={"candidates": candidates})
++
++
+ def _counterpart_source(origin: str, broker: str | None) -> Source:
+     return (
+         Source(origin=origin, broker=broker)
+@@ -285,8 +293,9 @@ def _scoped_requirement_predicate(
+ 
+ 
+ def _initial_evidence_predicate(surface, *, record_types, graph=None):
+-    """Single-source initial conditions newly requiring shared evidence scheduling."""
+-    if len(_candidate_sources(surface)) != 1 or surface.candidates.broker is None:
++    """Initial conditions requiring shared evidence, proved separately per pair."""
++    sources = _candidate_sources(surface)
++    if any(source.broker is None or source.origin is None for source in sources):
+         return None
+     initial = surface.clauses[:_first_filter_index(surface)]
+     conditions = [_semantic_predicate(clause.condition, record_types=record_types, clause_index=index)
+@@ -298,6 +307,10 @@ def _initial_evidence_predicate(surface, *, record_types, graph=None):
+     predicate = and_predicates(conditions)
+     if predicate is None:
+         return None
++    if len(sources) > 1:
++        return predicate if any(_initial_evidence_predicate(
++            _candidate_pair_surface(surface, source), record_types=record_types, graph=graph,
++        ) is not None for source in sources) else None
+     # Component references still cannot invent a parent retrieval. Leave these
+     # programs on their existing pure-lowering/admission path: lowering emits no
+     # implicit parent, while capability validation reports the item-4a deferral.
+@@ -354,47 +367,73 @@ def _initial_evidence_predicate(surface, *, record_types, graph=None):
+ 
+ 
+ def _initial_evidence_candidate(step, predicate, graph):
+-    """Keep safe conjunctive native narrowing, then verify the whole question."""
+-    from alertissimo.orchestration.validation import validate_step_capabilities
+-    from alertissimo.orchestration.planner.predicate_realization import realize_predicate, discovery_predicate_variants
+-    from alertissimo.data_layer.runtime.classification_headline import headline_search_predicate
+-    if isinstance(step, LookupStep):
+-        return step
+-    parts = predicate.operands if isinstance(predicate, BooleanPredicate) and predicate.operator == "and" else (predicate,)
+-    native, taxon_reasons = [], []
+-    for part in parts:
+-        narrowed = part
+-        if any(classification_derived_reference(ref) for ref in iter_semantic_references(part)):
+-            source = step.sources[0] if len(step.sources) == 1 else None
+-            if source is not None and source.broker and source.origin:
+-                narrowed, reason = headline_search_predicate(part, broker=source.broker,
+-                                                           origin=source.origin, graph=graph)
+-                if narrowed is None:
+-                    taxon_reasons.append(reason)
+-                    continue
+-        probe = step.model_copy(update={"predicate": narrowed, "selection": None})
+-        validation = validate_step_capabilities(probe, graph)
+-        if validation.status == "supported" and validation.candidates and all(
+-            realize_predicate(branch, endpoint=endpoint, graph=graph).pushdown is not None
+-            for endpoint in validation.candidates for branch in discovery_predicate_variants(narrowed)
+-        ):
+-            native.append(narrowed)
+-    if not native and not isinstance(step, ConeSearchStep) and step.time_context is None:
+-        raise SurfaceLoweringError(
+-            "item 4a: " + "; ".join(dict.fromkeys(taxon_reasons)) if taxon_reasons else
+-            "item 4a: initial evidence requires a cone, a supported temporal population or native narrowing",
+-            code="initial_evidence_population_unavailable",
+-        )
+-    return step.model_copy(update={"predicate": and_predicates(native)})
++    """Retain each pair's native superset using the shared population proof."""
++    from alertissimo.orchestration.validation import initial_discovery_candidate, _InitialEvidencePopulationError
++    narrowed = []
++    for source in step.sources:
++        try:
++            narrowed.append(initial_discovery_candidate(
++                step.model_copy(update={"sources": [source]}), predicate, graph,
++            ))
++        except _InitialEvidencePopulationError as error:
++            raise SurfaceLoweringError(f"{source.broker}/{source.origin}: {error}",
++                                       code="initial_evidence_population_unavailable") from error
++    if len(narrowed) == 1:
++        return narrowed[0]
++    return step.model_copy(update={"predicate": and_predicates(
++        candidate.predicate for candidate in narrowed if candidate.predicate is not None
++    )})
+ 
+ 
+ def _append_initial_evidence(steps, predicate, graph, surface, record_types):
+-    """Explicit material wins; add only missing Get recipes before one Filter."""
+-    from alertissimo.orchestration.validation import initial_material_gaps
+-    # Promote components on existing explicit Gets first, without making them soft.
++    """Explicit material wins; schedule missing evidence for every candidate pair."""
+     preview = _require_referenced_components(WorkflowIR(steps=steps + [FilterStep(predicate=predicate)]), graph)
+     steps[:] = list(preview.steps[:-1])
+-    missing = set(initial_material_gaps(predicate, steps, graph))
++    sources = _candidate_sources(surface)
++    automatic = []
++    for source in sources:
++        context = _candidate_pair_surface(surface, source) if len(sources) > 1 else surface
++        try:
++            automatic.extend(_append_pair_initial_evidence(
++                steps, predicate, graph, context, record_types,
++                pair=source if len(sources) > 1 else None,
++            ))
++        except SurfaceLoweringError as error:
++            raise SurfaceLoweringError(f"{source.broker}/{source.origin}: {error}",
++                                       code=error.code, clause_index=error.clause_index) from error
++    target = len(steps)
++    for index in automatic:
++        steps[index] = steps[index].model_copy(update={"evidence_for": target})
++
++
++def _append_pair_initial_evidence(steps, predicate, graph, surface, record_types, *, pair=None):
++    """Prove one pair's material without borrowing another pair's assertions."""
++    from alertissimo.orchestration.validation import initial_material_gaps
++    def material_steps():
++        if pair is None:
++            return steps
++        channels = {pair.broker} | {ref.channel for ref in iter_semantic_references(predicate)
++                                   if ref.channel is not None}
++        material = []
++        for earlier in steps:
++            # A discovery stream alone does not cover the union population.
++            if not isinstance(earlier, GetStep):
++                continue
++            sources = [source for source in earlier.sources
++                       if source.origin in (None, pair.origin) and source.broker in channels]
++            if sources:
++                material.append(earlier.model_copy(update={"sources": sources}))
++        return material
++    def material_gaps():
++        absent = set(initial_material_gaps(predicate, material_steps(), graph))
++        if pair is not None:
++            summaries = {ref.qualified_record_type + ("." + ref.field_path if ref.field_path else "")
++                         for ref in iter_semantic_references(predicate) if ref.semantic_type == "summary"}
++            discovery = [step.model_copy(update={"sources": [pair]}) for step in steps
++                         if isinstance(step, (SearchStep, LookupStep))]
++            absent.difference_update(summaries - set(initial_material_gaps(predicate, discovery, graph)))
++        return tuple(sorted(absent))
++    missing = set(material_gaps())
+     references = tuple(iter_semantic_references(predicate))
+     # A classification mapping on discovery establishes derivability,
+     # not the complete material needed for the reviewed headline policy. Retain
+@@ -406,7 +445,7 @@ def _append_initial_evidence(steps, predicate, graph, surface, record_types):
+     }
+     retrieved_headlines = set()
+     if headline_labels:
+-        for earlier in steps:
++        for earlier in material_steps():
+             if isinstance(earlier, GetStep):
+                 retrieved_headlines.update(headline_labels - set(initial_material_gaps(predicate, (earlier,), graph)))
+     groups = {}
+@@ -437,13 +476,11 @@ def _append_initial_evidence(steps, predicate, graph, surface, record_types):
+         retrieval = type(retrieval).model_validate({**retrieval.model_dump(), "required_components": components})
+         automatic.append(len(steps))
+         steps.append(retrieval)
+-    missing = initial_material_gaps(predicate, steps, graph)
++    missing = material_gaps()
+     if missing:
+         raise SurfaceLoweringError("initial evidence has no guaranteed recipe material: " + repr(missing),
+                                    code="initial_evidence_unavailable")
+-    target = len(steps)
+-    for index in automatic:
+-        steps[index] = steps[index].model_copy(update={"evidence_for": target})
++    return automatic
+ 
+ 
+ def _initial_material_predicate(
+@@ -1377,6 +1414,12 @@ def _deferred_check_is_lowerable(
+     return clause.method is not None or noun in _LOCAL_REQUIREMENTS
+ 
+ 
++def _capability_reason(check):
++    """Keep resolver reasons intact while naming the pair in public errors."""
++    prefix = f"{check.broker}/{check.origin}: " if check.broker and check.origin else ""
++    return check.reason if not prefix or check.reason.startswith(prefix) else prefix + check.reason
++
++
+ def compile_surface(
+     surface: SurfaceScript,
+     *,
+@@ -1397,7 +1440,7 @@ def compile_surface(
+     if capability_report.unsupported:
+         first = capability_report.unsupported[0]
+         raise SurfaceLoweringError(
+-            first.reason,
++            _capability_reason(first),
+             code="unsupported_capability",
+             clause_index=first.clause_index,
+         )
+@@ -1409,7 +1452,7 @@ def compile_surface(
+             semantic_model.record_types,
+         ):
+             raise SurfaceLoweringError(
+-                check.reason,
++                _capability_reason(check),
+                 code="deferred_capability",
+                 clause_index=check.clause_index,
+             )
+@@ -1451,7 +1494,7 @@ def compile_surface_fragment(
+     if capability_report.unsupported:
+         first = capability_report.unsupported[0]
+         raise SurfaceLoweringError(
+-            first.reason,
++            _capability_reason(first),
+             code="unsupported_capability",
+             clause_index=first.clause_index,
+         )
+@@ -1462,7 +1505,7 @@ def compile_surface_fragment(
+             semantic_model.record_types,
+         ):
+             raise SurfaceLoweringError(
+-                check.reason,
++                _capability_reason(check),
+                 code="deferred_capability",
+                 clause_index=check.clause_index,
+             )
+diff --git a/alertissimo/dsl/surface.py b/alertissimo/dsl/surface.py
+index 65003d16fc5e51bb38cd2d63876c3d8d0d2dd7de..5c4c05a7cb1f11ba046c6b8b93c671da33b23bae 100644
+--- a/alertissimo/dsl/surface.py
++++ b/alertissimo/dsl/surface.py
+@@ -117,6 +117,8 @@ class LookupCandidateSet(CandidateSet):
+ 
+     @model_validator(mode="after")
+     def enforce_singular_spelling(self) -> "LookupCandidateSet":
++        if len(self.origins) != 1:
++            raise ValueError("lookup statements name exactly one survey; origin lists are only allowed for discovery")
+         if self.singular and len(self.ids) != 1:
+             raise ValueError("singular object/alert lookup requires exactly one identifier")
+         return self
+diff --git a/alertissimo/orchestration/normalization/models.py b/alertissimo/orchestration/normalization/models.py
+index 3b1afe337d4a4508c804c3750361734c464748d4..b64345ec7c261257ff4b53994ac1163bc02fd138 100644
+--- a/alertissimo/orchestration/normalization/models.py
++++ b/alertissimo/orchestration/normalization/models.py
+@@ -275,6 +275,32 @@ class WorkflowPortfolioResult:
+     run: WorkflowRun
+     steps: tuple[StepPortfolioResult, ...]
+ 
++    def found_by(self, portfolio: Portfolio) -> tuple[str, ...]:
++        """Brokers whose root discovery executions returned this exact survey/ID."""
++        from alertissimo.orchestration.ir import SearchStep, LookupStep
++        identity = summary_object_identity(portfolio)
++        if identity is None:
++            return ()
++        for index, step in enumerate(self.run.workflow.steps):
++            if not isinstance(step, (SearchStep, LookupStep)):
++                continue
++            owner = self.run.steps[index]
++            indexes = owner.execution_plan_indexes or tuple(range(len(owner.execution_ids)))
++            root_ids = {
++                execution_id for execution_id, plan_index in zip(owner.execution_ids, indexes)
++                if plan_index < len(owner.endpoint_plans)
++                and owner.endpoint_plans[plan_index].candidate_input_from_plan is None
++            }
++            return tuple(sorted({
++                execution.broker
++                for group in self.steps[index].executions if group.execution_id in root_ids
++                for candidate in group.portfolios if summary_object_identity(candidate) == identity
++                for execution in candidate.executions
++                if execution.internal_execution_id.value == group.execution_id
++                and execution.origin == identity[0]
++            }))
++        return ()
++
+ 
+ __all__ = [
+     "ExecutionPortfolioResult",
+diff --git a/alertissimo/orchestration/planner/planner.py b/alertissimo/orchestration/planner/planner.py
+index 03a0e4185453819ecd08606c207ccf14ad94e3a7..3ab87e25f965bfdca280559ba89342b0bfbdc150 100644
+--- a/alertissimo/orchestration/planner/planner.py
++++ b/alertissimo/orchestration/planner/planner.py
+@@ -43,6 +43,7 @@ from alertissimo.orchestration.ir.models import (
+ )
+ from alertissimo.orchestration.ir.predicates import (
+     predicate_requires_reference as _predicate_requires_reference,
++    iter_semantic_references,
+ )
+ from alertissimo.orchestration.runtime.models import (
+     CandidateInputRef,
+@@ -61,6 +62,7 @@ from alertissimo.orchestration.validation import (
+     collection_workflow_issues,
+     confirmation_voice_issues,
+     predicate_material_gaps,
++    initial_discovery_steps,
+     retrieval_record_requirement as _get_record_requirement,
+     validate_step_capabilities,
+ )
+@@ -156,7 +158,10 @@ def _recipe_assignments(call: RecipeCall, *, plan_offset: int, step: Step) -> di
+     for parameter in call.params:
+         value = parameter.source
+         if isinstance(value, ConstantValueSource):
+-            constants[parameter.parameter] = physical_literal(value.value)
++            literal = physical_literal(value.value)
++            if parameter.parameter in constants and constants[parameter.parameter] != literal:
++                raise PlanningError(f"conflicting planned parameter {parameter.parameter!r}: recipe and selection binding")
++            constants[parameter.parameter] = literal
+         elif isinstance(value, StepValueSource):
+             sources[parameter.parameter] = value.path
+         elif isinstance(value, CallValueSource):
+@@ -260,10 +265,28 @@ def _recipe_plans(
+         )
+         for index, call in enumerate(recipe.calls)
+     )
++    for plan in plans:
++        _check_plan_constants(plan, graph)
+     _require_discovery_residual_material(recipe.calls[0], plans[0])
+     return plans
+ 
+ 
++def _check_plan_constants(plan, graph):
++    realization = plan.predicate_realization
++    if realization is None:
++        return plan
++    from .predicate_realization import _constant_parameter_names, _constraint_lookup
++    names = _constant_parameter_names(realization.pushdown, _constraint_lookup(graph, plan, None))
++    for name, value in realization.params.items():
++        if name in plan.request_params and plan.request_params[name] != value:
++            raise PlanningError(f"conflicting planned parameter {name!r} for "
++                                f"{plan.broker}/{plan.origin}/{plan.endpoint}: predicate and recipe/selection binding")
++        if name in names and plan.parameter_sources is not None and name in plan.parameter_sources:
++            raise PlanningError(f"conflicting planned parameter {name!r} for "
++                                f"{plan.broker}/{plan.origin}/{plan.endpoint}: predicate and recipe source")
++    return plan
++
++
+ def _endpoint_plan(
+     step: Step,
+     endpoint: EndpointCapability,
+@@ -290,17 +313,17 @@ def _endpoint_plan(
+         if binding is None:
+             raise PlanningDeferredError("latest has no declared discovery selection contract")
+         request_params = {item.parameter: item.source.value for item in binding.params}
+-    return EndpointPlan(
++    return _check_plan_constants(EndpointPlan(
+         broker=endpoint.broker,
+         origin=endpoint.origin,
+         endpoint=endpoint.endpoint,
+         semantic_type=validation.semantic_type,
+         predicate_realization=realization,
+         request_params=request_params,
+-    )
++    ), graph)
+ 
+ 
+-def plan_step(step: Step, graph: CapabilityGraph) -> tuple[EndpointPlan, ...]:
++def plan_step(step: Step, graph: CapabilityGraph, *, plan_offset: int = 0) -> tuple[EndpointPlan, ...]:
+     """Select provider endpoints and realize search predicates per endpoint."""
+     validation = validate_step_capabilities(step, graph)
+     if validation.status == "not_applicable":
+@@ -328,7 +351,7 @@ def plan_step(step: Step, graph: CapabilityGraph) -> tuple[EndpointPlan, ...]:
+         if source_result.recipes:
+             recipe, = source_result.recipes
+             plans.extend(_recipe_plans(
+-                step, recipe, validation, graph, plan_offset=len(plans),
++                step, recipe, validation, graph, plan_offset=plan_offset + len(plans),
+             ))
+         else:
+             plans.append(_endpoint_plan(step, endpoint, validation, graph))
+@@ -386,6 +409,11 @@ def _candidate_execution_guarantees(
+     consumer_plan: EndpointPlan,
+     graph: CapabilityGraph,
+ ) -> bool:
++    # Other surveys do not feed this plan. Multiple brokers within its survey
++    # can add objects absent from this particular discovery stream, however.
++    if len({source.broker for source in candidate_step.sources
++            if source.origin in (None, consumer_plan.origin)}) > 1:
++        return False
+     requirement = _get_record_requirement(consumer_step)
+     if requirement is None:
+         return False
+@@ -876,6 +904,12 @@ def _plan_workflow_step(
+ 
+     if isinstance(step, (FilterStep, MatchStep)):
+         return ()
++    candidates = initial_discovery_steps(workflow, graph) if not earlier else None
++    if candidates is not None:
++        plans = []
++        for candidate in candidates:
++            plans.extend(plan_step(candidate, graph, plan_offset=len(plans)))
++        return tuple(plans)
+     # Prefer proven, already-required discovery material even when a fresh
+     # probabilities retrieval can now realize the selector locally.
+     if isinstance(step, GetClassificationStep):
+@@ -947,6 +981,30 @@ def _estimate_calls(workflow, steps, graph, policy):
+                 f"before latest {step.selection.latest}, under evidence_max_calls={policy.evidence_max_calls}; "
+                 "no newest-first walk is active.",
+             )
++    from alertissimo.data_layer.runtime.classification_headline import headline_reference, load_policy
++    from alertissimo.data_layer.paths import PROVIDERS_ROOT
++    candidate_pairs, classification_pairs, warned = set(), set(), set()
++    for step in workflow.steps:
++        pairs = {(source.broker, source.origin) for source in step.sources
++                 if source.broker is not None and source.origin is not None}
++        if isinstance(step, (SearchStep, LookupStep)):
++            candidate_pairs = pairs
++            classification_pairs = set()
++        if isinstance(step, GetClassificationStep):
++            classification_pairs.update(pairs)
++        for reference in iter_semantic_references(getattr(step, "predicate", None)):
++            if not headline_reference(reference) or reference.field_path != "best.taxon":
++                continue
++            targets = pairs if pairs else candidate_pairs | classification_pairs
++            for broker, origin in sorted(targets):
++                pair = (broker, origin)
++                if (pair in warned or reference.channel not in (None, broker)
++                    or not (PROVIDERS_ROOT / broker / origin / "classifiers.yaml").is_file()):
++                    continue
++                if not load_policy(broker, origin)["headline"]:
++                    warned.add(pair)
++                    warnings += (f"headline_unknown: {broker}/{origin} has no headline classifiers; "
++                                 "classification.best.taxon is always unknown there.",)
+     return reports, warnings
+ 
+ 
+diff --git a/alertissimo/orchestration/planner/predicate_realization.py b/alertissimo/orchestration/planner/predicate_realization.py
+index c1c90f4c37ee4fa2d9e32d111e826eb9b44335a6..80f518317e30279081fca36e9c11581d78979df7 100644
+--- a/alertissimo/orchestration/planner/predicate_realization.py
++++ b/alertissimo/orchestration/planner/predicate_realization.py
+@@ -87,6 +87,27 @@ def _single_constraint(
+     return matches[0] if len(matches) == 1 else None
+ 
+ 
++def _constant_parameter_names(predicate, lookup):
++    """Find constants on bindings actually used by a successful realization."""
++    if isinstance(predicate, BooleanPredicate):
++        return set().union(*(_constant_parameter_names(part, lookup) for part in predicate.operands))
++    parts = _comparison_parts(predicate) if isinstance(predicate, ComparisonPredicate) else None
++    if parts is None:
++        return set()
++    reference, operator, _ = parts
++    bindings = list(lookup.get((reference.ontology_path, operator), ()))
++    if reference.producer is not None:
++        bindings.extend(lookup.get((f"{reference.semantic_type}.provenance.producer.name", "="), ()))
++    return {assignment.parameter for binding in bindings for assignment in binding.params}
++
++
++def _parameter_conflict(name, endpoint):
++    # Imported lazily: the planner also imports this predicate realizer.
++    from .planner import PlanningError
++    raise PlanningError(f"conflicting planned parameter {name!r} for "
++                        f"{endpoint.broker}/{endpoint.origin}/{endpoint.endpoint}")
++
++
+ def _atomic_pushdown(
+     predicate: Predicate,
+     *,
+@@ -152,6 +173,21 @@ def _atomic_pushdown(
+                 return PredicateRealization(residual=predicate)
+             params[producer_constraint.parameter] = reference.producer
+ 
++    from collections.abc import Mapping
++    def physical(value):
++        if isinstance(value, Mapping):
++            return {key: physical(item) for key, item in value.items()}
++        if isinstance(value, tuple):
++            return [physical(item) for item in value]
++        return value
++
++    for binding in (field_constraint, producer_constraint):
++        for assignment in binding.params if binding is not None else ():
++            constant = physical(assignment.source.value)
++            if assignment.parameter in params and params[assignment.parameter] != constant:
++                _parameter_conflict(assignment.parameter, endpoint)
++            params[assignment.parameter] = constant
++
+     exact = field_constraint.exact and (
+         reference.producer is None or producer_constraint is None or producer_constraint.exact
+     )
+@@ -208,13 +244,17 @@ def _realize_predicate(
+     pushdown_parts: list[Predicate] = []
+     residual_parts: list[Predicate] = []
+     params: dict[str, Any] = {}
++    constant_names = set()
+ 
+     for operand in predicate.operands:
+         realization = _realize_predicate(
+             operand, endpoint=endpoint, graph=graph, constraints=constraints,
+         )
++        constant_names.update(_constant_parameter_names(realization.pushdown, lookup))
+         for name, value in realization.params.items():
+             if name in params and params[name] != value:
++                if name in constant_names:
++                    _parameter_conflict(name, endpoint)
+                 if any(item.parameter == name and item.elasticsearch_field is not None
+                        for matches in lookup.values() for item in matches):
+                     params[name] = conjoin_elasticsearch(params[name], value)
+diff --git a/alertissimo/orchestration/validation.py b/alertissimo/orchestration/validation.py
+index 21329c2e805ce4bf02aee721b74bc5a43f8b3272..068213e96f7f97867a48a1d530a5b202a16cfb27 100644
+--- a/alertissimo/orchestration/validation.py
++++ b/alertissimo/orchestration/validation.py
+@@ -38,7 +38,7 @@ from alertissimo.data_layer.runtime.classification_headline import (
+     classification_material_available, classification_derived_reference,
+ )
+ from alertissimo.orchestration.ir.predicates import (
+-    Predicate, SemanticReference, iter_semantic_references, predicate_requires_reference,
++    Predicate, SemanticReference, BooleanPredicate, and_predicates, iter_semantic_references, predicate_requires_reference,
+ )
+ 
+ from .ir.models import (
+@@ -577,6 +577,71 @@ def predicate_material_gaps(
+     ))
+ 
+ 
++class _InitialEvidencePopulationError(ValueError):
++    """No bounded or natively narrowed population for this initial condition."""
++
++
++def initial_discovery_candidate(step, predicate, graph):
++    """Keep safe conjunctive native narrowing, then verify the whole question."""
++    from alertissimo.orchestration.planner.predicate_realization import realize_predicate, discovery_predicate_variants
++    from alertissimo.data_layer.runtime.classification_headline import headline_search_predicate
++    if isinstance(step, LookupStep):
++        return step
++    parts = predicate.operands if isinstance(predicate, BooleanPredicate) and predicate.operator == "and" else (predicate,)
++    native, taxon_reasons = [], []
++    for part in parts:
++        narrowed = part
++        if any(classification_derived_reference(ref) for ref in iter_semantic_references(part)):
++            source = step.sources[0] if len(step.sources) == 1 else None
++            if source is not None and source.broker and source.origin:
++                narrowed, reason = headline_search_predicate(part, broker=source.broker,
++                                                           origin=source.origin, graph=graph)
++                if narrowed is None:
++                    taxon_reasons.append(reason)
++                    continue
++        probe = step.model_copy(update={"predicate": narrowed, "selection": None})
++        validation = validate_step_capabilities(probe, graph)
++        if validation.status == "supported" and validation.candidates and all(
++            realize_predicate(branch, endpoint=endpoint, graph=graph).pushdown is not None
++            for endpoint in validation.candidates for branch in discovery_predicate_variants(narrowed)
++        ):
++            native.append(narrowed)
++    if not native and not isinstance(step, ConeSearchStep) and step.time_context is None:
++        raise _InitialEvidencePopulationError(
++            "item 4a: " + "; ".join(dict.fromkeys(taxon_reasons)) if taxon_reasons else
++            "item 4a: initial evidence requires a cone, a supported temporal population or native narrowing",
++        )
++    return step.model_copy(update={"predicate": and_predicates(native)})
++
++
++def initial_discovery_steps(workflow, graph):
++    """Prove per-pair realization from an existing Search/Get/Filter prefix.
++
++    Recompute exactly the stored native supersets from the full authored question.
++    An unrelated later Filter can never waive a Search predicate.
++    """
++    if not workflow.steps or not isinstance(workflow.steps[0], SearchStep):
++        return None
++    step = workflow.steps[0]
++    if len(step.sources) < 2:
++        return None
++    boundary = next((index for index, item in enumerate(workflow.steps[1:], 1)
++                     if not isinstance(item, GetStep)), None)
++    if boundary is None or boundary < 2:
++        return None
++    target = workflow.steps[boundary]
++    if not isinstance(target, FilterStep) or target.predicate is None:
++        return None
++    try:
++        candidates = tuple(initial_discovery_candidate(
++            step.model_copy(update={"sources": [source]}), target.predicate, graph,
++        ) for source in step.sources)
++    except _InitialEvidencePopulationError:
++        return None
++    expected = and_predicates(candidate.predicate for candidate in candidates if candidate.predicate is not None)
++    return candidates if expected == step.predicate else None
++
++
+ def initial_material_gaps(predicate, steps, graph, *, discovery_only: bool = False):
+     """Missing references after required calls, retaining alternative-route proof.
+ 
+@@ -1753,8 +1818,10 @@ def collection_workflow_issues(
+ 
+         available = []
+         if isinstance(step, (SearchStep, LookupStep, GetStep)) and not isinstance(step, SqlQueryStep):
+-            validation = validate_step_capabilities(step, graph)
+-            for source in validation.source_results:
++            candidates = initial_discovery_steps(workflow, graph) if index == 0 else None
++            source_results = tuple(source for candidate in (candidates or (step,))
++                                   for source in validate_step_capabilities(candidate, graph).source_results)
++            for source in source_results:
+                 if source.status != "supported":
+                     continue
+                 variants = required_material_variants(source, graph)
+@@ -1762,7 +1829,7 @@ def collection_workflow_issues(
+             if collection and isinstance(step, SearchStep):
+                 # A discovery residual runs before supplementary retrievals.
+                 discovery = tuple(required_material_variants(source, graph, discovery_only=True)
+-                                  for source in validation.source_results if source.status == "supported")
++                                  for source in source_results if source.status == "supported")
+                 missing = gaps(predicate, discovery, origins)
+                 if missing:
+                     issues.append((index, "item 4a: initial collection predicate lacks guaranteed discovery-call material: "
+diff --git a/docs/classification_headline_policy.md b/docs/classification_headline_policy.md
+index 3d062fe3cf4c82e10f1d5d625b5f76888e2142ea..669e9262d8805a4c6ccdccbdb4aaf5c6b18a16a9 100644
+--- a/docs/classification_headline_policy.md
++++ b/docs/classification_headline_policy.md
+@@ -434,6 +434,7 @@ A positive headline equality can now define an ALeRCE/ZTF candidate population:
+ 
+ ```text
+ objects from ztf via alerce
++inside (10, 20, 300arcsec)
+ where classification.best.taxon = "supernova"
+ ```
+ 
+@@ -458,24 +459,30 @@ failure can be dropped to manufacture successful partial results.
+ 
+ Existing `latest` remains global after verification and confirmation; it is not
+ a per-label result limit. All candidates are evaluated under the existing evidence
+-budget before ranking. This slice does not add a newest-first walk. Raw native
+-`best.class` equality requests keep their existing parameter and residual rules.
++budget before ranking. Until the newest-first walk in chunk 6, broad taxon searches
++can hit the discovery page cap; use a cone or a supported window such as
++`within 7d`. Hitting a cap fails with a request to narrow the search, never a
++truncated success. ID lookups are already bounded and name one survey; they do not
++take cone or temporal clauses. Raw native `best.class` equality keeps its existing
++meaning and residual rules, and now explicitly sends `ranking=1`.
+ The same lowering supports an explicit `classification@headline:alerce` equality
+ and a literal on the left. Negative/NOT-only, non-headline-producer and unaudited
+ queries still need another admitted bounded/natively narrowed population.
+ 
+ | Route | Headline taxon discovery | Audit boundary |
+ |---|---|---|
+-| ALeRCE/ZTF | Enabled for positive headline equality | Reviewed LC/stamp label-contract policy; non-exact native class and producer bindings; native rank-1 default |
++| ALeRCE/ZTF | Enabled for positive headline equality | Reviewed LC/stamp label-contract policy; non-exact native class and producer bindings; explicit `ranking=1` |
+ | Fink/ZTF | Deferred | Class index searches historical alerts while the headline selects the latest supplied observation; no proof that every supporter is found |
+ | ALeRCE/LSST | Deferred | Native search has not been aligned with the exact reviewed headline classifier versions |
+ | Other pairs | Deferred | No reviewed compatible native class/producer search contract for this realization |
+ 
+ The [recorded contract audit](../tests/fixtures/alerce/ztf/headlines/taxon_search_contract.json)
+-retains the API's rank-1-default description and a source excerpt. The pinned
++retains the API's rank-1 description and a source excerpt. The class binding now
++declares `params: {ranking: {value: 1}}`, applied whenever that binding is realized,
++for ordinary class queries and taxon-derived queries alike. The pinned
+ [ALeRCE SQL repository](https://github.com/alercebroker/ztf_api/blob/a5fc62292190894276f084049f3b400e3fe6e7cf/astroobject/core/infrastructure/astroobject_sql_repository.py)
+-uses `ranking == 1` when omitted and filters classifier/class on that same native
+-probability query. The existing LC/stamp headline captures record returned
++filters classifier/class on that same native probability query. Requests explicitly
++send rank one and no longer rely on the API default. The existing LC/stamp headline captures record returned
+ selected labels. Offline controlled populations cover the stamp fallback,
+ contradictory LC, rank-2 alternatives, duplicate IDs, full local probability
+ conditions, pagination failure, continuation, confirmation and latest.
+@@ -484,10 +491,13 @@ object acceptance. A future route or headline selection-rule change needs its ow
+ supporter-completeness audit; a generic class parameter does not establish one.
+ 
+ The canonical workflow uses existing Search/Get/Filter operations and retains
+-version 7: native search intent is explicit in the IR and the original code-set
++the current version 8: native search intent is explicit in the IR and the original code-set
+ condition remains its local Filter. No stored field or existing operation meaning
+-changes. Explicit classifier taxon discovery, broker/origin lists and default
+-confirmation remain separate later work.
++changes. Discovery now supports broker/origin lists with initial evidence planned
++independently for each pair. Default confirmation uses those discovery brokers;
++explicit classifier taxon discovery remains separate work. A headline taxon
++condition on a pair with no headline classifiers emits a plan warning: it is
++always unknown for that pair.
+ 
+ ## Drift checks, weekly audit and review
+ 
+@@ -740,8 +750,9 @@ their classification recipe is acquired once for that broker/survey. They are
+ **not independent opinions**. Rows, model versions and duplicate executions never
+ multiply a voice. Bare broker entries retain their existing existence/raw
+ proposition behavior and headline binding for unqualified taxon conditions;
+-default broker lists never expand into every classifier. Omitting `via` remains
+-part of the later multi-broker discovery slice.
++default broker lists never expand into every classifier. After multi-broker
++discovery, omitting `via` uses the discovery brokers. Single-broker discovery
++still requires an explicit confirmation broker list.
+ 
+ The canonical source adds optional `producer` only for Confirm; unset values are
+ omitted from serialization. Version 7 preserves compatible older broker-only
+diff --git a/docs/next_functional_work.md b/docs/next_functional_work.md
+index 9f984343a6b2a4f8530a8788cbcbdab11b06c725..c3a25f34183e9a5ebcda55837caa777b9392749f 100644
+--- a/docs/next_functional_work.md
++++ b/docs/next_functional_work.md
+@@ -230,8 +230,9 @@ ALeRCE/LSST is deferred for classifier-version alignment. The policy guide owns
+ rank-one source audit. No new schema/IR operation or workflow meaning is added.
+ 
+ **Item 4a, chunk 4 — source lists and default confirm (version 8):**
+-Discovery and lookup accept origin and broker lists, lowering their Cartesian
+-product into existing source lists. Every listed pair must plan; validation names
++Discovery accepts origin and broker lists; lookup statements name one survey and
++may list brokers. Lowering writes their Cartesian product into existing source
++lists. Every listed pair must plan; validation names
+ a failing pair. The existing Portfolio consolidation keeps survey/ID identity,
+ independent broker assertions and physical execution provenance. Found-by is
+ recoverable from the discovery occurrence's material, including after replay.
+@@ -249,8 +250,34 @@ confirm requires recompilation at version 8.
+ The offline regressions cover two/four-pair public execution, same-ID survey
+ separation, found-by, conflicting assertions, pair validation, default confirmation,
+ serialization, continuation and refusal by a version-7 runtime. This is not new
+-live-provider acceptance. Exact/complete absence, selective evidence top-ups,
+-multi-pair taxon discovery and cross-pair latest remain chunk 5.
++live-provider acceptance. Exact/complete absence, selective evidence top-ups and
++cross-pair latest remain chunk 5.
++
++**Chunks 3–4 polish:** initial evidence is scheduled and proved per origin/broker
++pair, then the full condition is evaluated after all required material. For example:
++
++```text
++objects from ztf via fink, alerce
++inside (124.879961, -6.020500, 300arcsec)
++where classification.best.taxon = "supernova"
++confirm by 2
++```
++
++Qualified collection conditions use the same scheduling; product arrays remain
++separate. Native supersets are realized per pair through the existing recipes.
++One stream's discovery response cannot prove evidence coverage for the full union.
++`result.found_by(portfolio)` counts only root discovery executions, including on
++replay and continuation; later lightcurve, classification and confirm calls do not
++add finders. Empty headline inventories produce an always-unknown plan warning,
++not a policy-based rejection. Other route/population requirements still apply.
++
++Predicate bindings accept optional `params` in the existing constant form. Loader
++validation checks endpoint parameter names and constant types and forbids repeating
++the binding's primary parameter. Conflicting realized values fail planning.
++ALeRCE/ZTF raw `best.class` and taxon-derived queries explicitly send `ranking=1`;
++the meaning stays top-ranked class. No IR/result fields or operations are added.
++Use a cone or supported `within 7d` window: broad taxon searches can hit the page
++cap until the newest-first walk in chunk 6; a cap always fails rather than truncates.
+ 
+ **Next, in order:** 4a chunks 5–7. The `values_by_producer` proposal stays withdrawn;
+ no cross-survey merge or newest-first walk is implied by source-list admission.
+diff --git a/tests/test_alerce_semantic_search.py b/tests/test_alerce_semantic_search.py
+index 8cbfa2809d079633813099b37904b361e1498117..2a7dc0a0ed1d2ad58de8fdf68f8a0a84a2495f9a 100644
+--- a/tests/test_alerce_semantic_search.py
++++ b/tests/test_alerce_semantic_search.py
+@@ -64,11 +64,13 @@ class RecordedClient:
+         self.ignore_class_filter = ignore_class_filter
+ 
+     def query_objects(self, *, survey, format="json", firstmjd=None, lastmjd=None,
+-                      classifier=None, class_name=None, probability=None,
++                      classifier=None, class_name=None, probability=None, ranking=None,
+                       page=None, page_size=None, order_by=None, order_mode=None):
+         assert survey == self.origin and format == "json"
+         if survey == "ztf":
+             assert probability is None
++            if class_name is not None:
++                assert ranking == 1
+         params = {key: value for key, value in locals().items()
+                   if key not in {"self"} and value is not None}
+         self.calls.append(("query_objects", params))
+@@ -179,7 +181,8 @@ def test_ztf_class_and_model_are_pushed_while_probability_is_rechecked_locally(g
+     assert reused.endpoint == "query_objects"
+     assert reused.execution_reuse_from == EndpointPlanRef(step_index=0, plan_index=0)
+     calls = [params for endpoint, params in client.calls if endpoint == "query_objects"]
+-    assert calls and all(params["classifier"] == "lc_classifier" and params["class_name"] == "SN" for params in calls)
++    assert calls and all(params["classifier"] == "lc_classifier" and params["class_name"] == "SN"
++                         and params["ranking"] == 1 for params in calls)
+     assert all("probability" not in params for params in calls)
+     assert any(endpoint == "query_lightcurve" for endpoint, _ in client.calls)
+     # Time selection is object recency. It must not trim fetched measurements.
+diff --git a/tests/test_dsl_source_lists.py b/tests/test_dsl_source_lists.py
+index 06a710bc3f39eb8bfa2a5e711e1b05e4366734ee..e72bab1f2065a6e4c7c49439f7765391214f15a1 100644
+--- a/tests/test_dsl_source_lists.py
++++ b/tests/test_dsl_source_lists.py
+@@ -73,10 +73,9 @@ def identities(portfolios):
+     return {summary_object_identity(p) for p in portfolios}
+ 
+ 
+-def found_by(portfolio):
+-    # Discovery occurrence provenance, rather than all later enrichment executions,
+-    # supplies found-by without a new Portfolio/result field.
+-    return {(execution.origin, execution.broker) for execution in portfolio.executions}
++def found_by(result, portfolio):
++    origin, _ = summary_object_identity(portfolio)
++    return {(origin, broker) for broker in result.found_by(portfolio)}
+ 
+ 
+ @pytest.mark.parametrize("origins", ["ztf", "lsst, ztf"])
+@@ -104,7 +103,7 @@ def test_each_cone_pair_runs_and_merges_only_within_its_survey(graph, origins, b
+         origin, oid = summary_object_identity(portfolio)
+         brokers_found = {"fink", "alerce"} if oid == SHARED else (
+             {"fink"} if oid == FINK_ONLY else {"alerce"})
+-        assert found_by(portfolio) == {(origin, broker) for broker in brokers_found}
++        assert found_by(result, portfolio) == {(origin, broker) for broker in brokers_found}
+         summaries = [r for r in portfolio.records if r.semantic_type.startswith("summary@")]
+         assert {r.semantic_type for r in summaries} == {
+             f"summary@{origin}:{broker}" for broker in brokers_found}
+@@ -123,14 +122,14 @@ def test_each_cone_pair_runs_and_merges_only_within_its_survey(graph, origins, b
+     wire = json.loads(result.to_json())
+     assert wire["workflow"] == result.workflow.model_dump(mode="json")
+     for original, serialized in zip(result.portfolios, wire["portfolios"]):
+-        assert {(item["origin"], item["broker"]) for item in serialized["executions"]} == found_by(original)
++        assert {(item["origin"], item["broker"]) for item in serialized["executions"]} == found_by(result, original)
+     replay = normalize_workflow_execution(result.staged.execution)
+     assert identities(replay.steps[-1].portfolios) == identities(result.portfolios)
+-    assert {summary_object_identity(p): found_by(p) for p in replay.steps[0].portfolios} == {
+-        summary_object_identity(p): found_by(p) for p in result.result.steps[0].portfolios}
++    assert {summary_object_identity(p): found_by(replay, p) for p in replay.steps[0].portfolios} == {
++        summary_object_identity(p): found_by(result, p) for p in result.result.steps[0].portfolios}
+ 
+ 
+-@pytest.mark.parametrize("origins", ["ztf", "lsst, ztf"])
++@pytest.mark.parametrize("origins", ["ztf", "lsst"])
+ def test_lookup_runs_each_named_pair_and_preserves_identifier_and_ast_round_trip(graph, origins):
+     source = f"object {SHARED} from {origins} via fink, alerce"
+     surface = parse_surface_script(source)
+@@ -141,7 +140,7 @@ def test_lookup_runs_each_named_pair_and_preserves_identifier_and_ast_round_trip
+     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+     assert identities(result.portfolios) == {(origin, SHARED) for origin in origins.split(", ")}
+     assert len(executor.calls) == 2 * len(origins.split(", "))
+-    assert all(len(found_by(p)) == 2 for p in result.portfolios)
++    assert all(len(found_by(result, p)) == 2 for p in result.portfolios)
+     assert result.workflow.steps[0].target.ids == [SHARED]
+     assert WorkflowIR.model_validate_json(result.workflow.model_dump_json()) == result.workflow
+ 
+@@ -196,7 +195,7 @@ def test_duplicate_malformed_and_non_candidate_lists_are_rejected(source):
+ 
+ @pytest.mark.parametrize("candidate", [
+     "objects from lsst, ztf via fink, alerce\n" + CONE,
+-    f"object {SHARED} from lsst, ztf via fink, alerce",
++    f"object {SHARED} from lsst via fink, alerce",
+ ])
+ def test_unplannable_pair_is_named_and_never_silently_dropped(graph, candidate):
+     operation = "lookup" if candidate.startswith("object ") else "cone_search"
+@@ -208,7 +207,7 @@ def test_unplannable_pair_is_named_and_never_silently_dropped(graph, candidate):
+     assert not result.is_runnable
+     assert "alerce/lsst" in str(result.lowering_error)
+     checks = [c for c in result.capabilities.checks if c.subject == "candidates"]
+-    assert len(checks) == 4
++    assert len(checks) == (2 if operation == "lookup" else 4)
+     assert any(c.origin == "lsst" and c.broker == "alerce"
+                and c.status.value != "supported" for c in checks)
+     executor = Executor()
+@@ -308,3 +307,200 @@ def test_ir_context_never_invents_cross_pairs_for_an_irregular_explicit_source_l
+     with pytest.raises(SurfaceLoweringError, match="not a complete origin/broker product"):
+         compile_surface_fragment(parse_surface_fragment("confirm by 2"), irregular, graph=graph)
+     assert irregular.model_dump_json() == before
++
++
++class EvidenceExecutor(Executor):
++    """Independent labels over a union with different discovery finders."""
++
++    def execute(self, broker, origin, endpoint, params=None, headers=None):
++        params = deepcopy(dict(params or {}))
++        if broker == "alerce" and endpoint == "query_probabilities":
++            label = "AGN" if params["oid"] == FINK_ONLY else "SNIa"
++            payload = [{"classifier_name": "lc_classifier", "classifier_version": "fixture",
++                        "class_name": label, "ranking": 1, "probability": 0.9}]
++        elif broker == "alerce" and endpoint == "query_objects" and "oid" in params:
++            positive = params["oid"] != FINK_ONLY
++            label = ("SNIa" if positive else "AGN") if params["classifier"] == "lc_classifier" else (
++                "SN" if positive else "AGN")
++            payload = {"items": [{"oid": params["oid"], "classifier": params["classifier"],
++                                  "class": label, "probability": 0.9}], "has_next": False}
++        elif broker == "alerce" and endpoint == "query_lightcurve":
++            payload = {"detections": [{"oid": params["oid"], "candid": 456,
++                                       "mjd": 59001., "fid": 1, "ra": 120., "dec": -6.,
++                                       "magpsf": 19., "sigmapsf": 0.1}],
++                       "non_detections": []}
++        elif broker == "alerce" and endpoint == "query_forced_photometry":
++            payload = []
++        elif broker == "lasair":
++            ids = params["objectIds"].split(",")
++            if endpoint == "lightcurves":
++                payload = [{"objectId": oid, "candidates": [
++                    {"candid": 789, "jd": 2459001.5, "fid": 1, "ra": 120., "dec": -6.,
++                     "magpsf": 19., "sigmapsf": 0.1}]} for oid in ids]
++            else:
++                assert endpoint == "objects"
++                payload = [{"objectId": oid, "objectData": {
++                    "ramean": 120., "decmean": -6., "ncand": 3}} for oid in ids]
++        else:
++            result = super().execute(broker, origin, endpoint, params, headers)
++            if broker == "alerce" and endpoint == "query_objects" and "classifier" in params:
++                assert params["ranking"] == 1
++                label = "SNIa" if params["classifier"] == "lc_classifier" else "SN"
++                payload = {"items": [{**row, "classifier": params["classifier"],
++                                      "class": label, "probability": 0.9}
++                                     for row in result.payload["items"]
++                                     if params.get("class_name", label) == label], "has_next": False}
++                return replace(result, payload=payload)
++            if broker == "fink" and origin == "ztf" and endpoint == "objects":
++                payload = [{**row, "v:classification": "AGN" if row["i:objectId"] == ALERCE_ONLY
++                            else "SN candidate"} for row in result.payload]
++                return replace(result, payload=payload)
++            return result
++        self.calls.append((broker, origin, endpoint, params))
++        return ExecutionResult(payload=payload, execution_provenance=InternalExecutionProvenance(
++            internal_execution_id=InternalExecutionId(f"source-list:{next(self.ids)}"),
++            broker=broker, origin=origin, endpoint=endpoint, params=params,
++        ))
++
++
++@pytest.mark.parametrize("confirm,expected", [
++    ("", {SHARED, FINK_ONLY, ALERCE_ONLY}), ("confirm by 2", {SHARED}),
++])
++def test_bounded_initial_taxon_evidence_is_scheduled_per_discovery_pair(graph, confirm, expected):
++    source = ('objects from ztf via fink, alerce\n' + CONE
++              + 'where classification.best.taxon = "supernova"\n' + confirm)
++    for broker in ("fink", "alerce"):
++        alone = validate_dsl(source.replace("fink, alerce", broker).replace("confirm by 2", ""),
++                             graph=graph, continue_from=None)
++        assert alone.is_runnable, alone
++    executor = EvidenceExecutor()
++    validation = validate_dsl(source, graph=graph, continue_from=None)
++    assert validation.is_runnable, validation
++    result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
++    assert identities(result.portfolios) == {("ztf", oid) for oid in expected}
++    assert {(p.broker, p.origin) for p in result.run.steps[0].endpoint_plans} == {
++        ("fink", "ztf"), ("alerce", "ztf")}
++    automatic = [step for step in result.workflow.steps if getattr(step, "evidence_for", None) is not None]
++    assert {source.broker for step in automatic for source in step.sources} == {"fink", "alerce"}
++    assert len({step.evidence_for for step in automatic}) == 1
++    assert result.workflow.steps[automatic[0].evidence_for].op == "filter"
++    # A source-specific discovery response cannot cover the union population.
++    fink = [params for broker, _, endpoint, params in executor.calls
++            if broker == "fink" and endpoint == "objects"]
++    assert any(set(p["objectId"].split(",")) == {SHARED, FINK_ONLY, ALERCE_ONLY} for p in fink)
++    assert {p["oid"] for broker, _, endpoint, p in executor.calls
++            if broker == "alerce" and endpoint == "query_probabilities"} == {SHARED, FINK_ONLY, ALERCE_ONLY}
++    assert WorkflowIR.model_validate_json(result.workflow.model_dump_json()) == result.workflow
++    before, calls = result.to_dict(), deepcopy(executor.calls)
++    child = execute_dsl('filter classification.best.taxon = "supernova"', graph=graph,
++                        executor=executor, continue_from=result)
++    assert identities(child.portfolios) == identities(result.portfolios)
++    assert executor.calls == calls and result.to_dict() == before
++    for portfolio in result.portfolios:
++        oid = summary_object_identity(portfolio)[1]
++        assert result.found_by(portfolio) == (
++            ("alerce", "fink") if oid == SHARED else ("fink",) if oid == FINK_ONLY else ("alerce",))
++
++
++def test_initial_collection_across_two_pairs_uses_qualified_products(graph):
++    source = ('objects from ztf via fink, alerce\n' + CONE
++              + 'where count(lightcurve@ztf:fink.points) >= 1 '
++                'and count(lightcurve@ztf:alerce.points) >= 1')
++    validation = validate_dsl(source, graph=graph, continue_from=None)
++    assert validation.is_runnable, validation
++    result = execute_dsl(source, graph=graph, executor=EvidenceExecutor(), continue_from=None)
++    assert identities(result.portfolios) == {("ztf", oid) for oid in (SHARED, FINK_ONLY, ALERCE_ONLY)}
++    assert result.workflow.steps[-1].op == "filter"
++    assert {source.broker for step in result.workflow.steps
++            if step.op == "get_lightcurve" for source in step.sources} == {"fink", "alerce"}
++
++
++def test_unplannable_initial_evidence_pair_keeps_its_own_error(graph):
++    missing = replace(graph, recipe_capabilities=tuple(
++        replace(recipe, calls=tuple(replace(call, params=()) for call in recipe.calls))
++        if (recipe.op, recipe.broker, recipe.origin) == ("cone_search", "fink", "ztf")
++        else recipe for recipe in graph.recipe_capabilities))
++    question = CONE + 'where classification.best.taxon = "supernova"'
++    good = validate_dsl("objects from ztf via alerce\n" + question, graph=missing, continue_from=None)
++    assert good.is_runnable, good
++    for brokers in ("fink", "fink, alerce"):
++        failed = validate_dsl(f"objects from ztf via {brokers}\n" + question,
++                              graph=missing, continue_from=None)
++        assert not failed.is_runnable
++        assert "fink/ztf" in str(failed.lowering_error)
++
++
++def test_lookup_names_one_survey_but_keeps_all_brokers(graph):
++    text = "objects ZTF23aamxeqf from ztf, lsst via fink, alerce"
++    with pytest.raises(DSLParseError, match="lookup statements name exactly one survey"):
++        parse_surface_script(text)
++    assert validate_dsl(text, graph=graph, continue_from=None).parse_error is not None
++    valid = validate_dsl(text.replace("ztf, lsst", "ztf"), graph=graph, continue_from=None)
++    assert valid.is_runnable, valid
++    assert [(plan.origin, plan.broker) for plan in valid.plan.steps[0].endpoint_plans] == [
++        ("ztf", "fink"), ("ztf", "alerce")]
++
++
++def test_found_by_ignores_later_lightcurve_and_confirmation_calls(graph):
++    source = ("objects from ztf via fink, alerce\n" + CONE
++              + "with lightcurve via lasair\nconfirm by 2 via alerce, fink, lasair")
++    result = execute_dsl(source, graph=graph, executor=EvidenceExecutor(), continue_from=None)
++    assert identities(result.portfolios) == {("ztf", oid) for oid in (SHARED, FINK_ONLY, ALERCE_ONLY)}
++    for portfolio in result.portfolios:
++        oid = summary_object_identity(portfolio)[1]
++        assert {execution.broker for execution in portfolio.executions} == {"alerce", "fink", "lasair"}
++        assert result.found_by(portfolio) == (
++            ("alerce", "fink") if oid == SHARED else ("fink",) if oid == FINK_ONLY else ("alerce",))
++    replay = normalize_workflow_execution(result.staged.execution)
++    assert {summary_object_identity(p): replay.found_by(p) for p in replay.steps[-1].portfolios} == {
++        summary_object_identity(p): result.found_by(p) for p in result.portfolios}
++
++
++@pytest.mark.parametrize("origin", ["ztf", "lsst"])
++def test_empty_headline_taxon_is_plannable_with_an_unknown_warning(graph, origin):
++    validation = validate_dsl(f'object {SHARED} from {origin} via antares\n'
++                              'where classification.best.taxon = "supernova"',
++                              graph=graph, continue_from=None)
++    assert validation.is_runnable, validation
++    assert any(f"antares/{origin}" in warning and "always unknown" in warning
++               for warning in validation.plan.plan_warnings)
++
++
++def test_independently_supported_native_narrowing_survives_multi_pair_round_trip(graph):
++    from alertissimo.orchestration.planner import plan_workflow, PlanningError
++    from alertissimo.orchestration.ir import FilterStep
++
++    condition = ('classification@lc_classifier:alerce.best.class = "SNIa" '
++                 'and classification@fink:fink.best.class = "SN candidate"')
++    for brokers in ("fink", "alerce", "fink, alerce"):
++        validation = validate_dsl(f"objects from ztf via {brokers}\nwhere {condition}",
++                                  graph=graph, continue_from=None)
++        assert validation.is_runnable, validation
++    saved = WorkflowIR.model_validate_json(validation.compilation.workflow.model_dump_json())
++    replay = plan_workflow(saved, graph)
++    assert replay.steps[0].endpoint_plans == validation.plan.steps[0].endpoint_plans
++    assert {plan.broker for plan in replay.steps[0].endpoint_plans} == {"fink", "alerce"}
++    assert all(plan.predicate_realization.params for plan in replay.steps[0].endpoint_plans)
++    # An unrelated later Filter must never waive the stored Search condition.
++    unrelated = lower_surface(parse_surface_script(
++        f"object {SHARED} from ztf via fink\nfilter summary.detection_count >= 1"
++    )).workflow.steps[-1].predicate
++    steps = [FilterStep(predicate=unrelated) if isinstance(step, FilterStep) else step for step in saved.steps]
++    with pytest.raises(PlanningError):
++        plan_workflow(WorkflowIR(steps=steps), graph)
++
++
++def test_initial_evidence_is_proved_for_each_origin_and_broker(graph):
++    condition = CONE + 'where classification.best.taxon = "supernova"'
++    for origin in ("ztf", "lsst"):
++        for broker in ("fink", "alerce"):
++            one = validate_dsl(f"objects from {origin} via {broker}\n" + condition,
++                               graph=graph, continue_from=None)
++            assert one.is_runnable, one
++    validation = validate_dsl("objects from lsst, ztf via fink, alerce\n" + condition,
++                              graph=graph, continue_from=None)
++    assert validation.is_runnable, validation
++    automatic = [step for step in validation.compilation.workflow.steps
++                 if getattr(step, "evidence_for", None) is not None]
++    assert {(source.origin, source.broker) for step in automatic for source in step.sources} == {
++        (origin, broker) for origin in ("lsst", "ztf") for broker in ("fink", "alerce")}
+diff --git a/tests/test_dsl_taxon_discovery.py b/tests/test_dsl_taxon_discovery.py
+index f312117d77d50bd54914690fc35a48776230597d..b98efc243c123eaa0293d639b0a54973ef402992 100644
+--- a/tests/test_dsl_taxon_discovery.py
++++ b/tests/test_dsl_taxon_discovery.py
+@@ -38,7 +38,8 @@ class Executor:
+         self.calls.append((endpoint,params))
+         if endpoint=="query_objects":
+             classifier=params["classifier"]
+-            assert params.get("ranking",CONTRACT["ranking_default"])==1
++            if "class_name" in params:
++                assert params["ranking"]==1
+             rows=[]
+             for oid,source in OBJECTS.items():
+                 if "oid" in params and oid!=params["oid"]:
+@@ -80,8 +81,9 @@ def test_public_taxon_discovery_finds_stamp_fallback_rejects_contradiction_and_d
+         ("lc_classifier","SLSN"),("stamp_classifier","SN"),
+     }
+     assert len(discovered)==5
+-    # Native rank-one filter contract is the audited API default; no resolved
+-    # taxonomy tuple or cross-model probability threshold reaches any request.
++    # Rank one is explicit and no longer depends on the audited API default.
++    assert all(params["ranking"] == 1 for params in discovered)
++    # No taxonomy tuple or cross-model probability threshold reaches a request.
+     assert all("probability" not in params for params in discovered)
+     assert all(not isinstance(v,tuple) for _,params in executor.calls for v in params.values())
+     retrieved=[p["oid"] for e,p in executor.calls if e=="query_probabilities"]
+@@ -118,7 +120,7 @@ def test_labels_are_derived_from_current_policy_candidate_rows_only(graph,monkey
+     validation=validate_dsl(DSL,graph=graph,continue_from=None)
+     assert validation.is_runnable,validation
+     calls=[p.predicate_realization.params for p in validation.plan.steps[0].endpoint_plans]
+-    assert {"classifier":"lc_classifier","class_name":"new-reviewed-sn"} in calls
++    assert {"classifier":"lc_classifier","class_name":"new-reviewed-sn","ranking":1} in calls
+     assert all(p["class_name"]!="new-unreviewed-sn" for p in calls)
+     assert original["classifiers"]!=revised["classifiers"]
+ 
+@@ -132,12 +134,12 @@ def test_latest_is_global_after_verification_not_per_label_stream(graph):
+         "ZTF20stampaa","ZTF20shareda","ZTF20opposea"}
+ 
+ 
+-def test_raw_class_search_keeps_its_single_native_request(graph):
++def test_raw_class_search_keeps_one_request_and_explicitly_pins_best_rank(graph):
+     validation=validate_dsl('objects from ztf via alerce\nwhere classification@lc_classifier:alerce.best.class = "SNIa"',graph=graph,continue_from=None)
+     assert validation.is_runnable,validation
+     assert len(validation.plan.steps[0].endpoint_plans)==1
+     assert validation.plan.steps[0].endpoint_plans[0].predicate_realization.params=={
+-        "classifier":"lc_classifier","class_name":"SNIa"}
++        "classifier":"lc_classifier","class_name":"SNIa","ranking":1}
+ 
+ 
+ def test_whole_probability_condition_is_verified_locally_without_native_threshold(graph):
+diff --git a/tests/test_recipe_registry.py b/tests/test_recipe_registry.py
+index 8dde9ed4f1e330f1d0bc6b849100a676f4129a82..e861818b2dd7521b8d1862384d0f704fab9fa4d7 100644
+--- a/tests/test_recipe_registry.py
++++ b/tests/test_recipe_registry.py
+@@ -261,3 +261,83 @@ def test_transport_fixed_values_satisfy_required_params_but_cannot_be_overridden
+     write_recipes(destination, {"cone_search": [{"calls": [call]}]})
+     with pytest.raises(CapabilityGraphError, match="conflicts with fixed parameter"):
+         build_capability_graph(root)
++
++
++@pytest.mark.parametrize("params,message", [
++    ({"not_declared": {"value": 1}}, "unknown parameter"),
++    ({"class_name": {"value": "SNIa"}}, "binding parameter"),
++    ({"ranking": {"value": True}}, "physical type"),
++    ({"ranking": {"value": "1"}}, "physical type"),
++    ({"ranking": {"from": "step.radius"}}, "value"),
++])
++def test_predicate_constants_use_existing_declared_constant_validation(tmp_path, params, message):
++    root, destination = provider(tmp_path, "alerce", "ztf")
++    document = yaml.safe_load((PROVIDERS_ROOT / "alerce/ztf/capabilities.yaml").read_text())
++    binding = next(item for item in document["predicate_bindings"]["query_objects"]
++                   if item["parameter"] == "class_name")
++    binding["params"] = params
++    (destination / "capabilities.yaml").write_text(yaml.safe_dump(document), encoding="utf-8")
++    with pytest.raises(CapabilityGraphError, match=message):
++        build_capability_graph(root)
++
++
++@pytest.mark.parametrize("source", ["another_binding", "recipe", "selection"])
++def test_conflicting_binding_constants_fail_planning(tmp_path, source):
++    from alertissimo.api import validate_dsl
++    from alertissimo.orchestration.ir import (
++        ComparisonPredicate, PredicateLiteral, SemanticReference, SemanticSearchStep, Source, SearchSelection,
++    )
++    from alertissimo.orchestration.planner import PlanningError, plan_step
++
++    root, destination = provider(tmp_path, "alerce", "ztf")
++    document = yaml.safe_load((PROVIDERS_ROOT / "alerce/ztf/capabilities.yaml").read_text())
++    bindings = document["predicate_bindings"]["query_objects"]
++    class_binding = next(item for item in bindings if item["parameter"] == "class_name")
++    class_binding["params"] = {"ranking": {"value": 1}}
++    if source == "another_binding":
++        next(item for item in bindings if item["parameter"] == "classifier")["params"] = {
++            "ranking": {"value": 2},
++        }
++    elif source == "recipe":
++        document["recipes"]["semantic_search"][0]["calls"][0]["params"] = {"ranking": {"value": 2}}
++    else:
++        class_binding["params"]["order_mode"] = {"value": "ASC"}
++    (destination / "capabilities.yaml").write_text(yaml.safe_dump(document), encoding="utf-8")
++    graph = build_capability_graph(root)
++    condition = ComparisonPredicate(operator="=", left=SemanticReference(
++        semantic_type="classification", producer="lc_classifier", channel="alerce", field_path="best.class",
++    ), right=PredicateLiteral(value="SNIa"))
++    step = SemanticSearchStep(sources=[Source(broker="alerce", origin="ztf")],
++                              semantic_type="summary", predicate=condition,
++                              selection=SearchSelection(latest=1) if source == "selection" else None)
++    with pytest.raises(PlanningError, match="conflicting planned parameter"):
++        plan_step(step, graph)
++    text = 'objects from ztf via alerce\nwhere classification@lc_classifier:alerce.best.class = "SNIa"'
++    if source == "selection":
++        text += "\nlatest 1"
++    validation = validate_dsl(text, graph=graph, continue_from=None)
++    assert not validation.is_runnable
++    assert validation.lowering_error.code == "planning_error"
++    assert "conflicting planned parameter" in str(validation.lowering_error)
++
++
++def test_equal_constants_agree_and_unrealized_bindings_send_nothing(tmp_path):
++    from alertissimo.api import validate_dsl
++
++    root, destination = provider(tmp_path, "alerce", "ztf")
++    document = yaml.safe_load((PROVIDERS_ROOT / "alerce/ztf/capabilities.yaml").read_text())
++    document["recipes"]["semantic_search"][0]["calls"][0]["params"] = {"ranking": {"value": 1}}
++    (destination / "capabilities.yaml").write_text(yaml.safe_dump(document), encoding="utf-8")
++    graph = build_capability_graph(root)
++    validation = validate_dsl('objects from ztf via alerce\n'
++                              'where classification@lc_classifier:alerce.best.class = "SNIa"',
++                              graph=graph, continue_from=None)
++    assert validation.is_runnable, validation
++    plan, = validation.plan.steps[0].endpoint_plans
++    assert plan.request_params["ranking"] == plan.predicate_realization.params["ranking"] == 1
++    plain = validate_dsl("objects from ztf via alerce\ninside (10, 20, 5arcsec)",
++                         graph=graph, continue_from=None)
++    assert plain.is_runnable, plain
++    plan, = plain.plan.steps[0].endpoint_plans
++    assert not plan.predicate_realization or "ranking" not in plan.predicate_realization.params
++    assert "ranking" not in plan.request_params
