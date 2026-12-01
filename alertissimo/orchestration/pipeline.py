@@ -26,7 +26,9 @@ from alertissimo.orchestration.normalization.normalize import (
     _component_empty_evidence, _detection_collection_evidence, filter_execution_groups,
     _initial_evidence_availability, _prune_unavailable_evidence,
 )
-from alertissimo.orchestration.confirmation.confirm import confirm_step_portfolios
+from alertissimo.orchestration.confirmation.confirm import (
+    confirm_step_portfolios, discovery_evidence, prior_confirmation_evidence,
+)
 from alertissimo.orchestration.ir import ConfirmStep, DeriveStep, FilterStep, GetStep, MatchStep
 from alertissimo.orchestration.ir.predicates import contains_collection_predicate
 from alertissimo.orchestration.matching import match_step_portfolios
@@ -132,6 +134,12 @@ def _execution_plan_indexes(
         return step_run.execution_plan_indexes
     if len(step_run.endpoint_plans) == len(result.executions):
         return tuple(range(len(result.executions)))
+    if not result.executions and all(
+        index in step_run.vacuous_plan_indexes
+        or plan.discovery_evidence_from and any(warning.startswith("evidence_topup_budget:") for warning in step_run.warnings)
+        for index, plan in enumerate(step_run.endpoint_plans)
+    ):
+        return ()
     raise CandidateFlowError(
         f"candidate source step_index {step_run.step_index} is not execution-aligned"
     )
@@ -510,6 +518,8 @@ def execute_staged_workflow_run(
                         source_view,
                         StepPortfolioResult(step_index=step_index, executions=()),
                         step_index=step_index,
+                        prior_evidence=prior_confirmation_evidence(updated_run, step_index,
+                            candidate_views_by_step, step_results, registry),
                     )
                     view = apply_deferred_search_selection(
                         run.workflow, view, candidate_views_by_step, updated_run.steps,
@@ -547,6 +557,13 @@ def execute_staged_workflow_run(
                 if not candidate_ids:
                     vacuous_plan_indexes.append(plan_index)
                     continue
+                if plan.discovery_evidence_from:
+                    settled, _ = discovery_evidence(updated_run, step_index, plan,
+                                                    candidate_views_by_step, step_results, registry)
+                    candidate_ids = tuple(oid for oid in candidate_ids if (plan.origin, oid) not in settled)
+                    if not candidate_ids:
+                        vacuous_plan_indexes.append(plan_index)
+                        continue
                 runtime_values = {"target_id": candidate_ids}
 
             plan_reference = plan.candidate_input_from_plan
@@ -613,7 +630,14 @@ def execute_staged_workflow_run(
             for call in bound:
                 try:
                     reuse_reference = plan.execution_reuse_from
-                    if reuse_reference is None:
+                    if (plan.discovery_evidence_from and step_index >= len(_prior_steps)
+                        and evidence_budget["calls"] >= evidence_budget["limit"]):
+                        message = (f"evidence_topup_budget: {plan.broker}/{plan.origin}; "
+                                   "unacquired evidence is unknown; narrow your search")
+                        if message not in warnings:
+                            warnings.append(message)
+                        produced = ()
+                    elif reuse_reference is None:
                         produced = _execute_evidence_call(
                             step, call, executor,
                             budget=evidence_budget if step_index >= len(_prior_steps) and _is_evidence_plan(step, plan) else None,
@@ -705,10 +729,11 @@ def execute_staged_workflow_run(
         unavailable = frozenset()
         if isinstance(step, GetStep) and step.evidence_for is not None and step_index >= len(_prior_steps):
             receipt = original_step_run.model_copy(update={"execution_plan_indexes": tuple(execution_plan_indexes),
-                                                           "vacuous_plan_indexes": tuple(vacuous_plan_indexes)})
+                                                           "vacuous_plan_indexes": tuple(vacuous_plan_indexes), "warnings": tuple(warnings)})
             source = candidate_views_by_step[original_step_run.material_input_from.step_index]
             try:
-                unavailable, messages = _initial_evidence_availability(step, receipt, tuple(executions), source, registry)
+                unavailable, messages = _initial_evidence_availability(step, receipt, tuple(executions), source, registry,
+                    run=updated_run, earlier=candidate_views_by_step, results=step_results)
                 warnings.extend(messages)
             except Exception as error:
                 failed = original_step_run.model_copy(update={"state": StepRunState.FAILED, "error": _error_description(error)})
@@ -782,6 +807,8 @@ def execute_staged_workflow_run(
                         executions=view.executions,
                     ),
                     step_index=step_index,
+                    prior_evidence=prior_confirmation_evidence(updated_run, step_index,
+                        candidate_views_by_step, step_results, registry),
                 )
                 view = apply_deferred_search_selection(
                     run.workflow, view, candidate_views_by_step, updated_run.steps,

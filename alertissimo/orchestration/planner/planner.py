@@ -725,6 +725,51 @@ def _mark_candidate_dependencies(
     return tuple(rewritten)
 
 
+
+def _mark_discovery_evidence(workflow, steps, graph, *, previous_count=0):
+    """Declare pair-local evidence inputs without replacing physical call ownership."""
+    from alertissimo.orchestration.ir import ComparisonPredicate
+    if workflow.dsl_version < 9 or initial_discovery_steps(workflow, graph) is None:
+        return steps  # The optional format extension is absent in saved older plans.
+    rewritten = list(steps)
+    discovery = None
+    question = None
+    for index, step in enumerate(workflow.steps):
+        if isinstance(step, SearchStep):
+            discovery = index if len({s.broker for s in step.sources}) > 1 else None
+            question = None
+        if discovery is None:
+            continue
+        if isinstance(step, GetClassificationStep) and step.evidence_for is not None:
+            question = workflow.steps[step.evidence_for].predicate
+        elif isinstance(step, FilterStep):
+            if question != step.predicate:
+                discovery = None
+            continue
+        elif isinstance(step, ConfirmStep):
+            if step.predicate != question or any(source.producer for source in step.sources):
+                continue
+        else:
+            continue
+        if index < previous_count or not isinstance(question, ComparisonPredicate) or question.operator != "=":
+            continue
+        refs = tuple(iter_semantic_references(question))
+        if len(refs) != 1 or refs[0].semantic_type != "classification" or refs[0].field_path != "best.taxon" or refs[0].producer not in (None, "headline"):
+            continue
+        plans = []
+        for plan in steps[index].endpoint_plans:
+            roots = tuple(EndpointPlanRef(step_index=discovery, plan_index=position)
+                          for position, root in enumerate(steps[discovery].endpoint_plans)
+                          if (root.broker, root.origin) == (plan.broker, plan.origin)
+                          and root.required and root.candidate_input_from_plan is None
+                          and root.execution_reuse_from is None)
+            if roots and plan.candidate_input_from is not None and plan.execution_reuse_from is None:
+                plan = plan.model_copy(update={"discovery_evidence_from": roots})
+            plans.append(plan)
+        rewritten[index] = steps[index].model_copy(update={"endpoint_plans": tuple(plans)})
+    return tuple(rewritten)
+
+
 def _same_forced_retrieval_input(
     owner_step: GetForcedPhotometryStep,
     owner_plan: EndpointPlan,
@@ -1061,6 +1106,13 @@ def plan_workflow(
         ))
     planned_steps = _mark_candidate_dependencies(workflow, tuple(earlier), graph)
     planned_steps = _mark_equivalent_forced_reuse(workflow, planned_steps)
+    planned_steps = _mark_discovery_evidence(workflow, planned_steps, graph, previous_count=previous_count)
+    if previous_run is not None:
+        planned_steps = tuple(step_run.model_copy(update={"endpoint_plans": tuple(
+            plan.model_copy(update={"discovery_evidence_from": previous_run.steps[index].endpoint_plans[position].discovery_evidence_from})
+            if position < len(previous_run.steps[index].endpoint_plans) else plan
+            for position, plan in enumerate(step_run.endpoint_plans))})
+            if index < previous_count else step_run for index, step_run in enumerate(planned_steps))
     expected_calls, plan_warnings = _estimate_calls(
         workflow, planned_steps, graph, policy or load_execution_policy(),
         previous_run=previous_run,

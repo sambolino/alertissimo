@@ -89,7 +89,7 @@ def test_each_cone_pair_runs_and_merges_only_within_its_survey(graph, origins, b
     expected = {(origin, broker) for origin in origins.split(", ")
                 for broker in brokers.split(", ")}
     workflow = validated.compilation.workflow
-    assert workflow.dsl_version == 8
+    assert workflow.dsl_version == 9
     assert {(s.origin, s.broker) for s in workflow.steps[0].sources} == expected
     assert {(p.origin, p.broker) for p in validated.plan.steps[0].endpoint_plans} == expected
     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
@@ -231,7 +231,7 @@ def test_multi_broker_continuation_uses_saved_pairs_and_leaves_the_prefix_immuta
     assert extended.steps[:len(saved.steps)] == saved.steps
     assert [(s.broker, s.producer) for s in extended.steps[-1].sources] == [
         ("fink", None), ("alerce", None)]
-    assert extended.dsl_version == 8
+    assert extended.dsl_version == 9
     # Neither record supplies the other's value to a conjunctive scalar witness.
     rejected = execute_dsl("filter summary.detection_count >= 8 and summary.time.first_mjd > 59000",
                            graph=graph, executor=executor, continue_from=first)
@@ -252,13 +252,13 @@ def test_compatible_older_explicit_pairs_keep_their_version_and_explicit_confirm
         compile_surface_fragment(parse_surface_fragment("confirm by 2"), old, graph=graph)
 
 
-def test_version_seven_runtime_refuses_version_eight_on_every_loading_path(graph, monkeypatch):
+def test_version_eight_runtime_refuses_version_nine_on_every_loading_path(graph, monkeypatch):
     from alertissimo.orchestration.ir import models
 
     workflow = validate_dsl("objects from lsst, ztf via fink, alerce\n" + CONE,
                             graph=graph, continue_from=None).compilation.workflow
     raw, encoded = workflow.model_dump(mode="json"), workflow.model_dump_json()
-    monkeypatch.setattr(models, "CURRENT_DSL_VERSION", 7)
+    monkeypatch.setattr(models, "CURRENT_DSL_VERSION", 8)
     adapter = TypeAdapter(list[WorkflowIR])
     for load in (
         lambda: WorkflowIR(**raw),
@@ -546,3 +546,196 @@ def test_initial_evidence_is_proved_for_each_origin_and_broker(graph):
                  if getattr(step, "evidence_for", None) is not None]
     assert {(source.origin, source.broker) for step in automatic for source in step.sources} == {
         (origin, broker) for origin in ("lsst", "ztf") for broker in ("fink", "alerce")}
+
+
+def _exact_alerce_classes(graph):
+    def exact(binding):
+        return replace(binding, exact=True) if (binding.broker, binding.origin) == ("alerce", "ztf") else binding
+    return replace(graph,
+        request_constraint_capabilities=tuple(exact(item) for item in graph.request_constraint_capabilities),
+        recipe_capabilities=tuple(replace(recipe, calls=tuple(
+            replace(call, predicate_bindings=tuple(exact(item) for item in call.predicate_bindings))
+            for call in recipe.calls)) for recipe in graph.recipe_capabilities))
+
+
+@pytest.mark.parametrize("case", ["exact", "superset", "budget"])
+def test_discovery_evidence_topups_and_receipt_only_replay(graph, case, monkeypatch):
+    from pathlib import Path
+    from alertissimo.data_layer.execution.policy import ExecutionPolicy
+    from alertissimo.orchestration.normalization.predicate import evaluate_portfolio_predicate_truth
+    from alertissimo.orchestration.ir import ComparisonPredicate, PredicateLiteral, SemanticReference
+    from alertissimo.orchestration.confirmation.confirm import discovery_evidence
+    from alertissimo.data_layer.execution import EndpointRegistry
+
+    effective = _exact_alerce_classes(graph) if case == "exact" else graph
+    brokers = "alerce, fink" if case == "budget" else "fink, alerce"
+    source = (f"objects from ztf via {brokers}\n" + CONE
+              + 'where classification.best.taxon = "supernova"\nconfirm by 2')
+    executor = EvidenceExecutor()
+    if case == "budget":
+        executor.policy = ExecutionPolicy(2, 3, Path("topup-budget"), 1, 9, 9)
+    result = execute_dsl(source, graph=effective, executor=executor, continue_from=None)
+    assert result.workflow.dsl_version == 9
+    refs = [plan for step in result.run.steps for plan in step.endpoint_plans if plan.discovery_evidence_from]
+    assert refs
+    assert all(plan.candidate_input_from is not None and plan.execution_reuse_from is None for plan in refs)
+    # ALeRCE returns SHARED and ALERCE_ONLY. Only FINK_ONLY is its top-up target;
+    # hit verification is retained because stamp-only discovery is a superset.
+    alerce_targets = [params["oid"] for broker, _, endpoint, params in executor.calls
+                      if broker == "alerce" and endpoint == "query_probabilities"]
+    assert set(alerce_targets) == ({SHARED, ALERCE_ONLY} if case == "exact" else {SHARED, FINK_ONLY, ALERCE_ONLY})
+    assert len(alerce_targets) == len(set(alerce_targets))
+    confirm_index = len(result.run.steps) - 1
+    assert result.staged.execution.steps[confirm_index].executions == ()
+    assert identities(result.portfolios) == (set() if case == "budget" else {("ztf", SHARED)})
+    views = {step.step_index: step for step in result.staged.normalized.steps}
+    registry = EndpointRegistry()
+    plan = next(plan for plan in result.run.steps[1].endpoint_plans if plan.broker == brokers.split(", ")[0])
+    # Exact absence is a settled decision; the same miss is not settled by a superset.
+    if case != "budget":
+        index = next(index for index, step in enumerate(result.workflow.steps)
+                     if step.op == "get_classification" and step.sources[0].broker == "alerce")
+        plan = result.run.steps[index].endpoint_plans[0]
+        settled, _ = discovery_evidence(result.run, index, plan, views, result.staged.execution.steps, registry)
+        assert (("ztf", FINK_ONLY) in settled) == (case == "exact")
+    else:
+        assert len(executor.calls) - len(result.staged.execution.steps[0].executions) <= 9
+        assert any(warning.startswith("evidence_topup_budget:") for step in result.run.steps for warning in step.warnings)
+        before_confirm = views[confirm_index - 1]
+        portfolio = next(p for p in before_confirm.portfolios if summary_object_identity(p) == ("ztf", SHARED))
+        condition = ComparisonPredicate(operator="=", left=SemanticReference(
+            semantic_type="classification", producer="headline", channel="fink", field_path="best.taxon"),
+            right=result.workflow.steps[confirm_index].predicate.right)
+        assert evaluate_portfolio_predicate_truth(portfolio, condition) is None
+    saved, calls = result.to_dict(), deepcopy(executor.calls)
+    def forbidden(*args, **kwargs):
+        raise AssertionError("replay must never call a provider")
+    monkeypatch.setattr(executor, "execute", forbidden)
+    replay = normalize_workflow_execution(result.staged.execution, graph=effective)
+    assert identities(replay.steps[-1].portfolios) == identities(result.portfolios)
+    child = execute_dsl("filter exists summary.identity.object_id", graph=effective,
+                        executor=executor, continue_from=result)
+    assert identities(child.portfolios) == identities(result.portfolios)
+    assert executor.calls == calls and result.to_dict() == saved
+    assert WorkflowRun.model_validate_json(result.run.model_dump_json()) == result.run
+
+
+def test_version_eight_run_loads_and_continues_without_new_plan_fields(graph):
+    from alertissimo.api import DSLExecutionResult
+    from alertissimo.orchestration.pipeline import execute_staged_workflow_run
+    from alertissimo.orchestration.planner import plan_workflow
+    from alertissimo.data_layer.execution import EndpointRegistry
+    source = 'objects from ztf via fink, alerce\n' + CONE + 'where classification.best.taxon = "supernova"\nconfirm by 2'
+    validation = validate_dsl(source, graph=graph, continue_from=None)
+    old = WorkflowIR.model_validate({**validation.compilation.workflow.model_dump(), "dsl_version": 8})
+    plan = plan_workflow(old, graph)
+    assert all(not item.discovery_evidence_from for step in plan.steps for item in step.endpoint_plans)
+    assert "discovery_evidence_from" not in plan.model_dump_json()
+    assert WorkflowRun.model_validate_json(plan.model_dump_json()) == plan
+    executor = EvidenceExecutor()
+    staged = execute_staged_workflow_run(plan, EndpointRegistry(), executor, graph=graph)
+    parent = DSLExecutionResult(source=source, surface=parse_surface_script(source),
+        compilation=validation.compilation.model_copy(update={"workflow": old}), staged=staged, result=staged.normalized)
+    snapshot, calls = parent.to_dict(), deepcopy(executor.calls)
+    child = execute_dsl("filter exists summary.identity.object_id", graph=graph, executor=executor, continue_from=parent)
+    assert child.workflow.dsl_version == 8
+    assert identities(child.portfolios) == identities(parent.portfolios) == {("ztf", SHARED)}
+    assert executor.calls == calls and parent.to_dict() == snapshot
+
+
+def test_discovery_evidence_reference_model_validation(graph, monkeypatch):
+    from alertissimo.orchestration.runtime import EndpointPlanRef
+    source = 'objects from ztf via fink, alerce\n' + CONE + 'where classification.best.taxon = "supernova"\nconfirm by 2'
+    raw = validate_dsl(source, graph=graph, continue_from=None).plan.model_dump()
+    owner_index, plan_index = next((index, position) for index, step in enumerate(raw["steps"])
+                                 for position, plan in enumerate(step["endpoint_plans"]) if plan.get("discovery_evidence_from"))
+    assert WorkflowRun.model_validate(raw)
+    for reference in ({"step_index": owner_index, "plan_index": 0},
+                      {"step_index": 0, "plan_index": 1000}):
+        changed = deepcopy(raw)
+        changed["steps"][owner_index]["endpoint_plans"][plan_index]["discovery_evidence_from"] = [reference]
+        with pytest.raises(ValidationError, match="discovery evidence"):
+            WorkflowRun.model_validate(changed)
+    changed = deepcopy(raw)
+    item = changed["steps"][owner_index]["endpoint_plans"][plan_index]
+    item["execution_reuse_from"] = item["discovery_evidence_from"][0]
+    item["candidate_input_from"] = None
+    with pytest.raises(ValidationError, match="discovery evidence cannot combine"):
+        WorkflowRun.model_validate(changed)
+    # Discovery references are same-pair even when the bare object ID is shared.
+    changed = deepcopy(raw)
+    changed["steps"][0]["endpoint_plans"][0]["origin"] = "lsst"
+    with pytest.raises(ValidationError, match="same survey"):
+        WorkflowRun.model_validate(changed)
+    changed = deepcopy(raw)
+    changed["steps"][-1]["endpoint_plans"][0]["discovery_evidence_from"] = [
+        {"step_index": owner_index, "plan_index": plan_index}]
+    with pytest.raises(ValidationError, match="discovery Search"):
+        WorkflowRun.model_validate(changed)
+    from alertissimo.orchestration.ir import models
+    monkeypatch.setattr(models, "CURRENT_DSL_VERSION", 8)
+    with pytest.raises(ValidationError, match="newer than supported version 8"):
+        WorkflowRun.model_validate(raw)
+
+
+def test_cross_survey_latest_is_global_on_declared_routes_and_names_missing_pair(graph):
+    from alertissimo.data_layer.runtime.recipes import LatestSelectionCapability
+    binding = graph.latest_selection_for("alerce", "ztf", "query_objects")
+    # LSST admission is still future route work. This isolated declared fixture
+    # verifies global selection without granting production LSST a recency claim.
+    lsst = replace(binding, origin="lsst")
+    declared = replace(graph,
+        latest_selection_capabilities=graph.latest_selection_capabilities + (lsst,),
+        recipe_capabilities=tuple(replace(recipe, calls=(replace(recipe.calls[0], latest_selection=lsst),))
+            if (recipe.broker, recipe.origin, recipe.op) == ("alerce", "lsst", "cone_search")
+            else recipe for recipe in graph.recipe_capabilities))
+    class RankedExecutor(Executor):
+        def execute(self, broker, origin, endpoint, params=None, headers=None):
+            execution = super().execute(broker, origin, endpoint, params, headers)
+            if broker != "alerce":
+                return execution
+            rows = execution.payload["items"] if origin == "ztf" else execution.payload
+            rows[:] = [dict(rows[0], oid=str(index), lastmjd=59000. + index * 2 + (origin == "lsst"))
+                       for index in range(8)]
+            return execution
+    source = 'objects from ztf, lsst via alerce\n' + CONE + 'latest 10\nconfirm by 1 via fink'
+    validation = validate_dsl(source, graph=declared, continue_from=None)
+    assert validation.is_runnable, validation
+    result = execute_dsl(source, graph=declared, executor=RankedExecutor(), continue_from=None)
+    assert [summary_object_identity(p) for p in result.portfolios] == [
+        (origin, str(index)) for index in range(7, 2, -1) for origin in ("lsst", "ztf")]
+    assert len(result.portfolios) == 10
+    rejected = validate_dsl(source, graph=graph, continue_from=None)
+    assert not rejected.is_runnable and "alerce/lsst" in str(rejected.lowering_error)
+
+
+def test_exact_absence_needs_exhaustion_and_native_time_proof(graph):
+    from datetime import timedelta
+    from alertissimo.data_layer.execution import EndpointRegistry
+    from alertissimo.orchestration.confirmation.confirm import discovery_evidence
+    from alertissimo.orchestration.ir import TimeContext
+    from alertissimo.orchestration.runtime import StepRunState
+    effective = _exact_alerce_classes(graph)
+    source = 'objects from ztf via fink, alerce\n' + CONE + 'where classification.best.taxon = "supernova"'
+    result = execute_dsl(source, graph=effective, executor=EvidenceExecutor(), continue_from=None)
+    index = next(index for index, step in enumerate(result.workflow.steps)
+                 if step.op == "get_classification" and step.sources[0].broker == "alerce")
+    plan = result.run.steps[index].endpoint_plans[0]
+    views = {step.step_index: step for step in result.staged.normalized.steps}
+    registry = EndpointRegistry()
+    for failure in ("unfinished", "explicit_page", "unproven_time"):
+        steps = list(result.run.steps)
+        workflow = result.workflow
+        if failure == "unfinished":
+            steps[0] = steps[0].model_copy(update={"state": StepRunState.FAILED})
+        elif failure == "explicit_page":
+            steps[0] = steps[0].model_copy(update={"endpoint_plans": tuple(
+                item.model_copy(update={"request_params": {**item.request_params, "page": 1}})
+                for item in steps[0].endpoint_plans)})
+        else:
+            workflow = workflow.model_copy(update={"steps": [
+                workflow.steps[0].model_copy(update={"time_context": TimeContext(window=timedelta(days=7))}),
+                *workflow.steps[1:]]})
+        changed = result.run.model_copy(update={"steps": tuple(steps), "workflow": workflow})
+        settled, _ = discovery_evidence(changed, index, plan, views, result.staged.execution.steps, registry)
+        assert ("ztf", FINK_ONLY) not in settled

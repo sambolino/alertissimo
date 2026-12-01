@@ -124,10 +124,10 @@ def headline_search_predicate(predicate, *, broker, origin, graph):
     for endpoint in endpoints:
         bindings = graph.request_constraints_for(broker, origin, endpoint.endpoint)
         classes = [item for item in bindings if item.semantic_path == "classification.best.class"
-                   and item.operator == "=" and not item.exact and item.sql_column is None
+                   and item.operator == "=" and item.sql_column is None
                    and item.elasticsearch_field is None]
         producers = [item for item in bindings if item.semantic_path == "classification.provenance.producer.name"
-                     and item.operator == "=" and not item.exact and item.sql_column is None
+                     and item.operator == "=" and item.sql_column is None
                      and item.elasticsearch_field is None]
         if len(classes) != 1 or len(producers) != 1:
             continue
