@@ -1401,8 +1401,8 @@ def _deferred_check_is_lowerable(
     check: SurfaceCapabilityCheck,
     record_types: frozenset[str],
 ) -> bool:
-    if check.subject == "match_local":
-        return True
+    # Executable local matches are supported by their shared runtime contract.
+    # A deferred match must not bypass admission merely because it can lower.
     if check.subject != "requirement" or check.clause_index is None:
         return False
     clause = surface.clauses[check.clause_index]

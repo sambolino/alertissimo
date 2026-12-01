@@ -947,7 +947,14 @@ def _plan_workflow_step(
 ) -> tuple[EndpointPlan, ...]:
     """Plan one workflow occurrence, admitting orchestrated local steps."""
 
-    if isinstance(step, (FilterStep, MatchStep)):
+    if isinstance(step, MatchStep):
+        from alertissimo.orchestration.matching.match import UnsupportedMatchError, _position_match_contract
+        try:
+            _position_match_contract(step)
+        except UnsupportedMatchError as error:
+            raise PlanningDeferredError(str(error)) from error
+        return ()
+    if isinstance(step, FilterStep):
         return ()
     candidates = initial_discovery_steps(workflow, graph) if not earlier else None
     if candidates is not None:

@@ -742,3 +742,19 @@ def test_exact_absence_needs_exhaustion_and_native_time_proof(graph):
         changed = result.run.model_copy(update={"steps": tuple(steps), "workflow": workflow})
         settled, _ = discovery_evidence(changed, index, plan, views, result.staged.execution.steps, registry)
         assert ("ztf", FINK_ONLY) not in settled
+
+
+@pytest.mark.parametrize("brokers,question,shortcut", [
+    ("fink, alerce", 'classification.best.taxon = "supernova"', True),
+    ("alerce", 'classification.best.taxon = "supernova"', False),
+    ("fink, alerce", 'classification.best.class = "SNIa"', False),
+    ("fink, alerce", 'classification.best.taxon != "supernova"', False),
+    ("fink, alerce", 'classification.best.taxon = "supernova" and summary.detection_count >= 0', False),
+])
+def test_discovery_absence_shortcut_is_scoped_to_multi_broker_headline_equality(graph, brokers, question, shortcut):
+    result = validate_dsl(f"objects from ztf via {brokers}\n" + CONE + "where " + question,
+                          graph=graph, continue_from=None)
+    assert result.is_runnable, result
+    references = [plan.discovery_evidence_from for owner in result.plan.steps for plan in owner.endpoint_plans
+                  if plan.discovery_evidence_from]
+    assert bool(references) is shortcut

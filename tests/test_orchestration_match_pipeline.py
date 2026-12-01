@@ -270,3 +270,20 @@ def test_literal_single_survey_dsl_can_match_distinct_object_ids_locally():
         for portfolio in match_view.portfolios
         for execution in portfolio.executions
     } == {"lsst"}
+
+
+def test_public_runnable_local_match_executes_with_the_expected_symmetric_relation():
+    from alertissimo.api import execute_dsl, validate_dsl
+    from alertissimo.orchestration.normalization import summary_object_identity
+    graph = build_capability_graph()
+    executor = _MultisurveyMatchExecutor()
+    validated = validate_dsl(DSL, graph=graph, continue_from=None)
+    assert validated.is_runnable, validated
+    assert executor.calls == []
+    result = execute_dsl(DSL, graph=graph, executor=executor, continue_from=None)
+    assert {summary_object_identity(p) for p in result.portfolios} == {
+        ("lsst", "170000000000000001"), ("ztf", "ZTF20match")}
+    assert len(executor.calls) == 2
+    left, right = result.portfolios
+    assert left.edges[0].internal_edge_id == right.edges[0].internal_edge_id
+    assert left.edges[0].edge_type == "--spatially_near--"

@@ -2,7 +2,7 @@ import pytest
 
 import alertissimo.api as api
 from alertissimo.api import IncrementalExecutionError, execute_dsl, validate_dsl
-from alertissimo.dsl import DSLParseError
+from alertissimo.dsl import DSLParseError, SurfaceLoweringError
 from alertissimo.orchestration.runtime import WorkflowExecutionError
 from scripts.smoke.executors import FixtureEndpointExecutor, fixture_key
 
@@ -174,3 +174,32 @@ def test_explicit_continuation_rejects_a_complete_program_without_provider_calls
     with pytest.raises(DSLParseError, match="continuation clauses only"):
         execute_dsl(FIRST_PASS, executor=executor, continue_from=first)
     assert len(executor.calls) == 3
+
+
+@pytest.mark.parametrize("clause,reason", [
+    ("order by summary.time.last_mjd desc", "order by execution is not implemented"),
+    ("match from lsst via fink on position inside 1arcsec", "external-counterpart"),
+    ("match within 3d on position inside 1arcsec", "object-level time anchors"),
+    ("match from lsst via fink within 3d on position inside 1arcsec", "object-level time anchors"),
+    ("match on probability above 0.9", "position inside"),
+    ("ranked by chance coincidence", "ranking methods are not yet registered"),
+])
+def test_unexecutable_clauses_are_deferred_before_calls_for_fresh_and_continued_work(clause, reason):
+    executor = _executor()
+    source = FIRST_PASS + clause + "\n"
+    validation = validate_dsl(source, continue_from=None)
+    assert validation.is_valid and not validation.is_runnable
+    assert reason in str(validation.lowering_error)
+    assert validation.lowering_error.clause_index is not None
+    with pytest.raises(SurfaceLoweringError, match=reason):
+        execute_dsl(source, executor=executor, continue_from=None)
+    assert executor.calls == []
+
+    parent = execute_dsl(FIRST_PASS, executor=executor, continue_from=None)
+    snapshot, calls = parent.to_dict(), tuple(executor.calls)
+    validation = validate_dsl(clause, continue_from=parent)
+    assert validation.is_valid and not validation.is_runnable
+    assert reason in str(validation.lowering_error)
+    with pytest.raises(SurfaceLoweringError, match=reason):
+        execute_dsl(clause, executor=executor, continue_from=parent)
+    assert tuple(executor.calls) == calls and parent.to_dict() == snapshot
