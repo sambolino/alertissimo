@@ -1,0 +1,468 @@
+S1 validation report — base main 8362e67a685b63b0430d2aa7bece62f4c431c5a6
+
+Implementation: bounded process-local content cache; cached graphs are deeply immutable.
+Cache key: resolved provider root, all provider YAML paths/bytes, and the ontology read by recipe validation.
+No execution/classifier policy is read by graph construction. No serial module exceptions.
+Seven existing files changed; no YAML structure, workflow schema or dsl_version changes.
+
+GitHub CI baseline (pytest step, before S1; not directly comparable to the local runner):
+DSL compiler: 2328 passed in 2585.25s; https://github.com/sambolino/alertissimo/actions/runs/46539669923
+Semantic registry: 1373 passed in 811.58s; https://github.com/sambolino/alertissimo/actions/runs/46516529080
+Streamlit UI: 126 passed in 74.14s; https://github.com/sambolino/alertissimo/actions/runs/46516529295
+Updated GitHub CI durations: pending the maintainer's PR; no PR was created by this delivery.
+
+Local measurements: Python 3.12.14, pydantic 2.11.7, lark 1.2.2.
+Before: 10 uncached graph builds took 10.9462s (mean 1.09462s).
+After: first cached build 1.2183s; 100 warm hits averaged 0.001346s each.
+Identical 64 original node IDs, serial: before 129.04s; after 119.32s.
+These are wall-clock samples rather than a controlled hardware benchmark; other validation ran concurrently.
+
+Executed baseline selection:
+PYTHONPATH=. python -m pytest -q -x --ff --durations=25 tests/test_capability_graph.py tests/test_recipe_registry.py tests/test_dsl_confirm_scope.py
+Re-executed exactly those 64 original node IDs against S1, excluding the added cache tests.
+
+Executed updated workflow selections directly from their existing run steps:
+  .github/workflows/dsl.yml: Run DSL and touched orchestration contracts
+  .github/workflows/semantic-registry.yml: Run semantic core and Lasair live-capture tests
+  .github/workflows/ui.yml: Run offline UI and continuation contracts
+Each used: -q -n auto --dist loadfile --timeout=600 --durations=25.
+Local PYTEST_XDIST_AUTO_NUM_WORKERS=4; test selections are unchanged.
+
+Additional checks:
+PYTHONPATH=. python -m pytest -q -x --ff --durations=25 tests/test_capability_graph.py tests/test_ci_change_scope.py
+  53 passed before adding the three CI-flag contract cases below.
+PYTHONPATH=. PYTEST_XDIST_AUTO_NUM_WORKERS=4 python -m pytest -q -x --ff -n auto --dist loadfile --timeout=600 --durations=25 tests/test_ci_change_scope.py tests/test_classification_native_taxon.py
+  96 passed in 13.38s, including all updated CI-flag cases.
+Fresh-worktree UI selection, no generated .ui-fixtures: 126 passed, 5 existing warnings in 28.82s.
+PYTHONPATH=. python scripts/check_release_package.py — PASS.
+PYTHONPATH=. python -m alertissimo.data_layer.runtime.mapping_schema --all — all 8 pairs PASS.
+YAML shape and every workflow test-selection token compared to main — unchanged.
+git diff --check and patch application checks — PASS.
+All checks are offline; no provider APIs were contacted.
+
+Baseline DSL CI: 25 slowest recorded test phases:
+25.99s call     tests/test_fink_semantic_search.py::test_fink_continuation_replays_the_original_window_and_fresh_search_resolves_again
+19.02s call     tests/test_dsl_confirm_scope.py::test_general_proposition_survives_layout_and_material_and_counts_distinct_brokers[with classification via fink\nwith lightcurve via fink\n]
+16.71s call     tests/test_dsl_confirm_scope.py::test_scoped_proposition_has_same_qualifiers_in_fresh_and_continuation_execution
+16.26s call     tests/test_dsl_multi_broker_cone_evidence.py::test_all_initial_broker_evidence_arrives_before_whole_predicate_evaluation[False-]
+16.22s call     tests/test_dsl_multi_broker_cone_evidence.py::test_all_initial_broker_evidence_arrives_before_whole_predicate_evaluation[True-]
+15.83s call     tests/test_fink_semantic_search.py::test_recorded_class_response_partitions_objects_and_rechecks_qualified_evidence[classification.best.class]
+15.21s call     tests/test_dsl_confirm_scope.py::test_equivalent_qualified_general_and_scoped_conditions_bind_same_proposition
+14.77s call     tests/test_dsl_multi_broker_cone_evidence.py::test_all_initial_broker_evidence_arrives_before_whole_predicate_evaluation[True-with classification via fink, alerce\n]
+14.59s call     tests/test_dsl_multi_broker_cone_evidence.py::test_all_initial_broker_evidence_arrives_before_whole_predicate_evaluation[False-with classification via fink, alerce\n]
+14.48s call     tests/test_dsl_multi_broker_cone_evidence.py::test_all_initial_broker_evidence_arrives_before_whole_predicate_evaluation[True-with classification via alerce, fink\n]
+14.44s call     tests/test_dsl_multi_broker_cone_evidence.py::test_all_initial_broker_evidence_arrives_before_whole_predicate_evaluation[True-with classification via alerce\nwith classification via fink\n]
+14.39s call     tests/test_dsl_multi_broker_cone_evidence.py::test_all_initial_broker_evidence_arrives_before_whole_predicate_evaluation[False-with classification via alerce, fink\n]
+14.32s call     tests/test_dsl_multi_broker_cone_evidence.py::test_all_initial_broker_evidence_arrives_before_whole_predicate_evaluation[False-with classification via alerce\nwith classification via fink\n]
+13.66s call     tests/test_dsl_live_discovery.py::test_validate_only_plans_every_scenario_without_execution
+13.37s call     tests/test_dsl_live_discovery.py::test_assertion_failure_retains_result_and_next_scenario_runs
+13.30s call     tests/test_dsl_confirm_scope.py::test_general_proposition_survives_layout_and_material_and_counts_distinct_brokers[with classification via fink\n]
+13.10s call     tests/test_fink_semantic_search.py::test_native_selection_and_complete_local_recheck_agree_with_duplicate_objects_and_full_history[True-Tracklet]
+13.05s call     tests/test_fink_semantic_search.py::test_native_selection_and_complete_local_recheck_agree_with_duplicate_objects_and_full_history[False-Solar System MPC]
+13.02s call     tests/test_fink_semantic_search.py::test_native_selection_and_complete_local_recheck_agree_with_duplicate_objects_and_full_history[True-Ambiguous]
+13.02s call     tests/test_fink_semantic_search.py::test_native_selection_and_complete_local_recheck_agree_with_duplicate_objects_and_full_history[True-Solar System candidate]
+13.01s call     tests/test_fink_semantic_search.py::test_native_selection_and_complete_local_recheck_agree_with_duplicate_objects_and_full_history[True-Solar System MPC]
+13.00s call     tests/test_dsl_initial_classification_evidence.py::test_missing_initial_material_precedes_attached_confirmation_and_latest[latest 1\nwhere classification.best.taxon = "supernova"\nconfirm by 1 via fink\n]
+12.99s call     tests/test_fink_semantic_search.py::test_native_selection_and_complete_local_recheck_agree_with_duplicate_objects_and_full_history[False-Kilonova candidate]
+12.98s call     tests/test_fink_semantic_search.py::test_native_selection_and_complete_local_recheck_agree_with_duplicate_objects_and_full_history[True-Kilonova candidate]
+12.98s call     tests/test_fink_semantic_search.py::test_native_selection_and_complete_local_recheck_agree_with_duplicate_objects_and_full_history[False-Solar System candidate]
+
+Updated local workflow selections, four workers:
+dsl: 2339 passed in 474.00s (0:07:53)
+registry: 1384 passed in 264.30s (0:04:24)
+ui: 126 passed, 5 warnings in 29.99s
+Python commands used ../s1-venv/bin/python; workflow pytest resolved from that environment via PATH.
+File-open audit of cold graph construction confirmed that ontology.yaml is its only non-provider YAML input.
+
+Updated workflow runs: 25 slowest test cases (maximum observed phase per node ID):
+23.91s call tests/test_fink_semantic_search.py::test_fink_continuation_replays_the_original_window_and_fresh_search_resolves_again
+18.97s call tests/test_dsl_confirm_scope.py::test_general_proposition_survives_layout_and_material_and_counts_distinct_brokers[with classification via fink\nwith lightcurve via fink\n]
+16.55s call tests/test_dsl_confirm_scope.py::test_scoped_proposition_has_same_qualifiers_in_fresh_and_continuation_execution
+16.47s call tests/test_dsl_confirm_scope.py::test_equivalent_qualified_general_and_scoped_conditions_bind_same_proposition
+14.54s call tests/test_dsl_multi_broker_cone_evidence.py::test_all_initial_broker_evidence_arrives_before_whole_predicate_evaluation[True-]
+14.30s call tests/test_dsl_multi_broker_cone_evidence.py::test_all_initial_broker_evidence_arrives_before_whole_predicate_evaluation[False-]
+14.14s call tests/test_fink_semantic_search.py::test_recorded_class_response_partitions_objects_and_rechecks_qualified_evidence[classification.best.class]
+13.61s call tests/test_ui_fixtures.py::test_deterministic
+13.59s call tests/test_dsl_confirm_scope.py::test_general_proposition_survives_layout_and_material_and_counts_distinct_brokers[with classification via fink\n]
+13.28s call tests/test_dsl_multi_broker_cone_evidence.py::test_all_initial_broker_evidence_arrives_before_whole_predicate_evaluation[True-with classification via fink, alerce\n]
+13.07s call tests/test_dsl_multi_broker_cone_evidence.py::test_all_initial_broker_evidence_arrives_before_whole_predicate_evaluation[False-with classification via alerce\nwith classification via fink\n]
+12.52s call tests/test_fink_semantic_search.py::test_native_selection_and_complete_local_recheck_agree_with_duplicate_objects_and_full_history[True-Ambiguous]
+12.48s call tests/test_fink_semantic_search.py::test_native_selection_and_complete_local_recheck_agree_with_duplicate_objects_and_full_history[False-Microlensing candidate]
+12.45s call tests/test_fink_semantic_search.py::test_native_selection_and_complete_local_recheck_agree_with_duplicate_objects_and_full_history[True-Kilonova candidate]
+12.39s call tests/test_dsl_multi_broker_cone_evidence.py::test_all_initial_broker_evidence_arrives_before_whole_predicate_evaluation[False-with classification via fink, alerce\n]
+12.36s call tests/test_dsl_multi_broker_cone_evidence.py::test_all_initial_broker_evidence_arrives_before_whole_predicate_evaluation[True-with classification via alerce\nwith classification via fink\n]
+12.31s call tests/test_dsl_multi_broker_cone_evidence.py::test_all_initial_broker_evidence_arrives_before_whole_predicate_evaluation[False-with classification via alerce, fink\n]
+12.16s call tests/test_dsl_multi_broker_cone_evidence.py::test_all_initial_broker_evidence_arrives_before_whole_predicate_evaluation[True-with classification via alerce, fink\n]
+12.01s call tests/test_dsl_confirm_scope.py::test_general_proposition_survives_layout_and_material_and_counts_distinct_brokers[with lightcurve via fink\n]
+11.98s call tests/test_dsl_initial_classification_evidence.py::test_missing_initial_material_precedes_attached_confirmation_and_latest[where classification.best.taxon = "supernova"\nconfirm by 1 via fink\nlatest 1\n]
+11.97s call tests/test_dsl_multi_broker_cone_evidence.py::test_latest_and_continuation_follow_all_material_without_refill[True-False]
+11.95s call tests/test_dsl_initial_classification_evidence.py::test_missing_initial_material_precedes_attached_confirmation_and_latest[latest 1\nwhere classification.best.taxon = "supernova"\nconfirm by 1 via fink\n]
+11.94s call tests/test_dsl_multi_broker_cone_evidence.py::test_latest_and_continuation_follow_all_material_without_refill[False-True]
+11.83s call tests/test_fink_semantic_search.py::test_native_selection_and_complete_local_recheck_agree_with_duplicate_objects_and_full_history[False-Ambiguous]
+11.81s call tests/test_fink_semantic_search.py::test_native_selection_and_complete_local_recheck_agree_with_duplicate_objects_and_full_history[True-Solar System MPC]
+
+Implementation patch follows.
+
+diff --git a/.github/workflows/dsl.yml b/.github/workflows/dsl.yml
+index e6df9ec..a2a00da 100644
+--- a/.github/workflows/dsl.yml
++++ b/.github/workflows/dsl.yml
+@@ -64,9 +64,9 @@ jobs:
+         with:
+           python-version: '3.11'
+       - name: Install CI scope dependencies
+-        run: python -m pip install --disable-pip-version-check pytest PyYAML
++        run: python -m pip install --disable-pip-version-check pytest pytest-xdist pytest-timeout PyYAML
+       - name: Verify CI scope contracts
+-        run: PYTHONPATH=. python -m pytest -q tests/test_ci_change_scope.py
++        run: PYTHONPATH=. python -m pytest -q -n auto --dist loadfile --timeout=600 --durations=25 tests/test_ci_change_scope.py
+       - name: Classify pull request changes
+         id: scope
+         env:
+@@ -77,12 +77,12 @@ jobs:
+         if: steps.scope.outputs.run_backend == 'true'
+         run: >-
+           python -m pip install --disable-pip-version-check
+-          pytest PyYAML 'pydantic==2.11.7' 'python-dotenv==1.1.1' 'lark==1.2.2'
++          pytest pytest-xdist pytest-timeout PyYAML 'pydantic==2.11.7' 'python-dotenv==1.1.1' 'lark==1.2.2'
+           'setuptools>=69.5.1' wheel
+       - name: Run DSL and touched orchestration contracts
+         if: steps.scope.outputs.run_backend == 'true'
+         run: |
+-          PYTHONPATH=. pytest -q --durations=25 \
++          PYTHONPATH=. pytest -q -n auto --dist loadfile --timeout=600 --durations=25 \
+             tests/test_dsl_*.py \
+             tests/test_api_continuation.py \
+             tests/test_discovery_integration_acceptance.py \
+diff --git a/.github/workflows/semantic-registry.yml b/.github/workflows/semantic-registry.yml
+index ea46fed..81165fc 100644
+--- a/.github/workflows/semantic-registry.yml
++++ b/.github/workflows/semantic-registry.yml
+@@ -101,9 +101,9 @@ jobs:
+         with:
+           python-version: '3.11'
+       - name: Install CI scope dependencies
+-        run: python -m pip install --disable-pip-version-check pytest PyYAML
++        run: python -m pip install --disable-pip-version-check pytest pytest-xdist pytest-timeout PyYAML
+       - name: Verify CI scope contracts
+-        run: PYTHONPATH=. python -m pytest -q tests/test_ci_change_scope.py
++        run: PYTHONPATH=. python -m pytest -q -n auto --dist loadfile --timeout=600 --durations=25 tests/test_ci_change_scope.py
+       - name: Classify pull request changes
+         id: scope
+         env:
+@@ -115,12 +115,12 @@ jobs:
+         # test_ui_fixtures imports ui_portfolios; match the UI job's dataframe dependencies.
+         run: >-
+           python -m pip install --disable-pip-version-check
+-          pytest PyYAML 'pydantic==2.11.7' 'python-dotenv==1.1.1' 'lark==1.2.2'
++          pytest pytest-xdist pytest-timeout PyYAML 'pydantic==2.11.7' 'python-dotenv==1.1.1' 'lark==1.2.2'
+           'pandas==2.2.3' 'numpy>=2.0.0,<2.1.0'
+       - name: Run semantic core and Lasair live-capture tests
+         if: steps.scope.outputs.run_backend == 'true'
+         run: |
+-          PYTHONPATH=. pytest -q --durations=25 \
++          PYTHONPATH=. pytest -q -n auto --dist loadfile --timeout=600 --durations=25 \
+             tests/test_mapping_schema.py \
+             tests/test_classification_headline_policy.py \
+             tests/test_classification_headline_integration.py \
+diff --git a/.github/workflows/ui.yml b/.github/workflows/ui.yml
+index 79b9cc3..244f1b2 100644
+--- a/.github/workflows/ui.yml
++++ b/.github/workflows/ui.yml
+@@ -42,9 +42,9 @@ jobs:
+         with:
+           python-version: '3.11'
+       - name: Install CI scope dependencies
+-        run: python -m pip install --disable-pip-version-check pytest PyYAML
++        run: python -m pip install --disable-pip-version-check pytest pytest-xdist pytest-timeout PyYAML
+       - name: Verify CI scope contracts
+-        run: PYTHONPATH=. python -m pytest -q tests/test_ci_change_scope.py
++        run: PYTHONPATH=. python -m pytest -q -n auto --dist loadfile --timeout=600 --durations=25 tests/test_ci_change_scope.py
+       - name: Classify pull request changes
+         id: scope
+         env:
+@@ -55,13 +55,13 @@ jobs:
+         if: steps.scope.outputs.run_backend == 'true'
+         run: >-
+           python -m pip install --disable-pip-version-check
+-          pytest PyYAML 'pydantic==2.11.7' 'python-dotenv==1.1.1' 'lark==1.2.2'
++          pytest pytest-xdist pytest-timeout PyYAML 'pydantic==2.11.7' 'python-dotenv==1.1.1' 'lark==1.2.2'
+           'streamlit==1.47.0' 'streamlit-aggrid==1.2.1.post2'
+           'pandas==2.2.3' 'altair==5.5.0' 'numpy>=2.0.0,<2.1.0' 'pyarrow>=7.0,<25'
+       - name: Run offline UI and continuation contracts
+         if: steps.scope.outputs.run_backend == 'true'
+         run: |
+-          PYTHONPATH=. python -m pytest -q \
++          PYTHONPATH=. python -m pytest -q -n auto --dist loadfile --timeout=600 --durations=25 \
+             tests/test_app_search_portfolios.py \
+             tests/test_app_plot_semantic_records.py \
+             tests/test_app_classification_comparison.py \
+diff --git a/ARCHITECTURE.md b/ARCHITECTURE.md
+index effac26..0e5f345 100644
+--- a/ARCHITECTURE.md
++++ b/ARCHITECTURE.md
+@@ -69,6 +69,13 @@ requests finite recipes satisfy, with required material and completeness claims.
+ `CapabilityGraph` is their derived index, not another scientific authority.
+ Recipe failure must not fall back to unrelated legacy endpoint evidence.
+ 
++Graph construction reuses a bounded process-local cache keyed by provider root
++and a digest of every provider YAML's path and bytes, plus the ontology used to
++validate recipe delivery domains. Edits, additions and deletions invalidate the
++cache independently of timestamps. Cached graphs are deeply immutable, including
++nested transform maps; callers can use dataclass replacement for isolated variants.
++Execution and classifier policies remain outside graph construction.
++
+ **Execution budgets.** Tune `data_layer/execution/policy.yaml`, not provider declarations or Python
+ constants. Pagination retains its per-discovery-execution page cap. The run-wide
+ `evidence_soft_calls` warns in planning; `evidence_max_calls` fails before an
+diff --git a/alertissimo/data_layer/runtime/capability_graph.py b/alertissimo/data_layer/runtime/capability_graph.py
+index 35c8a35..56cda06 100644
+--- a/alertissimo/data_layer/runtime/capability_graph.py
++++ b/alertissimo/data_layer/runtime/capability_graph.py
+@@ -8,7 +8,10 @@ always grounded in the same ontology paths used by response mappings.
+ from __future__ import annotations
+ 
+ from dataclasses import dataclass, replace
++from functools import lru_cache
++import hashlib
+ from pathlib import Path
++from types import MappingProxyType
+ from typing import Any, Mapping
+ 
+ import yaml
+@@ -77,6 +80,20 @@ class TransformCapability:
+     transform_type: str
+     transform_map: Mapping[Any, Any] | None
+ 
++    def __post_init__(self) -> None:
++        object.__setattr__(self, "transform_map", _freeze_transform_value(self.transform_map))
++
++
++def _freeze_transform_value(value: Any) -> Any:
++    """Freeze YAML containers left inside otherwise frozen graph declarations."""
++    if isinstance(value, Mapping):
++        return MappingProxyType({key: _freeze_transform_value(item) for key, item in value.items()})
++    if isinstance(value, (list, tuple)):
++        return tuple(_freeze_transform_value(item) for item in value)
++    if isinstance(value, (set, frozenset)):
++        return frozenset(_freeze_transform_value(item) for item in value)
++    return value
++
+ 
+ @dataclass(frozen=True)
+ class SemanticRecordCapability:
+@@ -332,8 +349,34 @@ def _parameter_binding_roles(declaration: Any) -> tuple[str, ...]:
+ 
+ 
+ def build_capability_graph(registry_root: Path | str | None = None) -> CapabilityGraph:
+-    """Build a deterministic graph from every data-layer provider declaration."""
+-    root = Path(registry_root) if registry_root is not None else PROVIDERS_ROOT
++    """Reuse an immutable graph while its provider and ontology bytes match.
++
++    Hash names and content on every call, so edits, additions and deletions cannot
++    reuse stale declarations, even when file sizes and timestamps are preserved.
++    Recipes read the ontology for delivered-band validation; no execution or
++    classifier policy is read by graph construction. Include all provider YAMLs
++    conservatively. The bounded process-local cache retains no mutable graph data.
++    """
++    from ..semantic_model import semantic_paths
++
++    root = (Path(registry_root) if registry_root is not None else PROVIDERS_ROOT).resolve()
++    digest = hashlib.sha256()
++    paths = [path for path in sorted(root.glob("*/*/*.yaml")) if path.is_file()]
++    # Use the same source as SemanticPathModel.from_ontology, including overrides.
++    paths.append(Path(semantic_paths.ONTOLOGY_PATH).resolve())
++    for path in paths:
++        try:
++            digest.update(str(path).encode("utf-8"))
++            digest.update(b"\0")
++            digest.update(hashlib.sha256(path.read_bytes()).digest())
++        except OSError as exc:
++            raise CapabilityGraphError(f"{path}: cannot read declaration: {exc}") from exc
++    return _build_capability_graph(root, digest.digest())
++
++
++@lru_cache(maxsize=8)
++def _build_capability_graph(root: Path, content_digest: bytes) -> CapabilityGraph:
++    """Compile one content revision; content_digest is the cache key, not mtime."""
+     endpoint_items: list[EndpointCapability] = []
+     payload_items: list[PayloadCapability] = []
+     field_items: list[FieldMappingCapability] = []
+diff --git a/tests/test_capability_graph.py b/tests/test_capability_graph.py
+index 6add3c2..823cf9b 100644
+--- a/tests/test_capability_graph.py
++++ b/tests/test_capability_graph.py
+@@ -1,8 +1,14 @@
+ """Tests for the normalized-registry capability graph."""
+ 
+-from dataclasses import fields
++from dataclasses import FrozenInstanceError, fields, is_dataclass, replace
++import os
++from shutil import copytree
++from types import MappingProxyType
++
++import pytest
+ 
+ import alertissimo.data_layer.runtime.capability_graph as capabilities
++from alertissimo.data_layer.semantic_model import semantic_paths
+ from alertissimo.data_layer.runtime.capability_graph import (
+     build_capability_graph,
+     canonical_semantic_noun,
+@@ -10,6 +16,124 @@ from alertissimo.data_layer.runtime.capability_graph import (
+ )
+ 
+ 
++@pytest.fixture
++def provider_tree(tmp_path):
++    return copytree(capabilities.PROVIDERS_ROOT, tmp_path / "providers")
++
++
++def test_unchanged_graph_is_reused_without_reparsing(provider_tree, monkeypatch):
++    graph = build_capability_graph(provider_tree)
++
++    def forbidden(*args, **kwargs):
++        raise AssertionError("unchanged declarations must not be reparsed")
++
++    monkeypatch.setattr(capabilities, "_load_mapping", forbidden)
++    monkeypatch.setattr(capabilities, "load_provider_capabilities", forbidden)
++    monkeypatch.setattr(semantic_paths.SemanticPathModel, "from_ontology", forbidden)
++    assert build_capability_graph(str(provider_tree / ".")) is graph
++
++
++@pytest.mark.parametrize("filename", [
++    "mappings.yaml", "endpoints.yaml", "unmapped_fields.yaml", "capabilities.yaml", "classifiers.yaml",
++])
++def test_provider_bytes_invalidate_cache_even_with_same_size_and_mtime(provider_tree, filename):
++    path = provider_tree / "alerce" / "ztf" / filename
++    path.write_bytes(path.read_bytes() + b"\n# cache: one\n")
++    graph = build_capability_graph(provider_tree)
++    original_stat = path.stat()
++    path.write_bytes(path.read_bytes().replace(b"# cache: one", b"# cache: two"))
++    os.utime(path, ns=(original_stat.st_atime_ns, original_stat.st_mtime_ns))
++    assert path.stat().st_size == original_stat.st_size
++    assert path.stat().st_mtime_ns == original_stat.st_mtime_ns
++    rebuilt = build_capability_graph(provider_tree)
++    assert rebuilt is not graph
++    assert rebuilt == graph  # A comment changes the content key, not semantics.
++    assert build_capability_graph(provider_tree) is rebuilt
++
++
++def test_endpoint_edit_changes_the_cached_graph(provider_tree):
++    import yaml
++
++    path = provider_tree / "alerce" / "ztf" / "endpoints.yaml"
++    graph = build_capability_graph(provider_tree)
++    document = yaml.safe_load(path.read_text())
++    endpoint, = [item for item in graph.endpoints_for("alerce", "ztf") if item.endpoint == "query_objects"]
++    document["endpoints"]["query_objects"]["path"] = endpoint.path + "/cache-test"
++    path.write_text(yaml.safe_dump(document))
++    rebuilt = build_capability_graph(provider_tree)
++    assert rebuilt is not graph
++    assert next(item for item in rebuilt.endpoints_for("alerce", "ztf")
++                if item.endpoint == "query_objects").path == endpoint.path + "/cache-test"
++    assert endpoint in graph.endpoint_capabilities
++
++
++def test_added_or_removed_provider_files_invalidate_cache(provider_tree):
++    graph = build_capability_graph(provider_tree)
++    retired = provider_tree / "alerce" / "ztf" / "request_mappings.yaml"
++    retired.write_text("{}")
++    with pytest.raises(capabilities.CapabilityGraphError, match="request_mappings.yaml is retired"):
++        build_capability_graph(provider_tree)
++    retired.unlink()
++    assert build_capability_graph(provider_tree) is graph
++    (provider_tree / "alerce" / "ztf" / "endpoints.yaml").unlink()
++    with pytest.raises(capabilities.CapabilityGraphError, match="are required"):
++        build_capability_graph(provider_tree)
++
++
++def test_ontology_content_invalidates_graph_cache(provider_tree, tmp_path, monkeypatch):
++    ontology = tmp_path / "ontology.yaml"
++    ontology.write_bytes(semantic_paths.ONTOLOGY_PATH.read_bytes())
++    monkeypatch.setattr(semantic_paths, "ONTOLOGY_PATH", ontology)
++    graph = build_capability_graph(provider_tree)
++    ontology.write_bytes(ontology.read_bytes() + b"\n# graph cache invalidation\n")
++    rebuilt = build_capability_graph(provider_tree)
++    assert rebuilt is not graph and rebuilt == graph
++
++
++def test_cached_graph_is_deeply_immutable_and_replacements_do_not_leak():
++    graph = build_capability_graph()
++    seen = set()
++
++    def immutable(value):
++        if id(value) in seen:
++            return
++        seen.add(id(value))
++        assert not isinstance(value, (dict, list, set))
++        if is_dataclass(value):
++            assert value.__dataclass_params__.frozen
++            for field in fields(value):
++                immutable(getattr(value, field.name))
++        elif isinstance(value, MappingProxyType):
++            for key, item in value.items():
++                immutable(key)
++                immutable(item)
++        elif isinstance(value, (tuple, frozenset)):
++            for item in value:
++                immutable(item)
++
++    immutable(graph)
++    with pytest.raises(FrozenInstanceError):
++        graph.endpoint_capabilities = ()
++    transform = next(item for item in graph.transform_capabilities if item.transform_map)
++    key = next(iter(transform.transform_map))
++    with pytest.raises(TypeError):
++        transform.transform_map[key] = "changed"
++    changed = replace(graph, transform_capabilities=(), recipe_capabilities=())
++    assert changed != graph
++    assert build_capability_graph() is graph
++    assert graph.transform_capabilities and graph.recipe_capabilities
++
++
++def test_transform_maps_freeze_nested_containers_and_detach_from_caller():
++    values = {1: {"nested": ["g", "r"], "bands": {"g", "r"}}}
++    transform = capabilities.TransformCapability("test", "ztf", "path", "raw", "value_map", values)
++    values[1]["nested"].append("i")
++    assert transform.transform_map[1]["nested"] == ("g", "r")
++    assert transform.transform_map[1]["bands"] == frozenset({"g", "r"})
++    with pytest.raises(TypeError):
++        transform.transform_map[1]["nested"] = ()
++
++
+ def test_graph_builds_for_all_normalized_registries():
+     graph = build_capability_graph()
+     assert graph.endpoint_capabilities
+diff --git a/tests/test_ci_change_scope.py b/tests/test_ci_change_scope.py
+index 5d0efa0..36b789f 100644
+--- a/tests/test_ci_change_scope.py
++++ b/tests/test_ci_change_scope.py
+@@ -2,6 +2,7 @@
+ 
+ import os
+ from pathlib import Path
++import shlex
+ import subprocess
+ 
+ import pytest
+@@ -189,3 +190,20 @@ def test_existing_validate_checks_run_scope_tests_before_conditioning_backend(fi
+     assert {s["name"] for s in actual_backend} == backend_steps
+     assert all(s["if"] == "steps.scope.outputs.run_backend == 'true'" for s in actual_backend)
+     assert all(steps.index(classifier) < steps.index(s) for s in actual_backend)
++
++
++@pytest.mark.parametrize("filename", ["dsl.yml", "semantic-registry.yml", "ui.yml"])
++def test_test_workflows_install_parallel_plugins_before_running_pytest(filename):
++    path = Path(__file__).resolve().parents[1] / ".github/workflows" / filename
++    steps = yaml.safe_load(path.read_text())["jobs"]["validate"]["steps"]
++    installed = set()
++    for step in steps:
++        tokens = shlex.split(step.get("run", "").replace("\\\n", " "))
++        if "pip" in tokens and "install" in tokens:
++            installed.update(tokens)
++        if "pytest" not in tokens or "install" in tokens:
++            continue
++        assert {"pytest-xdist", "pytest-timeout"} <= installed
++        assert tokens[tokens.index("-n") + 1] == "auto"
++        assert tokens[tokens.index("--dist") + 1] == "loadfile"
++        assert "--timeout=600" in tokens and "--durations=25" in tokens
