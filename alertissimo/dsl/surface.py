@@ -237,7 +237,7 @@ class RequirementClause(SurfaceModel):
 
 
 class ConfirmClause(SurfaceModel):
-    """Require an existence quorum from explicitly named independent brokers."""
+    """Require a quorum from explicit broker or producer:broker voices."""
 
     kind: Literal["confirm"] = "confirm"
     required_agreement: int = Field(ge=1)

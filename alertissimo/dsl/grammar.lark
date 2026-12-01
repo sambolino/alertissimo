@@ -74,7 +74,9 @@ within_mode: "first"i -> first_within_mode
 latest_clause: "latest"i INT
 where_clause: "where"i predicate_text
 filter_clause: "filter"i predicate_text
-confirm_clause: "confirm"i "by"i INT "via"i broker_list
+confirm_clause: "confirm"i "by"i INT "via"i voice_list
+voice_list: voice ("," voice)*
+voice: NAME (":" NAME)?
 
 // WITH predicates are inline and explicit. There is no indentation-based scope
 // and no implicit conjunction between physical lines.

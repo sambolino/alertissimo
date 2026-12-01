@@ -281,6 +281,9 @@ def validate_dsl(
             # Admission uses the same offline planner as execution. Feasible
             # capabilities alone do not establish an unambiguous physical plan.
             plan = plan_workflow(compilation.workflow, effective_graph,
+                                 **({"previous_run": previous.run} if previous is not None and any(
+                                     source.producer is not None for step in previous.run.workflow.steps
+                                     for source in step.sources) else {}),
                                  **({"policy": policy} if policy is not None else {}))
         except PlanningError as error:
             return DSLValidationResult(
@@ -352,6 +355,9 @@ def execute_dsl(
         )
         execution_policy = getattr(executor, "policy", None)
         run = plan_workflow(compilation.workflow, effective_graph,
+                            **({"previous_run": previous.run} if previous is not None and any(
+                                source.producer is not None for step in previous.run.workflow.steps
+                                for source in step.sources) else {}),
                             **({"policy": execution_policy} if execution_policy is not None else {}))
 
         effective_registry = registry if registry is not None else EndpointRegistry()

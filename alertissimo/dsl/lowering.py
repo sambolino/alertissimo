@@ -958,9 +958,10 @@ def _lower_confirm(
     predicate: Predicate | None = None,
 ) -> ConfirmStep:
     sources = [
-        Source(origin=origin, broker=broker)
+        Source(origin=origin, broker=voice.rsplit(":", 1)[-1],
+               producer=voice.split(":", 1)[0] if ":" in voice else None)
         for origin in surface.candidates.origins
-        for broker in clause.brokers
+        for voice in clause.brokers
     ]
     return ConfirmStep(
         sources=sources,

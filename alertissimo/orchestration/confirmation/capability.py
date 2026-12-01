@@ -9,7 +9,85 @@ from alertissimo.data_layer.runtime.capability_graph import (
     EndpointCapability,
     semantic_record_noun_matches,
 )
-from alertissimo.orchestration.ir.predicates import Predicate, iter_semantic_references
+from alertissimo.orchestration.ir.predicates import (
+    BooleanPredicate, ComparisonPredicate, Predicate, PredicateLiteral,
+    SemanticReference, iter_semantic_references,
+)
+
+
+def reviewed_classifier_voice(broker, origin, producer) -> bool:
+    """Availability belongs to this classifier and survey, never an origin alias."""
+    from alertissimo.data_layer.runtime import classification_headline as policy
+
+    if origin is None or not (policy.PROVIDERS_ROOT / broker / origin / "classifiers.yaml").is_file():
+        return False
+    inventory = policy.load_policy(broker, origin)
+    return any(method["producer"] == producer and any(
+        row["status"] == "candidate" for row in method["vocabulary"]
+    ) for method in inventory["classifiers"])
+
+
+def classifier_voice_error(sources, graph, *, candidate_origins=None) -> str | None:
+    """Each explicit classifier must be reviewed in at least one candidate survey."""
+    from alertissimo.data_layer.runtime import classification_headline as policy
+
+    groups = {(source.broker, source.producer) for source in sources if source.producer is not None}
+    for broker, producer in sorted(groups):
+        selected = [source for source in sources if (source.broker, source.producer) == (broker, producer)]
+        origins = {source.origin for source in selected if source.origin is not None}
+        if any(source.origin is None for source in selected):
+            origins.update(candidate_origins if candidate_origins is not None else (
+                endpoint.origin for endpoint in graph.query_endpoints(broker=broker)))
+        if candidate_origins is not None:
+            origins.intersection_update(candidate_origins)
+        if any(reviewed_classifier_voice(broker, origin, producer) for origin in origins):
+            continue
+        found = any(
+            any(method["producer"] == producer for method in policy.load_policy(broker, origin)["classifiers"])
+            for origin in origins
+            if (policy.PROVIDERS_ROOT / broker / origin / "classifiers.yaml").is_file()
+        )
+        if not found:
+            return f"{broker} has no classifier named {producer} (voice {producer}:{broker})"
+        return f"voice {producer}:{broker} has no reviewed candidate rows in the candidate surveys"
+    return None
+
+
+def voice_predicate(predicate, source):
+    """Bind a classifier voice's unqualified assessment to its own native record.
+
+    Explicit foreign qualifiers retain their meaning and cannot borrow another
+    classifier's assertion. The available-status conjunct shares the classifier
+    witness with its condition, so unreviewed versions cannot supply a vote.
+    Bare broker sources preserve their existing predicate unchanged.
+    """
+    if source.producer is None:
+        return predicate
+
+    def bind(node):
+        if isinstance(node, SemanticReference):
+            if node.semantic_type == "classification" and node.producer in (None, "headline", source.producer):
+                return node.model_copy(update={
+                    "producer": source.producer, "channel": node.channel or source.broker,
+                })
+        elif getattr(node, "kind", None) == "comparison":
+            return node.model_copy(update={"left": bind(node.left), "right": bind(node.right)})
+        elif getattr(node, "kind", None) == "boolean":
+            return node.model_copy(update={"operands": tuple(bind(item) for item in node.operands)})
+        elif getattr(node, "kind", None) == "exists":
+            return node.model_copy(update={"reference": bind(node.reference)})
+        elif getattr(node, "kind", None) == "not":
+            return node.model_copy(update={"operand": bind(node.operand)})
+        return node
+
+    available = ComparisonPredicate(
+        left=SemanticReference(semantic_type="classification", producer=source.producer,
+                               channel=source.broker, field_path="best.status"),
+        operator="=", right=PredicateLiteral(value="available"),
+    )
+    return available if predicate is None else BooleanPredicate(
+        operator="and", operands=(available, bind(predicate)),
+    )
 
 
 _HISTORY_OPERATIONS = frozenset({"lightcurve", "lightcurve_lookup"})
@@ -184,4 +262,4 @@ def confirmation_endpoints(
     )
 
 
-__all__ = ["confirmation_endpoints"]
+__all__ = ["confirmation_endpoints", "classifier_voice_error", "reviewed_classifier_voice", "voice_predicate"]

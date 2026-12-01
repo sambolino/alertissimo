@@ -31,7 +31,9 @@ from alertissimo.data_layer.runtime.capability_graph import (
 from alertissimo.data_layer.runtime.recipes import (
     CallValueSource, ConstantValueSource, EncoderValueSource, RecipeCapability, StepValueSource,
 )
-from alertissimo.orchestration.confirmation.capability import confirmation_endpoints
+from alertissimo.orchestration.confirmation.capability import (
+    confirmation_endpoints, classifier_voice_error, reviewed_classifier_voice, voice_predicate,
+)
 from alertissimo.data_layer.runtime.classification_headline import (
     classification_material_available, classification_derived_reference,
 )
@@ -121,7 +123,17 @@ _DYNAMIC_QUALIFIER = re.compile(r"^\{[^{}]+\}$")
 
 
 def _sources(step: Step) -> tuple[Source | None, ...]:
-    return tuple(step.sources) if step.sources else (None,)
+    if not isinstance(step, ConfirmStep) or not step.sources:
+        return tuple(step.sources) if step.sources else (None,)
+    physical = {}
+    for source in step.sources:
+        if (source.producer is not None and source.origin is not None
+            and not reviewed_classifier_voice(source.broker, source.origin, source.producer)):
+            continue  # This voice abstains here; another candidate survey may admit it.
+        physical.setdefault((source.broker, source.origin), Source(
+            broker=source.broker, origin=source.origin,
+        ))
+    return tuple(physical.values())
 
 
 def _query(
@@ -922,19 +934,37 @@ def _confirmation_recipe_evidence(
 ) -> _CandidateEvidence | None:
     # A normalized proposition needs the complete declared classification recipe,
     # including selected summaries. One probability endpoint is not equivalent.
-    if step.predicate is not None and any(
+    producer_voice = any(item.producer is not None
+                         and (source is None or source.broker in (None, item.broker))
+                         and (source is None or source.origin is None or item.origin in (None, source.origin))
+                         and (source is None or source.origin is None or reviewed_classifier_voice(
+                             source.broker or item.broker, source.origin, item.producer))
+                         for item in step.sources)
+    if producer_voice or step.predicate is not None and any(
         classification_derived_reference(ref) for ref in iter_semantic_references(step.predicate)
     ):
-        retrieval = GetClassificationStep(target=step.target, sources=step.sources)
+        retrieval = GetClassificationStep(target=step.target, sources=[
+            item for item in _sources(step) if item is not None
+        ])
         evidence = _classification_recipe_evidence(retrieval, graph, source)
         if evidence is None:
             return _CandidateEvidence(raw=(), compatible=(), recipes=(),
                                       empty_status="unsupported",
                                       empty_reason="no targeted headline evidence recipe")
-        recipes = tuple(recipe for recipe in evidence.recipes if not predicate_material_gaps(
-            step.predicate, tuple(field for call in recipe.calls for field in call.outputs),
-            broker=recipe.broker,
-        ))
+        def supplies_voices(recipe):
+            fields = tuple(field for call in recipe.calls for field in call.outputs)
+            voices = tuple(item for item in step.sources
+                           if item.broker in (None, recipe.broker) and item.origin in (None, recipe.origin)
+                           and (item.producer is None or reviewed_classifier_voice(
+                               recipe.broker, recipe.origin, item.producer)))
+            if step.sources and not voices:
+                return False
+            predicates = (tuple(voice_predicate(step.predicate, item) for item in voices)
+                          if voices else (step.predicate,))
+            return all(predicate is None or not predicate_material_gaps(
+                predicate, fields, broker=recipe.broker,
+            ) for predicate in predicates)
+        recipes = tuple(recipe for recipe in evidence.recipes if supplies_voices(recipe))
         keys = {(r.broker, r.origin, r.calls[0].endpoint) for r in recipes}
         return replace(evidence,
                        compatible=tuple(e for e in evidence.compatible
@@ -1414,6 +1444,10 @@ def validate_step_capabilities(
     """Validate one step against provider declarations without any I/O."""
     operation = getattr(step, "op", type(step).__name__)
     semantic_type = getattr(step, "semantic_type", None)
+    if isinstance(step, ConfirmStep):
+        voice_error = classifier_voice_error(step.sources, graph)
+        if voice_error is not None:
+            return CapabilityValidationResult(operation, semantic_type, "unsupported", (), voice_error)
     from .ir.predicates import contains_collection_predicate
     if contains_collection_predicate(getattr(step, "predicate", None)):
         if isinstance(step, ConfirmStep):
@@ -1744,11 +1778,31 @@ def collection_workflow_issues(
     return tuple(issues)
 
 
+def confirmation_voice_issues(
+    workflow: WorkflowIR, graph: CapabilityGraph, *, start_index: int = 0,
+) -> tuple[tuple[int, str], ...]:
+    """Validate voices against candidate surveys, not a producer-inferred origin."""
+    origins = None
+    issues = []
+    for index, step in enumerate(workflow.steps):
+        if isinstance(step, (SearchStep, LookupStep)):
+            known = tuple(dict.fromkeys(source.origin for source in step.sources if source.origin is not None))
+            origins = known or None
+        if index >= start_index and isinstance(step, ConfirmStep):
+            error = classifier_voice_error(step.sources, graph, candidate_origins=origins)
+            if error is not None:
+                issues.append((index, error))
+    return tuple(issues)
+
+
 def validate_workflow_capabilities(
     workflow: WorkflowIR, graph: CapabilityGraph
 ) -> tuple[CapabilityValidationResult, ...]:
+    voice_issues = dict(confirmation_voice_issues(workflow, graph))
     issues = dict(collection_workflow_issues(workflow, graph))
     return tuple(
+        CapabilityValidationResult(step.op, getattr(step, "semantic_type", None), "unsupported", (), voice_issues[index])
+        if index in voice_issues else
         CapabilityValidationResult(step.op, getattr(step, "semantic_type", None), "deferred", (), issues[index])
         if index in issues else validate_step_capabilities(step, graph)
         for index, step in enumerate(workflow.steps)
@@ -1767,4 +1821,5 @@ __all__ = [
     "retrieval_record_requirement",
     "validate_step_capabilities",
     "validate_workflow_capabilities",
+    "confirmation_voice_issues",
 ]

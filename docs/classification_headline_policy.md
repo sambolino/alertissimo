@@ -29,7 +29,7 @@ inventory, inventory to evidence), check each source's label domain, and detect
 new dynamic producers and annotation topics. Embedded Fink submodels keep their
 existing `classification@fink.assessment.*` paths: inventory entries describe the
 sources, without creating duplicate records or new request/voice syntax.
-Native-record taxon is implemented by C3 below. Producer voices and the weekly audit remain C4-C5.
+Native-record taxon is implemented by C3 below and explicit producer voices by C4 (version 7). The weekly audit remains C5.
 
 ## Native-record taxon (C3, DSL version 6)
 
@@ -89,8 +89,8 @@ DSL. Their field/hash meanings changed. The error is
 Ordinary headline/scalar/collection and raw native class/probability workflows
 still load and retain their version. The version-5 confirm/latest refusal remains.
 An older continuation cannot implicitly acquire version-6 meaning. A version-5
-runtime refuses a version-6 workflow. Producer voices remain C4, with their own
-next bump because C3 is merged separately.
+runtime refuses a version-6 workflow. Producer voices are separately versioned
+at 7, as described below.
 
 ### C2 inventory and evidence limits
 
@@ -184,7 +184,7 @@ still belongs to C3.
 assessment or per-assessment input-survey provenance. Delivery `survey`, locus
 membership and a classifier early/full/version name cannot provide it. No mapping
 is added. The existing `input_survey_field: provenance.input_survey` requirement
-is retained for the later native-assessment/voice slices; missing proof must give
+is retained for native assessments and explicit voices; missing proof must give
 `input_scope_unresolved`. Both default headline lists remain empty.
 
 **DeSoto:** the repository maps `properties.desoto_transient_type` and
@@ -310,7 +310,7 @@ both with the same reviewed meaning. C2's additional sources are listed above.
   Existing subtypes remain under `kind: conditional_model`. Superphot+ presupposes
   a supernova and is never a default headline. Both ANTARES headline lists are
   empty, returning `headline_unresolved`. C2 found no input-survey proof in the
-  captured payloads; later explicit producer queries/voices retain that
+  captured payloads; explicit producer queries/voices retain that
   input-scope requirement. DeSoto and other methods remain alternatives.
 - **ANTARES/LSST:** empty headline list; C2 inventories its mapped Superphot+/DeSoto
   interfaces and observed tags without inventing classifier input survey.
@@ -409,10 +409,8 @@ assertion. Heterogeneous metrics are never compared to select a headline.
 
 1. Whether ALeRCE/ZTF should prefer `lc_classifier_bhrf_forced_phot`, which has TDE.
 2. Verification of Fink Tracklet semantics.
-3. Explicit producer voices in C4; native producer taxon queries are implemented
-   by C3. Conditional Superphot+ remains excluded from headlines.
-4. Review of `variable_star` union membership.
-5. Whether Confirm should later restrict support by `best.basis`.
+3. Review of `variable_star` union membership.
+4. Whether Confirm should later restrict support by `best.basis`.
 
 ## Sources and captured evidence
 
@@ -461,3 +459,44 @@ service's availability or completeness for every response.
   crossmatch. The [ANTARES FAQ](https://antares.noirlab.edu/faq) describes tags as
   filter membership, not physical classes or probabilities. Existing ZTF captures
   contain no Superphot+ labels; those mappings have synthetic coverage only.
+
+
+## Explicit classifier voices in confirmation (version 7)
+
+A confirmation entry is a broker name, such as `alerce`, or a classifier producer
+and broker, such as `lc_classifier_bhrf_forced_phot:alerce`. The latter is always
+the metamodel's classifier producer and broker channel; it never selects or
+overrides the candidate survey. For example:
+
+```text
+object ZTF20aaaaaaa from ztf via fink
+where classification.best.taxon = "supernova"
+confirm by 2 via alerce, lc_classifier_bhrf_forced_phot:alerce
+```
+
+The initial condition retains its discovery meaning. During confirmation, an
+explicit classifier evaluates that condition on its own translated assessment.
+Its available status and condition must share one native assertion witness.
+Unreviewed labels, catalogue-only assessments, missing evidence and unresolved
+conditional-model input scope cannot supply support. An explicit foreign
+qualifier cannot borrow another classifier's records.
+
+A producer must have reviewed candidate rows in at least one candidate survey.
+If another candidate survey lacks that classifier, the voice abstains there:
+unknown, never support. In particular, the ZTF BHRF classifier cannot support an
+LSST candidate. `ztf:alerce` means a classifier named `ztf` and is rejected;
+there is no producer-versus-origin precedence rule.
+
+Several explicitly named classifiers from one broker can count separately, and
+their classification recipe is acquired once for that broker/survey. They are
+**not independent opinions**. Rows, model versions and duplicate executions never
+multiply a voice. Bare broker entries retain their existing existence/raw
+proposition behavior and headline binding for unqualified taxon conditions;
+default broker lists never expand into every classifier. Omitting `via` remains
+part of the later multi-broker discovery slice.
+
+The canonical source adds optional `producer` only for Confirm; unset values are
+omitted from serialization. Version 7 preserves compatible older broker-only
+workflows and refuses older workflows carrying producer voices with a recompile
+message. A version-6 runtime refuses a version-7 workflow. No provider declaration,
+taxonomy code or new conditional-model provenance mapping is introduced here.

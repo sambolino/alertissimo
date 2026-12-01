@@ -18,7 +18,7 @@ from .predicates import Predicate, SemanticReference
 
 NonEmptyStr = Annotated[str, Field(min_length=1, pattern=r".*\S.*")]
 PositiveFloat = Annotated[float, Field(gt=0)]
-CURRENT_DSL_VERSION = 6
+CURRENT_DSL_VERSION = 7
 
 
 class IRModel(BaseModel):
@@ -32,11 +32,21 @@ class Source(IRModel):
 
     broker: NonEmptyStr | None = None
     origin: NonEmptyStr | None = None
+    producer: NonEmptyStr | None = None
+
+    @model_serializer(mode="wrap")
+    def serialize_source(self, handler):
+        data = handler(self)
+        if self.producer is None:
+            data.pop("producer", None)
+        return data
 
     @model_validator(mode="after")
     def require_constraint(self) -> Source:
         if self.broker is None and self.origin is None:
             raise ValueError("source requires at least one of broker or origin")
+        if self.producer is not None and self.broker is None:
+            raise ValueError("a classifier producer source requires an explicit broker")
         return self
 
 
@@ -76,6 +86,8 @@ class Step(IRModel):
     @model_validator(mode="after")
     def collection_predicate_scope(self):
         from .predicates import validate_collection_predicate
+        if getattr(self, "op", None) != "confirm" and any(source.producer is not None for source in self.sources):
+            raise ValueError("Source.producer is permitted only in ConfirmStep sources")
         predicate = getattr(self, "predicate", None)
         if predicate is not None:
             validate_collection_predicate(predicate, origins=tuple(
@@ -484,11 +496,11 @@ class UtilityScoreStep(AnalyzeStep):
 
 
 class ConfirmStep(Step):
-    """Require corroboration from distinct brokers over an entity or proposition.
+    """Require corroboration from explicit broker/headline or classifier voices.
 
-    ``predicate=None`` is existence confirmation for the selected semantic target.
-    When ``predicate`` is present, each broker contributes a vote only when its own
-    normalized evidence satisfies that canonical predicate.
+    Bare broker sources retain existence/proposition confirmation. An explicit
+    producer source is one reviewed classifier assessment in the candidate survey.
+    Several explicitly listed voices from one broker are not independent opinions.
     """
 
     op: Literal["confirm"] = "confirm"
@@ -503,10 +515,11 @@ class ConfirmStep(Step):
         explicit_brokers = [source.broker for source in self.sources if source.broker is not None]
         if len(explicit_brokers) != len(self.sources):
             return self
-        distinct_brokers = set(explicit_brokers)
-        if self.required_agreement > len(distinct_brokers):
+        distinct_voices = {(source.broker, source.producer) for source in self.sources}
+        if self.required_agreement > len(distinct_voices):
+            label = "voice" if any(source.producer is not None for source in self.sources) else "broker"
             raise ValueError(
-                "required_agreement cannot exceed the distinct explicit broker count"
+                f"required_agreement cannot exceed the distinct explicit {label} count"
             )
         return self
 
@@ -668,6 +681,19 @@ class WorkflowIR(IRModel):
             if self.dsl_version >= 6 and any(native_classification_reference(reference)
                                             and reference.channel is None for reference in references):
                 raise ValueError("native classification interpretation requires classification@producer:broker")
+        return self
+
+    @model_validator(mode="after")
+    def producer_voice_contract(self):
+        for step in self.steps:
+            if not any(source.producer is not None for source in step.sources):
+                continue
+            if not isinstance(step, ConfirmStep):
+                raise ValueError("Source.producer is permitted only in ConfirmStep sources")
+            if self.dsl_version < 7:
+                raise ValueError(
+                    "this workflow's meaning changed in version 7; recompile from its DSL text"
+                )
         return self
 
     @field_validator("dsl_version")

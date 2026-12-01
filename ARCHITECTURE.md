@@ -185,8 +185,7 @@ and graph behavior; do not duplicate IR schemas or add a coordinator to hide it.
 - Candidate filters select objects; measurement display controls select plotted
   values. Neither deletes evidence from a surviving object.
 - Compare label/metric on the same assertion. Missing evidence is unknown, not a
-  positive NOT result or a quorum vote. Confirm counts brokers, not proven
-  independent methods.
+  positive NOT result or a quorum vote. Confirm counts explicit voices, not proven independent methods.
 - Stage selected IDs for downstream requests and finalize immutable material views
   afterward. Execution reuse does not erase scientific Step occurrences.
 - Fresh and reused targetless enrichment extend only the source candidate
@@ -280,7 +279,13 @@ Raw values, immutable record/view history, edges and execution attribution are
 preserved; stored interpretations are not reloaded by presentation/continuation.
 Older workflows referencing native derived fields, producer-qualified best
 containers or classification interpretation digests must recompile with version 6.
-C4 producer voices and native taxon discovery remain separate later work.
+Version 7 adds optional Source.producer only on Confirm sources, omitted on
+the wire when unset. Explicit classifier voices use their own reviewed native
+assessment and keep the candidate survey. A classifier absent in that survey
+abstains, even if another candidate survey admits it. Voices from one broker share
+classification acquisition and are not independent opinions. Compatible older
+broker-only workflows keep their meaning; producer voices in older workflows
+require recompilation. Native taxon discovery remains later work.
 
 - Headline normalization maps selected native labels to ELAsTiCC code sets plus a
   reviewed local extension. Explicit ancestry gives support/opposition/unknown;
@@ -288,7 +293,7 @@ C4 producer voices and native taxon discovery remain separate later work.
   Prefer the broker-designated headline; use the reviewed Alertissimo method
   default where designated. Keep native outputs, scope, conflicts and alternatives.
   No cross-method score comparison or additional probability threshold is used.
-  Confirm retains broker-local evidence and counts each broker at most once.
+  Confirm retains broker-local evidence and counts each explicit voice at most once.
 - Catalogue coverage is a major workstream. Extend existing debt/audit machinery,
   mapping every scientifically established field possible and correcting existing
   meanings. Preserve catalogue-source scope and producer/channel attribution.
@@ -320,7 +325,7 @@ C4 producer voices and native taxon discovery remain separate later work.
   completeness remain open. Required-component receipts independently prove explicit
   empty arrays; no persisted result fields are added.
   No Portfolio/result schema or runtime layer is added. WorkflowIR carries
-  `dsl_version`: new construction uses 5; unversioned serialized IR loads as 1,
+  `dsl_version`: new construction uses 7; unversioned serialized IR loads as 1,
   and newer versions are refused. Existing version-1/2/3/4 workflows retain their
   versions, except the refused pre-version-5 combination of confirm and latest;
   `get_measurement` requires 3 and cannot implicitly upgrade continuation.
