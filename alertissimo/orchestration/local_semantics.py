@@ -147,7 +147,8 @@ def finalize_local_semantics(
 ) -> WorkflowPortfolioResult:
     """Finalize local operations and semantic material lineage in workflow order.
 
-    Filter/Match remain execution-free local candidate operations. Derive is an
+    Filter and local-only Match remain execution-free candidate operations.
+    External Match owns cone-acquisition receipts before local positional matching. Derive is an
     execution-free material transform that owns a new occurrence-aligned Portfolio
     snapshot while leaving its input Step unchanged. Confirm is a hybrid semantic
     Step: its real provider executions are already normalized, then the local
@@ -183,6 +184,9 @@ def finalize_local_semantics(
             )
             continue
 
+        if isinstance(step, MatchStep) and step.sources and steps[step_index].materialized_portfolios is not None:
+            continue  # Receipt-aware normalization resolves this before downstream Filters.
+
         if not isinstance(step, (DeriveStep, MatchStep)):
             _rematerialize_provider_step(
                 step_index=step_index,
@@ -192,7 +196,8 @@ def finalize_local_semantics(
             steps[step_index] = apply_classification_selection(step, steps[step_index])
             continue
 
-        if step_run.state is not StepRunState.PLANNED:
+        expected = StepRunState.SUCCEEDED if isinstance(step, MatchStep) and step.sources else StepRunState.PLANNED
+        if step_run.state is not expected:
             raise LocalSemanticExecutionError(
                 f"local semantic step_index {step_index} must be planned before execution"
             )
@@ -222,6 +227,7 @@ def finalize_local_semantics(
                 step,
                 source,
                 step_index=step_index,
+                counterparts=steps[step_index] if step.sources else None,
             )
 
         run = _mark_succeeded(run, step_index)

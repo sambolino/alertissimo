@@ -82,7 +82,8 @@ def execute_bound_call(
 
 def _is_evidence_plan(step, plan: EndpointPlan) -> bool:
     """Shared accounting hook for Gets, confirmation and discovery follow-ups."""
-    return isinstance(step, (ConfirmStep, GetStep)) or plan.candidate_input_from_plan is not None
+    return (isinstance(step, (ConfirmStep, GetStep)) or isinstance(step, MatchStep) and bool(step.sources)
+            or plan.candidate_input_from_plan is not None)
 
 
 def _execute_evidence_call(step, call, executor, *, budget=None, normalized_cache=None,
@@ -90,6 +91,7 @@ def _execute_evidence_call(step, call, executor, *, budget=None, normalized_cach
     """One acquisition path for strict confirmation/Gets and automatic evidence."""
     automatic = call.endpoint_plan.required and (
         isinstance(step, GetStep) and step.evidence_for is not None or bool(call.endpoint_plan.discovery_evidence_from)
+        or isinstance(step, MatchStep) and bool(step.sources)
     )
     try:
         result = execute_bound_call(call, executor, **({"evidence_budget": budget} if budget is not None else {}))
@@ -107,7 +109,7 @@ def _execute_evidence_call(step, call, executor, *, budget=None, normalized_cach
                 if normalized_cache is not None:
                     normalized_cache[identity] = portfolios
         return (result,)
-    except EndpointPaginationError:
+    except (EndpointPaginationError, ExecutionPolicyLimitError):
         raise  # Limits and unverified/truncated populations are always fatal.
     except Exception:
         if not automatic:

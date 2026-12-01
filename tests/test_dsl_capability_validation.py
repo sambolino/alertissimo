@@ -325,7 +325,7 @@ def test_match_counterpart_checks_external_origin_without_mutating_candidates():
         check for check in report.checks if check.subject == "match_local"
     )
     assert counterpart.origin == "icecube"
-    assert counterpart.status is SurfaceCapabilityStatus.UNSUPPORTED
+    assert counterpart.status is SurfaceCapabilityStatus.DEFERRED
     assert local.status is SurfaceCapabilityStatus.DEFERRED
 
 
@@ -378,7 +378,6 @@ def test_real_alerce_lsst_classifier_selector_supports_scoped_classification():
 
 
 @pytest.mark.parametrize("clause,subject,reason", [
-    ("match from lsst via fink on position inside 1arcsec", "match_local", "external-counterpart"),
     ("match within 3d on position inside 1arcsec", "match_local", "object-level time anchors"),
 ])
 def test_surface_reports_unexecutable_intent_as_deferred(clause, subject, reason):

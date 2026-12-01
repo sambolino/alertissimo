@@ -673,7 +673,8 @@ def _match_checks(
                 status=(
                     SurfaceCapabilityStatus.SUPPORTED
                     if endpoints
-                    else SurfaceCapabilityStatus.UNSUPPORTED
+                    else (SurfaceCapabilityStatus.DEFERRED if clause.counterpart_origin not in {"ztf", "lsst"}
+                          else SurfaceCapabilityStatus.UNSUPPORTED)
                 ),
                 reason=(
                     "registered counterpart source capability found"
@@ -689,12 +690,17 @@ def _match_checks(
         )
 
     # Reuse the executor's offline contract, not the existence of a provider.
-    # Lowering preserves counterpart/time intent but cannot execute it yet.
+    # Temporal intent remains deferred; external geometry uses declared cone recipes.
     from .lowering import SurfaceLoweringError, _lower_match
+    from alertissimo.orchestration.planner import PlanningError
     from alertissimo.orchestration.matching.match import UnsupportedMatchError, _position_match_contract
     try:
-        _position_match_contract(_lower_match(surface, clause, clause_index=clause_index))
-    except (SurfaceLoweringError, UnsupportedMatchError) as error:
+        match = _lower_match(surface, clause, clause_index=clause_index)
+        _position_match_contract(match)
+        if match.sources:
+            from alertissimo.orchestration.planner.planner import _counterpart_plans
+            _counterpart_plans(match, graph)
+    except (SurfaceLoweringError, UnsupportedMatchError, PlanningError) as error:
         status, reason = SurfaceCapabilityStatus.DEFERRED, str(error)
     else:
         status, reason = SurfaceCapabilityStatus.SUPPORTED, "executable local positional match contract"

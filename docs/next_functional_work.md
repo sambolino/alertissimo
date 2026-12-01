@@ -226,8 +226,19 @@ orders the already-selected results key by key, unknowns last in either directio
 then survey/object ID. Duplicate matching records give unknown; statically
 ambiguous unqualified references require qualification. UI and JSON export use
 this helper; `execute_dsl` preserves scientific result order and latest membership.
-The next slice implements ZTF↔LSST external counterparts. Temporal matching still
-needs object-level time anchors; `ranked by` stays loudly deferred.
+ZTF↔LSST external counterparts are admitted at version 12: `match from lsst via
+fink on position inside 1arcsec` acquires cones from each candidate's summary
+position through existing recipes and the shared evidence budget. Matched objects
+retain separate survey identities and symmetric `--spatially_near--` edges;
+unmatched and unknown candidates do not survive. Physical receipts stay auditable,
+including rows outside the accepted relation. Replay and continuation use those
+receipts without new provider calls. Fink/LSST and Lasair/LSST use their existing
+object lookups to supply summary positions; Lasair/ZTF uses its existing compact
+summary query. Fink/ZTF is explicitly deferred: its mapped positions belong to
+measurements, and no reviewed object-position selection/derivation rule exists.
+Local-only Match is unchanged. Temporal
+matching still needs object-level time anchors; multi-messenger matching and
+`ranked by` stay deferred.
 Phases 3–6 still require their separate go.
 
 ## 5. Uniform temporal selection and global latest

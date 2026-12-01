@@ -8,7 +8,7 @@ from typing import Any, Literal
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StrictInt, field_validator, model_validator, model_serializer
 
-from alertissimo.orchestration.ir.models import ConfirmStep, FilterStep, GetStep, SearchStep, Step, WorkflowIR
+from alertissimo.orchestration.ir.models import ConfirmStep, FilterStep, GetStep, MatchStep, SearchStep, Step, WorkflowIR
 from alertissimo.orchestration.ir.predicates import Predicate
 
 
@@ -51,7 +51,8 @@ class CandidateInputRef(RuntimeModel):
 
     On an :class:`EndpointPlan` this is a physical binding dependency. On a local
     candidate-transforming :class:`StepRun` it identifies the earlier candidate
-    population consumed by Filter/Match. It says nothing about provider execution
+    population consumed by Filter/Match. External Match binds its summary positions
+    rather than survey IDs to the counterpart cone. It says nothing about provider execution
     reuse or semantic evidence accumulation.
     """
 
@@ -392,6 +393,22 @@ class WorkflowRun(RuntimeModel):
                 f"(expected {expected}, got {actual})"
             )
         for step_run in self.steps:
+            step = self.workflow.steps[step_run.step_index]
+            if isinstance(step, MatchStep) and step.sources and step_run.endpoint_plans and self.workflow.dsl_version < 12:
+                raise ValueError("external counterpart acquisition requires version 12; recompile from its DSL text")
+            if isinstance(step, MatchStep) and step.sources and step_run.endpoint_plans:
+                from alertissimo.orchestration.matching.match import _position_match_contract
+                _position_match_contract(step)
+                if step_run.candidate_input_from is None or step_run.material_input_from is not None:
+                    raise ValueError("external Match requires one candidate/material input on its StepRun")
+                for plan in step_run.endpoint_plans:
+                    source = step.sources[0]
+                    if (plan.broker, plan.origin) != (source.broker, source.origin):
+                        raise ValueError("counterpart endpoint plans must belong to the declared source pair")
+                    if plan.execution_reuse_from is not None or plan.discovery_evidence_from:
+                        raise ValueError("external Match cones cannot reuse discovery or ID-targeted executions")
+                    if plan.candidate_input_from_plan is None and plan.candidate_input_from != step_run.candidate_input_from:
+                        raise ValueError("counterpart cone must consume the Match candidate input")
             candidate_reference = step_run.candidate_input_from
             if candidate_reference is not None:
                 if candidate_reference.step_index >= step_run.step_index:
