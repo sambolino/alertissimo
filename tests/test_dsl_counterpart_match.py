@@ -197,7 +197,7 @@ def test_counterpart_pairs_plan_without_provider_calls_or_name_the_position_gap(
 @pytest.mark.parametrize("clause,reason", [
     ("match from lsst via fink within 3d on position inside 1arcsec", "time anchors"),
     ("match from icecube via fink on position inside 1arcsec", "counterpart"),
-    ("ranked by chance coincidence", "ranking methods are not yet registered"),
+    ("ranked by chance coincidence", "not part of the beta DSL"),
 ])
 def test_unimplemented_science_remains_not_runnable_before_calls(graph, clause, reason):
     source = program().split('match from')[0] + clause

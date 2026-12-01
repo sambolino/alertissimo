@@ -237,9 +237,22 @@ object lookups to supply summary positions; Lasair/ZTF uses its existing compact
 summary query. Fink/ZTF is explicitly deferred: its mapped positions belong to
 measurements, and no reviewed object-position selection/derivation rule exists.
 Local-only Match is unchanged. Temporal
-matching still needs object-level time anchors; multi-messenger matching and
-`ranked by` stay deferred.
-Phases 3–6 still require their separate go.
+matching still needs object-level time anchors; multi-messenger matching stays
+deferred. Phases 3–6 still require their separate go.
+
+**Ranking in the beta DSL** uses two existing clauses: derive values with
+`with <product> using <method>`, then sort by an attribute of the separate
+`@alertissimo` product with `order by <attribute path> asc|desc`. A method may
+produce several attributes; ordering chooses one without adding scientific work.
+Only registered, executable methods are admitted. For example, a future
+`chance_coincidence_v1` method could populate
+`crossmatch@alertissimo:<broker>.association.chance_probability`; this example
+is a design illustration, not an implemented crossmatch derivation.
+
+`ranked by` stays in grammar and code as a retained, unscoped mechanism for possible
+future custom ranking, outside the beta DSL. Validation rejects it with guidance
+to derive and then order. The NLP generator must never emit it; this exclusion is
+part of the phase-6 NLP handoff. Keeping only the best N by score is also post-beta.
 
 ## 5. Uniform temporal selection and global latest
 

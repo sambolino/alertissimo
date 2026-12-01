@@ -395,3 +395,26 @@ def test_executable_local_match_is_supported_by_the_same_runtime_contract():
         graph=build_capability_graph())
     check, = (check for check in report.checks if check.subject == "match_local")
     assert check.status is SurfaceCapabilityStatus.SUPPORTED
+
+
+@pytest.mark.parametrize("direction", ["", " asc", " desc"])
+def test_retained_ranked_by_is_outside_beta_and_explains_derive_then_order(direction):
+    """Parsing preserves future intent; beta admission never promises execution."""
+    from alertissimo.api import validate_dsl
+    from alertissimo.dsl import RankedByClause, SurfaceLoweringError, lower_surface
+
+    text = "objects ZTF20abc from ztf via alerce\nranked by chance coincidence" + direction
+    surface = parse_surface_script(text)
+    clause, = surface.clauses
+    assert isinstance(clause, RankedByClause)
+    assert clause.criterion == "chance coincidence"
+    message = ("not part of the beta DSL; derive with `with <product> using <method>`, "
+               "then sort with `order by <attribute path>`")
+    validation = validate_dsl(text, continue_from=None)
+    assert not validation.is_runnable
+    assert message in str(validation.lowering_error)
+    ranking, = (check for check in validation.capabilities.checks if check.subject == "ranking")
+    assert ranking.status is SurfaceCapabilityStatus.UNSUPPORTED
+    assert message in ranking.reason
+    with pytest.raises(SurfaceLoweringError, match="not part of the beta DSL"):
+        lower_surface(surface)

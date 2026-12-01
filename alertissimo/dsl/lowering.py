@@ -66,6 +66,7 @@ from .surface import (
     MatchClause,
     OrderByClause,
     RankedByClause,
+    RANKED_BY_BETA_MESSAGE,
     RequirementClause,
     SurfaceFragment,
     SurfaceScript,
@@ -1367,7 +1368,7 @@ def _lower_surface_intent(
             steps.append(_lower_match(surface, clause, clause_index=index))
         elif isinstance(clause, RankedByClause):
             raise SurfaceLoweringError(
-                "ranked by requires a registered ranking/score semantic before it can be lowered canonically",
+                RANKED_BY_BETA_MESSAGE,
                 code="ranking_semantics_deferred",
                 clause_index=index,
             )
@@ -1611,7 +1612,7 @@ def _lower_fragment_intent(
             continue
         if isinstance(clause, RankedByClause):
             raise SurfaceLoweringError(
-                "ranked by requires a registered ranking/score semantic before it can be lowered canonically",
+                RANKED_BY_BETA_MESSAGE,
                 code="ranking_semantics_deferred",
                 clause_index=index,
             )

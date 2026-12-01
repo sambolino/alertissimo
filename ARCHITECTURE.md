@@ -34,6 +34,12 @@ is a pure presentation helper used by UI and JSON export. Execution preserves
 its scientific result order. An `order by` clause never selects candidates or
 refills latest slots.
 
+Beta ranking composes `with <product> using <method>` (registered local derivation
+into a separate `@alertissimo` product) and ordinary `order by` on one produced
+attribute. `ranked by` remains in grammar/code as retained, unscoped future custom
+ranking intent, but validation rejects it as outside the beta DSL and NLP generation
+must never emit it. Top-N selection by score is post-beta.
+
 Version 12 admits ZTF↔LSST external `MatchStep` acquisition. Its existing source
 and geometry select declared cone recipes; each unique candidate summary position
 is bound through those recipes, with calls and receipts owned by the Match step.

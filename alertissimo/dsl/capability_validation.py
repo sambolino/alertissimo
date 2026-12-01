@@ -33,6 +33,7 @@ from .surface import (
     LatestClause,
     MatchClause,
     RankedByClause,
+    RANKED_BY_BETA_MESSAGE,
     RequirementClause,
     SurfaceFragment,
     SurfaceScript,
@@ -996,11 +997,8 @@ def _validate_surface_capabilities(
             checks.append(
                 SurfaceCapabilityCheck(
                     subject="ranking",
-                    status=SurfaceCapabilityStatus.DEFERRED,
-                    reason=(
-                        "ranking methods are not yet registered as local/provider "
-                        "capabilities"
-                    ),
+                    status=SurfaceCapabilityStatus.UNSUPPORTED,
+                    reason=RANKED_BY_BETA_MESSAGE,
                     clause_index=index,
                 )
             )
