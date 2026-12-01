@@ -270,8 +270,8 @@ def test_order_by_lowers_only_to_result_view_not_workflow_step():
 
     assert len(compilation.workflow.steps) == 1
     assert isinstance(compilation.workflow.steps[0], SemanticSearchStep)
-    assert compilation.view.order_by.expression == "summary.time.last_mjd"
-    assert compilation.view.order_by.direction == "desc"
+    assert compilation.view.order_by[0].expression == "summary@lsst.time.last_mjd"
+    assert compilation.view.order_by[0].direction == "desc"
 
 
 def test_workflow_only_compatibility_helper_refuses_to_drop_result_view():

@@ -34,14 +34,6 @@ def test_cross_provider_live_script_accepts_composite_discovery(monkeypatch, fai
     executor = fixture_executor(fail_call)
     monkeypatch.setattr(live_dsl_complex, "load_dotenv", lambda **kwargs: None)
     monkeypatch.setattr(live_dsl_complex, "RegistryEndpointExecutor", lambda **kwargs: executor)
-    # Exercise retrieval independently of the default's currently deferred order
-    # request. The ordered default has its own explicit no-call regression below.
-    monkeypatch.setattr(live_dsl_complex, "DSL", """objects from ztf via lasair
-inside (124.87996115142856, -6.0205001, 5arcsec)
-with lightcurve via fink
-with lightcurve via lasair
-""")
-
     assert live_dsl_complex.main() == 0
     assert [call[2] for call in executor.calls] == ["cone", "query", "objects", "lightcurves"]
 
@@ -102,16 +94,11 @@ with lightcurve via fink
 
 
 @pytest.mark.parametrize("runner", [live_dsl_complex, live_dsl_fink_lsst])
-def test_ordered_live_default_is_explicitly_deferred_before_provider_calls(monkeypatch, capsys, runner):
-    executor = fixture_executor(None)
-    monkeypatch.setattr(runner, "load_dotenv", lambda **kwargs: None)
-    monkeypatch.setattr(runner, "RegistryEndpointExecutor", lambda **kwargs: executor)
-    assert "order by" in runner.DSL
-    assert runner.main() == 2
-    assert executor.calls == []
-    output = capsys.readouterr().out
-    assert "DEFERRED:" in output and "order by execution is not implemented" in output
-    assert "=== PHYSICAL" not in output and "=== INVARIANTS" not in output
+def test_ordered_live_defaults_compile_as_runnable_view_intent(runner):
+    from alertissimo.api import validate_dsl
+    validation = validate_dsl(runner.DSL, continue_from=None)
+    assert validation.is_runnable, validation.lowering_error
+    assert validation.compilation.view.order_by[0].direction == "desc"
 
 
 @pytest.mark.parametrize("runner", [live_dsl_complex, live_dsl_fink_lsst])

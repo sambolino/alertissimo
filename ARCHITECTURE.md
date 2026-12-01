@@ -28,6 +28,11 @@ IDs and calls registry transports. Normalization and local semantics produce
 immutable occurrence-aligned Portfolio views. Canonical serialization feeds UI
 presentation. `WorkflowIR` owns scientific intent; `ResultViewSpec` owns display
 intent. Neither stores UI session state, raw responses or provider-native SQL.
+Version 11 normalizes multi-key result ordering to a list with explicit directions;
+legacy single-key views remain readable. `orchestration.results.apply_result_view`
+is a pure presentation helper used by UI and JSON export. Execution preserves
+its scientific result order. An `order by` clause never selects candidates or
+refills latest slots.
 
 The initial population follows discovery, required per-candidate evidence,
 local evaluation of the whole `where`, initial confirmation, then global `latest`.

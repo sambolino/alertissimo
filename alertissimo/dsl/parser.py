@@ -299,8 +299,11 @@ class _SurfaceTransformer(Transformer):
         )
 
     def order_clause(self, items):
-        expression, direction = _split_direction(str(items[0]))
-        return OrderByClause(expression=expression, direction=direction)
+        keys = []
+        for part in str(items[0]).split(","):
+            expression, direction = _split_direction(part)
+            keys.append({"expression": expression, "direction": direction or "asc"})
+        return OrderByClause(keys=keys)
 
     def ranked_clause(self, items):
         criterion, direction = _split_direction(str(items[0]))

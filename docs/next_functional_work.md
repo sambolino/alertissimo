@@ -214,12 +214,20 @@ Preserve actual input, identity, projection and completeness contracts when
 expanding routes. The [discovery baseline](discovery_integration.md) distinguishes
 contract inspection and offline evidence from live acceptance.
 
-**Phase 2 is authorized.** Its first slice makes runnable validation respect
-execution: `order by` is deferred until its ordering implementation lands;
-external-counterpart and temporal match forms are rejected before provider calls.
-Executable local positional matching remains admitted. The next slices implement
-final-result ordering, then ZTF↔LSST external counterparts, in that order. Temporal
-matching still needs object-level time anchors; `ranked by` stays loudly deferred.
+**Phase 2 is authorized.** #395 fixed matching validation: external-counterpart
+and temporal match forms are deferred before provider calls; executable local
+positional matching remains admitted. Its ordering deferral was a wrong diagnosis
+and is reverted: `order by` is runnable result-view intent in `ResultViewSpec`,
+outside `WorkflowIR`, applied by presentation, never workflow execution.
+Version 11 stores a non-empty, duplicate-free `view.order_by` list (or `null`),
+with canonical scalar references and explicit directions (default `asc`). Legacy
+single-key views normalize to lists. The shared pure `apply_result_view` helper
+orders the already-selected results key by key, unknowns last in either direction,
+then survey/object ID. Duplicate matching records give unknown; statically
+ambiguous unqualified references require qualification. UI and JSON export use
+this helper; `execute_dsl` preserves scientific result order and latest membership.
+The next slice implements ZTF↔LSST external counterparts. Temporal matching still
+needs object-level time anchors; `ranked by` stays loudly deferred.
 Phases 3–6 still require their separate go.
 
 ## 5. Uniform temporal selection and global latest

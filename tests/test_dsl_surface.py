@@ -159,7 +159,7 @@ def test_first_pass_preserves_selection_enrichment_and_view_clauses():
     assert crossmatch.source == "gaia"
     assert crossmatch.via == "fink"
     assert isinstance(result.clauses[6], OrderByClause)
-    assert result.clauses[6].direction == "asc"
+    assert result.clauses[6].keys[0].direction == "asc"
     assert isinstance(result.clauses[7], RankedByClause)
 
 

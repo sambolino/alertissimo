@@ -58,8 +58,8 @@ def test_order_by_is_result_view_and_never_workflow_ir():
 
     assert len(compilation.workflow.steps) == 1
     assert isinstance(compilation.workflow.steps[0], SemanticSearchStep)
-    assert compilation.view.order_by.expression == "summary.time.last_mjd"
-    assert compilation.view.order_by.direction == "desc"
+    assert compilation.view.order_by[0].expression == "summary@lsst:alerce.time.last_mjd"
+    assert compilation.view.order_by[0].direction == "desc"
 
 
 def test_public_dsl_validation_reports_latest_deferral_and_preserves_supported_case():

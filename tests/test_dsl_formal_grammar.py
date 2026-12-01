@@ -140,14 +140,10 @@ def test_static_validation_rejects_unknown_requirement_product():
 
 
 def test_static_validation_rejects_invalid_explicit_order_path():
-    surface = parse_surface_script(
-        "objects from lsst\norder by summary.photometry.r.mag.maximum\n"
-    )
-
-    report = validate_surface_semantics(surface, semantic_paths=_FakeSemanticPaths())
-
-    assert not report.is_valid
-    assert report.errors[0].code == "invalid_order_path"
+    with pytest.raises(DSLParseError, match="ontology scalar reference"):
+        parse_surface_script(
+            "objects from lsst\norder by summary.photometry.r.mag.maximum\n"
+        )
 
 
 def test_static_validation_resolves_spaced_compound_record_noun():

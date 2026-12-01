@@ -284,7 +284,7 @@ def test_confirm_producer_source_round_trip_and_unset_wire_omission(producer):
     source = Source(broker="alerce", origin="ztf", producer=producer)
     workflow = WorkflowIR(steps=[ConfirmStep(sources=[source])])
     raw = workflow.model_dump(mode="json")
-    assert workflow.dsl_version == 10
+    assert workflow.dsl_version == 11
     assert ("producer" in raw["steps"][0]["sources"][0]) is (producer is not None)
     assert WorkflowIR.model_validate(raw) == workflow
     assert WorkflowIR.model_validate_json(json.dumps(raw)) == workflow

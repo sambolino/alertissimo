@@ -12,6 +12,8 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from alertissimo.orchestration.results import ResultOrderSpec, ResultViewSpec
+
 from .expression import ExpressionParseError, parse_expression
 
 
@@ -299,8 +301,21 @@ class OrderByClause(SurfaceModel):
     """Result-view ordering; this does not create scientific workflow content."""
 
     kind: Literal["order_by"] = "order_by"
-    expression: str
-    direction: Literal["asc", "desc"] | None = None
+    keys: tuple[ResultOrderSpec, ...] = Field(min_length=1)
+
+    @model_validator(mode="before")
+    @classmethod
+    def legacy_single_key(cls, value):
+        if isinstance(value, dict) and "expression" in value:
+            value = dict(value)
+            key = {"expression": value.pop("expression"), "direction": value.pop("direction", "asc")}
+            value["keys"] = [key]
+        return value
+
+    @model_validator(mode="after")
+    def unique_keys(self):
+        ResultViewSpec(order_by=self.keys)
+        return self
 
 
 class RankedByClause(SurfaceModel):
