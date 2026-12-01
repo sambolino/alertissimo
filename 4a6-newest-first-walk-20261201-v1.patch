@@ -1,0 +1,1777 @@
+Alertissimo item 4a, chunk 6: declared newest-first walk (DSL v10)
+Base: 6852dabb747392ee7dac0b68f44e62e69324f37a (current main on 2026-12-01)
+
+Adds the approved latest selection order claim and optional StepRun.latest_walk.
+Uses the existing staged evaluator for an ordered candidate prefix. Only exhausted
+discovery streams can establish absence; early misses require top-ups or unknown.
+Discarded attempt executions remain audit receipts and are excluded from results,
+reuse, absence and replay. Continuation preserves the selected cutoff.
+
+Lasair compiles recency DESC plus object ID, retaining identity-ordered complete
+scans for non-walk/fallback. ALeRCE buffers entire equal-MJD groups before sorting
+IDs locally; unstable paging or recency inversions trigger bounded fallback.
+Unclaimed routes retain evaluate-then-rank. Version-9 runs load unchanged.
+
+Offline verification, Python 3.12.14:
+PYTHONPATH=. python -m pytest -q -x --tb=short -p no:warnings \
+  tests/test_classification_native_taxon.py \
+  tests/test_dsl_confirm.py \
+  tests/test_dsl_confirm_latest.py \
+  tests/test_dsl_initial_classification_evidence.py \
+  tests/test_dsl_initial_evidence.py \
+  tests/test_dsl_latest_walk.py \
+  tests/test_dsl_measurement_retrieval.py \
+  tests/test_dsl_source_lists.py \
+  tests/test_dsl_taxon_discovery.py \
+  tests/test_orchestration_evidence_budget.py \
+  tests/test_orchestration_ir_models.py \
+  tests/test_orchestration_selection_recipes.py \
+  tests/test_orchestration_sql_time_bindings.py \
+  tests/test_workflow_language_version.py
+Result: 486 passed in 36.57s.
+Full CI selection, release-package check and live broker calls were not run.
+
+diff --git a/ARCHITECTURE.md b/ARCHITECTURE.md
+index 97db6db4eb46e27ad83f88cebe3f900b2e46eeec..c81126d0d7817b45471c6640159968e9d9491da5 100644
+--- a/ARCHITECTURE.md
++++ b/ARCHITECTURE.md
+@@ -40,8 +40,9 @@ stage and never refills it. Workflows saved through version 4 that contain both
+ Other older workflows retain their execution and continuation behavior except
+ the version-6 native-interpretation/digest refusals described below;
+ there is no legacy confirmation/selection execution path. Confirmation costs and
+-budgets cover all initial candidates, not just the requested latest N; until the
+-declared-recency walk is implemented, every candidate is evaluated before ranking.
++budgets bound evidence acquisition before ranking. Routes with an explicit
++newest-first claim may examine a proven ordered prefix; other routes evaluate
++the complete initial population before applying the same global ranking.
+ 
+ | Owner | Responsibility |
+ |---|---|
+@@ -115,8 +116,34 @@ than borrow a page size as a completeness proof. Estimates do not reserve calls
+ reject a plan: actual execution enforces the hard budget. Cost metadata is omitted
+ from serialization. Existing positional pagination-policy construction takes the
+ new defaults from the packaged YAML; authored policy files declare all three
+-positive integer evidence keys. `evidence_latest_walk_max_calls` is reserved for
+-item 4a's later newest-first slice; declaring it activates no walk or new admission.
++positive integer evidence keys. `evidence_latest_walk_max_calls` bounds the
++declared newest-first walk, including
++its discovery page requests and fallback attempts. It fails with "narrow your
++search" before another call exceeds the bound; ordinary evidence and pagination
++limits remain independently enforced. A route without `order: newest_first` in
++`selection_bindings.latest` retains complete evaluation followed by local ranking.
++Ordering is never inferred from physical parameter names. Lasair's walk compiles
++`ORDER BY objects.jdmax DESC, objects.objectId` only after all identity-ordered SQL
++fragments are conjoined; its existing identity-ordered scan remains the complete
++non-walk/fallback path. ALeRCE's API accepts one sort column, so the walk reads an
++entire equal-MJD group before sorting survey/object IDs locally. Repeated IDs across pages or
++non-monotone received pages cause fallback, not trusted partial selection; a tie
++group exceeding a limit fails rather than being cut short.
++
++Version 10 adds optional `StepRun.latest_walk`, omitted when unset. `completed`
++records `exhausted_plan_indexes` and the last examined `cutoff` (MJD, survey,
++object ID). "Examined" means one candidate's discovery residual and, if eligible,
++whole initial condition and every initial confirmation were assessed, including
++permitted unknown outcomes. Fetching/lookahead and duplicate membership do not
++advance the cutoff. A null cutoff requires all walked discovery plans exhausted.
++Later work consumes the selected view and never refills beyond that frontier.
++Chunk-5 exact absence can use a walked plan only if its index is explicitly
++exhausted. A `fell_back` receipt requires completed fallback results; the step's
++own `discarded_execution_ids` remain raw audit receipts but are excluded from all
++views, absence proofs, reuse and replay. Owning evidence steps also retain their
++own discarded attempt receipts. A bounded `recency_order_violation:` warning
++names the route. Fallback and new acquisitions share the original call budgets.
++Older runs load without refusal and their completed prefix remains immutable.
+ 
+ `with` requirements use Portfolio record nouns and admitted abstract families.
+ Ontology components and enum values do not become standalone request nouns. The
+@@ -261,10 +288,11 @@ targeting an empty headline inventory is admitted with an always-unknown plan
+ warning; it never becomes support, including under NOT.
+ On continuation, prior headline warnings remain pinned with the completed prefix;
+ only new acquisitions or assessments consult the current classifier inventory.
+-Local filters over prior material do not reload policy. Exact-search absence,
+-selective top-ups, cross-pair latest and the newest-first walk remain subsequent
+-item-4a work. No result fields, IR operations or runtime layers are added; optional
+-predicate-binding `params` is the approved declaration extension described above.
++Local filters over prior material do not reload policy. Exact-search absence and selective top-ups share discovery receipts; cross-pair
++latest ranks the resulting candidates globally. The declared newest-first walk
++and its version-10 receipt are described above. No IR operations or runtime
++layers are added; optional predicate-binding `params` is the approved declaration
++extension described above.
+ 
+ One authored confirmation condition survives intervening material requests,
+ initial selectors and view ordering. Filter, Match or an earlier Confirm ends
+diff --git a/alertissimo/data_layer/providers/alerce/ztf/capabilities.yaml b/alertissimo/data_layer/providers/alerce/ztf/capabilities.yaml
+index f7493e422d5c46cd582382801c1a21ae158752fe..95c9de52b01d91dcc32d87d5b1cba1d1b9daa0f5 100644
+--- a/alertissimo/data_layer/providers/alerce/ztf/capabilities.yaml
++++ b/alertissimo/data_layer/providers/alerce/ztf/capabilities.yaml
+@@ -29,6 +29,7 @@ selection_bindings:
+   query_objects:
+     latest:
+       path: summary.time.last_mjd
++      order: newest_first
+       params:
+         order_by: {value: lastmjd}
+         order_mode: {value: DESC}
+diff --git a/alertissimo/data_layer/providers/lasair/ztf/capabilities.yaml b/alertissimo/data_layer/providers/lasair/ztf/capabilities.yaml
+index c8068ea8285b1fcc78c6636f28aa708c2f051876..99523aba3442319dce4a5060a3be274217044ff7 100644
+--- a/alertissimo/data_layer/providers/lasair/ztf/capabilities.yaml
++++ b/alertissimo/data_layer/providers/lasair/ztf/capabilities.yaml
+@@ -7,7 +7,8 @@ selection_bindings:
+   query:
+     latest:
+       path: summary.time.last_mjd
+-      # Exhaust the compiled identity-ordered SQL scan; rank objects locally.
++      order: newest_first
++      # Walks compile recency DESC plus identity; complete scans retain identity ordering.
+       params: {}
+ recipes:
+   semantic_search:
+diff --git a/alertissimo/data_layer/runtime/recipes.py b/alertissimo/data_layer/runtime/recipes.py
+index 2855ac10fbefd494712585fec024c9d05c0cedac..2945cc8c8cad8b0f4c4f586877405e2d0d956418 100644
+--- a/alertissimo/data_layer/runtime/recipes.py
++++ b/alertissimo/data_layer/runtime/recipes.py
+@@ -13,7 +13,7 @@ import re
+ from dataclasses import dataclass
+ from pathlib import Path
+ from types import MappingProxyType
+-from typing import TYPE_CHECKING, Annotated, Any, Mapping, get_args, get_origin
++from typing import TYPE_CHECKING, Annotated, Any, Mapping, get_args, get_origin, Literal
+ 
+ import yaml
+ from pydantic import BaseModel, ValidationError
+@@ -66,7 +66,7 @@ class RecipeParameter:
+ 
+ @dataclass(frozen=True)
+ class LatestSelectionCapability:
+-    """Prove a fully paginated discovery; semantic top-N remains local."""
++    """Admit complete local ranking, optionally with an explicit newest-first claim."""
+ 
+     broker: str
+     origin: str
+@@ -80,6 +80,7 @@ class LatestSelectionCapability:
+     history: TimeSelectionCapability | None = None
+     discovery_partition: str | None = None
+     evidence_partition: str | None = None
++    order: Literal["newest_first"] | None = None
+ 
+ 
+ @dataclass(frozen=True)
+@@ -552,7 +553,9 @@ def _latest_selections(
+         if "latest" not in SearchSelection.model_fields:
+             raise RecipeRegistryError(f"{where}: latest is not an IR selector")
+         latest = _mapping(selectors["latest"], where)
+-        _keys(latest, {"path", "params"}, {"path", "params"}, where)
++        _keys(latest, {"path", "params", "order"}, {"path", "params"}, where)
++        if "order" in latest and latest["order"] != "newest_first":
++            raise RecipeRegistryError(f"{where}: latest order must be newest_first")
+         path = latest["path"]
+         if path != "summary.time.last_mjd":
+             raise RecipeRegistryError(f"{where}: latest requires summary.time.last_mjd")
+@@ -620,7 +623,8 @@ def _latest_selections(
+                 raise RecipeRegistryError(f"{where}: offset latest requires mapped SQL identity ordering and empty params")
+         elif len(values) != 2 or "DESC" not in values or not any(value in raw_fields for value in values if isinstance(value, str)):
+             raise RecipeRegistryError(f"{where}: latest requires the mapped raw ordering field and DESC")
+-        compiled.append(LatestSelectionCapability(broker, origin, endpoint, path, tuple(assignments)))
++        compiled.append(LatestSelectionCapability(broker, origin, endpoint, path, tuple(assignments),
++                                                  order=latest.get("order")))
+     return tuple(compiled)
+ 
+ 
+diff --git a/alertissimo/data_layer/transforms/sql.py b/alertissimo/data_layer/transforms/sql.py
+index e675f2ccdbae8ffeb2f5132a467d190eea9ce481..5d9d66c56fdcacd0dc263c5992c75e2841712877 100644
+--- a/alertissimo/data_layer/transforms/sql.py
++++ b/alertissimo/data_layer/transforms/sql.py
+@@ -132,5 +132,24 @@ def conjoin_ordered_conditions(left: str, right: str) -> str:
+     return f"({parts[0]}) AND ({parts[1]}) ORDER BY {ordering}"
+ 
+ 
++def newest_first_conditions(conditions: str, *, recency_column: str, identity_column: str) -> str:
++    """Order a compiler-owned scan after identity-ordered fragments are conjoined.
++
++    This never changes the non-walk identity-ordered completeness path. Column
++    identifiers come from mapped declarations, never public raw SQL.
++    """
++    if (not isinstance(recency_column, str) or not _COLUMN.fullmatch(recency_column)
++        or not isinstance(identity_column, str) or not _COLUMN.fullmatch(identity_column)
++        or recency_column == identity_column):
++        raise ValueError("newest-first ordering requires distinct mapped recency and identity columns")
++    if not isinstance(conditions, str) or conditions.count(" ORDER BY ") != 1:
++        raise ValueError("newest-first ordering requires one compiled identity ordering")
++    body, _, ordering = conditions.partition(" ORDER BY ")
++    expected = f"{recency_column} DESC, {identity_column}"
++    if not body.strip() or ordering not in (identity_column, expected):
++        raise ValueError("newest-first ordering conflicts with compiled identity ordering")
++    return f"{body} ORDER BY {expected}"
++
++
+ __all__ = ["string_membership_condition", "numeric_comparison", "enum_comparison", "time_window_condition",
+-           "validate_time_window_options", "conjoin_ordered_conditions"]
++           "validate_time_window_options", "conjoin_ordered_conditions", "newest_first_conditions"]
+diff --git a/alertissimo/orchestration/confirmation/confirm.py b/alertissimo/orchestration/confirmation/confirm.py
+index 9c6dab9ae279099256bdf411069c5a4dd32fcf34..1a03782ac7ff9271a3f4d1e4833309dd9b716971 100644
+--- a/alertissimo/orchestration/confirmation/confirm.py
++++ b/alertissimo/orchestration/confirmation/confirm.py
+@@ -105,6 +105,9 @@ def discovery_evidence(run, step_index, plan, views, results, registry):
+         indexes = owner.execution_plan_indexes or tuple(range(len(results[reference.step_index].executions)))
+         receipts = {execution.internal_execution_id.value for index, execution in
+                     zip(indexes, results[reference.step_index].executions) if index == reference.plan_index}
++        if owner.latest_walk is not None:
++            receipts.difference_update(owner.latest_walk.discarded_execution_ids)
++            complete &= reference.plan_index in owner.latest_walk.exhausted_plan_indexes
+         complete &= owner.state == StepRunState.SUCCEEDED and bool(receipts)
+         realization = root.predicate_realization
+         complete &= (realization is not None and realization.pushdown is not None and realization.residual is None)
+@@ -137,7 +140,8 @@ def discovery_evidence(run, step_index, plan, views, results, registry):
+         covered = set(population)
+         for position, item in relevant:
+             received = {(plan.origin, str(oid)) for current, execution in zip(indexes, results[index].executions)
+-                        if current == position for oid in _bound_target_ids(execution, providers_root=registry.root)}
++                        if current == position and (owner.latest_walk is None or execution.internal_execution_id.value not in owner.latest_walk.discarded_execution_ids)
++                        for oid in _bound_target_ids(execution, providers_root=registry.root)}
+             covered &= received
+         settled.update(covered)
+         inherited.extend(portfolio for execution in views[index].executions for portfolio in execution.portfolios
+diff --git a/alertissimo/orchestration/incremental.py b/alertissimo/orchestration/incremental.py
+index 7dab4f156e345b26dd47c4925928fefbf1c5fcd3..da0d5a3b8d847c6d1b3be565145d417dd434f293 100644
+--- a/alertissimo/orchestration/incremental.py
++++ b/alertissimo/orchestration/incremental.py
+@@ -200,6 +200,7 @@ def _require_extension_prefix(
+                     f"previous temporal reference is inconsistent at step_index {index}"
+                 )
+         if any(not (warning.startswith("ambiguous_product:") or
++                    previous_step_run.latest_walk is not None and warning.startswith("recency_order_violation:") or
+                     isinstance(previous_steps[index], GetStep) and previous_steps[index].evidence_for is not None
+                     and warning.startswith("evidence_unavailable:") or
+                     any(plan.discovery_evidence_from for plan in previous_step_run.endpoint_plans)
+@@ -292,6 +293,13 @@ def execute_incremental_workflow_run(
+         step.model_copy(update={"warnings": previous.run.steps[index].warnings})
+         if index < prior_count else step for index, step in enumerate(run.steps)
+     )})
++    if any(step.latest_walk is not None for step in previous.run.steps):
++        return execute_staged_workflow_run(
++            run, registry, executor, validate_semantic_model=validate_semantic_model,
++            reference_time=reference_time, _prior_steps=previous.normalized.steps,
++            _preserved_execution=previous, _disable_walk=True,
++            **({"graph": graph} if graph is not None else {}),
++        )
+     replay = _PrefixReplayExecutor(_physical_calls(previous), executor)
+     staged = execute_staged_workflow_run(
+         run,
+diff --git a/alertissimo/orchestration/ir/models.py b/alertissimo/orchestration/ir/models.py
+index 34f339de06dfb01b51f50c542e24f6cbbb8a3794..274b53f74e15cd934e984b9980a6062be26590cc 100644
+--- a/alertissimo/orchestration/ir/models.py
++++ b/alertissimo/orchestration/ir/models.py
+@@ -18,7 +18,7 @@ from .predicates import Predicate, SemanticReference
+ 
+ NonEmptyStr = Annotated[str, Field(min_length=1, pattern=r".*\S.*")]
+ PositiveFloat = Annotated[float, Field(gt=0)]
+-CURRENT_DSL_VERSION = 9
++CURRENT_DSL_VERSION = 10
+ 
+ 
+ class IRModel(BaseModel):
+diff --git a/alertissimo/orchestration/normalization/normalize.py b/alertissimo/orchestration/normalization/normalize.py
+index 6b4d9f971d29c494541383e92230fc4442cd5fe3..38776d6546646a02a1ac13601c514df9f0a46026 100644
+--- a/alertissimo/orchestration/normalization/normalize.py
++++ b/alertissimo/orchestration/normalization/normalize.py
+@@ -41,6 +41,7 @@ from .models import (
+ )
+ from .predicate import prune_portfolios
+ from .selection import (
++    active_step_execution, apply_walk_cutoff,
+     apply_deferred_search_selection, apply_search_selection, apply_time_selection,
+     validate_time_selection_payloads, validate_latest_selection_payloads,
+ )
+@@ -125,7 +126,7 @@ def apply_classification_selection(step: Step, view: StepPortfolioResult) -> Ste
+     )
+ 
+ 
+-def _initial_evidence_availability(step, step_run, executions, source, registry, *, run=None, earlier=(), results=()):
++def _initial_evidence_availability(step, step_run, executions, source, registry, *, run=None, earlier=(), results=(), allow_all_unknown=False):
+     """Recover failed identity coverage from existing required-call receipts."""
+     if not isinstance(step, GetStep) or step.evidence_for is None:
+         return frozenset(), ()
+@@ -163,7 +164,7 @@ def _initial_evidence_availability(step, step_run, executions, source, registry,
+         message = (f"evidence_unavailable: {origin}/{broker}/{step.op} for initial Filter "
+                    f"{step.evidence_for}: count={len(missing)}, ids={sample!r}")
+         budget_unknown = any(warning.startswith("evidence_topup_budget:") for warning in step_run.warnings)
+-        if missing == population and not budget_unknown:
++        if missing == population and not budget_unknown and not allow_all_unknown:
+             raise WorkflowNormalizationAlignmentError("all requested candidates lack required evidence; " + message)
+         if (origin, broker) in discovery_routes:
+             failed.update((survey, oid, broker) for survey, oid in missing)
+@@ -366,6 +367,7 @@ def _normalize_planned_step(
+ ) -> StepPortfolioResult:
+     """Normalize successful executions against their owning endpoint plans."""
+ 
++    step_run, result = active_step_execution(step_run, result)
+     plan_indexes = _execution_plan_indexes(step_run, result)
+     validate_time_selection_payloads(step_run, result)
+     validate_latest_selection_payloads(step_run, result)
+@@ -849,12 +851,12 @@ def _validate_reuse_alignment(
+     owner_plan = _plan_at(result.run, reference)
+     owner_step_run = result.run.steps[reference.step_index]
+     owner_step_result = result.steps[reference.step_index]
++    owner_step_run, owner_step_result = active_step_execution(owner_step_run, owner_step_result)
+     owner_executions = _executions_for_plan(
+         owner_step_run, owner_step_result, reference.plan_index
+     )
+-    consumer_executions = _executions_for_plan(
+-        result.run.steps[step_index], result.steps[step_index], plan_index,
+-    )
++    consumer_run, consumer_result = active_step_execution(result.run.steps[step_index], result.steps[step_index])
++    consumer_executions = _executions_for_plan(consumer_run, consumer_result, plan_index)
+ 
+     if (
+         owner_plan.broker,
+@@ -878,7 +880,7 @@ def _validate_reuse_alignment(
+         )
+ 
+ 
+-def _validate_workflow_alignment(result: WorkflowExecutionResult) -> None:
++def _validate_workflow_alignment(result: WorkflowExecutionResult, *, allow_partial_evidence=False) -> None:
+     run = result.run
+     if len(result.steps) != len(run.steps):
+         raise WorkflowNormalizationAlignmentError(
+@@ -1027,7 +1029,7 @@ def _validate_workflow_alignment(result: WorkflowExecutionResult) -> None:
+             )
+ 
+         overlap = tuple(
+-            sorted(set(plan_indexes) & set(step_run.vacuous_plan_indexes))
++            sorted(set(step_run.active_execution_plan_indexes) & set(step_run.vacuous_plan_indexes))
+         )
+         if overlap:
+             raise WorkflowNormalizationAlignmentError(
+@@ -1035,12 +1037,13 @@ def _validate_workflow_alignment(result: WorkflowExecutionResult) -> None:
+                 "cannot be both executed and vacuous"
+             )
+ 
+-        missing_plan_indexes = set(range(len(step_run.endpoint_plans))) - set(plan_indexes)
++        missing_plan_indexes = set(range(len(step_run.endpoint_plans))) - set(step_run.active_execution_plan_indexes)
+         missing_required = tuple(
+             index
+             for index in sorted(missing_plan_indexes)
+             if step_run.endpoint_plans[index].required
+             and index not in step_run.vacuous_plan_indexes
++            and not (allow_partial_evidence and isinstance(step, GetStep) and step.evidence_for is not None)
+             and not (step_run.endpoint_plans[index].discovery_evidence_from
+                      and any(warning.startswith("evidence_topup_budget:") for warning in step_run.warnings))
+         )
+@@ -1097,6 +1100,7 @@ def normalize_workflow_execution(
+     preserved_steps: tuple[StepPortfolioResult, ...] = (),
+     graph=None,
+     registry=None,
++    _allow_partial_evidence: bool = False,
+ ) -> WorkflowPortfolioResult:
+     """Normalize physical executions once, then expose Step-specific semantic views.
+ 
+@@ -1119,7 +1123,7 @@ def normalize_workflow_execution(
+     never stored back as the base normalization.
+     """
+ 
+-    _validate_workflow_alignment(result)
++    _validate_workflow_alignment(result, allow_partial_evidence=_allow_partial_evidence)
+     # Graph-backed evidence helpers also need the registry for raw payload and
+     # identity declarations, including scalar headline replay without components.
+     if graph is not None or any((isinstance(step, GetStep) and step.required_components)
+@@ -1185,14 +1189,17 @@ def normalize_workflow_execution(
+                 "warnings": step_run.warnings + tuple(
+                     message for message in diagnostics if message not in step_run.warnings),
+             })
++        if isinstance(step, SearchStep):
++            own = apply_walk_cutoff(step_run, own)
+         view = apply_classification_selection(step, _materialize_enrichment_view(
+             step_run, apply_search_selection(step, apply_time_selection(step, step_run, own), step_run), normalized_steps,
+         ))
+         if isinstance(step, GetStep) and step.evidence_for is not None:
+             source = normalized_steps[step_run.material_input_from.step_index]
+-            unavailable, messages = _initial_evidence_availability(step, step_run, step_result.executions, source,
++            active_run, active_result = active_step_execution(step_run, step_result)
++            unavailable, messages = _initial_evidence_availability(step, active_run, active_result.executions, source,
+                                                                  registry or EndpointRegistry(), run=result.run,
+-                                                                 earlier=normalized_steps, results=result.steps)
++                                                                 earlier=normalized_steps, results=result.steps, allow_all_unknown=_allow_partial_evidence)
+             if messages:
+                 current = updated_steps[step_run.step_index]
+                 updated_steps[step_run.step_index] = current.model_copy(update={
+diff --git a/alertissimo/orchestration/normalization/selection.py b/alertissimo/orchestration/normalization/selection.py
+index 3fb0a09639f682d68503e5d9b035880bb04b444a..ec91f8c48fd2d5748720e09c1e6a6016b1519351 100644
+--- a/alertissimo/orchestration/normalization/selection.py
++++ b/alertissimo/orchestration/normalization/selection.py
+@@ -11,6 +11,46 @@ from alertissimo.orchestration.runtime.models import StepRun
+ from .models import StepPortfolioResult, summary_object_identity
+ 
+ 
++def active_step_execution(step_run, result):
++    """Keep discarded same-step receipts auditable, but outside semantic inputs."""
++    from dataclasses import replace
++    receipt = step_run.latest_walk
++    if receipt is None or not receipt.discarded_execution_ids:
++        return step_run, result
++    discarded = set(receipt.discarded_execution_ids)
++    indexes = step_run.execution_plan_indexes or tuple(range(len(result.executions)))
++    retained = [(index, execution) for index, execution in zip(indexes, result.executions)
++                if execution.internal_execution_id.value not in discarded]
++    return step_run.model_copy(update={
++        "execution_ids": tuple(execution.internal_execution_id.value for _, execution in retained),
++        "execution_plan_indexes": tuple(index for index, _ in retained), "latest_walk": None,
++    }), replace(result, executions=tuple(execution for _, execution in retained))
++
++
++def walk_position(portfolio):
++    identity = summary_object_identity(portfolio)
++    if identity is None:
++        raise SearchSelectionError("walk candidate lacks an unambiguous survey/object ID")
++    origin, oid = identity
++    values = [record.get("time.last_mjd") for record in portfolio.records
++              if record.semantic_type.startswith(f"summary@{origin}:")
++              and str(record.get("identity.object_id")) == oid and record.get("time.last_mjd") is not None]
++    if not values or any(type(value) not in (int, float) or not math.isfinite(value) for value in values):
++        raise SearchSelectionError("walk candidate lacks finite mapped recency")
++    return -max(values), origin, oid
++
++
++def apply_walk_cutoff(step_run, view):
++    receipt = step_run.latest_walk
++    if receipt is None or receipt.cutoff is None:
++        return view
++    cutoff = receipt.cutoff
++    position = (-cutoff.mjd, cutoff.origin, cutoff.object_id)
++    return StepPortfolioResult(step_index=view.step_index, executions=view.executions,
++                               materialized_portfolios=tuple(portfolio for portfolio in view.portfolios
++                                   if walk_position(portfolio) <= position))
++
++
+ class SearchSelectionError(ValueError):
+     """A candidate has no trustworthy identity or numeric recency value."""
+ 
+diff --git a/alertissimo/orchestration/pipeline.py b/alertissimo/orchestration/pipeline.py
+index 8b54d7a09e70988d6ab5475787927715997becd8..b03b644cb2999a5012ada6951f7a078136969b87 100644
+--- a/alertissimo/orchestration/pipeline.py
++++ b/alertissimo/orchestration/pipeline.py
+@@ -20,7 +20,7 @@ from alertissimo.data_layer.representations import Portfolio
+ from alertissimo.orchestration.binding import bind_endpoint_calls
+ from alertissimo.orchestration.binding.models import StepBindingResult
+ from alertissimo.orchestration.normalization.selection import (
+-    apply_deferred_search_selection, validate_time_selection_payloads, validate_latest_selection_payloads,
++    active_step_execution, apply_deferred_search_selection, validate_time_selection_payloads, validate_latest_selection_payloads,
+ )
+ from alertissimo.orchestration.normalization.normalize import (
+     _component_empty_evidence, _detection_collection_evidence, filter_execution_groups,
+@@ -156,6 +156,7 @@ def _candidate_view_from_step(
+ ) -> StepPortfolioResult:
+     """Build the semantic candidate/material view needed during staged execution."""
+ 
++    step_run, result = active_step_execution(step_run, result)
+     plan_indexes = _execution_plan_indexes(step_run, result)
+     validate_time_selection_payloads(step_run, result)
+     validate_latest_selection_payloads(step_run, result)
+@@ -312,6 +313,11 @@ def execute_staged_workflow_run(
+     _reference_times: dict[int, datetime] | None = None,
+     _prior_steps: tuple[StepPortfolioResult, ...] = (),
+     graph=None,
++    _disable_walk=False,
++    _walk_root=None,
++    _evidence_budget=None,
++    _preserved_execution=None,
++    _identity_order=False,
+ ) -> StagedWorkflowResult:
+     """Bind and execute a planned workflow as runtime values become available.
+ 
+@@ -331,6 +337,13 @@ def execute_staged_workflow_run(
+         from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
+         graph = build_capability_graph(registry.root)
+ 
++    if not _disable_walk and not _prior_steps and run.workflow.dsl_version >= 10:
++        if graph is None and any(getattr(step, "selection", None) is not None for step in run.workflow.steps):
++            from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
++            graph = build_capability_graph(registry.root)
++        if graph is not None and _walk_eligible(run, graph):
++            return _execute_latest_walk(run, registry, executor, graph,
++                validate_semantic_model=validate_semantic_model, reference_time=reference_time)
+     updated_run = run
+     bindings: list[StepBindingResult] = []
+     step_results: list[StepExecutionResult] = []
+@@ -343,11 +356,38 @@ def execute_staged_workflow_run(
+     candidate_ids_by_origin_by_step: dict[int, dict[str, tuple[str, ...]]] = {}
+     candidate_sources = _candidate_source_indices(run)
+     policy = getattr(executor, "policy", None) or load_execution_policy()
+-    evidence_budget = {"calls": 0, "limit": policy.evidence_max_calls, "source": policy.source_path}
++    evidence_budget = (_evidence_budget if _evidence_budget is not None else
++                       {"calls": 0, "limit": policy.evidence_max_calls, "source": policy.source_path})
+ 
+     for original_step_run in run.steps:
+         step_index = original_step_run.step_index
+         step = run.step_at(step_index)
++        if _preserved_execution is not None and step_index < len(_preserved_execution.run.steps):
++            prior = _preserved_execution
++            restored = prior.run.steps[step_index]
++            updated_run = _updated_run(updated_run, restored)
++            bindings.append(prior.bindings[step_index])
++            step_results.append(prior.execution.steps[step_index])
++            view = prior.normalized.steps[step_index]
++            candidate_views_by_step[step_index] = view
++            candidate_ids_by_origin_by_step[step_index] = _candidate_ids_by_origin_from_view(view)
++            indexes = restored.execution_plan_indexes or tuple(range(len(prior.execution.steps[step_index].executions)))
++            for index, execution in zip(indexes, prior.execution.steps[step_index].executions):
++                if restored.latest_walk and execution.internal_execution_id.value in restored.latest_walk.discarded_execution_ids:
++                    continue
++                execution_cache.setdefault((step_index, index), []).append(execution)
++            continue
++        if step_index == 0 and _walk_root is not None:
++            root_run, root_result, root_binding, root_view = _walk_root
++            updated_run = _updated_run(updated_run, root_run)
++            bindings.append(root_binding)
++            step_results.append(root_result)
++            candidate_views_by_step[0] = root_view
++            candidate_ids_by_origin_by_step[0] = _candidate_ids_by_origin_from_view(root_view)
++            indexes = root_run.execution_plan_indexes or tuple(range(len(root_result.executions)))
++            for index, execution in zip(indexes, root_result.executions):
++                execution_cache.setdefault((0, index), []).append(execution)
++            continue
+         step_reference = None
+         if getattr(step, "time_context", None) is not None:
+             step_reference = (_reference_times or {}).get(step_index, reference_time)
+@@ -623,6 +663,8 @@ def execute_staged_workflow_run(
+                     workflow_run=updated_run,
+                     completed_steps=tuple(step_results),
+                 ) from error
++            if _identity_order and step_index == 0:
++                bound = tuple(_ordered_root_call(call, graph, newest=False) for call in bound)
+             calls.extend(bound)
+             call_plan_indexes.extend([plan_index] * len(bound))
+ 
+@@ -733,7 +775,8 @@ def execute_staged_workflow_run(
+             source = candidate_views_by_step[original_step_run.material_input_from.step_index]
+             try:
+                 unavailable, messages = _initial_evidence_availability(step, receipt, tuple(executions), source, registry,
+-                    run=updated_run, earlier=candidate_views_by_step, results=step_results)
++                    run=updated_run, earlier=candidate_views_by_step, results=step_results,
++                    allow_all_unknown=_walk_root is not None)
+                 warnings.extend(messages)
+             except Exception as error:
+                 failed = original_step_run.model_copy(update={"state": StepRunState.FAILED, "error": _error_description(error)})
+@@ -826,7 +869,8 @@ def execute_staged_workflow_run(
+         execution_result,
+         validate_semantic_model=validate_semantic_model,
+         normalized_execution_cache=normalized_execution_cache,
+-        preserved_steps=_prior_steps,
++        preserved_steps=(_prior_steps or ((_walk_root[3],) if _walk_root is not None else ())),
++        _allow_partial_evidence=_walk_root is not None,
+         **({"graph": graph, "registry": registry} if graph is not None else {}),
+     )
+     if normalized.run is not execution_result.run:
+@@ -843,3 +887,346 @@ __all__ = [
+     "StagedWorkflowResult",
+     "execute_staged_workflow_run",
+ ]
++
++
++class _RecencyOrderViolation(ValueError):
++    def __init__(self, plan):
++        self.route = f"{plan.broker}/{plan.origin}/{plan.endpoint}"
++        super().__init__(self.route)
++
++
++def _walk_eligible(run, graph):
++    from alertissimo.orchestration.ir import SearchStep
++    if not run.steps or not isinstance(run.workflow.steps[0], SearchStep):
++        return False
++    search = run.workflow.steps[0]
++    if search.selection is None or search.semantic_type != "summary":
++        return False
++    boundary = search.selection.after_step or 0
++    if any(not isinstance(step, (GetStep, FilterStep, ConfirmStep)) for step in run.workflow.steps[1:boundary + 1]):
++        return False
++    plans = run.steps[0].endpoint_plans
++    return bool(plans) and all(
++        plan.candidate_input_from_plan is None and plan.execution_reuse_from is None
++        and (binding := graph.latest_selection_for(plan.broker, plan.origin, plan.endpoint)) is not None
++        and binding.order == "newest_first"
++        for plan in plans
++    )
++
++
++def _ordered_root_call(call, graph, *, newest):
++    """Use the explicit claim and mapped columns, never ordering parameter names."""
++    from dataclasses import replace
++    from alertissimo.data_layer.transforms.sql import newest_first_conditions
++    from alertissimo.data_layer.runtime.capability_graph import canonical_semantic_path
++    plan, spec = call.endpoint_plan, call.endpoint_spec
++    binding = graph.latest_selection_for(plan.broker, plan.origin, plan.endpoint)
++    if binding is None or binding.order != "newest_first":
++        return call
++    params = dict(call.params)
++    fields = graph.fields_for_endpoint(plan.broker, plan.origin, plan.endpoint)
++    recency = {item.raw_field for item in fields if canonical_semantic_path(item.semantic_path) == binding.path}
++    identities = {item.raw_field for item in fields if canonical_semantic_path(item.semantic_path) == "summary.identity.object_id"}
++    predicates = graph.request_constraints_for(plan.broker, plan.origin, plan.endpoint)
++    sql = [item for item in predicates if item.sql_column is not None]
++    if sql:
++        if newest:
++            columns = {item.sql_column for item in sql if item.semantic_path == binding.path}
++            identity_columns = {item.sql_order_by for item in sql}
++            if len(columns) != 1 or len(identity_columns) != 1:
++                raise CandidateFlowError("newest-first SQL lacks unambiguous mapped recency and identity")
++            # All ordinary fragments are conjoined in their original identity
++            # order first. Only a walk rewrites the final compiled ORDER BY.
++            parameters = {item.parameter for item in sql}
++            if len(parameters) != 1:
++                raise CandidateFlowError("newest-first SQL requires one compiled condition parameter")
++            name = next(iter(parameters))
++            params[name] = newest_first_conditions(params[name], recency_column=next(iter(columns)),
++                                                   identity_column=next(iter(identity_columns)))
++    elif not newest:
++        if len(identities) != 1:
++            raise CandidateFlowError("complete fallback requires one mapped identity ordering")
++        for assignment in binding.params:
++            value = assignment.source.value
++            if value in recency:
++                params[assignment.parameter] = next(iter(identities))
++            elif value == "DESC":
++                params[assignment.parameter] = "ASC"
++    return replace(call, params=params)
++
++
++def _execute_latest_walk(run, registry, executor, graph, *, validate_semantic_model, reference_time):
++    """Visit an ordered prefix using the existing staged evaluator for each identity.
++
++    Cursor state is transient. Actual bound calls, results, exhaustion and cutoff
++    are retained in the existing occurrence-aligned execution objects for replay.
++    No predicate/quorum evaluator or provider-specific routing lives in this loop.
++    """
++    from dataclasses import replace
++    import heapq
++    from alertissimo.data_layer.execution import ExecutionPolicyLimitError
++    from alertissimo.data_layer.execution.executor import RegistryEndpointExecutor
++    from alertissimo.orchestration.ir import SearchStep
++    from alertissimo.orchestration.runtime.models import LatestWalkCutoff, LatestWalkReceipt
++    from alertissimo.orchestration.normalization.normalize import _normalize_planned_step
++    from alertissimo.orchestration.normalization.selection import walk_position
++
++    policy = getattr(executor, "policy", None) or load_execution_policy()
++    clock = reference_time or datetime.now(timezone.utc)
++    search = run.workflow.steps[0]
++    boundary = search.selection.after_step or 0
++    prefix_workflow = run.workflow.model_copy(update={"steps": run.workflow.steps[:boundary + 1]})
++    prefix_run = run.model_copy(update={"workflow": prefix_workflow, "steps": run.steps[:boundary + 1]})
++    evidence_budget = {"calls": 0, "limit": policy.evidence_max_calls, "source": policy.source_path}
++
++    class CountedExecutor:
++        def __init__(self):
++            self.policy, self.calls = policy, 0
++
++        def execute(self, broker, origin, endpoint, params=None, headers=None):
++            if self.calls >= policy.evidence_latest_walk_max_calls:
++                raise ExecutionPolicyLimitError(
++                    "newest-first walk would exceed evidence_latest_walk_max_calls="
++                    f"{policy.evidence_latest_walk_max_calls}; narrow your search")
++            self.calls += 1
++            result = executor.execute(broker, origin, endpoint, params=params, headers=headers)
++            return replace(result, execution_provenance=replace(result.execution_provenance,
++                params={**dict(params or {}), **dict(result.execution_provenance.params)}))
++
++    counted = CountedExecutor()
++    root_calls, root_executions = [], []
++    exhausted = set()
++    attempted = []
++    last_examined = None
++    normalized_cache = {}
++
++    def root_snapshot(cutoff):
++        calls = sorted(root_calls, key=lambda pair: pair[0])
++        results = sorted(root_executions, key=lambda pair: pair[0])
++        receipt = LatestWalkReceipt(status="completed", exhausted_plan_indexes=tuple(sorted(exhausted)), cutoff=cutoff)
++        owner = run.steps[0].model_copy(update={
++            "state": StepRunState.SUCCEEDED, "latest_walk": receipt,
++            "time_reference": clock if getattr(search, "time_context", None) is not None else None,
++            "execution_ids": tuple(item.internal_execution_id.value for _, item in results),
++            "execution_plan_indexes": tuple(index for index, _ in results),
++        })
++        result = StepExecutionResult(step_index=0, executions=tuple(item for _, item in results))
++        binding = StepBindingResult(step_index=0, bound_calls=tuple(call for _, call in calls),
++            plan_indexes=tuple(index for index, _ in calls), reference_time=owner.time_reference)
++        return owner, result, binding
++
++    def rows(payload):
++        if isinstance(payload, dict) and isinstance(payload.get("items"), list):
++            return payload["items"]
++        if isinstance(payload, list):
++            return payload
++        raise CandidateFlowError("ordered discovery must return an array or items array")
++
++    def row_position(execution, row):
++        payload = dict(execution.payload, items=[row]) if isinstance(execution.payload, dict) else [row]
++        portfolios = normalize_execution(replace(execution, payload=payload), validate_semantic_model=validate_semantic_model)
++        if len(portfolios) != 1:
++            raise CandidateFlowError("ordered discovery row lacks one mapped identity")
++        return walk_position(portfolios[0])
++
++    def stream(index, plan):
++        bound, = bind_endpoint_calls(search, plan, registry, reference_time=clock)
++        bound = _ordered_root_call(bound, graph, newest=True)
++        spec = bound.endpoint_spec
++        page_contract = RegistryEndpointExecutor._page_parameters(spec)
++        offset_contract = RegistryEndpointExecutor._offset_parameters(spec)
++        if page_contract is None and offset_contract is None:
++            raise CandidateFlowError("ordered discovery lacks declared pagination")
++        size = policy.default_auto_page_size
++        if offset_contract:
++            ceiling = spec.params[offset_contract[1]].get("auto_page_size_max")
++            if ceiling is not None:
++                size = min(size, ceiling)
++        previous = None
++        seen = set()
++        group = []
++        page_number = 0
++        while True:
++            if page_number >= policy.max_auto_pages:
++                raise ExecutionPolicyLimitError("ordered discovery reached max_auto_pages; narrow your search")
++            params = dict(bound.params)
++            if page_contract:
++                params[page_contract[0]] = page_number + 1
++                if page_contract[1]:
++                    params[page_contract[1]] = size
++            else:
++                params[offset_contract[0]] = page_number * size
++                params[offset_contract[1]] = size
++            call = replace(bound, params=params)
++            root_calls.append((index, call))
++            execution = execute_bound_call(call, counted)
++            root_executions.append((index, execution))
++            page_number += 1
++            values = rows(execution.payload)
++            payload = execution.payload
++            if isinstance(payload, dict) and ("has_next" in payload or "next" in payload):
++                ended = not bool(payload.get("has_next")) and payload.get("next") is None
++            elif isinstance(payload, dict) and type(payload.get("total")) is int:
++                ended = page_number * size >= payload["total"]
++            else:
++                ended = len(values) < size
++            if ended:
++                exhausted.add(index)
++            positions = []
++            prior_pages = set(seen)
++            for row in values:
++                position = row_position(execution, row)
++                if (previous is not None and (position[0] < previous[0]
++                    or offset_contract and position < previous)) or position[1:] in prior_pages:
++                    raise _RecencyOrderViolation(plan)
++                previous = position
++                seen.add(position[1:])
++                positions.append(position)
++            # SQL explicitly orders ties by identity. A one-column native API
++            # must deliver the whole equal-MJD group before local ID ordering;
++            # repeated identities expose unstable paging and trigger fallback.
++            for position in positions:
++                if offset_contract:
++                    yield position
++                else:
++                    if group and position[0] != group[0][0]:
++                        yield from sorted(group)
++                        group = []
++                    group.append(position)
++            if ended:
++                if group:
++                    yield from sorted(group)
++                return
++
++    def combine(fresh=None, *, fallback=False):
++        length = len(run.steps) if fresh is not None else len(prefix_run.steps)
++        workflow = run.workflow if fresh is not None else prefix_workflow
++        owners, results, bindings = [], [], []
++        root_owner, root_result, root_binding = root_snapshot(last_examined)
++        for index in range(length):
++            old_results, old_calls, old_warnings = [], [], []
++            if index == 0:
++                indexes = root_owner.execution_plan_indexes
++                old_results = list(zip(indexes, root_result.executions))
++                old_calls = list(zip(root_binding.plan_indexes, root_binding.bound_calls))
++            else:
++                for mini in attempted:
++                    if index >= len(mini.run.steps):
++                        continue
++                    step = mini.run.steps[index]
++                    actual = mini.execution.steps[index].executions
++                    indexes = step.execution_plan_indexes or tuple(range(len(actual)))
++                    old_results.extend(zip(indexes, actual))
++                    binding = mini.bindings[index]
++                    old_calls.extend(zip(binding.plan_indexes, binding.bound_calls))
++                    old_warnings.extend(step.warnings)
++            discarded = tuple(dict.fromkeys(item.internal_execution_id.value for _, item in old_results)) if fallback else ()
++            if fresh is not None:
++                owner = fresh.run.steps[index]
++                actual = fresh.execution.steps[index].executions
++                indexes = owner.execution_plan_indexes or tuple(range(len(actual)))
++                new_results = list(zip(indexes, actual))
++                binding = fresh.bindings[index]
++                new_calls = list(zip(binding.plan_indexes, binding.bound_calls))
++            else:
++                owner = root_owner if index == 0 else (
++                    attempted[-1].run.steps[index] if attempted else prefix_run.steps[index])
++                new_results, new_calls = [], []
++            all_results = sorted(old_results + new_results, key=lambda pair: pair[0])
++            # Reused calls reference a physical execution once, even if many
++            # candidates were evaluated against it.
++            unique = {}
++            for position, item in all_results:
++                unique.setdefault((position, item.internal_execution_id.value), (position, item))
++            all_results = list(unique.values())
++            all_calls = sorted(old_calls + new_calls, key=lambda pair: pair[0])
++            called = {position for position, _ in (new_calls if fallback else all_calls)}
++            executed = {position for position, item in all_results if item.internal_execution_id.value not in discarded}
++            vacuous = tuple(position for position, plan in enumerate(owner.endpoint_plans)
++                            if position not in called and position not in executed
++                            and (plan.candidate_input_from is not None or plan.candidate_input_from_plan is not None))
++            receipt = None
++            warnings = owner.warnings if fallback else tuple(dict.fromkeys(old_warnings))
++            if index == 0 or fallback and (old_calls or old_results):
++                receipt = (LatestWalkReceipt(status="fell_back", exhausted_plan_indexes=(tuple(range(len(owner.endpoint_plans))) if index == 0 else ()) ,
++                                            discarded_execution_ids=discarded)
++                           if fallback else root_owner.latest_walk)
++            owner = owner.model_copy(update={
++                "state": StepRunState.SUCCEEDED, "latest_walk": receipt,
++                "execution_ids": tuple(item.internal_execution_id.value for _, item in all_results),
++                "execution_plan_indexes": tuple(position for position, _ in all_results),
++                "vacuous_plan_indexes": vacuous, "warnings": warnings, "error": None,
++            })
++            owners.append(owner)
++            results.append(StepExecutionResult(step_index=index, executions=tuple(item for _, item in all_results)))
++            bindings.append(StepBindingResult(step_index=index, bound_calls=tuple(call for _, call in all_calls),
++                                             plan_indexes=tuple(position for position, _ in all_calls),
++                                             reference_time=owner.time_reference))
++        combined_run = run.model_copy(update={"workflow": workflow, "steps": tuple(owners)})
++        execution = WorkflowExecutionResult(run=combined_run, steps=tuple(results))
++        normalized = normalize_workflow_execution(execution, graph=graph, registry=registry,
++                                                  validate_semantic_model=validate_semantic_model)
++        execution = replace(execution, run=normalized.run)
++        return StagedWorkflowResult(execution=execution, bindings=tuple(bindings), normalized=normalized)
++
++    try:
++        streams = [iter(stream(index, plan)) for index, plan in enumerate(run.steps[0].endpoint_plans)]
++        heap = []
++        for index, iterator in enumerate(streams):
++            position = next(iterator, None)
++            if position is not None:
++                heapq.heappush(heap, (position, index))
++        visited, passed = set(), 0
++        while heap:
++            position, index = heapq.heappop(heap)
++            identity = position[1:]
++            if identity not in visited:
++                cutoff = LatestWalkCutoff(mjd=-position[0], origin=position[1], object_id=position[2])
++                root_owner, root_result, root_binding = root_snapshot(cutoff)
++                probe_run = prefix_run.model_copy(update={"steps": (root_owner, *prefix_run.steps[1:])})
++                own = _normalize_planned_step(root_result, root_owner, probe_run, normalized_cache,
++                                              validate_semantic_model=validate_semantic_model)
++                view = StepPortfolioResult(step_index=0, executions=own.executions,
++                    materialized_portfolios=tuple(p for p in own.portfolios if summary_object_identity(p) == identity))
++                mini = execute_staged_workflow_run(prefix_run, registry, counted, graph=graph,
++                    reference_time=clock, validate_semantic_model=validate_semantic_model,
++                    _disable_walk=True, _walk_root=(root_owner, root_result, root_binding, view),
++                    _evidence_budget=evidence_budget)
++                attempted.append(mini)
++                visited.add(identity)
++                last_examined = cutoff
++                passed += bool(mini.normalized.steps[-1].portfolios)
++                if passed >= search.selection.latest:
++                    break
++            next_position = next(streams[index], None)
++            if next_position is not None:
++                heapq.heappush(heap, (next_position, index))
++        else:
++            last_examined = None  # Every stream and every delivered candidate was examined.
++        if not attempted:
++            root_owner, root_result, root_binding = root_snapshot(None)
++            view = StepPortfolioResult(step_index=0, executions=(), materialized_portfolios=())
++            attempted.append(execute_staged_workflow_run(prefix_run, registry, counted, graph=graph,
++                reference_time=clock, validate_semantic_model=validate_semantic_model, _disable_walk=True,
++                _walk_root=(root_owner, root_result, root_binding, view), _evidence_budget=evidence_budget))
++        prefix = combine()
++        if boundary + 1 == len(run.steps):
++            return prefix
++        return execute_staged_workflow_run(run, registry, counted, graph=graph,
++            reference_time=clock, validate_semantic_model=validate_semantic_model,
++            _disable_walk=True, _prior_steps=prefix.normalized.steps, _preserved_execution=prefix,
++            _evidence_budget=evidence_budget)
++    except _RecencyOrderViolation as error:
++        fresh = execute_staged_workflow_run(run, registry, counted, graph=graph,
++            reference_time=clock, validate_semantic_model=validate_semantic_model,
++            _disable_walk=True, _identity_order=True, _evidence_budget=evidence_budget)
++        result = combine(fresh, fallback=True)
++        owner = result.run.steps[0]
++        warning = f"recency_order_violation: {error.route}; discarded walk results and evaluated complete discovery"
++        owners = (owner.model_copy(update={"warnings": owner.warnings + (warning,)}), *result.run.steps[1:])
++        updated = result.run.model_copy(update={"steps": owners})
++        return replace(result, execution=replace(result.execution, run=updated),
++                       normalized=replace(result.normalized, run=updated))
++    except EndpointPaginationError as error:
++        failed = run.steps[0].model_copy(update={"state": StepRunState.FAILED, "error": _error_description(error)})
++        raise WorkflowExecutionError(str(error), workflow_run=_updated_run(run, failed), completed_steps=()) from error
+diff --git a/alertissimo/orchestration/planner/planner.py b/alertissimo/orchestration/planner/planner.py
+index b952c81e4e4dd1368348acb6000e4aaf2690e288..a68de08390b6af1d86d314d90880ef00f42f1e7d 100644
+--- a/alertissimo/orchestration/planner/planner.py
++++ b/alertissimo/orchestration/planner/planner.py
+@@ -969,6 +969,12 @@ def _estimate_calls(workflow, steps, graph, policy, *, previous_run=None):
+     from alertissimo.orchestration.runtime.runner import _is_evidence_plan
+ 
+     endpoints = {(item.broker, item.origin, item.endpoint): item for item in graph.endpoint_capabilities}
++    initial = workflow.steps[0] if workflow.steps else None
++    walk_enabled = (workflow.dsl_version >= 10 and isinstance(initial, SearchStep)
++                    and initial.selection is not None and bool(steps[0].endpoint_plans)
++                    and all(plan.candidate_input_from_plan is None and plan.execution_reuse_from is None
++                        and (binding := graph.latest_selection_for(plan.broker, plan.origin, plan.endpoint)) is not None
++                        and binding.order == "newest_first" for plan in steps[0].endpoint_plans))
+     reports = {}
+     population = {}
+     has_evidence = False
+@@ -983,8 +989,8 @@ def _estimate_calls(workflow, steps, graph, policy, *, previous_run=None):
+                 "origin": plan.origin, "broker": plan.broker,
+                 "discovery_calls": 0, "discovery_page_cap": policy.max_auto_pages,
+                 "evidence_calls_worst_case": 0, "evidence_calls_batched": 0,
+-                # Recency alone does not activate the deferred newest-first walk.
+-                "newest_first_walk": False,
++                # Only explicit route claims activate the newest-first walk.
++                "newest_first_walk": walk_enabled,
+             })
+             if plan.execution_reuse_from is not None:
+                 continue
+@@ -996,6 +1002,10 @@ def _estimate_calls(workflow, steps, graph, policy, *, previous_run=None):
+                             or plan.candidate_input_from_plan is not None
+                             or target is not None)
+             calls = (0 if bound == 0 else 1) if batch or not target_bound else bound
++            if walk_enabled and target_bound:
++                # Ordered candidates can require separate batches. Unknown
++                # population cannot be advertised as one worst-case invocation.
++                calls = bound
+             if _is_evidence_plan(step, plan):
+                 has_evidence = True
+                 previous = report["evidence_calls_worst_case"]
+@@ -1003,7 +1013,9 @@ def _estimate_calls(workflow, steps, graph, policy, *, previous_run=None):
+                     None if previous is None or calls is None else previous + calls
+                 )
+                 if batch:
+-                    report["evidence_calls_batched"] += calls
++                    previous_batched = report["evidence_calls_batched"]
++                    report["evidence_calls_batched"] = (None if previous_batched is None or calls is None
++                                                        else previous_batched + calls)
+             elif isinstance(step, (SearchStep, LookupStep)):
+                 report["discovery_calls"] += calls
+     estimates = [item["evidence_calls_worst_case"] for item in reports.values()]
+@@ -1022,9 +1034,11 @@ def _estimate_calls(workflow, steps, graph, policy, *, previous_run=None):
+             and step.selection.after_step is not None
+             and isinstance(workflow.steps[step.selection.after_step], ConfirmStep)):
+             warnings += (
+-                "confirmation_before_latest: confirmation costs cover the full initial population "
+-                f"before latest {step.selection.latest}, under evidence_max_calls={policy.evidence_max_calls}; "
+-                "no newest-first walk is active.",
++                (f"confirmation_before_latest: ordered walk confirms examined candidates before latest {step.selection.latest}; "
++                 f"evidence_latest_walk_max_calls={policy.evidence_latest_walk_max_calls}." if walk_enabled else
++                 "confirmation_before_latest: confirmation costs cover the full initial population "
++                 f"before latest {step.selection.latest}, under evidence_max_calls={policy.evidence_max_calls}; "
++                 "no newest-first walk is active."),
+             )
+     from alertissimo.data_layer.runtime.classification_headline import headline_reference, load_policy
+     from alertissimo.data_layer.paths import PROVIDERS_ROOT
+diff --git a/alertissimo/orchestration/runtime/models.py b/alertissimo/orchestration/runtime/models.py
+index e5128214855eb7ebb6d17949aa206de47391d4cf..b1c885e691980a8867ea789eb83964a14eb0879e 100644
+--- a/alertissimo/orchestration/runtime/models.py
++++ b/alertissimo/orchestration/runtime/models.py
+@@ -3,9 +3,10 @@
+ from __future__ import annotations
+ 
+ from enum import StrEnum
++import math
+ from typing import Any, Literal
+ 
+-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator, model_serializer
++from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StrictInt, field_validator, model_validator, model_serializer
+ 
+ from alertissimo.orchestration.ir.models import ConfirmStep, FilterStep, GetStep, SearchStep, Step, WorkflowIR
+ from alertissimo.orchestration.ir.predicates import Predicate
+@@ -189,6 +190,46 @@ class StepRunState(StrEnum):
+     FAILED = "failed"
+ 
+ 
++class LatestWalkCutoff(RuntimeModel):
++    """Last examined candidate in (-MJD, survey, object ID) walk order.
++
++    Examined means its identity was visited once and its discovery residual was
++    assessed; if still eligible, its whole initial condition and every initial
++    confirmation were assessed from required evidence, including permitted unknown
++    outcomes. A proven discovery rejection also completes examination. Merely
++    fetching a page, looking ahead or seeing a duplicate is not examination.
++    """
++    mjd: float
++    origin: str = Field(min_length=1)
++    object_id: str = Field(min_length=1)
++
++    @field_validator("mjd", mode="before")
++    @classmethod
++    def finite_mjd(cls, value):
++        if type(value) not in (int, float) or not math.isfinite(value):
++            raise ValueError("walk cutoff requires finite MJD")
++        return value
++
++
++class LatestWalkReceipt(RuntimeModel):
++    """Receipt for an ordered prefix or its complete fallback, never a new IR operation."""
++    status: Literal["completed", "fell_back"]
++    exhausted_plan_indexes: tuple[StrictInt, ...] = ()
++    cutoff: LatestWalkCutoff | None = None
++    discarded_execution_ids: tuple[str, ...] = ()
++
++    @model_validator(mode="after")
++    def distinct_receipts(self):
++        for values in (self.exhausted_plan_indexes, self.discarded_execution_ids):
++            if len(set(values)) != len(values):
++                raise ValueError("latest walk receipt indexes and IDs must be distinct")
++        if any(not value for value in self.discarded_execution_ids):
++            raise ValueError("latest walk discarded execution ID cannot be empty")
++        if self.status == "completed" and self.discarded_execution_ids:
++            raise ValueError("only a fallback may discard walk executions")
++        return self
++
++
+ class StepRun(RuntimeModel):
+     """Runtime state for one semantic Step occurrence.
+ 
+@@ -221,9 +262,41 @@ class StepRun(RuntimeModel):
+     vacuous_plan_indexes: tuple[int, ...] = ()
+     warnings: tuple[str, ...] = ()
+     error: str | None = None
++    latest_walk: LatestWalkReceipt | None = None
++
++    @model_serializer(mode="wrap")
++    def omit_unset_latest_walk(self, handler):
++        data = handler(self)
++        if self.latest_walk is None:
++            data.pop("latest_walk", None)
++        return data
++
++    @property
++    def active_execution_plan_indexes(self):
++        discarded = set(self.latest_walk.discarded_execution_ids) if self.latest_walk else set()
++        indexes = self.execution_plan_indexes or tuple(range(len(self.execution_ids)))
++        return tuple(index for index, eid in zip(indexes, self.execution_ids) if eid not in discarded)
+ 
+     @model_validator(mode="after")
+     def validate_execution_alignment_metadata(self) -> "StepRun":
++        if self.latest_walk is not None:
++            receipt = self.latest_walk
++            if self.state != StepRunState.SUCCEEDED:
++                raise ValueError("latest walk receipt requires succeeded execution")
++            if any(index < 0 or index >= len(self.endpoint_plans) for index in receipt.exhausted_plan_indexes):
++                raise ValueError("latest walk references an unknown exhausted plan index")
++            if not set(receipt.discarded_execution_ids) <= set(self.execution_ids):
++                raise ValueError("discarded executions must belong to the same step")
++            walked = {index for index, plan in enumerate(self.endpoint_plans)
++                      if plan.candidate_input_from is None and plan.candidate_input_from_plan is None
++                      and plan.execution_reuse_from is None}
++            if receipt.cutoff is None and not walked <= set(receipt.exhausted_plan_indexes):
++                raise ValueError("null cutoff requires every walked plan to be exhausted")
++            if receipt.status == "fell_back":
++                active = set(self.active_execution_plan_indexes) | set(self.vacuous_plan_indexes)
++                required = {index for index, plan in enumerate(self.endpoint_plans) if plan.required}
++                if not required <= active or not walked <= set(receipt.exhausted_plan_indexes):
++                    raise ValueError("fell_back requires completed fallback results")
+         if self.execution_plan_indexes:
+             if len(self.execution_plan_indexes) != len(self.execution_ids):
+                 raise ValueError(
+@@ -247,7 +320,7 @@ class StepRun(RuntimeModel):
+                 for index in self.vacuous_plan_indexes
+             ):
+                 raise ValueError("vacuous_plan_indexes reference unknown endpoint plans")
+-            if set(self.execution_plan_indexes) & set(self.vacuous_plan_indexes):
++            if set(self.active_execution_plan_indexes) & set(self.vacuous_plan_indexes):
+                 raise ValueError(
+                     "endpoint plan cannot be both executed and vacuous"
+                 )
+diff --git a/tests/test_classification_native_taxon.py b/tests/test_classification_native_taxon.py
+index 01e3eda9b489998158ca2d7d234c30701af64d35..d71080fed7c0ead990ec97fc98e04a6ab7d8553b 100644
+--- a/tests/test_classification_native_taxon.py
++++ b/tests/test_classification_native_taxon.py
+@@ -274,7 +274,7 @@ def test_qualified_native_taxon_runs_through_public_facade_and_continuation(grap
+     source = start + (("with classification\nfilter " if placement == "filter" else "where ") + condition)
+     validation = validate_dsl(source, graph=graph, continue_from=None)
+     assert validation.is_runnable, validation.lowering_error
+-    assert validation.compilation.workflow.dsl_version == 9
++    assert validation.compilation.workflow.dsl_version == 10
+     executor = Executor()
+     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+     assert [summary_object_identity(p)[1] for p in result.portfolios] == [IDS[0]]
+@@ -283,7 +283,7 @@ def test_qualified_native_taxon_runs_through_public_facade_and_continuation(grap
+     before, calls = result.to_dict(), deepcopy(executor.calls)
+     child = execute_dsl("filter " + condition, graph=graph, executor=executor, continue_from=result)
+     assert [summary_object_identity(p)[1] for p in child.portfolios] == [IDS[0]]
+-    assert child.workflow.dsl_version == 9 and executor.calls == calls and result.to_dict() == before
++    assert child.workflow.dsl_version == 10 and executor.calls == calls and result.to_dict() == before
+     assert WorkflowIR.model_validate_json(child.workflow.model_dump_json()) == child.workflow
+     assert all("taxon" not in str(params) for _, params in executor.calls)
+ 
+@@ -427,7 +427,7 @@ def test_reused_raw_material_keeps_its_existing_native_interpretation(monkeypatc
+ 
+ def test_unversioned_native_interpretation_load_is_refused_and_current_construction_is_explicit():
+     steps = [FilterStep(predicate=predicate(f'classification@{BHRF}:alerce.best.taxon = "tde"'))]
+-    assert WorkflowIR(steps=steps).dsl_version == 9
++    assert WorkflowIR(steps=steps).dsl_version == 10
+     raw = {"steps": [step.model_dump(mode="json") for step in steps]}
+     with pytest.raises(ValidationError, match="meaning changed in version 6; recompile"):
+         WorkflowIR.model_validate(raw)
+diff --git a/tests/test_dsl_confirm.py b/tests/test_dsl_confirm.py
+index 1761323793d53c7a091b12e71c3781df7530e4e0..c8d04b1636cd4b959a6cdf777c07157d6d327d97 100644
+--- a/tests/test_dsl_confirm.py
++++ b/tests/test_dsl_confirm.py
+@@ -222,7 +222,7 @@ def test_producer_voice_syntax_keeps_candidate_origin_and_broker_separate():
+     )
+     assert result.is_runnable, result.lowering_error
+     step = result.compilation.workflow.steps[-1]
+-    assert result.compilation.workflow.dsl_version == 9
++    assert result.compilation.workflow.dsl_version == 10
+     assert [(source.origin, source.broker, source.producer) for source in step.sources] == [
+         ("ztf", "alerce", None), ("ztf", "alerce", "lc_classifier_bhrf_forced_phot"),
+     ]
+diff --git a/tests/test_dsl_confirm_latest.py b/tests/test_dsl_confirm_latest.py
+index ac7559966a600ce7a33955fd62a16686a34d197a..5c9b0e90111e58b5dd9506eea417b63e05e57d63 100644
+--- a/tests/test_dsl_confirm_latest.py
++++ b/tests/test_dsl_confirm_latest.py
+@@ -86,11 +86,11 @@ def test_new_programs_rank_confirmed_survivors_independently_of_clause_order(gra
+     validation = validate_dsl(source, graph=graph, continue_from=None)
+     assert validation.is_runnable, validation.lowering_error
+     workflow = validation.compilation.workflow
+-    assert workflow.dsl_version == 9
++    assert workflow.dsl_version == 10
+     assert [step.op for step in workflow.steps] == ["cone_search", "confirm"]
+     assert workflow.steps[0].selection.after_step == 1
+-    assert validation.plan.expected_calls["ztf/fink"]["evidence_calls_worst_case"] == 1
+-    assert validation.plan.expected_calls["ztf/fink"]["evidence_calls_batched"] == 1
++    assert validation.plan.expected_calls["ztf/fink"]["evidence_calls_worst_case"] is None
++    assert validation.plan.expected_calls["ztf/fink"]["evidence_calls_batched"] is None
+     expected = validate_dsl(CONE + WHERE + CONFIRM + "latest 1\n", graph=graph, continue_from=None)
+     assert workflow == expected.compilation.workflow
+     assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
+@@ -98,7 +98,7 @@ def test_new_programs_rank_confirmed_survivors_independently_of_clause_order(gra
+     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+     assert ids(result.result.steps[0].portfolios) == [A, B]
+     assert ids(result.portfolios) == [B]
+-    assert executor.calls[-1][2]["objectId"] == f"{A},{B}"
++    assert [params["objectId"] for broker, _, params in executor.calls if broker == "fink"] == [A, B]
+     replay = finalize_local_semantics(normalize_workflow_execution(result.staged.execution, graph=graph))
+     assert ids(replay.steps[-1].portfolios) == [B]
+ 
+@@ -125,7 +125,7 @@ def test_latest_waits_for_all_initial_confirmations(graph):
+     assert result.workflow.steps[0].selection.after_step == 2
+     assert ids(result.result.steps[1].portfolios) == [A, B]
+     assert ids(result.portfolios) == [B]
+-    assert executor.calls[-1][2]["objectId"] == f"{A},{B}"
++    assert [params["objectId"] for broker, _, params in executor.calls if broker == "fink"] == [A, B]
+     replayed = finalize_local_semantics(normalize_workflow_execution(result.staged.execution, graph=graph))
+     assert ids(replayed.steps[-1].portfolios) == [B]
+ 
+@@ -170,29 +170,29 @@ def test_version_5_runtime_refuses_version_6_workflow(graph, monkeypatch):
+     from alertissimo.orchestration.ir import models
+     workflow = validate_dsl(CONE + WHERE + CONFIRM + "latest 1\n", graph=graph,
+                             continue_from=None).compilation.workflow
+-    assert workflow.dsl_version == 9
++    assert workflow.dsl_version == 10
+     monkeypatch.setattr(models, "CURRENT_DSL_VERSION", 5)
+     with pytest.raises(ValidationError, match="newer than supported"):
+         WorkflowIR.model_validate_json(workflow.model_dump_json())
+ 
+ 
+-def test_plan_exposes_full_population_confirmation_cost_and_budget_enforces_it(graph):
++def test_plan_exposes_walk_confirmation_cost_and_budget_enforces_it(graph):
+     source = CONE + WHERE + "confirm by 1 via antares\nlatest 1\n"
+     validation = validate_dsl(source, graph=graph, policy=limits(2), continue_from=None)
+     assert validation.is_runnable, validation.lowering_error
+     report = validation.plan.expected_calls["ztf/antares"]
+     assert report["evidence_calls_worst_case"] is None  # Cone population is not known at planning time.
+-    assert report["evidence_calls_batched"] == 0 and report["newest_first_walk"] is False
+-    assert any("confirmation_before_latest:" in warning and "full initial population" in warning
++    assert report["evidence_calls_batched"] == 0 and report["newest_first_walk"] is True
++    assert any("confirmation_before_latest:" in warning and "ordered walk" in warning
+                for warning in validation.plan.plan_warnings)
+     executor = Executor(maximum=2)
+     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+     assert ids(result.portfolios) == [A]
+-    assert [params["ztf_object_id"] for broker, _, params in executor.calls if broker == "antares"] == [A, B]
++    assert [params["ztf_object_id"] for broker, _, params in executor.calls if broker == "antares"] == [A]
+     limited = Executor(maximum=1)
+     with pytest.raises(WorkflowExecutionError, match="[Nn]arrow"):
+         execute_dsl(source, graph=graph, executor=limited, continue_from=None)
+-    assert len([call for call in limited.calls if call[0] == "antares"]) == 1
++    assert len([call for call in limited.calls if call[0] == "antares"]) == 0
+     assert WorkflowRun.model_validate_json(result.run.model_dump_json()) == result.run
+ 
+ 
+diff --git a/tests/test_dsl_initial_classification_evidence.py b/tests/test_dsl_initial_classification_evidence.py
+index a42e879c9c2893d5a2903791c79b6d924528202d..df3bbdbecf5d602bbafc58b9054d1f7f2506483d 100644
+--- a/tests/test_dsl_initial_classification_evidence.py
++++ b/tests/test_dsl_initial_classification_evidence.py
+@@ -293,7 +293,7 @@ def test_missing_initial_material_precedes_attached_confirmation_and_latest(grap
+     assert validation.is_runnable, validation.lowering_error
+     workflow = validation.compilation.workflow
+     assert [step.op for step in workflow.steps] == ["cone_search", "get_classification", "filter", "confirm"]
+-    assert workflow.dsl_version == 9 and workflow.steps[1].evidence_for == 2
++    assert workflow.dsl_version == 10 and workflow.steps[1].evidence_for == 2
+     assert workflow.steps[0].selection.after_step == 3
+     assert workflow.steps[2].predicate == workflow.steps[3].predicate
+     checks = [check for check in validation.capabilities.checks if check.subject == "confirm"]
+@@ -303,7 +303,7 @@ def test_missing_initial_material_precedes_attached_confirmation_and_latest(grap
+     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+     assert identities(result.result.steps[2].portfolios) == set(IDS[:2])
+     assert identities(result.portfolios) == {IDS[1]}
+-    assert [params["objectId"] for endpoint, params in executor.calls if endpoint == "objects"] == [",".join(IDS[:2])]
++    assert [params["objectId"] for endpoint, params in executor.calls if endpoint == "objects"] == list(IDS[:2])
+     replayed = finalize_local_semantics(normalize_workflow_execution(result.staged.execution, graph=graph))
+     assert identities(replayed.steps[-1].portfolios) == {IDS[1]}
+     saved, calls = result.to_dict(), deepcopy(executor.calls)
+@@ -335,7 +335,7 @@ def test_attached_evidence_serves_one_initial_filter_before_multiple_confirmatio
+     executor = ConfirmingExecutor()
+     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+     assert identities(result.portfolios) == {IDS[1]}
+-    assert [params["objectId"] for endpoint, params in executor.calls if endpoint == "objects"] == [",".join(IDS[:2]), IDS[1]]
++    assert [params["objectId"] for endpoint, params in executor.calls if endpoint == "objects"] == [IDS[0], IDS[1], IDS[1]]
+ 
+ 
+ def test_explicit_initial_classification_is_strict_without_a_duplicate_before_confirmation(graph):
+diff --git a/tests/test_dsl_initial_evidence.py b/tests/test_dsl_initial_evidence.py
+index eb5a13fd78a3c564a647bc6433f6612f3f60e229..ecea5a458309823c81834424b5601af236af2a13 100644
+--- a/tests/test_dsl_initial_evidence.py
++++ b/tests/test_dsl_initial_evidence.py
+@@ -222,7 +222,7 @@ def test_evidence_index_requires_an_initial_filter_and_only_gets_accept_it():
+ def test_evidence_version_and_unset_serialization(monkeypatch):
+     from alertissimo.orchestration.ir import models
+     workflow = evidence_workflow()
+-    assert workflow.dsl_version == 9
++    assert workflow.dsl_version == 10
+     assert "evidence_for" not in GetMeasurementStep().model_dump()
+     raw = workflow.model_dump()
+     raw["dsl_version"] = 3
+diff --git a/tests/test_dsl_latest_walk.py b/tests/test_dsl_latest_walk.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..bc59ed6cf0113a97ec76d06269e4d70cc95b8f8e
+--- /dev/null
++++ b/tests/test_dsl_latest_walk.py
+@@ -0,0 +1,309 @@
++"""Declared newest-first streams, immutable receipts and safe fallback; offline."""
++from copy import deepcopy
++from dataclasses import replace
++from itertools import count
++from pathlib import Path
++import string
++
++import pytest
++from pydantic import ValidationError
++
++from alertissimo.api import DSLExecutionResult, execute_dsl, validate_dsl
++from alertissimo.data_layer.execution import EndpointRegistry, ExecutionResult, ExecutionPolicy
++from alertissimo.data_layer.representations import InternalExecutionId, InternalExecutionProvenance
++from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
++from alertissimo.dsl import parse_surface_script
++from alertissimo.orchestration.ir import WorkflowIR
++from alertissimo.orchestration.normalization import normalize_workflow_execution, summary_object_identity
++from alertissimo.orchestration.pipeline import execute_staged_workflow_run
++from alertissimo.orchestration.planner import plan_workflow
++from alertissimo.orchestration.runtime import WorkflowExecutionError, WorkflowRun
++from alertissimo.orchestration.runtime.models import LatestWalkReceipt, LatestWalkCutoff, StepRun, StepRunState, EndpointPlan
++
++
++def oid(index):
++    return "ZTF20" + "a" * 4 + "".join(string.ascii_lowercase[(index // (26 ** n)) % 26] for n in (2, 1, 0))
++
++
++class Executor:
++    def __init__(self, *, size=100, ties=False, broken=False, maximum=3000, page_size=7):
++        self.ids = [oid(index) for index in range(size)]
++        self.recency = {identity: 60000. + (index // 9 if ties else index) for index, identity in enumerate(self.ids)}
++        self.calls, self.sequence = [], count()
++        self.broken = broken
++        self.policy = ExecutionPolicy(page_size, 100, Path("walk-fixture"), 1000, maximum, maximum)
++
++    def execute(self, broker, origin, endpoint, params=None, headers=None):
++        params = deepcopy(dict(params or {}))
++        self.calls.append((broker, origin, endpoint, params))
++        if broker == "alerce" and endpoint == "query_objects":
++            candidates = [params["oid"]] if "oid" in params else self.ids
++            classifier = params.get("classifier", "lc_classifier")
++            label = "SN" if classifier == "stamp_classifier" else "SNIa"
++            if params.get("class_name", label) != label:
++                candidates = []
++            if "page" in params:
++                candidates = sorted(candidates, key=lambda identity: (-self.recency[identity], identity))
++                page, size = params["page"], params["page_size"]
++                total = len(candidates)
++                candidates = candidates[(page - 1) * size:page * size]
++                if self.broken and page == 2:
++                    candidates = list(reversed(candidates))
++                has_next = page * size < total
++            else:
++                candidates = sorted(candidates)
++                has_next = False
++            payload = {"items": [{"oid": identity, "meanra": 10., "meandec": 20., "ndet": 3,
++                                  "firstmjd": 59000., "lastmjd": self.recency[identity],
++                                  "classifier": classifier, "class": label, "probability": .9}
++                                 for identity in candidates], "has_next": has_next}
++        elif broker == "alerce" and endpoint == "query_probabilities":
++            payload = [{"classifier_name": "lc_classifier", "classifier_version": "fixture", "class_name": "SNIa",
++                        "ranking": 1, "probability": .9}]
++        elif broker == "alerce" and endpoint == "query_lightcurve":
++            identity = params["oid"]
++            magnitude = 20. if self.ids.index(identity) % 3 == 0 else 18.
++            payload = {"detections": [{"oid": identity, "candid": self.ids.index(identity) * 10 + index,
++                                       "mjd": 60000. + index / 10, "fid": 1,
++                                       "magpsf": magnitude, "sigmapsf": .1} for index in range(3)],
++                       "non_detections": []}
++        elif broker == "alerce" and endpoint == "query_forced_photometry":
++            payload = []
++        elif broker == "lasair" and endpoint == "query":
++            ordered = "ORDER BY objects.jdmax DESC, objects.objectId" in params["conditions"]
++            candidates = sorted(self.ids, key=lambda identity: (-self.recency[identity], identity)) if ordered else sorted(self.ids)
++            if "offset" in params:
++                candidates = candidates[params["offset"]:params["offset"] + params["limit"]]
++                if ordered and self.broken and params["offset"] == params["limit"]:
++                    candidates = list(reversed(candidates))
++            payload = [{"objectId": identity, "ramean": 10., "decmean": 20., "ncand": 3,
++                        "jdmin": 2459000.5, "jdmax": self.recency[identity] + 2400000.5} for identity in candidates]
++        elif broker == "fink" and endpoint == "objects":
++            payload = [{"i:objectId": identity, "i:candid": index, "i:jd": 2460000.5,
++                        "i:ra": 10., "i:dec": 20., "v:classification": "SN candidate"}
++                       for index, identity in enumerate(params["objectId"].split(","))]
++        else:
++            raise AssertionError((broker, origin, endpoint, params))
++        return ExecutionResult(payload=payload, execution_provenance=InternalExecutionProvenance(
++            InternalExecutionId(f"walk:{next(self.sequence)}"), broker, origin, endpoint, params))
++
++
++@pytest.fixture(scope="module")
++def graph():
++    return build_capability_graph()
++
++
++def ids(portfolios):
++    return [summary_object_identity(p)[1] for p in portfolios]
++
++
++COUNT_DSL = ('objects from ztf via alerce\n'
++             'where classification@lc_classifier:alerce.best.class = "SNIa" and '
++             'count(measurement@ztf:alerce where photometry.g.psf.mag < 19) >= 3\nlatest 20')
++
++
++def test_alerce_walk_verifies_only_an_ordered_prefix_and_never_refills(graph, monkeypatch):
++    executor = Executor(size=200)
++    validation = validate_dsl(COUNT_DSL, graph=graph, continue_from=None)
++    assert validation.is_runnable, validation.lowering_error
++    result = execute_dsl(COUNT_DSL, graph=graph, executor=executor, continue_from=None)
++    expected = [identity for identity in reversed(executor.ids) if executor.ids.index(identity) % 3][:20]
++    assert ids(result.portfolios) == expected
++    assert len(executor.calls) < 90
++    walk = result.run.steps[0].latest_walk
++    assert walk.status == "completed" and walk.cutoff is not None and walk.exhausted_plan_indexes == ()
++    assert walk.cutoff.object_id == expected[-1]
++    assert walk.cutoff.mjd == executor.recency[expected[-1]]
++    assert result.workflow.dsl_version == 10
++    assert WorkflowRun.model_validate_json(result.run.model_dump_json()) == result.run
++    snapshot, calls = result.to_dict(), deepcopy(executor.calls)
++    def forbidden(*args, **kwargs):
++        raise AssertionError("continuation/replay must make no new calls")
++    monkeypatch.setattr(executor, "execute", forbidden)
++    replay = normalize_workflow_execution(result.staged.execution, graph=graph)
++    assert ids(replay.steps[-1].portfolios) == expected
++    child = execute_dsl("filter summary.detection_count > 100", graph=graph, executor=executor, continue_from=result)
++    assert child.portfolios == () and executor.calls == calls and result.to_dict() == snapshot
++
++
++@pytest.mark.parametrize("broker", ["alerce", "lasair"])
++def test_ties_are_stable_across_pages_and_walk_stops_early(graph, broker):
++    executor = Executor(size=90, ties=True, page_size=2)
++    source = (f"objects from ztf via {broker}\nwhere summary.detection_count >= 0\nlatest 3")
++    result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
++    expected = sorted(executor.ids, key=lambda identity: (-executor.recency[identity], identity))[:3]
++    assert ids(result.portfolios) == expected
++    assert len(executor.calls) < 10
++    assert result.run.steps[0].latest_walk.cutoff.object_id == expected[-1]
++    if broker == "lasair":
++        assert all("ORDER BY objects.jdmax DESC, objects.objectId" in call[3]["conditions"] for call in executor.calls)
++
++
++def test_taxon_label_streams_share_one_global_walk_and_confirmation(graph):
++    executor = Executor(size=100, page_size=4)
++    source = ('objects from ztf via alerce\nwhere classification.best.taxon = "supernova"\n'
++              'confirm by 1 via fink\nlatest 3')
++    result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
++    assert ids(result.portfolios) == list(reversed(executor.ids))[:3]
++    assert len(result.run.steps[0].endpoint_plans) == 5
++    assert len(executor.calls) < 30
++    assert {params["class_name"] for broker, _, endpoint, params in executor.calls
++            if broker == "alerce" and endpoint == "query_objects" and "class_name" in params} == {
++                "SNIa", "SNIbc", "SNII", "SLSN", "SN"}
++    assert len([call for call in executor.calls if call[0] == "fink"]) == 3
++
++
++def test_out_of_order_fallback_retains_discarded_calls_only_as_audit(graph, monkeypatch):
++    executor = Executor(size=40, broken=True, page_size=7)
++    source = COUNT_DSL.replace("latest 20", "latest 10")
++    result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
++    expected = [identity for identity in reversed(executor.ids) if executor.ids.index(identity) % 3][:10]
++    assert ids(result.portfolios) == expected
++    walk = result.run.steps[0].latest_walk
++    assert walk.status == "fell_back" and walk.cutoff is None and walk.exhausted_plan_indexes == (0,)
++    assert len(walk.discarded_execution_ids) >= 2
++    assert any(w.startswith("recency_order_violation: alerce/ztf/query_objects") for w in result.run.steps[0].warnings)
++    discarded = set()
++    for owner, raw, view in zip(result.run.steps, result.staged.execution.steps, result.result.steps):
++        if owner.latest_walk:
++            discarded.update(owner.latest_walk.discarded_execution_ids)
++            assert set(owner.latest_walk.discarded_execution_ids) <= set(owner.execution_ids)
++            assert not set(owner.latest_walk.discarded_execution_ids) & {e.execution_id for e in view.executions}
++    assert discarded <= {e.internal_execution_id.value for raw in result.staged.execution.steps for e in raw.executions}
++    assert not discarded & {e.internal_execution_id.value for p in result.portfolios for e in p.executions}
++    assert WorkflowRun.model_validate_json(result.run.model_dump_json()) == result.run
++    calls = deepcopy(executor.calls)
++    monkeypatch.setattr(executor, "execute", lambda *a, **k: pytest.fail("replay called provider"))
++    replay = normalize_workflow_execution(result.staged.execution, graph=graph)
++    assert ids(replay.steps[-1].portfolios) == expected
++    child = execute_dsl("filter exists summary.identity.object_id", graph=graph, executor=executor, continue_from=result)
++    assert ids(child.portfolios) == expected and executor.calls == calls
++
++
++def test_missing_order_claim_keeps_complete_evaluate_then_rank(graph):
++    unclaimed = replace(graph, latest_selection_capabilities=tuple(replace(binding, order=None)
++                                                                  for binding in graph.latest_selection_capabilities))
++    executor = Executor(size=60)
++    executor.policy = replace(executor.policy, evidence_latest_walk_max_calls=1)
++    result = execute_dsl(COUNT_DSL.replace("latest 20", "latest 3"), graph=unclaimed, executor=executor, continue_from=None)
++    expected = [identity for identity in reversed(executor.ids) if executor.ids.index(identity) % 3][:3]
++    assert ids(result.portfolios) == expected
++    assert len(executor.calls) == 61 and all(step.latest_walk is None for step in result.run.steps)
++    assert {params["oid"] for _, _, endpoint, params in executor.calls if endpoint == "query_lightcurve"} == set(executor.ids)
++    assert not any("page" in params for _, _, _, params in executor.calls)
++
++
++def test_walk_budget_is_fatal_not_a_successful_truncated_result(graph):
++    executor = Executor(size=60, maximum=5)
++    with pytest.raises(WorkflowExecutionError, match="narrow your search"):
++        execute_dsl(COUNT_DSL, graph=graph, executor=executor, continue_from=None)
++    assert len(executor.calls) <= 5
++
++
++def test_receipt_validation_and_version_nine_continuation(graph, monkeypatch):
++    valid = StepRun(step_index=0, state=StepRunState.SUCCEEDED,
++        endpoint_plans=(EndpointPlan(broker="alerce", origin="ztf", endpoint="query_objects"),),
++        execution_ids=("discarded", "fallback"), execution_plan_indexes=(0, 0),
++        latest_walk=LatestWalkReceipt(status="fell_back", exhausted_plan_indexes=(0,), discarded_execution_ids=("discarded",)))
++    assert StepRun.model_validate_json(valid.model_dump_json()) == valid
++    for update, message in (({"status": "bad"}, "Input should be"),
++                            ({"discarded_execution_ids": ("foreign",)}, "same step"),
++                            ({"exhausted_plan_indexes": (0, 0)}, "distinct"),
++                            ({"exhausted_plan_indexes": (1,)}, "unknown exhausted"),
++                            ({"discarded_execution_ids": ("discarded", "fallback")}, "fallback results")):
++        raw = valid.model_dump()
++        raw["latest_walk"].update(update)
++        with pytest.raises(ValidationError, match=message):
++            StepRun.model_validate(raw)
++    raw = valid.model_dump()
++    raw["latest_walk"] = {"status": "completed", "exhausted_plan_indexes": ()}
++    with pytest.raises(ValidationError, match="null cutoff"):
++        StepRun.model_validate(raw)
++    executor = Executor(size=30)
++    validation = validate_dsl(COUNT_DSL, graph=graph, continue_from=None)
++    legacy = WorkflowIR.model_validate({**validation.compilation.workflow.model_dump(), "dsl_version": 9})
++    staged = execute_staged_workflow_run(plan_workflow(legacy, graph), EndpointRegistry(), executor, graph=graph)
++    parent = DSLExecutionResult(source=COUNT_DSL, surface=parse_surface_script(COUNT_DSL),
++        compilation=validation.compilation.model_copy(update={"workflow": legacy}), staged=staged, result=staged.normalized)
++    assert "latest_walk" not in parent.run.model_dump_json()
++    assert WorkflowRun.model_validate_json(parent.run.model_dump_json()) == parent.run
++    calls = deepcopy(executor.calls)
++    child = execute_dsl("filter exists summary.identity.object_id", graph=graph, executor=executor, continue_from=parent)
++    assert child.workflow.dsl_version == 9 and executor.calls == calls
++    current = execute_dsl(COUNT_DSL, graph=graph, executor=Executor(size=30), continue_from=None)
++    from alertissimo.orchestration.ir import models
++    monkeypatch.setattr(models, "CURRENT_DSL_VERSION", 9)
++    with pytest.raises(ValidationError, match="newer than supported version 9"):
++        WorkflowRun.model_validate_json(current.run.model_dump_json())
++
++
++@pytest.mark.parametrize("exhausted,expected_calls", [(False, 1), (True, 0)])
++def test_walked_misses_only_settle_absence_after_exhaustion(graph, exhausted, expected_calls):
++    from alertissimo.orchestration.ir import (
++        ConfirmStep, FilterStep, GetClassificationStep, SearchSelection, SemanticSearchStep,
++        Source, ComparisonPredicate, SemanticReference, PredicateLiteral,
++    )
++    from alertissimo.orchestration.runtime.models import (
++        PredicateRealization, EndpointPlanRef, CandidateInputRef, MaterialInputRef,
++    )
++    from alertissimo.orchestration.runtime import StepExecutionResult, WorkflowExecutionResult
++    from alertissimo.orchestration.binding.models import StepBindingResult
++    from alertissimo.orchestration.normalization import normalize_execution, ExecutionPortfolioResult, StepPortfolioResult
++    from alertissimo.orchestration.pipeline import StagedWorkflowResult
++    from alertissimo.orchestration.normalization.models import WorkflowPortfolioResult
++    from alertissimo.data_layer.runtime.classification_headline import resolve_taxon
++    identity = oid(5)
++    question = ComparisonPredicate(operator="=", left=SemanticReference(
++        semantic_type="classification", field_path="best.taxon"), right=PredicateLiteral(value=resolve_taxon("supernova")))
++    sources = [Source(broker=broker, origin="ztf") for broker in ("alerce", "fink")]
++    workflow = WorkflowIR(steps=[
++        SemanticSearchStep(sources=sources, semantic_type="summary", selection=SearchSelection(latest=1, after_step=3)),
++        GetClassificationStep(sources=[sources[1]], evidence_for=2), FilterStep(predicate=question),
++        ConfirmStep(sources=[sources[1]], predicate=question, required_agreement=1),
++    ])
++    roots = tuple(EndpointPlan(broker=broker, origin="ztf", endpoint=endpoint,
++                              predicate_realization=PredicateRealization(pushdown=question))
++                  for broker, endpoint in (("alerce", "query_objects"), ("fink", "conesearch")))
++    reference = (EndpointPlanRef(step_index=0, plan_index=1),)
++    consumer = EndpointPlan(broker="fink", origin="ztf", endpoint="objects", semantic_type="classification",
++                            candidate_input_from=CandidateInputRef(step_index=0), discovery_evidence_from=reference)
++    parent = StepRun(step_index=0, state=StepRunState.SUCCEEDED, endpoint_plans=roots,
++        execution_ids=("ordered-objects", "empty-pair"), execution_plan_indexes=(0, 1),
++        latest_walk=LatestWalkReceipt(status="completed", exhausted_plan_indexes=(0, 1) if exhausted else (0,),
++                                     cutoff=LatestWalkCutoff(mjd=60005., origin="ztf", object_id=identity)))
++    steps = (parent,
++             StepRun(step_index=1, endpoint_plans=(consumer,), material_input_from=MaterialInputRef(step_index=0)),
++             StepRun(step_index=2, candidate_input_from=CandidateInputRef(step_index=1)),
++             StepRun(step_index=3, endpoint_plans=(consumer.model_copy(update={"candidate_input_from": CandidateInputRef(step_index=2)}),),
++                     material_input_from=MaterialInputRef(step_index=2)))
++    raw = (ExecutionResult({"items": [{"oid": identity, "meanra": 10., "meandec": 20., "ndet": 3,
++                                      "lastmjd": 60005., "class": "SNIa", "classifier": "lc_classifier"}]},
++                           InternalExecutionProvenance(InternalExecutionId("ordered-objects"), "alerce", "ztf", "query_objects", {})),
++           ExecutionResult([], InternalExecutionProvenance(InternalExecutionId("empty-pair"), "fink", "ztf", "conesearch", {})))
++    view = StepPortfolioResult(step_index=0, executions=tuple(ExecutionPortfolioResult(
++        execution_id=execution.internal_execution_id.value, portfolios=normalize_execution(execution)) for execution in raw))
++    root_workflow = workflow.model_copy(update={"steps": workflow.steps[:1]})
++    root_run = WorkflowRun.model_construct(workflow=root_workflow, steps=(parent,))
++    prefix = StagedWorkflowResult(execution=WorkflowExecutionResult(run=root_run, steps=(StepExecutionResult(0, raw),)),
++                                 bindings=(StepBindingResult(0, ()),), normalized=WorkflowPortfolioResult(root_run, (view,)))
++    planned = WorkflowRun(workflow=workflow, steps=tuple(step.model_copy(update={"state": StepRunState.PLANNED, "latest_walk": None}) for step in steps))
++    executor = Executor(size=10)
++    result = execute_staged_workflow_run(planned, EndpointRegistry(), executor, graph=graph,
++        _disable_walk=True, _preserved_execution=prefix, _prior_steps=(view,))
++    assert len(executor.calls) == expected_calls
++    assert ids(result.normalized.steps[-1].portfolios) == ([identity] if not exhausted else [])
++    replay = normalize_workflow_execution(result.execution, graph=graph)
++    assert ids(replay.steps[-1].portfolios) == ids(result.normalized.steps[-1].portfolios)
++
++
++def test_sql_order_violation_uses_the_existing_identity_scan_for_fallback(graph):
++    executor = Executor(size=30, broken=True, page_size=2)
++    source = "objects from ztf via lasair\nwhere summary.detection_count >= 0\nlatest 5"
++    result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
++    assert ids(result.portfolios) == list(reversed(executor.ids))[:5]
++    receipt = result.run.steps[0].latest_walk
++    assert receipt.status == "fell_back" and receipt.discarded_execution_ids
++    assert executor.calls[-1][3]["conditions"].endswith("ORDER BY objects.objectId")
++    assert any(w.startswith("recency_order_violation: lasair/ztf/query") for w in result.run.steps[0].warnings)
++    replay = normalize_workflow_execution(result.staged.execution, graph=graph)
++    assert ids(replay.steps[-1].portfolios) == ids(result.portfolios)
+diff --git a/tests/test_dsl_measurement_retrieval.py b/tests/test_dsl_measurement_retrieval.py
+index 696694a37b03c832493ce609a63fc6e4384ebe4b..06ae12f3ee0856ade9f10fce7c5141358070b4c7 100644
+--- a/tests/test_dsl_measurement_retrieval.py
++++ b/tests/test_dsl_measurement_retrieval.py
+@@ -130,7 +130,7 @@ def test_measurement_is_a_distinct_step_with_a_declared_bound_recipe(graph, brok
+     result = validate_dsl(source, graph=graph, continue_from=None)
+     assert result.is_valid and result.is_runnable, result.lowering_error
+     workflow = result.compilation.workflow
+-    assert workflow.dsl_version == 9
++    assert workflow.dsl_version == 10
+     assert [step.op for step in workflow.steps] == ["lookup", "get_measurement"]
+     assert isinstance(workflow.steps[-1], GetMeasurementStep)
+     assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
+diff --git a/tests/test_dsl_source_lists.py b/tests/test_dsl_source_lists.py
+index 4f38ac75e7289296838efb5facb76e67db285c62..c1a293a6826a9607a17adcb109f46e11a08a14c6 100644
+--- a/tests/test_dsl_source_lists.py
++++ b/tests/test_dsl_source_lists.py
+@@ -89,7 +89,7 @@ def test_each_cone_pair_runs_and_merges_only_within_its_survey(graph, origins, b
+     expected = {(origin, broker) for origin in origins.split(", ")
+                 for broker in brokers.split(", ")}
+     workflow = validated.compilation.workflow
+-    assert workflow.dsl_version == 9
++    assert workflow.dsl_version == 10
+     assert {(s.origin, s.broker) for s in workflow.steps[0].sources} == expected
+     assert {(p.origin, p.broker) for p in validated.plan.steps[0].endpoint_plans} == expected
+     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+@@ -231,7 +231,7 @@ def test_multi_broker_continuation_uses_saved_pairs_and_leaves_the_prefix_immuta
+     assert extended.steps[:len(saved.steps)] == saved.steps
+     assert [(s.broker, s.producer) for s in extended.steps[-1].sources] == [
+         ("fink", None), ("alerce", None)]
+-    assert extended.dsl_version == 9
++    assert extended.dsl_version == 10
+     # Neither record supplies the other's value to a conjunctive scalar witness.
+     rejected = execute_dsl("filter summary.detection_count >= 8 and summary.time.first_mjd > 59000",
+                            graph=graph, executor=executor, continue_from=first)
+@@ -575,7 +575,7 @@ def test_discovery_evidence_topups_and_receipt_only_replay(graph, case, monkeypa
+     if case == "budget":
+         executor.policy = ExecutionPolicy(2, 3, Path("topup-budget"), 1, 9, 9)
+     result = execute_dsl(source, graph=effective, executor=executor, continue_from=None)
+-    assert result.workflow.dsl_version == 9
++    assert result.workflow.dsl_version == 10
+     refs = [plan for step in result.run.steps for plan in step.endpoint_plans if plan.discovery_evidence_from]
+     assert refs
+     assert all(plan.candidate_input_from is not None and plan.execution_reuse_from is None for plan in refs)
+diff --git a/tests/test_dsl_taxon_discovery.py b/tests/test_dsl_taxon_discovery.py
+index 01f502b849a2fc8744144f3e33db3836eb0dab4a..3dfa71d02d2a9beaa479a380831718874f32dc3e 100644
+--- a/tests/test_dsl_taxon_discovery.py
++++ b/tests/test_dsl_taxon_discovery.py
+@@ -178,7 +178,7 @@ def test_native_union_snapshot_replans_and_replays_through_canonical_ir(graph):
+     saved=WorkflowIR.model_validate_json(validation.compilation.workflow.model_dump_json())
+     replanned=plan_workflow(saved,graph)
+     assert replanned.steps[0].endpoint_plans==validation.plan.steps[0].endpoint_plans
+-    assert saved.dsl_version==9
++    assert saved.dsl_version==10
+ 
+ 
+ def test_a_failed_native_label_stream_never_returns_a_partial_success(graph):
+diff --git a/tests/test_orchestration_evidence_budget.py b/tests/test_orchestration_evidence_budget.py
+index 9f69798901de281045a4ee5b0c2727ae8bcfdd6c..3b9f96b2b60990870a9854a8adcfbc30ba48d467 100644
+--- a/tests/test_orchestration_evidence_budget.py
++++ b/tests/test_orchestration_evidence_budget.py
+@@ -85,7 +85,7 @@ def test_batching_is_one_evidence_call_and_costs_are_transient(graph):
+     assert "expected_calls" not in result.plan.model_dump()
+     assert "plan_warnings" not in result.plan.model_dump()
+     assert WorkflowRun.model_validate_json(result.plan.model_dump_json()) == result.plan
+-    assert result.compilation.workflow.dsl_version == 9
++    assert result.compilation.workflow.dsl_version == 10
+ 
+ 
+ def test_soft_limit_is_global_and_changes_only_the_plan_warning(graph):
+diff --git a/tests/test_orchestration_ir_models.py b/tests/test_orchestration_ir_models.py
+index f442fa053b81878a61aa63146d1b8ab356114c04..660ba29372dba68dafe89deb2a95922b3f40676f 100644
+--- a/tests/test_orchestration_ir_models.py
++++ b/tests/test_orchestration_ir_models.py
+@@ -284,7 +284,7 @@ def test_confirm_producer_source_round_trip_and_unset_wire_omission(producer):
+     source = Source(broker="alerce", origin="ztf", producer=producer)
+     workflow = WorkflowIR(steps=[ConfirmStep(sources=[source])])
+     raw = workflow.model_dump(mode="json")
+-    assert workflow.dsl_version == 9
++    assert workflow.dsl_version == 10
+     assert ("producer" in raw["steps"][0]["sources"][0]) is (producer is not None)
+     assert WorkflowIR.model_validate(raw) == workflow
+     assert WorkflowIR.model_validate_json(json.dumps(raw)) == workflow
+diff --git a/tests/test_orchestration_selection_recipes.py b/tests/test_orchestration_selection_recipes.py
+index 5bdc72f82c62a5f6a5f56bc5924ca5f04c2e181c..d142a117166d2aa2410afbb0f50d34af73f8ab17 100644
+--- a/tests/test_orchestration_selection_recipes.py
++++ b/tests/test_orchestration_selection_recipes.py
+@@ -1,6 +1,7 @@
+ """Latest selects a complete semantic population, never one provider page."""
+ 
+ from itertools import count
++from dataclasses import replace
+ from datetime import timedelta
+ from pathlib import Path
+ import shutil
+@@ -336,6 +337,10 @@ class PageTransport:
+ @pytest.mark.parametrize("max_pages", [1, 3])
+ def test_pagination_is_exhaustive_and_policy_exhaustion_cannot_return_false_latest(max_pages):
+     graph, registry, transport = build_capability_graph(), EndpointRegistry(), PageTransport()
++    # This test owns the exhaustive non-walk contract; ordered prefixes have
++    # separate early-stop and fallback regressions in test_dsl_latest_walk.
++    graph = replace(graph, latest_selection_capabilities=tuple(replace(binding, order=None)
++                                                              for binding in graph.latest_selection_capabilities))
+     executor = RegistryEndpointExecutor(
+         registry, transports={"python_client": transport},
+         policy=ExecutionPolicy(2, max_pages, Path("selection-fixture")),
+@@ -344,10 +349,43 @@ def test_pagination_is_exhaustive_and_policy_exhaustion_cannot_return_false_late
+     run = plan_workflow(WorkflowIR(steps=[search()]), graph)
+     if max_pages == 1:
+         with pytest.raises(WorkflowExecutionError) as error:
+-            execute_staged_workflow_run(run, registry, executor)
++            execute_staged_workflow_run(run, registry, executor, graph=graph)
+         assert isinstance(error.value.__cause__, ExecutionPolicyLimitError)
+     else:
+-        result = execute_staged_workflow_run(run, registry, executor)
++        result = execute_staged_workflow_run(run, registry, executor, graph=graph)
+         assert [summary_object_identity(item)[1] for item in result.normalized.steps[0].portfolios] == ["D"]
+         assert len(transport.calls) == 3
+         assert all(item["page_size"] == 2 and item["order_by"] == "lastmjd" for item in transport.calls)
++
++
++@pytest.mark.parametrize("value", ["oldest_first", "", True, 1, None, {}])
++def test_latest_order_rejects_every_value_except_newest_first(tmp_path, value):
++    root, destination = local_provider(tmp_path)
++    edit_yaml(destination / "capabilities.yaml", lambda doc:
++              doc["selection_bindings"]["query_objects"]["latest"].update(order=value))
++    with pytest.raises(CapabilityGraphError, match="latest order must be newest_first"):
++        build_capability_graph(root)
++
++
++def test_latest_order_is_explicit_and_missing_claim_keeps_existing_params(tmp_path):
++    root, destination = local_provider(tmp_path)
++    declared = build_capability_graph(root)
++    assert declared.latest_selection_for("alerce", "ztf", "query_objects").order == "newest_first"
++    edit_yaml(destination / "capabilities.yaml", lambda doc:
++              doc["selection_bindings"]["query_objects"]["latest"].pop("order"))
++    unclaimed = build_capability_graph(root)
++    assert unclaimed.latest_selection_for("alerce", "ztf", "query_objects").order is None
++    assert plan_step(search(latest=7), declared)[0].request_params == plan_step(search(latest=7), unclaimed)[0].request_params
++
++
++@pytest.mark.parametrize("placement", ["predicate", "outer"])
++def test_order_is_only_a_latest_selection_option(tmp_path, placement):
++    root, destination = local_provider(tmp_path)
++    def change(doc):
++        if placement == "predicate":
++            doc["predicate_bindings"]["query_objects"][0]["order"] = "newest_first"
++        else:
++            doc["selection_bindings"]["query_objects"]["order"] = "newest_first"
++    edit_yaml(destination / "capabilities.yaml", change)
++    with pytest.raises(CapabilityGraphError, match="order"):
++        build_capability_graph(root)
+diff --git a/tests/test_orchestration_sql_time_bindings.py b/tests/test_orchestration_sql_time_bindings.py
+index 9eeffefa76a25abb8866b50858fad4aa4bc63ba8..3128b0d4b0923d7b9107404d387ce1d9ac3f63b7 100644
+--- a/tests/test_orchestration_sql_time_bindings.py
++++ b/tests/test_orchestration_sql_time_bindings.py
+@@ -284,3 +284,29 @@ def test_rubin_time_windows_need_their_own_provider_evidence():
+     for prefix in ("", "first ", "last "):
+         result = validate_dsl(f"objects from lsst via lasair\n{prefix}within 7d\n", graph=graph, continue_from=None)
+         assert not result.is_runnable
++
++
++def test_newest_first_sql_has_stable_ties_and_preserves_identity_scans():
++    from alertissimo.data_layer.transforms.sql import newest_first_conditions
++    original = "1=1 ORDER BY objects.objectId"
++    ordered = newest_first_conditions(original, recency_column="objects.jdmax", identity_column="objects.objectId")
++    assert ordered == "1=1 ORDER BY objects.jdmax DESC, objects.objectId"
++    with sqlite3.connect(":memory:") as database:
++        database.execute("CREATE TABLE objects (objectId TEXT PRIMARY KEY, jdmax REAL)")
++        database.executemany("INSERT INTO objects VALUES (?, ?)", [("C", 100), ("B", 110), ("A", 100)])
++        pages = [database.execute("SELECT objectId FROM objects WHERE " + ordered +
++                                  f" LIMIT 1 OFFSET {index}").fetchone()[0] for index in range(3)]
++        assert pages == ["B", "A", "C"]
++        assert database.execute("SELECT objectId FROM objects WHERE " + original).fetchall() == [("A",), ("B",), ("C",)]
++    assert newest_first_conditions(ordered, recency_column="objects.jdmax", identity_column="objects.objectId") == ordered
++
++
++@pytest.mark.parametrize("conditions,recency,identity", [
++    ("1=1", "objects.jdmax", "objects.objectId"),
++    ("1=1 ORDER BY other.objectId", "objects.jdmax", "objects.objectId"),
++    ("1=1 ORDER BY objects.objectId", "objects.jdmax DESC", "objects.objectId"),
++])
++def test_newest_first_sql_rejects_unproved_columns(conditions, recency, identity):
++    from alertissimo.data_layer.transforms.sql import newest_first_conditions
++    with pytest.raises(ValueError, match="newest-first ordering"):
++        newest_first_conditions(conditions, recency_column=recency, identity_column=identity)
+diff --git a/tests/test_workflow_language_version.py b/tests/test_workflow_language_version.py
+index b13371d5aabfc016c8e09472c53ee54a8153f637..152173443715ee1e625d90510842f6fe96a4d530 100644
+--- a/tests/test_workflow_language_version.py
++++ b/tests/test_workflow_language_version.py
+@@ -12,10 +12,10 @@ from alertissimo.orchestration.runtime.models import WorkflowRun
+ 
+ def test_new_ir_defaults_to_current_and_round_trips_without_version_drift():
+     workflow = WorkflowIR(steps=[])
+-    assert workflow.dsl_version == CURRENT_DSL_VERSION == 9
++    assert workflow.dsl_version == CURRENT_DSL_VERSION == 10
+     assert WorkflowIR.model_validate(workflow.model_dump()) == workflow
+     assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
+-    assert WorkflowIR.model_json_schema()["properties"]["dsl_version"]["default"] == 9
++    assert WorkflowIR.model_json_schema()["properties"]["dsl_version"]["default"] == 10
+ 
+ 
+ def test_unversioned_ir_loads_as_legacy_without_mutating_the_input():
+@@ -35,7 +35,7 @@ def test_nested_and_adapter_deserialization_also_use_the_legacy_version():
+     assert adapter.validate_python([{"steps": []}])[0].dsl_version == 1
+     assert adapter.validate_json('[{"steps": []}]')[0].dsl_version == 1
+     workflow = WorkflowIR(steps=[])
+-    assert WorkflowRun(workflow=workflow, steps=()).workflow.dsl_version == 9
++    assert WorkflowRun(workflow=workflow, steps=()).workflow.dsl_version == 10
+ 
+ 
+ @pytest.mark.parametrize("version", [0, -1, True, False, 1.0, "1", None])
