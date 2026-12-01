@@ -375,3 +375,25 @@ def test_real_alerce_lsst_classifier_selector_supports_scoped_classification():
     )
     assert requirement.status is SurfaceCapabilityStatus.SUPPORTED
     assert requirement.producer == "lc_classifier"
+
+
+@pytest.mark.parametrize("clause,subject,reason", [
+    ("order by summary.time.last_mjd asc", "ordering", "order by execution is not implemented"),
+    ("match from lsst via fink on position inside 1arcsec", "match_local", "external-counterpart"),
+    ("match within 3d on position inside 1arcsec", "match_local", "object-level time anchors"),
+])
+def test_surface_reports_unexecutable_intent_as_deferred(clause, subject, reason):
+    graph = build_capability_graph()
+    report = validate_surface_capabilities(parse_surface_script(
+        "objects ZTF20abc from ztf via alerce\n" + clause), graph=graph)
+    check, = (check for check in report.checks if check.subject == subject)
+    assert check.status is SurfaceCapabilityStatus.DEFERRED
+    assert reason in check.reason and check.clause_index == 0
+
+
+def test_executable_local_match_is_supported_by_the_same_runtime_contract():
+    report = validate_surface_capabilities(parse_surface_script(
+        "objects ZTF20abc from ztf via alerce\nmatch on position inside 1arcsec"),
+        graph=build_capability_graph())
+    check, = (check for check in report.checks if check.subject == "match_local")
+    assert check.status is SurfaceCapabilityStatus.SUPPORTED

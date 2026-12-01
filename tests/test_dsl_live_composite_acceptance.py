@@ -5,7 +5,8 @@ from types import SimpleNamespace
 import pytest
 
 from alertissimo.api import IncrementalExecutionError
-from scripts import live_dsl_complex, live_dsl_continuation
+from alertissimo.dsl import SurfaceLoweringError
+from scripts import live_dsl_complex, live_dsl_continuation, live_dsl_fink_lsst
 from scripts.smoke.executors import FixtureEndpointExecutor, fixture_key
 
 
@@ -33,6 +34,13 @@ def test_cross_provider_live_script_accepts_composite_discovery(monkeypatch, fai
     executor = fixture_executor(fail_call)
     monkeypatch.setattr(live_dsl_complex, "load_dotenv", lambda **kwargs: None)
     monkeypatch.setattr(live_dsl_complex, "RegistryEndpointExecutor", lambda **kwargs: executor)
+    # Exercise retrieval independently of the default's currently deferred order
+    # request. The ordered default has its own explicit no-call regression below.
+    monkeypatch.setattr(live_dsl_complex, "DSL", """objects from ztf via lasair
+inside (124.87996115142856, -6.0205001, 5arcsec)
+with lightcurve via fink
+with lightcurve via lasair
+""")
 
     assert live_dsl_complex.main() == 0
     assert [call[2] for call in executor.calls] == ["cone", "query", "objects", "lightcurves"]
@@ -91,3 +99,29 @@ with lightcurve via fink
     live_dsl_continuation._assert_first_pass_calls(first, calls)
     with pytest.raises(RuntimeError, match="differ from staged physical bindings"):
         live_dsl_continuation._assert_first_pass_calls(first, calls + calls[:1])
+
+
+@pytest.mark.parametrize("runner", [live_dsl_complex, live_dsl_fink_lsst])
+def test_ordered_live_default_is_explicitly_deferred_before_provider_calls(monkeypatch, capsys, runner):
+    executor = fixture_executor(None)
+    monkeypatch.setattr(runner, "load_dotenv", lambda **kwargs: None)
+    monkeypatch.setattr(runner, "RegistryEndpointExecutor", lambda **kwargs: executor)
+    assert "order by" in runner.DSL
+    assert runner.main() == 2
+    assert executor.calls == []
+    output = capsys.readouterr().out
+    assert "DEFERRED:" in output and "order by execution is not implemented" in output
+    assert "=== PHYSICAL" not in output and "=== INVARIANTS" not in output
+
+
+@pytest.mark.parametrize("runner", [live_dsl_complex, live_dsl_fink_lsst])
+def test_live_runner_does_not_relabel_invalid_programs_as_deferrals(monkeypatch, runner):
+    executor = fixture_executor(None)
+    monkeypatch.setattr(runner, "load_dotenv", lambda **kwargs: None)
+    monkeypatch.setattr(runner, "RegistryEndpointExecutor", lambda **kwargs: executor)
+    def unsupported(*args, **kwargs):
+        raise SurfaceLoweringError("controlled unsupported capability", code="unsupported_capability")
+    monkeypatch.setattr(runner, "compile_surface", unsupported)
+    with pytest.raises(SurfaceLoweringError, match="controlled unsupported capability"):
+        runner.main()
+    assert executor.calls == []

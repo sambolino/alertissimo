@@ -461,3 +461,22 @@ def test_lasair_sherlock_planning_preserves_real_ambiguity(step_type, graph):
             parameter_sources={"objectId": ("target", "ids")},
         ),
     )
+
+
+@pytest.mark.parametrize("match,reason", [
+    (MatchStep(sources=[Source(origin="lsst", broker="fink")],
+               params={"candidate_origins": ["ztf"], "counterpart_origin": "lsst",
+                       "predicate": "position inside 1arcsec"}), "external-counterpart"),
+    (MatchStep(params={"candidate_origins": ["ztf"], "max_time_delta": 3,
+                       "predicate": "position inside 1arcsec"}), "object-level time anchors"),
+    (MatchStep(params={"candidate_origins": ["ztf"], "predicate": "probability above 0.9"}), "position inside"),
+    (MatchStep(method="position", params={"candidate_origins": ["ztf"],
+                                         "max_angular_separation_arcsec": 0}), "must be positive"),
+])
+def test_canonical_workflow_admission_reuses_the_match_runtime_contract(graph, match, reason):
+    workflow = WorkflowIR(steps=[
+        LookupStep(target=TargetSelector(ids=["ZTF20abc"], kind="object"),
+                   sources=[Source(broker="alerce", origin="ztf")]), match,
+    ])
+    with pytest.raises(PlanningDeferredError, match=reason):
+        plan_workflow(workflow, graph)

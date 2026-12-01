@@ -6,6 +6,9 @@ healthy ZTF fallback in ``live_dsl_complex.py``.  It is expected to report a
 provider failure while Fink/LSST is unavailable; when the service is healthy it
 verifies classifier-search reuse, late binding, sources+forced-photometry
 completeness, and Step-level semantic Portfolio consolidation.
+
+The ordered default exits 2 with DEFERRED before provider work until result
+ordering is executable; this is not a provider-availability result.
 """
 
 from __future__ import annotations
@@ -14,7 +17,7 @@ from dotenv import load_dotenv
 
 from alertissimo.data_layer.execution import EndpointRegistry, RegistryEndpointExecutor
 from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
-from alertissimo.dsl import compile_surface, parse_surface_script
+from alertissimo.dsl import SurfaceLoweringError, compile_surface, parse_surface_script
 from alertissimo.orchestration.pipeline import execute_staged_workflow_run
 from alertissimo.orchestration.planner import plan_workflow
 
@@ -52,7 +55,13 @@ def main() -> int:
     print()
 
     graph = build_capability_graph()
-    compilation = compile_surface(parse_surface_script(DSL), graph=graph)
+    try:
+        compilation = compile_surface(parse_surface_script(DSL), graph=graph)
+    except SurfaceLoweringError as error:
+        if error.code != "deferred_capability":
+            raise
+        print(f"DEFERRED: {error}")
+        return 2
     workflow = compilation.workflow
     run = plan_workflow(workflow, graph)
 

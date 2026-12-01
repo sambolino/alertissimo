@@ -32,6 +32,7 @@ from .surface import (
     FilterClause,
     LatestClause,
     MatchClause,
+    OrderByClause,
     RankedByClause,
     RequirementClause,
     SurfaceFragment,
@@ -81,6 +82,7 @@ class SurfaceCapabilityCheck(BaseModel):
         "match_counterpart",
         "match_local",
         "ranking",
+        "ordering",
         "selection",
     ]
     status: SurfaceCapabilityStatus
@@ -688,14 +690,21 @@ def _match_checks(
             )
         )
 
+    # Reuse the executor's offline contract, not the existence of a provider.
+    # Lowering preserves counterpart/time intent but cannot execute it yet.
+    from .lowering import SurfaceLoweringError, _lower_match
+    from alertissimo.orchestration.matching.match import UnsupportedMatchError, _position_match_contract
+    try:
+        _position_match_contract(_lower_match(surface, clause, clause_index=clause_index))
+    except (SurfaceLoweringError, UnsupportedMatchError) as error:
+        status, reason = SurfaceCapabilityStatus.DEFERRED, str(error)
+    else:
+        status, reason = SurfaceCapabilityStatus.SUPPORTED, "executable local positional match contract"
     checks.append(
         SurfaceCapabilityCheck(
             subject="match_local",
-            status=SurfaceCapabilityStatus.DEFERRED,
-            reason=(
-                "association is local orchestration behavior; executable match "
-                "methods/predicates are not modeled by the provider CapabilityGraph"
-            ),
+            status=status,
+            reason=reason,
             clause_index=clause_index,
             broker=broker,
         )
@@ -979,6 +988,12 @@ def _validate_surface_capabilities(
                     graph=capability_graph,
                 )
             )
+        elif isinstance(clause, OrderByClause):
+            checks.append(SurfaceCapabilityCheck(
+                subject="ordering", status=SurfaceCapabilityStatus.DEFERRED,
+                reason="order by execution is not implemented yet; result-view intent must not be silently ignored",
+                clause_index=index,
+            ))
         elif isinstance(clause, RankedByClause):
             checks.append(
                 SurfaceCapabilityCheck(

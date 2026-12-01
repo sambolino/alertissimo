@@ -207,13 +207,13 @@ def _position_match_contract(
 ) -> tuple[tuple[str, ...], float]:
     if step.target is not None:
         raise UnsupportedMatchError("target-scoped MatchStep is not implemented yet")
-    if step.sources or step.params.get("counterpart_origin") is not None:
-        raise UnsupportedMatchError(
-            "external-counterpart MatchStep execution is not implemented yet"
-        )
     if step.params.get("max_time_delta") is not None:
         raise UnsupportedMatchError(
             "temporal MatchStep execution is deferred until object-level time anchors are defined"
+        )
+    if step.sources or step.params.get("counterpart_origin") is not None:
+        raise UnsupportedMatchError(
+            "external-counterpart MatchStep execution is not implemented yet"
         )
 
     predicate_threshold = _predicate_position_threshold(step.params.get("predicate"))

@@ -5,6 +5,10 @@ The default acceptance path deliberately avoids the Fink/LSST service.  It uses 
 known ZTF cone through Lasair, then late-binds the normalized candidate population
 into independent Fink/ZTF and Lasair/ZTF lightcurve retrievals.
 
+The ordered default exits 2 with DEFERRED before provider work until result
+ordering is executable. Retrieval-only workflows can exercise the same composite
+cone and lightcurve contracts independently.
+
 Run from the repository root:
 
     PYTHONPATH=. python scripts/live_dsl_complex.py
@@ -19,7 +23,7 @@ from dotenv import load_dotenv
 
 from alertissimo.data_layer.execution import EndpointRegistry, RegistryEndpointExecutor
 from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
-from alertissimo.dsl import compile_surface, parse_surface_script
+from alertissimo.dsl import SurfaceLoweringError, compile_surface, parse_surface_script
 from alertissimo.orchestration.pipeline import execute_staged_workflow_run
 from alertissimo.orchestration.planner import plan_workflow
 from alertissimo.orchestration.runtime import PlanCandidateInputRef
@@ -98,7 +102,13 @@ def main() -> int:
 
     graph = build_capability_graph()
     surface = parse_surface_script(DSL)
-    compilation = compile_surface(surface, graph=graph)
+    try:
+        compilation = compile_surface(surface, graph=graph)
+    except SurfaceLoweringError as error:
+        if error.code != "deferred_capability":
+            raise
+        print(f"DEFERRED: {error}")
+        return 2
     workflow = compilation.workflow
 
     print("=== LOWERED SEMANTIC WORKFLOW ===")

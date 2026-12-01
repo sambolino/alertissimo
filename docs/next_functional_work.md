@@ -100,6 +100,10 @@ later Filter/Match refines the selected population without refill.
 | Absence, top-ups and cross-pair latest (#392; version 9) | Stored `discovery_evidence_from` references share discovery decisions and completed classification receipts. Exact, exhausted searches with declared native time proof can settle misses; other misses receive top-ups or remain unknown with `evidence_topup_budget:` when the shared budget is spent. Latest ranks globally over admitted pairs. |
 | Newest-first walk (#393; version 10) | Every discovery stream must explicitly declare `order: newest_first`. The walk checks temporal membership, obtains required evidence, evaluates the whole condition and confirms until N pass. `StepRun.latest_walk` records exhaustion, cutoff and discarded attempts for safe replay and continuation. |
 
+The absence shortcut is attached only to **multi-broker discovery whose initial
+question is a headline-taxon equality**. It does not extend to single-broker
+searches, raw class questions or arbitrary predicates.
+
 An exact absence requires **every used binding to be exact**, complete discovery
 without a page-cap failure, and any time window to be proved on its declared
 binding path. Walked plans additionally need their own index in
@@ -210,8 +214,13 @@ Preserve actual input, identity, projection and completeness contracts when
 expanding routes. The [discovery baseline](discovery_integration.md) distinguishes
 contract inspection and offline evidence from live acceptance.
 
-**Next:** phases 2–6 of the maintainer's pre-freeze instruction each require a
-separate go. This closeout does not start their code, declarations or docs work.
+**Phase 2 is authorized.** Its first slice makes runnable validation respect
+execution: `order by` is deferred until its ordering implementation lands;
+external-counterpart and temporal match forms are rejected before provider calls.
+Executable local positional matching remains admitted. The next slices implement
+final-result ordering, then ZTF↔LSST external counterparts, in that order. Temporal
+matching still needs object-level time anchors; `ranked by` stays loudly deferred.
+Phases 3–6 still require their separate go.
 
 ## 5. Uniform temporal selection and global latest
 

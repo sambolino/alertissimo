@@ -83,7 +83,6 @@ class Executor:
     "", "\n    \n",
     "with lightcurve via fink\n", "with classification via fink\n",
     "with classification via fink\nwith lightcurve via fink\n",
-    "order by summary.detection_count desc\n",
 ])
 def test_general_proposition_survives_layout_and_material_and_counts_distinct_brokers(graph, gap):
     source = LOOKUP + f"where {CONDITION}\n" + gap + "confirm by 2 via fink, lasair\n"
@@ -101,6 +100,22 @@ def test_general_proposition_survives_layout_and_material_and_counts_distinct_br
     replayed = finalize_local_semantics(normalize_workflow_execution(result.staged.execution))
     assert identities(replayed.steps[-1].portfolios) == [IDS[0]]
     assert WorkflowIR.model_validate_json(result.workflow.model_dump_json()) == result.workflow
+
+
+def test_deferred_ordering_retains_confirmation_intent_but_cannot_execute(graph):
+    source = (LOOKUP + f"where {CONDITION}\norder by summary.detection_count desc\n"
+              + "confirm by 2 via fink, lasair\n")
+    intent = lower_surface(parse_surface_script(source), graph=graph)
+    assert intent.workflow.steps[-1].predicate == lower_expression_predicate(CONDITION, frozenset({"classification"}))
+    assert intent.view.order_by.expression == "summary.detection_count"
+    assert intent.view.order_by.direction == "desc"
+    validated = validate_dsl(source, graph=graph, continue_from=None)
+    assert validated.is_valid and not validated.is_runnable
+    assert "order by execution is not implemented" in str(validated.lowering_error)
+    executor = Executor()
+    with pytest.raises(SurfaceLoweringError, match="order by execution is not implemented"):
+        execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+    assert executor.calls == []
 
 
 @pytest.mark.parametrize("quorum,expected", [(1, [IDS[1], IDS[2]]), (2, [])])
