@@ -318,7 +318,15 @@ class OrderByClause(SurfaceModel):
         return self
 
 
+RANKED_BY_BETA_MESSAGE = (
+    "ranked by is not part of the beta DSL; derive with "
+    "`with <product> using <method>`, then sort with `order by <attribute path>`"
+)
+
+
 class RankedByClause(SurfaceModel):
+    """Retained, unscoped future custom-ranking intent; outside the beta DSL."""
+
     kind: Literal["ranked_by"] = "ranked_by"
     criterion: str
     direction: Literal["asc", "desc"] | None = None

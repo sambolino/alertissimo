@@ -180,7 +180,7 @@ def test_explicit_continuation_rejects_a_complete_program_without_provider_calls
     ("match within 3d on position inside 1arcsec", "object-level time anchors"),
     ("match from lsst via fink within 3d on position inside 1arcsec", "object-level time anchors"),
     ("match on probability above 0.9", "position inside"),
-    ("ranked by chance coincidence", "ranking methods are not yet registered"),
+    ("ranked by chance coincidence", "not part of the beta DSL"),
 ])
 def test_unexecutable_clauses_are_deferred_before_calls_for_fresh_and_continued_work(clause, reason):
     executor = _executor()

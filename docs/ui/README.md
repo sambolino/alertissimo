@@ -167,7 +167,13 @@ A `from` model applies to every listed broker; it does not define model aliases.
 
 ## Deferred syntax and future work
 
-`ranked by` parses but canonical ranking remains deferred. Unsupported selectors,
+`ranked by` is retained in grammar and code as an unscoped mechanism for possible
+future custom ranking, outside the beta DSL. Validation rejects it. Beta ranking
+uses two existing clauses: `with <product> using <method>` derives a separate
+`@alertissimo` product, then `order by <attribute path> asc|desc` sorts by one of
+its attributes. This requires a registered, executable derivation method; it does
+not admit arbitrary method names. Keeping only the best N by score is post-beta.
+NLP generation must never emit `ranked by`. Unsupported selectors,
 local construction methods or products must remain visibly deferred/unsupported;
 parsing is not execution support. Collection aggregates/quantifiers and optional
 element bindings follow the [collection contract](../dsl_collections.md); do not

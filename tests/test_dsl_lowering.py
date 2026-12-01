@@ -504,11 +504,14 @@ def test_external_match_uses_counterpart_source_without_mutating_candidates():
     ]
 
 
-def test_ranked_by_remains_unlowered_until_ranking_semantics_exist():
+def test_ranked_by_remains_preserved_but_outside_the_beta_dsl():
     with pytest.raises(SurfaceLoweringError) as exc:
         _lower("objects from lsst\nranked by followup utility\n")
 
     assert exc.value.code == "ranking_semantics_deferred"
+    assert "not part of the beta DSL" in str(exc.value)
+    assert "`with <product> using <method>`" in str(exc.value)
+    assert "`order by <attribute path>`" in str(exc.value)
 
 
 def test_search_selection_classifier_and_predicate_round_trip_through_workflow_union():
