@@ -128,6 +128,10 @@ class DSLExecutionResult:
 
         return self.result.steps[-1].portfolios if self.result.steps else ()
 
+    def found_by(self, portfolio: Portfolio) -> tuple[str, ...]:
+        """Return discovery brokers from the original occurrence, without new wire fields."""
+        return self.result.found_by(portfolio)
+
     def to_dict(self) -> dict[str, Any]:
         """Return the browser-safe final semantic result plus workflow metadata.
 
@@ -254,16 +258,17 @@ def validate_dsl(
             )
 
         effective_graph = graph if graph is not None else build_capability_graph()
-        capabilities = (
-            validate_surface_capabilities(surface, graph=effective_graph)
-            if previous is None
-            else validate_surface_fragment_capabilities(
-                surface,
-                previous.run.workflow,
-                graph=effective_graph,
-            )
-        )
+        capabilities = None
         try:
+            capabilities = (
+                validate_surface_capabilities(surface, graph=effective_graph)
+                if previous is None
+                else validate_surface_fragment_capabilities(
+                    surface,
+                    previous.run.workflow,
+                    graph=effective_graph,
+                )
+            )
             compilation = (
                 compile_surface(
                     surface,

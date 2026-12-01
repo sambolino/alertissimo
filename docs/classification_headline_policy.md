@@ -434,6 +434,7 @@ A positive headline equality can now define an ALeRCE/ZTF candidate population:
 
 ```text
 objects from ztf via alerce
+inside (10, 20, 300arcsec)
 where classification.best.taxon = "supernova"
 ```
 
@@ -458,24 +459,30 @@ failure can be dropped to manufacture successful partial results.
 
 Existing `latest` remains global after verification and confirmation; it is not
 a per-label result limit. All candidates are evaluated under the existing evidence
-budget before ranking. This slice does not add a newest-first walk. Raw native
-`best.class` equality requests keep their existing parameter and residual rules.
+budget before ranking. Until the newest-first walk in chunk 6, broad taxon searches
+can hit the discovery page cap; use a cone or a supported window such as
+`within 7d`. Hitting a cap fails with a request to narrow the search, never a
+truncated success. ID lookups are already bounded and name one survey; they do not
+take cone or temporal clauses. Raw native `best.class` equality keeps its existing
+meaning and residual rules, and now explicitly sends `ranking=1`.
 The same lowering supports an explicit `classification@headline:alerce` equality
 and a literal on the left. Negative/NOT-only, non-headline-producer and unaudited
 queries still need another admitted bounded/natively narrowed population.
 
 | Route | Headline taxon discovery | Audit boundary |
 |---|---|---|
-| ALeRCE/ZTF | Enabled for positive headline equality | Reviewed LC/stamp label-contract policy; non-exact native class and producer bindings; native rank-1 default |
+| ALeRCE/ZTF | Enabled for positive headline equality | Reviewed LC/stamp label-contract policy; non-exact native class and producer bindings; explicit `ranking=1` |
 | Fink/ZTF | Deferred | Class index searches historical alerts while the headline selects the latest supplied observation; no proof that every supporter is found |
 | ALeRCE/LSST | Deferred | Native search has not been aligned with the exact reviewed headline classifier versions |
 | Other pairs | Deferred | No reviewed compatible native class/producer search contract for this realization |
 
 The [recorded contract audit](../tests/fixtures/alerce/ztf/headlines/taxon_search_contract.json)
-retains the API's rank-1-default description and a source excerpt. The pinned
+retains the API's rank-1 description and a source excerpt. The class binding now
+declares `params: {ranking: {value: 1}}`, applied whenever that binding is realized,
+for ordinary class queries and taxon-derived queries alike. The pinned
 [ALeRCE SQL repository](https://github.com/alercebroker/ztf_api/blob/a5fc62292190894276f084049f3b400e3fe6e7cf/astroobject/core/infrastructure/astroobject_sql_repository.py)
-uses `ranking == 1` when omitted and filters classifier/class on that same native
-probability query. The existing LC/stamp headline captures record returned
+filters classifier/class on that same native probability query. Requests explicitly
+send rank one and no longer rely on the API default. The existing LC/stamp headline captures record returned
 selected labels. Offline controlled populations cover the stamp fallback,
 contradictory LC, rank-2 alternatives, duplicate IDs, full local probability
 conditions, pagination failure, continuation, confirmation and latest.
@@ -484,10 +491,13 @@ object acceptance. A future route or headline selection-rule change needs its ow
 supporter-completeness audit; a generic class parameter does not establish one.
 
 The canonical workflow uses existing Search/Get/Filter operations and retains
-version 7: native search intent is explicit in the IR and the original code-set
+the current version 8: native search intent is explicit in the IR and the original code-set
 condition remains its local Filter. No stored field or existing operation meaning
-changes. Explicit classifier taxon discovery, broker/origin lists and default
-confirmation remain separate later work.
+changes. Discovery now supports broker/origin lists with initial evidence planned
+independently for each pair. Default confirmation uses those discovery brokers;
+explicit classifier taxon discovery remains separate work. A headline taxon
+condition on a pair with no headline classifiers emits a plan warning: it is
+always unknown for that pair.
 
 ## Drift checks, weekly audit and review
 
@@ -740,8 +750,9 @@ their classification recipe is acquired once for that broker/survey. They are
 **not independent opinions**. Rows, model versions and duplicate executions never
 multiply a voice. Bare broker entries retain their existing existence/raw
 proposition behavior and headline binding for unqualified taxon conditions;
-default broker lists never expand into every classifier. Omitting `via` remains
-part of the later multi-broker discovery slice.
+default broker lists never expand into every classifier. After multi-broker
+discovery, omitting `via` uses the discovery brokers. Single-broker discovery
+still requires an explicit confirmation broker list.
 
 The canonical source adds optional `producer` only for Confirm; unset values are
 omitted from serialization. Version 7 preserves compatible older broker-only

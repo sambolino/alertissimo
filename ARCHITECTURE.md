@@ -69,6 +69,15 @@ requests finite recipes satisfy, with required material and completeness claims.
 `CapabilityGraph` is their derived index, not another scientific authority.
 Recipe failure must not fall back to unrelated legacy endpoint evidence.
 
+Predicate bindings may include physical constant `params`, using the same
+`{value: ...}` form as latest-selection bindings. Each name must be a declared
+endpoint parameter distinct from that binding's primary parameter; the existing
+constant validator checks types, enums and finite JSON values. Constants are sent
+whenever their binding is realized, including implied producer selectors. Different
+values from realized bindings, recipes or selection bindings fail planning. The
+ALeRCE/ZTF `best.class` binding explicitly sends `ranking=1` for both raw class
+and taxon-derived queries, preserving the previous top-class meaning.
+
 Graph construction reuses a bounded process-local cache keyed by provider root
 and a digest of every provider YAML's path and bytes, plus the ontology used to
 validate recipe delivery domains. Edits, additions and deletions invalidate the
@@ -140,9 +149,13 @@ nonempty histories remain open; only the audited detection subsets can close cou
 bounds. Empty component metadata is omitted from serialization;
 nonempty metadata requires version 3, preserving older workflow wire formats.
 
-Single-source initial measurement, product and classification conditions may
+Initial measurement, product and classification conditions may
 schedule missing evidence through existing Get recipes before a whole-condition
-Filter and latest. Only
+Filter and latest. Multi-source discovery proves each origin/broker pair through
+the same population and material checks as single-source discovery. The existing
+Search/Get/Filter IR retains each pair's native superset plus the full question;
+the planner verifies that correspondence before realizing source-specific calls.
+Only
 automatic Gets carry optional `evidence_for`, a later initial Filter index; explicit
 requirements win without duplicate acquisition and retain strict failures. One
 candidate's unavailable automatic evidence is excluded with a bounded route warning;
@@ -155,7 +168,7 @@ Automatic classification uses the existing classification recipe: every
 required call must succeed for the candidate, even when another method returned a
 supporting label. Successful empty material stays unknown. Existing producer/channel
 and method-selection guards remain; native scalar discovery retains its residual
-boundary when it already supplies the condition. A single-source search previously
+boundary when it already supplies the condition. A search previously
 unable to evaluate its initial material may schedule these Gets before the initial
 Filter and attached Confirm. Confirmation capability checks still validate each
 voter's own recipe, and confirmation acquisition stays strict. Already-admitted
@@ -216,19 +229,25 @@ Explicit NOT EXISTS checks all matching records in the current material view; a 
 prove absence if another supplies the field. This is not evidence of absence at
 an unqueried provider or proof of retrieval completeness.
 
-Version 8 admits discovery and lookup origin/broker lists. Lowering writes the
-explicit Cartesian product into existing Step.sources; every listed pair must
+Version 8 admits discovery origin/broker lists and lookup broker lists. A lookup
+names exactly one survey; stored canonical source lists retain their meaning.
+Lowering writes the explicit Cartesian product into existing Step.sources; every listed pair must
 plan, and failures name that pair. The existing normalization owner merges only
 matching survey/object IDs, retaining all broker assertions and execution evidence.
-Found-by is read from the discovery occurrence's portfolios/executions, not from
-all later enrichment provenance. With multiple explicit discovery brokers,
+`result.found_by(portfolio)` reads the discovery occurrence's own root executions.
+Later enrichment, confirmation and evidence calls never add discovery credit.
+An individual discovery stream cannot be reused as evidence for a same-survey
+union containing objects found only by another stream. With multiple explicit discovery brokers,
 omitted confirm via lowers exactly like their explicit broker list, with no
 producer voices; bare confirmation keeps its existence meaning, and unqualified
 classification conditions use headlines. A single discovery broker still requires
 via. Compatible older explicit-source workflows retain their version; default
-confirm in an older continuation requires recompilation. Exact-search absence,
-top-ups, multi-pair taxon discovery and the newest-first walk remain subsequent
-item-4a work. No result field, declaration shape or execution path is added.
+confirm in an older continuation requires recompilation. A headline-taxon condition
+targeting an empty headline inventory is admitted with an always-unknown plan
+warning; it never becomes support, including under NOT. Exact-search absence,
+selective top-ups, cross-pair latest and the newest-first walk remain subsequent
+item-4a work. No result fields, IR operations or runtime layers are added; optional
+predicate-binding `params` is the approved declaration extension described above.
 
 One authored confirmation condition survives intervening material requests,
 initial selectors and view ordering. Filter, Match or an earlier Confirm ends
@@ -345,7 +364,8 @@ No kind is guessed and no PR auto-merges. The classifier policy guide owns the
   The existing capability validator/planner admit filters from guaranteed preceding
   required-call outputs and projections, preserving origin and classifier scope.
   Static product ambiguity uses occurrence-local/inherited material. Initial
-  collections can use scheduled single-source Gets before latest; remaining unproven material reports item 4a. Collection confirm
+  collections can use scheduled Gets per candidate origin/broker pair before latest;
+  remaining unproven material reports item 4a. Collection confirm
   is rejected. Scalar continuation retains its version; collections require 2.
   Ambiguity uses existing StepRun warnings, surviving
   rejected candidates, serialization and immutable continuation; acquisition

@@ -64,11 +64,13 @@ class RecordedClient:
         self.ignore_class_filter = ignore_class_filter
 
     def query_objects(self, *, survey, format="json", firstmjd=None, lastmjd=None,
-                      classifier=None, class_name=None, probability=None,
+                      classifier=None, class_name=None, probability=None, ranking=None,
                       page=None, page_size=None, order_by=None, order_mode=None):
         assert survey == self.origin and format == "json"
         if survey == "ztf":
             assert probability is None
+            if class_name is not None:
+                assert ranking == 1
         params = {key: value for key, value in locals().items()
                   if key not in {"self"} and value is not None}
         self.calls.append(("query_objects", params))
@@ -179,7 +181,8 @@ def test_ztf_class_and_model_are_pushed_while_probability_is_rechecked_locally(g
     assert reused.endpoint == "query_objects"
     assert reused.execution_reuse_from == EndpointPlanRef(step_index=0, plan_index=0)
     calls = [params for endpoint, params in client.calls if endpoint == "query_objects"]
-    assert calls and all(params["classifier"] == "lc_classifier" and params["class_name"] == "SN" for params in calls)
+    assert calls and all(params["classifier"] == "lc_classifier" and params["class_name"] == "SN"
+                         and params["ranking"] == 1 for params in calls)
     assert all("probability" not in params for params in calls)
     assert any(endpoint == "query_lightcurve" for endpoint, _ in client.calls)
     # Time selection is object recency. It must not trim fetched measurements.

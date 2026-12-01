@@ -73,10 +73,9 @@ def identities(portfolios):
     return {summary_object_identity(p) for p in portfolios}
 
 
-def found_by(portfolio):
-    # Discovery occurrence provenance, rather than all later enrichment executions,
-    # supplies found-by without a new Portfolio/result field.
-    return {(execution.origin, execution.broker) for execution in portfolio.executions}
+def found_by(result, portfolio):
+    origin, _ = summary_object_identity(portfolio)
+    return {(origin, broker) for broker in result.found_by(portfolio)}
 
 
 @pytest.mark.parametrize("origins", ["ztf", "lsst, ztf"])
@@ -104,7 +103,7 @@ def test_each_cone_pair_runs_and_merges_only_within_its_survey(graph, origins, b
         origin, oid = summary_object_identity(portfolio)
         brokers_found = {"fink", "alerce"} if oid == SHARED else (
             {"fink"} if oid == FINK_ONLY else {"alerce"})
-        assert found_by(portfolio) == {(origin, broker) for broker in brokers_found}
+        assert found_by(result, portfolio) == {(origin, broker) for broker in brokers_found}
         summaries = [r for r in portfolio.records if r.semantic_type.startswith("summary@")]
         assert {r.semantic_type for r in summaries} == {
             f"summary@{origin}:{broker}" for broker in brokers_found}
@@ -123,14 +122,14 @@ def test_each_cone_pair_runs_and_merges_only_within_its_survey(graph, origins, b
     wire = json.loads(result.to_json())
     assert wire["workflow"] == result.workflow.model_dump(mode="json")
     for original, serialized in zip(result.portfolios, wire["portfolios"]):
-        assert {(item["origin"], item["broker"]) for item in serialized["executions"]} == found_by(original)
+        assert {(item["origin"], item["broker"]) for item in serialized["executions"]} == found_by(result, original)
     replay = normalize_workflow_execution(result.staged.execution)
     assert identities(replay.steps[-1].portfolios) == identities(result.portfolios)
-    assert {summary_object_identity(p): found_by(p) for p in replay.steps[0].portfolios} == {
-        summary_object_identity(p): found_by(p) for p in result.result.steps[0].portfolios}
+    assert {summary_object_identity(p): found_by(replay, p) for p in replay.steps[0].portfolios} == {
+        summary_object_identity(p): found_by(result, p) for p in result.result.steps[0].portfolios}
 
 
-@pytest.mark.parametrize("origins", ["ztf", "lsst, ztf"])
+@pytest.mark.parametrize("origins", ["ztf", "lsst"])
 def test_lookup_runs_each_named_pair_and_preserves_identifier_and_ast_round_trip(graph, origins):
     source = f"object {SHARED} from {origins} via fink, alerce"
     surface = parse_surface_script(source)
@@ -141,7 +140,7 @@ def test_lookup_runs_each_named_pair_and_preserves_identifier_and_ast_round_trip
     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
     assert identities(result.portfolios) == {(origin, SHARED) for origin in origins.split(", ")}
     assert len(executor.calls) == 2 * len(origins.split(", "))
-    assert all(len(found_by(p)) == 2 for p in result.portfolios)
+    assert all(len(found_by(result, p)) == 2 for p in result.portfolios)
     assert result.workflow.steps[0].target.ids == [SHARED]
     assert WorkflowIR.model_validate_json(result.workflow.model_dump_json()) == result.workflow
 
@@ -196,7 +195,7 @@ def test_duplicate_malformed_and_non_candidate_lists_are_rejected(source):
 
 @pytest.mark.parametrize("candidate", [
     "objects from lsst, ztf via fink, alerce\n" + CONE,
-    f"object {SHARED} from lsst, ztf via fink, alerce",
+    f"object {SHARED} from lsst via fink, alerce",
 ])
 def test_unplannable_pair_is_named_and_never_silently_dropped(graph, candidate):
     operation = "lookup" if candidate.startswith("object ") else "cone_search"
@@ -208,7 +207,7 @@ def test_unplannable_pair_is_named_and_never_silently_dropped(graph, candidate):
     assert not result.is_runnable
     assert "alerce/lsst" in str(result.lowering_error)
     checks = [c for c in result.capabilities.checks if c.subject == "candidates"]
-    assert len(checks) == 4
+    assert len(checks) == (2 if operation == "lookup" else 4)
     assert any(c.origin == "lsst" and c.broker == "alerce"
                and c.status.value != "supported" for c in checks)
     executor = Executor()
@@ -308,3 +307,200 @@ def test_ir_context_never_invents_cross_pairs_for_an_irregular_explicit_source_l
     with pytest.raises(SurfaceLoweringError, match="not a complete origin/broker product"):
         compile_surface_fragment(parse_surface_fragment("confirm by 2"), irregular, graph=graph)
     assert irregular.model_dump_json() == before
+
+
+class EvidenceExecutor(Executor):
+    """Independent labels over a union with different discovery finders."""
+
+    def execute(self, broker, origin, endpoint, params=None, headers=None):
+        params = deepcopy(dict(params or {}))
+        if broker == "alerce" and endpoint == "query_probabilities":
+            label = "AGN" if params["oid"] == FINK_ONLY else "SNIa"
+            payload = [{"classifier_name": "lc_classifier", "classifier_version": "fixture",
+                        "class_name": label, "ranking": 1, "probability": 0.9}]
+        elif broker == "alerce" and endpoint == "query_objects" and "oid" in params:
+            positive = params["oid"] != FINK_ONLY
+            label = ("SNIa" if positive else "AGN") if params["classifier"] == "lc_classifier" else (
+                "SN" if positive else "AGN")
+            payload = {"items": [{"oid": params["oid"], "classifier": params["classifier"],
+                                  "class": label, "probability": 0.9}], "has_next": False}
+        elif broker == "alerce" and endpoint == "query_lightcurve":
+            payload = {"detections": [{"oid": params["oid"], "candid": 456,
+                                       "mjd": 59001., "fid": 1, "ra": 120., "dec": -6.,
+                                       "magpsf": 19., "sigmapsf": 0.1}],
+                       "non_detections": []}
+        elif broker == "alerce" and endpoint == "query_forced_photometry":
+            payload = []
+        elif broker == "lasair":
+            ids = params["objectIds"].split(",")
+            if endpoint == "lightcurves":
+                payload = [{"objectId": oid, "candidates": [
+                    {"candid": 789, "jd": 2459001.5, "fid": 1, "ra": 120., "dec": -6.,
+                     "magpsf": 19., "sigmapsf": 0.1}]} for oid in ids]
+            else:
+                assert endpoint == "objects"
+                payload = [{"objectId": oid, "objectData": {
+                    "ramean": 120., "decmean": -6., "ncand": 3}} for oid in ids]
+        else:
+            result = super().execute(broker, origin, endpoint, params, headers)
+            if broker == "alerce" and endpoint == "query_objects" and "classifier" in params:
+                assert params["ranking"] == 1
+                label = "SNIa" if params["classifier"] == "lc_classifier" else "SN"
+                payload = {"items": [{**row, "classifier": params["classifier"],
+                                      "class": label, "probability": 0.9}
+                                     for row in result.payload["items"]
+                                     if params.get("class_name", label) == label], "has_next": False}
+                return replace(result, payload=payload)
+            if broker == "fink" and origin == "ztf" and endpoint == "objects":
+                payload = [{**row, "v:classification": "AGN" if row["i:objectId"] == ALERCE_ONLY
+                            else "SN candidate"} for row in result.payload]
+                return replace(result, payload=payload)
+            return result
+        self.calls.append((broker, origin, endpoint, params))
+        return ExecutionResult(payload=payload, execution_provenance=InternalExecutionProvenance(
+            internal_execution_id=InternalExecutionId(f"source-list:{next(self.ids)}"),
+            broker=broker, origin=origin, endpoint=endpoint, params=params,
+        ))
+
+
+@pytest.mark.parametrize("confirm,expected", [
+    ("", {SHARED, FINK_ONLY, ALERCE_ONLY}), ("confirm by 2", {SHARED}),
+])
+def test_bounded_initial_taxon_evidence_is_scheduled_per_discovery_pair(graph, confirm, expected):
+    source = ('objects from ztf via fink, alerce\n' + CONE
+              + 'where classification.best.taxon = "supernova"\n' + confirm)
+    for broker in ("fink", "alerce"):
+        alone = validate_dsl(source.replace("fink, alerce", broker).replace("confirm by 2", ""),
+                             graph=graph, continue_from=None)
+        assert alone.is_runnable, alone
+    executor = EvidenceExecutor()
+    validation = validate_dsl(source, graph=graph, continue_from=None)
+    assert validation.is_runnable, validation
+    result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+    assert identities(result.portfolios) == {("ztf", oid) for oid in expected}
+    assert {(p.broker, p.origin) for p in result.run.steps[0].endpoint_plans} == {
+        ("fink", "ztf"), ("alerce", "ztf")}
+    automatic = [step for step in result.workflow.steps if getattr(step, "evidence_for", None) is not None]
+    assert {source.broker for step in automatic for source in step.sources} == {"fink", "alerce"}
+    assert len({step.evidence_for for step in automatic}) == 1
+    assert result.workflow.steps[automatic[0].evidence_for].op == "filter"
+    # A source-specific discovery response cannot cover the union population.
+    fink = [params for broker, _, endpoint, params in executor.calls
+            if broker == "fink" and endpoint == "objects"]
+    assert any(set(p["objectId"].split(",")) == {SHARED, FINK_ONLY, ALERCE_ONLY} for p in fink)
+    assert {p["oid"] for broker, _, endpoint, p in executor.calls
+            if broker == "alerce" and endpoint == "query_probabilities"} == {SHARED, FINK_ONLY, ALERCE_ONLY}
+    assert WorkflowIR.model_validate_json(result.workflow.model_dump_json()) == result.workflow
+    before, calls = result.to_dict(), deepcopy(executor.calls)
+    child = execute_dsl('filter classification.best.taxon = "supernova"', graph=graph,
+                        executor=executor, continue_from=result)
+    assert identities(child.portfolios) == identities(result.portfolios)
+    assert executor.calls == calls and result.to_dict() == before
+    for portfolio in result.portfolios:
+        oid = summary_object_identity(portfolio)[1]
+        assert result.found_by(portfolio) == (
+            ("alerce", "fink") if oid == SHARED else ("fink",) if oid == FINK_ONLY else ("alerce",))
+
+
+def test_initial_collection_across_two_pairs_uses_qualified_products(graph):
+    source = ('objects from ztf via fink, alerce\n' + CONE
+              + 'where count(lightcurve@ztf:fink.points) >= 1 '
+                'and count(lightcurve@ztf:alerce.points) >= 1')
+    validation = validate_dsl(source, graph=graph, continue_from=None)
+    assert validation.is_runnable, validation
+    result = execute_dsl(source, graph=graph, executor=EvidenceExecutor(), continue_from=None)
+    assert identities(result.portfolios) == {("ztf", oid) for oid in (SHARED, FINK_ONLY, ALERCE_ONLY)}
+    assert result.workflow.steps[-1].op == "filter"
+    assert {source.broker for step in result.workflow.steps
+            if step.op == "get_lightcurve" for source in step.sources} == {"fink", "alerce"}
+
+
+def test_unplannable_initial_evidence_pair_keeps_its_own_error(graph):
+    missing = replace(graph, recipe_capabilities=tuple(
+        replace(recipe, calls=tuple(replace(call, params=()) for call in recipe.calls))
+        if (recipe.op, recipe.broker, recipe.origin) == ("cone_search", "fink", "ztf")
+        else recipe for recipe in graph.recipe_capabilities))
+    question = CONE + 'where classification.best.taxon = "supernova"'
+    good = validate_dsl("objects from ztf via alerce\n" + question, graph=missing, continue_from=None)
+    assert good.is_runnable, good
+    for brokers in ("fink", "fink, alerce"):
+        failed = validate_dsl(f"objects from ztf via {brokers}\n" + question,
+                              graph=missing, continue_from=None)
+        assert not failed.is_runnable
+        assert "fink/ztf" in str(failed.lowering_error)
+
+
+def test_lookup_names_one_survey_but_keeps_all_brokers(graph):
+    text = "objects ZTF23aamxeqf from ztf, lsst via fink, alerce"
+    with pytest.raises(DSLParseError, match="lookup statements name exactly one survey"):
+        parse_surface_script(text)
+    assert validate_dsl(text, graph=graph, continue_from=None).parse_error is not None
+    valid = validate_dsl(text.replace("ztf, lsst", "ztf"), graph=graph, continue_from=None)
+    assert valid.is_runnable, valid
+    assert [(plan.origin, plan.broker) for plan in valid.plan.steps[0].endpoint_plans] == [
+        ("ztf", "fink"), ("ztf", "alerce")]
+
+
+def test_found_by_ignores_later_lightcurve_and_confirmation_calls(graph):
+    source = ("objects from ztf via fink, alerce\n" + CONE
+              + "with lightcurve via lasair\nconfirm by 2 via alerce, fink, lasair")
+    result = execute_dsl(source, graph=graph, executor=EvidenceExecutor(), continue_from=None)
+    assert identities(result.portfolios) == {("ztf", oid) for oid in (SHARED, FINK_ONLY, ALERCE_ONLY)}
+    for portfolio in result.portfolios:
+        oid = summary_object_identity(portfolio)[1]
+        assert {execution.broker for execution in portfolio.executions} == {"alerce", "fink", "lasair"}
+        assert result.found_by(portfolio) == (
+            ("alerce", "fink") if oid == SHARED else ("fink",) if oid == FINK_ONLY else ("alerce",))
+    replay = normalize_workflow_execution(result.staged.execution)
+    assert {summary_object_identity(p): replay.found_by(p) for p in replay.steps[-1].portfolios} == {
+        summary_object_identity(p): result.found_by(p) for p in result.portfolios}
+
+
+@pytest.mark.parametrize("origin", ["ztf", "lsst"])
+def test_empty_headline_taxon_is_plannable_with_an_unknown_warning(graph, origin):
+    validation = validate_dsl(f'object {SHARED} from {origin} via antares\n'
+                              'where classification.best.taxon = "supernova"',
+                              graph=graph, continue_from=None)
+    assert validation.is_runnable, validation
+    assert any(f"antares/{origin}" in warning and "always unknown" in warning
+               for warning in validation.plan.plan_warnings)
+
+
+def test_independently_supported_native_narrowing_survives_multi_pair_round_trip(graph):
+    from alertissimo.orchestration.planner import plan_workflow, PlanningError
+    from alertissimo.orchestration.ir import FilterStep
+
+    condition = ('classification@lc_classifier:alerce.best.class = "SNIa" '
+                 'and classification@fink:fink.best.class = "SN candidate"')
+    for brokers in ("fink", "alerce", "fink, alerce"):
+        validation = validate_dsl(f"objects from ztf via {brokers}\nwhere {condition}",
+                                  graph=graph, continue_from=None)
+        assert validation.is_runnable, validation
+    saved = WorkflowIR.model_validate_json(validation.compilation.workflow.model_dump_json())
+    replay = plan_workflow(saved, graph)
+    assert replay.steps[0].endpoint_plans == validation.plan.steps[0].endpoint_plans
+    assert {plan.broker for plan in replay.steps[0].endpoint_plans} == {"fink", "alerce"}
+    assert all(plan.predicate_realization.params for plan in replay.steps[0].endpoint_plans)
+    # An unrelated later Filter must never waive the stored Search condition.
+    unrelated = lower_surface(parse_surface_script(
+        f"object {SHARED} from ztf via fink\nfilter summary.detection_count >= 1"
+    )).workflow.steps[-1].predicate
+    steps = [FilterStep(predicate=unrelated) if isinstance(step, FilterStep) else step for step in saved.steps]
+    with pytest.raises(PlanningError):
+        plan_workflow(WorkflowIR(steps=steps), graph)
+
+
+def test_initial_evidence_is_proved_for_each_origin_and_broker(graph):
+    condition = CONE + 'where classification.best.taxon = "supernova"'
+    for origin in ("ztf", "lsst"):
+        for broker in ("fink", "alerce"):
+            one = validate_dsl(f"objects from {origin} via {broker}\n" + condition,
+                               graph=graph, continue_from=None)
+            assert one.is_runnable, one
+    validation = validate_dsl("objects from lsst, ztf via fink, alerce\n" + condition,
+                              graph=graph, continue_from=None)
+    assert validation.is_runnable, validation
+    automatic = [step for step in validation.compilation.workflow.steps
+                 if getattr(step, "evidence_for", None) is not None]
+    assert {(source.origin, source.broker) for step in automatic for source in step.sources} == {
+        (origin, broker) for origin in ("lsst", "ztf") for broker in ("fink", "alerce")}

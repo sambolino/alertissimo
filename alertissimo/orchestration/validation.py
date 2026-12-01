@@ -38,7 +38,7 @@ from alertissimo.data_layer.runtime.classification_headline import (
     classification_material_available, classification_derived_reference,
 )
 from alertissimo.orchestration.ir.predicates import (
-    Predicate, SemanticReference, iter_semantic_references, predicate_requires_reference,
+    Predicate, SemanticReference, BooleanPredicate, and_predicates, iter_semantic_references, predicate_requires_reference,
 )
 
 from .ir.models import (
@@ -575,6 +575,71 @@ def predicate_material_gaps(
         ref.qualified_record_type + ("." + ref.field_path if ref.field_path else "")
         for ref in iter_semantic_references(predicate) if not mapped(ref)
     ))
+
+
+class _InitialEvidencePopulationError(ValueError):
+    """No bounded or natively narrowed population for this initial condition."""
+
+
+def initial_discovery_candidate(step, predicate, graph):
+    """Keep safe conjunctive native narrowing, then verify the whole question."""
+    from alertissimo.orchestration.planner.predicate_realization import realize_predicate, discovery_predicate_variants
+    from alertissimo.data_layer.runtime.classification_headline import headline_search_predicate
+    if isinstance(step, LookupStep):
+        return step
+    parts = predicate.operands if isinstance(predicate, BooleanPredicate) and predicate.operator == "and" else (predicate,)
+    native, taxon_reasons = [], []
+    for part in parts:
+        narrowed = part
+        if any(classification_derived_reference(ref) for ref in iter_semantic_references(part)):
+            source = step.sources[0] if len(step.sources) == 1 else None
+            if source is not None and source.broker and source.origin:
+                narrowed, reason = headline_search_predicate(part, broker=source.broker,
+                                                           origin=source.origin, graph=graph)
+                if narrowed is None:
+                    taxon_reasons.append(reason)
+                    continue
+        probe = step.model_copy(update={"predicate": narrowed, "selection": None})
+        validation = validate_step_capabilities(probe, graph)
+        if validation.status == "supported" and validation.candidates and all(
+            realize_predicate(branch, endpoint=endpoint, graph=graph).pushdown is not None
+            for endpoint in validation.candidates for branch in discovery_predicate_variants(narrowed)
+        ):
+            native.append(narrowed)
+    if not native and not isinstance(step, ConeSearchStep) and step.time_context is None:
+        raise _InitialEvidencePopulationError(
+            "item 4a: " + "; ".join(dict.fromkeys(taxon_reasons)) if taxon_reasons else
+            "item 4a: initial evidence requires a cone, a supported temporal population or native narrowing",
+        )
+    return step.model_copy(update={"predicate": and_predicates(native)})
+
+
+def initial_discovery_steps(workflow, graph):
+    """Prove per-pair realization from an existing Search/Get/Filter prefix.
+
+    Recompute exactly the stored native supersets from the full authored question.
+    An unrelated later Filter can never waive a Search predicate.
+    """
+    if not workflow.steps or not isinstance(workflow.steps[0], SearchStep):
+        return None
+    step = workflow.steps[0]
+    if len(step.sources) < 2:
+        return None
+    boundary = next((index for index, item in enumerate(workflow.steps[1:], 1)
+                     if not isinstance(item, GetStep)), None)
+    if boundary is None or boundary < 2:
+        return None
+    target = workflow.steps[boundary]
+    if not isinstance(target, FilterStep) or target.predicate is None:
+        return None
+    try:
+        candidates = tuple(initial_discovery_candidate(
+            step.model_copy(update={"sources": [source]}), target.predicate, graph,
+        ) for source in step.sources)
+    except _InitialEvidencePopulationError:
+        return None
+    expected = and_predicates(candidate.predicate for candidate in candidates if candidate.predicate is not None)
+    return candidates if expected == step.predicate else None
 
 
 def initial_material_gaps(predicate, steps, graph, *, discovery_only: bool = False):
@@ -1753,8 +1818,10 @@ def collection_workflow_issues(
 
         available = []
         if isinstance(step, (SearchStep, LookupStep, GetStep)) and not isinstance(step, SqlQueryStep):
-            validation = validate_step_capabilities(step, graph)
-            for source in validation.source_results:
+            candidates = initial_discovery_steps(workflow, graph) if index == 0 else None
+            source_results = tuple(source for candidate in (candidates or (step,))
+                                   for source in validate_step_capabilities(candidate, graph).source_results)
+            for source in source_results:
                 if source.status != "supported":
                     continue
                 variants = required_material_variants(source, graph)
@@ -1762,7 +1829,7 @@ def collection_workflow_issues(
             if collection and isinstance(step, SearchStep):
                 # A discovery residual runs before supplementary retrievals.
                 discovery = tuple(required_material_variants(source, graph, discovery_only=True)
-                                  for source in validation.source_results if source.status == "supported")
+                                  for source in source_results if source.status == "supported")
                 missing = gaps(predicate, discovery, origins)
                 if missing:
                     issues.append((index, "item 4a: initial collection predicate lacks guaranteed discovery-call material: "

@@ -38,7 +38,8 @@ class Executor:
         self.calls.append((endpoint,params))
         if endpoint=="query_objects":
             classifier=params["classifier"]
-            assert params.get("ranking",CONTRACT["ranking_default"])==1
+            if "class_name" in params:
+                assert params["ranking"]==1
             rows=[]
             for oid,source in OBJECTS.items():
                 if "oid" in params and oid!=params["oid"]:
@@ -80,8 +81,9 @@ def test_public_taxon_discovery_finds_stamp_fallback_rejects_contradiction_and_d
         ("lc_classifier","SLSN"),("stamp_classifier","SN"),
     }
     assert len(discovered)==5
-    # Native rank-one filter contract is the audited API default; no resolved
-    # taxonomy tuple or cross-model probability threshold reaches any request.
+    # Rank one is explicit and no longer depends on the audited API default.
+    assert all(params["ranking"] == 1 for params in discovered)
+    # No taxonomy tuple or cross-model probability threshold reaches a request.
     assert all("probability" not in params for params in discovered)
     assert all(not isinstance(v,tuple) for _,params in executor.calls for v in params.values())
     retrieved=[p["oid"] for e,p in executor.calls if e=="query_probabilities"]
@@ -118,7 +120,7 @@ def test_labels_are_derived_from_current_policy_candidate_rows_only(graph,monkey
     validation=validate_dsl(DSL,graph=graph,continue_from=None)
     assert validation.is_runnable,validation
     calls=[p.predicate_realization.params for p in validation.plan.steps[0].endpoint_plans]
-    assert {"classifier":"lc_classifier","class_name":"new-reviewed-sn"} in calls
+    assert {"classifier":"lc_classifier","class_name":"new-reviewed-sn","ranking":1} in calls
     assert all(p["class_name"]!="new-unreviewed-sn" for p in calls)
     assert original["classifiers"]!=revised["classifiers"]
 
@@ -132,12 +134,12 @@ def test_latest_is_global_after_verification_not_per_label_stream(graph):
         "ZTF20stampaa","ZTF20shareda","ZTF20opposea"}
 
 
-def test_raw_class_search_keeps_its_single_native_request(graph):
+def test_raw_class_search_keeps_one_request_and_explicitly_pins_best_rank(graph):
     validation=validate_dsl('objects from ztf via alerce\nwhere classification@lc_classifier:alerce.best.class = "SNIa"',graph=graph,continue_from=None)
     assert validation.is_runnable,validation
     assert len(validation.plan.steps[0].endpoint_plans)==1
     assert validation.plan.steps[0].endpoint_plans[0].predicate_realization.params=={
-        "classifier":"lc_classifier","class_name":"SNIa"}
+        "classifier":"lc_classifier","class_name":"SNIa","ranking":1}
 
 
 def test_whole_probability_condition_is_verified_locally_without_native_threshold(graph):

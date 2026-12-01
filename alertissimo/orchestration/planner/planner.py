@@ -43,6 +43,7 @@ from alertissimo.orchestration.ir.models import (
 )
 from alertissimo.orchestration.ir.predicates import (
     predicate_requires_reference as _predicate_requires_reference,
+    iter_semantic_references,
 )
 from alertissimo.orchestration.runtime.models import (
     CandidateInputRef,
@@ -61,6 +62,7 @@ from alertissimo.orchestration.validation import (
     collection_workflow_issues,
     confirmation_voice_issues,
     predicate_material_gaps,
+    initial_discovery_steps,
     retrieval_record_requirement as _get_record_requirement,
     validate_step_capabilities,
 )
@@ -156,7 +158,10 @@ def _recipe_assignments(call: RecipeCall, *, plan_offset: int, step: Step) -> di
     for parameter in call.params:
         value = parameter.source
         if isinstance(value, ConstantValueSource):
-            constants[parameter.parameter] = physical_literal(value.value)
+            literal = physical_literal(value.value)
+            if parameter.parameter in constants and constants[parameter.parameter] != literal:
+                raise PlanningError(f"conflicting planned parameter {parameter.parameter!r}: recipe and selection binding")
+            constants[parameter.parameter] = literal
         elif isinstance(value, StepValueSource):
             sources[parameter.parameter] = value.path
         elif isinstance(value, CallValueSource):
@@ -260,8 +265,26 @@ def _recipe_plans(
         )
         for index, call in enumerate(recipe.calls)
     )
+    for plan in plans:
+        _check_plan_constants(plan, graph)
     _require_discovery_residual_material(recipe.calls[0], plans[0])
     return plans
+
+
+def _check_plan_constants(plan, graph):
+    realization = plan.predicate_realization
+    if realization is None:
+        return plan
+    from .predicate_realization import _constant_parameter_names, _constraint_lookup
+    names = _constant_parameter_names(realization.pushdown, _constraint_lookup(graph, plan, None))
+    for name, value in realization.params.items():
+        if name in plan.request_params and plan.request_params[name] != value:
+            raise PlanningError(f"conflicting planned parameter {name!r} for "
+                                f"{plan.broker}/{plan.origin}/{plan.endpoint}: predicate and recipe/selection binding")
+        if name in names and plan.parameter_sources is not None and name in plan.parameter_sources:
+            raise PlanningError(f"conflicting planned parameter {name!r} for "
+                                f"{plan.broker}/{plan.origin}/{plan.endpoint}: predicate and recipe source")
+    return plan
 
 
 def _endpoint_plan(
@@ -290,17 +313,17 @@ def _endpoint_plan(
         if binding is None:
             raise PlanningDeferredError("latest has no declared discovery selection contract")
         request_params = {item.parameter: item.source.value for item in binding.params}
-    return EndpointPlan(
+    return _check_plan_constants(EndpointPlan(
         broker=endpoint.broker,
         origin=endpoint.origin,
         endpoint=endpoint.endpoint,
         semantic_type=validation.semantic_type,
         predicate_realization=realization,
         request_params=request_params,
-    )
+    ), graph)
 
 
-def plan_step(step: Step, graph: CapabilityGraph) -> tuple[EndpointPlan, ...]:
+def plan_step(step: Step, graph: CapabilityGraph, *, plan_offset: int = 0) -> tuple[EndpointPlan, ...]:
     """Select provider endpoints and realize search predicates per endpoint."""
     validation = validate_step_capabilities(step, graph)
     if validation.status == "not_applicable":
@@ -328,7 +351,7 @@ def plan_step(step: Step, graph: CapabilityGraph) -> tuple[EndpointPlan, ...]:
         if source_result.recipes:
             recipe, = source_result.recipes
             plans.extend(_recipe_plans(
-                step, recipe, validation, graph, plan_offset=len(plans),
+                step, recipe, validation, graph, plan_offset=plan_offset + len(plans),
             ))
         else:
             plans.append(_endpoint_plan(step, endpoint, validation, graph))
@@ -386,6 +409,11 @@ def _candidate_execution_guarantees(
     consumer_plan: EndpointPlan,
     graph: CapabilityGraph,
 ) -> bool:
+    # Other surveys do not feed this plan. Multiple brokers within its survey
+    # can add objects absent from this particular discovery stream, however.
+    if len({source.broker for source in candidate_step.sources
+            if source.origin in (None, consumer_plan.origin)}) > 1:
+        return False
     requirement = _get_record_requirement(consumer_step)
     if requirement is None:
         return False
@@ -876,6 +904,12 @@ def _plan_workflow_step(
 
     if isinstance(step, (FilterStep, MatchStep)):
         return ()
+    candidates = initial_discovery_steps(workflow, graph) if not earlier else None
+    if candidates is not None:
+        plans = []
+        for candidate in candidates:
+            plans.extend(plan_step(candidate, graph, plan_offset=len(plans)))
+        return tuple(plans)
     # Prefer proven, already-required discovery material even when a fresh
     # probabilities retrieval can now realize the selector locally.
     if isinstance(step, GetClassificationStep):
@@ -947,6 +981,30 @@ def _estimate_calls(workflow, steps, graph, policy):
                 f"before latest {step.selection.latest}, under evidence_max_calls={policy.evidence_max_calls}; "
                 "no newest-first walk is active.",
             )
+    from alertissimo.data_layer.runtime.classification_headline import headline_reference, load_policy
+    from alertissimo.data_layer.paths import PROVIDERS_ROOT
+    candidate_pairs, classification_pairs, warned = set(), set(), set()
+    for step in workflow.steps:
+        pairs = {(source.broker, source.origin) for source in step.sources
+                 if source.broker is not None and source.origin is not None}
+        if isinstance(step, (SearchStep, LookupStep)):
+            candidate_pairs = pairs
+            classification_pairs = set()
+        if isinstance(step, GetClassificationStep):
+            classification_pairs.update(pairs)
+        for reference in iter_semantic_references(getattr(step, "predicate", None)):
+            if not headline_reference(reference) or reference.field_path != "best.taxon":
+                continue
+            targets = pairs if pairs else candidate_pairs | classification_pairs
+            for broker, origin in sorted(targets):
+                pair = (broker, origin)
+                if (pair in warned or reference.channel not in (None, broker)
+                    or not (PROVIDERS_ROOT / broker / origin / "classifiers.yaml").is_file()):
+                    continue
+                if not load_policy(broker, origin)["headline"]:
+                    warned.add(pair)
+                    warnings += (f"headline_unknown: {broker}/{origin} has no headline classifiers; "
+                                 "classification.best.taxon is always unknown there.",)
     return reports, warnings
 
 

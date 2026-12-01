@@ -87,6 +87,27 @@ def _single_constraint(
     return matches[0] if len(matches) == 1 else None
 
 
+def _constant_parameter_names(predicate, lookup):
+    """Find constants on bindings actually used by a successful realization."""
+    if isinstance(predicate, BooleanPredicate):
+        return set().union(*(_constant_parameter_names(part, lookup) for part in predicate.operands))
+    parts = _comparison_parts(predicate) if isinstance(predicate, ComparisonPredicate) else None
+    if parts is None:
+        return set()
+    reference, operator, _ = parts
+    bindings = list(lookup.get((reference.ontology_path, operator), ()))
+    if reference.producer is not None:
+        bindings.extend(lookup.get((f"{reference.semantic_type}.provenance.producer.name", "="), ()))
+    return {assignment.parameter for binding in bindings for assignment in binding.params}
+
+
+def _parameter_conflict(name, endpoint):
+    # Imported lazily: the planner also imports this predicate realizer.
+    from .planner import PlanningError
+    raise PlanningError(f"conflicting planned parameter {name!r} for "
+                        f"{endpoint.broker}/{endpoint.origin}/{endpoint.endpoint}")
+
+
 def _atomic_pushdown(
     predicate: Predicate,
     *,
@@ -152,6 +173,21 @@ def _atomic_pushdown(
                 return PredicateRealization(residual=predicate)
             params[producer_constraint.parameter] = reference.producer
 
+    from collections.abc import Mapping
+    def physical(value):
+        if isinstance(value, Mapping):
+            return {key: physical(item) for key, item in value.items()}
+        if isinstance(value, tuple):
+            return [physical(item) for item in value]
+        return value
+
+    for binding in (field_constraint, producer_constraint):
+        for assignment in binding.params if binding is not None else ():
+            constant = physical(assignment.source.value)
+            if assignment.parameter in params and params[assignment.parameter] != constant:
+                _parameter_conflict(assignment.parameter, endpoint)
+            params[assignment.parameter] = constant
+
     exact = field_constraint.exact and (
         reference.producer is None or producer_constraint is None or producer_constraint.exact
     )
@@ -208,13 +244,17 @@ def _realize_predicate(
     pushdown_parts: list[Predicate] = []
     residual_parts: list[Predicate] = []
     params: dict[str, Any] = {}
+    constant_names = set()
 
     for operand in predicate.operands:
         realization = _realize_predicate(
             operand, endpoint=endpoint, graph=graph, constraints=constraints,
         )
+        constant_names.update(_constant_parameter_names(realization.pushdown, lookup))
         for name, value in realization.params.items():
             if name in params and params[name] != value:
+                if name in constant_names:
+                    _parameter_conflict(name, endpoint)
                 if any(item.parameter == name and item.elasticsearch_field is not None
                        for matches in lookup.values() for item in matches):
                     params[name] = conjoin_elasticsearch(params[name], value)

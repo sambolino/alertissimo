@@ -117,6 +117,8 @@ class LookupCandidateSet(CandidateSet):
 
     @model_validator(mode="after")
     def enforce_singular_spelling(self) -> "LookupCandidateSet":
+        if len(self.origins) != 1:
+            raise ValueError("lookup statements name exactly one survey; origin lists are only allowed for discovery")
         if self.singular and len(self.ids) != 1:
             raise ValueError("singular object/alert lookup requires exactly one identifier")
         return self
