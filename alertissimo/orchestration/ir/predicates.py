@@ -9,6 +9,8 @@ from __future__ import annotations
 
 from typing import Annotated, Literal, TypeAlias
 from functools import lru_cache
+import hashlib
+from pathlib import Path
 import math
 import re
 
@@ -320,10 +322,17 @@ def validate_collection_selectors(predicate, material):
             raise ValueError("ambiguous collection product; qualify the selector, e.g. lightcurve@ztf:fink.points")
 
 
-@lru_cache(maxsize=1)
 def _collection_paths():
+    from alertissimo.data_layer.semantic_model import semantic_paths
+    path = Path(semantic_paths.ONTOLOGY_PATH).resolve()
+    content = path.read_bytes()
+    return _cached_collection_paths(path, hashlib.sha256(content).digest(), content)
+
+
+@lru_cache(maxsize=8)
+def _cached_collection_paths(path, digest, content):
     from alertissimo.data_layer.semantic_model import SemanticPathModel
-    return SemanticPathModel.from_ontology()
+    return SemanticPathModel.from_ontology(path, content=content)
 
 
 def validate_collection_predicate(predicate, *, semantic_paths=None, origins=()):

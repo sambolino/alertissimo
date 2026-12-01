@@ -63,7 +63,7 @@ BINDING_KEYS = {
 @lru_cache(maxsize=64)
 def _parsed_yaml(path: Path, digest: bytes, content: bytes) -> Any:
     """Parse the hashed bytes, not a second read that could describe another revision."""
-    return safe_load_yaml(content)
+    return safe_load_yaml(content, source=path)
 
 
 def _load_yaml(path: Path) -> Any:

@@ -18,7 +18,7 @@ from typing import TYPE_CHECKING, Annotated, Any, Mapping, get_args, get_origin
 import yaml
 from pydantic import BaseModel, ValidationError
 
-from . import SAFE_YAML_LOADER, safe_load_yaml
+from . import safe_load_yaml
 
 from ..transforms.request import (
     RequestTransformError, binding_roles, load_binding_adapter, time_binding_bounds,
@@ -142,28 +142,6 @@ class ProviderCapabilities:
     recipes: tuple[RecipeCapability, ...]
     predicate_bindings: tuple[RequestConstraintCapability, ...]
     latest_selections: tuple[LatestSelectionCapability, ...] = ()
-
-
-class _UniqueKeyLoader(SAFE_YAML_LOADER):
-    pass
-
-
-def _unique_mapping(loader: _UniqueKeyLoader, node: yaml.MappingNode) -> dict:
-    loader.flatten_mapping(node)
-    result = {}
-    for key_node, value_node in node.value:
-        key = loader.construct_object(key_node)
-        if not isinstance(key, str):
-            raise RecipeRegistryError("YAML mapping keys must be strings")
-        if key in result:
-            raise RecipeRegistryError(f"duplicate YAML key {key!r}")
-        result[key] = loader.construct_object(value_node)
-    return result
-
-
-_UniqueKeyLoader.add_constructor(
-    yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, _unique_mapping
-)
 
 
 def _mapping(value: Any, where: str) -> dict[str, Any]:
@@ -879,7 +857,7 @@ def load_provider_capabilities(
     """Compile recipes and endpoint predicate translations from one declaration."""
     try:
         with path.open(encoding="utf-8") as stream:
-            document = _mapping(safe_load_yaml(stream, loader=_UniqueKeyLoader), str(path))
+            document = _mapping(safe_load_yaml(stream), str(path))
         _keys(
             document, {"broker", "origin", "description", "recipes", "predicate_bindings", "selection_bindings", "delivered_bands"},
             {"broker", "origin", "recipes"}, str(path),

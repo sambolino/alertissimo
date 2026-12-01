@@ -744,9 +744,6 @@ mappings:
   classification@fink.best.description:
   - objects#f:main_label_classifier
   - conesearch#f:main_label_classifier
-  classification@fink.assessment.crossmatch.class:
-  - objects#f:main_label_crossmatch
-  - conesearch#f:main_label_crossmatch
   classification@fink.assessment.cats.class:
   - sources#f:clf_cats_class
   - conesearch#f:clf_cats_class

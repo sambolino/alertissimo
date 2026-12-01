@@ -8,6 +8,8 @@ from typing import Any, Mapping
 
 import yaml
 
+from ..runtime import safe_load_yaml
+
 
 DEFAULT_EXECUTION_POLICY_PATH = Path(__file__).with_name("policy.yaml")
 
@@ -69,9 +71,9 @@ def load_execution_policy(path: str | Path | None = None) -> ExecutionPolicy:
     source = Path(path) if path is not None else DEFAULT_EXECUTION_POLICY_PATH
     try:
         with source.open(encoding="utf-8") as stream:
-            document = yaml.safe_load(stream) or {}
-    except OSError as exc:
-        raise ExecutionPolicyError(f"cannot read execution policy: {source}") from exc
+            document = safe_load_yaml(stream) or {}
+    except (OSError, yaml.YAMLError) as exc:
+        raise ExecutionPolicyError(f"cannot read execution policy: {source}: {exc}") from exc
 
     root = _mapping(document, name="execution policy")
     if root.get("version") != 1:

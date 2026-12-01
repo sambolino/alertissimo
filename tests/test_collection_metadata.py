@@ -118,3 +118,47 @@ def test_domain_cannot_be_attached_to_an_ordinary_container(tmp_path):
     source.write_text("<ordinary>:\n  domains:\n    ztf: [g]\n")
     with pytest.raises(ValueError, match="path parameter"):
         SemanticPathModel.from_ontology(source)
+
+
+def test_collection_ir_path_cache_tracks_resolved_path_and_bytes(tmp_path, monkeypatch):
+    import os
+    from alertissimo.data_layer.semantic_model import semantic_paths
+    from alertissimo.orchestration.ir import predicates
+
+    source = tmp_path / "ontology.yaml"
+    original = "<sample>:\n  [first]:\n<portfolio>:\n  $refs: <sample>@{producer}:{channel}\n"
+    source.write_text(original)
+    monkeypatch.setattr(semantic_paths, "ONTOLOGY_PATH", source)
+    first = predicates._collection_paths()
+    assert first.is_scalar_path("sample.first")
+    assert not first.is_scalar_path("sample.other")
+    with monkeypatch.context() as patch:
+        patch.setattr(SemanticPathModel, "from_ontology", lambda *a, **k: pytest.fail("cache hit re-parsed ontology"))
+        assert predicates._collection_paths() is first
+        patch.setattr(semantic_paths, "ONTOLOGY_PATH", source.parent / "." / source.name)
+        assert predicates._collection_paths() is first
+    stat = source.stat()
+    source.write_text(original.replace("[first]", "[other]"))
+    os.utime(source, ns=(stat.st_atime_ns, stat.st_mtime_ns))
+    assert source.stat().st_size == stat.st_size and source.stat().st_mtime_ns == stat.st_mtime_ns
+    changed = predicates._collection_paths()
+    assert changed is not first
+    assert changed.is_scalar_path("sample.other")
+    assert not changed.is_scalar_path("sample.first")
+    assert first.is_scalar_path("sample.first")  # Prior cached revisions remain unchanged.
+    other = tmp_path / "same-bytes-other-path.yaml"
+    other.write_bytes(source.read_bytes())
+    monkeypatch.setattr(semantic_paths, "ONTOLOGY_PATH", other)
+    assert predicates._collection_paths() is not changed
+
+
+def test_collection_ir_cache_parses_the_hashed_snapshot_not_a_second_read(tmp_path, monkeypatch):
+    from alertissimo.data_layer.semantic_model import semantic_paths
+    from alertissimo.orchestration.ir import predicates
+    from pathlib import Path
+
+    source = tmp_path / "ontology.yaml"
+    source.write_text("<sample>:\n  [first]:\n<portfolio>:\n  $refs: <sample>@{producer}:{channel}\n")
+    monkeypatch.setattr(semantic_paths, "ONTOLOGY_PATH", source)
+    monkeypatch.setattr(Path, "read_text", lambda *a, **k: pytest.fail("ontology snapshot read twice"))
+    assert predicates._collection_paths().is_scalar_path("sample.first")

@@ -17,7 +17,7 @@ from .models import EndpointSpec
 @lru_cache(maxsize=32)
 def _endpoint_document(path: Path, digest: bytes, content: bytes) -> dict:
     """Keep parsed snapshots private; each resolved spec receives a deep copy."""
-    return safe_load_yaml(content) or {}
+    return safe_load_yaml(content, source=path) or {}
 
 
 class EndpointRegistry:
