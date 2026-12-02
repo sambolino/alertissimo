@@ -1,0 +1,2298 @@
+Subject: [PATCH] Add opt-in derived lightcurve products
+Step: Phase 2, item 5
+Base-main: 2a3982ca6f7684de25800821a0e7b0c0278a1b00
+Date: 2026-12-02
+
+Adds the approved existing LightcurveStep method, local provenance/completeness,
+independent native Fink fast-transient rate mappings, and declaration-based array
+selection across producer qualifiers. DSL version 13; no new older-file refusal.
+The method name is defined once in LIGHTCURVE_DERIVATION_METHOD. Limit-preceded
+local numeric rates remain unknown. SNR uses supplied flux/error only; missing
+inputs remain unknown. No additional retrieval, ontology attribute, non-test
+module, or persisted field is introduced.
+
+Actual focused verification (offline Python 3.12 / pytest, stopped/resumed batches):
+
+PYTHONPATH=. /workspace/scratch/e2c9d607e4e2/s1-venv/bin/python -m pytest -q -x --tb=short -p no:warnings tests/test_fink_ztf_authoritative_payloads.py tests/test_workflow_language_version.py tests/test_dsl_result_ordering.py tests/test_dsl_counterpart_match.py tests/test_dsl_source_lists.py tests/test_classification_native_taxon.py tests/test_orchestration_evidence_budget.py tests/test_dsl_taxon_discovery.py tests/test_dsl_measurement_retrieval.py tests/test_dsl_confirm_latest.py tests/test_dsl_collection_syntax.py tests/test_orchestration_collection_admission.py tests/test_orchestration_collection_evaluation.py tests/test_orchestration_derivation.py tests/test_orchestration_derive_material_lineage.py tests/test_capability_graph.py tests/test_orchestration_photometry_recipes.py tests/test_dsl_latest_walk.py tests/test_orchestration_ir_models.py tests/test_dsl_initial_evidence.py tests/test_dsl_initial_classification_evidence.py tests/test_dsl_confirm.py
+453 passed before stopping on the synthetic collection test's undeclared Fink/ZTF
+forced array. Corrected that fixture to a product declaring both arrays; operator
+expectations and completeness proofs remain unchanged.
+
+PYTHONPATH=. /workspace/scratch/e2c9d607e4e2/s1-venv/bin/python -m pytest -q -x --tb=short -p no:warnings tests/test_orchestration_collection_evaluation.py tests/test_orchestration_derivation.py tests/test_orchestration_derive_material_lineage.py tests/test_capability_graph.py tests/test_orchestration_photometry_recipes.py tests/test_dsl_latest_walk.py tests/test_orchestration_ir_models.py tests/test_dsl_initial_evidence.py tests/test_dsl_initial_classification_evidence.py tests/test_dsl_confirm.py
+133 passed before stopping on provisional legacy LightcurveStep deserialization.
+Removed the new load-time restriction; source checks now occur during planning.
+All other files preceding that failure completed successfully in this batch.
+
+PYTHONPATH=. /workspace/scratch/e2c9d607e4e2/s1-venv/bin/python -m pytest -q -x --tb=short -p no:warnings tests/test_dsl_photometry.py::test_fink_points_ignore_declared_rate_only_products_at_validation_and_runtime tests/test_dsl_photometry.py::test_older_provisional_derivation_loads_without_a_new_refusal_but_planning_requires_material tests/test_orchestration_ir_models.py tests/test_dsl_initial_evidence.py tests/test_dsl_initial_classification_evidence.py tests/test_dsl_confirm.py
+147 passed in 8.62 s after that correction.
+
+PYTHONPATH=. /workspace/scratch/e2c9d607e4e2/s1-venv/bin/python -m pytest -q -x --tb=short -p no:warnings tests/test_dsl_photometry.py::test_each_using_occurrence_consumes_the_material_available_at_that_point
+1 passed in 0.68 s.
+
+PYTHONPATH=. /workspace/scratch/e2c9d607e4e2/s1-venv/bin/python -m pytest -q -x --tb=short -p no:warnings tests/test_dsl_photometry.py tests/test_orchestration_derivation.py tests/test_orchestration_derive_material_lineage.py
+30 passed in 1.23 s after removing the unrequested magnitude-to-flux conversion.
+This final batch includes all 23 new photometry cases, mapped upper-limit intervals,
+renamable method spelling, missing inputs, native estimates, declared ambiguity,
+source completeness, opt-out behavior, continuation and receipt-only replay.
+
+Other validation: git diff --check; clean-main git apply --check / --index;
+staged whitespace check and byte comparison of every applied file.
+Full CI selection, live calls and scripts/check_release_package.py were not run.
+
+---
+diff --git a/ARCHITECTURE.md b/ARCHITECTURE.md
+index 20c83ab..f15928a 100644
+--- a/ARCHITECTURE.md
++++ b/ARCHITECTURE.md
+@@ -181,7 +181,29 @@ future route admission still needs its own ordering and completeness proof.
+ Ontology components and enum values do not become standalone request nouns. The
+ `measurement` record, explicit `lightcurve` series product, `data_product` artifact
+ and transient display projection remain distinct. Existing `GetLightcurveStep`
+-retrieval is not the unimplemented local `LightcurveStep` construction.
++retrieval remains separate from opt-in local `LightcurveStep` derivation.
++Version 13 admits `with lightcurve using photometry_v1` using that existing
++operation. Its registered name is defined once as `LIGHTCURVE_DERIVATION_METHOD`
++in `orchestration/ir/models.py`; no method field, registry or new operation is
++introduced. It requires earlier broker lightcurve material, makes no physical
++calls, and produces separate `lightcurve@alertissimo:<broker>` records with
++`--derived_from-->` edges carrying the method. Sources and historical views remain
++immutable. Staging and receipt replay derive before downstream Filters; continuation
++retains completed views. Completeness is inherited through those provenance edges
++using existing transient collection proofs, never fabricated persisted fields.
++
++Array selectors now use mapping declarations, including the originating payload
++when known. Missing arrays remain candidates if declared; rate-only products do
++not compete for `points`. Declaration-dependent ambiguity belongs to orchestration
++validation, while canonical IR retains provider-independent expression validation.
++Both validation and runtime use the same declared-product index. The version bump
++also covers formerly ambiguous selectors that now resolve: `lightcurve.points`
++and `lightcurve.forced_photometry_points` ignore Fink's rate/colour/feature-only
++products; qualified array selectors likewise ignore sibling payloads whose mappings
++cannot produce their array. `lightcurve.magnitude_rate_points` still needs a
++producer qualifier when both native rate methods are available. Native and derived
++products both declaring the selected array remain ambiguous. Older workflows/runs
++load unchanged, without a new refusal.
+ 
+ `with measurement` uses `GetMeasurementStep` and provider-local `get_measurement`
+ recipes for the broker's existing per-epoch observations, including supplied limits.
+diff --git a/alertissimo/api.py b/alertissimo/api.py
+index 5910415..7f670a8 100644
+--- a/alertissimo/api.py
++++ b/alertissimo/api.py
+@@ -243,11 +243,11 @@ def validate_dsl(
+             return DSLValidationResult(source=source, parse_error=error)
+ 
+         semantic = (
+-            validate_surface_semantics(surface)
++            validate_surface_semantics(surface, graph=graph)
+             if previous is None
+             else validate_surface_fragment_semantics(
+                 surface,
+-                previous.run.workflow,
++                previous.run.workflow, graph=graph,
+             )
+         )
+         if not semantic.is_valid:
+diff --git a/alertissimo/data_layer/providers/fink/ztf/mappings.yaml b/alertissimo/data_layer/providers/fink/ztf/mappings.yaml
+index d42ec8e..a9b63d5 100644
+--- a/alertissimo/data_layer/providers/fink/ztf/mappings.yaml
++++ b/alertissimo/data_layer/providers/fink/ztf/mappings.yaml
+@@ -856,6 +856,52 @@ mappings:
+   - objects#i:candid
+   lightcurve@ztf:fink.points.provenance.channel.science_version:
+   - objects#i:fink_science_version
++  # Independent Fink science module; never a fallback for query-time v:rate.
++  lightcurve@fast_transient_rate:fink.magnitude_rate_points.photometry.{filter}:
++  - objects#i:fid
++  - sso#i:fid
++  - latests#i:fid
++  - anomaly#i:fid
++  lightcurve@fast_transient_rate:fink.magnitude_rate_points.photometry.{filter}.mag.rate:
++  - objects#d:mag_rate
++  - sso#d:mag_rate
++  - latests#d:mag_rate
++  - anomaly#d:mag_rate
++  lightcurve@fast_transient_rate:fink.magnitude_rate_points.photometry.{filter}.mag.rate_error:
++  - objects#d:sigma_rate
++  - sso#d:sigma_rate
++  - latests#d:sigma_rate
++  - anomaly#d:sigma_rate
++  lightcurve@fast_transient_rate:fink.magnitude_rate_points.photometry.{filter}.mag.rate_lower_percentile:
++  - objects#d:lower_rate
++  - sso#d:lower_rate
++  - latests#d:lower_rate
++  - anomaly#d:lower_rate
++  lightcurve@fast_transient_rate:fink.magnitude_rate_points.photometry.{filter}.mag.rate_upper_percentile:
++  - objects#d:upper_rate
++  - sso#d:upper_rate
++  - latests#d:upper_rate
++  - anomaly#d:upper_rate
++  lightcurve@fast_transient_rate:fink.magnitude_rate_points.time.mjd:
++  - objects#i:jd
++  - sso#i:jd
++  - latests#i:jd
++  - anomaly#i:jd
++  lightcurve@fast_transient_rate:fink.magnitude_rate_points.time.delta:
++  - objects#d:delta_time
++  - sso#d:delta_time
++  - latests#d:delta_time
++  - anomaly#d:delta_time
++  lightcurve@fast_transient_rate:fink.magnitude_rate_points.from_upper_limit:
++  - objects#d:from_upper
++  - sso#d:from_upper
++  - latests#d:from_upper
++  - anomaly#d:from_upper
++  lightcurve@fast_transient_rate:fink.magnitude_rate_points.identity.source_id:
++  - objects#i:candid
++  - sso#i:candid
++  - latests#i:candid
++  - anomaly#i:candid
+ transforms:
+   data_product@ztf:fink.payload:
+     cutouts#b:cutoutScience_stampData: {object_key: science}
+@@ -3704,3 +3750,189 @@ transforms:
+   lightcurve@ztf:fink.points.provenance.channel.science_version:
+     objects#i:fink_science_version:
+       skip_null: true
++  # d:delta_time is positive elapsed days; ontology time.delta is earlier minus primary.
++  lightcurve@fast_transient_rate:fink.magnitude_rate_points.photometry.{filter}:
++    objects#i:fid:
++      skip_null: true
++      requires: [d:mag_rate]
++      type: value_map
++      map: {1: g, 2: r, 3: i, "1": g, "2": r, "3": i}
++    sso#i:fid:
++      skip_null: true
++      requires: [d:mag_rate]
++      type: value_map
++      map: {1: g, 2: r, 3: i, "1": g, "2": r, "3": i}
++    latests#i:fid:
++      skip_null: true
++      requires: [d:mag_rate]
++      type: value_map
++      map: {1: g, 2: r, 3: i, "1": g, "2": r, "3": i}
++    anomaly#i:fid:
++      skip_null: true
++      requires: [d:mag_rate]
++      type: value_map
++      map: {1: g, 2: r, 3: i, "1": g, "2": r, "3": i}
++  lightcurve@fast_transient_rate:fink.magnitude_rate_points.photometry.{filter}.mag.rate:
++    objects#d:mag_rate:
++      skip_null: true
++      requires: [d:mag_rate]
++      type: value_map
++      map: {"nan": null, "None": null}
++    sso#d:mag_rate:
++      skip_null: true
++      requires: [d:mag_rate]
++      type: value_map
++      map: {"nan": null, "None": null}
++    latests#d:mag_rate:
++      skip_null: true
++      requires: [d:mag_rate]
++      type: value_map
++      map: {"nan": null, "None": null}
++    anomaly#d:mag_rate:
++      skip_null: true
++      requires: [d:mag_rate]
++      type: value_map
++      map: {"nan": null, "None": null}
++  lightcurve@fast_transient_rate:fink.magnitude_rate_points.photometry.{filter}.mag.rate_error:
++    objects#d:sigma_rate:
++      skip_null: true
++      requires: [d:mag_rate]
++      type: value_map
++      map: {"nan": null, "None": null}
++    sso#d:sigma_rate:
++      skip_null: true
++      requires: [d:mag_rate]
++      type: value_map
++      map: {"nan": null, "None": null}
++    latests#d:sigma_rate:
++      skip_null: true
++      requires: [d:mag_rate]
++      type: value_map
++      map: {"nan": null, "None": null}
++    anomaly#d:sigma_rate:
++      skip_null: true
++      requires: [d:mag_rate]
++      type: value_map
++      map: {"nan": null, "None": null}
++  lightcurve@fast_transient_rate:fink.magnitude_rate_points.photometry.{filter}.mag.rate_lower_percentile:
++    objects#d:lower_rate:
++      skip_null: true
++      requires: [d:mag_rate]
++      type: value_map
++      map: {"nan": null, "None": null}
++    sso#d:lower_rate:
++      skip_null: true
++      requires: [d:mag_rate]
++      type: value_map
++      map: {"nan": null, "None": null}
++    latests#d:lower_rate:
++      skip_null: true
++      requires: [d:mag_rate]
++      type: value_map
++      map: {"nan": null, "None": null}
++    anomaly#d:lower_rate:
++      skip_null: true
++      requires: [d:mag_rate]
++      type: value_map
++      map: {"nan": null, "None": null}
++  lightcurve@fast_transient_rate:fink.magnitude_rate_points.photometry.{filter}.mag.rate_upper_percentile:
++    objects#d:upper_rate:
++      skip_null: true
++      requires: [d:mag_rate]
++      type: value_map
++      map: {"nan": null, "None": null}
++    sso#d:upper_rate:
++      skip_null: true
++      requires: [d:mag_rate]
++      type: value_map
++      map: {"nan": null, "None": null}
++    latests#d:upper_rate:
++      skip_null: true
++      requires: [d:mag_rate]
++      type: value_map
++      map: {"nan": null, "None": null}
++    anomaly#d:upper_rate:
++      skip_null: true
++      requires: [d:mag_rate]
++      type: value_map
++      map: {"nan": null, "None": null}
++  lightcurve@fast_transient_rate:fink.magnitude_rate_points.time.mjd:
++    objects#i:jd:
++      skip_null: true
++      requires: [d:mag_rate]
++      type: jd_to_mjd
++    sso#i:jd:
++      skip_null: true
++      requires: [d:mag_rate]
++      type: jd_to_mjd
++    latests#i:jd:
++      skip_null: true
++      requires: [d:mag_rate]
++      type: jd_to_mjd
++    anomaly#i:jd:
++      skip_null: true
++      requires: [d:mag_rate]
++      type: jd_to_mjd
++  lightcurve@fast_transient_rate:fink.magnitude_rate_points.time.delta:
++    objects#d:delta_time:
++      skip_null: true
++      requires: [d:mag_rate]
++      type: scale
++      factor: -1
++    sso#d:delta_time:
++      skip_null: true
++      requires: [d:mag_rate]
++      type: scale
++      factor: -1
++    latests#d:delta_time:
++      skip_null: true
++      requires: [d:mag_rate]
++      type: scale
++      factor: -1
++    anomaly#d:delta_time:
++      skip_null: true
++      requires: [d:mag_rate]
++      type: scale
++      factor: -1
++  lightcurve@fast_transient_rate:fink.magnitude_rate_points.from_upper_limit:
++    objects#d:from_upper:
++      skip_null: true
++      requires: [d:mag_rate]
++      type: value_map
++      map: {"true": true, "false": false, "nan": null, "None": null}
++    sso#d:from_upper:
++      skip_null: true
++      requires: [d:mag_rate]
++      type: value_map
++      map: {"true": true, "false": false, "nan": null, "None": null}
++    latests#d:from_upper:
++      skip_null: true
++      requires: [d:mag_rate]
++      type: value_map
++      map: {"true": true, "false": false, "nan": null, "None": null}
++    anomaly#d:from_upper:
++      skip_null: true
++      requires: [d:mag_rate]
++      type: value_map
++      map: {"true": true, "false": false, "nan": null, "None": null}
++  lightcurve@fast_transient_rate:fink.magnitude_rate_points.identity.source_id:
++    objects#i:candid:
++      skip_null: true
++      requires: [d:mag_rate]
++      type: value_map
++      map: {-1: null}
++    sso#i:candid:
++      skip_null: true
++      requires: [d:mag_rate]
++      type: value_map
++      map: {-1: null}
++    latests#i:candid:
++      skip_null: true
++      requires: [d:mag_rate]
++      type: value_map
++      map: {-1: null}
++    anomaly#i:candid:
++      skip_null: true
++      requires: [d:mag_rate]
++      type: value_map
++      map: {-1: null}
+diff --git a/alertissimo/data_layer/providers/fink/ztf/unmapped_fields.yaml b/alertissimo/data_layer/providers/fink/ztf/unmapped_fields.yaml
+index d251592..028a400 100644
+--- a/alertissimo/data_layer/providers/fink/ztf/unmapped_fields.yaml
++++ b/alertissimo/data_layer/providers/fink/ztf/unmapped_fields.yaml
+@@ -304,94 +304,6 @@ unmapped:
+     reason: structural_selection_multiplicity
+     note: This is a second Gaia DR1 counterpart selected by brightness. The flat-row builder
+       cannot emit an independent same-producer match, and "bright" is not a producer.
+-- objects#d:mag_rate:
+-    reason: structural_multiplicity
+-    note: Distinct Fink fast-transient magnitude-rate estimate is intentionally deferred until repeated rate-point collection can preserve it independently from query-time v:rate.
+-    candidate_meaning: lightcurve@fink.magnitude_rate_points.photometry.{filter}.mag.rate
+-- objects#d:sigma_rate:
+-    reason: structural_multiplicity
+-    note: Distinct Fink fast-transient magnitude-rate estimate is intentionally deferred until repeated rate-point collection can preserve it independently from query-time v:rate.
+-    candidate_meaning: lightcurve@fink.magnitude_rate_points.photometry.{filter}.mag.rate_error
+-- objects#d:lower_rate:
+-    reason: structural_multiplicity
+-    note: Distinct Fink fast-transient magnitude-rate estimate is intentionally deferred until repeated rate-point collection can preserve it independently from query-time v:rate.
+-    candidate_meaning: lightcurve@fink.magnitude_rate_points.photometry.{filter}.mag.rate_lower_percentile
+-- objects#d:upper_rate:
+-    reason: structural_multiplicity
+-    note: Distinct Fink fast-transient magnitude-rate estimate is intentionally deferred until repeated rate-point collection can preserve it independently from query-time v:rate.
+-    candidate_meaning: lightcurve@fink.magnitude_rate_points.photometry.{filter}.mag.rate_upper_percentile
+-- sso#d:mag_rate:
+-    reason: structural_multiplicity
+-    note: Distinct Fink fast-transient magnitude-rate estimate is intentionally deferred until repeated rate-point collection can preserve it independently from query-time v:rate.
+-    candidate_meaning: lightcurve@fink.magnitude_rate_points.photometry.{filter}.mag.rate
+-- sso#d:sigma_rate:
+-    reason: structural_multiplicity
+-    note: Distinct Fink fast-transient magnitude-rate estimate is intentionally deferred until repeated rate-point collection can preserve it independently from query-time v:rate.
+-    candidate_meaning: lightcurve@fink.magnitude_rate_points.photometry.{filter}.mag.rate_error
+-- sso#d:lower_rate:
+-    reason: structural_multiplicity
+-    note: Distinct Fink fast-transient magnitude-rate estimate is intentionally deferred until repeated rate-point collection can preserve it independently from query-time v:rate.
+-    candidate_meaning: lightcurve@fink.magnitude_rate_points.photometry.{filter}.mag.rate_lower_percentile
+-- sso#d:upper_rate:
+-    reason: structural_multiplicity
+-    note: Distinct Fink fast-transient magnitude-rate estimate is intentionally deferred until repeated rate-point collection can preserve it independently from query-time v:rate.
+-    candidate_meaning: lightcurve@fink.magnitude_rate_points.photometry.{filter}.mag.rate_upper_percentile
+-- latests#d:mag_rate:
+-    reason: structural_multiplicity
+-    note: Distinct Fink fast-transient magnitude-rate estimate is intentionally deferred until repeated rate-point collection can preserve it independently from query-time v:rate.
+-    candidate_meaning: lightcurve@fink.magnitude_rate_points.photometry.{filter}.mag.rate
+-- latests#d:sigma_rate:
+-    reason: structural_multiplicity
+-    note: Distinct Fink fast-transient magnitude-rate estimate is intentionally deferred until repeated rate-point collection can preserve it independently from query-time v:rate.
+-    candidate_meaning: lightcurve@fink.magnitude_rate_points.photometry.{filter}.mag.rate_error
+-- latests#d:lower_rate:
+-    reason: structural_multiplicity
+-    note: Distinct Fink fast-transient magnitude-rate estimate is intentionally deferred until repeated rate-point collection can preserve it independently from query-time v:rate.
+-    candidate_meaning: lightcurve@fink.magnitude_rate_points.photometry.{filter}.mag.rate_lower_percentile
+-- latests#d:upper_rate:
+-    reason: structural_multiplicity
+-    note: Distinct Fink fast-transient magnitude-rate estimate is intentionally deferred until repeated rate-point collection can preserve it independently from query-time v:rate.
+-    candidate_meaning: lightcurve@fink.magnitude_rate_points.photometry.{filter}.mag.rate_upper_percentile
+-- anomaly#d:mag_rate:
+-    reason: structural_multiplicity
+-    note: Distinct Fink fast-transient magnitude-rate estimate is intentionally deferred until repeated rate-point collection can preserve it independently from query-time v:rate.
+-    candidate_meaning: lightcurve@fink.magnitude_rate_points.photometry.{filter}.mag.rate
+-- anomaly#d:sigma_rate:
+-    reason: structural_multiplicity
+-    note: Distinct Fink fast-transient magnitude-rate estimate is intentionally deferred until repeated rate-point collection can preserve it independently from query-time v:rate.
+-    candidate_meaning: lightcurve@fink.magnitude_rate_points.photometry.{filter}.mag.rate_error
+-- anomaly#d:lower_rate:
+-    reason: structural_multiplicity
+-    note: Distinct Fink fast-transient magnitude-rate estimate is intentionally deferred until repeated rate-point collection can preserve it independently from query-time v:rate.
+-    candidate_meaning: lightcurve@fink.magnitude_rate_points.photometry.{filter}.mag.rate_lower_percentile
+-- anomaly#d:upper_rate:
+-    reason: structural_multiplicity
+-    note: Distinct Fink fast-transient magnitude-rate estimate is intentionally deferred until repeated rate-point collection can preserve it independently from query-time v:rate.
+-    candidate_meaning: lightcurve@fink.magnitude_rate_points.photometry.{filter}.mag.rate_upper_percentile
+-- sso#d:delta_time:
+-    reason: structural_multiplicity
+-    note: Distinct Fink fast-transient magnitude-rate estimate is intentionally deferred until repeated rate-point collection can preserve it independently from query-time v:rate.
+-    candidate_meaning: lightcurve@fink.magnitude_rate_points.time.delta
+-- sso#d:from_upper:
+-    reason: structural_multiplicity
+-    note: Distinct Fink fast-transient magnitude-rate estimate is intentionally deferred until repeated rate-point collection can preserve it independently from query-time v:rate.
+-    candidate_meaning: lightcurve@fink.magnitude_rate_points.from_upper_limit
+-- latests#d:delta_time:
+-    reason: structural_multiplicity
+-    note: Distinct Fink fast-transient magnitude-rate estimate is intentionally deferred until repeated rate-point collection can preserve it independently from query-time v:rate.
+-    candidate_meaning: lightcurve@fink.magnitude_rate_points.time.delta
+-- latests#d:from_upper:
+-    reason: structural_multiplicity
+-    note: Distinct Fink fast-transient magnitude-rate estimate is intentionally deferred until repeated rate-point collection can preserve it independently from query-time v:rate.
+-    candidate_meaning: lightcurve@fink.magnitude_rate_points.from_upper_limit
+-- anomaly#d:delta_time:
+-    reason: structural_multiplicity
+-    note: Distinct Fink fast-transient magnitude-rate estimate is intentionally deferred until repeated rate-point collection can preserve it independently from query-time v:rate.
+-    candidate_meaning: lightcurve@fink.magnitude_rate_points.time.delta
+-- anomaly#d:from_upper:
+-    reason: structural_multiplicity
+-    note: Distinct Fink fast-transient magnitude-rate estimate is intentionally deferred until repeated rate-point collection can preserve it independently from query-time v:rate.
+-    candidate_meaning: lightcurve@fink.magnitude_rate_points.from_upper_limit
+ - objects#d:nalerthist:
+     reason: semantic_scope_mismatch
+     note: Per-alert cumulative detection count (current+history), not a whole-lightcurve detection count.
+diff --git a/alertissimo/data_layer/runtime/capability_graph.py b/alertissimo/data_layer/runtime/capability_graph.py
+index ce06ecb..b9c74c5 100644
+--- a/alertissimo/data_layer/runtime/capability_graph.py
++++ b/alertissimo/data_layer/runtime/capability_graph.py
+@@ -72,6 +72,22 @@ class FieldMappingCapability:
+     payload_path: str
+ 
+ 
++@lru_cache(maxsize=32)
++def declared_collection_products(fields):
++    """Index possible root arrays by qualified product, independent of data.
++
++    Callers restrict fields to the applicable route/payload before indexing. A
++    declared array remains eligible even if absent or empty in a particular row.
++    """
++    products = {}
++    for field in fields:
++        noun, _, qualifiers = field.semantic_record_type.partition("@")
++        producer, _, channel = qualifiers.partition(":")
++        key = noun, producer or None, channel or field.broker, field.origin
++        products.setdefault(key, set()).add(field.relative_field_path.split(".", 1)[0])
++    return tuple((*key, frozenset(arrays)) for key, arrays in products.items())
++
++
+ @dataclass(frozen=True)
+ class TransformCapability:
+     broker: str
+diff --git a/alertissimo/dsl/capability_validation.py b/alertissimo/dsl/capability_validation.py
+index 3b49724..42a34bf 100644
+--- a/alertissimo/dsl/capability_validation.py
++++ b/alertissimo/dsl/capability_validation.py
+@@ -8,6 +8,8 @@ orchestration resolver.
+ 
+ from __future__ import annotations
+ 
++from alertissimo.orchestration.ir.models import LIGHTCURVE_DERIVATION_METHOD
++
+ from enum import Enum
+ import re
+ from typing import Literal, Protocol
+@@ -505,6 +507,10 @@ def _requirement_checks(
+             evidence=_endpoint_evidence(endpoints),
+         ),)
+ 
++    if noun == "lightcurve" and clause.method == LIGHTCURVE_DERIVATION_METHOD:
++        return (SurfaceCapabilityCheck(subject="requirement", status=SurfaceCapabilityStatus.SUPPORTED,
++            reason=f"{LIGHTCURVE_DERIVATION_METHOD} derives from earlier broker lightcurve material without provider calls",
++            clause_index=clause_index, semantic_noun="lightcurve", producer="alertissimo"),)
+     if clause.method is not None:
+         return tuple(
+             SurfaceCapabilityCheck(
+@@ -737,7 +743,7 @@ def _validate_surface_capabilities(
+     semantic_model = semantic_paths or _semantic_path_model()
+     semantic_report = validate_surface_semantics(
+         surface,
+-        semantic_paths=semantic_model, base_workflow=base_workflow,
++        semantic_paths=semantic_model, base_workflow=base_workflow, graph=graph,
+     )
+     if not semantic_report.is_valid:
+         codes = ", ".join(issue.code for issue in semantic_report.errors)
+diff --git a/alertissimo/dsl/lowering.py b/alertissimo/dsl/lowering.py
+index 0784fc0..efd6ce3 100644
+--- a/alertissimo/dsl/lowering.py
++++ b/alertissimo/dsl/lowering.py
+@@ -8,6 +8,8 @@ instructions such as ``order by`` become a sibling ``ResultViewSpec``.
+ 
+ from __future__ import annotations
+ 
++from alertissimo.orchestration.ir.models import LIGHTCURVE_DERIVATION_METHOD
++
+ from datetime import timedelta
+ import re
+ from typing import Protocol
+@@ -34,6 +36,7 @@ from alertissimo.orchestration.ir import (
+     GetSpectrumStep,
+     GetStep,
+     LookupStep,
++    LightcurveStep,
+     MatchStep,
+     Predicate,
+     SearchSelection,
+@@ -835,6 +838,14 @@ def _lower_requirement(
+ 
+     if noun == "lightcurve":
+         _require_plain_product(clause, noun, clause_index=clause_index)
++        if clause.method is not None:
++            if clause.method != LIGHTCURVE_DERIVATION_METHOD:
++                raise SurfaceLoweringError(f"unknown lightcurve method; registered methods: {LIGHTCURVE_DERIVATION_METHOD}",
++                                           code="unknown_derivation_method", clause_index=clause_index)
++            if clause.source is not None or clause.via is not None or clause.brokers:
++                raise SurfaceLoweringError(f"lightcurve using {LIGHTCURVE_DERIVATION_METHOD} cannot combine with from/via",
++                                           code="qualified_local_derivation", clause_index=clause_index)
++            return LightcurveStep()
+         _reject_method(clause, clause_index=clause_index)
+         _reject_producer(clause, clause_index=clause_index)
+         return GetLightcurveStep(sources=sources)
+@@ -1021,9 +1032,9 @@ def _lower_confirm(
+ 
+ 
+ def _validate_semantics(
+-    surface: SurfaceScript, semantic_paths: _SemanticPaths, *, base_workflow: WorkflowIR | None = None,
++    surface: SurfaceScript, semantic_paths: _SemanticPaths, *, base_workflow: WorkflowIR | None = None, graph=None,
+ ) -> None:
+-    report = validate_surface_semantics(surface, semantic_paths=semantic_paths, base_workflow=base_workflow)
++    report = validate_surface_semantics(surface, semantic_paths=semantic_paths, base_workflow=base_workflow, graph=graph)
+     if report.is_valid:
+         return
+     first = report.errors[0]
+@@ -1054,6 +1065,8 @@ def _requirement_signature(
+     noun = resolve_record_type(clause.product, record_types)
+     if noun is None:
+         return None
++    if noun == "lightcurve" and clause.method is not None:
++        return _signature(noun, "alertissimo", None)
+     return _signature(noun, clause.source, clause.via or surface.candidates.broker)
+ 
+ 
+@@ -1072,6 +1085,8 @@ def _implicit_requirements_from_where(
+     requirements: list[RequirementClause] = []
+     references = tuple(iter_semantic_references(predicate))
+     for ref in extract_semantic_record_references(clause.condition, record_types):
++        if ref.noun == "lightcurve" and ref.producer == "alertissimo":
++            continue  # Local products cannot induce provider retrievals.
+         if ref.noun == "measurement":
+             # Existing predicates use incidental observation material. A new
+             # explicit Get must not silently add history calls to old programs.
+@@ -1119,7 +1134,7 @@ def _implicit_requirements_from_where(
+ 
+ 
+ def _append_requirement_step(steps, step, *, protected_prefix=0):
+-    if step in steps:
++    if step in steps and not isinstance(step, LightcurveStep):
+         return
+     if isinstance(step, GetStep):
+         if any(isinstance(previous, GetStep)
+@@ -1150,7 +1165,8 @@ def _require_referenced_components(workflow: WorkflowIR, graph: CapabilityGraph,
+         if predicate is None or isinstance(step, ConfirmStep):
+             continue
+         for reference in iter_semantic_references(predicate):
+-            if not reference.field_path or classification_derived_reference(reference):
++            if (not reference.field_path or classification_derived_reference(reference)
++                or reference.semantic_type == "lightcurve" and reference.producer == "alertissimo"):
+                 continue
+             component = reference.model_copy(update={"field_path": reference.field_path.split(".")[0]})
+             for owner_index in range(index - 1, population_start - 1, -1):
+@@ -1201,7 +1217,7 @@ def lower_surface(
+ ) -> SurfaceCompilation:
+     """Lower ontology-valid surface intent into scientific IR plus view metadata."""
+     semantic_model = semantic_paths or _semantic_path_model()
+-    _validate_semantics(surface, semantic_model)
++    _validate_semantics(surface, semantic_model, graph=graph)
+     return _lower_surface_intent(
+         surface, record_types=semantic_model.record_types, name=name,
+         semantic_paths=semantic_model, graph=graph,
+@@ -1313,7 +1329,7 @@ def _lower_surface_intent(
+                         "requirement must resolve to one ontology record type before lowering",
+                         code="unresolved_requirement", clause_index=index,
+                     )
+-                if signature in emitted and "." not in requirement.product:
++                if signature in emitted and "." not in requirement.product and requirement.method is None:
+                     continue
+                 if signature == stop_before:
+                     return SurfaceCompilation(workflow=WorkflowIR(steps=steps, name=name), view=view)
+@@ -1430,7 +1446,7 @@ def compile_surface(
+     """Run ontology + capability validation and lower scientific/view intent."""
+ 
+     semantic_model = semantic_paths or _semantic_path_model()
+-    _validate_semantics(surface, semantic_model)
++    _validate_semantics(surface, semantic_model, graph=graph)
+     capability_report = validate_surface_capabilities(
+         surface,
+         graph=graph,
+@@ -1484,7 +1500,7 @@ def compile_surface_fragment(
+             code="invalid_fragment_base_workflow",
+         ) from error
+ 
+-    _validate_semantics(context, semantic_model, base_workflow=base_workflow)
++    _validate_semantics(context, semantic_model, base_workflow=base_workflow, graph=graph)
+     capability_report = validate_surface_fragment_capabilities(
+         fragment,
+         base_workflow,
+@@ -1632,7 +1648,8 @@ def _lower_fragment_intent(
+             steps=steps,
+             name=name if name is not None else base_workflow.name,
+             description=base_workflow.description,
+-            dsl_version=max(base_workflow.dsl_version, 11) if view.order_by else base_workflow.dsl_version,
++            dsl_version=max(base_workflow.dsl_version, 11 if view.order_by else 1,
++                            13 if any(isinstance(step, LightcurveStep) for step in steps[len(base_workflow.steps):]) else 1),
+         )
+     except ValueError as error:
+         raise SurfaceLoweringError(str(error), code="workflow_language_version") from error
+diff --git a/alertissimo/dsl/validation.py b/alertissimo/dsl/validation.py
+index b253107..c42eca4 100644
+--- a/alertissimo/dsl/validation.py
++++ b/alertissimo/dsl/validation.py
+@@ -2,6 +2,8 @@
+ 
+ from __future__ import annotations
+ 
++from alertissimo.orchestration.ir.models import LIGHTCURVE_DERIVATION_METHOD
++
+ from enum import Enum
+ import re
+ from typing import Protocol
+@@ -305,6 +307,8 @@ def resolve_order_reference(expression, surface, semantic_paths, *, base_workflo
+     for clause in surface.clauses:
+         if not isinstance(clause, RequirementClause):
+             continue
++        if clause.product == "lightcurve" and clause.method is not None:
++            continue  # Derived references keep their explicit producer qualifier.
+         for req in clause.broker_requirements():
+             if resolve_record_type(req.product, semantic_paths.record_types) != reference.semantic_type:
+                 continue
+@@ -438,8 +442,9 @@ def validate_surface_semantics(
+     *,
+     semantic_paths: _SemanticPaths | None = None,
+     base_workflow: WorkflowIR | None = None,
++    graph=None,
+ ) -> SurfaceValidationReport:
+-    """Validate ontology-grounded intent without asking provider capabilities.
++    """Validate ontology-grounded intent and declared collection-product ambiguity.
+ 
+     This stage deliberately does not reject unknown origins, brokers, algorithms,
+     external counterpart streams, or ranking methods. Those belong to capability
+@@ -451,7 +456,30 @@ def validate_surface_semantics(
+     model = semantic_paths or _semantic_path_model()
+     issues: list[SurfaceValidationIssue] = []
+ 
++    from alertissimo.orchestration.ir import GetLightcurveStep, LightcurveStep
++    native_material = set()
++    for step in base_workflow.steps if base_workflow else ():
++        if isinstance(step, GetLightcurveStep):
++            native_material.update((source.origin or origin, source.broker) for source in step.sources
++                                   for origin in surface.candidates.origins if source.broker)
++
+     for index, clause in enumerate(surface.clauses):
++        if isinstance(clause, RequirementClause) and resolve_record_type(clause.product, model.record_types) == "lightcurve":
++            if clause.method is not None:
++                message = None
++                if clause.method != LIGHTCURVE_DERIVATION_METHOD:
++                    message = f"unknown lightcurve method; registered methods: {LIGHTCURVE_DERIVATION_METHOD}"
++                elif clause.source is not None or clause.via is not None or clause.brokers:
++                    message = f"lightcurve using {LIGHTCURVE_DERIVATION_METHOD} cannot combine with from/via"
++                elif not native_material:
++                    message = f"{LIGHTCURVE_DERIVATION_METHOD} requires an earlier with lightcurve via <broker>; it never retrieves material"
++                if message:
++                    issues.append(SurfaceValidationIssue(severity=ValidationSeverity.ERROR,
++                        code="invalid_derivation", message=message, clause_index=index))
++            else:
++                for req in clause.broker_requirements():
++                    native_material.update((origin, broker) for origin in surface.candidates.origins
++                        for broker in ((req.via,) if req.via else surface.candidates.effective_brokers))
+         if isinstance(clause, RequirementClause):
+             noun = resolve_record_type(clause.product, model.record_types)
+             if noun is None:
+@@ -517,7 +545,6 @@ def validate_surface_semantics(
+ 
+     from .expression import contains_collection_expression
+     from .predicate_lowering import lower_expression_predicate
+-    from alertissimo.orchestration.ir.predicates import validate_collection_selectors
+     for index, clause in enumerate(surface.clauses):
+         conditions = ((clause.condition,) if isinstance(clause, (WhereClause, FilterClause))
+                       else clause.predicates if isinstance(clause, RequirementClause) else ())
+@@ -533,22 +560,44 @@ def validate_surface_semantics(
+                     scoped_channel=(clause.via or surface.candidates.broker) if noun else None,
+                     semantic_paths=model, origins=surface.candidates.origins,
+                 )
++                # Mapping declarations select array-producing products. Presence
++                # or contents in one response cannot resolve ambiguity.
++                from alertissimo.data_layer.runtime.capability_graph import build_capability_graph, declared_collection_products
++                from alertissimo.orchestration.ir.models import LIGHTCURVE_DERIVATION_ARRAYS
++                from alertissimo.orchestration.ir.predicates import validate_collection_selectors
++                if graph is None:
++                    graph = build_capability_graph()
++                material = []
++                native_pairs = set()
++                def add_native(origin, broker):
++                    native_pairs.add((origin, broker))
++                    fields = tuple(field for field in graph.field_mapping_capabilities
++                                   if field.origin == origin and field.broker == broker
++                                   and field.semantic_record_type.split("@", 1)[0] == "lightcurve")
++                    material.extend(declared_collection_products(fields))
++                for step in base_workflow.steps if base_workflow else ():
++                    if isinstance(step, GetLightcurveStep):
++                        for source in step.sources:
++                            for origin in surface.candidates.origins:
++                                add_native(source.origin or origin, source.broker)
++                    elif isinstance(step, LightcurveStep):
++                        material.extend(("lightcurve", "alertissimo", broker, origin, LIGHTCURVE_DERIVATION_ARRAYS)
++                                        for origin, broker in native_pairs)
+                 initial_end = next((owner for owner, item in enumerate(surface.clauses)
+                                     if isinstance(item, FilterClause)), len(surface.clauses))
+                 scope = surface.clauses[:initial_end] if isinstance(clause, WhereClause) else surface.clauses[:index + 1]
+-                from alertissimo.orchestration.ir import GetLightcurveStep, GetForcedPhotometryStep
+-                inherited = tuple(("lightcurve", source.origin or origin, source.broker, source.origin or origin)
+-                                  for step in (base_workflow.steps if base_workflow is not None else ())
+-                                  if isinstance(step, (GetLightcurveStep, GetForcedPhotometryStep))
+-                                  for source in step.sources if source.broker is not None
+-                                  for origin in surface.candidates.origins)
+-                material = inherited + tuple((resolve_record_type(req.product, model.record_types), req.source or origin,
+-                                  broker, origin)
+-                                 for item in scope if isinstance(item, RequirementClause)
+-                                 for req in item.broker_requirements()
+-                                 for origin in surface.candidates.origins
+-                                 for broker in ((req.via,) if req.via is not None
+-                                                else surface.candidates.effective_brokers or (None,)))
++                for item in scope:
++                    if not isinstance(item, RequirementClause):
++                        continue
++                    if item.product == "lightcurve" and item.method == LIGHTCURVE_DERIVATION_METHOD:
++                        material.extend(("lightcurve", "alertissimo", broker, origin, LIGHTCURVE_DERIVATION_ARRAYS)
++                                        for origin, broker in native_pairs)
++                    elif item.method is None:
++                        for req in item.broker_requirements():
++                            for origin in surface.candidates.origins:
++                                for broker in ((req.via,) if req.via else surface.candidates.effective_brokers):
++                                    if resolve_record_type(req.product, model.record_types) == "lightcurve":
++                                        add_native(origin, broker)
+                 validate_collection_selectors(predicate, material)
+             except ValueError as error:
+                 if not any(issue.clause_index == index for issue in issues):
+@@ -563,12 +612,13 @@ def validate_surface_fragment_semantics(
+     base_workflow: WorkflowIR,
+     *,
+     semantic_paths: _SemanticPaths | None = None,
++    graph=None,
+ ) -> SurfaceValidationReport:
+     """Validate fragment ontology references using context derived only from IR."""
+ 
+     return validate_surface_semantics(
+         fragment_surface_context(fragment, base_workflow),
+-        semantic_paths=semantic_paths, base_workflow=base_workflow,
++        semantic_paths=semantic_paths, base_workflow=base_workflow, graph=graph,
+     )
+ 
+ 
+diff --git a/alertissimo/orchestration/derivation/derive.py b/alertissimo/orchestration/derivation/derive.py
+index a21095f..901614b 100644
+--- a/alertissimo/orchestration/derivation/derive.py
++++ b/alertissimo/orchestration/derivation/derive.py
+@@ -2,13 +2,19 @@
+ 
+ from __future__ import annotations
+ 
++from alertissimo.orchestration.ir.models import LIGHTCURVE_DERIVATION_METHOD
++
+ from collections.abc import Mapping, Sequence
+ from dataclasses import dataclass
+-from math import isfinite
++from math import hypot, isfinite
++from hashlib import sha256
++from itertools import groupby
+ from typing import Any
+ 
+ from alertissimo.data_layer.representations import (
+     InternalRecordId,
++    InternalEdgeId,
++    SemanticEdge,
+     Portfolio,
+     SemanticRecord,
+ )
+@@ -197,6 +203,178 @@ def _derive_color_color(
+     )
+ 
+ 
++# Fixed method window, following Fink's extract_color tolerance.
++PHOTOMETRY_V1_COLOR_WINDOW_DAYS = 0.3
++
++
++def _photometry_number(value):
++    return value if type(value) in (int, float) and isfinite(value) else None
++
++
++def _lightcurve_broker(record, portfolio):
++    _, _, qualifier = record.semantic_type.partition("@")
++    producer, colon, channel = qualifier.partition(":")
++    if producer == "alertissimo":
++        return None
++    if colon:
++        return channel
++    if record.internal_source is not None:
++        execution = portfolio.execution(record.internal_source.internal_execution_id)
++        return execution.broker if execution is not None else None
++    return None
++
++
++def _photometry_points(points, prefix):
++    """Copy native points, adding signed SNR from supplied flux and uncertainty.
++
++    Missing flux or uncertainty stays unknown. A limiting magnitude is never
++    converted into measured flux or SNR. Forced fields retain their own noun.
++    """
++    result = []
++    for original in points:
++        if not isinstance(original, Mapping):
++            raise UnsupportedDerivationError(f"{LIGHTCURVE_DERIVATION_METHOD} requires mapped point objects")
++        point = dict(original)
++        bands = {key.split(".")[1] for key in point if key.startswith(prefix + ".") and len(key.split(".")) >= 3}
++        for band in bands:
++            root = f"{prefix}.{band}"
++            flux = _photometry_number(point.get(root + ".psf.flux"))
++            error = _photometry_number(point.get(root + ".psf.flux.error"))
++            limit = point.get(root + ".upper_limit")
++            if flux is not None and error is not None and error > 0 and limit is not True:
++                snr = flux / error
++                if isfinite(snr):
++                    point[root + ".psf.snr"] = snr
++        result.append(point)
++    return tuple(result)
++
++
++def _photometry_features(points):
++    """Use consecutive reported same-band epochs; duplicate epochs are barriers.
++
++    Rate sign is (later magnitude - earlier magnitude)/elapsed days. The primary
++    epoch is the later point, so time.delta to the earlier constraint is negative,
++    following the ontology's signed secondary-minus-primary definition. Unknown
++    epochs are never skipped to manufacture a supposedly consecutive interval.
++    """
++    by_band = {}
++    invalid = set()
++    for index, point in enumerate(points):
++        for band in {key.split(".")[1] for key in point if key.startswith("photometry.")}:
++            time = _photometry_number(point.get("time.mjd"))
++            root = "photometry." + band
++            upper = point.get(root + ".upper_limit")
++            mag = _photometry_number(point.get(root + (".limit.mag" if upper is True else ".psf.mag")))
++            if time is None or mag is None:
++                invalid.add(band)
++            else:
++                by_band.setdefault(band, []).append((time, index, mag, upper is True, point))
++    rates = []
++    detections = {}
++    for band, rows in sorted(by_band.items()):
++        epochs = [tuple(group) for _, group in groupby(sorted(rows), key=lambda row: row[0])]
++        detections[band] = tuple(epoch[0] for epoch in epochs if len(epoch) == 1 and not epoch[0][3])
++        if band in invalid:
++            continue
++        for before, after in zip(epochs, epochs[1:]):
++            if len(before) != 1 or len(after) != 1 or after[0][3]:
++                continue
++            earlier, later = before[0], after[0]
++            dt = later[0] - earlier[0]
++            point = {"time.mjd": later[0], "time.delta": -dt, "from_upper_limit": earlier[3],
++                     f"photometry.{band}.mag.rate": None}
++            if "identity.source_id" in later[4]:
++                point["identity.source_id"] = later[4]["identity.source_id"]
++            if not earlier[3]:
++                rate = (later[2] - earlier[2]) / dt
++                if isfinite(rate):
++                    point[f"photometry.{band}.mag.rate"] = rate
++                a = _photometry_number(earlier[4].get(f"photometry.{band}.psf.mag.error"))
++                b = _photometry_number(later[4].get(f"photometry.{band}.psf.mag.error"))
++                if a is not None and b is not None and a >= 0 and b >= 0:
++                    uncertainty = hypot(a, b) / dt
++                    if isfinite(uncertainty):
++                        point[f"photometry.{band}.mag.rate_error"] = uncertainty
++            rates.append(point)
++    colors = []
++    if not {"g", "r"} & invalid:
++        for g in detections.get("g", ()):
++            candidates = [(abs(r[0] - g[0]), r[0], r[1], r) for r in detections.get("r", ())
++                          if abs(r[0] - g[0]) <= PHOTOMETRY_V1_COLOR_WINDOW_DAYS]
++            if not candidates:
++                continue
++            r = min(candidates)[-1]
++            difference = g[2] - r[2]
++            if not isfinite(difference):
++                continue
++            color = {"time.mjd": g[0], "time.delta": r[0] - g[0], "color.g-r.diff": difference}
++            a = _photometry_number(g[4].get("photometry.g.psf.mag.error"))
++            b = _photometry_number(r[4].get("photometry.r.psf.mag.error"))
++            if a is not None and b is not None and a >= 0 and b >= 0:
++                uncertainty = hypot(a, b)
++                if isfinite(uncertainty):
++                    color["color.g-r.error"] = uncertainty
++            colors.append(color)
++    return tuple(rates), tuple(colors)
++
++
++def _photometry_complete_array(source, name):
++    """An input population proof cannot hide missing operands or tied epochs."""
++    rows = source.get("points")
++    if not _is_sequence(rows):
++        return False
++    seen = set()
++    for point in rows:
++        if not isinstance(point, Mapping) or _photometry_number(point.get("time.mjd")) is None:
++            return False
++        point_bands = {key.split(".")[1] for key in point if key.startswith("photometry.")}
++        if len(point_bands) != 1:
++            return False
++        band = next(iter(point_bands))
++        key = point["time.mjd"], band
++        if key in seen:
++            return False
++        seen.add(key)
++        root = "photometry." + band
++        upper = point.get(root + ".upper_limit") is True
++        if _photometry_number(point.get(root + (".limit.mag" if upper else ".psf.mag"))) is None:
++            return False
++    return True
++
++
++def _derive_photometry(portfolio, step):
++    if step.time_context is not None or step.bands is not None or step.sources:
++        raise UnsupportedDerivationError(f"{LIGHTCURVE_DERIVATION_METHOD} derives each existing broker product without extra source/band/time selection")
++    records, edges = list(portfolio.records), list(portfolio.edges)
++    for source in portfolio.records:
++        if not source.semantic_type.startswith("lightcurve@"):
++            continue
++        broker = _lightcurve_broker(source, portfolio)
++        if broker is None or not any(key in source.fields for key in ("points", "forced_photometry_points")):
++            continue
++        fields = {}
++        for key, prefix in (("points", "photometry"), ("forced_photometry_points", "forced_photometry")):
++            if key not in source.fields:
++                continue
++            if not _is_sequence(source.fields[key]):
++                raise UnsupportedDerivationError(f"{LIGHTCURVE_DERIVATION_METHOD} requires array-valued source collections")
++            fields[key] = _photometry_points(source.fields[key], prefix)
++        rates, colors = _photometry_features(fields.get("points", ()))
++        for key, values in (("magnitude_rate_points", rates), ("color_points", colors)):
++            fields[key] = values
++        digest = sha256(((LIGHTCURVE_DERIVATION_METHOD + "\0") + source.internal_record_id.value).encode()).hexdigest()[:24]
++        identifier = InternalRecordId(("record:" + LIGHTCURVE_DERIVATION_METHOD + ":") + digest)
++        derived = SemanticRecord(identifier, f"lightcurve@alertissimo:{broker}", fields)
++        edge = SemanticEdge(InternalEdgeId(("edge:" + LIGHTCURVE_DERIVATION_METHOD + ":") + digest), "--derived_from-->",
++                            identifier, source.internal_record_id, {"method": LIGHTCURVE_DERIVATION_METHOD})
++        records = [record for record in records if record.internal_record_id != identifier] + [derived]
++        edges = [item for item in edges if item.internal_edge_id != edge.internal_edge_id] + [edge]
++    result = Portfolio(portfolio.internal_portfolio_id, executions=portfolio.executions,
++                       records=tuple(records), edges=tuple(edges))
++    validate_portfolio_against_semantic_model(result)
++    return result
++
++
+ def derive_portfolio(
+     step: DeriveStep, portfolio: Portfolio, *, step_index: int
+ ) -> Portfolio:
+@@ -212,9 +390,7 @@ def derive_portfolio(
+     if isinstance(step, ColorColorStep):
+         return _derive_color_color(step, portfolio, step_index)
+     if isinstance(step, LightcurveStep):
+-        raise UnsupportedDerivationError(
+-            "Alertissimo LightcurveStep construction semantics are not implemented yet"
+-        )
++        return _derive_photometry(portfolio, step)
+     raise UnsupportedDerivationError(
+         f"no derivation executor registered for {type(step).__name__}"
+     )
+diff --git a/alertissimo/orchestration/ir/models.py b/alertissimo/orchestration/ir/models.py
+index 071e3d0..bffa3c4 100644
+--- a/alertissimo/orchestration/ir/models.py
++++ b/alertissimo/orchestration/ir/models.py
+@@ -18,7 +18,9 @@ from .predicates import Predicate, SemanticReference
+ 
+ NonEmptyStr = Annotated[str, Field(min_length=1, pattern=r".*\S.*")]
+ PositiveFloat = Annotated[float, Field(gt=0)]
+-CURRENT_DSL_VERSION = 12
++CURRENT_DSL_VERSION = 13
++LIGHTCURVE_DERIVATION_METHOD = "photometry_v1"
++LIGHTCURVE_DERIVATION_ARRAYS = frozenset({"points", "forced_photometry_points", "magnitude_rate_points", "color_points"})
+ 
+ 
+ class IRModel(BaseModel):
+@@ -369,9 +371,9 @@ class DeriveStep(Step):
+ class LightcurveStep(DeriveStep):
+     """Produce an Alertissimo-derived lightcurve from available evidence.
+ 
+-    This is distinct from retrieving an existing provider lightcurve. TODO: the
+-    exact construction semantics (such as unifying detections, forced photometry,
+-    surveys, and sources) are intentionally provisional and will be iterated.
++    The fixed photometry_v1 method derives separate broker-local products from
++    already retrieved lightcurves. It never acquires material, pools brokers, or
++    modifies source records. The method is opt-in through the existing operation.
+     """
+ 
+     op: Literal["lightcurve"] = "lightcurve"
+@@ -613,28 +615,21 @@ class WorkflowIR(IRModel):
+ 
+     @model_validator(mode="after")
+     def collection_contract(self):
+-        from .predicates import (contains_collection_predicate, validate_collection_predicate,
+-                                 validate_collection_selectors)
++        from .predicates import contains_collection_predicate, validate_collection_predicate
+         origins = tuple(dict.fromkeys(source.origin for step in self.steps[:1]
+                                       for source in step.sources if source.origin))
+-        material = []
+         for step in self.steps:
+             if isinstance(step, GetMeasurementStep) and self.dsl_version < 3:
+                 raise ValueError("measurement retrieval requires dsl_version 3")
+             if isinstance(step, GetStep) and step.required_components and self.dsl_version < 3:
+                 raise ValueError("required components require dsl_version 3")
+-            if isinstance(step, (SearchStep, LookupStep)) or isinstance(step, GetStep) and step.target is not None:
+-                material = []
+-            if isinstance(step, (GetLightcurveStep, GetForcedPhotometryStep)):
+-                material.extend(("lightcurve", source.origin or origin, source.broker, source.origin or origin)
+-                                for source in step.sources if source.broker is not None
+-                                for origin in (origins or (None,)))
+             predicate = getattr(step, "predicate", None)
+             if predicate is not None and contains_collection_predicate(predicate):
+                 if self.dsl_version < 2:
+                     raise ValueError("collection predicates require dsl_version 2")
+                 validate_collection_predicate(predicate, origins=origins)
+-                validate_collection_selectors(predicate, material)
++                # Product/array ambiguity depends on provider declarations and is
++                # checked by orchestration validation, not provider-independent IR.
+         return self
+ 
+     @model_validator(mode="after")
+diff --git a/alertissimo/orchestration/ir/predicates.py b/alertissimo/orchestration/ir/predicates.py
+index 4cf6a0c..8127614 100644
+--- a/alertissimo/orchestration/ir/predicates.py
++++ b/alertissimo/orchestration/ir/predicates.py
+@@ -307,13 +307,20 @@ def contains_container_reference(predicate) -> bool:
+ 
+ 
+ def validate_collection_selectors(predicate, material):
+-    """Reject known product ambiguity; material entries are noun/producer/channel/origin."""
++    """Reject ambiguity using declared products, never observed array contents.
++
++    Material entries are noun/producer/channel/origin and optionally the declared
++    root arrays. Callers without mapping evidence retain conservative matching.
++    """
+     for aggregate in iter_aggregate_operands(predicate):
+         ref = aggregate.reference
+         if not ref.field_path:
+             continue  # A record collection counts records, not pooled product arrays.
+         matches = {}
+-        for noun, producer, channel, origin in material:
++        for entry in material:
++            noun, producer, channel, origin = entry[:4]
++            if len(entry) == 5 and ref.field_path.split(".", 1)[0] not in entry[4]:
++                continue
+             if (noun != ref.semantic_type or ref.producer is not None and ref.producer != producer
+                 or ref.channel is not None and ref.channel != channel):
+                 continue
+diff --git a/alertissimo/orchestration/local_semantics.py b/alertissimo/orchestration/local_semantics.py
+index db0953e..8b0c568 100644
+--- a/alertissimo/orchestration/local_semantics.py
++++ b/alertissimo/orchestration/local_semantics.py
+@@ -4,7 +4,7 @@ from __future__ import annotations
+ 
+ from alertissimo.orchestration.confirmation.confirm import confirm_step_portfolios
+ from alertissimo.orchestration.derivation import derive_step_portfolios
+-from alertissimo.orchestration.ir import ConfirmStep, DeriveStep, MatchStep
++from alertissimo.orchestration.ir import ConfirmStep, DeriveStep, MatchStep, LightcurveStep
+ from alertissimo.orchestration.matching import match_step_portfolios
+ from alertissimo.orchestration.normalization import (
+     StepPortfolioResult,
+@@ -184,6 +184,10 @@ def finalize_local_semantics(
+             )
+             continue
+ 
++        if isinstance(step, LightcurveStep) and steps[step_index].materialized_portfolios is not None:
++            run = _mark_succeeded(run, step_index)
++            continue
++
+         if isinstance(step, MatchStep) and step.sources and steps[step_index].materialized_portfolios is not None:
+             continue  # Receipt-aware normalization resolves this before downstream Filters.
+ 
+diff --git a/alertissimo/orchestration/normalization/normalize.py b/alertissimo/orchestration/normalization/normalize.py
+index 1d2c1f8..c428b41 100644
+--- a/alertissimo/orchestration/normalization/normalize.py
++++ b/alertissimo/orchestration/normalization/normalize.py
+@@ -17,7 +17,7 @@ from alertissimo.data_layer.runtime.classification_headline import (
+     classification_derived_reference, is_headline_record, materialize_headlines, materialize_native_classifications,
+ )
+ from alertissimo.orchestration.ir import (
+-    ConfirmStep, DeriveStep, FilterStep, GetClassificationStep, GetStep, LookupStep, MatchStep, SearchStep, Step, and_predicates,
++    ConfirmStep, DeriveStep, FilterStep, GetClassificationStep, GetStep, LookupStep, MatchStep, LightcurveStep, SearchStep, Step, and_predicates,
+ )
+ from alertissimo.orchestration.ir.predicates import (
+     Predicate, contains_collection_predicate, contains_container_reference, iter_semantic_references,
+@@ -777,7 +777,7 @@ def _filter_candidate_view(
+     step_run: StepRun,
+     normalized_steps: list[StepPortfolioResult],
+     *, diagnostics: list[str] | None = None,
+-    collection_evidence=None,
++    collection_evidence=None, graph=None,
+ ) -> StepPortfolioResult:
+     """Apply one local FilterStep to an earlier normalized semantic view.
+ 
+@@ -809,7 +809,7 @@ def _filter_candidate_view(
+         materialized = source.portfolios
+     else:
+         materialized = prune_portfolios(source.portfolios, step.predicate, diagnostics=diagnostics,
+-                                       collection_evidence=collection_evidence)
++                                       collection_evidence=collection_evidence, graph=graph)
+         executions = filter_execution_groups(source, step.predicate, materialized)
+     return StepPortfolioResult(
+         step_index=step_run.step_index,
+@@ -1153,6 +1153,11 @@ def normalize_workflow_execution(
+                 step, source, step_index=step_run.step_index, counterparts=own,
+             ))
+             continue
++        if isinstance(step, LightcurveStep):
++            from alertissimo.orchestration.derivation import derive_step_portfolios
++            source = normalized_steps[step_run.material_input_from.step_index]
++            normalized_steps.append(derive_step_portfolios(step, source, step_index=step_run.step_index))
++            continue
+         if isinstance(step, (DeriveStep, MatchStep)):
+             normalized_steps.append(
+                 normalize_step_execution(
+@@ -1171,7 +1176,7 @@ def normalize_workflow_execution(
+                 normalized_by_execution_id,
+             ))
+             view = _filter_candidate_view(step, step_run, normalized_steps, diagnostics=diagnostics,
+-                                          collection_evidence=evidence)
++                                          collection_evidence=evidence, graph=graph)
+             if diagnostics:
+                 updated_steps[step_run.step_index] = step_run.model_copy(update={
+                     "warnings": step_run.warnings + tuple(
+diff --git a/alertissimo/orchestration/normalization/predicate.py b/alertissimo/orchestration/normalization/predicate.py
+index 17a2a37..2fe0095 100644
+--- a/alertissimo/orchestration/normalization/predicate.py
++++ b/alertissimo/orchestration/normalization/predicate.py
+@@ -7,6 +7,8 @@ Portfolios without changing the semantic condition itself.
+ 
+ from __future__ import annotations
+ 
++from alertissimo.orchestration.ir.models import LIGHTCURVE_DERIVATION_METHOD
++
+ from collections.abc import Mapping
+ import math
+ import operator
+@@ -258,6 +260,7 @@ def _element_paths(node, filter_domain=None):
+ def evaluate_portfolio_predicate_truth(
+     portfolio: Portfolio, predicate: Predicate, *, diagnostics: list[str] | None = None,
+     collection_evidence: Mapping[tuple[str, ...], tuple[bool, frozenset[str]]] | None = None,
++    graph=None,
+ ) -> bool | None:
+     """Evaluate one predicate in the existing scalar witness search using Kleene logic.
+ 
+@@ -280,7 +283,23 @@ def evaluate_portfolio_predicate_truth(
+     parameters: dict[str, str] = {}
+     aggregate_cache: dict[tuple, tuple[int | float, int | float] | None] = {}
+     branch_cache = {}
+-    evidence = collection_evidence or {}
++    evidence = dict(collection_evidence or {})
++    by_id = {record.internal_record_id: record for record in portfolio.records}
++    for edge in portfolio.edges:
++        derived, source = by_id.get(edge.subject), by_id.get(edge.target)
++        if (edge.edge_type != "--derived_from-->" or edge.fields.get("method") != LIGHTCURVE_DERIVATION_METHOD
++            or derived is None or source is None or not derived.semantic_type.startswith("lightcurve@alertissimo:")):
++            continue
++        for name in ("points", "forced_photometry_points", "magnitude_rate_points", "color_points"):
++            parent = name if name in {"points", "forced_photometry_points"} else "points"
++            for suffix in ((), ("detections",)) if name == parent else ((),):
++                key = (source.internal_record_id.value, parent, *suffix)
++                if key in evidence:
++                    proof = evidence[key]
++                    if name not in {"points", "forced_photometry_points"}:
++                        from alertissimo.orchestration.derivation.derive import _photometry_complete_array
++                        proof = (proof[0] and _photometry_complete_array(source, name), proof[1])
++                    evidence.setdefault((derived.internal_record_id.value, name, *suffix), proof)
+ 
+     def product_key(record):
+         noun, producer, channel = _record_parts(record.semantic_type)
+@@ -383,6 +402,38 @@ def evaluate_portfolio_predicate_truth(
+         equals = (node.operator == "=") != negate
+         return (equals and right.value is False) or (not equals and right.value is True)
+ 
++    def array_candidate(record, path):
++        """Use mappings of this product/payload, even when its array is missing."""
++        nonlocal graph
++        from alertissimo.data_layer.runtime.capability_graph import build_capability_graph, declared_collection_products
++        from alertissimo.orchestration.ir.models import LIGHTCURVE_DERIVATION_ARRAYS
++        from .models import summary_object_identity
++        noun, producer, channel = _record_parts(record.semantic_type)
++        root = path.split(".", 1)[0]
++        if noun == "lightcurve" and producer == "alertissimo":
++            if root not in LIGHTCURVE_DERIVATION_ARRAYS:
++                return False
++            source = next((by_id.get(edge.target) for edge in portfolio.edges
++                           if edge.subject == record.internal_record_id and edge.edge_type == "--derived_from-->"
++                           and edge.fields.get("method") == LIGHTCURVE_DERIVATION_METHOD), None)
++            parent = root if root in {"points", "forced_photometry_points"} else "points"
++            return source is not None and array_candidate(source, parent)
++        if graph is None:
++            graph = build_capability_graph()
++        identity = summary_object_identity(portfolio)
++        origin = identity[0] if identity else None
++        execution = portfolio.execution(record.internal_source.internal_execution_id) if record.internal_source else None
++        broker = execution.broker if execution else channel
++        if execution:
++            origin = execution.origin
++        fields = tuple(field for field in graph.field_mapping_capabilities
++                       if (origin is None or field.origin == origin)
++                       and (broker is None or field.broker == broker)
++                       and (execution is None or field.endpoint == execution.endpoint)
++                       and (record.internal_source is None or field.payload_key == record.internal_source.payload_key))
++        return any(noun == n and producer == p and channel in (None, c) and root in arrays
++                   for n, p, c, _, arrays in declared_collection_products(fields))
++
+     def aggregate(node):
+         cache_key = (node, tuple(sorted(parameters.items())))
+         if cache_key in aggregate_cache:
+@@ -397,19 +448,8 @@ def evaluate_portfolio_predicate_truth(
+             projection = reference.field_path[len(field) + 1:]
+         detection_only = node.function == "count" and detection_condition(node.condition)
+         matches = matching(reference)
+-        if collection.field_path and len(matches) > 1 and len({product_key(r) for r in matches}) == 1:
+-            path = substitute(collection.field_path)
+-            holders = tuple(r for r in matches if path is not None and _lookup(r, path) is not _MISSING)
+-            # Separate physical calls can deliver sibling arrays of one product.
+-            # They do not compete for the named array. Multiple holders still do.
+-            siblings = tuple(r for r in matches if r not in holders and any(
+-                key != path and _collection_paths().array_boundaries(r.semantic_type + "." + key)
+-                for key in r.fields
+-            ))
+-            if holders and len(holders) + len(siblings) == len(matches):
+-                matches = holders
+-            elif not holders and len(siblings) == len(matches) and empty_products(collection, detection_only=detection_only):
+-                matches = ()  # Empty receipt concerns this array, not sibling histories.
++        if collection.field_path:
++            matches = tuple(record for record in matches if array_candidate(record, collection.field_path))
+         empties = empty_products(collection, detection_only=detection_only) if collection.field_path else set()
+         if empties and (len({product_key(r) for r in matches} | empties) > 1 or len(matches) > 1):
+             ambiguous(collection, tuple(matches) + tuple(empties))
+@@ -459,7 +499,10 @@ def evaluate_portfolio_predicate_truth(
+             if node.function == "count":
+                 lower = unknown = 0
+                 for item in items:
+-                    value = True if node.condition is None else evaluate(node.condition, element=item, collection=collection)
++                    evaluated = item
++                    if not complete and "from_upper_limit" in relative_paths:
++                        evaluated = {**item, "from_upper_limit": None}
++                    value = True if node.condition is None else evaluate(node.condition, element=evaluated, collection=collection)
+                     lower += value is True
+                     unknown += value is None
+                 result = (lower, lower + unknown if complete else math.inf)
+@@ -664,19 +707,24 @@ def evaluate_portfolio_predicate_truth(
+ def evaluate_portfolio_predicate(
+     portfolio: Portfolio, predicate: Predicate, *, diagnostics: list[str] | None = None,
+     collection_evidence: Mapping[tuple[str, ...], tuple[bool, frozenset[str]]] | None = None,
++    graph=None,
+ ) -> bool:
+     """Select only established True; retain the existing Boolean caller contract."""
+     return evaluate_portfolio_predicate_truth(
+-        portfolio, predicate, diagnostics=diagnostics, collection_evidence=collection_evidence,
++        portfolio, predicate, diagnostics=diagnostics, collection_evidence=collection_evidence, graph=graph,
+     ) is True
+ 
+ 
+ def prune_portfolios(
+     portfolios: tuple[Portfolio, ...] | list[Portfolio], predicate: Predicate,
+     *, diagnostics: list[str] | None = None,
+-    collection_evidence=None,
++    collection_evidence=None, graph=None,
+ ) -> tuple[Portfolio, ...]:
+     """Refine existing candidates without changing their scientific records."""
++    from alertissimo.orchestration.ir.predicates import contains_collection_predicate
++    if graph is None and contains_collection_predicate(predicate):
++        from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
++        graph = build_capability_graph()
+     references = tuple(iter_semantic_references(predicate))
+     if any(headline_reference(ref) for ref in references):
+         portfolios = tuple(materialize_headlines(p) for p in portfolios)
+@@ -684,7 +732,7 @@ def prune_portfolios(
+         portfolios = tuple(materialize_native_classifications(p) for p in portfolios)
+     return tuple(portfolio for portfolio in portfolios
+                  if evaluate_portfolio_predicate(portfolio, predicate, diagnostics=diagnostics,
+-                                                  collection_evidence=collection_evidence))
++                                                  collection_evidence=collection_evidence, graph=graph))
+ 
+ 
+ __all__ = ["evaluate_portfolio_predicate", "evaluate_portfolio_predicate_truth", "prune_portfolios"]
+diff --git a/alertissimo/orchestration/pipeline.py b/alertissimo/orchestration/pipeline.py
+index dc39524..96f9b99 100644
+--- a/alertissimo/orchestration/pipeline.py
++++ b/alertissimo/orchestration/pipeline.py
+@@ -7,6 +7,8 @@ that only exist after an earlier Step has executed and normalized.
+ 
+ from __future__ import annotations
+ 
++from alertissimo.orchestration.ir.models import LIGHTCURVE_DERIVATION_METHOD
++
+ from dataclasses import dataclass
+ from datetime import datetime, timezone
+ from typing import Protocol
+@@ -29,7 +31,7 @@ from alertissimo.orchestration.normalization.normalize import (
+ from alertissimo.orchestration.confirmation.confirm import (
+     confirm_step_portfolios, discovery_evidence, prior_confirmation_evidence,
+ )
+-from alertissimo.orchestration.ir import ConfirmStep, DeriveStep, FilterStep, GetStep, MatchStep
++from alertissimo.orchestration.ir import ConfirmStep, DeriveStep, FilterStep, GetStep, MatchStep, LightcurveStep
+ from alertissimo.orchestration.ir.predicates import contains_collection_predicate
+ from alertissimo.orchestration.matching import match_step_portfolios
+ from alertissimo.orchestration.normalization import (
+@@ -262,7 +264,7 @@ def _filter_view(
+     step_index: int,
+     source: StepPortfolioResult,
+     *, diagnostics: list[str] | None = None,
+-    collection_evidence=None,
++    collection_evidence=None, graph=None,
+ ) -> StepPortfolioResult:
+     if step.predicate is None:
+         if step.criteria:
+@@ -273,7 +275,7 @@ def _filter_view(
+         materialized = source.portfolios
+     else:
+         materialized = prune_portfolios(source.portfolios, step.predicate, diagnostics=diagnostics,
+-                                       collection_evidence=collection_evidence)
++                                       collection_evidence=collection_evidence, graph=graph)
+         executions = filter_execution_groups(source, step.predicate, materialized)
+     return StepPortfolioResult(
+         step_index=step_index,
+@@ -394,6 +396,19 @@ def execute_staged_workflow_run(
+             if step_reference is None:
+                 step_reference = datetime.now(timezone.utc)
+ 
++        if isinstance(step, LightcurveStep):
++            from alertissimo.orchestration.derivation import derive_step_portfolios
++            reference = original_step_run.material_input_from
++            if reference is None or reference.step_index not in candidate_views_by_step:
++                raise CandidateFlowError(f"{LIGHTCURVE_DERIVATION_METHOD} requires earlier broker lightcurve material")
++            view = (_prior_steps[step_index] if step_index < len(_prior_steps) else derive_step_portfolios(
++                step, candidate_views_by_step[reference.step_index], step_index=step_index))
++            candidate_views_by_step[step_index] = view
++            candidate_ids_by_origin_by_step[step_index] = _candidate_ids_by_origin_from_view(view)
++            bindings.append(StepBindingResult(step_index=step_index, bound_calls=()))
++            step_results.append(StepExecutionResult(step_index=step_index, executions=()))
++            continue
++
+         if isinstance(step, DeriveStep):
+             bindings.append(StepBindingResult(step_index=step_index, bound_calls=()))
+             step_results.append(StepExecutionResult(step_index=step_index, executions=()))
+@@ -574,7 +589,7 @@ def execute_staged_workflow_run(
+                         normalized_execution_cache,
+                     ))
+                     view = _filter_view(step, step_index, source_view, diagnostics=diagnostics,
+-                                        collection_evidence=evidence)
++                                        collection_evidence=evidence, graph=graph)
+                     view = apply_deferred_search_selection(
+                         run.workflow, view, candidate_views_by_step, updated_run.steps,
+                     )
+diff --git a/alertissimo/orchestration/validation.py b/alertissimo/orchestration/validation.py
+index 068213e..32d66a1 100644
+--- a/alertissimo/orchestration/validation.py
++++ b/alertissimo/orchestration/validation.py
+@@ -58,6 +58,7 @@ from .ir.models import (
+     GetSpectrumStep,
+     GetStep,
+     LookupStep,
++    LightcurveStep,
+     MatchStep,
+     MonitorStep,
+     SemanticSearchStep,
+@@ -1759,6 +1760,18 @@ def collection_workflow_issues(
+     observed values, delivered bands, or success of an optional call.
+     """
+     from .ir.predicates import contains_container_reference, contains_collection_predicate
++    from .ir.models import LIGHTCURVE_DERIVATION_METHOD
++    lightcurve_material = False
++    for index, step in enumerate(workflow.steps):
++        if isinstance(step, (SearchStep, LookupStep)) or isinstance(step, GetStep) and step.target is not None:
++            lightcurve_material = False
++        if isinstance(step, GetLightcurveStep):
++            lightcurve_material = True
++        if isinstance(step, LightcurveStep):
++            if not lightcurve_material:
++                return ((index, f"{LIGHTCURVE_DERIVATION_METHOD} requires an earlier with lightcurve via <broker>; it never retrieves material"),)
++            if step.target is not None or step.sources or step.bands is not None or step.time_context is not None:
++                return ((index, f"{LIGHTCURVE_DERIVATION_METHOD} uses earlier broker lightcurves without extra target/source/band/time selection"),)
+     targets = tuple(index for index, step in enumerate(workflow.steps)
+                     if contains_collection_predicate(getattr(step, "predicate", None)) or
+                     (not isinstance(step, ConfirmStep) and contains_container_reference(getattr(step, "predicate", None))))
+@@ -1778,6 +1791,8 @@ def collection_workflow_issues(
+     # Each group is a tuple of alternative required output sets. Empty variants
+     # are retained: a projection or route without a field is not a proof.
+     groups = []
++    local_lightcurves = set()
++    native_lightcurves = set()
+     origins = ()
+     issues = []
+ 
+@@ -1786,6 +1801,12 @@ def collection_workflow_issues(
+         missing = []
+         for origin in candidate_origins or (None,):
+             absent = set(labels)
++            for reference in iter_semantic_references(predicate):
++                if reference.semantic_type != "lightcurve" or reference.producer != "alertissimo":
++                    continue
++                if any(origin in (None, survey) and reference.channel in (None, channel)
++                       for survey, channel in local_lightcurves):
++                    absent.discard(reference.qualified_record_type + ("." + reference.field_path if reference.field_path else ""))
+             for variants in material:
+                 applicable = tuple(tuple(field for field in fields if origin in (None, field.origin))
+                                    for fields in variants
+@@ -1802,7 +1823,14 @@ def collection_workflow_issues(
+         collection = index in targets
+         if isinstance(step, (SearchStep, LookupStep)) or isinstance(step, GetStep) and step.target is not None:
+             groups = []
++            local_lightcurves.clear()
++            native_lightcurves.clear()
+             origins = tuple(dict.fromkeys(source.origin for source in step.sources if source.origin))
++        if isinstance(step, GetLightcurveStep):
++            native_lightcurves.update((source.origin or origin, source.broker) for source in step.sources
++                                      for origin in (origins or (None,)))
++        if isinstance(step, LightcurveStep):
++            local_lightcurves.update(native_lightcurves)
+         if isinstance(step, GetClassificationStep) and step.classifier is not None:
+             def keep(field):
+                 affected = not step.sources or any(
+@@ -1842,6 +1870,18 @@ def collection_workflow_issues(
+                                + repr(missing)))
+         elif collection:
+             issues.append((index, "item 4a: collection predicate has no admitted material evaluation placement"))
++        if collection:
++            from alertissimo.data_layer.runtime.capability_graph import declared_collection_products
++            from .ir.models import LIGHTCURVE_DERIVATION_ARRAYS
++            from .ir.predicates import validate_collection_selectors
++            fields = tuple(dict.fromkeys(field for variants in groups for variant in variants for field in variant))
++            products = declared_collection_products(fields) + tuple(
++                ("lightcurve", "alertissimo", broker, origin, LIGHTCURVE_DERIVATION_ARRAYS)
++                for origin, broker in sorted(local_lightcurves))
++            try:
++                validate_collection_selectors(predicate, products)
++            except ValueError as error:
++                issues.append((index, str(error)))
+     return tuple(issues)
+ 
+ 
+diff --git a/docs/dsl_collections.md b/docs/dsl_collections.md
+index 4e1f319..4ab097b 100644
+--- a/docs/dsl_collections.md
++++ b/docs/dsl_collections.md
+@@ -128,12 +128,12 @@ be substituted. Check each broker/survey's mapped quantity, scope and units.
+ 
+ ### Last non-detection before first detection: expression limit
+ 
+-The exact epoch relationship is not currently expressible. Min/max have no filtered
+-argument, aggregates can only be compared with numeric literals, and named or
+-correlated element bindings are deferred. Object-level `first within`/`last within`
+-do not identify these two lightcurve epochs. Review filtered epoch extrema or
+-correlation under items 6/10 before adding syntax; do not present an aggregate-to-
+-aggregate comparison as a runnable query.
++General correlated epoch selection still needs deferred named element bindings.
++For the already specified consecutive-epoch question, opt in to the
++[derived lightcurve method](#derived-lightcurve-products). A limit-preceded rate
++records the preceding constraint and interval, subject to completeness; it does
++not by itself identify the first-ever detection. Min/max still have no filtered
++argument, and aggregate-to-aggregate comparisons remain outside the language.
+ 
+ The existing language can instead ask for two witnesses around a chosen literal
+ UTC MJD boundary. This does not establish that they are the last limit and first
+@@ -305,7 +305,10 @@ placement rules below without changing these scientific decisions.
+    Delivery alone never closes a count.
+ 7. **Bind one product.** An aggregate/quantifier collection selector binds one
+    qualified product and named array per candidate, without pooling or first-match
+-   selection. Records carrying only sibling arrays do not compete for that array.
++   selection. Candidate products are selected from mapping declarations, not response contents.
++   A product whose mappings cannot produce that array does not compete, even across
++   producer qualifiers. A declared producer still competes if its array is missing
++   or empty in this response; missing data cannot resolve ambiguity.
+    Statically visible ambiguity requires an existing qualifier, for example
+    `lightcurve@ztf:fink.points`. Multiple runtime records carrying the requested
+    array produce unknown and a visible `ambiguous_product` diagnostic, not an exception. Never combine
+@@ -581,6 +584,77 @@ Delivery is validated for endpoint existence, the exact produced collection, and
+ non-empty, duplicate-free subset of the origin's ontology filter domain. It never
+ establishes completeness by itself.
+ 
++## Derived lightcurve products
++
++Derivation is explicit and never retrieves source material:
++
++```text
++objects ZTF18abbuksn from ztf via alerce
++with lightcurve via alerce
++with lightcurve using photometry_v1
++filter count(lightcurve@alertissimo:alerce.magnitude_rate_points
++             where from_upper_limit = true) >= 1
++```
++
++`using` names an Alertissimo method, without an `alertissimo:` prefix. The only
++registered lightcurve method is `photometry_v1`; unknown names are rejected with
++the registered names. It requires an earlier `with lightcurve via <broker>` or
++inherited continuation material, and cannot combine with `from`/`via`. It derives
++one separate `lightcurve@alertissimo:<broker>` record per usable source lightcurve,
++linked to that source by `--derived_from-->` with `method = photometry_v1`. Brokers
++are never pooled, sources are untouched, and replay/continuation make no new calls.
++Without `using`, no local lightcurve is derived: existing unqualified counts keep
++their result. After derivation, both products can declare `points`, so an
++unqualified `lightcurve.points` is ambiguous and requires a producer/broker qualifier.
++
++The fixed method's conventions are:
++
++- Consecutive reported epochs in the same filter produce a rate point at the later
++  epoch. A measured rate is `(later magnitude - earlier magnitude) / elapsed days`;
++  its uncertainty is the quadrature magnitude uncertainty divided by elapsed days.
++  Duplicate epochs are barriers, not an arbitrary ordering; missing operands do
++  not get skipped to manufacture a consecutive interval.
++- A preceding upper limit yields `from_upper_limit = true` and `time.delta`, with
++  `photometry.<band>.mag.rate` **unknown**. Subtracting a limiting magnitude yields
++  a bound, not a measured rate. This method does not reproduce Fink's Monte Carlo
++  estimates or invent a distribution behind a limit.
++- Each g detection pairs with its nearest r detection within **0.3 days inclusive**,
++  following [Fink's published colour implementation](https://github.com/astrolabsoftware/ztf.fink-portal.org/blob/master/apps/utils.py).
++  The same r epoch may serve multiple g epochs; ties choose the earlier r epoch.
++  Colour is g−r, with quadrature uncertainty when available. No limit becomes a
++  measured colour.
++- `time.delta` follows the ontology: secondary minus primary epoch in **days**.
++  Rate points use the later epoch as primary, so their delta is negative. Colour
++  points use g as primary, so their delta is r−g.
++- Supplied flux and flux error are retained; signed SNR is finite flux divided by
++  positive finite flux error. Missing inputs stay unknown: magnitude alone does
++  not supply calibrated signed flux, and limits never become measured flux. Ordinary values use
++  `points.photometry.<band>.psf.snr`. Forced values keep the ontology's forced noun:
++  `forced_photometry_points.forced_photometry.<band>.psf.snr`.
++
++Completeness follows the source's proven population and delivered bands. A
++`from_upper_limit` assertion is unknown in aggregates without a full source-history
++proof; a detection-only proof is insufficient. Thus the example can return unknown
++on routes without proven mixed-history completeness. LSST forced epochs, including
++low-SNR or negative flux, never acquire an ordinary upper-limit flag. The LSST
++analogue of a preceding non-detection remains a separate undecided rule.
++
++Fink's native fast-transient outputs are preserved as
++`lightcurve@fast_transient_rate:fink.magnitude_rate_points`, independently of its
++existing query-time `lightcurve@fink.magnitude_rate_points`. The native rate,
++uncertainty and percentiles are unchanged; `d:from_upper` maps to the flag, and
++positive elapsed `d:delta_time` changes sign to match the ontology's primary-epoch
++convention. The source is [Fink's fast-transient module](https://github.com/astrolabsoftware/fink-science/blob/master/fink_science/ztf/fast_transient_rate/processor.py).
++Neither native method is overwritten by local derivation.
++
++Version 13 also changes array selection to use declarations across producers.
++`lightcurve.points` and `lightcurve.forced_photometry_points` can now ignore Fink's
++rate/colour/feature-only products; same-qualified sibling payloads are likewise
++selected by their declared arrays rather than delivered contents. An unqualified
++`lightcurve.magnitude_rate_points` remains ambiguous when both native methods can
++produce it, including when one array is absent. Existing qualifiers disambiguate.
++There is no new refusal of older saved workflows or runs.
++
+ ## Deferred extension
+ 
+ Named binders such as `as p` are reserved for later reevaluation of self-joins and
+@@ -637,4 +711,4 @@ public DSL or canonical planner material/placement guards.
+ | Requested scientific idioms | Detection, image-vetting and a positive one-sigma witness are represented above with admitted syntax. Exact last-limit/first-detection ordering remains a reviewed item 6/10 extension; arbitrary flux/error significance multipliers remain a reviewed item 6 extension. No unsupported spelling is presented as runnable. |
+ | Version, round trips and compatibility | Measurement retrieval and nonempty component metadata require 3; current new workflows use 10. Existing versions retain their version/wire shape, with no implicit continuation upgrade; [version](../tests/test_workflow_language_version.py), measurement and component regressions cover refusal and round trips. Scalar predicates, taxon rules, non-refilling filters and evidence-preserving continuation remain the existing contracts. |
+ | Architecture, files and offline boundary | Existing IR, recipe, mapping and normalization owners were extended. No new module, registry, transport, endpoint or execution policy was introduced; new implementation files are test modules/captures only. Completeness evidence is transient, with no new Portfolio/StepRun/result fields. Regressions use offline captures or controlled payloads; fixture acceptance is not fresh live acceptance. |
+-| Explicitly deferred work | LSST lacks matching material detection proofs; measurement collections and nonempty mixed totals/extrema remain open. Local `LightcurveStep` construction stays deferred under item 7; bindings remain item 10 and on-demand computation item 11. Provider mapping debt remains in existing ledgers. |
++| Explicitly deferred work | LSST lacks matching material detection proofs; measurement collections and nonempty mixed totals/extrema remain open. Opt-in `LightcurveStep` derivation is specified above; general element bindings remain item 10 and on-demand computation item 11. Provider mapping debt remains in existing ledgers. |
+diff --git a/docs/next_functional_work.md b/docs/next_functional_work.md
+index 19b241a..1bee1c6 100644
+--- a/docs/next_functional_work.md
++++ b/docs/next_functional_work.md
+@@ -330,11 +330,12 @@ survey completeness or fresh live-provider acceptance.
+ 
+ **Current:** `with measurement` lowers to `GetMeasurementStep`/`get_measurement`
+ and has declared acquisition recipes for all eight pairs. New workflows use
+-`dsl_version: 10`; compatible older workflows retain their existing version.
++`dsl_version: 13`; compatible older workflows retain their existing version.
+ The pre-version-5 combination of confirm and latest is refused under A0.
+ Measurement retrieval requires at least 3; older continuations never upgrade implicitly.
+-Provider lightcurve retrieval plans on all pairs; local `LightcurveStep` construction
+-explicitly remains unimplemented. Ordinary upper-limit flag mappings now cover
++Provider lightcurve retrieval plans on all pairs. Opt-in `with lightcurve using
++photometry_v1` now derives from earlier material through the existing `LightcurveStep`;
++see [derived products](dsl_collections.md#derived-lightcurve-products). Ordinary upper-limit flag mappings now cover
+ all eight pairs on measurements and existing lightcurve points: ALeRCE/ZTF uses
+ the source array, Lasair/ZTF uses non-null `candid` before `diffmaglim`, Fink/ZTF
+ uses `d:tag` (`badquality` remains unknown), ANTARES/ZTF uses `ant_survey`, and LSST
+@@ -426,8 +427,7 @@ available after discovery, so pre-discovery history depends on retrieval time.
+ ALeRCE/LSST retains both forced-only measurements and detection rows with own-epoch
+ forced values; their branches and the separate forced-point product stay distinct.
+ 
+-**Explicit deferrals:** local `LightcurveStep` construction remains unimplemented
+-because this work does not need it. LSST and measurement completeness remain open,
++**Explicit deferrals:** LSST and measurement completeness remain open,
+ as do nonempty mixed-array totals and extrema. Temporal correlation and general
+ significance arithmetic remain reviewed DSL extensions under items 6/10; on-demand
+ photometry services remain item 11. Point display controls remain item 8 and never
+@@ -441,8 +441,8 @@ approved delivered-band declaration still needs review.
+ **Delivered boundary:** explicit measurement intent, attributable ordinary/forced
+ status and values, general component requirements, and audited detection-count
+ completeness through existing owners. Incidental evidence, product distinctions
+-and shared presentation remain intact. No additional operation or local lightcurve
+-builder is authorized by closing this item.
++and shared presentation remain intact. The later approved `photometry_v1` uses the
++existing local operation; it adds no retrieval, ontology attribute or workflow field.
+ 
+ ## 8. Deployable UI
+ 
+diff --git a/tests/test_classification_native_taxon.py b/tests/test_classification_native_taxon.py
+index 60cda7f..f2e5f1d 100644
+--- a/tests/test_classification_native_taxon.py
++++ b/tests/test_classification_native_taxon.py
+@@ -274,7 +274,7 @@ def test_qualified_native_taxon_runs_through_public_facade_and_continuation(grap
+     source = start + (("with classification\nfilter " if placement == "filter" else "where ") + condition)
+     validation = validate_dsl(source, graph=graph, continue_from=None)
+     assert validation.is_runnable, validation.lowering_error
+-    assert validation.compilation.workflow.dsl_version == 12
++    assert validation.compilation.workflow.dsl_version == 13
+     executor = Executor()
+     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+     assert [summary_object_identity(p)[1] for p in result.portfolios] == [IDS[0]]
+@@ -283,7 +283,7 @@ def test_qualified_native_taxon_runs_through_public_facade_and_continuation(grap
+     before, calls = result.to_dict(), deepcopy(executor.calls)
+     child = execute_dsl("filter " + condition, graph=graph, executor=executor, continue_from=result)
+     assert [summary_object_identity(p)[1] for p in child.portfolios] == [IDS[0]]
+-    assert child.workflow.dsl_version == 12 and executor.calls == calls and result.to_dict() == before
++    assert child.workflow.dsl_version == 13 and executor.calls == calls and result.to_dict() == before
+     assert WorkflowIR.model_validate_json(child.workflow.model_dump_json()) == child.workflow
+     assert all("taxon" not in str(params) for _, params in executor.calls)
+ 
+@@ -427,7 +427,7 @@ def test_reused_raw_material_keeps_its_existing_native_interpretation(monkeypatc
+ 
+ def test_unversioned_native_interpretation_load_is_refused_and_current_construction_is_explicit():
+     steps = [FilterStep(predicate=predicate(f'classification@{BHRF}:alerce.best.taxon = "tde"'))]
+-    assert WorkflowIR(steps=steps).dsl_version == 12
++    assert WorkflowIR(steps=steps).dsl_version == 13
+     raw = {"steps": [step.model_dump(mode="json") for step in steps]}
+     with pytest.raises(ValidationError, match="meaning changed in version 6; recompile"):
+         WorkflowIR.model_validate(raw)
+diff --git a/tests/test_dsl_confirm.py b/tests/test_dsl_confirm.py
+index 4b03b2e..a036e00 100644
+--- a/tests/test_dsl_confirm.py
++++ b/tests/test_dsl_confirm.py
+@@ -222,7 +222,7 @@ def test_producer_voice_syntax_keeps_candidate_origin_and_broker_separate():
+     )
+     assert result.is_runnable, result.lowering_error
+     step = result.compilation.workflow.steps[-1]
+-    assert result.compilation.workflow.dsl_version == 12
++    assert result.compilation.workflow.dsl_version == 13
+     assert [(source.origin, source.broker, source.producer) for source in step.sources] == [
+         ("ztf", "alerce", None), ("ztf", "alerce", "lc_classifier_bhrf_forced_phot"),
+     ]
+diff --git a/tests/test_dsl_confirm_latest.py b/tests/test_dsl_confirm_latest.py
+index 4429404..bb8b235 100644
+--- a/tests/test_dsl_confirm_latest.py
++++ b/tests/test_dsl_confirm_latest.py
+@@ -86,7 +86,7 @@ def test_new_programs_rank_confirmed_survivors_independently_of_clause_order(gra
+     validation = validate_dsl(source, graph=graph, continue_from=None)
+     assert validation.is_runnable, validation.lowering_error
+     workflow = validation.compilation.workflow
+-    assert workflow.dsl_version == 12
++    assert workflow.dsl_version == 13
+     assert [step.op for step in workflow.steps] == ["cone_search", "confirm"]
+     assert workflow.steps[0].selection.after_step == 1
+     assert validation.plan.expected_calls["ztf/fink"]["evidence_calls_worst_case"] is None
+@@ -170,7 +170,7 @@ def test_version_5_runtime_refuses_version_6_workflow(graph, monkeypatch):
+     from alertissimo.orchestration.ir import models
+     workflow = validate_dsl(CONE + WHERE + CONFIRM + "latest 1\n", graph=graph,
+                             continue_from=None).compilation.workflow
+-    assert workflow.dsl_version == 12
++    assert workflow.dsl_version == 13
+     monkeypatch.setattr(models, "CURRENT_DSL_VERSION", 5)
+     with pytest.raises(ValidationError, match="newer than supported"):
+         WorkflowIR.model_validate_json(workflow.model_dump_json())
+diff --git a/tests/test_dsl_counterpart_match.py b/tests/test_dsl_counterpart_match.py
+index e306694..50f0294 100644
+--- a/tests/test_dsl_counterpart_match.py
++++ b/tests/test_dsl_counterpart_match.py
+@@ -109,7 +109,7 @@ def test_counterparts_acquired_per_candidate_with_symmetric_edges_and_no_identit
+     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+     other = "lsst" if origin == "ztf" else "ztf"
+     assert len(result.workflow.steps) == 2 and result.workflow.steps[1].op == "match"
+-    assert result.workflow.dsl_version == 12
++    assert result.workflow.dsl_version == 13
+     assert identities(result.portfolios) == {(origin, IDS[0]), (other, IDS[0])}
+     cones = [call for call in executor.calls if call[1] == other and call[2] != "objects"]
+     assert len(cones) == 2 and [call[3]["ra"] for call in cones] == [120., 121.]
+diff --git a/tests/test_dsl_initial_classification_evidence.py b/tests/test_dsl_initial_classification_evidence.py
+index 4aa4242..aa69241 100644
+--- a/tests/test_dsl_initial_classification_evidence.py
++++ b/tests/test_dsl_initial_classification_evidence.py
+@@ -293,7 +293,7 @@ def test_missing_initial_material_precedes_attached_confirmation_and_latest(grap
+     assert validation.is_runnable, validation.lowering_error
+     workflow = validation.compilation.workflow
+     assert [step.op for step in workflow.steps] == ["cone_search", "get_classification", "filter", "confirm"]
+-    assert workflow.dsl_version == 12 and workflow.steps[1].evidence_for == 2
++    assert workflow.dsl_version == 13 and workflow.steps[1].evidence_for == 2
+     assert workflow.steps[0].selection.after_step == 3
+     assert workflow.steps[2].predicate == workflow.steps[3].predicate
+     checks = [check for check in validation.capabilities.checks if check.subject == "confirm"]
+diff --git a/tests/test_dsl_initial_evidence.py b/tests/test_dsl_initial_evidence.py
+index 4989e10..153505c 100644
+--- a/tests/test_dsl_initial_evidence.py
++++ b/tests/test_dsl_initial_evidence.py
+@@ -222,7 +222,7 @@ def test_evidence_index_requires_an_initial_filter_and_only_gets_accept_it():
+ def test_evidence_version_and_unset_serialization(monkeypatch):
+     from alertissimo.orchestration.ir import models
+     workflow = evidence_workflow()
+-    assert workflow.dsl_version == 12
++    assert workflow.dsl_version == 13
+     assert "evidence_for" not in GetMeasurementStep().model_dump()
+     raw = workflow.model_dump()
+     raw["dsl_version"] = 3
+diff --git a/tests/test_dsl_latest_walk.py b/tests/test_dsl_latest_walk.py
+index 448ab2c..efa76c3 100644
+--- a/tests/test_dsl_latest_walk.py
++++ b/tests/test_dsl_latest_walk.py
+@@ -114,7 +114,7 @@ def test_alerce_walk_verifies_only_an_ordered_prefix_and_never_refills(graph, mo
+     assert walk.status == "completed" and walk.cutoff is not None and walk.exhausted_plan_indexes == ()
+     assert walk.cutoff.object_id == expected[-1]
+     assert walk.cutoff.mjd == executor.recency[expected[-1]]
+-    assert result.workflow.dsl_version == 12
++    assert result.workflow.dsl_version == 13
+     assert WorkflowRun.model_validate_json(result.run.model_dump_json()) == result.run
+     snapshot, calls = result.to_dict(), deepcopy(executor.calls)
+     def forbidden(*args, **kwargs):
+diff --git a/tests/test_dsl_measurement_retrieval.py b/tests/test_dsl_measurement_retrieval.py
+index e73a8c4..df84f48 100644
+--- a/tests/test_dsl_measurement_retrieval.py
++++ b/tests/test_dsl_measurement_retrieval.py
+@@ -130,7 +130,7 @@ def test_measurement_is_a_distinct_step_with_a_declared_bound_recipe(graph, brok
+     result = validate_dsl(source, graph=graph, continue_from=None)
+     assert result.is_valid and result.is_runnable, result.lowering_error
+     workflow = result.compilation.workflow
+-    assert workflow.dsl_version == 12
++    assert workflow.dsl_version == 13
+     assert [step.op for step in workflow.steps] == ["lookup", "get_measurement"]
+     assert isinstance(workflow.steps[-1], GetMeasurementStep)
+     assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
+diff --git a/tests/test_dsl_photometry.py b/tests/test_dsl_photometry.py
+new file mode 100644
+index 0000000..05b6fc7
+--- /dev/null
++++ b/tests/test_dsl_photometry.py
+@@ -0,0 +1,336 @@
++"""Opt-in local photometry preserves broker products and declared array ownership."""
++from copy import deepcopy
++from dataclasses import replace
++from itertools import count
++import math
++
++import pytest
++from pydantic import ValidationError
++
++from alertissimo.api import DSLExecutionResult, execute_dsl, validate_dsl
++from alertissimo.data_layer.execution import EndpointRegistry, ExecutionResult
++from alertissimo.data_layer.representations import (
++    InternalExecutionId, InternalExecutionProvenance, InternalPortfolioId,
++    InternalRecordId, Portfolio, SemanticRecord,
++)
++from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
++from alertissimo.data_layer.semantic_model import SemanticPathModel
++from alertissimo.dsl import compile_surface_fragment, parse_surface_fragment
++from alertissimo.dsl.predicate_lowering import lower_expression_predicate
++from alertissimo.orchestration.derivation import derive_portfolio
++from alertissimo.orchestration.ir import LightcurveStep, WorkflowIR
++from alertissimo.orchestration.ir.models import LIGHTCURVE_DERIVATION_METHOD as METHOD
++from alertissimo.orchestration.local_semantics import finalize_local_semantics
++from alertissimo.orchestration.normalization import normalize_workflow_execution
++from alertissimo.orchestration.normalization.predicate import evaluate_portfolio_predicate_truth
++from alertissimo.orchestration.pipeline import execute_staged_workflow_run
++from alertissimo.orchestration.planner import plan_workflow
++from alertissimo.orchestration.runtime import WorkflowRun
++
++LOOKUP = 'objects ZTF18abbuksn from ztf via alerce\n'
++GET = 'with lightcurve via alerce\n'
++USING = f'with lightcurve using {METHOD}\n'
++DERIVED = 'lightcurve@alertissimo:alerce'
++
++
++@pytest.fixture(scope='module')
++def graph():
++    return build_capability_graph()
++
++
++@pytest.fixture(scope='module')
++def paths():
++    return SemanticPathModel.from_ontology()
++
++
++def condition(text, paths, origin='ztf'):
++    return lower_expression_predicate(text, paths.record_types, semantic_paths=paths, origins=(origin,))
++
++
++def point(time, band='g', mag=20., error=.1, *, limit=False):
++    return {'time.mjd': time, f'photometry.{band}.upper_limit': limit,
++            f'photometry.{band}.' + ('limit.mag' if limit else 'psf.mag'): mag,
++            **({} if limit else {f'photometry.{band}.psf.mag.error': error})}
++
++
++def portfolio(*curves, origin='ztf'):
++    return Portfolio(InternalPortfolioId('candidate'), records=(
++        SemanticRecord(InternalRecordId('summary'), f'summary@{origin}:alerce', {'identity.object_id': 'object-1'}),
++        *(SemanticRecord(InternalRecordId(f'source:{index}'), kind, fields)
++          for index, (kind, fields) in enumerate(curves)),
++    ))
++
++
++def derive(source):
++    return derive_portfolio(LightcurveStep(), source, step_index=2)
++
++
++class Executor:
++    def __init__(self):
++        self.calls, self.serial = [], count()
++
++    def execute(self, broker, origin, endpoint, params=None, headers=None):
++        params = dict(params or {})
++        self.calls.append((broker, origin, endpoint, params))
++        assert (broker, origin) == ('alerce', 'ztf')
++        if endpoint == 'query_object':
++            payload = {'oid': params['oid'], 'meanra': 120., 'meandec': -6.,
++                       'ndet': 3, 'firstmjd': 60000., 'lastmjd': 60002.}
++        elif endpoint == 'query_lightcurve':
++            payload = {'detections': [
++                {'candid': str(i + 1), 'mjd': 60001. + i, 'fid': 1,
++                 'magpsf': 20. - i, 'sigmapsf': .1, 'isdiffpos': 1}
++                for i in range(2)],
++                'non_detections': [{'mjd': 60000., 'fid': 1, 'diffmaglim': 21.}]}
++        else:
++            assert endpoint == 'query_forced_photometry'
++            payload = []
++        return ExecutionResult(payload=payload, execution_provenance=InternalExecutionProvenance(
++            InternalExecutionId(f'photometry:{next(self.serial)}'), broker, origin, endpoint, params=params))
++
++
++@pytest.mark.parametrize('body,reason', [
++    (USING, 'earlier with lightcurve'),
++    (GET + 'with lightcurve using missing_method', 'registered methods'),
++    (GET + f'with lightcurve via alerce using {METHOD}', 'cannot combine'),
++    (GET + f'with lightcurve from ztf using {METHOD}', 'cannot combine'),
++    (GET + f'with lightcurve using alertissimo:{METHOD}', 'registered methods'),
++])
++def test_derivation_requires_a_known_unprefixed_method_and_earlier_material(graph, body, reason):
++    result = validate_dsl(LOOKUP + body, graph=graph, continue_from=None)
++    assert not result.is_runnable
++    assert reason in str(result.semantic.errors if result.semantic else '') + str(result.parse_error) + str(result.lowering_error)
++
++
++def test_ordinary_count_without_using_keeps_its_candidate_and_makes_no_derivation(graph):
++    executor = Executor()
++    result = execute_dsl(LOOKUP + GET + 'filter count(lightcurve.points) >= 1',
++                         executor=executor, graph=graph, continue_from=None)
++    assert len(result.portfolios) == 1
++    assert all(step.op != 'lightcurve' for step in result.workflow.steps)
++    assert not any(r.semantic_type.startswith('lightcurve@alertissimo') for r in result.portfolios[0].records)
++
++
++def test_local_step_owns_no_calls_and_filters_derived_material_before_replay(graph, monkeypatch):
++    executor = Executor()
++    source = LOOKUP + GET + USING + f'filter count({DERIVED}.points) >= 1'
++    validation = validate_dsl(source, graph=graph, continue_from=None)
++    assert validation.is_runnable, validation.lowering_error
++    assert validation.compilation.workflow.steps[1].required_components == ()
++    result = execute_dsl(source, executor=executor, graph=graph, continue_from=None)
++    assert len(result.portfolios) == 1
++    assert result.workflow.dsl_version == 13
++    assert [s.op for s in result.workflow.steps] == ['lookup', 'get_lightcurve', 'lightcurve', 'filter']
++    assert result.run.steps[2].state.value == 'succeeded'
++    assert result.run.steps[2].endpoint_plans == result.run.steps[2].execution_ids == ()
++    assert result.staged.bindings[2].bound_calls == ()
++    before, calls = result.to_dict(), deepcopy(executor.calls)
++    native = result.result.steps[1].portfolios[0]
++    assert not any(r.semantic_type.startswith('lightcurve@alertissimo') for r in native.records)
++    derived, = result.portfolios[0].records_of_type(DERIVED)
++    edge, = [e for e in result.portfolios[0].edges if e.subject == derived.internal_record_id]
++    assert edge.edge_type == '--derived_from-->' and edge.fields['method'] == METHOD
++    assert edge.target in {r.internal_record_id for r in native.records}
++    def forbidden(*args, **kwargs):
++        raise AssertionError('local derivation/replay must not retrieve anything')
++    monkeypatch.setattr(executor, 'execute', forbidden)
++    replay = finalize_local_semantics(normalize_workflow_execution(result.staged.execution, graph=graph))
++    assert len(replay.steps[-1].portfolios) == len(result.portfolios)
++    assert [(r.semantic_type, r.fields) for r in replay.steps[-1].portfolios[0].records] == [
++        (r.semantic_type, r.fields) for r in result.portfolios[0].records]
++    replay_derived, = replay.steps[-1].portfolios[0].records_of_type(DERIVED)
++    assert any(e.subject == replay_derived.internal_record_id and e.fields.get('method') == METHOD
++               for e in replay.steps[-1].portfolios[0].edges)
++    continued = execute_dsl(f'filter count({DERIVED}.points) >= 1',
++                            executor=executor, graph=graph, continue_from=result)
++    assert continued.portfolios == result.portfolios
++    assert executor.calls == calls and result.to_dict() == before
++
++
++def test_derivation_can_be_added_in_continuation_without_calls_or_prefix_changes(graph, monkeypatch):
++    executor = Executor()
++    native = execute_dsl(LOOKUP + GET, executor=executor, graph=graph, continue_from=None)
++    calls = deepcopy(executor.calls)
++    monkeypatch.setattr(executor, 'execute', lambda *a, **k: pytest.fail('unexpected retrieval'))
++    result = execute_dsl(USING, executor=executor, graph=graph, continue_from=native)
++    assert result.workflow.steps[:-1] == native.workflow.steps
++    assert len(result.portfolios[0].records_of_type(DERIVED)) == 1
++    assert executor.calls == calls
++
++
++def test_rates_colours_and_snr_are_broker_local_source_immutable_and_limit_rate_unknown():
++    points = (point(60000., mag=21., limit=True),
++              {**point(60001.), 'photometry.g.psf.flux': 100., 'photometry.g.psf.flux.error': 10.},
++              point(60002., mag=19., error=.2),
++              point(60001.1, 'r', mag=19.5, error=.2))
++    forced = ({'time.mjd': 59999., 'forced_photometry.g.psf.flux': -4.,
++               'forced_photometry.g.psf.flux.error': 2.},)
++    source = portfolio(('lightcurve@ztf:alerce', {'points': points, 'forced_photometry_points': forced}),
++                       ('lightcurve@ztf:lasair', {'points': (point(60002., mag=30.),)}))
++    result = derive(source)
++    alerce, = result.records_of_type(DERIVED)
++    lasair, = result.records_of_type('lightcurve@alertissimo:lasair')
++    assert alerce.fields['points'][0] == points[0]  # no measured flux for a limit
++    p = alerce.fields['points'][1]
++    assert p['photometry.g.psf.flux'] == 100.
++    assert p['photometry.g.psf.snr'] == 10.
++    assert 'photometry.g.psf.flux' not in alerce.fields['points'][2]
++    assert 'photometry.g.psf.snr' not in alerce.fields['points'][2]
++    assert alerce.fields['forced_photometry_points'][0]['forced_photometry.g.psf.snr'] == -2.
++    limit, measured = alerce.fields['magnitude_rate_points']
++    assert limit['from_upper_limit'] is True and limit['time.delta'] == -1.
++    assert limit['photometry.g.mag.rate'] is None
++    assert measured['from_upper_limit'] is False and measured['photometry.g.mag.rate'] == -1.
++    assert measured['photometry.g.mag.rate_error'] == pytest.approx(math.hypot(.1, .2))
++    color, = alerce.fields['color_points']
++    assert color['color.g-r.diff'] == .5 and color['time.delta'] == pytest.approx(.1)
++    assert lasair.fields['magnitude_rate_points'] == ()
++    assert result.records[:len(source.records)] == source.records
++    assert derive(result) == result  # deterministic identities, no duplicate edges
++
++
++def test_native_estimates_are_retained_alongside_the_opted_in_method():
++    source = portfolio(('lightcurve@ztf:fink', {'points': (point(1.), point(2., mag=19.))}),
++                       ('lightcurve@fast_transient_rate:fink', {'magnitude_rate_points': ({'photometry.g.mag.rate': 99.},)}))
++    result = derive(source)
++    assert result.records[:len(source.records)] == source.records
++    local, = result.records_of_type('lightcurve@alertissimo:fink')
++    assert local.fields['magnitude_rate_points'][0]['photometry.g.mag.rate'] == -1.
++
++
++def test_tied_epochs_missing_operands_and_invalid_errors_never_manufacture_rates_or_snr():
++    source = portfolio(('lightcurve@ztf:alerce', {'points': (
++        point(1.), point(2.), point(2., mag=18.), point(3.),
++        {'time.mjd': 4., 'photometry.r.psf.mag': None},
++        {'time.mjd': 5., 'photometry.r.psf.mag': 19.},
++        {'time.mjd': 6., 'photometry.i.psf.flux': 1., 'photometry.i.psf.flux.error': 0.},
++    )}))
++    derived, = derive(source).records_of_type(DERIVED)
++    assert derived.fields['magnitude_rate_points'] == ()
++    assert 'photometry.i.psf.snr' not in derived.fields['points'][-1]
++
++
++def test_lsst_low_snr_forced_epoch_is_never_an_upper_limit():
++    source = portfolio(('lightcurve@lsst:alerce', {'forced_photometry_points': (
++        {'time.mjd': 1., 'forced_photometry.r.psf.flux': .1, 'forced_photometry.r.psf.flux.error': 1.},
++    )}), origin='lsst')
++    derived, = derive(source).records_of_type(DERIVED)
++    assert derived.fields['magnitude_rate_points'] == ()
++    p, = derived.fields['forced_photometry_points']
++    assert p['forced_photometry.r.psf.snr'] == .1
++    assert not any('upper_limit' in k for k in p)
++
++
++@pytest.mark.parametrize('complete,expected', [(False, None), (True, True)])
++def test_limit_flags_need_full_source_completeness_and_proofs_are_not_mutated(paths, graph, complete, expected):
++    source = portfolio(('lightcurve@ztf:alerce', {'points': (point(1., limit=True), point(2.))}))
++    result = derive(source)
++    proof = {(source.records[1].internal_record_id.value, 'points'): (complete, frozenset({'g'}))}
++    before = deepcopy(proof)
++    text = f'count({DERIVED}.magnitude_rate_points where from_upper_limit = true) >= 1'
++    assert evaluate_portfolio_predicate_truth(result, condition(text, paths), graph=graph, collection_evidence=proof) is expected
++    assert proof == before
++    # A detection-only population does not prove the immediately preceding limit.
++    detection_only = {(*key, 'detections'): value for key, value in proof.items()}
++    assert evaluate_portfolio_predicate_truth(result, condition(text, paths), graph=graph,
++                                              collection_evidence=detection_only) is None
++
++
++def test_derived_points_inherit_full_source_array_completeness(paths, graph):
++    source = portfolio(('lightcurve@ztf:alerce', {'points': (point(1.), point(2.))}))
++    result = derive(source)
++    proof = {(source.records[1].internal_record_id.value, 'points'): (True, frozenset({'g'}))}
++    assert evaluate_portfolio_predicate_truth(result, condition(f'count({DERIVED}.points) = 2', paths),
++                                              graph=graph, collection_evidence=proof) is True
++
++
++def test_derived_and_native_array_still_require_qualification(graph):
++    source = LOOKUP + GET + USING
++    unqualified = validate_dsl(source + 'filter count(lightcurve.points) >= 1', graph=graph, continue_from=None)
++    assert not unqualified.is_valid and 'qualify' in str(unqualified.semantic.errors)
++    qualified = validate_dsl(source + f'filter count({DERIVED}.points) >= 1', graph=graph, continue_from=None)
++    assert qualified.is_runnable, qualified.lowering_error
++    example = validate_dsl(source + f'filter count({DERIVED}.magnitude_rate_points where from_upper_limit = true) >= 1',
++                           graph=graph, continue_from=None)
++    assert example.is_runnable, example.lowering_error
++
++
++def test_fink_points_ignore_declared_rate_only_products_at_validation_and_runtime(paths, graph):
++    source = LOOKUP + 'with lightcurve via fink\nfilter count(lightcurve.points) >= 1'
++    assert validate_dsl(source, graph=graph, continue_from=None).is_runnable
++    p = portfolio(('lightcurve@ztf:fink', {'points': (point(1.),)}),
++                  ('lightcurve@fink', {'magnitude_rate_points': ({'photometry.g.mag.rate': .5},),
++                                      'points': (point(2.),)}),
++                  ('lightcurve@fast_transient_rate:fink', {'magnitude_rate_points': ()}))
++    assert evaluate_portfolio_predicate_truth(p, condition('count(lightcurve.points) >= 1', paths), graph=graph) is True
++    ambiguous = validate_dsl(source.replace('lightcurve.points', 'lightcurve.magnitude_rate_points'), graph=graph, continue_from=None)
++    assert not ambiguous.is_valid and 'qualify' in str(ambiguous.semantic.errors)
++
++
++def test_declared_array_candidates_stay_ambiguous_when_one_array_is_absent(paths, graph):
++    for missing in ({}, {'color_points': ()}, {'magnitude_rate_points': ()}):
++        p = portfolio(('lightcurve@fink', {'magnitude_rate_points': ({'photometry.g.mag.rate': .5},)}),
++                      ('lightcurve@fast_transient_rate:fink', missing))
++        warnings = []
++        assert evaluate_portfolio_predicate_truth(p, condition('count(lightcurve.magnitude_rate_points) >= 1', paths),
++                                                  diagnostics=warnings, graph=graph) is None
++        assert len(warnings) == 1 and 'ambiguous_product' in warnings[0]
++
++
++def test_version_12_run_loads_and_continues_unchanged_and_version_12_runtime_refuses_13(graph, monkeypatch):
++    from alertissimo.orchestration.ir import models
++    validation = validate_dsl(LOOKUP + GET, graph=graph, continue_from=None)
++    legacy = WorkflowIR.model_validate({**validation.compilation.workflow.model_dump(), 'dsl_version': 12})
++    run = plan_workflow(legacy, graph)
++    assert WorkflowRun.model_validate_json(run.model_dump_json()) == run
++    executor = Executor()
++    staged = execute_staged_workflow_run(run, EndpointRegistry(), executor, graph=graph)
++    previous = DSLExecutionResult(source=LOOKUP + GET, surface=validation.surface,
++        compilation=validation.compilation.model_copy(update={'workflow': legacy}),
++        staged=staged, result=finalize_local_semantics(staged.normalized))
++    calls = deepcopy(executor.calls)
++    child = execute_dsl('filter count(lightcurve.points) >= 1', executor=executor, graph=graph, continue_from=previous)
++    assert child.workflow.dsl_version == 12 and executor.calls == calls
++    addition = compile_surface_fragment(parse_surface_fragment(USING), legacy, graph=graph)
++    assert addition.workflow.dsl_version == 13 and addition.workflow.steps[:-1] == legacy.steps
++    current = execute_dsl(LOOKUP + GET + USING, executor=Executor(), graph=graph, continue_from=None)
++    monkeypatch.setattr(models, 'CURRENT_DSL_VERSION', 12)
++    with pytest.raises(ValidationError, match='newer than supported version 12'):
++        WorkflowRun.model_validate_json(current.run.model_dump_json())
++
++
++def test_colour_window_is_declared_and_nearest_r_can_pair_with_each_g_like_fink():
++    from alertissimo.orchestration.derivation.derive import PHOTOMETRY_V1_COLOR_WINDOW_DAYS
++    assert PHOTOMETRY_V1_COLOR_WINDOW_DAYS == .3
++    source = portfolio(('lightcurve@ztf:alerce', {'points': (
++        point(1., mag=20.), point(1.2, mag=21.), point(1.1, 'r', mag=19.),
++        point(3., mag=22.), point(3.5, 'r', mag=18.),
++    )}))
++    local, = derive(source).records_of_type(DERIVED)
++    assert [p['color.g-r.diff'] for p in local.fields['color_points']] == [1., 2.]
++
++
++def test_older_provisional_derivation_loads_without_a_new_refusal_but_planning_requires_material(graph):
++    from alertissimo.orchestration.planner import PlanningDeferredError
++    legacy = WorkflowIR.model_validate({'dsl_version': 12, 'steps': [{'op': 'lightcurve'}]})
++    assert WorkflowIR.model_validate_json(legacy.model_dump_json()) == legacy
++    with pytest.raises(PlanningDeferredError, match='earlier with lightcurve'):
++        plan_workflow(legacy, graph)
++
++
++def test_each_using_occurrence_consumes_the_material_available_at_that_point(graph):
++    source = LOOKUP + GET + USING + 'with lightcurve via fink\n' + USING
++    result = validate_dsl(source, graph=graph, continue_from=None)
++    assert result.is_runnable, result.lowering_error
++    assert [s.op for s in result.compilation.workflow.steps] == [
++        'lookup', 'get_lightcurve', 'lightcurve', 'get_lightcurve', 'lightcurve']
++    assert result.plan.steps[-1].material_input_from.step_index == 3
++
++
++def test_provider_mapped_limit_magnitude_produces_a_limit_preceded_interval(graph):
++    result = execute_dsl(LOOKUP + GET + USING, executor=Executor(), graph=graph, continue_from=None)
++    local, = result.portfolios[0].records_of_type(DERIVED)
++    limit, measured = local.fields['magnitude_rate_points']
++    assert limit['from_upper_limit'] is True and limit['time.delta'] == -1.
++    assert limit['photometry.g.mag.rate'] is None
++    assert measured['from_upper_limit'] is False and measured['photometry.g.mag.rate'] == -1.
+diff --git a/tests/test_dsl_result_ordering.py b/tests/test_dsl_result_ordering.py
+index 2d317ea..4398e8f 100644
+--- a/tests/test_dsl_result_ordering.py
++++ b/tests/test_dsl_result_ordering.py
+@@ -176,7 +176,7 @@ def test_version_11_result_refused_by_version_10_runtime_and_legacy_workflow_unc
+     from alertissimo.orchestration.ir import models
+     result = execute_dsl(SOURCE + f"order by {COUNT}", executor=Executor(), continue_from=None)
+     raw = result.to_dict()
+-    assert raw["workflow"]["dsl_version"] == 12
++    assert raw["workflow"]["dsl_version"] == 13
+     raw["workflow"]["dsl_version"] = 11  # The version-11 view remains a readable saved result.
+     legacy = WorkflowIR.model_validate({**raw["workflow"], "dsl_version": 10})
+     assert legacy.dsl_version == 10
+diff --git a/tests/test_dsl_source_lists.py b/tests/test_dsl_source_lists.py
+index b339280..c18e20c 100644
+--- a/tests/test_dsl_source_lists.py
++++ b/tests/test_dsl_source_lists.py
+@@ -89,7 +89,7 @@ def test_each_cone_pair_runs_and_merges_only_within_its_survey(graph, origins, b
+     expected = {(origin, broker) for origin in origins.split(", ")
+                 for broker in brokers.split(", ")}
+     workflow = validated.compilation.workflow
+-    assert workflow.dsl_version == 12
++    assert workflow.dsl_version == 13
+     assert {(s.origin, s.broker) for s in workflow.steps[0].sources} == expected
+     assert {(p.origin, p.broker) for p in validated.plan.steps[0].endpoint_plans} == expected
+     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+@@ -231,7 +231,7 @@ def test_multi_broker_continuation_uses_saved_pairs_and_leaves_the_prefix_immuta
+     assert extended.steps[:len(saved.steps)] == saved.steps
+     assert [(s.broker, s.producer) for s in extended.steps[-1].sources] == [
+         ("fink", None), ("alerce", None)]
+-    assert extended.dsl_version == 12
++    assert extended.dsl_version == 13
+     # Neither record supplies the other's value to a conjunctive scalar witness.
+     rejected = execute_dsl("filter summary.detection_count >= 8 and summary.time.first_mjd > 59000",
+                            graph=graph, executor=executor, continue_from=first)
+@@ -575,7 +575,7 @@ def test_discovery_evidence_topups_and_receipt_only_replay(graph, case, monkeypa
+     if case == "budget":
+         executor.policy = ExecutionPolicy(2, 3, Path("topup-budget"), 1, 9, 9)
+     result = execute_dsl(source, graph=effective, executor=executor, continue_from=None)
+-    assert result.workflow.dsl_version == 12
++    assert result.workflow.dsl_version == 13
+     refs = [plan for step in result.run.steps for plan in step.endpoint_plans if plan.discovery_evidence_from]
+     assert refs
+     assert all(plan.candidate_input_from is not None and plan.execution_reuse_from is None for plan in refs)
+diff --git a/tests/test_dsl_taxon_discovery.py b/tests/test_dsl_taxon_discovery.py
+index 4414a34..0e8bb15 100644
+--- a/tests/test_dsl_taxon_discovery.py
++++ b/tests/test_dsl_taxon_discovery.py
+@@ -183,7 +183,7 @@ def test_native_union_snapshot_replans_and_replays_through_canonical_ir(graph):
+     saved=WorkflowIR.model_validate_json(validation.compilation.workflow.model_dump_json())
+     replanned=plan_workflow(saved,graph)
+     assert replanned.steps[0].endpoint_plans==validation.plan.steps[0].endpoint_plans
+-    assert saved.dsl_version==12
++    assert saved.dsl_version==13
+ 
+ 
+ def test_a_failed_native_label_stream_never_returns_a_partial_success(graph):
+diff --git a/tests/test_fink_ztf_authoritative_payloads.py b/tests/test_fink_ztf_authoritative_payloads.py
+index 7a042bc..b0ccb79 100644
+--- a/tests/test_fink_ztf_authoritative_payloads.py
++++ b/tests/test_fink_ztf_authoritative_payloads.py
+@@ -237,25 +237,47 @@ def test_object_and_cone_final_classification_converge():
+     assert _records(_build("conesearch"), "classification@fink")[0].fields["best.class"] == "SN candidate"
+ 
+ 
+-def test_fast_transient_fields_are_explicit_structural_debt_until_rate_point_collection():
++@pytest.mark.parametrize("payload", ["objects", "sso", "latests", "anomaly"])
++def test_fast_transient_rate_has_its_own_product_without_replacing_query_time_rate(payload):
++    row = {"i:objectId": "ZTF-synthetic", "i:fid": 1, "i:jd": 2460000.5,
++           "i:candid": 123, "d:mag_rate": -2., "d:sigma_rate": .2,
++           "d:lower_rate": -2.4, "d:upper_rate": -1.6, "d:delta_time": .5,
++           "d:from_upper": True, "v:rate": .75, "v:sigma(rate)": .1}
++    if payload == "sso":
++        row["sso_number"] = "123"
++    result = _build(payload, [row])
++    native, = _records(result, "lightcurve@fast_transient_rate:fink")
++    rate, = native.fields["magnitude_rate_points"]
++    assert dict(rate) == {"photometry.g.mag.rate": -2., "photometry.g.mag.rate_error": .2,
++        "photometry.g.mag.rate_lower_percentile": -2.4, "photometry.g.mag.rate_upper_percentile": -1.6,
++        "time.mjd": 60000., "time.delta": -.5, "from_upper_limit": True, "identity.source_id": 123}
++    if payload in {"objects", "latests"}:
++        legacy, = _records(result, "lightcurve@fink")
++        assert legacy.fields["magnitude_rate_points"][0]["photometry.g.mag.rate"] == .75
++    # Context/flags alone cannot manufacture a native rate point.
++    absent = _build(payload, [{**row, "d:mag_rate": None}])
++    assert not _records(absent, "lightcurve@fast_transient_rate:fink")
++
++
++def test_fast_transient_declared_fields_are_mapped_and_removed_from_the_debt_ledger():
+     document = yaml.safe_load(MAPPINGS.read_text(encoding="utf-8"))
+     mapped = {reference for refs in document["mappings"].values() for reference in refs}
+-    debt = {
+-        next(iter(entry))
+-        for entry in yaml.safe_load(DEBT.read_text(encoding="utf-8"))["unmapped"]
+-    }
+-    expected = {
+-        f"{payload}#{field}"
+-        for payload in ("objects", "sso", "latests", "anomaly")
+-        for field in ("d:mag_rate", "d:sigma_rate", "d:lower_rate", "d:upper_rate")
+-    }
+-    expected |= {
+-        f"{payload}#{field}"
+-        for payload in ("sso", "latests", "anomaly")
+-        for field in ("d:delta_time", "d:from_upper")
+-    }
+-    assert expected <= debt
+-    assert mapped.isdisjoint(expected)
++    debt = {next(iter(entry)) for entry in yaml.safe_load(DEBT.read_text(encoding="utf-8"))["unmapped"]}
++    expected = {f"{payload}#{field}" for payload in ("objects", "sso", "latests", "anomaly")
++                for field in ("d:mag_rate", "d:sigma_rate", "d:lower_rate", "d:upper_rate", "d:delta_time", "d:from_upper")}
++    assert expected <= mapped
++    assert expected.isdisjoint(debt)
++
++
++def test_frozen_sso_native_rates_keep_the_upstream_estimates():
++    result = _build("sso")
++    native, = _records(result, "lightcurve@fast_transient_rate:fink")
++    expected = [row for row in _payload("sso") if row.get("d:mag_rate") is not None]
++    assert len(native.fields["magnitude_rate_points"]) == len(expected)
++    for point, row in zip(native.fields["magnitude_rate_points"], expected):
++        band = {1: "g", 2: "r", 3: "i"}[row["i:fid"]]
++        assert point[f"photometry.{band}.mag.rate"] == row["d:mag_rate"]
++        assert point["from_upper_limit"] == row["d:from_upper"]
+ 
+ 
+ def test_blazar_extreme_state_assessments_are_explicit_and_suppress_minus_one():
+diff --git a/tests/test_orchestration_collection_evaluation.py b/tests/test_orchestration_collection_evaluation.py
+index b9a7610..0f8647b 100644
+--- a/tests/test_orchestration_collection_evaluation.py
++++ b/tests/test_orchestration_collection_evaluation.py
+@@ -292,10 +292,13 @@ def test_multiple_products_never_pool_or_pick_first_even_with_complete_test_proo
+ 
+ 
+ def test_point_arrays_and_incidental_measurements_count_separately_and_stay_open():
+-    p = candidate(curve([point()] * 2, forced=[{'forced_photometry.g.psf.mag': 20.0}] * 3),
++    # Use a product whose mappings declare both arrays; Fink/ZTF does not
++    # declare a forced array, and response contents cannot invent that claim.
++    kind = 'lightcurve@ztf:alerce'
++    p = candidate(curve([point()] * 2, forced=[{'forced_photometry.g.psf.mag': 20.0}] * 3, kind=kind),
+                   ('measurement@ztf:fink', point()), ('measurement@ztf:fink', point()))
+-    assert truth(p, f'count({LC}.points) = 2', proof(p)) is True
+-    assert truth(p, f'count({LC}.forced_photometry_points) = 3', proof(p, field='forced_photometry_points')) is True
++    assert truth(p, f'count({kind}.points) = 2', proof(p)) is True
++    assert truth(p, f'count({kind}.forced_photometry_points) = 3', proof(p, field='forced_photometry_points')) is True
+     assert truth(p, 'count(measurement@ztf:fink) >= 2') is True
+     assert truth(p, 'count(measurement@ztf:fink) >= 4') is None
+     assert truth(p, 'count(measurement@ztf:fink) = 2', proof(p)) is None
+diff --git a/tests/test_orchestration_evidence_budget.py b/tests/test_orchestration_evidence_budget.py
+index 2767d48..e3b6262 100644
+--- a/tests/test_orchestration_evidence_budget.py
++++ b/tests/test_orchestration_evidence_budget.py
+@@ -85,7 +85,7 @@ def test_batching_is_one_evidence_call_and_costs_are_transient(graph):
+     assert "expected_calls" not in result.plan.model_dump()
+     assert "plan_warnings" not in result.plan.model_dump()
+     assert WorkflowRun.model_validate_json(result.plan.model_dump_json()) == result.plan
+-    assert result.compilation.workflow.dsl_version == 12
++    assert result.compilation.workflow.dsl_version == 13
+ 
+ 
+ def test_soft_limit_is_global_and_changes_only_the_plan_warning(graph):
+diff --git a/tests/test_orchestration_ir_models.py b/tests/test_orchestration_ir_models.py
+index 2803ffb..0fac32f 100644
+--- a/tests/test_orchestration_ir_models.py
++++ b/tests/test_orchestration_ir_models.py
+@@ -284,7 +284,7 @@ def test_confirm_producer_source_round_trip_and_unset_wire_omission(producer):
+     source = Source(broker="alerce", origin="ztf", producer=producer)
+     workflow = WorkflowIR(steps=[ConfirmStep(sources=[source])])
+     raw = workflow.model_dump(mode="json")
+-    assert workflow.dsl_version == 12
++    assert workflow.dsl_version == 13
+     assert ("producer" in raw["steps"][0]["sources"][0]) is (producer is not None)
+     assert WorkflowIR.model_validate(raw) == workflow
+     assert WorkflowIR.model_validate_json(json.dumps(raw)) == workflow
+diff --git a/tests/test_workflow_language_version.py b/tests/test_workflow_language_version.py
+index 10e000b..f94bab1 100644
+--- a/tests/test_workflow_language_version.py
++++ b/tests/test_workflow_language_version.py
+@@ -12,10 +12,10 @@ from alertissimo.orchestration.runtime.models import WorkflowRun
+ 
+ def test_new_ir_defaults_to_current_and_round_trips_without_version_drift():
+     workflow = WorkflowIR(steps=[])
+-    assert workflow.dsl_version == CURRENT_DSL_VERSION == 12
++    assert workflow.dsl_version == CURRENT_DSL_VERSION == 13
+     assert WorkflowIR.model_validate(workflow.model_dump()) == workflow
+     assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
+-    assert WorkflowIR.model_json_schema()["properties"]["dsl_version"]["default"] == 12
++    assert WorkflowIR.model_json_schema()["properties"]["dsl_version"]["default"] == 13
+ 
+ 
+ def test_unversioned_ir_loads_as_legacy_without_mutating_the_input():
+@@ -35,7 +35,7 @@ def test_nested_and_adapter_deserialization_also_use_the_legacy_version():
+     assert adapter.validate_python([{"steps": []}])[0].dsl_version == 1
+     assert adapter.validate_json('[{"steps": []}]')[0].dsl_version == 1
+     workflow = WorkflowIR(steps=[])
+-    assert WorkflowRun(workflow=workflow, steps=()).workflow.dsl_version == 12
++    assert WorkflowRun(workflow=workflow, steps=()).workflow.dsl_version == 13
+ 
+ 
+ @pytest.mark.parametrize("version", [0, -1, True, False, 1.0, "1", None])
