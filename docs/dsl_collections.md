@@ -657,6 +657,22 @@ There is no new refusal of older saved workflows or runs.
 
 ## Deferred extension
 
+The beta DSL excludes named element bindings, general arithmetic, nested
+aggregates, temporal match, multi-messenger match and top-N selection by score.
+`ranked by` is retained future intent and is rejected as outside the beta DSL.
+
+A `count(... where ...)` condition cannot contain another `count`, `min` or `max`.
+Nested aggregates are rejected with "nested aggregates are not part of the beta DSL".
+This does not ban several aggregates combined with AND/OR, or nested quantifiers
+with distinct ontology parameters. Existing field-versus-field comparisons remain
+available; multiplication/division and general expression arithmetic do not.
+Use supplied or explicitly derived SNR where available rather than inventing an
+arithmetic expression. Stored expression representations remain loadable; beta
+admission is not an IR-model serialization restriction.
+
+`order by` only orders a result view. `latest N` still selects by recency; adding
+score ordering does not turn it into a top-N-by-score selection.
+
 Named binders such as `as p` are reserved for later reevaluation of self-joins and
 correlated nested collections (item 10). They must not replace the simple forms
 above. On-demand FP computation is separately deferred in item 11. Broker-held FP uses

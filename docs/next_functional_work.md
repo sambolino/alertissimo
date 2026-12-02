@@ -254,6 +254,18 @@ future custom ranking, outside the beta DSL. Validation rejects it with guidance
 to derive and then order. The NLP generator must never emit it; this exclusion is
 part of the phase-6 NLP handoff. Keeping only the best N by score is also post-beta.
 
+**Phase 2 item 6: agreed post-beta boundary.** Named element bindings, general
+arithmetic in expressions, nested aggregates, temporal match, multi-messenger
+match and top-N selection by score are outside the beta DSL. Existing representations
+for future work remain; parsing a retained form does not make it runnable. Nested
+aggregate expressions are rejected explicitly at DSL admission; stored IR still
+loads without a new refusal or format change. Nested quantifiers, sibling aggregates,
+field-versus-field comparisons and result-view `order by` keep their current meaning.
+Combining `latest N` with `order by` displays the most recent survivors in a chosen
+order; it does not keep the N best scores. See the
+[boundary regressions](../tests/test_dsl_capability_validation.py) and
+[collection scope guards](../tests/test_dsl_collection_syntax.py).
+
 ## 5. Uniform temporal selection and global latest
 
 **Current:** all modes/latest plan on admitted ALeRCE/ZTF and Lasair/ZTF routes;
@@ -429,7 +441,7 @@ forced values; their branches and the separate forced-point product stay distinc
 
 **Explicit deferrals:** LSST and measurement completeness remain open,
 as do nonempty mixed-array totals and extrema. Temporal correlation and general
-significance arithmetic remain reviewed DSL extensions under items 6/10; on-demand
+significance arithmetic are post-beta; on-demand
 photometry services remain item 11. Point display controls remain item 8 and never
 change acquired evidence. The runtime audit can still withhold closure for an
 individual response; route support never overrides unknown evidence or failure.

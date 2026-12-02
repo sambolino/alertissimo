@@ -418,3 +418,34 @@ def test_retained_ranked_by_is_outside_beta_and_explains_derive_then_order(direc
     assert message in ranking.reason
     with pytest.raises(SurfaceLoweringError, match="not part of the beta DSL"):
         lower_surface(surface)
+
+
+@pytest.mark.parametrize('tail,stage,reason', [
+    ('filter count(lightcurve.points as p where p.photometry.g.psf.mag < 19) >= 1', 'parse', 'expression syntax'),
+    ('filter count(lightcurve.points where photometry.g.psf.flux > 5 * photometry.g.psf.flux.error) >= 1',
+     'parse', 'expression syntax'),
+    ('filter count(lightcurve.points where min(lightcurve.points.time.mjd) > 60000) >= 1',
+     'semantic', 'nested aggregates are not part of the beta DSL'),
+    ('match within 3d on position inside 1arcsec', 'lowering', 'time anchors'),
+    ('match from icecube on position inside 1arcsec', 'lowering', 'counterpart'),
+    ('order by summary.detection_count desc\nlimit 10', 'parse', 'unknown DSL clause'),
+    ('ranked by chance coincidence', 'lowering', 'not part of the beta DSL'),
+])
+def test_post_beta_boundary_never_reaches_provider_execution(tail, stage, reason):
+    from alertissimo.api import execute_dsl, validate_dsl
+    from alertissimo.dsl import DSLParseError, SurfaceLoweringError
+
+    class NoCalls:
+        def execute(self, *args, **kwargs):
+            pytest.fail('a post-beta program must be rejected before provider calls')
+
+    base = 'objects ZTF18abbuksn from ztf via alerce\nwith lightcurve via alerce\n'
+    assert validate_dsl(base, continue_from=None).is_runnable
+    source = base + tail
+    result = validate_dsl(source, continue_from=None)
+    assert not result.is_runnable
+    error = (result.parse_error if stage == 'parse' else
+             result.semantic.errors if stage == 'semantic' else result.lowering_error)
+    assert reason in str(error)
+    with pytest.raises((DSLParseError, SurfaceLoweringError)):
+        execute_dsl(source, executor=NoCalls(), continue_from=None)

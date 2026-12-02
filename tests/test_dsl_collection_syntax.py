@@ -153,3 +153,61 @@ def test_comments_between_function_tokens_inside_an_open_body():
     result = validate_dsl(source, continue_from=None)
     assert result.is_valid
     assert not result.is_runnable
+
+
+@pytest.mark.parametrize('condition', [
+    'min(lightcurve@ztf:alerce.points.time.mjd) > 60000',
+    'max(lightcurve@ztf:alerce.points.photometry.g.psf.mag) < 19',
+    'count(lightcurve@ztf:alerce.points) >= 2',
+    'not (min(lightcurve@ztf:alerce.points.time.mjd) <= 60000)',
+    'for any {filter} in [g, r]: (min(lightcurve@ztf:alerce.points.photometry.{filter}.psf.mag) < 19)',
+])
+@pytest.mark.parametrize('placement', ['where', 'filter', 'scoped', 'continuation'])
+def test_post_beta_nested_aggregates_are_rejected_at_dsl_admission(condition, placement):
+    from alertissimo.dsl import (
+        SurfaceLoweringError, compile_surface, compile_surface_fragment, parse_surface_fragment,
+    )
+    base = 'objects ZTF18abbuksn from ztf via alerce\nwith lightcurve via alerce\n'
+    expression = f'count(lightcurve@ztf:alerce.points where {condition}) >= 1'
+    message = 'nested aggregates are not part of the beta DSL'
+    if placement == 'continuation':
+        previous = compile_surface(parse_surface_script(base)).workflow
+        fragment = parse_surface_fragment('filter ' + expression)
+        with pytest.raises(SurfaceLoweringError, match=message):
+            compile_surface_fragment(fragment, previous)
+        return
+    source = (base.split('with lightcurve')[0] + 'with lightcurve via alerce where ' + expression
+              if placement == 'scoped' else base + placement + ' ' + expression)
+    result = validate_dsl(source, continue_from=None)
+    assert result.parse_error is None  # Keep the expression representation, not beta admission.
+    assert not result.is_valid and not result.is_runnable
+    assert message in str(result.semantic.errors)
+    with pytest.raises(SurfaceLoweringError, match=message):
+        compile_surface(parse_surface_script(source))
+
+
+def test_post_beta_nested_aggregate_rule_keeps_sibling_aggregates_and_quantifiers_runnable():
+    base = 'objects ZTF18abbuksn from ztf via alerce\nwith lightcurve via alerce\n'
+    text = ('filter for every {filter} in [g, r]: ('
+            'count(lightcurve@ztf:alerce.points where photometry.{filter}.upper_limit = false) >= 1 '
+            'and min(lightcurve@ztf:alerce.points.photometry.{filter}.psf.mag) < 19)')
+    result = validate_dsl(base + text, continue_from=None)
+    assert result.is_runnable, result.lowering_error or result.semantic.errors
+
+
+@pytest.mark.parametrize('version', [2, 12, 13])
+def test_nested_representation_remains_loadable_without_adding_a_model_admission_rule(version):
+    from alertissimo.orchestration.ir import WorkflowIR
+    reference = {'kind': 'reference', 'semantic_type': 'lightcurve', 'producer': 'ztf', 'channel': 'alerce',
+                 'field_path': 'points'}
+    nested = {'kind': 'comparison', 'operator': '>=',
+        'left': {'kind': 'aggregate', 'function': 'count', 'reference': reference,
+                 'condition': {'kind': 'comparison', 'operator': '>',
+                     'left': {'kind': 'aggregate', 'function': 'min',
+                              'reference': {**reference, 'field_path': 'points.time.mjd'}},
+                     'right': {'kind': 'literal', 'value': 60000}}},
+        'right': {'kind': 'literal', 'value': 1}}
+    raw = {'dsl_version': version, 'steps': [{'op': 'filter', 'predicate': nested}]}
+    workflow = WorkflowIR.model_validate(raw)
+    assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
+    assert workflow.dsl_version == version

@@ -173,6 +173,11 @@ uses two existing clauses: `with <product> using <method>` derives a separate
 `@alertissimo` product, then `order by <attribute path> asc|desc` sorts by one of
 its attributes. This requires a registered, executable derivation method; it does
 not admit arbitrary method names. Keeping only the best N by score is post-beta.
+Named element bindings, general expression arithmetic, nested aggregates,
+temporal match, multi-messenger match and top-N selection by score are post-beta.
+Nested quantifiers and sibling aggregates remain supported within the existing
+scope rules. `latest N` selects by recency; `order by` changes presentation only,
+so combining them never selects the N best scores.
 NLP generation must never emit `ranked by`. Unsupported selectors,
 local construction methods or products must remain visibly deferred/unsupported;
 parsing is not execution support. Collection aggregates/quantifiers and optional

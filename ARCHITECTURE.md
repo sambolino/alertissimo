@@ -40,6 +40,15 @@ attribute. `ranked by` remains in grammar/code as retained, unscoped future cust
 ranking intent, but validation rejects it as outside the beta DSL and NLP generation
 must never emit it. Top-N selection by score is post-beta.
 
+The beta DSL also excludes named element bindings, general expression arithmetic,
+nested aggregates, temporal matching and multi-messenger matching. Quantifiers
+may nest with distinct ontology parameters; sibling aggregates and existing
+field-versus-field comparisons remain admitted. Nested aggregate representation
+is retained, but DSL validation/lowering rejects it before execution. This is an
+admission boundary: it adds no IR-model load refusal, persisted shape or alternate
+execution path. `latest N` selects by recency before presentation ordering; it is
+not a top-N-by-score clause.
+
 Version 12 admits ZTF↔LSST external `MatchStep` acquisition. Its existing source
 and geometry select declared cone recipes; each unique candidate summary position
 is bound through those recipes, with calls and receipts owned by the Match step.
