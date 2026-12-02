@@ -1,0 +1,553 @@
+Phase 2 item 9: qualified predicate bindings (incremental v2)
+Main base: 7642542ba1adfd81df01e41e6eb7ed89b8c3b80e
+Apply AFTER p2-9-tns-reported-20261202-v1.patch on the existing feature branch.
+Baseline v1 SHA256: 25d08b8d2df428521fc96b25f61f3963a09d5cf66378023537bd1b889ecf0da9
+
+Retain native TNS best.class. Explicitly scope the Fink physical class filter
+to classification@fink:fink.best.class and validate mapped qualifiers at load.
+Qualified predicates bind only compatible producers. Unqualified equality may
+borrow that binding only when other producers of that path across the pair
+cannot emit its typed literal, using all inventory statuses and sentinels.
+No persisted fields, IR operations or workflow-version changes.
+
+Focused sandbox command (Python 3.12):
+PYTHONPATH=. /workspace/scratch/e2c9d607e4e2/s1-venv/bin/python -m pytest -q -x --tb=short -p no:warnings tests/test_fink_semantic_search.py tests/test_tns_classification.py tests/test_orchestration_predicate_recipes.py tests/test_recipe_registry.py tests/test_dsl_predicate_realization.py tests/test_classification_headline_policy.py
+Result: 364 passed in 34.40s, including all three original reference variants.
+Full CI and release-package check not run in the sandbox.
+
+diff --git a/ARCHITECTURE.md b/ARCHITECTURE.md
+index ec4a06af9fdcfa4e155b92abcd412024046ce67e..a8c3187ae13decd76937eae0d3edc3dfae704ac9 100644
+--- a/ARCHITECTURE.md
++++ b/ARCHITECTURE.md
+@@ -110,6 +110,14 @@ values from realized bindings, recipes or selection bindings fail planning. The
+ ALeRCE/ZTF `best.class` binding explicitly sends `ranking=1` for both raw class
+ and taxon-derived queries, preserving the previous top-class meaning.
+ 
++A predicate-binding `path` may name its producer/channel, checked against that
++endpoint's mappings. Qualified predicates use only compatible bindings. An
++unqualified raw-class equality may borrow a qualified binding only when the
++other producers of that path across the whole pair cannot emit that literal,
++according to their complete declared vocabularies (all statuses and sentinels).
++Unknown producers/vocabularies cannot establish exclusivity. Native TNS labels
++remain intact; headline/default-confirm exclusion never removes `best.class`.
++
+ Graph construction reuses a bounded process-local cache keyed by provider root
+ and a digest of every provider YAML's path and bytes, plus the ontology used to
+ validate recipe delivery domains. Edits, additions and deletions invalidate the
+diff --git a/alertissimo/data_layer/providers/fink/ztf/capabilities.yaml b/alertissimo/data_layer/providers/fink/ztf/capabilities.yaml
+index e12b455ae7e2f86b772e8dcf65be8128f3cd901b..115a5f01f6a15affbb96ad02ab6fdab0a3723d19 100644
+--- a/alertissimo/data_layer/providers/fink/ztf/capabilities.yaml
++++ b/alertissimo/data_layer/providers/fink/ztf/capabilities.yaml
+@@ -7,7 +7,7 @@ origin: ztf
+ # sorting class alerts or capped histories cannot prove global object latest.
+ predicate_bindings:
+   latests:
+-    - path: classification.best.class
++    - path: classification@fink:fink.best.class
+       operator: "="
+       parameter: class
+       # Only the audited ordinary class-index routes. Physical class aliases
+diff --git a/alertissimo/data_layer/runtime/classification_headline.py b/alertissimo/data_layer/runtime/classification_headline.py
+index d175dea4d2475da9c764b76911634477badc5f3b..2bd50c43a26268191c5d96fd5bc084353f10bcc1 100644
+--- a/alertissimo/data_layer/runtime/classification_headline.py
++++ b/alertissimo/data_layer/runtime/classification_headline.py
+@@ -69,6 +69,28 @@ def classification_derived_reference(reference) -> bool:
+     return headline_reference(reference) or native_classification_reference(reference)
+ 
+ 
++def classifier_label_is_exclusive(broker, origin, producer, label, other_producers):
++    """Prove literal exclusivity from declared vocabularies, never returned data.
++
++    Catalogue/unreviewed rows and sentinels can still supply raw best.class.
++    Missing inventories or unknown/dynamic producers cannot establish exclusivity.
++    """
++    others = set(other_producers) - {producer}
++    if not others:
++        return True
++    if not (PROVIDERS_ROOT / broker / origin / "classifiers.yaml").is_file():
++        return False
++    methods = {method["producer"]: method for method in load_policy(broker, origin)["classifiers"]}
++    for name in others:
++        method = methods.get(name)
++        if method is None:
++            return False
++        labels = [row["label"] for row in method["vocabulary"]] + method["sentinels"]
++        if not labels or any(type(value) is type(label) and value == label for value in labels):
++            return False
++    return True
++
++
+ def classification_material_available(reference, outputs) -> bool:
+     """Prove derived native fields from that producer's mapped input material."""
+     if headline_material_available(reference, outputs):
+diff --git a/alertissimo/data_layer/runtime/recipes.py b/alertissimo/data_layer/runtime/recipes.py
+index 2945cc8c8cad8b0f4c4f586877405e2d0d956418..ea57fa985546534620032a1c490cb258830c62c0 100644
+--- a/alertissimo/data_layer/runtime/recipes.py
++++ b/alertissimo/data_layer/runtime/recipes.py
+@@ -376,10 +376,17 @@ def _predicate_bindings(
+         filters = spec.get("server_filters", [])
+         if not isinstance(filters, list) or any(not isinstance(item, str) for item in filters):
+             raise RecipeRegistryError(f"{where}: invalid server_filters")
+-        paths = {
+-            canonical_semantic_path(item.semantic_path)
+-            for item in graph.fields_for_endpoint(broker, origin, endpoint)
+-        }
++        fields = graph.fields_for_endpoint(broker, origin, endpoint)
++
++        def qualified(path):
++            record, separator, field = path.partition(".")
++            if "@" in record and ":" not in record:
++                record += ":" + broker
++            return record + (separator + field if separator else "")
++
++        paths = {canonical_semantic_path(item.semantic_path) for item in fields}
++        paths.update(qualified(item.semantic_path) for item in fields
++                     if "@" in item.semantic_record_type and "{" not in item.semantic_record_type)
+         if not isinstance(bindings, list) or not bindings:
+             raise RecipeRegistryError(f"{where}: bindings must be a non-empty list")
+         seen_parameters, seen_constraints = set(), set()
+@@ -396,8 +403,12 @@ def _predicate_bindings(
+             roles, adapter = _encoder(declaration, location)
+             if "semantic_predicate" in roles and roles != ("semantic_predicate",):
+                 raise RecipeRegistryError(f"{location}: semantic_predicate must be the only encoder operand")
+-            if not isinstance(path, str) or path not in paths:
++            if not isinstance(path, str) or qualified(path) not in paths:
+                 raise RecipeRegistryError(f"{location}: path must reference an existing endpoint ontology mapping")
++            canonical_path = canonical_semantic_path(path)
++            mapped_fields = tuple(item for item in fields
++                                  if canonical_semantic_path(item.semantic_path) == canonical_path
++                                  and ("@" not in path or qualified(item.semantic_path) == qualified(path)))
+             if not isinstance(operator, str) or operator not in operators:
+                 raise RecipeRegistryError(f"{location}: operator must be an IR comparison operator")
+             if adapter == "alertissimo.data_layer.transforms.request:numeric_lower_bound" and (
+@@ -409,7 +420,7 @@ def _predicate_bindings(
+                 field = declaration["binding"].get("adapter_options", {}).get("field")
+                 if (operator != ">=" or declaration.get("type") != "array"
+                     or roles != ("time_context",) or field not in ("first", "last")
+-                    or path != f"summary.time.{field}_mjd"):
++                    or canonical_path != f"summary.time.{field}_mjd"):
+                     raise RecipeRegistryError(f"{location}: object_mjd_range requires a matching summary field, array parameter and >= predicate binding")
+             sql_column, sql_subtract, sql_order_by = None, 0, None
+             if "sql" in binding:
+@@ -424,9 +435,8 @@ def _predicate_bindings(
+                        for column in (sql_column, sql_order_by)):
+                     raise RecipeRegistryError(f"{location}: SQL columns must be qualified identifiers")
+                 fields = graph.fields_for_endpoint(broker, origin, endpoint)
+-                matches = tuple(item for item in fields
+-                                if canonical_semantic_path(item.semantic_path) == path
+-                                and item.raw_field == sql_column.split(".")[1])
++                matches = tuple(item for item in mapped_fields
++                                if item.raw_field == sql_column.split(".")[1])
+                 identities = tuple(item for item in fields
+                                    if canonical_semantic_path(item.semantic_path) == "summary.identity.object_id"
+                                    and item.raw_field == sql_order_by.split(".")[1])
+@@ -474,10 +484,9 @@ def _predicate_bindings(
+                 if ("sql" in binding or declaration.get("type") != "dict" or roles or adapter is not None
+                     or binding.get("exact", True) is not True or "values" in binding):
+                     raise RecipeRegistryError(f"{location}: Elasticsearch requires a dict filter, exact numeric comparisons and no other encoder")
+-                fields = tuple(item for item in graph.fields_for_endpoint(broker, origin, endpoint)
+-                               if canonical_semantic_path(item.semantic_path) == path
+-                               and item.raw_field == elasticsearch_field)
+-                if not fields:
++                elasticsearch_fields = tuple(item for item in mapped_fields
++                                             if item.raw_field == elasticsearch_field)
++                if not elasticsearch_fields:
+                     raise RecipeRegistryError(f"{location}: Elasticsearch field must match the endpoint output mapping")
+                 if elasticsearch_identity is not None and not any(
+                     canonical_semantic_path(item.semantic_path) == "summary.identity.object_id"
+@@ -486,8 +495,8 @@ def _predicate_bindings(
+                 ):
+                     raise RecipeRegistryError(f"{location}: Elasticsearch identity field must be a mapped object identity")
+                 if any(item.broker == broker and item.origin == origin
+-                       and item.semantic_path in {field.semantic_path for field in fields}
+-                       and item.raw_ref in {field.raw_ref for field in fields}
++                       and item.semantic_path in {field.semantic_path for field in elasticsearch_fields}
++                       and item.raw_ref in {field.raw_ref for field in elasticsearch_fields}
+                        for item in graph.transform_capabilities):
+                     raise RecipeRegistryError(f"{location}: Elasticsearch numeric bindings require untransformed output fields")
+             exact = binding.get("exact", True)
+diff --git a/alertissimo/orchestration/planner/planner.py b/alertissimo/orchestration/planner/planner.py
+index 5922b0dca7878f8c937908ce74d52faf57699813..bb9c4d5866bd1256e072b7660f86074a39080e28 100644
+--- a/alertissimo/orchestration/planner/planner.py
++++ b/alertissimo/orchestration/planner/planner.py
+@@ -277,7 +277,8 @@ def _check_plan_constants(plan, graph):
+     if realization is None:
+         return plan
+     from .predicate_realization import _constant_parameter_names, _constraint_lookup
+-    names = _constant_parameter_names(realization.pushdown, _constraint_lookup(graph, plan, None))
++    names = _constant_parameter_names(realization.pushdown, _constraint_lookup(graph, plan, None),
++                                      endpoint=plan, graph=graph)
+     for name, value in realization.params.items():
+         if name in plan.request_params and plan.request_params[name] != value:
+             raise PlanningError(f"conflicting planned parameter {name!r} for "
+diff --git a/alertissimo/orchestration/planner/predicate_realization.py b/alertissimo/orchestration/planner/predicate_realization.py
+index 80f518317e30279081fca36e9c11581d78979df7..df3deb55ce8c04cc40dc258a5d62c075059e5fd2 100644
+--- a/alertissimo/orchestration/planner/predicate_realization.py
++++ b/alertissimo/orchestration/planner/predicate_realization.py
+@@ -10,7 +10,9 @@ from alertissimo.data_layer.runtime.capability_graph import (
+     RequestConstraintCapability,
+     canonical_semantic_path,
+ )
+-from alertissimo.data_layer.runtime.classification_headline import classification_derived_reference
++from alertissimo.data_layer.runtime.classification_headline import (
++    classification_derived_reference, classifier_label_is_exclusive,
++)
+ from alertissimo.data_layer.transforms.sql import enum_comparison, numeric_comparison
+ from alertissimo.data_layer.runtime.recipes import SqlJoinCapability
+ from alertissimo.data_layer.transforms.elasticsearch import (
+@@ -51,7 +53,7 @@ def _constraint_lookup(
+     for item in available:
+         if (item.broker, item.origin, item.endpoint) != (endpoint.broker, endpoint.origin, endpoint.endpoint):
+             continue
+-        grouped.setdefault((item.semantic_path, item.operator), []).append(item)
++        grouped.setdefault((canonical_semantic_path(item.semantic_path), item.operator), []).append(item)
+     return {key: tuple(values) for key, values in grouped.items()}
+ 
+ 
+@@ -78,26 +80,61 @@ def _comparison_parts(
+     return None
+ 
+ 
+-def _single_constraint(
+-    lookup: dict[tuple[str, str], tuple[RequestConstraintCapability, ...]],
+-    semantic_path: str,
+-    operator: str,
+-) -> RequestConstraintCapability | None:
+-    matches = lookup.get((semantic_path, operator), ())
++def _field_constraint(reference, operator, value, *, lookup, endpoint, graph):
++    """Respect an authored producer; unqualified equality needs exclusivity."""
++    matches = []
++    for binding in lookup.get((reference.ontology_path, operator), ()):
++        record = binding.semantic_path.partition(".")[0]
++        _, at, qualifier = record.partition("@")
++        if not at:
++            matches.append(binding)
++            continue
++        producer, _, channel = qualifier.partition(":")
++        if reference.channel not in (None, channel or endpoint.broker):
++            continue
++        if reference.producer is not None:
++            if reference.producer == producer:
++                matches.append(binding)
++            continue
++        # The whole pair matters, including producers delivered by other routes.
++        producers = {
++            field.semantic_record_type.partition("@")[2].partition(":")[0]
++            for field in graph.field_mapping_capabilities
++            if (field.broker, field.origin) == (endpoint.broker, endpoint.origin)
++            and canonical_semantic_path(field.semantic_path) == reference.ontology_path
++        }
++        others = producers - {producer}
++        if not others or (
++            reference.ontology_path == "classification.best.class" and operator == "="
++            and classifier_label_is_exclusive(endpoint.broker, endpoint.origin, producer, value, others)
++        ):
++            matches.append(binding)
+     return matches[0] if len(matches) == 1 else None
+ 
+ 
+-def _constant_parameter_names(predicate, lookup):
++def _producer_constraint(reference, binding, *, lookup, endpoint, graph):
++    producer = reference.producer or binding.semantic_path.partition("@")[2].partition(".")[0].partition(":")[0]
++    if not producer:
++        return None, None
++    selector = reference.model_copy(update={"field_path": "provenance.producer.name", "producer": producer})
++    return producer, _field_constraint(selector, "=", producer, lookup=lookup, endpoint=endpoint, graph=graph)
++
++
++def _constant_parameter_names(predicate, lookup, *, endpoint, graph):
+     """Find constants on bindings actually used by a successful realization."""
+     if isinstance(predicate, BooleanPredicate):
+-        return set().union(*(_constant_parameter_names(part, lookup) for part in predicate.operands))
++        return set().union(*(_constant_parameter_names(part, lookup, endpoint=endpoint, graph=graph)
++                             for part in predicate.operands))
+     parts = _comparison_parts(predicate) if isinstance(predicate, ComparisonPredicate) else None
+     if parts is None:
+         return set()
+-    reference, operator, _ = parts
+-    bindings = list(lookup.get((reference.ontology_path, operator), ()))
+-    if reference.producer is not None:
+-        bindings.extend(lookup.get((f"{reference.semantic_type}.provenance.producer.name", "="), ()))
++    reference, operator, value = parts
++    binding = _field_constraint(reference, operator, value, lookup=lookup, endpoint=endpoint, graph=graph)
++    bindings = [binding] if binding is not None else []
++    if binding is not None:
++        _, selector = _producer_constraint(reference, binding, lookup=lookup, endpoint=endpoint, graph=graph)
++        if selector is not None:
++            bindings.append(selector)
+     return {assignment.parameter for binding in bindings for assignment in binding.params}
+ 
+ 
+@@ -128,8 +165,8 @@ def _atomic_pushdown(
+     if reference.channel is not None and reference.channel != endpoint.broker:
+         return PredicateRealization(residual=predicate)
+ 
+-    field_constraint = _single_constraint(
+-        lookup, reference.ontology_path, operator
++    field_constraint = _field_constraint(
++        reference, operator, value, lookup=lookup, endpoint=endpoint, graph=graph,
+     )
+     if field_constraint is None:
+         return PredicateRealization(residual=predicate)
+@@ -142,36 +179,32 @@ def _atomic_pushdown(
+     params: dict[str, Any] = {field_constraint.parameter: value}
+ 
+     # A qualified producer is part of the semantic reference. Pushdown is safe
+-    # only with a server selector or one fixed producer for this mapped leaf.
+-    # A dynamic or mixed producer mapping cannot establish that proof.
+-    producer_constraint = None
+-    if reference.producer is not None:
+-        producer_constraint = _single_constraint(
+-            lookup,
+-            f"{reference.semantic_type}.provenance.producer.name",
+-            "=",
+-        )
+-        if producer_constraint is None:
++    # with an authored binding qualifier, a server selector, or one fixed
++    # producer for this mapped leaf. Mixed/dynamic output alone proves nothing.
++    producer, producer_constraint = _producer_constraint(
++        reference, field_constraint, lookup=lookup, endpoint=endpoint, graph=graph)
++    if producer is not None:
++        if producer_constraint is None and "@" not in field_constraint.semantic_path:
+             record_types = {
+                 field.semantic_record_type
+                 for field in graph.fields_for_endpoint(endpoint.broker, endpoint.origin, endpoint.endpoint)
+                 if canonical_semantic_path(field.semantic_path) == reference.ontology_path
+             }
+             if not record_types or any(
+-                record.partition("@")[2].partition(":")[0] != reference.producer
++                record.partition("@")[2].partition(":")[0] != producer
+                 or reference.channel is not None and (
+                     record.partition(":")[2] or endpoint.broker
+                 ) != reference.channel
+                 for record in record_types
+             ):
+                 return PredicateRealization(residual=predicate)
+-        else:
++        elif producer_constraint is not None:
+             existing = params.get(producer_constraint.parameter)
+-            if existing is not None and existing != reference.producer:
++            if existing is not None and existing != producer:
+                 return PredicateRealization(residual=predicate)
+-            if producer_constraint.values is not None and reference.producer not in producer_constraint.values:
++            if producer_constraint.values is not None and producer not in producer_constraint.values:
+                 return PredicateRealization(residual=predicate)
+-            params[producer_constraint.parameter] = reference.producer
++            params[producer_constraint.parameter] = producer
+ 
+     from collections.abc import Mapping
+     def physical(value):
+@@ -189,7 +222,7 @@ def _atomic_pushdown(
+             params[assignment.parameter] = constant
+ 
+     exact = field_constraint.exact and (
+-        reference.producer is None or producer_constraint is None or producer_constraint.exact
++        producer_constraint is None or producer_constraint.exact
+     )
+     if field_constraint.sql_column is not None:
+         try:
+@@ -250,7 +283,7 @@ def _realize_predicate(
+         realization = _realize_predicate(
+             operand, endpoint=endpoint, graph=graph, constraints=constraints,
+         )
+-        constant_names.update(_constant_parameter_names(realization.pushdown, lookup))
++        constant_names.update(_constant_parameter_names(realization.pushdown, lookup, endpoint=endpoint, graph=graph))
+         for name, value in realization.params.items():
+             if name in params and params[name] != value:
+                 if name in constant_names:
+@@ -360,7 +393,8 @@ def realize_predicate(
+     if sql_join is not None:
+         references = tuple(iter_semantic_references(result.pushdown))
+         if not any(item.sql_column and item.sql_column.split(".")[0] == sql_join.right.split(".")[0]
+-                   and any(ref.ontology_path == item.semantic_path for ref in references) for item in sql):
++                   and any(ref.ontology_path == canonical_semantic_path(item.semantic_path)
++                           for ref in references) for item in sql):
+             # An inner join is authorized by a positive translated condition on
+             # its material; otherwise it could silently remove missing rows.
+             return PredicateRealization(residual=predicate)
+diff --git a/docs/classification_headline_policy.md b/docs/classification_headline_policy.md
+index 24cfc9d2693c29148e7d86053cd654e6452280e0..68f3cbce6833567111044b72859a6e6ab7720a76 100644
+--- a/docs/classification_headline_policy.md
++++ b/docs/classification_headline_policy.md
+@@ -135,6 +135,23 @@ labels in `v:classification` remain catalogue associations with null codes:
+ the default Fink voice. Explicit `tns:fink` and `tns:lasair` are separate authored
+ voices; no independent scientific origin is inferred from the transport broker.
+ 
++Native TNS records retain their own `best.class`. The headline exclusion does
++not remove native reported labels. Fink's physical class-index binding now names
++`classification@fink:fink.best.class`: the loader checks that the producer,
++channel and leaf are actually mapped by that endpoint. Both `@fink` and
++`@fink:fink` predicates use that binding directly; `@tns:fink` never uses it.
++An unqualified `classification.best.class = <literal>` may use the qualified
++binding only if no other producer of that path anywhere in the pair can emit
++the literal according to `classifiers.yaml`. All vocabulary rows and sentinels
++count, including catalogue associations and unreviewed labels; headline
++eligibility is irrelevant to raw labels. Unknown producers or missing/empty
++vocabularies cannot prove exclusivity. This proof is independent of returned
++data and checks other endpoints too. Fink's composite candidate labels qualify;
++`SN Ia`, also a TNS type, does not. Overlapping literals stay local when bounded
++material is available, or defer when the required discovery filter cannot be
++bound. Unqualified inequalities cannot borrow a producer-specific binding across
++multiple producers on the strength of literal exclusivity.
++
+ The added native mappings supplement existing crossmatch assertions:
+ 
+ | Pair | Reported label and existing retrieval route |
+diff --git a/tests/test_fink_semantic_search.py b/tests/test_fink_semantic_search.py
+index b46b6e406d3052d23b8701fb775207ad86d137f5..c0d128da731dbda3a408e7e0fcd1dea0d9c8a6d2 100644
+--- a/tests/test_fink_semantic_search.py
++++ b/tests/test_fink_semantic_search.py
+@@ -23,6 +23,7 @@ from alertissimo.api import execute_dsl, validate_dsl
+ from alertissimo.data_layer.execution import EndpointRegistry, RegistryEndpointExecutor, TransportResult
+ from alertissimo.data_layer.paths import PROVIDERS_ROOT
+ from alertissimo.data_layer.runtime.capability_graph import CapabilityGraphError, build_capability_graph
++from alertissimo.data_layer.runtime import classification_headline
+ from alertissimo.dsl import SurfaceLoweringError
+ from alertissimo.orchestration.binding import bind_endpoint
+ from alertissimo.orchestration.ir import ComparisonPredicate, PredicateLiteral, SearchSelection, SemanticReference, TimeContext
+@@ -130,6 +131,68 @@ def test_recorded_class_response_partitions_objects_and_rechecks_qualified_evide
+     assert identities(offline.steps[0].portfolios) == identities(result.portfolios)
+ 
+ 
++@pytest.mark.parametrize("producer", [None, "fink", "tns"])
++@pytest.mark.parametrize("label", ["Early SN Ia candidate", "SN Ia"])
++def test_qualified_class_binding_obeys_producer_and_vocabulary_exclusivity(graph, producer, label):
++    endpoint = next(e for e in graph.endpoints_for("fink", "ztf") if e.endpoint == "latests")
++    binding, = graph.request_constraints_for("fink", "ztf", "latests")
++    assert binding.semantic_path == "classification@fink:fink.best.class"
++    # Admit both strings at the physical boundary to exercise the producer
++    # proof independently of the production class-index values restriction.
++    binding = replace(binding, values=("Early SN Ia candidate", "SN Ia"))
++    predicate = ComparisonPredicate(
++        left=SemanticReference(semantic_type="classification", field_path="best.class",
++                               producer=producer, channel="fink"),
++        operator="=", right=PredicateLiteral(value=label),
++    )
++    result = realize_predicate(predicate, endpoint=endpoint, graph=graph, constraints=(binding,))
++    expected = producer == "fink" or producer is None and label == "Early SN Ia candidate"
++    assert result.params == ({"class": label} if expected else {})
++    assert result.pushdown == (predicate if expected else None)
++    assert result.residual == predicate
++
++
++def test_exclusivity_checks_other_endpoints_and_unreviewed_raw_labels(graph, monkeypatch):
++    endpoint = next(e for e in graph.endpoints_for("fink", "ztf") if e.endpoint == "latests")
++    binding, = graph.request_constraints_for("fink", "ztf", "latests")
++    # TNS still produces best.class on objects; removing it from this endpoint
++    # must not make an overlapping label exclusive to the Fink producer.
++    graph = replace(graph, field_mapping_capabilities=tuple(
++        field for field in graph.field_mapping_capabilities
++        if not (field.endpoint == "latests" and field.semantic_record_type == "classification@tns:fink")))
++    inventory = classification_headline.load_policy("fink", "ztf")
++    method = next(m for m in inventory["classifiers"] if m["producer"] == "tns")
++    method["vocabulary"].append({"label": "Early SN Ia candidate", "codes": None,
++                                 "scope": "candidate", "status": "unreviewed"})
++    monkeypatch.setattr(classification_headline, "load_policy", lambda *args, **kwargs: inventory)
++    for producer, expected in ((None, {}), ("fink", {"class": "Early SN Ia candidate"})):
++        predicate = ComparisonPredicate(
++            left=SemanticReference(semantic_type="classification", field_path="best.class", producer=producer),
++            operator="=", right=PredicateLiteral(value="Early SN Ia candidate"))
++        assert realize_predicate(predicate, endpoint=endpoint, graph=graph, constraints=(binding,)).params == expected
++
++
++def test_unqualified_tns_type_has_no_fink_class_index_plan(graph):
++    validation = validate_dsl(program("SN Ia"), graph=graph, continue_from=None)
++    assert not validation.is_runnable
++    assert "no eligible predicate assignment" in str(validation.lowering_error)
++
++
++@pytest.mark.parametrize("path", ["classification@missing:fink.best.class",
++                                  "classification@fink:alerce.best.class",
++                                  "classification@tns:fink.best.probability"])
++def test_binding_qualifier_must_match_this_endpoints_mapped_leaf(tmp_path, path):
++    root = tmp_path / "providers"
++    destination = root / "fink/ztf"
++    shutil.copytree(PROVIDERS_ROOT / "fink/ztf", destination)
++    file = destination / "capabilities.yaml"
++    document = yaml.safe_load(file.read_text())
++    document["predicate_bindings"]["latests"][0]["path"] = path
++    file.write_text(yaml.safe_dump(document, sort_keys=False))
++    with pytest.raises(CapabilityGraphError, match="endpoint ontology mapping"):
++        build_capability_graph(root)
++
++
+ def test_exact_sn_query_retrieves_all_measurements_after_candidate_selection(graph):
+     rows = recorded("objects_core.json")
+     # Synthetic class-response routing of unchanged authoritative alert rows.
+@@ -267,8 +330,16 @@ def test_fixed_producer_proof_cannot_be_inferred_from_mixed_or_dynamic_mappings(
+     predicate = ComparisonPredicate(operator="=", left=SemanticReference(
+         semantic_type="classification", producer="fink", field_path="best.class"),
+         right=PredicateLiteral(value="SN candidate"))
+-    result = realize_predicate(predicate, endpoint=endpoint, graph=modified)
++    binding, = graph.request_constraints_for("fink", "ztf", "latests")
++    # Without an authored producer, mixed outputs still cannot prove which
++    # classification the physical selector filters.
++    legacy = replace(binding, semantic_path="classification.best.class")
++    result = realize_predicate(predicate, endpoint=endpoint, graph=modified, constraints=(legacy,))
+     assert result.params == {} and result.residual == predicate
++    # The approved qualifier supplies precisely the previously missing proof.
++    assert realize_predicate(predicate, endpoint=endpoint, graph=modified).params == {"class": "SN candidate"}
++    unqualified = predicate.model_copy(update={"left": predicate.left.model_copy(update={"producer": None})})
++    assert realize_predicate(unqualified, endpoint=endpoint, graph=modified).params == {}
+ 
+ 
+ def test_implicit_channel_recheck_uses_the_records_own_execution(graph):
+diff --git a/tests/test_orchestration_predicate_recipes.py b/tests/test_orchestration_predicate_recipes.py
+index 6c222843f1984d074279e947d0f102208e8ca937..792d0de5dce2e26a8696da333609d5a9794a6e65 100644
+--- a/tests/test_orchestration_predicate_recipes.py
++++ b/tests/test_orchestration_predicate_recipes.py
+@@ -1,6 +1,7 @@
+ """Predicate translations retain their endpoint and discovery-call boundaries."""
+ 
+ import shutil
++from dataclasses import replace
+ 
+ import pytest
+ import yaml
+@@ -148,6 +149,22 @@ def test_comparison_inversion_and_explicit_call_scope():
+     assert result.params == {}
+ 
+ 
++def test_qualified_binding_still_sends_the_declared_producer_selector():
++    endpoint, graph = endpoint_and_graph()
++    # Synthetic fixed-producer declaration beside the existing physical
++    # producer selector; production ALeRCE mappings remain dynamic.
++    graph = replace(graph, field_mapping_capabilities=tuple(
++        replace(field, semantic_record_type=field.semantic_record_type.replace("{classifier}", "lc_classifier"),
++                semantic_path=field.semantic_path.replace("{classifier}", "lc_classifier"))
++        for field in graph.field_mapping_capabilities))
++    bindings = tuple(replace(binding, semantic_path="classification@lc_classifier:alerce.best.class")
++                     if binding.parameter == "class_name" else binding
++                     for binding in graph.request_constraints_for("alerce", "lsst", "query_objects"))
++    predicate = comparison(field="best.class", operator="=", value="SN", producer="lc_classifier")
++    result = realize_predicate(predicate, endpoint=endpoint, graph=graph, constraints=bindings)
++    assert result.params == {"classifier": "lc_classifier", "class_name": "SN"}
++
++
+ @pytest.mark.parametrize("kind", ["not", "or", "conflict", "channel", "direction"])
+ def test_relocation_preserves_predicates_that_must_remain_residual(kind):
+     endpoint, graph = endpoint_and_graph()
+diff --git a/tests/test_tns_classification.py b/tests/test_tns_classification.py
+index c4fbad29cef9fc0a5a3a74d8a2a6c0b9d8a90a54..901ac90a5b3baa3e627340887a35e3a921d29515 100644
+--- a/tests/test_tns_classification.py
++++ b/tests/test_tns_classification.py
+@@ -83,6 +83,7 @@ def test_reported_classification_is_a_native_candidate_but_never_a_headline(brok
+     result = policy.materialize_headlines(raw)
+     records = [r for r in result.records if r.semantic_type == f"classification@tns:{broker}"]
+     assert records and all(r.get("best.taxon") == codes for r in records)
++    assert all(r.get("best.class") == label for r in records)
+     assert all(r.get("best.status") == "available" and r.get("best.scope") == "candidate" for r in records)
+     assert all(r.internal_source.internal_execution_id == execution.execution_provenance.internal_execution_id for r in records)
+     assert all(r.get("best.basis") is None and r.get("best.probability") is None for r in records)
+@@ -94,8 +95,9 @@ def test_reported_classification_is_a_native_candidate_but_never_a_headline(brok
+ 
+ 
+ @pytest.mark.parametrize("broker,origin", PAIRS)
+-def test_native_tns_query_executes_and_continues_without_more_calls(graph, broker, origin):
+-    condition = f'classification@tns:{broker}.best.taxon = "tde"'
++@pytest.mark.parametrize("field,label", [("best.taxon", "tde"), ("best.class", "TDE")])
++def test_native_tns_query_executes_and_continues_without_more_calls(graph, broker, origin, field, label):
++    condition = f'classification@tns:{broker}.{field} = "{label}"'
+     source = f'object {IDS[origin]} from {origin} via {broker}\nwhere {condition}'
+     validation = validate_dsl(source, graph=graph, continue_from=None)
+     assert validation.is_runnable, validation.lowering_error
