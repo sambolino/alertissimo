@@ -81,6 +81,8 @@ def lower_expression_predicate(
 
     def operand(value, *, element=False):
         if isinstance(value, AggregateExpression):
+            if element:
+                raise PredicateLoweringError("nested aggregates are not part of the beta DSL")
             return AggregateOperand(function=value.function, reference=_reference(value.reference),
                                     condition=(lower(value.condition, element=True)
                                                if value.condition is not None else None))
