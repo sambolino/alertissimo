@@ -1,0 +1,623 @@
+diff --git a/ARCHITECTURE.md b/ARCHITECTURE.md
+index 93038aa..9dcfbca 100644
+--- a/ARCHITECTURE.md
++++ b/ARCHITECTURE.md
+@@ -453,8 +453,7 @@ assessment and keep the candidate survey. A classifier absent in that survey
+ abstains, even if another candidate survey admits it. Voices from one broker share
+ classification acquisition and are not independent opinions. Compatible older
+ broker-only workflows keep their meaning; producer voices in older workflows
+-require recompilation. Explicit native-classifier taxon discovery remains later
+-work. Reviewed positive headline equality can now narrow ALeRCE/ZTF discovery:
++require recompilation. Reviewed positive headline equality can narrow ALeRCE/ZTF discovery:
+ classifier-local reviewed labels form a native class union through existing
+ non-exact bindings, merged by survey/object ID. Shared classification retrieval
+ and the whole original local condition verify every survivor before confirm/latest.
+@@ -462,6 +461,12 @@ Fink/ZTF remains deferred for historical-index/latest-headline misalignment;
+ ALeRCE/LSST remains deferred for native/headline-version alignment. The classifier
+ policy guide records the per-route audit and native rank-1 contract. This uses
+ existing Boolean IR and Search/Get/Filter operations without a version bump.
++The same owner admits named ALeRCE/ZTF LC/stamp and BHRF forced-photometry model
++taxon discovery under their reviewed rank-one label contracts. Labels belong to
++the named model, without headline precedence. BHRF's qualified binding supplies
++its case-sensitive native classifier name through existing constant params; the
++generic class binding remains the fallback for other producers. Conditional and
++unaudited models stay bounded. See the policy guide's dated native route audit.
+ 
+ The weekly/manual classifier audit is an operational tool, separate from offline
+ test CI. It reuses existing classification recipes, compares confirmed listings
+diff --git a/alertissimo/data_layer/providers/alerce/ztf/capabilities.yaml b/alertissimo/data_layer/providers/alerce/ztf/capabilities.yaml
+index 9969201..6f6db0e 100644
+--- a/alertissimo/data_layer/providers/alerce/ztf/capabilities.yaml
++++ b/alertissimo/data_layer/providers/alerce/ztf/capabilities.yaml
+@@ -7,6 +7,9 @@ delivered_bands:
+ # rank-1 class explicitly through binding constants. These bindings support a union
+ # of reviewed headline labels only; the whole condition is verified after the
+ # existing classification recipe. See docs/classification_headline_policy.md.
++# Phase-2 item 7: the named BHRF model has the same rank-one label contract.
++# Its explicit native spelling is case-sensitive; other inventory-only models
++# and conditional children do not borrow this audit.
+ predicate_bindings:
+   query_objects:
+     - path: classification.provenance.producer.name
+@@ -19,6 +22,15 @@ predicate_bindings:
+       exact: false
+       params:
+         ranking: {value: 1}
++    # The normalized producer slug differs from the case-sensitive API name.
++    # This qualified binding owns both the classifier selector and its rank.
++    - path: classification@lc_classifier_bhrf_forced_phot:alerce.best.class
++      operator: "="
++      parameter: class_name
++      exact: false
++      params:
++        classifier: {value: lc_classifier_BHRF_forced_phot}
++        ranking: {value: 1}
+     - path: summary.time.first_mjd
+       operator: ">="
+       parameter: firstmjd
+diff --git a/alertissimo/data_layer/providers/alerce/ztf/classifiers.yaml b/alertissimo/data_layer/providers/alerce/ztf/classifiers.yaml
+index 44c2969..43afa63 100644
+--- a/alertissimo/data_layer/providers/alerce/ztf/classifiers.yaml
++++ b/alertissimo/data_layer/providers/alerce/ztf/classifiers.yaml
+@@ -112,6 +112,8 @@ classifiers:
+   sentinels: []
+ - producer: lc_classifier_bhrf_forced_phot
+   kind: model
++  version_rule: label_contract
++  allow_rank_one: true
+   description: 'Native classifier name: lc_classifier_BHRF_forced_phot. The reviewed vocabulary retains this classifier''s own label domain; it is not a default headline and no cross-model probability equivalence is inferred.'
+   sources:
+   - alertissimo/data_layer/providers/alerce/ztf/mappings.yaml
+diff --git a/alertissimo/data_layer/runtime/classification_headline.py b/alertissimo/data_layer/runtime/classification_headline.py
+index 2bd50c4..8e1931b 100644
+--- a/alertissimo/data_layer/runtime/classification_headline.py
++++ b/alertissimo/data_layer/runtime/classification_headline.py
+@@ -111,7 +111,7 @@ def classification_material_available(reference, outputs) -> bool:
+ 
+ 
+ def headline_search_predicate(predicate, *, broker, origin, graph):
+-    """Back-translate a positive headline taxon into reviewed native class voices.
++    """Back-translate a headline or named-model taxon into native label searches.
+ 
+     The existing non-exact class and producer bindings own the native contract.
+     Latest-observation policies and exact-version policies have separate unresolved
+@@ -122,11 +122,11 @@ def headline_search_predicate(predicate, *, broker, origin, graph):
+         BooleanPredicate, ComparisonPredicate, PredicateLiteral, SemanticReference,
+     )
+     if not isinstance(predicate, ComparisonPredicate) or predicate.operator != "=":
+-        return None, "taxon discovery currently requires a positive headline equality"
++        return None, "taxon discovery currently requires a positive taxon equality"
+     reference, literal = predicate.left, predicate.right
+     if isinstance(reference, PredicateLiteral):
+         reference, literal = literal, reference
+-    if (not isinstance(reference, SemanticReference) or not headline_reference(reference)
++    if (not isinstance(reference, SemanticReference) or not classification_derived_reference(reference)
+         or reference.field_path != "best.taxon" or reference.channel not in (None, broker)
+         or not isinstance(literal, PredicateLiteral) or not isinstance(literal.value, tuple)):
+         return None, "native classifier taxon discovery has no reviewed headline search audit"
+@@ -134,44 +134,58 @@ def headline_search_predicate(predicate, *, broker, origin, graph):
+     if not endpoints or not (PROVIDERS_ROOT / broker / origin / "classifiers.yaml").is_file():
+         return None, "taxon discovery requires a declared provider and reviewed classifier inventory"
+     policy = load_policy(broker, origin)
+-    methods = [next(method for method in policy["classifiers"] if method["producer"] == producer)
+-               for producer in policy["headline"]]
++    native = native_classification_reference(reference)
++    selected = (reference.producer,) if native else policy["headline"]
++    methods = [method for method in policy["classifiers"] if method["producer"] in selected]
+     if not methods:
+-        return None, "taxon discovery has no headline classifiers"
++        return None, "taxon discovery has no reviewed named classifier" if native else "taxon discovery has no headline classifiers"
++    if native and any(method["kind"] != "model" or not method.get("allow_rank_one", True)
++                      for method in methods):
++        return None, "native taxon discovery requires a non-conditional model with a rank-one label contract"
+     if any(method.get("latest_observation") for method in methods):
+         return None, "taxon discovery deferred: native class index searches historical alerts while the headline selects the latest supplied observation; no supporter-complete search audit"
+     if any(method.get("version_rule") != "label_contract" for method in methods):
+-        return None, "taxon discovery deferred: native classifier search is not audited against the headline classifier versions"
++        return None, ("native taxon discovery has no reviewed rank-one label-contract search audit" if native else
++                      "taxon discovery deferred: native classifier search is not audited against the headline classifier versions")
+     translated = None
+     for endpoint in endpoints:
+         bindings = graph.request_constraints_for(broker, origin, endpoint.endpoint)
+-        classes = [item for item in bindings if item.semantic_path == "classification.best.class"
+-                   and item.operator == "=" and item.sql_column is None
+-                   and item.elasticsearch_field is None]
+         producers = [item for item in bindings if item.semantic_path == "classification.provenance.producer.name"
+                      and item.operator == "=" and item.sql_column is None
+                      and item.elasticsearch_field is None]
+-        if len(classes) != 1 or len(producers) != 1:
+-            continue
+         leaves = []
+         for method in methods:
++            path = f"classification@{method['producer']}:{broker}.best.class"
++            classes = [item for item in bindings if item.semantic_path == path
++                       and item.operator == "=" and item.sql_column is None
++                       and item.elasticsearch_field is None]
++            qualified = bool(classes)
++            if not classes:
++                classes = [item for item in bindings if item.semantic_path == "classification.best.class"
++                           and item.operator == "=" and item.sql_column is None
++                           and item.elasticsearch_field is None]
++            if len(classes) != 1 or not qualified and len(producers) != 1:
++                break
+             for row in method["vocabulary"]:
+                 if row["status"] != "candidate" or compare_taxa(tuple(row["codes"]), literal.value) is not True:
+                     continue
+                 if ((classes[0].values is not None and not any(type(value) is type(row["label"]) and value == row["label"] for value in classes[0].values))
+-                    or producers[0].values is not None and method["producer"] not in producers[0].values):
+-                    return None, "taxon discovery native bindings do not cover every reviewed headline label"
++                    or not qualified and producers[0].values is not None and method["producer"] not in producers[0].values):
++                    owner = "classifier" if native else "headline"
++                    return None, f"taxon discovery native bindings do not cover every reviewed {owner} label"
+                 leaves.append(ComparisonPredicate(
+                     left=SemanticReference(semantic_type="classification", field_path="best.class",
+                                            producer=method["producer"], channel=broker),
+                     operator="=", right=PredicateLiteral(value=row["label"]),
+                 ))
+-        if not leaves:
+-            return None, "taxon discovery has no reviewed headline labels inside the requested code set"
+-        candidate = leaves[0] if len(leaves) == 1 else BooleanPredicate(operator="or", operands=tuple(leaves))
+-        if translated is not None and translated != candidate:
+-            return None, "taxon discovery has ambiguous native classifier search contracts"
+-        translated = candidate
++        else:
++            if not leaves:
++                owner = "classifier" if native else "headline"
++                return None, f"taxon discovery has no reviewed {owner} labels inside the requested code set"
++            candidate = leaves[0] if len(leaves) == 1 else BooleanPredicate(operator="or", operands=tuple(leaves))
++            if translated is not None and translated != candidate:
++                return None, "taxon discovery has ambiguous native classifier search contracts"
++            translated = candidate
+     return (translated, None) if translated is not None else (
+         None, "taxon discovery has no audited non-exact native class and classifier bindings",
+     )
+diff --git a/alertissimo/data_layer/runtime/recipes.py b/alertissimo/data_layer/runtime/recipes.py
+index fa51280..bc53dd1 100644
+--- a/alertissimo/data_layer/runtime/recipes.py
++++ b/alertissimo/data_layer/runtime/recipes.py
+@@ -392,6 +392,15 @@ def _predicate_bindings(
+                 record += ":" + broker
+             return record + (separator + field if separator else "")
+ 
++        def matches_path(mapped, requested):
++            mapped, requested = qualified(mapped), qualified(requested)
++            if mapped == requested:
++                return True
++            # A dynamic producer mapping can emit a fixed producer qualifier.
++            # No other template slot or channel is relaxed by this check.
++            pattern = re.escape(mapped).replace(r"\{producer\}", r"[a-z][a-z0-9_]*")
++            return "{producer}" in mapped and re.fullmatch(pattern, requested) is not None
++
+         paths = {canonical_semantic_path(item.semantic_path) for item in fields}
+         paths.update(qualified(item.semantic_path) for item in fields
+                      if "@" in item.semantic_record_type and "{" not in item.semantic_record_type)
+@@ -411,12 +420,14 @@ def _predicate_bindings(
+             roles, adapter = _encoder(declaration, location)
+             if "semantic_predicate" in roles and roles != ("semantic_predicate",):
+                 raise RecipeRegistryError(f"{location}: semantic_predicate must be the only encoder operand")
+-            if not isinstance(path, str) or qualified(path) not in paths:
++            if not isinstance(path, str) or not (
++                qualified(path) in paths or any(matches_path(item.semantic_path, path) for item in fields)
++            ):
+                 raise RecipeRegistryError(f"{location}: path must reference an existing endpoint ontology mapping")
+             canonical_path = canonical_semantic_path(path)
+             mapped_fields = tuple(item for item in fields
+                                   if canonical_semantic_path(item.semantic_path) == canonical_path
+-                                  and ("@" not in path or qualified(item.semantic_path) == qualified(path)))
++                                  and ("@" not in path or matches_path(item.semantic_path, path)))
+             if not isinstance(operator, str) or operator not in operators:
+                 raise RecipeRegistryError(f"{location}: operator must be an IR comparison operator")
+             if adapter == "alertissimo.data_layer.transforms.request:numeric_lower_bound" and (
+@@ -538,7 +549,17 @@ def _predicate_bindings(
+                 or elasticsearch_field is not None and all(item.elasticsearch_field is not None
+                     and item.elasticsearch_identity == elasticsearch_identity for item in previous)
+             )
+-            if key in seen_constraints or parameter in seen_parameters and not same_representation:
++            # Distinct producer-qualified forms may encode the same physical
++            # parameter. The realizer selects the specific form, or the generic
++            # fallback; repeated same-path declarations remain invalid.
++            producer_forms = all(
++                canonical_semantic_path(item.semantic_path) == canonical_path
++                and item.operator == operator
++                and item.sql_column is None and item.elasticsearch_field is None
++                and ("@" in path or "@" in item.semantic_path)
++                for item in previous
++            ) and sql_column is None and elasticsearch_field is None
++            if key in seen_constraints or parameter in seen_parameters and not (same_representation or producer_forms):
+                 raise RecipeRegistryError(f"{location}: duplicate parameter or path/operator binding")
+             seen_parameters.add(parameter)
+             seen_constraints.add(key)
+diff --git a/alertissimo/orchestration/planner/predicate_realization.py b/alertissimo/orchestration/planner/predicate_realization.py
+index df3deb5..733d58b 100644
+--- a/alertissimo/orchestration/planner/predicate_realization.py
++++ b/alertissimo/orchestration/planner/predicate_realization.py
+@@ -109,6 +109,10 @@ def _field_constraint(reference, operator, value, *, lookup, endpoint, graph):
+             and classifier_label_is_exclusive(endpoint.broker, endpoint.origin, producer, value, others)
+         ):
+             matches.append(binding)
++    # A producer-specific declaration owns its physical contract; a generic
++    # binding remains the fallback for the other producers. Never combine them.
++    specific = [item for item in matches if "@" in item.semantic_path]
++    matches = specific or matches
+     return matches[0] if len(matches) == 1 else None
+ 
+ 
+@@ -116,6 +120,10 @@ def _producer_constraint(reference, binding, *, lookup, endpoint, graph):
+     producer = reference.producer or binding.semantic_path.partition("@")[2].partition(".")[0].partition(":")[0]
+     if not producer:
+         return None, None
++    if "@" in binding.semantic_path:
++        # The authored qualifier already proves the selected producer. Its
++        # constants may encode a case-sensitive native name, not the DSL slug.
++        return producer, None
+     selector = reference.model_copy(update={"field_path": "provenance.producer.name", "producer": producer})
+     return producer, _field_constraint(selector, "=", producer, lookup=lookup, endpoint=endpoint, graph=graph)
+ 
+diff --git a/docs/classification_headline_policy.md b/docs/classification_headline_policy.md
+index 58edbf2..3f14f17 100644
+--- a/docs/classification_headline_policy.md
++++ b/docs/classification_headline_policy.md
+@@ -548,8 +548,8 @@ misses require top-up evidence or remain unknown with a bounded budget warning.
+ take cone or temporal clauses. Raw native `best.class` equality keeps its existing
+ meaning and residual rules, and now explicitly sends `ranking=1`.
+ The same lowering supports an explicit `classification@headline:alerce` equality
+-and a literal on the left. Negative/NOT-only, non-headline-producer and unaudited
+-queries still need another admitted bounded/natively narrowed population.
++and a literal on the left. Negative/NOT-only and unaudited queries still need another admitted
++bounded/natively narrowed population. Named-model discovery has a separate audit below.
+ 
+ | Route | Headline taxon discovery | Audit boundary |
+ |---|---|---|
+@@ -578,14 +578,58 @@ supporter-completeness audit; a generic class parameter does not establish one.
+ 
+ The taxon realization uses existing Search/Get/Filter operations: native intent
+ is explicit in the IR and the original code-set condition remains its local
+-Filter. It adds no operation. Current workflows use version 10: source lists use
+-8, discovery-evidence plan references use 9, and walk receipts use 10. Compatible
++Filter. It adds no operation. Source lists use version 8,
++discovery-evidence plan references use 9, and walk receipts use 10. Compatible
+ older runs load without a new refusal or implicit upgrade. Discovery supports
+ broker/origin lists with initial evidence planned independently for each pair. Default confirmation uses those discovery brokers;
+-explicit classifier taxon discovery remains separate work. A headline taxon
++explicit classifier taxon discovery uses the same owner under the audit below. A headline taxon
+ condition on a pair with no headline classifiers emits a plan warning: it is
+ always unknown for that pair.
+ 
++### Named-model taxon discovery: ALeRCE/ZTF (phase 2 item 7)
++
++A positive equality may narrow by **one named non-conditional model** with a
++reviewed rank-one label contract. The existing label-union realization uses only
++that model's reviewed `candidate` rows whose code sets make the requested
++comparison true. It never borrows the headline's labels or precedence. Full
++classification retrieval and the **whole original local condition** remain
++mandatory; an overlapping/unknown code comparison supplies no discovery label.
++
++```text
++objects from ztf via alerce
++where classification@lc_classifier_bhrf_forced_phot:alerce.best.taxon = "tde"
++latest 10
++```
++
++The 2026-12-02 [native audit](../tests/fixtures/alerce/ztf/headlines/taxon_search_contract.json)
++checks the pinned probability-query source, the classifier listing and captured
++probability rows. The API compares classifier/class names exactly and restricts
++ranking to one, without imposing a classifier version unless requested. A
++producer-qualified class binding supplies the case-sensitive physical name
++`lc_classifier_BHRF_forced_phot` and explicit `ranking=1`. Its already established
++native interpretation is recorded explicitly as `label_contract` with rank one
++allowed. These are existing binding/constant forms, not a new search operation.
++A specific qualified binding takes precedence over its generic fallback; its
++constants own the physical selector. Conflicting recipe/selection constants
++remain planning errors. Dynamic `{producer}` mappings admit fixed qualifiers
++only at their declared channel and mapped leaf.
++
++| ALeRCE/ZTF model | Discovery audit outcome |
++|---|---|
++| `lc_classifier_bhrf_forced_phot` | Enabled: reviewed rank-one label contract; exact native spelling supplied by the qualified binding |
++| `lc_classifier`, `stamp_classifier` | Enabled individually under the existing rank-one label-contract audit; no headline fallback/precedence applied |
++| Other inventory-only models | Not admitted: no reviewed rank-one label-contract search audit |
++| Conditional children | Not admitted: a conditional branch cannot supply an unconditional candidate population |
++
++Other broker/survey routes retain their existing admission boundaries pending
++separate audits. In particular, a raw class parameter alone proves no taxon
++search contract. The same caps, global latest walk, local evidence budgets and
++receipt-only replay apply. Broad searches can still hit a cap; add a cone or a
++supported time window when needed. This is source inspection and controlled
++offline execution, **not nonempty live acceptance**. Existing bounded/native
++interpretation and headline selection are unchanged, so there is no version bump
++or new refusal of older workflows/runs.
++
+ ## Drift checks, weekly audit and review
+ 
+ ### Offline test CI
+diff --git a/docs/next_functional_work.md b/docs/next_functional_work.md
+index c3b3efa..eb8e4cc 100644
+--- a/docs/next_functional_work.md
++++ b/docs/next_functional_work.md
+@@ -158,6 +158,16 @@ owns the evidence and exact realization rules.
+ | ANTARES/ZTF | No headline classifiers | Bounded headline conditions are always unknown, with a plan warning; native taxon search is not admitted. |
+ | ANTARES/LSST | No headline classifiers | Same headline abstention; no candidate scope or search contract is inferred. |
+ 
++Phase-2 item 7 also admits positive named-model taxon discovery on ALeRCE/ZTF:
++LC/stamp individually and `lc_classifier_bhrf_forced_phot`, using only the named
++model's reviewed candidate labels and retaining whole-condition verification.
++BHRF sends its case-sensitive native name and `ranking=1` through an existing
++qualified binding. Other inventory-only/conditional models remain unaudited;
++other pairs need their own route audits. The [policy guide](classification_headline_policy.md#named-model-taxon-discovery-alerceztf-phase-2-item-7)
++records the 2026-12-02 evidence and boundaries. This adds no stored shape or
++version change. Complete the remaining item-7 route audits before phase 3's
++temporal route work, one PR per route.
++
+ Use a cone or a supported window such as `within 7d` for taxon examples. Broad
+ searches still hit page/evidence caps without latest, on non-walk routes, or when
+ a walk cannot find enough passing candidates. The walk is an optimization under
+diff --git a/tests/fixtures/alerce/ztf/headlines/taxon_search_contract.json b/tests/fixtures/alerce/ztf/headlines/taxon_search_contract.json
+index 8aed15e..4a56998 100644
+--- a/tests/fixtures/alerce/ztf/headlines/taxon_search_contract.json
++++ b/tests/fixtures/alerce/ztf/headlines/taxon_search_contract.json
+@@ -14,5 +14,19 @@
+     "tests/fixtures/alerce/ztf/headlines/stamp.json"
+   ],
+   "scope": "Reviewed LC/stamp label-contract headlines, non-exact class and producer bindings. Rank-one queries union by survey/object ID; full classification recipe and whole-condition Filter remain mandatory.",
+-  "live_object_acceptance": false
++  "live_object_acceptance": false,
++  "native_producer_audit": {
++    "audited_at": "2026-12-02",
++    "producer": "lc_classifier_bhrf_forced_phot",
++    "native_classifier": "lc_classifier_BHRF_forced_phot",
++    "source_url": "https://github.com/alercebroker/web-services/blob/a5fc62292190894276f084049f3b400e3fe6e7cf/astroobject/core/infrastructure/astroobject_sql_repository.py",
++    "source_excerpt": "if filters[\"classifier_name\"]:\n    classifier = ProbabilityORM.classifier_name == filters[\"classifier_name\"]\nif filters[\"class_name\"]:\n    class_ = ProbabilityORM.class_name == filters[\"class_name\"]",
++    "evidence": [
++      "tests/fixtures/alerce/ztf/query_probabilities.json",
++      "tests/fixtures/classifiers/alerce_ztf_listing.json"
++    ],
++    "outcome": "Enabled: one named non-conditional model, reviewed candidate labels, rank-one label contract across supplied versions. Exact classifier/class comparisons in the probability query, explicit ranking=1, no version restriction: every locally supporting rank-one row is in its label stream. Selected query_objects best labels use that same probability query. Extra versions/duplicates may over-select; the original local condition and full classification retrieval remain mandatory.",
++    "other_models": "LC/stamp have the existing label-contract audit and unchanged spelling. Other inventory-only native models and conditional children are not admitted.",
++    "live_object_acceptance": false
++  }
+ }
+diff --git a/tests/test_classification_native_taxon.py b/tests/test_classification_native_taxon.py
+index 8d11d15..bc629f6 100644
+--- a/tests/test_classification_native_taxon.py
++++ b/tests/test_classification_native_taxon.py
+@@ -288,14 +288,17 @@ def test_qualified_native_taxon_runs_through_public_facade_and_continuation(grap
+     assert all("taxon" not in str(params) for _, params in executor.calls)
+ 
+ 
+-def test_bounded_search_native_taxon_is_local_and_unbounded_native_taxon_stays_deferred(graph):
++def test_bounded_and_audited_unbounded_native_taxon_plan_with_local_verification(graph):
+     condition = f'classification@{BHRF}:alerce.best.taxon = "tde"'
+     executor = Executor()
+     source = 'objects from ztf via alerce\ninside (10, 20, 5arcsec)\nwhere ' + condition
+     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+     assert [summary_object_identity(p)[1] for p in result.portfolios] == [IDS[0]]
+     validation = validate_dsl('objects from ztf via alerce\nwhere ' + condition, graph=graph, continue_from=None)
+-    assert validation.is_valid and not validation.is_runnable
++    assert validation.is_runnable, validation
++    assert [step.op for step in validation.compilation.workflow.steps] == ["semantic_search", "get_classification", "filter"]
++    assert validation.plan.steps[0].endpoint_plans[0].predicate_realization.params == {
++        "classifier": "lc_classifier_BHRF_forced_phot", "class_name": "TDE", "ranking": 1}
+     assert executor.calls and all("taxon" not in str(params) for _, params in executor.calls)
+ 
+ 
+diff --git a/tests/test_dsl_taxon_discovery.py b/tests/test_dsl_taxon_discovery.py
+index d9a98cb..4fb462e 100644
+--- a/tests/test_dsl_taxon_discovery.py
++++ b/tests/test_dsl_taxon_discovery.py
+@@ -212,3 +212,169 @@ def test_confirmation_and_latest_consume_the_verified_union(graph):
+ def test_an_explicit_narrowed_classification_view_cannot_remove_fallback_material(graph):
+     validation=validate_dsl(DSL+'\nwith classification from lc_classifier',graph=graph,continue_from=None)
+     assert not validation.is_runnable
++
++
++BHRF = "lc_classifier_bhrf_forced_phot"
++NATIVE_BHRF = "lc_classifier_BHRF_forced_phot"
++NATIVE_DSL = ("objects from ztf via alerce\nwhere "
++              f'classification@{BHRF}:alerce.best.taxon = "tde"')
++NATIVE_OBJECTS = {
++    "ZTF20nativetde": ("TDE", 59004.),
++    "ZTF20nativeagn": ("AGN", 59003.),
++    "ZTF20nativesn": ("SESN", 59002.),
++    "ZTF20nativeunk": ("unreviewed-fixture-label", 59001.),
++}
++
++
++class NativeExecutor(Executor):
++    """Case-sensitive rank-one index over a complete controlled population."""
++    def execute(self, broker, origin, endpoint, params=None, headers=None):
++        assert (broker, origin) == ("alerce", "ztf")
++        params = dict(params or {})
++        self.calls.append((endpoint, params))
++        if endpoint == "query_object":
++            _, last = NATIVE_OBJECTS[params["oid"]]
++            payload = {"oid": params["oid"], "meanra": 10., "meandec": 20., "ndet": 3,
++                       "firstmjd": 59000., "lastmjd": last}
++        elif endpoint == "query_objects":
++            classifier = params["classifier"]
++            assert classifier in (NATIVE_BHRF, "lc_classifier", "stamp_classifier")
++            if "class_name" in params:
++                assert classifier == NATIVE_BHRF and params["ranking"] == 1
++            rows = []
++            for oid, (native_label, last) in NATIVE_OBJECTS.items():
++                if params.get("oid", oid) != oid:
++                    continue
++                label = native_label if classifier == NATIVE_BHRF else "AGN"
++                if params.get("class_name", label) != label:
++                    continue
++                row = {"oid": oid, "meanra": 10., "meandec": 20., "ndet": 3,
++                       "firstmjd": 59000., "lastmjd": last,
++                       "classifier": classifier, "class": label, "probability": 0.9}
++                rows.append(row)
++                if oid == "ZTF20nativetde":
++                    rows.append(dict(row))  # Two matching versions/rows, one candidate.
++            if "order_by" in params:
++                rows.sort(key=lambda row: (-row["lastmjd"], row["oid"]))
++            payload = {"items": rows, "has_next": False}
++        elif endpoint == "query_probabilities":
++            label, _ = NATIVE_OBJECTS[params["oid"]]
++            payload = [{"classifier_name": NATIVE_BHRF, "classifier_version": version,
++                        "class_name": label, "ranking": 1, "probability": 0.9}
++                       for version in ("2.0.0", "2.1.0")]
++            # Rank-two TDEs do not make all objects supporters of the condition.
++            payload.append({"classifier_name": NATIVE_BHRF, "classifier_version": "2.1.0",
++                            "class_name": "TDE", "ranking": 2, "probability": 0.1})
++        else:
++            raise AssertionError((endpoint, params))
++        return ExecutionResult(payload, InternalExecutionProvenance(
++            InternalExecutionId(f"native-taxon:{next(self.ids)}"), broker, origin, endpoint, params))
++
++
++@pytest.mark.parametrize("condition", [
++    f'classification@{BHRF}:alerce.best.taxon = "tde"',
++    f'"tde" = classification@{BHRF}:alerce.best.taxon',
++])
++def test_named_taxon_discovers_the_same_population_as_complete_local_evidence(graph, condition):
++    source = "objects from ztf via alerce\nwhere " + condition
++    validated = validate_dsl(source, graph=graph, continue_from=None)
++    assert validated.is_runnable, validated
++    executor = NativeExecutor()
++    result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
++    assert {summary_object_identity(p) for p in result.portfolios} == {("ztf", "ZTF20nativetde")}
++    bounded = ("objects " + ", ".join(NATIVE_OBJECTS) + " from ztf via alerce\n"
++               "with classification\nfilter " + condition)
++    local = execute_dsl(bounded, graph=graph, executor=NativeExecutor(), continue_from=None)
++    assert {summary_object_identity(p) for p in result.portfolios} == {summary_object_identity(p) for p in local.portfolios}
++    searches = [p for e, p in executor.calls if e == "query_objects" and "class_name" in p]
++    assert len(searches) == 1
++    assert searches[0]["classifier"] == NATIVE_BHRF
++    assert searches[0]["class_name"] == "TDE" and searches[0]["ranking"] == 1
++    assert all(not isinstance(value, tuple) for _, params in executor.calls for value in params.values())
++    assert [p["oid"] for e, p in executor.calls if e == "query_probabilities"] == ["ZTF20nativetde"]
++    # Explicit native discovery does not put this classifier into the headline.
++    headlines = [r for p in result.portfolios for r in p.records if policy.is_headline_record(r)]
++    assert headlines and all(r.get("best.taxon") == (2332,) for r in headlines)
++    replay = normalize_workflow_execution(result.staged.execution, graph=graph)
++    assert {summary_object_identity(p) for p in replay.steps[-1].portfolios} == {("ztf", "ZTF20nativetde")}
++    before = deepcopy(executor.calls)
++    child = execute_dsl("filter " + condition, graph=graph, executor=executor, continue_from=result)
++    assert {summary_object_identity(p) for p in child.portfolios} == {("ztf", "ZTF20nativetde")}
++    assert executor.calls == before
++    assert plan_workflow(WorkflowIR.model_validate_json(result.workflow.model_dump_json()), graph).steps[0].endpoint_plans == validated.plan.steps[0].endpoint_plans
++
++
++def test_named_taxon_search_verifies_the_whole_original_condition(graph):
++    executor = NativeExecutor()
++    result = execute_dsl(NATIVE_DSL + f" and classification@{BHRF}:alerce.best.native_probability > 0.95",
++                         graph=graph, executor=executor, continue_from=None)
++    assert result.portfolios == ()
++    assert any(e == "query_probabilities" for e, _ in executor.calls)
++    assert all("probability" not in p for _, p in executor.calls)
++
++
++def test_named_taxon_latest_uses_only_its_own_reviewed_label_union(graph):
++    executor = NativeExecutor()
++    source = NATIVE_DSL.replace('"tde"', '"supernova"') + "\nlatest 1"
++    result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
++    assert [summary_object_identity(p) for p in result.portfolios] == [("ztf", "ZTF20nativesn")]
++    searches = [p for e, p in executor.calls if e == "query_objects" and "class_name" in p]
++    assert {(p["classifier"], p["class_name"]) for p in searches} == {
++        (NATIVE_BHRF, "SNIa"), (NATIVE_BHRF, "SNII"), (NATIVE_BHRF, "SNIIn"),
++        (NATIVE_BHRF, "SLSN"), (NATIVE_BHRF, "SESN")}
++    assert all(p["ranking"] == 1 for p in searches)
++    assert result.run.steps[0].latest_walk.status == "completed"
++
++
++@pytest.mark.parametrize("producer, reason", [
++    ("lc_classifier_bhrf_forced_phot_transient", "non-conditional"),
++    ("lc_classifier_atat_forced_phot_beta", "rank-one label-contract search audit"),
++])
++def test_other_named_models_do_not_borrow_the_bhrf_discovery_audit(graph, producer, reason):
++    validation = validate_dsl(NATIVE_DSL.replace(BHRF, producer), graph=graph, continue_from=None)
++    assert validation.is_valid and not validation.is_runnable
++    assert reason in str(validation.lowering_error)
++
++
++def test_native_binding_sends_case_sensitive_name_for_raw_class_too(graph):
++    source = NATIVE_DSL.replace('best.taxon = "tde"', 'best.class = "TDE"')
++    validation = validate_dsl(source, graph=graph, continue_from=None)
++    assert validation.is_runnable, validation
++    assert validation.plan.steps[0].endpoint_plans[0].predicate_realization.params == {
++        "classifier": NATIVE_BHRF, "class_name": "TDE", "ranking": 1}
++
++
++def test_native_audit_retains_captured_rank_one_and_case_sensitive_contract():
++    audit = CONTRACT["native_producer_audit"]
++    assert audit["producer"] == BHRF and audit["native_classifier"] == NATIVE_BHRF
++    rows = json.loads((ROOT / "tests/fixtures/alerce/ztf/query_probabilities.json").read_text())
++    assert any(row["classifier_name"] == NATIVE_BHRF and row["ranking"] == 1 for row in rows)
++    assert "ProbabilityORM.classifier_name ==" in audit["source_excerpt"]
++
++
++@pytest.mark.parametrize("producer, expected", [
++    ("lc_classifier", {"ZTF20shareda"}),
++    ("stamp_classifier", {"ZTF20stampaa", "ZTF20opposea", "ZTF20shareda"}),
++])
++def test_explicit_voice_discovery_does_not_apply_headline_precedence(graph, producer, expected):
++    source = ('objects from ztf via alerce\n'
++              f'where classification@{producer}:alerce.best.taxon = "supernova"')
++    executor = Executor()
++    result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
++    assert {summary_object_identity(p)[1] for p in result.portfolios} == expected
++    assert all(p["classifier"] == producer for e, p in executor.calls
++               if e == "query_objects" and "class_name" in p)
++
++
++def test_named_model_union_uses_its_current_candidate_rows_only(graph, monkeypatch):
++    revised = policy.load_policy("alerce", "ztf")
++    method = next(m for m in revised["classifiers"] if m["producer"] == BHRF)
++    method["vocabulary"].extend([
++        {"label": "reviewed-native-tde", "codes": [2243], "scope": "candidate", "status": "candidate"},
++        {"label": "unreviewed-native-tde", "codes": None, "scope": "candidate", "status": "unreviewed"},
++    ])
++    monkeypatch.setattr(policy, "load_policy", lambda *args, **kwargs: deepcopy(revised))
++    validation = validate_dsl(NATIVE_DSL, graph=graph, continue_from=None)
++    assert validation.is_runnable, validation
++    assert {p.predicate_realization.params["class_name"] for p in validation.plan.steps[0].endpoint_plans} == {
++        "TDE", "reviewed-native-tde"}
+diff --git a/tests/test_recipe_registry.py b/tests/test_recipe_registry.py
+index e861818..6eecedc 100644
+--- a/tests/test_recipe_registry.py
++++ b/tests/test_recipe_registry.py
+@@ -341,3 +341,42 @@ def test_equal_constants_agree_and_unrealized_bindings_send_nothing(tmp_path):
+     plan, = plain.plan.steps[0].endpoint_plans
+     assert not plan.predicate_realization or "ranking" not in plan.predicate_realization.params
+     assert "ranking" not in plan.request_params
++
++
++@pytest.mark.parametrize("mutation, message", [
++    ("channel", "existing endpoint ontology mapping"),
++    ("leaf", "existing endpoint ontology mapping"),
++    ("duplicate", "duplicate parameter or path/operator binding"),
++    ("unrelated", "duplicate parameter or path/operator binding"),
++])
++def test_qualified_override_still_validates_mapping_and_parameter_ownership(tmp_path, mutation, message):
++    root, destination = provider(tmp_path, "alerce", "ztf")
++    document = yaml.safe_load((PROVIDERS_ROOT / "alerce/ztf/capabilities.yaml").read_text())
++    bindings = document["predicate_bindings"]["query_objects"]
++    binding = next(item for item in bindings if "@" in item["path"])
++    if mutation == "channel":
++        binding["path"] = binding["path"].replace(":alerce", ":fink")
++    elif mutation == "leaf":
++        binding["path"] = binding["path"].replace("best.class", "not_mapped")
++    elif mutation == "duplicate":
++        bindings.append(dict(binding))
++    else:
++        bindings.append({"path": "summary.time.last_mjd", "operator": "<=", "parameter": "class_name"})
++    (destination / "capabilities.yaml").write_text(yaml.safe_dump(document), encoding="utf-8")
++    with pytest.raises(CapabilityGraphError, match=message):
++        build_capability_graph(root)
++
++
++def test_qualified_constants_cannot_override_a_conflicting_recipe_rank(tmp_path):
++    from alertissimo.api import validate_dsl
++
++    root, destination = provider(tmp_path, "alerce", "ztf")
++    document = yaml.safe_load((PROVIDERS_ROOT / "alerce/ztf/capabilities.yaml").read_text())
++    document["recipes"]["semantic_search"][0]["calls"][0]["params"] = {
++        "ranking": {"value": 2}}
++    (destination / "capabilities.yaml").write_text(yaml.safe_dump(document), encoding="utf-8")
++    validation = validate_dsl('objects from ztf via alerce\n'
++                              'where classification@lc_classifier_bhrf_forced_phot:alerce.best.class = "TDE"',
++                              graph=build_capability_graph(root), continue_from=None)
++    assert not validation.is_runnable
++    assert "conflicting planned parameter" in str(validation.lowering_error)
