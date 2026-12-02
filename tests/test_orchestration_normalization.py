@@ -437,7 +437,7 @@ def test_synthetic_lasair_sherlock_aggregate_keeps_two_objects_separate(
         assert portfolio.edges == ()  # no composition/entity-resolution stage
         catalogue_ids = {
             r.fields.get("identity.object_id") for r in portfolio.records
-            if r.semantic_type == "crossmatch@gaia:lasair"
+            if r.semantic_type == "crossmatch@gaia_dr3:lasair"
         }
         assert catalogue_ids == {f"catalogue-{transient_id}"}
         assert transient_id not in catalogue_ids

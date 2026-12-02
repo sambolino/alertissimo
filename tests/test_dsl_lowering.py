@@ -108,7 +108,7 @@ def _supported_graph() -> CapabilityGraph:
     )
     records = (
         _record("antares", "ztf", "summary@ztf:antares", "cone", "object"),
-        _record("antares", "ztf", "crossmatch@gaia:antares", "object"),
+        _record("antares", "ztf", "crossmatch@gaia_dr3:antares", "object"),
     )
     return CapabilityGraph(endpoints, (), (), (), records)
 
@@ -439,12 +439,12 @@ def test_second_pass_scoped_with_enriches_then_filters_current_candidates():
 def test_with_crossmatch_preserves_fixed_origin_and_local_broker_override():
     compilation = _lower(
         "objects from lsst via fink\n"
-        "with crossmatch from gaia via antares\n"
+        "with crossmatch from gaia_dr3 via antares\n"
     )
 
     step = compilation.workflow.steps[1]
     assert isinstance(step, GetCrossmatchStep)
-    assert step.catalog == "gaia"
+    assert step.catalog == "gaia_dr3"
     assert [(source.origin, source.broker) for source in step.sources] == [
         ("lsst", "antares")
     ]
@@ -561,7 +561,7 @@ def test_compile_runs_capabilities_before_lowering_exact_crossmatch_requirement(
     surface = parse_surface_script(
         "objects from ztf via antares\n"
         "inside (34, 33, 0.5deg)\n"
-        "with crossmatch from gaia\n"
+        "with crossmatch from gaia_dr3\n"
     )
 
     compilation = compile_surface(
@@ -572,14 +572,14 @@ def test_compile_runs_capabilities_before_lowering_exact_crossmatch_requirement(
 
     assert isinstance(compilation.workflow.steps[0], ConeSearchStep)
     assert isinstance(compilation.workflow.steps[1], GetCrossmatchStep)
-    assert compilation.workflow.steps[1].catalog == "gaia"
+    assert compilation.workflow.steps[1].catalog == "gaia_dr3"
 
 
 def test_compile_refuses_dynamic_crossmatch_capability_that_is_only_deferred():
     surface = parse_surface_script(
         "objects from ztf via lasair\n"
         "inside (34, 33, 0.5deg)\n"
-        "with crossmatch from gaia\n"
+        "with crossmatch from gaia_dr3\n"
     )
 
     with pytest.raises(SurfaceLoweringError) as exc:

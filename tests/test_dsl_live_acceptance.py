@@ -198,8 +198,8 @@ def test_crossmatch_live_scenario_is_registered_and_importable():
     )
 
     assert live_crossmatch.TARGET == "ZTF20aafqubg"
-    assert live_crossmatch.CATALOG == "gaia"
-    assert live_crossmatch.EXPECTED_SEMANTIC_TYPE == "crossmatch@gaia:antares"
+    assert live_crossmatch.CATALOG == "gaia_dr3"
+    assert live_crossmatch.EXPECTED_SEMANTIC_TYPE == "crossmatch@gaia_dr3:antares"
     assert "live_crossmatch.py" in " ".join(scenario.command(live_acceptance.REPO_ROOT))
 
 

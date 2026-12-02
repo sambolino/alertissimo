@@ -1,0 +1,1687 @@
+{
+  "request": {
+    "ra": 188.5125,
+    "dec": 7.699086111111112,
+    "radius": 30
+  },
+  "result": 0.002058,
+  "responses": [
+    {
+      "url": "https://catshtm.alerce.online/crossmatch_all?catalog=all&ra=188.512500&dec=7.699086&radius=30.000000",
+      "payload": [
+        {
+          "FIRST": {
+            "Dec": {
+              "unit": "deg",
+              "value": 7.699599680595443
+            },
+            "Fint": {
+              "unit": "mJy",
+              "value": 11.997720718383789
+            },
+            "FitMajor": {
+              "unit": "arcsec",
+              "value": 14.180000305175781
+            },
+            "FitMinor": {
+              "unit": "arcsec",
+              "value": 6.570000171661377
+            },
+            "FitPosAng": {
+              "unit": "deg",
+              "value": 107.0999984741211
+            },
+            "Fpeak": {
+              "unit": "mJy",
+              "value": 3.759999990463257
+            },
+            "Major": {
+              "unit": "arcsec",
+              "value": 13.109999656677246
+            },
+            "Minor": {
+              "unit": "arcsec",
+              "value": 3.740000009536743
+            },
+            "PosAng": {
+              "unit": "deg",
+              "value": 107.0999984741211
+            },
+            "RA": {
+              "unit": "deg",
+              "value": 188.51222752719877
+            },
+            "SideProb": {
+              "unit": " ",
+              "value": 0.014053001999855042
+            },
+            "StartMJD": {
+              "unit": "MJD",
+              "value": 2451572.0137152784
+            },
+            "StopMJD": {
+              "unit": "MJD",
+              "value": 2451573.9245370375
+            },
+            "distance": {
+              "unit": "arcsec",
+              "value": 2.089168442340828
+            },
+            "rms": {
+              "unit": "mJy",
+              "value": 0.14514681696891785
+            }
+          }
+        },
+        {
+          "2MASS": {
+            "Dec": {
+              "unit": "deg",
+              "value": 7.699339999999999
+            },
+            "Epoch": {
+              "unit": "JD",
+              "value": 2451619.7225
+            },
+            "ErrMaj": {
+              "unit": "arcsec",
+              "value": 0.09
+            },
+            "MagErr_H": {
+              "unit": "mag",
+              "value": 0.093
+            },
+            "MagErr_J": {
+              "unit": "mag",
+              "value": 0.06
+            },
+            "MagErr_K": {
+              "unit": "mag",
+              "value": 0.039
+            },
+            "Mag_H": {
+              "unit": "mag",
+              "value": 10.079
+            },
+            "Mag_J": {
+              "unit": "mag",
+              "value": 10.622
+            },
+            "Mag_K": {
+              "unit": "mag",
+              "value": 9.015
+            },
+            "RA": {
+              "unit": "deg",
+              "value": 188.512441
+            },
+            "distance": {
+              "unit": "arcsec",
+              "value": 0.9383130548388433
+            }
+          }
+        },
+        {
+          "2MASSxsc": {
+            "Dec": {
+              "unit": "deg",
+              "value": 7.699139999999999
+            },
+            "H_K20e": {
+              "unit": "mag",
+              "value": 6.7870001792907715
+            },
+            "Hb_a": {
+              "unit": " ",
+              "value": 0.3700000047683716
+            },
+            "Hpa": {
+              "unit": "deg",
+              "value": -69.0
+            },
+            "J_K20e": {
+              "unit": "mag",
+              "value": 7.546000003814697
+            },
+            "Jb_a": {
+              "unit": " ",
+              "value": 0.3700000047683716
+            },
+            "Jpa": {
+              "unit": "deg",
+              "value": -69.0
+            },
+            "K_K20e": {
+              "unit": "mag",
+              "value": 6.552000045776367
+            },
+            "Kb_a": {
+              "unit": " ",
+              "value": 0.4300000071525574
+            },
+            "Kpa": {
+              "unit": "deg",
+              "value": -67.0
+            },
+            "RA": {
+              "unit": "deg",
+              "value": 188.51261888888885
+            },
+            "distance": {
+              "unit": "arcsec",
+              "value": 0.46656997249202564
+            },
+            "e_H_K20e": {
+              "unit": "mag",
+              "value": 0.01600000075995922
+            },
+            "e_J_K20e": {
+              "unit": "mag",
+              "value": 0.01600000075995922
+            },
+            "e_K_K20e": {
+              "unit": "mag",
+              "value": 0.01600000075995922
+            },
+            "r_K20e": {
+              "unit": "arcsec",
+              "value": 150.89999389648438
+            }
+          }
+        },
+        {
+          "DECaLS": {
+            "Dec": {
+              "unit": "deg",
+              "value": 7.699268261616287
+            },
+            "DeltaChi2": {
+              "unit": " ",
+              "value": -8308376.0
+            },
+            "ErrDec": {
+              "unit": "arcsec",
+              "value": 0.0003127984269378004
+            },
+            "ErrRA": {
+              "unit": "arcsec",
+              "value": 0.0004402483263045328
+            },
+            "FluxErr_W1": {
+              "unit": "nanomaggies",
+              "value": 0.020151138305664062
+            },
+            "FluxErr_W2": {
+              "unit": "nanomaggies",
+              "value": 0.004440592601895332
+            },
+            "FluxErr_W3": {
+              "unit": "nanomaggies",
+              "value": 1.8414808437228203e-05
+            },
+            "FluxErr_W4": {
+              "unit": "nanomaggies",
+              "value": 8.480894848617027e-07
+            },
+            "FluxErr_g": {
+              "unit": "nanomaggies",
+              "value": 0.0040464443154633045
+            },
+            "FluxErr_i": {
+              "unit": "nanomaggies",
+              "value": null
+            },
+            "FluxErr_r": {
+              "unit": "nanomaggies",
+              "value": 0.0009909605141729116
+            },
+            "FluxErr_u": {
+              "unit": "nanomaggies",
+              "value": null
+            },
+            "FluxErr_y": {
+              "unit": "nanomaggies",
+              "value": null
+            },
+            "FluxErr_z": {
+              "unit": "nanomaggies",
+              "value": 0.0031818505376577377
+            },
+            "Flux_W1": {
+              "unit": "nanomaggies",
+              "value": 355408.25
+            },
+            "Flux_W2": {
+              "unit": "nanomaggies",
+              "value": 199582.0
+            },
+            "Flux_W3": {
+              "unit": "nanomaggies",
+              "value": 244488.453125
+            },
+            "Flux_W4": {
+              "unit": "nanomaggies",
+              "value": 295938.9375
+            },
+            "Flux_g": {
+              "unit": "nanomaggies",
+              "value": 91388.9609375
+            },
+            "Flux_i": {
+              "unit": "nanomaggies",
+              "value": null
+            },
+            "Flux_r": {
+              "unit": "nanomaggies",
+              "value": 194308.046875
+            },
+            "Flux_u": {
+              "unit": "nanomaggies",
+              "value": null
+            },
+            "Flux_y": {
+              "unit": "nanomaggies",
+              "value": null
+            },
+            "Flux_z": {
+              "unit": "nanomaggies",
+              "value": 389395.8125
+            },
+            "RA": {
+              "unit": "deg",
+              "value": 188.51249423607482
+            },
+            "Type": {
+              "unit": " ",
+              "value": 4.0
+            },
+            "distance": {
+              "unit": "arcsec",
+              "value": 0.6564639563860041
+            }
+          }
+        },
+        {
+          "GAIA/DR1": {
+            "Dec": {
+              "unit": "deg",
+              "value": 7.701300902096327
+            },
+            "ErrDec": {
+              "unit": "mas",
+              "value": 0.2713257431755517
+            },
+            "ErrMagG": {
+              "unit": "mag",
+              "value": 0.010264605602009085
+            },
+            "ErrRA": {
+              "unit": "mas",
+              "value": 0.5869084939288389
+            },
+            "ExcessNoise": {
+              "unit": " ",
+              "value": 0.531207584430815
+            },
+            "ExcessNoiseSig": {
+              "unit": " ",
+              "value": 14.775095198475615
+            },
+            "MagG": {
+              "unit": "mag",
+              "value": 15.836350896768094
+            },
+            "RA": {
+              "unit": "deg",
+              "value": 188.50726069396882
+            },
+            "distance": {
+              "unit": "arcsec",
+              "value": 20.321130403930436
+            }
+          }
+        },
+        {
+          "GAIA/DR2": {
+            "A_G": {
+              "unit": "mag",
+              "value": null
+            },
+            "Dec": {
+              "unit": "deg",
+              "value": 7.701301306193985
+            },
+            "Epoch": {
+              "unit": "JYear",
+              "value": 2015.5
+            },
+            "ErrDec": {
+              "unit": "mas",
+              "value": 0.04873414219363097
+            },
+            "ErrPMDec": {
+              "unit": "mas/yr",
+              "value": 0.09957073201564257
+            },
+            "ErrPMRA": {
+              "unit": "mas/yr",
+              "value": 0.1632682273392947
+            },
+            "ErrPlx": {
+              "unit": "mas",
+              "value": 0.07673727049659249
+            },
+            "ErrRA": {
+              "unit": "mas",
+              "value": 0.06758779968627196
+            },
+            "ErrRV": {
+              "unit": "km/s",
+              "value": null
+            },
+            "ExcessNoise": {
+              "unit": "mas",
+              "value": 0.20421028996174678
+            },
+            "ExcessNoiseSig": {
+              "unit": " ",
+              "value": 2.636939188900044
+            },
+            "MagErr_BP": {
+              "unit": "mag",
+              "value": 0.008296311869211011
+            },
+            "MagErr_G": {
+              "unit": "mag",
+              "value": 0.001850005915419467
+            },
+            "MagErr_RP": {
+              "unit": "mag",
+              "value": 0.006430155368185013
+            },
+            "Mag_BP": {
+              "unit": "mag",
+              "value": 15.874322
+            },
+            "Mag_G": {
+              "unit": "mag",
+              "value": 15.929292
+            },
+            "Mag_RP": {
+              "unit": "mag",
+              "value": 14.919227
+            },
+            "PMDec": {
+              "unit": "mas/yr",
+              "value": 2.767517932712643
+            },
+            "PMRA": {
+              "unit": "mas/yr",
+              "value": -11.21678877220576
+            },
+            "Plx": {
+              "unit": "mas",
+              "value": 0.5519428001753549
+            },
+            "RA": {
+              "unit": "deg",
+              "value": 188.50725907972645
+            },
+            "RA_Dec_Corr": {
+              "unit": " ",
+              "value": -0.51604414
+            },
+            "RV": {
+              "unit": "km/s",
+              "value": null
+            },
+            "Teff": {
+              "unit": "K",
+              "value": 5095.6333
+            },
+            "Teff_high": {
+              "unit": "K",
+              "value": 6938.0
+            },
+            "Teff_low": {
+              "unit": "K",
+              "value": 4300.5
+            },
+            "VarFlag": {
+              "unit": " ",
+              "value": -1.0
+            },
+            "distance": {
+              "unit": "arcsec",
+              "value": 20.32699825777142
+            }
+          }
+        },
+        {
+          "HSCv2": {
+            "Detector": {
+              "unit": " ",
+              "value": 4.0
+            },
+            "ExposureTime": {
+              "unit": "s",
+              "value": 1210.0
+            },
+            "ImageID": {
+              "unit": " ",
+              "value": 37078.0
+            },
+            "KronRadius": {
+              "unit": "arcsec",
+              "value": 0.174999997019768
+            },
+            "MagAper2": {
+              "unit": "mag",
+              "value": 18.0496006011963
+            },
+            "MagAuto": {
+              "unit": "mag",
+              "value": 12.7677001953125
+            },
+            "MatchDec": {
+              "unit": "deg",
+              "value": 7.69921811965333
+            },
+            "MatchID": {
+              "unit": " ",
+              "value": 257111.0
+            },
+            "MatchRA": {
+              "unit": "deg",
+              "value": 188.512445532889
+            },
+            "MemID": {
+              "unit": " ",
+              "value": 6.0
+            },
+            "SourceDec": {
+              "unit": "deg",
+              "value": 7.699214306982509
+            },
+            "SourceID": {
+              "unit": " ",
+              "value": 4000150029276.0
+            },
+            "SourceRA": {
+              "unit": "deg",
+              "value": 188.51250102146
+            },
+            "StartMJD": {
+              "unit": "MJD",
+              "value": 52832.4295294746
+            },
+            "WaveLength": {
+              "unit": "Ang",
+              "value": 9036.585
+            },
+            "distance": {
+              "unit": "arcsec",
+              "value": 0.5137922996678244
+            }
+          }
+        },
+        {
+          "NEDz": {
+            "Dec": {
+              "unit": "deg",
+              "value": 7.699519999999999
+            },
+            "Filter": {
+              "unit": " ",
+              "value": 1.0
+            },
+            "Mag": {
+              "unit": "mag",
+              "value": 10.66
+            },
+            "ObjType": {
+              "unit": " ",
+              "value": 9.0
+            },
+            "RA": {
+              "unit": "deg",
+              "value": 188.51286
+            },
+            "RedshiftType": {
+              "unit": " ",
+              "value": 1.0
+            },
+            "Velocity": {
+              "unit": "km/s",
+              "value": 617.0
+            },
+            "distance": {
+              "unit": "arcsec",
+              "value": 2.022513836528227
+            },
+            "z": {
+              "unit": " ",
+              "value": 0.002058
+            }
+          }
+        },
+        {
+          "SDSS/DR10": {
+            "Dec": {
+              "unit": "deg",
+              "value": 7.69930740475906
+            },
+            "RA": {
+              "unit": "deg",
+              "value": 188.512442954974
+            },
+            "V": {
+              "unit": "deg/day",
+              "value": 0.018263593106680843
+            },
+            "Verr": {
+              "unit": "deg/day",
+              "value": 0.007484548067487308
+            },
+            "distance": {
+              "unit": "arcsec",
+              "value": 0.8226279270045013
+            },
+            "flags": {
+              "unit": " ",
+              "value": 1328244676497428.0
+            },
+            "modelMagErr_g": {
+              "unit": "mag",
+              "value": 0.001541622
+            },
+            "modelMagErr_i": {
+              "unit": "mag",
+              "value": 0.01760915
+            },
+            "modelMagErr_r": {
+              "unit": "mag",
+              "value": 0.001520419
+            },
+            "modelMagErr_u": {
+              "unit": "mag",
+              "value": 0.002367029
+            },
+            "modelMagErr_z": {
+              "unit": "mag",
+              "value": 0.001568188
+            },
+            "modelMag_g": {
+              "unit": "mag",
+              "value": 10.67252
+            },
+            "modelMag_i": {
+              "unit": "mag",
+              "value": 12.51016
+            },
+            "modelMag_r": {
+              "unit": "mag",
+              "value": 9.792224
+            },
+            "modelMag_u": {
+              "unit": "mag",
+              "value": 12.57725
+            },
+            "modelMag_z": {
+              "unit": "mag",
+              "value": 9.017359
+            },
+            "type": {
+              "unit": " ",
+              "value": 3.0
+            }
+          }
+        },
+        {
+          "SDSSoffset": {
+            "TAI_r": {
+              "unit": null,
+              "value": 52730.37000747407
+            },
+            "colv": {
+              "unit": "deg/day",
+              "value": 0.0119054
+            },
+            "dec": {
+              "unit": "deg",
+              "value": 7.69930742887053
+            },
+            "decErr": {
+              "unit": "arcsec",
+              "value": 0.00119549661914654
+            },
+            "distance": {
+              "unit": "arcsec",
+              "value": 0.8226925953678705
+            },
+            "flags": {
+              "unit": " ",
+              "value": 1328244676497428.0
+            },
+            "modelMagErr_g": {
+              "unit": "mag",
+              "value": 0.001541622
+            },
+            "modelMagErr_i": {
+              "unit": "mag",
+              "value": 0.01760914
+            },
+            "modelMagErr_r": {
+              "unit": "mag",
+              "value": 0.001520419
+            },
+            "modelMagErr_u": {
+              "unit": "mag",
+              "value": 0.002367029
+            },
+            "modelMagErr_z": {
+              "unit": "mag",
+              "value": 0.001568188
+            },
+            "modelMag_g": {
+              "unit": "mag",
+              "value": 10.67862
+            },
+            "modelMag_i": {
+              "unit": "mag",
+              "value": 12.5051
+            },
+            "modelMag_r": {
+              "unit": "mag",
+              "value": 9.799082
+            },
+            "modelMag_u": {
+              "unit": "mag",
+              "value": 12.58937
+            },
+            "modelMag_z": {
+              "unit": "mag",
+              "value": 9.009438
+            },
+            "offsetDec_g": {
+              "unit": "arcsec",
+              "value": -0.172415
+            },
+            "offsetDec_i": {
+              "unit": "arcsec",
+              "value": 0.3138096
+            },
+            "offsetDec_r": {
+              "unit": "arcsec",
+              "value": 0.0
+            },
+            "offsetDec_u": {
+              "unit": "arcsec",
+              "value": -0.6792747
+            },
+            "offsetDec_z": {
+              "unit": "arcsec",
+              "value": 0.06871481
+            },
+            "offsetRa_g": {
+              "unit": "arcsec",
+              "value": 0.03371351
+            },
+            "offsetRa_i": {
+              "unit": "arcsec",
+              "value": 0.3318496
+            },
+            "offsetRa_r": {
+              "unit": "arcsec",
+              "value": 0.0
+            },
+            "offsetRa_u": {
+              "unit": "arcsec",
+              "value": 0.2681509
+            },
+            "offsetRa_z": {
+              "unit": "arcsec",
+              "value": 0.0605742
+            },
+            "psffwhm_g": {
+              "unit": null,
+              "value": 1.62878
+            },
+            "psffwhm_i": {
+              "unit": null,
+              "value": 1.17211
+            },
+            "psffwhm_r": {
+              "unit": null,
+              "value": 1.168831
+            },
+            "psffwhm_u": {
+              "unit": "MJD",
+              "value": 1.395487
+            },
+            "psffwhm_z": {
+              "unit": null,
+              "value": 1.209515
+            },
+            "ra": {
+              "unit": "deg",
+              "value": 188.512442977001
+            },
+            "raErr": {
+              "unit": "arcsec",
+              "value": 0.00160451355553441
+            },
+            "rowv": {
+              "unit": "deg/day",
+              "value": -0.01384992
+            },
+            "type": {
+              "unit": " ",
+              "value": 3.0
+            }
+          }
+        },
+        {
+          "UKIDSS": {
+            "Dec": {
+              "unit": "deg",
+              "value": 7.69933768478208
+            },
+            "EPOCH": {
+              "unit": "year",
+              "value": 2007.0585101163585
+            },
+            "HELL": {
+              "unit": " ",
+              "value": 0.4158199429512024
+            },
+            "HPA": {
+              "unit": "deg",
+              "value": 67.94135284423828
+            },
+            "HPSFMAG": {
+              "unit": "mag",
+              "value": null
+            },
+            "HPSFMAGERR": {
+              "unit": "mag",
+              "value": null
+            },
+            "HSERMAG2D": {
+              "unit": "mag",
+              "value": null
+            },
+            "HSERMAG2DERR": {
+              "unit": "mag",
+              "value": null
+            },
+            "J_1ELL": {
+              "unit": " ",
+              "value": null
+            },
+            "J_1PA": {
+              "unit": "deg",
+              "value": null
+            },
+            "J_1PSFMAG": {
+              "unit": "mag",
+              "value": null
+            },
+            "J_1PSFMAGERR": {
+              "unit": "mag",
+              "value": null
+            },
+            "J_1SERMAG2D": {
+              "unit": "mag",
+              "value": null
+            },
+            "J_1SERMAG2DERR": {
+              "unit": "mag",
+              "value": null
+            },
+            "J_2ELL": {
+              "unit": " ",
+              "value": null
+            },
+            "J_2PA": {
+              "unit": "deg",
+              "value": null
+            },
+            "J_2PSFMAG": {
+              "unit": "mag",
+              "value": null
+            },
+            "J_2PSFMAGERR": {
+              "unit": "mag",
+              "value": null
+            },
+            "J_2SERMAG2D": {
+              "unit": "mag",
+              "value": null
+            },
+            "J_2SERMAG2DERR": {
+              "unit": "mag",
+              "value": null
+            },
+            "KELL": {
+              "unit": " ",
+              "value": 0.43914830684661865
+            },
+            "KPA": {
+              "unit": "deg",
+              "value": 68.14334106445312
+            },
+            "KPSFMAG": {
+              "unit": "mag",
+              "value": null
+            },
+            "KPSFMAGERR": {
+              "unit": "mag",
+              "value": null
+            },
+            "KSERMAG2D": {
+              "unit": "mag",
+              "value": null
+            },
+            "KSERMAG2DERR": {
+              "unit": "mag",
+              "value": null
+            },
+            "PGALAXY": {
+              "unit": " ",
+              "value": 0.00017140901763923466
+            },
+            "PNOISE": {
+              "unit": " ",
+              "value": 0.00017140901763923466
+            },
+            "PSTAR": {
+              "unit": " ",
+              "value": 0.9996572136878967
+            },
+            "RA": {
+              "unit": "deg",
+              "value": 188.51240873694223
+            },
+            "SIGDEC": {
+              "unit": "arcsec",
+              "value": null
+            },
+            "SIGRA": {
+              "unit": "arcsec",
+              "value": null
+            },
+            "YELL": {
+              "unit": " ",
+              "value": 0.3708212375640869
+            },
+            "YPA": {
+              "unit": "deg",
+              "value": 67.51924133300781
+            },
+            "YPSFMAG": {
+              "unit": "mag",
+              "value": null
+            },
+            "YPSFMAGERR": {
+              "unit": "mag",
+              "value": null
+            },
+            "YSERMAG2D": {
+              "unit": "mag",
+              "value": null
+            },
+            "YSERMAG2DERR": {
+              "unit": "mag",
+              "value": null
+            },
+            "distance": {
+              "unit": "arcsec",
+              "value": 0.9627875560483576
+            }
+          }
+        },
+        {
+          "APASS": {
+            "B": {
+              "unit": "mag",
+              "value": 13.044
+            },
+            "BV": {
+              "unit": "mag",
+              "value": 0.988
+            },
+            "BVerr": {
+              "unit": "mag",
+              "value": 0.03
+            },
+            "Berr": {
+              "unit": "mag",
+              "value": 0.02
+            },
+            "Dec": {
+              "unit": "deg",
+              "value": 7.699382000000001
+            },
+            "Decerr": {
+              "unit": "arcsec",
+              "value": 0.101
+            },
+            "Mobs": {
+              "unit": " ",
+              "value": 17.0
+            },
+            "Name": {
+              "unit": " ",
+              "value": 20150341.0
+            },
+            "Nobs": {
+              "unit": " ",
+              "value": 4.0
+            },
+            "RA": {
+              "unit": "deg",
+              "value": 188.51249
+            },
+            "RAerr": {
+              "unit": "arcsec",
+              "value": 0.287
+            },
+            "V": {
+              "unit": "mag",
+              "value": 12.056
+            },
+            "Verr": {
+              "unit": "mag",
+              "value": 0.022
+            },
+            "distance": {
+              "unit": "arcsec",
+              "value": 1.0661970260771163
+            },
+            "g": {
+              "unit": "mag",
+              "value": 12.518
+            },
+            "gerr": {
+              "unit": "mag",
+              "value": 0.026
+            },
+            "i": {
+              "unit": "mag",
+              "value": 11.256
+            },
+            "ierr": {
+              "unit": "mag",
+              "value": 0.091
+            },
+            "r": {
+              "unit": "mag",
+              "value": 11.681
+            },
+            "rerr": {
+              "unit": "mag",
+              "value": 0.026
+            }
+          }
+        },
+        {
+          "NVSS": {
+            "Dec": {
+              "unit": "deg",
+              "value": 7.6994444444444445
+            },
+            "Flux": {
+              "unit": "mJy",
+              "value": 12.0
+            },
+            "MajorAxis": {
+              "unit": "arcsec",
+              "value": -26.5
+            },
+            "MinorAxis": {
+              "unit": "arcsec",
+              "value": -21.9
+            },
+            "PA": {
+              "unit": "deg",
+              "value": null
+            },
+            "RA": {
+              "unit": "deg",
+              "value": 188.51158333333333
+            },
+            "distance": {
+              "unit": "arcsec",
+              "value": 3.5156320513739154
+            },
+            "errDec": {
+              "unit": "deg",
+              "value": 0.0003611111111111111
+            },
+            "errFlux": {
+              "unit": "mJy",
+              "value": 0.5
+            },
+            "errMajorAxis": {
+              "unit": "arcsec",
+              "value": null
+            },
+            "errMinorAxis": {
+              "unit": "arcsec",
+              "value": null
+            },
+            "errPA": {
+              "unit": "deg",
+              "value": null
+            },
+            "errRA": {
+              "unit": "deg",
+              "value": 0.00037161918706311246
+            }
+          }
+        },
+        {
+          "ROSATfsc": {
+            "BackCountRate": {
+              "unit": "ct s^-1 arcmin^-2",
+              "value": 0.002088
+            },
+            "CountRate": {
+              "unit": "ct/s",
+              "value": 0.03242
+            },
+            "Dec": {
+              "unit": "deg",
+              "value": 7.705830000000001
+            },
+            "ExpTime": {
+              "unit": "s",
+              "value": 414.0
+            },
+            "ExtractionRadius": {
+              "unit": "arcsec",
+              "value": 300.0
+            },
+            "HardnessRatio1": {
+              "unit": " ",
+              "value": 0.23
+            },
+            "HardnessRatio2": {
+              "unit": " ",
+              "value": -0.1
+            },
+            "JD_endObs": {
+              "unit": "day",
+              "value": 2448245.16
+            },
+            "JD_startObs": {
+              "unit": "day",
+              "value": 2448243.36
+            },
+            "LikelihoodDetection": {
+              "unit": " ",
+              "value": 11.0
+            },
+            "LikelihoodExtent": {
+              "unit": " ",
+              "value": 1.0
+            },
+            "NumberCrossID": {
+              "unit": " ",
+              "value": 0.0
+            },
+            "PHAbestDetection": {
+              "unit": " ",
+              "value": 0.0
+            },
+            "RA": {
+              "unit": "deg",
+              "value": 188.51584
+            },
+            "Reliability": {
+              "unit": "%",
+              "value": 90.0
+            },
+            "SourceExtentOverPSF": {
+              "unit": "arcsec",
+              "value": 10.0
+            },
+            "Vignetting": {
+              "unit": " ",
+              "value": 0.74
+            },
+            "distance": {
+              "unit": "arcsec",
+              "value": 27.044780518542638
+            },
+            "errCountRate": {
+              "unit": "ct/s",
+              "value": 0.01193
+            },
+            "errHardnessRatio1": {
+              "unit": " ",
+              "value": 0.35
+            },
+            "errHardnessRatio2": {
+              "unit": " ",
+              "value": 0.42
+            },
+            "errPosition": {
+              "unit": "arcsec",
+              "value": 16.0
+            }
+          }
+        },
+        {
+          "UCAC4": {
+            "DSflag": {
+              "unit": " ",
+              "value": 0.0
+            },
+            "Dec": {
+              "unit": "deg",
+              "value": 7.6991747222222235
+            },
+            "EpochDec": {
+              "unit": "year",
+              "value": 2000.4
+            },
+            "EpochRA": {
+              "unit": "year",
+              "value": 2000.4
+            },
+            "ErrDec": {
+              "unit": "mas",
+              "value": 45.0
+            },
+            "ErrMag": {
+              "unit": "mag",
+              "value": 0.33
+            },
+            "ErrMagB": {
+              "unit": "mag",
+              "value": 0.02
+            },
+            "ErrMagH": {
+              "unit": "mag",
+              "value": 0.09
+            },
+            "ErrMagJ": {
+              "unit": "mag",
+              "value": 0.06
+            },
+            "ErrMagK": {
+              "unit": "mag",
+              "value": 0.04
+            },
+            "ErrMagV": {
+              "unit": "mag",
+              "value": 0.02
+            },
+            "ErrMagg": {
+              "unit": "mag",
+              "value": 0.03
+            },
+            "ErrMagi": {
+              "unit": "mag",
+              "value": 0.09
+            },
+            "ErrMagr": {
+              "unit": "mag",
+              "value": 0.03
+            },
+            "ErrPM_Dec": {
+              "unit": "mas/yr",
+              "value": 12.7
+            },
+            "ErrPM_RA": {
+              "unit": "mas/yr",
+              "value": 12.7
+            },
+            "ErrRA": {
+              "unit": "mas",
+              "value": 24.0
+            },
+            "Flag2MASSext": {
+              "unit": " ",
+              "value": 1.0
+            },
+            "FlagExtCat": {
+              "unit": " ",
+              "value": 10.0
+            },
+            "FlagH": {
+              "unit": " ",
+              "value": 4.0
+            },
+            "FlagJ": {
+              "unit": " ",
+              "value": 4.0
+            },
+            "FlagK": {
+              "unit": " ",
+              "value": 4.0
+            },
+            "FlagLEDA": {
+              "unit": " ",
+              "value": 0.0
+            },
+            "FlagYale": {
+              "unit": " ",
+              "value": 0.0
+            },
+            "ID": {
+              "unit": " ",
+              "value": 111489645.0
+            },
+            "ID2MASS": {
+              "unit": " ",
+              "value": 871872082.0
+            },
+            "MagAper": {
+              "unit": "mag",
+              "value": 13.023
+            },
+            "MagB": {
+              "unit": "mag",
+              "value": 13.044
+            },
+            "MagH": {
+              "unit": "mag",
+              "value": 10.079
+            },
+            "MagJ": {
+              "unit": "mag",
+              "value": 10.622
+            },
+            "MagK": {
+              "unit": "mag",
+              "value": 9.015
+            },
+            "MagModel": {
+              "unit": "mag",
+              "value": 12.349
+            },
+            "MagV": {
+              "unit": "mag",
+              "value": 12.056
+            },
+            "Magg": {
+              "unit": "mag",
+              "value": 12.518
+            },
+            "Magi": {
+              "unit": "mag",
+              "value": 11.256
+            },
+            "Magr": {
+              "unit": "mag",
+              "value": 11.681
+            },
+            "Nep": {
+              "unit": " ",
+              "value": 3.0
+            },
+            "Nim": {
+              "unit": " ",
+              "value": 6.0
+            },
+            "Nobs": {
+              "unit": " ",
+              "value": 2.0
+            },
+            "ObjType": {
+              "unit": " ",
+              "value": 5.0
+            },
+            "PM_Dec": {
+              "unit": "mas/yr",
+              "value": null
+            },
+            "PM_RA": {
+              "unit": "mas/yr",
+              "value": null
+            },
+            "RA": {
+              "unit": "deg",
+              "value": 188.5124538888889
+            },
+            "RecordUCAC2": {
+              "unit": " ",
+              "value": null
+            },
+            "ZoneUCAC2": {
+              "unit": " ",
+              "value": null
+            },
+            "distance": {
+              "unit": "arcsec",
+              "value": 0.3592739588632067
+            }
+          }
+        },
+        {
+          "WISE": {
+            "Dec": {
+              "unit": "deg",
+              "value": 7.6993795
+            },
+            "Dist_2MASS": {
+              "unit": "arcsec",
+              "value": 0.669
+            },
+            "ErrDec": {
+              "unit": "arcse",
+              "value": 0.0275
+            },
+            "ErrRA": {
+              "unit": "arcsec",
+              "value": 0.0257
+            },
+            "MagErr_H": {
+              "unit": "mag",
+              "value": 0.093
+            },
+            "MagErr_J": {
+              "unit": "mag",
+              "value": 0.062
+            },
+            "MagErr_K": {
+              "unit": "mag",
+              "value": 0.04
+            },
+            "MagErr_W1": {
+              "unit": "mag",
+              "value": 0.024
+            },
+            "MagErr_W2": {
+              "unit": "mag",
+              "value": 0.021
+            },
+            "MagErr_W3": {
+              "unit": "mag",
+              "value": 0.013
+            },
+            "MagErr_W4": {
+              "unit": "mag",
+              "value": 0.022
+            },
+            "Mag_H": {
+              "unit": "mag",
+              "value": 10.079
+            },
+            "Mag_J": {
+              "unit": "mag",
+              "value": 10.622
+            },
+            "Mag_K": {
+              "unit": "mag",
+              "value": 9.015
+            },
+            "Mag_W1": {
+              "unit": "mag",
+              "value": 8.078
+            },
+            "Mag_W2": {
+              "unit": "mag",
+              "value": 7.957
+            },
+            "Mag_W3": {
+              "unit": "mag",
+              "value": 5.7
+            },
+            "Mag_W4": {
+              "unit": "mag",
+              "value": 3.849
+            },
+            "MeanMJD_W1": {
+              "unit": "MJD",
+              "value": 55369.08311119
+            },
+            "PA_2MASS": {
+              "unit": "deg",
+              "value": -102.3
+            },
+            "RA": {
+              "unit": "deg",
+              "value": 188.5126243
+            },
+            "RChi2_W1": {
+              "unit": " ",
+              "value": 65.3300018
+            },
+            "RChi2_W2": {
+              "unit": " ",
+              "value": 56.0499992
+            },
+            "RChi2_W3": {
+              "unit": " ",
+              "value": 61.2799988
+            },
+            "RChi2_W4": {
+              "unit": " ",
+              "value": 10.5100002
+            },
+            "SNR_W1": {
+              "unit": " ",
+              "value": 45.0
+            },
+            "SNR_W2": {
+              "unit": " ",
+              "value": 51.6
+            },
+            "SNR_W3": {
+              "unit": " ",
+              "value": 82.1
+            },
+            "SNR_W4": {
+              "unit": " ",
+              "value": 48.7
+            },
+            "Sky_W1": {
+              "unit": "DN",
+              "value": 32.26
+            },
+            "Sky_W2": {
+              "unit": "DN",
+              "value": 69.443
+            },
+            "Sky_W3": {
+              "unit": "DN",
+              "value": 2813.296
+            },
+            "Sky_W4": {
+              "unit": "DN",
+              "value": 936.869
+            },
+            "VarL_W1": {
+              "unit": " ",
+              "value": 0.0
+            },
+            "VarL_W2": {
+              "unit": " ",
+              "value": 0.0
+            },
+            "VarL_W3": {
+              "unit": " ",
+              "value": 0.0
+            },
+            "VarL_W4": {
+              "unit": " ",
+              "value": 0.0
+            },
+            "distance": {
+              "unit": "arcsec",
+              "value": 1.1458830149492936
+            }
+          }
+        },
+        {
+          "XMM": {
+            "DEC": {
+              "unit": "deg",
+              "value": 0.13438123751387102
+            },
+            "EP_8_FLUX": {
+              "unit": "erg/cm^2/s",
+              "value": 4.1066599448282004e-13
+            },
+            "EP_8_FLUX_ERR": {
+              "unit": "erg/cm^2/s",
+              "value": 1.3224500094717422e-14
+            },
+            "EP_EXTENT": {
+              "unit": "arcsec",
+              "value": 7.48307991027832
+            },
+            "EP_HR1": {
+              "unit": " ",
+              "value": 0.30005601048469543
+            },
+            "EP_HR2": {
+              "unit": " ",
+              "value": -0.3396509885787964
+            },
+            "EP_HR3": {
+              "unit": " ",
+              "value": -0.3576729893684387
+            },
+            "EP_HR4": {
+              "unit": " ",
+              "value": -0.4642080068588257
+            },
+            "MJD_FIRST": {
+              "unit": "mjd",
+              "value": 53161.4945486111
+            },
+            "MJD_LAST": {
+              "unit": "mjd",
+              "value": 53161.7958912037
+            },
+            "N_DETECTIONS": {
+              "unit": " ",
+              "value": 1.0
+            },
+            "POSERR": {
+              "unit": "arcsec",
+              "value": 0.4665429890155792
+            },
+            "RA": {
+              "unit": "deg",
+              "value": 3.2901698448587635
+            },
+            "VAR_FLAG": {
+              "unit": " ",
+              "value": 0.0
+            },
+            "distance": {
+              "unit": "arcsec",
+              "value": 0.03284019366621619
+            }
+          }
+        },
+        {
+          "AAVSO_VSX": {
+            "Dec": {
+              "unit": "deg",
+              "value": 7.7013099999999985
+            },
+            "Epoch": {
+              "unit": "d",
+              "value": 2449418.5
+            },
+            "MaxMag": {
+              "unit": "mag",
+              "value": 15.199999809265137
+            },
+            "MinMag": {
+              "unit": "mag",
+              "value": -9.119119840596153e-36
+            },
+            "RA": {
+              "unit": "deg",
+              "value": 188.51020999999997
+            },
+            "VarFlag": {
+              "unit": " ",
+              "value": 0.0
+            },
+            "distance": {
+              "unit": "arcsec",
+              "value": 11.438785466020555
+            },
+            "period": {
+              "unit": "d",
+              "value": -9.1191291391491e-36
+            }
+          }
+        },
+        {
+          "unWISE": {
+            "Dec": {
+              "unit": "deg",
+              "value": 7.699614423282891
+            },
+            "ErrMag_w1": {
+              "unit": "magAB",
+              "value": 0.0003445452210356234
+            },
+            "ErrMag_w2": {
+              "unit": "magAB",
+              "value": 0.000562591868687298
+            },
+            "FlagsAdd_w1": {
+              "unit": " ",
+              "value": 90.0
+            },
+            "FlagsAdd_w2": {
+              "unit": " ",
+              "value": 74.0
+            },
+            "Flags_w1": {
+              "unit": " ",
+              "value": 65.0
+            },
+            "Flags_w2": {
+              "unit": " ",
+              "value": 1.0
+            },
+            "MagAB_w1": {
+              "unit": "magAB",
+              "value": 8.728486618039073
+            },
+            "MagAB_w2": {
+              "unit": "magAB",
+              "value": 11.795490097922515
+            },
+            "N_w1": {
+              "unit": " ",
+              "value": 105.0
+            },
+            "N_w2": {
+              "unit": " ",
+              "value": 106.0
+            },
+            "RA": {
+              "unit": "deg",
+              "value": 188.5124092984741
+            },
+            "SkyMag_w1": {
+              "unit": "magAB",
+              "value": 18.861997154629954
+            },
+            "SkyMag_w2": {
+              "unit": "magAB",
+              "value": 18.826876428600293
+            },
+            "distance": {
+              "unit": "arcsec",
+              "value": 1.9296479146836365
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -84,8 +84,9 @@ payloads:
     description: catshtm_conesearch response payload.
     endpoint: catshtm_conesearch
   catshtm_crossmatch:
-    path: .
-    description: catshtm_crossmatch response payload.
+    path: '[]'
+    object_partition: {mode: single}
+    description: Candidate-centred nearest associations; native catalogue keys and unit/value pairs. XMM is deliberately unmapped.
     endpoint: catshtm_crossmatch
   catshtm_redshift:
     path: .
@@ -104,6 +105,48 @@ payloads:
     endpoint: query_lightcurve
     description: Rows from the non_detections collection in the light-curve bundle.
 mappings:
+  crossmatch@twomass_psc:alerce.separation.total:
+  - catshtm_crossmatch#2MASS.distance.value
+  crossmatch@twomass_xsc:alerce.separation.total:
+  - catshtm_crossmatch#2MASSxsc.distance.value
+  crossmatch@gaia_dr1:alerce.separation.total:
+  - catshtm_crossmatch#GAIA/DR1.distance.value
+  crossmatch@gaia_dr2:alerce.separation.total:
+  - catshtm_crossmatch#GAIA/DR2.distance.value
+  crossmatch@sdss_dr10:alerce.separation.total:
+  - catshtm_crossmatch#SDSS/DR10.distance.value
+  crossmatch@ned:alerce.separation.total:
+  - catshtm_crossmatch#NEDz.distance.value
+  crossmatch@ned:alerce.redshift.value:
+  - catshtm_crossmatch#NEDz.z.value
+  crossmatch@vsx:alerce.separation.total:
+  - catshtm_crossmatch#AAVSO_VSX.distance.value
+  crossmatch@ucac4:alerce.separation.total:
+  - catshtm_crossmatch#UCAC4.distance.value
+  crossmatch@ucac4:alerce.identity.object_id:
+  - catshtm_crossmatch#UCAC4.ID.value
+  crossmatch@hsc_v2:alerce.separation.total:
+  - catshtm_crossmatch#HSCv2.distance.value
+  crossmatch@hsc_v2:alerce.identity.object_id:
+  - catshtm_crossmatch#HSCv2.MatchID.value
+  crossmatch@rosat_fsc:alerce.separation.total:
+  - catshtm_crossmatch#ROSATfsc.distance.value
+  crossmatch@first:alerce.separation.total:
+  - catshtm_crossmatch#FIRST.distance.value
+  crossmatch@nvss:alerce.separation.total:
+  - catshtm_crossmatch#NVSS.distance.value
+  crossmatch@wise:alerce.separation.total:
+  - catshtm_crossmatch#WISE.distance.value
+  crossmatch@unwise:alerce.separation.total:
+  - catshtm_crossmatch#unWISE.distance.value
+  crossmatch@decals:alerce.separation.total:
+  - catshtm_crossmatch#DECaLS.distance.value
+  crossmatch@ukidss:alerce.separation.total:
+  - catshtm_crossmatch#UKIDSS.distance.value
+  crossmatch@apass:alerce.separation.total:
+  - catshtm_crossmatch#APASS.distance.value
+  crossmatch@apass:alerce.identity.object_id:
+  - catshtm_crossmatch#APASS.Name.value
   summary@ztf:alerce.identity.object_id:
   - query_object#oid
   - query_objects#oid
@@ -430,6 +473,112 @@ mappings:
   lightcurve@ztf:alerce.forced_photometry_points.time.exposure:
   - query_forced_photometry#exptime
 transforms:
+  crossmatch@twomass_psc:alerce.separation.total:
+    catshtm_crossmatch#2MASS.distance.value:
+      type: to_float
+      skip_null: true
+      note: Native 2MASS distance is arcsec; retained without recomputing separation.
+  crossmatch@twomass_xsc:alerce.separation.total:
+    catshtm_crossmatch#2MASSxsc.distance.value:
+      type: to_float
+      skip_null: true
+      note: Native 2MASSxsc distance is arcsec; retained without recomputing separation.
+  crossmatch@gaia_dr1:alerce.separation.total:
+    catshtm_crossmatch#GAIA/DR1.distance.value:
+      type: to_float
+      skip_null: true
+      note: Native GAIA/DR1 distance is arcsec; retained without recomputing separation.
+  crossmatch@gaia_dr2:alerce.separation.total:
+    catshtm_crossmatch#GAIA/DR2.distance.value:
+      type: to_float
+      skip_null: true
+      note: Native GAIA/DR2 distance is arcsec; retained without recomputing separation.
+  crossmatch@sdss_dr10:alerce.separation.total:
+    catshtm_crossmatch#SDSS/DR10.distance.value:
+      type: to_float
+      skip_null: true
+      note: Native SDSS/DR10 distance is arcsec; retained without recomputing separation.
+  crossmatch@ned:alerce.separation.total:
+    catshtm_crossmatch#NEDz.distance.value:
+      type: to_float
+      skip_null: true
+      note: Native NEDz distance is arcsec; retained without recomputing separation.
+  crossmatch@ned:alerce.redshift.value:
+    catshtm_crossmatch#NEDz.z.value:
+      type: to_float
+      skip_null: true
+      note: NEDz redshift z is dimensionless. Same crossmatch_all response; no separate
+        helper call.
+  crossmatch@vsx:alerce.separation.total:
+    catshtm_crossmatch#AAVSO_VSX.distance.value:
+      type: to_float
+      skip_null: true
+      note: Native AAVSO_VSX distance is arcsec; retained without recomputing separation.
+  crossmatch@ucac4:alerce.separation.total:
+    catshtm_crossmatch#UCAC4.distance.value:
+      type: to_float
+      skip_null: true
+      note: Native UCAC4 distance is arcsec; retained without recomputing separation.
+  crossmatch@ucac4:alerce.identity.object_id:
+    catshtm_crossmatch#UCAC4.ID.value:
+      type: to_string_strip
+      skip_null: true
+      note: Native UCAC4 ID, retained as supplied; no coordinate-derived identity.
+  crossmatch@hsc_v2:alerce.separation.total:
+    catshtm_crossmatch#HSCv2.distance.value:
+      type: to_float
+      skip_null: true
+      note: Native HSCv2 distance is arcsec; retained without recomputing separation.
+  crossmatch@hsc_v2:alerce.identity.object_id:
+    catshtm_crossmatch#HSCv2.MatchID.value:
+      type: to_string_strip
+      skip_null: true
+      note: Native HSCv2 MatchID, retained as supplied; no coordinate-derived identity.
+  crossmatch@rosat_fsc:alerce.separation.total:
+    catshtm_crossmatch#ROSATfsc.distance.value:
+      type: to_float
+      skip_null: true
+      note: Native ROSATfsc distance is arcsec; retained without recomputing separation.
+  crossmatch@first:alerce.separation.total:
+    catshtm_crossmatch#FIRST.distance.value:
+      type: to_float
+      skip_null: true
+      note: Native FIRST distance is arcsec; retained without recomputing separation.
+  crossmatch@nvss:alerce.separation.total:
+    catshtm_crossmatch#NVSS.distance.value:
+      type: to_float
+      skip_null: true
+      note: Native NVSS distance is arcsec; retained without recomputing separation.
+  crossmatch@wise:alerce.separation.total:
+    catshtm_crossmatch#WISE.distance.value:
+      type: to_float
+      skip_null: true
+      note: Native WISE distance is arcsec; retained without recomputing separation.
+  crossmatch@unwise:alerce.separation.total:
+    catshtm_crossmatch#unWISE.distance.value:
+      type: to_float
+      skip_null: true
+      note: Native unWISE distance is arcsec; retained without recomputing separation.
+  crossmatch@decals:alerce.separation.total:
+    catshtm_crossmatch#DECaLS.distance.value:
+      type: to_float
+      skip_null: true
+      note: Native DECaLS distance is arcsec; retained without recomputing separation.
+  crossmatch@ukidss:alerce.separation.total:
+    catshtm_crossmatch#UKIDSS.distance.value:
+      type: to_float
+      skip_null: true
+      note: Native UKIDSS distance is arcsec; retained without recomputing separation.
+  crossmatch@apass:alerce.separation.total:
+    catshtm_crossmatch#APASS.distance.value:
+      type: to_float
+      skip_null: true
+      note: Native APASS distance is arcsec; retained without recomputing separation.
+  crossmatch@apass:alerce.identity.object_id:
+    catshtm_crossmatch#APASS.Name.value:
+      type: to_string_strip
+      skip_null: true
+      note: Native APASS Name, retained as supplied; no coordinate-derived identity.
   measurement@ztf:alerce.photometry.{filter}:
     query_detections#fid:
       type: value_map

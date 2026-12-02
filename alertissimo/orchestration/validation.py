@@ -826,49 +826,42 @@ def _crossmatch_recipe_evidence(
         if not result.compatible and result.empty_status == "unsupported" and result.empty_reason
     ]
     for recipe in declared:
-        call = recipe.calls[0]
-        if not call.required or not any(
-            semantic_record_noun_matches(output.semantic_record_type, "crossmatch")
-            for output in call.outputs
-        ):
-            continue
+        calls = recipe.calls
+        call = calls[0]
         endpoint = endpoints[(recipe.broker, recipe.origin, call.endpoint)]
         raw.append(endpoint)
-        paths = {
-            parameter.source.path for parameter in call.params
-            if isinstance(parameter.source, StepValueSource)
-        }
-        if len(recipe.calls) != 1 or any(
-            isinstance(parameter.source, (CallValueSource, EncoderValueSource))
-            for parameter in call.params
+        positional = {parameter.source.path for parameter in call.params
+                      if isinstance(parameter.source, StepValueSource) and parameter.source.path[0] == "candidate"}
+        if positional and positional != {("candidate", "summary", "position", "ra"),
+                                         ("candidate", "summary", "position", "dec")}:
+            reasons.append("positional crossmatch requires both candidate summary coordinates")
+            continue
+        compatible = True
+        for item in calls:
+            spec = endpoints[(recipe.broker, recipe.origin, item.endpoint)]
+            paths = {p.source.path for p in item.params if isinstance(p.source, StepValueSource)}
+            if (not item.required or not any(semantic_record_noun_matches(f.semantic_record_type, "crossmatch")
+                                            for f in item.outputs)
+                or any(isinstance(p.source, (CallValueSource, EncoderValueSource)) for p in item.params)
+                or not positional and (("target", "ids") not in paths or "target_id" not in spec.binding_roles)):
+                compatible = False
+        if not compatible:
+            reasons.append("crossmatch recipe does not bind the target identities or candidate positions to required mapped material")
+            continue
+        if step.radius is not None and not any(
+            isinstance(p.source, StepValueSource) and p.source.path == ("radius",)
+            and p.parameter in endpoint.server_filters for p in call.params
         ):
-            reasons.append("crossmatch recipes require one call with direct Step inputs")
+            unsupported.append("no crossmatch recipe can honor the requested radius with a declared server-filter translation")
             continue
-        if ("target", "ids") not in paths or "target_id" not in endpoint.binding_roles:
-            reasons.append("crossmatch recipe does not bind the target identities")
-            continue
-        if step.radius is not None:
-            translated = any(
-                isinstance(parameter.source, StepValueSource)
-                and parameter.source.path == ("radius",)
-                and parameter.parameter in endpoint.server_filters
-                for parameter in call.params
-            )
-            if not translated:
-                unsupported.append("no crossmatch recipe can honor the requested radius with a declared server-filter translation")
-                continue
         if step.catalog is not None:
-            relation = _crossmatch_catalog_relation(graph, endpoint, step.catalog)
-            if relation == "dynamic":
-                # Stored association rows can map a catalog name without
-                # declaring a request that retrieves this particular catalog.
-                reasons.append(
-                    f"requested crossmatch catalog {step.catalog!r} has only a "
-                    "dynamic producer mapping and cannot be confirmed statically"
-                )
-                continue
-            if relation == "mismatch":
-                unsupported.append(f"no crossmatch recipe produces requested catalog {step.catalog!r}")
+            relations = [_crossmatch_catalog_relation(graph, endpoints[(recipe.broker, recipe.origin, c.endpoint)],
+                                                     step.catalog) for c in calls]
+            if "exact" not in relations:
+                if "dynamic" in relations:
+                    reasons.append(f"requested crossmatch catalog {step.catalog!r} has only a dynamic producer mapping")
+                else:
+                    unsupported.append(f"no crossmatch recipe produces requested catalog {step.catalog!r}")
                 continue
         choices.append((endpoint, recipe))
     if step.target is not None and len(step.target.ids) > 1:
@@ -904,6 +897,15 @@ def _crossmatch_catalog_relation(
             return "exact"
         if _DYNAMIC_QUALIFIER.fullmatch(producer):
             dynamic = True
+    if dynamic and any(
+        item.broker == endpoint.broker and item.origin == endpoint.origin
+        and item.semantic_path.startswith("crossmatch@")
+        and item.semantic_path.endswith(".provenance.producer.id")
+        and item.transform_type == "value_map" and requested in (item.transform_map or {}).values()
+        and any(f.raw_ref == item.raw_ref for f in graph.fields_for_endpoint(endpoint.broker, endpoint.origin, endpoint.endpoint))
+        for item in graph.transform_capabilities
+    ):
+        return "exact"
     return "dynamic" if dynamic else "mismatch"
 
 

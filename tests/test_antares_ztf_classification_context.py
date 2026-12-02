@@ -21,8 +21,8 @@ from alertissimo.orchestration.validation import validate_step_capabilities
 
 FIXTURES = Path(__file__).parent / "fixtures/antares/ztf"
 OID = "ZTF20aafqubg"
-GAIA = "crossmatch@gaia:antares"
-VARIABILITY = "crossmatch@gaia_variability:antares"
+GAIA = "crossmatch@gaia_dr3:antares"
+VARIABILITY = "crossmatch@gaia_dr3_variability:antares"
 PROBABILITIES = {
     f"classification.assessment.gaia_dsc_{label}.probability": f"classprob_dsc_combmod_{label}"
     for label in ("galaxy", "quasar", "star")
@@ -104,17 +104,17 @@ def test_ztf_uses_existing_lsst_semantic_paths_and_removes_only_mapped_debt():
 
 def test_public_crossmatch_retrieval_and_continuation_use_catalogue_predicate(graph):
     executor = Executor()
-    first = execute_dsl(f"object {OID} from ztf via antares\nwith crossmatch from gaia via antares\n",
+    first = execute_dsl(f"object {OID} from ztf via antares\nwith crossmatch from gaia_dr3 via antares\n",
                         graph=graph, executor=executor, continue_from=None)
     snapshot = first.to_dict()
     selected = execute_dsl(
-        "filter crossmatch@gaia:antares.classification.assessment.gaia_dsc_star.probability >= 0.99\n",
+        "filter crossmatch@gaia_dr3:antares.classification.assessment.gaia_dsc_star.probability >= 0.99\n",
         graph=graph, executor=executor, continue_from=first,
     )
     assert {summary_object_identity(p) for p in selected.portfolios} == {("ztf", OID)}
     assert sum(r.semantic_type == "measurement@ztf:antares" for p in selected.portfolios for r in p.records) == 316
     rejected = execute_dsl(
-        "filter crossmatch@gaia:antares.classification.assessment.gaia_dsc_star.probability >= 1\n",
+        "filter crossmatch@gaia_dr3:antares.classification.assessment.gaia_dsc_star.probability >= 1\n",
         graph=graph, executor=executor, continue_from=selected,
     )
     assert rejected.portfolios == ()
@@ -124,7 +124,7 @@ def test_public_crossmatch_retrieval_and_continuation_use_catalogue_predicate(gr
 
 
 def test_missing_catalogue_relationship_supplies_no_invented_evidence(graph):
-    result = execute_dsl(f"object {OID} from ztf via antares\nwith crossmatch from gaia via antares\n",
+    result = execute_dsl(f"object {OID} from ztf via antares\nwith crossmatch from gaia_dr3 via antares\n",
                          graph=graph, executor=Executor(rich=False), continue_from=None)
     assert {summary_object_identity(p) for p in result.portfolios} == {("ztf", OID)}
     assert not any(r.semantic_type.startswith(("classification@", "crossmatch@"))

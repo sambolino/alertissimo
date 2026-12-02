@@ -110,9 +110,9 @@ def test_secondary_lightcurve_is_not_registered_as_a_runtime_payload():
 
 def test_direct_catalog_rows_build_six_crossmatches():
     portfolio=build('get_by_ztf_object_id',rich_locus())
-    expected={'crossmatch@twomass:antares','crossmatch@allwise:antares','crossmatch@gsc:antares','crossmatch@gaia:antares','crossmatch@gaia_variability:antares','crossmatch@bailer_jones:antares'}
+    expected={'crossmatch@twomass_psc:antares','crossmatch@allwise:antares','crossmatch@gsc:antares','crossmatch@gaia_dr3:antares','crossmatch@gaia_dr3_variability:antares','crossmatch@bailer_jones_edr3:antares'}
     found={r.semantic_type for r in portfolio.records if r.semantic_type.startswith('crossmatch@')}; assert found==expected
-    gaia=dict(records(portfolio,'crossmatch@gaia:antares')[0].fields); assert gaia['identity.object_id']==234619155551528704; assert gaia['astrometric_solution.parallax']==0.4750640015400165
+    gaia=dict(records(portfolio,'crossmatch@gaia_dr3:antares')[0].fields); assert gaia['identity.object_id']==234619155551528704; assert gaia['astrometric_solution.parallax']==0.4750640015400165
     wise=dict(records(portfolio,'crossmatch@allwise:antares')[0].fields); assert wise['photometry.W1.mag']==11.433
     assert portfolio.edges==()
 

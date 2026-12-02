@@ -99,9 +99,9 @@ def test_authoritative_sherlock_position_is_fully_accounted_and_normalized():
     }
     assert {
         "crossmatch@sdss_2mass_ps1:lasair",
-        "crossmatch@twomass:lasair",
-        "crossmatch@panstarrs:lasair",
-        "crossmatch@sdss:lasair",
+        "crossmatch@twomass_psc:lasair",
+        "crossmatch@panstarrs_dr1:lasair",
+        "crossmatch@sdss_dr12:lasair",
     } <= set(by_type)
 
     combined = by_type["crossmatch@sdss_2mass_ps1:lasair"].fields
@@ -111,7 +111,7 @@ def test_authoritative_sherlock_position_is_fully_accounted_and_normalized():
     assert combined["separation.east"] == 1.06992
     assert combined["photometry.J.mag"] == 17.007
 
-    twomass = by_type["crossmatch@twomass:lasair"].fields
+    twomass = by_type["crossmatch@twomass_psc:lasair"].fields
     assert twomass["identity.object_id"] == "08193126-0601149"
 
 
@@ -130,7 +130,7 @@ def test_sherlock_z_and_photoz_are_not_collapsed_into_one_redshift_measurement()
     }
     portfolio = _build("sherlock_position", payload)
     record = next(
-        r for r in portfolio.records if r.semantic_type == "crossmatch@sdss:lasair"
+        r for r in portfolio.records if r.semantic_type == "crossmatch@sdss_dr12:lasair"
     )
     fields = dict(record.fields)
     assert fields["redshift.value"] == 0.03

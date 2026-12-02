@@ -215,9 +215,9 @@ def test_live_plural_sherlock_object_shape_is_fully_accounted() -> None:
     semantic_types = {record.semantic_type for record in portfolio.records}
     assert "classification@sherlock:lasair" in semantic_types
     assert "crossmatch@sdss_2mass_ps1:lasair" in semantic_types
-    assert "crossmatch@twomass:lasair" in semantic_types
-    assert "crossmatch@panstarrs:lasair" in semantic_types
-    assert "crossmatch@sdss:lasair" in semantic_types
+    assert "crossmatch@twomass_psc:lasair" in semantic_types
+    assert "crossmatch@panstarrs_dr1:lasair" in semantic_types
+    assert "crossmatch@sdss_dr12:lasair" in semantic_types
 
 
 @pytest.mark.parametrize(

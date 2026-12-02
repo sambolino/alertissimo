@@ -64,38 +64,124 @@ angular separation, pixel distance and physical distance; preserve the existing
 Fink/ZTF pixel-distance correction. A cone radius is not an implicit association
 radius. Similar timestamps/positions do not prove duplicate record identity.
 
-## Dated public-request snapshot
+## Phase 2 item 10: names, assertion coverage and routes
 
-Checked through `validate_dsl(..., continue_from=None)` and offline planning after
-explicit-ID lookup and unwindowed cone, at main `b7f9905`. This is not live acceptance,
-complete field coverage or an exhaustive native catalogue list.
-The D5 follow-up updates native-name admission and Fink/ZTF recipe eligibility;
-the Fink/LSST semantic-name alignment below uses the `724bd7b` declarations as its
-base. These targeted changes are not a new all-provider run.
+The agreed census against `7642542` (#401) is the input; these are the item-10
+changes against `b1b460a` (#402), dated 2 December 2026. Offline captures and
+controlled execution tests establish binding, normalization and replay, not new
+live acceptance or exhaustive catalogue coverage.
 
-| Pair | Targeted catalogue requests that plan | Remaining distinction/gap |
+Catalogue qualifiers include the release when established. Living databases
+retain bare family names; composite Sherlock catalogue names remain composite.
+Native labels remain in mapping descriptions/value maps. No compatibility aliases
+hide a rename. DSL version 14 refuses older workflows that reference a changed
+qualifier with "recompile from its DSL text"; unaffected older workflows load.
+
+| Old qualifier | Canonical qualifier | Pairs |
 |---|---|---|
-| ALeRCE/ZTF | None | No admitted crossmatch Get/mappings. Investigate verified catalogue/catsHTM inputs, outputs and association/ownership semantics. |
-| ALeRCE/LSST | None | Separate Rubin investigation; no inherited ZTF contract. |
-| Fink/ZTF | `gaia_dr1`, `mangrove`, `panstarrs`, `simbad`, `tns` | Mapped `gaia_dr3`, `gaia_variability`, `gcvs`, `spicy`, `vsx` are not eligible on the checked targeted route. D5 admits `3hsp`/`4lac` lexically, but targeted retrieval is unsupported: `no crossmatch recipe produces requested catalog '3hsp'` (likewise `'4lac'`). Their mappings belong to `sso`/`latests`/`anomaly`, not the recipe's `objects` call. |
-| Fink/LSST | `gaia`, `gcvs`, `legacydr8`, `mangrove`, `simbad`, `spicy`, `tns`, `vsx`, `3hsp`, `4lac` | Planning does not establish complete mapping or presence for each object. |
-| Lasair/ZTF | None in the checked sources | Generic routes are ambiguous; targeted TNS also has object/batch ambiguity. Targeted Gaia has only dynamically unproven producer evidence. |
-| Lasair/LSST | `tns` | Generic object/Sherlock ambiguity; Gaia dynamic-producer restriction. |
-| ANTARES/ZTF | `allwise`, `bailer_jones`, `gaia`, `gaia_variability`, `gsc`, `twomass` | Preserve catalogue scope, including Gaia probabilities/variability classes. |
-| ANTARES/LSST | `allwise`, `gaia`, `gaia_variability`, `gsc`, `milliquas`, `ned` | Audit this survey's fields/identities separately. |
+| `gaia` | `gaia_dr3` | ANTARES both, Fink/LSST, Lasair both |
+| `gaia_variability` | `gaia_dr3_variability` | ANTARES both, Fink/ZTF |
+| `bailer_jones` | `bailer_jones_edr3` | ANTARES/ZTF |
+| `panstarrs` | `panstarrs_dr1` | Lasair both |
+| `twomass` | `twomass_psc` | ANTARES/ZTF, Lasair both |
+| `legacydr8` | `legacy_survey_dr8` | Fink/LSST |
+| `desi_legacy_survey` | `legacy_survey_dr10` / `desi` | Lasair both: native DR10 / bare DESI labels |
+| `sdss` | `sdss_dr12` / `sdss` | Lasair both: native DR12 / bare SDSS labels; old combined scope requires recompilation |
+| `milliquas` | `milliquas_v8` | Lasair both; ANTARES/LSST remains `milliquas` |
 
-Generic crossmatch plans for Fink and ANTARES, not ALeRCE or Lasair in these sources.
-Lasair `with enrichment` consequently fails public planning too. Resolve actual
-target/producer intent, rather than choosing the first route or dropping the
-family member to hide failure. Lower-level recipe tests are not a complete public
-request. A mapping available on another endpoint is not targeted material.
+Fink's [science-module documentation](https://doc.ztf.fink-broker.org/broker/science_modules/)
+identifies `gaiaClass` as Gaia DR3 variability classes. Fink/ZTF `gaia_dr1` and
+`gaia_dr3` remain distinct. The reviewed [ZTF alert schema](https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html)
+and Fink documentation call the alert fields PS1 without establishing their
+release; Fink/ZTF therefore keeps `panstarrs` pending verification. AllWISE remains
+`allwise`, and ANTARES/LSST's MILLIQUAS release remains unestablished.
+
+| Pair | Admitted targeted route and assertion-level changes |
+|---|---|
+| ALeRCE/ZTF | `catshtm_crossmatch` at each candidate's own summary position; 17 mapped catalogues below. |
+| ALeRCE/LSST | The same survey-independent positional service, with separate candidate/survey ownership. |
+| Fink/ZTF | Existing `objects` ID lookup, now also mapping `d:x3hsp` / `d:x4lac`. Other endpoint-only mappings are not automatically promised by this recipe. |
+| Fink/LSST | Existing `sources` lookup; `f:xm_milliquas_type` now maps to `crossmatch@milliquas:fink.classification.best.class`. |
+| Lasair/ZTF | One composed recipe: batched `objects` for TNS context and `sherlock_objects(lite=false)` for full Sherlock assertions. |
+| Lasair/LSST | One composed recipe: `object` fans out per ID, while `sherlock_object(lite=false)` uses its declared CSV binding. No plural LSST Sherlock endpoint is invented. |
+| ANTARES/ZTF | Existing `get_by_ztf_object_id`; canonical releases above, assertion scope retained. |
+| ANTARES/LSST | Existing `get_by_lsst_dia_object_id`; canonical releases above, survey-specific material retained. |
+
+Lasair's full-versus-lite and object captures under `tests/fixtures/lasair/*/capture_*`
+establish that object context and the full Sherlock association list complement
+one another. The explicit recipe removes route ambiguity while preserving TNS.
+A declared finite native-label value map proves catalogue eligibility; an unknown
+dynamic producer still cannot prove a requested catalogue. The weekly classifier
+audit also probes full Sherlock material and reports new `catalogue_table_name`
+labels for mapping review, separately from classifier additions.
+
+Fink's upstream [`objects` API](https://github.com/astrolabsoftware/fink-object-api/blob/1bd5c161497f515b0d0b343a42c10f2bc8f3fd2c/apps/routes/v1/ztf/objects/api.py),
+[`extract_object_data`](https://github.com/astrolabsoftware/fink-object-api/blob/1bd5c161497f515b0d0b343a42c10f2bc8f3fd2c/apps/routes/v1/ztf/objects/utils.py)
+and [decoder](https://github.com/astrolabsoftware/fink-object-api/blob/1bd5c161497f515b0d0b343a42c10f2bc8f3fd2c/apps/utils/decoding.py)
+show an ID-targeted main-table scan with all columns by default. The decoder does
+not remove `d:x3hsp` or `d:x4lac`. They use the existing matched-identifier mappings
+and sentinel policy. A fixture's missing column did not establish an upstream
+limitation. Controlled tests cover populated and sentinel values; no new nonempty
+live match is claimed.
+
+### ALeRCE catsHTM associations
+
+`with crossmatch via alerce` uses one `catshtm_crossmatch` call **per candidate**
+at `candidate.summary.position.ra/dec`, through the position owner also used by
+external counterpart matching. The recipe radius is **10 arcsec**. This requests
+the nearest source per catalogue within that radius; users filter the recorded
+`separation.total`. It establishes no unrelated scientific threshold. Cone and
+ID discovery follow the same rule; the discovery cone centre is never substituted.
+Missing summary position produces no call and an explicit unknown warning.
+Stored receipt order preserves ownership even for equal positions and empty
+responses. Replay uses receipts only; continuation never retries completed calls.
+
+| Native catsHTM name | Semantic catalogue |
+|---|---|
+| `2MASS`, `2MASSxsc` | `twomass_psc`, `twomass_xsc` |
+| `GAIA/DR1`, `GAIA/DR2` | `gaia_dr1`, `gaia_dr2` |
+| `SDSS/DR10` | `sdss_dr10` |
+| `NEDz`, `AAVSO_VSX` | `ned`, `vsx` |
+| `UCAC4`, `HSCv2`, `ROSATfsc` | `ucac4`, `hsc_v2`, `rosat_fsc` |
+| `FIRST`, `NVSS` | `first`, `nvss` |
+| `WISE`, `unWISE`, `DECaLS`, `UKIDSS`, `APASS` | `wise`, `unwise`, `decals`, `ukidss`, `apass` |
+
+The three captures in `tests/fixtures/alerce/catshtm` retain the maintainer's raw
+service responses. The first used 10 arcsec; the redshift diagnostics used 30
+arcsec, so those captures do not assert that every row lies within the recipe's
+10 arcsec. Tests never present the controlled routing fixtures as new live calls.
+Each mapped catalogue keeps its reported `distance` as separation in arcsec.
+Only reported IDs are mapped: no object ID is manufactured for WISE, Gaia or
+other catalogues without one. Units are declared in the mapping/ontology, not
+copied from arbitrary broker strings; WISE's `ErrDec` unit typo `arcse` is recorded.
+Fields beyond identity, separation and redshift remain in `unmapped_fields.yaml`
+for the later depth review.
+
+NGC 4526 supplies native **NEDz** `z=0.002058` at **2.0225138365 arcsec**. It maps
+to `crossmatch@ned:alerce.redshift.value` from that same response. The client's
+`catshtm_redshift` scans `crossmatch_all` for a `z` column; no extra call, optional
+call or component requirement is added. `catshtm_conesearch` remains declared,
+but no recipe uses it: all nearby sources are not associations. The client raw-JSON
+adapter preserves the service response before its table/unit conversion.
+
+**Upstream issue to report to ALeRCE:** XMM coordinates are radians labelled as
+degrees in both diagnostic captures (4.4621 rad corresponds to 255.66 degrees).
+Even interpreted as radians, computed separations (16.0 and 1.87 arcsec) disagree
+with reported distances (0.403 and 0.033 arcsec). Nothing from XMM is mapped;
+Alertissimo never repairs its units or distance. This diagnosis is also in both
+unmapped ledgers. No upstream issue has been filed by this change.
+
+`SDSSoffset` is captured but remains wholly unmapped: its meaning was not
+established in the reviewed [catsHTM catalogue documentation](https://webhome.weizmann.ac.il/home/eofek/matlab/doc/catsHTM_Content.html)
+or [upstream repository](https://github.com/maayane/catsHTM). The approved
+`sdss_offset` qualifier is gated on that confirmation; no interpretation is guessed.
 
 An existing catalogue-scoped example:
 
 ```text
 object ZTF20aafqubg from ztf via antares
-with crossmatch from gaia via antares
-filter crossmatch@gaia:antares.classification.assessment.gaia_dsc_star.probability >= 0.99
+with crossmatch from gaia_dr3 via antares
+filter crossmatch@gaia_dr3:antares.classification.assessment.gaia_dsc_star.probability >= 0.99
 ```
 
 This is a matched-source condition, not the candidate's class. No new live result
@@ -117,15 +203,15 @@ Fink uses the semantic catalogue names `3hsp`/`4lac` on both surveys:
 
 | Catalogue | ZTF mapping and native response fields | LSST mapping and native response fields |
 |---|---|---|
-| 3HSP | `crossmatch@3hsp:fink.identity.object_id` from `sso`/`latests`/`anomaly` field `d:x3hsp` | `crossmatch@3hsp:fink.classification.best.class` from `sources`/`conesearch` field `f:xm_x3hsp_type` |
-| 4LAC | `crossmatch@4lac:fink.identity.object_id` from `sso`/`latests`/`anomaly` field `d:x4lac` | `crossmatch@4lac:fink.classification.best.class` from `sources`/`conesearch` field `f:xm_x4lac_type` |
+| 3HSP | `crossmatch@3hsp:fink.identity.object_id` from `objects`/`sso`/`latests`/`anomaly` field `d:x3hsp` | `crossmatch@3hsp:fink.classification.best.class` from `sources`/`conesearch` field `f:xm_x3hsp_type` |
+| 4LAC | `crossmatch@4lac:fink.identity.object_id` from `objects`/`sso`/`latests`/`anomaly` field `d:x4lac` | `crossmatch@4lac:fink.classification.best.class` from `sources`/`conesearch` field `f:xm_x4lac_type` |
 
 The leading `x` is native Fink column spelling, not part of the semantic catalogue
 name. Native response keys and endpoint parameter values remain unchanged; these
 endpoint declarations contain no `3hsp`/`4lac` catalogue enum. ZTF's matched
 identifier and LSST's matched-source type label retain their different paths and
 meanings. The LSST qualifier rename is clean, with no compatibility aliases.
-It does not enable the missing ZTF targeted retrieval.
+The existing ZTF ID-targeted recipe now serves these mapped columns too.
 
 ## Completion and maintenance
 
@@ -136,6 +222,7 @@ planning ambiguity distinct. Do not assume native population or time/latest proo
 from catalogue support; see [discovery integration](discovery_integration.md).
 
 Useful current regressions:
+[`test_dsl_crossmatch_catalogues.py`](../tests/test_dsl_crossmatch_catalogues.py),
 [`test_dsl_crossmatch_recipes.py`](../tests/test_dsl_crossmatch_recipes.py),
 [`test_orchestration_crossmatch_recipes.py`](../tests/test_orchestration_crossmatch_recipes.py),
 and the provider authoritative-payload tests. Historical fixture reports may retain

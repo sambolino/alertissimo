@@ -3,13 +3,13 @@
 
 This exercises the full provider-facing semantic path:
 
-    GetCrossmatchStep(catalog="gaia")
+    GetCrossmatchStep(catalog="gaia_dr3")
         -> capability validation
         -> planning
         -> target binding
         -> live provider execution
         -> normalization
-        -> crossmatch@gaia:antares
+        -> crossmatch@gaia_dr3:antares
 
 A successful provider lookup that currently has no Gaia counterpart is reported as
 INCONCLUSIVE (exit 3), because catalog membership is live scientific data rather
@@ -28,8 +28,8 @@ from alertissimo.orchestration.runtime import execute_workflow_run
 
 
 TARGET = "ZTF20aafqubg"
-CATALOG = "gaia"
-EXPECTED_SEMANTIC_TYPE = "crossmatch@gaia:antares"
+CATALOG = "gaia_dr3"
+EXPECTED_SEMANTIC_TYPE = "crossmatch@gaia_dr3:antares"
 
 
 def main() -> int:

@@ -208,7 +208,7 @@ def test_real_catalog_qualifiers_keep_native_type_label_fields(tmp_path, endpoin
     # Align catalogue identity, not field meaning: ZTF still carries a matched ID.
     ztf = yaml.safe_load((MAPPINGS.parents[1] / "ztf/mappings.yaml").read_text())
     assert ztf["mappings"][f"crossmatch@{catalog}:fink.identity.object_id"] == [
-        f"sso#d:x{catalog}", f"latests#d:x{catalog}", f"anomaly#d:x{catalog}",
+        f"objects#d:x{catalog}", f"sso#d:x{catalog}", f"latests#d:x{catalog}", f"anomaly#d:x{catalog}",
     ]
 
 
@@ -301,7 +301,7 @@ def test_crossmatch_identity_service_sentinels_are_suppressed():
     external_ids = {
         record.fields["identity.object_id"]
         for record in portfolio.records
-        if record.semantic_type in {"crossmatch@gaia:fink", "crossmatch@tns:fink"}
+        if record.semantic_type in {"crossmatch@gaia_dr3:fink", "crossmatch@tns:fink"}
         and "identity.object_id" in record.fields
     }
     assert not {"Fail", "nan"} & external_ids
@@ -313,3 +313,14 @@ def test_rubin_native_destinations_converge_with_alerce_and_antares():
     suffixes = ("identity.object_id", "identity.source_id", "identity.visit_id", "identity.detector_id", "time.mjd", "position.ra", "position.dec", "position.ra_error", "position.dec_error", "position.ra_dec_covariance", "position.image_x", "position.image_x_error", "position.image_y", "position.image_y_error", "photometry.{filter}.psf.flux", "photometry.{filter}.psf.flux.error", "photometry.{filter}.psf.fit_chi2", "photometry.{filter}.psf.fit_ndata", "photometry.{filter}.aperture.flux", "photometry.{filter}.aperture.flux.error", "quality.signal_to_noise", "quality.reliability", "image_metrics.bbox_size", "image_metrics.centroid_flag", "image_metrics.dipole.ndata", "image_metrics.trail.ndata", "image_metrics.trail.is_glint", "image_metrics.is_positive")
     for suffix in suffixes:
         assert all(any(path.endswith(suffix) for path in mappings) for mappings in providers.values()), suffix
+
+
+@pytest.mark.parametrize("endpoint", ["sources", "conesearch"])
+def test_milliquas_native_type_is_matched_source_context(tmp_path, endpoint):
+    row = copy.deepcopy(fixture(endpoint)[0])
+    row["f:xm_milliquas_type"] = "Q"
+    path = "crossmatch@milliquas:fink.classification.best.class"
+    portfolio = _build_filtered(tmp_path, endpoint, [row], [path])
+    record, = portfolio.records
+    assert record.semantic_type == "crossmatch@milliquas:fink"
+    assert dict(record.fields) == {"classification.best.class": "Q"}

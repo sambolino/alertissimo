@@ -192,6 +192,8 @@ class FakeExecutor:
             payload = json.loads((ROOT/"tests/fixtures/alerce/ztf/headlines"/(selected+".json")).read_text())["payload"]
         else:
             filenames = {("fink","ztf","objects"):"objects_core.json", ("lasair","ztf","objects"):"capture_20260813T110413Z/objects_plural.json", ("lasair","lsst","object"):"capture_20260813T140948Z/object_default.json"}
+            filenames.update({("lasair","ztf","sherlock_objects"):"capture_20260813T110413Z/sherlock_objects_full.json",
+                              ("lasair","lsst","sherlock_object"):"capture_20260813T140948Z/sherlock_object_full.json"})
             filename = filenames.get((broker,origin,endpoint), endpoint + ".json")
             payload = json.loads((ROOT / "tests/fixtures" / broker / origin / filename).read_text())
         return SimpleNamespace(payload=payload)

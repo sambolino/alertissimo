@@ -90,6 +90,17 @@ def _rematerialize_provider_step(
         step_index=step_index,
         executions=current.executions,
     )
+    if any(isinstance(path, tuple) and path[:1] == ("candidate",)
+           for plan in step_run.endpoint_plans for path in (plan.parameter_sources or {}).values()):
+        # Normalization already attached positional receipts, including empty
+        # calls, to their owners. Preserve that alignment as the source narrows.
+        surviving = {summary_object_identity(p) for p in source.portfolios} - {None}
+        steps[step_index] = StepPortfolioResult(
+            step_index=step_index, executions=current.executions,
+            materialized_portfolios=consolidate_portfolios(source.portfolios + tuple(
+                p for p in current.portfolios if summary_object_identity(p) in surviving)),
+        )
+        return
     # The finalized source owns candidate membership for fresh calls as well as
     # reused calls. Execution evidence remains complete and occurrence-local.
     surviving = {summary_object_identity(portfolio) for portfolio in source.portfolios} - {None}

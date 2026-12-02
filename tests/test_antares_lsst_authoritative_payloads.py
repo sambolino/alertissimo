@@ -68,8 +68,8 @@ def test_lightcurve_is_fixture_only_and_lazy_untouched():
  assert 'forced_photometry_points' not in lightcurves[0].fields
 def test_catalog_probe_direct_rows_zero_unaccounted_and_no_edges():
  x=rich_locus(True);report=audit_payload(x,broker='antares',origin='lsst',endpoint='get_by_lsst_dia_object_id');assert 'Unaccounted leaves: 0' in report
- p=build('get_by_lsst_dia_object_id',x);assert {r.semantic_type for r in p.records if r.semantic_type.startswith('crossmatch@')}=={'crossmatch@allwise:antares','crossmatch@gsc:antares','crossmatch@gaia:antares','crossmatch@gaia_variability:antares','crossmatch@milliquas:antares','crossmatch@ned:antares'};assert len(records(p,'measurement@lsst:antares'))==16 and p.edges==()
- gaia=[dict(r.fields) for r in records(p,'crossmatch@gaia:antares')]
+ p=build('get_by_lsst_dia_object_id',x);assert {r.semantic_type for r in p.records if r.semantic_type.startswith('crossmatch@')}=={'crossmatch@allwise:antares','crossmatch@gsc:antares','crossmatch@gaia_dr3:antares','crossmatch@gaia_dr3_variability:antares','crossmatch@milliquas:antares','crossmatch@ned:antares'};assert len(records(p,'measurement@lsst:antares'))==16 and p.edges==()
+ gaia=[dict(r.fields) for r in records(p,'crossmatch@gaia_dr3:antares')]
  expected={'color.BP-RP.diff':0.6110668,'color.BP-G.diff':0.053186417,'color.G-RP.diff':0.5578804,'classification.assessment.gaia_dsc_galaxy.probability':1.3322759e-08,'classification.assessment.gaia_dsc_quasar.probability':0.97776324,'classification.assessment.gaia_dsc_star.probability':0.022236746}
  assert any(all(row.get(key)==value for key,value in expected.items()) for row in gaia)
 def test_search_cone_and_by_id_summaries():

@@ -317,9 +317,9 @@ def test_capability_graph_does_not_define_portfolio_records():
 def test_canonical_semantic_nouns_preserve_qualified_graph_types():
     assert canonical_semantic_noun("summary@ztf:lasair") == "summary"
     assert canonical_semantic_noun("measurement@lsst:fink") == "measurement"
-    assert canonical_semantic_noun("crossmatch@gaia:fink") == "crossmatch"
-    assert semantic_record_noun_matches("crossmatch@gaia:fink", "crossmatch")
-    assert not semantic_record_noun_matches("crossmatch@gaia:fink", "summary")
+    assert canonical_semantic_noun("crossmatch@gaia_dr3:fink") == "crossmatch"
+    assert semantic_record_noun_matches("crossmatch@gaia_dr3:fink", "crossmatch")
+    assert not semantic_record_noun_matches("crossmatch@gaia_dr3:fink", "summary")
 
 
 def test_generic_endpoint_query_combines_source_operation_and_semantics():

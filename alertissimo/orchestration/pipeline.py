@@ -189,6 +189,11 @@ def _candidate_view_from_step(
     )
     if material_source is None:
         return own
+    if any(isinstance(path, tuple) and path[:1] == ("candidate",)
+           for plan in step_run.endpoint_plans for path in (plan.parameter_sources or {}).values()):
+        from alertissimo.orchestration.normalization.normalize import _materialize_enrichment_view
+        return _materialize_enrichment_view(step_run, own, [], source=material_source,
+                                            physical_executions=result.executions)
     # A targeted enrichment cannot expand the source population during staging,
     # even when a fresh physical response contains additional objects.
     survivors = {summary_object_identity(portfolio) for portfolio in material_source.portfolios} - {None}
@@ -746,13 +751,29 @@ def execute_staged_workflow_run(
                 runtime_values = {"target_id": candidate_ids}
 
             try:
-                bound = bind_endpoint_calls(
-                    step,
-                    plan,
-                    registry,
-                    runtime_values=runtime_values,
-                    reference_time=step_reference,
-                )
+                position_sources = any(isinstance(path, tuple) and path[:1] == ("candidate",)
+                                       for path in (plan.parameter_sources or {}).values())
+                if position_sources:
+                    from alertissimo.orchestration.matching.match import _groups
+                    source = candidate_views_by_step[plan.candidate_input_from.step_index]
+                    bound_list = []
+                    for group in _groups(source):
+                        if group.identity[0] != plan.origin:
+                            continue
+                        if group.position is None:
+                            warnings.append(f"candidate_position_missing: {plan.broker}/{plan.origin}/{plan.endpoint} "
+                                            f"{group.identity[1]}; crossmatch unknown")
+                            continue
+                        bound_list.extend(bind_endpoint_calls(step, plan, registry,
+                            runtime_values={"ra": group.position[0], "dec": group.position[1]},
+                            reference_time=step_reference))
+                    bound = tuple(bound_list)
+                    if not bound:
+                        vacuous_plan_indexes.append(plan_index)
+                else:
+                    bound = bind_endpoint_calls(
+                        step, plan, registry, runtime_values=runtime_values, reference_time=step_reference)
+
             except Exception as error:
                 if not plan.required and not isinstance(error, EndpointPaginationError):
                     warnings.append(

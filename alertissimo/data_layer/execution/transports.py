@@ -110,3 +110,41 @@ class PythonClientTransport:
         if isinstance(payload, Iterator):
             payload = tuple(payload)
         return TransportResult(payload=payload, method="python")
+
+
+def client_raw_json(*, client_module, client_name, client_method,
+                    request_parameters=None, parameter_value_maps=None, response_key_from=None, **params):
+    """Call a declared one-response requests-based client, retaining physical JSON.
+
+    Some clients convert a JSON response to tables even for format=json. The
+    response hook avoids that conversion, preserving units, nulls and native
+    catalogue structure. Module/class/method selection remains declarative.
+    """
+    if request_parameters is not None:
+        params = {name: params[name] for name in request_parameters if name in params}
+    client = getattr(importlib.import_module(client_module), client_name)()
+    for name, values in (parameter_value_maps or {}).items():
+        if name in params:
+            params[name] = values[params[name]]
+
+    class CapturedResponse(Exception):
+        pass
+
+    captured = []
+    def capture(response, *args, **kwargs):
+        response.raise_for_status()
+        captured.append(response.json())
+        raise CapturedResponse()
+
+    client.session.hooks.setdefault("response", []).append(capture)
+    try:
+        getattr(client, client_method)(**params)
+    except CapturedResponse:
+        payload = captured[0]
+        if response_key_from and isinstance(payload, dict):
+            return [{params[response_key_from]: payload}]
+        return payload
+    finally:
+        client.session.hooks["response"].remove(capture)
+        client.session.close()
+    raise ValueError("raw JSON client method produced no physical response")

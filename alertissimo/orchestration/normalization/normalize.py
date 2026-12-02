@@ -126,6 +126,42 @@ def apply_classification_selection(step: Step, view: StepPortfolioResult) -> Ste
     )
 
 
+def _candidate_position_owners(step_run, executions, source):
+    """Align every positional receipt, including empty ones, with its candidate.
+
+    Binding and replay use the positional match owner's stable group order. A
+    receipt advances that order once, irrespective of its number of catalogues.
+    Raw receipts remain unmodified; no candidate identity is invented in them.
+    """
+    if not any(isinstance(path, tuple) and path[:1] == ("candidate",)
+               for plan in step_run.endpoint_plans for path in (plan.parameter_sources or {}).values()):
+        return {}
+    from alertissimo.orchestration.matching.match import _groups
+    by_position = {}
+    for group in _groups(source):
+        if group.position is not None:
+            by_position.setdefault((group.identity[0], group.position), []).append(group.identity)
+    assigned, owners = {}, {}
+    indexes = step_run.execution_plan_indexes or tuple(range(len(executions)))
+    for plan_index, execution in zip(indexes, executions):
+        plan = step_run.endpoint_plans[plan_index]
+        sources = plan.parameter_sources or {}
+        names = [next((name for name, path in sources.items()
+                       if path == ("candidate", "summary", "position", axis)), None)
+                 for axis in ("ra", "dec")]
+        if None in names:
+            continue
+        position = tuple(execution.execution_provenance.params.get(name) for name in names)
+        matches = by_position.get((plan.origin, position), ())
+        key = (plan_index, position)
+        index = assigned.get(key, 0)
+        if index >= len(matches):
+            raise WorkflowNormalizationAlignmentError("positional receipt has no candidate owner")
+        owners[execution.internal_execution_id.value] = matches[index]
+        assigned[key] = index + 1
+    return owners
+
+
 def _initial_evidence_availability(step, step_run, executions, source, registry, *, run=None, earlier=(), results=(), allow_all_unknown=False):
     """Recover failed identity coverage from existing required-call receipts."""
     if not isinstance(step, GetStep) or step.evidence_for is None:
@@ -133,12 +169,17 @@ def _initial_evidence_availability(step, step_run, executions, source, registry,
     candidates = {identity for portfolio in source.portfolios
                   for identity in (summary_object_identity(portfolio),) if identity is not None}
     failed_by_route = {}
+    position_owners = _candidate_position_owners(step_run, executions, source)
+    positional_routes = set()
     discovery_routes = set()
     indexes = step_run.execution_plan_indexes or tuple(range(len(executions)))
     for index, plan in enumerate(step_run.endpoint_plans):
         if not plan.required or index in step_run.vacuous_plan_indexes and not plan.discovery_evidence_from:
             continue
         route = (plan.origin, plan.broker)
+        if any(isinstance(path, tuple) and path[:1] == ("candidate",)
+               for path in (plan.parameter_sources or {}).values()):
+            positional_routes.add(route)
         population = {identity for identity in candidates if identity[0] == plan.origin}
         covered = set(population) if plan.execution_reuse_from is not None else set()
         if plan.discovery_evidence_from and run is not None:
@@ -150,6 +191,8 @@ def _initial_evidence_availability(step, step_run, executions, source, registry,
             discovery_routes.add(route)
         for owner, execution in zip(indexes, executions):
             if owner == index:
+                if execution.internal_execution_id.value in position_owners:
+                    covered.add(position_owners[execution.internal_execution_id.value])
                 covered.update((plan.origin, str(oid)) for oid in _bound_target_ids(
                     execution, providers_root=registry.root,
                 ))
@@ -164,8 +207,14 @@ def _initial_evidence_availability(step, step_run, executions, source, registry,
         message = (f"evidence_unavailable: {origin}/{broker}/{step.op} for initial Filter "
                    f"{step.evidence_for}: count={len(missing)}, ids={sample!r}")
         budget_unknown = any(warning.startswith("evidence_topup_budget:") for warning in step_run.warnings)
-        if missing == population and not budget_unknown and not allow_all_unknown:
+        if (missing == population and not budget_unknown and not allow_all_unknown
+                and (origin, broker) not in positional_routes):
             raise WorkflowNormalizationAlignmentError("all requested candidates lack required evidence; " + message)
+        if (origin, broker) in positional_routes:
+            # Missing coordinates leave this route's assertions unknown. Keep
+            # the candidate so the whole predicate can still resolve an OR.
+            warnings.append(message)
+            continue
         if (origin, broker) in discovery_routes:
             failed.update((survey, oid, broker) for survey, oid in missing)
         else:
@@ -393,6 +442,8 @@ def _materialize_enrichment_view(
     step_run: StepRun,
     own: StepPortfolioResult,
     normalized_steps: list[StepPortfolioResult],
+    *, source: StepPortfolioResult | None = None,
+    physical_executions: tuple[ExecutionResult, ...] = (),
 ) -> StepPortfolioResult:
     """Combine inherited semantic material with this Step's newly normalized data.
 
@@ -406,7 +457,7 @@ def _materialize_enrichment_view(
     if reference is None:
         return own
     try:
-        source = normalized_steps[reference.step_index]
+        source = source if source is not None else normalized_steps[reference.step_index]
     except IndexError as error:
         raise WorkflowNormalizationAlignmentError(
             f"provider step_index {step_run.step_index} references unavailable "
@@ -420,8 +471,24 @@ def _materialize_enrichment_view(
     # Enrichment extends the selected population, whether calls are fresh or reused.
     # Keep the unscoped physical response in executions for audit purposes.
     survivors = {summary_object_identity(portfolio) for portfolio in source.portfolios} - {None}
+    positional = tuple(plan for plan in step_run.endpoint_plans
+                       if any(isinstance(path, tuple) and path[:1] == ("candidate",)
+                              for path in (plan.parameter_sources or {}).values()))
+    positional_incoming = []
+    if positional:
+        owners = _candidate_position_owners(step_run, physical_executions, source)
+        for receipt in own.executions:
+            identity = owners.get(receipt.execution_id)
+            if identity is None:
+                continue  # Other broker recipes in this Step may bind object IDs.
+            original = next(p for p in source.portfolios if summary_object_identity(p) == identity)
+            summaries = tuple(r for r in original.records if r.semantic_type.startswith("summary@"))
+            for portfolio in receipt.portfolios:
+                executions = {e.internal_execution_id: e for e in original.executions + portfolio.executions}
+                positional_incoming.append(replace(portfolio, records=summaries + portfolio.records,
+                    executions=tuple(executions.values())))
     incoming = tuple(portfolio for portfolio in own.portfolios
-                     if summary_object_identity(portfolio) in survivors)
+                     if summary_object_identity(portfolio) in survivors) + tuple(positional_incoming)
     return StepPortfolioResult(
         step_index=own.step_index,
         executions=own.executions,
@@ -1224,6 +1291,7 @@ def normalize_workflow_execution(
             own = apply_walk_cutoff(step_run, own)
         view = apply_classification_selection(step, _materialize_enrichment_view(
             step_run, apply_search_selection(step, apply_time_selection(step, step_run, own), step_run), normalized_steps,
+            physical_executions=active_step_execution(step_run, step_result)[1].executions,
         ))
         if isinstance(step, GetStep) and step.evidence_for is not None:
             source = normalized_steps[step_run.material_input_from.step_index]

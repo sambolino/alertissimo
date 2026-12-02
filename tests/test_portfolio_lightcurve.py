@@ -89,7 +89,7 @@ def test_null_missing_nonfinite_values_and_time_are_ignored():
 def test_unrelated_semantic_records_and_photometry_paths_are_ignored():
     frame = portfolio_lightcurve_dataframe(portfolio(
         record("summary", {"time.mjd": 1, "photometry.g.psf.mag": 10}, "summary@ztf:fink"),
-        record("crossmatch", {"time.mjd": 1, "photometry.g.psf.mag": 11}, "crossmatch@gaia:fink"),
+        record("crossmatch", {"time.mjd": 1, "photometry.g.psf.mag": 11}, "crossmatch@gaia_dr3:fink"),
         record("measurement", {
             "time.mjd": 1,
             "reference_image.photometry.g.psf.mag": 12,

@@ -189,6 +189,10 @@ def _model_types(annotation: Any) -> tuple[type[BaseModel], ...]:
 
 
 def _step_source(value: str, model: type[BaseModel], where: str) -> StepValueSource:
+    if value in {"candidate.summary.position.ra", "candidate.summary.position.dec"}:
+        if model.model_fields.get("op") is None or "get_crossmatch" not in get_args(model.model_fields["op"].annotation):
+            raise RecipeRegistryError(f"{where}: candidate positions are supported only by get_crossmatch")
+        return StepValueSource(tuple(value.split(".")))
     prefix, separator, relative = value.partition(".")
     path = tuple(relative.split("."))
     if prefix != "step" or not separator or any(not part.isidentifier() for part in path):
@@ -328,6 +332,10 @@ def _parameter(
         tuple(item for _, item in source.inputs)
         if isinstance(source, EncoderValueSource) else (source,)
     )
+    for item in sources:
+        if isinstance(item, StepValueSource) and item.path[:1] == ("candidate",):
+            if isinstance(source, EncoderValueSource) or roles != (item.path[-1],):
+                raise RecipeRegistryError(f"{where}: candidate position requires its matching direct ra/dec binding")
     temporal_sources = tuple(
         item for item in sources
         if isinstance(item, StepValueSource) and item.path[0] == "time_context"

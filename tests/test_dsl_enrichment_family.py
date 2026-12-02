@@ -24,7 +24,7 @@ def source(broker="fink", origin="ztf", tail="with enrichment"):
 
 @pytest.mark.parametrize("broker,expected", [
     ("fink", {"get_classification", "get_crossmatch", "get_data_product", "get_lightcurve"}),
-    ("alerce", {"get_classification", "get_lightcurve"}),
+    ("alerce", {"get_classification", "get_crossmatch", "get_lightcurve"}),
     ("lasair", {"get_classification", "get_crossmatch", "get_lightcurve"}),
     ("antares", {"get_classification", "get_crossmatch", "get_lightcurve"}),
 ])

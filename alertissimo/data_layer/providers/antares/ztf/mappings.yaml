@@ -209,11 +209,11 @@ mappings:
   - locus_alerts#properties.ztf_drb
   lightcurve@ztf:antares.points.quality.real_bogus.version:
   - locus_alerts#properties.ztf_drbversion
-  crossmatch@twomass:antares.identity.object_id:
+  crossmatch@twomass_psc:antares.identity.object_id:
   - locus_catalog_2mass#designation
-  crossmatch@twomass:antares.position.ra:
+  crossmatch@twomass_psc:antares.position.ra:
   - locus_catalog_2mass#ra
-  crossmatch@twomass:antares.position.dec:
+  crossmatch@twomass_psc:antares.position.dec:
   - locus_catalog_2mass#decl
   crossmatch@allwise:antares.identity.object_id:
   - locus_catalog_allwise#source_id
@@ -227,57 +227,57 @@ mappings:
   - locus_catalog_bright#RightAsc_deg
   crossmatch@gsc:antares.position.dec:
   - locus_catalog_bright#Declination_deg
-  crossmatch@gaia:antares.identity.object_id:
+  crossmatch@gaia_dr3:antares.identity.object_id:
   - locus_catalog_gaia#source_id
-  crossmatch@gaia:antares.position.ra:
+  crossmatch@gaia_dr3:antares.position.ra:
   - locus_catalog_gaia#ra
-  crossmatch@gaia:antares.position.dec:
+  crossmatch@gaia_dr3:antares.position.dec:
   - locus_catalog_gaia#dec
   # Class probabilities of the matched Gaia source; align with the LSST paths.
   # These are DSC-Combmod outputs, not classification of the transient candidate.
-  crossmatch@gaia:antares.classification.assessment.gaia_dsc_galaxy.probability:
+  crossmatch@gaia_dr3:antares.classification.assessment.gaia_dsc_galaxy.probability:
   - locus_catalog_gaia#classprob_dsc_combmod_galaxy
-  crossmatch@gaia:antares.classification.assessment.gaia_dsc_quasar.probability:
+  crossmatch@gaia_dr3:antares.classification.assessment.gaia_dsc_quasar.probability:
   - locus_catalog_gaia#classprob_dsc_combmod_quasar
-  crossmatch@gaia:antares.classification.assessment.gaia_dsc_star.probability:
+  crossmatch@gaia_dr3:antares.classification.assessment.gaia_dsc_star.probability:
   - locus_catalog_gaia#classprob_dsc_combmod_star
-  crossmatch@gaia_variability:antares.identity.object_id:
+  crossmatch@gaia_dr3_variability:antares.identity.object_id:
   - locus_catalog_gaia_variability#source
-  crossmatch@gaia_variability:antares.position.ra:
+  crossmatch@gaia_dr3_variability:antares.position.ra:
   - locus_catalog_gaia_variability#ra_icrs
-  crossmatch@gaia_variability:antares.position.dec:
+  crossmatch@gaia_dr3_variability:antares.position.dec:
   - locus_catalog_gaia_variability#de_icrs
-  crossmatch@gaia_variability:antares.classification.assessment.gaia_variability.class:
+  crossmatch@gaia_dr3_variability:antares.classification.assessment.gaia_variability.class:
   - locus_catalog_gaia_variability#class
-  crossmatch@gaia_variability:antares.classification.assessment.gaia_variability.method:
+  crossmatch@gaia_dr3_variability:antares.classification.assessment.gaia_variability.method:
   - locus_catalog_gaia_variability#classifier
-  crossmatch@bailer_jones:antares.identity.object_id:
+  crossmatch@bailer_jones_edr3:antares.identity.object_id:
   - locus_catalog_bailer_jones#source
-  crossmatch@bailer_jones:antares.position.ra:
+  crossmatch@bailer_jones_edr3:antares.position.ra:
   - locus_catalog_bailer_jones#ra_icrs
-  crossmatch@bailer_jones:antares.position.dec:
+  crossmatch@bailer_jones_edr3:antares.position.dec:
   - locus_catalog_bailer_jones#de_icrs
-  crossmatch@gaia:antares.astrometric_solution.parallax:
+  crossmatch@gaia_dr3:antares.astrometric_solution.parallax:
   - locus_catalog_gaia#parallax
-  crossmatch@gaia:antares.astrometric_solution.parallax_error:
+  crossmatch@gaia_dr3:antares.astrometric_solution.parallax_error:
   - locus_catalog_gaia#parallax_error
-  crossmatch@gaia:antares.astrometric_solution.proper_motion_ra:
+  crossmatch@gaia_dr3:antares.astrometric_solution.proper_motion_ra:
   - locus_catalog_gaia#pmra
-  crossmatch@gaia:antares.astrometric_solution.proper_motion_dec:
+  crossmatch@gaia_dr3:antares.astrometric_solution.proper_motion_dec:
   - locus_catalog_gaia#pmdec
-  crossmatch@gaia:antares.astrometric_solution.proper_motion_ra_error:
+  crossmatch@gaia_dr3:antares.astrometric_solution.proper_motion_ra_error:
   - locus_catalog_gaia#pmra_error
-  crossmatch@gaia:antares.astrometric_solution.proper_motion_dec_error:
+  crossmatch@gaia_dr3:antares.astrometric_solution.proper_motion_dec_error:
   - locus_catalog_gaia#pmdec_error
-  crossmatch@gaia:antares.astrometric_solution.epoch:
+  crossmatch@gaia_dr3:antares.astrometric_solution.epoch:
   - locus_catalog_gaia#ref_epoch
-  crossmatch@gaia:antares.astrometric_solution.ruwe:
+  crossmatch@gaia_dr3:antares.astrometric_solution.ruwe:
   - locus_catalog_gaia#ruwe
-  crossmatch@gaia:antares.photometry.G.mag:
+  crossmatch@gaia_dr3:antares.photometry.G.mag:
   - locus_catalog_gaia#phot_g_mean_mag
-  crossmatch@gaia:antares.photometry.BP.mag:
+  crossmatch@gaia_dr3:antares.photometry.BP.mag:
   - locus_catalog_gaia#phot_bp_mean_mag
-  crossmatch@gaia:antares.photometry.RP.mag:
+  crossmatch@gaia_dr3:antares.photometry.RP.mag:
   - locus_catalog_gaia#phot_rp_mean_mag
   crossmatch@allwise:antares.photometry.W1.mag:
   - locus_catalog_allwise#w1mpro
@@ -295,17 +295,17 @@ mappings:
   - locus_catalog_allwise#w4mpro
   crossmatch@allwise:antares.photometry.W4.mag.error:
   - locus_catalog_allwise#w4sigmpro
-  crossmatch@twomass:antares.photometry.J.mag:
+  crossmatch@twomass_psc:antares.photometry.J.mag:
   - locus_catalog_2mass#j_m
-  crossmatch@twomass:antares.photometry.J.mag.error:
+  crossmatch@twomass_psc:antares.photometry.J.mag.error:
   - locus_catalog_2mass#j_cmsig
-  crossmatch@twomass:antares.photometry.H.mag:
+  crossmatch@twomass_psc:antares.photometry.H.mag:
   - locus_catalog_2mass#h_m
-  crossmatch@twomass:antares.photometry.H.mag.error:
+  crossmatch@twomass_psc:antares.photometry.H.mag.error:
   - locus_catalog_2mass#h_cmsig
-  crossmatch@twomass:antares.photometry.K.mag:
+  crossmatch@twomass_psc:antares.photometry.K.mag:
   - locus_catalog_2mass#k_m
-  crossmatch@twomass:antares.photometry.K.mag.error:
+  crossmatch@twomass_psc:antares.photometry.K.mag.error:
   - locus_catalog_2mass#k_cmsig
 transforms:
   lightcurve@ztf:antares.points.photometry.{filter}:

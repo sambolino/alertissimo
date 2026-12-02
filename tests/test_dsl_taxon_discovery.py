@@ -12,6 +12,7 @@ from alertissimo.data_layer.representations import InternalExecutionId, Internal
 from alertissimo.data_layer.runtime import classification_headline as policy
 from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
 from alertissimo.orchestration.ir import WorkflowIR
+from alertissimo.orchestration.ir.models import CURRENT_DSL_VERSION
 from alertissimo.orchestration.normalization import normalize_workflow_execution, summary_object_identity
 from alertissimo.orchestration.planner import plan_workflow
 
@@ -183,7 +184,7 @@ def test_native_union_snapshot_replans_and_replays_through_canonical_ir(graph):
     saved=WorkflowIR.model_validate_json(validation.compilation.workflow.model_dump_json())
     replanned=plan_workflow(saved,graph)
     assert replanned.steps[0].endpoint_plans==validation.plan.steps[0].endpoint_plans
-    assert saved.dsl_version==13
+    assert saved.dsl_version==CURRENT_DSL_VERSION
 
 
 def test_a_failed_native_label_stream_never_returns_a_partial_success(graph):
