@@ -1,0 +1,151 @@
+diff --git a/docs/classification_headline_policy.md b/docs/classification_headline_policy.md
+index 3f14f17..376efce 100644
+--- a/docs/classification_headline_policy.md
++++ b/docs/classification_headline_policy.md
+@@ -621,9 +621,36 @@ only at their declared channel and mapped leaf.
+ | Other inventory-only models | Not admitted: no reviewed rank-one label-contract search audit |
+ | Conditional children | Not admitted: a conditional branch cannot supply an unconditional candidate population |
+ 
+-Other broker/survey routes retain their existing admission boundaries pending
+-separate audits. In particular, a raw class parameter alone proves no taxon
+-search contract. The same caps, global latest walk, local evidence budgets and
++#### Remaining pair audit outcomes (2026-12-02, main `889e3bb`)
++
++The remaining pairs were checked against their existing reviewed inventories,
++endpoint mappings, predicate bindings, classification recipes and recorded
++payloads. This closes the per-pair audit for item 7 under its **rank-one,
++non-conditional model** rule. It does not claim new live acceptance or that an
++upstream service can never offer another search contract. No admission or
++scientific interpretation changes in this audit closeout.
++
++| Pair | Current native discovery outcome and evidence boundary |
++|---|---|
++| ALeRCE/LSST | Held. `stamp_classifier_rubin_beta_20260421` is explicitly `exact`, with endpoint-local versions `2.0.2` and `202`; it is not the ZTF label contract. The unversioned alias has no reviewed rank-one search contract. Keep the version distinctions; do not promote either entry to `label_contract`. See the [inventory](../alertissimo/data_layer/providers/alerce/lsst/classifiers.yaml) and [probability capture](../tests/fixtures/alerce/lsst/query_probabilities.json). |
++| Fink/ZTF | Held. `fink` is a broker-composite selected label, not a reviewed rank-one model search contract. The declared `latests` binding covers only a finite class domain; embedded score outputs supply no reviewed categorical thresholds. Historical-index membership and latest-observation headline selection remain different questions. See the [inventory](../alertissimo/data_layer/providers/fink/ztf/classifiers.yaml) and [bindings](../alertissimo/data_layer/providers/fink/ztf/capabilities.yaml). |
++| Fink/LSST | Held. The main `fink` output is broker-composite. CATS is an embedded assessment on `classification@fink`, with no separate mapped `classification@cats` record or reviewed rank-one search contract; there is no declared native class predicate binding. Do not invent an argmax or another producer record. See the [inventory](../alertissimo/data_layer/providers/fink/lsst/classifiers.yaml), [mappings](../alertissimo/data_layer/providers/fink/lsst/mappings.yaml) and [recipes](../alertissimo/data_layer/providers/fink/lsst/capabilities.yaml). |
++| Lasair/ZTF | Held under this item's rank-one model rule. Sherlock is a contextual selected label; its reliability values describe synonym/association/annotation, not class rank or probability. The existing SQL equality binding is a raw-class contract, not a reviewed rank-one model contract. See the [inventory](../alertissimo/data_layer/providers/lasair/ztf/classifiers.yaml) and [bindings](../alertissimo/data_layer/providers/lasair/ztf/capabilities.yaml). |
++| Lasair/LSST | Held. The same contextual Sherlock distinction applies, and this pair has no native class predicate binding. LVRA is a score, not a selected categorical label. See the [inventory](../alertissimo/data_layer/providers/lasair/lsst/classifiers.yaml) and [recipes](../alertissimo/data_layer/providers/lasair/lsst/capabilities.yaml). |
++| ANTARES/ZTF | Held. Superphot+ is conditional on a supernova and needs classifier-input survey proof; DeSoto, tags and anomaly outputs retain the instruction's abstention decision. No unconditional reviewed rank-one model population can be obtained from those declarations. See the [inventory](../alertissimo/data_layer/providers/antares/ztf/classifiers.yaml). |
++| ANTARES/LSST | Held independently for the same conditional/input-scope and DeSoto/tag boundaries. A lookup recipe does not establish population search completeness. See this pair's [inventory](../alertissimo/data_layer/providers/antares/lsst/classifiers.yaml) and [recipes](../alertissimo/data_layer/providers/antares/lsst/capabilities.yaml). |
++
++Reviewed TNS rows on the four Fink/Lasair pairs remain `reported`; vocabulary
++review does not establish a rank-one model search contract. Fink/LSST's existing
++classification recipe also does not acquire the `tns` producer from its catalogue
++mapping; a mapped record alone is not an acquisition route. Bounded native
++questions, raw class requests, headlines and default confirmation retain their
++existing admission and meanings. Selected-label-only or exact-version discovery would need a
++separate reviewed search contract; none is inferred by this closeout. The public
++facade regressions in [the discovery tests](../tests/test_dsl_taxon_discovery.py)
++guard both the unbounded boundary and unchanged bounded admission for every pair.
++
++In particular, a raw class parameter alone proves no taxon search contract. The same caps, global latest walk, local evidence budgets and
+ receipt-only replay apply. Broad searches can still hit a cap; add a cone or a
+ supported time window when needed. This is source inspection and controlled
+ offline execution, **not nonempty live acceptance**. Existing bounded/native
+diff --git a/docs/next_functional_work.md b/docs/next_functional_work.md
+index eb8e4cc..e1adb69 100644
+--- a/docs/next_functional_work.md
++++ b/docs/next_functional_work.md
+@@ -162,11 +162,15 @@ Phase-2 item 7 also admits positive named-model taxon discovery on ALeRCE/ZTF:
+ LC/stamp individually and `lc_classifier_bhrf_forced_phot`, using only the named
+ model's reviewed candidate labels and retaining whole-condition verification.
+ BHRF sends its case-sensitive native name and `ranking=1` through an existing
+-qualified binding. Other inventory-only/conditional models remain unaudited;
+-other pairs need their own route audits. The [policy guide](classification_headline_policy.md#named-model-taxon-discovery-alerceztf-phase-2-item-7)
+-records the 2026-12-02 evidence and boundaries. This adds no stored shape or
+-version change. Complete the remaining item-7 route audits before phase 3's
+-temporal route work, one PR per route.
++qualified binding. The [policy guide](classification_headline_policy.md#named-model-taxon-discovery-alerceztf-phase-2-item-7)
++records the 2026-12-02 evidence and the remaining seven pair outcomes: no
++additional pair meets this item's reviewed rank-one, non-conditional model
++search contract. Their bounded/native interpretation, raw class requests and
++existing admission remain unchanged. Exact-version and selected-label-only
++search contracts are not inferred. This closes item 7's per-pair audit without a
++stored-shape or version change. Next: phase 3 temporal selection and global
++latest, one PR per route, with completeness evidence or an investigated concrete
++upstream limitation; new deferral alone is not completion.
+ 
+ Use a cone or a supported window such as `within 7d` for taxon examples. Broad
+ searches still hit page/evidence caps without latest, on non-walk routes, or when
+diff --git a/tests/test_dsl_taxon_discovery.py b/tests/test_dsl_taxon_discovery.py
+index 4fb462e..24bae7d 100644
+--- a/tests/test_dsl_taxon_discovery.py
++++ b/tests/test_dsl_taxon_discovery.py
+@@ -378,3 +378,77 @@ def test_named_model_union_uses_its_current_candidate_rows_only(graph, monkeypat
+     assert validation.is_runnable, validation
+     assert {p.predicate_realization.params["class_name"] for p in validation.plan.steps[0].endpoint_plans} == {
+         "TDE", "reviewed-native-tde"}
++
++
++# Phase-2 item 7 audits the contract, not just the existence of a class filter.
++# These pairs retain their bounded questions; none has another reviewed native
++# rank-one model search contract. See the policy guide's dated route table.
++@pytest.mark.parametrize("broker, origin, producer, reason", [
++    ("alerce", "lsst", "stamp_classifier_rubin_beta_20260421", "rank-one label-contract search audit"),
++    ("alerce", "lsst", "stamp_classifier_rubin_beta", "rank-one label-contract search audit"),
++    ("fink", "ztf", "fink", "non-conditional model"),
++    ("fink", "lsst", "fink", "non-conditional model"),
++    ("fink", "lsst", "cats", "no classification recipe maps the requested classifier"),
++    ("lasair", "ztf", "sherlock", "non-conditional model"),
++    ("lasair", "lsst", "sherlock", "non-conditional model"),
++    ("antares", "ztf", "superphot_plus", "non-conditional model"),
++    ("antares", "lsst", "superphot_plus", "non-conditional model"),
++    ("antares", "ztf", "desoto", "rank-one label-contract search audit"),
++    ("antares", "lsst", "desoto", "rank-one label-contract search audit"),
++])
++def test_remaining_pair_native_search_audits_do_not_borrow_alerce_ztf_contract(
++    graph, broker, origin, producer, reason,
++):
++    source = (f"objects from {origin} via {broker}\n"
++              f'where classification@{producer}:{broker}.best.taxon = "supernova"')
++    result = validate_dsl(source, graph=graph, continue_from=None)
++    assert result.is_valid and not result.is_runnable, result
++    assert reason in str(result.lowering_error)
++
++
++@pytest.mark.parametrize("broker, origin, producer", [
++    ("alerce", "lsst", "stamp_classifier_rubin_beta_20260421"),
++    ("fink", "ztf", "fink"), ("fink", "lsst", "fink"),
++    ("lasair", "ztf", "sherlock"), ("lasair", "lsst", "sherlock"),
++    ("antares", "ztf", "superphot_plus"), ("antares", "lsst", "superphot_plus"),
++])
++def test_remaining_pair_audits_preserve_bounded_native_questions(graph, broker, origin, producer):
++    oid = "ZTF20auditxx" if origin == "ztf" else "170587117485817955"
++    result = validate_dsl(
++        f"object {oid} from {origin} via {broker}\n"
++        f'where classification@{producer}:{broker}.best.taxon = "supernova"',
++        graph=graph, continue_from=None,
++    )
++    assert result.is_runnable, result
++
++
++@pytest.mark.parametrize("broker, origin, reason", [
++    ("fink", "ztf", "non-conditional model"),
++    ("fink", "lsst", "no classification recipe maps the requested classifier"),
++    ("lasair", "ztf", "non-conditional model"),
++    ("lasair", "lsst", "non-conditional model"),
++])
++def test_reviewed_tns_rows_do_not_establish_a_rank_one_model_discovery_contract(graph, broker, origin, reason):
++    method = next(m for m in policy.load_policy(broker, origin)["classifiers"] if m["producer"] == "tns")
++    assert method["kind"] == "reported"
++    assert any(row["label"] == "SN Ia" and row["status"] == "candidate" for row in method["vocabulary"])
++    result = validate_dsl(
++        f"objects from {origin} via {broker}\n"
++        f'where classification@tns:{broker}.best.taxon = "snia"',
++        graph=graph, continue_from=None,
++    )
++    assert result.is_valid and not result.is_runnable, result
++    assert reason in str(result.lowering_error)
++
++
++def test_route_audit_retains_exact_versions_conditional_scope_and_unreviewed_meanings():
++    alerce = policy.load_policy("alerce", "lsst")
++    method = next(m for m in alerce["classifiers"] if m["producer"] == "stamp_classifier_rubin_beta_20260421")
++    assert method["version_rule"] == "exact" and method["versions"] == ["2.0.2", 202]
++    for origin in ("ztf", "lsst"):
++        inventory = policy.load_policy("antares", origin)
++        superphot = next(m for m in inventory["classifiers"] if m["producer"] == "superphot_plus")
++        desoto = next(m for m in inventory["classifiers"] if m["producer"] == "desoto")
++        assert superphot["kind"] == "conditional_model" and superphot.get("input_survey_field")
++        assert not any(row["status"] == "candidate" for row in desoto["vocabulary"])
++        assert inventory["headline"] == []
