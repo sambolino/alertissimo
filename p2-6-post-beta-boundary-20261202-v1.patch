@@ -1,0 +1,244 @@
+Subject: [PATCH] Enforce and document the beta DSL boundary
+Step: Phase 2, item 6
+Base-main: afaf1ba1278be9bbb30ff41f2ec8259dd6b62aa6
+Date: 2026-12-02
+
+Reproduced on main: with an admitted ALeRCE lookup and earlier lightcurve,
+filter count(lightcurve.points where min(lightcurve.points.time.mjd) > 60000) >= 1
+validated as runnable, despite the agreed post-beta nested-aggregate boundary.
+
+Reject nested aggregates in existing DSL predicate lowering, with the explicit
+message "nested aggregates are not part of the beta DSL". Preserve expression
+representations and canonical IR loading. Other agreed post-beta constructs are
+already rejected/deferred; guard those outcomes and no-provider-call behavior.
+Document the boundary and distinguish nested quantifiers/sibling aggregates,
+existing field comparisons and result ordering from the excluded constructs.
+latest N remains recency selection, never top-N selection by score.
+
+No grammar, YAML, persisted schema, IR operation, canonical evaluation semantics
+or version change; no new load-time refusal or alternate execution path.
+
+Actual sandbox command:
+PYTHONPATH=. /workspace/scratch/e2c9d607e4e2/s1-venv/bin/python -m pytest -q -x --tb=short -p no:warnings tests/test_dsl_collection_syntax.py tests/test_dsl_capability_validation.py tests/test_dsl_expressions.py tests/test_dsl_result_ordering.py
+Result: 143 passed in 2.04 s.
+An earlier invocation named a nonexistent test_dsl_predicates.py; no tests ran in
+that invocation. The corrected command above ran all intended focused checks.
+
+Other validation: git diff --check; clean-main apply --check / --index, staged
+whitespace check and byte comparison of every applied file.
+Full CI selection and scripts/check_release_package.py were not run here.
+
+---
+diff --git a/ARCHITECTURE.md b/ARCHITECTURE.md
+index f15928a..ec4a06a 100644
+--- a/ARCHITECTURE.md
++++ b/ARCHITECTURE.md
+@@ -40,6 +40,15 @@ attribute. `ranked by` remains in grammar/code as retained, unscoped future cust
+ ranking intent, but validation rejects it as outside the beta DSL and NLP generation
+ must never emit it. Top-N selection by score is post-beta.
+ 
++The beta DSL also excludes named element bindings, general expression arithmetic,
++nested aggregates, temporal matching and multi-messenger matching. Quantifiers
++may nest with distinct ontology parameters; sibling aggregates and existing
++field-versus-field comparisons remain admitted. Nested aggregate representation
++is retained, but DSL validation/lowering rejects it before execution. This is an
++admission boundary: it adds no IR-model load refusal, persisted shape or alternate
++execution path. `latest N` selects by recency before presentation ordering; it is
++not a top-N-by-score clause.
++
+ Version 12 admits ZTF↔LSST external `MatchStep` acquisition. Its existing source
+ and geometry select declared cone recipes; each unique candidate summary position
+ is bound through those recipes, with calls and receipts owned by the Match step.
+diff --git a/alertissimo/dsl/predicate_lowering.py b/alertissimo/dsl/predicate_lowering.py
+index 78a7c91..13c071c 100644
+--- a/alertissimo/dsl/predicate_lowering.py
++++ b/alertissimo/dsl/predicate_lowering.py
+@@ -81,6 +81,8 @@ def lower_expression_predicate(
+ 
+     def operand(value, *, element=False):
+         if isinstance(value, AggregateExpression):
++            if element:
++                raise PredicateLoweringError("nested aggregates are not part of the beta DSL")
+             return AggregateOperand(function=value.function, reference=_reference(value.reference),
+                                     condition=(lower(value.condition, element=True)
+                                                if value.condition is not None else None))
+diff --git a/docs/dsl_collections.md b/docs/dsl_collections.md
+index 4ab097b..076b829 100644
+--- a/docs/dsl_collections.md
++++ b/docs/dsl_collections.md
+@@ -657,6 +657,22 @@ There is no new refusal of older saved workflows or runs.
+ 
+ ## Deferred extension
+ 
++The beta DSL excludes named element bindings, general arithmetic, nested
++aggregates, temporal match, multi-messenger match and top-N selection by score.
++`ranked by` is retained future intent and is rejected as outside the beta DSL.
++
++A `count(... where ...)` condition cannot contain another `count`, `min` or `max`.
++Nested aggregates are rejected with "nested aggregates are not part of the beta DSL".
++This does not ban several aggregates combined with AND/OR, or nested quantifiers
++with distinct ontology parameters. Existing field-versus-field comparisons remain
++available; multiplication/division and general expression arithmetic do not.
++Use supplied or explicitly derived SNR where available rather than inventing an
++arithmetic expression. Stored expression representations remain loadable; beta
++admission is not an IR-model serialization restriction.
++
++`order by` only orders a result view. `latest N` still selects by recency; adding
++score ordering does not turn it into a top-N-by-score selection.
++
+ Named binders such as `as p` are reserved for later reevaluation of self-joins and
+ correlated nested collections (item 10). They must not replace the simple forms
+ above. On-demand FP computation is separately deferred in item 11. Broker-held FP uses
+diff --git a/docs/next_functional_work.md b/docs/next_functional_work.md
+index 1bee1c6..7f7b566 100644
+--- a/docs/next_functional_work.md
++++ b/docs/next_functional_work.md
+@@ -254,6 +254,18 @@ future custom ranking, outside the beta DSL. Validation rejects it with guidance
+ to derive and then order. The NLP generator must never emit it; this exclusion is
+ part of the phase-6 NLP handoff. Keeping only the best N by score is also post-beta.
+ 
++**Phase 2 item 6: agreed post-beta boundary.** Named element bindings, general
++arithmetic in expressions, nested aggregates, temporal match, multi-messenger
++match and top-N selection by score are outside the beta DSL. Existing representations
++for future work remain; parsing a retained form does not make it runnable. Nested
++aggregate expressions are rejected explicitly at DSL admission; stored IR still
++loads without a new refusal or format change. Nested quantifiers, sibling aggregates,
++field-versus-field comparisons and result-view `order by` keep their current meaning.
++Combining `latest N` with `order by` displays the most recent survivors in a chosen
++order; it does not keep the N best scores. See the
++[boundary regressions](../tests/test_dsl_capability_validation.py) and
++[collection scope guards](../tests/test_dsl_collection_syntax.py).
++
+ ## 5. Uniform temporal selection and global latest
+ 
+ **Current:** all modes/latest plan on admitted ALeRCE/ZTF and Lasair/ZTF routes;
+@@ -429,7 +441,7 @@ forced values; their branches and the separate forced-point product stay distinc
+ 
+ **Explicit deferrals:** LSST and measurement completeness remain open,
+ as do nonempty mixed-array totals and extrema. Temporal correlation and general
+-significance arithmetic remain reviewed DSL extensions under items 6/10; on-demand
++significance arithmetic are post-beta; on-demand
+ photometry services remain item 11. Point display controls remain item 8 and never
+ change acquired evidence. The runtime audit can still withhold closure for an
+ individual response; route support never overrides unknown evidence or failure.
+diff --git a/docs/ui/README.md b/docs/ui/README.md
+index 55ba789..e0d9f7d 100644
+--- a/docs/ui/README.md
++++ b/docs/ui/README.md
+@@ -173,6 +173,11 @@ uses two existing clauses: `with <product> using <method>` derives a separate
+ `@alertissimo` product, then `order by <attribute path> asc|desc` sorts by one of
+ its attributes. This requires a registered, executable derivation method; it does
+ not admit arbitrary method names. Keeping only the best N by score is post-beta.
++Named element bindings, general expression arithmetic, nested aggregates,
++temporal match, multi-messenger match and top-N selection by score are post-beta.
++Nested quantifiers and sibling aggregates remain supported within the existing
++scope rules. `latest N` selects by recency; `order by` changes presentation only,
++so combining them never selects the N best scores.
+ NLP generation must never emit `ranked by`. Unsupported selectors,
+ local construction methods or products must remain visibly deferred/unsupported;
+ parsing is not execution support. Collection aggregates/quantifiers and optional
+diff --git a/tests/test_dsl_capability_validation.py b/tests/test_dsl_capability_validation.py
+index f921833..6e3e63f 100644
+--- a/tests/test_dsl_capability_validation.py
++++ b/tests/test_dsl_capability_validation.py
+@@ -418,3 +418,34 @@ def test_retained_ranked_by_is_outside_beta_and_explains_derive_then_order(direc
+     assert message in ranking.reason
+     with pytest.raises(SurfaceLoweringError, match="not part of the beta DSL"):
+         lower_surface(surface)
++
++
++@pytest.mark.parametrize('tail,stage,reason', [
++    ('filter count(lightcurve.points as p where p.photometry.g.psf.mag < 19) >= 1', 'parse', 'expression syntax'),
++    ('filter count(lightcurve.points where photometry.g.psf.flux > 5 * photometry.g.psf.flux.error) >= 1',
++     'parse', 'expression syntax'),
++    ('filter count(lightcurve.points where min(lightcurve.points.time.mjd) > 60000) >= 1',
++     'semantic', 'nested aggregates are not part of the beta DSL'),
++    ('match within 3d on position inside 1arcsec', 'lowering', 'time anchors'),
++    ('match from icecube on position inside 1arcsec', 'lowering', 'counterpart'),
++    ('order by summary.detection_count desc\nlimit 10', 'parse', 'unknown DSL clause'),
++    ('ranked by chance coincidence', 'lowering', 'not part of the beta DSL'),
++])
++def test_post_beta_boundary_never_reaches_provider_execution(tail, stage, reason):
++    from alertissimo.api import execute_dsl, validate_dsl
++    from alertissimo.dsl import DSLParseError, SurfaceLoweringError
++
++    class NoCalls:
++        def execute(self, *args, **kwargs):
++            pytest.fail('a post-beta program must be rejected before provider calls')
++
++    base = 'objects ZTF18abbuksn from ztf via alerce\nwith lightcurve via alerce\n'
++    assert validate_dsl(base, continue_from=None).is_runnable
++    source = base + tail
++    result = validate_dsl(source, continue_from=None)
++    assert not result.is_runnable
++    error = (result.parse_error if stage == 'parse' else
++             result.semantic.errors if stage == 'semantic' else result.lowering_error)
++    assert reason in str(error)
++    with pytest.raises((DSLParseError, SurfaceLoweringError)):
++        execute_dsl(source, executor=NoCalls(), continue_from=None)
+diff --git a/tests/test_dsl_collection_syntax.py b/tests/test_dsl_collection_syntax.py
+index f305b26..908bd23 100644
+--- a/tests/test_dsl_collection_syntax.py
++++ b/tests/test_dsl_collection_syntax.py
+@@ -153,3 +153,61 @@ def test_comments_between_function_tokens_inside_an_open_body():
+     result = validate_dsl(source, continue_from=None)
+     assert result.is_valid
+     assert not result.is_runnable
++
++
++@pytest.mark.parametrize('condition', [
++    'min(lightcurve@ztf:alerce.points.time.mjd) > 60000',
++    'max(lightcurve@ztf:alerce.points.photometry.g.psf.mag) < 19',
++    'count(lightcurve@ztf:alerce.points) >= 2',
++    'not (min(lightcurve@ztf:alerce.points.time.mjd) <= 60000)',
++    'for any {filter} in [g, r]: (min(lightcurve@ztf:alerce.points.photometry.{filter}.psf.mag) < 19)',
++])
++@pytest.mark.parametrize('placement', ['where', 'filter', 'scoped', 'continuation'])
++def test_post_beta_nested_aggregates_are_rejected_at_dsl_admission(condition, placement):
++    from alertissimo.dsl import (
++        SurfaceLoweringError, compile_surface, compile_surface_fragment, parse_surface_fragment,
++    )
++    base = 'objects ZTF18abbuksn from ztf via alerce\nwith lightcurve via alerce\n'
++    expression = f'count(lightcurve@ztf:alerce.points where {condition}) >= 1'
++    message = 'nested aggregates are not part of the beta DSL'
++    if placement == 'continuation':
++        previous = compile_surface(parse_surface_script(base)).workflow
++        fragment = parse_surface_fragment('filter ' + expression)
++        with pytest.raises(SurfaceLoweringError, match=message):
++            compile_surface_fragment(fragment, previous)
++        return
++    source = (base.split('with lightcurve')[0] + 'with lightcurve via alerce where ' + expression
++              if placement == 'scoped' else base + placement + ' ' + expression)
++    result = validate_dsl(source, continue_from=None)
++    assert result.parse_error is None  # Keep the expression representation, not beta admission.
++    assert not result.is_valid and not result.is_runnable
++    assert message in str(result.semantic.errors)
++    with pytest.raises(SurfaceLoweringError, match=message):
++        compile_surface(parse_surface_script(source))
++
++
++def test_post_beta_nested_aggregate_rule_keeps_sibling_aggregates_and_quantifiers_runnable():
++    base = 'objects ZTF18abbuksn from ztf via alerce\nwith lightcurve via alerce\n'
++    text = ('filter for every {filter} in [g, r]: ('
++            'count(lightcurve@ztf:alerce.points where photometry.{filter}.upper_limit = false) >= 1 '
++            'and min(lightcurve@ztf:alerce.points.photometry.{filter}.psf.mag) < 19)')
++    result = validate_dsl(base + text, continue_from=None)
++    assert result.is_runnable, result.lowering_error or result.semantic.errors
++
++
++@pytest.mark.parametrize('version', [2, 12, 13])
++def test_nested_representation_remains_loadable_without_adding_a_model_admission_rule(version):
++    from alertissimo.orchestration.ir import WorkflowIR
++    reference = {'kind': 'reference', 'semantic_type': 'lightcurve', 'producer': 'ztf', 'channel': 'alerce',
++                 'field_path': 'points'}
++    nested = {'kind': 'comparison', 'operator': '>=',
++        'left': {'kind': 'aggregate', 'function': 'count', 'reference': reference,
++                 'condition': {'kind': 'comparison', 'operator': '>',
++                     'left': {'kind': 'aggregate', 'function': 'min',
++                              'reference': {**reference, 'field_path': 'points.time.mjd'}},
++                     'right': {'kind': 'literal', 'value': 60000}}},
++        'right': {'kind': 'literal', 'value': 1}}
++    raw = {'dsl_version': version, 'steps': [{'op': 'filter', 'predicate': nested}]}
++    workflow = WorkflowIR.model_validate(raw)
++    assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
++    assert workflow.dsl_version == version
