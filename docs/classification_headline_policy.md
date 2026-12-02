@@ -621,9 +621,36 @@ only at their declared channel and mapped leaf.
 | Other inventory-only models | Not admitted: no reviewed rank-one label-contract search audit |
 | Conditional children | Not admitted: a conditional branch cannot supply an unconditional candidate population |
 
-Other broker/survey routes retain their existing admission boundaries pending
-separate audits. In particular, a raw class parameter alone proves no taxon
-search contract. The same caps, global latest walk, local evidence budgets and
+#### Remaining pair audit outcomes (2026-12-02, main `889e3bb`)
+
+The remaining pairs were checked against their existing reviewed inventories,
+endpoint mappings, predicate bindings, classification recipes and recorded
+payloads. This closes the per-pair audit for item 7 under its **rank-one,
+non-conditional model** rule. It does not claim new live acceptance or that an
+upstream service can never offer another search contract. No admission or
+scientific interpretation changes in this audit closeout.
+
+| Pair | Current native discovery outcome and evidence boundary |
+|---|---|
+| ALeRCE/LSST | Held. `stamp_classifier_rubin_beta_20260421` is explicitly `exact`, with endpoint-local versions `2.0.2` and `202`; it is not the ZTF label contract. The unversioned alias has no reviewed rank-one search contract. Keep the version distinctions; do not promote either entry to `label_contract`. See the [inventory](../alertissimo/data_layer/providers/alerce/lsst/classifiers.yaml) and [probability capture](../tests/fixtures/alerce/lsst/query_probabilities.json). |
+| Fink/ZTF | Held. `fink` is a broker-composite selected label, not a reviewed rank-one model search contract. The declared `latests` binding covers only a finite class domain; embedded score outputs supply no reviewed categorical thresholds. Historical-index membership and latest-observation headline selection remain different questions. See the [inventory](../alertissimo/data_layer/providers/fink/ztf/classifiers.yaml) and [bindings](../alertissimo/data_layer/providers/fink/ztf/capabilities.yaml). |
+| Fink/LSST | Held. The main `fink` output is broker-composite. CATS is an embedded assessment on `classification@fink`, with no separate mapped `classification@cats` record or reviewed rank-one search contract; there is no declared native class predicate binding. Do not invent an argmax or another producer record. See the [inventory](../alertissimo/data_layer/providers/fink/lsst/classifiers.yaml), [mappings](../alertissimo/data_layer/providers/fink/lsst/mappings.yaml) and [recipes](../alertissimo/data_layer/providers/fink/lsst/capabilities.yaml). |
+| Lasair/ZTF | Held under this item's rank-one model rule. Sherlock is a contextual selected label; its reliability values describe synonym/association/annotation, not class rank or probability. The existing SQL equality binding is a raw-class contract, not a reviewed rank-one model contract. See the [inventory](../alertissimo/data_layer/providers/lasair/ztf/classifiers.yaml) and [bindings](../alertissimo/data_layer/providers/lasair/ztf/capabilities.yaml). |
+| Lasair/LSST | Held. The same contextual Sherlock distinction applies, and this pair has no native class predicate binding. LVRA is a score, not a selected categorical label. See the [inventory](../alertissimo/data_layer/providers/lasair/lsst/classifiers.yaml) and [recipes](../alertissimo/data_layer/providers/lasair/lsst/capabilities.yaml). |
+| ANTARES/ZTF | Held. Superphot+ is conditional on a supernova and needs classifier-input survey proof; DeSoto, tags and anomaly outputs retain the instruction's abstention decision. No unconditional reviewed rank-one model population can be obtained from those declarations. See the [inventory](../alertissimo/data_layer/providers/antares/ztf/classifiers.yaml). |
+| ANTARES/LSST | Held independently for the same conditional/input-scope and DeSoto/tag boundaries. A lookup recipe does not establish population search completeness. See this pair's [inventory](../alertissimo/data_layer/providers/antares/lsst/classifiers.yaml) and [recipes](../alertissimo/data_layer/providers/antares/lsst/capabilities.yaml). |
+
+Reviewed TNS rows on the four Fink/Lasair pairs remain `reported`; vocabulary
+review does not establish a rank-one model search contract. Fink/LSST's existing
+classification recipe also does not acquire the `tns` producer from its catalogue
+mapping; a mapped record alone is not an acquisition route. Bounded native
+questions, raw class requests, headlines and default confirmation retain their
+existing admission and meanings. Selected-label-only or exact-version discovery would need a
+separate reviewed search contract; none is inferred by this closeout. The public
+facade regressions in [the discovery tests](../tests/test_dsl_taxon_discovery.py)
+guard both the unbounded boundary and unchanged bounded admission for every pair.
+
+In particular, a raw class parameter alone proves no taxon search contract. The same caps, global latest walk, local evidence budgets and
 receipt-only replay apply. Broad searches can still hit a cap; add a cone or a
 supported time window when needed. This is source inspection and controlled
 offline execution, **not nonempty live acceptance**. Existing bounded/native
