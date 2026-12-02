@@ -1,0 +1,244 @@
+Subject: [PATCH v2 incremental] Preserve collected lightcurve execution ownership
+Step: Phase 2, item 5; apply after p2-5-derived-lightcurves-20261202-v1.patch
+Original base-main: 2a3982ca6f7684de25800821a0e7b0c0278a1b00
+Date: 2026-12-02
+
+Incremental fix for test_selection_and_retrieval_are_distinct[filter_count-False].
+Multi-payload collection correctly has no single payload source. Preserve its
+existing execution ownership transiently from normalized receipt groups so array
+eligibility uses that execution's declarations rather than the provider's whole
+inventory. Matching never depends on delivered array presence or contents.
+
+No persisted fields, YAML changes, new modules or additional calls. Unknown-owner
+records remain conservative candidates. Continuation and replay reconstruct the
+same ownership from existing receipts, including derived-product source records.
+
+Reproduction before fix:
+PYTHONPATH=. /workspace/scratch/e2c9d607e4e2/s1-venv/bin/python -m pytest -q -x --tb=short -p no:warnings 'tests/test_dsl_required_components.py::test_selection_and_retrieval_are_distinct[filter_count-False]'
+Result: 1 failed, same 0-versus-1 candidate assertion as the maintainer's run.
+
+Actual post-fix focused command:
+PYTHONPATH=. /workspace/scratch/e2c9d607e4e2/s1-venv/bin/python -m pytest -q -x --tb=short -p no:warnings tests/test_dsl_required_components.py tests/test_dsl_photometry.py tests/test_orchestration_collection_admission.py tests/test_orchestration_collection_evaluation.py tests/test_orchestration_lightcurve_forced_reuse.py tests/test_dsl_lightcurve_forced_default.py
+Result: 179 passed in 7.38 s.
+
+Validation: git diff --check; apply original v1 to clean main, apply-check v2,
+apply v2 with --index, staged whitespace check, and byte-compare every changed file.
+Full CI selection and scripts/check_release_package.py were not run here.
+
+---
+diff --git a/alertissimo/orchestration/normalization/normalize.py b/alertissimo/orchestration/normalization/normalize.py
+index c428b41..3684a4e 100644
+--- a/alertissimo/orchestration/normalization/normalize.py
++++ b/alertissimo/orchestration/normalization/normalize.py
+@@ -475,6 +475,21 @@ def _materialized_raw_field(value, path):
+     return value
+ 
+ 
++def _record_execution_ids(normalized_execution_cache):
++    """Retain receipt ownership when a collected record has no single payload.
++
++    This index is transient. Existing normalized execution groups provide the
++    ownership; neither scientific field presence nor row contents select a route.
++    Multiple known owners remain a union of possible declaration surfaces.
++    """
++    owners = {}
++    for execution_id, portfolios in normalized_execution_cache.items():
++        for portfolio in portfolios:
++            for record in portfolio.records:
++                owners.setdefault(record.internal_record_id.value, set()).add(execution_id)
++    return {identifier: frozenset(values) for identifier, values in owners.items()}
++
++
+ def _component_empty_evidence(run, results, portfolios, before_step, graph, registry):
+     """Reconstruct empty receipts, never completeness of a nonempty history.
+ 
+@@ -777,7 +792,7 @@ def _filter_candidate_view(
+     step_run: StepRun,
+     normalized_steps: list[StepPortfolioResult],
+     *, diagnostics: list[str] | None = None,
+-    collection_evidence=None, graph=None,
++    collection_evidence=None, graph=None, record_execution_ids=None,
+ ) -> StepPortfolioResult:
+     """Apply one local FilterStep to an earlier normalized semantic view.
+ 
+@@ -809,7 +824,8 @@ def _filter_candidate_view(
+         materialized = source.portfolios
+     else:
+         materialized = prune_portfolios(source.portfolios, step.predicate, diagnostics=diagnostics,
+-                                       collection_evidence=collection_evidence, graph=graph)
++                                       collection_evidence=collection_evidence, graph=graph,
++                                       record_execution_ids=record_execution_ids)
+         executions = filter_execution_groups(source, step.predicate, materialized)
+     return StepPortfolioResult(
+         step_index=step_run.step_index,
+@@ -1176,7 +1192,9 @@ def normalize_workflow_execution(
+                 normalized_by_execution_id,
+             ))
+             view = _filter_candidate_view(step, step_run, normalized_steps, diagnostics=diagnostics,
+-                                          collection_evidence=evidence, graph=graph)
++                                          collection_evidence=evidence, graph=graph,
++                                          record_execution_ids=(_record_execution_ids(normalized_by_execution_id)
++                                              if contains_collection_predicate(step.predicate) else None))
+             if diagnostics:
+                 updated_steps[step_run.step_index] = step_run.model_copy(update={
+                     "warnings": step_run.warnings + tuple(
+diff --git a/alertissimo/orchestration/normalization/predicate.py b/alertissimo/orchestration/normalization/predicate.py
+index 2fe0095..85b8814 100644
+--- a/alertissimo/orchestration/normalization/predicate.py
++++ b/alertissimo/orchestration/normalization/predicate.py
+@@ -261,6 +261,7 @@ def evaluate_portfolio_predicate_truth(
+     portfolio: Portfolio, predicate: Predicate, *, diagnostics: list[str] | None = None,
+     collection_evidence: Mapping[tuple[str, ...], tuple[bool, frozenset[str]]] | None = None,
+     graph=None,
++    record_execution_ids: Mapping[str, frozenset[str]] | None = None,
+ ) -> bool | None:
+     """Evaluate one predicate in the existing scalar witness search using Kleene logic.
+ 
+@@ -269,6 +270,9 @@ def evaluate_portfolio_predicate_truth(
+     component may also supply (Portfolio ID, qualified array) for an empty receipt.
+     A third key member, "detections", restricts a proof to count conditions that
+     entail upper_limit = false. Record collections always retain open completeness.
++    ``record_execution_ids`` retains transient receipt ownership for collections
++    assembled from multiple payloads of one execution. It narrows declaration
++    lookup without inspecting array contents or inventing a single payload source.
+     Diagnostics use the caller's existing warnings collector, including when a
+     candidate is rejected. No Portfolio or runtime schema field is introduced.
+     """
+@@ -422,14 +426,18 @@ def evaluate_portfolio_predicate_truth(
+             graph = build_capability_graph()
+         identity = summary_object_identity(portfolio)
+         origin = identity[0] if identity else None
+-        execution = portfolio.execution(record.internal_source.internal_execution_id) if record.internal_source else None
+-        broker = execution.broker if execution else channel
+-        if execution:
+-            origin = execution.origin
++        executions = {item.internal_execution_id.value: item for item in portfolio.executions}
++        if record.internal_source is not None:
++            owner_ids = (record.internal_source.internal_execution_id.value,)
++        else:
++            owner_ids = (record_execution_ids or {}).get(record.internal_record_id.value, ())
++            if not owner_ids and len(executions) == 1:
++                owner_ids = tuple(executions)
++        owners = tuple(executions[identifier] for identifier in owner_ids if identifier in executions)
++        routes = {(item.broker, item.origin, item.endpoint) for item in owners}
+         fields = tuple(field for field in graph.field_mapping_capabilities
+-                       if (origin is None or field.origin == origin)
+-                       and (broker is None or field.broker == broker)
+-                       and (execution is None or field.endpoint == execution.endpoint)
++                       if ((field.broker, field.origin, field.endpoint) in routes if routes else
++                           (origin is None or field.origin == origin) and (channel is None or field.broker == channel))
+                        and (record.internal_source is None or field.payload_key == record.internal_source.payload_key))
+         return any(noun == n and producer == p and channel in (None, c) and root in arrays
+                    for n, p, c, _, arrays in declared_collection_products(fields))
+@@ -708,17 +716,19 @@ def evaluate_portfolio_predicate(
+     portfolio: Portfolio, predicate: Predicate, *, diagnostics: list[str] | None = None,
+     collection_evidence: Mapping[tuple[str, ...], tuple[bool, frozenset[str]]] | None = None,
+     graph=None,
++    record_execution_ids: Mapping[str, frozenset[str]] | None = None,
+ ) -> bool:
+     """Select only established True; retain the existing Boolean caller contract."""
+     return evaluate_portfolio_predicate_truth(
+         portfolio, predicate, diagnostics=diagnostics, collection_evidence=collection_evidence, graph=graph,
++        record_execution_ids=record_execution_ids,
+     ) is True
+ 
+ 
+ def prune_portfolios(
+     portfolios: tuple[Portfolio, ...] | list[Portfolio], predicate: Predicate,
+     *, diagnostics: list[str] | None = None,
+-    collection_evidence=None, graph=None,
++    collection_evidence=None, graph=None, record_execution_ids=None,
+ ) -> tuple[Portfolio, ...]:
+     """Refine existing candidates without changing their scientific records."""
+     from alertissimo.orchestration.ir.predicates import contains_collection_predicate
+@@ -732,7 +742,8 @@ def prune_portfolios(
+         portfolios = tuple(materialize_native_classifications(p) for p in portfolios)
+     return tuple(portfolio for portfolio in portfolios
+                  if evaluate_portfolio_predicate(portfolio, predicate, diagnostics=diagnostics,
+-                                                  collection_evidence=collection_evidence, graph=graph))
++                                                  collection_evidence=collection_evidence, graph=graph,
++                                                  record_execution_ids=record_execution_ids))
+ 
+ 
+ __all__ = ["evaluate_portfolio_predicate", "evaluate_portfolio_predicate_truth", "prune_portfolios"]
+diff --git a/alertissimo/orchestration/pipeline.py b/alertissimo/orchestration/pipeline.py
+index 96f9b99..63e199c 100644
+--- a/alertissimo/orchestration/pipeline.py
++++ b/alertissimo/orchestration/pipeline.py
+@@ -26,7 +26,7 @@ from alertissimo.orchestration.normalization.selection import (
+ )
+ from alertissimo.orchestration.normalization.normalize import (
+     _component_empty_evidence, _detection_collection_evidence, filter_execution_groups,
+-    _initial_evidence_availability, _prune_unavailable_evidence,
++    _initial_evidence_availability, _prune_unavailable_evidence, _record_execution_ids,
+ )
+ from alertissimo.orchestration.confirmation.confirm import (
+     confirm_step_portfolios, discovery_evidence, prior_confirmation_evidence,
+@@ -264,7 +264,7 @@ def _filter_view(
+     step_index: int,
+     source: StepPortfolioResult,
+     *, diagnostics: list[str] | None = None,
+-    collection_evidence=None, graph=None,
++    collection_evidence=None, graph=None, record_execution_ids=None,
+ ) -> StepPortfolioResult:
+     if step.predicate is None:
+         if step.criteria:
+@@ -275,7 +275,8 @@ def _filter_view(
+         materialized = source.portfolios
+     else:
+         materialized = prune_portfolios(source.portfolios, step.predicate, diagnostics=diagnostics,
+-                                       collection_evidence=collection_evidence, graph=graph)
++                                       collection_evidence=collection_evidence, graph=graph,
++                                       record_execution_ids=record_execution_ids)
+         executions = filter_execution_groups(source, step.predicate, materialized)
+     return StepPortfolioResult(
+         step_index=step_index,
+@@ -589,7 +590,9 @@ def execute_staged_workflow_run(
+                         normalized_execution_cache,
+                     ))
+                     view = _filter_view(step, step_index, source_view, diagnostics=diagnostics,
+-                                        collection_evidence=evidence, graph=graph)
++                                        collection_evidence=evidence, graph=graph,
++                                        record_execution_ids=(_record_execution_ids(normalized_execution_cache)
++                                            if contains_collection_predicate(step.predicate) else None))
+                     view = apply_deferred_search_selection(
+                         run.workflow, view, candidate_views_by_step, updated_run.steps,
+                     )
+diff --git a/tests/test_dsl_required_components.py b/tests/test_dsl_required_components.py
+index 0b9c845..9ab5fbf 100644
+--- a/tests/test_dsl_required_components.py
++++ b/tests/test_dsl_required_components.py
+@@ -343,3 +343,33 @@ def test_component_ir_reuses_frozen_references_and_requires_version_three():
+         GetLightcurveStep(required_components=(component, component))
+     with pytest.raises(ValidationError, match="unknown component"):
+         GetMeasurementStep(required_components=(component,))
++
++
++@pytest.mark.parametrize('empty', [False, True])
++@pytest.mark.parametrize('derived', [False, True])
++def test_collected_multi_payload_history_keeps_execution_declarations_in_continuation_and_replay(graph, monkeypatch, empty, derived):
++    from alertissimo.orchestration.ir.models import LIGHTCURVE_DERIVATION_METHOD
++    from alertissimo.orchestration.local_semantics import finalize_local_semantics
++    from alertissimo.orchestration.normalization import normalize_workflow_execution, summary_object_identity
++
++    executor = Executor(empty=empty)
++    source = executor.lookup + 'with lightcurve.forced_photometry_points\n'
++    if derived:
++        source += f'with lightcurve using {LIGHTCURVE_DERIVATION_METHOD}\n'
++    first = execute_dsl(source, executor=executor, graph=graph, continue_from=None)
++    assert len(first.portfolios) == 1
++    # ALeRCE's detections and non-detections are collected from distinct payloads
++    # of query_lightcurve. The existing collection truthfully has no single source.
++    assert any(r.semantic_type == 'lightcurve@ztf:alerce' and r.internal_source is None
++               for r in first.portfolios[0].records)
++    before, calls = first.to_dict(), deepcopy(executor.calls)
++    monkeypatch.setattr(executor, 'execute', lambda *a, **k: pytest.fail('replay/continuation must not call a broker'))
++    producer = 'alertissimo' if derived else 'ztf'
++    fragment = f'filter count(lightcurve@{producer}:alerce.forced_photometry_points) >= 1'
++    child = execute_dsl(fragment, executor=executor, graph=graph, continue_from=first)
++    assert len(child.portfolios) == (0 if empty else 1)
++    assert not any('ambiguous_product' in warning for step in child.run.steps for warning in step.warnings)
++    replay = finalize_local_semantics(normalize_workflow_execution(child.staged.execution, graph=graph))
++    assert [summary_object_identity(p) for p in replay.steps[-1].portfolios] == [
++        summary_object_identity(p) for p in child.portfolios]
++    assert executor.calls == calls and first.to_dict() == before
