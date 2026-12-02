@@ -378,3 +378,77 @@ def test_named_model_union_uses_its_current_candidate_rows_only(graph, monkeypat
     assert validation.is_runnable, validation
     assert {p.predicate_realization.params["class_name"] for p in validation.plan.steps[0].endpoint_plans} == {
         "TDE", "reviewed-native-tde"}
+
+
+# Phase-2 item 7 audits the contract, not just the existence of a class filter.
+# These pairs retain their bounded questions; none has another reviewed native
+# rank-one model search contract. See the policy guide's dated route table.
+@pytest.mark.parametrize("broker, origin, producer, reason", [
+    ("alerce", "lsst", "stamp_classifier_rubin_beta_20260421", "rank-one label-contract search audit"),
+    ("alerce", "lsst", "stamp_classifier_rubin_beta", "rank-one label-contract search audit"),
+    ("fink", "ztf", "fink", "non-conditional model"),
+    ("fink", "lsst", "fink", "non-conditional model"),
+    ("fink", "lsst", "cats", "no classification recipe maps the requested classifier"),
+    ("lasair", "ztf", "sherlock", "non-conditional model"),
+    ("lasair", "lsst", "sherlock", "non-conditional model"),
+    ("antares", "ztf", "superphot_plus", "non-conditional model"),
+    ("antares", "lsst", "superphot_plus", "non-conditional model"),
+    ("antares", "ztf", "desoto", "rank-one label-contract search audit"),
+    ("antares", "lsst", "desoto", "rank-one label-contract search audit"),
+])
+def test_remaining_pair_native_search_audits_do_not_borrow_alerce_ztf_contract(
+    graph, broker, origin, producer, reason,
+):
+    source = (f"objects from {origin} via {broker}\n"
+              f'where classification@{producer}:{broker}.best.taxon = "supernova"')
+    result = validate_dsl(source, graph=graph, continue_from=None)
+    assert result.is_valid and not result.is_runnable, result
+    assert reason in str(result.lowering_error)
+
+
+@pytest.mark.parametrize("broker, origin, producer", [
+    ("alerce", "lsst", "stamp_classifier_rubin_beta_20260421"),
+    ("fink", "ztf", "fink"), ("fink", "lsst", "fink"),
+    ("lasair", "ztf", "sherlock"), ("lasair", "lsst", "sherlock"),
+    ("antares", "ztf", "superphot_plus"), ("antares", "lsst", "superphot_plus"),
+])
+def test_remaining_pair_audits_preserve_bounded_native_questions(graph, broker, origin, producer):
+    oid = "ZTF20auditxx" if origin == "ztf" else "170587117485817955"
+    result = validate_dsl(
+        f"object {oid} from {origin} via {broker}\n"
+        f'where classification@{producer}:{broker}.best.taxon = "supernova"',
+        graph=graph, continue_from=None,
+    )
+    assert result.is_runnable, result
+
+
+@pytest.mark.parametrize("broker, origin, reason", [
+    ("fink", "ztf", "non-conditional model"),
+    ("fink", "lsst", "no classification recipe maps the requested classifier"),
+    ("lasair", "ztf", "non-conditional model"),
+    ("lasair", "lsst", "non-conditional model"),
+])
+def test_reviewed_tns_rows_do_not_establish_a_rank_one_model_discovery_contract(graph, broker, origin, reason):
+    method = next(m for m in policy.load_policy(broker, origin)["classifiers"] if m["producer"] == "tns")
+    assert method["kind"] == "reported"
+    assert any(row["label"] == "SN Ia" and row["status"] == "candidate" for row in method["vocabulary"])
+    result = validate_dsl(
+        f"objects from {origin} via {broker}\n"
+        f'where classification@tns:{broker}.best.taxon = "snia"',
+        graph=graph, continue_from=None,
+    )
+    assert result.is_valid and not result.is_runnable, result
+    assert reason in str(result.lowering_error)
+
+
+def test_route_audit_retains_exact_versions_conditional_scope_and_unreviewed_meanings():
+    alerce = policy.load_policy("alerce", "lsst")
+    method = next(m for m in alerce["classifiers"] if m["producer"] == "stamp_classifier_rubin_beta_20260421")
+    assert method["version_rule"] == "exact" and method["versions"] == ["2.0.2", 202]
+    for origin in ("ztf", "lsst"):
+        inventory = policy.load_policy("antares", origin)
+        superphot = next(m for m in inventory["classifiers"] if m["producer"] == "superphot_plus")
+        desoto = next(m for m in inventory["classifiers"] if m["producer"] == "desoto")
+        assert superphot["kind"] == "conditional_model" and superphot.get("input_survey_field")
+        assert not any(row["status"] == "candidate" for row in desoto["vocabulary"])
+        assert inventory["headline"] == []

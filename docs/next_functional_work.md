@@ -162,11 +162,15 @@ Phase-2 item 7 also admits positive named-model taxon discovery on ALeRCE/ZTF:
 LC/stamp individually and `lc_classifier_bhrf_forced_phot`, using only the named
 model's reviewed candidate labels and retaining whole-condition verification.
 BHRF sends its case-sensitive native name and `ranking=1` through an existing
-qualified binding. Other inventory-only/conditional models remain unaudited;
-other pairs need their own route audits. The [policy guide](classification_headline_policy.md#named-model-taxon-discovery-alerceztf-phase-2-item-7)
-records the 2026-12-02 evidence and boundaries. This adds no stored shape or
-version change. Complete the remaining item-7 route audits before phase 3's
-temporal route work, one PR per route.
+qualified binding. The [policy guide](classification_headline_policy.md#named-model-taxon-discovery-alerceztf-phase-2-item-7)
+records the 2026-12-02 evidence and the remaining seven pair outcomes: no
+additional pair meets this item's reviewed rank-one, non-conditional model
+search contract. Their bounded/native interpretation, raw class requests and
+existing admission remain unchanged. Exact-version and selected-label-only
+search contracts are not inferred. This closes item 7's per-pair audit without a
+stored-shape or version change. Next: phase 3 temporal selection and global
+latest, one PR per route, with completeness evidence or an investigated concrete
+upstream limitation; new deferral alone is not completion.
 
 Use a cone or a supported window such as `within 7d` for taxon examples. Broad
 searches still hit page/evidence caps without latest, on non-walk routes, or when
