@@ -26,6 +26,13 @@ from scripts import audit_classifiers as audit
 ROOT = Path(__file__).parent / "fixtures"
 PAIRS = [(broker, origin) for broker in ("fink", "lasair") for origin in ("ztf", "lsst")]
 IDS = {"ztf": "ZTF20acpwljl", "lsst": "3069424811013379278"}
+TNS_REVIEW = [
+    ("SN IIb", (2224,), "IIb"), ("CV", (2234, 2231), None), ("Nova", (2231,), None),
+    ("Varstar", (2320, 2233, 2234, 2331), None), ("M dwarf", (2233,), None),
+    ("SN I", (2222, 2223), None),
+]
+TNS_UNREVIEWED = ("Afterglow", "FRB", "Galaxy", "Light-Echo", "Other", "ILRT", "LRN", "LBV",
+                  "Impostor-SN", "SN Ib-Ca-rich")
 
 
 def payload(broker, origin, endpoint, label="SN Ia", *, fink_class="SN candidate", sherlock_class="AGN"):
@@ -74,16 +81,17 @@ def graph():
 
 
 @pytest.mark.parametrize("broker,origin", PAIRS)
-@pytest.mark.parametrize("label,codes", [("SN Ia", (2222,)), ("TDE", (2243,)),
-                                       ("SN", (2220, 2242, 2246))])
-def test_reported_classification_is_a_native_candidate_but_never_a_headline(broker, origin, label, codes):
+@pytest.mark.parametrize("label,codes,subtype", [
+    ("SN Ia", (2222,), None), ("TDE", (2243,), None), ("SN", (2220, 2242, 2246), None),
+] + TNS_REVIEW)
+def test_reported_classification_is_a_native_candidate_but_never_a_headline(broker, origin, label, codes, subtype):
     endpoint = "sources" if (broker, origin) == ("fink", "lsst") else "object" if broker == "lasair" else "objects"
     execution = Executor(label=label).execute(broker, origin, endpoint)
     raw, = build_portfolios_from_execution(execution, validate_semantic_model=True)
     result = policy.materialize_headlines(raw)
     records = [r for r in result.records if r.semantic_type == f"classification@tns:{broker}"]
-    assert records and all(r.get("best.taxon") == codes for r in records)
-    assert all(r.get("best.class") == label for r in records)
+    assert records and all(r.get("best.taxon") == tuple(sorted(codes)) for r in records)
+    assert all(r.get("best.class") == label and r.get("best.subtype") == subtype for r in records)
     assert all(r.get("best.status") == "available" and r.get("best.scope") == "candidate" for r in records)
     assert all(r.internal_source.internal_execution_id == execution.execution_provenance.internal_execution_id for r in records)
     assert all(r.get("best.basis") is None and r.get("best.probability") is None for r in records)
@@ -115,7 +123,7 @@ def test_native_tns_query_executes_and_continues_without_more_calls(graph, broke
 @pytest.mark.parametrize("broker,origin", PAIRS)
 def test_missing_or_unreviewed_tns_is_unknown_under_not(broker, origin):
     endpoint = "sources" if (broker, origin) == ("fink", "lsst") else "object" if broker == "lasair" else "objects"
-    for label in (None, "", "Unknown", "Other", "new TNS type"):
+    for label in (None, "", "Unknown", *TNS_UNREVIEWED, "new TNS type"):
         raw, = build_portfolios_from_execution(Executor(label=label).execute(broker, origin, endpoint))
         result = policy.materialize_headlines(raw)
         for prefix in ("", "not "):
@@ -163,13 +171,15 @@ def test_explicit_fink_tns_voice_uses_its_report_instead_of_its_composite(graph)
     assert example.is_runnable, example.lowering_error
 
 
-def test_existing_unreviewed_receipts_remain_pinned_after_inventory_review(monkeypatch):
+@pytest.mark.parametrize("label,codes", [("SN Ia", (2222,))] + [(label, codes) for label, codes, _ in TNS_REVIEW])
+def test_existing_unreviewed_receipts_remain_pinned_after_inventory_review(monkeypatch, label, codes):
     inventory = policy.load_policy("lasair", "ztf")
     old = deepcopy(inventory)
     method = next(m for m in old["classifiers"] if m["producer"] == "tns")
     for row in method["vocabulary"]:
         row.update(codes=None, status="unreviewed")
-    raw, = build_portfolios_from_execution(Executor().execute("lasair", "ztf", "object"))
+        row.pop("subtype", None)
+    raw, = build_portfolios_from_execution(Executor(label=label).execute("lasair", "ztf", "object"))
     with monkeypatch.context() as context:
         context.setattr(policy, "load_policy", lambda *args, **kwargs: deepcopy(old))
         stored = policy.materialize_headlines(raw)
@@ -177,7 +187,7 @@ def test_existing_unreviewed_receipts_remain_pinned_after_inventory_review(monke
     assert record.get("best.status") == "unreviewed" and record.get("best.taxon") is None
     assert policy.materialize_headlines(stored) == stored
     fresh = policy.materialize_headlines(raw)
-    assert next(r for r in fresh.records if r.semantic_type == "classification@tns:lasair").get("best.taxon") == (2222,)
+    assert next(r for r in fresh.records if r.semantic_type == "classification@tns:lasair").get("best.taxon") == tuple(sorted(codes))
 
 
 @pytest.mark.parametrize("broker,origin", PAIRS)
@@ -196,3 +206,38 @@ def test_weekly_audit_reports_new_tns_labels_as_unreviewed_without_headline_sugg
     assert tns["kind"] == "reported" and tns["vocabulary"][-1] == {
         "label": "new TNS type", "codes": None, "scope": "candidate", "status": "unreviewed"}
     assert inventory == snapshot
+
+
+@pytest.mark.parametrize("broker,origin", PAIRS)
+@pytest.mark.parametrize("label,codes,subtype", TNS_REVIEW)
+def test_tns_meaning_review_leaves_headline_outcomes_and_digest_unchanged(broker, origin, label, codes, subtype):
+    reviewed = policy.load_policy(broker, origin)
+    previous = deepcopy(reviewed)
+    tns = next(m for m in previous["classifiers"] if m["producer"] == "tns")
+    for row in tns["vocabulary"]:
+        if row["label"] in {name for name, _, _ in TNS_REVIEW}:
+            row.update(codes=None, status="unreviewed")
+            row.pop("subtype", None)
+    endpoint = "sources" if (broker, origin) == ("fink", "lsst") else "object" if broker == "lasair" else "objects"
+    raw, = build_portfolios_from_execution(Executor(label=label).execute(broker, origin, endpoint))
+    before = policy.derive_headline_fields(raw, broker=broker, origin=origin, policy=previous)
+    after = policy.derive_headline_fields(raw, broker=broker, origin=origin, policy=reviewed)
+    assert after == before
+
+
+@pytest.mark.parametrize("origin", ["ztf", "lsst"])
+def test_qualified_tns_cv_taxon_is_true_for_a_cv_report(graph, origin):
+    condition = 'classification@tns:lasair.best.taxon = "cataclysmic_variable"'
+    executed = execute_dsl(f'object {IDS[origin]} from {origin} via lasair\nwhere {condition}',
+                           graph=graph, executor=Executor(label="CV"), continue_from=None)
+    assert [summary_object_identity(p) for p in executed.portfolios] == [(origin, IDS[origin])]
+    predicate = lower_expression_predicate(condition, frozenset({"classification"}))
+    assert evaluate_portfolio_predicate_truth(executed.portfolios[0], predicate) is True
+
+
+@pytest.mark.parametrize("broker,origin", PAIRS)
+def test_only_the_agreed_tns_rows_remain_unreviewed(broker, origin):
+    inventory = policy.load_policy(broker, origin)
+    method = next(m for m in inventory["classifiers"] if m["producer"] == "tns")
+    assert {row["label"] for row in method["vocabulary"] if row["status"] == "unreviewed"} == set(TNS_UNREVIEWED)
+    assert all(row["codes"] is None for row in method["vocabulary"] if row["status"] == "unreviewed")

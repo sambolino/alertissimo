@@ -161,14 +161,15 @@ The added native mappings supplement existing crossmatch assertions:
 | Lasair/ZTF | `TNS.type`, context-bearing `objects` (also `object`) |
 | Lasair/LSST | `lasairData.TNS.type`, context-bearing `object` |
 
-The 43 published TNS spellings are inventoried in each pair, with 27 reviewed
+The 43 published TNS spellings are inventoried in each pair, with 33 reviewed
 translations. Generic `SN` retains the established union `[2220, 2242, 2246]`;
-`SN Ia` is `[2222]`, `TDE` `[2243]`, and `Kilonova` `[2232]`. Sixteen labels
+`SN Ia` is `[2222]`, `TDE` `[2243]`, and `Kilonova` `[2232]`. Ten labels
 remain explicitly unreviewed rather than receiving a guessed dictionary meaning:
-Afterglow, CV, FRB, Galaxy, ILRT, Impostor-SN, LBV, Light-Echo, LRN, M dwarf,
-Nova, Other, SN I, SN Ib-Ca-rich, SN IIb and Varstar. Missing types, sentinels,
-unreviewed labels and unseen labels never supply a positive or negative taxon
-vote. No model probability, assessment basis or synthetic source version is added.
+Afterglow, FRB, Galaxy, ILRT, Impostor-SN, LBV, Light-Echo, LRN, Other and SN Ib-Ca-rich.
+Missing types, sentinels, unreviewed labels and unseen labels never supply a
+positive or negative taxon vote. No model probability, assessment basis or synthetic source version is added.
+
+TNS vocabulary review (2 December 2026): `SN IIb` → `[2224]`, subtype `IIb` (ALeRCE SNIIb, batch 1 spectroscopic definition); `CV` → `[2234, 2231]` (Sherlock CV / ALeRCE CV/Nova); `Nova` → `[2231]` (classical novae); `Varstar` → `[2320, 2233, 2234, 2331]` (Sherlock / ALeRCE VS); `M dwarf` → `[2233]` (M-dwarf flare); `SN I` → `[2222, 2223]` (Ia or Ib/c).
 
 This is an inventory/mapping update under the existing native interpretation
 contract: no IR shape or operation changes. Previously stored interpretations
@@ -195,10 +196,10 @@ classifier a broker may ever run. C/K/U means candidate/catalogue/unreviewed row
 |---|---|---|
 | ALeRCE/ZTF | 8 models and 6 conditional branch models | 133 / 0 / 0 |
 | ALeRCE/LSST | 2 stamp models | 10 / 0 / 0 |
-| Fink/ZTF | Composite, 13 score-only sources, a transient filter flag and reported TNS | 37 / 711 / 16 |
-| Fink/LSST | Composite, CATS model, crossmatch context, 3 score-only sources and reported TNS | 37 / 0 / 16 |
-| Lasair/ZTF | Sherlock and reported TNS | 33 / 0 / 16 |
-| Lasair/LSST | Sherlock, reported TNS and r0b score | 33 / 0 / 16 |
+| Fink/ZTF | Composite, 13 score-only sources, a transient filter flag and reported TNS | 43 / 711 / 10 |
+| Fink/LSST | Composite, CATS model, crossmatch context, 3 score-only sources and reported TNS | 43 / 0 / 10 |
+| Lasair/ZTF | Sherlock and reported TNS | 39 / 0 / 10 |
+| Lasair/LSST | Sherlock, reported TNS and r0b score | 39 / 0 / 10 |
 | ANTARES/ZTF | Conditional model, unverified DeSoto interface, 3 filter-tag sources and a score | 5 / 0 / 3 |
 | ANTARES/LSST | Superphot+, unverified DeSoto interface and tags | 5 / 0 / 6 |
 
