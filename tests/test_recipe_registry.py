@@ -341,3 +341,42 @@ def test_equal_constants_agree_and_unrealized_bindings_send_nothing(tmp_path):
     plan, = plain.plan.steps[0].endpoint_plans
     assert not plan.predicate_realization or "ranking" not in plan.predicate_realization.params
     assert "ranking" not in plan.request_params
+
+
+@pytest.mark.parametrize("mutation, message", [
+    ("channel", "existing endpoint ontology mapping"),
+    ("leaf", "existing endpoint ontology mapping"),
+    ("duplicate", "duplicate parameter or path/operator binding"),
+    ("unrelated", "duplicate parameter or path/operator binding"),
+])
+def test_qualified_override_still_validates_mapping_and_parameter_ownership(tmp_path, mutation, message):
+    root, destination = provider(tmp_path, "alerce", "ztf")
+    document = yaml.safe_load((PROVIDERS_ROOT / "alerce/ztf/capabilities.yaml").read_text())
+    bindings = document["predicate_bindings"]["query_objects"]
+    binding = next(item for item in bindings if "@" in item["path"])
+    if mutation == "channel":
+        binding["path"] = binding["path"].replace(":alerce", ":fink")
+    elif mutation == "leaf":
+        binding["path"] = binding["path"].replace("best.class", "not_mapped")
+    elif mutation == "duplicate":
+        bindings.append(dict(binding))
+    else:
+        bindings.append({"path": "summary.time.last_mjd", "operator": "<=", "parameter": "class_name"})
+    (destination / "capabilities.yaml").write_text(yaml.safe_dump(document), encoding="utf-8")
+    with pytest.raises(CapabilityGraphError, match=message):
+        build_capability_graph(root)
+
+
+def test_qualified_constants_cannot_override_a_conflicting_recipe_rank(tmp_path):
+    from alertissimo.api import validate_dsl
+
+    root, destination = provider(tmp_path, "alerce", "ztf")
+    document = yaml.safe_load((PROVIDERS_ROOT / "alerce/ztf/capabilities.yaml").read_text())
+    document["recipes"]["semantic_search"][0]["calls"][0]["params"] = {
+        "ranking": {"value": 2}}
+    (destination / "capabilities.yaml").write_text(yaml.safe_dump(document), encoding="utf-8")
+    validation = validate_dsl('objects from ztf via alerce\n'
+                              'where classification@lc_classifier_bhrf_forced_phot:alerce.best.class = "TDE"',
+                              graph=build_capability_graph(root), continue_from=None)
+    assert not validation.is_runnable
+    assert "conflicting planned parameter" in str(validation.lowering_error)

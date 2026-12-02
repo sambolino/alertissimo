@@ -109,6 +109,10 @@ def _field_constraint(reference, operator, value, *, lookup, endpoint, graph):
             and classifier_label_is_exclusive(endpoint.broker, endpoint.origin, producer, value, others)
         ):
             matches.append(binding)
+    # A producer-specific declaration owns its physical contract; a generic
+    # binding remains the fallback for the other producers. Never combine them.
+    specific = [item for item in matches if "@" in item.semantic_path]
+    matches = specific or matches
     return matches[0] if len(matches) == 1 else None
 
 
@@ -117,7 +121,13 @@ def _producer_constraint(reference, binding, *, lookup, endpoint, graph):
     if not producer:
         return None, None
     selector = reference.model_copy(update={"field_path": "provenance.producer.name", "producer": producer})
-    return producer, _field_constraint(selector, "=", producer, lookup=lookup, endpoint=endpoint, graph=graph)
+    constraint = _field_constraint(selector, "=", producer, lookup=lookup, endpoint=endpoint, graph=graph)
+    if ("@" in binding.semantic_path and constraint is not None
+        and any(item.parameter == constraint.parameter for item in binding.params)):
+        # An explicit physical selector constant may encode a case-sensitive
+        # native name. Otherwise keep the independently declared selector.
+        return producer, None
+    return producer, constraint
 
 
 def _constant_parameter_names(predicate, lookup, *, endpoint, graph):

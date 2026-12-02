@@ -158,6 +158,16 @@ owns the evidence and exact realization rules.
 | ANTARES/ZTF | No headline classifiers | Bounded headline conditions are always unknown, with a plan warning; native taxon search is not admitted. |
 | ANTARES/LSST | No headline classifiers | Same headline abstention; no candidate scope or search contract is inferred. |
 
+Phase-2 item 7 also admits positive named-model taxon discovery on ALeRCE/ZTF:
+LC/stamp individually and `lc_classifier_bhrf_forced_phot`, using only the named
+model's reviewed candidate labels and retaining whole-condition verification.
+BHRF sends its case-sensitive native name and `ranking=1` through an existing
+qualified binding. Other inventory-only/conditional models remain unaudited;
+other pairs need their own route audits. The [policy guide](classification_headline_policy.md#named-model-taxon-discovery-alerceztf-phase-2-item-7)
+records the 2026-12-02 evidence and boundaries. This adds no stored shape or
+version change. Complete the remaining item-7 route audits before phase 3's
+temporal route work, one PR per route.
+
 Use a cone or a supported window such as `within 7d` for taxon examples. Broad
 searches still hit page/evidence caps without latest, on non-walk routes, or when
 a walk cannot find enough passing candidates. The walk is an optimization under

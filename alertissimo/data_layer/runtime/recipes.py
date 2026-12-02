@@ -392,6 +392,15 @@ def _predicate_bindings(
                 record += ":" + broker
             return record + (separator + field if separator else "")
 
+        def matches_path(mapped, requested):
+            mapped, requested = qualified(mapped), qualified(requested)
+            if mapped == requested:
+                return True
+            # A dynamic producer mapping can emit a fixed producer qualifier.
+            # No other template slot or channel is relaxed by this check.
+            pattern = re.escape(mapped).replace(r"\{producer\}", r"[a-z][a-z0-9_]*")
+            return "{producer}" in mapped and re.fullmatch(pattern, requested) is not None
+
         paths = {canonical_semantic_path(item.semantic_path) for item in fields}
         paths.update(qualified(item.semantic_path) for item in fields
                      if "@" in item.semantic_record_type and "{" not in item.semantic_record_type)
@@ -411,12 +420,14 @@ def _predicate_bindings(
             roles, adapter = _encoder(declaration, location)
             if "semantic_predicate" in roles and roles != ("semantic_predicate",):
                 raise RecipeRegistryError(f"{location}: semantic_predicate must be the only encoder operand")
-            if not isinstance(path, str) or qualified(path) not in paths:
+            if not isinstance(path, str) or not (
+                qualified(path) in paths or any(matches_path(item.semantic_path, path) for item in fields)
+            ):
                 raise RecipeRegistryError(f"{location}: path must reference an existing endpoint ontology mapping")
             canonical_path = canonical_semantic_path(path)
             mapped_fields = tuple(item for item in fields
                                   if canonical_semantic_path(item.semantic_path) == canonical_path
-                                  and ("@" not in path or qualified(item.semantic_path) == qualified(path)))
+                                  and ("@" not in path or matches_path(item.semantic_path, path)))
             if not isinstance(operator, str) or operator not in operators:
                 raise RecipeRegistryError(f"{location}: operator must be an IR comparison operator")
             if adapter == "alertissimo.data_layer.transforms.request:numeric_lower_bound" and (
@@ -538,7 +549,17 @@ def _predicate_bindings(
                 or elasticsearch_field is not None and all(item.elasticsearch_field is not None
                     and item.elasticsearch_identity == elasticsearch_identity for item in previous)
             )
-            if key in seen_constraints or parameter in seen_parameters and not same_representation:
+            # Distinct producer-qualified forms may encode the same physical
+            # parameter. The realizer selects the specific form, or the generic
+            # fallback; repeated same-path declarations remain invalid.
+            producer_forms = all(
+                canonical_semantic_path(item.semantic_path) == canonical_path
+                and item.operator == operator
+                and item.sql_column is None and item.elasticsearch_field is None
+                and ("@" in path or "@" in item.semantic_path)
+                for item in previous
+            ) and sql_column is None and elasticsearch_field is None
+            if key in seen_constraints or parameter in seen_parameters and not (same_representation or producer_forms):
                 raise RecipeRegistryError(f"{location}: duplicate parameter or path/operator binding")
             seen_parameters.add(parameter)
             seen_constraints.add(key)

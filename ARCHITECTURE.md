@@ -453,8 +453,7 @@ assessment and keep the candidate survey. A classifier absent in that survey
 abstains, even if another candidate survey admits it. Voices from one broker share
 classification acquisition and are not independent opinions. Compatible older
 broker-only workflows keep their meaning; producer voices in older workflows
-require recompilation. Explicit native-classifier taxon discovery remains later
-work. Reviewed positive headline equality can now narrow ALeRCE/ZTF discovery:
+require recompilation. Reviewed positive headline equality can narrow ALeRCE/ZTF discovery:
 classifier-local reviewed labels form a native class union through existing
 non-exact bindings, merged by survey/object ID. Shared classification retrieval
 and the whole original local condition verify every survivor before confirm/latest.
@@ -462,6 +461,12 @@ Fink/ZTF remains deferred for historical-index/latest-headline misalignment;
 ALeRCE/LSST remains deferred for native/headline-version alignment. The classifier
 policy guide records the per-route audit and native rank-1 contract. This uses
 existing Boolean IR and Search/Get/Filter operations without a version bump.
+The same owner admits named ALeRCE/ZTF LC/stamp and BHRF forced-photometry model
+taxon discovery under their reviewed rank-one label contracts. Labels belong to
+the named model, without headline precedence. BHRF's qualified binding supplies
+its case-sensitive native classifier name through existing constant params; the
+generic class binding remains the fallback for other producers. Conditional and
+unaudited models stay bounded. See the policy guide's dated native route audit.
 
 The weekly/manual classifier audit is an operational tool, separate from offline
 test CI. It reuses existing classification recipes, compares confirmed listings
