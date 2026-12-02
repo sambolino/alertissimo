@@ -1,0 +1,143 @@
+Subject: [PATCH v2] Update the Lasair planner regression for the composed recipe
+Base main: b1b460a11a713a63c2ecace56e9df4046ebc6fc1
+Apply after: p2-10-crossmatch-20261202-v1.patch on feat/crossmatch-catalogues
+Delivery shape: incremental correction, not a replacement for v1.
+
+Replace the obsolete test expecting ambiguity and Sherlock-only LSST planning.
+Check one composed recipe, its required context/full-Sherlock plans, lite=false,
+and target encoding for one/two candidates in each survey. ZTF batches both
+calls; LSST object context fans out while sherlock_object already declares CSV.
+Correct the accompanying comments and coverage table. Runtime code and YAML
+values/structure are unchanged; only existing test/documentation files change.
+
+Focused verification (offline): 169 passed in 9.90s.
+PYTHONPATH=. /workspace/scratch/e2c9d607e4e2/s1-venv/bin/python -m pytest -q -x --tb=short -p no:warnings \
+  tests/test_orchestration_planner.py \
+  tests/test_orchestration_binding.py \
+  tests/test_orchestration_crossmatch_capability.py \
+  tests/test_orchestration_crossmatch_recipes.py \
+  tests/test_dsl_crossmatch_catalogues.py \
+  tests/test_dsl_crossmatch_recipes.py
+
+Full CI and scripts/check_release_package.py were not run in the sandbox.
+---
+diff --git a/alertissimo/data_layer/providers/lasair/lsst/capabilities.yaml b/alertissimo/data_layer/providers/lasair/lsst/capabilities.yaml
+index 65fb2ccab8093b62f104f19897a83a29c6e903bd..1856cc30e6d51456721fda0907b58528ec802deb 100644
+--- a/alertissimo/data_layer/providers/lasair/lsst/capabilities.yaml
++++ b/alertissimo/data_layer/providers/lasair/lsst/capabilities.yaml
+@@ -41,8 +41,8 @@ recipes:
+           params:
+             objectId: {from: step.target.ids}
+   get_crossmatch:
+-    # Full Sherlock assertion material plus object TNS context. ZTF batches IDs;
+-    # LSST has only the singular object/Sherlock routes in this declaration.
++    # Full Sherlock assertion material plus object TNS context. ZTF batches both
++    # calls; LSST object fans out while sherlock_object uses its declared CSV binding.
+     - calls:
+         - endpoint: object
+           params:
+diff --git a/alertissimo/data_layer/providers/lasair/ztf/capabilities.yaml b/alertissimo/data_layer/providers/lasair/ztf/capabilities.yaml
+index ccc3f12bd561b28d965cff2848782d116d415793..711f44abb85fb7176b2c1beacd9718392801428c 100644
+--- a/alertissimo/data_layer/providers/lasair/ztf/capabilities.yaml
++++ b/alertissimo/data_layer/providers/lasair/ztf/capabilities.yaml
+@@ -291,8 +291,8 @@ recipes:
+           params:
+             objectIds: {from: step.target.ids}
+   get_crossmatch:
+-    # Full Sherlock assertion material plus object TNS context. ZTF batches IDs;
+-    # LSST has only the singular object/Sherlock routes in this declaration.
++    # Full Sherlock assertion material plus object TNS context. ZTF batches both
++    # calls; LSST object fans out while sherlock_object uses its declared CSV binding.
+     - calls:
+         - endpoint: objects
+           params:
+diff --git a/docs/provider_field_coverage.md b/docs/provider_field_coverage.md
+index 3e28ebc19a2a4aca086cf3b2ad1b4e8b4aa77de8..0d162e4646554428e73f85bd0e75edfdf06dd6f1 100644
+--- a/docs/provider_field_coverage.md
++++ b/docs/provider_field_coverage.md
+@@ -103,7 +103,7 @@ release; Fink/ZTF therefore keeps `panstarrs` pending verification. AllWISE rema
+ | Fink/ZTF | Existing `objects` ID lookup, now also mapping `d:x3hsp` / `d:x4lac`. Other endpoint-only mappings are not automatically promised by this recipe. |
+ | Fink/LSST | Existing `sources` lookup; `f:xm_milliquas_type` now maps to `crossmatch@milliquas:fink.classification.best.class`. |
+ | Lasair/ZTF | One composed recipe: batched `objects` for TNS context and `sherlock_objects(lite=false)` for full Sherlock assertions. |
+-| Lasair/LSST | One composed recipe: singular `object` plus `sherlock_object(lite=false)`; no supported LSST batch route is invented. |
++| Lasair/LSST | One composed recipe: `object` fans out per ID, while `sherlock_object(lite=false)` uses its declared CSV binding. No plural LSST Sherlock endpoint is invented. |
+ | ANTARES/ZTF | Existing `get_by_ztf_object_id`; canonical releases above, assertion scope retained. |
+ | ANTARES/LSST | Existing `get_by_lsst_dia_object_id`; canonical releases above, survey-specific material retained. |
+ 
+diff --git a/tests/test_orchestration_planner.py b/tests/test_orchestration_planner.py
+index 325d3c3e92799f139768c2656bc5376482ccce6f..c0860231282ae7a081a9aabe44c95fb6e4f56d6b 100644
+--- a/tests/test_orchestration_planner.py
++++ b/tests/test_orchestration_planner.py
+@@ -4,6 +4,7 @@ from alertissimo.orchestration.ir import TargetSelector
+ import pytest
+ 
+ from alertissimo.data_layer.execution.registry import EndpointRegistry
++from alertissimo.orchestration.binding import bind_endpoint_calls
+ from alertissimo.data_layer.runtime.capability_graph import (
+     CapabilityGraph, EndpointCapability, SemanticRecordCapability, build_capability_graph,
+ )
+@@ -437,30 +438,42 @@ def test_semantic_target_planning_uses_only_collection_candidate(step_type, noun
+     )[0].endpoint == f"{noun}_many"
+ 
+ 
+-@pytest.mark.parametrize("step_type", [GetCrossmatchStep])
+-def test_lasair_sherlock_planning_preserves_real_ambiguity(step_type, graph):
+-    ztf = step_type(
+-        target=TargetSelector(ids=["A", "B"], kind="object"),
+-        sources=[Source(broker="lasair", origin="ztf")],
+-    )
+-    candidates = validate_step_capabilities(ztf, graph).candidates
+-    assert {"objects", "sherlock_objects"} <= {item.endpoint for item in candidates}
+-    assert "sherlock_object" not in {item.endpoint for item in candidates}
+-    with pytest.raises(PlanningAmbiguityError):
+-        plan_step(ztf, graph)
+-
+-    lsst = step_type(
+-        target=TargetSelector(
+-            ids=["313761042336317573", "313761042336317574"], kind="object"
+-        ),
+-        sources=[Source(broker="lasair", origin="lsst")],
++@pytest.mark.parametrize("origin", ["ztf", "lsst"])
++@pytest.mark.parametrize("target_count", [1, 2])
++def test_lasair_crossmatch_plans_full_recipe_with_survey_target_encoding(graph, origin, target_count):
++    ids = ("A", "B") if origin == "ztf" else ("313761042336317573", "313761042336317574")
++    ids = ids[:target_count]
++    context, associations, parameter = (
++        ("objects", "sherlock_objects", "objectIds") if origin == "ztf"
++        else ("object", "sherlock_object", "objectId")
+     )
+-    assert plan_step(lsst, graph) == (
+-        EndpointPlan(
+-            broker="lasair", origin="lsst", endpoint="sherlock_object",
+-            parameter_sources={"objectId": ("target", "ids")},
+-        ),
++    step = GetCrossmatchStep(
++        target=TargetSelector(ids=list(ids), kind="object"),
++        sources=[Source(broker="lasair", origin=origin)],
+     )
++    capability = validate_step_capabilities(step, graph)
++    assert capability.status == "supported"
++    # A candidate names the recipe's primary endpoint; required calls belong to
++    # that one recipe rather than competing as endpoint alternatives.
++    assert {item.endpoint for item in capability.candidates} == {context}
++    source_result, = capability.source_results
++    recipe, = source_result.recipes
++    assert [call.endpoint for call in recipe.calls] == [context, associations]
++    assert all(call.required for call in recipe.calls)
++
++    plans = plan_step(step, graph)
++    assert [plan.endpoint for plan in plans] == [context, associations]
++    assert all(plan.required for plan in plans)
++    assert plans[1].request_params["lite"] is False
++    _assert_resolves(plans)
++    for plan in plans:
++        # LSST object context is singular; its Sherlock route explicitly binds
++        # CSV despite the singular endpoint name. ZTF batches both calls.
++        expected_ids = [",".join(ids)] if origin == "ztf" or plan.endpoint == associations else list(ids)
++        calls = bind_endpoint_calls(step, plan, EndpointRegistry())
++        assert [call.params[parameter] for call in calls] == expected_ids
++        if plan.endpoint == associations:
++            assert all(call.params["lite"] is False for call in calls)
+ 
+ 
+ @pytest.mark.parametrize("match,reason", [
