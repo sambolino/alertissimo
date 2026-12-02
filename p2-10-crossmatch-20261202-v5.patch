@@ -1,0 +1,108 @@
+Subject: [PATCH v5] Align enrichment-family regressions with ALeRCE crossmatch delivery
+Base main: b1b460a11a713a63c2ecace56e9df4046ebc6fc1
+Apply after: p2-10-crossmatch-20261202-v1.patch through -v4.patch
+Branch: feat/crossmatch-catalogues
+Delivery shape: incremental correction after v1 + v2 + v3 + v4, not a replacement.
+
+Update the family expansion expectation: ALeRCE now admits get_crossmatch.
+Extend the existing distance-unit replay transport with a clearly controlled
+empty catsHTM response and assertions of candidate-centred coordinates, radius
+and absence of an object-ID parameter. Keep its recorded measurement subsets
+and unit/supplement assertions unchanged. Add public enrichment-family execution
+and receipt-replay regressions for both surveys, with and without positions.
+No runtime, declaration, scientific-rule, IR or schema changes.
+
+Focused offline verification: 136 passed in 7.29s.
+PYTHONPATH=. /workspace/scratch/e2c9d607e4e2/s1-venv/bin/python -m pytest -q -x --tb=short -p no:warnings \
+  tests/test_dsl_enrichment_family.py \
+  tests/test_alerce_reference_distance_units.py \
+  tests/test_dsl_crossmatch_catalogues.py \
+  tests/test_orchestration_fink_cutouts.py
+
+Full CI and scripts/check_release_package.py were not run in the sandbox.
+---
+diff --git a/tests/test_alerce_reference_distance_units.py b/tests/test_alerce_reference_distance_units.py
+index 012492c3c2110c58b19b6b2b6639430d56c93bcc..5e1112e5950dec45ea129a18dbddbccdbb0f726a 100644
+--- a/tests/test_alerce_reference_distance_units.py
++++ b/tests/test_alerce_reference_distance_units.py
+@@ -96,11 +96,21 @@ def test_retrieval_retains_distance_units_under_existing_supplement_policy(expli
+                 "query_probabilities": fixture("query_probabilities")[:1],
+                 "query_lightcurve": payload("query_lightcurve", first_row("query_lightcurve")),
+                 "query_forced_photometry": [first_row("query_forced_photometry")],
++                # Controlled empty association receipt; the unit-bearing rows
++                # above remain unchanged recorded subsets.
++                "catshtm_crossmatch": [],
+             }
+             self.calls = []
+         def execute(self, spec, params, headers=None):
+             assert (spec.broker, spec.origin) == ("alerce", "ztf")
+-            assert params["survey"] == "ztf" and params["oid"] == "ZTF18abbuksn"
++            assert params["survey"] == "ztf"
++            if spec.endpoint == "catshtm_crossmatch":
++                summary = self.responses["query_object"]
++                assert (params["ra"], params["dec"]) == (summary["meanra"], summary["meandec"])
++                assert params["radius"] == 10 and params["catalog_name"] == "all"
++                assert "oid" not in params
++            else:
++                assert params["oid"] == "ZTF18abbuksn"
+             self.calls.append(spec.endpoint)
+             return TransportResult(deepcopy(self.responses[spec.endpoint]))
+ 
+@@ -124,7 +134,8 @@ def test_retrieval_retains_distance_units_under_existing_supplement_policy(expli
+         # Unknown target cardinality omits this optional singular supplement.
+         lightcurve, = [step for step in result.workflow.steps if step.op == "get_lightcurve"]
+         assert lightcurve.target is None
+-        expected_calls = {"query_object", "query_objects", "query_probabilities", "query_lightcurve"}
++        expected_calls = {"query_object", "query_objects", "query_probabilities", "query_lightcurve",
++                          "catshtm_crossmatch"}
+     assert set(transport.calls) == expected_calls
+     assert len(transport.calls) == len(expected_calls) + (0 if explicit_target else 1)
+     assert all(not step.warnings for step in staged.run.steps)
+diff --git a/tests/test_dsl_crossmatch_catalogues.py b/tests/test_dsl_crossmatch_catalogues.py
+index fa4c7c540cb5cab9a8c737ef62d64ba5c8503977..ff5299cad684fedc1c048329dc037df86cc799a4 100644
+--- a/tests/test_dsl_crossmatch_catalogues.py
++++ b/tests/test_dsl_crossmatch_catalogues.py
+@@ -408,3 +408,30 @@ def test_old_unqualified_selector_checks_enrichment_brokers_not_only_discovery()
+         WorkflowIR.model_validate(raw)
+     raw["steps"].pop(1)  # Fink/ZTF alone still uses its unchanged PS1 qualifier.
+     assert WorkflowIR.model_validate(raw).dsl_version == 13
++
++
++@pytest.mark.parametrize("origin", ["ztf", "lsst"])
++@pytest.mark.parametrize("missing", [False, True])
++def test_alerce_enrichment_family_includes_crossmatch_with_position_owned_calls(graph, origin, missing):
++    class FamilyExecutor(Executor):
++        def execute(self, broker, origin, endpoint, params=None, headers=None):
++            if endpoint in {"query_probabilities", "query_lightcurve", "query_forced_photometry"}:
++                params = dict(params or {})
++                self.calls.append((endpoint, deepcopy(params)))
++                payload = {"detections": [], "non_detections": []} if endpoint == "query_lightcurve" else []
++                return result(payload, origin, endpoint, params, f"call:{next(self.sequence)}")
++            return super().execute(broker, origin, endpoint, params, headers)
++    executor = FamilyExecutor(origin, missing=missing)
++    executed = execute_dsl(f'object {executor.ids[0]} from {origin} via alerce\nwith enrichment',
++                           graph=graph, executor=executor, continue_from=None)
++    assert {step.op for step in executed.workflow.steps[1:]} == {
++        "get_classification", "get_crossmatch", "get_lightcurve"}
++    assert {summary_object_identity(p) for p in executed.portfolios} == {(origin, executor.ids[0])}
++    calls = [params for endpoint, params in executor.calls if endpoint == "catshtm_crossmatch"]
++    assert [(p["ra"], p["dec"], p["radius"]) for p in calls] == ([] if missing else [(188.5, 7.7, 10)])
++    if missing:
++        assert any("candidate_position_missing:" in warning for step in executed.run.steps for warning in step.warnings)
++    else:
++        assert any(r.semantic_type == "crossmatch@wise:alerce" for p in executed.portfolios for r in p.records)
++    replay = finalize_local_semantics(normalize_workflow_execution(executed.staged.execution))
++    assert {summary_object_identity(p) for p in replay.steps[-1].portfolios} == {(origin, executor.ids[0])}
+diff --git a/tests/test_dsl_enrichment_family.py b/tests/test_dsl_enrichment_family.py
+index f0d3cc76bb12f36758c63a9e0939b528137176ea..7f90607ebbdf934f2d477d67afabc5796bf195ce 100644
+--- a/tests/test_dsl_enrichment_family.py
++++ b/tests/test_dsl_enrichment_family.py
+@@ -24,7 +24,7 @@ def source(broker="fink", origin="ztf", tail="with enrichment"):
+ 
+ @pytest.mark.parametrize("broker,expected", [
+     ("fink", {"get_classification", "get_crossmatch", "get_data_product", "get_lightcurve"}),
+-    ("alerce", {"get_classification", "get_lightcurve"}),
++    ("alerce", {"get_classification", "get_crossmatch", "get_lightcurve"}),
+     ("lasair", {"get_classification", "get_crossmatch", "get_lightcurve"}),
+     ("antares", {"get_classification", "get_crossmatch", "get_lightcurve"}),
+ ])
