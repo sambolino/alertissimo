@@ -1,0 +1,810 @@
+Phase 2 item 9: TNS reported classifications
+Base: 7642542ba1adfd81df01e41e6eb7ed89b8c3b80e
+
+Use the existing native interpretation and explicit confirmation-voice owners.
+Inventory reported TNS independently for Fink/Lasair on ZTF/LSST; never make it
+headline-eligible. Preserve Fink composite (TNS) catalogue associations.
+43 TNS labels per pair: 27 reviewed translations, 16 explicitly unreviewed.
+No IR/persisted schema additions; existing stored interpretations remain pinned.
+
+Focused sandbox command (Python 3.12):
+PYTHONPATH=. /workspace/scratch/e2c9d607e4e2/s1-venv/bin/python -m pytest -q -x --tb=short -p no:warnings tests/test_tns_classification.py tests/test_classification_headline_policy.py tests/test_classification_native_taxon.py tests/test_audit_classifiers.py tests/test_dsl_confirm.py
+Result: 308 passed in 11.19s.
+Full CI, release-package check and live calls not run in the sandbox.
+Controlled type substitutions into frozen payload shapes cover nonempty LSST TNS;
+current frozen LSST captures do not establish live classified TNS acceptance.
+
+diff --git a/alertissimo/data_layer/providers/fink/lsst/classifiers.yaml b/alertissimo/data_layer/providers/fink/lsst/classifiers.yaml
+index 15ecead16aac25713487e47e0a84889aad1c2c5b..a05953bedbdec68f74cb340c3a7eba16291ca0e6 100644
+--- a/alertissimo/data_layer/providers/fink/lsst/classifiers.yaml
++++ b/alertissimo/data_layer/providers/fink/lsst/classifiers.yaml
+@@ -15,6 +15,66 @@
+     "fink"
+   ],
+   "classifiers": [
++    {
++      "producer": "tns",
++      "kind": "reported",
++      "version_rule": "label_contract",
++      "description": "Externally reported transient classification from TNS, usually spectroscopic. Explicit native taxon/voice only; never a broker headline. Broad SN includes SN-like, SLSN and PISN; subclasses retain only their established dictionary meanings. Labels without a reviewed dictionary translation remain unreviewed. No assessment basis or model score is invented.",
++      "sources": [
++        "alertissimo/data_layer/providers/fink/lsst/mappings.yaml",
++        "https://github.com/astrolabsoftware/fink-science/blob/master/fink_science/rubin/xmatch/processor.py",
++        "https://www.wis-tns.org/search",
++        "https://github.com/astrolabsoftware/fink-object-api/blob/a10923b0626aa7b73ef41e684e198c96713f2dd3/assets/fink_types.csv",
++        "https://github.com/lsst-uk/lasair-lsst/blob/e2bdd3f039dafe726b265c731be3e2a6ffbb0549/common/schema/11_2/crossmatch_tns.py",
++        "https://github.com/LSSTDESC/elasticc/blob/818ae71e78d20b6f41810d7d6d9108ba4c17bcb1/taxonomy/taxonomy.ipynb"
++      ],
++      "vocabulary": [
++        {"label": "Afterglow", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "AGN", "codes": [2332], "scope": "candidate", "status": "candidate"},
++        {"label": "CV", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "FRB", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "Galaxy", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "ILRT", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "Impostor-SN", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "Kilonova", "codes": [2232], "scope": "candidate", "status": "candidate"},
++        {"label": "LBV", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "Light-Echo", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "LRN", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "M dwarf", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "Nova", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "Other", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "QSO", "codes": [2332], "scope": "candidate", "status": "candidate"},
++        {"label": "SLSN-I", "codes": [2242], "scope": "candidate", "status": "candidate"},
++        {"label": "SLSN-II", "codes": [2242], "scope": "candidate", "status": "candidate"},
++        {"label": "SN", "codes": [2220, 2242, 2246], "scope": "candidate", "status": "candidate"},
++        {"label": "SN I", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "SN Ia", "codes": [2222], "scope": "candidate", "status": "candidate"},
++        {"label": "SN Ia-91bg-like", "codes": [2226], "scope": "candidate", "status": "candidate"},
++        {"label": "SN Ia-91T-like", "codes": [2222], "scope": "candidate", "status": "candidate"},
++        {"label": "SN Ia-CSM", "codes": [2222], "scope": "candidate", "status": "candidate"},
++        {"label": "SN Ia-pec", "codes": [2222], "scope": "candidate", "status": "candidate"},
++        {"label": "SN Iax[02cx-like]", "codes": [2225], "scope": "candidate", "status": "candidate"},
++        {"label": "SN Ib", "codes": [2223], "scope": "candidate", "status": "candidate"},
++        {"label": "SN Ib-Ca-rich", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "SN Ib-pec", "codes": [2223], "scope": "candidate", "status": "candidate"},
++        {"label": "SN Ib/c", "codes": [2223], "scope": "candidate", "status": "candidate"},
++        {"label": "SN Ibn", "codes": [2223], "scope": "candidate", "status": "candidate"},
++        {"label": "SN Ic", "codes": [2223], "scope": "candidate", "status": "candidate"},
++        {"label": "SN Ic-BL", "codes": [2223], "scope": "candidate", "status": "candidate"},
++        {"label": "SN Ic-pec", "codes": [2223], "scope": "candidate", "status": "candidate"},
++        {"label": "SN Icn", "codes": [2223], "scope": "candidate", "status": "candidate"},
++        {"label": "SN II", "codes": [2224], "scope": "candidate", "status": "candidate"},
++        {"label": "SN II-pec", "codes": [2224], "scope": "candidate", "status": "candidate"},
++        {"label": "SN IIb", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "SN IIL", "codes": [2224], "scope": "candidate", "status": "candidate"},
++        {"label": "SN IIn", "codes": [2224], "scope": "candidate", "status": "candidate"},
++        {"label": "SN IIn-pec", "codes": [2224], "scope": "candidate", "status": "candidate"},
++        {"label": "SN IIP", "codes": [2224], "scope": "candidate", "status": "candidate"},
++        {"label": "TDE", "codes": [2243], "scope": "candidate", "status": "candidate"},
++        {"label": "Varstar", "codes": null, "scope": "candidate", "status": "unreviewed"}
++      ],
++      "sentinels": ["", "Unknown", "nan"]
++    },
+     {
+       "producer": "fink",
+       "kind": "broker_composite",
+diff --git a/alertissimo/data_layer/providers/fink/lsst/mappings.yaml b/alertissimo/data_layer/providers/fink/lsst/mappings.yaml
+index a89fb5e3220077e59128d4014e0bddf71a4dc790..7a4ed441ca8aa93b2be46e53aa0fcec5ed4dc769 100644
+--- a/alertissimo/data_layer/providers/fink/lsst/mappings.yaml
++++ b/alertissimo/data_layer/providers/fink/lsst/mappings.yaml
+@@ -798,6 +798,9 @@ mappings:
+   crossmatch@tns:fink.identity.object_id:
+   - sources#f:xm_tns_fullname
+   - conesearch#f:xm_tns_fullname
++  classification@tns:fink.best.class:
++  - sources#f:xm_tns_type
++  - conesearch#f:xm_tns_type
+   crossmatch@tns:fink.classification.best.class:
+   - sources#f:xm_tns_type
+   - conesearch#f:xm_tns_type
+diff --git a/alertissimo/data_layer/providers/fink/ztf/classifiers.yaml b/alertissimo/data_layer/providers/fink/ztf/classifiers.yaml
+index c5a97d6e2e36dc12cccac88bfbb613744c78699c..37d5adb443fef98eb6bb8240fab7a5aa94fcd762 100644
+--- a/alertissimo/data_layer/providers/fink/ztf/classifiers.yaml
++++ b/alertissimo/data_layer/providers/fink/ztf/classifiers.yaml
+@@ -15,6 +15,66 @@
+     "fink"
+   ],
+   "classifiers": [
++    {
++      "producer": "tns",
++      "kind": "reported",
++      "version_rule": "label_contract",
++      "description": "Externally reported transient classification from TNS, usually spectroscopic. Explicit native taxon/voice only; never a broker headline. Broad SN includes SN-like, SLSN and PISN; subclasses retain only their established dictionary meanings. Labels without a reviewed dictionary translation remain unreviewed. No assessment basis or model score is invented.",
++      "sources": [
++        "alertissimo/data_layer/providers/fink/ztf/mappings.yaml",
++        "https://github.com/astrolabsoftware/fink-science/blob/master/fink_science/ztf/xmatch/processor.py",
++        "https://www.wis-tns.org/search",
++        "https://github.com/astrolabsoftware/fink-object-api/blob/a10923b0626aa7b73ef41e684e198c96713f2dd3/assets/fink_types.csv",
++        "https://github.com/lsst-uk/lasair-lsst/blob/e2bdd3f039dafe726b265c731be3e2a6ffbb0549/common/schema/11_2/crossmatch_tns.py",
++        "https://github.com/LSSTDESC/elasticc/blob/818ae71e78d20b6f41810d7d6d9108ba4c17bcb1/taxonomy/taxonomy.ipynb"
++      ],
++      "vocabulary": [
++        {"label": "Afterglow", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "AGN", "codes": [2332], "scope": "candidate", "status": "candidate"},
++        {"label": "CV", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "FRB", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "Galaxy", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "ILRT", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "Impostor-SN", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "Kilonova", "codes": [2232], "scope": "candidate", "status": "candidate"},
++        {"label": "LBV", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "Light-Echo", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "LRN", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "M dwarf", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "Nova", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "Other", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "QSO", "codes": [2332], "scope": "candidate", "status": "candidate"},
++        {"label": "SLSN-I", "codes": [2242], "scope": "candidate", "status": "candidate"},
++        {"label": "SLSN-II", "codes": [2242], "scope": "candidate", "status": "candidate"},
++        {"label": "SN", "codes": [2220, 2242, 2246], "scope": "candidate", "status": "candidate"},
++        {"label": "SN I", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "SN Ia", "codes": [2222], "scope": "candidate", "status": "candidate"},
++        {"label": "SN Ia-91bg-like", "codes": [2226], "scope": "candidate", "status": "candidate"},
++        {"label": "SN Ia-91T-like", "codes": [2222], "scope": "candidate", "status": "candidate"},
++        {"label": "SN Ia-CSM", "codes": [2222], "scope": "candidate", "status": "candidate"},
++        {"label": "SN Ia-pec", "codes": [2222], "scope": "candidate", "status": "candidate"},
++        {"label": "SN Iax[02cx-like]", "codes": [2225], "scope": "candidate", "status": "candidate"},
++        {"label": "SN Ib", "codes": [2223], "scope": "candidate", "status": "candidate"},
++        {"label": "SN Ib-Ca-rich", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "SN Ib-pec", "codes": [2223], "scope": "candidate", "status": "candidate"},
++        {"label": "SN Ib/c", "codes": [2223], "scope": "candidate", "status": "candidate"},
++        {"label": "SN Ibn", "codes": [2223], "scope": "candidate", "status": "candidate"},
++        {"label": "SN Ic", "codes": [2223], "scope": "candidate", "status": "candidate"},
++        {"label": "SN Ic-BL", "codes": [2223], "scope": "candidate", "status": "candidate"},
++        {"label": "SN Ic-pec", "codes": [2223], "scope": "candidate", "status": "candidate"},
++        {"label": "SN Icn", "codes": [2223], "scope": "candidate", "status": "candidate"},
++        {"label": "SN II", "codes": [2224], "scope": "candidate", "status": "candidate"},
++        {"label": "SN II-pec", "codes": [2224], "scope": "candidate", "status": "candidate"},
++        {"label": "SN IIb", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "SN IIL", "codes": [2224], "scope": "candidate", "status": "candidate"},
++        {"label": "SN IIn", "codes": [2224], "scope": "candidate", "status": "candidate"},
++        {"label": "SN IIn-pec", "codes": [2224], "scope": "candidate", "status": "candidate"},
++        {"label": "SN IIP", "codes": [2224], "scope": "candidate", "status": "candidate"},
++        {"label": "TDE", "codes": [2243], "scope": "candidate", "status": "candidate"},
++        {"label": "Varstar", "codes": null, "scope": "candidate", "status": "unreviewed"}
++      ],
++      "sentinels": ["", "Unknown", "nan"]
++    },
+     {
+       "producer": "fink",
+       "kind": "broker_composite",
+diff --git a/alertissimo/data_layer/providers/fink/ztf/mappings.yaml b/alertissimo/data_layer/providers/fink/ztf/mappings.yaml
+index a9b63d50943152806b7c3aa0187ea6c2fdff27da..d94ad7fcd9de1b9f7f1188d7cc03f3473faa5a18 100644
+--- a/alertissimo/data_layer/providers/fink/ztf/mappings.yaml
++++ b/alertissimo/data_layer/providers/fink/ztf/mappings.yaml
+@@ -598,6 +598,11 @@ mappings:
+   lightcurve@fink.magnitude_rate_points.photometry.{filter}:
+   - objects#i:fid
+   - latests#i:fid
++  classification@tns:fink.best.class:
++  - objects#d:tns
++  - sso#d:tns
++  - latests#d:tns
++  - anomaly#d:tns
+   crossmatch@tns:fink.classification.best.class:
+   - objects#d:tns
+   - sso#d:tns
+@@ -3385,6 +3390,35 @@ transforms:
+   survey@fink.snapshot_key:
+     statistics#key:key:
+       skip_null: true
++  classification@tns:fink.best.class:
++    objects#d:tns:
++      type: value_map
++      map:
++        ? ''
++        : null
++        Unknown: null
++      skip_null: true
++    sso#d:tns:
++      type: value_map
++      map:
++        ? ''
++        : null
++        Unknown: null
++      skip_null: true
++    latests#d:tns:
++      type: value_map
++      map:
++        ? ''
++        : null
++        Unknown: null
++      skip_null: true
++    anomaly#d:tns:
++      type: value_map
++      map:
++        ? ''
++        : null
++        Unknown: null
++      skip_null: true
+   crossmatch@tns:fink.classification.best.class:
+     objects#d:tns:
+       type: value_map
+diff --git a/alertissimo/data_layer/providers/lasair/lsst/classifiers.yaml b/alertissimo/data_layer/providers/lasair/lsst/classifiers.yaml
+index 803dcd3bc73d02aab484f396242c7a4bb89eca71..1e79b2ddc302746a42add0e3a27db2538482de97 100644
+--- a/alertissimo/data_layer/providers/lasair/lsst/classifiers.yaml
++++ b/alertissimo/data_layer/providers/lasair/lsst/classifiers.yaml
+@@ -37,16 +37,65 @@
+     },
+     {
+       "producer": "tns",
+-      "kind": "contextual",
+-      "description": "Native/mapped source name: tns. TNS contextual classification source supplied by Lasair. Labels, when present, remain unreviewed here; an empty TNS object is not a candidate classification.",
++      "kind": "reported",
++      "version_rule": "label_contract",
++      "description": "Externally reported transient classification from TNS, usually spectroscopic. Explicit native taxon/voice only; never a broker headline. Broad SN includes SN-like, SLSN and PISN; subclasses retain only their established dictionary meanings. Labels without a reviewed dictionary translation remain unreviewed. No assessment basis or model score is invented.",
+       "sources": [
+         "alertissimo/data_layer/providers/lasair/lsst/mappings.yaml",
+         "tests/fixtures/lasair/lsst/capture_20260813T140948Z/object_default.json",
+         "tests/fixtures/lasair/lsst/capture_20260813T140948Z/object_with_context.json",
+-        "tests/fixtures/lasair/lsst/object.json"
++        "tests/fixtures/lasair/lsst/object.json",
++        "https://www.wis-tns.org/search",
++        "https://github.com/astrolabsoftware/fink-object-api/blob/a10923b0626aa7b73ef41e684e198c96713f2dd3/assets/fink_types.csv",
++        "https://github.com/lsst-uk/lasair-lsst/blob/e2bdd3f039dafe726b265c731be3e2a6ffbb0549/common/schema/11_2/crossmatch_tns.py",
++        "https://github.com/LSSTDESC/elasticc/blob/818ae71e78d20b6f41810d7d6d9108ba4c17bcb1/taxonomy/taxonomy.ipynb"
+       ],
+-      "vocabulary": [],
+-      "sentinels": []
++      "vocabulary": [
++        {"label": "Afterglow", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "AGN", "codes": [2332], "scope": "candidate", "status": "candidate"},
++        {"label": "CV", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "FRB", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "Galaxy", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "ILRT", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "Impostor-SN", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "Kilonova", "codes": [2232], "scope": "candidate", "status": "candidate"},
++        {"label": "LBV", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "Light-Echo", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "LRN", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "M dwarf", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "Nova", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "Other", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "QSO", "codes": [2332], "scope": "candidate", "status": "candidate"},
++        {"label": "SLSN-I", "codes": [2242], "scope": "candidate", "status": "candidate"},
++        {"label": "SLSN-II", "codes": [2242], "scope": "candidate", "status": "candidate"},
++        {"label": "SN", "codes": [2220, 2242, 2246], "scope": "candidate", "status": "candidate"},
++        {"label": "SN I", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "SN Ia", "codes": [2222], "scope": "candidate", "status": "candidate"},
++        {"label": "SN Ia-91bg-like", "codes": [2226], "scope": "candidate", "status": "candidate"},
++        {"label": "SN Ia-91T-like", "codes": [2222], "scope": "candidate", "status": "candidate"},
++        {"label": "SN Ia-CSM", "codes": [2222], "scope": "candidate", "status": "candidate"},
++        {"label": "SN Ia-pec", "codes": [2222], "scope": "candidate", "status": "candidate"},
++        {"label": "SN Iax[02cx-like]", "codes": [2225], "scope": "candidate", "status": "candidate"},
++        {"label": "SN Ib", "codes": [2223], "scope": "candidate", "status": "candidate"},
++        {"label": "SN Ib-Ca-rich", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "SN Ib-pec", "codes": [2223], "scope": "candidate", "status": "candidate"},
++        {"label": "SN Ib/c", "codes": [2223], "scope": "candidate", "status": "candidate"},
++        {"label": "SN Ibn", "codes": [2223], "scope": "candidate", "status": "candidate"},
++        {"label": "SN Ic", "codes": [2223], "scope": "candidate", "status": "candidate"},
++        {"label": "SN Ic-BL", "codes": [2223], "scope": "candidate", "status": "candidate"},
++        {"label": "SN Ic-pec", "codes": [2223], "scope": "candidate", "status": "candidate"},
++        {"label": "SN Icn", "codes": [2223], "scope": "candidate", "status": "candidate"},
++        {"label": "SN II", "codes": [2224], "scope": "candidate", "status": "candidate"},
++        {"label": "SN II-pec", "codes": [2224], "scope": "candidate", "status": "candidate"},
++        {"label": "SN IIb", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "SN IIL", "codes": [2224], "scope": "candidate", "status": "candidate"},
++        {"label": "SN IIn", "codes": [2224], "scope": "candidate", "status": "candidate"},
++        {"label": "SN IIn-pec", "codes": [2224], "scope": "candidate", "status": "candidate"},
++        {"label": "SN IIP", "codes": [2224], "scope": "candidate", "status": "candidate"},
++        {"label": "TDE", "codes": [2243], "scope": "candidate", "status": "candidate"},
++        {"label": "Varstar", "codes": null, "scope": "candidate", "status": "unreviewed"}
++      ],
++      "sentinels": ["", "Unknown", "nan"]
+     },
+     {
+       "producer": "r0b_lvra",
+diff --git a/alertissimo/data_layer/providers/lasair/lsst/mappings.yaml b/alertissimo/data_layer/providers/lasair/lsst/mappings.yaml
+index be54f5269eee14d5cefaadb464b24451ddd38c5a..59b9ba64a52c0b0003dd3408b50ecee77be752d3 100644
+--- a/alertissimo/data_layer/providers/lasair/lsst/mappings.yaml
++++ b/alertissimo/data_layer/providers/lasair/lsst/mappings.yaml
+@@ -52,6 +52,8 @@ payloads:
+     object_partition:
+       mode: single
+ mappings:
++  classification@tns:lasair.best.class:
++  - object#lasairData.TNS.type
+   summary@lsst:lasair.identity.object_id:
+   - object#diaObjectId
+   - object#diaObject.diaObjectId
+diff --git a/alertissimo/data_layer/providers/lasair/ztf/classifiers.yaml b/alertissimo/data_layer/providers/lasair/ztf/classifiers.yaml
+index 7162d46a1624a70ccbd44fcb4f626c81c1479032..d262956ff7d181190992ab518f50e798bea3be1d 100644
+--- a/alertissimo/data_layer/providers/lasair/ztf/classifiers.yaml
++++ b/alertissimo/data_layer/providers/lasair/ztf/classifiers.yaml
+@@ -37,20 +37,67 @@
+     },
+     {
+       "producer": "tns",
+-      "kind": "contextual",
+-      "description": "Native/mapped source name: tns. TNS contextual classification source supplied by Lasair. Labels, when present, remain unreviewed here; an empty TNS object is not a candidate classification.",
++      "kind": "reported",
++      "version_rule": "label_contract",
++      "description": "Externally reported transient classification from TNS, usually spectroscopic. Explicit native taxon/voice only; never a broker headline. Broad SN includes SN-like, SLSN and PISN; subclasses retain only their established dictionary meanings. Labels without a reviewed dictionary translation remain unreviewed. No assessment basis or model score is invented.",
+       "sources": [
+         "alertissimo/data_layer/providers/lasair/ztf/mappings.yaml",
+         "tests/fixtures/lasair/ztf/capture_20260813T110413Z/object_default.json",
+         "tests/fixtures/lasair/ztf/capture_20260813T110413Z/object_lite_false.json",
+         "tests/fixtures/lasair/ztf/capture_20260813T110413Z/object_lite_true.json",
+         "tests/fixtures/lasair/ztf/capture_20260813T110413Z/objects_plural.json",
+-        "tests/fixtures/lasair/ztf/object.json"
++        "tests/fixtures/lasair/ztf/object.json",
++        "https://www.wis-tns.org/search",
++        "https://github.com/astrolabsoftware/fink-object-api/blob/a10923b0626aa7b73ef41e684e198c96713f2dd3/assets/fink_types.csv",
++        "https://github.com/lsst-uk/lasair-lsst/blob/e2bdd3f039dafe726b265c731be3e2a6ffbb0549/common/schema/11_2/crossmatch_tns.py",
++        "https://github.com/LSSTDESC/elasticc/blob/818ae71e78d20b6f41810d7d6d9108ba4c17bcb1/taxonomy/taxonomy.ipynb"
+       ],
+       "vocabulary": [
+-        {"label": "SN", "codes": null, "scope": "catalogue_association", "status": "unreviewed"}
++        {"label": "Afterglow", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "AGN", "codes": [2332], "scope": "candidate", "status": "candidate"},
++        {"label": "CV", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "FRB", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "Galaxy", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "ILRT", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "Impostor-SN", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "Kilonova", "codes": [2232], "scope": "candidate", "status": "candidate"},
++        {"label": "LBV", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "Light-Echo", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "LRN", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "M dwarf", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "Nova", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "Other", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "QSO", "codes": [2332], "scope": "candidate", "status": "candidate"},
++        {"label": "SLSN-I", "codes": [2242], "scope": "candidate", "status": "candidate"},
++        {"label": "SLSN-II", "codes": [2242], "scope": "candidate", "status": "candidate"},
++        {"label": "SN", "codes": [2220, 2242, 2246], "scope": "candidate", "status": "candidate"},
++        {"label": "SN I", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "SN Ia", "codes": [2222], "scope": "candidate", "status": "candidate"},
++        {"label": "SN Ia-91bg-like", "codes": [2226], "scope": "candidate", "status": "candidate"},
++        {"label": "SN Ia-91T-like", "codes": [2222], "scope": "candidate", "status": "candidate"},
++        {"label": "SN Ia-CSM", "codes": [2222], "scope": "candidate", "status": "candidate"},
++        {"label": "SN Ia-pec", "codes": [2222], "scope": "candidate", "status": "candidate"},
++        {"label": "SN Iax[02cx-like]", "codes": [2225], "scope": "candidate", "status": "candidate"},
++        {"label": "SN Ib", "codes": [2223], "scope": "candidate", "status": "candidate"},
++        {"label": "SN Ib-Ca-rich", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "SN Ib-pec", "codes": [2223], "scope": "candidate", "status": "candidate"},
++        {"label": "SN Ib/c", "codes": [2223], "scope": "candidate", "status": "candidate"},
++        {"label": "SN Ibn", "codes": [2223], "scope": "candidate", "status": "candidate"},
++        {"label": "SN Ic", "codes": [2223], "scope": "candidate", "status": "candidate"},
++        {"label": "SN Ic-BL", "codes": [2223], "scope": "candidate", "status": "candidate"},
++        {"label": "SN Ic-pec", "codes": [2223], "scope": "candidate", "status": "candidate"},
++        {"label": "SN Icn", "codes": [2223], "scope": "candidate", "status": "candidate"},
++        {"label": "SN II", "codes": [2224], "scope": "candidate", "status": "candidate"},
++        {"label": "SN II-pec", "codes": [2224], "scope": "candidate", "status": "candidate"},
++        {"label": "SN IIb", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "SN IIL", "codes": [2224], "scope": "candidate", "status": "candidate"},
++        {"label": "SN IIn", "codes": [2224], "scope": "candidate", "status": "candidate"},
++        {"label": "SN IIn-pec", "codes": [2224], "scope": "candidate", "status": "candidate"},
++        {"label": "SN IIP", "codes": [2224], "scope": "candidate", "status": "candidate"},
++        {"label": "TDE", "codes": [2243], "scope": "candidate", "status": "candidate"},
++        {"label": "Varstar", "codes": null, "scope": "candidate", "status": "unreviewed"}
+       ],
+-      "sentinels": []
++      "sentinels": ["", "Unknown", "nan"]
+     }
+   ],
+   "note": "Candidate contextual assessment only. Native reliability 1=synonym, 2=association, 3=annotation stays a score; it is never a probability or acceptance threshold. No crossmatch catalogue classification is eligible. Published native-label meaning is the reviewed version-independent contract; source version, when absent, remains absent. BS (near a bright star: likely artefact or stellar) and NT (nuclear position) are contextual unions, not classes.",
+diff --git a/alertissimo/data_layer/runtime/classification_headline.py b/alertissimo/data_layer/runtime/classification_headline.py
+index d96dd974ac78d2495b21e8cd307f2d7ae74ba6d6..d175dea4d2475da9c764b76911634477badc5f3b 100644
+--- a/alertissimo/data_layer/runtime/classification_headline.py
++++ b/alertissimo/data_layer/runtime/classification_headline.py
+@@ -629,7 +629,7 @@ def validate_policy(policy: Mapping) -> None:
+             raise HeadlinePolicyError("duplicate or invalid classifier producer")
+         producers[producer] = method
+         if not isinstance(method["kind"], str) or method["kind"] not in {
+-            "model", "contextual", "broker_composite", "conditional_model", "filter_tag", "score_only",
++            "model", "contextual", "broker_composite", "conditional_model", "filter_tag", "score_only", "reported",
+         }:
+             raise HeadlinePolicyError("unknown classifier kind")
+         if not isinstance(method["description"], str) or not method["description"].strip():
+@@ -703,7 +703,7 @@ def validate_policy(policy: Mapping) -> None:
+         method = producers.get(producer)
+         if method is None:
+             raise HeadlinePolicyError(f"headline producer {producer!r} is not in the inventory")
+-        if method["kind"] in {"conditional_model", "filter_tag", "score_only"}:
++        if method["kind"] in {"conditional_model", "filter_tag", "score_only", "reported"}:
+             raise HeadlinePolicyError(f"headline producer {producer!r} has a forbidden kind")
+         if not any(row["status"] == "candidate" for row in method["vocabulary"]):
+             raise HeadlinePolicyError(f"headline producer {producer!r} has no reviewed candidate rows")
+diff --git a/docs/classification_headline_policy.md b/docs/classification_headline_policy.md
+index aafba7f81c3b40eb2b3f04b61f486041b00bd3b4..24cfc9d2693c29148e7d86053cd654e6452280e0 100644
+--- a/docs/classification_headline_policy.md
++++ b/docs/classification_headline_policy.md
+@@ -19,7 +19,7 @@ rows; other files may retain the JSON-subset format. `classifiers`
+ contains named entries with a kind, description, selection rules, vocabulary and
+ sentinels. Its list order has no scientific meaning; `headline` alone declares
+ ordered precedence, and `[]` means no default headline. Conditional models, filter
+-tags and score-only entries cannot be headlines.
++tags, score-only and reported entries cannot be headlines.
+ 
+ | Kind | Meaning and default-headline eligibility |
+ |---|---|
+@@ -29,6 +29,7 @@ tags and score-only entries cannot be headlines.
+ | `conditional_model` | Presupposes a class or input scope; never a default headline |
+ | `filter_tag` | Filter membership or verdict; never a default headline |
+ | `score_only` | Supplied score without an established categorical label; never a default headline |
++| `reported` | Externally reported transient classification (TNS), usually spectroscopic; never a default headline |
+ 
+ Conditional models may supply explicit native taxon/voices only under their own
+ reviewed label, version and input-scope requirements. A kind alone grants no vote.
+@@ -113,6 +114,61 @@ An older continuation cannot implicitly acquire version-6 meaning. A version-5
+ runtime refuses a version-6 workflow. Producer voices are separately versioned
+ at 7, as described below.
+ 
++### Reported TNS classifications (phase 2, item 9)
++
++All four Fink/Lasair survey pairs inventory `tns` as `kind: reported`. The
++existing native-record interpretation and explicit voice mechanism apply:
++
++```text
++object ZTF20acpwljl from ztf via fink
++where classification.best.taxon = "supernova"
++confirm by 2 via alerce, tns:lasair
++```
++
++A qualified condition such as `classification@tns:fink.best.taxon = "snia"`
++queries the reported type. It is evaluated locally over retrieved material;
++it does not introduce unbounded native taxon discovery. The candidate's survey
++still selects the inventory. TNS never enters a headline or a default broker
++voice, even when no other classification is available. Fink/ZTF `(TNS) ...`
++labels in `v:classification` remain catalogue associations with null codes:
++`confirm by 2 via fink, tns:lasair` cannot count the same report twice through
++the default Fink voice. Explicit `tns:fink` and `tns:lasair` are separate authored
++voices; no independent scientific origin is inferred from the transport broker.
++
++The added native mappings supplement existing crossmatch assertions:
++
++| Pair | Reported label and existing retrieval route |
++|---|---|
++| Fink/ZTF | `d:tns`, `objects` (also mapped on `sso`, `latests`, `anomaly`) |
++| Fink/LSST | `f:xm_tns_type`, `sources` (also `conesearch`); the classification recipe already composes `objects` and `sources` |
++| Lasair/ZTF | `TNS.type`, context-bearing `objects` (also `object`) |
++| Lasair/LSST | `lasairData.TNS.type`, context-bearing `object` |
++
++The 43 published TNS spellings are inventoried in each pair, with 27 reviewed
++translations. Generic `SN` retains the established union `[2220, 2242, 2246]`;
++`SN Ia` is `[2222]`, `TDE` `[2243]`, and `Kilonova` `[2232]`. Sixteen labels
++remain explicitly unreviewed rather than receiving a guessed dictionary meaning:
++Afterglow, CV, FRB, Galaxy, ILRT, Impostor-SN, LBV, Light-Echo, LRN, M dwarf,
++Nova, Other, SN I, SN Ib-Ca-rich, SN IIb and Varstar. Missing types, sentinels,
++unreviewed labels and unseen labels never supply a positive or negative taxon
++vote. No model probability, assessment basis or synthetic source version is added.
++
++This is an inventory/mapping update under the existing native interpretation
++contract: no IR shape or operation changes. Previously stored interpretations
++remain pinned, including earlier unreviewed TNS receipts; replay and continuation
++do not reinterpret them using a newly reviewed policy. New material uses its own
++stored interpretation/digest. The weekly audit reports new TNS type labels and
++proposes only unreviewed rows; `reported` is never a headline suggestion.
++
++Offline regressions substitute controlled types into existing frozen response
++shapes. Current LSST captures contain no classified TNS example, so these tests
++prove contracts rather than nonempty live acceptance. Lasair's upstream
++[`crossmatch_tns` schema](https://github.com/lsst-uk/lasair-lsst/blob/e2bdd3f039dafe726b265c731be3e2a6ffbb0549/common/schema/11_2/crossmatch_tns.py)
++defines `type` as the transient type. The official [object API contract](https://lasair-lsst.readthedocs.io/en/develop/core_functions/client.html#object)
++places TNS in `lasairData`. Fink's [ZTF](https://github.com/astrolabsoftware/fink-science/blob/master/fink_science/ztf/xmatch/processor.py)
++and [Rubin](https://github.com/astrolabsoftware/fink-science/blob/master/fink_science/rubin/xmatch/processor.py)
++implementations return the TNS type, with missing/unmatched results unavailable.
++
+ ### C2 inventory and evidence limits
+ 
+ Counts below are scoped to current mappings/captures, not a claim about every
+@@ -122,10 +178,10 @@ classifier a broker may ever run. C/K/U means candidate/catalogue/unreviewed row
+ |---|---|---|
+ | ALeRCE/ZTF | 8 models and 6 conditional branch models | 133 / 0 / 0 |
+ | ALeRCE/LSST | 2 stamp models | 10 / 0 / 0 |
+-| Fink/ZTF | Composite, 13 score-only sources and a transient filter flag | 10 / 711 / 0 |
+-| Fink/LSST | Composite, CATS model, crossmatch context and 3 score-only sources | 10 / 0 / 0 |
+-| Lasair/ZTF | Sherlock and TNS context | 6 / 0 / 1 |
+-| Lasair/LSST | Sherlock, empty captured TNS context and r0b score | 6 / 0 / 0 |
++| Fink/ZTF | Composite, 13 score-only sources, a transient filter flag and reported TNS | 37 / 711 / 16 |
++| Fink/LSST | Composite, CATS model, crossmatch context, 3 score-only sources and reported TNS | 37 / 0 / 16 |
++| Lasair/ZTF | Sherlock and reported TNS | 33 / 0 / 16 |
++| Lasair/LSST | Sherlock, reported TNS and r0b score | 33 / 0 / 16 |
+ | ANTARES/ZTF | Conditional model, unverified DeSoto interface, 3 filter-tag sources and a score | 5 / 0 / 3 |
+ | ANTARES/LSST | Superphot+, unverified DeSoto interface and tags | 5 / 0 / 6 |
+ 
+@@ -668,9 +724,6 @@ Review the issue and draft as follows:
+ 2. Verification of Fink Tracklet semantics.
+ 3. Review of `variable_star` union membership.
+ 4. Whether Confirm should later restrict support by `best.basis`.
+-5. Whether TNS labels become candidate assessments or explicit voices. Lasair TNS
+-   remains unreviewed where captured, and Fink/TNS catalogue associations retain
+-   null codes and cannot vote.
+ 
+ ## Sources and captured evidence
+ 
+diff --git a/docs/next_functional_work.md b/docs/next_functional_work.md
+index 7f7b56672b74193c093d60d1ffa36bfaecf80296..9ff916c592be9a02df0b6ee3101f12955204eca4 100644
+--- a/docs/next_functional_work.md
++++ b/docs/next_functional_work.md
+@@ -31,6 +31,10 @@ with unresolved input scope/defaults explicitly abstaining. See the authoritativ
+ 
+ **Accepted baseline:** merged in #355 after local/package validation and green CI.
+ Open scientific choices remain listed in the headline policy.
++Reported TNS types are explicit native evidence/voices for Fink and Lasair on
++both surveys; `reported` never supplies a headline or a default confirmation vote.
++Fink/ZTF `(TNS) ...` composite labels remain catalogue associations. See the
++[TNS contract](classification_headline_policy.md#reported-tns-classifications-phase-2-item-9).
+ No cross-method probability ordering or new probability threshold is introduced. Catalogue labels without a reviewed candidate proposition
+ remain recognized context.
+ 
+diff --git a/scripts/audit_classifiers.py b/scripts/audit_classifiers.py
+index bc49e03387d93c708731a17b60d1bfd813c8efb3..90ea6d375e5f2159b81dae28f17a640862726c8c 100644
+--- a/scripts/audit_classifiers.py
++++ b/scripts/audit_classifiers.py
+@@ -301,7 +301,7 @@ def compare(policy, observed, *, listed=None, complete_models=False, baseline=No
+             method = inventory.get(producer)
+             kind = method["kind"] if method else item["kind"]
+             unknown_kind = method is None and kind not in {
+-                "model", "contextual", "broker_composite", "conditional_model", "filter_tag", "score_only",
++                "model", "contextual", "broker_composite", "conditional_model", "filter_tag", "score_only", "reported",
+             }
+             if kind not in ELIGIBLE_KINDS and not unknown_kind:
+                 continue
+@@ -323,7 +323,7 @@ def candidate_policy(policy, additions):
+         method = methods.get(producer)
+         if method is None:
+             # A native classifier name alone cannot establish general/conditional kind.
+-            if item["kind"] not in {"model", "contextual", "broker_composite", "conditional_model", "filter_tag", "score_only"}:
++            if item["kind"] not in {"model", "contextual", "broker_composite", "conditional_model", "filter_tag", "score_only", "reported"}:
+                 unresolved.append(producer)
+                 continue
+             method = {"producer": producer, "kind": item["kind"],
+diff --git a/tests/test_audit_classifiers.py b/tests/test_audit_classifiers.py
+index ffdab6ae5f33edd36845fe0cf6745ef7dc520dd3..1eaf4be93895779f6463925c877f0186d6c183bc 100644
+--- a/tests/test_audit_classifiers.py
++++ b/tests/test_audit_classifiers.py
+@@ -132,7 +132,7 @@ def test_versions_are_compared_to_frozen_captures_and_reviewed_exact_rules():
+     assert [f for f in result["findings"] if "new version strings" in f] == [f'new version strings for {name}: "new-version"']
+ 
+ 
+-@pytest.mark.parametrize("kind", ["conditional_model", "filter_tag", "score_only"])
++@pytest.mark.parametrize("kind", ["conditional_model", "filter_tag", "score_only", "reported"])
+ def test_forbidden_kinds_never_suggested_even_with_many_labels(kind):
+     values = observed("new_model", ("a", "b", "c", "d"), kind=kind)
+     assert not audit.compare(load_policy("antares", "ztf"), values)["suggestions"]
+diff --git a/tests/test_classification_headline_policy.py b/tests/test_classification_headline_policy.py
+index 7c18e7d433d054a6b0a7c3b89a7521595ba2e2ca..18230e4629d1d610921310b08d888f7c2c28d438 100644
+--- a/tests/test_classification_headline_policy.py
++++ b/tests/test_classification_headline_policy.py
+@@ -140,7 +140,7 @@ def test_all_eight_packaged_policies_validate(broker, origin):
+     assert not path.with_name("classification_headline.yaml").exists()
+ 
+ 
+-@pytest.mark.parametrize("kind", ["conditional_model", "filter_tag", "score_only"])
++@pytest.mark.parametrize("kind", ["conditional_model", "filter_tag", "score_only", "reported"])
+ def test_forbidden_classifier_kinds_cannot_be_headlines(kind):
+     policy = load_policy("alerce", "ztf")
+     classifier(policy, "lc_classifier")["kind"] = kind
+diff --git a/tests/test_classification_native_taxon.py b/tests/test_classification_native_taxon.py
+index f2e5f1d0848fed326ad2ecf45e8c318940e0f237..efc8413fa444d2a56d20b80dee5958a52157251a 100644
+--- a/tests/test_classification_native_taxon.py
++++ b/tests/test_classification_native_taxon.py
+@@ -118,7 +118,7 @@ def test_parent_labels_use_their_own_models_children():
+ 
+ 
+ @pytest.mark.parametrize("broker,producer,fields,status", [
+-    ("lasair", "tns", {"best.class": "SN"}, "unreviewed"),
++    ("lasair", "tns", {"best.class": "Other"}, "unreviewed"),
+     ("fink", "fink", {"best.class": "(TNS) Galaxy"}, "recognized_no_proposition"),
+     ("fink", "anomaly", {"assessment.result.score": 0.2}, "score_only"),
+     ("fink", "fink", {"best.class": "Unknown"}, "sentinel"),
+diff --git a/tests/test_dsl_confirm.py b/tests/test_dsl_confirm.py
+index a036e008158a788ad2de98266e0469acc8c9b7e0..06a0b564f407f97ff7d87604747d4901aa9e8842 100644
+--- a/tests/test_dsl_confirm.py
++++ b/tests/test_dsl_confirm.py
+@@ -232,7 +232,7 @@ def test_producer_voice_syntax_keeps_candidate_origin_and_broker_separate():
+ @pytest.mark.parametrize("voice,reason", [
+     ("ztf:alerce", "alerce has no classifier named ztf"),
+     ("missing_classifier:alerce", "alerce has no classifier named missing_classifier"),
+-    ("tns:lasair", "no reviewed candidate rows"),
++    ("anomaly:fink", "no reviewed candidate rows"),
+ ])
+ def test_invalid_or_unreviewed_classifier_voice_is_a_named_validation_error(voice, reason):
+     from alertissimo.api import validate_dsl
+diff --git a/tests/test_tns_classification.py b/tests/test_tns_classification.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..c4fbad29cef9fc0a5a3a74d8a2a6c0b9d8a90a54
+--- /dev/null
++++ b/tests/test_tns_classification.py
+@@ -0,0 +1,196 @@
++"""Reported TNS types use existing native interpretation and explicit voices.
++
++Frozen provider payloads supply the response shapes. Labels and object IDs are
++controlled substitutions, not a claim of nonempty live TNS acceptance.
++"""
++from copy import deepcopy
++from itertools import count
++import json
++from pathlib import Path
++
++import pytest
++
++from alertissimo.api import execute_dsl, validate_dsl
++from alertissimo.data_layer.execution import ExecutionResult
++from alertissimo.data_layer.representations import InternalExecutionId, InternalExecutionProvenance
++from alertissimo.data_layer.runtime import classification_headline as policy
++from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
++from alertissimo.data_layer.runtime.record_builder import build_portfolios_from_execution
++from alertissimo.dsl.predicate_lowering import lower_expression_predicate
++from alertissimo.orchestration.local_semantics import finalize_local_semantics
++from alertissimo.orchestration.normalization import normalize_workflow_execution, summary_object_identity
++from alertissimo.orchestration.normalization.predicate import evaluate_portfolio_predicate_truth
++from scripts import audit_classifiers as audit
++
++
++ROOT = Path(__file__).parent / "fixtures"
++PAIRS = [(broker, origin) for broker in ("fink", "lasair") for origin in ("ztf", "lsst")]
++IDS = {"ztf": "ZTF20acpwljl", "lsst": "3069424811013379278"}
++
++
++def payload(broker, origin, endpoint, label="SN Ia", *, fink_class="SN candidate", sherlock_class="AGN"):
++    filename = "objects_core" if (broker, origin) == ("fink", "ztf") else endpoint
++    if broker == "lasair":
++        filename = "object"
++    value = json.loads((ROOT / broker / origin / f"{filename}.json").read_text())
++    if broker == "fink":
++        for row in value:
++            row["i:objectId" if origin == "ztf" else "r:diaObjectId"] = (
++                IDS[origin] if origin == "ztf" else int(IDS[origin]))
++            if origin == "ztf":
++                row.update({"d:tns": label, "v:classification": fink_class})
++            elif endpoint == "sources":
++                row["f:xm_tns_type"] = label
++        return value
++    if origin == "ztf":
++        value["objectId"] = IDS[origin]
++        context = value
++    else:
++        value["diaObjectId"] = int(IDS[origin])
++        context = value["lasairData"]
++    context["TNS"]["type"] = label
++    context["sherlock"]["classification"] = sherlock_class
++    return [value] if endpoint == "objects" else value
++
++
++class Executor:
++    def __init__(self, *, label="SN Ia", fink_class="SN candidate", sherlock_class="AGN"):
++        self.calls, self.ids = [], count()
++        self.options = dict(label=label, fink_class=fink_class, sherlock_class=sherlock_class)
++
++    def execute(self, broker, origin, endpoint, params=None, headers=None):
++        params = deepcopy(dict(params or {}))
++        self.calls.append((broker, origin, endpoint, params))
++        return ExecutionResult(
++            payload(broker, origin, endpoint, **self.options),
++            InternalExecutionProvenance(InternalExecutionId(f"tns:{next(self.ids)}"),
++                                        broker, origin, endpoint, params=params),
++        )
++
++
++@pytest.fixture(scope="module")
++def graph():
++    return build_capability_graph()
++
++
++@pytest.mark.parametrize("broker,origin", PAIRS)
++@pytest.mark.parametrize("label,codes", [("SN Ia", (2222,)), ("TDE", (2243,)),
++                                       ("SN", (2220, 2242, 2246))])
++def test_reported_classification_is_a_native_candidate_but_never_a_headline(broker, origin, label, codes):
++    endpoint = "sources" if (broker, origin) == ("fink", "lsst") else "object" if broker == "lasair" else "objects"
++    execution = Executor(label=label).execute(broker, origin, endpoint)
++    raw, = build_portfolios_from_execution(execution, validate_semantic_model=True)
++    result = policy.materialize_headlines(raw)
++    records = [r for r in result.records if r.semantic_type == f"classification@tns:{broker}"]
++    assert records and all(r.get("best.taxon") == codes for r in records)
++    assert all(r.get("best.status") == "available" and r.get("best.scope") == "candidate" for r in records)
++    assert all(r.internal_source.internal_execution_id == execution.execution_provenance.internal_execution_id for r in records)
++    assert all(r.get("best.basis") is None and r.get("best.probability") is None for r in records)
++    assert all(r.get("best.source_method") != "tns"
++               for r in result.records if policy.is_headline_record(r))
++    inventory = policy.load_policy(broker, origin)
++    assert next(m for m in inventory["classifiers"] if m["producer"] == "tns")["kind"] == "reported"
++    assert "tns" not in inventory["headline"]
++
++
++@pytest.mark.parametrize("broker,origin", PAIRS)
++def test_native_tns_query_executes_and_continues_without_more_calls(graph, broker, origin):
++    condition = f'classification@tns:{broker}.best.taxon = "tde"'
++    source = f'object {IDS[origin]} from {origin} via {broker}\nwhere {condition}'
++    validation = validate_dsl(source, graph=graph, continue_from=None)
++    assert validation.is_runnable, validation.lowering_error
++    executor = Executor(label="TDE")
++    result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
++    assert [summary_object_identity(p) for p in result.portfolios] == [(origin, IDS[origin])]
++    before, calls = result.to_dict(), deepcopy(executor.calls)
++    child = execute_dsl("filter " + condition, graph=graph, executor=executor, continue_from=result)
++    assert len(child.portfolios) == 1 and executor.calls == calls and result.to_dict() == before
++    replay = finalize_local_semantics(normalize_workflow_execution(result.staged.execution))
++    assert [summary_object_identity(p) for p in replay.steps[-1].portfolios] == [(origin, IDS[origin])]
++    assert executor.calls == calls
++
++
++@pytest.mark.parametrize("broker,origin", PAIRS)
++def test_missing_or_unreviewed_tns_is_unknown_under_not(broker, origin):
++    endpoint = "sources" if (broker, origin) == ("fink", "lsst") else "object" if broker == "lasair" else "objects"
++    for label in (None, "", "Unknown", "Other", "new TNS type"):
++        raw, = build_portfolios_from_execution(Executor(label=label).execute(broker, origin, endpoint))
++        result = policy.materialize_headlines(raw)
++        for prefix in ("", "not "):
++            predicate = lower_expression_predicate(
++                prefix + f'(classification@tns:{broker}.best.taxon = "supernova")', frozenset({"classification"}))
++            assert evaluate_portfolio_predicate_truth(result, predicate) is None
++
++
++@pytest.mark.parametrize("voice,expected", [("tns:lasair", 1), ("lasair", 0)])
++def test_explicit_tns_voice_votes_but_default_lasair_never_borrows_it(graph, voice, expected):
++    source = (f'object {IDS["ztf"]} from ztf via fink\n'
++              'where classification.best.taxon = "supernova"\n'
++              f'confirm by 2 via fink, {voice}')
++    executor = Executor()
++    result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
++    assert len(result.portfolios) == expected
++    assert [(s.broker, s.producer) for s in result.workflow.steps[-1].sources] == [
++        ("fink", None), ("lasair", "tns" if expected else None)]
++
++
++def test_fink_composite_tns_label_cannot_double_count_reported_evidence(graph):
++    source = (f'object {IDS["ztf"]} from ztf via lasair\n'
++              'where classification.best.taxon = "supernova"\n'
++              'confirm by 2 via fink, tns:lasair')
++    result = execute_dsl(source, graph=graph, executor=Executor(
++        fink_class="(TNS) SN Ia", sherlock_class="SN"), continue_from=None)
++    assert result.portfolios == ()
++    method = policy.load_policy("fink", "ztf")["classifiers"]
++    row = next(r for m in method if m["producer"] == "fink" for r in m["vocabulary"]
++               if r["label"] == "(TNS) SN Ia")
++    assert row["status"] == "catalogue_association" and row["codes"] is None
++
++
++def test_explicit_fink_tns_voice_uses_its_report_instead_of_its_composite(graph):
++    source = (f'object {IDS["ztf"]} from ztf via lasair\n'
++              'where classification.best.taxon = "supernova"\n'
++              'confirm by 2 via lasair, tns:fink')
++    result = execute_dsl(source, graph=graph, executor=Executor(
++        fink_class="(TNS) SN Ia", sherlock_class="SN"), continue_from=None)
++    assert len(result.portfolios) == 1
++    example = validate_dsl(
++        f'object {IDS["ztf"]} from ztf via fink\n'
++        'where classification.best.taxon = "supernova"\n'
++        'confirm by 2 via alerce, tns:lasair', graph=graph, continue_from=None)
++    assert example.is_runnable, example.lowering_error
++
++
++def test_existing_unreviewed_receipts_remain_pinned_after_inventory_review(monkeypatch):
++    inventory = policy.load_policy("lasair", "ztf")
++    old = deepcopy(inventory)
++    method = next(m for m in old["classifiers"] if m["producer"] == "tns")
++    for row in method["vocabulary"]:
++        row.update(codes=None, status="unreviewed")
++    raw, = build_portfolios_from_execution(Executor().execute("lasair", "ztf", "object"))
++    with monkeypatch.context() as context:
++        context.setattr(policy, "load_policy", lambda *args, **kwargs: deepcopy(old))
++        stored = policy.materialize_headlines(raw)
++    record, = [r for r in stored.records if r.semantic_type == "classification@tns:lasair"]
++    assert record.get("best.status") == "unreviewed" and record.get("best.taxon") is None
++    assert policy.materialize_headlines(stored) == stored
++    fresh = policy.materialize_headlines(raw)
++    assert next(r for r in fresh.records if r.semantic_type == "classification@tns:lasair").get("best.taxon") == (2222,)
++
++
++@pytest.mark.parametrize("broker,origin", PAIRS)
++def test_weekly_audit_reports_new_tns_labels_as_unreviewed_without_headline_suggestion(broker, origin):
++    endpoint = "sources" if (broker, origin) == ("fink", "lsst") else "object" if broker == "lasair" else "objects"
++    inventory = policy.load_policy(broker, origin)
++    snapshot = deepcopy(inventory)
++    observed = audit.observe_probe(broker, origin, payload(broker, origin, endpoint, "new TNS type"),
++                                   audit.mapping_outputs(broker, origin))
++    report = audit.compare(inventory, observed)
++    assert any("new labels for tns" in finding for finding in report["findings"])
++    assert "tns" not in report["suggestions"]
++    amended, unresolved = audit.candidate_policy(inventory, report["additions"])
++    assert not unresolved and amended["headline"] == inventory["headline"]
++    tns = next(m for m in amended["classifiers"] if m["producer"] == "tns")
++    assert tns["kind"] == "reported" and tns["vocabulary"][-1] == {
++        "label": "new TNS type", "codes": None, "scope": "candidate", "status": "unreviewed"}
++    assert inventory == snapshot
