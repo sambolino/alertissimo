@@ -1,0 +1,125 @@
+Subject: [PATCH v3] Align remaining Lasair capability regressions with composed routes
+Base main: b1b460a11a713a63c2ecace56e9df4046ebc6fc1
+Apply after: p2-10-crossmatch-20261202-v1.patch and p2-10-crossmatch-20261202-v2.patch
+Branch: feat/crossmatch-catalogues
+Delivery shape: incremental correction on top of v1 + v2, not a replacement.
+
+Correct three stale test cases in the capability bridge and Lasair classification
+coverage. A candidate identifies the composed recipe primary endpoint. Required
+object-context and full-Sherlock calls remain in that one recipe for one/two
+objects in either survey. Check both source results and the candidate API.
+Physical endpoint registration and the genuine ambiguity/dynamic-proof guards
+remain tested. Only two existing test files change; no runtime, YAML, IR or
+scientific behavior changes.
+
+Focused offline verification: 299 passed in 17.03s.
+PYTHONPATH=. /workspace/scratch/e2c9d607e4e2/s1-venv/bin/python -m pytest -q -x --tb=short -p no:warnings \
+  tests/test_orchestration_capability_validation.py \
+  tests/test_orchestration_lasair_classification.py \
+  tests/test_orchestration_planner.py \
+  tests/test_orchestration_binding.py \
+  tests/test_orchestration_crossmatch_capability.py \
+  tests/test_orchestration_crossmatch_recipes.py \
+  tests/test_dsl_crossmatch_catalogues.py \
+  tests/test_dsl_crossmatch_recipes.py \
+  tests/test_dsl_capability_validation.py \
+  tests/test_dsl_lowering.py \
+  tests/test_lasair_registry_architecture.py \
+  tests/test_capability_graph.py
+
+Full CI and scripts/check_release_package.py were not run in the sandbox.
+---
+diff --git a/tests/test_orchestration_capability_validation.py b/tests/test_orchestration_capability_validation.py
+index 8036190e2b41f24bf9adce9004c039206eca51a7..e70261c332ad40bca5be8c398b7af4c2503140c6 100644
+--- a/tests/test_orchestration_capability_validation.py
++++ b/tests/test_orchestration_capability_validation.py
+@@ -141,30 +141,33 @@ def test_lasair_ztf_classification_uses_targeted_semantic_recipes():
+     )
+ 
+ 
+-@pytest.mark.parametrize("step_type", [GetCrossmatchStep])
+-def test_lasair_sherlock_candidates_respect_target_cardinality(step_type):
++@pytest.mark.parametrize("origin,primary,associations", [
++    ("ztf", "objects", "sherlock_objects"),
++    ("lsst", "object", "sherlock_object"),
++])
++@pytest.mark.parametrize("target_count", [1, 2])
++def test_lasair_crossmatch_candidates_keep_the_full_recipe_at_each_cardinality(
++    origin, primary, associations, target_count,
++):
+     graph = build_capability_graph()
+-    ztf_source = [Source(broker="lasair", origin="ztf")]
+-    scalar = validate_step_capabilities(
+-        step_type(target=TargetSelector(ids=["A"], kind="object"), sources=ztf_source), graph
+-    )
+-    many = validate_step_capabilities(
+-        step_type(target=TargetSelector(ids=["A", "B"], kind="object"), sources=ztf_source), graph
++    ids = ["A", "B"] if origin == "ztf" else ["313761042336317573", "313761042336317574"]
++    step = GetCrossmatchStep(
++        target=TargetSelector(ids=ids[:target_count], kind="object"),
++        sources=[Source(broker="lasair", origin=origin)],
+     )
+-    assert "sherlock_object" in {item.endpoint for item in scalar.candidates}
+-    assert "sherlock_object" not in {item.endpoint for item in many.candidates}
+-    assert {"objects", "sherlock_objects"} <= {
+-        item.endpoint for item in many.candidates
+-    }
+-
+-    lsst_many = validate_step_capabilities(
+-        step_type(
+-            target=TargetSelector(ids=["313761042336317573", "313761042336317574"], kind="object"),
+-            sources=[Source(broker="lasair", origin="lsst")],
+-        ),
+-        graph,
+-    )
+-    assert {item.endpoint for item in lsst_many.candidates} == {"sherlock_object"}
++    result = validate_step_capabilities(step, graph)
++    assert result.status == "supported"
++    assert {item.endpoint for item in result.candidates} == {primary}
++    assert candidate_capabilities(step, graph) == result.candidates
++    source_result, = result.source_results
++    recipe, = source_result.recipes
++    assert recipe.op == "get_crossmatch"
++    assert [call.endpoint for call in recipe.calls] == [primary, associations]
++    assert all(call.required for call in recipe.calls)
++    # Batching describes physical calls, not competing semantic candidates.
++    sherlock = next(item for item in graph.endpoints_for("lasair", origin)
++                    if item.endpoint == associations)
++    assert sherlock.collection_binding_roles == ("target_id",)
+ 
+ 
+ def test_lasair_sherlock_compiled_binding_roles():
+@@ -207,12 +210,11 @@ def test_other_retrieval_rules_use_explicit_and_semantic_registry_evidence():
+     recipe, = forced.source_results[0].recipes
+     assert recipe.op == "get_forced_photometry"
+     assert recipe.calls[0].endpoint == "query_forced_photometry"
+-    assert {item.endpoint for item in crossmatch.candidates} == {
+-        "object", "objects", "sherlock_object", "sherlock_objects",
+-    }
+-    assert len(crossmatch.source_results[0].recipes) == 4
+-    assert all(recipe.op == "get_crossmatch"
+-               for recipe in crossmatch.source_results[0].recipes)
++    assert {item.endpoint for item in crossmatch.candidates} == {"objects"}
++    recipe, = crossmatch.source_results[0].recipes
++    assert recipe.op == "get_crossmatch"
++    assert [call.endpoint for call in recipe.calls] == ["objects", "sherlock_objects"]
++    assert all(call.required for call in recipe.calls)
+     assert all(item.operation_types == () for item in crossmatch.candidates)
+ 
+ 
+diff --git a/tests/test_orchestration_lasair_classification.py b/tests/test_orchestration_lasair_classification.py
+index e8426a8c3dc7e29a2ab553220723e24885b58640..640839dabc5d5def052322227ae4f4e517f9697c 100644
+--- a/tests/test_orchestration_lasair_classification.py
++++ b/tests/test_orchestration_lasair_classification.py
+@@ -208,4 +208,10 @@ def test_sherlock_endpoints_and_crossmatch_routes_remain_registered(graph):
+     for origin in CASES:
+         assert "sherlock_object" in {endpoint.endpoint for endpoint in graph.endpoints_for("lasair", origin)}
+         result = validate_step_capabilities(GetCrossmatchStep(sources=[Source(broker="lasair", origin=origin)]), graph)
+-        assert "sherlock_object" in {endpoint.endpoint for endpoint in result.candidates}
++        assert result.status == "supported"
++        context, associations = (("objects", "sherlock_objects") if origin == "ztf"
++                                 else ("object", "sherlock_object"))
++        assert {endpoint.endpoint for endpoint in result.candidates} == {context}
++        recipe, = result.source_results[0].recipes
++        assert [call.endpoint for call in recipe.calls] == [context, associations]
++        assert all(call.required for call in recipe.calls)
