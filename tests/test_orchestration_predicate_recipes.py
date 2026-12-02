@@ -1,6 +1,7 @@
 """Predicate translations retain their endpoint and discovery-call boundaries."""
 
 import shutil
+from dataclasses import replace
 
 import pytest
 import yaml
@@ -146,6 +147,22 @@ def test_comparison_inversion_and_explicit_call_scope():
     assert result.pushdown is None
     assert result.residual == predicate
     assert result.params == {}
+
+
+def test_qualified_binding_still_sends_the_declared_producer_selector():
+    endpoint, graph = endpoint_and_graph()
+    # Synthetic fixed-producer declaration beside the existing physical
+    # producer selector; production ALeRCE mappings remain dynamic.
+    graph = replace(graph, field_mapping_capabilities=tuple(
+        replace(field, semantic_record_type=field.semantic_record_type.replace("{classifier}", "lc_classifier"),
+                semantic_path=field.semantic_path.replace("{classifier}", "lc_classifier"))
+        for field in graph.field_mapping_capabilities))
+    bindings = tuple(replace(binding, semantic_path="classification@lc_classifier:alerce.best.class")
+                     if binding.parameter == "class_name" else binding
+                     for binding in graph.request_constraints_for("alerce", "lsst", "query_objects"))
+    predicate = comparison(field="best.class", operator="=", value="SN", producer="lc_classifier")
+    result = realize_predicate(predicate, endpoint=endpoint, graph=graph, constraints=bindings)
+    assert result.params == {"classifier": "lc_classifier", "class_name": "SN"}
 
 
 @pytest.mark.parametrize("kind", ["not", "or", "conflict", "channel", "direction"])

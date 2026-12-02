@@ -132,7 +132,7 @@ def test_versions_are_compared_to_frozen_captures_and_reviewed_exact_rules():
     assert [f for f in result["findings"] if "new version strings" in f] == [f'new version strings for {name}: "new-version"']
 
 
-@pytest.mark.parametrize("kind", ["conditional_model", "filter_tag", "score_only"])
+@pytest.mark.parametrize("kind", ["conditional_model", "filter_tag", "score_only", "reported"])
 def test_forbidden_kinds_never_suggested_even_with_many_labels(kind):
     values = observed("new_model", ("a", "b", "c", "d"), kind=kind)
     assert not audit.compare(load_policy("antares", "ztf"), values)["suggestions"]

@@ -598,6 +598,11 @@ mappings:
   lightcurve@fink.magnitude_rate_points.photometry.{filter}:
   - objects#i:fid
   - latests#i:fid
+  classification@tns:fink.best.class:
+  - objects#d:tns
+  - sso#d:tns
+  - latests#d:tns
+  - anomaly#d:tns
   crossmatch@tns:fink.classification.best.class:
   - objects#d:tns
   - sso#d:tns
@@ -3384,6 +3389,35 @@ transforms:
       skip_null: true
   survey@fink.snapshot_key:
     statistics#key:key:
+      skip_null: true
+  classification@tns:fink.best.class:
+    objects#d:tns:
+      type: value_map
+      map:
+        ? ''
+        : null
+        Unknown: null
+      skip_null: true
+    sso#d:tns:
+      type: value_map
+      map:
+        ? ''
+        : null
+        Unknown: null
+      skip_null: true
+    latests#d:tns:
+      type: value_map
+      map:
+        ? ''
+        : null
+        Unknown: null
+      skip_null: true
+    anomaly#d:tns:
+      type: value_map
+      map:
+        ? ''
+        : null
+        Unknown: null
       skip_null: true
   crossmatch@tns:fink.classification.best.class:
     objects#d:tns:

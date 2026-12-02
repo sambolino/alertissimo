@@ -10,7 +10,9 @@ from alertissimo.data_layer.runtime.capability_graph import (
     RequestConstraintCapability,
     canonical_semantic_path,
 )
-from alertissimo.data_layer.runtime.classification_headline import classification_derived_reference
+from alertissimo.data_layer.runtime.classification_headline import (
+    classification_derived_reference, classifier_label_is_exclusive,
+)
 from alertissimo.data_layer.transforms.sql import enum_comparison, numeric_comparison
 from alertissimo.data_layer.runtime.recipes import SqlJoinCapability
 from alertissimo.data_layer.transforms.elasticsearch import (
@@ -51,7 +53,7 @@ def _constraint_lookup(
     for item in available:
         if (item.broker, item.origin, item.endpoint) != (endpoint.broker, endpoint.origin, endpoint.endpoint):
             continue
-        grouped.setdefault((item.semantic_path, item.operator), []).append(item)
+        grouped.setdefault((canonical_semantic_path(item.semantic_path), item.operator), []).append(item)
     return {key: tuple(values) for key, values in grouped.items()}
 
 
@@ -78,26 +80,61 @@ def _comparison_parts(
     return None
 
 
-def _single_constraint(
-    lookup: dict[tuple[str, str], tuple[RequestConstraintCapability, ...]],
-    semantic_path: str,
-    operator: str,
-) -> RequestConstraintCapability | None:
-    matches = lookup.get((semantic_path, operator), ())
+def _field_constraint(reference, operator, value, *, lookup, endpoint, graph):
+    """Respect an authored producer; unqualified equality needs exclusivity."""
+    matches = []
+    for binding in lookup.get((reference.ontology_path, operator), ()):
+        record = binding.semantic_path.partition(".")[0]
+        _, at, qualifier = record.partition("@")
+        if not at:
+            matches.append(binding)
+            continue
+        producer, _, channel = qualifier.partition(":")
+        if reference.channel not in (None, channel or endpoint.broker):
+            continue
+        if reference.producer is not None:
+            if reference.producer == producer:
+                matches.append(binding)
+            continue
+        # The whole pair matters, including producers delivered by other routes.
+        producers = {
+            field.semantic_record_type.partition("@")[2].partition(":")[0]
+            for field in graph.field_mapping_capabilities
+            if (field.broker, field.origin) == (endpoint.broker, endpoint.origin)
+            and canonical_semantic_path(field.semantic_path) == reference.ontology_path
+        }
+        others = producers - {producer}
+        if not others or (
+            reference.ontology_path == "classification.best.class" and operator == "="
+            and classifier_label_is_exclusive(endpoint.broker, endpoint.origin, producer, value, others)
+        ):
+            matches.append(binding)
     return matches[0] if len(matches) == 1 else None
 
 
-def _constant_parameter_names(predicate, lookup):
+def _producer_constraint(reference, binding, *, lookup, endpoint, graph):
+    producer = reference.producer or binding.semantic_path.partition("@")[2].partition(".")[0].partition(":")[0]
+    if not producer:
+        return None, None
+    selector = reference.model_copy(update={"field_path": "provenance.producer.name", "producer": producer})
+    return producer, _field_constraint(selector, "=", producer, lookup=lookup, endpoint=endpoint, graph=graph)
+
+
+def _constant_parameter_names(predicate, lookup, *, endpoint, graph):
     """Find constants on bindings actually used by a successful realization."""
     if isinstance(predicate, BooleanPredicate):
-        return set().union(*(_constant_parameter_names(part, lookup) for part in predicate.operands))
+        return set().union(*(_constant_parameter_names(part, lookup, endpoint=endpoint, graph=graph)
+                             for part in predicate.operands))
     parts = _comparison_parts(predicate) if isinstance(predicate, ComparisonPredicate) else None
     if parts is None:
         return set()
-    reference, operator, _ = parts
-    bindings = list(lookup.get((reference.ontology_path, operator), ()))
-    if reference.producer is not None:
-        bindings.extend(lookup.get((f"{reference.semantic_type}.provenance.producer.name", "="), ()))
+    reference, operator, value = parts
+    binding = _field_constraint(reference, operator, value, lookup=lookup, endpoint=endpoint, graph=graph)
+    bindings = [binding] if binding is not None else []
+    if binding is not None:
+        _, selector = _producer_constraint(reference, binding, lookup=lookup, endpoint=endpoint, graph=graph)
+        if selector is not None:
+            bindings.append(selector)
     return {assignment.parameter for binding in bindings for assignment in binding.params}
 
 
@@ -128,8 +165,8 @@ def _atomic_pushdown(
     if reference.channel is not None and reference.channel != endpoint.broker:
         return PredicateRealization(residual=predicate)
 
-    field_constraint = _single_constraint(
-        lookup, reference.ontology_path, operator
+    field_constraint = _field_constraint(
+        reference, operator, value, lookup=lookup, endpoint=endpoint, graph=graph,
     )
     if field_constraint is None:
         return PredicateRealization(residual=predicate)
@@ -142,36 +179,32 @@ def _atomic_pushdown(
     params: dict[str, Any] = {field_constraint.parameter: value}
 
     # A qualified producer is part of the semantic reference. Pushdown is safe
-    # only with a server selector or one fixed producer for this mapped leaf.
-    # A dynamic or mixed producer mapping cannot establish that proof.
-    producer_constraint = None
-    if reference.producer is not None:
-        producer_constraint = _single_constraint(
-            lookup,
-            f"{reference.semantic_type}.provenance.producer.name",
-            "=",
-        )
-        if producer_constraint is None:
+    # with an authored binding qualifier, a server selector, or one fixed
+    # producer for this mapped leaf. Mixed/dynamic output alone proves nothing.
+    producer, producer_constraint = _producer_constraint(
+        reference, field_constraint, lookup=lookup, endpoint=endpoint, graph=graph)
+    if producer is not None:
+        if producer_constraint is None and "@" not in field_constraint.semantic_path:
             record_types = {
                 field.semantic_record_type
                 for field in graph.fields_for_endpoint(endpoint.broker, endpoint.origin, endpoint.endpoint)
                 if canonical_semantic_path(field.semantic_path) == reference.ontology_path
             }
             if not record_types or any(
-                record.partition("@")[2].partition(":")[0] != reference.producer
+                record.partition("@")[2].partition(":")[0] != producer
                 or reference.channel is not None and (
                     record.partition(":")[2] or endpoint.broker
                 ) != reference.channel
                 for record in record_types
             ):
                 return PredicateRealization(residual=predicate)
-        else:
+        elif producer_constraint is not None:
             existing = params.get(producer_constraint.parameter)
-            if existing is not None and existing != reference.producer:
+            if existing is not None and existing != producer:
                 return PredicateRealization(residual=predicate)
-            if producer_constraint.values is not None and reference.producer not in producer_constraint.values:
+            if producer_constraint.values is not None and producer not in producer_constraint.values:
                 return PredicateRealization(residual=predicate)
-            params[producer_constraint.parameter] = reference.producer
+            params[producer_constraint.parameter] = producer
 
     from collections.abc import Mapping
     def physical(value):
@@ -189,7 +222,7 @@ def _atomic_pushdown(
             params[assignment.parameter] = constant
 
     exact = field_constraint.exact and (
-        reference.producer is None or producer_constraint is None or producer_constraint.exact
+        producer_constraint is None or producer_constraint.exact
     )
     if field_constraint.sql_column is not None:
         try:
@@ -250,7 +283,7 @@ def _realize_predicate(
         realization = _realize_predicate(
             operand, endpoint=endpoint, graph=graph, constraints=constraints,
         )
-        constant_names.update(_constant_parameter_names(realization.pushdown, lookup))
+        constant_names.update(_constant_parameter_names(realization.pushdown, lookup, endpoint=endpoint, graph=graph))
         for name, value in realization.params.items():
             if name in params and params[name] != value:
                 if name in constant_names:
@@ -360,7 +393,8 @@ def realize_predicate(
     if sql_join is not None:
         references = tuple(iter_semantic_references(result.pushdown))
         if not any(item.sql_column and item.sql_column.split(".")[0] == sql_join.right.split(".")[0]
-                   and any(ref.ontology_path == item.semantic_path for ref in references) for item in sql):
+                   and any(ref.ontology_path == canonical_semantic_path(item.semantic_path)
+                           for ref in references) for item in sql):
             # An inner join is authorized by a positive translated condition on
             # its material; otherwise it could silently remove missing rows.
             return PredicateRealization(residual=predicate)

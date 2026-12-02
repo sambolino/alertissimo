@@ -7,7 +7,7 @@ origin: ztf
 # sorting class alerts or capped histories cannot prove global object latest.
 predicate_bindings:
   latests:
-    - path: classification.best.class
+    - path: classification@fink:fink.best.class
       operator: "="
       parameter: class
       # Only the audited ordinary class-index routes. Physical class aliases

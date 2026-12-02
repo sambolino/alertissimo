@@ -110,6 +110,14 @@ values from realized bindings, recipes or selection bindings fail planning. The
 ALeRCE/ZTF `best.class` binding explicitly sends `ranking=1` for both raw class
 and taxon-derived queries, preserving the previous top-class meaning.
 
+A predicate-binding `path` may name its producer/channel, checked against that
+endpoint's mappings. Qualified predicates use only compatible bindings. An
+unqualified raw-class equality may borrow a qualified binding only when the
+other producers of that path across the whole pair cannot emit that literal,
+according to their complete declared vocabularies (all statuses and sentinels).
+Unknown producers/vocabularies cannot establish exclusivity. Native TNS labels
+remain intact; headline/default-confirm exclusion never removes `best.class`.
+
 Graph construction reuses a bounded process-local cache keyed by provider root
 and a digest of every provider YAML's path and bytes, plus the ontology used to
 validate recipe delivery domains. Edits, additions and deletions invalidate the

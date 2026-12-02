@@ -301,7 +301,7 @@ def compare(policy, observed, *, listed=None, complete_models=False, baseline=No
             method = inventory.get(producer)
             kind = method["kind"] if method else item["kind"]
             unknown_kind = method is None and kind not in {
-                "model", "contextual", "broker_composite", "conditional_model", "filter_tag", "score_only",
+                "model", "contextual", "broker_composite", "conditional_model", "filter_tag", "score_only", "reported",
             }
             if kind not in ELIGIBLE_KINDS and not unknown_kind:
                 continue
@@ -323,7 +323,7 @@ def candidate_policy(policy, additions):
         method = methods.get(producer)
         if method is None:
             # A native classifier name alone cannot establish general/conditional kind.
-            if item["kind"] not in {"model", "contextual", "broker_composite", "conditional_model", "filter_tag", "score_only"}:
+            if item["kind"] not in {"model", "contextual", "broker_composite", "conditional_model", "filter_tag", "score_only", "reported"}:
                 unresolved.append(producer)
                 continue
             method = {"producer": producer, "kind": item["kind"],
