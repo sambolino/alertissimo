@@ -292,10 +292,13 @@ def test_multiple_products_never_pool_or_pick_first_even_with_complete_test_proo
 
 
 def test_point_arrays_and_incidental_measurements_count_separately_and_stay_open():
-    p = candidate(curve([point()] * 2, forced=[{'forced_photometry.g.psf.mag': 20.0}] * 3),
+    # Use a product whose mappings declare both arrays; Fink/ZTF does not
+    # declare a forced array, and response contents cannot invent that claim.
+    kind = 'lightcurve@ztf:alerce'
+    p = candidate(curve([point()] * 2, forced=[{'forced_photometry.g.psf.mag': 20.0}] * 3, kind=kind),
                   ('measurement@ztf:fink', point()), ('measurement@ztf:fink', point()))
-    assert truth(p, f'count({LC}.points) = 2', proof(p)) is True
-    assert truth(p, f'count({LC}.forced_photometry_points) = 3', proof(p, field='forced_photometry_points')) is True
+    assert truth(p, f'count({kind}.points) = 2', proof(p)) is True
+    assert truth(p, f'count({kind}.forced_photometry_points) = 3', proof(p, field='forced_photometry_points')) is True
     assert truth(p, 'count(measurement@ztf:fink) >= 2') is True
     assert truth(p, 'count(measurement@ztf:fink) >= 4') is None
     assert truth(p, 'count(measurement@ztf:fink) = 2', proof(p)) is None

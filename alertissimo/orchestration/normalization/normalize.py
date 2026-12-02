@@ -17,7 +17,7 @@ from alertissimo.data_layer.runtime.classification_headline import (
     classification_derived_reference, is_headline_record, materialize_headlines, materialize_native_classifications,
 )
 from alertissimo.orchestration.ir import (
-    ConfirmStep, DeriveStep, FilterStep, GetClassificationStep, GetStep, LookupStep, MatchStep, SearchStep, Step, and_predicates,
+    ConfirmStep, DeriveStep, FilterStep, GetClassificationStep, GetStep, LookupStep, MatchStep, LightcurveStep, SearchStep, Step, and_predicates,
 )
 from alertissimo.orchestration.ir.predicates import (
     Predicate, contains_collection_predicate, contains_container_reference, iter_semantic_references,
@@ -475,6 +475,21 @@ def _materialized_raw_field(value, path):
     return value
 
 
+def _record_execution_ids(normalized_execution_cache):
+    """Retain receipt ownership when a collected record has no single payload.
+
+    This index is transient. Existing normalized execution groups provide the
+    ownership; neither scientific field presence nor row contents select a route.
+    Multiple known owners remain a union of possible declaration surfaces.
+    """
+    owners = {}
+    for execution_id, portfolios in normalized_execution_cache.items():
+        for portfolio in portfolios:
+            for record in portfolio.records:
+                owners.setdefault(record.internal_record_id.value, set()).add(execution_id)
+    return {identifier: frozenset(values) for identifier, values in owners.items()}
+
+
 def _component_empty_evidence(run, results, portfolios, before_step, graph, registry):
     """Reconstruct empty receipts, never completeness of a nonempty history.
 
@@ -777,7 +792,7 @@ def _filter_candidate_view(
     step_run: StepRun,
     normalized_steps: list[StepPortfolioResult],
     *, diagnostics: list[str] | None = None,
-    collection_evidence=None,
+    collection_evidence=None, graph=None, record_execution_ids=None,
 ) -> StepPortfolioResult:
     """Apply one local FilterStep to an earlier normalized semantic view.
 
@@ -809,7 +824,8 @@ def _filter_candidate_view(
         materialized = source.portfolios
     else:
         materialized = prune_portfolios(source.portfolios, step.predicate, diagnostics=diagnostics,
-                                       collection_evidence=collection_evidence)
+                                       collection_evidence=collection_evidence, graph=graph,
+                                       record_execution_ids=record_execution_ids)
         executions = filter_execution_groups(source, step.predicate, materialized)
     return StepPortfolioResult(
         step_index=step_run.step_index,
@@ -1153,6 +1169,11 @@ def normalize_workflow_execution(
                 step, source, step_index=step_run.step_index, counterparts=own,
             ))
             continue
+        if isinstance(step, LightcurveStep):
+            from alertissimo.orchestration.derivation import derive_step_portfolios
+            source = normalized_steps[step_run.material_input_from.step_index]
+            normalized_steps.append(derive_step_portfolios(step, source, step_index=step_run.step_index))
+            continue
         if isinstance(step, (DeriveStep, MatchStep)):
             normalized_steps.append(
                 normalize_step_execution(
@@ -1171,7 +1192,9 @@ def normalize_workflow_execution(
                 normalized_by_execution_id,
             ))
             view = _filter_candidate_view(step, step_run, normalized_steps, diagnostics=diagnostics,
-                                          collection_evidence=evidence)
+                                          collection_evidence=evidence, graph=graph,
+                                          record_execution_ids=(_record_execution_ids(normalized_by_execution_id)
+                                              if contains_collection_predicate(step.predicate) else None))
             if diagnostics:
                 updated_steps[step_run.step_index] = step_run.model_copy(update={
                     "warnings": step_run.warnings + tuple(

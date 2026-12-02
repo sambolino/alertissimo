@@ -58,6 +58,7 @@ from .ir.models import (
     GetSpectrumStep,
     GetStep,
     LookupStep,
+    LightcurveStep,
     MatchStep,
     MonitorStep,
     SemanticSearchStep,
@@ -1759,6 +1760,18 @@ def collection_workflow_issues(
     observed values, delivered bands, or success of an optional call.
     """
     from .ir.predicates import contains_container_reference, contains_collection_predicate
+    from .ir.models import LIGHTCURVE_DERIVATION_METHOD
+    lightcurve_material = False
+    for index, step in enumerate(workflow.steps):
+        if isinstance(step, (SearchStep, LookupStep)) or isinstance(step, GetStep) and step.target is not None:
+            lightcurve_material = False
+        if isinstance(step, GetLightcurveStep):
+            lightcurve_material = True
+        if isinstance(step, LightcurveStep):
+            if not lightcurve_material:
+                return ((index, f"{LIGHTCURVE_DERIVATION_METHOD} requires an earlier with lightcurve via <broker>; it never retrieves material"),)
+            if step.target is not None or step.sources or step.bands is not None or step.time_context is not None:
+                return ((index, f"{LIGHTCURVE_DERIVATION_METHOD} uses earlier broker lightcurves without extra target/source/band/time selection"),)
     targets = tuple(index for index, step in enumerate(workflow.steps)
                     if contains_collection_predicate(getattr(step, "predicate", None)) or
                     (not isinstance(step, ConfirmStep) and contains_container_reference(getattr(step, "predicate", None))))
@@ -1778,6 +1791,8 @@ def collection_workflow_issues(
     # Each group is a tuple of alternative required output sets. Empty variants
     # are retained: a projection or route without a field is not a proof.
     groups = []
+    local_lightcurves = set()
+    native_lightcurves = set()
     origins = ()
     issues = []
 
@@ -1786,6 +1801,12 @@ def collection_workflow_issues(
         missing = []
         for origin in candidate_origins or (None,):
             absent = set(labels)
+            for reference in iter_semantic_references(predicate):
+                if reference.semantic_type != "lightcurve" or reference.producer != "alertissimo":
+                    continue
+                if any(origin in (None, survey) and reference.channel in (None, channel)
+                       for survey, channel in local_lightcurves):
+                    absent.discard(reference.qualified_record_type + ("." + reference.field_path if reference.field_path else ""))
             for variants in material:
                 applicable = tuple(tuple(field for field in fields if origin in (None, field.origin))
                                    for fields in variants
@@ -1802,7 +1823,14 @@ def collection_workflow_issues(
         collection = index in targets
         if isinstance(step, (SearchStep, LookupStep)) or isinstance(step, GetStep) and step.target is not None:
             groups = []
+            local_lightcurves.clear()
+            native_lightcurves.clear()
             origins = tuple(dict.fromkeys(source.origin for source in step.sources if source.origin))
+        if isinstance(step, GetLightcurveStep):
+            native_lightcurves.update((source.origin or origin, source.broker) for source in step.sources
+                                      for origin in (origins or (None,)))
+        if isinstance(step, LightcurveStep):
+            local_lightcurves.update(native_lightcurves)
         if isinstance(step, GetClassificationStep) and step.classifier is not None:
             def keep(field):
                 affected = not step.sources or any(
@@ -1842,6 +1870,18 @@ def collection_workflow_issues(
                                + repr(missing)))
         elif collection:
             issues.append((index, "item 4a: collection predicate has no admitted material evaluation placement"))
+        if collection:
+            from alertissimo.data_layer.runtime.capability_graph import declared_collection_products
+            from .ir.models import LIGHTCURVE_DERIVATION_ARRAYS
+            from .ir.predicates import validate_collection_selectors
+            fields = tuple(dict.fromkeys(field for variants in groups for variant in variants for field in variant))
+            products = declared_collection_products(fields) + tuple(
+                ("lightcurve", "alertissimo", broker, origin, LIGHTCURVE_DERIVATION_ARRAYS)
+                for origin, broker in sorted(local_lightcurves))
+            try:
+                validate_collection_selectors(predicate, products)
+            except ValueError as error:
+                issues.append((index, str(error)))
     return tuple(issues)
 
 

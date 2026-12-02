@@ -7,6 +7,8 @@ that only exist after an earlier Step has executed and normalized.
 
 from __future__ import annotations
 
+from alertissimo.orchestration.ir.models import LIGHTCURVE_DERIVATION_METHOD
+
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Protocol
@@ -24,12 +26,12 @@ from alertissimo.orchestration.normalization.selection import (
 )
 from alertissimo.orchestration.normalization.normalize import (
     _component_empty_evidence, _detection_collection_evidence, filter_execution_groups,
-    _initial_evidence_availability, _prune_unavailable_evidence,
+    _initial_evidence_availability, _prune_unavailable_evidence, _record_execution_ids,
 )
 from alertissimo.orchestration.confirmation.confirm import (
     confirm_step_portfolios, discovery_evidence, prior_confirmation_evidence,
 )
-from alertissimo.orchestration.ir import ConfirmStep, DeriveStep, FilterStep, GetStep, MatchStep
+from alertissimo.orchestration.ir import ConfirmStep, DeriveStep, FilterStep, GetStep, MatchStep, LightcurveStep
 from alertissimo.orchestration.ir.predicates import contains_collection_predicate
 from alertissimo.orchestration.matching import match_step_portfolios
 from alertissimo.orchestration.normalization import (
@@ -262,7 +264,7 @@ def _filter_view(
     step_index: int,
     source: StepPortfolioResult,
     *, diagnostics: list[str] | None = None,
-    collection_evidence=None,
+    collection_evidence=None, graph=None, record_execution_ids=None,
 ) -> StepPortfolioResult:
     if step.predicate is None:
         if step.criteria:
@@ -273,7 +275,8 @@ def _filter_view(
         materialized = source.portfolios
     else:
         materialized = prune_portfolios(source.portfolios, step.predicate, diagnostics=diagnostics,
-                                       collection_evidence=collection_evidence)
+                                       collection_evidence=collection_evidence, graph=graph,
+                                       record_execution_ids=record_execution_ids)
         executions = filter_execution_groups(source, step.predicate, materialized)
     return StepPortfolioResult(
         step_index=step_index,
@@ -393,6 +396,19 @@ def execute_staged_workflow_run(
             step_reference = (_reference_times or {}).get(step_index, reference_time)
             if step_reference is None:
                 step_reference = datetime.now(timezone.utc)
+
+        if isinstance(step, LightcurveStep):
+            from alertissimo.orchestration.derivation import derive_step_portfolios
+            reference = original_step_run.material_input_from
+            if reference is None or reference.step_index not in candidate_views_by_step:
+                raise CandidateFlowError(f"{LIGHTCURVE_DERIVATION_METHOD} requires earlier broker lightcurve material")
+            view = (_prior_steps[step_index] if step_index < len(_prior_steps) else derive_step_portfolios(
+                step, candidate_views_by_step[reference.step_index], step_index=step_index))
+            candidate_views_by_step[step_index] = view
+            candidate_ids_by_origin_by_step[step_index] = _candidate_ids_by_origin_from_view(view)
+            bindings.append(StepBindingResult(step_index=step_index, bound_calls=()))
+            step_results.append(StepExecutionResult(step_index=step_index, executions=()))
+            continue
 
         if isinstance(step, DeriveStep):
             bindings.append(StepBindingResult(step_index=step_index, bound_calls=()))
@@ -574,7 +590,9 @@ def execute_staged_workflow_run(
                         normalized_execution_cache,
                     ))
                     view = _filter_view(step, step_index, source_view, diagnostics=diagnostics,
-                                        collection_evidence=evidence)
+                                        collection_evidence=evidence, graph=graph,
+                                        record_execution_ids=(_record_execution_ids(normalized_execution_cache)
+                                            if contains_collection_predicate(step.predicate) else None))
                     view = apply_deferred_search_selection(
                         run.workflow, view, candidate_views_by_step, updated_run.steps,
                     )

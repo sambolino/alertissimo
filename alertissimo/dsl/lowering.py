@@ -8,6 +8,8 @@ instructions such as ``order by`` become a sibling ``ResultViewSpec``.
 
 from __future__ import annotations
 
+from alertissimo.orchestration.ir.models import LIGHTCURVE_DERIVATION_METHOD
+
 from datetime import timedelta
 import re
 from typing import Protocol
@@ -34,6 +36,7 @@ from alertissimo.orchestration.ir import (
     GetSpectrumStep,
     GetStep,
     LookupStep,
+    LightcurveStep,
     MatchStep,
     Predicate,
     SearchSelection,
@@ -835,6 +838,14 @@ def _lower_requirement(
 
     if noun == "lightcurve":
         _require_plain_product(clause, noun, clause_index=clause_index)
+        if clause.method is not None:
+            if clause.method != LIGHTCURVE_DERIVATION_METHOD:
+                raise SurfaceLoweringError(f"unknown lightcurve method; registered methods: {LIGHTCURVE_DERIVATION_METHOD}",
+                                           code="unknown_derivation_method", clause_index=clause_index)
+            if clause.source is not None or clause.via is not None or clause.brokers:
+                raise SurfaceLoweringError(f"lightcurve using {LIGHTCURVE_DERIVATION_METHOD} cannot combine with from/via",
+                                           code="qualified_local_derivation", clause_index=clause_index)
+            return LightcurveStep()
         _reject_method(clause, clause_index=clause_index)
         _reject_producer(clause, clause_index=clause_index)
         return GetLightcurveStep(sources=sources)
@@ -1021,9 +1032,9 @@ def _lower_confirm(
 
 
 def _validate_semantics(
-    surface: SurfaceScript, semantic_paths: _SemanticPaths, *, base_workflow: WorkflowIR | None = None,
+    surface: SurfaceScript, semantic_paths: _SemanticPaths, *, base_workflow: WorkflowIR | None = None, graph=None,
 ) -> None:
-    report = validate_surface_semantics(surface, semantic_paths=semantic_paths, base_workflow=base_workflow)
+    report = validate_surface_semantics(surface, semantic_paths=semantic_paths, base_workflow=base_workflow, graph=graph)
     if report.is_valid:
         return
     first = report.errors[0]
@@ -1054,6 +1065,8 @@ def _requirement_signature(
     noun = resolve_record_type(clause.product, record_types)
     if noun is None:
         return None
+    if noun == "lightcurve" and clause.method is not None:
+        return _signature(noun, "alertissimo", None)
     return _signature(noun, clause.source, clause.via or surface.candidates.broker)
 
 
@@ -1072,6 +1085,8 @@ def _implicit_requirements_from_where(
     requirements: list[RequirementClause] = []
     references = tuple(iter_semantic_references(predicate))
     for ref in extract_semantic_record_references(clause.condition, record_types):
+        if ref.noun == "lightcurve" and ref.producer == "alertissimo":
+            continue  # Local products cannot induce provider retrievals.
         if ref.noun == "measurement":
             # Existing predicates use incidental observation material. A new
             # explicit Get must not silently add history calls to old programs.
@@ -1119,7 +1134,7 @@ def _implicit_requirements_from_where(
 
 
 def _append_requirement_step(steps, step, *, protected_prefix=0):
-    if step in steps:
+    if step in steps and not isinstance(step, LightcurveStep):
         return
     if isinstance(step, GetStep):
         if any(isinstance(previous, GetStep)
@@ -1150,7 +1165,8 @@ def _require_referenced_components(workflow: WorkflowIR, graph: CapabilityGraph,
         if predicate is None or isinstance(step, ConfirmStep):
             continue
         for reference in iter_semantic_references(predicate):
-            if not reference.field_path or classification_derived_reference(reference):
+            if (not reference.field_path or classification_derived_reference(reference)
+                or reference.semantic_type == "lightcurve" and reference.producer == "alertissimo"):
                 continue
             component = reference.model_copy(update={"field_path": reference.field_path.split(".")[0]})
             for owner_index in range(index - 1, population_start - 1, -1):
@@ -1201,7 +1217,7 @@ def lower_surface(
 ) -> SurfaceCompilation:
     """Lower ontology-valid surface intent into scientific IR plus view metadata."""
     semantic_model = semantic_paths or _semantic_path_model()
-    _validate_semantics(surface, semantic_model)
+    _validate_semantics(surface, semantic_model, graph=graph)
     return _lower_surface_intent(
         surface, record_types=semantic_model.record_types, name=name,
         semantic_paths=semantic_model, graph=graph,
@@ -1313,7 +1329,7 @@ def _lower_surface_intent(
                         "requirement must resolve to one ontology record type before lowering",
                         code="unresolved_requirement", clause_index=index,
                     )
-                if signature in emitted and "." not in requirement.product:
+                if signature in emitted and "." not in requirement.product and requirement.method is None:
                     continue
                 if signature == stop_before:
                     return SurfaceCompilation(workflow=WorkflowIR(steps=steps, name=name), view=view)
@@ -1430,7 +1446,7 @@ def compile_surface(
     """Run ontology + capability validation and lower scientific/view intent."""
 
     semantic_model = semantic_paths or _semantic_path_model()
-    _validate_semantics(surface, semantic_model)
+    _validate_semantics(surface, semantic_model, graph=graph)
     capability_report = validate_surface_capabilities(
         surface,
         graph=graph,
@@ -1484,7 +1500,7 @@ def compile_surface_fragment(
             code="invalid_fragment_base_workflow",
         ) from error
 
-    _validate_semantics(context, semantic_model, base_workflow=base_workflow)
+    _validate_semantics(context, semantic_model, base_workflow=base_workflow, graph=graph)
     capability_report = validate_surface_fragment_capabilities(
         fragment,
         base_workflow,
@@ -1632,7 +1648,8 @@ def _lower_fragment_intent(
             steps=steps,
             name=name if name is not None else base_workflow.name,
             description=base_workflow.description,
-            dsl_version=max(base_workflow.dsl_version, 11) if view.order_by else base_workflow.dsl_version,
+            dsl_version=max(base_workflow.dsl_version, 11 if view.order_by else 1,
+                            13 if any(isinstance(step, LightcurveStep) for step in steps[len(base_workflow.steps):]) else 1),
         )
     except ValueError as error:
         raise SurfaceLoweringError(str(error), code="workflow_language_version") from error

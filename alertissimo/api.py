@@ -243,11 +243,11 @@ def validate_dsl(
             return DSLValidationResult(source=source, parse_error=error)
 
         semantic = (
-            validate_surface_semantics(surface)
+            validate_surface_semantics(surface, graph=graph)
             if previous is None
             else validate_surface_fragment_semantics(
                 surface,
-                previous.run.workflow,
+                previous.run.workflow, graph=graph,
             )
         )
         if not semantic.is_valid:

@@ -343,3 +343,33 @@ def test_component_ir_reuses_frozen_references_and_requires_version_three():
         GetLightcurveStep(required_components=(component, component))
     with pytest.raises(ValidationError, match="unknown component"):
         GetMeasurementStep(required_components=(component,))
+
+
+@pytest.mark.parametrize('empty', [False, True])
+@pytest.mark.parametrize('derived', [False, True])
+def test_collected_multi_payload_history_keeps_execution_declarations_in_continuation_and_replay(graph, monkeypatch, empty, derived):
+    from alertissimo.orchestration.ir.models import LIGHTCURVE_DERIVATION_METHOD
+    from alertissimo.orchestration.local_semantics import finalize_local_semantics
+    from alertissimo.orchestration.normalization import normalize_workflow_execution, summary_object_identity
+
+    executor = Executor(empty=empty)
+    source = executor.lookup + 'with lightcurve.forced_photometry_points\n'
+    if derived:
+        source += f'with lightcurve using {LIGHTCURVE_DERIVATION_METHOD}\n'
+    first = execute_dsl(source, executor=executor, graph=graph, continue_from=None)
+    assert len(first.portfolios) == 1
+    # ALeRCE's detections and non-detections are collected from distinct payloads
+    # of query_lightcurve. The existing collection truthfully has no single source.
+    assert any(r.semantic_type == 'lightcurve@ztf:alerce' and r.internal_source is None
+               for r in first.portfolios[0].records)
+    before, calls = first.to_dict(), deepcopy(executor.calls)
+    monkeypatch.setattr(executor, 'execute', lambda *a, **k: pytest.fail('replay/continuation must not call a broker'))
+    producer = 'alertissimo' if derived else 'ztf'
+    fragment = f'filter count(lightcurve@{producer}:alerce.forced_photometry_points) >= 1'
+    child = execute_dsl(fragment, executor=executor, graph=graph, continue_from=first)
+    assert len(child.portfolios) == (0 if empty else 1)
+    assert not any('ambiguous_product' in warning for step in child.run.steps for warning in step.warnings)
+    replay = finalize_local_semantics(normalize_workflow_execution(child.staged.execution, graph=graph))
+    assert [summary_object_identity(p) for p in replay.steps[-1].portfolios] == [
+        summary_object_identity(p) for p in child.portfolios]
+    assert executor.calls == calls and first.to_dict() == before

@@ -181,7 +181,29 @@ future route admission still needs its own ordering and completeness proof.
 Ontology components and enum values do not become standalone request nouns. The
 `measurement` record, explicit `lightcurve` series product, `data_product` artifact
 and transient display projection remain distinct. Existing `GetLightcurveStep`
-retrieval is not the unimplemented local `LightcurveStep` construction.
+retrieval remains separate from opt-in local `LightcurveStep` derivation.
+Version 13 admits `with lightcurve using photometry_v1` using that existing
+operation. Its registered name is defined once as `LIGHTCURVE_DERIVATION_METHOD`
+in `orchestration/ir/models.py`; no method field, registry or new operation is
+introduced. It requires earlier broker lightcurve material, makes no physical
+calls, and produces separate `lightcurve@alertissimo:<broker>` records with
+`--derived_from-->` edges carrying the method. Sources and historical views remain
+immutable. Staging and receipt replay derive before downstream Filters; continuation
+retains completed views. Completeness is inherited through those provenance edges
+using existing transient collection proofs, never fabricated persisted fields.
+
+Array selectors now use mapping declarations, including the originating payload
+when known. Missing arrays remain candidates if declared; rate-only products do
+not compete for `points`. Declaration-dependent ambiguity belongs to orchestration
+validation, while canonical IR retains provider-independent expression validation.
+Both validation and runtime use the same declared-product index. The version bump
+also covers formerly ambiguous selectors that now resolve: `lightcurve.points`
+and `lightcurve.forced_photometry_points` ignore Fink's rate/colour/feature-only
+products; qualified array selectors likewise ignore sibling payloads whose mappings
+cannot produce their array. `lightcurve.magnitude_rate_points` still needs a
+producer qualifier when both native rate methods are available. Native and derived
+products both declaring the selected array remain ambiguous. Older workflows/runs
+load unchanged, without a new refusal.
 
 `with measurement` uses `GetMeasurementStep` and provider-local `get_measurement`
 recipes for the broker's existing per-epoch observations, including supplied limits.

@@ -307,13 +307,20 @@ def contains_container_reference(predicate) -> bool:
 
 
 def validate_collection_selectors(predicate, material):
-    """Reject known product ambiguity; material entries are noun/producer/channel/origin."""
+    """Reject ambiguity using declared products, never observed array contents.
+
+    Material entries are noun/producer/channel/origin and optionally the declared
+    root arrays. Callers without mapping evidence retain conservative matching.
+    """
     for aggregate in iter_aggregate_operands(predicate):
         ref = aggregate.reference
         if not ref.field_path:
             continue  # A record collection counts records, not pooled product arrays.
         matches = {}
-        for noun, producer, channel, origin in material:
+        for entry in material:
+            noun, producer, channel, origin = entry[:4]
+            if len(entry) == 5 and ref.field_path.split(".", 1)[0] not in entry[4]:
+                continue
             if (noun != ref.semantic_type or ref.producer is not None and ref.producer != producer
                 or ref.channel is not None and ref.channel != channel):
                 continue

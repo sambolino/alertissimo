@@ -128,12 +128,12 @@ be substituted. Check each broker/survey's mapped quantity, scope and units.
 
 ### Last non-detection before first detection: expression limit
 
-The exact epoch relationship is not currently expressible. Min/max have no filtered
-argument, aggregates can only be compared with numeric literals, and named or
-correlated element bindings are deferred. Object-level `first within`/`last within`
-do not identify these two lightcurve epochs. Review filtered epoch extrema or
-correlation under items 6/10 before adding syntax; do not present an aggregate-to-
-aggregate comparison as a runnable query.
+General correlated epoch selection still needs deferred named element bindings.
+For the already specified consecutive-epoch question, opt in to the
+[derived lightcurve method](#derived-lightcurve-products). A limit-preceded rate
+records the preceding constraint and interval, subject to completeness; it does
+not by itself identify the first-ever detection. Min/max still have no filtered
+argument, and aggregate-to-aggregate comparisons remain outside the language.
 
 The existing language can instead ask for two witnesses around a chosen literal
 UTC MJD boundary. This does not establish that they are the last limit and first
@@ -305,7 +305,10 @@ placement rules below without changing these scientific decisions.
    Delivery alone never closes a count.
 7. **Bind one product.** An aggregate/quantifier collection selector binds one
    qualified product and named array per candidate, without pooling or first-match
-   selection. Records carrying only sibling arrays do not compete for that array.
+   selection. Candidate products are selected from mapping declarations, not response contents.
+   A product whose mappings cannot produce that array does not compete, even across
+   producer qualifiers. A declared producer still competes if its array is missing
+   or empty in this response; missing data cannot resolve ambiguity.
    Statically visible ambiguity requires an existing qualifier, for example
    `lightcurve@ztf:fink.points`. Multiple runtime records carrying the requested
    array produce unknown and a visible `ambiguous_product` diagnostic, not an exception. Never combine
@@ -581,6 +584,77 @@ Delivery is validated for endpoint existence, the exact produced collection, and
 non-empty, duplicate-free subset of the origin's ontology filter domain. It never
 establishes completeness by itself.
 
+## Derived lightcurve products
+
+Derivation is explicit and never retrieves source material:
+
+```text
+objects ZTF18abbuksn from ztf via alerce
+with lightcurve via alerce
+with lightcurve using photometry_v1
+filter count(lightcurve@alertissimo:alerce.magnitude_rate_points
+             where from_upper_limit = true) >= 1
+```
+
+`using` names an Alertissimo method, without an `alertissimo:` prefix. The only
+registered lightcurve method is `photometry_v1`; unknown names are rejected with
+the registered names. It requires an earlier `with lightcurve via <broker>` or
+inherited continuation material, and cannot combine with `from`/`via`. It derives
+one separate `lightcurve@alertissimo:<broker>` record per usable source lightcurve,
+linked to that source by `--derived_from-->` with `method = photometry_v1`. Brokers
+are never pooled, sources are untouched, and replay/continuation make no new calls.
+Without `using`, no local lightcurve is derived: existing unqualified counts keep
+their result. After derivation, both products can declare `points`, so an
+unqualified `lightcurve.points` is ambiguous and requires a producer/broker qualifier.
+
+The fixed method's conventions are:
+
+- Consecutive reported epochs in the same filter produce a rate point at the later
+  epoch. A measured rate is `(later magnitude - earlier magnitude) / elapsed days`;
+  its uncertainty is the quadrature magnitude uncertainty divided by elapsed days.
+  Duplicate epochs are barriers, not an arbitrary ordering; missing operands do
+  not get skipped to manufacture a consecutive interval.
+- A preceding upper limit yields `from_upper_limit = true` and `time.delta`, with
+  `photometry.<band>.mag.rate` **unknown**. Subtracting a limiting magnitude yields
+  a bound, not a measured rate. This method does not reproduce Fink's Monte Carlo
+  estimates or invent a distribution behind a limit.
+- Each g detection pairs with its nearest r detection within **0.3 days inclusive**,
+  following [Fink's published colour implementation](https://github.com/astrolabsoftware/ztf.fink-portal.org/blob/master/apps/utils.py).
+  The same r epoch may serve multiple g epochs; ties choose the earlier r epoch.
+  Colour is g−r, with quadrature uncertainty when available. No limit becomes a
+  measured colour.
+- `time.delta` follows the ontology: secondary minus primary epoch in **days**.
+  Rate points use the later epoch as primary, so their delta is negative. Colour
+  points use g as primary, so their delta is r−g.
+- Supplied flux and flux error are retained; signed SNR is finite flux divided by
+  positive finite flux error. Missing inputs stay unknown: magnitude alone does
+  not supply calibrated signed flux, and limits never become measured flux. Ordinary values use
+  `points.photometry.<band>.psf.snr`. Forced values keep the ontology's forced noun:
+  `forced_photometry_points.forced_photometry.<band>.psf.snr`.
+
+Completeness follows the source's proven population and delivered bands. A
+`from_upper_limit` assertion is unknown in aggregates without a full source-history
+proof; a detection-only proof is insufficient. Thus the example can return unknown
+on routes without proven mixed-history completeness. LSST forced epochs, including
+low-SNR or negative flux, never acquire an ordinary upper-limit flag. The LSST
+analogue of a preceding non-detection remains a separate undecided rule.
+
+Fink's native fast-transient outputs are preserved as
+`lightcurve@fast_transient_rate:fink.magnitude_rate_points`, independently of its
+existing query-time `lightcurve@fink.magnitude_rate_points`. The native rate,
+uncertainty and percentiles are unchanged; `d:from_upper` maps to the flag, and
+positive elapsed `d:delta_time` changes sign to match the ontology's primary-epoch
+convention. The source is [Fink's fast-transient module](https://github.com/astrolabsoftware/fink-science/blob/master/fink_science/ztf/fast_transient_rate/processor.py).
+Neither native method is overwritten by local derivation.
+
+Version 13 also changes array selection to use declarations across producers.
+`lightcurve.points` and `lightcurve.forced_photometry_points` can now ignore Fink's
+rate/colour/feature-only products; same-qualified sibling payloads are likewise
+selected by their declared arrays rather than delivered contents. An unqualified
+`lightcurve.magnitude_rate_points` remains ambiguous when both native methods can
+produce it, including when one array is absent. Existing qualifiers disambiguate.
+There is no new refusal of older saved workflows or runs.
+
 ## Deferred extension
 
 Named binders such as `as p` are reserved for later reevaluation of self-joins and
@@ -637,4 +711,4 @@ public DSL or canonical planner material/placement guards.
 | Requested scientific idioms | Detection, image-vetting and a positive one-sigma witness are represented above with admitted syntax. Exact last-limit/first-detection ordering remains a reviewed item 6/10 extension; arbitrary flux/error significance multipliers remain a reviewed item 6 extension. No unsupported spelling is presented as runnable. |
 | Version, round trips and compatibility | Measurement retrieval and nonempty component metadata require 3; current new workflows use 10. Existing versions retain their version/wire shape, with no implicit continuation upgrade; [version](../tests/test_workflow_language_version.py), measurement and component regressions cover refusal and round trips. Scalar predicates, taxon rules, non-refilling filters and evidence-preserving continuation remain the existing contracts. |
 | Architecture, files and offline boundary | Existing IR, recipe, mapping and normalization owners were extended. No new module, registry, transport, endpoint or execution policy was introduced; new implementation files are test modules/captures only. Completeness evidence is transient, with no new Portfolio/StepRun/result fields. Regressions use offline captures or controlled payloads; fixture acceptance is not fresh live acceptance. |
-| Explicitly deferred work | LSST lacks matching material detection proofs; measurement collections and nonempty mixed totals/extrema remain open. Local `LightcurveStep` construction stays deferred under item 7; bindings remain item 10 and on-demand computation item 11. Provider mapping debt remains in existing ledgers. |
+| Explicitly deferred work | LSST lacks matching material detection proofs; measurement collections and nonempty mixed totals/extrema remain open. Opt-in `LightcurveStep` derivation is specified above; general element bindings remain item 10 and on-demand computation item 11. Provider mapping debt remains in existing ledgers. |
