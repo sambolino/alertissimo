@@ -69,6 +69,28 @@ def classification_derived_reference(reference) -> bool:
     return headline_reference(reference) or native_classification_reference(reference)
 
 
+def classifier_label_is_exclusive(broker, origin, producer, label, other_producers):
+    """Prove literal exclusivity from declared vocabularies, never returned data.
+
+    Catalogue/unreviewed rows and sentinels can still supply raw best.class.
+    Missing inventories or unknown/dynamic producers cannot establish exclusivity.
+    """
+    others = set(other_producers) - {producer}
+    if not others:
+        return True
+    if not (PROVIDERS_ROOT / broker / origin / "classifiers.yaml").is_file():
+        return False
+    methods = {method["producer"]: method for method in load_policy(broker, origin)["classifiers"]}
+    for name in others:
+        method = methods.get(name)
+        if method is None:
+            return False
+        labels = [row["label"] for row in method["vocabulary"]] + method["sentinels"]
+        if not labels or any(type(value) is type(label) and value == label for value in labels):
+            return False
+    return True
+
+
 def classification_material_available(reference, outputs) -> bool:
     """Prove derived native fields from that producer's mapped input material."""
     if headline_material_available(reference, outputs):
@@ -629,7 +651,7 @@ def validate_policy(policy: Mapping) -> None:
             raise HeadlinePolicyError("duplicate or invalid classifier producer")
         producers[producer] = method
         if not isinstance(method["kind"], str) or method["kind"] not in {
-            "model", "contextual", "broker_composite", "conditional_model", "filter_tag", "score_only",
+            "model", "contextual", "broker_composite", "conditional_model", "filter_tag", "score_only", "reported",
         }:
             raise HeadlinePolicyError("unknown classifier kind")
         if not isinstance(method["description"], str) or not method["description"].strip():
@@ -703,7 +725,7 @@ def validate_policy(policy: Mapping) -> None:
         method = producers.get(producer)
         if method is None:
             raise HeadlinePolicyError(f"headline producer {producer!r} is not in the inventory")
-        if method["kind"] in {"conditional_model", "filter_tag", "score_only"}:
+        if method["kind"] in {"conditional_model", "filter_tag", "score_only", "reported"}:
             raise HeadlinePolicyError(f"headline producer {producer!r} has a forbidden kind")
         if not any(row["status"] == "candidate" for row in method["vocabulary"]):
             raise HeadlinePolicyError(f"headline producer {producer!r} has no reviewed candidate rows")

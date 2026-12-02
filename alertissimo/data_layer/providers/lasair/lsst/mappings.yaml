@@ -52,6 +52,8 @@ payloads:
     object_partition:
       mode: single
 mappings:
+  classification@tns:lasair.best.class:
+  - object#lasairData.TNS.type
   summary@lsst:lasair.identity.object_id:
   - object#diaObjectId
   - object#diaObject.diaObjectId

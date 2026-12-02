@@ -118,7 +118,7 @@ def test_parent_labels_use_their_own_models_children():
 
 
 @pytest.mark.parametrize("broker,producer,fields,status", [
-    ("lasair", "tns", {"best.class": "SN"}, "unreviewed"),
+    ("lasair", "tns", {"best.class": "Other"}, "unreviewed"),
     ("fink", "fink", {"best.class": "(TNS) Galaxy"}, "recognized_no_proposition"),
     ("fink", "anomaly", {"assessment.result.score": 0.2}, "score_only"),
     ("fink", "fink", {"best.class": "Unknown"}, "sentinel"),

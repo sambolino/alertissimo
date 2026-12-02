@@ -798,6 +798,9 @@ mappings:
   crossmatch@tns:fink.identity.object_id:
   - sources#f:xm_tns_fullname
   - conesearch#f:xm_tns_fullname
+  classification@tns:fink.best.class:
+  - sources#f:xm_tns_type
+  - conesearch#f:xm_tns_type
   crossmatch@tns:fink.classification.best.class:
   - sources#f:xm_tns_type
   - conesearch#f:xm_tns_type

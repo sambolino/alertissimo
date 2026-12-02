@@ -174,7 +174,7 @@ def test_ztf_tns_selection_does_not_mix_it_with_sherlock(graph):
     assert {r.get("best.class") for r in classes} == {"SN Ia"}
 
 
-@pytest.mark.parametrize("origin,classifier", [("ztf", "unknown"), ("lsst", "tns")])
+@pytest.mark.parametrize("origin,classifier", [("ztf", "unknown"), ("lsst", "unknown")])
 def test_unmapped_producer_rejects_before_transport(graph, origin, classifier):
     executor = Executor(origin)
     with pytest.raises(SurfaceLoweringError):
@@ -184,11 +184,16 @@ def test_unmapped_producer_rejects_before_transport(graph, origin, classifier):
     assert executor.calls == []
 
 
-def test_missing_tns_type_in_the_capture_does_not_invent_a_classification(graph):
-    result = execute_dsl(f"object {CASES['ztf'][0]} from ztf via lasair\n"
-                         "with classification from tns via lasair\n",
-                         graph=graph, executor=Executor("ztf"), continue_from=None)
+@pytest.mark.parametrize("origin", ["ztf", "lsst"])
+def test_missing_tns_type_in_the_capture_does_not_invent_a_classification(graph, origin):
+    source = (f"object {CASES[origin][0]} from {origin} via lasair\n"
+              "with classification from tns via lasair\n")
+    validation = validate_dsl(source, graph=graph, continue_from=None)
+    assert validation.is_runnable, validation.lowering_error
+    executor = Executor(origin)
+    result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
     assert not any(r.semantic_type.startswith("classification@") for p in result.portfolios for r in p.records)
+    assert executor.calls == (["object", "objects"] if origin == "ztf" else ["object"])
 
 
 def test_failed_canonical_route_does_not_fall_back_to_sherlock(graph):

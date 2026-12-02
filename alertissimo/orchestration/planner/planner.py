@@ -277,7 +277,8 @@ def _check_plan_constants(plan, graph):
     if realization is None:
         return plan
     from .predicate_realization import _constant_parameter_names, _constraint_lookup
-    names = _constant_parameter_names(realization.pushdown, _constraint_lookup(graph, plan, None))
+    names = _constant_parameter_names(realization.pushdown, _constraint_lookup(graph, plan, None),
+                                      endpoint=plan, graph=graph)
     for name, value in realization.params.items():
         if name in plan.request_params and plan.request_params[name] != value:
             raise PlanningError(f"conflicting planned parameter {name!r} for "

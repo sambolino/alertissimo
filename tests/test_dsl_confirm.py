@@ -232,7 +232,7 @@ def test_producer_voice_syntax_keeps_candidate_origin_and_broker_separate():
 @pytest.mark.parametrize("voice,reason", [
     ("ztf:alerce", "alerce has no classifier named ztf"),
     ("missing_classifier:alerce", "alerce has no classifier named missing_classifier"),
-    ("tns:lasair", "no reviewed candidate rows"),
+    ("anomaly:fink", "no reviewed candidate rows"),
 ])
 def test_invalid_or_unreviewed_classifier_voice_is_a_named_validation_error(voice, reason):
     from alertissimo.api import validate_dsl

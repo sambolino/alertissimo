@@ -140,7 +140,7 @@ def test_all_eight_packaged_policies_validate(broker, origin):
     assert not path.with_name("classification_headline.yaml").exists()
 
 
-@pytest.mark.parametrize("kind", ["conditional_model", "filter_tag", "score_only"])
+@pytest.mark.parametrize("kind", ["conditional_model", "filter_tag", "score_only", "reported"])
 def test_forbidden_classifier_kinds_cannot_be_headlines(kind):
     policy = load_policy("alerce", "ztf")
     classifier(policy, "lc_classifier")["kind"] = kind

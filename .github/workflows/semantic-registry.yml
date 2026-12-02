@@ -14,6 +14,7 @@ on:
       - 'alertissimo/orchestration/confirmation/**'
       - 'tests/test_mapping_schema.py'
       - 'tests/test_classification_headline_policy.py'
+      - 'tests/test_tns_classification.py'
       - 'tests/test_classification_headline_integration.py'
       - 'tests/test_semantic_paths.py'
       - 'tests/test_semantic_families.py'
@@ -127,6 +128,7 @@ jobs:
           PYTHONPATH=. pytest -q -n auto --dist loadfile --timeout=600 --durations=25 \
             tests/test_mapping_schema.py \
             tests/test_classification_headline_policy.py \
+            tests/test_tns_classification.py \
             tests/test_audit_classifiers.py \
             tests/test_classification_headline_integration.py \
             tests/test_semantic_paths.py \

@@ -376,10 +376,17 @@ def _predicate_bindings(
         filters = spec.get("server_filters", [])
         if not isinstance(filters, list) or any(not isinstance(item, str) for item in filters):
             raise RecipeRegistryError(f"{where}: invalid server_filters")
-        paths = {
-            canonical_semantic_path(item.semantic_path)
-            for item in graph.fields_for_endpoint(broker, origin, endpoint)
-        }
+        fields = graph.fields_for_endpoint(broker, origin, endpoint)
+
+        def qualified(path):
+            record, separator, field = path.partition(".")
+            if "@" in record and ":" not in record:
+                record += ":" + broker
+            return record + (separator + field if separator else "")
+
+        paths = {canonical_semantic_path(item.semantic_path) for item in fields}
+        paths.update(qualified(item.semantic_path) for item in fields
+                     if "@" in item.semantic_record_type and "{" not in item.semantic_record_type)
         if not isinstance(bindings, list) or not bindings:
             raise RecipeRegistryError(f"{where}: bindings must be a non-empty list")
         seen_parameters, seen_constraints = set(), set()
@@ -396,8 +403,12 @@ def _predicate_bindings(
             roles, adapter = _encoder(declaration, location)
             if "semantic_predicate" in roles and roles != ("semantic_predicate",):
                 raise RecipeRegistryError(f"{location}: semantic_predicate must be the only encoder operand")
-            if not isinstance(path, str) or path not in paths:
+            if not isinstance(path, str) or qualified(path) not in paths:
                 raise RecipeRegistryError(f"{location}: path must reference an existing endpoint ontology mapping")
+            canonical_path = canonical_semantic_path(path)
+            mapped_fields = tuple(item for item in fields
+                                  if canonical_semantic_path(item.semantic_path) == canonical_path
+                                  and ("@" not in path or qualified(item.semantic_path) == qualified(path)))
             if not isinstance(operator, str) or operator not in operators:
                 raise RecipeRegistryError(f"{location}: operator must be an IR comparison operator")
             if adapter == "alertissimo.data_layer.transforms.request:numeric_lower_bound" and (
@@ -409,7 +420,7 @@ def _predicate_bindings(
                 field = declaration["binding"].get("adapter_options", {}).get("field")
                 if (operator != ">=" or declaration.get("type") != "array"
                     or roles != ("time_context",) or field not in ("first", "last")
-                    or path != f"summary.time.{field}_mjd"):
+                    or canonical_path != f"summary.time.{field}_mjd"):
                     raise RecipeRegistryError(f"{location}: object_mjd_range requires a matching summary field, array parameter and >= predicate binding")
             sql_column, sql_subtract, sql_order_by = None, 0, None
             if "sql" in binding:
@@ -424,9 +435,8 @@ def _predicate_bindings(
                        for column in (sql_column, sql_order_by)):
                     raise RecipeRegistryError(f"{location}: SQL columns must be qualified identifiers")
                 fields = graph.fields_for_endpoint(broker, origin, endpoint)
-                matches = tuple(item for item in fields
-                                if canonical_semantic_path(item.semantic_path) == path
-                                and item.raw_field == sql_column.split(".")[1])
+                matches = tuple(item for item in mapped_fields
+                                if item.raw_field == sql_column.split(".")[1])
                 identities = tuple(item for item in fields
                                    if canonical_semantic_path(item.semantic_path) == "summary.identity.object_id"
                                    and item.raw_field == sql_order_by.split(".")[1])
@@ -474,10 +484,9 @@ def _predicate_bindings(
                 if ("sql" in binding or declaration.get("type") != "dict" or roles or adapter is not None
                     or binding.get("exact", True) is not True or "values" in binding):
                     raise RecipeRegistryError(f"{location}: Elasticsearch requires a dict filter, exact numeric comparisons and no other encoder")
-                fields = tuple(item for item in graph.fields_for_endpoint(broker, origin, endpoint)
-                               if canonical_semantic_path(item.semantic_path) == path
-                               and item.raw_field == elasticsearch_field)
-                if not fields:
+                elasticsearch_fields = tuple(item for item in mapped_fields
+                                             if item.raw_field == elasticsearch_field)
+                if not elasticsearch_fields:
                     raise RecipeRegistryError(f"{location}: Elasticsearch field must match the endpoint output mapping")
                 if elasticsearch_identity is not None and not any(
                     canonical_semantic_path(item.semantic_path) == "summary.identity.object_id"
@@ -486,8 +495,8 @@ def _predicate_bindings(
                 ):
                     raise RecipeRegistryError(f"{location}: Elasticsearch identity field must be a mapped object identity")
                 if any(item.broker == broker and item.origin == origin
-                       and item.semantic_path in {field.semantic_path for field in fields}
-                       and item.raw_ref in {field.raw_ref for field in fields}
+                       and item.semantic_path in {field.semantic_path for field in elasticsearch_fields}
+                       and item.raw_ref in {field.raw_ref for field in elasticsearch_fields}
                        for item in graph.transform_capabilities):
                     raise RecipeRegistryError(f"{location}: Elasticsearch numeric bindings require untransformed output fields")
             exact = binding.get("exact", True)

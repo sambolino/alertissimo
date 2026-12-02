@@ -23,6 +23,7 @@ from alertissimo.api import execute_dsl, validate_dsl
 from alertissimo.data_layer.execution import EndpointRegistry, RegistryEndpointExecutor, TransportResult
 from alertissimo.data_layer.paths import PROVIDERS_ROOT
 from alertissimo.data_layer.runtime.capability_graph import CapabilityGraphError, build_capability_graph
+from alertissimo.data_layer.runtime import classification_headline
 from alertissimo.dsl import SurfaceLoweringError
 from alertissimo.orchestration.binding import bind_endpoint
 from alertissimo.orchestration.ir import ComparisonPredicate, PredicateLiteral, SearchSelection, SemanticReference, TimeContext
@@ -128,6 +129,68 @@ def test_recorded_class_response_partitions_objects_and_rechecks_qualified_evide
     assert result.staged.bindings[0].reference_time == NOW
     offline = normalize_workflow_execution(result.staged.execution)
     assert identities(offline.steps[0].portfolios) == identities(result.portfolios)
+
+
+@pytest.mark.parametrize("producer", [None, "fink", "tns"])
+@pytest.mark.parametrize("label", ["Early SN Ia candidate", "SN Ia"])
+def test_qualified_class_binding_obeys_producer_and_vocabulary_exclusivity(graph, producer, label):
+    endpoint = next(e for e in graph.endpoints_for("fink", "ztf") if e.endpoint == "latests")
+    binding, = graph.request_constraints_for("fink", "ztf", "latests")
+    assert binding.semantic_path == "classification@fink:fink.best.class"
+    # Admit both strings at the physical boundary to exercise the producer
+    # proof independently of the production class-index values restriction.
+    binding = replace(binding, values=("Early SN Ia candidate", "SN Ia"))
+    predicate = ComparisonPredicate(
+        left=SemanticReference(semantic_type="classification", field_path="best.class",
+                               producer=producer, channel="fink"),
+        operator="=", right=PredicateLiteral(value=label),
+    )
+    result = realize_predicate(predicate, endpoint=endpoint, graph=graph, constraints=(binding,))
+    expected = producer == "fink" or producer is None and label == "Early SN Ia candidate"
+    assert result.params == ({"class": label} if expected else {})
+    assert result.pushdown == (predicate if expected else None)
+    assert result.residual == predicate
+
+
+def test_exclusivity_checks_other_endpoints_and_unreviewed_raw_labels(graph, monkeypatch):
+    endpoint = next(e for e in graph.endpoints_for("fink", "ztf") if e.endpoint == "latests")
+    binding, = graph.request_constraints_for("fink", "ztf", "latests")
+    # TNS still produces best.class on objects; removing it from this endpoint
+    # must not make an overlapping label exclusive to the Fink producer.
+    graph = replace(graph, field_mapping_capabilities=tuple(
+        field for field in graph.field_mapping_capabilities
+        if not (field.endpoint == "latests" and field.semantic_record_type == "classification@tns:fink")))
+    inventory = classification_headline.load_policy("fink", "ztf")
+    method = next(m for m in inventory["classifiers"] if m["producer"] == "tns")
+    method["vocabulary"].append({"label": "Early SN Ia candidate", "codes": None,
+                                 "scope": "candidate", "status": "unreviewed"})
+    monkeypatch.setattr(classification_headline, "load_policy", lambda *args, **kwargs: inventory)
+    for producer, expected in ((None, {}), ("fink", {"class": "Early SN Ia candidate"})):
+        predicate = ComparisonPredicate(
+            left=SemanticReference(semantic_type="classification", field_path="best.class", producer=producer),
+            operator="=", right=PredicateLiteral(value="Early SN Ia candidate"))
+        assert realize_predicate(predicate, endpoint=endpoint, graph=graph, constraints=(binding,)).params == expected
+
+
+def test_unqualified_tns_type_has_no_fink_class_index_plan(graph):
+    validation = validate_dsl(program("SN Ia"), graph=graph, continue_from=None)
+    assert not validation.is_runnable
+    assert "no eligible predicate assignment" in str(validation.lowering_error)
+
+
+@pytest.mark.parametrize("path", ["classification@missing:fink.best.class",
+                                  "classification@fink:alerce.best.class",
+                                  "classification@tns:fink.best.probability"])
+def test_binding_qualifier_must_match_this_endpoints_mapped_leaf(tmp_path, path):
+    root = tmp_path / "providers"
+    destination = root / "fink/ztf"
+    shutil.copytree(PROVIDERS_ROOT / "fink/ztf", destination)
+    file = destination / "capabilities.yaml"
+    document = yaml.safe_load(file.read_text())
+    document["predicate_bindings"]["latests"][0]["path"] = path
+    file.write_text(yaml.safe_dump(document, sort_keys=False))
+    with pytest.raises(CapabilityGraphError, match="endpoint ontology mapping"):
+        build_capability_graph(root)
 
 
 def test_exact_sn_query_retrieves_all_measurements_after_candidate_selection(graph):
@@ -267,8 +330,16 @@ def test_fixed_producer_proof_cannot_be_inferred_from_mixed_or_dynamic_mappings(
     predicate = ComparisonPredicate(operator="=", left=SemanticReference(
         semantic_type="classification", producer="fink", field_path="best.class"),
         right=PredicateLiteral(value="SN candidate"))
-    result = realize_predicate(predicate, endpoint=endpoint, graph=modified)
+    binding, = graph.request_constraints_for("fink", "ztf", "latests")
+    # Without an authored producer, mixed outputs still cannot prove which
+    # classification the physical selector filters.
+    legacy = replace(binding, semantic_path="classification.best.class")
+    result = realize_predicate(predicate, endpoint=endpoint, graph=modified, constraints=(legacy,))
     assert result.params == {} and result.residual == predicate
+    # The approved qualifier supplies precisely the previously missing proof.
+    assert realize_predicate(predicate, endpoint=endpoint, graph=modified).params == {"class": "SN candidate"}
+    unqualified = predicate.model_copy(update={"left": predicate.left.model_copy(update={"producer": None})})
+    assert realize_predicate(unqualified, endpoint=endpoint, graph=modified).params == {}
 
 
 def test_implicit_channel_recheck_uses_the_records_own_execution(graph):

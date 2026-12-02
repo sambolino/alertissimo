@@ -19,7 +19,7 @@ rows; other files may retain the JSON-subset format. `classifiers`
 contains named entries with a kind, description, selection rules, vocabulary and
 sentinels. Its list order has no scientific meaning; `headline` alone declares
 ordered precedence, and `[]` means no default headline. Conditional models, filter
-tags and score-only entries cannot be headlines.
+tags, score-only and reported entries cannot be headlines.
 
 | Kind | Meaning and default-headline eligibility |
 |---|---|
@@ -29,6 +29,7 @@ tags and score-only entries cannot be headlines.
 | `conditional_model` | Presupposes a class or input scope; never a default headline |
 | `filter_tag` | Filter membership or verdict; never a default headline |
 | `score_only` | Supplied score without an established categorical label; never a default headline |
+| `reported` | Externally reported transient classification (TNS), usually spectroscopic; never a default headline |
 
 Conditional models may supply explicit native taxon/voices only under their own
 reviewed label, version and input-scope requirements. A kind alone grants no vote.
@@ -113,6 +114,78 @@ An older continuation cannot implicitly acquire version-6 meaning. A version-5
 runtime refuses a version-6 workflow. Producer voices are separately versioned
 at 7, as described below.
 
+### Reported TNS classifications (phase 2, item 9)
+
+All four Fink/Lasair survey pairs inventory `tns` as `kind: reported`. The
+existing native-record interpretation and explicit voice mechanism apply:
+
+```text
+object ZTF20acpwljl from ztf via fink
+where classification.best.taxon = "supernova"
+confirm by 2 via alerce, tns:lasair
+```
+
+A qualified condition such as `classification@tns:fink.best.taxon = "snia"`
+queries the reported type. It is evaluated locally over retrieved material;
+it does not introduce unbounded native taxon discovery. The candidate's survey
+still selects the inventory. TNS never enters a headline or a default broker
+voice, even when no other classification is available. Fink/ZTF `(TNS) ...`
+labels in `v:classification` remain catalogue associations with null codes:
+`confirm by 2 via fink, tns:lasair` cannot count the same report twice through
+the default Fink voice. Explicit `tns:fink` and `tns:lasair` are separate authored
+voices; no independent scientific origin is inferred from the transport broker.
+
+Native TNS records retain their own `best.class`. The headline exclusion does
+not remove native reported labels. Fink's physical class-index binding now names
+`classification@fink:fink.best.class`: the loader checks that the producer,
+channel and leaf are actually mapped by that endpoint. Both `@fink` and
+`@fink:fink` predicates use that binding directly; `@tns:fink` never uses it.
+An unqualified `classification.best.class = <literal>` may use the qualified
+binding only if no other producer of that path anywhere in the pair can emit
+the literal according to `classifiers.yaml`. All vocabulary rows and sentinels
+count, including catalogue associations and unreviewed labels; headline
+eligibility is irrelevant to raw labels. Unknown producers or missing/empty
+vocabularies cannot prove exclusivity. This proof is independent of returned
+data and checks other endpoints too. Fink's composite candidate labels qualify;
+`SN Ia`, also a TNS type, does not. Overlapping literals stay local when bounded
+material is available, or defer when the required discovery filter cannot be
+bound. Unqualified inequalities cannot borrow a producer-specific binding across
+multiple producers on the strength of literal exclusivity.
+
+The added native mappings supplement existing crossmatch assertions:
+
+| Pair | Reported label and existing retrieval route |
+|---|---|
+| Fink/ZTF | `d:tns`, `objects` (also mapped on `sso`, `latests`, `anomaly`) |
+| Fink/LSST | `f:xm_tns_type`, `sources` (also `conesearch`); the classification recipe already composes `objects` and `sources` |
+| Lasair/ZTF | `TNS.type`, context-bearing `objects` (also `object`) |
+| Lasair/LSST | `lasairData.TNS.type`, context-bearing `object` |
+
+The 43 published TNS spellings are inventoried in each pair, with 27 reviewed
+translations. Generic `SN` retains the established union `[2220, 2242, 2246]`;
+`SN Ia` is `[2222]`, `TDE` `[2243]`, and `Kilonova` `[2232]`. Sixteen labels
+remain explicitly unreviewed rather than receiving a guessed dictionary meaning:
+Afterglow, CV, FRB, Galaxy, ILRT, Impostor-SN, LBV, Light-Echo, LRN, M dwarf,
+Nova, Other, SN I, SN Ib-Ca-rich, SN IIb and Varstar. Missing types, sentinels,
+unreviewed labels and unseen labels never supply a positive or negative taxon
+vote. No model probability, assessment basis or synthetic source version is added.
+
+This is an inventory/mapping update under the existing native interpretation
+contract: no IR shape or operation changes. Previously stored interpretations
+remain pinned, including earlier unreviewed TNS receipts; replay and continuation
+do not reinterpret them using a newly reviewed policy. New material uses its own
+stored interpretation/digest. The weekly audit reports new TNS type labels and
+proposes only unreviewed rows; `reported` is never a headline suggestion.
+
+Offline regressions substitute controlled types into existing frozen response
+shapes. Current LSST captures contain no classified TNS example, so these tests
+prove contracts rather than nonempty live acceptance. Lasair's upstream
+[`crossmatch_tns` schema](https://github.com/lsst-uk/lasair-lsst/blob/e2bdd3f039dafe726b265c731be3e2a6ffbb0549/common/schema/11_2/crossmatch_tns.py)
+defines `type` as the transient type. The official [object API contract](https://lasair-lsst.readthedocs.io/en/develop/core_functions/client.html#object)
+places TNS in `lasairData`. Fink's [ZTF](https://github.com/astrolabsoftware/fink-science/blob/master/fink_science/ztf/xmatch/processor.py)
+and [Rubin](https://github.com/astrolabsoftware/fink-science/blob/master/fink_science/rubin/xmatch/processor.py)
+implementations return the TNS type, with missing/unmatched results unavailable.
+
 ### C2 inventory and evidence limits
 
 Counts below are scoped to current mappings/captures, not a claim about every
@@ -122,10 +195,10 @@ classifier a broker may ever run. C/K/U means candidate/catalogue/unreviewed row
 |---|---|---|
 | ALeRCE/ZTF | 8 models and 6 conditional branch models | 133 / 0 / 0 |
 | ALeRCE/LSST | 2 stamp models | 10 / 0 / 0 |
-| Fink/ZTF | Composite, 13 score-only sources and a transient filter flag | 10 / 711 / 0 |
-| Fink/LSST | Composite, CATS model, crossmatch context and 3 score-only sources | 10 / 0 / 0 |
-| Lasair/ZTF | Sherlock and TNS context | 6 / 0 / 1 |
-| Lasair/LSST | Sherlock, empty captured TNS context and r0b score | 6 / 0 / 0 |
+| Fink/ZTF | Composite, 13 score-only sources, a transient filter flag and reported TNS | 37 / 711 / 16 |
+| Fink/LSST | Composite, CATS model, crossmatch context, 3 score-only sources and reported TNS | 37 / 0 / 16 |
+| Lasair/ZTF | Sherlock and reported TNS | 33 / 0 / 16 |
+| Lasair/LSST | Sherlock, reported TNS and r0b score | 33 / 0 / 16 |
 | ANTARES/ZTF | Conditional model, unverified DeSoto interface, 3 filter-tag sources and a score | 5 / 0 / 3 |
 | ANTARES/LSST | Superphot+, unverified DeSoto interface and tags | 5 / 0 / 6 |
 
@@ -668,9 +741,6 @@ Review the issue and draft as follows:
 2. Verification of Fink Tracklet semantics.
 3. Review of `variable_star` union membership.
 4. Whether Confirm should later restrict support by `best.basis`.
-5. Whether TNS labels become candidate assessments or explicit voices. Lasair TNS
-   remains unreviewed where captured, and Fink/TNS catalogue associations retain
-   null codes and cannot vote.
 
 ## Sources and captured evidence
 

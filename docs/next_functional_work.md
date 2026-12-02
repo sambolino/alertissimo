@@ -31,6 +31,10 @@ with unresolved input scope/defaults explicitly abstaining. See the authoritativ
 
 **Accepted baseline:** merged in #355 after local/package validation and green CI.
 Open scientific choices remain listed in the headline policy.
+Reported TNS types are explicit native evidence/voices for Fink and Lasair on
+both surveys; `reported` never supplies a headline or a default confirmation vote.
+Fink/ZTF `(TNS) ...` composite labels remain catalogue associations. See the
+[TNS contract](classification_headline_policy.md#reported-tns-classifications-phase-2-item-9).
 No cross-method probability ordering or new probability threshold is introduced. Catalogue labels without a reviewed candidate proposition
 remain recognized context.
 
