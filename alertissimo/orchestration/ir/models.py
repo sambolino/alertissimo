@@ -18,7 +18,7 @@ from .predicates import Predicate, SemanticReference
 
 NonEmptyStr = Annotated[str, Field(min_length=1, pattern=r".*\S.*")]
 PositiveFloat = Annotated[float, Field(gt=0)]
-CURRENT_DSL_VERSION = 13
+CURRENT_DSL_VERSION = 14
 LIGHTCURVE_DERIVATION_METHOD = "photometry_v1"
 LIGHTCURVE_DERIVATION_ARRAYS = frozenset({"points", "forced_photometry_points", "magnitude_rate_points", "color_points"})
 
@@ -694,6 +694,52 @@ class WorkflowIR(IRModel):
                 raise ValueError(
                     "this workflow's meaning changed in version 7; recompile from its DSL text"
                 )
+        return self
+
+    @model_validator(mode="after")
+    def crossmatch_qualifier_meaning_contract(self):
+        if self.dsl_version >= 14:
+            return self
+        # Historical compatibility only: current provider selection belongs to
+        # declarations/planning. Never silently resolve these old identifiers.
+        from .predicates import iter_semantic_references
+        retired = {
+            "gaia": {(b, o) for b in ("antares", "fink", "lasair") for o in ("ztf", "lsst")
+                     if (b, o) != ("fink", "ztf")},
+            "gaia_variability": {(b, o) for b in ("antares", "fink") for o in ("ztf", "lsst")
+                                 if (b, o) != ("fink", "lsst")},
+            "bailer_jones": {("antares", "ztf")},
+            "twomass": {(b, o) for b in ("antares", "lasair") for o in ("ztf", "lsst")
+                        if (b, o) != ("antares", "lsst")},
+            "panstarrs": {("lasair", o) for o in ("ztf", "lsst")},
+            "legacydr8": {("fink", "lsst")},
+            "milliquas": {("lasair", o) for o in ("ztf", "lsst")},
+            "desi_legacy_survey": {("lasair", o) for o in ("ztf", "lsst")},
+            "sdss": {("lasair", o) for o in ("ztf", "lsst")},
+        }
+        candidates = []
+        material_pairs = set()
+        for step in self.steps:
+            if isinstance(step, (SearchStep, LookupStep)):
+                candidates = step.sources
+                material_pairs = set()
+            origins = {source.origin for source in candidates if source.origin} or {"ztf", "lsst"}
+            sources = step.sources or candidates
+            pairs = {(source.broker, origin) for source in sources
+                     for origin in ({source.origin} if source.origin else origins)}
+            if not sources:
+                pairs = {(broker, origin) for scope in retired.values() for broker, origin in scope}
+            if isinstance(step, (SearchStep, LookupStep, GetStep)):
+                material_pairs.update(pairs)
+            reference_pairs = pairs if step.sources else material_pairs or pairs
+            references = tuple(iter_semantic_references(step.predicate)) if getattr(step, "predicate", None) else ()
+            references += tuple(getattr(step, "required_components", ()))
+            names = [(r.producer, {(r.channel, o) for o in origins} if r.channel else reference_pairs)
+                     for r in references if r.semantic_type == "crossmatch"]
+            if isinstance(step, GetCrossmatchStep) and step.catalog:
+                names.append((step.catalog.lower(), pairs))
+            if any(retired.get(name, set()) & scope for name, scope in names):
+                raise ValueError("this workflow's crossmatch qualifier meaning changed in version 14; recompile from its DSL text")
         return self
 
     @field_validator("dsl_version")

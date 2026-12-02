@@ -694,6 +694,12 @@ def _mark_candidate_dependencies(
                 )
                 continue
 
+            if any(isinstance(path, tuple) and path[:1] == ("candidate",)
+                   for path in (consumer_plan.parameter_sources or {}).values()):
+                current_plans.append(consumer_plan.model_copy(update={
+                    "candidate_input_from": CandidateInputRef(step_index=current_material_index)}))
+                continue
+
             if not _can_bind_candidate_ids(search_step, consumer_plan, graph):
                 endpoint = _capability_for_plan(graph, consumer_plan)
                 cardinality = (

@@ -208,4 +208,10 @@ def test_sherlock_endpoints_and_crossmatch_routes_remain_registered(graph):
     for origin in CASES:
         assert "sherlock_object" in {endpoint.endpoint for endpoint in graph.endpoints_for("lasair", origin)}
         result = validate_step_capabilities(GetCrossmatchStep(sources=[Source(broker="lasair", origin=origin)]), graph)
-        assert "sherlock_object" in {endpoint.endpoint for endpoint in result.candidates}
+        assert result.status == "supported"
+        context, associations = (("objects", "sherlock_objects") if origin == "ztf"
+                                 else ("object", "sherlock_object"))
+        assert {endpoint.endpoint for endpoint in result.candidates} == {context}
+        recipe, = result.source_results[0].recipes
+        assert [call.endpoint for call in recipe.calls] == [context, associations]
+        assert all(call.required for call in recipe.calls)

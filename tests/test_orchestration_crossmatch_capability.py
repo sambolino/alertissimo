@@ -46,7 +46,7 @@ def test_fink_lsst_catalog_qualified_target_selects_sources_lookup():
     graph = build_capability_graph()
     step = GetCrossmatchStep(
         target=_target("170587117485817955"),
-        catalog="gaia",
+        catalog="gaia_dr3",
         sources=[Source(broker="fink", origin="lsst")],
     )
 
@@ -75,7 +75,7 @@ def test_antares_catalog_crossmatch_uses_survey_object_binding(
     graph = build_capability_graph()
     step = GetCrossmatchStep(
         target=_target(object_id),
-        catalog="gaia",
+        catalog="gaia_dr3",
         sources=[Source(broker="antares", origin=origin)],
     )
 
@@ -97,21 +97,18 @@ def test_antares_catalog_crossmatch_uses_survey_object_binding(
     assert capability.collection_binding_roles == ()
 
 
-def test_dynamic_lasair_catalog_mapping_is_deferred_not_wildcard_proof():
+def test_declared_lasair_catalog_value_map_is_finite_proof():
     graph = build_capability_graph()
     step = GetCrossmatchStep(
         target=_target("ZTF18abbuksn"),
-        catalog="gaia",
+        catalog="gaia_dr3",
         sources=[Source(broker="lasair", origin="ztf")],
     )
 
     result = validate_step_capabilities(step, graph)
 
-    assert result.status == "deferred"
-    assert result.candidates == ()
-    assert "dynamic producer" in result.source_results[0].reason
-    with pytest.raises(PlanningDeferredError, match="dynamic producer mapping"):
-        plan_step(step, graph)
+    assert result.status == "supported"
+    assert {p.endpoint for p in plan_step(step, graph)} == {"objects", "sherlock_objects"}
 
 
 def test_unregistered_catalog_is_unsupported_even_when_endpoint_has_crossmatches():

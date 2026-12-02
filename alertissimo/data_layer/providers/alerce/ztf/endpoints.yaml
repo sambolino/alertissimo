@@ -867,11 +867,107 @@ endpoints:
     - oid
     - candid
     post_filter: true
+  catshtm_crossmatch:
+    enabled: true
+    description: Nearest source per catalogue at the candidate position. Default recipe
+      radius 10 arcsec. No object identity or release is invented. Raw service JSON
+      retains field units.
+    transport:
+      kind: python
+      module: alertissimo.data_layer.execution.transports
+      client: null
+      method: client_raw_json
+      fixed_params:
+        client_module: alerce.core
+        client_name: Alerce
+        client_method: catshtm_crossmatch
+        # This service has no survey argument; exclude the client's general defaults.
+        request_parameters: [ra, dec, radius, catalog_name, format]
+        parameter_value_maps:
+          catalog_name:
+            all: all
+            twomass_psc: 2MASS
+            twomass_xsc: 2MASSxsc
+            gaia_dr1: GAIA/DR1
+            gaia_dr2: GAIA/DR2
+            sdss_dr10: SDSS/DR10
+            ned: NEDz
+            vsx: AAVSO_VSX
+            ucac4: UCAC4
+            hsc_v2: HSCv2
+            rosat_fsc: ROSATfsc
+            first: FIRST
+            nvss: NVSS
+            wise: WISE
+            unwise: unWISE
+            decals: DECaLS
+            ukidss: UKIDSS
+            apass: APASS
+        response_key_from: catalog_name
+    params:
+      ra:
+        type: number
+        required: true
+        bind: ra
+        unit: deg
+        description: Candidate summary right ascension in degrees.
+      dec:
+        type: number
+        required: true
+        bind: dec
+        unit: deg
+        description: Candidate summary declination in degrees.
+      radius:
+        type: number
+        required: true
+        bind: radius
+        unit: arcsec
+        description: Nearest-source search radius in arcseconds; recipe declares 10.
+      catalog_name:
+        type: string
+        required: false
+        default: all
+        description: Canonical catalogue selector translated to the native client name.
+        enum:
+        - all
+        - twomass_psc
+        - twomass_xsc
+        - gaia_dr1
+        - gaia_dr2
+        - sdss_dr10
+        - ned
+        - vsx
+        - ucac4
+        - hsc_v2
+        - rosat_fsc
+        - first
+        - nvss
+        - wise
+        - unwise
+        - decals
+        - ukidss
+        - apass
+      format:
+        type: string
+        default: json
+        enum:
+        - json
+        required: false
+        role: output_format
+        description: Preserve physical JSON before the client table/unit conversion.
+    output:
+      type: array
+    post_filter: false
+    server_filters:
+    - ra
+    - dec
+    - radius
+    - catalog_name
   catshtm_conesearch:
     enabled: true
     audit:
       status: empty_in_sampling
-      note: catsHTM call was attempted with the sample position but returned empty/no
+      note: Conesearch returns all nearby sources, not associations; no recipe uses it. The call was attempted but returned empty/no
         fields.
     transport:
       kind: python
@@ -925,61 +1021,7 @@ endpoints:
     - radius
     - catalog_name
     post_filter: true
-  catshtm_crossmatch:
-    enabled: true
-    audit:
-      status: empty_in_sampling
-      note: catsHTM call was attempted with the sample position but returned empty/no
-        fields.
-    transport:
-      kind: python
-      module: alerce.core
-      client: Alerce
-      method: catshtm_crossmatch
-    params:
-      ra:
-        type: number
-        required: true
-        unit: deg
-        description: Physical ra parameter accepted by catshtm_crossmatch.
-      dec:
-        type: number
-        required: true
-        unit: deg
-        description: Physical dec parameter accepted by catshtm_crossmatch.
-      radius:
-        type: number
-        required: true
-        unit: arcsec
-        description: Physical radius parameter accepted by catshtm_crossmatch.
-      catalog_name:
-        type: string
-        required: false
-        default: all
-        description: Physical catalog_name parameter accepted by catshtm_crossmatch.
-      format:
-        type: string
-        required: false
-        default: pandas
-        enum:
-        - pandas
-        - votable
-        role: output_format
-        description: Physical format parameter accepted by catshtm_crossmatch.
-    output:
-      type: object
-      item: catalog_crossmatch_rows
-    note: catsHTM calls are not survey-specific in the ALeRCE client; included here
-      for planner visibility.
-    operation_types:
-    - catalog_crossmatch
-    - external_enrichment
-    server_filters:
-    - ra
-    - dec
-    - radius
-    - catalog_name
-    post_filter: true
+
   catshtm_redshift:
     enabled: true
     audit:

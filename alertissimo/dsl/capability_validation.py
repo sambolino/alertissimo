@@ -24,7 +24,7 @@ from alertissimo.data_layer.runtime.capability_graph import (
 )
 from alertissimo.orchestration.ir import ConfirmStep, GetMeasurementStep, GetStep, Predicate, Source, WorkflowIR
 from alertissimo.orchestration.validation import (
-    classification_material_capabilities, collection_workflow_issues,
+    _crossmatch_catalog_relation, classification_material_capabilities, collection_workflow_issues,
     predicate_material_gaps, required_material_variants as _required_material_variants, validate_step_capabilities,
 )
 
@@ -303,7 +303,12 @@ def _qualified_endpoint_evidence(
             and endpoint.endpoint in record.endpoints
         }))
         relation = _record_relation(record, producer=producer, channel=channel)
-        if names and (relation == "exact" or noun == "classification" and relation == "dynamic"):
+        finite_catalogue = (noun == "crossmatch" and relation == "dynamic" and producer is not None
+                            and any(_crossmatch_catalog_relation(graph, endpoint, producer) == "exact"
+                                    for endpoint in endpoints
+                                    if (endpoint.broker, endpoint.origin) == (record.broker, record.origin)
+                                    and endpoint.endpoint in names))
+        if names and (relation == "exact" or noun == "classification" and relation == "dynamic" or finite_catalogue):
             evidence.append(SurfaceCapabilityEvidence(
                 broker=record.broker, origin=record.origin,
                 semantic_record_type=record.semantic_record_type, endpoints=names,
@@ -416,10 +421,10 @@ def _retrieval_requirement_checks(
         )
 
     def retrieval_endpoints(item):
-        if noun != "classification" or not item.recipes:
+        if noun not in {"classification", "crossmatch"} or not item.recipes:
             return item.candidates
         # Candidate selection identifies a recipe by its primary endpoint.
-        # Capability evidence must still expose all required classification calls.
+        # Capability evidence must still expose all required retrieval calls.
         keys = {
             (recipe.broker, recipe.origin, call.endpoint)
             for recipe in item.recipes for call in recipe.calls if call.required

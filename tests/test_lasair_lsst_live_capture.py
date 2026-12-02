@@ -35,7 +35,7 @@ def test_live_object_variants_are_fully_accounted_and_build_records():
  summary=next(r for r in portfolio.records if r.semantic_type=='summary@lsst:lasair');f=dict(summary.fields)
  assert f['identity.object_id']=='313761042336317573';assert f['detection_count']==259
  assert f['time.first_mjd']==pytest.approx(61003.324393250674);assert f['time.last_mjd']==pytest.approx(61235.41918367943)
- types={r.semantic_type for r in portfolio.records};assert 'measurement@lsst:lasair' in types;assert 'classification@sherlock:lasair' in types;assert 'crossmatch@desi_legacy_survey:lasair' in types
+ types={r.semantic_type for r in portfolio.records};assert 'measurement@lsst:lasair' in types;assert 'classification@sherlock:lasair' in types;assert 'crossmatch@desi:lasair' in types
  det=[r for r in portfolio.records if r.semantic_type=='measurement@lsst:lasair'];assert len(det)>=len(p['diaSourcesList'])
  assert any(any(k.startswith('photometry.') and k.endswith('.psf.flux') for k in r.fields) for r in det)
  assert any(any(k.startswith('forced_photometry.') and k.endswith('.psf.flux') for k in r.fields) for r in det)
@@ -59,8 +59,8 @@ def test_live_sherlock_lite_and_full_are_fully_accounted():
  for endpoint,names in (('sherlock_object',('sherlock_object_lite','sherlock_object_full')),('sherlock_position',('sherlock_position_lite','sherlock_position_full'))):
   for name in names:_zero(endpoint,name)
  full=_fixture('sherlock_object_full');assert len(full['crossmatches'])==2;portfolio=_build('sherlock_object',full)
- types={r.semantic_type for r in portfolio.records};assert 'classification@sherlock:lasair' in types;assert 'crossmatch@desi_legacy_survey:lasair' in types
- matches=[r for r in portfolio.records if r.semantic_type=='crossmatch@desi_legacy_survey:lasair'];assert sorted(r.fields['rank'] for r in matches)==[1,2]
+ types={r.semantic_type for r in portfolio.records};assert 'classification@sherlock:lasair' in types;assert 'crossmatch@desi:lasair' in types
+ matches=[r for r in portfolio.records if r.semantic_type=='crossmatch@desi:lasair'];assert sorted(r.fields['rank'] for r in matches)==[1,2]
  first=next(r for r in matches if r.fields['rank']==1);assert first.fields['photometry.W1.mag']==pytest.approx(18.4319);assert first.fields['photometry.r.mag']==pytest.approx(20.4716)
 
 def test_lsst_sherlock_does_not_restore_known_bad_shortcuts():
@@ -72,7 +72,7 @@ def test_lsst_sherlock_does_not_restore_known_bad_shortcuts():
  assert p['cone_objects']=={'endpoint':'cone','path':'objects[]','object_partition':{'mode':'field','field':'object'}}
  assert all('photoZ' not in r for r in m.get('crossmatch@{producer}:lasair.redshift.value',[]));assert 'crossmatch@{producer}:lasair.redshift.error' not in m
  assert all('merged_rank' not in r for r in m['crossmatch@{producer}:lasair.rank'])
- for spec in t['crossmatch@{producer}:lasair.provenance.producer.id'].values():assert spec.get('default')=='unknown';assert spec['map']['DESI']=='desi_legacy_survey'
+ for spec in t['crossmatch@{producer}:lasair.provenance.producer.id'].values():assert spec.get('default')=='unknown';assert spec['map']['DESI']=='desi'
 
 @pytest.mark.parametrize('name',('sherlock_object_lite','sherlock_object_full'))
 def test_authoritative_lsst_object_sherlock_remains_one_portfolio(name):

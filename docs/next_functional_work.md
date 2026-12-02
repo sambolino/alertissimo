@@ -56,17 +56,22 @@ selection policy require a new decision; continue with the remaining work items.
 ## 3. Catalogue crossmatches and field coverage
 
 **Current:** all eight pairs have mappings/debt ledgers and existing audit tooling.
-Coverage remains partial. Fink and ANTARES have targeted retrievals; ALeRCE has no
-admitted crossmatch Get. Lasair has mappings/recipes but generic public requests
-are ambiguous; ZTF targeted TNS is also ambiguous, while LSST targeted TNS plans.
+Coverage remains partial. Phase 2 item 10 admits crossmatch retrieval on all eight
+pairs: ALeRCE uses candidate-position catsHTM calls at a declared 10 arcsec radius;
+Lasair composes object TNS context with full Sherlock assertions, batching ZTF
+IDs. Fink and ANTARES retain their targeted routes. Catalogue qualifiers now
+include established releases, and Fink/LSST MILLIQUAS type is mapped. Version 14
+requires recompilation of older workflows referencing changed catalogue names.
+The [coverage account](provider_field_coverage.md#phase-2-item-10-names-assertion-coverage-and-routes)
+records releases, captures, XMM's upstream defect and the gated SDSSoffset mapping.
 
 **D5 / native names — done:** producer/catalogue slugs may start with a digit and
 must contain a letter, in requirement `from` and the first reference qualifier
 after `@`. No names are renamed, and no IR/schema/version change is needed.
 Origin/broker/channel/method/parameter/numeric rules and `match from` counterpart
-origins are unchanged. Fink/ZTF `3hsp`/`4lac` now reach capability validation but
-remain unsupported on the targeted `objects` recipe. The [native-name accounting](provider_field_coverage.md#native-producer-names-d5)
-records that route gap and the fixture audit for digit-only slugs. Fink's semantic
+origins are unchanged. Phase 2 item 10 maps Fink/ZTF `3hsp`/`4lac` on the targeted
+`objects` recipe, following its upstream all-column main-table contract. The [native-name accounting](provider_field_coverage.md#native-producer-names-d5)
+records that route and the fixture audit for digit-only slugs. Fink's semantic
 catalogue qualifiers are now `3hsp`/`4lac` on both surveys, with no aliases. Native
 Fink keys/parameter values keep their spelling; ZTF matched-identifier paths and
 LSST type-label paths retain their different meanings.

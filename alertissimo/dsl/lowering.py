@@ -1649,7 +1649,11 @@ def _lower_fragment_intent(
             name=name if name is not None else base_workflow.name,
             description=base_workflow.description,
             dsl_version=max(base_workflow.dsl_version, 11 if view.order_by else 1,
-                            13 if any(isinstance(step, LightcurveStep) for step in steps[len(base_workflow.steps):]) else 1),
+                            13 if any(isinstance(step, LightcurveStep) for step in steps[len(base_workflow.steps):]) else 1,
+                            14 if any(isinstance(step, GetCrossmatchStep) or any(
+                                ref.semantic_type == "crossmatch" for ref in iter_semantic_references(step.predicate))
+                                for step in steps[len(base_workflow.steps):]
+                                if isinstance(step, GetCrossmatchStep) or getattr(step, "predicate", None) is not None) else 1),
         )
     except ValueError as error:
         raise SurfaceLoweringError(str(error), code="workflow_language_version") from error

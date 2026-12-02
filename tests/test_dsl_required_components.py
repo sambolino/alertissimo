@@ -310,7 +310,7 @@ def test_empty_and_normalization_loss_are_not_confused(graph, payload):
 
 def test_nested_component_does_not_become_a_second_record_noun(graph):
     result = validate_dsl("object ZTF18abbuksn from ztf via alerce\n"
-                          "with crossmatch.classification from gaia via antares", graph=graph, continue_from=None)
+                          "with crossmatch.classification from gaia_dr3 via antares", graph=graph, continue_from=None)
     assert result.is_valid and result.is_runnable, result.lowering_error
     assert result.compilation.workflow.steps[-1].op == "get_crossmatch"
 

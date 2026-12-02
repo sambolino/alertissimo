@@ -110,7 +110,7 @@ def _graph() -> CapabilityGraph:
         _record("fink", "lsst", "classification@fink", "objects"),
         _record("fink", "ztf", "summary@ztf:fink", "objects"),
         _record("antares", "ztf", "summary@ztf:antares", "object", "cone"),
-        _record("antares", "ztf", "crossmatch@gaia:antares", "object"),
+        _record("antares", "ztf", "crossmatch@gaia_dr3:antares", "object"),
         _record("lasair", "ztf", "summary@ztf:lasair", "object"),
         _record("lasair", "ztf", "crossmatch@{producer}:lasair", "object"),
         _record("alerce", "lsst", "summary@lsst:alerce", "query_objects"),
@@ -141,7 +141,7 @@ def _validate(script: str):
 
 def test_requirement_inherits_default_broker_and_matches_qualified_record():
     report = _validate(
-        "objects from ztf via antares\nwith crossmatch from gaia\n"
+        "objects from ztf via antares\nwith crossmatch from gaia_dr3\n"
     )
 
     requirement = next(
@@ -150,15 +150,15 @@ def test_requirement_inherits_default_broker_and_matches_qualified_record():
     assert report.status is SurfaceCapabilityStatus.SUPPORTED
     assert requirement.origin == "ztf"
     assert requirement.broker == "antares"
-    assert requirement.producer == "gaia"
+    assert requirement.producer == "gaia_dr3"
     assert {
         evidence.semantic_record_type for evidence in requirement.evidence
-    } == {"crossmatch@gaia:antares"}
+    } == {"crossmatch@gaia_dr3:antares"}
 
 
 def test_requirement_via_overrides_broker_but_never_candidate_origin():
     report = _validate(
-        "objects from ztf via fink\nwith crossmatch from gaia via antares\n"
+        "objects from ztf via fink\nwith crossmatch from gaia_dr3 via antares\n"
     )
 
     requirement = next(
@@ -184,7 +184,7 @@ def test_missing_qualified_producer_is_unsupported():
 
 def test_dynamic_crossmatch_producer_mapping_remains_deferred_not_wildcard():
     report = _validate(
-        "objects from ztf via lasair\nwith crossmatch from gaia\n"
+        "objects from ztf via lasair\nwith crossmatch from gaia_dr3\n"
     )
 
     requirement = next(
@@ -332,7 +332,7 @@ def test_match_counterpart_checks_external_origin_without_mutating_candidates():
 def test_real_registry_exposes_exact_gaia_crossmatch_via_antares_ztf():
     graph = build_capability_graph()
     surface = parse_surface_script(
-        "objects from ztf via antares\nwith crossmatch from gaia\n"
+        "objects from ztf via antares\nwith crossmatch from gaia_dr3\n"
     )
 
     report = validate_surface_capabilities(surface, graph=graph)
@@ -341,7 +341,7 @@ def test_real_registry_exposes_exact_gaia_crossmatch_via_antares_ztf():
         check for check in report.checks if check.subject == "requirement"
     )
     assert requirement.status is SurfaceCapabilityStatus.SUPPORTED
-    assert "crossmatch@gaia:antares" in {
+    assert "crossmatch@gaia_dr3:antares" in {
         evidence.semantic_record_type for evidence in requirement.evidence
     }
 

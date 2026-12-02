@@ -93,6 +93,21 @@ Root UI modules remain supported; moving files merely for directory appearance
 is unnecessary. `app.py` launches `app_search.main`. UI controls may generate DSL
 but may not invent their own executor or provider compatibility matrix.
 
+Version 14 gives catalogue qualifiers their established releases. Older workflows
+referencing renamed qualifiers require recompilation; unaffected saved workflows
+keep their version and behavior. The catalogue contracts and bounded evidence
+are recorded in `docs/provider_field_coverage.md`.
+
+ALeRCE crossmatch recipes bind `candidate.summary.position.ra/dec` through the
+existing positional match owner, separately for each candidate. These direct
+recipe sources are limited to GetCrossmatch and matching coordinate parameters.
+The declared 10 arcsec radius requests nearest associations, never a cone-centre
+substitute. Missing position remains unknown without a call. Normalization aligns
+all stored receipts, including empty ones, to the same stable candidate order;
+raw receipts retain their physical content, and replay makes no calls. NEDz
+redshift comes from the same response. XMM is entirely unmapped pending an upstream
+coordinate/distance fix. No redshift-helper or conesearch recipe is used.
+
 ### Declarations are complementary
 
 `endpoints.yaml` describes physical calls; `mappings.yaml` gives returned fields

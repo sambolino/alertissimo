@@ -49,10 +49,10 @@ def edit_yaml(path, update):
 
 
 @pytest.mark.parametrize("broker,origin,catalog,endpoint,physical,values", [
-    ("antares", "ztf", "gaia", "get_by_ztf_object_id", "ztf_object_id", ["1", "2"]),
-    ("antares", "lsst", "gaia", "get_by_lsst_dia_object_id", "lsst_object_id", ["1", "2"]),
+    ("antares", "ztf", "gaia_dr3", "get_by_ztf_object_id", "ztf_object_id", ["1", "2"]),
+    ("antares", "lsst", "gaia_dr3", "get_by_lsst_dia_object_id", "lsst_object_id", ["1", "2"]),
     ("fink", "ztf", "PANSTARRS", "objects", "objectId", ["1,2"]),
-    ("fink", "lsst", "gaia", "sources", "diaObjectId", ["1,2"]),
+    ("fink", "lsst", "gaia_dr3", "sources", "diaObjectId", ["1,2"]),
     ("lasair", "ztf", "tns", "objects", "objectIds", ["1,2"]),
     ("lasair", "lsst", "tns", "object", "objectId", ["1", "2"]),
 ])
@@ -63,7 +63,9 @@ def test_catalog_eligible_recipes_preserve_provider_target_encoding(
     run = plan_workflow(WorkflowIR(steps=[step]), graph)
     restored = WorkflowRun.model_validate_json(run.model_dump_json())
     assert restored == run
-    plan, = restored.steps[0].endpoint_plans
+    plans = restored.steps[0].endpoint_plans
+    assert len(plans) == (2 if broker == "lasair" else 1)
+    plan = plans[0]
     assert plan.endpoint == endpoint
     assert plan.parameter_sources == {physical: ("target", "ids")}
     calls = bind_endpoint_calls(step, plan, EndpointRegistry())
@@ -72,9 +74,10 @@ def test_catalog_eligible_recipes_preserve_provider_target_encoding(
 
 
 @pytest.mark.parametrize("origin", ["ztf", "lsst"])
-def test_dynamic_lasair_catalogs_remain_deferred(graph, origin):
-    with pytest.raises(PlanningDeferredError, match="dynamic producer mapping"):
-        plan_step(crossmatch("lasair", origin, "gaia"), graph)
+def test_declared_dynamic_lasair_catalogs_have_full_routes(graph, origin):
+    plans = plan_step(crossmatch("lasair", origin, "gaia_dr3"), graph)
+    assert len(plans) == 2
+    assert plans[1].request_params["lite"] is False
 
 
 @pytest.mark.parametrize("origin", ["ztf", "lsst"])
@@ -89,11 +92,11 @@ def test_catalogs_are_not_inherited_from_other_endpoints(graph):
         plan_step(crossmatch(catalog="gaia_dr3"), graph)
 
 
-def test_unqualified_lasair_retrieval_keeps_real_ambiguity(graph):
-    with pytest.raises(PlanningAmbiguityError):
-        plan_step(crossmatch("lasair", "ztf", None), graph)
-    plan, = plan_step(crossmatch("lasair", "lsst", None), graph)
-    assert plan.endpoint == "sherlock_object"
+@pytest.mark.parametrize("origin", ["ztf", "lsst"])
+def test_unqualified_lasair_retrieval_combines_context_and_full_sherlock(graph, origin):
+    plans = plan_step(crossmatch("lasair", origin, None), graph)
+    assert len(plans) == 2
+    assert plans[1].request_params["lite"] is False
 
 
 def test_fresh_retrievals_require_object_bindings_even_without_explicit_targets(graph):
@@ -123,7 +126,7 @@ def test_dynamic_catalog_parameter_existence_is_not_wildcard_proof(tmp_path):
         endpoint["server_filters"].append("catalog")
     edit_yaml(destination / "endpoints.yaml", add_parameter)
     with pytest.raises(PlanningDeferredError, match="dynamic producer mapping"):
-        plan_step(crossmatch("lasair", "lsst", "gaia"), build_capability_graph(root))
+        plan_step(crossmatch("lasair", "lsst", "unmapped_catalogue"), build_capability_graph(root))
 
 
 @pytest.mark.parametrize("translated,server_filter", [(False, True), (True, False), (True, True)])
@@ -205,7 +208,7 @@ def test_unmigrated_candidates_still_receive_catalog_and_radius_checks(tmp_path)
             SemanticRecordCapability("legacy", "survey", "crossmatch@erosita:legacy", ("context",), ()),
         ),
     )
-    step = crossmatch(origin="lsst", catalog="gaia", ids=("1",)).model_copy(update={"sources": []})
+    step = crossmatch(origin="lsst", catalog="gaia_dr3", ids=("1",)).model_copy(update={"sources": []})
     result = validate_step_capabilities(step, graph)
     assert {candidate.endpoint for candidate in result.candidates} == {"sources"}
     with pytest.raises(UnsupportedStepError, match="requested radius"):

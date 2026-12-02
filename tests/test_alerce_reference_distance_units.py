@@ -96,11 +96,21 @@ def test_retrieval_retains_distance_units_under_existing_supplement_policy(expli
                 "query_probabilities": fixture("query_probabilities")[:1],
                 "query_lightcurve": payload("query_lightcurve", first_row("query_lightcurve")),
                 "query_forced_photometry": [first_row("query_forced_photometry")],
+                # Controlled empty association receipt; the unit-bearing rows
+                # above remain unchanged recorded subsets.
+                "catshtm_crossmatch": [],
             }
             self.calls = []
         def execute(self, spec, params, headers=None):
             assert (spec.broker, spec.origin) == ("alerce", "ztf")
-            assert params["survey"] == "ztf" and params["oid"] == "ZTF18abbuksn"
+            assert params["survey"] == "ztf"
+            if spec.endpoint == "catshtm_crossmatch":
+                summary = self.responses["query_object"]
+                assert (params["ra"], params["dec"]) == (summary["meanra"], summary["meandec"])
+                assert params["radius"] == 10 and params["catalog_name"] == "all"
+                assert "oid" not in params
+            else:
+                assert params["oid"] == "ZTF18abbuksn"
             self.calls.append(spec.endpoint)
             return TransportResult(deepcopy(self.responses[spec.endpoint]))
 
@@ -124,7 +134,8 @@ def test_retrieval_retains_distance_units_under_existing_supplement_policy(expli
         # Unknown target cardinality omits this optional singular supplement.
         lightcurve, = [step for step in result.workflow.steps if step.op == "get_lightcurve"]
         assert lightcurve.target is None
-        expected_calls = {"query_object", "query_objects", "query_probabilities", "query_lightcurve"}
+        expected_calls = {"query_object", "query_objects", "query_probabilities", "query_lightcurve",
+                          "catshtm_crossmatch"}
     assert set(transport.calls) == expected_calls
     assert len(transport.calls) == len(expected_calls) + (0 if explicit_target else 1)
     assert all(not step.warnings for step in staged.run.steps)

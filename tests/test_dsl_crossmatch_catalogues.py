@@ -1,0 +1,437 @@
+"""Crossmatch naming, candidate geometry and receipt-only replay; offline."""
+from copy import deepcopy
+from itertools import count
+import json
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+from pydantic import ValidationError
+
+from alertissimo.api import execute_dsl, validate_dsl
+from alertissimo.data_layer.execution import ExecutionResult, EndpointRegistry
+from alertissimo.data_layer.execution import transports
+from alertissimo.data_layer.representations import InternalExecutionId, InternalExecutionProvenance
+from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
+from alertissimo.data_layer.runtime.record_builder import build_portfolios_from_execution
+from alertissimo.orchestration.ir import WorkflowIR, FilterStep, GetCrossmatchStep, Source
+from alertissimo.dsl.predicate_lowering import lower_expression_predicate
+from alertissimo.orchestration.normalization import normalize_workflow_execution, summary_object_identity
+from alertissimo.orchestration.local_semantics import finalize_local_semantics
+from scripts.audit_classifiers import sherlock_catalogue_findings
+
+FIXTURES = Path(__file__).parent / "fixtures/alerce/catshtm"
+ROWS = json.loads((FIXTURES / "alerce_catshtm_redshift_ngc4526.json").read_text())["responses"][0]["payload"]
+NAMES = {'2MASS':'twomass_psc', '2MASSxsc':'twomass_xsc', 'GAIA/DR1':'gaia_dr1',
+         'GAIA/DR2':'gaia_dr2', 'SDSS/DR10':'sdss_dr10', 'NEDz':'ned', 'AAVSO_VSX':'vsx',
+         'UCAC4':'ucac4', 'HSCv2':'hsc_v2', 'ROSATfsc':'rosat_fsc', 'FIRST':'first',
+         'NVSS':'nvss', 'WISE':'wise', 'unWISE':'unwise', 'DECaLS':'decals',
+         'UKIDSS':'ukidss', 'APASS':'apass'}
+
+
+@pytest.fixture(scope="module")
+def graph():
+    return build_capability_graph()
+
+
+def result(payload, origin="ztf", endpoint="catshtm_crossmatch", params=None, eid="fixture"):
+    return ExecutionResult(deepcopy(payload), InternalExecutionProvenance(
+        InternalExecutionId(eid), "alerce", origin, endpoint, params=params or {}))
+
+
+@pytest.mark.parametrize("origin", ["ztf", "lsst"])
+@pytest.mark.parametrize("native,canonical", NAMES.items())
+def test_captured_catalogue_keeps_its_own_separation_and_native_identity(origin, native, canonical):
+    row = next(row for row in ROWS if native in row)
+    portfolio, = build_portfolios_from_execution(result([row], origin), validate_semantic_model=True)
+    record, = [r for r in portfolio.records if r.semantic_type.startswith("crossmatch@")]
+    assert record.semantic_type == f"crossmatch@{canonical}:alerce"
+    assert record.get("separation.total") == row[native]["distance"]["value"]
+    if native == "NEDz":
+        assert record.get("redshift.value") == 0.002058
+    if native in {"WISE", "unWISE", "GAIA/DR1", "GAIA/DR2"}:
+        assert record.get("identity.object_id") is None
+    assert record.get("position.ra") is None  # catalogue depth is recorded as debt
+
+
+def test_xmm_is_entirely_unmapped_and_raw_receipt_stays_intact():
+    raw = next(row for row in ROWS if "XMM" in row)
+    execution = result([raw])
+    assert not build_portfolios_from_execution(execution)
+    assert execution.payload == [raw]
+
+
+class Executor:
+    """Controlled association receipts; coordinates are request-binding probes."""
+    def __init__(self, origin, *, empty=False, missing=False):
+        self.origin, self.empty, self.missing = origin, empty, missing
+        self.calls, self.sequence = [], count()
+        self.ids = ["ZTF20aaaaaaa", "ZTF20bbbbbbb"] if origin == "ztf" else ["123456", "123457"]
+
+    def execute(self, broker, origin, endpoint, params=None, headers=None):
+        params = dict(params or {})
+        self.calls.append((endpoint, deepcopy(dict(params or {}))))
+        if endpoint in {"query_object", "query_objects"}:
+            ids = [str(params["oid"])] if endpoint == "query_object" else self.ids
+            rows = [{"oid": oid, "meanra": 188.5 + self.ids.index(oid), "meandec": 7.7,
+                     "ra": 188.5 + self.ids.index(oid), "dec": 7.7,
+                     "ndet": 2, "firstmjd": 59000, "lastmjd": 60000} for oid in ids]
+            if self.missing:
+                for row in rows:
+                    for key in ("meanra", "meandec", "ra", "dec"):
+                        row.pop(key)
+            payload = rows[0] if endpoint == "query_object" else (rows if origin == "lsst" else {"items": rows, "total": len(rows)})
+        else:
+            assert endpoint == "catshtm_crossmatch" and params["radius"] == 10
+            native = "WISE" if params["ra"] == 188.5 else "unWISE"
+            payload = [] if self.empty else [next(row for row in ROWS if native in row)]
+        return result(payload, origin, endpoint, params, f"call:{next(self.sequence)}")
+
+
+@pytest.mark.parametrize("origin", ["ztf", "lsst"])
+@pytest.mark.parametrize("lookup", [False, True])
+def test_candidate_position_is_used_for_each_call_and_replay_never_calls(graph, origin, lookup):
+    executor = Executor(origin)
+    source = ((f'objects {", ".join(executor.ids)} from {origin} via alerce\n' if lookup else
+               f'objects from {origin} via alerce\ninside (10, 20, 5arcsec)\n')
+              + 'with crossmatch via alerce')
+    validation = validate_dsl(source, graph=graph, continue_from=None)
+    assert validation.is_runnable, validation.lowering_error
+    execution = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+    calls = [params for endpoint, params in executor.calls if endpoint == "catshtm_crossmatch"]
+    assert [(p["ra"], p["dec"]) for p in calls] == [(188.5, 7.7), (189.5, 7.7)]
+    assert len(execution.portfolios) == 2
+    for portfolio in execution.portfolios:
+        identity = summary_object_identity(portfolio)
+        expected = "wise" if identity[1] == executor.ids[0] else "unwise"
+        assert {r.semantic_type for r in portfolio.records if r.semantic_type.startswith("crossmatch@")} == {
+            f"crossmatch@{expected}:alerce"}
+    before = deepcopy(executor.calls)
+    replay = finalize_local_semantics(normalize_workflow_execution(execution.staged.execution))
+    assert {summary_object_identity(p) for p in replay.steps[-1].portfolios} == {(origin, oid) for oid in executor.ids}
+    child = execute_dsl('filter summary.identity.object_id exists', graph=graph, executor=executor, continue_from=execution)
+    assert len(child.portfolios) == 2 and executor.calls == before
+
+
+@pytest.mark.parametrize("missing", [False, True])
+def test_empty_and_missing_position_preserve_candidates_without_inventing_matches(graph, missing):
+    executor = Executor("ztf", empty=True, missing=missing)
+    execution = execute_dsl('object ZTF20aaaaaaa from ztf via alerce\nwith crossmatch via alerce',
+                            graph=graph, executor=executor, continue_from=None)
+    assert len(execution.portfolios) == 1
+    assert execution.run.steps[-1].state.value == "succeeded"
+    assert not any(r.semantic_type.startswith("crossmatch@") for p in execution.portfolios for r in p.records)
+    calls = [p for endpoint, p in executor.calls if endpoint == "catshtm_crossmatch"]
+    assert len(calls) == (0 if missing else 1)
+    if missing:
+        assert any("candidate_position_missing:" in w for w in execution.run.steps[-1].warnings)
+    else:
+        assert execution.staged.execution.steps[-1].executions[0].payload == []
+
+
+@pytest.mark.parametrize("origin", ["ztf", "lsst"])
+def test_native_catalogue_request_narrows_without_redshift_helper(graph, origin):
+    source = f'object 123456 from {origin} via alerce\nwith crossmatch from gaia_dr2 via alerce'
+    validated = validate_dsl(source, graph=graph, continue_from=None)
+    assert validated.is_runnable, validated.lowering_error
+    plan, = validated.plan.steps[-1].endpoint_plans
+    assert plan.endpoint == "catshtm_crossmatch"
+    assert plan.parameter_sources["ra"] == ("candidate", "summary", "position", "ra")
+    assert not any(p.endpoint in {"catshtm_conesearch", "catshtm_redshift"}
+                   for step in validated.plan.steps for p in step.endpoint_plans)
+
+
+def test_python_raw_adapter_preserves_physical_units_and_declared_catalogue_translation(monkeypatch):
+    response = SimpleNamespace(json=lambda: {"distance": {"value": 2, "unit": "arcsec"}},
+                               raise_for_status=lambda: None)
+    client = SimpleNamespace(session=SimpleNamespace(hooks={"response": []}, close=lambda: None))
+    seen = []
+    def method(**params):
+        seen.append(params)
+        for hook in client.session.hooks["response"]:
+            hook(response)
+        pytest.fail("JSON capture must happen before table conversion")
+    client.query = method
+    monkeypatch.setattr(transports.importlib, "import_module", lambda _: SimpleNamespace(Client=lambda: client))
+    payload = transports.client_raw_json(client_module="fixture", client_name="Client", client_method="query",
+        parameter_value_maps={"catalog_name": {"gaia_dr2": "GAIA/DR2"}}, response_key_from="catalog_name",
+        request_parameters=["catalog_name", "ra", "dec", "radius", "format"], survey="ztf",
+        catalog_name="gaia_dr2", ra=1, dec=2, radius=10, format="json")
+    assert payload == [{"GAIA/DR2": response.json()}]
+    assert seen[0]["catalog_name"] == "GAIA/DR2" and "survey" not in seen[0]
+    assert client.session.hooks["response"] == []
+
+
+@pytest.mark.parametrize("producer,broker,origin", [("gaia", "antares", "ztf"), ("legacydr8", "fink", "lsst"),
+                                                    ("panstarrs", "lasair", "ztf"), ("milliquas", "lasair", "lsst")])
+def test_renamed_qualifiers_in_old_workflows_require_recompilation(producer, broker, origin):
+    predicate = lower_expression_predicate(f'crossmatch@{producer}:{broker}.identity.object_id exists',
+                                           frozenset({"crossmatch"}))
+    workflow = WorkflowIR(steps=[FilterStep(predicate=predicate)])
+    raw = workflow.model_dump(mode="json"); raw["dsl_version"] = 13
+    with pytest.raises(ValidationError, match="recompile from its DSL text"):
+        WorkflowIR.model_validate(raw)
+    assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
+
+
+def test_unchanged_catalogue_names_keep_loading_old_workflows():
+    for producer, broker, origin in [("panstarrs", "fink", "ztf"), ("milliquas", "antares", "lsst")]:
+        step = GetCrossmatchStep(catalog=producer, sources=[Source(broker=broker, origin=origin)])
+        assert WorkflowIR.model_validate({"steps": [step.model_dump()], "dsl_version": 13}).dsl_version == 13
+
+
+def test_audit_reports_new_sherlock_catalogues_without_guessing_a_mapping():
+    findings = sherlock_catalogue_findings("ztf", [{"crossmatches": [
+        {"catalogue_table_name": "New Catalogue 2030"}, {"catalogue_table_name": "Gaia DR3"}]}])
+    assert len(findings) == 1 and "New Catalogue 2030" in findings[0] and "unknown" in findings[0]
+
+
+def test_same_position_candidates_keep_receipt_ownership_even_after_empty_call(graph):
+    class SharedPosition(Executor):
+        def execute(self, broker, origin, endpoint, params=None, headers=None):
+            execution = super().execute(broker, origin, endpoint, params, headers)
+            if endpoint == "query_objects":
+                for row in execution.payload["items"]:
+                    row["meanra"] = row["ra"] = 188.5
+            if endpoint == "catshtm_crossmatch" and len(self.calls) == 2:
+                return result([], origin, endpoint, params, execution.internal_execution_id.value)
+            return execution
+    executor = SharedPosition("ztf")
+    executed = execute_dsl('objects from ztf via alerce\ninside (10, 20, 5arcsec)\nwith crossmatch via alerce',
+                           graph=graph, executor=executor, continue_from=None)
+    assert len([p for endpoint, p in executor.calls if endpoint == "catshtm_crossmatch"]) == 2
+    for view in [executed.portfolios, finalize_local_semantics(normalize_workflow_execution(
+            executed.staged.execution)).steps[-1].portfolios]:
+        found = {summary_object_identity(p)[1]: any(r.semantic_type.startswith("crossmatch@") for r in p.records)
+                 for p in view}
+        assert found == {executor.ids[0]: False, executor.ids[1]: True}
+
+
+@pytest.mark.parametrize("missing", [False, True])
+def test_initial_catalogue_where_uses_position_receipts_as_evidence(graph, missing):
+    executor = Executor("ztf", missing=missing)
+    source = ('objects from ztf via alerce\ninside (10, 20, 5arcsec)\n'
+              'where crossmatch@wise:alerce.separation.total < 10\nwith crossmatch via alerce')
+    validated = validate_dsl(source, graph=graph, continue_from=None)
+    assert validated.is_runnable, validated.lowering_error
+    executed = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+    assert {summary_object_identity(p)[1] for p in executed.portfolios} == (set() if missing else {executor.ids[0]})
+    replay = finalize_local_semantics(normalize_workflow_execution(executed.staged.execution))
+    assert {summary_object_identity(p) for p in replay.steps[-1].portfolios} == {
+        summary_object_identity(p) for p in executed.portfolios}
+
+
+def test_v14_workflow_is_refused_by_v13_runtime(monkeypatch):
+    import alertissimo.orchestration.ir.models as models
+    raw = WorkflowIR(steps=[]).model_dump(mode="json")
+    assert raw["dsl_version"] == 14
+    monkeypatch.setattr(models, "CURRENT_DSL_VERSION", 13)
+    with pytest.raises(ValidationError, match="newer than supported version 13"):
+        WorkflowIR.model_validate(raw)
+
+
+@pytest.mark.parametrize("catalog", ["3hsp", "4lac"])
+@pytest.mark.parametrize("native", ["counterpart-42", "Unknown"])
+def test_fink_targeted_catalogues_retrieve_and_normalize_native_ids(graph, catalog, native):
+    class FinkObjects:
+        def __init__(self):
+            self.calls = []
+        def execute(self, broker, origin, endpoint, params=None, headers=None):
+            assert endpoint == "objects"
+            self.calls.append(deepcopy(dict(params or {})))
+            return ExecutionResult([{"i:objectId": "ZTF20aaaaaaa", f"d:x{catalog}": native}],
+                InternalExecutionProvenance(InternalExecutionId(f"fink:{len(self.calls)}"), broker, origin, endpoint,
+                                            params=dict(params or {})))
+    executor = FinkObjects()
+    executed = execute_dsl(f'object ZTF20aaaaaaa from ztf via fink\nwith crossmatch from {catalog} via fink',
+                           graph=graph, executor=executor, continue_from=None)
+    assert executor.calls and all(p["objectId"] == "ZTF20aaaaaaa" for p in executor.calls)
+    records = [r for p in executed.portfolios for r in p.records if r.semantic_type == f"crossmatch@{catalog}:fink"]
+    assert [r.get("identity.object_id") for r in records] == ([] if native == "Unknown" else [native])
+
+
+@pytest.mark.parametrize("origin", ["ztf", "lsst"])
+def test_lasair_uses_full_sherlock_receipts_plus_tns_context_and_replays(graph, origin):
+    root = Path(__file__).parent / "fixtures/lasair" / origin
+    capture = root / ("capture_20260813T110413Z" if origin == "ztf" else "capture_20260813T140948Z")
+    context = json.loads((capture / ("objects_plural.json" if origin == "ztf" else "object_default.json")).read_text())
+    sherlock = json.loads((capture / ("sherlock_objects_full.json" if origin == "ztf" else "sherlock_object_full.json")).read_text())
+    oid = "ZTF20acpwljl" if origin == "ztf" else "313761042336317573"
+    class Lasair:
+        def __init__(self):
+            self.calls = []
+        def execute(self, broker, origin, endpoint, params=None, headers=None):
+            self.calls.append((endpoint, deepcopy(dict(params or {}))))
+            if endpoint.startswith("sherlock"):
+                assert params["lite"] is False
+                payload = sherlock
+            else:
+                payload = context[0] if endpoint == "object" and isinstance(context, list) else context
+            return ExecutionResult(deepcopy(payload), InternalExecutionProvenance(
+                InternalExecutionId(f"lasair:{len(self.calls)}"), broker, origin, endpoint, params=dict(params or {})))
+    executor = Lasair()
+    source = f'object {oid} from {origin} via lasair\nwith crossmatch via lasair'
+    executed = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+    assert len(executed.portfolios) == 1
+    assert summary_object_identity(executed.portfolios[0]) == (origin, oid)
+    assert [(name, params["lite"]) for name, params in executor.calls if name.startswith("sherlock")] == [
+        ("sherlock_objects" if origin == "ztf" else "sherlock_object", False)]
+    types = {r.semantic_type for r in executed.portfolios[0].records if r.semantic_type.startswith("crossmatch@")}
+    if origin == "ztf":
+        assert "crossmatch@tns:lasair" in types and len(types) >= 2
+    else:
+        assert types == {"crossmatch@desi:lasair"}  # bare DESI, no TNS in this capture
+    before = deepcopy(executor.calls)
+    replay = finalize_local_semantics(normalize_workflow_execution(executed.staged.execution))
+    assert {r.semantic_type for r in replay.steps[-1].portfolios[0].records if r.semantic_type.startswith("crossmatch@")} == types
+    child = execute_dsl('filter summary.identity.object_id exists', graph=graph, executor=executor, continue_from=executed)
+    assert len(child.portfolios) == 1 and executor.calls == before
+
+
+@pytest.mark.parametrize("origin", ["ztf", "lsst"])
+@pytest.mark.parametrize("filename", ["catshtm_crossmatch.json", "alerce_catshtm_redshift_sample.json",
+                                     "alerce_catshtm_redshift_ngc4526.json"])
+def test_catshtm_capture_leaves_are_accounted(origin, filename):
+    from tools.audit_payload_mapping_coverage import audit_payload
+    raw = json.loads((FIXTURES / filename).read_text())
+    payload = raw["responses"][0]["payload"] if isinstance(raw, dict) and "responses" in raw else raw
+    report = audit_payload(payload, broker="alerce", origin=origin, endpoint="catshtm_crossmatch",
+                           payload_file=str(FIXTURES / filename))
+    assert "Unaccounted leaves: 0" in report, report
+
+
+def test_positional_and_id_enrichments_share_a_multi_broker_step(graph):
+    class Mixed(Executor):
+        def execute(self, broker, origin, endpoint, params=None, headers=None):
+            if broker == "alerce":
+                return super().execute(broker, origin, endpoint, params, headers)
+            params = dict(params or {})
+            assert broker == "fink" and endpoint == "objects"
+            self.calls.append((endpoint, params))
+            rows = [{"i:objectId": oid, "d:x3hsp": "native-counterpart"} for oid in params["objectId"].split(",")]
+            return ExecutionResult(rows, InternalExecutionProvenance(
+                InternalExecutionId(f"call:{next(self.sequence)}"), broker, origin, endpoint, params=params))
+    executor = Mixed("ztf")
+    from alertissimo.orchestration.planner import plan_workflow
+    from alertissimo.orchestration.pipeline import execute_staged_workflow_run
+    base = validate_dsl('objects from ztf via alerce\ninside (10, 20, 5arcsec)',
+                        graph=graph, continue_from=None).compilation.workflow
+    workflow = WorkflowIR(steps=[*base.steps, GetCrossmatchStep(sources=[
+        Source(broker="alerce", origin="ztf"), Source(broker="fink", origin="ztf")])])
+    staged = execute_staged_workflow_run(plan_workflow(workflow, graph), EndpointRegistry(), executor, graph=graph)
+    normalized = finalize_local_semantics(normalize_workflow_execution(staged.execution))
+    portfolios = normalized.steps[-1].portfolios
+    assert len(portfolios) == 2
+    for portfolio in portfolios:
+        types = {r.semantic_type for r in portfolio.records}
+        assert "crossmatch@3hsp:fink" in types
+        assert {"crossmatch@wise:alerce", "crossmatch@unwise:alerce"} & types
+
+
+def test_missing_position_remains_unknown_under_the_whole_initial_predicate(graph):
+    class PartialPosition(Executor):
+        def execute(self, broker, origin, endpoint, params=None, headers=None):
+            execution = super().execute(broker, origin, endpoint, params, headers)
+            if endpoint == "query_objects":
+                row = execution.payload["items"][1]
+                for key in ("ra", "dec", "meanra", "meandec"):
+                    row.pop(key)
+            return execution
+    executor = PartialPosition("ztf")
+    source = ('objects from ztf via alerce\ninside (10, 20, 5arcsec)\n'
+              'where summary.detection_count >= 1 or crossmatch@wise:alerce.separation.total < 10\n'
+              'with crossmatch via alerce')
+    executed = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+    assert len(executed.portfolios) == 2  # True OR unknown is True.
+    assert len([name for name, _ in executor.calls if name == "catshtm_crossmatch"]) == 1
+    assert any("candidate_position_missing:" in w for step in executed.run.steps for w in step.warnings)
+    replay = finalize_local_semantics(normalize_workflow_execution(executed.staged.execution))
+    assert len(replay.steps[-1].portfolios) == 2
+
+
+@pytest.mark.parametrize("invalid", ["other_operation", "swapped_coordinate"])
+def test_candidate_position_bindings_cannot_escape_their_declared_owner(tmp_path, invalid):
+    import shutil
+    import yaml
+    from alertissimo.data_layer.paths import PROVIDERS_ROOT
+    from alertissimo.data_layer.runtime.capability_graph import CapabilityGraphError
+    root = tmp_path / "providers"
+    destination = root / "alerce/ztf"
+    shutil.copytree(PROVIDERS_ROOT / "alerce/ztf", destination)
+    path = destination / "capabilities.yaml"
+    document = yaml.safe_load(path.read_text())
+    recipe = document["recipes"]["get_crossmatch"][0]
+    if invalid == "other_operation":
+        document["recipes"]["get_lightcurve"] = [recipe]
+        message = "candidate positions are supported only by get_crossmatch"
+    else:
+        recipe["calls"][0]["params"]["ra"] = {"from": "candidate.summary.position.dec"}
+        message = "matching direct ra/dec binding"
+    path.write_text(yaml.safe_dump(document, sort_keys=False))
+    with pytest.raises(CapabilityGraphError, match=message):
+        build_capability_graph(root)
+
+
+@pytest.mark.parametrize("origin", ["ztf", "lsst"])
+def test_catshtm_registry_transport_clears_client_defaults_before_the_physical_call(monkeypatch, origin):
+    from alertissimo.data_layer.execution import RegistryEndpointExecutor
+    seen, closed = [], []
+    client = SimpleNamespace(session=SimpleNamespace(hooks={"response": []}, close=lambda: closed.append(True)))
+    def crossmatch(**params):
+        seen.append(params)
+        response = SimpleNamespace(json=lambda: {"distance": {"value": 2, "unit": "arcsec"}},
+                                   raise_for_status=lambda: None)
+        for hook in client.session.hooks["response"]:
+            hook(response)
+        pytest.fail("raw JSON must bypass table conversion")
+    client.catshtm_crossmatch = crossmatch
+    original = transports.importlib.import_module
+    monkeypatch.setattr(transports.importlib, "import_module",
+                        lambda name: SimpleNamespace(Alerce=lambda: client) if name == "alerce.core" else original(name))
+    executed = RegistryEndpointExecutor(registry=EndpointRegistry()).execute("alerce", origin, "catshtm_crossmatch",
+        {"ra": 188.5, "dec": 7.7, "radius": 10, "catalog_name": "gaia_dr2"})
+    assert seen == [{"ra": 188.5, "dec": 7.7, "radius": 10, "catalog_name": "GAIA/DR2", "format": "json"}]
+    assert executed.payload == [{"GAIA/DR2": {"distance": {"value": 2, "unit": "arcsec"}}}]
+    assert closed == [True]
+
+
+
+def test_old_unqualified_selector_checks_enrichment_brokers_not_only_discovery():
+    from alertissimo.orchestration.ir import LookupStep, TargetSelector
+    lookup = LookupStep(target=TargetSelector(ids=["ZTF20aaaaaaa"], kind="object"),
+                        sources=[Source(broker="fink", origin="ztf")])
+    predicate = lower_expression_predicate('crossmatch@panstarrs.identity.object_id exists', frozenset({"crossmatch"}))
+    workflow = WorkflowIR(steps=[lookup, GetCrossmatchStep(sources=[Source(broker="lasair", origin="ztf")]),
+                                 FilterStep(predicate=predicate)])
+    raw = workflow.model_dump(mode="json"); raw["dsl_version"] = 13
+    with pytest.raises(ValidationError, match="recompile from its DSL text"):
+        WorkflowIR.model_validate(raw)
+    raw["steps"].pop(1)  # Fink/ZTF alone still uses its unchanged PS1 qualifier.
+    assert WorkflowIR.model_validate(raw).dsl_version == 13
+
+
+@pytest.mark.parametrize("origin", ["ztf", "lsst"])
+@pytest.mark.parametrize("missing", [False, True])
+def test_alerce_enrichment_family_includes_crossmatch_with_position_owned_calls(graph, origin, missing):
+    class FamilyExecutor(Executor):
+        def execute(self, broker, origin, endpoint, params=None, headers=None):
+            if endpoint in {"query_probabilities", "query_lightcurve", "query_forced_photometry"}:
+                params = dict(params or {})
+                self.calls.append((endpoint, deepcopy(params)))
+                payload = {"detections": [], "non_detections": []} if endpoint == "query_lightcurve" else []
+                return result(payload, origin, endpoint, params, f"call:{next(self.sequence)}")
+            return super().execute(broker, origin, endpoint, params, headers)
+    executor = FamilyExecutor(origin, missing=missing)
+    executed = execute_dsl(f'object {executor.ids[0]} from {origin} via alerce\nwith enrichment',
+                           graph=graph, executor=executor, continue_from=None)
+    assert {step.op for step in executed.workflow.steps[1:]} == {
+        "get_classification", "get_crossmatch", "get_lightcurve"}
+    assert {summary_object_identity(p) for p in executed.portfolios} == {(origin, executor.ids[0])}
+    calls = [params for endpoint, params in executor.calls if endpoint == "catshtm_crossmatch"]
+    assert [(p["ra"], p["dec"], p["radius"]) for p in calls] == ([] if missing else [(188.5, 7.7, 10)])
+    if missing:
+        assert any("candidate_position_missing:" in warning for step in executed.run.steps for warning in step.warnings)
+    else:
+        assert any(r.semantic_type == "crossmatch@wise:alerce" for p in executed.portfolios for r in p.records)
+    replay = finalize_local_semantics(normalize_workflow_execution(executed.staged.execution))
+    assert {summary_object_identity(p) for p in replay.steps[-1].portfolios} == {(origin, executor.ids[0])}

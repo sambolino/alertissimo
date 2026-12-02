@@ -183,7 +183,7 @@ def test_gaia_catalog_queries_and_variability_sentinels_stay_separate():
         "d:gaiaClass": "RR",
     }])
     dr3 = _records(positive, "crossmatch@gaia_dr3:fink")[0]
-    variability = _records(positive, "crossmatch@gaia_variability:fink")[0]
+    variability = _records(positive, "crossmatch@gaia_dr3_variability:fink")[0]
     assert dr3.fields == {
         "identity.object_id": "Gaia DR3 123",
         "classification.assessment.variability.flag": True,

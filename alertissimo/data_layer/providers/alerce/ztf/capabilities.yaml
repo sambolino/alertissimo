@@ -34,6 +34,16 @@ selection_bindings:
         order_by: {value: lastmjd}
         order_mode: {value: DESC}
 recipes:
+  get_crossmatch:
+    # Nearest catalogue source within 10 arcsec of each candidate's own summary
+    # position; users filter the recorded native separation. No redshift call.
+    - calls:
+        - endpoint: catshtm_crossmatch
+          params:
+            ra: {from: candidate.summary.position.ra}
+            dec: {from: candidate.summary.position.dec}
+            radius: {value: 10}
+            catalog_name: {from: step.catalog}
   confirm:
     - calls:
         - endpoint: query_object

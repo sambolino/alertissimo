@@ -302,6 +302,11 @@ def _bind_recipe_parameter(
         paths = {roles[0] if roles else physical_name: source}
     values = {}
     for role, path in paths.items():
+        if path in {("candidate", "summary", "position", "ra"), ("candidate", "summary", "position", "dec")}:
+            if roles != (path[-1],) or endpoint_plan.candidate_input_from is None:
+                raise ParameterBindingError("candidate position requires a matching role and candidate dependency")
+            values[role] = supplied_runtime.get(role)
+            continue
         explicit = _recipe_field_value(step, path)
         if path == ("target", "ids"):
             if target_ids_override is not None:

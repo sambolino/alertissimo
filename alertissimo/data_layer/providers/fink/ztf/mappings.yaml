@@ -455,10 +455,14 @@ mappings:
   - latests#d:spicy_class
   - anomaly#d:spicy_class
   crossmatch@3hsp:fink.identity.object_id:
+  # The ID-targeted objects API scans the same main table without dropping this column.
+  - objects#d:x3hsp
   - sso#d:x3hsp
   - latests#d:x3hsp
   - anomaly#d:x3hsp
   crossmatch@4lac:fink.identity.object_id:
+  # The ID-targeted objects API scans the same main table without dropping this column.
+  - objects#d:x4lac
   - sso#d:x4lac
   - latests#d:x4lac
   - anomaly#d:x4lac
@@ -613,7 +617,7 @@ mappings:
   - latests#d:gaiaVarFlag
   - anomaly#d:gaiaVarFlag
   # Separate VizieR I/358/vclassre query; it is not the I/355 Gaia DR3 row.
-  crossmatch@gaia_variability:fink.classification.assessment.variability.class:
+  crossmatch@gaia_dr3_variability:fink.classification.assessment.variability.class:
   - sso#d:gaiaClass
   - latests#d:gaiaClass
   - anomaly#d:gaiaClass
@@ -2002,6 +2006,17 @@ transforms:
         -1: null
       skip_null: true
   crossmatch@3hsp:fink.identity.object_id:
+    objects#d:x3hsp:
+      type: value_map
+      map:
+        ? ''
+        : null
+        Unknown: null
+        nan: null
+        None: null
+        -999: null
+        -1: null
+      skip_null: true
     sso#d:x3hsp:
       type: value_map
       map:
@@ -2036,6 +2051,17 @@ transforms:
         -1: null
       skip_null: true
   crossmatch@4lac:fink.identity.object_id:
+    objects#d:x4lac:
+      type: value_map
+      map:
+        ? ''
+        : null
+        Unknown: null
+        nan: null
+        None: null
+        -999: null
+        -1: null
+      skip_null: true
     sso#d:x4lac:
       type: value_map
       map:
@@ -3477,7 +3503,7 @@ transforms:
       default: null
       skip_null: true
   # VizieR I/358/vclassre variability classification is a distinct catalog query.
-  crossmatch@gaia_variability:fink.classification.assessment.variability.class:
+  crossmatch@gaia_dr3_variability:fink.classification.assessment.variability.class:
     sso#d:gaiaClass:
       type: value_map
       map:

@@ -341,6 +341,29 @@ def candidate_policy(policy, additions):
     return updated, unresolved
 
 
+def sherlock_catalogue_findings(origin, payloads, providers_root=PROVIDERS_ROOT):
+    """Report native catalogue drift separately from classifier inventories."""
+    path = providers_root / "lasair" / origin / "mappings.yaml"
+    mappings = safe_load_yaml(path.read_bytes(), source=path)
+    known = {label for semantic, transforms in mappings.get("transforms", {}).items()
+             if semantic.startswith("crossmatch@") and semantic.endswith(".provenance.producer.id")
+             for transform in transforms.values() for label in transform.get("map", {})}
+    observed = set()
+    def visit(value):
+        if isinstance(value, dict):
+            label = value.get("catalogue_table_name")
+            if isinstance(label, str) and label.strip():
+                observed.add(label)
+            for child in value.values():
+                visit(child)
+        elif isinstance(value, (list, tuple)):
+            for child in value:
+                visit(child)
+    visit(payloads)
+    return [f"new Sherlock catalogue label: {label}; normalizes to unknown, needs mapping review"
+            for label in sorted(observed - known)]
+
+
 def collect(policy, *, executor=None, registry=None, graph=None, pending=None):
     """Return raw observations through existing declarations/recipes; no normalization loss."""
     from alertissimo.data_layer.execution import EndpointRegistry, RegistryEndpointExecutor
@@ -355,6 +378,7 @@ def collect(policy, *, executor=None, registry=None, graph=None, pending=None):
     graph = graph or build_capability_graph()
     mapped = mapping_outputs(broker, origin, registry.root)
     observed, probed, listed, failures, empty_probes = {}, {}, {}, [], []
+    catalogue_payloads, completed = [], set()
     complete_models = False
     listing = policy["audit"]["listing"]
     if listing:
@@ -383,12 +407,29 @@ def collect(policy, *, executor=None, registry=None, graph=None, pending=None):
             try:
                 for call in bind_endpoint_calls(step, plan, registry):
                     result = executor.execute(broker, origin, plan.endpoint, dict(call.params))
+                    catalogue_payloads.append(result.payload)
+                    completed.add((plan.endpoint, json.dumps(dict(call.params), sort_keys=True)))
                     values = observe_probe(broker, origin, result.payload, mapped)
                     if not values:
                         empty_probes.append(f"probe emitted no classifier output: {object_id}/{plan.endpoint}")
                     merge_observations(probed, values)
             except Exception:
                 failures.append(f"{object_id}/{plan.endpoint}: request or extraction failed")
+    if broker == "lasair":
+        from alertissimo.orchestration.ir import GetCrossmatchStep
+        for object_id in policy["audit"]["probes"]:
+            step = GetCrossmatchStep(sources=[Source(broker=broker, origin=origin)],
+                                    target=TargetSelector(ids=[object_id], kind="object"))
+            try:
+                for plan in plan_step(step, graph):
+                    for call in bind_endpoint_calls(step, plan, registry):
+                        key = (plan.endpoint, json.dumps(dict(call.params), sort_keys=True))
+                        if key not in completed:
+                            result = executor.execute(broker, origin, plan.endpoint, dict(call.params))
+                            catalogue_payloads.append(result.payload)
+                            completed.add(key)
+            except Exception:
+                failures.append(f"{object_id}: Sherlock catalogue probe unavailable")
     merge_observations(observed, probed)
     covered = set(observed)
     # The rolling issue retains unresolved observations even if this week's
@@ -404,6 +445,8 @@ def collect(policy, *, executor=None, registry=None, graph=None, pending=None):
         merge_observations(baseline, advertised)
     result = compare(policy, observed, listed=listed, complete_models=complete_models, baseline=baseline,
                      failures=failures, probed=probed, advertised=advertised)
+    if broker == "lasair":
+        result["findings"].extend(sherlock_catalogue_findings(origin, catalogue_payloads, registry.root))
     updated, unresolved = candidate_policy(policy, result["additions"])
     result["unresolved"] = {p: deepcopy(observed[p]) for p in unresolved}
     result["findings"].extend(f"previously observed; still awaiting kind review: {p}" for p in sorted(carried))

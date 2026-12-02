@@ -82,8 +82,8 @@ def test_compact_object_sherlock_binds_crossmatch_producer():
     ]
 
     assert len(crossmatches) == 1
-    assert crossmatches[0].semantic_type == "crossmatch@gaia:lasair"
-    assert dict(crossmatches[0].fields)["provenance.producer.id"] == "gaia"
+    assert crossmatches[0].semantic_type == "crossmatch@gaia_dr3:lasair"
+    assert dict(crossmatches[0].fields)["provenance.producer.id"] == "gaia_dr3"
     assert dict(crossmatches[0].fields)["provenance.producer.name"] == "Gaia DR3"
 
 
@@ -203,14 +203,14 @@ def test_observed_ztf_sherlock_position_preserves_scientific_roles():
     assert combined["separation.north"] == -1.15164
     assert combined["separation.east"] == 1.06992
     assert combined["photometry.J.mag"] == 17.007
-    twomass = records["crossmatch@twomass:lasair"]
+    twomass = records["crossmatch@twomass_psc:lasair"]
     assert twomass["identity.object_id"] == "08193126-0601149"
     assert twomass["classification.assessment.catalogue.class"] == "star"
     assert twomass["classification.assessment.sherlock.class"] == "VS"
     assert twomass["classification.assessment.sherlock.score"] == 2.0
     assert twomass["classification.assessment.sherlock.method"] == "2mass star angular"
-    assert records["crossmatch@panstarrs:lasair"]["classification.assessment.sherlock.method"] == "ps1 galaxy r angular"
-    assert records["crossmatch@sdss:lasair"]["classification.assessment.sherlock.method"] == "sdss phot galaxy angular"
+    assert records["crossmatch@panstarrs_dr1:lasair"]["classification.assessment.sherlock.method"] == "ps1 galaxy r angular"
+    assert records["crossmatch@sdss_dr12:lasair"]["classification.assessment.sherlock.method"] == "sdss phot galaxy angular"
     assert portfolio.edges == ()
 
 
@@ -301,9 +301,9 @@ def test_sherlock_crossmatch_observed_producers_normalize():
 
     assert semantic_types == {
         "crossmatch@sdss_2mass_ps1:lasair",
-        "crossmatch@twomass:lasair",
-        "crossmatch@panstarrs:lasair",
-        "crossmatch@sdss:lasair",
+        "crossmatch@twomass_psc:lasair",
+        "crossmatch@panstarrs_dr1:lasair",
+        "crossmatch@sdss_dr12:lasair",
     }
     assert "crossmatch@sherlock:lasair" not in semantic_types
     assert "crossmatch@{producer}:lasair" not in semantic_types
@@ -315,10 +315,10 @@ def test_sherlock_crossmatch_observed_producers_normalize():
         "provenance.producer.id": "sdss_2mass_ps1",
     }
     assert (
-        fields["crossmatch@twomass:lasair"]["identity.object_id"] == "08193126-0601149"
+        fields["crossmatch@twomass_psc:lasair"]["identity.object_id"] == "08193126-0601149"
     )
     assert (
-        fields["crossmatch@panstarrs:lasair"]["identity.object_id"]
+        fields["crossmatch@panstarrs_dr1:lasair"]["identity.object_id"]
         == "100771248804585479"
     )
     assert portfolio.edges == ()
@@ -342,7 +342,7 @@ def test_sherlock_objects_crossmatch_object_response_shape():
     records = [
         record
         for record in portfolio.records
-        if record.semantic_type == "crossmatch@twomass:lasair"
+        if record.semantic_type == "crossmatch@twomass_psc:lasair"
     ]
     assert len(records) == 1
     assert portfolio.edges == ()
@@ -367,9 +367,9 @@ def test_sherlock_crossmatch_new_producer_aliases_normalize():
 
     assert {record.semantic_type for record in portfolio.records} == {
         "crossmatch@sdss_milliquas_gaia_desi_ps1:lasair",
-        "crossmatch@milliquas:lasair",
-        "crossmatch@gaia:lasair",
-        "crossmatch@desi_legacy_survey:lasair",
+        "crossmatch@milliquas_v8:lasair",
+        "crossmatch@gaia_dr3:lasair",
+        "crossmatch@legacy_survey_dr10:lasair",
     }
     records = {
         record.semantic_type: dict(record.fields)
@@ -386,19 +386,19 @@ def test_sherlock_crossmatch_new_producer_aliases_normalize():
         == "SDSS/MILLIQUAS/GAIA/DESI/PS1"
     )
 
-    milliquas_fields = records["crossmatch@milliquas:lasair"]
-    assert milliquas_fields["provenance.producer.id"] == "milliquas"
+    milliquas_fields = records["crossmatch@milliquas_v8:lasair"]
+    assert milliquas_fields["provenance.producer.id"] == "milliquas_v8"
     assert (
         milliquas_fields["provenance.producer.name"]
         == "Million Quasars (MILLIQUAS) Catalog v8.0"
     )
 
-    gaia_fields = records["crossmatch@gaia:lasair"]
-    assert gaia_fields["provenance.producer.id"] == "gaia"
+    gaia_fields = records["crossmatch@gaia_dr3:lasair"]
+    assert gaia_fields["provenance.producer.id"] == "gaia_dr3"
     assert gaia_fields["provenance.producer.name"] == "Gaia DR3"
 
-    desi_fields = records["crossmatch@desi_legacy_survey:lasair"]
-    assert desi_fields["provenance.producer.id"] == "desi_legacy_survey"
+    desi_fields = records["crossmatch@legacy_survey_dr10:lasair"]
+    assert desi_fields["provenance.producer.id"] == "legacy_survey_dr10"
     assert desi_fields["provenance.producer.name"] == "DESI Legacy Survey DR10"
 
 
@@ -441,7 +441,7 @@ def test_sherlock_crossmatch_merged_rank_does_not_populate_rank():
                            "catalogue_object_id": "abc", "rank": None, "merged_rank": "3"}]},
         "sherlock_position",
     )
-    record = next(r for r in portfolio.records if r.semantic_type == "crossmatch@twomass:lasair")
+    record = next(r for r in portfolio.records if r.semantic_type == "crossmatch@twomass_psc:lasair")
     assert "rank" not in dict(record.fields)
 
 
@@ -454,7 +454,7 @@ def test_sherlock_crossmatch_redshift_z_wins_over_photo_z():
         }]},
         "sherlock_position",
     )
-    record = next(r for r in portfolio.records if r.semantic_type == "crossmatch@milliquas:lasair")
+    record = next(r for r in portfolio.records if r.semantic_type == "crossmatch@milliquas_v8:lasair")
     fields = dict(record.fields)
     assert fields["redshift.value"] == 2.492
     assert "redshift.error" not in fields
@@ -471,7 +471,7 @@ def test_sherlock_crossmatch_maps_projected_separation():
         }]},
         "sherlock_position",
     )
-    record = next(r for r in portfolio.records if r.semantic_type == "crossmatch@milliquas:lasair")
+    record = next(r for r in portfolio.records if r.semantic_type == "crossmatch@milliquas_v8:lasair")
     fields = dict(record.fields)
     assert fields["separation.total"] == 0.030735851265057398
     assert fields["separation.projected"] == 0.24822273481660356
@@ -522,7 +522,7 @@ def test_sherlock_objects_crossmatch_maps_distance_and_projected_separation():
         }]},
         "sherlock_objects",
     )
-    record = next(r for r in portfolio.records if r.semantic_type == "crossmatch@gaia:lasair")
+    record = next(r for r in portfolio.records if r.semantic_type == "crossmatch@gaia_dr3:lasair")
     fields = dict(record.fields)
     assert fields["distance.estimate.redshift.value"] == 123.4
     assert fields["distance.estimate.redshift.modulus"] == 35.1
@@ -539,7 +539,7 @@ def test_sherlock_objects_crossmatch_maps_core_science_fields():
                             "classificationReliability": "0.9"}]},
         "sherlock_objects",
     )
-    record = next(r for r in portfolio.records if r.semantic_type == "crossmatch@sdss:lasair")
+    record = next(r for r in portfolio.records if r.semantic_type == "crossmatch@sdss_dr12:lasair")
     fields = dict(record.fields)
     assert fields["position.ra"] == 1.2
     assert fields["position.dec"] == 3.4
@@ -553,7 +553,7 @@ def test_sherlock_crossmatch_does_not_map_photometry_or_native_audit_fields():
                            "gMag": "17.2", "majorAxisArcsec": "0.4"}]},
         "sherlock_position",
     )
-    record = next(r for r in portfolio.records if r.semantic_type == "crossmatch@twomass:lasair")
+    record = next(r for r in portfolio.records if r.semantic_type == "crossmatch@twomass_psc:lasair")
     assert not any(name.startswith("photometry.") for name in record.fields)
     assert not any(name.startswith("native.lasair_sherlock.") for name in record.fields)
 

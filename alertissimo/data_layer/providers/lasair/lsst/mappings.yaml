@@ -780,42 +780,42 @@ transforms:
       map:
         SDSS: sdss
         SDSS/2MASS/PS1: sdss_2mass_ps1
-        2MASS PSC: twomass
-        PanSTARRS DR1: panstarrs
-        SDSS DR12 PhotoObjAll Table: sdss
+        2MASS PSC: twomass_psc
+        PanSTARRS DR1: panstarrs_dr1
+        SDSS DR12 PhotoObjAll Table: sdss_dr12
         SDSS/MILLIQUAS/GAIA/DESI/PS1: sdss_milliquas_gaia_desi_ps1
-        Million Quasars (MILLIQUAS) Catalog v8.0: milliquas
-        Gaia DR3: gaia
-        DESI Legacy Survey DR10: desi_legacy_survey
-        DESI: desi_legacy_survey
+        Million Quasars (MILLIQUAS) Catalog v8.0: milliquas_v8
+        Gaia DR3: gaia_dr3
+        DESI Legacy Survey DR10: legacy_survey_dr10
+        DESI: desi
       default: unknown
     sherlock_position_crossmatches#catalogue_table_name:
       type: value_map
       map:
         SDSS: sdss
         SDSS/2MASS/PS1: sdss_2mass_ps1
-        2MASS PSC: twomass
-        PanSTARRS DR1: panstarrs
-        SDSS DR12 PhotoObjAll Table: sdss
+        2MASS PSC: twomass_psc
+        PanSTARRS DR1: panstarrs_dr1
+        SDSS DR12 PhotoObjAll Table: sdss_dr12
         SDSS/MILLIQUAS/GAIA/DESI/PS1: sdss_milliquas_gaia_desi_ps1
-        Million Quasars (MILLIQUAS) Catalog v8.0: milliquas
-        Gaia DR3: gaia
-        DESI Legacy Survey DR10: desi_legacy_survey
-        DESI: desi_legacy_survey
+        Million Quasars (MILLIQUAS) Catalog v8.0: milliquas_v8
+        Gaia DR3: gaia_dr3
+        DESI Legacy Survey DR10: legacy_survey_dr10
+        DESI: desi
       default: unknown
     sherlock_object_crossmatches#catalogue_table_name:
       type: value_map
       map:
         SDSS: sdss
         SDSS/2MASS/PS1: sdss_2mass_ps1
-        2MASS PSC: twomass
-        PanSTARRS DR1: panstarrs
-        SDSS DR12 PhotoObjAll Table: sdss
+        2MASS PSC: twomass_psc
+        PanSTARRS DR1: panstarrs_dr1
+        SDSS DR12 PhotoObjAll Table: sdss_dr12
         SDSS/MILLIQUAS/GAIA/DESI/PS1: sdss_milliquas_gaia_desi_ps1
-        Million Quasars (MILLIQUAS) Catalog v8.0: milliquas
-        Gaia DR3: gaia
-        DESI Legacy Survey DR10: desi_legacy_survey
-        DESI: desi_legacy_survey
+        Million Quasars (MILLIQUAS) Catalog v8.0: milliquas_v8
+        Gaia DR3: gaia_dr3
+        DESI Legacy Survey DR10: legacy_survey_dr10
+        DESI: desi
       default: unknown
   crossmatch@{producer}:lasair.position.ra:
     object#lasairData.sherlock.raDeg:

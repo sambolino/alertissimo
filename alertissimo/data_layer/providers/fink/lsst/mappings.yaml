@@ -55,6 +55,9 @@ payloads:
     endpoint: tags
     path: "[]"
 mappings:
+  crossmatch@milliquas:fink.classification.best.class:
+  - sources#f:xm_milliquas_type
+  - conesearch#f:xm_milliquas_type
   summary@lsst:fink.identity.object_id:
   - objects#r:diaObjectId
   - conesearch#r:diaObjectId
@@ -765,16 +768,16 @@ mappings:
   classification@fink.assessment.elephant.hostless_template_score:
   - sources#f:clf_elephant_kstest_template
   - conesearch#f:clf_elephant_kstest_template
-  crossmatch@gaia:fink.identity.object_id:
+  crossmatch@gaia_dr3:fink.identity.object_id:
   - sources#f:xm_gaiadr3_DR3Name
   - conesearch#f:xm_gaiadr3_DR3Name
-  crossmatch@gaia:fink.astrometric_solution.parallax:
+  crossmatch@gaia_dr3:fink.astrometric_solution.parallax:
   - sources#f:xm_gaiadr3_Plx
   - conesearch#f:xm_gaiadr3_Plx
-  crossmatch@gaia:fink.astrometric_solution.parallax_error:
+  crossmatch@gaia_dr3:fink.astrometric_solution.parallax_error:
   - sources#f:xm_gaiadr3_e_Plx
   - conesearch#f:xm_gaiadr3_e_Plx
-  crossmatch@gaia:fink.classification.assessment.variability.flag:
+  crossmatch@gaia_dr3:fink.classification.assessment.variability.flag:
   - sources#f:xm_gaiadr3_VarFlag
   - conesearch#f:xm_gaiadr3_VarFlag
   crossmatch@gcvs:fink.classification.best.class:
@@ -807,16 +810,16 @@ mappings:
   crossmatch@tns:fink.redshift.value:
   - sources#f:xm_tns_redshift
   - conesearch#f:xm_tns_redshift
-  crossmatch@legacydr8:fink.redshift.value:
+  crossmatch@legacy_survey_dr8:fink.redshift.value:
   - sources#f:xm_legacydr8_zphot
   - conesearch#f:xm_legacydr8_zphot
-  crossmatch@legacydr8:fink.redshift.error:
+  crossmatch@legacy_survey_dr8:fink.redshift.error:
   - sources#f:xm_legacydr8_e_zphot
   - conesearch#f:xm_legacydr8_e_zphot
-  crossmatch@legacydr8:fink.quality.photoz_flag:
+  crossmatch@legacy_survey_dr8:fink.quality.photoz_flag:
   - sources#f:xm_legacydr8_fqual
   - conesearch#f:xm_legacydr8_fqual
-  crossmatch@legacydr8:fink.classification.assessment.star.probability:
+  crossmatch@legacy_survey_dr8:fink.classification.assessment.star.probability:
   - sources#f:xm_legacydr8_pstar
   - conesearch#f:xm_legacydr8_pstar
   crossmatch@mangrove:fink.identity.twomass_id:
@@ -1017,7 +1020,7 @@ mappings:
   lightcurve@lsst:fink.forced_photometry_points.forced_photometry.{filter}.psf.flux.error:
   - fp#r:psfFluxErr
 transforms:
-  crossmatch@gaia:fink.identity.object_id:
+  crossmatch@gaia_dr3:fink.identity.object_id:
     sources#f:xm_gaiadr3_DR3Name: &valid_crossmatch_identity
       type: value_map
       map: {"Fail": null, "nan": null}

@@ -4,6 +4,7 @@ from alertissimo.orchestration.ir import TargetSelector
 import pytest
 
 from alertissimo.data_layer.execution.registry import EndpointRegistry
+from alertissimo.orchestration.binding import bind_endpoint_calls
 from alertissimo.data_layer.runtime.capability_graph import (
     CapabilityGraph, EndpointCapability, SemanticRecordCapability, build_capability_graph,
 )
@@ -437,30 +438,42 @@ def test_semantic_target_planning_uses_only_collection_candidate(step_type, noun
     )[0].endpoint == f"{noun}_many"
 
 
-@pytest.mark.parametrize("step_type", [GetCrossmatchStep])
-def test_lasair_sherlock_planning_preserves_real_ambiguity(step_type, graph):
-    ztf = step_type(
-        target=TargetSelector(ids=["A", "B"], kind="object"),
-        sources=[Source(broker="lasair", origin="ztf")],
+@pytest.mark.parametrize("origin", ["ztf", "lsst"])
+@pytest.mark.parametrize("target_count", [1, 2])
+def test_lasair_crossmatch_plans_full_recipe_with_survey_target_encoding(graph, origin, target_count):
+    ids = ("A", "B") if origin == "ztf" else ("313761042336317573", "313761042336317574")
+    ids = ids[:target_count]
+    context, associations, parameter = (
+        ("objects", "sherlock_objects", "objectIds") if origin == "ztf"
+        else ("object", "sherlock_object", "objectId")
     )
-    candidates = validate_step_capabilities(ztf, graph).candidates
-    assert {"objects", "sherlock_objects"} <= {item.endpoint for item in candidates}
-    assert "sherlock_object" not in {item.endpoint for item in candidates}
-    with pytest.raises(PlanningAmbiguityError):
-        plan_step(ztf, graph)
+    step = GetCrossmatchStep(
+        target=TargetSelector(ids=list(ids), kind="object"),
+        sources=[Source(broker="lasair", origin=origin)],
+    )
+    capability = validate_step_capabilities(step, graph)
+    assert capability.status == "supported"
+    # A candidate names the recipe's primary endpoint; required calls belong to
+    # that one recipe rather than competing as endpoint alternatives.
+    assert {item.endpoint for item in capability.candidates} == {context}
+    source_result, = capability.source_results
+    recipe, = source_result.recipes
+    assert [call.endpoint for call in recipe.calls] == [context, associations]
+    assert all(call.required for call in recipe.calls)
 
-    lsst = step_type(
-        target=TargetSelector(
-            ids=["313761042336317573", "313761042336317574"], kind="object"
-        ),
-        sources=[Source(broker="lasair", origin="lsst")],
-    )
-    assert plan_step(lsst, graph) == (
-        EndpointPlan(
-            broker="lasair", origin="lsst", endpoint="sherlock_object",
-            parameter_sources={"objectId": ("target", "ids")},
-        ),
-    )
+    plans = plan_step(step, graph)
+    assert [plan.endpoint for plan in plans] == [context, associations]
+    assert all(plan.required for plan in plans)
+    assert plans[1].request_params["lite"] is False
+    _assert_resolves(plans)
+    for plan in plans:
+        # LSST object context is singular; its Sherlock route explicitly binds
+        # CSV despite the singular endpoint name. ZTF batches both calls.
+        expected_ids = [",".join(ids)] if origin == "ztf" or plan.endpoint == associations else list(ids)
+        calls = bind_endpoint_calls(step, plan, EndpointRegistry())
+        assert [call.params[parameter] for call in calls] == expected_ids
+        if plan.endpoint == associations:
+            assert all(call.params["lite"] is False for call in calls)
 
 
 @pytest.mark.parametrize("match,reason", [

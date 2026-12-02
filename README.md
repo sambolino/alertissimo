@@ -77,6 +77,8 @@ candidate's survey identity and qualified records.
 The [discovery integration guide](docs/discovery_integration.md) records the
 eight-provider/survey support matrix, original reference-workflow regressions,
 and explicit temporal/completeness limits.
+The [catalogue guide](docs/provider_field_coverage.md) records release-qualified
+crossmatch names, retrieval routes and captured association limits.
 
 ## Declarative runtime
 

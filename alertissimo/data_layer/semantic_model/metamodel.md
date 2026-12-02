@@ -331,7 +331,7 @@ Examples:
     portfolio.summary@lsst.identity.object_id
     portfolio.measurement@lsst:lasair.photometry.g.psf.flux
     portfolio.lightcurve@ztf:fink.points.photometry.r.psf.mag
-    portfolio.crossmatch@gaia:fink.identity.object_id
+    portfolio.crossmatch@gaia_dr3:fink.identity.object_id
     portfolio.classification@fink.best.class
 
 The producer is the producer of the addressed value, not necessarily the
@@ -340,7 +340,7 @@ split into several semantic records:
 
     measurement@lsst:fink          LSST detection delivered through Fink
     classification@fink          Fink classification product
-    crossmatch@gaia:fink         Gaia catalog match exposed by Fink
+    crossmatch@gaia_dr3:fink         Gaia catalog match exposed by Fink
 
 If Fink classification is delivered through another system, for example
 AMPEL, the path may be:
@@ -363,7 +363,7 @@ Valid:
 
     portfolio.measurement@lsst:lasair.position.ra
     portfolio.lightcurve@alertissimo.points.photometry.r.psf.mag
-    portfolio.crossmatch@gaia:fink.astrometric_solution.parallax
+    portfolio.crossmatch@gaia_dr3:fink.astrometric_solution.parallax
 
 Invalid as ordinary field qualification:
 
@@ -507,7 +507,7 @@ Examples:
     portfolio.lightcurve@ztf:fink.points.photometry.r.psf.mag
     portfolio.spectrum@gemini:archive.feature.si_ii_6355.velocity
     portfolio.data_product@gemini:archive.uri
-    portfolio.crossmatch@gaia:fink.identity.object_id
+    portfolio.crossmatch@gaia_dr3:fink.identity.object_id
     portfolio.classification@fink.assessment.snia_vs_nonia.probability
     portfolio.survey@lsst:alertissimo.raw_alerts
     portfolio.survey@lsst:alertissimo.threshold.quality.signal_to_noise
