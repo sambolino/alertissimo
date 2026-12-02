@@ -330,11 +330,12 @@ survey completeness or fresh live-provider acceptance.
 
 **Current:** `with measurement` lowers to `GetMeasurementStep`/`get_measurement`
 and has declared acquisition recipes for all eight pairs. New workflows use
-`dsl_version: 10`; compatible older workflows retain their existing version.
+`dsl_version: 13`; compatible older workflows retain their existing version.
 The pre-version-5 combination of confirm and latest is refused under A0.
 Measurement retrieval requires at least 3; older continuations never upgrade implicitly.
-Provider lightcurve retrieval plans on all pairs; local `LightcurveStep` construction
-explicitly remains unimplemented. Ordinary upper-limit flag mappings now cover
+Provider lightcurve retrieval plans on all pairs. Opt-in `with lightcurve using
+photometry_v1` now derives from earlier material through the existing `LightcurveStep`;
+see [derived products](dsl_collections.md#derived-lightcurve-products). Ordinary upper-limit flag mappings now cover
 all eight pairs on measurements and existing lightcurve points: ALeRCE/ZTF uses
 the source array, Lasair/ZTF uses non-null `candid` before `diffmaglim`, Fink/ZTF
 uses `d:tag` (`badquality` remains unknown), ANTARES/ZTF uses `ant_survey`, and LSST
@@ -426,8 +427,7 @@ available after discovery, so pre-discovery history depends on retrieval time.
 ALeRCE/LSST retains both forced-only measurements and detection rows with own-epoch
 forced values; their branches and the separate forced-point product stay distinct.
 
-**Explicit deferrals:** local `LightcurveStep` construction remains unimplemented
-because this work does not need it. LSST and measurement completeness remain open,
+**Explicit deferrals:** LSST and measurement completeness remain open,
 as do nonempty mixed-array totals and extrema. Temporal correlation and general
 significance arithmetic remain reviewed DSL extensions under items 6/10; on-demand
 photometry services remain item 11. Point display controls remain item 8 and never
@@ -441,8 +441,8 @@ approved delivered-band declaration still needs review.
 **Delivered boundary:** explicit measurement intent, attributable ordinary/forced
 status and values, general component requirements, and audited detection-count
 completeness through existing owners. Incidental evidence, product distinctions
-and shared presentation remain intact. No additional operation or local lightcurve
-builder is authorized by closing this item.
+and shared presentation remain intact. The later approved `photometry_v1` uses the
+existing local operation; it adds no retrieval, ontology attribute or workflow field.
 
 ## 8. Deployable UI
 

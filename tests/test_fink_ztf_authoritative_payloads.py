@@ -237,25 +237,47 @@ def test_object_and_cone_final_classification_converge():
     assert _records(_build("conesearch"), "classification@fink")[0].fields["best.class"] == "SN candidate"
 
 
-def test_fast_transient_fields_are_explicit_structural_debt_until_rate_point_collection():
+@pytest.mark.parametrize("payload", ["objects", "sso", "latests", "anomaly"])
+def test_fast_transient_rate_has_its_own_product_without_replacing_query_time_rate(payload):
+    row = {"i:objectId": "ZTF-synthetic", "i:fid": 1, "i:jd": 2460000.5,
+           "i:candid": 123, "d:mag_rate": -2., "d:sigma_rate": .2,
+           "d:lower_rate": -2.4, "d:upper_rate": -1.6, "d:delta_time": .5,
+           "d:from_upper": True, "v:rate": .75, "v:sigma(rate)": .1}
+    if payload == "sso":
+        row["sso_number"] = "123"
+    result = _build(payload, [row])
+    native, = _records(result, "lightcurve@fast_transient_rate:fink")
+    rate, = native.fields["magnitude_rate_points"]
+    assert dict(rate) == {"photometry.g.mag.rate": -2., "photometry.g.mag.rate_error": .2,
+        "photometry.g.mag.rate_lower_percentile": -2.4, "photometry.g.mag.rate_upper_percentile": -1.6,
+        "time.mjd": 60000., "time.delta": -.5, "from_upper_limit": True, "identity.source_id": 123}
+    if payload in {"objects", "latests"}:
+        legacy, = _records(result, "lightcurve@fink")
+        assert legacy.fields["magnitude_rate_points"][0]["photometry.g.mag.rate"] == .75
+    # Context/flags alone cannot manufacture a native rate point.
+    absent = _build(payload, [{**row, "d:mag_rate": None}])
+    assert not _records(absent, "lightcurve@fast_transient_rate:fink")
+
+
+def test_fast_transient_declared_fields_are_mapped_and_removed_from_the_debt_ledger():
     document = yaml.safe_load(MAPPINGS.read_text(encoding="utf-8"))
     mapped = {reference for refs in document["mappings"].values() for reference in refs}
-    debt = {
-        next(iter(entry))
-        for entry in yaml.safe_load(DEBT.read_text(encoding="utf-8"))["unmapped"]
-    }
-    expected = {
-        f"{payload}#{field}"
-        for payload in ("objects", "sso", "latests", "anomaly")
-        for field in ("d:mag_rate", "d:sigma_rate", "d:lower_rate", "d:upper_rate")
-    }
-    expected |= {
-        f"{payload}#{field}"
-        for payload in ("sso", "latests", "anomaly")
-        for field in ("d:delta_time", "d:from_upper")
-    }
-    assert expected <= debt
-    assert mapped.isdisjoint(expected)
+    debt = {next(iter(entry)) for entry in yaml.safe_load(DEBT.read_text(encoding="utf-8"))["unmapped"]}
+    expected = {f"{payload}#{field}" for payload in ("objects", "sso", "latests", "anomaly")
+                for field in ("d:mag_rate", "d:sigma_rate", "d:lower_rate", "d:upper_rate", "d:delta_time", "d:from_upper")}
+    assert expected <= mapped
+    assert expected.isdisjoint(debt)
+
+
+def test_frozen_sso_native_rates_keep_the_upstream_estimates():
+    result = _build("sso")
+    native, = _records(result, "lightcurve@fast_transient_rate:fink")
+    expected = [row for row in _payload("sso") if row.get("d:mag_rate") is not None]
+    assert len(native.fields["magnitude_rate_points"]) == len(expected)
+    for point, row in zip(native.fields["magnitude_rate_points"], expected):
+        band = {1: "g", 2: "r", 3: "i"}[row["i:fid"]]
+        assert point[f"photometry.{band}.mag.rate"] == row["d:mag_rate"]
+        assert point["from_upper_limit"] == row["d:from_upper"]
 
 
 def test_blazar_extreme_state_assessments_are_explicit_and_suppress_minus_one():

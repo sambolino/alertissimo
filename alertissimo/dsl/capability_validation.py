@@ -8,6 +8,8 @@ orchestration resolver.
 
 from __future__ import annotations
 
+from alertissimo.orchestration.ir.models import LIGHTCURVE_DERIVATION_METHOD
+
 from enum import Enum
 import re
 from typing import Literal, Protocol
@@ -505,6 +507,10 @@ def _requirement_checks(
             evidence=_endpoint_evidence(endpoints),
         ),)
 
+    if noun == "lightcurve" and clause.method == LIGHTCURVE_DERIVATION_METHOD:
+        return (SurfaceCapabilityCheck(subject="requirement", status=SurfaceCapabilityStatus.SUPPORTED,
+            reason=f"{LIGHTCURVE_DERIVATION_METHOD} derives from earlier broker lightcurve material without provider calls",
+            clause_index=clause_index, semantic_noun="lightcurve", producer="alertissimo"),)
     if clause.method is not None:
         return tuple(
             SurfaceCapabilityCheck(
@@ -737,7 +743,7 @@ def _validate_surface_capabilities(
     semantic_model = semantic_paths or _semantic_path_model()
     semantic_report = validate_surface_semantics(
         surface,
-        semantic_paths=semantic_model, base_workflow=base_workflow,
+        semantic_paths=semantic_model, base_workflow=base_workflow, graph=graph,
     )
     if not semantic_report.is_valid:
         codes = ", ".join(issue.code for issue in semantic_report.errors)

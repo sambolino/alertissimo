@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from alertissimo.orchestration.ir.models import LIGHTCURVE_DERIVATION_METHOD
+
 from enum import Enum
 import re
 from typing import Protocol
@@ -305,6 +307,8 @@ def resolve_order_reference(expression, surface, semantic_paths, *, base_workflo
     for clause in surface.clauses:
         if not isinstance(clause, RequirementClause):
             continue
+        if clause.product == "lightcurve" and clause.method is not None:
+            continue  # Derived references keep their explicit producer qualifier.
         for req in clause.broker_requirements():
             if resolve_record_type(req.product, semantic_paths.record_types) != reference.semantic_type:
                 continue
@@ -438,8 +442,9 @@ def validate_surface_semantics(
     *,
     semantic_paths: _SemanticPaths | None = None,
     base_workflow: WorkflowIR | None = None,
+    graph=None,
 ) -> SurfaceValidationReport:
-    """Validate ontology-grounded intent without asking provider capabilities.
+    """Validate ontology-grounded intent and declared collection-product ambiguity.
 
     This stage deliberately does not reject unknown origins, brokers, algorithms,
     external counterpart streams, or ranking methods. Those belong to capability
@@ -451,7 +456,30 @@ def validate_surface_semantics(
     model = semantic_paths or _semantic_path_model()
     issues: list[SurfaceValidationIssue] = []
 
+    from alertissimo.orchestration.ir import GetLightcurveStep, LightcurveStep
+    native_material = set()
+    for step in base_workflow.steps if base_workflow else ():
+        if isinstance(step, GetLightcurveStep):
+            native_material.update((source.origin or origin, source.broker) for source in step.sources
+                                   for origin in surface.candidates.origins if source.broker)
+
     for index, clause in enumerate(surface.clauses):
+        if isinstance(clause, RequirementClause) and resolve_record_type(clause.product, model.record_types) == "lightcurve":
+            if clause.method is not None:
+                message = None
+                if clause.method != LIGHTCURVE_DERIVATION_METHOD:
+                    message = f"unknown lightcurve method; registered methods: {LIGHTCURVE_DERIVATION_METHOD}"
+                elif clause.source is not None or clause.via is not None or clause.brokers:
+                    message = f"lightcurve using {LIGHTCURVE_DERIVATION_METHOD} cannot combine with from/via"
+                elif not native_material:
+                    message = f"{LIGHTCURVE_DERIVATION_METHOD} requires an earlier with lightcurve via <broker>; it never retrieves material"
+                if message:
+                    issues.append(SurfaceValidationIssue(severity=ValidationSeverity.ERROR,
+                        code="invalid_derivation", message=message, clause_index=index))
+            else:
+                for req in clause.broker_requirements():
+                    native_material.update((origin, broker) for origin in surface.candidates.origins
+                        for broker in ((req.via,) if req.via else surface.candidates.effective_brokers))
         if isinstance(clause, RequirementClause):
             noun = resolve_record_type(clause.product, model.record_types)
             if noun is None:
@@ -517,7 +545,6 @@ def validate_surface_semantics(
 
     from .expression import contains_collection_expression
     from .predicate_lowering import lower_expression_predicate
-    from alertissimo.orchestration.ir.predicates import validate_collection_selectors
     for index, clause in enumerate(surface.clauses):
         conditions = ((clause.condition,) if isinstance(clause, (WhereClause, FilterClause))
                       else clause.predicates if isinstance(clause, RequirementClause) else ())
@@ -533,22 +560,44 @@ def validate_surface_semantics(
                     scoped_channel=(clause.via or surface.candidates.broker) if noun else None,
                     semantic_paths=model, origins=surface.candidates.origins,
                 )
+                # Mapping declarations select array-producing products. Presence
+                # or contents in one response cannot resolve ambiguity.
+                from alertissimo.data_layer.runtime.capability_graph import build_capability_graph, declared_collection_products
+                from alertissimo.orchestration.ir.models import LIGHTCURVE_DERIVATION_ARRAYS
+                from alertissimo.orchestration.ir.predicates import validate_collection_selectors
+                if graph is None:
+                    graph = build_capability_graph()
+                material = []
+                native_pairs = set()
+                def add_native(origin, broker):
+                    native_pairs.add((origin, broker))
+                    fields = tuple(field for field in graph.field_mapping_capabilities
+                                   if field.origin == origin and field.broker == broker
+                                   and field.semantic_record_type.split("@", 1)[0] == "lightcurve")
+                    material.extend(declared_collection_products(fields))
+                for step in base_workflow.steps if base_workflow else ():
+                    if isinstance(step, GetLightcurveStep):
+                        for source in step.sources:
+                            for origin in surface.candidates.origins:
+                                add_native(source.origin or origin, source.broker)
+                    elif isinstance(step, LightcurveStep):
+                        material.extend(("lightcurve", "alertissimo", broker, origin, LIGHTCURVE_DERIVATION_ARRAYS)
+                                        for origin, broker in native_pairs)
                 initial_end = next((owner for owner, item in enumerate(surface.clauses)
                                     if isinstance(item, FilterClause)), len(surface.clauses))
                 scope = surface.clauses[:initial_end] if isinstance(clause, WhereClause) else surface.clauses[:index + 1]
-                from alertissimo.orchestration.ir import GetLightcurveStep, GetForcedPhotometryStep
-                inherited = tuple(("lightcurve", source.origin or origin, source.broker, source.origin or origin)
-                                  for step in (base_workflow.steps if base_workflow is not None else ())
-                                  if isinstance(step, (GetLightcurveStep, GetForcedPhotometryStep))
-                                  for source in step.sources if source.broker is not None
-                                  for origin in surface.candidates.origins)
-                material = inherited + tuple((resolve_record_type(req.product, model.record_types), req.source or origin,
-                                  broker, origin)
-                                 for item in scope if isinstance(item, RequirementClause)
-                                 for req in item.broker_requirements()
-                                 for origin in surface.candidates.origins
-                                 for broker in ((req.via,) if req.via is not None
-                                                else surface.candidates.effective_brokers or (None,)))
+                for item in scope:
+                    if not isinstance(item, RequirementClause):
+                        continue
+                    if item.product == "lightcurve" and item.method == LIGHTCURVE_DERIVATION_METHOD:
+                        material.extend(("lightcurve", "alertissimo", broker, origin, LIGHTCURVE_DERIVATION_ARRAYS)
+                                        for origin, broker in native_pairs)
+                    elif item.method is None:
+                        for req in item.broker_requirements():
+                            for origin in surface.candidates.origins:
+                                for broker in ((req.via,) if req.via else surface.candidates.effective_brokers):
+                                    if resolve_record_type(req.product, model.record_types) == "lightcurve":
+                                        add_native(origin, broker)
                 validate_collection_selectors(predicate, material)
             except ValueError as error:
                 if not any(issue.clause_index == index for issue in issues):
@@ -563,12 +612,13 @@ def validate_surface_fragment_semantics(
     base_workflow: WorkflowIR,
     *,
     semantic_paths: _SemanticPaths | None = None,
+    graph=None,
 ) -> SurfaceValidationReport:
     """Validate fragment ontology references using context derived only from IR."""
 
     return validate_surface_semantics(
         fragment_surface_context(fragment, base_workflow),
-        semantic_paths=semantic_paths, base_workflow=base_workflow,
+        semantic_paths=semantic_paths, base_workflow=base_workflow, graph=graph,
     )
 
 

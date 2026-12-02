@@ -18,7 +18,9 @@ from .predicates import Predicate, SemanticReference
 
 NonEmptyStr = Annotated[str, Field(min_length=1, pattern=r".*\S.*")]
 PositiveFloat = Annotated[float, Field(gt=0)]
-CURRENT_DSL_VERSION = 12
+CURRENT_DSL_VERSION = 13
+LIGHTCURVE_DERIVATION_METHOD = "photometry_v1"
+LIGHTCURVE_DERIVATION_ARRAYS = frozenset({"points", "forced_photometry_points", "magnitude_rate_points", "color_points"})
 
 
 class IRModel(BaseModel):
@@ -369,9 +371,9 @@ class DeriveStep(Step):
 class LightcurveStep(DeriveStep):
     """Produce an Alertissimo-derived lightcurve from available evidence.
 
-    This is distinct from retrieving an existing provider lightcurve. TODO: the
-    exact construction semantics (such as unifying detections, forced photometry,
-    surveys, and sources) are intentionally provisional and will be iterated.
+    The fixed photometry_v1 method derives separate broker-local products from
+    already retrieved lightcurves. It never acquires material, pools brokers, or
+    modifies source records. The method is opt-in through the existing operation.
     """
 
     op: Literal["lightcurve"] = "lightcurve"
@@ -613,28 +615,21 @@ class WorkflowIR(IRModel):
 
     @model_validator(mode="after")
     def collection_contract(self):
-        from .predicates import (contains_collection_predicate, validate_collection_predicate,
-                                 validate_collection_selectors)
+        from .predicates import contains_collection_predicate, validate_collection_predicate
         origins = tuple(dict.fromkeys(source.origin for step in self.steps[:1]
                                       for source in step.sources if source.origin))
-        material = []
         for step in self.steps:
             if isinstance(step, GetMeasurementStep) and self.dsl_version < 3:
                 raise ValueError("measurement retrieval requires dsl_version 3")
             if isinstance(step, GetStep) and step.required_components and self.dsl_version < 3:
                 raise ValueError("required components require dsl_version 3")
-            if isinstance(step, (SearchStep, LookupStep)) or isinstance(step, GetStep) and step.target is not None:
-                material = []
-            if isinstance(step, (GetLightcurveStep, GetForcedPhotometryStep)):
-                material.extend(("lightcurve", source.origin or origin, source.broker, source.origin or origin)
-                                for source in step.sources if source.broker is not None
-                                for origin in (origins or (None,)))
             predicate = getattr(step, "predicate", None)
             if predicate is not None and contains_collection_predicate(predicate):
                 if self.dsl_version < 2:
                     raise ValueError("collection predicates require dsl_version 2")
                 validate_collection_predicate(predicate, origins=origins)
-                validate_collection_selectors(predicate, material)
+                # Product/array ambiguity depends on provider declarations and is
+                # checked by orchestration validation, not provider-independent IR.
         return self
 
     @model_validator(mode="after")

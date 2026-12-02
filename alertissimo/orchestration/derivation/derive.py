@@ -2,13 +2,19 @@
 
 from __future__ import annotations
 
+from alertissimo.orchestration.ir.models import LIGHTCURVE_DERIVATION_METHOD
+
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from math import isfinite
+from math import hypot, isfinite
+from hashlib import sha256
+from itertools import groupby
 from typing import Any
 
 from alertissimo.data_layer.representations import (
     InternalRecordId,
+    InternalEdgeId,
+    SemanticEdge,
     Portfolio,
     SemanticRecord,
 )
@@ -197,6 +203,178 @@ def _derive_color_color(
     )
 
 
+# Fixed method window, following Fink's extract_color tolerance.
+PHOTOMETRY_V1_COLOR_WINDOW_DAYS = 0.3
+
+
+def _photometry_number(value):
+    return value if type(value) in (int, float) and isfinite(value) else None
+
+
+def _lightcurve_broker(record, portfolio):
+    _, _, qualifier = record.semantic_type.partition("@")
+    producer, colon, channel = qualifier.partition(":")
+    if producer == "alertissimo":
+        return None
+    if colon:
+        return channel
+    if record.internal_source is not None:
+        execution = portfolio.execution(record.internal_source.internal_execution_id)
+        return execution.broker if execution is not None else None
+    return None
+
+
+def _photometry_points(points, prefix):
+    """Copy native points, adding signed SNR from supplied flux and uncertainty.
+
+    Missing flux or uncertainty stays unknown. A limiting magnitude is never
+    converted into measured flux or SNR. Forced fields retain their own noun.
+    """
+    result = []
+    for original in points:
+        if not isinstance(original, Mapping):
+            raise UnsupportedDerivationError(f"{LIGHTCURVE_DERIVATION_METHOD} requires mapped point objects")
+        point = dict(original)
+        bands = {key.split(".")[1] for key in point if key.startswith(prefix + ".") and len(key.split(".")) >= 3}
+        for band in bands:
+            root = f"{prefix}.{band}"
+            flux = _photometry_number(point.get(root + ".psf.flux"))
+            error = _photometry_number(point.get(root + ".psf.flux.error"))
+            limit = point.get(root + ".upper_limit")
+            if flux is not None and error is not None and error > 0 and limit is not True:
+                snr = flux / error
+                if isfinite(snr):
+                    point[root + ".psf.snr"] = snr
+        result.append(point)
+    return tuple(result)
+
+
+def _photometry_features(points):
+    """Use consecutive reported same-band epochs; duplicate epochs are barriers.
+
+    Rate sign is (later magnitude - earlier magnitude)/elapsed days. The primary
+    epoch is the later point, so time.delta to the earlier constraint is negative,
+    following the ontology's signed secondary-minus-primary definition. Unknown
+    epochs are never skipped to manufacture a supposedly consecutive interval.
+    """
+    by_band = {}
+    invalid = set()
+    for index, point in enumerate(points):
+        for band in {key.split(".")[1] for key in point if key.startswith("photometry.")}:
+            time = _photometry_number(point.get("time.mjd"))
+            root = "photometry." + band
+            upper = point.get(root + ".upper_limit")
+            mag = _photometry_number(point.get(root + (".limit.mag" if upper is True else ".psf.mag")))
+            if time is None or mag is None:
+                invalid.add(band)
+            else:
+                by_band.setdefault(band, []).append((time, index, mag, upper is True, point))
+    rates = []
+    detections = {}
+    for band, rows in sorted(by_band.items()):
+        epochs = [tuple(group) for _, group in groupby(sorted(rows), key=lambda row: row[0])]
+        detections[band] = tuple(epoch[0] for epoch in epochs if len(epoch) == 1 and not epoch[0][3])
+        if band in invalid:
+            continue
+        for before, after in zip(epochs, epochs[1:]):
+            if len(before) != 1 or len(after) != 1 or after[0][3]:
+                continue
+            earlier, later = before[0], after[0]
+            dt = later[0] - earlier[0]
+            point = {"time.mjd": later[0], "time.delta": -dt, "from_upper_limit": earlier[3],
+                     f"photometry.{band}.mag.rate": None}
+            if "identity.source_id" in later[4]:
+                point["identity.source_id"] = later[4]["identity.source_id"]
+            if not earlier[3]:
+                rate = (later[2] - earlier[2]) / dt
+                if isfinite(rate):
+                    point[f"photometry.{band}.mag.rate"] = rate
+                a = _photometry_number(earlier[4].get(f"photometry.{band}.psf.mag.error"))
+                b = _photometry_number(later[4].get(f"photometry.{band}.psf.mag.error"))
+                if a is not None and b is not None and a >= 0 and b >= 0:
+                    uncertainty = hypot(a, b) / dt
+                    if isfinite(uncertainty):
+                        point[f"photometry.{band}.mag.rate_error"] = uncertainty
+            rates.append(point)
+    colors = []
+    if not {"g", "r"} & invalid:
+        for g in detections.get("g", ()):
+            candidates = [(abs(r[0] - g[0]), r[0], r[1], r) for r in detections.get("r", ())
+                          if abs(r[0] - g[0]) <= PHOTOMETRY_V1_COLOR_WINDOW_DAYS]
+            if not candidates:
+                continue
+            r = min(candidates)[-1]
+            difference = g[2] - r[2]
+            if not isfinite(difference):
+                continue
+            color = {"time.mjd": g[0], "time.delta": r[0] - g[0], "color.g-r.diff": difference}
+            a = _photometry_number(g[4].get("photometry.g.psf.mag.error"))
+            b = _photometry_number(r[4].get("photometry.r.psf.mag.error"))
+            if a is not None and b is not None and a >= 0 and b >= 0:
+                uncertainty = hypot(a, b)
+                if isfinite(uncertainty):
+                    color["color.g-r.error"] = uncertainty
+            colors.append(color)
+    return tuple(rates), tuple(colors)
+
+
+def _photometry_complete_array(source, name):
+    """An input population proof cannot hide missing operands or tied epochs."""
+    rows = source.get("points")
+    if not _is_sequence(rows):
+        return False
+    seen = set()
+    for point in rows:
+        if not isinstance(point, Mapping) or _photometry_number(point.get("time.mjd")) is None:
+            return False
+        point_bands = {key.split(".")[1] for key in point if key.startswith("photometry.")}
+        if len(point_bands) != 1:
+            return False
+        band = next(iter(point_bands))
+        key = point["time.mjd"], band
+        if key in seen:
+            return False
+        seen.add(key)
+        root = "photometry." + band
+        upper = point.get(root + ".upper_limit") is True
+        if _photometry_number(point.get(root + (".limit.mag" if upper else ".psf.mag"))) is None:
+            return False
+    return True
+
+
+def _derive_photometry(portfolio, step):
+    if step.time_context is not None or step.bands is not None or step.sources:
+        raise UnsupportedDerivationError(f"{LIGHTCURVE_DERIVATION_METHOD} derives each existing broker product without extra source/band/time selection")
+    records, edges = list(portfolio.records), list(portfolio.edges)
+    for source in portfolio.records:
+        if not source.semantic_type.startswith("lightcurve@"):
+            continue
+        broker = _lightcurve_broker(source, portfolio)
+        if broker is None or not any(key in source.fields for key in ("points", "forced_photometry_points")):
+            continue
+        fields = {}
+        for key, prefix in (("points", "photometry"), ("forced_photometry_points", "forced_photometry")):
+            if key not in source.fields:
+                continue
+            if not _is_sequence(source.fields[key]):
+                raise UnsupportedDerivationError(f"{LIGHTCURVE_DERIVATION_METHOD} requires array-valued source collections")
+            fields[key] = _photometry_points(source.fields[key], prefix)
+        rates, colors = _photometry_features(fields.get("points", ()))
+        for key, values in (("magnitude_rate_points", rates), ("color_points", colors)):
+            fields[key] = values
+        digest = sha256(((LIGHTCURVE_DERIVATION_METHOD + "\0") + source.internal_record_id.value).encode()).hexdigest()[:24]
+        identifier = InternalRecordId(("record:" + LIGHTCURVE_DERIVATION_METHOD + ":") + digest)
+        derived = SemanticRecord(identifier, f"lightcurve@alertissimo:{broker}", fields)
+        edge = SemanticEdge(InternalEdgeId(("edge:" + LIGHTCURVE_DERIVATION_METHOD + ":") + digest), "--derived_from-->",
+                            identifier, source.internal_record_id, {"method": LIGHTCURVE_DERIVATION_METHOD})
+        records = [record for record in records if record.internal_record_id != identifier] + [derived]
+        edges = [item for item in edges if item.internal_edge_id != edge.internal_edge_id] + [edge]
+    result = Portfolio(portfolio.internal_portfolio_id, executions=portfolio.executions,
+                       records=tuple(records), edges=tuple(edges))
+    validate_portfolio_against_semantic_model(result)
+    return result
+
+
 def derive_portfolio(
     step: DeriveStep, portfolio: Portfolio, *, step_index: int
 ) -> Portfolio:
@@ -212,9 +390,7 @@ def derive_portfolio(
     if isinstance(step, ColorColorStep):
         return _derive_color_color(step, portfolio, step_index)
     if isinstance(step, LightcurveStep):
-        raise UnsupportedDerivationError(
-            "Alertissimo LightcurveStep construction semantics are not implemented yet"
-        )
+        return _derive_photometry(portfolio, step)
     raise UnsupportedDerivationError(
         f"no derivation executor registered for {type(step).__name__}"
     )

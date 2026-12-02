@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from alertissimo.orchestration.confirmation.confirm import confirm_step_portfolios
 from alertissimo.orchestration.derivation import derive_step_portfolios
-from alertissimo.orchestration.ir import ConfirmStep, DeriveStep, MatchStep
+from alertissimo.orchestration.ir import ConfirmStep, DeriveStep, MatchStep, LightcurveStep
 from alertissimo.orchestration.matching import match_step_portfolios
 from alertissimo.orchestration.normalization import (
     StepPortfolioResult,
@@ -182,6 +182,10 @@ def finalize_local_semantics(
                 run.workflow, steps[step_index],
                 {index: view for index, view in enumerate(steps[:step_index])}, run.steps,
             )
+            continue
+
+        if isinstance(step, LightcurveStep) and steps[step_index].materialized_portfolios is not None:
+            run = _mark_succeeded(run, step_index)
             continue
 
         if isinstance(step, MatchStep) and step.sources and steps[step_index].materialized_portfolios is not None:

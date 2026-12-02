@@ -72,6 +72,22 @@ class FieldMappingCapability:
     payload_path: str
 
 
+@lru_cache(maxsize=32)
+def declared_collection_products(fields):
+    """Index possible root arrays by qualified product, independent of data.
+
+    Callers restrict fields to the applicable route/payload before indexing. A
+    declared array remains eligible even if absent or empty in a particular row.
+    """
+    products = {}
+    for field in fields:
+        noun, _, qualifiers = field.semantic_record_type.partition("@")
+        producer, _, channel = qualifiers.partition(":")
+        key = noun, producer or None, channel or field.broker, field.origin
+        products.setdefault(key, set()).add(field.relative_field_path.split(".", 1)[0])
+    return tuple((*key, frozenset(arrays)) for key, arrays in products.items())
+
+
 @dataclass(frozen=True)
 class TransformCapability:
     broker: str

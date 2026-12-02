@@ -856,6 +856,52 @@ mappings:
   - objects#i:candid
   lightcurve@ztf:fink.points.provenance.channel.science_version:
   - objects#i:fink_science_version
+  # Independent Fink science module; never a fallback for query-time v:rate.
+  lightcurve@fast_transient_rate:fink.magnitude_rate_points.photometry.{filter}:
+  - objects#i:fid
+  - sso#i:fid
+  - latests#i:fid
+  - anomaly#i:fid
+  lightcurve@fast_transient_rate:fink.magnitude_rate_points.photometry.{filter}.mag.rate:
+  - objects#d:mag_rate
+  - sso#d:mag_rate
+  - latests#d:mag_rate
+  - anomaly#d:mag_rate
+  lightcurve@fast_transient_rate:fink.magnitude_rate_points.photometry.{filter}.mag.rate_error:
+  - objects#d:sigma_rate
+  - sso#d:sigma_rate
+  - latests#d:sigma_rate
+  - anomaly#d:sigma_rate
+  lightcurve@fast_transient_rate:fink.magnitude_rate_points.photometry.{filter}.mag.rate_lower_percentile:
+  - objects#d:lower_rate
+  - sso#d:lower_rate
+  - latests#d:lower_rate
+  - anomaly#d:lower_rate
+  lightcurve@fast_transient_rate:fink.magnitude_rate_points.photometry.{filter}.mag.rate_upper_percentile:
+  - objects#d:upper_rate
+  - sso#d:upper_rate
+  - latests#d:upper_rate
+  - anomaly#d:upper_rate
+  lightcurve@fast_transient_rate:fink.magnitude_rate_points.time.mjd:
+  - objects#i:jd
+  - sso#i:jd
+  - latests#i:jd
+  - anomaly#i:jd
+  lightcurve@fast_transient_rate:fink.magnitude_rate_points.time.delta:
+  - objects#d:delta_time
+  - sso#d:delta_time
+  - latests#d:delta_time
+  - anomaly#d:delta_time
+  lightcurve@fast_transient_rate:fink.magnitude_rate_points.from_upper_limit:
+  - objects#d:from_upper
+  - sso#d:from_upper
+  - latests#d:from_upper
+  - anomaly#d:from_upper
+  lightcurve@fast_transient_rate:fink.magnitude_rate_points.identity.source_id:
+  - objects#i:candid
+  - sso#i:candid
+  - latests#i:candid
+  - anomaly#i:candid
 transforms:
   data_product@ztf:fink.payload:
     cutouts#b:cutoutScience_stampData: {object_key: science}
@@ -3704,3 +3750,189 @@ transforms:
   lightcurve@ztf:fink.points.provenance.channel.science_version:
     objects#i:fink_science_version:
       skip_null: true
+  # d:delta_time is positive elapsed days; ontology time.delta is earlier minus primary.
+  lightcurve@fast_transient_rate:fink.magnitude_rate_points.photometry.{filter}:
+    objects#i:fid:
+      skip_null: true
+      requires: [d:mag_rate]
+      type: value_map
+      map: {1: g, 2: r, 3: i, "1": g, "2": r, "3": i}
+    sso#i:fid:
+      skip_null: true
+      requires: [d:mag_rate]
+      type: value_map
+      map: {1: g, 2: r, 3: i, "1": g, "2": r, "3": i}
+    latests#i:fid:
+      skip_null: true
+      requires: [d:mag_rate]
+      type: value_map
+      map: {1: g, 2: r, 3: i, "1": g, "2": r, "3": i}
+    anomaly#i:fid:
+      skip_null: true
+      requires: [d:mag_rate]
+      type: value_map
+      map: {1: g, 2: r, 3: i, "1": g, "2": r, "3": i}
+  lightcurve@fast_transient_rate:fink.magnitude_rate_points.photometry.{filter}.mag.rate:
+    objects#d:mag_rate:
+      skip_null: true
+      requires: [d:mag_rate]
+      type: value_map
+      map: {"nan": null, "None": null}
+    sso#d:mag_rate:
+      skip_null: true
+      requires: [d:mag_rate]
+      type: value_map
+      map: {"nan": null, "None": null}
+    latests#d:mag_rate:
+      skip_null: true
+      requires: [d:mag_rate]
+      type: value_map
+      map: {"nan": null, "None": null}
+    anomaly#d:mag_rate:
+      skip_null: true
+      requires: [d:mag_rate]
+      type: value_map
+      map: {"nan": null, "None": null}
+  lightcurve@fast_transient_rate:fink.magnitude_rate_points.photometry.{filter}.mag.rate_error:
+    objects#d:sigma_rate:
+      skip_null: true
+      requires: [d:mag_rate]
+      type: value_map
+      map: {"nan": null, "None": null}
+    sso#d:sigma_rate:
+      skip_null: true
+      requires: [d:mag_rate]
+      type: value_map
+      map: {"nan": null, "None": null}
+    latests#d:sigma_rate:
+      skip_null: true
+      requires: [d:mag_rate]
+      type: value_map
+      map: {"nan": null, "None": null}
+    anomaly#d:sigma_rate:
+      skip_null: true
+      requires: [d:mag_rate]
+      type: value_map
+      map: {"nan": null, "None": null}
+  lightcurve@fast_transient_rate:fink.magnitude_rate_points.photometry.{filter}.mag.rate_lower_percentile:
+    objects#d:lower_rate:
+      skip_null: true
+      requires: [d:mag_rate]
+      type: value_map
+      map: {"nan": null, "None": null}
+    sso#d:lower_rate:
+      skip_null: true
+      requires: [d:mag_rate]
+      type: value_map
+      map: {"nan": null, "None": null}
+    latests#d:lower_rate:
+      skip_null: true
+      requires: [d:mag_rate]
+      type: value_map
+      map: {"nan": null, "None": null}
+    anomaly#d:lower_rate:
+      skip_null: true
+      requires: [d:mag_rate]
+      type: value_map
+      map: {"nan": null, "None": null}
+  lightcurve@fast_transient_rate:fink.magnitude_rate_points.photometry.{filter}.mag.rate_upper_percentile:
+    objects#d:upper_rate:
+      skip_null: true
+      requires: [d:mag_rate]
+      type: value_map
+      map: {"nan": null, "None": null}
+    sso#d:upper_rate:
+      skip_null: true
+      requires: [d:mag_rate]
+      type: value_map
+      map: {"nan": null, "None": null}
+    latests#d:upper_rate:
+      skip_null: true
+      requires: [d:mag_rate]
+      type: value_map
+      map: {"nan": null, "None": null}
+    anomaly#d:upper_rate:
+      skip_null: true
+      requires: [d:mag_rate]
+      type: value_map
+      map: {"nan": null, "None": null}
+  lightcurve@fast_transient_rate:fink.magnitude_rate_points.time.mjd:
+    objects#i:jd:
+      skip_null: true
+      requires: [d:mag_rate]
+      type: jd_to_mjd
+    sso#i:jd:
+      skip_null: true
+      requires: [d:mag_rate]
+      type: jd_to_mjd
+    latests#i:jd:
+      skip_null: true
+      requires: [d:mag_rate]
+      type: jd_to_mjd
+    anomaly#i:jd:
+      skip_null: true
+      requires: [d:mag_rate]
+      type: jd_to_mjd
+  lightcurve@fast_transient_rate:fink.magnitude_rate_points.time.delta:
+    objects#d:delta_time:
+      skip_null: true
+      requires: [d:mag_rate]
+      type: scale
+      factor: -1
+    sso#d:delta_time:
+      skip_null: true
+      requires: [d:mag_rate]
+      type: scale
+      factor: -1
+    latests#d:delta_time:
+      skip_null: true
+      requires: [d:mag_rate]
+      type: scale
+      factor: -1
+    anomaly#d:delta_time:
+      skip_null: true
+      requires: [d:mag_rate]
+      type: scale
+      factor: -1
+  lightcurve@fast_transient_rate:fink.magnitude_rate_points.from_upper_limit:
+    objects#d:from_upper:
+      skip_null: true
+      requires: [d:mag_rate]
+      type: value_map
+      map: {"true": true, "false": false, "nan": null, "None": null}
+    sso#d:from_upper:
+      skip_null: true
+      requires: [d:mag_rate]
+      type: value_map
+      map: {"true": true, "false": false, "nan": null, "None": null}
+    latests#d:from_upper:
+      skip_null: true
+      requires: [d:mag_rate]
+      type: value_map
+      map: {"true": true, "false": false, "nan": null, "None": null}
+    anomaly#d:from_upper:
+      skip_null: true
+      requires: [d:mag_rate]
+      type: value_map
+      map: {"true": true, "false": false, "nan": null, "None": null}
+  lightcurve@fast_transient_rate:fink.magnitude_rate_points.identity.source_id:
+    objects#i:candid:
+      skip_null: true
+      requires: [d:mag_rate]
+      type: value_map
+      map: {-1: null}
+    sso#i:candid:
+      skip_null: true
+      requires: [d:mag_rate]
+      type: value_map
+      map: {-1: null}
+    latests#i:candid:
+      skip_null: true
+      requires: [d:mag_rate]
+      type: value_map
+      map: {-1: null}
+    anomaly#i:candid:
+      skip_null: true
+      requires: [d:mag_rate]
+      type: value_map
+      map: {-1: null}
