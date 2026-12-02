@@ -7,6 +7,9 @@ delivered_bands:
 # rank-1 class explicitly through binding constants. These bindings support a union
 # of reviewed headline labels only; the whole condition is verified after the
 # existing classification recipe. See docs/classification_headline_policy.md.
+# Phase-2 item 7: the named BHRF model has the same rank-one label contract.
+# Its explicit native spelling is case-sensitive; other inventory-only models
+# and conditional children do not borrow this audit.
 predicate_bindings:
   query_objects:
     - path: classification.provenance.producer.name
@@ -18,6 +21,15 @@ predicate_bindings:
       parameter: class_name
       exact: false
       params:
+        ranking: {value: 1}
+    # The normalized producer slug differs from the case-sensitive API name.
+    # This qualified binding owns both the classifier selector and its rank.
+    - path: classification@lc_classifier_bhrf_forced_phot:alerce.best.class
+      operator: "="
+      parameter: class_name
+      exact: false
+      params:
+        classifier: {value: lc_classifier_BHRF_forced_phot}
         ranking: {value: 1}
     - path: summary.time.first_mjd
       operator: ">="

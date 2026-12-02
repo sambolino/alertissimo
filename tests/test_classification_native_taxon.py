@@ -288,14 +288,17 @@ def test_qualified_native_taxon_runs_through_public_facade_and_continuation(grap
     assert all("taxon" not in str(params) for _, params in executor.calls)
 
 
-def test_bounded_search_native_taxon_is_local_and_unbounded_native_taxon_stays_deferred(graph):
+def test_bounded_and_audited_unbounded_native_taxon_plan_with_local_verification(graph):
     condition = f'classification@{BHRF}:alerce.best.taxon = "tde"'
     executor = Executor()
     source = 'objects from ztf via alerce\ninside (10, 20, 5arcsec)\nwhere ' + condition
     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
     assert [summary_object_identity(p)[1] for p in result.portfolios] == [IDS[0]]
     validation = validate_dsl('objects from ztf via alerce\nwhere ' + condition, graph=graph, continue_from=None)
-    assert validation.is_valid and not validation.is_runnable
+    assert validation.is_runnable, validation
+    assert [step.op for step in validation.compilation.workflow.steps] == ["semantic_search", "get_classification", "filter"]
+    assert validation.plan.steps[0].endpoint_plans[0].predicate_realization.params == {
+        "classifier": "lc_classifier_BHRF_forced_phot", "class_name": "TDE", "ranking": 1}
     assert executor.calls and all("taxon" not in str(params) for _, params in executor.calls)
 
 

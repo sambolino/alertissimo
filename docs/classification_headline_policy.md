@@ -548,8 +548,8 @@ misses require top-up evidence or remain unknown with a bounded budget warning. 
 take cone or temporal clauses. Raw native `best.class` equality keeps its existing
 meaning and residual rules, and now explicitly sends `ranking=1`.
 The same lowering supports an explicit `classification@headline:alerce` equality
-and a literal on the left. Negative/NOT-only, non-headline-producer and unaudited
-queries still need another admitted bounded/natively narrowed population.
+and a literal on the left. Negative/NOT-only and unaudited queries still need another admitted
+bounded/natively narrowed population. Named-model discovery has a separate audit below.
 
 | Route | Headline taxon discovery | Audit boundary |
 |---|---|---|
@@ -578,13 +578,57 @@ supporter-completeness audit; a generic class parameter does not establish one.
 
 The taxon realization uses existing Search/Get/Filter operations: native intent
 is explicit in the IR and the original code-set condition remains its local
-Filter. It adds no operation. Current workflows use version 10: source lists use
-8, discovery-evidence plan references use 9, and walk receipts use 10. Compatible
+Filter. It adds no operation. Source lists use version 8,
+discovery-evidence plan references use 9, and walk receipts use 10. Compatible
 older runs load without a new refusal or implicit upgrade. Discovery supports
 broker/origin lists with initial evidence planned independently for each pair. Default confirmation uses those discovery brokers;
-explicit classifier taxon discovery remains separate work. A headline taxon
+explicit classifier taxon discovery uses the same owner under the audit below. A headline taxon
 condition on a pair with no headline classifiers emits a plan warning: it is
 always unknown for that pair.
+
+### Named-model taxon discovery: ALeRCE/ZTF (phase 2 item 7)
+
+A positive equality may narrow by **one named non-conditional model** with a
+reviewed rank-one label contract. The existing label-union realization uses only
+that model's reviewed `candidate` rows whose code sets make the requested
+comparison true. It never borrows the headline's labels or precedence. Full
+classification retrieval and the **whole original local condition** remain
+mandatory; an overlapping/unknown code comparison supplies no discovery label.
+
+```text
+objects from ztf via alerce
+where classification@lc_classifier_bhrf_forced_phot:alerce.best.taxon = "tde"
+latest 10
+```
+
+The 2026-12-02 [native audit](../tests/fixtures/alerce/ztf/headlines/taxon_search_contract.json)
+checks the pinned probability-query source, the classifier listing and captured
+probability rows. The API compares classifier/class names exactly and restricts
+ranking to one, without imposing a classifier version unless requested. A
+producer-qualified class binding supplies the case-sensitive physical name
+`lc_classifier_BHRF_forced_phot` and explicit `ranking=1`. Its already established
+native interpretation is recorded explicitly as `label_contract` with rank one
+allowed. These are existing binding/constant forms, not a new search operation.
+A specific qualified binding takes precedence over its generic fallback; its
+constants own the physical selector. Conflicting recipe/selection constants
+remain planning errors. Dynamic `{producer}` mappings admit fixed qualifiers
+only at their declared channel and mapped leaf.
+
+| ALeRCE/ZTF model | Discovery audit outcome |
+|---|---|
+| `lc_classifier_bhrf_forced_phot` | Enabled: reviewed rank-one label contract; exact native spelling supplied by the qualified binding |
+| `lc_classifier`, `stamp_classifier` | Enabled individually under the existing rank-one label-contract audit; no headline fallback/precedence applied |
+| Other inventory-only models | Not admitted: no reviewed rank-one label-contract search audit |
+| Conditional children | Not admitted: a conditional branch cannot supply an unconditional candidate population |
+
+Other broker/survey routes retain their existing admission boundaries pending
+separate audits. In particular, a raw class parameter alone proves no taxon
+search contract. The same caps, global latest walk, local evidence budgets and
+receipt-only replay apply. Broad searches can still hit a cap; add a cone or a
+supported time window when needed. This is source inspection and controlled
+offline execution, **not nonempty live acceptance**. Existing bounded/native
+interpretation and headline selection are unchanged, so there is no version bump
+or new refusal of older workflows/runs.
 
 ## Drift checks, weekly audit and review
 

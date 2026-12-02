@@ -222,6 +222,7 @@ def test_latest_defers_unmaterialized_predicates_and_untranslated_criteria(kind)
     ("{producer}", "supported"),
     ("lc_classifier", "supported"),
     ("stamp_classifier", "deferred"),
+    ("lc_classifier_bhrf_forced_phot", "deferred"),
 ])
 def test_latest_predicate_producer_matches_endpoint_material(tmp_path, mapped_producer, expected):
     root, destination = local_provider(tmp_path)
@@ -231,6 +232,15 @@ def test_latest_predicate_producer_matches_endpoint_material(tmp_path, mapped_pr
         dynamic_path = "classification@{producer}:alerce.best.class"
         fields[f"classification@{mapped_producer}:alerce.best.class"] = fields.pop(dynamic_path)
     edit_yaml(destination / "mappings.yaml", mappings)
+    if mapped_producer not in ("{producer}", "lc_classifier_bhrf_forced_phot"):
+        def capabilities(doc):
+            # The fixed-producer fixture no longer maps BHRF best.class. Keep
+            # its declarations valid so the test reaches the latest proof.
+            doc["predicate_bindings"]["query_objects"] = [
+                binding for binding in doc["predicate_bindings"]["query_objects"]
+                if binding["path"] != "classification@lc_classifier_bhrf_forced_phot:alerce.best.class"
+            ]
+        edit_yaml(destination / "capabilities.yaml", capabilities)
     step = search(predicate=ComparisonPredicate(
         left=SemanticReference(
             semantic_type="classification", field_path="best.class", producer="lc_classifier",

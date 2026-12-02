@@ -14,5 +14,19 @@
     "tests/fixtures/alerce/ztf/headlines/stamp.json"
   ],
   "scope": "Reviewed LC/stamp label-contract headlines, non-exact class and producer bindings. Rank-one queries union by survey/object ID; full classification recipe and whole-condition Filter remain mandatory.",
-  "live_object_acceptance": false
+  "live_object_acceptance": false,
+  "native_producer_audit": {
+    "audited_at": "2026-12-02",
+    "producer": "lc_classifier_bhrf_forced_phot",
+    "native_classifier": "lc_classifier_BHRF_forced_phot",
+    "source_url": "https://github.com/alercebroker/web-services/blob/a5fc62292190894276f084049f3b400e3fe6e7cf/astroobject/core/infrastructure/astroobject_sql_repository.py",
+    "source_excerpt": "if filters[\"classifier_name\"]:\n    classifier = ProbabilityORM.classifier_name == filters[\"classifier_name\"]\nif filters[\"class_name\"]:\n    class_ = ProbabilityORM.class_name == filters[\"class_name\"]",
+    "evidence": [
+      "tests/fixtures/alerce/ztf/query_probabilities.json",
+      "tests/fixtures/classifiers/alerce_ztf_listing.json"
+    ],
+    "outcome": "Enabled: one named non-conditional model, reviewed candidate labels, rank-one label contract across supplied versions. Exact classifier/class comparisons in the probability query, explicit ranking=1, no version restriction: every locally supporting rank-one row is in its label stream. Selected query_objects best labels use that same probability query. Extra versions/duplicates may over-select; the original local condition and full classification retrieval remain mandatory.",
+    "other_models": "LC/stamp have the existing label-contract audit and unchanged spelling. Other inventory-only native models and conditional children are not admitted.",
+    "live_object_acceptance": false
+  }
 }

@@ -212,3 +212,169 @@ def test_confirmation_and_latest_consume_the_verified_union(graph):
 def test_an_explicit_narrowed_classification_view_cannot_remove_fallback_material(graph):
     validation=validate_dsl(DSL+'\nwith classification from lc_classifier',graph=graph,continue_from=None)
     assert not validation.is_runnable
+
+
+BHRF = "lc_classifier_bhrf_forced_phot"
+NATIVE_BHRF = "lc_classifier_BHRF_forced_phot"
+NATIVE_DSL = ("objects from ztf via alerce\nwhere "
+              f'classification@{BHRF}:alerce.best.taxon = "tde"')
+NATIVE_OBJECTS = {
+    "ZTF20nativetde": ("TDE", 59004.),
+    "ZTF20nativeagn": ("AGN", 59003.),
+    "ZTF20nativesn": ("SESN", 59002.),
+    "ZTF20nativeunk": ("unreviewed-fixture-label", 59001.),
+}
+
+
+class NativeExecutor(Executor):
+    """Case-sensitive rank-one index over a complete controlled population."""
+    def execute(self, broker, origin, endpoint, params=None, headers=None):
+        assert (broker, origin) == ("alerce", "ztf")
+        params = dict(params or {})
+        self.calls.append((endpoint, params))
+        if endpoint == "query_object":
+            _, last = NATIVE_OBJECTS[params["oid"]]
+            payload = {"oid": params["oid"], "meanra": 10., "meandec": 20., "ndet": 3,
+                       "firstmjd": 59000., "lastmjd": last}
+        elif endpoint == "query_objects":
+            classifier = params["classifier"]
+            assert classifier in (NATIVE_BHRF, "lc_classifier", "stamp_classifier")
+            if "class_name" in params:
+                assert classifier == NATIVE_BHRF and params["ranking"] == 1
+            rows = []
+            for oid, (native_label, last) in NATIVE_OBJECTS.items():
+                if params.get("oid", oid) != oid:
+                    continue
+                label = native_label if classifier == NATIVE_BHRF else "AGN"
+                if params.get("class_name", label) != label:
+                    continue
+                row = {"oid": oid, "meanra": 10., "meandec": 20., "ndet": 3,
+                       "firstmjd": 59000., "lastmjd": last,
+                       "classifier": classifier, "class": label, "probability": 0.9}
+                rows.append(row)
+                if oid == "ZTF20nativetde":
+                    rows.append(dict(row))  # Two matching versions/rows, one candidate.
+            if "order_by" in params:
+                rows.sort(key=lambda row: (-row["lastmjd"], row["oid"]))
+            payload = {"items": rows, "has_next": False}
+        elif endpoint == "query_probabilities":
+            label, _ = NATIVE_OBJECTS[params["oid"]]
+            payload = [{"classifier_name": NATIVE_BHRF, "classifier_version": version,
+                        "class_name": label, "ranking": 1, "probability": 0.9}
+                       for version in ("2.0.0", "2.1.0")]
+            # Rank-two TDEs do not make all objects supporters of the condition.
+            payload.append({"classifier_name": NATIVE_BHRF, "classifier_version": "2.1.0",
+                            "class_name": "TDE", "ranking": 2, "probability": 0.1})
+        else:
+            raise AssertionError((endpoint, params))
+        return ExecutionResult(payload, InternalExecutionProvenance(
+            InternalExecutionId(f"native-taxon:{next(self.ids)}"), broker, origin, endpoint, params))
+
+
+@pytest.mark.parametrize("condition", [
+    f'classification@{BHRF}:alerce.best.taxon = "tde"',
+    f'"tde" = classification@{BHRF}:alerce.best.taxon',
+])
+def test_named_taxon_discovers_the_same_population_as_complete_local_evidence(graph, condition):
+    source = "objects from ztf via alerce\nwhere " + condition
+    validated = validate_dsl(source, graph=graph, continue_from=None)
+    assert validated.is_runnable, validated
+    executor = NativeExecutor()
+    result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+    assert {summary_object_identity(p) for p in result.portfolios} == {("ztf", "ZTF20nativetde")}
+    bounded = ("objects " + ", ".join(NATIVE_OBJECTS) + " from ztf via alerce\n"
+               "with classification\nfilter " + condition)
+    local = execute_dsl(bounded, graph=graph, executor=NativeExecutor(), continue_from=None)
+    assert {summary_object_identity(p) for p in result.portfolios} == {summary_object_identity(p) for p in local.portfolios}
+    searches = [p for e, p in executor.calls if e == "query_objects" and "class_name" in p]
+    assert len(searches) == 1
+    assert searches[0]["classifier"] == NATIVE_BHRF
+    assert searches[0]["class_name"] == "TDE" and searches[0]["ranking"] == 1
+    assert all(not isinstance(value, tuple) for _, params in executor.calls for value in params.values())
+    assert [p["oid"] for e, p in executor.calls if e == "query_probabilities"] == ["ZTF20nativetde"]
+    # Explicit native discovery does not put this classifier into the headline.
+    headlines = [r for p in result.portfolios for r in p.records if policy.is_headline_record(r)]
+    assert headlines and all(r.get("best.taxon") == (2332,) for r in headlines)
+    replay = normalize_workflow_execution(result.staged.execution, graph=graph)
+    assert {summary_object_identity(p) for p in replay.steps[-1].portfolios} == {("ztf", "ZTF20nativetde")}
+    before = deepcopy(executor.calls)
+    child = execute_dsl("filter " + condition, graph=graph, executor=executor, continue_from=result)
+    assert {summary_object_identity(p) for p in child.portfolios} == {("ztf", "ZTF20nativetde")}
+    assert executor.calls == before
+    assert plan_workflow(WorkflowIR.model_validate_json(result.workflow.model_dump_json()), graph).steps[0].endpoint_plans == validated.plan.steps[0].endpoint_plans
+
+
+def test_named_taxon_search_verifies_the_whole_original_condition(graph):
+    executor = NativeExecutor()
+    result = execute_dsl(NATIVE_DSL + f" and classification@{BHRF}:alerce.best.native_probability > 0.95",
+                         graph=graph, executor=executor, continue_from=None)
+    assert result.portfolios == ()
+    assert any(e == "query_probabilities" for e, _ in executor.calls)
+    assert all("probability" not in p for _, p in executor.calls)
+
+
+def test_named_taxon_latest_uses_only_its_own_reviewed_label_union(graph):
+    executor = NativeExecutor()
+    source = NATIVE_DSL.replace('"tde"', '"supernova"') + "\nlatest 1"
+    result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+    assert [summary_object_identity(p) for p in result.portfolios] == [("ztf", "ZTF20nativesn")]
+    searches = [p for e, p in executor.calls if e == "query_objects" and "class_name" in p]
+    assert {(p["classifier"], p["class_name"]) for p in searches} == {
+        (NATIVE_BHRF, "SNIa"), (NATIVE_BHRF, "SNII"), (NATIVE_BHRF, "SNIIn"),
+        (NATIVE_BHRF, "SLSN"), (NATIVE_BHRF, "SESN")}
+    assert all(p["ranking"] == 1 for p in searches)
+    assert result.run.steps[0].latest_walk.status == "completed"
+
+
+@pytest.mark.parametrize("producer, reason", [
+    ("lc_classifier_bhrf_forced_phot_transient", "non-conditional"),
+    ("lc_classifier_atat_forced_phot_beta", "rank-one label-contract search audit"),
+])
+def test_other_named_models_do_not_borrow_the_bhrf_discovery_audit(graph, producer, reason):
+    validation = validate_dsl(NATIVE_DSL.replace(BHRF, producer), graph=graph, continue_from=None)
+    assert validation.is_valid and not validation.is_runnable
+    assert reason in str(validation.lowering_error)
+
+
+def test_native_binding_sends_case_sensitive_name_for_raw_class_too(graph):
+    source = NATIVE_DSL.replace('best.taxon = "tde"', 'best.class = "TDE"')
+    validation = validate_dsl(source, graph=graph, continue_from=None)
+    assert validation.is_runnable, validation
+    assert validation.plan.steps[0].endpoint_plans[0].predicate_realization.params == {
+        "classifier": NATIVE_BHRF, "class_name": "TDE", "ranking": 1}
+
+
+def test_native_audit_retains_captured_rank_one_and_case_sensitive_contract():
+    audit = CONTRACT["native_producer_audit"]
+    assert audit["producer"] == BHRF and audit["native_classifier"] == NATIVE_BHRF
+    rows = json.loads((ROOT / "tests/fixtures/alerce/ztf/query_probabilities.json").read_text())
+    assert any(row["classifier_name"] == NATIVE_BHRF and row["ranking"] == 1 for row in rows)
+    assert "ProbabilityORM.classifier_name ==" in audit["source_excerpt"]
+
+
+@pytest.mark.parametrize("producer, expected", [
+    ("lc_classifier", {"ZTF20shareda"}),
+    ("stamp_classifier", {"ZTF20stampaa", "ZTF20opposea", "ZTF20shareda"}),
+])
+def test_explicit_voice_discovery_does_not_apply_headline_precedence(graph, producer, expected):
+    source = ('objects from ztf via alerce\n'
+              f'where classification@{producer}:alerce.best.taxon = "supernova"')
+    executor = Executor()
+    result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+    assert {summary_object_identity(p)[1] for p in result.portfolios} == expected
+    assert all(p["classifier"] == producer for e, p in executor.calls
+               if e == "query_objects" and "class_name" in p)
+
+
+def test_named_model_union_uses_its_current_candidate_rows_only(graph, monkeypatch):
+    revised = policy.load_policy("alerce", "ztf")
+    method = next(m for m in revised["classifiers"] if m["producer"] == BHRF)
+    method["vocabulary"].extend([
+        {"label": "reviewed-native-tde", "codes": [2243], "scope": "candidate", "status": "candidate"},
+        {"label": "unreviewed-native-tde", "codes": None, "scope": "candidate", "status": "unreviewed"},
+    ])
+    monkeypatch.setattr(policy, "load_policy", lambda *args, **kwargs: deepcopy(revised))
+    validation = validate_dsl(NATIVE_DSL, graph=graph, continue_from=None)
+    assert validation.is_runnable, validation
+    assert {p.predicate_realization.params["class_name"] for p in validation.plan.steps[0].endpoint_plans} == {
+        "TDE", "reviewed-native-tde"}

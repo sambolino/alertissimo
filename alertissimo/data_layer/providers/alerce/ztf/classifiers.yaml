@@ -112,6 +112,8 @@ classifiers:
   sentinels: []
 - producer: lc_classifier_bhrf_forced_phot
   kind: model
+  version_rule: label_contract
+  allow_rank_one: true
   description: 'Native classifier name: lc_classifier_BHRF_forced_phot. The reviewed vocabulary retains this classifier''s own label domain; it is not a default headline and no cross-model probability equivalence is inferred.'
   sources:
   - alertissimo/data_layer/providers/alerce/ztf/mappings.yaml
