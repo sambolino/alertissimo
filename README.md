@@ -94,7 +94,15 @@ Reaching that physical safety limit raises an explicit error; Alertissimo does n
 
 ## DSL examples
 
-The best single collection of end-to-end runnable DSL examples is:
+The [offline DSL showcase](tests/test_dsl_showcase.py) contains 25 curated programs,
+from object lookup to multi-broker taxon quorum, collections, local photometry and
+cross-survey counterparts. Every runnable entry executes against existing recorded
+or synthetic fixtures and checks the resulting identities; deferred entries name
+their current reason and make no provider calls. The limit-predecessor example
+explicitly checks unknown evidence. Its complete DSL strings also seed the phase-6
+NLP handoff; offline success does not establish live route coverage.
+
+For live end-to-end DSL acceptance examples, use:
 
 ```text
 scripts/live_dsl_facade_acceptance.py
