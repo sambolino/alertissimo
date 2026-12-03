@@ -1,0 +1,88 @@
+diff --git a/alertissimo/orchestration/validation.py b/alertissimo/orchestration/validation.py
+index cd5d975..ea7d829 100644
+--- a/alertissimo/orchestration/validation.py
++++ b/alertissimo/orchestration/validation.py
+@@ -197,13 +197,6 @@ def _search_recipe_evidence(
+     raw = list(legacy)
+     discovery = "cone" if isinstance(step, ConeSearchStep) else "SQL" if isinstance(step, SqlQueryStep) else "semantic search"
+     for recipe in declared:
+-        temporal = recipe.time_selection
+-        if recipe.latest_selection is not None and temporal is None and step.selection is None:
+-            continue
+-        context = getattr(step, "time_context", None)
+-        if temporal is not None and (context is None or context.mode != temporal.mode):
+-            reasons.append("temporal recipe requires its matching time_context mode")
+-            continue
+         matching_calls = tuple(
+             call for call in recipe.calls if call.required and any(
+                 semantic_record_noun_matches(output.semantic_record_type, step.semantic_type)
+@@ -212,6 +205,15 @@ def _search_recipe_evidence(
+         )
+         if not matching_calls:
+             continue
++        # Missing temporal proof is relevant only for a recipe that can produce
++        # this family. Other families must not turn unsupported into deferred.
++        temporal = recipe.time_selection
++        if recipe.latest_selection is not None and temporal is None and step.selection is None:
++            continue
++        context = getattr(step, "time_context", None)
++        if temporal is not None and (context is None or context.mode != temporal.mode):
++            reasons.append("temporal recipe requires its matching time_context mode")
++            continue
+         raw.extend(endpoints[(recipe.broker, recipe.origin, call.endpoint)] for call in matching_calls)
+         call = recipe.calls[0]
+         if call not in matching_calls:
+diff --git a/tests/test_orchestration_capability_validation.py b/tests/test_orchestration_capability_validation.py
+index e70261c..b878e47 100644
+--- a/tests/test_orchestration_capability_validation.py
++++ b/tests/test_orchestration_capability_validation.py
+@@ -1,6 +1,7 @@
+ """Tests for the read-only orchestration-to-registry capability bridge."""
+ 
+ from dataclasses import replace
++from datetime import timedelta
+ 
+ from alertissimo.orchestration.ir import TargetSelector
+ import pytest
+@@ -30,6 +31,7 @@ from alertissimo.orchestration.ir.models import (
+     SemanticSearchStep,
+     Source,
+     SqlQueryStep,
++    TimeContext,
+     WorkflowIR,
+ )
+ from alertissimo.orchestration.validation import (
+@@ -60,11 +62,13 @@ def test_cone_uses_recipes_and_untranslated_sql_defers():
+     assert candidate_capabilities(sql, graph) == ()
+ 
+ 
+-def test_semantic_search_checks_record_family_and_real_alerce_lsst_source():
++@pytest.mark.parametrize("mode", [None, "detection", "first", "last"])
++def test_semantic_search_checks_record_family_and_real_alerce_lsst_source(mode):
+     graph = build_capability_graph()
+     supported = SemanticSearchStep(
+         semantic_type="summary",
+         sources=[Source(broker="alerce", origin="lsst")],
++        time_context=TimeContext(mode=mode, window=timedelta(days=1), relative_to="now") if mode else None,
+     )
+     unsupported = supported.model_copy(update={"semantic_type": "spectrum"})
+     assert validate_step_capabilities(supported, graph).status == "supported"
+@@ -384,3 +388,18 @@ def test_multi_target_spectrum_retains_semantic_absence_reason():
+     result = validate_step_capabilities(GetSpectrumStep(target=TargetSelector(ids=["A", "B"], kind="object")), build_capability_graph())
+     assert result.status == "unsupported"
+     assert result.source_results[0].reason == "no compatible registered endpoint capability found"
++
++
++def test_missing_temporal_context_defers_only_a_family_the_recipe_can_produce():
++    graph = build_capability_graph()
++    graph = replace(graph, recipe_capabilities=tuple(
++        recipe for recipe in graph.recipe_capabilities
++        if (recipe.broker, recipe.origin, recipe.op) != ("alerce", "lsst", "semantic_search")
++        or recipe.time_selection is not None
++    ))
++    summary = SemanticSearchStep(semantic_type="summary", sources=[Source(broker="alerce", origin="lsst")])
++    result = validate_step_capabilities(summary, graph)
++    assert result.status == "deferred"
++    assert "matching time_context mode" in result.source_results[0].reason
++    absent = validate_step_capabilities(summary.model_copy(update={"semantic_type": "spectrum"}), graph)
++    assert absent.status == "unsupported" and absent.candidates == ()
