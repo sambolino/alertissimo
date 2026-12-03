@@ -1,0 +1,1403 @@
+diff --git a/.github/workflows/classifier-audit.yml b/.github/workflows/classifier-audit.yml
+index ad2574b..1e90279 100644
+--- a/.github/workflows/classifier-audit.yml
++++ b/.github/workflows/classifier-audit.yml
+@@ -31,6 +31,7 @@ jobs:
+         run: >-
+           python -m pip install --disable-pip-version-check
+           PyYAML 'pydantic==2.11.7' 'python-dotenv==1.1.1' 'lark==1.2.2'
++          'astropy>=6.1.4'
+           'alerce>=2.3.0' 'antares-client==1.14.0'
+           'marshmallow==3.21.1' 'marshmallow-jsonapi==0.24.0'
+       - name: Compare live classifier inventories and probe responses
+diff --git a/.github/workflows/semantic-registry.yml b/.github/workflows/semantic-registry.yml
+index d8fcff0..71804fa 100644
+--- a/.github/workflows/semantic-registry.yml
++++ b/.github/workflows/semantic-registry.yml
+@@ -122,6 +122,7 @@ jobs:
+           python -m pip install --disable-pip-version-check
+           pytest pytest-xdist pytest-timeout PyYAML 'pydantic==2.11.7' 'python-dotenv==1.1.1' 'lark==1.2.2'
+           'pandas==2.2.3' 'numpy>=2.0.0,<2.1.0'
++          'astropy>=6.1.4'
+       - name: Run semantic core and Lasair live-capture tests
+         if: steps.scope.outputs.run_backend == 'true'
+         run: |
+diff --git a/ARCHITECTURE.md b/ARCHITECTURE.md
+index baf87a4..0d14e68 100644
+--- a/ARCHITECTURE.md
++++ b/ARCHITECTURE.md
+@@ -181,8 +181,9 @@ limits remain independently enforced. A route without `order: newest_first` in
+ `selection_bindings.latest` retains complete evaluation followed by local ranking.
+ The loader accepts only that value, only on a latest binding with a recency path.
+ Every discovery stream must carry the claim; composite summary/history plans keep
+-evaluate-then-rank. Current simple walk routes are ALeRCE/ZTF `query_objects` and
+-Lasair/ZTF `query`, including ALeRCE's audited taxon label streams.
++evaluate-then-rank. Current simple walk routes are ALeRCE/ZTF and ALeRCE/LSST
++`query_objects`, and Lasair/ZTF and Lasair/LSST `query`, including ALeRCE's audited
++taxon label streams. LSST routes declare their audited TAI comparison scale.
+ Ordering is never inferred from physical parameter names. Lasair's walk compiles
+ `ORDER BY objects.jdmax DESC, objects.objectId` only after all identity-ordered SQL
+ fragments are conjoined; its existing identity-ordered scan remains the complete
+@@ -556,6 +557,15 @@ coverage, fail explicitly and require an astropy-iers-data update; never silentl
+ extrapolate. Historical replay therefore does not expire with wall-clock time.
+ No provider switch, new clock service or parallel temporal evaluator is added.
+ 
++Lasair/LSST uses paged SQL object extrema for first/last and latest. Default
++within acquires singular identified histories, and checks their independently
++reported source count before accepting a completeness claim. Latest cone coverage
++resolves the existing mapped identity collection inside the native object wrapper;
++the required SQL summary's declared scale owns recency. Execution and replay use
++the same graph-backed checks without new persisted fields. Fink/LSST temporal and
++latest admission is reviewed as blocked by its hidden per-pixel cone cap; existing
++ID-bounded queries remain available. The dated field inventory records both audits.
++
+ ## Verification
+ 
+ Choose tests by changed owners. Presentation changes need both UI paths, scientific
+diff --git a/alertissimo/data_layer/providers/lasair/lsst/capabilities.yaml b/alertissimo/data_layer/providers/lasair/lsst/capabilities.yaml
+index 1856cc3..f008435 100644
+--- a/alertissimo/data_layer/providers/lasair/lsst/capabilities.yaml
++++ b/alertissimo/data_layer/providers/lasair/lsst/capabilities.yaml
+@@ -2,52 +2,348 @@ broker: lasair
+ origin: lsst
+ recipes:
+   confirm:
+-    - calls:
+-        - endpoint: object
+-          params:
+-            objectId: {from: step.target.ids}
+-    - calls:
+-        - endpoint: sherlock_object
+-          params:
+-            objectId: {from: step.target.ids}
++  - calls:
++    - endpoint: object
++      params:
++        objectId:
++          from: step.target.ids
++  - calls:
++    - endpoint: sherlock_object
++      params:
++        objectId:
++          from: step.target.ids
+   cone_search:
+-    - calls:
+-        - endpoint: cone
+-          params:
+-            ra: {from: step.ra}
+-            dec: {from: step.dec}
+-            radius: {from: step.radius}
++  - calls:
++    - &id001
++      endpoint: cone
++      params:
++        ra:
++          from: step.ra
++        dec:
++          from: step.dec
++        radius:
++          from: step.radius
++        requestType:
++          value: all
++  - latest_selection:
++      call: 1
++      complete: true
++    calls:
++    - *id001
++    - endpoint: query
++      params:
++        selected:
++          value: objects.diaObjectId,objects.ra,objects.decl,objects.nDiaSources,objects.firstDiaSourceMjdTai,objects.lastDiaSourceMjdTai
++        tables:
++          value: objects
++        conditions:
++          from:
++            call: 0
++            path: summary.identity.object_id
++        limit:
++          value: 100
++        offset:
++          value: 0
++    - endpoint: object
++      params:
++        objectId:
++          from:
++            call: 0
++            path: summary.identity.object_id
++        lasair_added:
++          value: false
++    time_selection:
++      mode: detection
++      method: material
++      call: 2
++      payload: diaSourcesList
++      complete: true
++      time_scale: tai
++      detection_identity: measurement.identity.source_id
++  - latest_selection:
++      call: 1
++      complete: true
++    calls:
++    - *id001
++    - endpoint: query
++      params:
++        selected:
++          value: objects.diaObjectId,objects.ra,objects.decl,objects.nDiaSources,objects.firstDiaSourceMjdTai,objects.lastDiaSourceMjdTai
++        tables:
++          value: objects
++        conditions:
++          from:
++            call: 0
++            path: summary.identity.object_id
++        limit:
++          value: 100
++        offset:
++          value: 0
++    time_selection:
++      mode: first
++      method: material
++      call: 1
++      payload: query
++      complete: true
++      time_scale: tai
++  - latest_selection:
++      call: 1
++      complete: true
++    calls:
++    - *id001
++    - endpoint: query
++      params:
++        selected:
++          value: objects.diaObjectId,objects.ra,objects.decl,objects.nDiaSources,objects.firstDiaSourceMjdTai,objects.lastDiaSourceMjdTai
++        tables:
++          value: objects
++        conditions:
++          from:
++            call: 0
++            path: summary.identity.object_id
++        limit:
++          value: 100
++        offset:
++          value: 0
++    time_selection:
++      mode: last
++      method: material
++      call: 1
++      payload: query
++      complete: true
++      time_scale: tai
++  - latest_selection:
++      call: 1
++      complete: true
++    calls:
++    - *id001
++    - endpoint: query
++      params:
++        selected:
++          value: objects.diaObjectId,objects.ra,objects.decl,objects.nDiaSources,objects.firstDiaSourceMjdTai,objects.lastDiaSourceMjdTai
++        tables:
++          value: objects
++        conditions:
++          from:
++            call: 0
++            path: summary.identity.object_id
++        limit:
++          value: 100
++        offset:
++          value: 0
+   get_measurement:
+-    - calls:
+-        - endpoint: object
+-          params:
+-            objectId: {from: step.target.ids}
++  - calls:
++    - endpoint: object
++      params:
++        objectId:
++          from: step.target.ids
+   get_lightcurve:
+-    - calls:
+-        - endpoint: object
+-          params:
+-            objectId: {from: step.target.ids}
++  - calls:
++    - endpoint: object
++      params:
++        objectId:
++          from: step.target.ids
+   lookup:
+-    - target_kind: object
+-      calls:
+-        - endpoint: object
+-          params:
+-            objectId: {from: step.target.ids}
++  - target_kind: object
++    calls:
++    - endpoint: object
++      params:
++        objectId:
++          from: step.target.ids
+   get_classification:
+-    # Object context supplies the mapped Sherlock reliability as well as class
+-    # and description. The singular native route fans out for multiple targets.
+-    - calls:
+-        - endpoint: object
+-          params:
+-            objectId: {from: step.target.ids}
++  - calls:
++    - endpoint: object
++      params:
++        objectId:
++          from: step.target.ids
+   get_crossmatch:
+-    # Full Sherlock assertion material plus object TNS context. ZTF batches both
+-    # calls; LSST object fans out while sherlock_object uses its declared CSV binding.
+-    - calls:
+-        - endpoint: object
+-          params:
+-            objectId: {from: step.target.ids}
+-        - endpoint: sherlock_object
+-          params:
+-            objectId: {from: step.target.ids}
+-            lite: {value: false}
++  - calls:
++    - endpoint: object
++      params:
++        objectId:
++          from: step.target.ids
++    - endpoint: sherlock_object
++      params:
++        objectId:
++          from: step.target.ids
++        lite:
++          value: false
++  semantic_search:
++  - calls:
++    - endpoint: query
++      params:
++        selected:
++          value: objects.diaObjectId,objects.ra,objects.decl,objects.nDiaSources,objects.firstDiaSourceMjdTai,objects.lastDiaSourceMjdTai
++        tables:
++          value: objects
++  - time_selection:
++      mode: detection
++      method: material
++      call: 1
++      payload: diaSourcesList
++      complete: true
++      time_scale: tai
++      detection_identity: measurement.identity.source_id
++    calls:
++    - endpoint: query
++      params:
++        selected:
++          value: objects.diaObjectId,objects.ra,objects.decl,objects.nDiaSources,objects.firstDiaSourceMjdTai,objects.lastDiaSourceMjdTai
++        tables:
++          value: objects
++        conditions:
++          from: step.time_context
++    - endpoint: object
++      params:
++        objectId:
++          from:
++            call: 0
++            path: summary.identity.object_id
++        lasair_added:
++          value: false
++  - time_selection:
++      mode: first
++      method: native
++      call: 0
++      payload: query
++      complete: true
++      time_scale: tai
++    calls:
++    - endpoint: query
++      params:
++        selected:
++          value: objects.diaObjectId,objects.ra,objects.decl,objects.nDiaSources,objects.firstDiaSourceMjdTai,objects.lastDiaSourceMjdTai
++        tables:
++          value: objects
++        conditions:
++          from: step.time_context
++  - time_selection:
++      mode: last
++      method: native
++      call: 0
++      payload: query
++      complete: true
++      time_scale: tai
++    calls:
++    - endpoint: query
++      params:
++        selected:
++          value: objects.diaObjectId,objects.ra,objects.decl,objects.nDiaSources,objects.firstDiaSourceMjdTai,objects.lastDiaSourceMjdTai
++        tables:
++          value: objects
++        conditions:
++          from: step.time_context
++selection_bindings:
++  query:
++    latest:
++      path: summary.time.last_mjd
++      order: newest_first
++      time_scale: tai
++      params: {}
++predicate_bindings:
++  query:
++  - path: summary.detection_count
++    operator: '='
++    parameter: conditions
++    sql:
++      column: objects.nDiaSources
++      subtract: 0
++      order_by: objects.diaObjectId
++  - path: summary.detection_count
++    operator: <
++    parameter: conditions
++    sql:
++      column: objects.nDiaSources
++      subtract: 0
++      order_by: objects.diaObjectId
++  - path: summary.detection_count
++    operator: <=
++    parameter: conditions
++    sql:
++      column: objects.nDiaSources
++      subtract: 0
++      order_by: objects.diaObjectId
++  - path: summary.detection_count
++    operator: '>'
++    parameter: conditions
++    sql:
++      column: objects.nDiaSources
++      subtract: 0
++      order_by: objects.diaObjectId
++  - path: summary.detection_count
++    operator: '>='
++    parameter: conditions
++    sql:
++      column: objects.nDiaSources
++      subtract: 0
++      order_by: objects.diaObjectId
++  - path: summary.time.first_mjd
++    operator: '='
++    parameter: conditions
++    sql:
++      column: objects.firstDiaSourceMjdTai
++      subtract: 0
++      order_by: objects.diaObjectId
++  - path: summary.time.first_mjd
++    operator: <
++    parameter: conditions
++    sql:
++      column: objects.firstDiaSourceMjdTai
++      subtract: 0
++      order_by: objects.diaObjectId
++  - path: summary.time.first_mjd
++    operator: <=
++    parameter: conditions
++    sql:
++      column: objects.firstDiaSourceMjdTai
++      subtract: 0
++      order_by: objects.diaObjectId
++  - path: summary.time.first_mjd
++    operator: '>'
++    parameter: conditions
++    sql:
++      column: objects.firstDiaSourceMjdTai
++      subtract: 0
++      order_by: objects.diaObjectId
++  - path: summary.time.first_mjd
++    operator: '>='
++    parameter: conditions
++    sql:
++      column: objects.firstDiaSourceMjdTai
++      subtract: 0
++      order_by: objects.diaObjectId
++  - path: summary.time.last_mjd
++    operator: '='
++    parameter: conditions
++    sql:
++      column: objects.lastDiaSourceMjdTai
++      subtract: 0
++      order_by: objects.diaObjectId
++  - path: summary.time.last_mjd
++    operator: <
++    parameter: conditions
++    sql:
++      column: objects.lastDiaSourceMjdTai
++      subtract: 0
++      order_by: objects.diaObjectId
++  - path: summary.time.last_mjd
++    operator: <=
++    parameter: conditions
++    sql:
++      column: objects.lastDiaSourceMjdTai
++      subtract: 0
++      order_by: objects.diaObjectId
++  - path: summary.time.last_mjd
++    operator: '>'
++    parameter: conditions
++    sql:
++      column: objects.lastDiaSourceMjdTai
++      subtract: 0
++      order_by: objects.diaObjectId
++  - path: summary.time.last_mjd
++    operator: '>='
++    parameter: conditions
++    sql:
++      column: objects.lastDiaSourceMjdTai
++      subtract: 0
++      order_by: objects.diaObjectId
+diff --git a/alertissimo/data_layer/providers/lasair/lsst/endpoints.yaml b/alertissimo/data_layer/providers/lasair/lsst/endpoints.yaml
+index aa4b7d8..69241e4 100644
+--- a/alertissimo/data_layer/providers/lasair/lsst/endpoints.yaml
++++ b/alertissimo/data_layer/providers/lasair/lsst/endpoints.yaml
+@@ -95,6 +95,22 @@ endpoints:
+       conditions:
+         required: true
+         type: string
++        bind: target_id
++        binding:
++          collection: adapter
++          max_items: 100
++          adapter: alertissimo.data_layer.transforms.sql:string_membership_condition
++          adapter_options:
++            column: objects.diaObjectId
++            value_pattern: '^\d+$'
++          time_context:
++            adapter: alertissimo.data_layer.transforms.sql:time_window_condition
++            adapter_options:
++              first_column: objects.firstDiaSourceMjdTai
++              last_column: objects.lastDiaSourceMjdTai
++              subtract: 0
++              order_by: objects.diaObjectId
++              time_scale: tai
+         description: SQL WHERE criteria without the WHERE keyword.
+       limit:
+         required: false
+diff --git a/alertissimo/data_layer/providers/lasair/lsst/mappings.yaml b/alertissimo/data_layer/providers/lasair/lsst/mappings.yaml
+index f8f9d41..efe0134 100644
+--- a/alertissimo/data_layer/providers/lasair/lsst/mappings.yaml
++++ b/alertissimo/data_layer/providers/lasair/lsst/mappings.yaml
+@@ -61,13 +61,16 @@ mappings:
+   - query#diaObjectId
+   - cone_objects#object
+   summary@lsst:lasair.detection_count:
++  - query#nDiaSources
+   - object#diaObject.nDiaSources
+   - object#lasairData.nDiaSources
+   summary@lsst:lasair.time.first_mjd:
++  - query#firstDiaSourceMjdTai
+   - object#diaObject.firstDiaSourceMjdTai
+   - object#lasairData.firstDiaSourceMjdTai
+   - object#lasairData.discMjd
+   summary@lsst:lasair.time.last_mjd:
++  - query#lastDiaSourceMjdTai
+   - object#diaObject.lastDiaSourceMjdTai
+   - object#lasairData.lastDiaSourceMjdTai
+   - object#lasairData.latestMjd
+@@ -76,8 +79,10 @@ mappings:
+   summary@lsst:lasair.time.last_detection:
+   - object#lasairData.latestUtc
+   summary@lsst:lasair.position.ra:
++  - query#ra
+   - object#diaObject.ra
+   summary@lsst:lasair.position.dec:
++  - query#decl
+   - object#diaObject.decl
+   summary@lsst:lasair.position.ra_error:
+   - object#diaObject.raErr
+diff --git a/alertissimo/data_layer/runtime/recipes.py b/alertissimo/data_layer/runtime/recipes.py
+index 1866d13..3aa2a7f 100644
+--- a/alertissimo/data_layer/runtime/recipes.py
++++ b/alertissimo/data_layer/runtime/recipes.py
+@@ -674,7 +674,8 @@ def _latest_selections(
+ 
+ 
+ 
+-def _material_latest(raw: Any, calls: list[RecipeCall], endpoint_defs: Mapping[str, Any], graph: CapabilityGraph, where: str) -> LatestSelectionCapability:
++def _material_latest(raw: Any, calls: list[RecipeCall], endpoint_defs: Mapping[str, Any], graph: CapabilityGraph, where: str,
++                     selections=()) -> LatestSelectionCapability:
+     """Compile complete discovery plus required summary or detection recency."""
+     from .capability_graph import canonical_semantic_path
+     proof = _mapping(raw, where)
+@@ -730,8 +731,8 @@ def _material_latest(raw: Any, calls: list[RecipeCall], endpoint_defs: Mapping[s
+             history=temporal, discovery_partition=partition_fields[0].raw_field,
+             evidence_partition=evidence_fields[0].raw_field,
+         )
+-    if root_spec.get("output", {}).get("type") != "array" or spec.get("output", {}).get("type") != "array":
+-        raise RecipeRegistryError(f"{where}: material latest requires array responses")
++    if root_spec.get("output", {}).get("type") not in {"array", "object"} or spec.get("output", {}).get("type") != "array":
++        raise RecipeRegistryError(f"{where}: material latest requires a mapped discovery collection and summary array")
+     targets = [p for p in evidence.params if isinstance(p.source, CallValueSource)]
+     if len(targets) != 1 or targets[0].source.call_index != 0:
+         raise RecipeRegistryError(f"{where}: latest summary must consume discovery identities")
+@@ -746,15 +747,18 @@ def _material_latest(raw: Any, calls: list[RecipeCall], endpoint_defs: Mapping[s
+     def field(call, path, projected=False):
+         fields = [f for f in call.outputs if canonical_semantic_path(f.semantic_path) == path
+                   and f.semantic_record_type == f"summary@{f.origin}:{f.broker}"
+-                  and f.payload_path == "[]" and (not projected or f.raw_field in columns)]
++                  and (f.payload_path == "[]" if projected else f.payload_path.endswith("[]"))
++                  and (not projected or f.raw_field in columns)]
+         if len(fields) != 1:
+             raise RecipeRegistryError(f"{where}: latest requires one projected identity/recency field per response")
+         return fields[0]
+     identity = field(root, "summary.identity.object_id")
+     summary_id = field(evidence, "summary.identity.object_id", True)
+     recency = field(evidence, "summary.time.last_mjd", True)
++    selection = next((item for item in selections if item.endpoint == evidence.endpoint), None)
+     return LatestSelectionCapability(identity.broker, identity.origin, root.endpoint, "summary.time.last_mjd", (),
+-                                     index, identity.raw_field, summary_id.raw_field, recency.raw_field)
++                                     index, identity.raw_field, summary_id.raw_field, recency.raw_field,
++                                     time_scale=selection.time_scale if selection is not None else "utc")
+ 
+ 
+ def _time_selection(raw: Any, calls: list[RecipeCall], endpoint_defs: Mapping[str, Any], graph: CapabilityGraph, where: str) -> TimeSelectionCapability:
+@@ -869,6 +873,10 @@ def _time_selection(raw: Any, calls: list[RecipeCall], endpoint_defs: Mapping[st
+         identities = [item for item in calls[index].outputs
+                       if canonical_semantic_path(item.semantic_path) == "summary.identity.object_id"
+                       and item.payload_path == "."]
++        if len(identities) > 1:
++            # A singular envelope can repeat its identity inside summaries.
++            # Prefer its declared top-level key, independent of row contents.
++            identities = [item for item in identities if "." not in item.raw_field]
+         if len(targets) != 1 or len(identities) != 1:
+             raise RecipeRegistryError(f"{where}: single-object temporal evidence requires one mapped root identity and target")
+         declaration = spec["params"][targets[0].parameter]
+@@ -1172,7 +1180,7 @@ def load_provider_capabilities(
+                     for call in calls for item in call.params
+                 ):
+                     raise RecipeRegistryError(f"{where}: candidate-time encoders require time_selection evidence")
+-                latest = _material_latest(recipe["latest_selection"], calls, endpoint_defs, graph, where) if "latest_selection" in recipe else None
++                latest = _material_latest(recipe["latest_selection"], calls, endpoint_defs, graph, where, selections) if "latest_selection" in recipe else None
+                 compiled.append(RecipeCapability(
+                     broker, origin, op, alternative_index, tuple(calls), target_kind, temporal,
+                     latest,
+diff --git a/alertissimo/data_layer/transforms/temporal.py b/alertissimo/data_layer/transforms/temporal.py
+index b2e0c6c..334fc8e 100644
+--- a/alertissimo/data_layer/transforms/temporal.py
++++ b/alertissimo/data_layer/transforms/temporal.py
+@@ -33,6 +33,7 @@ def _offline_time():
+     that automatically initialize leap seconds. The bundled table replaces all
+     post-1972 ERFA rows; ERFA's fixed pre-1972 adjustments are retained. Our own
+     conversions are serialized because ERFA's leap-second table is global.
++    It briefly replaces ERFA's process-wide table under a lock.
+     """
+     from astropy.time import Time
+     from astropy.utils import iers
+diff --git a/alertissimo/orchestration/normalization/normalize.py b/alertissimo/orchestration/normalization/normalize.py
+index 1390726..b5d784d 100644
+--- a/alertissimo/orchestration/normalization/normalize.py
++++ b/alertissimo/orchestration/normalization/normalize.py
+@@ -412,14 +412,15 @@ def _normalize_planned_step(
+     normalized_by_execution_id: dict[str, tuple[Portfolio, ...]],
+     *,
+     validate_semantic_model: bool,
++    graph=None,
+     diagnostics: list[str] | None = None,
+ ) -> StepPortfolioResult:
+     """Normalize successful executions against their owning endpoint plans."""
+ 
+     step_run, result = active_step_execution(step_run, result)
+     plan_indexes = _execution_plan_indexes(step_run, result)
+-    validate_time_selection_payloads(step_run, result)
+-    validate_latest_selection_payloads(step_run, result)
++    validate_time_selection_payloads(step_run, result, graph=graph)
++    validate_latest_selection_payloads(step_run, result, graph=graph)
+     return StepPortfolioResult(
+         step_index=result.step_index,
+         executions=tuple(
+@@ -1209,7 +1210,8 @@ def normalize_workflow_execution(
+     _validate_workflow_alignment(result, allow_partial_evidence=_allow_partial_evidence)
+     # Graph-backed evidence helpers also need the registry for raw payload and
+     # identity declarations, including scalar headline replay without components.
+-    if graph is not None or any((isinstance(step, GetStep) and step.required_components)
++    if graph is not None or any(plan.time_selection is not None or plan.latest_selection is not None
++                               for step_run in result.run.steps for plan in step_run.endpoint_plans) or any((isinstance(step, GetStep) and step.required_components)
+                                or contains_collection_predicate(getattr(step, "predicate", None))
+                                for step in result.run.workflow.steps):
+         registry = registry or EndpointRegistry()
+@@ -1280,6 +1282,7 @@ def normalize_workflow_execution(
+             step_run,
+             result.run,
+             normalized_by_execution_id,
++            graph=graph,
+             validate_semantic_model=validate_semantic_model, diagnostics=diagnostics,
+         )
+         if diagnostics:
+diff --git a/alertissimo/orchestration/normalization/selection.py b/alertissimo/orchestration/normalization/selection.py
+index e3ee3b5..b856558 100644
+--- a/alertissimo/orchestration/normalization/selection.py
++++ b/alertissimo/orchestration/normalization/selection.py
+@@ -73,7 +73,7 @@ class SearchSelectionError(ValueError):
+     """A candidate has no trustworthy identity or numeric recency value."""
+ 
+ 
+-def validate_latest_selection_payloads(step_run: StepRun, result) -> None:
++def validate_latest_selection_payloads(step_run: StepRun, result, *, graph=None) -> None:
+     """Check exact coverage before a required summary can establish recency."""
+     from alertissimo.data_layer.runtime.payload_paths import extract_raw_field, RawFieldMissing
+     step_run, result = active_step_execution(step_run, result)
+@@ -100,9 +100,22 @@ def validate_latest_selection_payloads(step_run: StepRun, result) -> None:
+                 for current, execution in zip(indexes, result.executions):
+                     if current != index:
+                         continue
+-                    if not isinstance(execution.payload, list):
++                    rows = execution.payload
++                    if isinstance(rows, Mapping) and graph is not None:
++                        current_plan = step_run.endpoint_plans[index]
++                        paths = {item.payload_path for item in graph.fields_for_endpoint(
++                            current_plan.broker, current_plan.origin, current_plan.endpoint)
++                            if item.semantic_record_type == f"summary@{current_plan.origin}:{current_plan.broker}"
++                            and item.relative_field_path == "identity.object_id" and item.raw_field == field}
++                        if len(paths) != 1:
++                            raise ValueError("latest discovery needs one declared identity collection")
++                        path, = paths
++                        if not path.endswith("[]") or path == "[]":
++                            raise ValueError("latest discovery needs a declared object-array path")
++                        rows = extract_raw_field(rows, path[:-2])
++                    if not isinstance(rows, list):
+                         raise ValueError("expected a complete array response")
+-                    for row in execution.payload:
++                    for row in rows:
+                         value = extract_raw_field(row, field)
+                         if type(value) not in (str, int) or not str(value):
+                             raise ValueError("invalid object identity")
+@@ -295,7 +308,7 @@ class TimeSelectionError(SearchSelectionError):
+     """Temporal membership lacks sufficient, source-aligned evidence."""
+ 
+ 
+-def validate_time_selection_payloads(step_run: StepRun, result) -> None:
++def validate_time_selection_payloads(step_run: StepRun, result, *, graph=None) -> None:
+     """Distinguish a present empty evidence collection from absent/bad data.
+ 
+     Normal mapping paths tolerate absent branches. A completeness assertion must
+@@ -360,8 +373,41 @@ def validate_time_selection_payloads(step_run: StepRun, result) -> None:
+                     actual_ids = [str(value) for value in actual]
+                     if len(actual_ids) != len(set(actual_ids)) or set(actual_ids) != {str(value) for value in expected}:
+                         raise ValueError("missing, duplicate or unexpected temporal response identities")
++                # A singular complete history may carry an independently reported
++                # source count. Its own mapped count must agree before absence can
++                # be trusted; a short history is not an empty/complete search.
++                if (graph is not None and proof.complete and proof.detection_identity is not None
++                    and proof.response_identity is not None and proof.target_collection is None):
++                    evidence = step_run.endpoint_plans[index]
++                    fields = graph.fields_for_endpoint(evidence.broker, evidence.origin, evidence.endpoint)
++                    count_fields = [item.raw_field for item in fields
++                                    if item.semantic_record_type == f"summary@{evidence.origin}:{evidence.broker}"
++                                    and item.relative_field_path == "detection_count" and item.payload_path == "."]
++                    if count_fields:
++                        counts = []
++                        for field in count_fields:
++                            try:
++                                value = extract_raw_field(execution.payload, field)
++                            except RawFieldMissing:
++                                continue
++                            if type(value) is not int or value < 0:
++                                raise ValueError("invalid reported detection count")
++                            counts.append(value)
++                        rows = extract_raw_field(execution.payload, proof.payload_path[:-2])
++                        source_fields = {item.raw_field for item in fields
++                                         if item.payload_key == proof.payload
++                                         and item.relative_field_path == "identity.source_id"
++                                         and item.semantic_record_type == f"measurement@{evidence.origin}:{evidence.broker}"}
++                        if len(source_fields) != 1 or not counts:
++                            raise ValueError("complete history needs a reported count and source identities")
++                        source_field, = source_fields
++                        source_ids = [extract_raw_field(row, source_field) for row in rows]
++                        if (any(type(value) not in (str, int) or str(value) == "" for value in source_ids)
++                            or len(source_ids) != len({str(value) for value in source_ids})
++                            or any(value != len(source_ids) for value in counts)):
++                            raise ValueError("reported detection count does not match the complete identified history")
+             except (RawFieldMissing, KeyError, ValueError, TypeError) as error:
+-                raise TimeSelectionError(f"missing or malformed temporal evidence payload {proof.payload!r}") from error
++                raise TimeSelectionError(f"missing or malformed temporal evidence payload {proof.payload!r}: {error}") from error
+ 
+ 
+ def _temporal_values(portfolio, plan, proof, evidence_ids, noun, field):
+diff --git a/alertissimo/orchestration/pipeline.py b/alertissimo/orchestration/pipeline.py
+index 062509f..4ee0f09 100644
+--- a/alertissimo/orchestration/pipeline.py
++++ b/alertissimo/orchestration/pipeline.py
+@@ -154,14 +154,15 @@ def _candidate_view_from_step(
+     material_source: StepPortfolioResult | None = None,
+     normalized_execution_cache: dict[str, tuple[Portfolio, ...]],
+     validate_semantic_model: bool,
++    graph=None,
+     diagnostics: list[str] | None = None,
+ ) -> StepPortfolioResult:
+     """Build the semantic candidate/material view needed during staged execution."""
+ 
+     step_run, result = active_step_execution(step_run, result)
+     plan_indexes = _execution_plan_indexes(step_run, result)
+-    validate_time_selection_payloads(step_run, result)
+-    validate_latest_selection_payloads(step_run, result)
++    validate_time_selection_payloads(step_run, result, graph=graph)
++    validate_latest_selection_payloads(step_run, result, graph=graph)
+     executions: list[ExecutionPortfolioResult] = []
+     for plan_index, execution in zip(plan_indexes, result.executions):
+         plan = step_run.endpoint_plans[plan_index]
+@@ -962,6 +963,7 @@ def execute_staged_workflow_run(
+                 result,
+                 material_source=material_source,
+                 normalized_execution_cache=normalized_execution_cache,
++                graph=graph,
+                 validate_semantic_model=validate_semantic_model, diagnostics=warnings,
+             )
+             view = _prune_unavailable_evidence(view, unavailable)
+@@ -1327,7 +1329,7 @@ def _execute_latest_walk(run, registry, executor, graph, *, validate_semantic_mo
+                 root_owner, root_result, root_binding = root_snapshot(cutoff)
+                 probe_run = prefix_run.model_copy(update={"steps": (root_owner, *prefix_run.steps[1:])})
+                 own = _normalize_planned_step(root_result, root_owner, probe_run, normalized_cache,
+-                                              validate_semantic_model=validate_semantic_model)
++                                              validate_semantic_model=validate_semantic_model, graph=graph)
+                 # A native window can be an overbroad response. Recheck its
+                 # membership before acquiring evidence or counting a survivor;
+                 # the preserved probe view will not be selected again later.
+diff --git a/docs/discovery_integration.md b/docs/discovery_integration.md
+index b802913..27da511 100644
+--- a/docs/discovery_integration.md
++++ b/docs/discovery_integration.md
+@@ -66,9 +66,9 @@ request can fail explicitly when execution cannot establish the required evidenc
+ | ALeRCE / ZTF | Admitted object discovery; mapped first/last MJD minima and existing classification conditions; residual rechecking | Admitted | All three admitted on semantic and cone routes; default requires full ordinary-detection history | Admitted with complete pagination and declared object recency, after residual/time selection |
+ | ALeRCE / LSST | Existing class/model/probability discovery and raw first/last MJD minima | Admitted | Admitted with TAI bounds: complete ordinary-detection history for default within; native extrema for first/last, including cones | Admitted with UTC comparison keys; unwindowed/native first/last can walk, composite detection membership evaluates before ranking |
+ | Fink / ZTF | Admitted discovery for the eight ordinary class-index labels; eligible literal class equality required | Admitted as its separate native cone population | Default admitted for the eligible class/time route only; first/last and temporal cone remain deferred | Deferred: historical class-alert order is not current object recency; object-history caps/per-pixel cone limits lack the needed proof |
+-| Fink / LSST | Deferred: mandatory physical search inputs have no generic semantic recipe translation | Admitted | Deferred: ZTF class/index/time contracts are not inherited | Deferred |
++| Fink / LSST | Deferred: mandatory physical search inputs have no generic semantic recipe translation | Admitted as before | Reviewed upstream block: hidden 100-row-per-pixel cap before grouping/filtering, no exhaustion flag | Blocked by the same incomplete discovery population; ID-bounded queries unchanged |
+ | Lasair / ZTF | Admitted finite numeric summary conjunctions and native Sherlock label equality; no bare unconstrained scan | Admitted; compact summary supplement retained | All three admitted through declared SQL/summary/history evidence | Admitted for SQL discovery and unpredicated cones; cone summary coverage is required |
+-| Lasair / LSST | Unsupported by current semantic-discovery contract; raw query availability does not establish a semantic projection | Admitted | Deferred: Rubin schema/projection/time proof needs its own audit | Deferred |
++| Lasair / LSST | Admitted finite numeric summary conjunctions or declared time windows; no bare unconstrained scan | Admitted | First/last use TAI extrema; default requires identified histories agreeing with their reported source count | Admitted SQL walk and complete cone-summary ranking, with explicit TAI comparison keys |
+ | ANTARES / ZTF | Admitted numeric RA/Dec conditions scoped to mapped ZTF identities; coordinate condition required | Admitted as its existing shared-sky population | All three admitted on the scoped coordinate-search route; native temporal cone remains deferred | Admitted on scoped coordinate search with complete ordinary-detection histories; native cone latest remains deferred |
+ | ANTARES / LSST | Deferred: mandatory native query has no generic semantic recipe translation | Admitted | Deferred: no surveyed identity/history membership recipe | Deferred |
+ 
+@@ -129,7 +129,7 @@ where the declared native summary or complete-history contract proves them.
+ 
+ `latest N` selects candidates globally after residual/time membership, the whole
+ initial condition, confirmation and object consolidation, using declared object
+-recency. Simple ALeRCE/ZTF and Lasair/ZTF streams that all explicitly declare
++recency. Simple ALeRCE/ZTF, ALeRCE/LSST, Lasair/ZTF and Lasair/LSST streams that all explicitly declare
+ newest-first order can establish the result from an ordered prefix; other routes
+ retain complete evaluation. Native temporal windows are rechecked before an
+ examined candidate can fill a latest slot. ANTARES derives that recency from complete ordinary-detection history; ALeRCE/Lasair use their
+diff --git a/docs/next_functional_work.md b/docs/next_functional_work.md
+index 23de0a8..2657d51 100644
+--- a/docs/next_functional_work.md
++++ b/docs/next_functional_work.md
+@@ -300,8 +300,13 @@ within plus latest evaluates the required complete history before ranking, as on
+ ALeRCE/ZTF; histories are never cut down to the window.
+ ANTARES/ZTF supports its scoped coordinate route but not native temporal cone/
+ latest. Fink/ZTF admits default within on its eligible class route, not first/last/
+-latest or temporal cone. Fink/LSST, Lasair/LSST and ANTARES/LSST still need their
+-own phase-3 scale/completeness audits; no scale is inferred from their survey.
++latest or temporal cone. Lasair/LSST now admits temporal/latest queries with
++declared TAI bounds, paged object summaries and guarded source-history coverage;
++its SQL latest binding joins the newest-first walk. Fink/LSST is reviewed as
++blocked by its cone API's 100-row-per-HEALPix-pixel cap before grouping/filtering,
++with no cursor or overflow flag; ID-bounded queries stay unchanged. See the
++[dated route audits](provider_field_coverage.md#phase-3-finklsst-temporal-audit-2026-12-03).
++ANTARES/LSST still needs its own phase-3 scale/completeness audit.
+ 
+ Version 15 adds explicit source-clock declarations and optional persisted
+ `EndpointPlan.recency_time_scale` (omitted for UTC). Bounds and recency comparison
+diff --git a/docs/provider_field_coverage.md b/docs/provider_field_coverage.md
+index 731cd0f..12c0721 100644
+--- a/docs/provider_field_coverage.md
++++ b/docs/provider_field_coverage.md
+@@ -261,6 +261,90 @@ The checked environment used Astropy 8.0.3, astropy-iers-data
+ conversion never uses a downloaded or system leap table. Bundle changes require
+ a process restart; covered historical replay does not depend on today's date.
+ 
++## Phase 3 Fink/LSST temporal audit (2026-12-03)
++
++**Reviewed disposition: temporal and latest admission is blocked upstream.**
++Existing ID-bounded object, source, forced-photometry and classification queries
++are unchanged. This is a discovery-completeness limitation, not a rejection of
++Fink material or a reinterpretation of its reported MJD values.
++
++The audit pins `astrolabsoftware/fink-object-api` at
++[`1bd5c161497f515b0d0b343a42c10f2bc8f3fd2c`](https://github.com/astrolabsoftware/fink-object-api/tree/1bd5c161497f515b0d0b343a42c10f2bc8f3fd2c).
++Its [cone implementation](https://github.com/astrolabsoftware/fink-object-api/blob/1bd5c161497f515b0d0b343a42c10f2bc8f3fd2c/apps/routes/v1/lsst/conesearch/utils.py)
++sets an HBase limit of at most 100 rows for each intersecting HEALPix pixel.
++The [decoder](https://github.com/astrolabsoftware/fink-object-api/blob/1bd5c161497f515b0d0b343a42c10f2bc8f3fd2c/apps/utils/decoding.py)
++then groups by object; date and exact-radius filters run afterward. There is no
++cursor or overflow flag. Fewer than 100 returned objects, even an empty response,
++therefore cannot establish exhaustion. Subdividing a cone does not remove the
++cap on the same underlying pixel. Supplying dates does not move their filters
++ahead of that cap; distance sorting is not a recency-ordering contract.
++
++Offline reproduction executed the pinned `run_conesearch` and decoder functions
++with fake HBase/HEALPix boundaries, no provider calls: one synthetic intersecting
++pixel contained 101 distinct objects, its first 100 outside the exact 1-arcsec
++circle and its last object at the centre. With `n=100`, the function returned zero
++objects; the uncapped control returned the last object. The fake scan models the
++published limit; grouping and exact-radius filtering are the actual upstream code.
++
++Alternatives checked: `objects`/`sources` require known IDs and cannot recover
++undiscovered candidates; their shared client also uses a configured server limit.
++`tags` requires a particular science-filter population and exposes no exhaustive
++all-object contract. `explore` serves capped catalogue samples, not the full
++population. The existing [captures](../tests/fixtures/fink/lsst/README.md) establish
++TAI field values and a 16-source object history, not complete cone discovery.
++No temporal/latest binding is added on this pair. Acceptance needs upstream
++exhaustion/paging evidence before this reviewed limitation can be lifted.
++
++## Phase 3 Lasair/LSST temporal route (2026-12-03)
++
++Source pin: `lsst-uk/lasair-lsst` at
++[`8cc2e33de7bad664829152d782c1947b68783467`](https://github.com/lsst-uk/lasair-lsst/tree/8cc2e33de7bad664829152d782c1947b68783467).
++The [object-feature schema](https://github.com/lsst-uk/lasair-lsst/blob/8cc2e33de7bad664829152d782c1947b68783467/common/schema/object_features.py)
++explicitly defines first/last source times as MJD TAI. The
++[API serializers](https://github.com/lsst-uk/lasair-lsst/blob/8cc2e33de7bad664829152d782c1947b68783467/webserver/lasairapi/serializers.py)
++compile requested SQL with `LIMIT`/`OFFSET` and return all cone matches within the
++declared 1000-arcsec maximum. The
++[history reader](https://github.com/lsst-uk/lasair-lsst/blob/8cc2e33de7bad664829152d782c1947b68783467/webserver/lasair/lightcurves.py)
++iterates Cassandra source results without a per-object top-N clause.
++
++| Native field or surface | Meaning and disposition |
++|---|---|
++| `query#diaObjectId` | Existing survey/object identity; stable SQL secondary order |
++| `query#ra`, `query#decl`, `query#nDiaSources` | Existing summary position/count paths; identity-scoped projection |
++| `query#firstDiaSourceMjdTai`, `query#lastDiaSourceMjdTai` | Earliest/latest ordinary-source times, TAI; existing summary time paths, unchanged numeric values |
++| `object#diaObjectId` | Singular response identity, checked against the requested ID even when nested summary copies exist |
++| `diaSourcesList#diaSourceId`, `diaSourcesList#midpointMjdTai`, ordinary flux | Identified detection evidence; retained at its raw time, compared in UTC |
++| `object#diaObject.nDiaSources` | Independent reported count checked against distinct returned source IDs before trusting a complete history |
++| `diaForcedSourcesList` | Retained in material; never a detection-window witness |
++| Cone `objects[].object` | Complete finite cone identity collection; no fabricated array response or cone-centre substitution |
++
++First/last windows compile closed TAI bounds on native extrema and recheck them
++locally. Default within uses a summary-overlap superset followed by required
++ordinary-source history at each candidate ID (`lasair_added=false`); it does not
++trim the returned history. Missing branches, mismatched IDs, duplicate sources
++or disagreement with the reported count fail visibly. The unchanged captured
++sample has 245 sources versus `nDiaSources=259`: it **does not** prove a complete
++history and the temporal guard rejects it. Matching counts are a consistency
++guard on the audited iterator, not a rule inferred from an arbitrary short page.
++
++The SQL latest binding declares `newest_first` and TAI. Its walk uses
++`ORDER BY objects.lastDiaSourceMjdTai DESC, objects.diaObjectId`; identity-only
++paging remains the complete non-walk/fallback path. Default within's composite
++recipe evaluates histories before ranking. Cones require complete, identity-
++aligned summary coverage before ranking, using the summary binding's TAI scale.
++Malformed/missing cone collections cannot become empty results. Replay rebuilds
++the same coverage checks from receipts and makes no calls; continuation does not
++refill past a latest cutoff. No new persisted fields, IR operations or version
++bump are needed beyond the existing version-15 scale representation.
++
++Acceptance policy remains SHA-256
++`bee7a9e31ca308944f012f635fda69824fae6171ab926d1304e795f0dff0ba53`:
++page size 1000, maximum 3 auto pages, evidence soft/hard 200/1000, walk 1000.
++Offline route tests use page size 2 and maximum 20 pages to exercise boundaries,
++ties, fallback, history coverage and caps. Synthetic identities/dates use existing
++capture shapes. This is not live acceptance. D6's full-suite/release gate remains
++in the maintainer's local commands.
++
+ ## Completion and maintenance
+ 
+ Require reviewed dispositions, faithful normalized examples, unit/ownership/
+diff --git a/scripts/audit_classifiers.py b/scripts/audit_classifiers.py
+index 1c97c0c..da137ea 100644
+--- a/scripts/audit_classifiers.py
++++ b/scripts/audit_classifiers.py
+@@ -23,6 +23,7 @@ from alertissimo.data_layer.paths import PROVIDERS_ROOT
+ from alertissimo.data_layer.runtime import safe_load_yaml
+ from alertissimo.data_layer.runtime.classification_headline import load_policy, load_taxonomy, validate_policy
+ from alertissimo.data_layer.runtime.record_builder import _semantic_identifier
++from alertissimo.data_layer.transforms.temporal import _bundled_leap_seconds
+ 
+ ROOT = Path(__file__).resolve().parents[1]
+ TITLE = "Classifier drift audit"
+@@ -556,6 +557,16 @@ def publish(report, changes, *, repository, revision, now=None, issues=None):
+            "--draft", "--title", "Classifier drift: unreviewed additions " + day, "--body-file", str(body))
+ 
+ 
++def leap_second_notice(*, now=None):
++    """Report approaching (or passed) bundled expiry without refreshing the table."""
++    expiry = _bundled_leap_seconds().expires.to_datetime().date()
++    today = (now or datetime.now(timezone.utc)).date()
++    if (expiry - today).days <= 60:
++        return (f"Leap-second table valid until {expiry.isoformat()}; "
++                "update astropy-iers-data before then.")
++    return None
++
++
+ def main(argv=None):
+     parser = argparse.ArgumentParser(description=__doc__)
+     mode = parser.add_mutually_exclusive_group()
+@@ -575,8 +586,11 @@ def main(argv=None):
+             import yaml
+             changes[path.relative_to(ROOT).as_posix()] = yaml.safe_dump(updated, sort_keys=False, allow_unicode=True)
+     report = render(results)
++    notice = leap_second_notice()
++    if notice:
++        report += "\n" + notice + "\n"
+     print(report)
+-    if args.publish and any(result["findings"] for result in results.values()):
++    if args.publish and (notice or any(result["findings"] for result in results.values())):
+         publish(report, changes, repository=os.environ.get("GITHUB_REPOSITORY", ""), revision=os.environ.get("GITHUB_SHA", ""), issues=issues)
+     return 0
+ 
+diff --git a/tests/test_audit_classifiers.py b/tests/test_audit_classifiers.py
+index 2d8ba5b..5071a59 100644
+--- a/tests/test_audit_classifiers.py
++++ b/tests/test_audit_classifiers.py
+@@ -1,5 +1,6 @@
+ """Classifier audit contracts: frozen responses and fake transports/publication only."""
+ from copy import deepcopy
++from datetime import datetime, timedelta, timezone
+ import json
+ from pathlib import Path
+ from types import SimpleNamespace
+@@ -270,12 +271,49 @@ def test_no_drift_creates_nothing_and_dry_run_never_publishes(monkeypatch,capsys
+     def collect(policy):
+         return {"findings":[],"coverage":"frozen offline snapshot"},policy
+     monkeypatch.setattr(audit,"collect",collect)
++    monkeypatch.setattr(audit,"leap_second_notice",lambda:None)
+     monkeypatch.setattr(audit,"publish",lambda *a,**k:pytest.fail("unexpected write"))
+     assert audit.main(["--publish"])==0
+     assert audit.main(["--dry-run"])==0
+     assert "No drift detected" in capsys.readouterr().out
+ 
+ 
++@pytest.mark.parametrize("days_left,warn", [(61, False), (60, True), (1, True), (0, True), (-1, True)])
++def test_bundled_leap_second_expiry_notice_has_an_inclusive_sixty_day_boundary(monkeypatch, days_left, warn):
++    expiry = datetime(2027, 6, 28, tzinfo=timezone.utc)
++    table = SimpleNamespace(expires=SimpleNamespace(to_datetime=lambda:expiry))
++    monkeypatch.setattr(audit,"_bundled_leap_seconds",lambda:table)
++    notice = audit.leap_second_notice(now=expiry - timedelta(days=days_left))
++    expected = "Leap-second table valid until 2027-06-28; update astropy-iers-data before then."
++    assert notice == (expected if warn else None)
++
++
++def test_leap_second_notice_uses_the_bundle_without_downloads(monkeypatch):
++    from astropy.utils import data, iers
++    def forbidden(*args, **kwargs):
++        pytest.fail("expiry notice attempted an automatic table refresh")
++    monkeypatch.setattr(data,"download_file",forbidden)
++    monkeypatch.setattr(iers.LeapSeconds,"auto_open",forbidden)
++    expiry = audit._bundled_leap_seconds().expires.to_datetime().replace(tzinfo=timezone.utc)
++    notice = audit.leap_second_notice(now=expiry - timedelta(days=60))
++    assert notice == (f"Leap-second table valid until {expiry.date().isoformat()}; "
++                      "update astropy-iers-data before then.")
++
++
++@pytest.mark.parametrize("mode", ["--publish", "--dry-run"])
++def test_leap_second_notice_is_visible_without_classifier_drift(monkeypatch, capsys, mode):
++    notice = "Leap-second table valid until 2027-06-28; update astropy-iers-data before then."
++    monkeypatch.setattr(audit,"leap_second_notice",lambda:notice)
++    monkeypatch.setattr(audit,"collect",lambda policy:({"findings":[],"coverage":"offline"},policy))
++    reports = []
++    monkeypatch.setattr(audit,"publish",lambda report,changes,**kwargs:reports.append((report,changes)))
++    assert audit.main([mode]) == 0
++    output = capsys.readouterr().out
++    assert output.splitlines().count(notice) == 1
++    assert "No drift detected" in output
++    assert reports == ([(output.rstrip() + "\n", {})] if mode == "--publish" else [])
++
++
+ def test_report_redacts_credentials_even_if_a_provider_echoes_them(monkeypatch):
+     monkeypatch.setenv("LASAIR_ZTF_TOKEN","SENTINEL-SECRET")
+     report=audit.render({"lasair/ztf":{"coverage":"probe-only", "findings":["new label SENTINEL-SECRET"]}})
+diff --git a/tests/test_discovery_integration_acceptance.py b/tests/test_discovery_integration_acceptance.py
+index f60f6ec..26be9de 100644
+--- a/tests/test_discovery_integration_acceptance.py
++++ b/tests/test_discovery_integration_acceptance.py
+@@ -261,7 +261,7 @@ def test_provider_discovery_matrix_rejects_unproven_variants(graph, broker, orig
+     assert validation.lowering_error is not None
+ 
+ 
+-@pytest.mark.parametrize("broker,origin", [("alerce", "ztf"), ("alerce", "lsst"), ("lasair", "ztf"), ("antares", "ztf")])
++@pytest.mark.parametrize("broker,origin", [("alerce", "ztf"), ("alerce", "lsst"), ("lasair", "ztf"), ("lasair", "lsst"), ("antares", "ztf")])
+ @pytest.mark.parametrize("mode", ["", "first ", "last "])
+ def test_provider_discovery_matrix_admits_declared_time_and_latest_contracts(graph, broker, origin, mode):
+     condition = "where summary.position.ra >= 50 and summary.position.ra <= 52\n" if broker == "antares" else ""
+diff --git a/tests/test_dsl_lasair_lsst_temporal.py b/tests/test_dsl_lasair_lsst_temporal.py
+new file mode 100644
+index 0000000..e137c4b
+--- /dev/null
++++ b/tests/test_dsl_lasair_lsst_temporal.py
+@@ -0,0 +1,320 @@
++"""Lasair/LSST temporal contracts: captured shapes, synthetic dates, offline SQL."""
++from copy import deepcopy
++from dataclasses import replace
++from datetime import datetime, timedelta, timezone
++from itertools import count
++import json
++from pathlib import Path
++import sqlite3
++
++import pytest
++
++from alertissimo.api import execute_dsl, validate_dsl
++from alertissimo.data_layer.execution import (
++    EndpointRegistry, ExecutionPolicy, ExecutionResult, RegistryEndpointExecutor, TransportResult,
++)
++from alertissimo.data_layer.representations import InternalExecutionId, InternalExecutionProvenance
++from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
++from alertissimo.orchestration.normalization import (
++    TimeSelectionError, normalize_workflow_execution, summary_object_identity,
++)
++from alertissimo.orchestration.runtime import WorkflowExecutionError, WorkflowRun
++
++CAPTURE = Path(__file__).parent / "fixtures/lasair/lsst/capture_20260813T140948Z"
++RAW = json.loads((CAPTURE / "object_raw.json").read_text())
++CONTEXT = json.loads((CAPTURE / "object_with_context.json").read_text())
++NOW = datetime(2020, 6, 20, tzinfo=timezone.utc)
++SECOND = 1 / 86400
++HISTORY = {
++    "A": [59018., 59019.5, 59021.], "B": [59018., 59022.],
++    "C": [59019.2, 59020.], "D": [59018., 59019.8],
++    "E": [59020. + 20 * SECOND], "F": [59020. - 20 * SECOND],
++    "G": [59019. - 20 * SECOND], "H": [59019. + 20 * SECOND],
++}
++IDS = {name: str(313761042336317570 + i) for i, name in enumerate(HISTORY)}
++
++
++@pytest.fixture(autouse=True)
++def offline(monkeypatch):
++    from astropy.utils import data, iers
++    def forbidden(*args, **kwargs):
++        pytest.fail("temporal execution/replay attempted external I/O")
++    monkeypatch.setattr("urllib.request.urlopen", forbidden)
++    monkeypatch.setattr(data, "download_file", forbidden)
++    monkeypatch.setattr(iers.iers, "download_file", forbidden)
++    monkeypatch.setenv("LASAIR_LSST_TOKEN", "fixture-only")
++
++
++@pytest.fixture(scope="module")
++def graph():
++    return build_capability_graph()
++
++
++def identities(portfolios):
++    return {summary_object_identity(p) for p in portfolios}
++
++
++class Transport:
++    name = "offline-lsst"
++
++    def __init__(self, population=None, *, failure=None, disorder=False, ignore_sql=False):
++        self.population = deepcopy(HISTORY if population is None else population)
++        self.calls, self.failure, self.disorder, self.ignore_sql = [], failure, disorder, ignore_sql
++
++    def rows(self):
++        return [{"diaObjectId": int(IDS[name]), "ra": 150., "decl": 0., "nDiaSources": len(dates),
++                 "firstDiaSourceMjdTai": min(dates) + 37 * SECOND,
++                 "lastDiaSourceMjdTai": max(dates) + 37 * SECOND}
++                for name, dates in self.population.items()]
++
++    def execute(self, spec, params, headers=None):
++        assert (spec.broker, spec.origin, spec.method) == ("lasair", "lsst", "POST")
++        assert headers["Authorization"] == "Token fixture-only"
++        params = dict(params)
++        self.calls.append((spec.endpoint, deepcopy(params)))
++        if spec.endpoint == "cone":
++            payload = {"objects": [{"object": row["diaObjectId"], "separation": 0.} for row in self.rows()]}
++            payload["count"] = len(payload["objects"])
++            if self.failure == "missing_cone_branch":
++                payload.pop("objects")
++        elif spec.endpoint == "query":
++            with sqlite3.connect(":memory:") as db:
++                db.row_factory = sqlite3.Row
++                db.execute("CREATE TABLE objects (diaObjectId INTEGER PRIMARY KEY, ra REAL, decl REAL, "
++                           "nDiaSources INTEGER, firstDiaSourceMjdTai REAL, lastDiaSourceMjdTai REAL)")
++                db.executemany("INSERT INTO objects VALUES (:diaObjectId,:ra,:decl,:nDiaSources,"
++                               ":firstDiaSourceMjdTai,:lastDiaSourceMjdTai)", self.rows())
++                conditions = params["conditions"]
++                if self.ignore_sql:
++                    conditions = "1=1 ORDER BY " + conditions.split(" ORDER BY ")[1]
++                query = f"SELECT {params['selected']} FROM {params['tables']} WHERE {conditions}"
++                rows = [dict(row) for row in db.execute(query)]
++                if self.disorder and "DESC" in conditions:
++                    rows.reverse()
++                payload = rows[params["offset"]:params["offset"] + params["limit"]]
++            if self.failure == "missing_summary":
++                payload = payload[:-1]
++        else:
++            assert spec.endpoint == "object"
++            name = next(name for name in self.population if IDS[name] == str(params["objectId"]))
++            dates = self.population[name]
++            summary = next(row for row in self.rows() if str(row["diaObjectId"]) == IDS[name])
++            sources = [dict(RAW["diaSourcesList"][0], diaObjectId=int(IDS[name]),
++                            diaSourceId=int(IDS[name]) + i, midpointMjdTai=date + 37 * SECOND)
++                       for i, date in enumerate(dates)]
++            forced = dict(RAW["diaForcedSourcesList"][0], diaObjectId=int(IDS[name]),
++                          midpointMjdTai=59019.5 + 37 * SECOND)
++            payload = {"diaObjectId": IDS[name], "diaObject": summary,
++                       "diaSourcesList": sources, "diaForcedSourcesList": [forced]}
++            if params.get("lasair_added", True):
++                payload["lasairData"] = {**summary, "sherlock": {
++                    **CONTEXT["lasairData"]["sherlock"], "classification": "SN"}}
++            if self.failure == "short_history":
++                payload["diaSourcesList"] = sources[:-1]
++            elif self.failure == "missing_history":
++                payload.pop("diaSourcesList")
++            elif self.failure == "duplicate_source":
++                payload["diaSourcesList"] = sources + sources[:1]
++            elif self.failure == "wrong_identity":
++                payload["diaObjectId"] = "999"
++            elif self.failure == "captured_history":
++                payload = deepcopy(RAW)
++                payload["diaObjectId"] = IDS[name]
++        return TransportResult(payload, method="POST", status_code=200, content_type="application/json")
++
++
++class SmallPageRegistry(EndpointRegistry):
++    def resolve(self, broker, origin, endpoint):
++        spec = super().resolve(broker, origin, endpoint)
++        if (broker, origin, endpoint) == ("lasair", "lsst", "query"):
++            return replace(spec, params={**spec.params, "limit": {**spec.params["limit"], "default": 2}})
++        return spec
++
++
++def executor(**kwargs):
++    transport = Transport(**kwargs)
++    registry = SmallPageRegistry()
++    result = RegistryEndpointExecutor(registry, transports={"rest": transport}, policy=ExecutionPolicy(
++        2, 20, Path("controlled-lsst-policy"), 200, 1000, 1000))
++    return transport, registry, result
++
++
++def program(mode="", *, cone=False, latest=None, tail=""):
++    return ("objects from lsst via lasair\n" + ("inside (150, 0, 5arcsec)\n" if cone else "")
++            + (mode + " " if mode else "") + "within 1d\n" + tail
++            + (f"latest {latest}\n" if latest is not None else ""))
++
++
++@pytest.mark.parametrize("cone", [False, True])
++@pytest.mark.parametrize("mode,names", [("", "ACDFH"), ("first", "CFH"), ("last", "CDFH")])
++def test_window_membership_uses_tai_and_keeps_full_material(graph, cone, mode, names):
++    transport, registry, engine = executor()
++    source = program(mode, cone=cone)
++    assert validate_dsl(source, graph=graph, continue_from=None).is_runnable
++    result = execute_dsl(source, graph=graph, registry=registry, executor=engine,
++                         reference_time=NOW, continue_from=None)
++    assert identities(result.portfolios) == {("lsst", IDS[name]) for name in names}
++    assert result.run.steps[0].endpoint_plans[0].time_selection.time_scale == "tai"
++    if not mode:
++        for p in result.portfolios:
++            name = next(n for n in HISTORY if IDS[n] == summary_object_identity(p)[1])
++            times = {r.get("time.mjd") for r in p.records if r.semantic_type == "measurement@lsst:lasair"
++                     and any(k.startswith("photometry.") and k.endswith(".flux") for k in r.fields)}
++            assert times == {date + 37 * SECOND for date in HISTORY[name]}
++            assert any(r.get("forced_photometry.g.psf.flux") is not None or any(
++                k.startswith("forced_photometry.") for k in r.fields) for r in p.records)
++        assert all(p["lasair_added"] is False for name, p in transport.calls if name == "object")
++    before = deepcopy(transport.calls)
++    replay = normalize_workflow_execution(result.staged.execution)
++    assert identities(replay.steps[-1].portfolios) == identities(result.portfolios)
++    assert transport.calls == before
++
++
++@pytest.mark.parametrize("cone", [False, True])
++@pytest.mark.parametrize("mode,winner", [("", "A"), ("first", "C"), ("last", "C")])
++def test_latest_is_after_temporal_membership_and_preserves_the_clock(graph, cone, mode, winner):
++    transport, registry, engine = executor()
++    result = execute_dsl(program(mode, cone=cone, latest=1), graph=graph, registry=registry,
++                         executor=engine, reference_time=NOW, continue_from=None)
++    assert identities(result.portfolios) == {("lsst", IDS[winner])}
++    assert result.run.steps[0].endpoint_plans[0].recency_time_scale == "tai"
++    walked = not cone and bool(mode)
++    assert (result.run.steps[0].latest_walk is not None) == walked
++    assert WorkflowRun.model_validate_json(result.run.model_dump_json()) == result.run
++    before = deepcopy(transport.calls)
++    assert identities(normalize_workflow_execution(result.staged.execution).steps[-1].portfolios) == identities(result.portfolios)
++    child = execute_dsl("filter summary.detection_count >= 2\n", graph=graph, registry=registry,
++                        executor=engine, reference_time=NOW + timedelta(days=2), continue_from=result)
++    assert identities(child.portfolios) == identities(result.portfolios)
++    assert transport.calls == before
++
++
++def test_unwindowed_walk_has_stable_ties_across_pages_and_stops_early(graph):
++    transport, registry, engine = executor(population={name: [59020. if name in "AB" else 59019.] for name in "ABCD"})
++    engine.policy = replace(engine.policy, default_auto_page_size=1)
++    source = "objects from lsst via lasair\nwhere summary.detection_count >= 0\nlatest 2"
++    result = execute_dsl(source, graph=graph, registry=registry, executor=engine, continue_from=None)
++    assert identities(result.portfolios) == {("lsst", IDS[name]) for name in "AB"}
++    queries = [p for endpoint, p in transport.calls if endpoint == "query"]
++    assert all(p["conditions"].endswith("ORDER BY objects.lastDiaSourceMjdTai DESC, objects.diaObjectId") for p in queries)
++    assert len(queries) < 5
++    assert result.run.steps[0].latest_walk.cutoff.object_id == IDS["B"]
++    assert result.run.steps[0].latest_walk.exhausted_plan_indexes == ()
++
++
++def test_out_of_order_recency_discards_walk_and_replays_fallback(graph):
++    transport, registry, engine = executor(disorder=True)
++    result = execute_dsl("objects from lsst via lasair\nwhere summary.detection_count >= 0\nlatest 1", graph=graph, registry=registry,
++                         executor=engine, continue_from=None)
++    assert identities(result.portfolios) == {("lsst", IDS["B"])}
++    receipt = result.run.steps[0].latest_walk
++    assert receipt.status == "fell_back" and receipt.discarded_execution_ids
++    assert any(w.startswith("recency_order_violation:") for w in result.run.steps[0].warnings)
++    assert not set(receipt.discarded_execution_ids) & {
++        e.execution_id for e in result.result.steps[0].executions}
++    before = deepcopy(transport.calls)
++    assert identities(normalize_workflow_execution(result.staged.execution).steps[0].portfolios) == identities(result.portfolios)
++    assert transport.calls == before
++
++
++def test_no_order_claim_evaluates_then_ranks_with_identity_paging(graph):
++    graph = replace(graph, latest_selection_capabilities=tuple(
++        replace(b, order=None) if (b.broker,b.origin)==("lasair","lsst") else b
++        for b in graph.latest_selection_capabilities))
++    transport, registry, engine = executor()
++    result = execute_dsl("objects from lsst via lasair\nwhere summary.detection_count >= 0\nlatest 1", graph=graph, registry=registry,
++                         executor=engine, continue_from=None)
++    assert identities(result.portfolios) == {("lsst", IDS["B"])}
++    assert result.run.steps[0].latest_walk is None
++    assert all(p["conditions"].endswith("ORDER BY objects.diaObjectId") for e,p in transport.calls if e=="query")
++
++
++@pytest.mark.parametrize("failure", ["short_history", "missing_history", "duplicate_source", "wrong_identity", "captured_history"])
++def test_unproven_history_never_becomes_a_negative(graph, failure):
++    _, registry, engine = executor(population={"B": HISTORY["B"]}, failure=failure)
++    with pytest.raises(TimeSelectionError):
++        execute_dsl(program(), graph=graph, registry=registry, executor=engine,
++                    reference_time=NOW, continue_from=None)
++
++
++@pytest.mark.parametrize("failure", ["missing_summary", "missing_cone_branch"])
++def test_cone_latest_requires_complete_identity_coverage(graph, failure):
++    _, registry, engine = executor(failure=failure)
++    with pytest.raises(ValueError):
++        execute_dsl("objects from lsst via lasair\ninside (150, 0, 5arcsec)\nlatest 1", graph=graph,
++                    registry=registry, executor=engine, continue_from=None)
++
++
++def test_pagination_limit_fails_before_a_partial_population_is_accepted(graph):
++    _, registry, engine = executor()
++    engine.policy = replace(engine.policy, max_auto_pages=1)
++    with pytest.raises(WorkflowExecutionError, match="execution-policy limit"):
++        execute_dsl(program(), graph=graph, registry=registry, executor=engine,
++                    reference_time=NOW, continue_from=None)
++
++
++def test_closed_native_bounds_are_rechecked_when_sql_is_ignored(graph):
++    _, registry, engine = executor(ignore_sql=True)
++    result = execute_dsl(program("last", latest=1), graph=graph, registry=registry, executor=engine,
++                         reference_time=NOW, continue_from=None)
++    assert identities(result.portfolios) == {("lsst", IDS["C"])}
++
++
++def test_plain_numeric_predicates_compare_raw_tai_values(graph):
++    _, registry, engine = executor(population={"F": HISTORY["F"]})
++    source = 'objects from lsst via lasair\nwhere summary.time.last_mjd > 59020\n'
++    result = execute_dsl(source, graph=graph, registry=registry, executor=engine, continue_from=None)
++    assert identities(result.portfolios) == {("lsst", IDS["F"])}
++
++
++@pytest.mark.parametrize("cone", [False, True])
++def test_classification_confirm_is_checked_before_latest(graph, cone):
++    _, registry, engine = executor()
++    source = program(cone=cone, latest=1, tail='where classification.best.taxon = "supernova"\nconfirm by 1 via lasair\n')
++    result = execute_dsl(source, graph=graph, registry=registry, executor=engine,
++                         reference_time=NOW, continue_from=None)
++    assert identities(result.portfolios) == {("lsst", IDS["A"])}
++
++
++@pytest.mark.parametrize("cone", [False, True])
++def test_empty_temporal_population_needs_no_history_calls(graph, cone):
++    transport, registry, engine = executor(population={})
++    result = execute_dsl(program(cone=cone, latest=1), graph=graph, registry=registry, executor=engine,
++                         reference_time=NOW, continue_from=None)
++    assert result.portfolios == ()
++    assert [name for name, _ in transport.calls] == (["cone"] if cone else ["query"])
++
++
++@pytest.mark.parametrize("walk", [True, False])
++def test_mixed_ztf_utc_and_lsst_tai_latest_uses_one_comparison_scale(graph, walk):
++    transport, registry, engine = executor(population={"F": HISTORY["F"]})
++    sequence = count()
++    class MixedExecutor:
++        policy = engine.policy
++        def execute(self, broker, origin, endpoint, params=None, headers=None):
++            if broker == "lasair":
++                return engine.execute(broker, origin, endpoint, params, headers)
++            assert (broker, origin, endpoint) == ("alerce", "ztf", "query_objects")
++            payload = {"items": [{"oid": "ZTF20aaaaaaa", "meanra": 150., "meandec": 0.,
++                                   "ndet": 1, "firstmjd": 59019., "lastmjd": 59020. - 10 * SECOND}],
++                       "has_next": False}
++            return ExecutionResult(payload, InternalExecutionProvenance(
++                InternalExecutionId(f"utc-query:{next(sequence)}"), broker, origin, endpoint, params))
++    if not walk:
++        graph = replace(graph, latest_selection_capabilities=tuple(
++            replace(binding, order=None) for binding in graph.latest_selection_capabilities))
++    source = ('objects from ztf, lsst via alerce, lasair\n'
++              'where summary.detection_count >= 0\nlatest 1')
++    # Isolate exactly the two audited clocks; the public source list is a Cartesian
++    # product, so use its canonical IR with these two explicit pairs.
++    from alertissimo.orchestration.ir import Source, WorkflowIR
++    from alertissimo.dsl import lower_surface, parse_surface_script
++    from alertissimo.orchestration.planner import plan_workflow
++    from alertissimo.orchestration.pipeline import execute_staged_workflow_run
++    step = lower_surface(parse_surface_script(source)).workflow.steps[0].model_copy(update={
++        "sources": [Source(broker="alerce", origin="ztf"), Source(broker="lasair", origin="lsst")]})
++    run = plan_workflow(WorkflowIR(steps=[step]), graph)
++    staged = execute_staged_workflow_run(run, graph=graph, registry=registry, executor=MixedExecutor())
++    result = normalize_workflow_execution(staged.execution, graph=graph, registry=registry)
++    assert identities(result.steps[0].portfolios) == {("ztf", "ZTF20aaaaaaa")}
++    assert {p.origin:p.recency_time_scale for p in result.run.steps[0].endpoint_plans} == {"ztf":"utc","lsst":"tai"}
+diff --git a/tests/test_dsl_latest_evidence.py b/tests/test_dsl_latest_evidence.py
+index 1829e4b..c951f7c 100644
+--- a/tests/test_dsl_latest_evidence.py
++++ b/tests/test_dsl_latest_evidence.py
+@@ -251,7 +251,7 @@ def test_repeated_page_identity_falls_back_without_consuming_an_extra_latest_slo
+     assert identities(replay.steps[-1].portfolios) == [IDS[1]]
+ 
+ 
+-@pytest.mark.parametrize("prefix", [CONE.replace("via alerce", "via fink"), CONE.replace("from ztf", "from lsst").replace("via alerce", "via lasair")])
++@pytest.mark.parametrize("prefix", [CONE.replace("via alerce", "via fink"), CONE.replace("from ztf", "from lsst").replace("via alerce", "via antares")])
+ def test_unproven_discovery_latest_contract_still_defers_before_transport(graph, prefix):
+     source = prefix + 'latest 1\nwith classification via lasair where best.class = "SN"\n'
+     assert not validate_dsl(source, graph=graph, continue_from=None).is_runnable
+diff --git a/tests/test_dsl_temporal_evidence.py b/tests/test_dsl_temporal_evidence.py
+index 714fa62..2b47a68 100644
+--- a/tests/test_dsl_temporal_evidence.py
++++ b/tests/test_dsl_temporal_evidence.py
+@@ -343,7 +343,7 @@ def test_lasair_required_summary_coverage_still_precedes_external_classification
+ 
+ 
+ @pytest.mark.parametrize("broker,origin,evidence", [
+-    ("fink", "ztf", "lasair"), ("fink", "lsst", "lasair"), ("lasair", "lsst", "fink"),
++    ("fink", "ztf", "lasair"), ("fink", "lsst", "lasair"), ("antares", "lsst", "fink"),
+     ("antares", "ztf", "fink"),
+ ])
+ @pytest.mark.parametrize("spatial", [True, False])
+diff --git a/tests/test_orchestration_discovery_eligibility.py b/tests/test_orchestration_discovery_eligibility.py
+index e1e87a8..2bc0f31 100644
+--- a/tests/test_orchestration_discovery_eligibility.py
++++ b/tests/test_orchestration_discovery_eligibility.py
+@@ -75,10 +75,10 @@ def test_owned_fink_discovery_requires_an_eligible_class_before_planning(graph,
+         assert plan.time_selection.complete
+ 
+ 
+-def test_lasair_rubin_without_a_verified_discovery_contract_remains_unsupported(graph):
++def test_lasair_rubin_does_not_invent_an_unbounded_sql_condition(graph):
+     step = search("lasair", "lsst")
+-    assert validate_step_capabilities(step, graph).status == "unsupported"
+-    with pytest.raises(UnsupportedStepError):
++    assert validate_step_capabilities(step, graph).status == "deferred"
++    with pytest.raises(PlanningDeferredError, match="eligible predicate assignment"):
+         plan_step(step, graph)
+ 
+ 
+diff --git a/tests/test_orchestration_sql_time_bindings.py b/tests/test_orchestration_sql_time_bindings.py
+index 3128b0d..3f3b436 100644
+--- a/tests/test_orchestration_sql_time_bindings.py
++++ b/tests/test_orchestration_sql_time_bindings.py
+@@ -279,11 +279,12 @@ def test_sql_composition_rejects_missing_or_incompatible_ordering(left, right):
+         conjoin_ordered_conditions(left, right)
+ 
+ 
+-def test_rubin_time_windows_need_their_own_provider_evidence():
++def test_rubin_time_windows_use_their_own_tai_provider_evidence():
+     graph = build_capability_graph()
+     for prefix in ("", "first ", "last "):
+         result = validate_dsl(f"objects from lsst via lasair\n{prefix}within 7d\n", graph=graph, continue_from=None)
+-        assert not result.is_runnable
++        assert result.is_runnable
++        assert result.plan.steps[0].endpoint_plans[0].time_selection.time_scale == "tai"
+ 
+ 
+ def test_newest_first_sql_has_stable_ties_and_preserves_identity_scans():
