@@ -406,6 +406,50 @@ mismatches, replay and no-refill continuation. The 16-alert capture is also test
 unchanged. This is not a new live acceptance claim. D6's full-suite/release gate
 is in the maintainer's local commands; no version or persisted-shape change.
 
+## Phase 3 ANTARES/ZTF temporal cone route (2026-12-03)
+
+Base `334c22e` (#409). This closes the remaining ZTF native-cone gap using the
+same pinned `antares-client==1.14.0` artifact and complete-history owners described
+in the [LSST audit](#phase-3-antareslsst-temporal-route-2026-12-03). In that source,
+`search.py:cone_search` compiles a sky-distance query and delegates to `search`;
+`_api/api.py:_list_all_resources` follows `links.next` to exhaustion. The native
+order is mixed-survey locus update time, not ZTF ordinary-detection recency.
+No newest-first claim is made: every eligible history is evaluated before ranking.
+
+| Native field/surface | Meaning and route disposition |
+|---|---|
+| `ra`, `dec`; native `center`, `radius` | Existing shared-sky cone geometry and Astropy encoders; plain cone binding unchanged |
+| `properties.ztf_object_id` | Existing ZTF identity; foreign-only loci are removed by the mapped-survey guard before any history call |
+| `locus_id` | Discovery/history partition; ambiguous or mismatched loci cannot establish latest |
+| `alerts[].properties.ztf_object_id`, `ztf_candid` | Same-object attribution and required ordinary-detection identity |
+| `alerts[].mjd` | Existing ZTF UTC measurement/lightcurve clock, used unchanged for bounds and recency |
+| `alerts[].properties.ant_survey`, `ant_mag`, `ant_passband` | Existing ordinary-detection/limit and photometry rules; upper limits never witness detection membership or set recency |
+| Selected client lightcurve, generic update time | Not substituted for complete identified ordinary-source history |
+
+The existing `get_by_ztf_object_id` material supplies `locus_alerts` to the new
+cone alternatives. Default within asks for an ordinary detection in the closed
+window; first/last reduce the full detection history; latest ranks the initial
+survivors by overall maximum detection time, including detections outside the
+window. Histories and delivered UTC MJD values are retained intact. Missing,
+malformed or wrongly attributed evidence fails visibly; it never proves absence.
+No all-sky semantic query, scientific threshold or new default is introduced.
+
+The unchanged [316-alert capture](../tests/fixtures/antares/ztf/alerts.json) executes
+through the cone route: 70 identified detections plus 246 limits remain in the
+result. Synthetic controls test closed and 20-second UTC boundaries, gap objects,
+unsorted extrema, tied recency, foreign-survey roots, partition/identity failures,
+empty discovery/history, required-call failure and evidence-budget exhaustion.
+Replay uses stored receipts only; continuation never rediscovers or refills.
+Explicit later Gets retain the existing selection barrier and target survivors.
+This is offline evidence, not a new live-provider acceptance claim.
+
+Acceptance keeps the execution policy unchanged, SHA-256
+`bee7a9e31ca308944f012f635fda69824fae6171ab926d1304e795f0dff0ba53`:
+page size 1000, maximum 3 executor-auto pages, evidence soft/hard 200/1000 and walk
+1000 calls. The native client owns iterator paging; required per-object history
+calls share the evidence budget. D6's full-suite/release gate remains in the
+maintainer's local commands. No runtime, persisted shape or version change.
+
 ## Completion and maintenance
 
 Require reviewed dispositions, faithful normalized examples, unit/ownership/
