@@ -57,7 +57,8 @@ def test_active_scalar_cones_keep_their_coordinates_and_endpoint(broker, origin,
         "ra": ("ra",), "dec": ("dec",), "radius": ("radius",),
     }
     call = bind_endpoint(step, plans[0], EndpointRegistry())
-    assert call.params == {"ra": 120, "dec": -6, "radius": 30}
+    assert call.params == {"ra": 120, "dec": -6, "radius": 30,
+                           **({"n": 10000} if (broker, origin) == ("fink", "ztf") else {})}
     assert [plan.endpoint for plan in plans] == (
         ["cone", "query"] if (broker, origin) == ("lasair", "ztf") else [endpoint]
     )
@@ -92,7 +93,7 @@ def test_recipe_selection_and_binding_do_not_need_legacy_tags_or_scalar_bind_rol
     assert validate_step_capabilities(step, graph).status == "supported"
     plan, = plan_step(step, graph)
     assert bind_endpoint(step, plan, EndpointRegistry(root)).params == {
-        "ra": 120, "dec": -6, "radius": 30,
+        "ra": 120, "dec": -6, "radius": 30, "n": 10000,
     }
 
 

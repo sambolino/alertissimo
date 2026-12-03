@@ -317,6 +317,8 @@ def execute_workflow_run(
                     completed_steps=tuple(step_results),
                 ) from error
 
+            if produced:
+                warnings.extend(message for message in call.endpoint_spec.output_warnings if message not in warnings)
             executions.extend(produced)
             execution_plan_indexes.extend([plan_index] * len(produced))
             if reference is None:

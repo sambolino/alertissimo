@@ -53,6 +53,9 @@ recipes:
             ra: {from: step.ra}
             dec: {from: step.dec}
             radius: {from: step.radius}
+            # Production-tested mitigation (2026-12-03), never completeness proof.
+            # The pinned upstream handler declares no maximum n.
+            n: {value: 10000}
   get_measurement:
     - calls:
         - endpoint: objects

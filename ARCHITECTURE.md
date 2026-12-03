@@ -564,7 +564,11 @@ resolves the existing mapped identity collection inside the native object wrappe
 the required SQL summary's declared scale owns recency. Execution and replay use
 the same graph-backed checks without new persisted fields. Fink/LSST temporal and
 latest admission is reviewed as blocked by its hidden per-pixel cone cap; existing
-ID-bounded queries remain available. The dated field inventory records both audits.
+ID-bounded queries remain available. Fink/ZTF's remaining temporal/latest route
+has the reviewed pixel-scan and configured object-history limits too. Plain cones
+remain admitted with fixed caveats. ZTF declares `n=10000` as the production-tested
+mitigation, never as proof of completeness. LSST uses its permitted default of
+100; the previous 1000 was rejected upstream. The dated inventories record the audits.
 
 Both ANTARES surveys reuse complete native iterators plus singular identified
 source histories for coordinate-scoped discovery and temporal/latest cones.
@@ -576,6 +580,16 @@ The same-locus history supplies detection membership, first/last reductions
 and recency on its declared clock: ZTF UTC, LSST TAI. Mixed-survey index update
 order is not a walk claim. No persisted fields or scientific thresholds are added; the dated route inventory pins the
 client artifact, raw capture and execution policy.
+
+Endpoint `output.warnings` holds fixed, single-line caveats, validated both by the
+endpoint registry and graph loader. The known-prefix catalog and validator live
+in `data_layer/execution/models.py`. Bound calls carry immutable warning strings;
+successful execution, including an empty response, records each distinct caveat
+once per route and step in existing `StepRun.warnings`. No payload conditions,
+templating, provider branches, persisted fields or version bump are introduced.
+Only the two Fink cone endpoints declare caveats. They do not affect results,
+admission or errors; continuation preserves the returned population and its
+caveat without rediscovery. Other acquisition warnings retain their existing gate.
 
 ## Verification
 

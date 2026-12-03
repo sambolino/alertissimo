@@ -18,6 +18,7 @@ from datetime import datetime
 from typing import Any
 
 from alertissimo.data_layer.execution import EndpointRegistry, ExecutionResult
+from alertissimo.data_layer.execution.models import OUTPUT_WARNING_PREFIXES
 from alertissimo.orchestration.ir import GetStep, MatchStep
 from alertissimo.orchestration.pipeline import (
     EndpointExecutor,
@@ -200,14 +201,14 @@ def _require_extension_prefix(
                 raise IncrementalExecutionError(
                     f"previous temporal reference is inconsistent at step_index {index}"
                 )
-        if any(not (warning.startswith("ambiguous_product:") or
+        if any(not (warning.startswith(OUTPUT_WARNING_PREFIXES) or warning.startswith("ambiguous_product:") or
                     previous_step_run.latest_walk is not None and warning.startswith("recency_order_violation:") or
                     ((isinstance(previous_steps[index], GetStep) and previous_steps[index].evidence_for is not None)
                      or isinstance(previous_steps[index], MatchStep) and bool(previous_steps[index].sources))
                     and warning.startswith("evidence_unavailable:") or
                     any(plan.discovery_evidence_from for plan in previous_step_run.endpoint_plans)
                     and warning.startswith("evidence_topup_budget:")) for warning in previous_step_run.warnings):
-            # Scientific abstention preserves an immutable, fully acquired prefix.
+            # Fixed caveats and abstention preserve the explicitly returned prefix.
             # Other warnings still mean supplementary acquisition may be incomplete.
             raise IncrementalExecutionError(
                 "cannot safely continue a prior Step with incomplete supplementary "
