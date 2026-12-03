@@ -66,11 +66,45 @@ request can fail explicitly when execution cannot establish the required evidenc
 | ALeRCE / ZTF | Admitted object discovery; mapped first/last MJD minima and existing classification conditions; residual rechecking | Admitted | All three admitted on semantic and cone routes; default requires full ordinary-detection history | Admitted with complete pagination and declared object recency, after residual/time selection |
 | ALeRCE / LSST | Existing class/model/probability discovery and raw first/last MJD minima | Admitted | Admitted with TAI bounds: complete ordinary-detection history for default within; native extrema for first/last, including cones | Admitted with UTC comparison keys; unwindowed/native first/last can walk, composite detection membership evaluates before ranking |
 | Fink / ZTF | Admitted discovery for the eight ordinary class-index labels; eligible literal class equality required | Admitted with `n=10000` mitigation and a fixed possible-truncation caveat | Default admitted for the eligible class/time route only; remaining modes blocked upstream | Blocked upstream: historical class-alert order and capped histories do not prove current object recency |
-| Fink / LSST | Deferred: mandatory physical search inputs have no generic semantic recipe translation | Admitted with a fixed possible-truncation caveat | Reviewed upstream block: hidden 100-row-per-pixel cap before grouping/filtering, no exhaustion flag | Blocked by the same incomplete discovery population; ID-bounded queries unchanged |
+| Fink / LSST | Deferred: mandatory physical search inputs have no generic semantic recipe translation | Admitted with a fixed possible-truncation caveat | Reviewed upstream block: per-pixel cap plus unexplained omissions of known objects below that cap | Blocked by the incomplete discovery population; ID-bounded queries unchanged |
 | Lasair / ZTF | Admitted finite numeric summary conjunctions and native Sherlock label equality; no bare unconstrained scan | Admitted; compact summary supplement retained | All three admitted through declared SQL/summary/history evidence | Admitted for SQL discovery and unpredicated cones; cone summary coverage is required |
 | Lasair / LSST | Admitted finite numeric summary conjunctions or declared time windows; no bare unconstrained scan | Admitted | First/last use TAI extrema; default requires identified histories agreeing with their reported source count | Admitted SQL walk and complete cone-summary ranking, with explicit TAI comparison keys |
 | ANTARES / ZTF | Admitted numeric RA/Dec conditions scoped to mapped ZTF identities; coordinate condition required | Admitted as its existing shared-sky population | All three admitted on scoped coordinate search and native cones, using complete identified UTC histories | Complete history evaluation on both routes, then global ranking; mixed-survey index update order is not a ZTF walk contract |
 | ANTARES / LSST | Admitted numeric RA/Dec conditions scoped to the mapped LSST identity array | Admitted; plain binding unchanged | All three admitted on scoped coordinate search and native cones, using identified full LSST histories and TAI comparisons | Complete history evaluation on both routes, then global ranking; native mixed-survey update order is not an LSST walk contract |
+
+**Fink cone coverage.** ZTF limits alert rows per fixed HEALPix pixel scan
+(`nside=128`); Alertissimo sends `n=10000` as a production-tested mitigation.
+LSST limits each fixed `nside=1024` pixel scan to at most 100 alert rows; that
+ceiling cannot be raised. Both limits apply before grouping and spatial filtering.
+Sub-cones that intersect the same pixel still face its limit: splitting a cone
+does not subdivide the fixed pixels or guarantee complete coverage. As rows
+accumulate over the survey, the risk of truncation grows.
+
+LSST live checks also found unexplained omissions below the cap: three XMM-LSS
+fields had identical Fink sets at `n=30` and `n=100`, but missed 3, 12 and 13
+objects present in ALeRCE; every one checked was known to Fink by ID. These are
+not diagnosed as cap losses. ECDFS reached the same 1301 objects as ALeRCE at
+`n=100`, which demonstrates that field's agreement, not universal completeness.
+Neither API signals truncation. Plain Fink cone results therefore carry the
+route-specific `provider_truncation_possible:` warning, while temporal selection
+and `latest` on Fink cones remain blocked. The
+[dated production evidence](provider_field_coverage.md#production-cone-comparisons-3-december-2026)
+records the scan-limit comparisons and the unexplained omissions separately.
+
+For complete coverage that includes Fink's opinion, use multi-broker spatial
+discovery, then request Fink evidence explicitly:
+
+```text
+objects from lsst via alerce, lasair, fink
+inside (34.40, -4.40, 600arcsec)
+with classification via fink
+```
+
+The complete brokers supply objects Fink's cone misses; Fink's evidence for the
+union is requested by ID. ID lookups bypass cone limits while retaining their
+own configured history cap. All reported XMM-LSS misses were recoverable this
+way. This is a plain spatial program; adding a temporal clause or `latest` still
+requires a complete discovery contract on every pair, which Fink does not supply.
 
 Geometry, semantic discovery and temporal selection are separate contracts. A
 working cone is not evidence for a generic class scan, a complete historical

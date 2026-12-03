@@ -122,7 +122,7 @@ endpoints:
         description: Output format
     output:
       warnings:
-        - "provider_truncation_possible: fink/ztf/conesearch; Fink caps cone-scan alert rows before grouping and spatial filtering; the result may be incomplete."
+        - "provider_truncation_possible: fink/ztf/conesearch; Fink limits cone-scan alert rows per HEALPix pixel (n=10000 sent) before grouping and spatial filtering, without an overflow flag; the result may be incomplete."
       type: array
       item: alert_row
     operation_types:

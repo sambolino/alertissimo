@@ -477,12 +477,6 @@ larger `n`, spatial/date subdivision and skymap reuse the capped pixel populatio
 ID lookups cannot recover undiscovered IDs; class-alert dates and historical
 snapshot extrema do not establish complete current object histories.
 
-Evidence: the maintainer's production run, supplied with integrated instruction
-13 on 2026-12-03, queried RA 270.0, Dec -28.0, radius 600 arcsec. `n=100` returned
-23 objects; `n=1000` and `n=10000` returned 50. All 27 omitted objects were inside
-the cone, including the nearest at 225 arcsec. The equal larger responses are
-not claimed as proof of completeness. The mitigation value is 10000 because it
-was production-tested, not because upstream declares it as a maximum.
 Offline controls executed the pinned cone/decoder with synthetic HBase inputs:
 a 1000-row scan hid a real match behind an empty result; grouping hid a full scan
 behind one returned object. A separate 10001-alert object history lost its latest
@@ -492,6 +486,50 @@ The [LSST handler](https://github.com/astrolabsoftware/fink-object-api/blob/1bd5
 defaults to 100 and rejects requests above 100. The LSST endpoint declaration now
 uses that permitted default, as separately approved by the maintainer; it does
 not increase the upstream limit.
+
+### Production cone comparisons (3 December 2026)
+
+The following are maintainer production runs, not new sandbox live acceptance.
+All cones used radius 600 arcsec. The three attached XMM-LSS captures are copied
+unchanged as ID-list comparisons; they are not full endpoint payloads and contain
+neither query coordinates nor ID-lookup receipts. Coordinates and ID recoverability
+below come from the maintainer's accompanying report.
+
+- **ZTF, RA 270.0, Dec -28.0:** `n=100` returned 23 objects; `n=1000` and
+  `n=10000` returned 50. All 27 missing objects lie inside the radius, including
+  the nearest at 225 arcsec. This supports the production-tested mitigation
+  value, not an upstream maximum or a completeness proof.
+- **LSST, ECDFS, RA 53.13, Dec -28.10:** `n=10` returned 274 objects, `n=30`
+  returned 817, and `n=100` returned 1301, identical to ALeRCE's complete paginated
+  cone. The per-pixel cap was active, and 100 sufficed for this field and run.
+  It does not establish completeness in other fields or future runs. One repeat
+  returned HTTP 502, a transient upstream error, not an empty or complete result.
+
+**LSST, XMM-LSS:** the captured Fink object sets were identical at `n=30` and
+`n=100`. The reported checks found no full pixel, yet objects returned by ALeRCE
+were missing from Fink's cone. Every missing object checked is known to Fink by ID;
+the maintainer reports all misses recoverable through complete-broker discovery
+followed by Fink ID lookups.
+
+| Centre (RA, Dec) | Fink `n=10` | Fink `n=30` | Fink `n=100` | ALeRCE | Missing from Fink | Supplied ID lists |
+|---|---:|---:|---:|---:|---:|---|
+| 34.40, -4.40 | 123 | 129 | 129 | 132 | 3 | [dense_1.json](../tests/fixtures/fink/lsst/cone_comparison/dense_1.json) |
+| 35.80, -6.40 | 134 | 134 | 134 | 146 | 12 | [dense_2.json](../tests/fixtures/fink/lsst/cone_comparison/dense_2.json) |
+| 35.80, -5.80 | 98 | 105 | 105 | 118 | 13 | [dense_3.json](../tests/fixtures/fink/lsst/cone_comparison/dense_3.json) |
+
+These XMM-LSS deficits are **observed, unexplained omissions**, not attributed to
+the `n` cap. Candidate explanations are radius-edge position definitions,
+pixel-index lag behind the sources table, and a default time filter. None is
+established by these captures. Equality at two scan limits cannot itself diagnose
+the cause or turn a short response into proof of completeness.
+
+Both pinned cone handlers scan fixed HEALPix pixels: ZTF at `nside=128`, LSST at
+`nside=1024`. ZTF's declared 10000 is a limit per pixel scan, not one total budget
+for the whole cone; LSST cannot request more than 100 per pixel. Sub-cones that
+intersect the same pixel still face that pixel's limit: splitting a requested cone
+does not subdivide the underlying pixels or establish completeness. Accumulating
+survey rows increase the risk of hitting those limits. ID lookups bypass cone
+limits but retain their own configured history cap.
 
 Only the two cone endpoint declarations carry fixed `output.warnings` caveats,
 with `provider_truncation_possible:` and their route names. The result may be
@@ -503,8 +541,10 @@ blocked; the existing ZTF class-plus-within and ID-bounded queries stay admitted
 
 Acceptance retains execution-policy SHA-256
 `bee7a9e31ca308944f012f635fda69824fae6171ab926d1304e795f0dff0ba53`.
-The local handoff includes D6's full-suite/release gate. Phase 3 is closed after
-this mitigation; phase 4 still requires the maintainer's go.
+Phase 3 is complete: six pairs admit temporal/latest selection; both Fink pairs
+retain their reviewed upstream blocks, now supported by the production evidence
+above and the fixed caveats. D6's full-suite/release gate remains in the local
+handoff. Phase 4 still requires the maintainer's go.
 
 ## Completion and maintenance
 

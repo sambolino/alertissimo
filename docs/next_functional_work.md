@@ -293,7 +293,14 @@ order; it does not keep the N best scores. See the
 
 ## 5. Uniform temporal selection and global latest
 
-**Current:** all modes/latest plan on admitted ALeRCE/ZTF and Lasair/ZTF routes.
+**Phase 3 complete:** six pairs (ALeRCE, Lasair and ANTARES, each on ZTF and
+LSST) admit temporal selection and latest on their declared routes. Both Fink
+pairs retain reviewed upstream blocks for cone temporal selection and latest;
+Fink/ZTF's remaining history-dependent first/last/latest also remain blocked.
+There is no runtime, schema or version change in this evidence closeout. Phase 4
+requires the maintainer's go.
+
+All modes/latest plan on admitted ALeRCE/ZTF and Lasair/ZTF routes.
 Phase 3 admits ALeRCE/LSST temporal discovery and temporal cones using audited TAI
 bounds and complete ordinary-detection histories; first/last use native extrema.
 Its unwindowed/native first/last latest joins the newest-first walk. Default
@@ -321,6 +328,23 @@ native cones, using complete identified LSST histories with TAI comparisons.
 Its mixed-survey index order is not trusted for a walk; it evaluates then ranks.
 See the [dated ANTARES/LSST inventory](provider_field_coverage.md#phase-3-antareslsst-temporal-route-2026-12-03).
 
+**Production evidence, 3 December 2026.** ZTF at RA 270.0, Dec -28.0,
+radius 600 arcsec returned 23 objects at `n=100` and 50 at `n=1000`/`n=10000`;
+all 27 omissions were within radius, including the nearest at 225 arcsec.
+LSST ECDFS (53.13, -28.10; 600 arcsec) returned 274, 817 and 1301 objects at
+`n=10`, 30 and 100; the last set equalled ALeRCE's complete paginated cone.
+One ECDFS repeat returned transient HTTP 502. In three LSST XMM-LSS fields
+(34.40/-4.40, 35.80/-6.40 and 35.80/-5.80; 600 arcsec), Fink sets were unchanged
+between `n=30` and 100, with no reported full pixel, yet missed 3, 12 and 13
+ALeRCE objects. Every one checked was known to Fink by ID. These omissions remain
+unexplained, not attributed to `n`; position definitions, index lag and a default
+time filter are possible causes, not established diagnoses. See the
+[ID-list captures and full report](provider_field_coverage.md#production-cone-comparisons-3-december-2026).
+Fixed warnings now distinguish ZTF's per-pixel scan budget from LSST's per-pixel
+ceiling and observed omissions below it. Multi-broker spatial discovery plus
+Fink ID-based evidence recovered the reported misses; those ID calls bypass
+cone limits but keep their own configured history cap.
+
 Version 15 adds explicit source-clock declarations and optional persisted
 `EndpointPlan.recency_time_scale` (omitted for UTC). Bounds and recency comparison
 keys convert; plain `time.mjd > 60000` and other numeric predicates still compare
@@ -330,7 +354,7 @@ expiry explicitly. See the [dated ALeRCE/LSST inventory](provider_field_coverage
 for source pins, completeness and execution-policy evidence. Older compatible
 runs retain their version and load/continue without a new refusal.
 
-**Target/work:** identical within/first/last/latest meanings everywhere, with native
+**Contract:** identical within/first/last/latest meanings everywhere, with native
 or sufficient complete local evidence. Default within needs an ordinary detection
 in the closed interval; first/last test actual extrema. Latest ranks survivors of the whole initial condition and confirmation. Complete
 evaluation or a proven newest-first prefix must establish the same global result. Verify UTC/TAI,
