@@ -315,3 +315,65 @@ def test_continuation_cannot_change_time_membership_mode(tmp_path, mode):
     with pytest.raises(IncrementalExecutionError, match="semantic workflow prefix"):
         execute_incremental_workflow_run(changed, first.staged, registry, executor)
     assert len(executor.calls) == 1
+
+
+@pytest.mark.parametrize("year, offset", [(2000, 32), (2020, 37)])
+def test_tai_bounds_and_comparison_keys_use_bundled_leap_seconds_only(monkeypatch, year, offset):
+    from astropy.utils import data, iers
+    from alertissimo.data_layer.transforms.temporal import time_bound, mjd_to_utc
+
+    attempts = []
+    def no_network(*args, **kwargs):
+        attempts.append((args, kwargs))
+        raise AssertionError("time conversion must be offline")
+    monkeypatch.setattr(data, "download_file", no_network)
+    monkeypatch.setattr("astropy.utils.iers.iers.download_file", no_network)
+    context = {"start": datetime(year, 1, 2, tzinfo=timezone.utc),
+               "end": datetime(year, 1, 3, tzinfo=timezone.utc), "mode": "detection"}
+    utc = time_bound(time_context=context, bound="range", encoding="mjd")
+    tai = time_bound(time_context=context, bound="range", encoding="mjd", time_scale="tai")
+    assert [(t-u)*86400 for t,u in zip(tai, utc)] == pytest.approx([offset, offset], abs=1e-6)
+    assert [mjd_to_utc(t, "tai") for t in tai] == pytest.approx(utc, abs=1e-11)
+    assert mjd_to_utc(60000., "utc") == 60000.
+    assert attempts == []
+
+
+def test_external_erfa_table_and_download_configuration_cannot_change_tai_results(monkeypatch):
+    import erfa
+    import numpy as np
+    from astropy.utils import iers
+    from alertissimo.data_layer.transforms.temporal import mjd_to_utc
+
+    original = iers.LeapSeconds.from_erfa()
+    tampered = np.append(erfa.leap_seconds.get(), np.array([(2020, 1, 38.)], dtype=erfa.leap_seconds.get().dtype))
+    try:
+        erfa.leap_seconds.set(tampered)
+        with iers.conf.set_temp("auto_download", True):
+            expected = 59000. - 37/86400
+            assert mjd_to_utc(59000., "tai") == pytest.approx(expected, abs=1e-11)
+            assert iers.conf.auto_download is True
+        assert erfa.leap_seconds.get().tolist() == tampered.tolist()
+    finally:
+        erfa.leap_seconds.set(original)
+
+
+def test_expired_bundle_fails_by_observation_coverage_not_current_wall_clock(monkeypatch):
+    from astropy.time import Time
+    from alertissimo.data_layer.transforms import temporal
+
+    table = temporal._bundled_leap_seconds().copy()
+    table._expires = Time("2020-07-01", scale="utc")
+    monkeypatch.setattr(temporal, "_bundled_leap_seconds", lambda: table)
+    assert temporal.mjd_to_utc(59000., "tai") == pytest.approx(59000.-37/86400, abs=1e-11)
+    with pytest.raises(ValueError, match="bundled leap-second table does not cover"):
+        temporal.mjd_to_utc(60000., "tai")
+    with pytest.raises(ValueError, match="bundled leap-second table does not cover"):
+        temporal.time_bound(time_context={"start": NOW, "end": NOW, "mode": "detection"},
+                            bound="start", encoding="mjd", time_scale="tai")
+
+
+@pytest.mark.parametrize("scale", [None, True, "tt", "TAI"])
+def test_invalid_time_scales_are_rejected_at_encoder_validation(scale):
+    from alertissimo.data_layer.transforms.temporal import validate_time_encoding
+    with pytest.raises(ValueError, match="time_scale must be utc or tai"):
+        validate_time_encoding("range", "mjd", time_scale=scale)

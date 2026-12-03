@@ -24,9 +24,9 @@ def graph():
     ("objects from lsst via alerce\n", "supported"),
     ("objects from lsst\n", "supported"),
     ("objects from ztf via alerce\nlatest 1\n", "supported"),
-    ("objects from lsst via alerce\nlatest 1\n", "deferred"),
-    ("objects from lsst, ztf via alerce\nlatest 1\n", "deferred"),
-    ("objects from lsst via alerce\nwithin 1d\n", "deferred"),
+    ("objects from lsst via alerce\nlatest 1\n", "supported"),
+    ("objects from lsst, ztf via alerce\nlatest 1\n", "supported"),
+    ("objects from lsst via alerce\nwithin 1d\n", "supported"),
     ("objects from lsst via fink\n", "deferred"),
     ("objects from ztf via antares\n", "deferred"),
     ("objects from lsst, ztf via antares\n", "deferred"),
@@ -113,6 +113,9 @@ def test_invalid_owned_candidate_recipe_cannot_fall_back_to_legacy_evidence(
 ):
     root, destination = local_provider(tmp_path)
     def invalid(doc):
+        # Isolate this unwindowed contract; the separately admitted temporal
+        # alternatives must not change which unsupported-owner case is tested.
+        doc["recipes"][operation] = [r for r in doc["recipes"][operation] if "time_selection" not in r]
         call = doc["recipes"][operation][0]["calls"][0]
         if operation == "lookup":
             call["params"]["oid"] = {"value": 123}

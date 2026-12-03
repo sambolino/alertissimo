@@ -467,7 +467,7 @@ def test_invalid_temporal_contracts_fail_loading(tmp_path, change):
         docs["endpoints"]["endpoints"]["lightcurves"]["params"]["objectIds"]["binding"]["adapter_options"] = {
             "column": "objects.objectId", "value_pattern": r"^ZTF\d{2}[a-z]{7}$"}
     else:
-        recipe["time_selection"]["time_scale"] = "tai"
+        recipe["time_selection"]["time_scale"] = "tt"
     for name, path in paths.items():
         path.write_text(yaml.safe_dump(docs[name], sort_keys=False))
     with pytest.raises(CapabilityGraphError):

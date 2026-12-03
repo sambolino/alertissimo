@@ -90,7 +90,7 @@ class TimeSelectionRealization(RuntimeModel):
     evidence_plan_index: int = Field(ge=0)
     payload: str = Field(min_length=1)
     complete: bool
-    time_scale: Literal["utc"]
+    time_scale: Literal["utc", "tai"]
     payload_path: str = ""
     required_payload_paths: dict[int, str] = Field(default_factory=dict)
     response_identity: str | None = None
@@ -142,6 +142,8 @@ class EndpointPlan(RuntimeModel):
     predicate_realization: PredicateRealization | None = None
     time_selection: TimeSelectionRealization | None = None
     latest_selection: LatestSelectionRealization | None = None
+    # Clock of mapped recency; only comparison keys convert, never raw fields.
+    recency_time_scale: Literal["utc", "tai"] = "utc"
     request_params: dict[str, Any] = Field(default_factory=dict)
     # None retains legacy endpoint-role binding. A recipe supplies an authoritative
     # map from physical parameters to IR paths, named operands, or a runtime role.
@@ -159,6 +161,8 @@ class EndpointPlan(RuntimeModel):
         data = handler(self)
         if not self.discovery_evidence_from:
             data.pop("discovery_evidence_from", None)
+        if self.recency_time_scale == "utc":
+            data.pop("recency_time_scale", None)
         return data
 
     @model_validator(mode="after")
@@ -192,7 +196,9 @@ class StepRunState(StrEnum):
 
 
 class LatestWalkCutoff(RuntimeModel):
-    """Last examined candidate in (-MJD, survey, object ID) walk order.
+    """Last examined candidate in (-UTC comparison MJD, survey, object ID) order.
+
+    Delivered MJD fields retain their native scale; the cutoff is a comparison key.
 
     Examined means its identity was visited once and its discovery residual was
     assessed; if still eligible, its whole initial condition and every initial

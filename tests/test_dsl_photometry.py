@@ -119,7 +119,7 @@ def test_local_step_owns_no_calls_and_filters_derived_material_before_replay(gra
     assert validation.compilation.workflow.steps[1].required_components == ()
     result = execute_dsl(source, executor=executor, graph=graph, continue_from=None)
     assert len(result.portfolios) == 1
-    assert result.workflow.dsl_version == 14
+    assert result.workflow.dsl_version == 15
     assert [s.op for s in result.workflow.steps] == ['lookup', 'get_lightcurve', 'lightcurve', 'filter']
     assert result.run.steps[2].state.value == 'succeeded'
     assert result.run.steps[2].endpoint_plans == result.run.steps[2].execution_ids == ()

@@ -81,6 +81,7 @@ class LatestSelectionCapability:
     discovery_partition: str | None = None
     evidence_partition: str | None = None
     order: Literal["newest_first"] | None = None
+    time_scale: Literal["utc", "tai"] = "utc"
 
 
 @dataclass(frozen=True)
@@ -256,6 +257,9 @@ def _encoder(declaration: dict, where: str) -> tuple[tuple[str, ...], str | None
         try:
             function = load_binding_adapter(adapter)
             inspect.signature(function).bind(**dict.fromkeys(roles), **options)
+            if "time_scale" in options:
+                from ..transforms.temporal import validate_time_scale
+                validate_time_scale(options["time_scale"])
         except (RequestTransformError, TypeError, ValueError) as exc:
             raise RecipeRegistryError(f"{where}: incompatible encoder: {exc}") from exc
     if "time_context" in binding:
@@ -591,9 +595,12 @@ def _latest_selections(
         if "latest" not in SearchSelection.model_fields:
             raise RecipeRegistryError(f"{where}: latest is not an IR selector")
         latest = _mapping(selectors["latest"], where)
-        _keys(latest, {"path", "params", "order"}, {"path", "params"}, where)
+        _keys(latest, {"path", "params", "order", "time_scale"}, {"path", "params"}, where)
         if "order" in latest and latest["order"] != "newest_first":
             raise RecipeRegistryError(f"{where}: latest order must be newest_first")
+        scale = latest.get("time_scale", "utc")
+        if not isinstance(scale, str) or scale not in {"utc", "tai"}:
+            raise RecipeRegistryError(f"{where}: time_scale must be utc or tai")
         path = latest["path"]
         if path != "summary.time.last_mjd":
             raise RecipeRegistryError(f"{where}: latest requires summary.time.last_mjd")
@@ -662,7 +669,7 @@ def _latest_selections(
         elif len(values) != 2 or "DESC" not in values or not any(value in raw_fields for value in values if isinstance(value, str)):
             raise RecipeRegistryError(f"{where}: latest requires the mapped raw ordering field and DESC")
         compiled.append(LatestSelectionCapability(broker, origin, endpoint, path, tuple(assignments),
-                                                  order=latest.get("order")))
+                                                  order=latest.get("order"), time_scale=scale))
     return tuple(compiled)
 
 
@@ -764,8 +771,9 @@ def _time_selection(raw: Any, calls: list[RecipeCall], endpoint_defs: Mapping[st
         raise RecipeRegistryError(f"{where}: method must be native or material")
     if type(index) is not int or not 0 <= index < len(calls) or not calls[index].required:
         raise RecipeRegistryError(f"{where}: evidence call must be an existing required call")
-    if type(proof["complete"]) is not bool or proof["time_scale"] != "utc":
-        raise RecipeRegistryError(f"{where}: complete must be boolean and time_scale must be utc")
+    if (type(proof["complete"]) is not bool or not isinstance(proof["time_scale"], str)
+        or proof["time_scale"] not in {"utc", "tai"}):
+        raise RecipeRegistryError(f"{where}: complete must be boolean and time_scale must be utc or tai")
     payload = proof["payload"]
     if not isinstance(payload, str):
         raise RecipeRegistryError(f"{where}: payload must identify mapped time evidence")
@@ -808,6 +816,7 @@ def _time_selection(raw: Any, calls: list[RecipeCall], endpoint_defs: Mapping[st
                   if isinstance(item.source, CallValueSource)} != {0}:
         raise RecipeRegistryError(f"{where}: evidence call must consume discovery identities")
     encoded = []
+    encoded_scales = set()
     for item in calls[0].params:
         source = item.source
         sources = tuple(value for _, value in source.inputs) if isinstance(source, EncoderValueSource) else (source,)
@@ -815,8 +824,11 @@ def _time_selection(raw: Any, calls: list[RecipeCall], endpoint_defs: Mapping[st
             declaration = endpoint_defs[calls[0].endpoint]["params"][item.parameter]
             try:
                 encoded.extend(time_binding_bounds(declaration, mode=mode))
+                encoded_scales.add(time_context_declaration(declaration).get("binding", {}).get("adapter_options", {}).get("time_scale", "utc"))
             except ValueError as exc:
                 raise RecipeRegistryError(f"{where}: {exc}") from exc
+    if method == "native" and encoded_scales and encoded_scales != {proof["time_scale"]}:
+        raise RecipeRegistryError(f"{where}: native time proof and request encoder time_scale must agree")
     if method == "native" and (index != 0 or not proof["complete"] or not encoded):
         raise RecipeRegistryError(f"{where}: native selection requires complete discovery-call evidence and encoded bounds")
     paths = {item.payload_path for item in fields}
@@ -864,7 +876,7 @@ def _time_selection(raw: Any, calls: list[RecipeCall], endpoint_defs: Mapping[st
             raise RecipeRegistryError(f"{where}: single-object temporal evidence requires singular target encoding")
         response_identity, target_parameter = identities[0].raw_field, targets[0].parameter
     return TimeSelectionCapability(
-        mode, method, index, payload, proof["complete"], "utc", paths.pop(), tuple(required_paths),
+        mode, method, index, payload, proof["complete"], proof["time_scale"], paths.pop(), tuple(required_paths),
         response_identity, target_parameter, target_collection, detection_identity, reduction,
     )
 

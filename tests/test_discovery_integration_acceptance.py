@@ -247,8 +247,8 @@ def test_provider_discovery_matrix_keeps_existing_unwindowed_cones(graph, broker
 
 
 @pytest.mark.parametrize("broker,origin,tail", [
-    ("alerce", "lsst", "within 7d\n"),
-    ("alerce", "lsst", "latest 1\n"),
+    ("fink", "lsst", "within 7d\n"),
+    ("fink", "lsst", "latest 1\n"),
     ("fink", "ztf", 'first within 7d\nwhere classification.best.class = "SN candidate"\n'),
     ("fink", "ztf", 'last within 7d\nwhere classification.best.class = "SN candidate"\n'),
     ("fink", "ztf", 'within 7d\nlatest 1\nwhere classification.best.class = "SN candidate"\n'),
@@ -261,10 +261,10 @@ def test_provider_discovery_matrix_rejects_unproven_variants(graph, broker, orig
     assert validation.lowering_error is not None
 
 
-@pytest.mark.parametrize("broker", ["alerce", "lasair", "antares"])
+@pytest.mark.parametrize("broker,origin", [("alerce", "ztf"), ("alerce", "lsst"), ("lasair", "ztf"), ("antares", "ztf")])
 @pytest.mark.parametrize("mode", ["", "first ", "last "])
-def test_provider_discovery_matrix_admits_declared_ztf_time_and_latest_contracts(graph, broker, mode):
+def test_provider_discovery_matrix_admits_declared_time_and_latest_contracts(graph, broker, origin, mode):
     condition = "where summary.position.ra >= 50 and summary.position.ra <= 52\n" if broker == "antares" else ""
-    source = f"objects from ztf via {broker}\n{condition}{mode}within 7d\nlatest 1\n"
+    source = f"objects from {origin} via {broker}\n{condition}{mode}within 7d\nlatest 1\n"
     validation = validate_dsl(source, graph=graph, continue_from=None)
     assert validation.is_runnable, validation.lowering_error

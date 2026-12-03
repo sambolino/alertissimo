@@ -55,7 +55,7 @@ def test_translations_compile_once_and_discovery_call_owns_them():
         ("firstmjd", "summary.time.first_mjd", ">="),
         ("lastmjd", "summary.time.last_mjd", ">="),
     }
-    recipe, = graph.query_recipes(broker="alerce", origin="lsst", op="cone_search")
+    recipe, = (r for r in graph.query_recipes(broker="alerce", origin="lsst", op="cone_search") if r.time_selection is None)
     assert set(recipe.calls[0].predicate_bindings) == set(constraints)
     assert all(
         not call.predicate_bindings

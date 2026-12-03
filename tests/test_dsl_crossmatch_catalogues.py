@@ -223,7 +223,7 @@ def test_initial_catalogue_where_uses_position_receipts_as_evidence(graph, missi
 
 def test_v14_workflow_is_refused_by_v13_runtime(monkeypatch):
     import alertissimo.orchestration.ir.models as models
-    raw = WorkflowIR(steps=[]).model_dump(mode="json")
+    raw = WorkflowIR(steps=[], dsl_version=14).model_dump(mode="json")
     assert raw["dsl_version"] == 14
     monkeypatch.setattr(models, "CURRENT_DSL_VERSION", 13)
     with pytest.raises(ValidationError, match="newer than supported version 13"):

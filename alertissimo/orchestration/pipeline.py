@@ -1164,12 +1164,12 @@ def _execute_latest_walk(run, registry, executor, graph, *, validate_semantic_mo
             return payload
         raise CandidateFlowError("ordered discovery must return an array or items array")
 
-    def row_position(execution, row):
+    def row_position(execution, row, plan):
         payload = dict(execution.payload, items=[row]) if isinstance(execution.payload, dict) else [row]
         portfolios = normalize_execution(replace(execution, payload=payload), validate_semantic_model=validate_semantic_model)
         if len(portfolios) != 1:
             raise CandidateFlowError("ordered discovery row lacks one mapped identity")
-        return walk_position(portfolios[0])
+        return walk_position(portfolios[0], time_scale=plan.recency_time_scale)
 
     def stream(index, plan):
         bound, = bind_endpoint_calls(search, plan, registry, reference_time=clock)
@@ -1217,7 +1217,7 @@ def _execute_latest_walk(run, registry, executor, graph, *, validate_semantic_mo
             positions = []
             prior_pages = set(seen)
             for row in values:
-                position = row_position(execution, row)
+                position = row_position(execution, row, plan)
                 if (previous is not None and (position[0] < previous[0]
                     or offset_contract and position < previous)) or position[1:] in prior_pages:
                     raise _RecencyOrderViolation(plan)

@@ -31,12 +31,26 @@ def active_step_execution(step_run, result=None):
     return owner, active_result
 
 
-def walk_position(portfolio):
+def _recency_mjd(record, step_run=None, time_scale=None):
+    from alertissimo.data_layer.transforms.temporal import mjd_to_utc
+    if time_scale is None:
+        # Only discovery owners declare recency. Required history/top-up plans
+        # do not overwrite their root's clock with a default UTC value.
+        scales = {plan.recency_time_scale for plan in step_run.endpoint_plans
+                  if plan.candidate_input_from_plan is None
+                  and record.semantic_type == f"summary@{plan.origin}:{plan.broker}"} if step_run is not None else set()
+        if len(scales) > 1:
+            raise SearchSelectionError("conflicting declared recency time scales")
+        time_scale = next(iter(scales), "utc")
+    return mjd_to_utc(record.get("time.last_mjd"), time_scale)
+
+
+def walk_position(portfolio, step_run=None, *, time_scale=None):
     identity = summary_object_identity(portfolio)
     if identity is None:
         raise SearchSelectionError("walk candidate lacks an unambiguous survey/object ID")
     origin, oid = identity
-    values = [record.get("time.last_mjd") for record in portfolio.records
+    values = [_recency_mjd(record, step_run, time_scale) for record in portfolio.records
               if record.semantic_type.startswith(f"summary@{origin}:")
               and str(record.get("identity.object_id")) == oid and record.get("time.last_mjd") is not None]
     if not values or any(type(value) not in (int, float) or not math.isfinite(value) for value in values):
@@ -52,7 +66,7 @@ def apply_walk_cutoff(step_run, view):
     position = (-cutoff.mjd, cutoff.origin, cutoff.object_id)
     return StepPortfolioResult(step_index=view.step_index, executions=view.executions,
                                materialized_portfolios=tuple(portfolio for portfolio in view.portfolios
-                                   if walk_position(portfolio) <= position))
+                                   if walk_position(portfolio, step_run) <= position))
 
 
 class SearchSelectionError(ValueError):
@@ -164,7 +178,7 @@ def _latest_history_scopes(step_run: StepRun, view: StepPortfolioResult):
         proof = plan.latest_selection.history
         index = proof.evidence_plan_index
         if (proof.mode != "last" or proof.reduction != "max" or proof.method != "material"
-            or not proof.complete or proof.time_scale != "utc"
+            or not proof.complete or proof.time_scale not in {"utc", "tai"}
             or proof.detection_identity != "measurement.identity.source_id"
             or proof.response_identity is None or proof.target_parameter is None
             or proof.target_collection is not None or index >= len(step_run.endpoint_plans)):
@@ -240,7 +254,7 @@ def apply_search_selection(
                 continue
             if type(value) not in (int, float) or not math.isfinite(value):
                 raise SearchSelectionError(f"latest candidate {identity!r} has a non-finite/non-numeric recency value")
-            values.append(value)
+            values.append(_recency_mjd(record, step_run))
         for plan, proof, candidates, evidence_ids in histories:
             if identity not in candidates:
                 continue
@@ -389,7 +403,8 @@ def _temporal_values(portfolio, plan, proof, evidence_ids, noun, field):
         if type(value) not in (int, float) or not math.isfinite(value):
             invalid = True
             continue
-        values.append(value)
+        from alertissimo.data_layer.transforms.temporal import mjd_to_utc
+        values.append(mjd_to_utc(value, proof.time_scale))
     return values, invalid
 
 
@@ -446,7 +461,7 @@ def apply_time_selection(step: Step, step_run: StepRun, view: StepPortfolioResul
     scoped = []
     for owner_index, plan in proofs:
         proof = plan.time_selection
-        if proof.mode != context.mode or proof.time_scale != "utc":
+        if proof.mode != context.mode or proof.time_scale not in {"utc", "tai"}:
             raise TimeSelectionError("time selection proof conflicts with canonical intent")
         if proof.reduction is not None and (
             (proof.mode, proof.reduction) not in (("first", "min"), ("last", "max"))
