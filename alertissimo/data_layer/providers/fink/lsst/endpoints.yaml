@@ -195,7 +195,7 @@ endpoints:
         description: Output format.
     output:
       warnings:
-        - "provider_truncation_possible: fink/lsst/conesearch; Fink caps cone-scan alert rows before grouping and spatial filtering; the result may be incomplete."
+        - "provider_truncation_possible: fink/lsst/conesearch; Fink limits cone scans to 100 rows per HEALPix pixel before grouping and filtering, and live checks found objects known to Fink by ID missing from cone results even below that limit; the result may be incomplete."
       type: array
       item: alert_row
     operation_types:

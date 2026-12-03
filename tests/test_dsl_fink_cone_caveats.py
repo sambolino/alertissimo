@@ -20,6 +20,12 @@ from alertissimo.orchestration.runtime import WorkflowExecutionError, WorkflowRu
 FIXTURES = Path(__file__).parent / "fixtures/fink"
 
 
+EXPECTED_CAVEATS = {
+    'ztf': 'provider_truncation_possible: fink/ztf/conesearch; Fink limits cone-scan alert rows per HEALPix pixel (n=10000 sent) before grouping and spatial filtering, without an overflow flag; the result may be incomplete.',
+    'lsst': 'provider_truncation_possible: fink/lsst/conesearch; Fink limits cone scans to 100 rows per HEALPix pixel before grouping and filtering, and live checks found objects known to Fink by ID missing from cone results even below that limit; the result may be incomplete.',
+}
+
+
 def rows(origin, endpoint):
     name = "objects_core" if origin == "ztf" and endpoint == "objects" else endpoint
     return json.loads((FIXTURES / origin / f"{name}.json").read_text())[:1]
@@ -67,8 +73,8 @@ def test_cones_keep_fixed_caveat_even_when_empty_and_replay_without_calls(graph,
     else:
         plan = validation.plan
         execution = execute_workflow_run(plan, bind_workflow_run(plan, EndpointRegistry()), runner)
-    expected = EndpointRegistry().resolve("fink", origin, "conesearch").output_warnings
-    assert len(expected) == 1
+    expected = (EXPECTED_CAVEATS[origin],)
+    assert EndpointRegistry().resolve("fink", origin, "conesearch").output_warnings == expected
     assert caveats(execution.run) == list(expected)
     assert f"fink/{origin}/conesearch" in expected[0]
     assert "may be incomplete" in expected[0]
@@ -185,3 +191,32 @@ def test_counterpart_cone_calls_share_one_fixed_caveat_and_replay_it(graph):
     child = execute_dsl("filter exists summary.identity.object_id\n", graph=graph,
                         executor=executor, continue_from=initial)
     assert caveats(child.run) == caveats(initial.run) and executor.calls == calls
+
+
+@pytest.mark.parametrize("capture,counts,alerce_count,misses", [
+    ("dense_1.json", (123, 129, 129), 132, 3),
+    ("dense_2.json", (134, 134, 134), 146, 12),
+    ("dense_3.json", (98, 105, 105), 118, 13),
+])
+def test_supplied_xmm_lss_id_lists_keep_omissions_when_the_scan_limit_increases(capture, counts, alerce_count, misses):
+    # Unchanged maintainer-supplied comparison lists, not fabricated API payloads.
+    # ID-lookup recovery is a reported live finding; its receipts are not here.
+    data = json.loads((FIXTURES / "lsst/cone_comparison" / capture).read_text())
+    fink = [set(data["fink"][str(n)]) for n in (10, 30, 100)]
+    alerce = set(data["alerce"])
+    assert tuple(map(len, fink)) == counts
+    assert len(alerce) == alerce_count
+    assert fink[1] == fink[2]
+    assert fink[2] <= alerce
+    assert len(alerce - fink[2]) == misses
+
+
+def test_documented_multibroker_cone_can_request_fink_classification_for_the_union(graph):
+    source = ("objects from lsst via alerce, lasair, fink\n"
+              "inside (34.40, -4.40, 600arcsec)\n"
+              "with classification via fink\n")
+    validation = validate_dsl(source, graph=graph, continue_from=None)
+    assert validation.is_runnable, validation.lowering_error
+    roots = validation.plan.steps[0].endpoint_plans
+    assert {(p.broker, p.origin) for p in roots} == {("alerce", "lsst"), ("lasair", "lsst"), ("fink", "lsst")}
+    assert all(p.broker == "fink" for p in validation.plan.steps[-1].endpoint_plans)
