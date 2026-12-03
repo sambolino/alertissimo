@@ -1,0 +1,928 @@
+diff --git a/ARCHITECTURE.md b/ARCHITECTURE.md
+index 0d14e68..b417512 100644
+--- a/ARCHITECTURE.md
++++ b/ARCHITECTURE.md
+@@ -566,6 +566,16 @@ the same graph-backed checks without new persisted fields. Fink/LSST temporal an
+ latest admission is reviewed as blocked by its hidden per-pixel cone cap; existing
+ ID-bounded queries remain available. The dated field inventory records both audits.
+ 
++ANTARES/LSST reuses complete native iterators plus singular identified source
++histories for coordinate-scoped discovery and temporal/latest cones. Elasticsearch
++identity scoping uses the indexed array field corresponding to the mapping's
++existing first member; a numeric array index is never an Elasticsearch field.
++Complete mixed-survey cone recipes add a local mapped-object identity guard.
++The same-locus history supplies TAI detection membership, first/last reductions
++and recency. Mixed-survey index update order is not a walk claim. No persisted
++fields or scientific thresholds are added; the dated route inventory pins the
++client artifact, raw capture and execution policy.
++
+ ## Verification
+ 
+ Choose tests by changed owners. Presentation changes need both UI paths, scientific
+diff --git a/alertissimo/data_layer/providers/antares/lsst/capabilities.yaml b/alertissimo/data_layer/providers/antares/lsst/capabilities.yaml
+index 136e4fc..25d08fc 100644
+--- a/alertissimo/data_layer/providers/antares/lsst/capabilities.yaml
++++ b/alertissimo/data_layer/providers/antares/lsst/capabilities.yaml
+@@ -2,40 +2,314 @@ broker: antares
+ origin: lsst
+ recipes:
+   get_classification:
+-    - calls:
+-        - endpoint: get_by_lsst_dia_object_id
+-          params:
+-            lsst_object_id: {from: step.target.ids}
++  - calls:
++    - endpoint: get_by_lsst_dia_object_id
++      params:
++        lsst_object_id:
++          from: step.target.ids
+   confirm:
+-    - calls:
+-        - endpoint: get_by_lsst_dia_object_id
+-          params:
+-            lsst_object_id: {from: step.target.ids}
++  - calls:
++    - endpoint: get_by_lsst_dia_object_id
++      params:
++        lsst_object_id:
++          from: step.target.ids
+   cone_search:
+-    - calls:
+-        - endpoint: cone_search
+-          params:
+-            center:
+-              from: {ra: step.ra, dec: step.dec}
+-            radius: {from: step.radius}
++  - calls:
++    - endpoint: cone_search
++      params:
++        center:
++          from:
++            ra: step.ra
++            dec: step.dec
++        radius:
++          from: step.radius
++  - calls:
++    - endpoint: cone_search
++      params:
++        center:
++          from:
++            ra: step.ra
++            dec: step.dec
++        radius:
++          from: step.radius
++    - endpoint: get_by_lsst_dia_object_id
++      params:
++        lsst_object_id:
++          from:
++            call: 0
++            path: summary.identity.object_id
++    time_selection:
++      mode: detection
++      method: material
++      call: 1
++      payload: locus_alerts
++      complete: true
++      time_scale: tai
++      detection_identity: measurement.identity.source_id
++    latest_selection:
++      call: 1
++      complete: true
++      history:
++        payload: locus_alerts
++        time_scale: tai
++        detection_identity: measurement.identity.source_id
++  - calls:
++    - endpoint: cone_search
++      params:
++        center:
++          from:
++            ra: step.ra
++            dec: step.dec
++        radius:
++          from: step.radius
++    - endpoint: get_by_lsst_dia_object_id
++      params:
++        lsst_object_id:
++          from:
++            call: 0
++            path: summary.identity.object_id
++    time_selection:
++      mode: first
++      method: material
++      call: 1
++      payload: locus_alerts
++      complete: true
++      time_scale: tai
++      detection_identity: measurement.identity.source_id
++      reduction: min
++    latest_selection:
++      call: 1
++      complete: true
++      history:
++        payload: locus_alerts
++        time_scale: tai
++        detection_identity: measurement.identity.source_id
++  - calls:
++    - endpoint: cone_search
++      params:
++        center:
++          from:
++            ra: step.ra
++            dec: step.dec
++        radius:
++          from: step.radius
++    - endpoint: get_by_lsst_dia_object_id
++      params:
++        lsst_object_id:
++          from:
++            call: 0
++            path: summary.identity.object_id
++    time_selection:
++      mode: last
++      method: material
++      call: 1
++      payload: locus_alerts
++      complete: true
++      time_scale: tai
++      detection_identity: measurement.identity.source_id
++      reduction: max
++    latest_selection:
++      call: 1
++      complete: true
++      history:
++        payload: locus_alerts
++        time_scale: tai
++        detection_identity: measurement.identity.source_id
++  - calls:
++    - endpoint: cone_search
++      params:
++        center:
++          from:
++            ra: step.ra
++            dec: step.dec
++        radius:
++          from: step.radius
++    - endpoint: get_by_lsst_dia_object_id
++      params:
++        lsst_object_id:
++          from:
++            call: 0
++            path: summary.identity.object_id
++    latest_selection:
++      call: 1
++      complete: true
++      history:
++        payload: locus_alerts
++        time_scale: tai
++        detection_identity: measurement.identity.source_id
+   get_measurement:
+-    - calls:
+-        - endpoint: get_by_lsst_dia_object_id
+-          params:
+-            lsst_object_id: {from: step.target.ids}
++  - calls:
++    - endpoint: get_by_lsst_dia_object_id
++      params:
++        lsst_object_id:
++          from: step.target.ids
+   get_lightcurve:
+-    - calls:
+-        - endpoint: get_by_lsst_dia_object_id
+-          params:
+-            lsst_object_id: {from: step.target.ids}
++  - calls:
++    - endpoint: get_by_lsst_dia_object_id
++      params:
++        lsst_object_id:
++          from: step.target.ids
+   lookup:
+-    - target_kind: object
+-      calls:
+-        - endpoint: get_by_lsst_dia_object_id
+-          params:
+-            lsst_object_id: {from: step.target.ids}
++  - target_kind: object
++    calls:
++    - endpoint: get_by_lsst_dia_object_id
++      params:
++        lsst_object_id:
++          from: step.target.ids
+   get_crossmatch:
+-    - calls:
+-        - endpoint: get_by_lsst_dia_object_id
+-          params:
+-            lsst_object_id: {from: step.target.ids}
++  - calls:
++    - endpoint: get_by_lsst_dia_object_id
++      params:
++        lsst_object_id:
++          from: step.target.ids
++  semantic_search:
++  - calls:
++    - endpoint: search
++  - calls:
++    - endpoint: search
++    - endpoint: get_by_lsst_dia_object_id
++      params:
++        lsst_object_id:
++          from:
++            call: 0
++            path: summary.identity.object_id
++    time_selection:
++      mode: detection
++      method: material
++      call: 1
++      payload: locus_alerts
++      complete: true
++      time_scale: tai
++      detection_identity: measurement.identity.source_id
++    latest_selection:
++      call: 1
++      complete: true
++      history:
++        payload: locus_alerts
++        time_scale: tai
++        detection_identity: measurement.identity.source_id
++  - calls:
++    - endpoint: search
++    - endpoint: get_by_lsst_dia_object_id
++      params:
++        lsst_object_id:
++          from:
++            call: 0
++            path: summary.identity.object_id
++    time_selection:
++      mode: first
++      method: material
++      call: 1
++      payload: locus_alerts
++      complete: true
++      time_scale: tai
++      detection_identity: measurement.identity.source_id
++      reduction: min
++    latest_selection:
++      call: 1
++      complete: true
++      history:
++        payload: locus_alerts
++        time_scale: tai
++        detection_identity: measurement.identity.source_id
++  - calls:
++    - endpoint: search
++    - endpoint: get_by_lsst_dia_object_id
++      params:
++        lsst_object_id:
++          from:
++            call: 0
++            path: summary.identity.object_id
++    time_selection:
++      mode: last
++      method: material
++      call: 1
++      payload: locus_alerts
++      complete: true
++      time_scale: tai
++      detection_identity: measurement.identity.source_id
++      reduction: max
++    latest_selection:
++      call: 1
++      complete: true
++      history:
++        payload: locus_alerts
++        time_scale: tai
++        detection_identity: measurement.identity.source_id
++  - calls:
++    - endpoint: search
++    - endpoint: get_by_lsst_dia_object_id
++      params:
++        lsst_object_id:
++          from:
++            call: 0
++            path: summary.identity.object_id
++    latest_selection:
++      call: 1
++      complete: true
++      history:
++        payload: locus_alerts
++        time_scale: tai
++        detection_identity: measurement.identity.source_id
++predicate_bindings:
++  search:
++  - path: summary.position.ra
++    operator: '='
++    parameter: query
++    elasticsearch:
++      field: ra
++      identity_field: properties.survey.lsst.dia_object_id
++  - path: summary.position.ra
++    operator: <
++    parameter: query
++    elasticsearch:
++      field: ra
++      identity_field: properties.survey.lsst.dia_object_id
++  - path: summary.position.ra
++    operator: <=
++    parameter: query
++    elasticsearch:
++      field: ra
++      identity_field: properties.survey.lsst.dia_object_id
++  - path: summary.position.ra
++    operator: '>'
++    parameter: query
++    elasticsearch:
++      field: ra
++      identity_field: properties.survey.lsst.dia_object_id
++  - path: summary.position.ra
++    operator: '>='
++    parameter: query
++    elasticsearch:
++      field: ra
++      identity_field: properties.survey.lsst.dia_object_id
++  - path: summary.position.dec
++    operator: '='
++    parameter: query
++    elasticsearch:
++      field: dec
++      identity_field: properties.survey.lsst.dia_object_id
++  - path: summary.position.dec
++    operator: <
++    parameter: query
++    elasticsearch:
++      field: dec
++      identity_field: properties.survey.lsst.dia_object_id
++  - path: summary.position.dec
++    operator: <=
++    parameter: query
++    elasticsearch:
++      field: dec
++      identity_field: properties.survey.lsst.dia_object_id
++  - path: summary.position.dec
++    operator: '>'
++    parameter: query
++    elasticsearch:
++      field: dec
++      identity_field: properties.survey.lsst.dia_object_id
++  - path: summary.position.dec
++    operator: '>='
++    parameter: query
++    elasticsearch:
++      field: dec
++      identity_field: properties.survey.lsst.dia_object_id
+diff --git a/alertissimo/data_layer/runtime/recipes.py b/alertissimo/data_layer/runtime/recipes.py
+index 3aa2a7f..c045c7d 100644
+--- a/alertissimo/data_layer/runtime/recipes.py
++++ b/alertissimo/data_layer/runtime/recipes.py
+@@ -513,7 +513,7 @@ def _predicate_bindings(
+                     raise RecipeRegistryError(f"{location}: Elasticsearch field must match the endpoint output mapping")
+                 if elasticsearch_identity is not None and not any(
+                     canonical_semantic_path(item.semantic_path) == "summary.identity.object_id"
+-                    and item.raw_field == elasticsearch_identity
++                    and item.raw_field in {elasticsearch_identity, elasticsearch_identity + ".0"}
+                     for item in graph.fields_for_endpoint(broker, origin, endpoint)
+                 ):
+                     raise RecipeRegistryError(f"{location}: Elasticsearch identity field must be a mapped object identity")
+@@ -697,8 +697,14 @@ def _material_latest(raw: Any, calls: list[RecipeCall], endpoint_defs: Mapping[s
+         # singular, identity-checked and unfiltered; no top-N enters either call.
+         if root_spec.get("method") != "python" or root_spec.get("output", {}).get("type") != "iterator":
+             raise RecipeRegistryError(f"{where}: history latest requires complete native iterator discovery")
+-        if not root.predicate_bindings or any(item.elasticsearch_identity is None for item in root.predicate_bindings):
+-            raise RecipeRegistryError(f"{where}: history latest requires identity-scoped discovery predicates")
++        root_inputs = tuple(value for parameter in root.params
++                            for value in (tuple(source for _, source in parameter.source.inputs)
++                                          if isinstance(parameter.source, EncoderValueSource) else (parameter.source,)))
++        complete_cone = (root_inputs and all(isinstance(value, StepValueSource) for value in root_inputs)
++                         and {value.path for value in root_inputs} == {("ra",), ("dec",), ("radius",)})
++        if not complete_cone and (not root.predicate_bindings or any(
++            item.elasticsearch_identity is None for item in root.predicate_bindings)):
++            raise RecipeRegistryError(f"{where}: history latest requires identity-scoped discovery predicates or a complete cone")
+         if (len(evidence.params) != 1 or not isinstance(evidence.params[0].source, CallValueSource)
+             or evidence.params[0].source.call_index != 0
+             or evidence.params[0].source.semantic_path != "summary.identity.object_id"
+@@ -848,6 +854,10 @@ def _time_selection(raw: Any, calls: list[RecipeCall], endpoint_defs: Mapping[st
+             continue
+         identities = {item.payload_path for item in call.outputs
+                       if canonical_semantic_path(item.semantic_path) == "summary.identity.object_id"}
++        if "." in identities:
++            # A full object envelope may also carry historical summary snapshots
++            # inside alerts. The response envelope owns request identity coverage.
++            identities = {"."}
+         if len(identities) > 1:
+             raise RecipeRegistryError(f"{where}: required temporal call has ambiguous identity payloads")
+         if identities:
+diff --git a/alertissimo/orchestration/planner/planner.py b/alertissimo/orchestration/planner/planner.py
+index b843d8f..d6397f6 100644
+--- a/alertissimo/orchestration/planner/planner.py
++++ b/alertissimo/orchestration/planner/planner.py
+@@ -43,6 +43,7 @@ from alertissimo.orchestration.ir.models import (
+     WorkflowIR,
+ )
+ from alertissimo.orchestration.ir.predicates import (
++    ExistsPredicate, SemanticReference, and_predicates,
+     predicate_requires_reference as _predicate_requires_reference,
+     iter_semantic_references,
+ )
+@@ -52,6 +53,7 @@ from alertissimo.orchestration.runtime.models import (
+     EndpointPlanRef,
+     MaterialInputRef,
+     PlanCandidateInputRef,
++    PredicateRealization,
+     StepRun,
+     StepRunState,
+     WorkflowRun,
+@@ -266,6 +268,18 @@ def _recipe_plans(
+         )
+         for index, call in enumerate(recipe.calls)
+     )
++    if (recipe.latest_selection is not None and recipe.latest_selection.history is not None
++        and not recipe.calls[0].predicate_bindings):
++        # Complete mixed-survey iterators still need this pair's mapped object
++        # identity before a candidate can request its own identified history.
++        root = plans[0]
++        guard = ExistsPredicate(reference=SemanticReference(
++            semantic_type="summary", producer=root.origin, channel=root.broker,
++            field_path="identity.object_id"))
++        realization = root.predicate_realization
++        realized = (realization.model_copy(update={"residual": and_predicates((realization.residual, guard))})
++                    if realization is not None else PredicateRealization(residual=guard))
++        plans = (root.model_copy(update={"predicate_realization": realized}), *plans[1:])
+     for plan in plans:
+         _check_plan_constants(plan, graph)
+     _require_discovery_residual_material(recipe.calls[0], plans[0])
+diff --git a/docs/discovery_integration.md b/docs/discovery_integration.md
+index 27da511..57cf8ca 100644
+--- a/docs/discovery_integration.md
++++ b/docs/discovery_integration.md
+@@ -70,7 +70,7 @@ request can fail explicitly when execution cannot establish the required evidenc
+ | Lasair / ZTF | Admitted finite numeric summary conjunctions and native Sherlock label equality; no bare unconstrained scan | Admitted; compact summary supplement retained | All three admitted through declared SQL/summary/history evidence | Admitted for SQL discovery and unpredicated cones; cone summary coverage is required |
+ | Lasair / LSST | Admitted finite numeric summary conjunctions or declared time windows; no bare unconstrained scan | Admitted | First/last use TAI extrema; default requires identified histories agreeing with their reported source count | Admitted SQL walk and complete cone-summary ranking, with explicit TAI comparison keys |
+ | ANTARES / ZTF | Admitted numeric RA/Dec conditions scoped to mapped ZTF identities; coordinate condition required | Admitted as its existing shared-sky population | All three admitted on the scoped coordinate-search route; native temporal cone remains deferred | Admitted on scoped coordinate search with complete ordinary-detection histories; native cone latest remains deferred |
+-| ANTARES / LSST | Deferred: mandatory native query has no generic semantic recipe translation | Admitted | Deferred: no surveyed identity/history membership recipe | Deferred |
++| ANTARES / LSST | Admitted numeric RA/Dec conditions scoped to the mapped LSST identity array | Admitted; plain binding unchanged | All three admitted on scoped coordinate search and native cones, using identified full LSST histories and TAI comparisons | Complete history evaluation on both routes, then global ranking; native mixed-survey update order is not an LSST walk contract |
+ 
+ Geometry, semantic discovery and temporal selection are separate contracts. A
+ working cone is not evidence for a generic class scan, a complete historical
+diff --git a/docs/next_functional_work.md b/docs/next_functional_work.md
+index 2657d51..d955657 100644
+--- a/docs/next_functional_work.md
++++ b/docs/next_functional_work.md
+@@ -232,8 +232,9 @@ or native search audits require review, not an automatic inventory update.
+ **Other item-4 work remains:** unwindowed cones and lookup plan for all eight pairs,
+ but semantic translations are uneven. ALeRCE has object/class/selected-summary
+ routes; Fink/ZTF has eight audited ordinary class-index labels; Lasair/ZTF has
+-selected numeric conjunctions and Sherlock equality; ANTARES/ZTF requires scoped
+-coordinate predicates. Generic Fink/Lasair/ANTARES LSST lowering remains absent.
++selected numeric conjunctions and Sherlock equality. Lasair/LSST has audited
++numeric/time routes; both ANTARES surveys require scoped coordinate predicates
++for semantic search. Fink/LSST discovery remains blocked by the reviewed API cap.
+ Preserve actual input, identity, projection and completeness contracts when
+ expanding routes. The [discovery baseline](discovery_integration.md) distinguishes
+ contract inspection and offline evidence from live acceptance.
+@@ -306,7 +307,10 @@ its SQL latest binding joins the newest-first walk. Fink/LSST is reviewed as
+ blocked by its cone API's 100-row-per-HEALPix-pixel cap before grouping/filtering,
+ with no cursor or overflow flag; ID-bounded queries stay unchanged. See the
+ [dated route audits](provider_field_coverage.md#phase-3-finklsst-temporal-audit-2026-12-03).
+-ANTARES/LSST still needs its own phase-3 scale/completeness audit.
++ANTARES/LSST now admits all temporal modes/latest on scoped coordinate search and
++native cones, using complete identified LSST histories with TAI comparisons.
++Its mixed-survey index order is not trusted for a walk; it evaluates then ranks.
++See the [dated ANTARES/LSST inventory](provider_field_coverage.md#phase-3-antareslsst-temporal-route-2026-12-03).
+ 
+ Version 15 adds explicit source-clock declarations and optional persisted
+ `EndpointPlan.recency_time_scale` (omitted for UTC). Bounds and recency comparison
+diff --git a/docs/provider_field_coverage.md b/docs/provider_field_coverage.md
+index 12c0721..c8273e6 100644
+--- a/docs/provider_field_coverage.md
++++ b/docs/provider_field_coverage.md
+@@ -345,6 +345,67 @@ ties, fallback, history coverage and caps. Synthetic identities/dates use existi
+ capture shapes. This is not live acceptance. D6's full-suite/release gate remains
+ in the maintainer's local commands.
+ 
++## Phase 3 ANTARES/LSST temporal route (2026-12-03)
++
++The audited client is the project's pinned `antares-client==1.14.0`, not the
++now-published 2.0 documentation. Reproducible source artifact:
++[`antares_client-1.14.0-py3-none-any.whl`](https://pypi.org/project/antares-client/1.14.0/),
++SHA-256 `717055d29f7da9c69a4982dfc853c8c149dd01d69d60b52fdc9aa3e18f077407`.
++Its `search.py:search` uses `_api/api.py:_list_all_resources`, following every
++`links.next`; `cone_search` delegates a sky-distance query to that iterator.
++`models.py:Locus.alerts` loads the locus's associated alerts and caches the list.
++The selected `Locus.lightcurve` representation is never substituted for that
++history. These are the same pinned transport owners as the audited ZTF route.
++
++| Native field/surface | Meaning and route disposition |
++|---|---|
++| `properties.survey.lsst.dia_object_id[0]` | Existing mapped LSST object identity; no expansion to additional array members |
++| Elasticsearch `properties.survey.lsst.dia_object_id` | The actual indexed array field used by the pinned LSST lookup; `exists` scopes numeric-coordinate searches without inventing a `.0` index name |
++| `locus_id` | Discovery/history partition identity; a different returned locus cannot supply the requested object's recency |
++| `ra`, `dec` | Existing centroid mappings; numeric coordinate predicates remain the authored search scope |
++| `alerts[].properties.lsst_diaSource_diaObjectId` | Existing per-source survey/object attribution; unrelated portfolios cannot enter the discovery population |
++| `alerts[].properties.lsst_diaSource_diaSourceId` | Required ordinary-detection identity |
++| `alerts[].properties.lsst_diaSource_midpointMjdTai` | Raw exposure midpoint, MJD TAI, at existing measurement/lightcurve time paths |
++| `alerts[].properties.ant_mag`, LSST band | Existing ordinary photometry used with the identified LSST source; no thresholds or label rules added |
++| Generic locus update time, selected lightcurve, forced-only material | Not substituted for LSST ordinary-source extrema or detection membership |
++
++The unchanged [captured alerts](../tests/fixtures/antares/lsst/alerts.json) contain
++16 identified LSST detections and preserve equality of the native midpoint,
++`ant_mjd` and alert MJD aliases. The native
++[Rubin field definition](https://sdm-schemas.lsst.io/lsstcam.html) explicitly gives
++`midpointMjdTai` in International Atomic Time. Only temporal comparisons convert;
++delivered values and plain numeric predicates remain raw.
++
++All three temporal modes and latest are admitted on coordinate-scoped search
++and native cone routes. Required singular LSST lookups consume the discovery
++IDs, verify the mapped response identity and (for latest) the same locus partition.
++Default within needs an identified ordinary detection in the closed UTC window;
++first/last reduce the same complete source history. Latest ranks temporal and
++initial-condition survivors by the maximum LSST source time. Missing/invalid
++history is unknown and fails visibly, never a proven negative. History calls use
++the existing run-wide evidence budget and fail with "narrow your search" at its cap.
++Conflicting object identities in a returned history retain the existing explicit
++ambiguity error; the route never merges them or infers a winning object.
++
++The native mixed-survey update order is **not** an LSST recency contract, so the
++route evaluates completely before ranking; it makes no newest-first claim.
++Cones retain the existing physical coordinate binding. Only their new temporal/
++latest recipes add a local mapped-survey identity guard before requesting history.
++Both execution and replay use stored source receipts; continuation never refills
++a selected population. Explicit later retrievals retain the existing candidate
++barrier and target only survivors. Plain unscoped semantic search still needs an
++authored native query; no all-sky predicate is fabricated.
++
++Acceptance policy remains SHA-256
++`bee7a9e31ca308944f012f635fda69824fae6171ab926d1304e795f0dff0ba53`:
++page size 1000, maximum 3 executor-auto pages, evidence soft/hard 200/1000 and walk
++1000 calls. The client owns native iterator paging; evidence-budget tests lower
++only the hard call count. Offline controls cover 20-second TAI boundaries,
++historical extrema, mixed UTC/TAI latest, foreign discovery rows, partition/ID
++mismatches, replay and no-refill continuation. The 16-alert capture is also tested
++unchanged. This is not a new live acceptance claim. D6's full-suite/release gate
++is in the maintainer's local commands; no version or persisted-shape change.
++
+ ## Completion and maintenance
+ 
+ Require reviewed dispositions, faithful normalized examples, unit/ownership/
+diff --git a/tests/test_antares_semantic_search.py b/tests/test_antares_semantic_search.py
+index 64c3048..2498ab0 100644
+--- a/tests/test_antares_semantic_search.py
++++ b/tests/test_antares_semantic_search.py
+@@ -99,7 +99,10 @@ def test_scoped_coordinates_plan_bind_and_recheck_index_identity(graph):
+         {"bool": {"filter": [{"exists": {"field": "properties.ztf_object_id"}}, {"range": {"ra": {"lte": 52}}}]}},
+     ]}}}}
+     assert plan.predicate_realization.residual is not None
+-    assert graph.query_recipes(broker="antares", origin="lsst", op="semantic_search") == ()
++    lsst = graph.query_recipes(broker="antares", origin="lsst", op="semantic_search")
++    assert lsst and all(item.time_selection.time_scale == "tai" for item in lsst if item.time_selection)
++    assert all(binding.elasticsearch_identity == "properties.survey.lsst.dia_object_id"
++               for item in lsst for binding in item.calls[0].predicate_bindings)
+ 
+ 
+ def test_frozen_and_synthetic_pages_are_replayable_and_survivors_bind_retrieval(graph, monkeypatch):
+diff --git a/tests/test_discovery_integration_acceptance.py b/tests/test_discovery_integration_acceptance.py
+index 26be9de..ed9ed9e 100644
+--- a/tests/test_discovery_integration_acceptance.py
++++ b/tests/test_discovery_integration_acceptance.py
+@@ -253,7 +253,6 @@ def test_provider_discovery_matrix_keeps_existing_unwindowed_cones(graph, broker
+     ("fink", "ztf", 'last within 7d\nwhere classification.best.class = "SN candidate"\n'),
+     ("fink", "ztf", 'within 7d\nlatest 1\nwhere classification.best.class = "SN candidate"\n'),
+     ("lasair", "ztf", 'where classification.best.class = "SN candidate"\n'),
+-    ("antares", "lsst", "where summary.position.ra >= 50\nwithin 7d\n"),
+ ])
+ def test_provider_discovery_matrix_rejects_unproven_variants(graph, broker, origin, tail):
+     validation = validate_dsl(f"objects from {origin} via {broker}\n{tail}", graph=graph, continue_from=None)
+@@ -261,7 +260,7 @@ def test_provider_discovery_matrix_rejects_unproven_variants(graph, broker, orig
+     assert validation.lowering_error is not None
+ 
+ 
+-@pytest.mark.parametrize("broker,origin", [("alerce", "ztf"), ("alerce", "lsst"), ("lasair", "ztf"), ("lasair", "lsst"), ("antares", "ztf")])
++@pytest.mark.parametrize("broker,origin", [("alerce", "ztf"), ("alerce", "lsst"), ("lasair", "ztf"), ("lasair", "lsst"), ("antares", "ztf"), ("antares", "lsst")])
+ @pytest.mark.parametrize("mode", ["", "first ", "last "])
+ def test_provider_discovery_matrix_admits_declared_time_and_latest_contracts(graph, broker, origin, mode):
+     condition = "where summary.position.ra >= 50 and summary.position.ra <= 52\n" if broker == "antares" else ""
+diff --git a/tests/test_dsl_antares_lsst_temporal.py b/tests/test_dsl_antares_lsst_temporal.py
+new file mode 100644
+index 0000000..c780ec5
+--- /dev/null
++++ b/tests/test_dsl_antares_lsst_temporal.py
+@@ -0,0 +1,256 @@
++"""ANTARES/LSST: complete identified TAI histories, offline native iterators."""
++from copy import deepcopy
++from datetime import datetime, timedelta, timezone
++import json
++from pathlib import Path
++import sys
++from types import SimpleNamespace
++
++import pytest
++
++from alertissimo.api import execute_dsl, validate_dsl
++from alertissimo.data_layer.execution import ExecutionPolicy, RegistryEndpointExecutor
++from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
++from alertissimo.orchestration.normalization import (
++    SearchSelectionError, TimeSelectionError, normalize_workflow_execution, summary_object_identity,
++)
++from alertissimo.orchestration.runtime import WorkflowExecutionError, WorkflowRun
++
++FIXTURES = Path(__file__).parent / "fixtures/antares/lsst"
++NATIVE = json.loads((FIXTURES / "get_by_lsst_dia_object_id.json").read_text())
++ALERTS = json.loads((FIXTURES / "alerts.json").read_text())
++NOW = datetime(2020, 6, 20, tzinfo=timezone.utc)
++SECOND = 1 / 86400
++HISTORY = {"A": [59018., 59019.5, 59021.], "B": [59018., 59022.],
++           "C": [59019.2, 59020.], "D": [59018., 59019.8],
++           "inside": [59020. - 20 * SECOND], "outside": [59020. + 20 * SECOND]}
++IDS = {name:str(170587117485817955 + i) for i,name in enumerate(HISTORY)}
++
++
++class Locus(SimpleNamespace):
++    @property
++    def lightcurve(self):
++        raise AssertionError("the selected lightcurve is not complete history evidence")
++
++
++def locus(oid, dates=(), *, locus_id=None):
++    properties = deepcopy(NATIVE["properties"])
++    properties["survey"] = {"lsst":{"dia_object_id":[int(oid)]}}
++    alerts = []
++    for i,date in enumerate(dates):
++        props = deepcopy(ALERTS[0]["properties"])
++        props.update(lsst_diaSource_diaSourceId=int(oid)+i, lsst_diaSource_diaObjectId=int(oid),
++                     lsst_diaObject_diaObjectId=int(oid), lsst_diaSource_midpointMjdTai=date+37*SECOND,
++                     ant_mag=20., ant_magerr=.1)
++        alerts.append(SimpleNamespace(alert_id=f"lsst:{int(oid)+i}", mjd=date+37*SECOND, properties=props))
++    return Locus(locus_id=locus_id or "ANT-"+oid, properties=properties,
++                 ra=50., dec=37., alerts=alerts, catalog_objects={})
++
++
++class Client:
++    def __init__(self, population=None, *, failure=None, foreign=False):
++        self.population = deepcopy(HISTORY if population is None else population)
++        self.failure, self.foreign, self.calls = failure, foreign, []
++
++    def roots(self):
++        # Deliberately not in LSST detection-recency order.
++        for name in self.population:
++            yield locus(IDS[name])
++        if self.foreign:
++            yield Locus(locus_id="ANT-ztf-only", ra=50., dec=37.,
++                        properties={"ztf_object_id":"ZTF20aaaaaaa"}, alerts=[], catalog_objects={})
++
++    def search(self, query):
++        self.calls.append(("search", deepcopy(query)))
++        assert "properties.survey.lsst.dia_object_id" in json.dumps(query)
++        assert "dia_object_id.0" not in json.dumps(query)
++        yield from self.roots()
++
++    def cone_search(self, center, radius):
++        self.calls.append(("cone_search", (center.ra.deg, center.dec.deg, radius.arcsec)))
++        yield from self.roots()
++
++    def get_by_lsst_dia_object_id(self, lsst_object_id):
++        self.calls.append(("get_by_lsst_dia_object_id", lsst_object_id))
++        if self.failure == "request":
++            raise RuntimeError("controlled history failure")
++        if self.failure == "null":
++            return None
++        name = next(n for n in self.population if IDS[n] == lsst_object_id)
++        result = locus(lsst_object_id, self.population[name])
++        if self.failure == "missing":
++            del result.alerts
++        elif self.failure == "identity":
++            result.alerts[0].properties.pop("lsst_diaSource_diaSourceId")
++        elif self.failure == "time":
++            result.alerts[0].properties["lsst_diaSource_midpointMjdTai"] = None
++        elif self.failure == "response_identity":
++            result.properties["survey"]["lsst"]["dia_object_id"] = [999]
++        elif self.failure == "partition":
++            result.locus_id = "ANT-unrelated"
++        return result
++
++
++def engine(monkeypatch, client, *, budget=1000):
++    monkeypatch.setitem(sys.modules,"antares_client.search",SimpleNamespace(
++        search=client.search, cone_search=client.cone_search,
++        get_by_lsst_dia_object_id=client.get_by_lsst_dia_object_id))
++    return RegistryEndpointExecutor(policy=ExecutionPolicy(1000,3,Path("controlled-antares-policy"),200,budget,1000))
++
++
++@pytest.fixture(scope="module")
++def graph():
++    return build_capability_graph()
++
++
++@pytest.fixture(autouse=True)
++def offline(monkeypatch):
++    from astropy.utils import data, iers
++    def forbidden(*args,**kwargs):
++        pytest.fail("offline temporal test attempted network access")
++    monkeypatch.setattr("urllib.request.urlopen",forbidden)
++    monkeypatch.setattr(data,"download_file",forbidden)
++    monkeypatch.setattr(iers.iers,"download_file",forbidden)
++
++
++def program(mode="", *, cone=False, latest=None):
++    return ("objects from lsst via antares\n" + ("inside (50,37,5arcsec)\n" if cone else
++            "where summary.position.ra >= 50 and summary.position.ra <= 51\n") +
++            (mode+" " if mode else "") + "within 1d\n" +
++            (f"latest {latest}\n" if latest else ""))
++
++
++def ids(portfolios):
++    return {summary_object_identity(p)[1] for p in portfolios}
++
++
++@pytest.mark.parametrize("cone",[False,True])
++@pytest.mark.parametrize("mode,names",[("",("A","C","D","inside")),("first",("C","inside")),("last",("C","D","inside"))])
++def test_tai_windows_reduce_only_this_surveys_identified_full_history(graph,monkeypatch,cone,mode,names):
++    client = Client(foreign=True)
++    runner = engine(monkeypatch,client)
++    source = program(mode,cone=cone)
++    assert validate_dsl(source,graph=graph,continue_from=None).is_runnable
++    result = execute_dsl(source,graph=graph,executor=runner,reference_time=NOW,continue_from=None)
++    assert ids(result.portfolios) == {IDS[n] for n in names}
++    proof = result.run.steps[0].endpoint_plans[0].time_selection
++    assert proof.time_scale == "tai" and proof.complete
++    assert proof.response_identity == "properties.survey.lsst.dia_object_id.0"
++    assert proof.reduction == ({"first":"min","last":"max"}.get(mode))
++    for p in result.portfolios:
++        name = next(n for n in HISTORY if IDS[n] == summary_object_identity(p)[1])
++        dates = {r.get("time.mjd") for r in p.records if r.semantic_type=="measurement@lsst:antares"}
++        assert dates == {d+37*SECOND for d in HISTORY[name]}
++    assert all(v in IDS.values() for name,v in client.calls if name=="get_by_lsst_dia_object_id")
++    calls = deepcopy(client.calls)
++    replay = normalize_workflow_execution(result.staged.execution,graph=graph)
++    assert ids(replay.steps[0].portfolios) == ids(result.portfolios) and client.calls == calls
++    assert WorkflowRun.model_validate_json(result.run.model_dump_json()) == result.run
++
++
++@pytest.mark.parametrize("cone",[False,True])
++@pytest.mark.parametrize("mode,winner",[("","A"),("first","C"),("last","C")])
++def test_latest_ranks_temporal_survivors_then_continuation_never_refills(graph,monkeypatch,cone,mode,winner):
++    client = Client()
++    runner = engine(monkeypatch,client)
++    result = execute_dsl(program(mode,cone=cone,latest=1),graph=graph,executor=runner,
++                         reference_time=NOW,continue_from=None)
++    assert ids(result.portfolios) == {IDS[winner]}
++    assert result.run.steps[0].latest_walk is None
++    assert result.run.steps[0].endpoint_plans[0].latest_selection.history.time_scale == "tai"
++    calls = deepcopy(client.calls)
++    child = execute_dsl("with lightcurve via antares\n",graph=graph,executor=runner,
++                        reference_time=NOW+timedelta(days=2),continue_from=result)
++    assert ids(child.portfolios) == {IDS[winner]}
++    # Latest is a candidate barrier: an explicit later Get may make a fresh
++    # request, but it must target only the selected object and never rediscover.
++    assert client.calls[len(calls):] == [("get_by_lsst_dia_object_id", IDS[winner])]
++    calls = deepcopy(client.calls)
++    empty = execute_dsl("filter summary.position.ra > 99\n",graph=graph,executor=runner,continue_from=child)
++    assert empty.portfolios == () and client.calls == calls
++    assert ids(normalize_workflow_execution(result.staged.execution,graph=graph).steps[0].portfolios) == {IDS[winner]}
++
++
++@pytest.mark.parametrize("cone",[False,True])
++def test_unwindowed_latest_uses_full_history_not_mixed_index_order(graph,monkeypatch,cone):
++    client = Client(foreign=True)
++    source = program(cone=cone,latest=2).replace("within 1d\n", "")
++    result = execute_dsl(source,graph=graph,executor=engine(monkeypatch,client),continue_from=None)
++    assert [summary_object_identity(p)[1] for p in result.portfolios] == [IDS["B"],IDS["A"]]
++    assert len([v for n,v in client.calls if n=="get_by_lsst_dia_object_id"]) == len(HISTORY)
++
++
++@pytest.mark.parametrize("cone",[False,True])
++@pytest.mark.parametrize("failure",["missing","identity","time","response_identity","partition","null"])
++def test_latest_never_hides_unknown_or_wrong_locus_history(graph,monkeypatch,cone,failure):
++    client = Client(population={"A":HISTORY["A"]},failure=failure)
++    with pytest.raises((TimeSelectionError,SearchSelectionError)):
++        execute_dsl(program(cone=cone,latest=1),graph=graph,executor=engine(monkeypatch,client),
++                    reference_time=NOW,continue_from=None)
++
++
++def test_history_budget_fails_before_an_extra_call(graph,monkeypatch):
++    client = Client()
++    with pytest.raises(WorkflowExecutionError,match="narrow your search"):
++        execute_dsl(program(latest=1),graph=graph,executor=engine(monkeypatch,client,budget=1),
++                    reference_time=NOW,continue_from=None)
++
++
++def test_original_capture_is_usable_as_identified_tai_history(graph,monkeypatch):
++    class Captured(Client):
++        def get_by_lsst_dia_object_id(self,lsst_object_id):
++            self.calls.append(("get_by_lsst_dia_object_id",lsst_object_id))
++            return Locus(**{**deepcopy(NATIVE), "alerts":[SimpleNamespace(**deepcopy(a)) for a in ALERTS],
++                            "catalog_objects":{}})
++        def roots(self):
++            yield Locus(**{**deepcopy(NATIVE),"alerts":[],"catalog_objects":{}})
++    client = Captured()
++    lo=min(a['properties']['lsst_diaSource_midpointMjdTai'] for a in ALERTS)-1
++    hi=max(a['properties']['lsst_diaSource_midpointMjdTai'] for a in ALERTS)+1
++    from alertissimo.data_layer.transforms.temporal import mjd_to_utc
++    start=datetime(1858,11,17,tzinfo=timezone.utc)+timedelta(days=mjd_to_utc(lo,"tai"))
++    end=datetime(1858,11,17,tzinfo=timezone.utc)+timedelta(days=mjd_to_utc(hi,"tai"))
++    source=program(cone=True).replace("1d",f'["{start.isoformat()}","{end.isoformat()}"]')
++    result=execute_dsl(source,graph=graph,executor=engine(monkeypatch,client),continue_from=None)
++    assert len(result.portfolios)==1
++    assert len([r for r in result.portfolios[0].records if r.semantic_type=="measurement@lsst:antares"])==16
++
++
++def test_equal_recency_uses_survey_object_identity_not_iterator_order(graph,monkeypatch):
++    client=Client(population={"C":[59020.],"A":[59020.]})
++    result=execute_dsl(program(latest=1).replace("within 1d\n",""),graph=graph,
++                       executor=engine(monkeypatch,client),continue_from=None)
++    assert ids(result.portfolios)=={IDS["A"]}
++
++
++def test_global_latest_compares_ztf_utc_and_lsst_tai_from_stored_histories(graph,monkeypatch):
++    from test_orchestration_antares_time import NativeClient, IDS as ZTF_IDS
++    ztf=NativeClient(ids=ZTF_IDS[:1],histories={ZTF_IDS[0]:[59020.-10*SECOND]},limits=False)
++    lsst=Client(population={"inside":HISTORY["inside"]})
++    def search(query):
++        yield from (lsst.search(query) if "properties.survey.lsst.dia_object_id" in json.dumps(query)
++                    else ztf.search(query))
++    monkeypatch.setitem(sys.modules,"antares_client.search",SimpleNamespace(
++        search=search,get_by_lsst_dia_object_id=lsst.get_by_lsst_dia_object_id,
++        get_by_ztf_object_id=ztf.get_by_ztf_object_id))
++    source="objects from ztf, lsst via antares\nwhere summary.position.ra >= 50\nlatest 1"
++    result=execute_dsl(source,graph=graph,executor=RegistryEndpointExecutor(),continue_from=None)
++    assert {summary_object_identity(p) for p in result.portfolios}=={("ztf",ZTF_IDS[0])}
++    calls=deepcopy((ztf.calls,lsst.calls))
++    assert {summary_object_identity(p) for p in normalize_workflow_execution(
++        result.staged.execution,graph=graph).steps[0].portfolios}=={("ztf",ZTF_IDS[0])}
++    assert (ztf.calls,lsst.calls)==calls
++
++
++def test_another_objects_history_cannot_supply_candidate_recency(graph,monkeypatch):
++    class SharedHistory(Client):
++        def get_by_lsst_dia_object_id(self,lsst_object_id):
++            result=super().get_by_lsst_dia_object_id(lsst_object_id)
++            result.alerts.extend(locus("999",[59999.]).alerts)
++            return result
++    client=SharedHistory(population={"A":[59019.5],"C":[59020.]})
++    # Preserve the existing ambiguity boundary: never manufacture a winner
++    # from a locus history that asserts conflicting object identities.
++    with pytest.raises(TimeSelectionError,match="unambiguous identity"):
++        execute_dsl(program(latest=1),graph=graph,executor=engine(monkeypatch,client),
++                    reference_time=NOW,continue_from=None)
+diff --git a/tests/test_dsl_latest_evidence.py b/tests/test_dsl_latest_evidence.py
+index c951f7c..81e274e 100644
+--- a/tests/test_dsl_latest_evidence.py
++++ b/tests/test_dsl_latest_evidence.py
+@@ -251,7 +251,7 @@ def test_repeated_page_identity_falls_back_without_consuming_an_extra_latest_slo
+     assert identities(replay.steps[-1].portfolios) == [IDS[1]]
+ 
+ 
+-@pytest.mark.parametrize("prefix", [CONE.replace("via alerce", "via fink"), CONE.replace("from ztf", "from lsst").replace("via alerce", "via antares")])
++@pytest.mark.parametrize("prefix", [CONE.replace("via alerce", "via fink"), CONE.replace("from ztf", "from lsst").replace("via alerce", "via fink")])
+ def test_unproven_discovery_latest_contract_still_defers_before_transport(graph, prefix):
+     source = prefix + 'latest 1\nwith classification via lasair where best.class = "SN"\n'
+     assert not validate_dsl(source, graph=graph, continue_from=None).is_runnable
+diff --git a/tests/test_dsl_temporal_evidence.py b/tests/test_dsl_temporal_evidence.py
+index 2b47a68..46c3cc2 100644
+--- a/tests/test_dsl_temporal_evidence.py
++++ b/tests/test_dsl_temporal_evidence.py
+@@ -343,7 +343,7 @@ def test_lasair_required_summary_coverage_still_precedes_external_classification
+ 
+ 
+ @pytest.mark.parametrize("broker,origin,evidence", [
+-    ("fink", "ztf", "lasair"), ("fink", "lsst", "lasair"), ("antares", "lsst", "fink"),
++    ("fink", "ztf", "lasair"), ("fink", "lsst", "lasair"),
+     ("antares", "ztf", "fink"),
+ ])
+ @pytest.mark.parametrize("spatial", [True, False])
+diff --git a/tests/test_orchestration_discovery_eligibility.py b/tests/test_orchestration_discovery_eligibility.py
+index 2bc0f31..14ae85f 100644
+--- a/tests/test_orchestration_discovery_eligibility.py
++++ b/tests/test_orchestration_discovery_eligibility.py
+@@ -26,7 +26,7 @@ def search(broker="example", origin="survey", **kwargs):
+ 
+ 
+ @pytest.mark.parametrize("broker,origin", [
+-    ("antares", "lsst"), ("fink", "lsst"),
++    ("fink", "lsst"),
+ ])
+ def test_untranslated_real_discovery_defers_before_binding(graph, broker, origin):
+     step = search(broker, origin)
+@@ -38,6 +38,16 @@ def test_untranslated_real_discovery_defers_before_binding(graph, broker, origin
+         plan_step(step, graph)
+ 
+ 
++def test_antares_lsst_still_requires_an_authored_coordinate_condition(graph):
++    step = search("antares", "lsst")
++    assert validate_step_capabilities(step, graph).status == "deferred"
++    with pytest.raises(PlanningDeferredError, match="eligible predicate assignment"):
++        plan_step(step, graph)
++    predicate = ComparisonPredicate(left=SemanticReference(semantic_type="summary",field_path="position.ra"),
++                                    operator=">=",right=PredicateLiteral(value=50))
++    assert plan_step(step.model_copy(update={"predicate":predicate}), graph)[0].endpoint == "search"
++
++
+ @pytest.mark.parametrize("windowed", [False, True], ids=["physical-defaults", "within"])
+ def test_owned_fink_discovery_requires_an_eligible_class_before_planning(graph, windowed):
+     context = TimeContext(window=timedelta(days=7), relative_to="now") if windowed else None
+@@ -98,7 +108,7 @@ def test_declared_source_is_not_dropped_when_another_source_is_feasible(graph):
+     evidence = validate_step_capabilities(step, graph)
+     assert evidence.status == "deferred"
+     assert [result.status for result in evidence.source_results] == ["supported", "deferred"]
+-    with pytest.raises(PlanningDeferredError, match="physical inputs.*query"):
++    with pytest.raises(PlanningDeferredError, match="broker=antares.*required physical parameters.*query"):
+         plan_step(step, graph)
+ 
+ 
