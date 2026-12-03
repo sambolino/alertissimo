@@ -1,0 +1,29 @@
+diff --git a/tests/test_app_search_portfolios.py b/tests/test_app_search_portfolios.py
+index 56ac9c5..89dd9ff 100644
+--- a/tests/test_app_search_portfolios.py
++++ b/tests/test_app_search_portfolios.py
+@@ -19,7 +19,7 @@ from alertissimo.app_search import (
+ )
+ from alertissimo.app_plot import summary_table_rows
+ from alertissimo.dsl.blocks import BlockRequirement, render_block_dsl
+-from alertissimo.dsl import SurfaceLoweringError, parse_surface_script
++from alertissimo.dsl import parse_surface_script
+ from alertissimo.orchestration.ir import ConeSearchStep
+ from alertissimo.orchestration.results import ResultViewSpec
+ from alertissimo.ui_portfolios import load_ui_portfolio, portfolio_to_display, records_by_family
+@@ -315,8 +315,13 @@ def test_block_builder_generates_parser_ready_dsl_without_clause_indentation():
+         "with lightcurve via fink\n"
+     )
+     assert parse_surface_script(script)
+-    with pytest.raises(SurfaceLoweringError, match="latest requires"):
+-        compile_dsl_cone_preview(script)
++    step = compile_dsl_cone_preview(script)
++    assert isinstance(step, ConeSearchStep)
++    assert (step.ra, step.dec, step.radius) == (150.12452, 0.87758, 300.0)
++    assert {(source.origin, source.broker) for source in step.sources} == {
++        ("lsst", "alerce"), ("ztf", "alerce"),
++    }
++    assert step.selection.latest == 10
+ 
+ 
+ def test_block_builder_options_are_capability_supported():
