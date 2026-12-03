@@ -1,0 +1,1649 @@
+diff --git a/.github/workflows/dsl.yml b/.github/workflows/dsl.yml
+index a2a00da..4f76f58 100644
+--- a/.github/workflows/dsl.yml
++++ b/.github/workflows/dsl.yml
+@@ -78,7 +78,7 @@ jobs:
+         run: >-
+           python -m pip install --disable-pip-version-check
+           pytest pytest-xdist pytest-timeout PyYAML 'pydantic==2.11.7' 'python-dotenv==1.1.1' 'lark==1.2.2'
+-          'setuptools>=69.5.1' wheel
++          'setuptools>=69.5.1' wheel 'astropy>=6.1.4'
+       - name: Run DSL and touched orchestration contracts
+         if: steps.scope.outputs.run_backend == 'true'
+         run: |
+diff --git a/ARCHITECTURE.md b/ARCHITECTURE.md
+index 9dcfbca..baf87a4 100644
+--- a/ARCHITECTURE.md
++++ b/ARCHITECTURE.md
+@@ -537,6 +537,25 @@ checklist and dated targeted-catalogue snapshot. The existing
+ [discovery guide](docs/discovery_integration.md) remains the implementation support
+ baseline. Neither a mapping nor an admitted plan is live acceptance.
+ 
++## Temporal comparison scales (version 15)
++
++Request time-encoder options and `selection_bindings.latest` declare `time_scale`
++(`utc` by default; `tai` only where the route audit establishes it). The existing
++TimeSelectionRealization retains that scale. EndpointPlan stores
++`recency_time_scale` only for TAI, so replay, latest walks, cutoffs and global
++ranking across surveys use the original source clock. Older compatible runs keep
++loading with UTC defaults; newer runs are refused by older runtimes.
++
++The shared temporal transform converts bounds and comparison keys only. Delivered
++MJD fields, numeric predicates and presentation values stay raw. TAI conversion
++uses Astropy's explicitly opened bundled leap-second table, with IERS downloads
++and leap-second URLs disabled. A locked conversion replaces external ERFA leap
++rows with bundled rows, then restores ERFA/config state. Coverage is checked
++against the represented instant and bundled expiry, never today's date. Beyond
++coverage, fail explicitly and require an astropy-iers-data update; never silently
++extrapolate. Historical replay therefore does not expire with wall-clock time.
++No provider switch, new clock service or parallel temporal evaluator is added.
++
+ ## Verification
+ 
+ Choose tests by changed owners. Presentation changes need both UI paths, scientific
+diff --git a/alertissimo/data_layer/providers/alerce/lsst/capabilities.yaml b/alertissimo/data_layer/providers/alerce/lsst/capabilities.yaml
+index 9406318..cc3f0b0 100644
+--- a/alertissimo/data_layer/providers/alerce/lsst/capabilities.yaml
++++ b/alertissimo/data_layer/providers/alerce/lsst/capabilities.yaml
+@@ -17,6 +17,17 @@ predicate_bindings:
+     - path: summary.time.last_mjd
+       operator: ">="
+       parameter: lastmjd
++# Native source/object MJD is TAI; declared from the pinned ingestion audit in
++# docs/provider_field_coverage.md. Raw delivered values are never converted.
++selection_bindings:
++  query_objects:
++    latest:
++      path: summary.time.last_mjd
++      time_scale: tai
++      order: newest_first
++      params:
++        order_by: {value: lastmjd}
++        order_mode: {value: DESC}
+ recipes:
+   get_crossmatch:
+     # Nearest catalogue source within 10 arcsec of each candidate's own summary
+@@ -48,6 +59,42 @@ recipes:
+   semantic_search:
+     - calls:
+         - endpoint: query_objects
++    - time_selection:
++        mode: detection
++        method: material
++        call: 1
++        payload: query_lightcurve.detections
++        complete: true
++        time_scale: tai
++      calls:
++        - endpoint: query_objects
++          params:
++            lastmjd: {from: step.time_context}
++        - endpoint: query_lightcurve
++          params:
++            oid: {from: {call: 0, path: summary.identity.object_id}}
++    - time_selection:
++        mode: first
++        method: native
++        call: 0
++        payload: query_objects
++        complete: true
++        time_scale: tai
++      calls:
++        - endpoint: query_objects
++          params:
++            firstmjd: {from: step.time_context}
++    - time_selection:
++        mode: last
++        method: native
++        call: 0
++        payload: query_objects
++        complete: true
++        time_scale: tai
++      calls:
++        - endpoint: query_objects
++          params:
++            lastmjd: {from: step.time_context}
+   cone_search:
+     - calls:
+         - endpoint: query_objects
+@@ -55,6 +102,51 @@ recipes:
+             ra: {from: step.ra}
+             dec: {from: step.dec}
+             radius: {from: step.radius}
++    - time_selection:
++        mode: detection
++        method: material
++        call: 1
++        payload: query_lightcurve.detections
++        complete: true
++        time_scale: tai
++      calls:
++        - endpoint: query_objects
++          params:
++            ra: {from: step.ra}
++            dec: {from: step.dec}
++            radius: {from: step.radius}
++            lastmjd: {from: step.time_context}
++        - endpoint: query_lightcurve
++          params:
++            oid: {from: {call: 0, path: summary.identity.object_id}}
++    - time_selection:
++        mode: first
++        method: native
++        call: 0
++        payload: query_objects
++        complete: true
++        time_scale: tai
++      calls:
++        - endpoint: query_objects
++          params:
++            ra: {from: step.ra}
++            dec: {from: step.dec}
++            radius: {from: step.radius}
++            firstmjd: {from: step.time_context}
++    - time_selection:
++        mode: last
++        method: native
++        call: 0
++        payload: query_objects
++        complete: true
++        time_scale: tai
++      calls:
++        - endpoint: query_objects
++          params:
++            ra: {from: step.ra}
++            dec: {from: step.dec}
++            radius: {from: step.radius}
++            lastmjd: {from: step.time_context}
+   get_measurement:
+     - calls:
+         - endpoint: query_lightcurve
+diff --git a/alertissimo/data_layer/providers/alerce/lsst/endpoints.yaml b/alertissimo/data_layer/providers/alerce/lsst/endpoints.yaml
+index f333b04..80c7a97 100644
+--- a/alertissimo/data_layer/providers/alerce/lsst/endpoints.yaml
++++ b/alertissimo/data_layer/providers/alerce/lsst/endpoints.yaml
+@@ -76,17 +76,23 @@ endpoints:
+       firstmjd:
+         type: array
+         required: false
+-        description: Inclusive object first-detection MJD range, [minimum] or [minimum, maximum], in the provider's reported scale.
+-        bind: semantic_predicate
++        description: Inclusive object first-detection MJD range, [minimum] or [minimum, maximum], in TAI (copied from midpointMjdTai by ALeRCE ingestion).
++        bind: time_context
+         binding:
+-          adapter: alertissimo.data_layer.transforms.request:numeric_lower_bound
++          adapter: alertissimo.data_layer.transforms.request:object_mjd_range
++          adapter_options:
++            field: first
++            time_scale: tai
+       lastmjd:
+         type: array
+         required: false
+-        description: Inclusive object last-detection MJD range, [minimum] or [minimum, maximum], in the provider's reported scale; not an alert-window filter.
+-        bind: semantic_predicate
++        description: Inclusive object last-detection MJD range, [minimum] or [minimum, maximum], in TAI (copied from midpointMjdTai by ALeRCE ingestion); not an alert-window filter.
++        bind: time_context
+         binding:
+-          adapter: alertissimo.data_layer.transforms.request:numeric_lower_bound
++          adapter: alertissimo.data_layer.transforms.request:object_mjd_range
++          adapter_options:
++            field: last
++            time_scale: tai
+       ra:
+         type: number
+         required: false
+diff --git a/alertissimo/data_layer/runtime/recipes.py b/alertissimo/data_layer/runtime/recipes.py
+index bc53dd1..1866d13 100644
+--- a/alertissimo/data_layer/runtime/recipes.py
++++ b/alertissimo/data_layer/runtime/recipes.py
+@@ -81,6 +81,7 @@ class LatestSelectionCapability:
+     discovery_partition: str | None = None
+     evidence_partition: str | None = None
+     order: Literal["newest_first"] | None = None
++    time_scale: Literal["utc", "tai"] = "utc"
+ 
+ 
+ @dataclass(frozen=True)
+@@ -256,6 +257,9 @@ def _encoder(declaration: dict, where: str) -> tuple[tuple[str, ...], str | None
+         try:
+             function = load_binding_adapter(adapter)
+             inspect.signature(function).bind(**dict.fromkeys(roles), **options)
++            if "time_scale" in options:
++                from ..transforms.temporal import validate_time_scale
++                validate_time_scale(options["time_scale"])
+         except (RequestTransformError, TypeError, ValueError) as exc:
+             raise RecipeRegistryError(f"{where}: incompatible encoder: {exc}") from exc
+     if "time_context" in binding:
+@@ -591,9 +595,12 @@ def _latest_selections(
+         if "latest" not in SearchSelection.model_fields:
+             raise RecipeRegistryError(f"{where}: latest is not an IR selector")
+         latest = _mapping(selectors["latest"], where)
+-        _keys(latest, {"path", "params", "order"}, {"path", "params"}, where)
++        _keys(latest, {"path", "params", "order", "time_scale"}, {"path", "params"}, where)
+         if "order" in latest and latest["order"] != "newest_first":
+             raise RecipeRegistryError(f"{where}: latest order must be newest_first")
++        scale = latest.get("time_scale", "utc")
++        if not isinstance(scale, str) or scale not in {"utc", "tai"}:
++            raise RecipeRegistryError(f"{where}: time_scale must be utc or tai")
+         path = latest["path"]
+         if path != "summary.time.last_mjd":
+             raise RecipeRegistryError(f"{where}: latest requires summary.time.last_mjd")
+@@ -662,7 +669,7 @@ def _latest_selections(
+         elif len(values) != 2 or "DESC" not in values or not any(value in raw_fields for value in values if isinstance(value, str)):
+             raise RecipeRegistryError(f"{where}: latest requires the mapped raw ordering field and DESC")
+         compiled.append(LatestSelectionCapability(broker, origin, endpoint, path, tuple(assignments),
+-                                                  order=latest.get("order")))
++                                                  order=latest.get("order"), time_scale=scale))
+     return tuple(compiled)
+ 
+ 
+@@ -764,8 +771,9 @@ def _time_selection(raw: Any, calls: list[RecipeCall], endpoint_defs: Mapping[st
+         raise RecipeRegistryError(f"{where}: method must be native or material")
+     if type(index) is not int or not 0 <= index < len(calls) or not calls[index].required:
+         raise RecipeRegistryError(f"{where}: evidence call must be an existing required call")
+-    if type(proof["complete"]) is not bool or proof["time_scale"] != "utc":
+-        raise RecipeRegistryError(f"{where}: complete must be boolean and time_scale must be utc")
++    if (type(proof["complete"]) is not bool or not isinstance(proof["time_scale"], str)
++        or proof["time_scale"] not in {"utc", "tai"}):
++        raise RecipeRegistryError(f"{where}: complete must be boolean and time_scale must be utc or tai")
+     payload = proof["payload"]
+     if not isinstance(payload, str):
+         raise RecipeRegistryError(f"{where}: payload must identify mapped time evidence")
+@@ -808,6 +816,7 @@ def _time_selection(raw: Any, calls: list[RecipeCall], endpoint_defs: Mapping[st
+                   if isinstance(item.source, CallValueSource)} != {0}:
+         raise RecipeRegistryError(f"{where}: evidence call must consume discovery identities")
+     encoded = []
++    encoded_scales = set()
+     for item in calls[0].params:
+         source = item.source
+         sources = tuple(value for _, value in source.inputs) if isinstance(source, EncoderValueSource) else (source,)
+@@ -815,8 +824,11 @@ def _time_selection(raw: Any, calls: list[RecipeCall], endpoint_defs: Mapping[st
+             declaration = endpoint_defs[calls[0].endpoint]["params"][item.parameter]
+             try:
+                 encoded.extend(time_binding_bounds(declaration, mode=mode))
++                encoded_scales.add(time_context_declaration(declaration).get("binding", {}).get("adapter_options", {}).get("time_scale", "utc"))
+             except ValueError as exc:
+                 raise RecipeRegistryError(f"{where}: {exc}") from exc
++    if method == "native" and encoded_scales and encoded_scales != {proof["time_scale"]}:
++        raise RecipeRegistryError(f"{where}: native time proof and request encoder time_scale must agree")
+     if method == "native" and (index != 0 or not proof["complete"] or not encoded):
+         raise RecipeRegistryError(f"{where}: native selection requires complete discovery-call evidence and encoded bounds")
+     paths = {item.payload_path for item in fields}
+@@ -864,7 +876,7 @@ def _time_selection(raw: Any, calls: list[RecipeCall], endpoint_defs: Mapping[st
+             raise RecipeRegistryError(f"{where}: single-object temporal evidence requires singular target encoding")
+         response_identity, target_parameter = identities[0].raw_field, targets[0].parameter
+     return TimeSelectionCapability(
+-        mode, method, index, payload, proof["complete"], "utc", paths.pop(), tuple(required_paths),
++        mode, method, index, payload, proof["complete"], proof["time_scale"], paths.pop(), tuple(required_paths),
+         response_identity, target_parameter, target_collection, detection_identity, reduction,
+     )
+ 
+diff --git a/alertissimo/data_layer/transforms/request.py b/alertissimo/data_layer/transforms/request.py
+index 00d44c5..4504bec 100644
+--- a/alertissimo/data_layer/transforms/request.py
++++ b/alertissimo/data_layer/transforms/request.py
+@@ -13,7 +13,7 @@ from typing import Any
+ 
+ from .astropy import angle_arcsec, skycoord_icrs_degrees
+ from .sql import string_membership_condition, time_window_condition, validate_time_window_options
+-from .temporal import time_bound, validate_time_encoding
++from .temporal import time_bound, validate_time_encoding, validate_time_scale
+ 
+ 
+ class RequestTransformError(ValueError):
+@@ -37,7 +37,7 @@ def numeric_lower_bound(*, semantic_predicate: Any) -> list[float]:
+ 
+ 
+ def object_mjd_range(*, field: str, time_context: Mapping | None = None,
+-                     semantic_predicate: Any = None) -> list[float]:
++                     semantic_predicate: Any = None, time_scale: str = "utc") -> list[float]:
+     """Encode a summary-date range or an explicit inclusive numeric minimum.
+ 
+     Default detection membership uses only last >= start as a safe prefilter;
+@@ -45,6 +45,7 @@ def object_mjd_range(*, field: str, time_context: Mapping | None = None,
+     First/last modes use the corresponding closed summary-date range. This pure
+     transform neither resolves a clock nor chooses an endpoint or evidence call.
+     """
++    validate_time_scale(time_scale)
+     if field not in ("first", "last"):
+         raise RequestTransformError("object MJD range field must be first or last")
+     if semantic_predicate is not None:
+@@ -55,10 +56,10 @@ def object_mjd_range(*, field: str, time_context: Mapping | None = None,
+         raise RequestTransformError("object MJD range requires a time context or finite numeric literal")
+     mode = time_context.get("mode", "detection")
+     if mode == "detection" and field == "last":
+-        return [time_bound(time_context=time_context, bound="start", encoding="mjd")]
++        return [time_bound(time_context=time_context, bound="start", encoding="mjd", time_scale=time_scale)]
+     if mode != field:
+         raise RequestTransformError("object MJD range field conflicts with within mode")
+-    return time_bound(time_context=time_context, bound="range", encoding="mjd", mode=mode)
++    return time_bound(time_context=time_context, bound="range", encoding="mjd", mode=mode, time_scale=time_scale)
+ 
+ 
+ def time_binding_bounds(declaration: Mapping[str, Any], *, mode: str | None = None) -> frozenset[str]:
+@@ -66,6 +67,7 @@ def time_binding_bounds(declaration: Mapping[str, Any], *, mode: str | None = No
+     declaration = time_context_declaration(declaration)
+     binding = _binding(declaration)
+     adapter, options = binding.get("adapter"), binding.get("adapter_options") or {}
++    validate_time_scale(options.get("time_scale", "utc"))
+     if adapter == "alertissimo.data_layer.transforms.sql:time_window_condition":
+         if declaration.get("type") != "string" or mode is not None and mode not in ("detection", "first", "last"):
+             raise RequestTransformError("SQL time encoding requires a string parameter and a valid mode")
+@@ -85,7 +87,7 @@ def time_binding_bounds(declaration: Mapping[str, Any], *, mode: str | None = No
+         raise RequestTransformError("time_context requires its declared time encoder")
+     declared_mode = options.get("mode", "detection")
+     validate_time_encoding(options.get("bound"), options.get("encoding"), declared_mode,
+-                           padding_seconds=options.get("padding_seconds", 0))
++                           padding_seconds=options.get("padding_seconds", 0), time_scale=options.get("time_scale", "utc"))
+     if mode is not None and mode != declared_mode:
+         raise RequestTransformError("time encoder mode conflicts with selection mode")
+     bound = options["bound"]
+diff --git a/alertissimo/data_layer/transforms/sql.py b/alertissimo/data_layer/transforms/sql.py
+index 5d9d66c..e2b4977 100644
+--- a/alertissimo/data_layer/transforms/sql.py
++++ b/alertissimo/data_layer/transforms/sql.py
+@@ -68,7 +68,9 @@ def enum_comparison(column: str, operator: str, value: Any, *, values: tuple) ->
+ 
+ 
+ def validate_time_window_options(*, first_column: str, last_column: str,
+-                                 subtract: float, order_by: str) -> None:
++                                 subtract: float, order_by: str, time_scale: str = "utc") -> None:
++    from .temporal import validate_time_scale
++    validate_time_scale(time_scale)
+     for column in (first_column, last_column, order_by):
+         if not isinstance(column, str) or not _COLUMN.fullmatch(column):
+             raise ValueError("invalid SQL time column or ordering identifier")
+@@ -79,7 +81,7 @@ def validate_time_window_options(*, first_column: str, last_column: str,
+ 
+ 
+ def time_window_condition(*, time_context: Mapping, first_column: str,
+-                          last_column: str, subtract: float, order_by: str) -> str:
++                          last_column: str, subtract: float, order_by: str, time_scale: str = "utc") -> str:
+     """Encode a resolved window using declared summary columns and subtraction.
+ 
+     Detection mode is a safe summary-overlap prefilter, never an existence proof.
+@@ -91,9 +93,9 @@ def time_window_condition(*, time_context: Mapping, first_column: str,
+     change membership through floating-point rounding.
+     """
+     validate_time_window_options(first_column=first_column, last_column=last_column,
+-                                 subtract=subtract, order_by=order_by)
++                                 subtract=subtract, order_by=order_by, time_scale=time_scale)
+     mode = time_context.get("mode", "detection")
+-    start, end = time_bound(time_context=time_context, bound="range", encoding="mjd", mode=mode)
++    start, end = time_bound(time_context=time_context, bound="range", encoding="mjd", mode=mode, time_scale=time_scale)
+     lower_column = last_column if mode in ("detection", "last") else first_column
+     upper_column = first_column if mode in ("detection", "first") else last_column
+     lower = numeric_comparison(lower_column, ">=", start, subtract=subtract)
+diff --git a/alertissimo/data_layer/transforms/temporal.py b/alertissimo/data_layer/transforms/temporal.py
+index c136368..b2e0c6c 100644
+--- a/alertissimo/data_layer/transforms/temporal.py
++++ b/alertissimo/data_layer/transforms/temporal.py
+@@ -1,12 +1,93 @@
+-"""Pure UTC window validation and physical time encodings; no clock or IR imports."""
++"""UTC intent, declared native scales and offline comparison conversions; no IR."""
+ 
+ from __future__ import annotations
+ 
+ from collections.abc import Mapping
++from contextlib import contextmanager, ExitStack
++from functools import lru_cache
++from threading import RLock
+ from datetime import datetime, timedelta, timezone
+ import math
+ 
+ 
++_TIME_SCALE_LOCK = RLock()
++
++
++def validate_time_scale(time_scale):
++    if not isinstance(time_scale, str) or time_scale not in {"utc", "tai"}:
++        raise ValueError("time_scale must be utc or tai")
++
++
++@lru_cache(maxsize=1)
++def _bundled_leap_seconds():
++    from astropy.utils import iers
++    # An explicit package path bypasses auto_open, system files and URL caches.
++    return iers.LeapSeconds.open(iers.IERS_LEAP_SECOND_FILE)
++
++
++@contextmanager
++def _offline_time():
++    """Use only bundled leap seconds; restore process-wide ERFA/config state.
++
++    Downloads and both leap-second URLs are disabled even on Astropy versions
++    that automatically initialize leap seconds. The bundled table replaces all
++    post-1972 ERFA rows; ERFA's fixed pre-1972 adjustments are retained. Our own
++    conversions are serialized because ERFA's leap-second table is global.
++    """
++    from astropy.time import Time
++    from astropy.utils import iers
++    import erfa
++    import numpy as np
++
++    with _TIME_SCALE_LOCK, ExitStack() as stack:
++        for name, value in (("auto_download", False),
++                            ("system_leap_second_file", iers.IERS_LEAP_SECOND_FILE),
++                            ("iers_leap_second_auto_url", ""), ("ietf_leap_second_auto_url", "")):
++            stack.enter_context(iers.conf.set_temp(name, value))
++        original = iers.LeapSeconds.from_erfa()
++        table = _bundled_leap_seconds()
++        try:
++            erfa.leap_seconds.set()
++            pre = erfa.leap_seconds.get()
++            pre = pre[pre["year"] < 1972]
++            fixed = np.empty(len(pre) + len(table), dtype=pre.dtype)
++            fixed[:len(pre)] = pre
++            for column in fixed.dtype.names:
++                fixed[column][len(pre):] = table[column]
++            erfa.leap_seconds.set(fixed)
++            yield Time, float(table.expires.mjd)
++        finally:
++            erfa.leap_seconds.set(original)
++
++
++def _require_leap_coverage(utc_mjd, expiry):
++    # Compare the represented instant, never wall-clock time: replay of a
++    # previously covered observation remains valid after the package expires.
++    if utc_mjd >= expiry:
++        raise ValueError("bundled leap-second table does not cover this instant; "
++                         "update astropy-iers-data and restart before using TAI selection")
++
++
++def mjd_to_utc(value, time_scale="utc"):
++    """Comparison value only; never alter a delivered/mapped MJD field."""
++    validate_time_scale(time_scale)
++    if type(value) not in (int, float) or not math.isfinite(value):
++        raise ValueError("time comparison requires a finite numeric MJD")
++    if time_scale == "utc":
++        return value
++    with _offline_time() as (Time, expiry):
++        result = float(Time(value, format="mjd", scale="tai").utc.mjd)
++        _require_leap_coverage(result, expiry)
++        return result
++
++
++def _tai_mjd(value):
++    with _offline_time() as (Time, expiry):
++        instant = Time(utc_instant(value), scale="utc")
++        _require_leap_coverage(float(instant.mjd), expiry)
++        return float(instant.tai.mjd)
++
++
+ def utc_instant(value: datetime) -> datetime:
+     if not isinstance(value, datetime) or value.tzinfo is None or value.utcoffset() is None:
+         raise ValueError("time values must be timezone-aware datetimes")
+@@ -46,7 +127,10 @@ def resolve_time_context(context: Mapping, reference_time: datetime | None) -> d
+     return {**bounds, "mode": context.get("mode", "detection")}
+ 
+ 
+-def validate_time_encoding(bound: str, encoding: str, mode: str = "detection", *, padding_seconds: float = 0) -> None:
++def validate_time_encoding(bound: str, encoding: str, mode: str = "detection", *, padding_seconds: float = 0, time_scale: str = "utc") -> None:
++    validate_time_scale(time_scale)
++    if encoding == "utc_iso" and time_scale != "utc":
++        raise ValueError("utc_iso requires time_scale utc")
+     if not isinstance(mode, str) or mode not in {"detection", "first", "last"}:
+         raise ValueError("time encoding mode must be detection, first, or last")
+     if not isinstance(bound, str) or bound not in {"start", "end", "range"}:
+@@ -61,15 +145,15 @@ def validate_time_encoding(bound: str, encoding: str, mode: str = "detection", *
+         raise ValueError("time padding_seconds exceeds datetime limits") from error
+ 
+ 
+-def time_bound(*, time_context: Mapping, bound: str, encoding: str, mode: str = "detection", padding_seconds: float = 0):
++def time_bound(*, time_context: Mapping, bound: str, encoding: str, mode: str = "detection", padding_seconds: float = 0, time_scale: str = "utc"):
+     """Encode resolved UTC bounds with optional outward physical padding.
+ 
+-    MJD/JD are UTC day numbers, subject to floating-point precision. No conversion
+-    to TAI/TT or leap-second representation is implied by this datetime encoder.
++    MJD/JD use the explicitly declared scale (UTC by default). TAI conversion
++    uses only the bundled leap-second table and fails outside its coverage.
+     Padding belongs to a declared candidate-superset request; exact scientific
+     bounds must still be checked against returned evidence. The default is zero.
+     """
+-    validate_time_encoding(bound, encoding, mode, padding_seconds=padding_seconds)
++    validate_time_encoding(bound, encoding, mode, padding_seconds=padding_seconds, time_scale=time_scale)
+     if time_context.get("mode", "detection") != mode:
+         raise ValueError("first/last within requires a declared candidate-time translation; time encoder mode does not match intent")
+ 
+@@ -77,7 +161,8 @@ def time_bound(*, time_context: Mapping, bound: str, encoding: str, mode: str =
+         value = utc_instant(value)
+         if encoding == "utc_iso":
+             return value.isoformat(timespec="microseconds").replace("+00:00", "Z")
+-        mjd = (value - datetime(1858, 11, 17, tzinfo=timezone.utc)).total_seconds() / 86400
++        mjd = (_tai_mjd(value) if time_scale == "tai" else
++               (value - datetime(1858, 11, 17, tzinfo=timezone.utc)).total_seconds() / 86400)
+         return mjd if encoding == "mjd" else mjd + 2400000.5
+ 
+     def padded(edge):
+diff --git a/alertissimo/orchestration/ir/models.py b/alertissimo/orchestration/ir/models.py
+index 0fc8a48..02a6a9b 100644
+--- a/alertissimo/orchestration/ir/models.py
++++ b/alertissimo/orchestration/ir/models.py
+@@ -18,7 +18,7 @@ from .predicates import Predicate, SemanticReference
+ 
+ NonEmptyStr = Annotated[str, Field(min_length=1, pattern=r".*\S.*")]
+ PositiveFloat = Annotated[float, Field(gt=0)]
+-CURRENT_DSL_VERSION = 14
++CURRENT_DSL_VERSION = 15
+ LIGHTCURVE_DERIVATION_METHOD = "photometry_v1"
+ LIGHTCURVE_DERIVATION_ARRAYS = frozenset({"points", "forced_photometry_points", "magnitude_rate_points", "color_points"})
+ 
+diff --git a/alertissimo/orchestration/normalization/selection.py b/alertissimo/orchestration/normalization/selection.py
+index bb0fd5a..e3ee3b5 100644
+--- a/alertissimo/orchestration/normalization/selection.py
++++ b/alertissimo/orchestration/normalization/selection.py
+@@ -31,12 +31,26 @@ def active_step_execution(step_run, result=None):
+     return owner, active_result
+ 
+ 
+-def walk_position(portfolio):
++def _recency_mjd(record, step_run=None, time_scale=None):
++    from alertissimo.data_layer.transforms.temporal import mjd_to_utc
++    if time_scale is None:
++        # Only discovery owners declare recency. Required history/top-up plans
++        # do not overwrite their root's clock with a default UTC value.
++        scales = {plan.recency_time_scale for plan in step_run.endpoint_plans
++                  if plan.candidate_input_from_plan is None
++                  and record.semantic_type == f"summary@{plan.origin}:{plan.broker}"} if step_run is not None else set()
++        if len(scales) > 1:
++            raise SearchSelectionError("conflicting declared recency time scales")
++        time_scale = next(iter(scales), "utc")
++    return mjd_to_utc(record.get("time.last_mjd"), time_scale)
++
++
++def walk_position(portfolio, step_run=None, *, time_scale=None):
+     identity = summary_object_identity(portfolio)
+     if identity is None:
+         raise SearchSelectionError("walk candidate lacks an unambiguous survey/object ID")
+     origin, oid = identity
+-    values = [record.get("time.last_mjd") for record in portfolio.records
++    values = [_recency_mjd(record, step_run, time_scale) for record in portfolio.records
+               if record.semantic_type.startswith(f"summary@{origin}:")
+               and str(record.get("identity.object_id")) == oid and record.get("time.last_mjd") is not None]
+     if not values or any(type(value) not in (int, float) or not math.isfinite(value) for value in values):
+@@ -52,7 +66,7 @@ def apply_walk_cutoff(step_run, view):
+     position = (-cutoff.mjd, cutoff.origin, cutoff.object_id)
+     return StepPortfolioResult(step_index=view.step_index, executions=view.executions,
+                                materialized_portfolios=tuple(portfolio for portfolio in view.portfolios
+-                                   if walk_position(portfolio) <= position))
++                                   if walk_position(portfolio, step_run) <= position))
+ 
+ 
+ class SearchSelectionError(ValueError):
+@@ -164,7 +178,7 @@ def _latest_history_scopes(step_run: StepRun, view: StepPortfolioResult):
+         proof = plan.latest_selection.history
+         index = proof.evidence_plan_index
+         if (proof.mode != "last" or proof.reduction != "max" or proof.method != "material"
+-            or not proof.complete or proof.time_scale != "utc"
++            or not proof.complete or proof.time_scale not in {"utc", "tai"}
+             or proof.detection_identity != "measurement.identity.source_id"
+             or proof.response_identity is None or proof.target_parameter is None
+             or proof.target_collection is not None or index >= len(step_run.endpoint_plans)):
+@@ -240,7 +254,7 @@ def apply_search_selection(
+                 continue
+             if type(value) not in (int, float) or not math.isfinite(value):
+                 raise SearchSelectionError(f"latest candidate {identity!r} has a non-finite/non-numeric recency value")
+-            values.append(value)
++            values.append(_recency_mjd(record, step_run))
+         for plan, proof, candidates, evidence_ids in histories:
+             if identity not in candidates:
+                 continue
+@@ -389,7 +403,8 @@ def _temporal_values(portfolio, plan, proof, evidence_ids, noun, field):
+         if type(value) not in (int, float) or not math.isfinite(value):
+             invalid = True
+             continue
+-        values.append(value)
++        from alertissimo.data_layer.transforms.temporal import mjd_to_utc
++        values.append(mjd_to_utc(value, proof.time_scale))
+     return values, invalid
+ 
+ 
+@@ -446,7 +461,7 @@ def apply_time_selection(step: Step, step_run: StepRun, view: StepPortfolioResul
+     scoped = []
+     for owner_index, plan in proofs:
+         proof = plan.time_selection
+-        if proof.mode != context.mode or proof.time_scale != "utc":
++        if proof.mode != context.mode or proof.time_scale not in {"utc", "tai"}:
+             raise TimeSelectionError("time selection proof conflicts with canonical intent")
+         if proof.reduction is not None and (
+             (proof.mode, proof.reduction) not in (("first", "min"), ("last", "max"))
+diff --git a/alertissimo/orchestration/pipeline.py b/alertissimo/orchestration/pipeline.py
+index 19da392..062509f 100644
+--- a/alertissimo/orchestration/pipeline.py
++++ b/alertissimo/orchestration/pipeline.py
+@@ -1164,12 +1164,12 @@ def _execute_latest_walk(run, registry, executor, graph, *, validate_semantic_mo
+             return payload
+         raise CandidateFlowError("ordered discovery must return an array or items array")
+ 
+-    def row_position(execution, row):
++    def row_position(execution, row, plan):
+         payload = dict(execution.payload, items=[row]) if isinstance(execution.payload, dict) else [row]
+         portfolios = normalize_execution(replace(execution, payload=payload), validate_semantic_model=validate_semantic_model)
+         if len(portfolios) != 1:
+             raise CandidateFlowError("ordered discovery row lacks one mapped identity")
+-        return walk_position(portfolios[0])
++        return walk_position(portfolios[0], time_scale=plan.recency_time_scale)
+ 
+     def stream(index, plan):
+         bound, = bind_endpoint_calls(search, plan, registry, reference_time=clock)
+@@ -1217,7 +1217,7 @@ def _execute_latest_walk(run, registry, executor, graph, *, validate_semantic_mo
+             positions = []
+             prior_pages = set(seen)
+             for row in values:
+-                position = row_position(execution, row)
++                position = row_position(execution, row, plan)
+                 if (previous is not None and (position[0] < previous[0]
+                     or offset_contract and position < previous)) or position[1:] in prior_pages:
+                     raise _RecencyOrderViolation(plan)
+diff --git a/alertissimo/orchestration/planner/planner.py b/alertissimo/orchestration/planner/planner.py
+index 91e07a6..b843d8f 100644
+--- a/alertissimo/orchestration/planner/planner.py
++++ b/alertissimo/orchestration/planner/planner.py
+@@ -310,11 +310,13 @@ def _endpoint_plan(
+             sql_join=sql_join,
+         )
+     request_params = {}
++    recency_time_scale = "utc"
+     if realize_search_predicate and isinstance(step, SearchStep) and step.selection is not None:
+         binding = selection_binding or graph.latest_selection_for(endpoint.broker, endpoint.origin, endpoint.endpoint)
+         if binding is None:
+             raise PlanningDeferredError("latest has no declared discovery selection contract")
+         request_params = {item.parameter: item.source.value for item in binding.params}
++        recency_time_scale = binding.time_scale
+     return _check_plan_constants(EndpointPlan(
+         broker=endpoint.broker,
+         origin=endpoint.origin,
+@@ -322,6 +324,7 @@ def _endpoint_plan(
+         semantic_type=validation.semantic_type,
+         predicate_realization=realization,
+         request_params=request_params,
++        recency_time_scale=recency_time_scale,
+     ), graph)
+ 
+ 
+diff --git a/alertissimo/orchestration/runtime/models.py b/alertissimo/orchestration/runtime/models.py
+index f989afa..650ec53 100644
+--- a/alertissimo/orchestration/runtime/models.py
++++ b/alertissimo/orchestration/runtime/models.py
+@@ -90,7 +90,7 @@ class TimeSelectionRealization(RuntimeModel):
+     evidence_plan_index: int = Field(ge=0)
+     payload: str = Field(min_length=1)
+     complete: bool
+-    time_scale: Literal["utc"]
++    time_scale: Literal["utc", "tai"]
+     payload_path: str = ""
+     required_payload_paths: dict[int, str] = Field(default_factory=dict)
+     response_identity: str | None = None
+@@ -142,6 +142,8 @@ class EndpointPlan(RuntimeModel):
+     predicate_realization: PredicateRealization | None = None
+     time_selection: TimeSelectionRealization | None = None
+     latest_selection: LatestSelectionRealization | None = None
++    # Clock of mapped recency; only comparison keys convert, never raw fields.
++    recency_time_scale: Literal["utc", "tai"] = "utc"
+     request_params: dict[str, Any] = Field(default_factory=dict)
+     # None retains legacy endpoint-role binding. A recipe supplies an authoritative
+     # map from physical parameters to IR paths, named operands, or a runtime role.
+@@ -159,6 +161,8 @@ class EndpointPlan(RuntimeModel):
+         data = handler(self)
+         if not self.discovery_evidence_from:
+             data.pop("discovery_evidence_from", None)
++        if self.recency_time_scale == "utc":
++            data.pop("recency_time_scale", None)
+         return data
+ 
+     @model_validator(mode="after")
+@@ -192,7 +196,9 @@ class StepRunState(StrEnum):
+ 
+ 
+ class LatestWalkCutoff(RuntimeModel):
+-    """Last examined candidate in (-MJD, survey, object ID) walk order.
++    """Last examined candidate in (-UTC comparison MJD, survey, object ID) order.
++
++    Delivered MJD fields retain their native scale; the cutoff is a comparison key.
+ 
+     Examined means its identity was visited once and its discovery residual was
+     assessed; if still eligible, its whole initial condition and every initial
+diff --git a/docs/discovery_integration.md b/docs/discovery_integration.md
+index 78751b5..b802913 100644
+--- a/docs/discovery_integration.md
++++ b/docs/discovery_integration.md
+@@ -64,7 +64,7 @@ request can fail explicitly when execution cannot establish the required evidenc
+ | Broker / survey | Semantic discovery | Existing unwindowed cone | `within`, `first within`, `last within` | Global `latest N` |
+ | --- | --- | --- | --- | --- |
+ | ALeRCE / ZTF | Admitted object discovery; mapped first/last MJD minima and existing classification conditions; residual rechecking | Admitted | All three admitted on semantic and cone routes; default requires full ordinary-detection history | Admitted with complete pagination and declared object recency, after residual/time selection |
+-| ALeRCE / LSST | Existing class/model/probability discovery and mapped explicit first/last MJD minima | Admitted | Deferred: UTC membership and complete-history evidence are not declared for this survey | Deferred: no admitted complete recency-selection contract |
++| ALeRCE / LSST | Existing class/model/probability discovery and raw first/last MJD minima | Admitted | Admitted with TAI bounds: complete ordinary-detection history for default within; native extrema for first/last, including cones | Admitted with UTC comparison keys; unwindowed/native first/last can walk, composite detection membership evaluates before ranking |
+ | Fink / ZTF | Admitted discovery for the eight ordinary class-index labels; eligible literal class equality required | Admitted as its separate native cone population | Default admitted for the eligible class/time route only; first/last and temporal cone remain deferred | Deferred: historical class-alert order is not current object recency; object-history caps/per-pixel cone limits lack the needed proof |
+ | Fink / LSST | Deferred: mandatory physical search inputs have no generic semantic recipe translation | Admitted | Deferred: ZTF class/index/time contracts are not inherited | Deferred |
+ | Lasair / ZTF | Admitted finite numeric summary conjunctions and native Sherlock label equality; no bare unconstrained scan | Admitted; compact summary supplement retained | All three admitted through declared SQL/summary/history evidence | Admitted for SQL discovery and unpredicated cones; cone summary coverage is required |
+diff --git a/docs/next_functional_work.md b/docs/next_functional_work.md
+index e1adb69..23de0a8 100644
+--- a/docs/next_functional_work.md
++++ b/docs/next_functional_work.md
+@@ -130,12 +130,13 @@ results, retain its raw receipts and fall back within those same budgets with a
+ bounded `recency_order_violation:` warning. Limits never return truncated success.
+ 
+ **Remaining limits:** the walk is currently enabled only for simple declared
+-ALeRCE/ZTF `query_objects` and Lasair/ZTF `query` streams, including admitted
++ALeRCE/ZTF and ALeRCE/LSST `query_objects`, and Lasair/ZTF `query` streams, including admitted
+ ALeRCE taxon label streams. All streams must qualify; unclaimed routes and
+ composite history/summary routes retain complete evaluation before ranking.
+ Lasair keeps identity-ordered exhaustive scans outside the walk. ALeRCE buffers
+ complete equal-MJD groups before sorting IDs; a large tie group can reach a cap.
+-No source-list admission grants LSST temporal/latest proof. Survey/object IDs
++Source lists grant no temporal/latest proof beyond each pair's own audited
++route. ALeRCE/LSST now declares TAI; the other LSST pairs remain unadmitted. Survey/object IDs
+ remain separate: there is **no cross-survey merge**. Rewriting single-broker
+ `confirm via` as a multi-broker discovery is deferred. Collection propositions
+ inside confirm, raw SQL/Elasticsearch escape hatches and the withdrawn
+@@ -291,10 +292,25 @@ order; it does not keep the N best scores. See the
+ 
+ ## 5. Uniform temporal selection and global latest
+ 
+-**Current:** all modes/latest plan on admitted ALeRCE/ZTF and Lasair/ZTF routes;
++**Current:** all modes/latest plan on admitted ALeRCE/ZTF and Lasair/ZTF routes.
++Phase 3 admits ALeRCE/LSST temporal discovery and temporal cones using audited TAI
++bounds and complete ordinary-detection histories; first/last use native extrema.
++Its unwindowed/native first/last latest joins the newest-first walk. Default
++within plus latest evaluates the required complete history before ranking, as on
++ALeRCE/ZTF; histories are never cut down to the window.
+ ANTARES/ZTF supports its scoped coordinate route but not native temporal cone/
+ latest. Fink/ZTF admits default within on its eligible class route, not first/last/
+-latest or temporal cone. All four LSST pairs lack admitted temporal/latest proof.
++latest or temporal cone. Fink/LSST, Lasair/LSST and ANTARES/LSST still need their
++own phase-3 scale/completeness audits; no scale is inferred from their survey.
++
++Version 15 adds explicit source-clock declarations and optional persisted
++`EndpointPlan.recency_time_scale` (omitted for UTC). Bounds and recency comparison
++keys convert; plain `time.mjd > 60000` and other numeric predicates still compare
++the delivered raw numbers. Global latest compares UTC keys across UTC/TAI routes.
++Conversions use bundled leap seconds offline, and reject dates beyond bundle
++expiry explicitly. See the [dated ALeRCE/LSST inventory](provider_field_coverage.md#phase-3-alercelsst-temporal-route-2026-12-03)
++for source pins, completeness and execution-policy evidence. Older compatible
++runs retain their version and load/continue without a new refusal.
+ 
+ **Target/work:** identical within/first/last/latest meanings everywhere, with native
+ or sufficient complete local evidence. Default within needs an ordinary detection
+diff --git a/docs/provider_field_coverage.md b/docs/provider_field_coverage.md
+index 0d162e4..731cd0f 100644
+--- a/docs/provider_field_coverage.md
++++ b/docs/provider_field_coverage.md
+@@ -213,6 +213,54 @@ identifier and LSST's matched-source type label retain their different paths and
+ meanings. The LSST qualifier rename is clean, with no compatibility aliases.
+ The existing ZTF ID-targeted recipe now serves these mapped columns too.
+ 
++## Phase 3 ALeRCE/LSST temporal route (2026-12-03)
++
++Base `16fade3` (#406). This inventory audits temporal selection and object
++recency only; it does not claim new photometric/crossmatch field depth. Existing
++[authoritative client captures](../tests/fixtures/alerce/lsst/README.md) retain
++all delivered values. The following source/meaning checks admit this route:
++
++| Native field / endpoint | Meaning and owner | Disposition / evidence |
++|---|---|---|
++| `query_objects#oid`, `query_object#oid` | LSST object identity; multiple selected-classifier rows can share one OID | Existing summary identity mapping; merge candidates by survey/OID, preserve assertions |
++| `query_objects#firstmjd`, `query_object#firstmjd` | Object's earliest ordinary-detection MJD, TAI | Existing `summary.time.first_mjd` stays raw; convert UTC first-window request bounds to TAI and recheck returned extrema |
++| `query_objects#lastmjd`, `query_object#lastmjd` | Object's latest ordinary-detection MJD, TAI | Existing `summary.time.last_mjd` stays raw; last-window bounds convert to TAI, latest/walk keys convert to UTC |
++| `query_objects#n_det`, `query_object#n_det` | Number of ordinary detections | Captured count 16 agrees with the 16 returned detection rows; not used to fabricate history |
++| `query_lightcurve.detections#measurement_id`, `query_detections#measurement_id` | Native detection identity, distinct from object identity | Existing measurement mappings; retain each supplied detection |
++| `query_lightcurve.detections#mjd`, `query_detections#mjd` | Ordinary-detection instant copied from `midpointMjdTai` | Existing measurement/lightcurve MJD remains raw TAI; required complete detection branch owns default within's witness |
++| `query_lightcurve.detections#psfFlux` and `#band` | Existing ordinary photometry and band, used to identify actual detection evidence | Existing scientific mappings; no SNR, probability or sign threshold added |
++| `query_lightcurve.forced_photometry#mjd` | Forced-measurement time; not a detection witness | Retained unchanged. Captured 10 returned rows versus `n_forced=23` proves no forced-history completeness; not used for temporal admission |
++| `query_lightcurve.non_detections` | Non-detection branch | Captured empty for this object only; never a positive detection witness |
++
++Clock source: ALeRCE [ingestion transforms at `30ca8b1`](https://github.com/alercebroker/pipeline/blob/30ca8b15e0e7c6efbc63e09edd4e970c745cd0c4/ingestion_step/ingestion_step/lsst/transforms.py)
++copy `midpointMjdTai` directly into source/forced `mjd` and object `firstmjd` /
++`lastmjd`. No UTC conversion occurs there. Declare `tai` only for this audited
++pair; Fink, Lasair and ANTARES LSST require independent phase-3 reviews.
++
++Completeness/source inspection, web-services `544e4c3`:
++[object filters and inclusive bounds](https://github.com/alercebroker/web-services/blob/544e4c3edab719037f6e28c5a614b67013cec19d/multisurveys-apis/src/object_api/services/statements_sql.py),
++[stable object paging](https://github.com/alercebroker/web-services/blob/544e4c3edab719037f6e28c5a614b67013cec19d/multisurveys-apis/src/core/repository/queries/objects.py),
++and [unfiltered complete detection query](https://github.com/alercebroker/web-services/blob/544e4c3edab719037f6e28c5a614b67013cec19d/multisurveys-apis/src/core/repository/queries/detections.py).
++The last-date minimum is a candidate superset; full detection evidence still
++rejects a history straddling the interval without a detection inside. First/last
++native requests include both closed bounds. `lastmjd DESC` paging has a native
++OID tie-break; the walk buffers equal-MJD groups and orders IDs deterministically.
++Missing/malformed histories and pagination saturation fail, never truncate.
++
++Acceptance policy is the existing [execution policy](../alertissimo/data_layer/execution/policy.yaml),
++SHA-256 `bee7a9e31ca308944f012f635fda69824fae6171ab926d1304e795f0dff0ba53`: page size 1000, maximum 3 auto pages, evidence soft/hard
++200/1000 and walk maximum 1000 calls. Controlled offline tests pin page size 2, maximum 20 pages, soft/hard evidence
++200/1000 and walk maximum 1000 (the cap counterexample sets maximum pages to 1)
++to exercise paging and limits without changing production policy. The route
++regressions use copied capture shapes with explicitly synthetic identities/dates;
++this is not nonempty live acceptance. D6's full-suite/release gate is handed to
++the maintainer; only focused tests run in the sandbox. Verification: 288 focused
++tests passed, followed by four strengthened execution/replay download guards.
++The checked environment used Astropy 8.0.3, astropy-iers-data
++0.2026.11.30.0.36.9 (bundle expires 2027-06-28), and PyERFA 2.0.1.5. UTC/TAI
++conversion never uses a downloaded or system leap table. Bundle changes require
++a process restart; covered historical replay does not depend on today's date.
++
+ ## Completion and maintenance
+ 
+ Require reviewed dispositions, faithful normalized examples, unit/ownership/
+diff --git a/tests/test_alerce_semantic_search.py b/tests/test_alerce_semantic_search.py
+index 2a7dc0a..e81820b 100644
+--- a/tests/test_alerce_semantic_search.py
++++ b/tests/test_alerce_semantic_search.py
+@@ -204,12 +204,13 @@ def test_ztf_selector_does_not_manufacture_class_evidence_from_null_capture_fiel
+     assert all(endpoint == "query_objects" for endpoint, _ in client.calls)
+ 
+ 
+-@pytest.mark.parametrize("origin", ["lsst"])
+-def test_rubin_within_stays_deferred_without_its_own_time_scale_contract(graph, origin):
+-    source = f"objects from {origin} via alerce\nwithin 7d\n"
+-    assert not validate_dsl(source, graph=graph, continue_from=None).is_runnable
+-    with pytest.raises(PlanningDeferredError, match="time_context"):
+-        plan_step(search(origin, time_context=TimeContext(window=timedelta(days=7), relative_to="now")), graph)
++def test_rubin_within_uses_its_own_declared_tai_detection_proof(graph):
++    source = "objects from lsst via alerce\nwithin 7d\n"
++    assert validate_dsl(source, graph=graph, continue_from=None).is_runnable
++    plans = plan_step(search("lsst", time_context=TimeContext(window=timedelta(days=7), relative_to="now")), graph)
++    assert [p.endpoint for p in plans] == ["query_objects", "query_lightcurve"]
++    assert plans[0].time_selection.time_scale == "tai"
++    assert plans[0].time_selection.method == "material"
+ 
+ 
+ def test_unsupported_class_operator_remains_a_local_residual(graph):
+diff --git a/tests/test_classification_native_taxon.py b/tests/test_classification_native_taxon.py
+index bc629f6..2573ae2 100644
+--- a/tests/test_classification_native_taxon.py
++++ b/tests/test_classification_native_taxon.py
+@@ -274,7 +274,7 @@ def test_qualified_native_taxon_runs_through_public_facade_and_continuation(grap
+     source = start + (("with classification\nfilter " if placement == "filter" else "where ") + condition)
+     validation = validate_dsl(source, graph=graph, continue_from=None)
+     assert validation.is_runnable, validation.lowering_error
+-    assert validation.compilation.workflow.dsl_version == 14
++    assert validation.compilation.workflow.dsl_version == 15
+     executor = Executor()
+     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+     assert [summary_object_identity(p)[1] for p in result.portfolios] == [IDS[0]]
+@@ -283,7 +283,7 @@ def test_qualified_native_taxon_runs_through_public_facade_and_continuation(grap
+     before, calls = result.to_dict(), deepcopy(executor.calls)
+     child = execute_dsl("filter " + condition, graph=graph, executor=executor, continue_from=result)
+     assert [summary_object_identity(p)[1] for p in child.portfolios] == [IDS[0]]
+-    assert child.workflow.dsl_version == 14 and executor.calls == calls and result.to_dict() == before
++    assert child.workflow.dsl_version == 15 and executor.calls == calls and result.to_dict() == before
+     assert WorkflowIR.model_validate_json(child.workflow.model_dump_json()) == child.workflow
+     assert all("taxon" not in str(params) for _, params in executor.calls)
+ 
+@@ -430,7 +430,7 @@ def test_reused_raw_material_keeps_its_existing_native_interpretation(monkeypatc
+ 
+ def test_unversioned_native_interpretation_load_is_refused_and_current_construction_is_explicit():
+     steps = [FilterStep(predicate=predicate(f'classification@{BHRF}:alerce.best.taxon = "tde"'))]
+-    assert WorkflowIR(steps=steps).dsl_version == 14
++    assert WorkflowIR(steps=steps).dsl_version == 15
+     raw = {"steps": [step.model_dump(mode="json") for step in steps]}
+     with pytest.raises(ValidationError, match="meaning changed in version 6; recompile"):
+         WorkflowIR.model_validate(raw)
+diff --git a/tests/test_discovery_time_bindings.py b/tests/test_discovery_time_bindings.py
+index fded9e0..b6bd3b3 100644
+--- a/tests/test_discovery_time_bindings.py
++++ b/tests/test_discovery_time_bindings.py
+@@ -315,3 +315,65 @@ def test_continuation_cannot_change_time_membership_mode(tmp_path, mode):
+     with pytest.raises(IncrementalExecutionError, match="semantic workflow prefix"):
+         execute_incremental_workflow_run(changed, first.staged, registry, executor)
+     assert len(executor.calls) == 1
++
++
++@pytest.mark.parametrize("year, offset", [(2000, 32), (2020, 37)])
++def test_tai_bounds_and_comparison_keys_use_bundled_leap_seconds_only(monkeypatch, year, offset):
++    from astropy.utils import data, iers
++    from alertissimo.data_layer.transforms.temporal import time_bound, mjd_to_utc
++
++    attempts = []
++    def no_network(*args, **kwargs):
++        attempts.append((args, kwargs))
++        raise AssertionError("time conversion must be offline")
++    monkeypatch.setattr(data, "download_file", no_network)
++    monkeypatch.setattr("astropy.utils.iers.iers.download_file", no_network)
++    context = {"start": datetime(year, 1, 2, tzinfo=timezone.utc),
++               "end": datetime(year, 1, 3, tzinfo=timezone.utc), "mode": "detection"}
++    utc = time_bound(time_context=context, bound="range", encoding="mjd")
++    tai = time_bound(time_context=context, bound="range", encoding="mjd", time_scale="tai")
++    assert [(t-u)*86400 for t,u in zip(tai, utc)] == pytest.approx([offset, offset], abs=1e-6)
++    assert [mjd_to_utc(t, "tai") for t in tai] == pytest.approx(utc, abs=1e-11)
++    assert mjd_to_utc(60000., "utc") == 60000.
++    assert attempts == []
++
++
++def test_external_erfa_table_and_download_configuration_cannot_change_tai_results(monkeypatch):
++    import erfa
++    import numpy as np
++    from astropy.utils import iers
++    from alertissimo.data_layer.transforms.temporal import mjd_to_utc
++
++    original = iers.LeapSeconds.from_erfa()
++    tampered = np.append(erfa.leap_seconds.get(), np.array([(2020, 1, 38.)], dtype=erfa.leap_seconds.get().dtype))
++    try:
++        erfa.leap_seconds.set(tampered)
++        with iers.conf.set_temp("auto_download", True):
++            expected = 59000. - 37/86400
++            assert mjd_to_utc(59000., "tai") == pytest.approx(expected, abs=1e-11)
++            assert iers.conf.auto_download is True
++        assert erfa.leap_seconds.get().tolist() == tampered.tolist()
++    finally:
++        erfa.leap_seconds.set(original)
++
++
++def test_expired_bundle_fails_by_observation_coverage_not_current_wall_clock(monkeypatch):
++    from astropy.time import Time
++    from alertissimo.data_layer.transforms import temporal
++
++    table = temporal._bundled_leap_seconds().copy()
++    table._expires = Time("2020-07-01", scale="utc")
++    monkeypatch.setattr(temporal, "_bundled_leap_seconds", lambda: table)
++    assert temporal.mjd_to_utc(59000., "tai") == pytest.approx(59000.-37/86400, abs=1e-11)
++    with pytest.raises(ValueError, match="bundled leap-second table does not cover"):
++        temporal.mjd_to_utc(60000., "tai")
++    with pytest.raises(ValueError, match="bundled leap-second table does not cover"):
++        temporal.time_bound(time_context={"start": NOW, "end": NOW, "mode": "detection"},
++                            bound="start", encoding="mjd", time_scale="tai")
++
++
++@pytest.mark.parametrize("scale", [None, True, "tt", "TAI"])
++def test_invalid_time_scales_are_rejected_at_encoder_validation(scale):
++    from alertissimo.data_layer.transforms.temporal import validate_time_encoding
++    with pytest.raises(ValueError, match="time_scale must be utc or tai"):
++        validate_time_encoding("range", "mjd", time_scale=scale)
+diff --git a/tests/test_dsl_alerce_lsst_temporal.py b/tests/test_dsl_alerce_lsst_temporal.py
+new file mode 100644
+index 0000000..76f45a1
+--- /dev/null
++++ b/tests/test_dsl_alerce_lsst_temporal.py
+@@ -0,0 +1,309 @@
++"""ALeRCE/LSST route: TAI requests, unchanged captures, UTC comparison keys.
++
++Controlled dates/identities replace fields on the existing captured row shapes.
++No live client, clock sampling, scientific threshold or new classification rule.
++"""
++from copy import deepcopy
++from dataclasses import replace
++from datetime import datetime, timezone
++from itertools import count
++import json
++from pathlib import Path
++
++import pytest
++from pydantic import ValidationError
++
++from alertissimo.api import DSLExecutionResult, execute_dsl, validate_dsl
++from alertissimo.data_layer.execution import EndpointRegistry, ExecutionPolicy, ExecutionResult
++from alertissimo.data_layer.representations import InternalExecutionId, InternalExecutionProvenance
++from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
++from alertissimo.dsl import parse_surface_script
++from alertissimo.orchestration.ir import WorkflowIR
++from alertissimo.orchestration.normalization import normalize_workflow_execution, summary_object_identity
++from alertissimo.orchestration.pipeline import execute_staged_workflow_run
++from alertissimo.orchestration.planner import plan_workflow
++from alertissimo.orchestration.runtime import WorkflowRun
++
++ROOT = Path(__file__).parent / "fixtures/alerce/lsst"
++OBJECT = json.loads((ROOT / "query_objects.json").read_text())[0]
++DETECTION = json.loads((ROOT / "query_detections.json").read_text())[0]
++PROBABILITIES = json.loads((ROOT / "query_probabilities.json").read_text())
++NOW = datetime(2020, 6, 20, tzinfo=timezone.utc)
++START, END = 59019., 59020.
++SECOND = 1 / 86400
++HISTORY = {
++    "inside_start": [START + 20 * SECOND],
++    "outside_start": [START - 20 * SECOND],
++    "inside_end": [END - 20 * SECOND],
++    "outside_end": [END + 20 * SECOND],
++    "gap": [START - 1, END + 1],
++    "forced_only": [START - 1, END + 1],
++}
++
++
++def identities(portfolios):
++    return {summary_object_identity(p) for p in portfolios}
++
++
++class Executor:
++    def __init__(self, populations=None, *, ignore_time=False, disorder=False):
++        self.populations = populations or {"lsst": HISTORY}
++        self.calls, self.sequence = [], count()
++        self.ignore_time, self.disorder = ignore_time, disorder
++        self.policy = ExecutionPolicy(2, 20, Path("controlled-temporal-policy"), 200, 1000, 1000)
++        self.ids = {(origin, name): (str(170587117485817955 + index) if origin == "lsst" else f"ZTF20{index:07d}")
++                    for origin, objects in self.populations.items() for index, name in enumerate(objects)}
++
++    def native(self, origin, value):
++        return value + (37 * SECOND if origin == "lsst" else 0)
++
++    def execute(self, broker, origin, endpoint, params=None, headers=None):
++        assert broker == "alerce"
++        params = deepcopy(dict(params or {}))
++        self.calls.append((origin, endpoint, params))
++        objects = self.populations[origin]
++        if endpoint == "query_objects":
++            rows = []
++            for name, dates in objects.items():
++                oid = self.ids[origin, name]
++                if "oid" in params and str(params["oid"]) != oid:
++                    continue
++                first, last = self.native(origin, min(dates)), self.native(origin, max(dates))
++                if not self.ignore_time and any(
++                    key in params and not (params[key][0] <= value
++                        and (len(params[key]) == 1 or value <= params[key][1]))
++                    for key, value in (("firstmjd", first), ("lastmjd", last))
++                ):
++                    continue
++                if origin == "lsst":
++                    row = dict(OBJECT, oid=int(oid), firstmjd=first, lastmjd=last, n_det=len(dates))
++                else:
++                    row = {"oid": oid, "meanra": 10., "meandec": 20., "ndet": len(dates),
++                           "firstmjd": first, "lastmjd": last, "classifier": params.get("classifier", "lc_classifier"),
++                           "class": "SN" if params.get("classifier") == "stamp_classifier" else "SNIa", "probability": .9}
++                rows.append(row)
++            if "order_by" in params:
++                rows.sort(key=lambda row: (-row[params["order_by"]], str(row["oid"])), reverse=False)
++            if self.disorder and len(rows) > 1:
++                rows[:2] = reversed(rows[:2])
++            size, page = params.get("page_size"), params.get("page", 1)
++            total = len(rows)
++            if size is not None:
++                rows = rows[(page - 1) * size:page * size]
++            if origin == "lsst":
++                # Real object paging can deliver two classifier rows per OID.
++                payload = [dict(row) for row in rows for _ in range(2)]
++            else:
++                payload = {"items": rows, "has_next": bool(size and page * size < total)}
++        elif endpoint == "query_lightcurve":
++            oid = str(params["oid"])
++            name = next(name for name in objects if self.ids[origin, name] == oid)
++            dates = objects[name]
++            if origin == "lsst":
++                detections = [dict(DETECTION, oid=int(oid), measurement_id=int(oid) + index,
++                                   mjd=self.native(origin, date)) for index, date in enumerate(dates)]
++            else:
++                detections = [{"oid": oid, "candid": index + 1, "mjd": date, "fid": 1,
++                               "magpsf": 19., "sigmapsf": .1} for index, date in enumerate(dates)]
++            payload = {"detections": detections, "non_detections": [], "forced_photometry": []}
++            if name == "forced_only" and origin == "lsst":
++                payload["forced_photometry"] = [{"oid": int(oid), "mjd": self.native(origin, START + .5),
++                                                 "band": 1, "psfFlux": 10., "psfFluxErr": 1.}]
++            elif name == "forced_only":
++                payload["non_detections"] = [{"oid": oid, "mjd": START + .5, "fid": 1, "diffmaglim": 20.}]
++        elif endpoint == "query_probabilities":
++            payload = deepcopy(PROBABILITIES) if origin == "lsst" else [
++                {"classifier_name": "lc_classifier", "classifier_version": "fixture",
++                 "class_name": "SNIa", "ranking": 1, "probability": .9}]
++        else:
++            raise AssertionError((origin, endpoint, params))
++        return ExecutionResult(payload, InternalExecutionProvenance(
++            InternalExecutionId(f"scale-route:{next(self.sequence)}"), broker, origin, endpoint, params))
++
++
++@pytest.fixture(scope="module")
++def graph():
++    return build_capability_graph()
++
++
++@pytest.mark.parametrize("origin", ["lsst", "ztf"])
++@pytest.mark.parametrize("mode", ["", "first ", "last "])
++@pytest.mark.parametrize("cone", [False, True])
++def test_closed_edges_and_history_membership_preserve_native_values(graph, origin, mode, cone):
++    executor = Executor({origin: HISTORY})
++    source = f"objects from {origin} via alerce\n" + ("inside (10, 20, 5arcsec)\n" if cone else "") + mode + "within 1d"
++    validation = validate_dsl(source, graph=graph, continue_from=None)
++    assert validation.is_runnable, validation
++    result = execute_dsl(source, graph=graph, executor=executor, reference_time=NOW, continue_from=None)
++    expected = {(origin, executor.ids[origin, name]) for name in ("inside_start", "inside_end")}
++    assert identities(result.portfolios) == expected
++    proof = result.run.steps[0].endpoint_plans[0].time_selection
++    assert proof.time_scale == ("tai" if origin == "lsst" else "utc")
++    searches = [p for _, e, p in executor.calls if e == "query_objects"]
++    key = "firstmjd" if mode == "first " else "lastmjd"
++    assert searches[0][key][0] == pytest.approx(executor.native(origin, START), abs=1e-11)
++    if mode:
++        assert searches[0][key][1] == pytest.approx(executor.native(origin, END), abs=1e-11)
++        assert all(e != "query_lightcurve" for _, e, _ in executor.calls)
++    else:
++        for portfolio in result.portfolios:
++            name = next(n for n in HISTORY if executor.ids[origin, n] == summary_object_identity(portfolio)[1])
++            values = [r.get("time.mjd") for r in portfolio.records if r.semantic_type == f"measurement@{origin}:alerce"]
++            assert values == [executor.native(origin, value) for value in HISTORY[name]]
++    calls = deepcopy(executor.calls)
++    replay = normalize_workflow_execution(result.staged.execution, graph=graph)
++    assert identities(replay.steps[-1].portfolios) == expected and executor.calls == calls
++
++
++@pytest.mark.parametrize("mode", ["first ", "last "])
++def test_native_windows_recheck_overbroad_responses_before_confirm_and_latest(graph, mode):
++    executor = Executor(ignore_time=True)
++    source = ('objects from lsst via alerce\n' + mode + 'within 1d\n'
++              'where classification.best.taxon = "supernova"\nconfirm by 1 via alerce\nlatest 1')
++    result = execute_dsl(source, graph=graph, executor=executor, reference_time=NOW, continue_from=None)
++    assert identities(result.portfolios) == {("lsst", executor.ids["lsst", "inside_end"])}
++    assert result.run.steps[0].latest_walk.status == "completed"
++    assert {str(p["oid"]) for _, e, p in executor.calls if e == "query_probabilities"} == {executor.ids["lsst", "inside_end"]}
++
++
++@pytest.mark.parametrize("walk", [True, False])
++def test_global_latest_compares_ztf_utc_with_lsst_tai_and_replays_without_calls(graph, walk, monkeypatch):
++    from astropy.utils import data
++    attempts = []
++    def no_network(*args, **kwargs):
++        attempts.append((args, kwargs))
++        raise AssertionError("execution and replay must be offline")
++    monkeypatch.setattr(data, "download_file", no_network)
++    monkeypatch.setattr("astropy.utils.iers.iers.download_file", no_network)
++    effective = graph if walk else replace(graph, latest_selection_capabilities=tuple(
++        replace(binding, order=None) for binding in graph.latest_selection_capabilities))
++    executor = Executor({"ztf": {"newer": [END - 10 * SECOND]}, "lsst": {"older": [END - 20 * SECOND]}})
++    # Raw TAI would make the older LSST object look 27 seconds newer than ZTF.
++    assert executor.native("lsst", END - 20 * SECOND) > END - 10 * SECOND
++    source = "objects from ztf, lsst via alerce\nlatest 1"
++    result = execute_dsl(source, graph=effective, executor=executor, continue_from=None)
++    assert identities(result.portfolios) == {("ztf", executor.ids["ztf", "newer"])}
++    plans = result.run.steps[0].endpoint_plans
++    assert {p.origin: p.recency_time_scale for p in plans} == {"ztf": "utc", "lsst": "tai"}
++    assert all("recency_time_scale" not in p.model_dump() for p in plans if p.origin == "ztf")
++    assert any(p.model_dump().get("recency_time_scale") == "tai" for p in plans)
++    calls = deepcopy(executor.calls)
++    saved = WorkflowRun.model_validate_json(result.run.model_dump_json())
++    assert saved == result.run
++    replay = normalize_workflow_execution(result.staged.execution, graph=effective)
++    assert identities(replay.steps[-1].portfolios) == identities(result.portfolios)
++    child = execute_dsl("filter exists summary.identity.object_id", graph=effective, executor=executor, continue_from=result)
++    assert identities(child.portfolios) == identities(result.portfolios) and executor.calls == calls
++    assert attempts == []
++
++
++def test_plain_numeric_mjd_predicates_keep_raw_tai_values(graph):
++    executor = Executor()
++    threshold = END + 10 * SECOND  # inside_end's TAI value is END + 17s.
++    source = f"objects from lsst via alerce\nwhere summary.time.last_mjd >= {threshold}"
++    result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
++    assert ("lsst", executor.ids["lsst", "inside_end"]) in identities(result.portfolios)
++    assert executor.calls[0][2]["lastmjd"] == [threshold]
++    for portfolio in result.portfolios:
++        name = next(n for n in HISTORY if executor.ids["lsst", n] == summary_object_identity(portfolio)[1])
++        assert all(r.get("time.last_mjd") == executor.native("lsst", max(HISTORY[name]))
++                   for r in portfolio.records if r.semantic_type == "summary@lsst:alerce")
++
++
++def test_version_fourteen_run_loads_and_continues_without_scale_fields(graph):
++    source = "objects from ztf via alerce\nlatest 1"
++    validation = validate_dsl(source, graph=graph, continue_from=None)
++    legacy = WorkflowIR.model_validate({**validation.compilation.workflow.model_dump(), "dsl_version": 14})
++    executor = Executor({"ztf": {"one": [END]}})
++    staged = execute_staged_workflow_run(plan_workflow(legacy, graph), EndpointRegistry(), executor, graph=graph)
++    parent = DSLExecutionResult(source=source, surface=parse_surface_script(source),
++        compilation=validation.compilation.model_copy(update={"workflow": legacy}), staged=staged, result=staged.normalized)
++    assert "recency_time_scale" not in parent.run.model_dump_json()
++    assert WorkflowRun.model_validate_json(parent.run.model_dump_json()) == parent.run
++    calls = deepcopy(executor.calls)
++    child = execute_dsl("filter exists summary.identity.object_id", graph=graph, executor=executor, continue_from=parent)
++    assert child.workflow.dsl_version == 14 and executor.calls == calls
++
++
++def test_version_fifteen_run_is_refused_by_version_fourteen_runtime(graph, monkeypatch):
++    from alertissimo.orchestration.ir import models
++    current = execute_dsl("objects from lsst via alerce\nlatest 1", graph=graph, executor=Executor(), continue_from=None)
++    assert current.workflow.dsl_version == 15
++    snapshot = current.run.model_dump_json()
++    monkeypatch.setattr(models, "CURRENT_DSL_VERSION", 14)
++    with pytest.raises(ValidationError, match="newer than supported version 14"):
++        WorkflowRun.model_validate_json(snapshot)
++
++
++def test_tai_walk_stops_early_with_stable_ties_and_replay(graph):
++    population = {f"object-{i}": [END-i//2*SECOND] for i in range(100)}
++    executor = Executor({"lsst": population})
++    result = execute_dsl("objects from lsst via alerce\nlatest 1", graph=graph, executor=executor, continue_from=None)
++    expected = {("lsst", min(executor.ids.values()))}
++    assert identities(result.portfolios) == expected
++    assert len(executor.calls) < 10 and all(endpoint == "query_objects" for _, endpoint, _ in executor.calls)
++    receipt = result.run.steps[0].latest_walk
++    assert receipt.status == "completed" and receipt.cutoff.mjd == pytest.approx(END, abs=1e-11)
++    assert receipt.exhausted_plan_indexes == ()
++    replay = normalize_workflow_execution(result.staged.execution, graph=graph)
++    assert identities(replay.steps[-1].portfolios) == expected
++
++
++def test_out_of_order_tai_pages_fall_back_and_discarded_calls_stay_out_of_replay(graph):
++    population = {f"object-{i}": [END-i*SECOND] for i in range(8)}
++    executor = Executor({"lsst": population}, disorder=True)
++    result = execute_dsl("objects from lsst via alerce\nlatest 1", graph=graph, executor=executor, continue_from=None)
++    assert identities(result.portfolios) == {("lsst", executor.ids["lsst", "object-0"])}
++    receipt = result.run.steps[0].latest_walk
++    assert receipt.status == "fell_back" and receipt.discarded_execution_ids
++    assert any("recency_order_violation: alerce/lsst/query_objects" in w for w in result.run.steps[0].warnings)
++    replay = normalize_workflow_execution(result.staged.execution, graph=graph)
++    assert identities(replay.steps[-1].portfolios) == identities(result.portfolios)
++
++
++def test_tai_walk_page_cap_fails_without_truncated_success(graph):
++    from alertissimo.data_layer.execution import ExecutionPolicyLimitError
++    from alertissimo.orchestration.runtime import WorkflowExecutionError
++    executor = Executor({"lsst": {f"object-{i}": [END-i*SECOND] for i in range(8)}})
++    executor.policy = replace(executor.policy, max_auto_pages=1)
++    with pytest.raises((ExecutionPolicyLimitError, WorkflowExecutionError), match="narrow your search"):
++        execute_dsl("objects from lsst via alerce\nlatest 20", graph=graph, executor=executor, continue_from=None)
++
++
++def test_native_time_proof_cannot_disagree_with_its_request_clock(tmp_path):
++    import shutil
++    import yaml
++    from alertissimo.data_layer.paths import PROVIDERS_ROOT
++    from alertissimo.data_layer.runtime.capability_graph import CapabilityGraphError
++    root = tmp_path / "providers"
++    destination = root / "alerce/lsst"
++    shutil.copytree(PROVIDERS_ROOT / "alerce/lsst", destination)
++    path = destination / "capabilities.yaml"
++    document = yaml.safe_load(path.read_text())
++    native = next(r for r in document["recipes"]["semantic_search"] if r.get("time_selection", {}).get("mode") == "first")
++    native["time_selection"]["time_scale"] = "utc"
++    path.write_text(yaml.safe_dump(document))
++    with pytest.raises(CapabilityGraphError, match="request encoder time_scale must agree"):
++        build_capability_graph(root)
++
++
++
++def test_unused_time_encoder_options_still_validate_their_scale(tmp_path):
++    import shutil
++    import yaml
++    from alertissimo.data_layer.paths import PROVIDERS_ROOT
++    from alertissimo.data_layer.runtime.capability_graph import CapabilityGraphError
++    root = tmp_path / "providers"
++    destination = root / "alerce/lsst"
++    shutil.copytree(PROVIDERS_ROOT / "alerce/lsst", destination)
++    endpoints = destination / "endpoints.yaml"
++    document = yaml.safe_load(endpoints.read_text())
++    document["endpoints"]["query_objects"]["params"]["firstmjd"]["binding"]["adapter_options"]["time_scale"] = "tt"
++    endpoints.write_text(yaml.safe_dump(document))
++    capabilities = destination / "capabilities.yaml"
++    document = yaml.safe_load(capabilities.read_text())
++    for op in ("semantic_search", "cone_search"):
++        document["recipes"][op] = [r for r in document["recipes"][op] if "time_selection" not in r]
++    capabilities.write_text(yaml.safe_dump(document))
++    with pytest.raises(CapabilityGraphError, match="time_scale must be utc or tai"):
++        build_capability_graph(root)
+diff --git a/tests/test_dsl_candidate_recipes.py b/tests/test_dsl_candidate_recipes.py
+index 2eb36b3..798e1ca 100644
+--- a/tests/test_dsl_candidate_recipes.py
++++ b/tests/test_dsl_candidate_recipes.py
+@@ -24,9 +24,9 @@ def graph():
+     ("objects from lsst via alerce\n", "supported"),
+     ("objects from lsst\n", "supported"),
+     ("objects from ztf via alerce\nlatest 1\n", "supported"),
+-    ("objects from lsst via alerce\nlatest 1\n", "deferred"),
+-    ("objects from lsst, ztf via alerce\nlatest 1\n", "deferred"),
+-    ("objects from lsst via alerce\nwithin 1d\n", "deferred"),
++    ("objects from lsst via alerce\nlatest 1\n", "supported"),
++    ("objects from lsst, ztf via alerce\nlatest 1\n", "supported"),
++    ("objects from lsst via alerce\nwithin 1d\n", "supported"),
+     ("objects from lsst via fink\n", "deferred"),
+     ("objects from ztf via antares\n", "deferred"),
+     ("objects from lsst, ztf via antares\n", "deferred"),
+@@ -113,6 +113,9 @@ def test_invalid_owned_candidate_recipe_cannot_fall_back_to_legacy_evidence(
+ ):
+     root, destination = local_provider(tmp_path)
+     def invalid(doc):
++        # Isolate this unwindowed contract; the separately admitted temporal
++        # alternatives must not change which unsupported-owner case is tested.
++        doc["recipes"][operation] = [r for r in doc["recipes"][operation] if "time_selection" not in r]
+         call = doc["recipes"][operation][0]["calls"][0]
+         if operation == "lookup":
+             call["params"]["oid"] = {"value": 123}
+diff --git a/tests/test_dsl_confirm.py b/tests/test_dsl_confirm.py
+index adec853..3cc1634 100644
+--- a/tests/test_dsl_confirm.py
++++ b/tests/test_dsl_confirm.py
+@@ -222,7 +222,7 @@ def test_producer_voice_syntax_keeps_candidate_origin_and_broker_separate():
+     )
+     assert result.is_runnable, result.lowering_error
+     step = result.compilation.workflow.steps[-1]
+-    assert result.compilation.workflow.dsl_version == 14
++    assert result.compilation.workflow.dsl_version == 15
+     assert [(source.origin, source.broker, source.producer) for source in step.sources] == [
+         ("ztf", "alerce", None), ("ztf", "alerce", "lc_classifier_bhrf_forced_phot"),
+     ]
+diff --git a/tests/test_dsl_confirm_latest.py b/tests/test_dsl_confirm_latest.py
+index 28009df..965c458 100644
+--- a/tests/test_dsl_confirm_latest.py
++++ b/tests/test_dsl_confirm_latest.py
+@@ -86,7 +86,7 @@ def test_new_programs_rank_confirmed_survivors_independently_of_clause_order(gra
+     validation = validate_dsl(source, graph=graph, continue_from=None)
+     assert validation.is_runnable, validation.lowering_error
+     workflow = validation.compilation.workflow
+-    assert workflow.dsl_version == 14
++    assert workflow.dsl_version == 15
+     assert [step.op for step in workflow.steps] == ["cone_search", "confirm"]
+     assert workflow.steps[0].selection.after_step == 1
+     assert validation.plan.expected_calls["ztf/fink"]["evidence_calls_worst_case"] is None
+@@ -170,7 +170,7 @@ def test_version_5_runtime_refuses_version_6_workflow(graph, monkeypatch):
+     from alertissimo.orchestration.ir import models
+     workflow = validate_dsl(CONE + WHERE + CONFIRM + "latest 1\n", graph=graph,
+                             continue_from=None).compilation.workflow
+-    assert workflow.dsl_version == 14
++    assert workflow.dsl_version == 15
+     monkeypatch.setattr(models, "CURRENT_DSL_VERSION", 5)
+     with pytest.raises(ValidationError, match="newer than supported"):
+         WorkflowIR.model_validate_json(workflow.model_dump_json())
+diff --git a/tests/test_dsl_counterpart_match.py b/tests/test_dsl_counterpart_match.py
+index 07609cc..d458286 100644
+--- a/tests/test_dsl_counterpart_match.py
++++ b/tests/test_dsl_counterpart_match.py
+@@ -109,7 +109,7 @@ def test_counterparts_acquired_per_candidate_with_symmetric_edges_and_no_identit
+     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+     other = "lsst" if origin == "ztf" else "ztf"
+     assert len(result.workflow.steps) == 2 and result.workflow.steps[1].op == "match"
+-    assert result.workflow.dsl_version == 14
++    assert result.workflow.dsl_version == 15
+     assert identities(result.portfolios) == {(origin, IDS[0]), (other, IDS[0])}
+     cones = [call for call in executor.calls if call[1] == other and call[2] != "objects"]
+     assert len(cones) == 2 and [call[3]["ra"] for call in cones] == [120., 121.]
+diff --git a/tests/test_dsl_crossmatch_catalogues.py b/tests/test_dsl_crossmatch_catalogues.py
+index ff5299c..affb8b1 100644
+--- a/tests/test_dsl_crossmatch_catalogues.py
++++ b/tests/test_dsl_crossmatch_catalogues.py
+@@ -223,7 +223,7 @@ def test_initial_catalogue_where_uses_position_receipts_as_evidence(graph, missi
+ 
+ def test_v14_workflow_is_refused_by_v13_runtime(monkeypatch):
+     import alertissimo.orchestration.ir.models as models
+-    raw = WorkflowIR(steps=[]).model_dump(mode="json")
++    raw = WorkflowIR(steps=[], dsl_version=14).model_dump(mode="json")
+     assert raw["dsl_version"] == 14
+     monkeypatch.setattr(models, "CURRENT_DSL_VERSION", 13)
+     with pytest.raises(ValidationError, match="newer than supported version 13"):
+diff --git a/tests/test_dsl_initial_classification_evidence.py b/tests/test_dsl_initial_classification_evidence.py
+index e954ef7..b3967f4 100644
+--- a/tests/test_dsl_initial_classification_evidence.py
++++ b/tests/test_dsl_initial_classification_evidence.py
+@@ -293,7 +293,7 @@ def test_missing_initial_material_precedes_attached_confirmation_and_latest(grap
+     assert validation.is_runnable, validation.lowering_error
+     workflow = validation.compilation.workflow
+     assert [step.op for step in workflow.steps] == ["cone_search", "get_classification", "filter", "confirm"]
+-    assert workflow.dsl_version == 14 and workflow.steps[1].evidence_for == 2
++    assert workflow.dsl_version == 15 and workflow.steps[1].evidence_for == 2
+     assert workflow.steps[0].selection.after_step == 3
+     assert workflow.steps[2].predicate == workflow.steps[3].predicate
+     checks = [check for check in validation.capabilities.checks if check.subject == "confirm"]
+diff --git a/tests/test_dsl_initial_evidence.py b/tests/test_dsl_initial_evidence.py
+index ce55289..1683f85 100644
+--- a/tests/test_dsl_initial_evidence.py
++++ b/tests/test_dsl_initial_evidence.py
+@@ -222,7 +222,7 @@ def test_evidence_index_requires_an_initial_filter_and_only_gets_accept_it():
+ def test_evidence_version_and_unset_serialization(monkeypatch):
+     from alertissimo.orchestration.ir import models
+     workflow = evidence_workflow()
+-    assert workflow.dsl_version == 14
++    assert workflow.dsl_version == 15
+     assert "evidence_for" not in GetMeasurementStep().model_dump()
+     raw = workflow.model_dump()
+     raw["dsl_version"] = 3
+diff --git a/tests/test_dsl_ir_integration.py b/tests/test_dsl_ir_integration.py
+index 50ff64d..8ba77be 100644
+--- a/tests/test_dsl_ir_integration.py
++++ b/tests/test_dsl_ir_integration.py
+@@ -43,8 +43,8 @@ def test_latest_remains_search_selection_under_provider_capability_validation():
+     assert isinstance(step, SemanticSearchStep)
+     assert step.selection == SearchSelection(latest=10)
+     result = validate_step_capabilities(step, build_capability_graph())
+-    assert result.status == "deferred"
+-    assert "latest requires" in result.source_results[0].reason
++    assert result.status == "supported"
++    assert build_capability_graph().latest_selection_for("alerce", "lsst", "query_objects").time_scale == "tai"
+ 
+ 
+ def test_order_by_is_result_view_and_never_workflow_ir():
+@@ -64,8 +64,8 @@ def test_order_by_is_result_view_and_never_workflow_ir():
+ 
+ def test_public_dsl_validation_reports_latest_deferral_and_preserves_supported_case():
+     graph = build_capability_graph()
+-    for origin, status in (("ztf", "supported"), ("lsst", "deferred")):
+-        report = validate_surface_capabilities(parse_surface_script(f"objects from {origin} via alerce\nlatest 1\n"), graph=graph)
++    for broker, origin, status in (("alerce", "ztf", "supported"), ("alerce", "lsst", "supported"), ("fink", "lsst", "deferred")):
++        report = validate_surface_capabilities(parse_surface_script(f"objects from {origin} via {broker}\nlatest 1\n"), graph=graph)
+         check, = (item for item in report.checks if item.subject == "selection")
+         assert check.status.value == status
+     workflow = compile_surface_to_ir(parse_surface_script("objects from ztf via alerce\nlatest 1\n"), graph=graph)
+diff --git a/tests/test_dsl_latest_walk.py b/tests/test_dsl_latest_walk.py
+index 61ea0c3..c2f66f1 100644
+--- a/tests/test_dsl_latest_walk.py
++++ b/tests/test_dsl_latest_walk.py
+@@ -114,7 +114,7 @@ def test_alerce_walk_verifies_only_an_ordered_prefix_and_never_refills(graph, mo
+     assert walk.status == "completed" and walk.cutoff is not None and walk.exhausted_plan_indexes == ()
+     assert walk.cutoff.object_id == expected[-1]
+     assert walk.cutoff.mjd == executor.recency[expected[-1]]
+-    assert result.workflow.dsl_version == 14
++    assert result.workflow.dsl_version == 15
+     assert WorkflowRun.model_validate_json(result.run.model_dump_json()) == result.run
+     snapshot, calls = result.to_dict(), deepcopy(executor.calls)
+     def forbidden(*args, **kwargs):
+diff --git a/tests/test_dsl_measurement_retrieval.py b/tests/test_dsl_measurement_retrieval.py
+index aa3c9c8..39f5674 100644
+--- a/tests/test_dsl_measurement_retrieval.py
++++ b/tests/test_dsl_measurement_retrieval.py
+@@ -130,7 +130,7 @@ def test_measurement_is_a_distinct_step_with_a_declared_bound_recipe(graph, brok
+     result = validate_dsl(source, graph=graph, continue_from=None)
+     assert result.is_valid and result.is_runnable, result.lowering_error
+     workflow = result.compilation.workflow
+-    assert workflow.dsl_version == 14
++    assert workflow.dsl_version == 15
+     assert [step.op for step in workflow.steps] == ["lookup", "get_measurement"]
+     assert isinstance(workflow.steps[-1], GetMeasurementStep)
+     assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
+diff --git a/tests/test_dsl_photometry.py b/tests/test_dsl_photometry.py
+index 61cd77c..cbed71a 100644
+--- a/tests/test_dsl_photometry.py
++++ b/tests/test_dsl_photometry.py
+@@ -119,7 +119,7 @@ def test_local_step_owns_no_calls_and_filters_derived_material_before_replay(gra
+     assert validation.compilation.workflow.steps[1].required_components == ()
+     result = execute_dsl(source, executor=executor, graph=graph, continue_from=None)
+     assert len(result.portfolios) == 1
+-    assert result.workflow.dsl_version == 14
++    assert result.workflow.dsl_version == 15
+     assert [s.op for s in result.workflow.steps] == ['lookup', 'get_lightcurve', 'lightcurve', 'filter']
+     assert result.run.steps[2].state.value == 'succeeded'
+     assert result.run.steps[2].endpoint_plans == result.run.steps[2].execution_ids == ()
+diff --git a/tests/test_dsl_source_lists.py b/tests/test_dsl_source_lists.py
+index 5115325..1858d53 100644
+--- a/tests/test_dsl_source_lists.py
++++ b/tests/test_dsl_source_lists.py
+@@ -89,7 +89,7 @@ def test_each_cone_pair_runs_and_merges_only_within_its_survey(graph, origins, b
+     expected = {(origin, broker) for origin in origins.split(", ")
+                 for broker in brokers.split(", ")}
+     workflow = validated.compilation.workflow
+-    assert workflow.dsl_version == 14
++    assert workflow.dsl_version == 15
+     assert {(s.origin, s.broker) for s in workflow.steps[0].sources} == expected
+     assert {(p.origin, p.broker) for p in validated.plan.steps[0].endpoint_plans} == expected
+     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+@@ -231,7 +231,7 @@ def test_multi_broker_continuation_uses_saved_pairs_and_leaves_the_prefix_immuta
+     assert extended.steps[:len(saved.steps)] == saved.steps
+     assert [(s.broker, s.producer) for s in extended.steps[-1].sources] == [
+         ("fink", None), ("alerce", None)]
+-    assert extended.dsl_version == 14
++    assert extended.dsl_version == 15
+     # Neither record supplies the other's value to a conjunctive scalar witness.
+     rejected = execute_dsl("filter summary.detection_count >= 8 and summary.time.first_mjd > 59000",
+                            graph=graph, executor=executor, continue_from=first)
+@@ -575,7 +575,7 @@ def test_discovery_evidence_topups_and_receipt_only_replay(graph, case, monkeypa
+     if case == "budget":
+         executor.policy = ExecutionPolicy(2, 3, Path("topup-budget"), 1, 9, 9)
+     result = execute_dsl(source, graph=effective, executor=executor, continue_from=None)
+-    assert result.workflow.dsl_version == 14
++    assert result.workflow.dsl_version == 15
+     refs = [plan for step in result.run.steps for plan in step.endpoint_plans if plan.discovery_evidence_from]
+     assert refs
+     assert all(plan.candidate_input_from is not None and plan.execution_reuse_from is None for plan in refs)
+@@ -681,15 +681,15 @@ def test_discovery_evidence_reference_model_validation(graph, monkeypatch):
+ def test_cross_survey_latest_is_global_on_declared_routes_and_names_missing_pair(graph):
+     from alertissimo.data_layer.runtime.recipes import LatestSelectionCapability
+     binding = graph.latest_selection_for("alerce", "ztf", "query_objects")
+-    # LSST admission is still future route work. This isolated declared fixture
+-    # verifies global selection without granting production LSST a recency claim.
+-    # This fixture claims complete ranking only; its synthetic LSST rows do
+-    # not declare a newest-first stream. One unclaimed stream disables walking.
++    # This isolated fixture uses UTC numbers for both surveys and claims
++    # complete ranking only. Replace the production TAI/newest-first claim;
++    # one unclaimed stream disables walking for these synthetic rows.
+     lsst = replace(binding, origin="lsst", order=None)
+     declared = replace(graph,
+-        latest_selection_capabilities=graph.latest_selection_capabilities + (lsst,),
++        latest_selection_capabilities=tuple(item for item in graph.latest_selection_capabilities
++            if (item.broker, item.origin, item.endpoint) != ("alerce", "lsst", "query_objects")) + (lsst,),
+         recipe_capabilities=tuple(replace(recipe, calls=(replace(recipe.calls[0], latest_selection=lsst),))
+-            if (recipe.broker, recipe.origin, recipe.op) == ("alerce", "lsst", "cone_search")
++            if (recipe.broker, recipe.origin, recipe.op) == ("alerce", "lsst", "cone_search") and recipe.time_selection is None
+             else recipe for recipe in graph.recipe_capabilities))
+     class RankedExecutor(Executor):
+         def execute(self, broker, origin, endpoint, params=None, headers=None):
+@@ -708,7 +708,11 @@ def test_cross_survey_latest_is_global_on_declared_routes_and_names_missing_pair
+         (origin, str(index)) for index in range(7, 2, -1) for origin in ("lsst", "ztf")]
+     assert len(result.portfolios) == 10
+     assert result.run.steps[0].latest_walk is None
+-    rejected = validate_dsl(source, graph=graph, continue_from=None)
++    missing = replace(graph, latest_selection_capabilities=tuple(item for item in graph.latest_selection_capabilities
++        if (item.broker, item.origin) != ("alerce", "lsst")),
++        recipe_capabilities=tuple(replace(recipe, calls=tuple(replace(call, latest_selection=None) for call in recipe.calls))
++            if (recipe.broker, recipe.origin) == ("alerce", "lsst") else recipe for recipe in graph.recipe_capabilities))
++    rejected = validate_dsl(source, graph=missing, continue_from=None)
+     assert not rejected.is_runnable and "alerce/lsst" in str(rejected.lowering_error)
+ 
+ 
+diff --git a/tests/test_orchestration_evidence_budget.py b/tests/test_orchestration_evidence_budget.py
+index fbe77da..1ae9c8d 100644
+--- a/tests/test_orchestration_evidence_budget.py
++++ b/tests/test_orchestration_evidence_budget.py
+@@ -85,7 +85,7 @@ def test_batching_is_one_evidence_call_and_costs_are_transient(graph):
+     assert "expected_calls" not in result.plan.model_dump()
+     assert "plan_warnings" not in result.plan.model_dump()
+     assert WorkflowRun.model_validate_json(result.plan.model_dump_json()) == result.plan
+-    assert result.compilation.workflow.dsl_version == 14
++    assert result.compilation.workflow.dsl_version == 15
+ 
+ 
+ def test_soft_limit_is_global_and_changes_only_the_plan_warning(graph):
+diff --git a/tests/test_orchestration_ir_models.py b/tests/test_orchestration_ir_models.py
+index 72d921c..b7589b8 100644
+--- a/tests/test_orchestration_ir_models.py
++++ b/tests/test_orchestration_ir_models.py
+@@ -284,7 +284,7 @@ def test_confirm_producer_source_round_trip_and_unset_wire_omission(producer):
+     source = Source(broker="alerce", origin="ztf", producer=producer)
+     workflow = WorkflowIR(steps=[ConfirmStep(sources=[source])])
+     raw = workflow.model_dump(mode="json")
+-    assert workflow.dsl_version == 14
++    assert workflow.dsl_version == 15
+     assert ("producer" in raw["steps"][0]["sources"][0]) is (producer is not None)
+     assert WorkflowIR.model_validate(raw) == workflow
+     assert WorkflowIR.model_validate_json(json.dumps(raw)) == workflow
+diff --git a/tests/test_orchestration_predicate_recipes.py b/tests/test_orchestration_predicate_recipes.py
+index 792d0de..05033ad 100644
+--- a/tests/test_orchestration_predicate_recipes.py
++++ b/tests/test_orchestration_predicate_recipes.py
+@@ -55,7 +55,7 @@ def test_translations_compile_once_and_discovery_call_owns_them():
+         ("firstmjd", "summary.time.first_mjd", ">="),
+         ("lastmjd", "summary.time.last_mjd", ">="),
+     }
+-    recipe, = graph.query_recipes(broker="alerce", origin="lsst", op="cone_search")
++    recipe, = (r for r in graph.query_recipes(broker="alerce", origin="lsst", op="cone_search") if r.time_selection is None)
+     assert set(recipe.calls[0].predicate_bindings) == set(constraints)
+     assert all(
+         not call.predicate_bindings
+diff --git a/tests/test_orchestration_required_predicate_bindings.py b/tests/test_orchestration_required_predicate_bindings.py
+index c338eaf..c8055d0 100644
+--- a/tests/test_orchestration_required_predicate_bindings.py
++++ b/tests/test_orchestration_required_predicate_bindings.py
+@@ -84,7 +84,7 @@ def test_eligible_predicate_supplies_required_parameter_without_recipe_assignmen
+         )
+         predicate = BooleanPredicate(operator="and", operands=(predicate, residual))
+     step = search(predicate)
+-    recipe, = graph.query_recipes(broker="alerce", origin="lsst", op="semantic_search")
++    recipe, = (r for r in graph.query_recipes(broker="alerce", origin="lsst", op="semantic_search") if r.time_selection is None)
+     assert recipe.calls[0].params == ()
+     assert any(binding.parameter == "class_name" for binding in recipe.calls[0].predicate_bindings)
+     assert validate_step_capabilities(step, graph).status == "supported"
+diff --git a/tests/test_orchestration_search_recipes.py b/tests/test_orchestration_search_recipes.py
+index d19b9d0..902cc95 100644
+--- a/tests/test_orchestration_search_recipes.py
++++ b/tests/test_orchestration_search_recipes.py
+@@ -122,7 +122,7 @@ def test_optional_output_cannot_establish_the_discovery_population(tmp_path):
+ 
+ def test_duplicate_discovery_recipes_remain_ambiguous():
+     graph = build_capability_graph()
+-    recipe, = graph.query_recipes(broker="alerce", origin="lsst", op="semantic_search")
++    recipe, = (r for r in graph.query_recipes(broker="alerce", origin="lsst", op="semantic_search") if r.time_selection is None)
+     graph = replace(graph, recipe_capabilities=graph.recipe_capabilities + (
+         replace(recipe, alternative_index=1),
+     ))
+diff --git a/tests/test_orchestration_selection_recipes.py b/tests/test_orchestration_selection_recipes.py
+index 6ac7342..8c7333a 100644
+--- a/tests/test_orchestration_selection_recipes.py
++++ b/tests/test_orchestration_selection_recipes.py
+@@ -69,11 +69,11 @@ def test_latest_binds_verified_ordering_without_a_page_or_top_n_limit(cone):
+         **({"ra": 120, "dec": -6, "radius": 30} if cone else {}),
+         "order_by": "lastmjd", "order_mode": "DESC",
+     }
+-    assert graph.latest_selection_for("alerce", "lsst", "query_objects") is None
++    assert graph.latest_selection_for("alerce", "lsst", "query_objects").time_scale == "tai"
+     assert plan_step(step.model_copy(update={"selection": None}), graph)[0].request_params == {}
+ 
+ 
+-@pytest.mark.parametrize("broker, origin", [("alerce", "lsst"), ("fink", "ztf"), ("antares", "ztf")])
++@pytest.mark.parametrize("broker, origin", [("fink", "lsst"), ("fink", "ztf"), ("antares", "ztf")])
+ def test_unproven_latest_contract_is_deferred(broker, origin):
+     step = ConeSearchStep(
+         semantic_type="summary", ra=120, dec=-6, radius=30,
+@@ -94,12 +94,15 @@ def test_unproven_latest_contract_is_deferred(broker, origin):
+     ("page_as_limit", "ordering server filters"),
+     ("mode", "mapped JSON response mode"),
+     ("assignment", "selection conflicts"),
++    ("scale", "time_scale must be utc or tai"),
+ ])
+ def test_invalid_selection_claims_fail_at_loading(tmp_path, change, message):
+     root, destination = local_provider(tmp_path)
+     def capabilities(doc):
+         selection = doc["selection_bindings"]["query_objects"]["latest"]
+-        if change == "path":
++        if change == "scale":
++            selection["time_scale"] = "tt"
++        elif change == "path":
+             selection["path"] = "summary.time.first_mjd"
+         elif change == "mapping":
+             # Isolate the selection proof. The removed output also backs a
+diff --git a/tests/test_orchestration_time_membership.py b/tests/test_orchestration_time_membership.py
+index 76abb52..da87052 100644
+--- a/tests/test_orchestration_time_membership.py
++++ b/tests/test_orchestration_time_membership.py
+@@ -252,7 +252,7 @@ def test_invalid_evidence_declarations_fail_at_loading(tmp_path, change, message
+         elif change == "payload":
+             proof["payload"] = "query_lightcurve.non_detections"
+         elif change == "scale":
+-            proof["time_scale"] = "tai"
++            proof["time_scale"] = "tt"
+         elif change == "complete":
+             proof["complete"] = "true"
+         else:
+diff --git a/tests/test_workflow_language_version.py b/tests/test_workflow_language_version.py
+index 3325976..537d02d 100644
+--- a/tests/test_workflow_language_version.py
++++ b/tests/test_workflow_language_version.py
+@@ -12,10 +12,10 @@ from alertissimo.orchestration.runtime.models import WorkflowRun
+ 
+ def test_new_ir_defaults_to_current_and_round_trips_without_version_drift():
+     workflow = WorkflowIR(steps=[])
+-    assert workflow.dsl_version == CURRENT_DSL_VERSION == 14
++    assert workflow.dsl_version == CURRENT_DSL_VERSION == 15
+     assert WorkflowIR.model_validate(workflow.model_dump()) == workflow
+     assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
+-    assert WorkflowIR.model_json_schema()["properties"]["dsl_version"]["default"] == 14
++    assert WorkflowIR.model_json_schema()["properties"]["dsl_version"]["default"] == 15
+ 
+ 
+ def test_unversioned_ir_loads_as_legacy_without_mutating_the_input():
+@@ -35,7 +35,7 @@ def test_nested_and_adapter_deserialization_also_use_the_legacy_version():
+     assert adapter.validate_python([{"steps": []}])[0].dsl_version == 1
+     assert adapter.validate_json('[{"steps": []}]')[0].dsl_version == 1
+     workflow = WorkflowIR(steps=[])
+-    assert WorkflowRun(workflow=workflow, steps=()).workflow.dsl_version == 14
++    assert WorkflowRun(workflow=workflow, steps=()).workflow.dsl_version == 15
+ 
+ 
+ @pytest.mark.parametrize("version", [0, -1, True, False, 1.0, "1", None])
