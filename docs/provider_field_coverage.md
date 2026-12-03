@@ -450,6 +450,62 @@ page size 1000, maximum 3 executor-auto pages, evidence soft/hard 200/1000 and w
 calls share the evidence budget. D6's full-suite/release gate remains in the
 maintainer's local commands. No runtime, persisted shape or version change.
 
+## Phase 3 Fink/ZTF audit and cone mitigation (2026-12-03)
+
+Base `b8a4e9a` (#410). The maintainer reviewed and accepted the remaining Fink/ZTF
+upstream limitations, alongside the separately reviewed Fink/LSST cone limit.
+The pinned API source is
+[`1bd5c161497f515b0d0b343a42c10f2bc8f3fd2c`](https://github.com/astrolabsoftware/fink-object-api/tree/1bd5c161497f515b0d0b343a42c10f2bc8f3fd2c).
+
+| Field or route | Audited meaning and disposition |
+|---|---|
+| ZTF cone `ra`, `dec`, `radius` | Existing native geometry; plain discovery remains admitted |
+| ZTF cone `n` | Alert-row limit per HEALPix scan, before grouping and exact-radius filtering; declare `n: {value: 10000}` as the production-tested mitigation |
+| ZTF cone `startdate`/`stopdate` | First-detection index range, not the default detection-window proposition; no temporal/latest proof added |
+| ZTF `i:jdstarthist`, `i:jdendhist`, class-alert `i:jd` | Existing UTC snapshot/index values stay mapped; historical class-alert order cannot prove current object recency |
+| ZTF `objects` history | Uses configured server `NLIMIT` (10000 in the pinned config), with no response-declared ceiling, date slicing or cursor; ID-bounded acquisition remains admitted, completeness is not inferred |
+| LSST cone | Declare the permitted default `n=100`, correcting the old `1000` that the pinned handler rejects with HTTP 400; no temporal/latest proof follows |
+
+The [ZTF cone handler](https://github.com/astrolabsoftware/fink-object-api/blob/1bd5c161497f515b0d0b343a42c10f2bc8f3fd2c/apps/routes/v1/ztf/conesearch/utils.py)
+converts `n` to an integer and declares no maximum. The
+[decoder](https://github.com/astrolabsoftware/fink-object-api/blob/1bd5c161497f515b0d0b343a42c10f2bc8f3fd2c/apps/utils/decoding.py)
+groups after the scan; spatial filtering follows. Raising `n` reduces practical
+loss but cannot prove exhaustion. The
+[object handler](https://github.com/astrolabsoftware/fink-object-api/blob/1bd5c161497f515b0d0b343a42c10f2bc8f3fd2c/apps/routes/v1/ztf/objects/utils.py)
+inherits the configured limit from the shared client. Alternatives reviewed:
+larger `n`, spatial/date subdivision and skymap reuse the capped pixel population;
+ID lookups cannot recover undiscovered IDs; class-alert dates and historical
+snapshot extrema do not establish complete current object histories.
+
+Evidence: the maintainer's production run, supplied with integrated instruction
+13 on 2026-12-03, queried RA 270.0, Dec -28.0, radius 600 arcsec. `n=100` returned
+23 objects; `n=1000` and `n=10000` returned 50. All 27 omitted objects were inside
+the cone, including the nearest at 225 arcsec. The equal larger responses are
+not claimed as proof of completeness. The mitigation value is 10000 because it
+was production-tested, not because upstream declares it as a maximum.
+Offline controls executed the pinned cone/decoder with synthetic HBase inputs:
+a 1000-row scan hid a real match behind an empty result; grouping hid a full scan
+behind one returned object. A separate 10001-alert object history lost its latest
+source at the configured 10000-row boundary. These controls are not live captures.
+
+The [LSST handler](https://github.com/astrolabsoftware/fink-object-api/blob/1bd5c161497f515b0d0b343a42c10f2bc8f3fd2c/apps/routes/v1/lsst/conesearch/utils.py)
+defaults to 100 and rejects requests above 100. The LSST endpoint declaration now
+uses that permitted default, as separately approved by the maintainer; it does
+not increase the upstream limit.
+
+Only the two cone endpoint declarations carry fixed `output.warnings` caveats,
+with `provider_truncation_possible:` and their route names. The result may be
+incomplete even when empty or shorter than the requested limit. One deduplicated
+entry per route and step is retained in `StepRun.warnings`, replay and
+continuation. No scientific result, admission rule or error is changed by the
+caveat. Objects/ID lookups carry none. Temporal/latest on Fink cones remains
+blocked; the existing ZTF class-plus-within and ID-bounded queries stay admitted.
+
+Acceptance retains execution-policy SHA-256
+`bee7a9e31ca308944f012f635fda69824fae6171ab926d1304e795f0dff0ba53`.
+The local handoff includes D6's full-suite/release gate. Phase 3 is closed after
+this mitigation; phase 4 still requires the maintainer's go.
+
 ## Completion and maintenance
 
 Require reviewed dispositions, faithful normalized examples, unit/ownership/

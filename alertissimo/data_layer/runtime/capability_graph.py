@@ -17,6 +17,7 @@ from typing import Any, Mapping
 import yaml
 
 from ..paths import PROVIDERS_ROOT
+from ..execution.models import validate_output_warnings
 from . import safe_load_yaml
 from .recipes import (
     LatestSelectionCapability, RecipeCapability, RecipeParameter, RecipeRegistryError, load_provider_capabilities,
@@ -462,6 +463,12 @@ def _build_capability_graph(root: Path, content_digest: bytes) -> CapabilityGrap
             if supports_projection and not isinstance(projection_param, str):
                 raise CapabilityGraphError(f"{endpoint_path}: projected endpoint requires a param")
             output = _dict(spec.get("output", {}), f"{endpoint_path}: endpoint {endpoint!r} output")
+            try:
+                validate_output_warnings(
+                    output.get("warnings", []), source=f"{endpoint_path}: {endpoint}.output.warnings",
+                )
+            except ValueError as error:
+                raise CapabilityGraphError(str(error)) from error
             output_type = output.get("type")
             if output_type is not None and not isinstance(output_type, str):
                 raise CapabilityGraphError(f"{endpoint_path}: output type must be a string")

@@ -478,6 +478,8 @@ def execute_staged_workflow_run(
                                     raise
                                 warnings.append(_supplementary_warning(step_index, plan_index, plan, error))
                                 produced = ()
+                            if produced:
+                                warnings.extend(message for message in call.endpoint_spec.output_warnings if message not in warnings)
                             if not produced and plan.required:
                                 failed_ids.append(identity)
                             for result in produced:
@@ -875,6 +877,8 @@ def execute_staged_workflow_run(
                         completed_steps=tuple(step_results),
                     ) from error
 
+                if produced:
+                    warnings.extend(message for message in call.endpoint_spec.output_warnings if message not in warnings)
                 executions.extend(produced)
                 plan_executions.extend(produced)
                 execution_plan_indexes.extend([plan_index] * len(produced))

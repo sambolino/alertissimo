@@ -2,7 +2,7 @@
 
 import pytest
 
-from alertissimo.data_layer.execution import EndpointRegistry
+from alertissimo.data_layer.execution import EndpointRegistry, RegistryEndpointExecutor
 from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
 from alertissimo.orchestration.binding import bind_endpoint
 from alertissimo.orchestration.ir import ConeSearchStep, Source, WorkflowIR
@@ -96,6 +96,14 @@ def test_fink_multisurvey_cone_plan_binds_same_semantic_coordinates_per_origin()
         for plan in step_run.endpoint_plans
     )
     assert [call.params for call in calls] == [
+        {"ra": RA, "dec": DEC, "radius": RADIUS_ARCSEC},
+        {"ra": RA, "dec": DEC, "radius": RADIUS_ARCSEC, "n": 10000},
+    ]
+    # ZTF's mitigation is a recipe constant; LSST uses its permitted default.
+    assert [plan.request_params for plan in step_run.endpoint_plans] == [{}, {"n": 10000}]
+    effective = [RegistryEndpointExecutor._validated_params(call.endpoint_spec, call.params) for call in calls]
+    assert [params["n"] for params in effective] == [100, 10000]
+    assert [{name: params[name] for name in ("ra", "dec", "radius")} for params in effective] == [
         {"ra": RA, "dec": DEC, "radius": RADIUS_ARCSEC},
         {"ra": RA, "dec": DEC, "radius": RADIUS_ARCSEC},
     ]

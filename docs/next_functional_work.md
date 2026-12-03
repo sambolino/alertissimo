@@ -303,8 +303,14 @@ ANTARES/ZTF supports all three modes/latest on scoped coordinate search and
 native cones, using complete identified UTC histories. Its mixed-survey index
 order is not trusted for a walk; it evaluates then ranks. See the
 [dated ZTF cone inventory](provider_field_coverage.md#phase-3-antaresztf-temporal-cone-route-2026-12-03).
-Fink/ZTF admits default within on its eligible class route, not first/last/latest
-or temporal cone. Lasair/LSST now admits temporal/latest queries with
+Fink/ZTF keeps default within on its eligible class route; its remaining
+first/last/latest and temporal cones are reviewed as blocked upstream. Plain
+Fink cones remain admitted on both surveys with fixed possible-truncation caveats.
+ZTF declares `n=10000`, the production-tested mitigation, never a completeness
+proof. This closes phase 3 with the two reviewed Fink limitations; phase 4 requires
+the maintainer's go. See the
+[dated Fink/ZTF audit](provider_field_coverage.md#phase-3-finkztf-audit-and-cone-mitigation-2026-12-03).
+Lasair/LSST now admits temporal/latest queries with
 declared TAI bounds, paged object summaries and guarded source-history coverage;
 its SQL latest binding joins the newest-first walk. Fink/LSST is reviewed as
 blocked by its cone API's 100-row-per-HEALPix-pixel cap before grouping/filtering,

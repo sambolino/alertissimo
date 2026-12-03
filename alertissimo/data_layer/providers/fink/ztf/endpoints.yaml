@@ -121,6 +121,8 @@ endpoints:
         default: json
         description: Output format
     output:
+      warnings:
+        - "provider_truncation_possible: fink/ztf/conesearch; Fink caps cone-scan alert rows before grouping and spatial filtering; the result may be incomplete."
       type: array
       item: alert_row
     operation_types:

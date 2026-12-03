@@ -11,7 +11,7 @@ from urllib.parse import urljoin
 
 from ..paths import PROVIDERS_ROOT
 from ..runtime import safe_load_yaml
-from .models import EndpointSpec
+from .models import EndpointSpec, validate_output_warnings
 
 
 @lru_cache(maxsize=32)
@@ -82,4 +82,7 @@ class EndpointRegistry:
             client_method=client_method,
             headers=endpoint_data.get("headers") or {},
             required_matrices=output.get("required_matrices", ()),
+            output_warnings=validate_output_warnings(
+                output.get("warnings", []), source=f"{path}: {endpoint}.output.warnings",
+            ),
         )

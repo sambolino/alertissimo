@@ -9,6 +9,27 @@ from typing import Any, Mapping
 from alertissimo.data_layer.representations import InternalExecutionId, InternalExecutionProvenance
 
 
+# Known fixed endpoint caveats. These prefixes carry no result/admission logic;
+# only this allowlist is eligible to survive the continuation warning gate.
+OUTPUT_WARNING_PREFIXES = ("provider_truncation_possible:",)
+
+
+def validate_output_warnings(value, *, source="output.warnings") -> tuple[str, ...]:
+    """Read fixed, single-line plain-text caveats; never evaluate their content."""
+    if not isinstance(value, list) or any(
+        not isinstance(message, str) or not message.strip()
+        or "\n" in message or "\r" in message
+        or not message.startswith(OUTPUT_WARNING_PREFIXES)
+        or not message.partition(":")[2].strip()
+        for message in value
+    ):
+        raise ValueError(
+            f"{source}: expected a list of non-empty single-line strings with known "
+            f"prefixes {OUTPUT_WARNING_PREFIXES!r}"
+        )
+    return tuple(dict.fromkeys(value))
+
+
 @dataclass(frozen=True)
 class EndpointSpec:
     broker: str
@@ -25,8 +46,12 @@ class EndpointSpec:
     headers: Mapping[str, Any] = field(default_factory=dict)
     request_encoding: str = "json"
     required_matrices: tuple[str, ...] = ()
+    output_warnings: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
+        if not isinstance(self.output_warnings, (list, tuple)):
+            raise ValueError("output.warnings must be a list of fixed strings")
+        object.__setattr__(self, "output_warnings", validate_output_warnings(list(self.output_warnings)))
         if (not isinstance(self.required_matrices, (list, tuple))
             or any(not isinstance(name, str) or not name for name in self.required_matrices)
             or len(set(self.required_matrices)) != len(self.required_matrices)):
