@@ -1,0 +1,559 @@
+diff --git a/ARCHITECTURE.md b/ARCHITECTURE.md
+index 4d91d77..292485b 100644
+--- a/ARCHITECTURE.md
++++ b/ARCHITECTURE.md
+@@ -564,7 +564,11 @@ resolves the existing mapped identity collection inside the native object wrappe
+ the required SQL summary's declared scale owns recency. Execution and replay use
+ the same graph-backed checks without new persisted fields. Fink/LSST temporal and
+ latest admission is reviewed as blocked by its hidden per-pixel cone cap; existing
+-ID-bounded queries remain available. The dated field inventory records both audits.
++ID-bounded queries remain available. Fink/ZTF's remaining temporal/latest route
++has the reviewed pixel-scan and configured object-history limits too. Plain cones
++remain admitted with fixed caveats. ZTF declares `n=10000` as the production-tested
++mitigation, never as proof of completeness. LSST uses its permitted default of
++100; the previous 1000 was rejected upstream. The dated inventories record the audits.
+ 
+ Both ANTARES surveys reuse complete native iterators plus singular identified
+ source histories for coordinate-scoped discovery and temporal/latest cones.
+@@ -577,6 +581,16 @@ and recency on its declared clock: ZTF UTC, LSST TAI. Mixed-survey index update
+ order is not a walk claim. No persisted fields or scientific thresholds are added; the dated route inventory pins the
+ client artifact, raw capture and execution policy.
+ 
++Endpoint `output.warnings` holds fixed, single-line caveats, validated both by the
++endpoint registry and graph loader. The known-prefix catalog and validator live
++in `data_layer/execution/models.py`. Bound calls carry immutable warning strings;
++successful execution, including an empty response, records each distinct caveat
++once per route and step in existing `StepRun.warnings`. No payload conditions,
++templating, provider branches, persisted fields or version bump are introduced.
++Only the two Fink cone endpoints declare caveats. They do not affect results,
++admission or errors; continuation preserves the returned population and its
++caveat without rediscovery. Other acquisition warnings retain their existing gate.
++
+ ## Verification
+ 
+ Choose tests by changed owners. Presentation changes need both UI paths, scientific
+diff --git a/alertissimo/data_layer/execution/models.py b/alertissimo/data_layer/execution/models.py
+index d06aac6..aa888ee 100644
+--- a/alertissimo/data_layer/execution/models.py
++++ b/alertissimo/data_layer/execution/models.py
+@@ -9,6 +9,27 @@ from typing import Any, Mapping
+ from alertissimo.data_layer.representations import InternalExecutionId, InternalExecutionProvenance
+ 
+ 
++# Known fixed endpoint caveats. These prefixes carry no result/admission logic;
++# only this allowlist is eligible to survive the continuation warning gate.
++OUTPUT_WARNING_PREFIXES = ("provider_truncation_possible:",)
++
++
++def validate_output_warnings(value, *, source="output.warnings") -> tuple[str, ...]:
++    """Read fixed, single-line plain-text caveats; never evaluate their content."""
++    if not isinstance(value, list) or any(
++        not isinstance(message, str) or not message.strip()
++        or "\n" in message or "\r" in message
++        or not message.startswith(OUTPUT_WARNING_PREFIXES)
++        or not message.partition(":")[2].strip()
++        for message in value
++    ):
++        raise ValueError(
++            f"{source}: expected a list of non-empty single-line strings with known "
++            f"prefixes {OUTPUT_WARNING_PREFIXES!r}"
++        )
++    return tuple(dict.fromkeys(value))
++
++
+ @dataclass(frozen=True)
+ class EndpointSpec:
+     broker: str
+@@ -25,8 +46,12 @@ class EndpointSpec:
+     headers: Mapping[str, Any] = field(default_factory=dict)
+     request_encoding: str = "json"
+     required_matrices: tuple[str, ...] = ()
++    output_warnings: tuple[str, ...] = ()
+ 
+     def __post_init__(self) -> None:
++        if not isinstance(self.output_warnings, (list, tuple)):
++            raise ValueError("output.warnings must be a list of fixed strings")
++        object.__setattr__(self, "output_warnings", validate_output_warnings(list(self.output_warnings)))
+         if (not isinstance(self.required_matrices, (list, tuple))
+             or any(not isinstance(name, str) or not name for name in self.required_matrices)
+             or len(set(self.required_matrices)) != len(self.required_matrices)):
+diff --git a/alertissimo/data_layer/execution/registry.py b/alertissimo/data_layer/execution/registry.py
+index 730d4dc..4d5baaa 100644
+--- a/alertissimo/data_layer/execution/registry.py
++++ b/alertissimo/data_layer/execution/registry.py
+@@ -11,7 +11,7 @@ from urllib.parse import urljoin
+ 
+ from ..paths import PROVIDERS_ROOT
+ from ..runtime import safe_load_yaml
+-from .models import EndpointSpec
++from .models import EndpointSpec, validate_output_warnings
+ 
+ 
+ @lru_cache(maxsize=32)
+@@ -82,4 +82,7 @@ class EndpointRegistry:
+             client_method=client_method,
+             headers=endpoint_data.get("headers") or {},
+             required_matrices=output.get("required_matrices", ()),
++            output_warnings=validate_output_warnings(
++                output.get("warnings", []), source=f"{path}: {endpoint}.output.warnings",
++            ),
+         )
+diff --git a/alertissimo/data_layer/providers/fink/lsst/endpoints.yaml b/alertissimo/data_layer/providers/fink/lsst/endpoints.yaml
+index f331084..7191620 100644
+--- a/alertissimo/data_layer/providers/fink/lsst/endpoints.yaml
++++ b/alertissimo/data_layer/providers/fink/lsst/endpoints.yaml
+@@ -155,8 +155,8 @@ endpoints:
+       n:
+         required: false
+         type: integer
+-        default: 1000
+-        description: Maximum number of alerts to return.
++        default: 100
++        description: Maximum number of alert rows per HEALPix scan; the pinned handler rejects n greater than 100.
+       startdate:
+         required: false
+         type: string
+@@ -194,6 +194,8 @@ endpoints:
+         default: json
+         description: Output format.
+     output:
++      warnings:
++        - "provider_truncation_possible: fink/lsst/conesearch; Fink caps cone-scan alert rows before grouping and spatial filtering; the result may be incomplete."
+       type: array
+       item: alert_row
+     operation_types:
+diff --git a/alertissimo/data_layer/providers/fink/ztf/capabilities.yaml b/alertissimo/data_layer/providers/fink/ztf/capabilities.yaml
+index 115a5f0..0b8eda2 100644
+--- a/alertissimo/data_layer/providers/fink/ztf/capabilities.yaml
++++ b/alertissimo/data_layer/providers/fink/ztf/capabilities.yaml
+@@ -53,6 +53,9 @@ recipes:
+             ra: {from: step.ra}
+             dec: {from: step.dec}
+             radius: {from: step.radius}
++            # Production-tested mitigation (2026-12-03), never completeness proof.
++            # The pinned upstream handler declares no maximum n.
++            n: {value: 10000}
+   get_measurement:
+     - calls:
+         - endpoint: objects
+diff --git a/alertissimo/data_layer/providers/fink/ztf/endpoints.yaml b/alertissimo/data_layer/providers/fink/ztf/endpoints.yaml
+index 66cb959..9e2763d 100644
+--- a/alertissimo/data_layer/providers/fink/ztf/endpoints.yaml
++++ b/alertissimo/data_layer/providers/fink/ztf/endpoints.yaml
+@@ -121,6 +121,8 @@ endpoints:
+         default: json
+         description: Output format
+     output:
++      warnings:
++        - "provider_truncation_possible: fink/ztf/conesearch; Fink caps cone-scan alert rows before grouping and spatial filtering; the result may be incomplete."
+       type: array
+       item: alert_row
+     operation_types:
+diff --git a/alertissimo/data_layer/runtime/capability_graph.py b/alertissimo/data_layer/runtime/capability_graph.py
+index b9c74c5..fc9b276 100644
+--- a/alertissimo/data_layer/runtime/capability_graph.py
++++ b/alertissimo/data_layer/runtime/capability_graph.py
+@@ -17,6 +17,7 @@ from typing import Any, Mapping
+ import yaml
+ 
+ from ..paths import PROVIDERS_ROOT
++from ..execution.models import validate_output_warnings
+ from . import safe_load_yaml
+ from .recipes import (
+     LatestSelectionCapability, RecipeCapability, RecipeParameter, RecipeRegistryError, load_provider_capabilities,
+@@ -462,6 +463,12 @@ def _build_capability_graph(root: Path, content_digest: bytes) -> CapabilityGrap
+             if supports_projection and not isinstance(projection_param, str):
+                 raise CapabilityGraphError(f"{endpoint_path}: projected endpoint requires a param")
+             output = _dict(spec.get("output", {}), f"{endpoint_path}: endpoint {endpoint!r} output")
++            try:
++                validate_output_warnings(
++                    output.get("warnings", []), source=f"{endpoint_path}: {endpoint}.output.warnings",
++                )
++            except ValueError as error:
++                raise CapabilityGraphError(str(error)) from error
+             output_type = output.get("type")
+             if output_type is not None and not isinstance(output_type, str):
+                 raise CapabilityGraphError(f"{endpoint_path}: output type must be a string")
+diff --git a/alertissimo/orchestration/incremental.py b/alertissimo/orchestration/incremental.py
+index 8618b46..67d1b02 100644
+--- a/alertissimo/orchestration/incremental.py
++++ b/alertissimo/orchestration/incremental.py
+@@ -18,6 +18,7 @@ from datetime import datetime
+ from typing import Any
+ 
+ from alertissimo.data_layer.execution import EndpointRegistry, ExecutionResult
++from alertissimo.data_layer.execution.models import OUTPUT_WARNING_PREFIXES
+ from alertissimo.orchestration.ir import GetStep, MatchStep
+ from alertissimo.orchestration.pipeline import (
+     EndpointExecutor,
+@@ -200,14 +201,14 @@ def _require_extension_prefix(
+                 raise IncrementalExecutionError(
+                     f"previous temporal reference is inconsistent at step_index {index}"
+                 )
+-        if any(not (warning.startswith("ambiguous_product:") or
++        if any(not (warning.startswith(OUTPUT_WARNING_PREFIXES) or warning.startswith("ambiguous_product:") or
+                     previous_step_run.latest_walk is not None and warning.startswith("recency_order_violation:") or
+                     ((isinstance(previous_steps[index], GetStep) and previous_steps[index].evidence_for is not None)
+                      or isinstance(previous_steps[index], MatchStep) and bool(previous_steps[index].sources))
+                     and warning.startswith("evidence_unavailable:") or
+                     any(plan.discovery_evidence_from for plan in previous_step_run.endpoint_plans)
+                     and warning.startswith("evidence_topup_budget:")) for warning in previous_step_run.warnings):
+-            # Scientific abstention preserves an immutable, fully acquired prefix.
++            # Fixed caveats and abstention preserve the explicitly returned prefix.
+             # Other warnings still mean supplementary acquisition may be incomplete.
+             raise IncrementalExecutionError(
+                 "cannot safely continue a prior Step with incomplete supplementary "
+diff --git a/alertissimo/orchestration/pipeline.py b/alertissimo/orchestration/pipeline.py
+index 4ee0f09..51621d6 100644
+--- a/alertissimo/orchestration/pipeline.py
++++ b/alertissimo/orchestration/pipeline.py
+@@ -478,6 +478,8 @@ def execute_staged_workflow_run(
+                                     raise
+                                 warnings.append(_supplementary_warning(step_index, plan_index, plan, error))
+                                 produced = ()
++                            if produced:
++                                warnings.extend(message for message in call.endpoint_spec.output_warnings if message not in warnings)
+                             if not produced and plan.required:
+                                 failed_ids.append(identity)
+                             for result in produced:
+@@ -875,6 +877,8 @@ def execute_staged_workflow_run(
+                         completed_steps=tuple(step_results),
+                     ) from error
+ 
++                if produced:
++                    warnings.extend(message for message in call.endpoint_spec.output_warnings if message not in warnings)
+                 executions.extend(produced)
+                 plan_executions.extend(produced)
+                 execution_plan_indexes.extend([plan_index] * len(produced))
+diff --git a/alertissimo/orchestration/runtime/runner.py b/alertissimo/orchestration/runtime/runner.py
+index f78b8f9..8e79779 100644
+--- a/alertissimo/orchestration/runtime/runner.py
++++ b/alertissimo/orchestration/runtime/runner.py
+@@ -317,6 +317,8 @@ def execute_workflow_run(
+                     completed_steps=tuple(step_results),
+                 ) from error
+ 
++            if produced:
++                warnings.extend(message for message in call.endpoint_spec.output_warnings if message not in warnings)
+             executions.extend(produced)
+             execution_plan_indexes.extend([plan_index] * len(produced))
+             if reference is None:
+diff --git a/docs/discovery_integration.md b/docs/discovery_integration.md
+index bc4c713..1bdc53f 100644
+--- a/docs/discovery_integration.md
++++ b/docs/discovery_integration.md
+@@ -65,8 +65,8 @@ request can fail explicitly when execution cannot establish the required evidenc
+ | --- | --- | --- | --- | --- |
+ | ALeRCE / ZTF | Admitted object discovery; mapped first/last MJD minima and existing classification conditions; residual rechecking | Admitted | All three admitted on semantic and cone routes; default requires full ordinary-detection history | Admitted with complete pagination and declared object recency, after residual/time selection |
+ | ALeRCE / LSST | Existing class/model/probability discovery and raw first/last MJD minima | Admitted | Admitted with TAI bounds: complete ordinary-detection history for default within; native extrema for first/last, including cones | Admitted with UTC comparison keys; unwindowed/native first/last can walk, composite detection membership evaluates before ranking |
+-| Fink / ZTF | Admitted discovery for the eight ordinary class-index labels; eligible literal class equality required | Admitted as its separate native cone population | Default admitted for the eligible class/time route only; first/last and temporal cone remain deferred | Deferred: historical class-alert order is not current object recency; object-history caps/per-pixel cone limits lack the needed proof |
+-| Fink / LSST | Deferred: mandatory physical search inputs have no generic semantic recipe translation | Admitted as before | Reviewed upstream block: hidden 100-row-per-pixel cap before grouping/filtering, no exhaustion flag | Blocked by the same incomplete discovery population; ID-bounded queries unchanged |
++| Fink / ZTF | Admitted discovery for the eight ordinary class-index labels; eligible literal class equality required | Admitted with `n=10000` mitigation and a fixed possible-truncation caveat | Default admitted for the eligible class/time route only; remaining modes blocked upstream | Blocked upstream: historical class-alert order and capped histories do not prove current object recency |
++| Fink / LSST | Deferred: mandatory physical search inputs have no generic semantic recipe translation | Admitted with a fixed possible-truncation caveat | Reviewed upstream block: hidden 100-row-per-pixel cap before grouping/filtering, no exhaustion flag | Blocked by the same incomplete discovery population; ID-bounded queries unchanged |
+ | Lasair / ZTF | Admitted finite numeric summary conjunctions and native Sherlock label equality; no bare unconstrained scan | Admitted; compact summary supplement retained | All three admitted through declared SQL/summary/history evidence | Admitted for SQL discovery and unpredicated cones; cone summary coverage is required |
+ | Lasair / LSST | Admitted finite numeric summary conjunctions or declared time windows; no bare unconstrained scan | Admitted | First/last use TAI extrema; default requires identified histories agreeing with their reported source count | Admitted SQL walk and complete cone-summary ranking, with explicit TAI comparison keys |
+ | ANTARES / ZTF | Admitted numeric RA/Dec conditions scoped to mapped ZTF identities; coordinate condition required | Admitted as its existing shared-sky population | All three admitted on scoped coordinate search and native cones, using complete identified UTC histories | Complete history evaluation on both routes, then global ranking; mixed-survey index update order is not a ZTF walk contract |
+diff --git a/docs/next_functional_work.md b/docs/next_functional_work.md
+index d08d834..b61aba5 100644
+--- a/docs/next_functional_work.md
++++ b/docs/next_functional_work.md
+@@ -303,8 +303,14 @@ ANTARES/ZTF supports all three modes/latest on scoped coordinate search and
+ native cones, using complete identified UTC histories. Its mixed-survey index
+ order is not trusted for a walk; it evaluates then ranks. See the
+ [dated ZTF cone inventory](provider_field_coverage.md#phase-3-antaresztf-temporal-cone-route-2026-12-03).
+-Fink/ZTF admits default within on its eligible class route, not first/last/latest
+-or temporal cone. Lasair/LSST now admits temporal/latest queries with
++Fink/ZTF keeps default within on its eligible class route; its remaining
++first/last/latest and temporal cones are reviewed as blocked upstream. Plain
++Fink cones remain admitted on both surveys with fixed possible-truncation caveats.
++ZTF declares `n=10000`, the production-tested mitigation, never a completeness
++proof. This closes phase 3 with the two reviewed Fink limitations; phase 4 requires
++the maintainer's go. See the
++[dated Fink/ZTF audit](provider_field_coverage.md#phase-3-finkztf-audit-and-cone-mitigation-2026-12-03).
++Lasair/LSST now admits temporal/latest queries with
+ declared TAI bounds, paged object summaries and guarded source-history coverage;
+ its SQL latest binding joins the newest-first walk. Fink/LSST is reviewed as
+ blocked by its cone API's 100-row-per-HEALPix-pixel cap before grouping/filtering,
+diff --git a/docs/provider_field_coverage.md b/docs/provider_field_coverage.md
+index 13e6af9..5c28931 100644
+--- a/docs/provider_field_coverage.md
++++ b/docs/provider_field_coverage.md
+@@ -450,6 +450,62 @@ page size 1000, maximum 3 executor-auto pages, evidence soft/hard 200/1000 and w
+ calls share the evidence budget. D6's full-suite/release gate remains in the
+ maintainer's local commands. No runtime, persisted shape or version change.
+ 
++## Phase 3 Fink/ZTF audit and cone mitigation (2026-12-03)
++
++Base `b8a4e9a` (#410). The maintainer reviewed and accepted the remaining Fink/ZTF
++upstream limitations, alongside the separately reviewed Fink/LSST cone limit.
++The pinned API source is
++[`1bd5c161497f515b0d0b343a42c10f2bc8f3fd2c`](https://github.com/astrolabsoftware/fink-object-api/tree/1bd5c161497f515b0d0b343a42c10f2bc8f3fd2c).
++
++| Field or route | Audited meaning and disposition |
++|---|---|
++| ZTF cone `ra`, `dec`, `radius` | Existing native geometry; plain discovery remains admitted |
++| ZTF cone `n` | Alert-row limit per HEALPix scan, before grouping and exact-radius filtering; declare `n: {value: 10000}` as the production-tested mitigation |
++| ZTF cone `startdate`/`stopdate` | First-detection index range, not the default detection-window proposition; no temporal/latest proof added |
++| ZTF `i:jdstarthist`, `i:jdendhist`, class-alert `i:jd` | Existing UTC snapshot/index values stay mapped; historical class-alert order cannot prove current object recency |
++| ZTF `objects` history | Uses configured server `NLIMIT` (10000 in the pinned config), with no response-declared ceiling, date slicing or cursor; ID-bounded acquisition remains admitted, completeness is not inferred |
++| LSST cone | Declare the permitted default `n=100`, correcting the old `1000` that the pinned handler rejects with HTTP 400; no temporal/latest proof follows |
++
++The [ZTF cone handler](https://github.com/astrolabsoftware/fink-object-api/blob/1bd5c161497f515b0d0b343a42c10f2bc8f3fd2c/apps/routes/v1/ztf/conesearch/utils.py)
++converts `n` to an integer and declares no maximum. The
++[decoder](https://github.com/astrolabsoftware/fink-object-api/blob/1bd5c161497f515b0d0b343a42c10f2bc8f3fd2c/apps/utils/decoding.py)
++groups after the scan; spatial filtering follows. Raising `n` reduces practical
++loss but cannot prove exhaustion. The
++[object handler](https://github.com/astrolabsoftware/fink-object-api/blob/1bd5c161497f515b0d0b343a42c10f2bc8f3fd2c/apps/routes/v1/ztf/objects/utils.py)
++inherits the configured limit from the shared client. Alternatives reviewed:
++larger `n`, spatial/date subdivision and skymap reuse the capped pixel population;
++ID lookups cannot recover undiscovered IDs; class-alert dates and historical
++snapshot extrema do not establish complete current object histories.
++
++Evidence: the maintainer's production run, supplied with integrated instruction
++13 on 2026-12-03, queried RA 270.0, Dec -28.0, radius 600 arcsec. `n=100` returned
++23 objects; `n=1000` and `n=10000` returned 50. All 27 omitted objects were inside
++the cone, including the nearest at 225 arcsec. The equal larger responses are
++not claimed as proof of completeness. The mitigation value is 10000 because it
++was production-tested, not because upstream declares it as a maximum.
++Offline controls executed the pinned cone/decoder with synthetic HBase inputs:
++a 1000-row scan hid a real match behind an empty result; grouping hid a full scan
++behind one returned object. A separate 10001-alert object history lost its latest
++source at the configured 10000-row boundary. These controls are not live captures.
++
++The [LSST handler](https://github.com/astrolabsoftware/fink-object-api/blob/1bd5c161497f515b0d0b343a42c10f2bc8f3fd2c/apps/routes/v1/lsst/conesearch/utils.py)
++defaults to 100 and rejects requests above 100. The LSST endpoint declaration now
++uses that permitted default, as separately approved by the maintainer; it does
++not increase the upstream limit.
++
++Only the two cone endpoint declarations carry fixed `output.warnings` caveats,
++with `provider_truncation_possible:` and their route names. The result may be
++incomplete even when empty or shorter than the requested limit. One deduplicated
++entry per route and step is retained in `StepRun.warnings`, replay and
++continuation. No scientific result, admission rule or error is changed by the
++caveat. Objects/ID lookups carry none. Temporal/latest on Fink cones remains
++blocked; the existing ZTF class-plus-within and ID-bounded queries stay admitted.
++
++Acceptance retains execution-policy SHA-256
++`bee7a9e31ca308944f012f635fda69824fae6171ab926d1304e795f0dff0ba53`.
++The local handoff includes D6's full-suite/release gate. Phase 3 is closed after
++this mitigation; phase 4 still requires the maintainer's go.
++
+ ## Completion and maintenance
+ 
+ Require reviewed dispositions, faithful normalized examples, unit/ownership/
+diff --git a/tests/test_dsl_fink_cone_caveats.py b/tests/test_dsl_fink_cone_caveats.py
+new file mode 100644
+index 0000000..6382156
+--- /dev/null
++++ b/tests/test_dsl_fink_cone_caveats.py
+@@ -0,0 +1,187 @@
++"""Fixed provider caveats disclose incomplete cones without changing admission."""
++from copy import deepcopy
++from dataclasses import replace
++import json
++from pathlib import Path
++import shutil
++
++import pytest
++import yaml
++
++from alertissimo.api import execute_dsl, validate_dsl
++from alertissimo.data_layer.execution import EndpointRegistry, RegistryEndpointExecutor, TransportResult
++from alertissimo.data_layer.paths import PROVIDERS_ROOT
++from alertissimo.data_layer.runtime.capability_graph import CapabilityGraphError, build_capability_graph
++from alertissimo.orchestration.binding import bind_workflow_run
++from alertissimo.orchestration.incremental import IncrementalExecutionError
++from alertissimo.orchestration.normalization import normalize_workflow_execution, summary_object_identity
++from alertissimo.orchestration.runtime import WorkflowExecutionError, WorkflowRun, execute_workflow_run
++
++FIXTURES = Path(__file__).parent / "fixtures/fink"
++
++
++def rows(origin, endpoint):
++    name = "objects_core" if origin == "ztf" and endpoint == "objects" else endpoint
++    return json.loads((FIXTURES / origin / f"{name}.json").read_text())[:1]
++
++
++def cone(origin):
++    row = rows(origin, "conesearch")[0]
++    prefix = "i" if origin == "ztf" else "r"
++    return f'objects from {origin} via fink\ninside ({row[prefix+":ra"]},{row[prefix+":dec"]},600arcsec)\n'
++
++
++class Transport:
++    def __init__(self, *, empty=False, failure=False):
++        self.empty, self.failure, self.calls = empty, failure, []
++
++    def execute(self, spec, params, headers=None):
++        self.calls.append((spec.origin, spec.endpoint, dict(params)))
++        if self.failure:
++            raise RuntimeError("controlled cone failure")
++        return TransportResult([] if self.empty else deepcopy(rows(spec.origin, spec.endpoint)))
++
++
++@pytest.fixture(scope="module")
++def graph():
++    return build_capability_graph()
++
++
++def caveats(run):
++    return [warning for step in run.steps for warning in step.warnings
++            if warning.startswith("provider_truncation_possible:")]
++
++
++@pytest.mark.parametrize("origin", ["ztf", "lsst"])
++@pytest.mark.parametrize("empty", [False, True])
++@pytest.mark.parametrize("engine", ["staged", "independent"])
++def test_cones_keep_fixed_caveat_even_when_empty_and_replay_without_calls(graph, origin, empty, engine):
++    transport = Transport(empty=empty)
++    runner = RegistryEndpointExecutor(transports={"rest": transport})
++    source = cone(origin)
++    validation = validate_dsl(source, graph=graph, continue_from=None)
++    assert validation.is_runnable
++    if engine == "staged":
++        result = execute_dsl(source, graph=graph, executor=runner, continue_from=None)
++        execution = result.staged.execution
++    else:
++        plan = validation.plan
++        execution = execute_workflow_run(plan, bind_workflow_run(plan, EndpointRegistry()), runner)
++    expected = EndpointRegistry().resolve("fink", origin, "conesearch").output_warnings
++    assert len(expected) == 1
++    assert caveats(execution.run) == list(expected)
++    assert f"fink/{origin}/conesearch" in expected[0]
++    assert "may be incomplete" in expected[0]
++    assert transport.calls[0][2]["n"] == (10000 if origin == "ztf" else 100)
++    count = len(transport.calls)
++    replay = normalize_workflow_execution(execution, graph=graph)
++    assert caveats(replay.run) == list(expected)
++    assert bool(replay.steps[0].portfolios) is not empty
++    assert len(transport.calls) == count
++    assert WorkflowRun.model_validate_json(execution.run.model_dump_json()) == execution.run
++
++
++@pytest.mark.parametrize("origin", ["ztf", "lsst"])
++def test_cone_continuation_preserves_caveat_and_never_rediscovers(graph, origin):
++    transport = Transport()
++    runner = RegistryEndpointExecutor(transports={"rest": transport})
++    initial = execute_dsl(cone(origin), graph=graph, executor=runner, continue_from=None)
++    snapshot = initial.run.model_dump_json()
++    count = len(transport.calls)
++    continued = execute_dsl("with lightcurve via fink\n", graph=graph, executor=runner, continue_from=initial)
++    assert transport.calls[count:]
++    assert all(endpoint != "conesearch" for _, endpoint, _ in transport.calls[count:])
++    assert caveats(continued.run) == caveats(initial.run)
++    assert initial.run.model_dump_json() == snapshot
++    assert {summary_object_identity(p) for p in continued.portfolios} == {
++        summary_object_identity(p) for p in initial.portfolios}
++
++
++@pytest.mark.parametrize("origin", ["ztf", "lsst"])
++def test_id_bounded_lookup_has_no_cone_caveat(graph, origin):
++    row = rows(origin, "objects")[0]
++    oid = row["i:objectId" if origin == "ztf" else "r:diaObjectId"]
++    transport = Transport()
++    result = execute_dsl(f"objects {oid} from {origin} via fink\n", graph=graph,
++                         executor=RegistryEndpointExecutor(transports={"rest": transport}), continue_from=None)
++    assert result.portfolios and caveats(result.run) == []
++    assert [endpoint for _, endpoint, _ in transport.calls] == ["objects"]
++
++
++@pytest.mark.parametrize("origin", ["ztf", "lsst"])
++@pytest.mark.parametrize("clause", ["within 7d", "first within 7d", "last within 7d", "latest 1"])
++def test_caveat_and_mitigation_never_admit_temporal_or_latest_cones(graph, origin, clause):
++    validation = validate_dsl(cone(origin) + clause + "\n", graph=graph, continue_from=None)
++    assert validation.is_valid and not validation.is_runnable
++
++
++@pytest.mark.parametrize("origin", ["ztf", "lsst"])
++def test_repeated_calls_of_one_route_emit_only_one_caveat(graph, origin):
++    plan = validate_dsl(cone(origin), graph=graph, continue_from=None).plan
++    binding, = bind_workflow_run(plan, EndpointRegistry())
++    repeated = replace(binding, bound_calls=binding.bound_calls * 2, plan_indexes=(0, 0))
++    transport = Transport(empty=True)
++    result = execute_workflow_run(plan, (repeated,), RegistryEndpointExecutor(transports={"rest": transport}))
++    assert len(transport.calls) == 2 and len(caveats(result.run)) == 1
++
++
++def test_fixed_caveat_never_suppresses_a_required_call_failure(graph):
++    with pytest.raises(WorkflowExecutionError, match="controlled cone failure"):
++        execute_dsl(cone("ztf"), graph=graph, continue_from=None,
++                    executor=RegistryEndpointExecutor(transports={"rest": Transport(failure=True)}))
++
++
++def test_unrelated_acquisition_warning_still_blocks_continuation(graph):
++    initial = execute_dsl(cone("ztf"), graph=graph, continue_from=None,
++                          executor=RegistryEndpointExecutor(transports={"rest": Transport()}))
++    owner = initial.run.steps[0]
++    unsafe_run = initial.run.model_copy(update={"steps": (owner.model_copy(update={
++        "warnings": owner.warnings + ("supplementary endpoint plan failed: controlled",),
++    }),)})
++    unsafe = replace(initial, result=replace(initial.result, run=unsafe_run), staged=replace(
++        initial.staged, execution=replace(initial.staged.execution, run=unsafe_run),
++        normalized=replace(initial.staged.normalized, run=unsafe_run),
++    ))
++    with pytest.raises(IncrementalExecutionError, match="incomplete supplementary"):
++        execute_dsl('filter summary.identity.object_id != "absent"\n', graph=graph, continue_from=unsafe)
++
++
++@pytest.mark.parametrize("value", [None, "provider_truncation_possible: fixed", {}, [""], [42],
++                                   ["unreviewed_prefix: fixed"], ["provider_truncation_possible:"],
++                                   ["provider_truncation_possible: fixed\nnext line"]])
++def test_output_warning_loader_rejects_malformed_or_unknown_caveats(tmp_path, value):
++    destination = tmp_path / "fink/ztf"
++    shutil.copytree(PROVIDERS_ROOT / "fink/ztf", destination)
++    path = destination / "endpoints.yaml"
++    document = yaml.safe_load(path.read_text())
++    document["endpoints"]["conesearch"]["output"]["warnings"] = value
++    path.write_text(yaml.safe_dump(document, sort_keys=False))
++    with pytest.raises(ValueError, match="output.warnings.*known prefixes"):
++        EndpointRegistry(tmp_path).resolve("fink", "ztf", "conesearch")
++    with pytest.raises(CapabilityGraphError, match="output.warnings.*known prefixes"):
++        build_capability_graph(tmp_path)
++
++
++def test_fixed_caveats_are_declared_only_for_the_two_fink_cones():
++    declared = set()
++    for path in PROVIDERS_ROOT.glob("*/*/endpoints.yaml"):
++        doc = yaml.safe_load(path.read_text())
++        for endpoint, spec in doc["endpoints"].items():
++            if spec.get("output", {}).get("warnings"):
++                declared.add((doc["broker"], doc["origin"], endpoint))
++    assert declared == {("fink", "ztf", "conesearch"), ("fink", "lsst", "conesearch")}
++
++
++def test_counterpart_cone_calls_share_one_fixed_caveat_and_replay_it(graph):
++    from test_dsl_counterpart_match import Executor, program
++    executor = Executor("ztf")
++    initial = execute_dsl(program("ztf", "fink"), graph=graph, executor=executor, continue_from=None)
++    assert len([c for c in executor.calls if c[2] == "conesearch"]) == 2
++    assert len(caveats(initial.run)) == 1
++    assert "fink/lsst/conesearch" in caveats(initial.run)[0]
++    calls = deepcopy(executor.calls)
++    replay = normalize_workflow_execution(initial.staged.execution, graph=graph)
++    assert caveats(replay.run) == caveats(initial.run) and executor.calls == calls
++    child = execute_dsl("filter exists summary.identity.object_id\n", graph=graph,
++                        executor=executor, continue_from=initial)
++    assert caveats(child.run) == caveats(initial.run) and executor.calls == calls
+diff --git a/tests/test_orchestration_cone_recipes.py b/tests/test_orchestration_cone_recipes.py
+index b5a1a6a..9770eb3 100644
+--- a/tests/test_orchestration_cone_recipes.py
++++ b/tests/test_orchestration_cone_recipes.py
+@@ -57,7 +57,8 @@ def test_active_scalar_cones_keep_their_coordinates_and_endpoint(broker, origin,
+         "ra": ("ra",), "dec": ("dec",), "radius": ("radius",),
+     }
+     call = bind_endpoint(step, plans[0], EndpointRegistry())
+-    assert call.params == {"ra": 120, "dec": -6, "radius": 30}
++    assert call.params == {"ra": 120, "dec": -6, "radius": 30,
++                           **({"n": 10000} if (broker, origin) == ("fink", "ztf") else {})}
+     assert [plan.endpoint for plan in plans] == (
+         ["cone", "query"] if (broker, origin) == ("lasair", "ztf") else [endpoint]
+     )
+@@ -92,7 +93,7 @@ def test_recipe_selection_and_binding_do_not_need_legacy_tags_or_scalar_bind_rol
+     assert validate_step_capabilities(step, graph).status == "supported"
+     plan, = plan_step(step, graph)
+     assert bind_endpoint(step, plan, EndpointRegistry(root)).params == {
+-        "ra": 120, "dec": -6, "radius": 30,
++        "ra": 120, "dec": -6, "radius": 30, "n": 10000,
+     }
+ 
+ 
