@@ -674,7 +674,8 @@ def _latest_selections(
 
 
 
-def _material_latest(raw: Any, calls: list[RecipeCall], endpoint_defs: Mapping[str, Any], graph: CapabilityGraph, where: str) -> LatestSelectionCapability:
+def _material_latest(raw: Any, calls: list[RecipeCall], endpoint_defs: Mapping[str, Any], graph: CapabilityGraph, where: str,
+                     selections=()) -> LatestSelectionCapability:
     """Compile complete discovery plus required summary or detection recency."""
     from .capability_graph import canonical_semantic_path
     proof = _mapping(raw, where)
@@ -730,8 +731,8 @@ def _material_latest(raw: Any, calls: list[RecipeCall], endpoint_defs: Mapping[s
             history=temporal, discovery_partition=partition_fields[0].raw_field,
             evidence_partition=evidence_fields[0].raw_field,
         )
-    if root_spec.get("output", {}).get("type") != "array" or spec.get("output", {}).get("type") != "array":
-        raise RecipeRegistryError(f"{where}: material latest requires array responses")
+    if root_spec.get("output", {}).get("type") not in {"array", "object"} or spec.get("output", {}).get("type") != "array":
+        raise RecipeRegistryError(f"{where}: material latest requires a mapped discovery collection and summary array")
     targets = [p for p in evidence.params if isinstance(p.source, CallValueSource)]
     if len(targets) != 1 or targets[0].source.call_index != 0:
         raise RecipeRegistryError(f"{where}: latest summary must consume discovery identities")
@@ -746,15 +747,18 @@ def _material_latest(raw: Any, calls: list[RecipeCall], endpoint_defs: Mapping[s
     def field(call, path, projected=False):
         fields = [f for f in call.outputs if canonical_semantic_path(f.semantic_path) == path
                   and f.semantic_record_type == f"summary@{f.origin}:{f.broker}"
-                  and f.payload_path == "[]" and (not projected or f.raw_field in columns)]
+                  and (f.payload_path == "[]" if projected else f.payload_path.endswith("[]"))
+                  and (not projected or f.raw_field in columns)]
         if len(fields) != 1:
             raise RecipeRegistryError(f"{where}: latest requires one projected identity/recency field per response")
         return fields[0]
     identity = field(root, "summary.identity.object_id")
     summary_id = field(evidence, "summary.identity.object_id", True)
     recency = field(evidence, "summary.time.last_mjd", True)
+    selection = next((item for item in selections if item.endpoint == evidence.endpoint), None)
     return LatestSelectionCapability(identity.broker, identity.origin, root.endpoint, "summary.time.last_mjd", (),
-                                     index, identity.raw_field, summary_id.raw_field, recency.raw_field)
+                                     index, identity.raw_field, summary_id.raw_field, recency.raw_field,
+                                     time_scale=selection.time_scale if selection is not None else "utc")
 
 
 def _time_selection(raw: Any, calls: list[RecipeCall], endpoint_defs: Mapping[str, Any], graph: CapabilityGraph, where: str) -> TimeSelectionCapability:
@@ -869,6 +873,10 @@ def _time_selection(raw: Any, calls: list[RecipeCall], endpoint_defs: Mapping[st
         identities = [item for item in calls[index].outputs
                       if canonical_semantic_path(item.semantic_path) == "summary.identity.object_id"
                       and item.payload_path == "."]
+        if len(identities) > 1:
+            # A singular envelope can repeat its identity inside summaries.
+            # Prefer its declared top-level key, independent of row contents.
+            identities = [item for item in identities if "." not in item.raw_field]
         if len(targets) != 1 or len(identities) != 1:
             raise RecipeRegistryError(f"{where}: single-object temporal evidence requires one mapped root identity and target")
         declaration = spec["params"][targets[0].parameter]
@@ -1172,7 +1180,7 @@ def load_provider_capabilities(
                     for call in calls for item in call.params
                 ):
                     raise RecipeRegistryError(f"{where}: candidate-time encoders require time_selection evidence")
-                latest = _material_latest(recipe["latest_selection"], calls, endpoint_defs, graph, where) if "latest_selection" in recipe else None
+                latest = _material_latest(recipe["latest_selection"], calls, endpoint_defs, graph, where, selections) if "latest_selection" in recipe else None
                 compiled.append(RecipeCapability(
                     broker, origin, op, alternative_index, tuple(calls), target_kind, temporal,
                     latest,

@@ -66,9 +66,9 @@ request can fail explicitly when execution cannot establish the required evidenc
 | ALeRCE / ZTF | Admitted object discovery; mapped first/last MJD minima and existing classification conditions; residual rechecking | Admitted | All three admitted on semantic and cone routes; default requires full ordinary-detection history | Admitted with complete pagination and declared object recency, after residual/time selection |
 | ALeRCE / LSST | Existing class/model/probability discovery and raw first/last MJD minima | Admitted | Admitted with TAI bounds: complete ordinary-detection history for default within; native extrema for first/last, including cones | Admitted with UTC comparison keys; unwindowed/native first/last can walk, composite detection membership evaluates before ranking |
 | Fink / ZTF | Admitted discovery for the eight ordinary class-index labels; eligible literal class equality required | Admitted as its separate native cone population | Default admitted for the eligible class/time route only; first/last and temporal cone remain deferred | Deferred: historical class-alert order is not current object recency; object-history caps/per-pixel cone limits lack the needed proof |
-| Fink / LSST | Deferred: mandatory physical search inputs have no generic semantic recipe translation | Admitted | Deferred: ZTF class/index/time contracts are not inherited | Deferred |
+| Fink / LSST | Deferred: mandatory physical search inputs have no generic semantic recipe translation | Admitted as before | Reviewed upstream block: hidden 100-row-per-pixel cap before grouping/filtering, no exhaustion flag | Blocked by the same incomplete discovery population; ID-bounded queries unchanged |
 | Lasair / ZTF | Admitted finite numeric summary conjunctions and native Sherlock label equality; no bare unconstrained scan | Admitted; compact summary supplement retained | All three admitted through declared SQL/summary/history evidence | Admitted for SQL discovery and unpredicated cones; cone summary coverage is required |
-| Lasair / LSST | Unsupported by current semantic-discovery contract; raw query availability does not establish a semantic projection | Admitted | Deferred: Rubin schema/projection/time proof needs its own audit | Deferred |
+| Lasair / LSST | Admitted finite numeric summary conjunctions or declared time windows; no bare unconstrained scan | Admitted | First/last use TAI extrema; default requires identified histories agreeing with their reported source count | Admitted SQL walk and complete cone-summary ranking, with explicit TAI comparison keys |
 | ANTARES / ZTF | Admitted numeric RA/Dec conditions scoped to mapped ZTF identities; coordinate condition required | Admitted as its existing shared-sky population | All three admitted on the scoped coordinate-search route; native temporal cone remains deferred | Admitted on scoped coordinate search with complete ordinary-detection histories; native cone latest remains deferred |
 | ANTARES / LSST | Deferred: mandatory native query has no generic semantic recipe translation | Admitted | Deferred: no surveyed identity/history membership recipe | Deferred |
 
@@ -129,7 +129,7 @@ where the declared native summary or complete-history contract proves them.
 
 `latest N` selects candidates globally after residual/time membership, the whole
 initial condition, confirmation and object consolidation, using declared object
-recency. Simple ALeRCE/ZTF and Lasair/ZTF streams that all explicitly declare
+recency. Simple ALeRCE/ZTF, ALeRCE/LSST, Lasair/ZTF and Lasair/LSST streams that all explicitly declare
 newest-first order can establish the result from an ordered prefix; other routes
 retain complete evaluation. Native temporal windows are rechecked before an
 examined candidate can fill a latest slot. ANTARES derives that recency from complete ordinary-detection history; ALeRCE/Lasair use their

@@ -251,7 +251,7 @@ def test_repeated_page_identity_falls_back_without_consuming_an_extra_latest_slo
     assert identities(replay.steps[-1].portfolios) == [IDS[1]]
 
 
-@pytest.mark.parametrize("prefix", [CONE.replace("via alerce", "via fink"), CONE.replace("from ztf", "from lsst").replace("via alerce", "via lasair")])
+@pytest.mark.parametrize("prefix", [CONE.replace("via alerce", "via fink"), CONE.replace("from ztf", "from lsst").replace("via alerce", "via antares")])
 def test_unproven_discovery_latest_contract_still_defers_before_transport(graph, prefix):
     source = prefix + 'latest 1\nwith classification via lasair where best.class = "SN"\n'
     assert not validate_dsl(source, graph=graph, continue_from=None).is_runnable

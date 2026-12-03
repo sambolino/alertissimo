@@ -343,7 +343,7 @@ def test_lasair_required_summary_coverage_still_precedes_external_classification
 
 
 @pytest.mark.parametrize("broker,origin,evidence", [
-    ("fink", "ztf", "lasair"), ("fink", "lsst", "lasair"), ("lasair", "lsst", "fink"),
+    ("fink", "ztf", "lasair"), ("fink", "lsst", "lasair"), ("antares", "lsst", "fink"),
     ("antares", "ztf", "fink"),
 ])
 @pytest.mark.parametrize("spatial", [True, False])

@@ -23,6 +23,7 @@ from alertissimo.data_layer.paths import PROVIDERS_ROOT
 from alertissimo.data_layer.runtime import safe_load_yaml
 from alertissimo.data_layer.runtime.classification_headline import load_policy, load_taxonomy, validate_policy
 from alertissimo.data_layer.runtime.record_builder import _semantic_identifier
+from alertissimo.data_layer.transforms.temporal import _bundled_leap_seconds
 
 ROOT = Path(__file__).resolve().parents[1]
 TITLE = "Classifier drift audit"
@@ -556,6 +557,16 @@ def publish(report, changes, *, repository, revision, now=None, issues=None):
            "--draft", "--title", "Classifier drift: unreviewed additions " + day, "--body-file", str(body))
 
 
+def leap_second_notice(*, now=None):
+    """Report approaching (or passed) bundled expiry without refreshing the table."""
+    expiry = _bundled_leap_seconds().expires.to_datetime().date()
+    today = (now or datetime.now(timezone.utc)).date()
+    if (expiry - today).days <= 60:
+        return (f"Leap-second table valid until {expiry.isoformat()}; "
+                "update astropy-iers-data before then.")
+    return None
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
@@ -575,8 +586,11 @@ def main(argv=None):
             import yaml
             changes[path.relative_to(ROOT).as_posix()] = yaml.safe_dump(updated, sort_keys=False, allow_unicode=True)
     report = render(results)
+    notice = leap_second_notice()
+    if notice:
+        report += "\n" + notice + "\n"
     print(report)
-    if args.publish and any(result["findings"] for result in results.values()):
+    if args.publish and (notice or any(result["findings"] for result in results.values())):
         publish(report, changes, repository=os.environ.get("GITHUB_REPOSITORY", ""), revision=os.environ.get("GITHUB_SHA", ""), issues=issues)
     return 0
 

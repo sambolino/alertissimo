@@ -1,5 +1,6 @@
 """Classifier audit contracts: frozen responses and fake transports/publication only."""
 from copy import deepcopy
+from datetime import datetime, timedelta, timezone
 import json
 from pathlib import Path
 from types import SimpleNamespace
@@ -270,10 +271,47 @@ def test_no_drift_creates_nothing_and_dry_run_never_publishes(monkeypatch,capsys
     def collect(policy):
         return {"findings":[],"coverage":"frozen offline snapshot"},policy
     monkeypatch.setattr(audit,"collect",collect)
+    monkeypatch.setattr(audit,"leap_second_notice",lambda:None)
     monkeypatch.setattr(audit,"publish",lambda *a,**k:pytest.fail("unexpected write"))
     assert audit.main(["--publish"])==0
     assert audit.main(["--dry-run"])==0
     assert "No drift detected" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("days_left,warn", [(61, False), (60, True), (1, True), (0, True), (-1, True)])
+def test_bundled_leap_second_expiry_notice_has_an_inclusive_sixty_day_boundary(monkeypatch, days_left, warn):
+    expiry = datetime(2027, 6, 28, tzinfo=timezone.utc)
+    table = SimpleNamespace(expires=SimpleNamespace(to_datetime=lambda:expiry))
+    monkeypatch.setattr(audit,"_bundled_leap_seconds",lambda:table)
+    notice = audit.leap_second_notice(now=expiry - timedelta(days=days_left))
+    expected = "Leap-second table valid until 2027-06-28; update astropy-iers-data before then."
+    assert notice == (expected if warn else None)
+
+
+def test_leap_second_notice_uses_the_bundle_without_downloads(monkeypatch):
+    from astropy.utils import data, iers
+    def forbidden(*args, **kwargs):
+        pytest.fail("expiry notice attempted an automatic table refresh")
+    monkeypatch.setattr(data,"download_file",forbidden)
+    monkeypatch.setattr(iers.LeapSeconds,"auto_open",forbidden)
+    expiry = audit._bundled_leap_seconds().expires.to_datetime().replace(tzinfo=timezone.utc)
+    notice = audit.leap_second_notice(now=expiry - timedelta(days=60))
+    assert notice == (f"Leap-second table valid until {expiry.date().isoformat()}; "
+                      "update astropy-iers-data before then.")
+
+
+@pytest.mark.parametrize("mode", ["--publish", "--dry-run"])
+def test_leap_second_notice_is_visible_without_classifier_drift(monkeypatch, capsys, mode):
+    notice = "Leap-second table valid until 2027-06-28; update astropy-iers-data before then."
+    monkeypatch.setattr(audit,"leap_second_notice",lambda:notice)
+    monkeypatch.setattr(audit,"collect",lambda policy:({"findings":[],"coverage":"offline"},policy))
+    reports = []
+    monkeypatch.setattr(audit,"publish",lambda report,changes,**kwargs:reports.append((report,changes)))
+    assert audit.main([mode]) == 0
+    output = capsys.readouterr().out
+    assert output.splitlines().count(notice) == 1
+    assert "No drift detected" in output
+    assert reports == ([(output.rstrip() + "\n", {})] if mode == "--publish" else [])
 
 
 def test_report_redacts_credentials_even_if_a_provider_echoes_them(monkeypatch):

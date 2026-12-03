@@ -33,6 +33,7 @@ def _offline_time():
     that automatically initialize leap seconds. The bundled table replaces all
     post-1972 ERFA rows; ERFA's fixed pre-1972 adjustments are retained. Our own
     conversions are serialized because ERFA's leap-second table is global.
+    It briefly replaces ERFA's process-wide table under a lock.
     """
     from astropy.time import Time
     from astropy.utils import iers

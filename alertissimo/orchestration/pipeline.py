@@ -154,14 +154,15 @@ def _candidate_view_from_step(
     material_source: StepPortfolioResult | None = None,
     normalized_execution_cache: dict[str, tuple[Portfolio, ...]],
     validate_semantic_model: bool,
+    graph=None,
     diagnostics: list[str] | None = None,
 ) -> StepPortfolioResult:
     """Build the semantic candidate/material view needed during staged execution."""
 
     step_run, result = active_step_execution(step_run, result)
     plan_indexes = _execution_plan_indexes(step_run, result)
-    validate_time_selection_payloads(step_run, result)
-    validate_latest_selection_payloads(step_run, result)
+    validate_time_selection_payloads(step_run, result, graph=graph)
+    validate_latest_selection_payloads(step_run, result, graph=graph)
     executions: list[ExecutionPortfolioResult] = []
     for plan_index, execution in zip(plan_indexes, result.executions):
         plan = step_run.endpoint_plans[plan_index]
@@ -962,6 +963,7 @@ def execute_staged_workflow_run(
                 result,
                 material_source=material_source,
                 normalized_execution_cache=normalized_execution_cache,
+                graph=graph,
                 validate_semantic_model=validate_semantic_model, diagnostics=warnings,
             )
             view = _prune_unavailable_evidence(view, unavailable)
@@ -1327,7 +1329,7 @@ def _execute_latest_walk(run, registry, executor, graph, *, validate_semantic_mo
                 root_owner, root_result, root_binding = root_snapshot(cutoff)
                 probe_run = prefix_run.model_copy(update={"steps": (root_owner, *prefix_run.steps[1:])})
                 own = _normalize_planned_step(root_result, root_owner, probe_run, normalized_cache,
-                                              validate_semantic_model=validate_semantic_model)
+                                              validate_semantic_model=validate_semantic_model, graph=graph)
                 # A native window can be an overbroad response. Recheck its
                 # membership before acquiring evidence or counting a survivor;
                 # the preserved probe view will not be selected again later.

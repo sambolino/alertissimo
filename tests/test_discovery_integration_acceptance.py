@@ -261,7 +261,7 @@ def test_provider_discovery_matrix_rejects_unproven_variants(graph, broker, orig
     assert validation.lowering_error is not None
 
 
-@pytest.mark.parametrize("broker,origin", [("alerce", "ztf"), ("alerce", "lsst"), ("lasair", "ztf"), ("antares", "ztf")])
+@pytest.mark.parametrize("broker,origin", [("alerce", "ztf"), ("alerce", "lsst"), ("lasair", "ztf"), ("lasair", "lsst"), ("antares", "ztf")])
 @pytest.mark.parametrize("mode", ["", "first ", "last "])
 def test_provider_discovery_matrix_admits_declared_time_and_latest_contracts(graph, broker, origin, mode):
     condition = "where summary.position.ra >= 50 and summary.position.ra <= 52\n" if broker == "antares" else ""

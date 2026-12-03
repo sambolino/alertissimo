@@ -279,11 +279,12 @@ def test_sql_composition_rejects_missing_or_incompatible_ordering(left, right):
         conjoin_ordered_conditions(left, right)
 
 
-def test_rubin_time_windows_need_their_own_provider_evidence():
+def test_rubin_time_windows_use_their_own_tai_provider_evidence():
     graph = build_capability_graph()
     for prefix in ("", "first ", "last "):
         result = validate_dsl(f"objects from lsst via lasair\n{prefix}within 7d\n", graph=graph, continue_from=None)
-        assert not result.is_runnable
+        assert result.is_runnable
+        assert result.plan.steps[0].endpoint_plans[0].time_selection.time_scale == "tai"
 
 
 def test_newest_first_sql_has_stable_ties_and_preserves_identity_scans():

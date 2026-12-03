@@ -73,7 +73,7 @@ class SearchSelectionError(ValueError):
     """A candidate has no trustworthy identity or numeric recency value."""
 
 
-def validate_latest_selection_payloads(step_run: StepRun, result) -> None:
+def validate_latest_selection_payloads(step_run: StepRun, result, *, graph=None) -> None:
     """Check exact coverage before a required summary can establish recency."""
     from alertissimo.data_layer.runtime.payload_paths import extract_raw_field, RawFieldMissing
     step_run, result = active_step_execution(step_run, result)
@@ -100,9 +100,22 @@ def validate_latest_selection_payloads(step_run: StepRun, result) -> None:
                 for current, execution in zip(indexes, result.executions):
                     if current != index:
                         continue
-                    if not isinstance(execution.payload, list):
+                    rows = execution.payload
+                    if isinstance(rows, Mapping) and graph is not None:
+                        current_plan = step_run.endpoint_plans[index]
+                        paths = {item.payload_path for item in graph.fields_for_endpoint(
+                            current_plan.broker, current_plan.origin, current_plan.endpoint)
+                            if item.semantic_record_type == f"summary@{current_plan.origin}:{current_plan.broker}"
+                            and item.relative_field_path == "identity.object_id" and item.raw_field == field}
+                        if len(paths) != 1:
+                            raise ValueError("latest discovery needs one declared identity collection")
+                        path, = paths
+                        if not path.endswith("[]") or path == "[]":
+                            raise ValueError("latest discovery needs a declared object-array path")
+                        rows = extract_raw_field(rows, path[:-2])
+                    if not isinstance(rows, list):
                         raise ValueError("expected a complete array response")
-                    for row in execution.payload:
+                    for row in rows:
                         value = extract_raw_field(row, field)
                         if type(value) not in (str, int) or not str(value):
                             raise ValueError("invalid object identity")
@@ -295,7 +308,7 @@ class TimeSelectionError(SearchSelectionError):
     """Temporal membership lacks sufficient, source-aligned evidence."""
 
 
-def validate_time_selection_payloads(step_run: StepRun, result) -> None:
+def validate_time_selection_payloads(step_run: StepRun, result, *, graph=None) -> None:
     """Distinguish a present empty evidence collection from absent/bad data.
 
     Normal mapping paths tolerate absent branches. A completeness assertion must
@@ -360,8 +373,41 @@ def validate_time_selection_payloads(step_run: StepRun, result) -> None:
                     actual_ids = [str(value) for value in actual]
                     if len(actual_ids) != len(set(actual_ids)) or set(actual_ids) != {str(value) for value in expected}:
                         raise ValueError("missing, duplicate or unexpected temporal response identities")
+                # A singular complete history may carry an independently reported
+                # source count. Its own mapped count must agree before absence can
+                # be trusted; a short history is not an empty/complete search.
+                if (graph is not None and proof.complete and proof.detection_identity is not None
+                    and proof.response_identity is not None and proof.target_collection is None):
+                    evidence = step_run.endpoint_plans[index]
+                    fields = graph.fields_for_endpoint(evidence.broker, evidence.origin, evidence.endpoint)
+                    count_fields = [item.raw_field for item in fields
+                                    if item.semantic_record_type == f"summary@{evidence.origin}:{evidence.broker}"
+                                    and item.relative_field_path == "detection_count" and item.payload_path == "."]
+                    if count_fields:
+                        counts = []
+                        for field in count_fields:
+                            try:
+                                value = extract_raw_field(execution.payload, field)
+                            except RawFieldMissing:
+                                continue
+                            if type(value) is not int or value < 0:
+                                raise ValueError("invalid reported detection count")
+                            counts.append(value)
+                        rows = extract_raw_field(execution.payload, proof.payload_path[:-2])
+                        source_fields = {item.raw_field for item in fields
+                                         if item.payload_key == proof.payload
+                                         and item.relative_field_path == "identity.source_id"
+                                         and item.semantic_record_type == f"measurement@{evidence.origin}:{evidence.broker}"}
+                        if len(source_fields) != 1 or not counts:
+                            raise ValueError("complete history needs a reported count and source identities")
+                        source_field, = source_fields
+                        source_ids = [extract_raw_field(row, source_field) for row in rows]
+                        if (any(type(value) not in (str, int) or str(value) == "" for value in source_ids)
+                            or len(source_ids) != len({str(value) for value in source_ids})
+                            or any(value != len(source_ids) for value in counts)):
+                            raise ValueError("reported detection count does not match the complete identified history")
             except (RawFieldMissing, KeyError, ValueError, TypeError) as error:
-                raise TimeSelectionError(f"missing or malformed temporal evidence payload {proof.payload!r}") from error
+                raise TimeSelectionError(f"missing or malformed temporal evidence payload {proof.payload!r}: {error}") from error
 
 
 def _temporal_values(portfolio, plan, proof, evidence_ids, noun, field):
