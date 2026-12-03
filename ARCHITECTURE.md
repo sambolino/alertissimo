@@ -181,8 +181,9 @@ limits remain independently enforced. A route without `order: newest_first` in
 `selection_bindings.latest` retains complete evaluation followed by local ranking.
 The loader accepts only that value, only on a latest binding with a recency path.
 Every discovery stream must carry the claim; composite summary/history plans keep
-evaluate-then-rank. Current simple walk routes are ALeRCE/ZTF `query_objects` and
-Lasair/ZTF `query`, including ALeRCE's audited taxon label streams.
+evaluate-then-rank. Current simple walk routes are ALeRCE/ZTF and ALeRCE/LSST
+`query_objects`, and Lasair/ZTF and Lasair/LSST `query`, including ALeRCE's audited
+taxon label streams. LSST routes declare their audited TAI comparison scale.
 Ordering is never inferred from physical parameter names. Lasair's walk compiles
 `ORDER BY objects.jdmax DESC, objects.objectId` only after all identity-ordered SQL
 fragments are conjoined; its existing identity-ordered scan remains the complete
@@ -555,6 +556,15 @@ against the represented instant and bundled expiry, never today's date. Beyond
 coverage, fail explicitly and require an astropy-iers-data update; never silently
 extrapolate. Historical replay therefore does not expire with wall-clock time.
 No provider switch, new clock service or parallel temporal evaluator is added.
+
+Lasair/LSST uses paged SQL object extrema for first/last and latest. Default
+within acquires singular identified histories, and checks their independently
+reported source count before accepting a completeness claim. Latest cone coverage
+resolves the existing mapped identity collection inside the native object wrapper;
+the required SQL summary's declared scale owns recency. Execution and replay use
+the same graph-backed checks without new persisted fields. Fink/LSST temporal and
+latest admission is reviewed as blocked by its hidden per-pixel cone cap; existing
+ID-bounded queries remain available. The dated field inventory records both audits.
 
 ## Verification
 

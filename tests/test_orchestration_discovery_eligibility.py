@@ -75,10 +75,10 @@ def test_owned_fink_discovery_requires_an_eligible_class_before_planning(graph, 
         assert plan.time_selection.complete
 
 
-def test_lasair_rubin_without_a_verified_discovery_contract_remains_unsupported(graph):
+def test_lasair_rubin_does_not_invent_an_unbounded_sql_condition(graph):
     step = search("lasair", "lsst")
-    assert validate_step_capabilities(step, graph).status == "unsupported"
-    with pytest.raises(UnsupportedStepError):
+    assert validate_step_capabilities(step, graph).status == "deferred"
+    with pytest.raises(PlanningDeferredError, match="eligible predicate assignment"):
         plan_step(step, graph)
 
 

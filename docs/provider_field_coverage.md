@@ -261,6 +261,90 @@ The checked environment used Astropy 8.0.3, astropy-iers-data
 conversion never uses a downloaded or system leap table. Bundle changes require
 a process restart; covered historical replay does not depend on today's date.
 
+## Phase 3 Fink/LSST temporal audit (2026-12-03)
+
+**Reviewed disposition: temporal and latest admission is blocked upstream.**
+Existing ID-bounded object, source, forced-photometry and classification queries
+are unchanged. This is a discovery-completeness limitation, not a rejection of
+Fink material or a reinterpretation of its reported MJD values.
+
+The audit pins `astrolabsoftware/fink-object-api` at
+[`1bd5c161497f515b0d0b343a42c10f2bc8f3fd2c`](https://github.com/astrolabsoftware/fink-object-api/tree/1bd5c161497f515b0d0b343a42c10f2bc8f3fd2c).
+Its [cone implementation](https://github.com/astrolabsoftware/fink-object-api/blob/1bd5c161497f515b0d0b343a42c10f2bc8f3fd2c/apps/routes/v1/lsst/conesearch/utils.py)
+sets an HBase limit of at most 100 rows for each intersecting HEALPix pixel.
+The [decoder](https://github.com/astrolabsoftware/fink-object-api/blob/1bd5c161497f515b0d0b343a42c10f2bc8f3fd2c/apps/utils/decoding.py)
+then groups by object; date and exact-radius filters run afterward. There is no
+cursor or overflow flag. Fewer than 100 returned objects, even an empty response,
+therefore cannot establish exhaustion. Subdividing a cone does not remove the
+cap on the same underlying pixel. Supplying dates does not move their filters
+ahead of that cap; distance sorting is not a recency-ordering contract.
+
+Offline reproduction executed the pinned `run_conesearch` and decoder functions
+with fake HBase/HEALPix boundaries, no provider calls: one synthetic intersecting
+pixel contained 101 distinct objects, its first 100 outside the exact 1-arcsec
+circle and its last object at the centre. With `n=100`, the function returned zero
+objects; the uncapped control returned the last object. The fake scan models the
+published limit; grouping and exact-radius filtering are the actual upstream code.
+
+Alternatives checked: `objects`/`sources` require known IDs and cannot recover
+undiscovered candidates; their shared client also uses a configured server limit.
+`tags` requires a particular science-filter population and exposes no exhaustive
+all-object contract. `explore` serves capped catalogue samples, not the full
+population. The existing [captures](../tests/fixtures/fink/lsst/README.md) establish
+TAI field values and a 16-source object history, not complete cone discovery.
+No temporal/latest binding is added on this pair. Acceptance needs upstream
+exhaustion/paging evidence before this reviewed limitation can be lifted.
+
+## Phase 3 Lasair/LSST temporal route (2026-12-03)
+
+Source pin: `lsst-uk/lasair-lsst` at
+[`8cc2e33de7bad664829152d782c1947b68783467`](https://github.com/lsst-uk/lasair-lsst/tree/8cc2e33de7bad664829152d782c1947b68783467).
+The [object-feature schema](https://github.com/lsst-uk/lasair-lsst/blob/8cc2e33de7bad664829152d782c1947b68783467/common/schema/object_features.py)
+explicitly defines first/last source times as MJD TAI. The
+[API serializers](https://github.com/lsst-uk/lasair-lsst/blob/8cc2e33de7bad664829152d782c1947b68783467/webserver/lasairapi/serializers.py)
+compile requested SQL with `LIMIT`/`OFFSET` and return all cone matches within the
+declared 1000-arcsec maximum. The
+[history reader](https://github.com/lsst-uk/lasair-lsst/blob/8cc2e33de7bad664829152d782c1947b68783467/webserver/lasair/lightcurves.py)
+iterates Cassandra source results without a per-object top-N clause.
+
+| Native field or surface | Meaning and disposition |
+|---|---|
+| `query#diaObjectId` | Existing survey/object identity; stable SQL secondary order |
+| `query#ra`, `query#decl`, `query#nDiaSources` | Existing summary position/count paths; identity-scoped projection |
+| `query#firstDiaSourceMjdTai`, `query#lastDiaSourceMjdTai` | Earliest/latest ordinary-source times, TAI; existing summary time paths, unchanged numeric values |
+| `object#diaObjectId` | Singular response identity, checked against the requested ID even when nested summary copies exist |
+| `diaSourcesList#diaSourceId`, `diaSourcesList#midpointMjdTai`, ordinary flux | Identified detection evidence; retained at its raw time, compared in UTC |
+| `object#diaObject.nDiaSources` | Independent reported count checked against distinct returned source IDs before trusting a complete history |
+| `diaForcedSourcesList` | Retained in material; never a detection-window witness |
+| Cone `objects[].object` | Complete finite cone identity collection; no fabricated array response or cone-centre substitution |
+
+First/last windows compile closed TAI bounds on native extrema and recheck them
+locally. Default within uses a summary-overlap superset followed by required
+ordinary-source history at each candidate ID (`lasair_added=false`); it does not
+trim the returned history. Missing branches, mismatched IDs, duplicate sources
+or disagreement with the reported count fail visibly. The unchanged captured
+sample has 245 sources versus `nDiaSources=259`: it **does not** prove a complete
+history and the temporal guard rejects it. Matching counts are a consistency
+guard on the audited iterator, not a rule inferred from an arbitrary short page.
+
+The SQL latest binding declares `newest_first` and TAI. Its walk uses
+`ORDER BY objects.lastDiaSourceMjdTai DESC, objects.diaObjectId`; identity-only
+paging remains the complete non-walk/fallback path. Default within's composite
+recipe evaluates histories before ranking. Cones require complete, identity-
+aligned summary coverage before ranking, using the summary binding's TAI scale.
+Malformed/missing cone collections cannot become empty results. Replay rebuilds
+the same coverage checks from receipts and makes no calls; continuation does not
+refill past a latest cutoff. No new persisted fields, IR operations or version
+bump are needed beyond the existing version-15 scale representation.
+
+Acceptance policy remains SHA-256
+`bee7a9e31ca308944f012f635fda69824fae6171ab926d1304e795f0dff0ba53`:
+page size 1000, maximum 3 auto pages, evidence soft/hard 200/1000, walk 1000.
+Offline route tests use page size 2 and maximum 20 pages to exercise boundaries,
+ties, fallback, history coverage and caps. Synthetic identities/dates use existing
+capture shapes. This is not live acceptance. D6's full-suite/release gate remains
+in the maintainer's local commands.
+
 ## Completion and maintenance
 
 Require reviewed dispositions, faithful normalized examples, unit/ownership/

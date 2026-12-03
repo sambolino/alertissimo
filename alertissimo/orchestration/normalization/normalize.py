@@ -412,14 +412,15 @@ def _normalize_planned_step(
     normalized_by_execution_id: dict[str, tuple[Portfolio, ...]],
     *,
     validate_semantic_model: bool,
+    graph=None,
     diagnostics: list[str] | None = None,
 ) -> StepPortfolioResult:
     """Normalize successful executions against their owning endpoint plans."""
 
     step_run, result = active_step_execution(step_run, result)
     plan_indexes = _execution_plan_indexes(step_run, result)
-    validate_time_selection_payloads(step_run, result)
-    validate_latest_selection_payloads(step_run, result)
+    validate_time_selection_payloads(step_run, result, graph=graph)
+    validate_latest_selection_payloads(step_run, result, graph=graph)
     return StepPortfolioResult(
         step_index=result.step_index,
         executions=tuple(
@@ -1209,7 +1210,8 @@ def normalize_workflow_execution(
     _validate_workflow_alignment(result, allow_partial_evidence=_allow_partial_evidence)
     # Graph-backed evidence helpers also need the registry for raw payload and
     # identity declarations, including scalar headline replay without components.
-    if graph is not None or any((isinstance(step, GetStep) and step.required_components)
+    if graph is not None or any(plan.time_selection is not None or plan.latest_selection is not None
+                               for step_run in result.run.steps for plan in step_run.endpoint_plans) or any((isinstance(step, GetStep) and step.required_components)
                                or contains_collection_predicate(getattr(step, "predicate", None))
                                for step in result.run.workflow.steps):
         registry = registry or EndpointRegistry()
@@ -1280,6 +1282,7 @@ def normalize_workflow_execution(
             step_run,
             result.run,
             normalized_by_execution_id,
+            graph=graph,
             validate_semantic_model=validate_semantic_model, diagnostics=diagnostics,
         )
         if diagnostics:

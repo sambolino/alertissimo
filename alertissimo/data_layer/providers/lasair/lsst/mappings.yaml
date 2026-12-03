@@ -61,13 +61,16 @@ mappings:
   - query#diaObjectId
   - cone_objects#object
   summary@lsst:lasair.detection_count:
+  - query#nDiaSources
   - object#diaObject.nDiaSources
   - object#lasairData.nDiaSources
   summary@lsst:lasair.time.first_mjd:
+  - query#firstDiaSourceMjdTai
   - object#diaObject.firstDiaSourceMjdTai
   - object#lasairData.firstDiaSourceMjdTai
   - object#lasairData.discMjd
   summary@lsst:lasair.time.last_mjd:
+  - query#lastDiaSourceMjdTai
   - object#diaObject.lastDiaSourceMjdTai
   - object#lasairData.lastDiaSourceMjdTai
   - object#lasairData.latestMjd
@@ -76,8 +79,10 @@ mappings:
   summary@lsst:lasair.time.last_detection:
   - object#lasairData.latestUtc
   summary@lsst:lasair.position.ra:
+  - query#ra
   - object#diaObject.ra
   summary@lsst:lasair.position.dec:
+  - query#decl
   - object#diaObject.decl
   summary@lsst:lasair.position.ra_error:
   - object#diaObject.raErr

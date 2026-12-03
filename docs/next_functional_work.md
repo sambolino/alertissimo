@@ -300,8 +300,13 @@ within plus latest evaluates the required complete history before ranking, as on
 ALeRCE/ZTF; histories are never cut down to the window.
 ANTARES/ZTF supports its scoped coordinate route but not native temporal cone/
 latest. Fink/ZTF admits default within on its eligible class route, not first/last/
-latest or temporal cone. Fink/LSST, Lasair/LSST and ANTARES/LSST still need their
-own phase-3 scale/completeness audits; no scale is inferred from their survey.
+latest or temporal cone. Lasair/LSST now admits temporal/latest queries with
+declared TAI bounds, paged object summaries and guarded source-history coverage;
+its SQL latest binding joins the newest-first walk. Fink/LSST is reviewed as
+blocked by its cone API's 100-row-per-HEALPix-pixel cap before grouping/filtering,
+with no cursor or overflow flag; ID-bounded queries stay unchanged. See the
+[dated route audits](provider_field_coverage.md#phase-3-finklsst-temporal-audit-2026-12-03).
+ANTARES/LSST still needs its own phase-3 scale/completeness audit.
 
 Version 15 adds explicit source-clock declarations and optional persisted
 `EndpointPlan.recency_time_scale` (omitted for UTC). Bounds and recency comparison

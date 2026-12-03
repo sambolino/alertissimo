@@ -95,6 +95,22 @@ endpoints:
       conditions:
         required: true
         type: string
+        bind: target_id
+        binding:
+          collection: adapter
+          max_items: 100
+          adapter: alertissimo.data_layer.transforms.sql:string_membership_condition
+          adapter_options:
+            column: objects.diaObjectId
+            value_pattern: '^\d+$'
+          time_context:
+            adapter: alertissimo.data_layer.transforms.sql:time_window_condition
+            adapter_options:
+              first_column: objects.firstDiaSourceMjdTai
+              last_column: objects.lastDiaSourceMjdTai
+              subtract: 0
+              order_by: objects.diaObjectId
+              time_scale: tai
         description: SQL WHERE criteria without the WHERE keyword.
       limit:
         required: false
