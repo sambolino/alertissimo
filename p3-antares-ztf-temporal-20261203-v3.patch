@@ -1,0 +1,52 @@
+diff --git a/tests/test_dsl_live_material_lineage_matrix.py b/tests/test_dsl_live_material_lineage_matrix.py
+index f8a4d4d..8130b86 100644
+--- a/tests/test_dsl_live_material_lineage_matrix.py
++++ b/tests/test_dsl_live_material_lineage_matrix.py
+@@ -1,5 +1,7 @@
+ """Offline contracts for the live cross-broker material-lineage matrix."""
+ 
++from dataclasses import replace
++
+ import pytest
+ 
+ from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
+@@ -53,10 +55,17 @@ def test_live_matrix_latest_requires_a_verified_discovery_contract(scenario):
+     lines.insert(2, "latest 1")
+     surface = parse_surface_script("\n".join(lines) + "\n")
+     graph = build_capability_graph()
+-    if scenario.discovery_broker in {"alerce", "lasair"}:
++    if scenario.discovery_broker in {"alerce", "lasair", "antares"}:
+         workflow = compile_surface_to_ir(surface, graph=graph)
+         assert workflow.steps[0].selection.latest == 1
+         run = plan_workflow(workflow, graph)
++        if scenario.discovery_broker == "antares":
++            # The plain cone matrix has one discovery call. Latest additionally
++            # requires the same-survey history, within the discovery step.
++            scenario = replace(scenario, expected_endpoints=(
++                scenario.expected_endpoints[0] + (("antares", "ztf", "get_by_ztf_object_id"),),
++                *scenario.expected_endpoints[1:],
++            ))
+         assert_plan_contract(scenario, workflow, run)
+         if scenario.discovery_broker == "lasair":
+             discovery, summary = run.steps[0].endpoint_plans
+@@ -69,6 +78,20 @@ def test_live_matrix_latest_requires_a_verified_discovery_contract(scenario):
+             assert proof.evidence_identity == "objectId"
+             assert proof.recency_field == "jdmax"
+             assert summary.candidate_input_from_plan == PlanCandidateInputRef(plan_index=0)
++        elif scenario.discovery_broker == "antares":
++            discovery, history = run.steps[0].endpoint_plans
++            assert discovery.required and history.required
++            assert history.candidate_input_from_plan == PlanCandidateInputRef(plan_index=0)
++            proof = discovery.latest_selection
++            assert proof is not None and proof.evidence_plan_index == 1
++            assert proof.discovery_identity == proof.evidence_identity == "properties.ztf_object_id"
++            assert proof.discovery_partition == proof.evidence_partition == "locus_id"
++            assert proof.history.complete and proof.history.evidence_plan_index == 1
++            assert proof.history.payload == "locus_alerts"
++            assert (proof.history.mode, proof.history.reduction, proof.history.time_scale) == ("last", "max", "utc")
++            assert proof.history.detection_identity == "measurement.identity.source_id"
++            # This is complete history evaluation, never a mixed-survey walk.
++            assert graph.latest_selection_for("antares", "ztf", "cone_search") is None
+     else:
+         with pytest.raises(SurfaceLoweringError, match="latest requires") as raised:
+             compile_surface_to_ir(surface, graph=graph)
