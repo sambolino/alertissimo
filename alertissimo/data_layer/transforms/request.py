@@ -13,7 +13,7 @@ from typing import Any
 
 from .astropy import angle_arcsec, skycoord_icrs_degrees
 from .sql import string_membership_condition, time_window_condition, validate_time_window_options
-from .temporal import time_bound, validate_time_encoding
+from .temporal import time_bound, validate_time_encoding, validate_time_scale
 
 
 class RequestTransformError(ValueError):
@@ -37,7 +37,7 @@ def numeric_lower_bound(*, semantic_predicate: Any) -> list[float]:
 
 
 def object_mjd_range(*, field: str, time_context: Mapping | None = None,
-                     semantic_predicate: Any = None) -> list[float]:
+                     semantic_predicate: Any = None, time_scale: str = "utc") -> list[float]:
     """Encode a summary-date range or an explicit inclusive numeric minimum.
 
     Default detection membership uses only last >= start as a safe prefilter;
@@ -45,6 +45,7 @@ def object_mjd_range(*, field: str, time_context: Mapping | None = None,
     First/last modes use the corresponding closed summary-date range. This pure
     transform neither resolves a clock nor chooses an endpoint or evidence call.
     """
+    validate_time_scale(time_scale)
     if field not in ("first", "last"):
         raise RequestTransformError("object MJD range field must be first or last")
     if semantic_predicate is not None:
@@ -55,10 +56,10 @@ def object_mjd_range(*, field: str, time_context: Mapping | None = None,
         raise RequestTransformError("object MJD range requires a time context or finite numeric literal")
     mode = time_context.get("mode", "detection")
     if mode == "detection" and field == "last":
-        return [time_bound(time_context=time_context, bound="start", encoding="mjd")]
+        return [time_bound(time_context=time_context, bound="start", encoding="mjd", time_scale=time_scale)]
     if mode != field:
         raise RequestTransformError("object MJD range field conflicts with within mode")
-    return time_bound(time_context=time_context, bound="range", encoding="mjd", mode=mode)
+    return time_bound(time_context=time_context, bound="range", encoding="mjd", mode=mode, time_scale=time_scale)
 
 
 def time_binding_bounds(declaration: Mapping[str, Any], *, mode: str | None = None) -> frozenset[str]:
@@ -66,6 +67,7 @@ def time_binding_bounds(declaration: Mapping[str, Any], *, mode: str | None = No
     declaration = time_context_declaration(declaration)
     binding = _binding(declaration)
     adapter, options = binding.get("adapter"), binding.get("adapter_options") or {}
+    validate_time_scale(options.get("time_scale", "utc"))
     if adapter == "alertissimo.data_layer.transforms.sql:time_window_condition":
         if declaration.get("type") != "string" or mode is not None and mode not in ("detection", "first", "last"):
             raise RequestTransformError("SQL time encoding requires a string parameter and a valid mode")
@@ -85,7 +87,7 @@ def time_binding_bounds(declaration: Mapping[str, Any], *, mode: str | None = No
         raise RequestTransformError("time_context requires its declared time encoder")
     declared_mode = options.get("mode", "detection")
     validate_time_encoding(options.get("bound"), options.get("encoding"), declared_mode,
-                           padding_seconds=options.get("padding_seconds", 0))
+                           padding_seconds=options.get("padding_seconds", 0), time_scale=options.get("time_scale", "utc"))
     if mode is not None and mode != declared_mode:
         raise RequestTransformError("time encoder mode conflicts with selection mode")
     bound = options["bound"]

@@ -261,20 +261,27 @@ def test_initial_cross_broker_predicate_requires_mapped_get_fields(graph):
     assert executor.calls == []
 
 
-def test_cross_broker_cone_unproven_time_contract_remains_deferred_before_transport(graph):
-    source = (CONE.replace("from ztf", "from lsst")
-              + 'within 7d\nwith classification via fink where best.class = "SN candidate"\n')
-    assert not validate_dsl(source, graph=graph, continue_from=None).is_runnable
-    executor = ReplayExecutor()
-    with pytest.raises((PlanningDeferredError, SurfaceLoweringError)):
-        execute_dsl(source, graph=graph, executor=executor, continue_from=None)
-    assert executor.calls == []
+@pytest.mark.parametrize("source, scales", [
+    (CONE.replace("from ztf", "from lsst") + 'within 7d\nwith classification via fink where best.class = "SN candidate"\n',
+     {"lsst": "tai"}),
+    ('objects from ztf, lsst via alerce\nwithin 7d\nwith classification via fink where best.class = "SN candidate"\n',
+     {"ztf": "utc", "lsst": "tai"}),
+])
+def test_admitted_alerce_lsst_time_preserves_the_whole_cross_broker_condition(graph, source, scales):
+    validation = validate_dsl(source, graph=graph, continue_from=None)
+    assert validation.is_runnable, validation
+    assert {plan.origin: plan.time_selection.time_scale for plan in validation.plan.steps[0].endpoint_plans
+            if plan.time_selection is not None} == scales
+    workflow = validation.compilation.workflow
+    assert workflow.steps[-1].op == "filter"
+    condition = workflow.steps[-1].predicate
+    assert condition.operator == "=" and condition.left.field_path == "best.class"
+    assert condition.right.value == "SN candidate"
 
 
 @pytest.mark.parametrize("source", [
     'objects from ztf via alerce\nwith classification via fink where best.class = "SN candidate"\n',
     'objects from ztf via alerce\nlatest 10\nwith classification via fink where best.class = "SN candidate"\n',
-    'objects from ztf, lsst via alerce\nwithin 7d\nwith classification via fink where best.class = "SN candidate"\n',
     f"objects from ztf via alerce\nwithin 7d\nwhere {CONDITION}\nconfirm by 1 via fink\n",
     CONE + f"where {CONDITION}\nconfirm by 1 via fink\n",
 ])

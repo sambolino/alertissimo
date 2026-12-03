@@ -252,7 +252,7 @@ def test_invalid_evidence_declarations_fail_at_loading(tmp_path, change, message
         elif change == "payload":
             proof["payload"] = "query_lightcurve.non_detections"
         elif change == "scale":
-            proof["time_scale"] = "tai"
+            proof["time_scale"] = "tt"
         elif change == "complete":
             proof["complete"] = "true"
         else:

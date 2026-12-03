@@ -310,11 +310,13 @@ def _endpoint_plan(
             sql_join=sql_join,
         )
     request_params = {}
+    recency_time_scale = "utc"
     if realize_search_predicate and isinstance(step, SearchStep) and step.selection is not None:
         binding = selection_binding or graph.latest_selection_for(endpoint.broker, endpoint.origin, endpoint.endpoint)
         if binding is None:
             raise PlanningDeferredError("latest has no declared discovery selection contract")
         request_params = {item.parameter: item.source.value for item in binding.params}
+        recency_time_scale = binding.time_scale
     return _check_plan_constants(EndpointPlan(
         broker=endpoint.broker,
         origin=endpoint.origin,
@@ -322,6 +324,7 @@ def _endpoint_plan(
         semantic_type=validation.semantic_type,
         predicate_realization=realization,
         request_params=request_params,
+        recency_time_scale=recency_time_scale,
     ), graph)
 
 

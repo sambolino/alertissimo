@@ -1,6 +1,7 @@
 """Tests for the read-only orchestration-to-registry capability bridge."""
 
 from dataclasses import replace
+from datetime import timedelta
 
 from alertissimo.orchestration.ir import TargetSelector
 import pytest
@@ -30,6 +31,7 @@ from alertissimo.orchestration.ir.models import (
     SemanticSearchStep,
     Source,
     SqlQueryStep,
+    TimeContext,
     WorkflowIR,
 )
 from alertissimo.orchestration.validation import (
@@ -60,11 +62,13 @@ def test_cone_uses_recipes_and_untranslated_sql_defers():
     assert candidate_capabilities(sql, graph) == ()
 
 
-def test_semantic_search_checks_record_family_and_real_alerce_lsst_source():
+@pytest.mark.parametrize("mode", [None, "detection", "first", "last"])
+def test_semantic_search_checks_record_family_and_real_alerce_lsst_source(mode):
     graph = build_capability_graph()
     supported = SemanticSearchStep(
         semantic_type="summary",
         sources=[Source(broker="alerce", origin="lsst")],
+        time_context=TimeContext(mode=mode, window=timedelta(days=1), relative_to="now") if mode else None,
     )
     unsupported = supported.model_copy(update={"semantic_type": "spectrum"})
     assert validate_step_capabilities(supported, graph).status == "supported"
@@ -384,3 +388,18 @@ def test_multi_target_spectrum_retains_semantic_absence_reason():
     result = validate_step_capabilities(GetSpectrumStep(target=TargetSelector(ids=["A", "B"], kind="object")), build_capability_graph())
     assert result.status == "unsupported"
     assert result.source_results[0].reason == "no compatible registered endpoint capability found"
+
+
+def test_missing_temporal_context_defers_only_a_family_the_recipe_can_produce():
+    graph = build_capability_graph()
+    graph = replace(graph, recipe_capabilities=tuple(
+        recipe for recipe in graph.recipe_capabilities
+        if (recipe.broker, recipe.origin, recipe.op) != ("alerce", "lsst", "semantic_search")
+        or recipe.time_selection is not None
+    ))
+    summary = SemanticSearchStep(semantic_type="summary", sources=[Source(broker="alerce", origin="lsst")])
+    result = validate_step_capabilities(summary, graph)
+    assert result.status == "deferred"
+    assert "matching time_context mode" in result.source_results[0].reason
+    absent = validate_step_capabilities(summary.model_copy(update={"semantic_type": "spectrum"}), graph)
+    assert absent.status == "unsupported" and absent.candidates == ()

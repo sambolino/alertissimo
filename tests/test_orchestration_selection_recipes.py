@@ -69,11 +69,11 @@ def test_latest_binds_verified_ordering_without_a_page_or_top_n_limit(cone):
         **({"ra": 120, "dec": -6, "radius": 30} if cone else {}),
         "order_by": "lastmjd", "order_mode": "DESC",
     }
-    assert graph.latest_selection_for("alerce", "lsst", "query_objects") is None
+    assert graph.latest_selection_for("alerce", "lsst", "query_objects").time_scale == "tai"
     assert plan_step(step.model_copy(update={"selection": None}), graph)[0].request_params == {}
 
 
-@pytest.mark.parametrize("broker, origin", [("alerce", "lsst"), ("fink", "ztf"), ("antares", "ztf")])
+@pytest.mark.parametrize("broker, origin", [("fink", "lsst"), ("fink", "ztf"), ("antares", "ztf")])
 def test_unproven_latest_contract_is_deferred(broker, origin):
     step = ConeSearchStep(
         semantic_type="summary", ra=120, dec=-6, radius=30,
@@ -94,12 +94,15 @@ def test_unproven_latest_contract_is_deferred(broker, origin):
     ("page_as_limit", "ordering server filters"),
     ("mode", "mapped JSON response mode"),
     ("assignment", "selection conflicts"),
+    ("scale", "time_scale must be utc or tai"),
 ])
 def test_invalid_selection_claims_fail_at_loading(tmp_path, change, message):
     root, destination = local_provider(tmp_path)
     def capabilities(doc):
         selection = doc["selection_bindings"]["query_objects"]["latest"]
-        if change == "path":
+        if change == "scale":
+            selection["time_scale"] = "tt"
+        elif change == "path":
             selection["path"] = "summary.time.first_mjd"
         elif change == "mapping":
             # Isolate the selection proof. The removed output also backs a

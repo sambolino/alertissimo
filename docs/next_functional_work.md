@@ -130,12 +130,13 @@ results, retain its raw receipts and fall back within those same budgets with a
 bounded `recency_order_violation:` warning. Limits never return truncated success.
 
 **Remaining limits:** the walk is currently enabled only for simple declared
-ALeRCE/ZTF `query_objects` and Lasair/ZTF `query` streams, including admitted
+ALeRCE/ZTF and ALeRCE/LSST `query_objects`, and Lasair/ZTF `query` streams, including admitted
 ALeRCE taxon label streams. All streams must qualify; unclaimed routes and
 composite history/summary routes retain complete evaluation before ranking.
 Lasair keeps identity-ordered exhaustive scans outside the walk. ALeRCE buffers
 complete equal-MJD groups before sorting IDs; a large tie group can reach a cap.
-No source-list admission grants LSST temporal/latest proof. Survey/object IDs
+Source lists grant no temporal/latest proof beyond each pair's own audited
+route. ALeRCE/LSST now declares TAI; the other LSST pairs remain unadmitted. Survey/object IDs
 remain separate: there is **no cross-survey merge**. Rewriting single-broker
 `confirm via` as a multi-broker discovery is deferred. Collection propositions
 inside confirm, raw SQL/Elasticsearch escape hatches and the withdrawn
@@ -291,10 +292,25 @@ order; it does not keep the N best scores. See the
 
 ## 5. Uniform temporal selection and global latest
 
-**Current:** all modes/latest plan on admitted ALeRCE/ZTF and Lasair/ZTF routes;
+**Current:** all modes/latest plan on admitted ALeRCE/ZTF and Lasair/ZTF routes.
+Phase 3 admits ALeRCE/LSST temporal discovery and temporal cones using audited TAI
+bounds and complete ordinary-detection histories; first/last use native extrema.
+Its unwindowed/native first/last latest joins the newest-first walk. Default
+within plus latest evaluates the required complete history before ranking, as on
+ALeRCE/ZTF; histories are never cut down to the window.
 ANTARES/ZTF supports its scoped coordinate route but not native temporal cone/
 latest. Fink/ZTF admits default within on its eligible class route, not first/last/
-latest or temporal cone. All four LSST pairs lack admitted temporal/latest proof.
+latest or temporal cone. Fink/LSST, Lasair/LSST and ANTARES/LSST still need their
+own phase-3 scale/completeness audits; no scale is inferred from their survey.
+
+Version 15 adds explicit source-clock declarations and optional persisted
+`EndpointPlan.recency_time_scale` (omitted for UTC). Bounds and recency comparison
+keys convert; plain `time.mjd > 60000` and other numeric predicates still compare
+the delivered raw numbers. Global latest compares UTC keys across UTC/TAI routes.
+Conversions use bundled leap seconds offline, and reject dates beyond bundle
+expiry explicitly. See the [dated ALeRCE/LSST inventory](provider_field_coverage.md#phase-3-alercelsst-temporal-route-2026-12-03)
+for source pins, completeness and execution-policy evidence. Older compatible
+runs retain their version and load/continue without a new refusal.
 
 **Target/work:** identical within/first/last/latest meanings everywhere, with native
 or sufficient complete local evidence. Default within needs an ordinary detection

@@ -204,12 +204,13 @@ def test_ztf_selector_does_not_manufacture_class_evidence_from_null_capture_fiel
     assert all(endpoint == "query_objects" for endpoint, _ in client.calls)
 
 
-@pytest.mark.parametrize("origin", ["lsst"])
-def test_rubin_within_stays_deferred_without_its_own_time_scale_contract(graph, origin):
-    source = f"objects from {origin} via alerce\nwithin 7d\n"
-    assert not validate_dsl(source, graph=graph, continue_from=None).is_runnable
-    with pytest.raises(PlanningDeferredError, match="time_context"):
-        plan_step(search(origin, time_context=TimeContext(window=timedelta(days=7), relative_to="now")), graph)
+def test_rubin_within_uses_its_own_declared_tai_detection_proof(graph):
+    source = "objects from lsst via alerce\nwithin 7d\n"
+    assert validate_dsl(source, graph=graph, continue_from=None).is_runnable
+    plans = plan_step(search("lsst", time_context=TimeContext(window=timedelta(days=7), relative_to="now")), graph)
+    assert [p.endpoint for p in plans] == ["query_objects", "query_lightcurve"]
+    assert plans[0].time_selection.time_scale == "tai"
+    assert plans[0].time_selection.method == "material"
 
 
 def test_unsupported_class_operator_remains_a_local_residual(graph):

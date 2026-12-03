@@ -17,6 +17,17 @@ predicate_bindings:
     - path: summary.time.last_mjd
       operator: ">="
       parameter: lastmjd
+# Native source/object MJD is TAI; declared from the pinned ingestion audit in
+# docs/provider_field_coverage.md. Raw delivered values are never converted.
+selection_bindings:
+  query_objects:
+    latest:
+      path: summary.time.last_mjd
+      time_scale: tai
+      order: newest_first
+      params:
+        order_by: {value: lastmjd}
+        order_mode: {value: DESC}
 recipes:
   get_crossmatch:
     # Nearest catalogue source within 10 arcsec of each candidate's own summary
@@ -48,6 +59,42 @@ recipes:
   semantic_search:
     - calls:
         - endpoint: query_objects
+    - time_selection:
+        mode: detection
+        method: material
+        call: 1
+        payload: query_lightcurve.detections
+        complete: true
+        time_scale: tai
+      calls:
+        - endpoint: query_objects
+          params:
+            lastmjd: {from: step.time_context}
+        - endpoint: query_lightcurve
+          params:
+            oid: {from: {call: 0, path: summary.identity.object_id}}
+    - time_selection:
+        mode: first
+        method: native
+        call: 0
+        payload: query_objects
+        complete: true
+        time_scale: tai
+      calls:
+        - endpoint: query_objects
+          params:
+            firstmjd: {from: step.time_context}
+    - time_selection:
+        mode: last
+        method: native
+        call: 0
+        payload: query_objects
+        complete: true
+        time_scale: tai
+      calls:
+        - endpoint: query_objects
+          params:
+            lastmjd: {from: step.time_context}
   cone_search:
     - calls:
         - endpoint: query_objects
@@ -55,6 +102,51 @@ recipes:
             ra: {from: step.ra}
             dec: {from: step.dec}
             radius: {from: step.radius}
+    - time_selection:
+        mode: detection
+        method: material
+        call: 1
+        payload: query_lightcurve.detections
+        complete: true
+        time_scale: tai
+      calls:
+        - endpoint: query_objects
+          params:
+            ra: {from: step.ra}
+            dec: {from: step.dec}
+            radius: {from: step.radius}
+            lastmjd: {from: step.time_context}
+        - endpoint: query_lightcurve
+          params:
+            oid: {from: {call: 0, path: summary.identity.object_id}}
+    - time_selection:
+        mode: first
+        method: native
+        call: 0
+        payload: query_objects
+        complete: true
+        time_scale: tai
+      calls:
+        - endpoint: query_objects
+          params:
+            ra: {from: step.ra}
+            dec: {from: step.dec}
+            radius: {from: step.radius}
+            firstmjd: {from: step.time_context}
+    - time_selection:
+        mode: last
+        method: native
+        call: 0
+        payload: query_objects
+        complete: true
+        time_scale: tai
+      calls:
+        - endpoint: query_objects
+          params:
+            ra: {from: step.ra}
+            dec: {from: step.dec}
+            radius: {from: step.radius}
+            lastmjd: {from: step.time_context}
   get_measurement:
     - calls:
         - endpoint: query_lightcurve

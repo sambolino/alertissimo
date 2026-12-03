@@ -205,8 +205,24 @@ def test_material_reuse_is_independent_of_provider_names(tmp_path):
     renamed = root / "example" / "survey"
     renamed.parent.mkdir()
     destination.rename(renamed)
+
+    def rename_qualifiers(value):
+        # Temporal evidence must use the renamed pair's semantic namespace too.
+        # Keep physical API constants (for example survey=lsst) unchanged.
+        if isinstance(value, dict):
+            return {rename_qualifiers(key): rename_qualifiers(item)
+                    for key, item in value.items()}
+        if isinstance(value, list):
+            return [rename_qualifiers(item) for item in value]
+        if isinstance(value, str):
+            return value.replace("@lsst:", "@survey:").replace(":alerce", ":example")
+        return value
+
     for filename in ("endpoints.yaml", "mappings.yaml", "capabilities.yaml"):
         def rename_provider(doc):
+            renamed_doc = rename_qualifiers(doc)
+            doc.clear()
+            doc.update(renamed_doc)
             doc.update(broker="example", origin="survey")
         edit_yaml(renamed / filename, rename_provider)
     get = classification("example", "survey", "lc_classifier", ids=None)

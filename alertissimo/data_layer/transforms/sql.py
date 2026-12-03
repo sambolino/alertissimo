@@ -68,7 +68,9 @@ def enum_comparison(column: str, operator: str, value: Any, *, values: tuple) ->
 
 
 def validate_time_window_options(*, first_column: str, last_column: str,
-                                 subtract: float, order_by: str) -> None:
+                                 subtract: float, order_by: str, time_scale: str = "utc") -> None:
+    from .temporal import validate_time_scale
+    validate_time_scale(time_scale)
     for column in (first_column, last_column, order_by):
         if not isinstance(column, str) or not _COLUMN.fullmatch(column):
             raise ValueError("invalid SQL time column or ordering identifier")
@@ -79,7 +81,7 @@ def validate_time_window_options(*, first_column: str, last_column: str,
 
 
 def time_window_condition(*, time_context: Mapping, first_column: str,
-                          last_column: str, subtract: float, order_by: str) -> str:
+                          last_column: str, subtract: float, order_by: str, time_scale: str = "utc") -> str:
     """Encode a resolved window using declared summary columns and subtraction.
 
     Detection mode is a safe summary-overlap prefilter, never an existence proof.
@@ -91,9 +93,9 @@ def time_window_condition(*, time_context: Mapping, first_column: str,
     change membership through floating-point rounding.
     """
     validate_time_window_options(first_column=first_column, last_column=last_column,
-                                 subtract=subtract, order_by=order_by)
+                                 subtract=subtract, order_by=order_by, time_scale=time_scale)
     mode = time_context.get("mode", "detection")
-    start, end = time_bound(time_context=time_context, bound="range", encoding="mjd", mode=mode)
+    start, end = time_bound(time_context=time_context, bound="range", encoding="mjd", mode=mode, time_scale=time_scale)
     lower_column = last_column if mode in ("detection", "last") else first_column
     upper_column = first_column if mode in ("detection", "first") else last_column
     lower = numeric_comparison(lower_column, ">=", start, subtract=subtract)

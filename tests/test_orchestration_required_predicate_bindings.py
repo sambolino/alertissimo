@@ -84,7 +84,7 @@ def test_eligible_predicate_supplies_required_parameter_without_recipe_assignmen
         )
         predicate = BooleanPredicate(operator="and", operands=(predicate, residual))
     step = search(predicate)
-    recipe, = graph.query_recipes(broker="alerce", origin="lsst", op="semantic_search")
+    recipe, = (r for r in graph.query_recipes(broker="alerce", origin="lsst", op="semantic_search") if r.time_selection is None)
     assert recipe.calls[0].params == ()
     assert any(binding.parameter == "class_name" for binding in recipe.calls[0].predicate_bindings)
     assert validate_step_capabilities(step, graph).status == "supported"

@@ -131,7 +131,10 @@ def test_owned_call_contract_limits_read_only_and_planner_proof(graph, change):
     owner, consumer = intent()
     recipes = []
     for recipe in graph.recipe_capabilities:
-        if (recipe.broker, recipe.origin, recipe.op) != ("alerce", "lsst", "semantic_search"):
+        # intent() is unwindowed. Its owned-call proof must not mutate the
+        # separate temporal alternatives, which can require history calls.
+        if ((recipe.broker, recipe.origin, recipe.op) != ("alerce", "lsst", "semantic_search")
+            or recipe.time_selection is not None):
             recipes.append(recipe)
             continue
         call, = recipe.calls

@@ -197,13 +197,6 @@ def _search_recipe_evidence(
     raw = list(legacy)
     discovery = "cone" if isinstance(step, ConeSearchStep) else "SQL" if isinstance(step, SqlQueryStep) else "semantic search"
     for recipe in declared:
-        temporal = recipe.time_selection
-        if recipe.latest_selection is not None and temporal is None and step.selection is None:
-            continue
-        context = getattr(step, "time_context", None)
-        if temporal is not None and (context is None or context.mode != temporal.mode):
-            reasons.append("temporal recipe requires its matching time_context mode")
-            continue
         matching_calls = tuple(
             call for call in recipe.calls if call.required and any(
                 semantic_record_noun_matches(output.semantic_record_type, step.semantic_type)
@@ -211,6 +204,15 @@ def _search_recipe_evidence(
             )
         )
         if not matching_calls:
+            continue
+        # Missing temporal proof is relevant only for a recipe that can produce
+        # this family. Other families must not turn unsupported into deferred.
+        temporal = recipe.time_selection
+        if recipe.latest_selection is not None and temporal is None and step.selection is None:
+            continue
+        context = getattr(step, "time_context", None)
+        if temporal is not None and (context is None or context.mode != temporal.mode):
+            reasons.append("temporal recipe requires its matching time_context mode")
             continue
         raw.extend(endpoints[(recipe.broker, recipe.origin, call.endpoint)] for call in matching_calls)
         call = recipe.calls[0]

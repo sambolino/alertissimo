@@ -537,6 +537,25 @@ checklist and dated targeted-catalogue snapshot. The existing
 [discovery guide](docs/discovery_integration.md) remains the implementation support
 baseline. Neither a mapping nor an admitted plan is live acceptance.
 
+## Temporal comparison scales (version 15)
+
+Request time-encoder options and `selection_bindings.latest` declare `time_scale`
+(`utc` by default; `tai` only where the route audit establishes it). The existing
+TimeSelectionRealization retains that scale. EndpointPlan stores
+`recency_time_scale` only for TAI, so replay, latest walks, cutoffs and global
+ranking across surveys use the original source clock. Older compatible runs keep
+loading with UTC defaults; newer runs are refused by older runtimes.
+
+The shared temporal transform converts bounds and comparison keys only. Delivered
+MJD fields, numeric predicates and presentation values stay raw. TAI conversion
+uses Astropy's explicitly opened bundled leap-second table, with IERS downloads
+and leap-second URLs disabled. A locked conversion replaces external ERFA leap
+rows with bundled rows, then restores ERFA/config state. Coverage is checked
+against the represented instant and bundled expiry, never today's date. Beyond
+coverage, fail explicitly and require an astropy-iers-data update; never silently
+extrapolate. Historical replay therefore does not expire with wall-clock time.
+No provider switch, new clock service or parallel temporal evaluator is added.
+
 ## Verification
 
 Choose tests by changed owners. Presentation changes need both UI paths, scientific

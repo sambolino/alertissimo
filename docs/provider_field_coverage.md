@@ -213,6 +213,54 @@ identifier and LSST's matched-source type label retain their different paths and
 meanings. The LSST qualifier rename is clean, with no compatibility aliases.
 The existing ZTF ID-targeted recipe now serves these mapped columns too.
 
+## Phase 3 ALeRCE/LSST temporal route (2026-12-03)
+
+Base `16fade3` (#406). This inventory audits temporal selection and object
+recency only; it does not claim new photometric/crossmatch field depth. Existing
+[authoritative client captures](../tests/fixtures/alerce/lsst/README.md) retain
+all delivered values. The following source/meaning checks admit this route:
+
+| Native field / endpoint | Meaning and owner | Disposition / evidence |
+|---|---|---|
+| `query_objects#oid`, `query_object#oid` | LSST object identity; multiple selected-classifier rows can share one OID | Existing summary identity mapping; merge candidates by survey/OID, preserve assertions |
+| `query_objects#firstmjd`, `query_object#firstmjd` | Object's earliest ordinary-detection MJD, TAI | Existing `summary.time.first_mjd` stays raw; convert UTC first-window request bounds to TAI and recheck returned extrema |
+| `query_objects#lastmjd`, `query_object#lastmjd` | Object's latest ordinary-detection MJD, TAI | Existing `summary.time.last_mjd` stays raw; last-window bounds convert to TAI, latest/walk keys convert to UTC |
+| `query_objects#n_det`, `query_object#n_det` | Number of ordinary detections | Captured count 16 agrees with the 16 returned detection rows; not used to fabricate history |
+| `query_lightcurve.detections#measurement_id`, `query_detections#measurement_id` | Native detection identity, distinct from object identity | Existing measurement mappings; retain each supplied detection |
+| `query_lightcurve.detections#mjd`, `query_detections#mjd` | Ordinary-detection instant copied from `midpointMjdTai` | Existing measurement/lightcurve MJD remains raw TAI; required complete detection branch owns default within's witness |
+| `query_lightcurve.detections#psfFlux` and `#band` | Existing ordinary photometry and band, used to identify actual detection evidence | Existing scientific mappings; no SNR, probability or sign threshold added |
+| `query_lightcurve.forced_photometry#mjd` | Forced-measurement time; not a detection witness | Retained unchanged. Captured 10 returned rows versus `n_forced=23` proves no forced-history completeness; not used for temporal admission |
+| `query_lightcurve.non_detections` | Non-detection branch | Captured empty for this object only; never a positive detection witness |
+
+Clock source: ALeRCE [ingestion transforms at `30ca8b1`](https://github.com/alercebroker/pipeline/blob/30ca8b15e0e7c6efbc63e09edd4e970c745cd0c4/ingestion_step/ingestion_step/lsst/transforms.py)
+copy `midpointMjdTai` directly into source/forced `mjd` and object `firstmjd` /
+`lastmjd`. No UTC conversion occurs there. Declare `tai` only for this audited
+pair; Fink, Lasair and ANTARES LSST require independent phase-3 reviews.
+
+Completeness/source inspection, web-services `544e4c3`:
+[object filters and inclusive bounds](https://github.com/alercebroker/web-services/blob/544e4c3edab719037f6e28c5a614b67013cec19d/multisurveys-apis/src/object_api/services/statements_sql.py),
+[stable object paging](https://github.com/alercebroker/web-services/blob/544e4c3edab719037f6e28c5a614b67013cec19d/multisurveys-apis/src/core/repository/queries/objects.py),
+and [unfiltered complete detection query](https://github.com/alercebroker/web-services/blob/544e4c3edab719037f6e28c5a614b67013cec19d/multisurveys-apis/src/core/repository/queries/detections.py).
+The last-date minimum is a candidate superset; full detection evidence still
+rejects a history straddling the interval without a detection inside. First/last
+native requests include both closed bounds. `lastmjd DESC` paging has a native
+OID tie-break; the walk buffers equal-MJD groups and orders IDs deterministically.
+Missing/malformed histories and pagination saturation fail, never truncate.
+
+Acceptance policy is the existing [execution policy](../alertissimo/data_layer/execution/policy.yaml),
+SHA-256 `bee7a9e31ca308944f012f635fda69824fae6171ab926d1304e795f0dff0ba53`: page size 1000, maximum 3 auto pages, evidence soft/hard
+200/1000 and walk maximum 1000 calls. Controlled offline tests pin page size 2, maximum 20 pages, soft/hard evidence
+200/1000 and walk maximum 1000 (the cap counterexample sets maximum pages to 1)
+to exercise paging and limits without changing production policy. The route
+regressions use copied capture shapes with explicitly synthetic identities/dates;
+this is not nonempty live acceptance. D6's full-suite/release gate is handed to
+the maintainer; only focused tests run in the sandbox. Verification: 288 focused
+tests passed, followed by four strengthened execution/replay download guards.
+The checked environment used Astropy 8.0.3, astropy-iers-data
+0.2026.11.30.0.36.9 (bundle expires 2027-06-28), and PyERFA 2.0.1.5. UTC/TAI
+conversion never uses a downloaded or system leap table. Bundle changes require
+a process restart; covered historical replay does not depend on today's date.
+
 ## Completion and maintenance
 
 Require reviewed dispositions, faithful normalized examples, unit/ownership/

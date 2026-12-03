@@ -411,7 +411,7 @@ def test_latest_continuation_replays_all_history_and_fetches_only_selected_ids(g
     (lambda r: r["latest_selection"].update(call=0), "complete finite discovery"),
     (lambda r: r["latest_selection"]["history"].update(detection_identity=None), "reduction requires"),
     (lambda r: r["latest_selection"]["history"].update(payload="locus"), "mapped time evidence"),
-    (lambda r: r["latest_selection"]["history"].update(time_scale="tai"), "time_scale"),
+    (lambda r: r["latest_selection"]["history"].update(time_scale="tt"), "time_scale"),
     (lambda r: r["calls"][1].update(required=False), "must be required"),
 ])
 def test_latest_history_requires_a_complete_identified_required_contract(tmp_path, change, message):

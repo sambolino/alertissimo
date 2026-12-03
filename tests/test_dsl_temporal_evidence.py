@@ -343,7 +343,7 @@ def test_lasair_required_summary_coverage_still_precedes_external_classification
 
 
 @pytest.mark.parametrize("broker,origin,evidence", [
-    ("fink", "ztf", "lasair"), ("alerce", "lsst", "fink"), ("lasair", "lsst", "fink"),
+    ("fink", "ztf", "lasair"), ("fink", "lsst", "lasair"), ("lasair", "lsst", "fink"),
     ("antares", "ztf", "fink"),
 ])
 @pytest.mark.parametrize("spatial", [True, False])
@@ -357,3 +357,20 @@ def test_unproven_temporal_contracts_still_fail_before_provider_calls(graph, mon
     with pytest.raises((SurfaceLoweringError, PlanningDeferredError)):
         execute_dsl(source, graph=graph, executor=executor(monkeypatch, transport), continue_from=None)
     assert transport.calls == []
+
+
+@pytest.mark.parametrize("spatial", [True, False])
+def test_alerce_lsst_temporal_contract_admits_later_evidence_without_validation_calls(graph, spatial, monkeypatch):
+    cone = "inside (124.88, -6.02, 5arcsec)\n" if spatial else ""
+    source = (f"objects from lsst via alerce\n{cone}within 10d\n"
+              'with classification via fink where best.class = "SN"\n')
+    def forbidden(*args, **kwargs):
+        pytest.fail("validation must not execute provider calls")
+    monkeypatch.setattr(RegistryEndpointExecutor, "execute", forbidden)
+    validation = validate_dsl(source, graph=graph, continue_from=None)
+    assert validation.is_runnable, validation
+    plans = validation.plan.steps[0].endpoint_plans
+    assert [(plan.broker, plan.origin, plan.endpoint) for plan in plans] == [
+        ("alerce", "lsst", "query_objects"), ("alerce", "lsst", "query_lightcurve")]
+    assert plans[0].time_selection.time_scale == "tai"
+    assert plans[0].time_selection.method == "material"

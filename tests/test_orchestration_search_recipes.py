@@ -122,7 +122,7 @@ def test_optional_output_cannot_establish_the_discovery_population(tmp_path):
 
 def test_duplicate_discovery_recipes_remain_ambiguous():
     graph = build_capability_graph()
-    recipe, = graph.query_recipes(broker="alerce", origin="lsst", op="semantic_search")
+    recipe, = (r for r in graph.query_recipes(broker="alerce", origin="lsst", op="semantic_search") if r.time_selection is None)
     graph = replace(graph, recipe_capabilities=graph.recipe_capabilities + (
         replace(recipe, alternative_index=1),
     ))

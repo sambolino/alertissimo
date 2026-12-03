@@ -1,10 +1,91 @@
-"""Pure UTC window validation and physical time encodings; no clock or IR imports."""
+"""UTC intent, declared native scales and offline comparison conversions; no IR."""
 
 from __future__ import annotations
 
 from collections.abc import Mapping
+from contextlib import contextmanager, ExitStack
+from functools import lru_cache
+from threading import RLock
 from datetime import datetime, timedelta, timezone
 import math
+
+
+_TIME_SCALE_LOCK = RLock()
+
+
+def validate_time_scale(time_scale):
+    if not isinstance(time_scale, str) or time_scale not in {"utc", "tai"}:
+        raise ValueError("time_scale must be utc or tai")
+
+
+@lru_cache(maxsize=1)
+def _bundled_leap_seconds():
+    from astropy.utils import iers
+    # An explicit package path bypasses auto_open, system files and URL caches.
+    return iers.LeapSeconds.open(iers.IERS_LEAP_SECOND_FILE)
+
+
+@contextmanager
+def _offline_time():
+    """Use only bundled leap seconds; restore process-wide ERFA/config state.
+
+    Downloads and both leap-second URLs are disabled even on Astropy versions
+    that automatically initialize leap seconds. The bundled table replaces all
+    post-1972 ERFA rows; ERFA's fixed pre-1972 adjustments are retained. Our own
+    conversions are serialized because ERFA's leap-second table is global.
+    """
+    from astropy.time import Time
+    from astropy.utils import iers
+    import erfa
+    import numpy as np
+
+    with _TIME_SCALE_LOCK, ExitStack() as stack:
+        for name, value in (("auto_download", False),
+                            ("system_leap_second_file", iers.IERS_LEAP_SECOND_FILE),
+                            ("iers_leap_second_auto_url", ""), ("ietf_leap_second_auto_url", "")):
+            stack.enter_context(iers.conf.set_temp(name, value))
+        original = iers.LeapSeconds.from_erfa()
+        table = _bundled_leap_seconds()
+        try:
+            erfa.leap_seconds.set()
+            pre = erfa.leap_seconds.get()
+            pre = pre[pre["year"] < 1972]
+            fixed = np.empty(len(pre) + len(table), dtype=pre.dtype)
+            fixed[:len(pre)] = pre
+            for column in fixed.dtype.names:
+                fixed[column][len(pre):] = table[column]
+            erfa.leap_seconds.set(fixed)
+            yield Time, float(table.expires.mjd)
+        finally:
+            erfa.leap_seconds.set(original)
+
+
+def _require_leap_coverage(utc_mjd, expiry):
+    # Compare the represented instant, never wall-clock time: replay of a
+    # previously covered observation remains valid after the package expires.
+    if utc_mjd >= expiry:
+        raise ValueError("bundled leap-second table does not cover this instant; "
+                         "update astropy-iers-data and restart before using TAI selection")
+
+
+def mjd_to_utc(value, time_scale="utc"):
+    """Comparison value only; never alter a delivered/mapped MJD field."""
+    validate_time_scale(time_scale)
+    if type(value) not in (int, float) or not math.isfinite(value):
+        raise ValueError("time comparison requires a finite numeric MJD")
+    if time_scale == "utc":
+        return value
+    with _offline_time() as (Time, expiry):
+        result = float(Time(value, format="mjd", scale="tai").utc.mjd)
+        _require_leap_coverage(result, expiry)
+        return result
+
+
+def _tai_mjd(value):
+    with _offline_time() as (Time, expiry):
+        instant = Time(utc_instant(value), scale="utc")
+        _require_leap_coverage(float(instant.mjd), expiry)
+        return float(instant.tai.mjd)
 
 
 def utc_instant(value: datetime) -> datetime:
@@ -46,7 +127,10 @@ def resolve_time_context(context: Mapping, reference_time: datetime | None) -> d
     return {**bounds, "mode": context.get("mode", "detection")}
 
 
-def validate_time_encoding(bound: str, encoding: str, mode: str = "detection", *, padding_seconds: float = 0) -> None:
+def validate_time_encoding(bound: str, encoding: str, mode: str = "detection", *, padding_seconds: float = 0, time_scale: str = "utc") -> None:
+    validate_time_scale(time_scale)
+    if encoding == "utc_iso" and time_scale != "utc":
+        raise ValueError("utc_iso requires time_scale utc")
     if not isinstance(mode, str) or mode not in {"detection", "first", "last"}:
         raise ValueError("time encoding mode must be detection, first, or last")
     if not isinstance(bound, str) or bound not in {"start", "end", "range"}:
@@ -61,15 +145,15 @@ def validate_time_encoding(bound: str, encoding: str, mode: str = "detection", *
         raise ValueError("time padding_seconds exceeds datetime limits") from error
 
 
-def time_bound(*, time_context: Mapping, bound: str, encoding: str, mode: str = "detection", padding_seconds: float = 0):
+def time_bound(*, time_context: Mapping, bound: str, encoding: str, mode: str = "detection", padding_seconds: float = 0, time_scale: str = "utc"):
     """Encode resolved UTC bounds with optional outward physical padding.
 
-    MJD/JD are UTC day numbers, subject to floating-point precision. No conversion
-    to TAI/TT or leap-second representation is implied by this datetime encoder.
+    MJD/JD use the explicitly declared scale (UTC by default). TAI conversion
+    uses only the bundled leap-second table and fails outside its coverage.
     Padding belongs to a declared candidate-superset request; exact scientific
     bounds must still be checked against returned evidence. The default is zero.
     """
-    validate_time_encoding(bound, encoding, mode, padding_seconds=padding_seconds)
+    validate_time_encoding(bound, encoding, mode, padding_seconds=padding_seconds, time_scale=time_scale)
     if time_context.get("mode", "detection") != mode:
         raise ValueError("first/last within requires a declared candidate-time translation; time encoder mode does not match intent")
 
@@ -77,7 +161,8 @@ def time_bound(*, time_context: Mapping, bound: str, encoding: str, mode: str = 
         value = utc_instant(value)
         if encoding == "utc_iso":
             return value.isoformat(timespec="microseconds").replace("+00:00", "Z")
-        mjd = (value - datetime(1858, 11, 17, tzinfo=timezone.utc)).total_seconds() / 86400
+        mjd = (_tai_mjd(value) if time_scale == "tai" else
+               (value - datetime(1858, 11, 17, tzinfo=timezone.utc)).total_seconds() / 86400)
         return mjd if encoding == "mjd" else mjd + 2400000.5
 
     def padded(edge):
