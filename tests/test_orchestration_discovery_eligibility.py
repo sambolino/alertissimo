@@ -26,7 +26,7 @@ def search(broker="example", origin="survey", **kwargs):
 
 
 @pytest.mark.parametrize("broker,origin", [
-    ("antares", "lsst"), ("fink", "lsst"),
+    ("fink", "lsst"),
 ])
 def test_untranslated_real_discovery_defers_before_binding(graph, broker, origin):
     step = search(broker, origin)
@@ -36,6 +36,16 @@ def test_untranslated_real_discovery_defers_before_binding(graph, broker, origin
     assert not candidate_capabilities(step, graph)
     with pytest.raises(PlanningDeferredError, match="recipe translation"):
         plan_step(step, graph)
+
+
+def test_antares_lsst_still_requires_an_authored_coordinate_condition(graph):
+    step = search("antares", "lsst")
+    assert validate_step_capabilities(step, graph).status == "deferred"
+    with pytest.raises(PlanningDeferredError, match="eligible predicate assignment"):
+        plan_step(step, graph)
+    predicate = ComparisonPredicate(left=SemanticReference(semantic_type="summary",field_path="position.ra"),
+                                    operator=">=",right=PredicateLiteral(value=50))
+    assert plan_step(step.model_copy(update={"predicate":predicate}), graph)[0].endpoint == "search"
 
 
 @pytest.mark.parametrize("windowed", [False, True], ids=["physical-defaults", "within"])
@@ -98,7 +108,7 @@ def test_declared_source_is_not_dropped_when_another_source_is_feasible(graph):
     evidence = validate_step_capabilities(step, graph)
     assert evidence.status == "deferred"
     assert [result.status for result in evidence.source_results] == ["supported", "deferred"]
-    with pytest.raises(PlanningDeferredError, match="physical inputs.*query"):
+    with pytest.raises(PlanningDeferredError, match="broker=antares.*required physical parameters.*query"):
         plan_step(step, graph)
 
 

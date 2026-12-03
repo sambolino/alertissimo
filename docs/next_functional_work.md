@@ -232,8 +232,9 @@ or native search audits require review, not an automatic inventory update.
 **Other item-4 work remains:** unwindowed cones and lookup plan for all eight pairs,
 but semantic translations are uneven. ALeRCE has object/class/selected-summary
 routes; Fink/ZTF has eight audited ordinary class-index labels; Lasair/ZTF has
-selected numeric conjunctions and Sherlock equality; ANTARES/ZTF requires scoped
-coordinate predicates. Generic Fink/Lasair/ANTARES LSST lowering remains absent.
+selected numeric conjunctions and Sherlock equality. Lasair/LSST has audited
+numeric/time routes; both ANTARES surveys require scoped coordinate predicates
+for semantic search. Fink/LSST discovery remains blocked by the reviewed API cap.
 Preserve actual input, identity, projection and completeness contracts when
 expanding routes. The [discovery baseline](discovery_integration.md) distinguishes
 contract inspection and offline evidence from live acceptance.
@@ -306,7 +307,10 @@ its SQL latest binding joins the newest-first walk. Fink/LSST is reviewed as
 blocked by its cone API's 100-row-per-HEALPix-pixel cap before grouping/filtering,
 with no cursor or overflow flag; ID-bounded queries stay unchanged. See the
 [dated route audits](provider_field_coverage.md#phase-3-finklsst-temporal-audit-2026-12-03).
-ANTARES/LSST still needs its own phase-3 scale/completeness audit.
+ANTARES/LSST now admits all temporal modes/latest on scoped coordinate search and
+native cones, using complete identified LSST histories with TAI comparisons.
+Its mixed-survey index order is not trusted for a walk; it evaluates then ranks.
+See the [dated ANTARES/LSST inventory](provider_field_coverage.md#phase-3-antareslsst-temporal-route-2026-12-03).
 
 Version 15 adds explicit source-clock declarations and optional persisted
 `EndpointPlan.recency_time_scale` (omitted for UTC). Bounds and recency comparison

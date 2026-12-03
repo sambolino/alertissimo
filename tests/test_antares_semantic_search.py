@@ -99,7 +99,10 @@ def test_scoped_coordinates_plan_bind_and_recheck_index_identity(graph):
         {"bool": {"filter": [{"exists": {"field": "properties.ztf_object_id"}}, {"range": {"ra": {"lte": 52}}}]}},
     ]}}}}
     assert plan.predicate_realization.residual is not None
-    assert graph.query_recipes(broker="antares", origin="lsst", op="semantic_search") == ()
+    lsst = graph.query_recipes(broker="antares", origin="lsst", op="semantic_search")
+    assert lsst and all(item.time_selection.time_scale == "tai" for item in lsst if item.time_selection)
+    assert all(binding.elasticsearch_identity == "properties.survey.lsst.dia_object_id"
+               for item in lsst for binding in item.calls[0].predicate_bindings)
 
 
 def test_frozen_and_synthetic_pages_are_replayable_and_survivors_bind_retrieval(graph, monkeypatch):

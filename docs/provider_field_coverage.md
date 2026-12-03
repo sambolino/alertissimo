@@ -345,6 +345,67 @@ ties, fallback, history coverage and caps. Synthetic identities/dates use existi
 capture shapes. This is not live acceptance. D6's full-suite/release gate remains
 in the maintainer's local commands.
 
+## Phase 3 ANTARES/LSST temporal route (2026-12-03)
+
+The audited client is the project's pinned `antares-client==1.14.0`, not the
+now-published 2.0 documentation. Reproducible source artifact:
+[`antares_client-1.14.0-py3-none-any.whl`](https://pypi.org/project/antares-client/1.14.0/),
+SHA-256 `717055d29f7da9c69a4982dfc853c8c149dd01d69d60b52fdc9aa3e18f077407`.
+Its `search.py:search` uses `_api/api.py:_list_all_resources`, following every
+`links.next`; `cone_search` delegates a sky-distance query to that iterator.
+`models.py:Locus.alerts` loads the locus's associated alerts and caches the list.
+The selected `Locus.lightcurve` representation is never substituted for that
+history. These are the same pinned transport owners as the audited ZTF route.
+
+| Native field/surface | Meaning and route disposition |
+|---|---|
+| `properties.survey.lsst.dia_object_id[0]` | Existing mapped LSST object identity; no expansion to additional array members |
+| Elasticsearch `properties.survey.lsst.dia_object_id` | The actual indexed array field used by the pinned LSST lookup; `exists` scopes numeric-coordinate searches without inventing a `.0` index name |
+| `locus_id` | Discovery/history partition identity; a different returned locus cannot supply the requested object's recency |
+| `ra`, `dec` | Existing centroid mappings; numeric coordinate predicates remain the authored search scope |
+| `alerts[].properties.lsst_diaSource_diaObjectId` | Existing per-source survey/object attribution; unrelated portfolios cannot enter the discovery population |
+| `alerts[].properties.lsst_diaSource_diaSourceId` | Required ordinary-detection identity |
+| `alerts[].properties.lsst_diaSource_midpointMjdTai` | Raw exposure midpoint, MJD TAI, at existing measurement/lightcurve time paths |
+| `alerts[].properties.ant_mag`, LSST band | Existing ordinary photometry used with the identified LSST source; no thresholds or label rules added |
+| Generic locus update time, selected lightcurve, forced-only material | Not substituted for LSST ordinary-source extrema or detection membership |
+
+The unchanged [captured alerts](../tests/fixtures/antares/lsst/alerts.json) contain
+16 identified LSST detections and preserve equality of the native midpoint,
+`ant_mjd` and alert MJD aliases. The native
+[Rubin field definition](https://sdm-schemas.lsst.io/lsstcam.html) explicitly gives
+`midpointMjdTai` in International Atomic Time. Only temporal comparisons convert;
+delivered values and plain numeric predicates remain raw.
+
+All three temporal modes and latest are admitted on coordinate-scoped search
+and native cone routes. Required singular LSST lookups consume the discovery
+IDs, verify the mapped response identity and (for latest) the same locus partition.
+Default within needs an identified ordinary detection in the closed UTC window;
+first/last reduce the same complete source history. Latest ranks temporal and
+initial-condition survivors by the maximum LSST source time. Missing/invalid
+history is unknown and fails visibly, never a proven negative. History calls use
+the existing run-wide evidence budget and fail with "narrow your search" at its cap.
+Conflicting object identities in a returned history retain the existing explicit
+ambiguity error; the route never merges them or infers a winning object.
+
+The native mixed-survey update order is **not** an LSST recency contract, so the
+route evaluates completely before ranking; it makes no newest-first claim.
+Cones retain the existing physical coordinate binding. Only their new temporal/
+latest recipes add a local mapped-survey identity guard before requesting history.
+Both execution and replay use stored source receipts; continuation never refills
+a selected population. Explicit later retrievals retain the existing candidate
+barrier and target only survivors. Plain unscoped semantic search still needs an
+authored native query; no all-sky predicate is fabricated.
+
+Acceptance policy remains SHA-256
+`bee7a9e31ca308944f012f635fda69824fae6171ab926d1304e795f0dff0ba53`:
+page size 1000, maximum 3 executor-auto pages, evidence soft/hard 200/1000 and walk
+1000 calls. The client owns native iterator paging; evidence-budget tests lower
+only the hard call count. Offline controls cover 20-second TAI boundaries,
+historical extrema, mixed UTC/TAI latest, foreign discovery rows, partition/ID
+mismatches, replay and no-refill continuation. The 16-alert capture is also tested
+unchanged. This is not a new live acceptance claim. D6's full-suite/release gate
+is in the maintainer's local commands; no version or persisted-shape change.
+
 ## Completion and maintenance
 
 Require reviewed dispositions, faithful normalized examples, unit/ownership/
