@@ -1,0 +1,42 @@
+diff --git a/tests/test_dsl_classification_recipes.py b/tests/test_dsl_classification_recipes.py
+index f4e3f53..c909806 100644
+--- a/tests/test_dsl_classification_recipes.py
++++ b/tests/test_dsl_classification_recipes.py
+@@ -13,7 +13,7 @@ from alertissimo.dsl import (
+     validate_surface_capabilities, validate_surface_fragment_capabilities,
+ )
+ from alertissimo.orchestration.ir import FilterStep, LookupStep, SearchSelection, TargetSelector, WorkflowIR
+-from alertissimo.orchestration.planner import PlanningDeferredError, plan_workflow
++from alertissimo.orchestration.planner import plan_workflow
+ from alertissimo.orchestration.runtime import EndpointPlanRef
+ from alertissimo.orchestration.validation import classification_material_capabilities, validate_step_capabilities
+ 
+@@ -174,21 +174,20 @@ def test_continuation_uses_actual_base_workflow(graph, barrier):
+     assert check.status is SurfaceCapabilityStatus.SUPPORTED
+     compilation = compile_surface_fragment(fragment, base, graph=graph)
+     if barrier == "selection":
+-        # Fresh classifier selection is supported, but this synthetic base's
+-        # Rubin latest selection has no declared recency-ordering contract.
+-        # Do not confuse a valid continuation clause with a plannable prefix.
++        # Latest is admitted for ALeRCE/LSST, but still prevents whole-call
++        # reuse of discovery material for the selected candidate population.
+         assert classification_material_capabilities(
+             compilation.workflow.steps[-1], tuple(compilation.workflow.steps[:-1]), graph,
+         ) == ()
+-        with pytest.raises(PlanningDeferredError, match="latest requires a declared recency ordering"):
+-            plan_workflow(compilation.workflow, graph)
+-    elif barrier is None:
+-        run = plan_workflow(compilation.workflow, graph)
++        assert compilation.workflow.steps[0].selection.latest == 1
++    run = plan_workflow(compilation.workflow, graph)
++    if barrier is None:
+         assert run.steps[1].endpoint_plans[0].execution_reuse_from == EndpointPlanRef(step_index=0, plan_index=0)
+     else:
+-        plan, = plan_workflow(compilation.workflow, graph).steps[-1].endpoint_plans
++        plan, = run.steps[-1].endpoint_plans
+         assert plan.endpoint == "query_probabilities"
+         assert plan.execution_reuse_from is None
++        assert plan.candidate_input_from.step_index == len(base.steps) - 1
+ 
+ 
+ def test_duplicate_continuation_checks_the_existing_emitted_occurrence(graph):
