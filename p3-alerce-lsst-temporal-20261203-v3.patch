@@ -1,0 +1,83 @@
+diff --git a/tests/test_discovery_integration_acceptance.py b/tests/test_discovery_integration_acceptance.py
+index 0066036..f60f6ec 100644
+--- a/tests/test_discovery_integration_acceptance.py
++++ b/tests/test_discovery_integration_acceptance.py
+@@ -247,8 +247,8 @@ def test_provider_discovery_matrix_keeps_existing_unwindowed_cones(graph, broker
+ 
+ 
+ @pytest.mark.parametrize("broker,origin,tail", [
+-    ("alerce", "lsst", "within 7d\n"),
+-    ("alerce", "lsst", "latest 1\n"),
++    ("fink", "lsst", "within 7d\n"),
++    ("fink", "lsst", "latest 1\n"),
+     ("fink", "ztf", 'first within 7d\nwhere classification.best.class = "SN candidate"\n'),
+     ("fink", "ztf", 'last within 7d\nwhere classification.best.class = "SN candidate"\n'),
+     ("fink", "ztf", 'within 7d\nlatest 1\nwhere classification.best.class = "SN candidate"\n'),
+@@ -261,10 +261,10 @@ def test_provider_discovery_matrix_rejects_unproven_variants(graph, broker, orig
+     assert validation.lowering_error is not None
+ 
+ 
+-@pytest.mark.parametrize("broker", ["alerce", "lasair", "antares"])
++@pytest.mark.parametrize("broker,origin", [("alerce", "ztf"), ("alerce", "lsst"), ("lasair", "ztf"), ("antares", "ztf")])
+ @pytest.mark.parametrize("mode", ["", "first ", "last "])
+-def test_provider_discovery_matrix_admits_declared_ztf_time_and_latest_contracts(graph, broker, mode):
++def test_provider_discovery_matrix_admits_declared_time_and_latest_contracts(graph, broker, origin, mode):
+     condition = "where summary.position.ra >= 50 and summary.position.ra <= 52\n" if broker == "antares" else ""
+-    source = f"objects from ztf via {broker}\n{condition}{mode}within 7d\nlatest 1\n"
++    source = f"objects from {origin} via {broker}\n{condition}{mode}within 7d\nlatest 1\n"
+     validation = validate_dsl(source, graph=graph, continue_from=None)
+     assert validation.is_runnable, validation.lowering_error
+diff --git a/tests/test_dsl_latest_evidence.py b/tests/test_dsl_latest_evidence.py
+index b6ef477..1829e4b 100644
+--- a/tests/test_dsl_latest_evidence.py
++++ b/tests/test_dsl_latest_evidence.py
+@@ -251,7 +251,7 @@ def test_repeated_page_identity_falls_back_without_consuming_an_extra_latest_slo
+     assert identities(replay.steps[-1].portfolios) == [IDS[1]]
+ 
+ 
+-@pytest.mark.parametrize("prefix", [CONE.replace("via alerce", "via fink"), CONE.replace("from ztf", "from lsst")])
++@pytest.mark.parametrize("prefix", [CONE.replace("via alerce", "via fink"), CONE.replace("from ztf", "from lsst").replace("via alerce", "via lasair")])
+ def test_unproven_discovery_latest_contract_still_defers_before_transport(graph, prefix):
+     source = prefix + 'latest 1\nwith classification via lasair where best.class = "SN"\n'
+     assert not validate_dsl(source, graph=graph, continue_from=None).is_runnable
+diff --git a/tests/test_dsl_predicate_preservation.py b/tests/test_dsl_predicate_preservation.py
+index 696fa82..adba84b 100644
+--- a/tests/test_dsl_predicate_preservation.py
++++ b/tests/test_dsl_predicate_preservation.py
+@@ -261,20 +261,27 @@ def test_initial_cross_broker_predicate_requires_mapped_get_fields(graph):
+     assert executor.calls == []
+ 
+ 
+-def test_cross_broker_cone_unproven_time_contract_remains_deferred_before_transport(graph):
+-    source = (CONE.replace("from ztf", "from lsst")
+-              + 'within 7d\nwith classification via fink where best.class = "SN candidate"\n')
+-    assert not validate_dsl(source, graph=graph, continue_from=None).is_runnable
+-    executor = ReplayExecutor()
+-    with pytest.raises((PlanningDeferredError, SurfaceLoweringError)):
+-        execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+-    assert executor.calls == []
++@pytest.mark.parametrize("source, scales", [
++    (CONE.replace("from ztf", "from lsst") + 'within 7d\nwith classification via fink where best.class = "SN candidate"\n',
++     {"lsst": "tai"}),
++    ('objects from ztf, lsst via alerce\nwithin 7d\nwith classification via fink where best.class = "SN candidate"\n',
++     {"ztf": "utc", "lsst": "tai"}),
++])
++def test_admitted_alerce_lsst_time_preserves_the_whole_cross_broker_condition(graph, source, scales):
++    validation = validate_dsl(source, graph=graph, continue_from=None)
++    assert validation.is_runnable, validation
++    assert {plan.origin: plan.time_selection.time_scale for plan in validation.plan.steps[0].endpoint_plans
++            if plan.time_selection is not None} == scales
++    workflow = validation.compilation.workflow
++    assert workflow.steps[-1].op == "filter"
++    condition = workflow.steps[-1].predicate
++    assert condition.operator == "=" and condition.left.field_path == "best.class"
++    assert condition.right.value == "SN candidate"
+ 
+ 
+ @pytest.mark.parametrize("source", [
+     'objects from ztf via alerce\nwith classification via fink where best.class = "SN candidate"\n',
+     'objects from ztf via alerce\nlatest 10\nwith classification via fink where best.class = "SN candidate"\n',
+-    'objects from ztf, lsst via alerce\nwithin 7d\nwith classification via fink where best.class = "SN candidate"\n',
+     f"objects from ztf via alerce\nwithin 7d\nwhere {CONDITION}\nconfirm by 1 via fink\n",
+     CONE + f"where {CONDITION}\nconfirm by 1 via fink\n",
+ ])
