@@ -1,0 +1,139 @@
+diff --git a/.github/workflows/classifier-audit.yml b/.github/workflows/classifier-audit.yml
+index ad2574b..1e90279 100644
+--- a/.github/workflows/classifier-audit.yml
++++ b/.github/workflows/classifier-audit.yml
+@@ -31,6 +31,7 @@ jobs:
+         run: >-
+           python -m pip install --disable-pip-version-check
+           PyYAML 'pydantic==2.11.7' 'python-dotenv==1.1.1' 'lark==1.2.2'
++          'astropy>=6.1.4'
+           'alerce>=2.3.0' 'antares-client==1.14.0'
+           'marshmallow==3.21.1' 'marshmallow-jsonapi==0.24.0'
+       - name: Compare live classifier inventories and probe responses
+diff --git a/.github/workflows/semantic-registry.yml b/.github/workflows/semantic-registry.yml
+index d8fcff0..71804fa 100644
+--- a/.github/workflows/semantic-registry.yml
++++ b/.github/workflows/semantic-registry.yml
+@@ -122,6 +122,7 @@ jobs:
+           python -m pip install --disable-pip-version-check
+           pytest pytest-xdist pytest-timeout PyYAML 'pydantic==2.11.7' 'python-dotenv==1.1.1' 'lark==1.2.2'
+           'pandas==2.2.3' 'numpy>=2.0.0,<2.1.0'
++          'astropy>=6.1.4'
+       - name: Run semantic core and Lasair live-capture tests
+         if: steps.scope.outputs.run_backend == 'true'
+         run: |
+diff --git a/alertissimo/data_layer/transforms/temporal.py b/alertissimo/data_layer/transforms/temporal.py
+index b2e0c6c..334fc8e 100644
+--- a/alertissimo/data_layer/transforms/temporal.py
++++ b/alertissimo/data_layer/transforms/temporal.py
+@@ -33,6 +33,7 @@ def _offline_time():
+     that automatically initialize leap seconds. The bundled table replaces all
+     post-1972 ERFA rows; ERFA's fixed pre-1972 adjustments are retained. Our own
+     conversions are serialized because ERFA's leap-second table is global.
++    It briefly replaces ERFA's process-wide table under a lock.
+     """
+     from astropy.time import Time
+     from astropy.utils import iers
+diff --git a/scripts/audit_classifiers.py b/scripts/audit_classifiers.py
+index 1c97c0c..da137ea 100644
+--- a/scripts/audit_classifiers.py
++++ b/scripts/audit_classifiers.py
+@@ -23,6 +23,7 @@ from alertissimo.data_layer.paths import PROVIDERS_ROOT
+ from alertissimo.data_layer.runtime import safe_load_yaml
+ from alertissimo.data_layer.runtime.classification_headline import load_policy, load_taxonomy, validate_policy
+ from alertissimo.data_layer.runtime.record_builder import _semantic_identifier
++from alertissimo.data_layer.transforms.temporal import _bundled_leap_seconds
+ 
+ ROOT = Path(__file__).resolve().parents[1]
+ TITLE = "Classifier drift audit"
+@@ -556,6 +557,16 @@ def publish(report, changes, *, repository, revision, now=None, issues=None):
+            "--draft", "--title", "Classifier drift: unreviewed additions " + day, "--body-file", str(body))
+ 
+ 
++def leap_second_notice(*, now=None):
++    """Report approaching (or passed) bundled expiry without refreshing the table."""
++    expiry = _bundled_leap_seconds().expires.to_datetime().date()
++    today = (now or datetime.now(timezone.utc)).date()
++    if (expiry - today).days <= 60:
++        return (f"Leap-second table valid until {expiry.isoformat()}; "
++                "update astropy-iers-data before then.")
++    return None
++
++
+ def main(argv=None):
+     parser = argparse.ArgumentParser(description=__doc__)
+     mode = parser.add_mutually_exclusive_group()
+@@ -575,8 +586,11 @@ def main(argv=None):
+             import yaml
+             changes[path.relative_to(ROOT).as_posix()] = yaml.safe_dump(updated, sort_keys=False, allow_unicode=True)
+     report = render(results)
++    notice = leap_second_notice()
++    if notice:
++        report += "\n" + notice + "\n"
+     print(report)
+-    if args.publish and any(result["findings"] for result in results.values()):
++    if args.publish and (notice or any(result["findings"] for result in results.values())):
+         publish(report, changes, repository=os.environ.get("GITHUB_REPOSITORY", ""), revision=os.environ.get("GITHUB_SHA", ""), issues=issues)
+     return 0
+ 
+diff --git a/tests/test_audit_classifiers.py b/tests/test_audit_classifiers.py
+index 2d8ba5b..5071a59 100644
+--- a/tests/test_audit_classifiers.py
++++ b/tests/test_audit_classifiers.py
+@@ -1,5 +1,6 @@
+ """Classifier audit contracts: frozen responses and fake transports/publication only."""
+ from copy import deepcopy
++from datetime import datetime, timedelta, timezone
+ import json
+ from pathlib import Path
+ from types import SimpleNamespace
+@@ -270,12 +271,49 @@ def test_no_drift_creates_nothing_and_dry_run_never_publishes(monkeypatch,capsys
+     def collect(policy):
+         return {"findings":[],"coverage":"frozen offline snapshot"},policy
+     monkeypatch.setattr(audit,"collect",collect)
++    monkeypatch.setattr(audit,"leap_second_notice",lambda:None)
+     monkeypatch.setattr(audit,"publish",lambda *a,**k:pytest.fail("unexpected write"))
+     assert audit.main(["--publish"])==0
+     assert audit.main(["--dry-run"])==0
+     assert "No drift detected" in capsys.readouterr().out
+ 
+ 
++@pytest.mark.parametrize("days_left,warn", [(61, False), (60, True), (1, True), (0, True), (-1, True)])
++def test_bundled_leap_second_expiry_notice_has_an_inclusive_sixty_day_boundary(monkeypatch, days_left, warn):
++    expiry = datetime(2027, 6, 28, tzinfo=timezone.utc)
++    table = SimpleNamespace(expires=SimpleNamespace(to_datetime=lambda:expiry))
++    monkeypatch.setattr(audit,"_bundled_leap_seconds",lambda:table)
++    notice = audit.leap_second_notice(now=expiry - timedelta(days=days_left))
++    expected = "Leap-second table valid until 2027-06-28; update astropy-iers-data before then."
++    assert notice == (expected if warn else None)
++
++
++def test_leap_second_notice_uses_the_bundle_without_downloads(monkeypatch):
++    from astropy.utils import data, iers
++    def forbidden(*args, **kwargs):
++        pytest.fail("expiry notice attempted an automatic table refresh")
++    monkeypatch.setattr(data,"download_file",forbidden)
++    monkeypatch.setattr(iers.LeapSeconds,"auto_open",forbidden)
++    expiry = audit._bundled_leap_seconds().expires.to_datetime().replace(tzinfo=timezone.utc)
++    notice = audit.leap_second_notice(now=expiry - timedelta(days=60))
++    assert notice == (f"Leap-second table valid until {expiry.date().isoformat()}; "
++                      "update astropy-iers-data before then.")
++
++
++@pytest.mark.parametrize("mode", ["--publish", "--dry-run"])
++def test_leap_second_notice_is_visible_without_classifier_drift(monkeypatch, capsys, mode):
++    notice = "Leap-second table valid until 2027-06-28; update astropy-iers-data before then."
++    monkeypatch.setattr(audit,"leap_second_notice",lambda:notice)
++    monkeypatch.setattr(audit,"collect",lambda policy:({"findings":[],"coverage":"offline"},policy))
++    reports = []
++    monkeypatch.setattr(audit,"publish",lambda report,changes,**kwargs:reports.append((report,changes)))
++    assert audit.main([mode]) == 0
++    output = capsys.readouterr().out
++    assert output.splitlines().count(notice) == 1
++    assert "No drift detected" in output
++    assert reports == ([(output.rstrip() + "\n", {})] if mode == "--publish" else [])
++
++
+ def test_report_redacts_credentials_even_if_a_provider_echoes_them(monkeypatch):
+     monkeypatch.setenv("LASAIR_ZTF_TOKEN","SENTINEL-SECRET")
+     report=audit.render({"lasair/ztf":{"coverage":"probe-only", "findings":["new label SENTINEL-SECRET"]}})
