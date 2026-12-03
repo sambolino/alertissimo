@@ -513,7 +513,7 @@ def _predicate_bindings(
                     raise RecipeRegistryError(f"{location}: Elasticsearch field must match the endpoint output mapping")
                 if elasticsearch_identity is not None and not any(
                     canonical_semantic_path(item.semantic_path) == "summary.identity.object_id"
-                    and item.raw_field == elasticsearch_identity
+                    and item.raw_field in {elasticsearch_identity, elasticsearch_identity + ".0"}
                     for item in graph.fields_for_endpoint(broker, origin, endpoint)
                 ):
                     raise RecipeRegistryError(f"{location}: Elasticsearch identity field must be a mapped object identity")
@@ -697,8 +697,14 @@ def _material_latest(raw: Any, calls: list[RecipeCall], endpoint_defs: Mapping[s
         # singular, identity-checked and unfiltered; no top-N enters either call.
         if root_spec.get("method") != "python" or root_spec.get("output", {}).get("type") != "iterator":
             raise RecipeRegistryError(f"{where}: history latest requires complete native iterator discovery")
-        if not root.predicate_bindings or any(item.elasticsearch_identity is None for item in root.predicate_bindings):
-            raise RecipeRegistryError(f"{where}: history latest requires identity-scoped discovery predicates")
+        root_inputs = tuple(value for parameter in root.params
+                            for value in (tuple(source for _, source in parameter.source.inputs)
+                                          if isinstance(parameter.source, EncoderValueSource) else (parameter.source,)))
+        complete_cone = (root_inputs and all(isinstance(value, StepValueSource) for value in root_inputs)
+                         and {value.path for value in root_inputs} == {("ra",), ("dec",), ("radius",)})
+        if not complete_cone and (not root.predicate_bindings or any(
+            item.elasticsearch_identity is None for item in root.predicate_bindings)):
+            raise RecipeRegistryError(f"{where}: history latest requires identity-scoped discovery predicates or a complete cone")
         if (len(evidence.params) != 1 or not isinstance(evidence.params[0].source, CallValueSource)
             or evidence.params[0].source.call_index != 0
             or evidence.params[0].source.semantic_path != "summary.identity.object_id"
@@ -848,6 +854,10 @@ def _time_selection(raw: Any, calls: list[RecipeCall], endpoint_defs: Mapping[st
             continue
         identities = {item.payload_path for item in call.outputs
                       if canonical_semantic_path(item.semantic_path) == "summary.identity.object_id"}
+        if "." in identities:
+            # A full object envelope may also carry historical summary snapshots
+            # inside alerts. The response envelope owns request identity coverage.
+            identities = {"."}
         if len(identities) > 1:
             raise RecipeRegistryError(f"{where}: required temporal call has ambiguous identity payloads")
         if identities:

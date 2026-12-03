@@ -253,7 +253,6 @@ def test_provider_discovery_matrix_keeps_existing_unwindowed_cones(graph, broker
     ("fink", "ztf", 'last within 7d\nwhere classification.best.class = "SN candidate"\n'),
     ("fink", "ztf", 'within 7d\nlatest 1\nwhere classification.best.class = "SN candidate"\n'),
     ("lasair", "ztf", 'where classification.best.class = "SN candidate"\n'),
-    ("antares", "lsst", "where summary.position.ra >= 50\nwithin 7d\n"),
 ])
 def test_provider_discovery_matrix_rejects_unproven_variants(graph, broker, origin, tail):
     validation = validate_dsl(f"objects from {origin} via {broker}\n{tail}", graph=graph, continue_from=None)
@@ -261,7 +260,7 @@ def test_provider_discovery_matrix_rejects_unproven_variants(graph, broker, orig
     assert validation.lowering_error is not None
 
 
-@pytest.mark.parametrize("broker,origin", [("alerce", "ztf"), ("alerce", "lsst"), ("lasair", "ztf"), ("lasair", "lsst"), ("antares", "ztf")])
+@pytest.mark.parametrize("broker,origin", [("alerce", "ztf"), ("alerce", "lsst"), ("lasair", "ztf"), ("lasair", "lsst"), ("antares", "ztf"), ("antares", "lsst")])
 @pytest.mark.parametrize("mode", ["", "first ", "last "])
 def test_provider_discovery_matrix_admits_declared_time_and_latest_contracts(graph, broker, origin, mode):
     condition = "where summary.position.ra >= 50 and summary.position.ra <= 52\n" if broker == "antares" else ""

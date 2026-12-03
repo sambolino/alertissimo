@@ -2,40 +2,314 @@ broker: antares
 origin: lsst
 recipes:
   get_classification:
-    - calls:
-        - endpoint: get_by_lsst_dia_object_id
-          params:
-            lsst_object_id: {from: step.target.ids}
+  - calls:
+    - endpoint: get_by_lsst_dia_object_id
+      params:
+        lsst_object_id:
+          from: step.target.ids
   confirm:
-    - calls:
-        - endpoint: get_by_lsst_dia_object_id
-          params:
-            lsst_object_id: {from: step.target.ids}
+  - calls:
+    - endpoint: get_by_lsst_dia_object_id
+      params:
+        lsst_object_id:
+          from: step.target.ids
   cone_search:
-    - calls:
-        - endpoint: cone_search
-          params:
-            center:
-              from: {ra: step.ra, dec: step.dec}
-            radius: {from: step.radius}
+  - calls:
+    - endpoint: cone_search
+      params:
+        center:
+          from:
+            ra: step.ra
+            dec: step.dec
+        radius:
+          from: step.radius
+  - calls:
+    - endpoint: cone_search
+      params:
+        center:
+          from:
+            ra: step.ra
+            dec: step.dec
+        radius:
+          from: step.radius
+    - endpoint: get_by_lsst_dia_object_id
+      params:
+        lsst_object_id:
+          from:
+            call: 0
+            path: summary.identity.object_id
+    time_selection:
+      mode: detection
+      method: material
+      call: 1
+      payload: locus_alerts
+      complete: true
+      time_scale: tai
+      detection_identity: measurement.identity.source_id
+    latest_selection:
+      call: 1
+      complete: true
+      history:
+        payload: locus_alerts
+        time_scale: tai
+        detection_identity: measurement.identity.source_id
+  - calls:
+    - endpoint: cone_search
+      params:
+        center:
+          from:
+            ra: step.ra
+            dec: step.dec
+        radius:
+          from: step.radius
+    - endpoint: get_by_lsst_dia_object_id
+      params:
+        lsst_object_id:
+          from:
+            call: 0
+            path: summary.identity.object_id
+    time_selection:
+      mode: first
+      method: material
+      call: 1
+      payload: locus_alerts
+      complete: true
+      time_scale: tai
+      detection_identity: measurement.identity.source_id
+      reduction: min
+    latest_selection:
+      call: 1
+      complete: true
+      history:
+        payload: locus_alerts
+        time_scale: tai
+        detection_identity: measurement.identity.source_id
+  - calls:
+    - endpoint: cone_search
+      params:
+        center:
+          from:
+            ra: step.ra
+            dec: step.dec
+        radius:
+          from: step.radius
+    - endpoint: get_by_lsst_dia_object_id
+      params:
+        lsst_object_id:
+          from:
+            call: 0
+            path: summary.identity.object_id
+    time_selection:
+      mode: last
+      method: material
+      call: 1
+      payload: locus_alerts
+      complete: true
+      time_scale: tai
+      detection_identity: measurement.identity.source_id
+      reduction: max
+    latest_selection:
+      call: 1
+      complete: true
+      history:
+        payload: locus_alerts
+        time_scale: tai
+        detection_identity: measurement.identity.source_id
+  - calls:
+    - endpoint: cone_search
+      params:
+        center:
+          from:
+            ra: step.ra
+            dec: step.dec
+        radius:
+          from: step.radius
+    - endpoint: get_by_lsst_dia_object_id
+      params:
+        lsst_object_id:
+          from:
+            call: 0
+            path: summary.identity.object_id
+    latest_selection:
+      call: 1
+      complete: true
+      history:
+        payload: locus_alerts
+        time_scale: tai
+        detection_identity: measurement.identity.source_id
   get_measurement:
-    - calls:
-        - endpoint: get_by_lsst_dia_object_id
-          params:
-            lsst_object_id: {from: step.target.ids}
+  - calls:
+    - endpoint: get_by_lsst_dia_object_id
+      params:
+        lsst_object_id:
+          from: step.target.ids
   get_lightcurve:
-    - calls:
-        - endpoint: get_by_lsst_dia_object_id
-          params:
-            lsst_object_id: {from: step.target.ids}
+  - calls:
+    - endpoint: get_by_lsst_dia_object_id
+      params:
+        lsst_object_id:
+          from: step.target.ids
   lookup:
-    - target_kind: object
-      calls:
-        - endpoint: get_by_lsst_dia_object_id
-          params:
-            lsst_object_id: {from: step.target.ids}
+  - target_kind: object
+    calls:
+    - endpoint: get_by_lsst_dia_object_id
+      params:
+        lsst_object_id:
+          from: step.target.ids
   get_crossmatch:
-    - calls:
-        - endpoint: get_by_lsst_dia_object_id
-          params:
-            lsst_object_id: {from: step.target.ids}
+  - calls:
+    - endpoint: get_by_lsst_dia_object_id
+      params:
+        lsst_object_id:
+          from: step.target.ids
+  semantic_search:
+  - calls:
+    - endpoint: search
+  - calls:
+    - endpoint: search
+    - endpoint: get_by_lsst_dia_object_id
+      params:
+        lsst_object_id:
+          from:
+            call: 0
+            path: summary.identity.object_id
+    time_selection:
+      mode: detection
+      method: material
+      call: 1
+      payload: locus_alerts
+      complete: true
+      time_scale: tai
+      detection_identity: measurement.identity.source_id
+    latest_selection:
+      call: 1
+      complete: true
+      history:
+        payload: locus_alerts
+        time_scale: tai
+        detection_identity: measurement.identity.source_id
+  - calls:
+    - endpoint: search
+    - endpoint: get_by_lsst_dia_object_id
+      params:
+        lsst_object_id:
+          from:
+            call: 0
+            path: summary.identity.object_id
+    time_selection:
+      mode: first
+      method: material
+      call: 1
+      payload: locus_alerts
+      complete: true
+      time_scale: tai
+      detection_identity: measurement.identity.source_id
+      reduction: min
+    latest_selection:
+      call: 1
+      complete: true
+      history:
+        payload: locus_alerts
+        time_scale: tai
+        detection_identity: measurement.identity.source_id
+  - calls:
+    - endpoint: search
+    - endpoint: get_by_lsst_dia_object_id
+      params:
+        lsst_object_id:
+          from:
+            call: 0
+            path: summary.identity.object_id
+    time_selection:
+      mode: last
+      method: material
+      call: 1
+      payload: locus_alerts
+      complete: true
+      time_scale: tai
+      detection_identity: measurement.identity.source_id
+      reduction: max
+    latest_selection:
+      call: 1
+      complete: true
+      history:
+        payload: locus_alerts
+        time_scale: tai
+        detection_identity: measurement.identity.source_id
+  - calls:
+    - endpoint: search
+    - endpoint: get_by_lsst_dia_object_id
+      params:
+        lsst_object_id:
+          from:
+            call: 0
+            path: summary.identity.object_id
+    latest_selection:
+      call: 1
+      complete: true
+      history:
+        payload: locus_alerts
+        time_scale: tai
+        detection_identity: measurement.identity.source_id
+predicate_bindings:
+  search:
+  - path: summary.position.ra
+    operator: '='
+    parameter: query
+    elasticsearch:
+      field: ra
+      identity_field: properties.survey.lsst.dia_object_id
+  - path: summary.position.ra
+    operator: <
+    parameter: query
+    elasticsearch:
+      field: ra
+      identity_field: properties.survey.lsst.dia_object_id
+  - path: summary.position.ra
+    operator: <=
+    parameter: query
+    elasticsearch:
+      field: ra
+      identity_field: properties.survey.lsst.dia_object_id
+  - path: summary.position.ra
+    operator: '>'
+    parameter: query
+    elasticsearch:
+      field: ra
+      identity_field: properties.survey.lsst.dia_object_id
+  - path: summary.position.ra
+    operator: '>='
+    parameter: query
+    elasticsearch:
+      field: ra
+      identity_field: properties.survey.lsst.dia_object_id
+  - path: summary.position.dec
+    operator: '='
+    parameter: query
+    elasticsearch:
+      field: dec
+      identity_field: properties.survey.lsst.dia_object_id
+  - path: summary.position.dec
+    operator: <
+    parameter: query
+    elasticsearch:
+      field: dec
+      identity_field: properties.survey.lsst.dia_object_id
+  - path: summary.position.dec
+    operator: <=
+    parameter: query
+    elasticsearch:
+      field: dec
+      identity_field: properties.survey.lsst.dia_object_id
+  - path: summary.position.dec
+    operator: '>'
+    parameter: query
+    elasticsearch:
+      field: dec
+      identity_field: properties.survey.lsst.dia_object_id
+  - path: summary.position.dec
+    operator: '>='
+    parameter: query
+    elasticsearch:
+      field: dec
+      identity_field: properties.survey.lsst.dia_object_id

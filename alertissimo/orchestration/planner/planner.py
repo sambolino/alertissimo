@@ -43,6 +43,7 @@ from alertissimo.orchestration.ir.models import (
     WorkflowIR,
 )
 from alertissimo.orchestration.ir.predicates import (
+    ExistsPredicate, SemanticReference, and_predicates,
     predicate_requires_reference as _predicate_requires_reference,
     iter_semantic_references,
 )
@@ -52,6 +53,7 @@ from alertissimo.orchestration.runtime.models import (
     EndpointPlanRef,
     MaterialInputRef,
     PlanCandidateInputRef,
+    PredicateRealization,
     StepRun,
     StepRunState,
     WorkflowRun,
@@ -266,6 +268,18 @@ def _recipe_plans(
         )
         for index, call in enumerate(recipe.calls)
     )
+    if (recipe.latest_selection is not None and recipe.latest_selection.history is not None
+        and not recipe.calls[0].predicate_bindings):
+        # Complete mixed-survey iterators still need this pair's mapped object
+        # identity before a candidate can request its own identified history.
+        root = plans[0]
+        guard = ExistsPredicate(reference=SemanticReference(
+            semantic_type="summary", producer=root.origin, channel=root.broker,
+            field_path="identity.object_id"))
+        realization = root.predicate_realization
+        realized = (realization.model_copy(update={"residual": and_predicates((realization.residual, guard))})
+                    if realization is not None else PredicateRealization(residual=guard))
+        plans = (root.model_copy(update={"predicate_realization": realized}), *plans[1:])
     for plan in plans:
         _check_plan_constants(plan, graph)
     _require_discovery_residual_material(recipe.calls[0], plans[0])

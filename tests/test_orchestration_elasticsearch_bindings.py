@@ -192,8 +192,28 @@ def test_public_facade_rechecks_structured_results_instead_of_trusting_the_query
 
 def test_ztf_activation_keeps_rubin_discovery_separate():
     graph = build_capability_graph()
-    recipes = graph.query_recipes(broker="antares", origin="ztf", op="semantic_search")
-    assert recipes
-    assert all(item.elasticsearch_identity == "properties.ztf_object_id"
-               for recipe in recipes for item in recipe.calls[0].predicate_bindings)
-    assert graph.query_recipes(broker="antares", origin="lsst", op="semantic_search") == ()
+    for origin, identity, scale in (
+        ("ztf", "properties.ztf_object_id", "utc"),
+        ("lsst", "properties.survey.lsst.dia_object_id", "tai"),
+    ):
+        recipes = graph.query_recipes(broker="antares", origin=origin, op="semantic_search")
+        assert recipes
+        bindings = [item for recipe in recipes for item in recipe.calls[0].predicate_bindings]
+        assert bindings and {item.elasticsearch_identity for item in bindings} == {identity}
+
+        windows = [recipe.time_selection for recipe in recipes if recipe.time_selection is not None]
+        assert {proof.mode for proof in windows} == {"detection", "first", "last"}
+        assert all(proof.complete and proof.time_scale == scale for proof in windows)
+        histories = [recipe.latest_selection.history for recipe in recipes if recipe.latest_selection is not None]
+        assert histories and all(proof is not None and proof.complete and proof.time_scale == scale
+                                 for proof in histories)
+
+        # Bind the same coordinate predicate on each survey. The actual query
+        # must use that survey's indexed identity, never the other survey's or
+        # a numeric array index such as the mapping-only LSST suffix ".0".
+        step = search(comparison()).model_copy(update={"sources": [Source(broker="antares", origin=origin)]})
+        plan, = plan_step(step, graph)
+        call = bind_endpoint(step, plan, EndpointRegistry())
+        assert call.params == {"query": {"query": {"bool": {"filter": [
+            {"exists": {"field": identity}}, {"range": {"ra": {"gte": 120}}},
+        ]}}}}

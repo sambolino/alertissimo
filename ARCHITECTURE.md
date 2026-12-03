@@ -566,6 +566,16 @@ the same graph-backed checks without new persisted fields. Fink/LSST temporal an
 latest admission is reviewed as blocked by its hidden per-pixel cone cap; existing
 ID-bounded queries remain available. The dated field inventory records both audits.
 
+ANTARES/LSST reuses complete native iterators plus singular identified source
+histories for coordinate-scoped discovery and temporal/latest cones. Elasticsearch
+identity scoping uses the indexed array field corresponding to the mapping's
+existing first member; a numeric array index is never an Elasticsearch field.
+Complete mixed-survey cone recipes add a local mapped-object identity guard.
+The same-locus history supplies TAI detection membership, first/last reductions
+and recency. Mixed-survey index update order is not a walk claim. No persisted
+fields or scientific thresholds are added; the dated route inventory pins the
+client artifact, raw capture and execution policy.
+
 ## Verification
 
 Choose tests by changed owners. Presentation changes need both UI paths, scientific
