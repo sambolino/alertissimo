@@ -1,0 +1,51 @@
+diff --git a/alertissimo/data_layer/providers/lasair/lsst/capabilities.yaml b/alertissimo/data_layer/providers/lasair/lsst/capabilities.yaml
+index f008435..7a26d11 100644
+--- a/alertissimo/data_layer/providers/lasair/lsst/capabilities.yaml
++++ b/alertissimo/data_layer/providers/lasair/lsst/capabilities.yaml
+@@ -14,8 +14,7 @@ recipes:
+           from: step.target.ids
+   cone_search:
+   - calls:
+-    - &id001
+-      endpoint: cone
++    - endpoint: cone
+       params:
+         ra:
+           from: step.ra
+@@ -23,13 +22,21 @@ recipes:
+           from: step.dec
+         radius:
+           from: step.radius
+-        requestType:
+-          value: all
+   - latest_selection:
+       call: 1
+       complete: true
+     calls:
+-    - *id001
++    - &id001
++      endpoint: cone
++      params:
++        ra:
++          from: step.ra
++        dec:
++          from: step.dec
++        radius:
++          from: step.radius
++        requestType:
++          value: all
+     - endpoint: query
+       params:
+         selected:
+diff --git a/tests/test_dsl_lasair_lsst_temporal.py b/tests/test_dsl_lasair_lsst_temporal.py
+index e137c4b..5e2e2f0 100644
+--- a/tests/test_dsl_lasair_lsst_temporal.py
++++ b/tests/test_dsl_lasair_lsst_temporal.py
+@@ -73,6 +73,7 @@ class Transport:
+         params = dict(params)
+         self.calls.append((spec.endpoint, deepcopy(params)))
+         if spec.endpoint == "cone":
++            assert params["requestType"] == "all"
+             payload = {"objects": [{"object": row["diaObjectId"], "separation": 0.} for row in self.rows()]}
+             payload["count"] = len(payload["objects"])
+             if self.failure == "missing_cone_branch":
