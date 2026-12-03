@@ -344,7 +344,6 @@ def test_lasair_required_summary_coverage_still_precedes_external_classification
 
 @pytest.mark.parametrize("broker,origin,evidence", [
     ("fink", "ztf", "lasair"), ("fink", "lsst", "lasair"),
-    ("antares", "ztf", "fink"),
 ])
 @pytest.mark.parametrize("spatial", [True, False])
 def test_unproven_temporal_contracts_still_fail_before_provider_calls(graph, monkeypatch, broker, origin, evidence, spatial):
@@ -374,3 +373,11 @@ def test_alerce_lsst_temporal_contract_admits_later_evidence_without_validation_
         ("alerce", "lsst", "query_objects"), ("alerce", "lsst", "query_lightcurve")]
     assert plans[0].time_selection.time_scale == "tai"
     assert plans[0].time_selection.method == "material"
+
+
+def test_antares_ztf_unscoped_time_still_defers_but_native_cone_can_schedule_evidence(graph):
+    source = ('objects from ztf via antares\nwithin 10d\n'
+              'with classification via fink where best.class = "SN candidate"\n')
+    assert not validate_dsl(source, graph=graph, continue_from=None).is_runnable
+    bounded = source.replace('via antares\n', 'via antares\ninside (50,37,300arcsec)\n', 1)
+    assert validate_dsl(bounded, graph=graph, continue_from=None).is_runnable

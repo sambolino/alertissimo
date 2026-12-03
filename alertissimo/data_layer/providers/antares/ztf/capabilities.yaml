@@ -143,6 +143,97 @@ recipes:
             center:
               from: {ra: step.ra, dec: step.dec}
             radius: {from: step.radius}
+    - calls:
+        - endpoint: cone_search
+          params:
+            center:
+              from: {ra: step.ra, dec: step.dec}
+            radius: {from: step.radius}
+        - endpoint: get_by_ztf_object_id
+          params:
+            ztf_object_id: {from: {call: 0, path: summary.identity.object_id}}
+      time_selection:
+        mode: detection
+        method: material
+        call: 1
+        payload: locus_alerts
+        complete: true
+        time_scale: utc
+        detection_identity: measurement.identity.source_id
+      latest_selection:
+        call: 1
+        complete: true
+        history:
+          payload: locus_alerts
+          time_scale: utc
+          detection_identity: measurement.identity.source_id
+    - calls:
+        - endpoint: cone_search
+          params:
+            center:
+              from: {ra: step.ra, dec: step.dec}
+            radius: {from: step.radius}
+        - endpoint: get_by_ztf_object_id
+          params:
+            ztf_object_id: {from: {call: 0, path: summary.identity.object_id}}
+      time_selection:
+        mode: first
+        method: material
+        call: 1
+        payload: locus_alerts
+        complete: true
+        time_scale: utc
+        detection_identity: measurement.identity.source_id
+        reduction: min
+      latest_selection:
+        call: 1
+        complete: true
+        history:
+          payload: locus_alerts
+          time_scale: utc
+          detection_identity: measurement.identity.source_id
+    - calls:
+        - endpoint: cone_search
+          params:
+            center:
+              from: {ra: step.ra, dec: step.dec}
+            radius: {from: step.radius}
+        - endpoint: get_by_ztf_object_id
+          params:
+            ztf_object_id: {from: {call: 0, path: summary.identity.object_id}}
+      time_selection:
+        mode: last
+        method: material
+        call: 1
+        payload: locus_alerts
+        complete: true
+        time_scale: utc
+        detection_identity: measurement.identity.source_id
+        reduction: max
+      latest_selection:
+        call: 1
+        complete: true
+        history:
+          payload: locus_alerts
+          time_scale: utc
+          detection_identity: measurement.identity.source_id
+    # No window: rank only after reading complete ordinary-detection histories.
+    - calls:
+        - endpoint: cone_search
+          params:
+            center:
+              from: {ra: step.ra, dec: step.dec}
+            radius: {from: step.radius}
+        - endpoint: get_by_ztf_object_id
+          params:
+            ztf_object_id: {from: {call: 0, path: summary.identity.object_id}}
+      latest_selection:
+        call: 1
+        complete: true
+        history:
+          payload: locus_alerts
+          time_scale: utc
+          detection_identity: measurement.identity.source_id
   get_measurement:
     - calls:
         - endpoint: get_by_ztf_object_id

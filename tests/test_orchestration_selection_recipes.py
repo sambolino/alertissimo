@@ -24,7 +24,7 @@ from alertissimo.data_layer.runtime.capability_graph import (
 from alertissimo.orchestration.binding import bind_endpoint
 from alertissimo.orchestration.incremental import execute_incremental_workflow_run
 from alertissimo.orchestration.ir import (
-    ComparisonPredicate, ConeSearchStep, GetLightcurveStep, PredicateLiteral,
+    ComparisonPredicate, ConeSearchStep, ExistsPredicate, GetLightcurveStep, PredicateLiteral,
     SearchSelection, SemanticReference, SemanticSearchStep, Source, TimeContext, WorkflowIR,
 )
 from alertissimo.orchestration.normalization import (
@@ -73,7 +73,7 @@ def test_latest_binds_verified_ordering_without_a_page_or_top_n_limit(cone):
     assert plan_step(step.model_copy(update={"selection": None}), graph)[0].request_params == {}
 
 
-@pytest.mark.parametrize("broker, origin", [("fink", "lsst"), ("fink", "ztf"), ("antares", "ztf")])
+@pytest.mark.parametrize("broker, origin", [("fink", "lsst"), ("fink", "ztf")])
 def test_unproven_latest_contract_is_deferred(broker, origin):
     step = ConeSearchStep(
         semantic_type="summary", ra=120, dec=-6, radius=30,
@@ -83,6 +83,36 @@ def test_unproven_latest_contract_is_deferred(broker, origin):
     assert validate_step_capabilities(step, graph).status == "deferred"
     with pytest.raises(PlanningDeferredError, match="latest requires"):
         plan_step(step, graph)
+
+
+@pytest.mark.parametrize("origin, endpoint, identity, parameter, scale", [
+    ("ztf", "get_by_ztf_object_id", "properties.ztf_object_id", "ztf_object_id", "utc"),
+    ("lsst", "get_by_lsst_dia_object_id", "properties.survey.lsst.dia_object_id.0", "lsst_object_id", "tai"),
+])
+def test_antares_cone_latest_requires_complete_survey_history(origin, endpoint, identity, parameter, scale):
+    step = ConeSearchStep(
+        semantic_type="summary", ra=120, dec=-6, radius=30,
+        sources=[Source(broker="antares", origin=origin)], selection=SearchSelection(latest=1),
+    )
+    graph = build_capability_graph()
+    assert validate_step_capabilities(step, graph).status == "supported"
+    discovery, evidence = plan_step(step, graph)
+    assert discovery.endpoint == "cone_search" and evidence.endpoint == endpoint
+    assert evidence.required and evidence.candidate_input_from_plan.plan_index == 0
+    selection = discovery.latest_selection
+    assert selection.evidence_plan_index == 1
+    assert selection.discovery_partition == selection.evidence_partition == "locus_id"
+    history = selection.history
+    assert history.complete and history.evidence_plan_index == 1
+    assert (history.mode, history.reduction, history.time_scale) == ("last", "max", scale)
+    assert history.payload == "locus_alerts"
+    assert history.detection_identity == "measurement.identity.source_id"
+    assert history.response_identity == identity and history.target_parameter == parameter
+    assert discovery.predicate_realization.residual == ExistsPredicate(reference=SemanticReference(
+        semantic_type="summary", producer=origin, channel="antares", field_path="identity.object_id",
+    ))
+    # Mixed-survey update order cannot stand in for this survey's source recency.
+    assert graph.latest_selection_for("antares", origin, "cone_search") is None
 
 
 @pytest.mark.parametrize("change, message", [
