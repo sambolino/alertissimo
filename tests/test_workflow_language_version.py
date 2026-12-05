@@ -12,10 +12,10 @@ from alertissimo.orchestration.runtime.models import WorkflowRun
 
 def test_new_ir_defaults_to_current_and_round_trips_without_version_drift():
     workflow = WorkflowIR(steps=[])
-    assert workflow.dsl_version == CURRENT_DSL_VERSION == 15
+    assert workflow.dsl_version == CURRENT_DSL_VERSION == 16
     assert WorkflowIR.model_validate(workflow.model_dump()) == workflow
     assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
-    assert WorkflowIR.model_json_schema()["properties"]["dsl_version"]["default"] == 15
+    assert WorkflowIR.model_json_schema()["properties"]["dsl_version"]["default"] == 16
 
 
 def test_unversioned_ir_loads_as_legacy_without_mutating_the_input():
@@ -35,7 +35,7 @@ def test_nested_and_adapter_deserialization_also_use_the_legacy_version():
     assert adapter.validate_python([{"steps": []}])[0].dsl_version == 1
     assert adapter.validate_json('[{"steps": []}]')[0].dsl_version == 1
     workflow = WorkflowIR(steps=[])
-    assert WorkflowRun(workflow=workflow, steps=()).workflow.dsl_version == 15
+    assert WorkflowRun(workflow=workflow, steps=()).workflow.dsl_version == 16
 
 
 @pytest.mark.parametrize("version", [0, -1, True, False, 1.0, "1", None])
@@ -98,7 +98,7 @@ def test_old_workflows_with_only_latest_or_confirm_still_load(version, steps):
     assert WorkflowIR.model_validate(workflow.model_dump()) == workflow
 
 
-@pytest.mark.parametrize("version", [1, 2, 3, 4, 5, 6, 7, CURRENT_DSL_VERSION])
+@pytest.mark.parametrize("version", [1, 2, 3, 4, 5, 6, 7, 15, CURRENT_DSL_VERSION])
 def test_scalar_fragment_continuation_preserves_the_existing_ir_version(version):
     from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
     from alertissimo.dsl import compile_surface, compile_surface_fragment, parse_surface_fragment, parse_surface_script
@@ -112,3 +112,81 @@ def test_scalar_fragment_continuation_preserves_the_existing_ir_version(version)
     extended = compile_surface_fragment(fragment, base, graph=graph).workflow
     assert extended.dsl_version == version
     assert extended.steps[:len(base.steps)] == base.steps
+
+
+@pytest.mark.parametrize("path", [
+    "position.ra_error", "position.dec_error", "redshift.value", "distance.value",
+    " .position.ra_error. ",
+    "distance.estimate.geometric.value", "distance.estimate.geometric.scale_unit",
+    "astrometric_solution.parallax_error", "astrometric_solution.proper_motion_ra",
+    "astrometric_solution.proper_motion_dec_error",
+    # These containers now denote scalar values; old presence tests need recompilation.
+    "redshift", "distance", "distance.estimate.geometric",
+])
+def test_version_sixteen_recompile_guard_is_specific_and_precedes_path_validation(path):
+    raw = {"dsl_version": 15, "steps": [{"op": "filter", "predicate": {
+        "kind": "exists", "reference": {"kind": "reference",
+        "semantic_type": "crossmatch", "field_path": path},
+    }}]}
+    before = json.dumps(raw)
+    for load in (
+        lambda: WorkflowIR.model_validate(raw),
+        lambda: WorkflowIR.model_validate_json(before),
+        lambda: WorkflowIR(**raw),
+        lambda: WorkflowRun.model_validate({"workflow": raw, "steps": []}),
+        lambda: TypeAdapter(list[WorkflowIR]).validate_python([raw]),
+    ):
+        with pytest.raises(ValidationError, match="recompile from its DSL text"):
+            load()
+    assert json.dumps(raw) == before
+
+
+@pytest.mark.parametrize("version", [15, CURRENT_DSL_VERSION])
+@pytest.mark.parametrize("slot", ["component", "element", "aggregate", "analysis", "relative", "magnitude"])
+def test_renamed_references_are_caught_in_each_semantic_slot(slot, version):
+    ref = {"kind": "reference", "semantic_type": "lightcurve",
+           "field_path": "magnitude_rate_points.photometry.g.mag.rate_error"}
+    if slot == "component":
+        step = {"op": "get_crossmatch", "required_components": [
+            {**ref, "semantic_type": "crossmatch", "field_path": "redshift.value"}]}
+    elif slot == "analysis":
+        step = {"op": "aggregate", "field": "crossmatch.redshift.value"}
+    elif slot == "relative":
+        step = {"op": "aggregate", "field": "redshift.value"}
+    elif slot == "magnitude":
+        step = {"op": "color_magnitude", "color": "g-r",
+                "magnitude_field": "photometry.g.mag.corrected.extended_component_error"}
+    else:
+        aggregate = {"kind": "aggregate", "function": "max", "reference": ref}
+        if slot == "element":
+            aggregate = {"kind": "aggregate", "function": "count", "reference": {
+                **ref, "field_path": "magnitude_rate_points"}, "condition": {
+                "kind": "comparison", "operator": ">", "left": {
+                    "kind": "element_reference", "field_path": "photometry.g.mag.rate_error"},
+                "right": {"kind": "literal", "value": 0}}}
+        step = {"op": "filter", "predicate": {"kind": "comparison", "operator": ">",
+                "left": aggregate, "right": {"kind": "literal", "value": 0}}}
+    with pytest.raises(ValidationError, match="recompile from its DSL text"):
+        WorkflowIR.model_validate({"dsl_version": version, "steps": [step]})
+
+
+def test_version_fifteen_unaffected_paths_and_opaque_text_load_unchanged():
+    raw = {"dsl_version": 15, "steps": [{"op": "filter", "predicate": {
+        "kind": "comparison", "operator": "=", "left": {"kind": "reference",
+        "semantic_type": "classification", "field_path": "best.value"},
+        "right": {"kind": "literal", "value": "crossmatch.redshift.value"}},
+        "criteria": {"raw": "position.ra_error"}}, {"op": "get_crossmatch",
+        "required_components": [{"semantic_type": "crossmatch", "field_path": "redshift.error"}]}]}
+    workflow = WorkflowIR.model_validate(raw)
+    assert workflow.dsl_version == 15
+    assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
+    assert workflow.steps[0].predicate.right.value == "crossmatch.redshift.value"
+    assert workflow.steps[1].required_components[0].field_path == "redshift.error"
+
+
+def test_version_sixteen_refused_by_version_fifteen_runtime(monkeypatch):
+    import alertissimo.orchestration.ir.models as models
+    current = WorkflowIR(steps=[]).model_dump_json()
+    monkeypatch.setattr(models, "CURRENT_DSL_VERSION", 15)
+    with pytest.raises(ValidationError, match="DSL version 16 is newer than supported version 15"):
+        WorkflowIR.model_validate_json(current)

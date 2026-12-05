@@ -84,16 +84,16 @@ mappings:
   summary@lsst:lasair.position.dec:
   - query#decl
   - object#diaObject.decl
-  summary@lsst:lasair.position.ra_error:
+  summary@lsst:lasair.position.ra.error:
   - object#diaObject.raErr
   - object#lasairData.raErr
-  summary@lsst:lasair.position.dec_error:
+  summary@lsst:lasair.position.dec.error:
   - object#diaObject.decErr
   - object#lasairData.decErr
   summary@lsst:lasair.position.ra_dec_covariance:
   - object#diaObject.ra_dec_Cov
   - object#lasairData.ra_dec_Cov
-  summary@lsst:lasair.photometry.u.psf.flux.error_mean:
+  summary@lsst:lasair.photometry.u.psf.flux.error.mean:
   - object#lasairData.u_psfFluxErrMean
   summary@lsst:lasair.photometry.u.psf.flux.maximum:
   - object#lasairData.u_psfFluxMax
@@ -101,7 +101,7 @@ mappings:
   - object#lasairData.u_psfFluxMaxSlope
   summary@lsst:lasair.photometry.u.psf.flux.mean:
   - object#lasairData.u_psfFluxMean
-  summary@lsst:lasair.photometry.u.psf.flux.mean_error:
+  summary@lsst:lasair.photometry.u.psf.flux.mean.error:
   - object#lasairData.u_psfFluxMeanErr
   summary@lsst:lasair.photometry.u.psf.flux.minimum:
   - object#lasairData.u_psfFluxMin
@@ -111,9 +111,9 @@ mappings:
   - object#lasairData.u_psfFluxSigma
   summary@lsst:lasair.forced_photometry.u.psf.flux.mean:
   - object#lasairData.u_fpFluxMean
-  summary@lsst:lasair.forced_photometry.u.psf.flux.mean_error:
+  summary@lsst:lasair.forced_photometry.u.psf.flux.mean.error:
   - object#lasairData.u_fpFluxMeanErr
-  summary@lsst:lasair.photometry.g.psf.flux.error_mean:
+  summary@lsst:lasair.photometry.g.psf.flux.error.mean:
   - object#lasairData.g_psfFluxErrMean
   summary@lsst:lasair.photometry.g.psf.flux.maximum:
   - object#lasairData.g_psfFluxMax
@@ -121,7 +121,7 @@ mappings:
   - object#lasairData.g_psfFluxMaxSlope
   summary@lsst:lasair.photometry.g.psf.flux.mean:
   - object#lasairData.g_psfFluxMean
-  summary@lsst:lasair.photometry.g.psf.flux.mean_error:
+  summary@lsst:lasair.photometry.g.psf.flux.mean.error:
   - object#lasairData.g_psfFluxMeanErr
   summary@lsst:lasair.photometry.g.psf.flux.minimum:
   - object#lasairData.g_psfFluxMin
@@ -131,9 +131,9 @@ mappings:
   - object#lasairData.g_psfFluxSigma
   summary@lsst:lasair.forced_photometry.g.psf.flux.mean:
   - object#lasairData.g_fpFluxMean
-  summary@lsst:lasair.forced_photometry.g.psf.flux.mean_error:
+  summary@lsst:lasair.forced_photometry.g.psf.flux.mean.error:
   - object#lasairData.g_fpFluxMeanErr
-  summary@lsst:lasair.photometry.r.psf.flux.error_mean:
+  summary@lsst:lasair.photometry.r.psf.flux.error.mean:
   - object#lasairData.r_psfFluxErrMean
   summary@lsst:lasair.photometry.r.psf.flux.maximum:
   - object#lasairData.r_psfFluxMax
@@ -141,7 +141,7 @@ mappings:
   - object#lasairData.r_psfFluxMaxSlope
   summary@lsst:lasair.photometry.r.psf.flux.mean:
   - object#lasairData.r_psfFluxMean
-  summary@lsst:lasair.photometry.r.psf.flux.mean_error:
+  summary@lsst:lasair.photometry.r.psf.flux.mean.error:
   - object#lasairData.r_psfFluxMeanErr
   summary@lsst:lasair.photometry.r.psf.flux.minimum:
   - object#lasairData.r_psfFluxMin
@@ -151,9 +151,9 @@ mappings:
   - object#lasairData.r_psfFluxSigma
   summary@lsst:lasair.forced_photometry.r.psf.flux.mean:
   - object#lasairData.r_fpFluxMean
-  summary@lsst:lasair.forced_photometry.r.psf.flux.mean_error:
+  summary@lsst:lasair.forced_photometry.r.psf.flux.mean.error:
   - object#lasairData.r_fpFluxMeanErr
-  summary@lsst:lasair.photometry.i.psf.flux.error_mean:
+  summary@lsst:lasair.photometry.i.psf.flux.error.mean:
   - object#lasairData.i_psfFluxErrMean
   summary@lsst:lasair.photometry.i.psf.flux.maximum:
   - object#lasairData.i_psfFluxMax
@@ -161,7 +161,7 @@ mappings:
   - object#lasairData.i_psfFluxMaxSlope
   summary@lsst:lasair.photometry.i.psf.flux.mean:
   - object#lasairData.i_psfFluxMean
-  summary@lsst:lasair.photometry.i.psf.flux.mean_error:
+  summary@lsst:lasair.photometry.i.psf.flux.mean.error:
   - object#lasairData.i_psfFluxMeanErr
   summary@lsst:lasair.photometry.i.psf.flux.minimum:
   - object#lasairData.i_psfFluxMin
@@ -171,9 +171,9 @@ mappings:
   - object#lasairData.i_psfFluxSigma
   summary@lsst:lasair.forced_photometry.i.psf.flux.mean:
   - object#lasairData.i_fpFluxMean
-  summary@lsst:lasair.forced_photometry.i.psf.flux.mean_error:
+  summary@lsst:lasair.forced_photometry.i.psf.flux.mean.error:
   - object#lasairData.i_fpFluxMeanErr
-  summary@lsst:lasair.photometry.z.psf.flux.error_mean:
+  summary@lsst:lasair.photometry.z.psf.flux.error.mean:
   - object#lasairData.z_psfFluxErrMean
   summary@lsst:lasair.photometry.z.psf.flux.maximum:
   - object#lasairData.z_psfFluxMax
@@ -181,7 +181,7 @@ mappings:
   - object#lasairData.z_psfFluxMaxSlope
   summary@lsst:lasair.photometry.z.psf.flux.mean:
   - object#lasairData.z_psfFluxMean
-  summary@lsst:lasair.photometry.z.psf.flux.mean_error:
+  summary@lsst:lasair.photometry.z.psf.flux.mean.error:
   - object#lasairData.z_psfFluxMeanErr
   summary@lsst:lasair.photometry.z.psf.flux.minimum:
   - object#lasairData.z_psfFluxMin
@@ -191,9 +191,9 @@ mappings:
   - object#lasairData.z_psfFluxSigma
   summary@lsst:lasair.forced_photometry.z.psf.flux.mean:
   - object#lasairData.z_fpFluxMean
-  summary@lsst:lasair.forced_photometry.z.psf.flux.mean_error:
+  summary@lsst:lasair.forced_photometry.z.psf.flux.mean.error:
   - object#lasairData.z_fpFluxMeanErr
-  summary@lsst:lasair.photometry.y.psf.flux.error_mean:
+  summary@lsst:lasair.photometry.y.psf.flux.error.mean:
   - object#lasairData.y_psfFluxErrMean
   summary@lsst:lasair.photometry.y.psf.flux.maximum:
   - object#lasairData.y_psfFluxMax
@@ -201,7 +201,7 @@ mappings:
   - object#lasairData.y_psfFluxMaxSlope
   summary@lsst:lasair.photometry.y.psf.flux.mean:
   - object#lasairData.y_psfFluxMean
-  summary@lsst:lasair.photometry.y.psf.flux.mean_error:
+  summary@lsst:lasair.photometry.y.psf.flux.mean.error:
   - object#lasairData.y_psfFluxMeanErr
   summary@lsst:lasair.photometry.y.psf.flux.minimum:
   - object#lasairData.y_psfFluxMin
@@ -211,7 +211,7 @@ mappings:
   - object#lasairData.y_psfFluxSigma
   summary@lsst:lasair.forced_photometry.y.psf.flux.mean:
   - object#lasairData.y_fpFluxMean
-  summary@lsst:lasair.forced_photometry.y.psf.flux.mean_error:
+  summary@lsst:lasair.forced_photometry.y.psf.flux.mean.error:
   - object#lasairData.y_fpFluxMeanErr
   summary@lsst:lasair.time.snapshot_mjd:
   - object#lasairData.validityStartMjdTai
@@ -230,9 +230,9 @@ mappings:
   measurement@lsst:lasair.position.ra:
   - diaSourcesList#ra
   - diaForcedSourcesList#ra
-  measurement@lsst:lasair.position.ra_error:
+  measurement@lsst:lasair.position.ra.error:
   - diaSourcesList#raErr
-  measurement@lsst:lasair.position.dec_error:
+  measurement@lsst:lasair.position.dec.error:
   - diaSourcesList#decErr
   measurement@lsst:lasair.position.ra_dec_covariance:
   - diaSourcesList#ra_dec_Cov
@@ -240,9 +240,9 @@ mappings:
   - diaSourcesList#x
   measurement@lsst:lasair.position.image_y:
   - diaSourcesList#y
-  measurement@lsst:lasair.position.image_x_error:
+  measurement@lsst:lasair.position.image_x.error:
   - diaSourcesList#xErr
-  measurement@lsst:lasair.position.image_y_error:
+  measurement@lsst:lasair.position.image_y.error:
   - diaSourcesList#yErr
   measurement@lsst:lasair.quality.reliability:
   - diaSourcesList#reliability
@@ -348,13 +348,13 @@ mappings:
   - diaSourcesList#dipoleChi2
   measurement@lsst:lasair.image_metrics.dipole.flux_difference:
   - diaSourcesList#dipoleFluxDiff
-  measurement@lsst:lasair.image_metrics.dipole.flux_difference_error:
+  measurement@lsst:lasair.image_metrics.dipole.flux_difference.error:
   - diaSourcesList#dipoleFluxDiffErr
   measurement@lsst:lasair.image_metrics.dipole.length:
   - diaSourcesList#dipoleLength
   measurement@lsst:lasair.image_metrics.dipole.mean_flux:
   - diaSourcesList#dipoleMeanFlux
-  measurement@lsst:lasair.image_metrics.dipole.mean_flux_error:
+  measurement@lsst:lasair.image_metrics.dipole.mean_flux.error:
   - diaSourcesList#dipoleMeanFluxErr
   measurement@lsst:lasair.image_metrics.dipole.ndata:
   - diaSourcesList#dipoleNdata
@@ -362,17 +362,17 @@ mappings:
   - diaSourcesList#glint_trail
   measurement@lsst:lasair.image_metrics.trail.angle:
   - diaSourcesList#trailAngle
-  measurement@lsst:lasair.image_metrics.trail.angle_error:
+  measurement@lsst:lasair.image_metrics.trail.angle.error:
   - diaSourcesList#trailAngleErr
   measurement@lsst:lasair.image_metrics.trail.chi2:
   - diaSourcesList#trailChi2
   measurement@lsst:lasair.image_metrics.trail.length:
   - diaSourcesList#trailLength
-  measurement@lsst:lasair.image_metrics.trail.length_error:
+  measurement@lsst:lasair.image_metrics.trail.length.error:
   - diaSourcesList#trailLengthErr
   measurement@lsst:lasair.image_metrics.trail.flux:
   - diaSourcesList#trailFlux
-  measurement@lsst:lasair.image_metrics.trail.flux_error:
+  measurement@lsst:lasair.image_metrics.trail.flux.error:
   - diaSourcesList#trailFluxErr
   measurement@lsst:lasair.image_metrics.trail.ndata:
   - diaSourcesList#trailNdata
@@ -380,11 +380,11 @@ mappings:
   - diaSourcesList#trailRa
   measurement@lsst:lasair.solar_system.identity.object_id:
   - diaSourcesList#ssObjectId
-  measurement@lsst:lasair.image_metrics.trail.ra_error:
+  measurement@lsst:lasair.image_metrics.trail.ra.error:
   - diaSourcesList#trailRaErr
   measurement@lsst:lasair.image_metrics.trail.dec:
   - diaSourcesList#trailDec
-  measurement@lsst:lasair.image_metrics.trail.dec_error:
+  measurement@lsst:lasair.image_metrics.trail.dec.error:
   - diaSourcesList#trailDecErr
   measurement@lsst:lasair.image_metrics.trail.flag_edge:
   - diaSourcesList#trail_flag_edge
@@ -543,11 +543,11 @@ mappings:
   - object#lasairData.sherlock.physical_separation_kpc
   - sherlock_position_crossmatches#physical_separation_kpc
   - sherlock_object_crossmatches#physical_separation_kpc
-  crossmatch@{producer}:lasair.redshift.value:
+  crossmatch@{producer}:lasair.redshift:
   - object#lasairData.sherlock.z
   - sherlock_position_crossmatches#z
   - sherlock_object_crossmatches#z
-  crossmatch@{producer}:lasair.distance.estimate.best.value:
+  crossmatch@{producer}:lasair.distance.estimate.best:
   - sherlock_position_crossmatches#best_distance
   - sherlock_object_crossmatches#best_distance
   crossmatch@{producer}:lasair.distance.estimate.best.source:
@@ -556,7 +556,7 @@ mappings:
   crossmatch@{producer}:lasair.distance.estimate.best.flag:
   - sherlock_position_crossmatches#best_distance_flag
   - sherlock_object_crossmatches#best_distance_flag
-  crossmatch@{producer}:lasair.distance.estimate.redshift.value:
+  crossmatch@{producer}:lasair.distance.estimate.redshift:
   - sherlock_position_crossmatches#z_distance
   - sherlock_object_crossmatches#z_distance
   crossmatch@{producer}:lasair.distance.estimate.redshift.modulus:
@@ -568,7 +568,7 @@ mappings:
   crossmatch@{producer}:lasair.distance.estimate.redshift.source:
   - sherlock_position_crossmatches#z_distance_cat
   - sherlock_object_crossmatches#z_distance_cat
-  crossmatch@{producer}:lasair.distance.estimate.photometric_redshift.value:
+  crossmatch@{producer}:lasair.distance.estimate.photometric_redshift:
   - sherlock_position_crossmatches#pz_distance
   - sherlock_object_crossmatches#pz_distance
   crossmatch@{producer}:lasair.distance.estimate.photometric_redshift.modulus:
@@ -580,7 +580,7 @@ mappings:
   crossmatch@{producer}:lasair.distance.estimate.photometric_redshift.source:
   - sherlock_position_crossmatches#pz_distance_cat
   - sherlock_object_crossmatches#pz_distance_cat
-  crossmatch@{producer}:lasair.distance.estimate.direct.value:
+  crossmatch@{producer}:lasair.distance.estimate.direct:
   - object#lasairData.sherlock.direct_distance
   - sherlock_position_crossmatches#direct_distance
   - sherlock_object_crossmatches#direct_distance
@@ -882,7 +882,7 @@ transforms:
     sherlock_object_crossmatches#physical_separation_kpc:
       type: to_float
       skip_null: true
-  crossmatch@{producer}:lasair.redshift.value:
+  crossmatch@{producer}:lasair.redshift:
     object#lasairData.sherlock.z:
       type: to_float
       skip_null: true
@@ -892,14 +892,14 @@ transforms:
     sherlock_object_crossmatches#z:
       type: to_float
       skip_null: true
-  crossmatch@{producer}:lasair.distance.estimate.best.value:
+  crossmatch@{producer}:lasair.distance.estimate.best:
     sherlock_position_crossmatches#best_distance:
       type: to_float
       skip_null: true
     sherlock_object_crossmatches#best_distance:
       type: to_float
       skip_null: true
-  crossmatch@{producer}:lasair.distance.estimate.redshift.value:
+  crossmatch@{producer}:lasair.distance.estimate.redshift:
     sherlock_position_crossmatches#z_distance:
       type: to_float
       skip_null: true
@@ -920,7 +920,7 @@ transforms:
     sherlock_object_crossmatches#z_distance_scale:
       type: to_float
       skip_null: true
-  crossmatch@{producer}:lasair.distance.estimate.photometric_redshift.value:
+  crossmatch@{producer}:lasair.distance.estimate.photometric_redshift:
     sherlock_position_crossmatches#pz_distance:
       type: to_float
       skip_null: true
@@ -941,7 +941,7 @@ transforms:
     sherlock_object_crossmatches#pz_distance_scale:
       type: to_float
       skip_null: true
-  crossmatch@{producer}:lasair.distance.estimate.direct.value:
+  crossmatch@{producer}:lasair.distance.estimate.direct:
     object#lasairData.sherlock.direct_distance:
       type: to_float
       skip_null: true

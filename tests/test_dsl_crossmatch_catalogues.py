@@ -48,7 +48,7 @@ def test_captured_catalogue_keeps_its_own_separation_and_native_identity(origin,
     assert record.semantic_type == f"crossmatch@{canonical}:alerce"
     assert record.get("separation.total") == row[native]["distance"]["value"]
     if native == "NEDz":
-        assert record.get("redshift.value") == 0.002058
+        assert record.get("redshift") == 0.002058
     if native in {"WISE", "unWISE", "GAIA/DR1", "GAIA/DR2"}:
         assert record.get("identity.object_id") is None
     assert record.get("position.ra") is None  # catalogue depth is recorded as debt

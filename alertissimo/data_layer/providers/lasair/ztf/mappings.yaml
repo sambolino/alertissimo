@@ -263,13 +263,13 @@ mappings:
   - sherlock_objects_crossmatches#physical_separation_kpc
   - sherlock_object_crossmatches#physical_separation_kpc
   - objects#sherlock.physical_separation_kpc
-  crossmatch@{producer}:lasair.redshift.value:
+  crossmatch@{producer}:lasair.redshift:
   - object#sherlock.z
   - sherlock_position_crossmatches#z
   - sherlock_objects_crossmatches#z
   - sherlock_object_crossmatches#z
   - objects#sherlock.z
-  crossmatch@{producer}:lasair.distance.estimate.best.value:
+  crossmatch@{producer}:lasair.distance.estimate.best:
   - sherlock_position_crossmatches#best_distance
   - sherlock_objects_crossmatches#best_distance
   - sherlock_object_crossmatches#best_distance
@@ -281,7 +281,7 @@ mappings:
   - sherlock_position_crossmatches#best_distance_flag
   - sherlock_objects_crossmatches#best_distance_flag
   - sherlock_object_crossmatches#best_distance_flag
-  crossmatch@{producer}:lasair.distance.estimate.redshift.value:
+  crossmatch@{producer}:lasair.distance.estimate.redshift:
   - sherlock_position_crossmatches#z_distance
   - sherlock_objects_crossmatches#z_distance
   - sherlock_object_crossmatches#z_distance
@@ -297,7 +297,7 @@ mappings:
   - sherlock_position_crossmatches#z_distance_cat
   - sherlock_objects_crossmatches#z_distance_cat
   - sherlock_object_crossmatches#z_distance_cat
-  crossmatch@{producer}:lasair.distance.estimate.photometric_redshift.value:
+  crossmatch@{producer}:lasair.distance.estimate.photometric_redshift:
   - sherlock_position_crossmatches#pz_distance
   - sherlock_objects_crossmatches#pz_distance
   - sherlock_object_crossmatches#pz_distance
@@ -313,7 +313,7 @@ mappings:
   - sherlock_position_crossmatches#pz_distance_cat
   - sherlock_objects_crossmatches#pz_distance_cat
   - sherlock_object_crossmatches#pz_distance_cat
-  crossmatch@{producer}:lasair.distance.estimate.direct.value:
+  crossmatch@{producer}:lasair.distance.estimate.direct:
   - object#sherlock.direct_distance
   - sherlock_position_crossmatches#direct_distance
   - sherlock_objects_crossmatches#direct_distance
@@ -445,7 +445,7 @@ mappings:
   crossmatch@tns:lasair.position.dec:
   - object#TNS.decl
   - objects#TNS.decl
-  crossmatch@tns:lasair.redshift.value:
+  crossmatch@tns:lasair.redshift:
   - object#TNS.z
   - objects#TNS.z
   summary@ztf:lasair.time.first_detection:
@@ -759,7 +759,7 @@ transforms:
     sherlock_object_crossmatches#physical_separation_kpc:
       type: to_float
       skip_null: true
-  crossmatch@{producer}:lasair.redshift.value:
+  crossmatch@{producer}:lasair.redshift:
     object#sherlock.z:
       type: to_float
       skip_null: true
@@ -772,7 +772,7 @@ transforms:
     sherlock_object_crossmatches#z:
       type: to_float
       skip_null: true
-  crossmatch@{producer}:lasair.distance.estimate.best.value:
+  crossmatch@{producer}:lasair.distance.estimate.best:
     sherlock_position_crossmatches#best_distance:
       type: to_float
       skip_null: true
@@ -782,7 +782,7 @@ transforms:
     sherlock_object_crossmatches#best_distance:
       type: to_float
       skip_null: true
-  crossmatch@{producer}:lasair.distance.estimate.redshift.value:
+  crossmatch@{producer}:lasair.distance.estimate.redshift:
     sherlock_position_crossmatches#z_distance:
       type: to_float
       skip_null: true
@@ -812,7 +812,7 @@ transforms:
     sherlock_object_crossmatches#z_distance_scale:
       type: to_float
       skip_null: true
-  crossmatch@{producer}:lasair.distance.estimate.photometric_redshift.value:
+  crossmatch@{producer}:lasair.distance.estimate.photometric_redshift:
     sherlock_position_crossmatches#pz_distance:
       type: to_float
       skip_null: true
@@ -842,7 +842,7 @@ transforms:
     sherlock_object_crossmatches#pz_distance_scale:
       type: to_float
       skip_null: true
-  crossmatch@{producer}:lasair.distance.estimate.direct.value:
+  crossmatch@{producer}:lasair.distance.estimate.direct:
     object#sherlock.direct_distance:
       type: to_float
       skip_null: true

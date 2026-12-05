@@ -505,3 +505,31 @@ def test_mixed_mapping_composes_when_ordinary_is_missing(tmp_path):
     transforms = {"a": {"object_key": "AGN"}}
     portfolio = _build(tmp_path, {"a": 1}, _composition_document(["b", "a"], transforms))
     assert dict(portfolio.records[0].fields)["class_distribution"] == {"AGN": 1}
+
+
+def test_quantity_values_and_metadata_coexist_without_wrappers(tmp_path):
+    fields = {
+        "distance": 0.0, "distance.unit": "pc", "distance.error": 0.5,
+        "distance.estimate.geometric": 21.0,
+        "distance.estimate.geometric.modulus": 1.61,
+        "distance.estimate.geometric.scale": 0.1,
+        "distance.estimate.geometric.scale.unit": "pc_per_arcsec",
+        "redshift": 0.0, "redshift.error": 0.001,
+        "position.ra": 12.0, "position.ra.error": 0.02,
+        "astrometric_solution.parallax": -1.5,
+        "astrometric_solution.parallax.error": 0.4,
+        "astrometric_solution.proper_motion.ra": 2.0,
+        "astrometric_solution.proper_motion.ra.error": 0.3,
+        "photometry.g.psf.flux.mean": 10.0,
+        "photometry.g.psf.flux.mean.error": 0.8,
+        "photometry.g.psf.flux.error": 1.0,
+        "photometry.g.psf.flux.error.mean": 1.2,
+    }
+    payload = {str(i): value for i, value in enumerate(fields.values())}
+    portfolio = _build(tmp_path, payload, {
+        "broker": "lasair", "origin": "ztf",
+        "payloads": {"object": {"endpoint": "object", "path": "."}},
+        "mappings": {f"crossmatch@test:lasair.{path}": [f"object#{i}"]
+                     for i, path in enumerate(fields)},
+    })
+    assert dict(portfolio.records[0].fields) == fields

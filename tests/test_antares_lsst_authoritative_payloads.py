@@ -91,13 +91,13 @@ def test_historical_diaobject_snapshots_and_antares_feature_producer():
  alerts=fixture('alerts.json');p=build('get_by_lsst_dia_object_id',rich_locus())
  snapshots=[dict(r.fields) for r in records(p,'summary@lsst:antares') if 'time.snapshot_mjd' in dict(r.fields)]
  assert len(records(p,'measurement@lsst:antares'))==len(snapshots)==16
- expected=['identity.object_id','time.snapshot_mjd','position.ra','position.dec','position.ra_error','position.dec_error','position.ra_dec_covariance','detection_count']
+ expected=['identity.object_id','time.snapshot_mjd','position.ra','position.dec','position.ra.error','position.dec.error','position.ra_dec_covariance','detection_count']
  for raw,snapshot in zip(alerts,snapshots,strict=True):
   props=raw['properties'];assert all(k in snapshot for k in expected)
   assert snapshot['identity.object_id']==int(props['lsst_diaObject_diaObjectId'])
   assert snapshot['time.snapshot_mjd']==props['lsst_diaObject_validityStartMjdTai']
   assert snapshot['detection_count']==props['lsst_diaObject_nDiaSources']
-  for semantic,raw_name in [('position.ra','ra'),('position.dec','dec'),('position.ra_error','raErr'),('position.dec_error','decErr'),('position.ra_dec_covariance','ra_dec_Cov')]:assert snapshot[semantic]==props['lsst_diaObject_'+raw_name]
+  for semantic,raw_name in [('position.ra','ra'),('position.dec','dec'),('position.ra.error','raErr'),('position.dec.error','decErr'),('position.ra_dec_covariance','ra_dec_Cov')]:assert snapshot[semantic]==props['lsst_diaObject_'+raw_name]
  assert [s['detection_count'] for s in snapshots]==[a['properties']['lsst_diaObject_nDiaSources'] for a in alerts]
  assert all(isinstance(s['identity.object_id'],int) for s in snapshots) and p.edges==()
  antares=dict(records(p,'summary@antares')[0].fields)
@@ -106,7 +106,7 @@ def test_historical_diaobject_snapshots_and_antares_feature_producer():
 
 def test_diaobject_psf_aggregates_follow_frozen_alert_values():
  alerts=fixture('alerts.json');snapshots=[dict(r.fields) for r in records(build('get_by_lsst_dia_object_id',rich_locus()),'summary@lsst:antares') if 'time.snapshot_mjd' in dict(r.fields)]
- suffix={'psfFluxMean':'flux.mean','psfFluxMeanErr':'flux.mean_error','psfFluxErrMean':'flux.error_mean','psfFluxMax':'flux.maximum','psfFluxMin':'flux.minimum','psfFluxSigma':'flux.sigma','psfFluxNdata':'flux.measurement_count','psfFluxMaxSlope':'flux.maximum_slope'}
+ suffix={'psfFluxMean':'flux.mean','psfFluxMeanErr':'flux.mean.error','psfFluxErrMean':'flux.error.mean','psfFluxMax':'flux.maximum','psfFluxMin':'flux.minimum','psfFluxSigma':'flux.sigma','psfFluxNdata':'flux.measurement_count','psfFluxMaxSlope':'flux.maximum_slope'}
  for raw,snapshot in zip(alerts,snapshots,strict=True):
   for key,value in raw['properties'].items():
    for band in 'ugrizy':

@@ -38,7 +38,7 @@ def test_authoritative_shapes_and_forced_count_discrepancy():
 def test_query_object_builds_only_the_clean_summary():
     p=build("query_object",fixture("query_object")); assert len(p.records)==1
     r=p.records[0]; assert r.semantic_type=="summary@lsst:alerce"
-    assert dict(r.fields)=={"identity.object_id":170587117485817955,"position.ra":62.45763123249455,"position.dec":-48.481492749718534,"position.ra_error":4.146258333646398e-06,"position.dec_error":3.97436696170811e-06,"time.first_mjd":61217.42118006405,"time.last_mjd":61235.41918367943,"time.timespan_days":17.998003615379275,"detection_count":16}
+    assert dict(r.fields)=={"identity.object_id":170587117485817955,"position.ra":62.45763123249455,"position.dec":-48.481492749718534,"position.ra.error":4.146258333646398e-06,"position.dec.error":3.97436696170811e-06,"time.first_mjd":61217.42118006405,"time.last_mjd":61235.41918367943,"time.timespan_days":17.998003615379275,"detection_count":16}
     assert not any(x.semantic_type.startswith("classification@") for x in p.records); assert p.edges==()
 
 def test_query_objects_same_oid_preserves_object_position_classifier_records_and_row_association():

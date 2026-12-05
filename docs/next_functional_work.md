@@ -297,8 +297,12 @@ order; it does not keep the N best scores. See the
 LSST) admit temporal selection and latest on their declared routes. Both Fink
 pairs retain reviewed upstream blocks for cone temporal selection and latest;
 Fink/ZTF's remaining history-dependent first/last/latest also remain blocked.
-There is no runtime, schema or version change in this evidence closeout. Phase 4
-requires the maintainer's go.
+There is no runtime, schema or version change in that evidence closeout. Phase 4
+is now authorized, starting with the version-16 naming-consistency prerequisite
+and then one reviewed ANTARES catalogue PR at a time. The
+[full rename report](provider_field_coverage.md#quantity-naming-consistency-version-16-5-december-2026)
+records every moved mapping key and offline value-equivalence check. Catalogue
+additions remain separate from that prerequisite; stop after NED before another pair.
 
 All modes/latest plan on admitted ALeRCE/ZTF and Lasair/ZTF routes.
 Phase 3 admits ALeRCE/LSST temporal discovery and temporal cones using audited TAI
@@ -314,8 +318,7 @@ Fink/ZTF keeps default within on its eligible class route; its remaining
 first/last/latest and temporal cones are reviewed as blocked upstream. Plain
 Fink cones remain admitted on both surveys with fixed possible-truncation caveats.
 ZTF declares `n=10000`, the production-tested mitigation, never a completeness
-proof. This closes phase 3 with the two reviewed Fink limitations; phase 4 requires
-the maintainer's go. See the
+proof. This closes phase 3 with the two reviewed Fink limitations. See the
 [dated Fink/ZTF audit](provider_field_coverage.md#phase-3-finkztf-audit-and-cone-mitigation-2026-12-03).
 Lasair/LSST now admits temporal/latest queries with
 declared TAI bounds, paged object summaries and guarded source-history coverage;

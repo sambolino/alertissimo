@@ -72,9 +72,9 @@
 #
 #   is an L7 survey/selection threshold on that L1 quantity. Likewise:
 #
-#       portfolio.survey@lsst:alertissimo.threshold.redshift.value
+#       portfolio.survey@lsst:alertissimo.threshold.redshift
 #
-#   is an L7 redshift cut, while ordinary redshift.value remains an ordinary
+#   is an L7 redshift cut, while ordinary redshift remains an ordinary
 #   redshift value in summary, detection, crossmatch, spectrum, or resolver
 #   contexts. Do not add L7 to a base container merely because the quantity may
 #   be thresholded or aggregated by a survey record.
@@ -279,15 +279,15 @@ levels:
 <position>:
   level: L0, L1
   unit: deg
-  description: "Equatorial coordinates J2000"
+  description: "ICRS equatorial coordinates, with epoch given by astrometric_solution.epoch where available"
   [ra]:
     description: "Right ascension"
+    [error]:
+      description: "Right ascension uncertainty σ(α cos δ)"
   [dec]:
     description: "Declination"
-  [ra_error]:
-    description: "Right ascension error"
-  [dec_error]:
-    description: "Declination error"
+    [error]:
+      description: "Declination error"
   [ra_dec_covariance]:
     description: "Covariance between right ascension and declination"
     unit: deg2
@@ -295,15 +295,15 @@ levels:
   [image_x]:
     description: "X position in image"
     unit: pixels
+    [error]:
+      description: "X-position uncertainty"
+      unit: pixels
   [image_y]:
     description: "Y position in image"
     unit: pixels
-  [image_x_error]:
-    description: "X-position uncertainty"
-    unit: pixels
-  [image_y_error]:
-    description: "Y-position uncertainty"
-    unit: pixels
+    [error]:
+      description: "Y-position uncertainty"
+      unit: pixels
   [distance_to_edge]:
     description: "Distance to nearest image edge"
     unit: pixels
@@ -560,13 +560,11 @@ levels:
   [maximum]:
     description: "Maximum separation over a survey, stream, sample, or matching run"
     unit: arcsec
-<distance>:
+[distance]:
   level: L0, L1, L2, L6, L8
   description: "Distance estimate, distance modulus, or distance-related catalog/service value"
 
-  [value]:
-    description: "Distance value"
-    type: float
+  type: float
 
   [error]:
     description: "Distance uncertainty"
@@ -593,10 +591,9 @@ levels:
   <estimate>:
     description: "Named distance estimate where several distance estimates are carried in one record"
 
-    <{method}>:
-      [value]:
-        description: "Distance value"
-        type: float
+    [{method}]:
+      description: "Distance value"
+      type: float
 
       [modulus]:
         description: "Distance modulus"
@@ -606,9 +603,9 @@ levels:
         description: "Angular scale associated with this distance"
         type: float
 
-      [scale_unit]:
-        description: "Angular-scale unit"
-        enum: [pc_per_arcsec, kpc_per_arcsec, unknown]
+        [unit]:
+          description: "Angular-scale unit"
+          enum: [pc_per_arcsec, kpc_per_arcsec, unknown]
 
       [source]:
         description: "Catalog, service, paper, model, or provider source for this estimate"
@@ -621,11 +618,9 @@ levels:
 
   [{field}]:
     description: "Distance-specific additional field"
-<redshift>:
+[redshift]:
   level: L0, L1, L2, L6, L8
   description: "Redshift measurement, adopted value, or redshift-related catalog/service value"
-  [value]:
-    description: "Redshift value"
   [error]:
     description: "Redshift uncertainty"
   [type]:
@@ -665,9 +660,10 @@ levels:
         [error]:
           description: "Uncertainty of the corrected magnitude under the producer's default correction assumption"
           unit: mag
-        [extended_component_error]:
-          description: "Uncertainty of the corrected magnitude assuming a contribution from an extended component"
-          unit: mag
+        [extended_component]:
+          [error]:
+            description: "Uncertainty of the corrected magnitude assuming a contribution from an extended component"
+            unit: mag
       level: L0, L4
       [mean]:
         description: "Mean of the magnitude time series"
@@ -709,9 +705,9 @@ levels:
       [rate]:
         description: "Rate of change of magnitude"
         unit: mag/day
-      [rate_error]:
-        description: "Uncertainty of the magnitude-change rate"
-        unit: mag/day
+        [error]:
+          description: "Uncertainty of the magnitude-change rate"
+          unit: mag/day
       [rate_lower_percentile]:
         description: "Lower percentile of the sampled magnitude-rate distribution"
         unit: mag/day
@@ -759,7 +755,7 @@ levels:
           unit: mag
           [error]:
             description: "Large-aperture magnitude uncertainty"
-            unit:` mag
+            unit: mag
       <flags>:
         description: "Flags affecting the aperture-flux measurement"
         [failed]:
@@ -787,12 +783,13 @@ levels:
         [error]:
           description: "PSF-fit flux-density uncertainty"
           unit: nJy
+          [mean]:
+            level: L0
+            description: "Mean of the uncertainties of the individual PSF-flux measurements"
+            unit: nJy
         level: L0
         [scatter_chi2]:
           description: "Chi-square statistic for the scatter of PSF flux around its weighted mean"
-        [error_mean]:
-          description: "Mean of the uncertainties of the individual PSF-flux measurements"
-          unit: nJy
         [linear_intercept]:
           description: "Y-intercept of a linear model fitted to PSF flux as a function of time"
           unit: nJy
@@ -811,9 +808,9 @@ levels:
         [mean]:
           description: "Weighted mean PSF flux"
           unit: nJy
-        [mean_error]:
-          description: "Uncertainty (standard error) of the aggregate weighted mean PSF flux"
-          unit: nJy
+          [error]:
+            description: "Uncertainty (standard error) of the aggregate weighted mean PSF flux"
+            unit: nJy
         [minimum]:
           description: "Minimum PSF flux"
           unit: nJy
@@ -854,9 +851,10 @@ levels:
           [error]:
             description: "Uncertainty of the corrected magnitude under the producer's default correction assumption"
             unit: mag
-          [extended_component_error]:
-            description: "Uncertainty of the corrected magnitude assuming a contribution from an extended component"
-            unit: mag
+          [extended_component]:
+            [error]:
+              description: "Uncertainty of the corrected magnitude assuming a contribution from an extended component"
+              unit: mag
       [fit_chi2]:
         description: "Chi-square statistic of the PSF fit"
       [fit_log_likelihood]:
@@ -1030,11 +1028,11 @@ levels:
       unit: deg
     [chi2]:
     [flux_difference]:
-    [flux_difference_error]:
+      [error]:
     [length]:
       unit: pixels
     [mean_flux]:
-    [mean_flux_error]:
+      [error]:
     [ndata]:
       type: integer
   <trail>:
@@ -1047,25 +1045,25 @@ levels:
       type: boolean
     [angle]:
       unit: deg
-    [angle_error]:
-      unit: deg
+      [error]:
+        unit: deg
     [chi2]:
     [length]:
       unit: pixels
-    [length_error]:
-      unit: pixels
+      [error]:
+        unit: pixels
     [flux]:
-    [flux_error]:
+      [error]:
     [ndata]:
       type: integer
     [ra]:
       unit: deg
-    [ra_error]:
-      unit: deg
+      [error]:
+        unit: deg
     [dec]:
       unit: deg
-    [dec_error]:
-      unit: deg
+      [error]:
+        unit: deg
     [flag_edge]:
       type: boolean
 
@@ -1140,9 +1138,9 @@ levels:
     [rate]:
       description: "mag diff change rate"
       unit: mag/day
-    [rate_error]:
-      description: "mag diff change rate error"
-      unit: mag/day
+      [error]:
+        description: "mag diff change rate error"
+        unit: mag/day
 
 <_classification_core>:
   [class]:
@@ -1237,16 +1235,20 @@ levels:
   description: "Astrometric solution of a catalog object"
   [parallax]:
     unit: mas
-  [parallax_error]:
-    unit: mas
-  [proper_motion_ra]:
-    unit: mas/yr
-  [proper_motion_dec]:
-    unit: mas/yr
-  [proper_motion_ra_error]:
-    unit: mas/yr
-  [proper_motion_dec_error]:
-    unit: mas/yr
+    [error]:
+      unit: mas
+  <proper_motion>:
+    [ra]:
+      description: "Proper motion in right ascension μ_α* = dα/dt cos δ"
+      level: L6
+      unit: mas/yr
+      [error]:
+        unit: mas/yr
+    [dec]:
+      level: L6
+      unit: mas/yr
+      [error]:
+        unit: mas/yr
   [epoch]:
     description: "Reference epoch of astrometric solution"
   [ruwe]:
@@ -1378,8 +1380,8 @@ levels:
     description: "Neutrino alert stream, selection, or event class"
   [energy]:
     description: "Reported neutrino energy or energy proxy"
-  [energy_error]:
-    description: "Uncertainty of reported neutrino energy or energy proxy"
+    [error]:
+      description: "Uncertainty of reported neutrino energy or energy proxy"
   [signalness]:
     description: "Probability-like score that the event is astrophysical rather than atmospheric/background, where reported"
     type: float
@@ -1407,9 +1409,9 @@ levels:
   [flux_density]:
     description: "Radio flux density"
     unit: Jy
-  [flux_density_error]:
-    description: "Uncertainty of radio flux density"
-    unit: Jy
+    [error]:
+      description: "Uncertainty of radio flux density"
+      unit: Jy
   [beam_major]:
     description: "Major axis of the effective or synthesized beam"
     unit: arcsec
@@ -1443,27 +1445,26 @@ levels:
     unit: keV
 
   [flux]:
-  [flux_error]:
-  [flux_unit]:
-    enum: [ph/cm2/s, erg/cm2/s]
+    [error]:
+    [unit]:
+      enum: [ph/cm2/s, erg/cm2/s]
 
   [limiting_flux]:
   [limiting_flux_sigma]:
 
   [flux_density]:
-  [flux_density_error]:
-  [flux_density_unit]:
+    [error]:
+    [unit]:
 
   [fluence]:
-  [fluence_error]:
+    [error]:
 
   [count_rate]:
   [background_count_rate]:
   [signal_to_noise]:
   [false_alarm_rate]:
 
-  <hardness_ratio>:
-    [value]:
+  [hardness_ratio]:
     [error]:
     [soft_energy_min]:
       unit: keV
@@ -1478,17 +1479,17 @@ levels:
     [best_fit_model]:
       enum: [power_law, cutoff_power_law, band]
     [amplitude]:
-    [amplitude_error]:
+      [error]:
     [pivot_energy]:
       unit: keV
     [alpha]:
-    [alpha_error]:
+      [error]:
     [beta]:
-    [beta_error]:
+      [error]:
     [epeak]:
       unit: keV
-    [epeak_error]:
-      unit: keV
+      [error]:
+        unit: keV
 
 <gamma_ray>:
   level: L2
@@ -1496,10 +1497,10 @@ levels:
 
   [duration_t90]:
     unit: sec
-  [duration_t90_error]:
+    [error]:
   [duration_t50]:
     unit: sec
-  [duration_t50_error]:
+    [error]:
   [trigger_id]:
 
 <xray>:
@@ -1606,9 +1607,9 @@ levels:
     [flux_density]:
       description: "Spectral flux-density array"
       type: array
-    [flux_density_error]:
-      description: "Uncertainty array for spectral flux density"
-      type: array
+      [error]:
+        description: "Uncertainty array for spectral flux density"
+        type: array
     [inverse_variance]:
       description: "Inverse-variance array"
       type: array
@@ -1738,7 +1739,7 @@ levels:
     description: "Number of candidate matches or matched records reported by the source"
     type: integer
   [luminosity_distance]:
-    description: "Legacy shortcut for catalog-provided luminosity distance associated with the matched object; prefer distance.value or distance.estimate.* for new mappings"
+    description: "Legacy shortcut for catalog-provided luminosity distance associated with the matched object; prefer distance or distance.estimate.* for new mappings"
     unit: Mpc
   [{field}]:
     description: "Catalog-specific additional fields"
@@ -1768,10 +1769,9 @@ levels:
   
 <_feature_vector_point>:
   $ref: <_time_series_point>
-  <{filter}>:
-    [value]:
-      description: "Feature-vector value for this filter"
-  
+  [{filter}]:
+    description: "Feature-vector value for this filter"
+
 <_color_point>:
   $ref: <_time_series_point>
   $ref: <color>(L1)
@@ -1935,7 +1935,7 @@ levels:
   <selection>:
     level: L7
     description: "Named selection, cut set, stream filter, or sample definition"
-    <{selection}>:
+    [{selection}]:
       [description]:
       [record_count]:
         type: integer
@@ -1943,7 +1943,6 @@ levels:
         description: "Semantic path or concept targeted by the selection"
       [operator]:
         enum: [lt, lte, gt, gte, eq, between, outside, in, not_in]
-      [value]:
       [lower]:
       [upper]:
       [basis]:
@@ -1968,7 +1967,7 @@ levels:
   [external_name]:
     description: "Object name in external catalog"
   [redshift]:
-    description: "Redshift if available in the resolver response; use redshift.value where structured redshift metadata is available"
+    description: "Redshift if available in the resolver response; use redshift where structured redshift metadata is available"
   [reference_count]:
     description: "Number of references"
     type: integer

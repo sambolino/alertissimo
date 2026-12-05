@@ -70,7 +70,7 @@ def test_lsst_sherlock_does_not_restore_known_bad_shortcuts():
  endpoint=yaml.safe_load(ENDPOINTS.read_text())['endpoints']['object']
  assert endpoint['params']['objectId']['bind']=='target_id'
  assert p['cone_objects']=={'endpoint':'cone','path':'objects[]','object_partition':{'mode':'field','field':'object'}}
- assert all('photoZ' not in r for r in m.get('crossmatch@{producer}:lasair.redshift.value',[]));assert 'crossmatch@{producer}:lasair.redshift.error' not in m
+ assert all('photoZ' not in r for r in m.get('crossmatch@{producer}:lasair.redshift',[]));assert 'crossmatch@{producer}:lasair.redshift.error' not in m
  assert all('merged_rank' not in r for r in m['crossmatch@{producer}:lasair.rank'])
  for spec in t['crossmatch@{producer}:lasair.provenance.producer.id'].values():assert spec.get('default')=='unknown';assert spec['map']['DESI']=='desi'
 

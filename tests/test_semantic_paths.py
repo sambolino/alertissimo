@@ -1,4 +1,5 @@
 from pathlib import Path
+import re
 
 import pytest
 
@@ -66,8 +67,8 @@ def test_invalid_record_qualifiers(semantic_path):
         "measurement@lsst:test.photometry.g.psf.flux",
         "measurement@lsst:test.photometry.g.psf.flux.error",
         "summary@lsst:test.photometry.g.psf.flux.mean",
-        "summary@lsst:test.photometry.g.psf.flux.mean_error",
-        "summary@lsst:test.photometry.g.psf.flux.error_mean",
+        "summary@lsst:test.photometry.g.psf.flux.mean.error",
+        "summary@lsst:test.photometry.g.psf.flux.error.mean",
         "measurement@lsst:test.photometry.g.psf.mag",
         "measurement@lsst:test.photometry.g.psf.mag.error",
         "measurement@lsst:test.photometry.g.aperture.mag",
@@ -87,10 +88,10 @@ def test_photometric_quantities_and_their_children_are_materializable(semantic_p
         "forced_photometry.g.mag.error",
         "forced_photometry.g.mag.corrected",
         "forced_photometry.g.mag.corrected.error",
-        "forced_photometry.g.mag.corrected.extended_component_error",
+        "forced_photometry.g.mag.corrected.extended_component.error",
         "photometry.g.psf.mag.corrected",
         "photometry.g.psf.mag.corrected.error",
-        "photometry.g.psf.mag.corrected.extended_component_error",
+        "photometry.g.psf.mag.corrected.extended_component.error",
     ],
 )
 def test_corrected_magnitude_paths_are_materializable(relative_path):
@@ -172,3 +173,57 @@ def test_forced_points_reuse_calibration_and_preserve_zero_point_unit():
     calibration = ontology.split("<calibration>:", 1)[1].split("\n<color>:", 1)[0]
     zero_point = calibration.split("    [zero_point]:", 1)[1].split("\n    [", 1)[0]
     assert "unit: mag" in {line.strip() for line in zero_point.splitlines()}
+
+
+def test_quantity_names_have_no_value_wrappers_or_qualifier_suffixes():
+    """Quantities are leaves with children; classification.value is a measure kind."""
+    model = SemanticPathModel.from_ontology()
+    assert "agreement" not in model.roots  # An edge attribute, not a reusable quantity.
+    from alertissimo.data_layer.paths import ONTOLOGY_PATH
+    root = None
+    values = []
+    # Inspect all declarations, including edge attributes and unused traits.
+    for line in ONTOLOGY_PATH.read_text().splitlines():
+        if line and not line[0].isspace() and not line.startswith("#"):
+            root = line
+        leaf = re.match(r"\s*\[([^]]+)\]:", line)
+        if leaf:
+            name = leaf.group(1)
+            assert not name.endswith(("_error", "_unit")), (root, name)
+            if name == "value":
+                values.append(root)
+    assert values == ["<_classification_core>:"]
+    for path in (
+        "crossmatch@ned:alerce.distance", "crossmatch@ned:alerce.distance.error",
+        "crossmatch@ned:alerce.distance.estimate.geometric",
+        "crossmatch@ned:alerce.distance.estimate.geometric.scale.unit",
+        "crossmatch@ned:alerce.redshift", "crossmatch@ned:alerce.redshift.error",
+        "measurement@ztf:test.gamma_ray.hardness_ratio",
+        "measurement@ztf:test.gamma_ray.hardness_ratio.error",
+        "lightcurve@fink:fink.feature_vector_points.g",
+        "survey@test.selection.bright", "survey@test.selection.bright.lower",
+        "classification@test.best.value", "classification@test.assessment.target.value",
+        "classification@test.assessment.distance.value",
+        "crossmatch@test.classification.assessment.redshift.value",
+    ):
+        assert model.is_valid(path), path
+        assert model.is_scalar_path(path), path
+
+
+@pytest.mark.parametrize("path", [
+    "crossmatch@gaia_dr3:antares.position.ra_error",
+    "crossmatch@gaia_dr3:antares.astrometric_solution.parallax_error",
+    "crossmatch@gaia_dr3:antares.astrometric_solution.proper_motion_ra",
+    "crossmatch@ned:alerce.redshift.value",
+    "crossmatch@ned:alerce.distance.value",
+    "crossmatch@ned:alerce.distance.estimate.geometric.value",
+    "crossmatch@ned:alerce.distance.estimate.geometric.scale_unit",
+    "lightcurve@fink:fink.feature_vector_points.g.value",
+    "survey@test.selection.bright.value",
+    "summary@lsst:test.photometry.g.psf.flux.mean_error",
+    "summary@lsst:test.photometry.g.psf.flux.error_mean",
+])
+def test_retired_quantity_paths_do_not_fall_through_dynamic_fields(path):
+    model = SemanticPathModel.from_ontology()
+    assert not model.is_valid(path)
+    assert not model.is_scalar_path(path)

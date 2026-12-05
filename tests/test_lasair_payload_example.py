@@ -198,7 +198,7 @@ def test_observed_ztf_sherlock_position_preserves_scientific_roles():
     assert combined["classification.assessment.sherlock.class"] == "SN"
     assert combined["classification.assessment.sherlock.score"] == 2.0
     assert combined["classification.assessment.sherlock.method"] == "multiple"
-    assert "redshift.value" not in combined
+    assert "redshift" not in combined
     assert "redshift.error" not in combined
     assert combined["separation.north"] == -1.15164
     assert combined["separation.east"] == 1.06992
@@ -425,7 +425,7 @@ def test_sherlock_crossmatch_maps_observed_core_science_fields():
     assert fields["separation.total"] == 1.5719427375338366
     assert fields["separation.north"] == -1.15164
     assert fields["separation.east"] == 1.06992
-    assert "redshift.value" not in fields
+    assert "redshift" not in fields
     assert "redshift.error" not in fields
     assert "redshift.native_z" not in fields
     assert fields["rank"] == 1
@@ -456,7 +456,7 @@ def test_sherlock_crossmatch_redshift_z_wins_over_photo_z():
     )
     record = next(r for r in portfolio.records if r.semantic_type == "crossmatch@milliquas_v8:lasair")
     fields = dict(record.fields)
-    assert fields["redshift.value"] == 2.492
+    assert fields["redshift"] == 2.492
     assert "redshift.error" not in fields
     assert "redshift.native_z" not in fields
 
@@ -499,10 +499,10 @@ def test_sherlock_crossmatch_maps_distance_estimates_and_skips_null_numbers():
         if r.semantic_type == "crossmatch@sdss_milliquas_gaia_desi_ps1:lasair"
     )
     fields = dict(record.fields)
-    assert fields["distance.estimate.best.value"] == 20313.445
+    assert fields["distance.estimate.best"] == 20313.445
     assert fields["distance.estimate.best.flag"] == "sz"
     assert fields["distance.estimate.best.source"] == source
-    assert fields["distance.estimate.redshift.value"] == 20313.445
+    assert fields["distance.estimate.redshift"] == 20313.445
     assert fields["distance.estimate.redshift.source"] == source
     assert fields["distance.estimate.redshift.modulus"] == 46.539
     assert fields["distance.estimate.redshift.scale"] == 8.076
@@ -524,7 +524,7 @@ def test_sherlock_objects_crossmatch_maps_distance_and_projected_separation():
     )
     record = next(r for r in portfolio.records if r.semantic_type == "crossmatch@gaia_dr3:lasair")
     fields = dict(record.fields)
-    assert fields["distance.estimate.redshift.value"] == 123.4
+    assert fields["distance.estimate.redshift"] == 123.4
     assert fields["distance.estimate.redshift.modulus"] == 35.1
     assert fields["distance.estimate.redshift.scale"] == 2.3
     assert fields["separation.projected"] == 0.5

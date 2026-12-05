@@ -78,9 +78,9 @@ mappings:
   - objects#r:ra
   summary@lsst:fink.position.dec:
   - objects#r:dec
-  summary@lsst:fink.position.ra_error:
+  summary@lsst:fink.position.ra.error:
   - objects#r:raErr
-  summary@lsst:fink.position.dec_error:
+  summary@lsst:fink.position.dec.error:
   - objects#r:decErr
   summary@lsst:fink.position.ra_dec_covariance:
   - objects#r:ra_dec_Cov
@@ -100,7 +100,7 @@ mappings:
   classification@fink.assessment.crossmatch.class:
   - objects#f:main_label_crossmatch
   - conesearch#f:main_label_crossmatch
-  summary@lsst:fink.photometry.u.psf.flux.error_mean:
+  summary@lsst:fink.photometry.u.psf.flux.error.mean:
   - objects#r:u_psfFluxErrMean
   - conesearch#r:u_psfFluxErrMean
   summary@lsst:fink.photometry.u.psf.flux.maximum:
@@ -112,7 +112,7 @@ mappings:
   summary@lsst:fink.photometry.u.psf.flux.mean:
   - objects#r:u_psfFluxMean
   - conesearch#r:u_psfFluxMean
-  summary@lsst:fink.photometry.u.psf.flux.mean_error:
+  summary@lsst:fink.photometry.u.psf.flux.mean.error:
   - objects#r:u_psfFluxMeanErr
   - conesearch#r:u_psfFluxMeanErr
   summary@lsst:fink.photometry.u.psf.flux.minimum:
@@ -127,10 +127,10 @@ mappings:
   summary@lsst:fink.forced_photometry.u.psf.flux.mean:
   - objects#r:u_fpFluxMean
   - conesearch#r:u_fpFluxMean
-  summary@lsst:fink.forced_photometry.u.psf.flux.mean_error:
+  summary@lsst:fink.forced_photometry.u.psf.flux.mean.error:
   - objects#r:u_fpFluxMeanErr
   - conesearch#r:u_fpFluxMeanErr
-  summary@lsst:fink.photometry.g.psf.flux.error_mean:
+  summary@lsst:fink.photometry.g.psf.flux.error.mean:
   - objects#r:g_psfFluxErrMean
   - conesearch#r:g_psfFluxErrMean
   summary@lsst:fink.photometry.g.psf.flux.maximum:
@@ -142,7 +142,7 @@ mappings:
   summary@lsst:fink.photometry.g.psf.flux.mean:
   - objects#r:g_psfFluxMean
   - conesearch#r:g_psfFluxMean
-  summary@lsst:fink.photometry.g.psf.flux.mean_error:
+  summary@lsst:fink.photometry.g.psf.flux.mean.error:
   - objects#r:g_psfFluxMeanErr
   - conesearch#r:g_psfFluxMeanErr
   summary@lsst:fink.photometry.g.psf.flux.minimum:
@@ -157,10 +157,10 @@ mappings:
   summary@lsst:fink.forced_photometry.g.psf.flux.mean:
   - objects#r:g_fpFluxMean
   - conesearch#r:g_fpFluxMean
-  summary@lsst:fink.forced_photometry.g.psf.flux.mean_error:
+  summary@lsst:fink.forced_photometry.g.psf.flux.mean.error:
   - objects#r:g_fpFluxMeanErr
   - conesearch#r:g_fpFluxMeanErr
-  summary@lsst:fink.photometry.r.psf.flux.error_mean:
+  summary@lsst:fink.photometry.r.psf.flux.error.mean:
   - objects#r:r_psfFluxErrMean
   - conesearch#r:r_psfFluxErrMean
   summary@lsst:fink.photometry.r.psf.flux.maximum:
@@ -172,7 +172,7 @@ mappings:
   summary@lsst:fink.photometry.r.psf.flux.mean:
   - objects#r:r_psfFluxMean
   - conesearch#r:r_psfFluxMean
-  summary@lsst:fink.photometry.r.psf.flux.mean_error:
+  summary@lsst:fink.photometry.r.psf.flux.mean.error:
   - objects#r:r_psfFluxMeanErr
   - conesearch#r:r_psfFluxMeanErr
   summary@lsst:fink.photometry.r.psf.flux.minimum:
@@ -187,10 +187,10 @@ mappings:
   summary@lsst:fink.forced_photometry.r.psf.flux.mean:
   - objects#r:r_fpFluxMean
   - conesearch#r:r_fpFluxMean
-  summary@lsst:fink.forced_photometry.r.psf.flux.mean_error:
+  summary@lsst:fink.forced_photometry.r.psf.flux.mean.error:
   - objects#r:r_fpFluxMeanErr
   - conesearch#r:r_fpFluxMeanErr
-  summary@lsst:fink.photometry.i.psf.flux.error_mean:
+  summary@lsst:fink.photometry.i.psf.flux.error.mean:
   - objects#r:i_psfFluxErrMean
   - conesearch#r:i_psfFluxErrMean
   summary@lsst:fink.photometry.i.psf.flux.maximum:
@@ -202,7 +202,7 @@ mappings:
   summary@lsst:fink.photometry.i.psf.flux.mean:
   - objects#r:i_psfFluxMean
   - conesearch#r:i_psfFluxMean
-  summary@lsst:fink.photometry.i.psf.flux.mean_error:
+  summary@lsst:fink.photometry.i.psf.flux.mean.error:
   - objects#r:i_psfFluxMeanErr
   - conesearch#r:i_psfFluxMeanErr
   summary@lsst:fink.photometry.i.psf.flux.minimum:
@@ -217,10 +217,10 @@ mappings:
   summary@lsst:fink.forced_photometry.i.psf.flux.mean:
   - objects#r:i_fpFluxMean
   - conesearch#r:i_fpFluxMean
-  summary@lsst:fink.forced_photometry.i.psf.flux.mean_error:
+  summary@lsst:fink.forced_photometry.i.psf.flux.mean.error:
   - objects#r:i_fpFluxMeanErr
   - conesearch#r:i_fpFluxMeanErr
-  summary@lsst:fink.photometry.z.psf.flux.error_mean:
+  summary@lsst:fink.photometry.z.psf.flux.error.mean:
   - objects#r:z_psfFluxErrMean
   - conesearch#r:z_psfFluxErrMean
   summary@lsst:fink.photometry.z.psf.flux.maximum:
@@ -232,7 +232,7 @@ mappings:
   summary@lsst:fink.photometry.z.psf.flux.mean:
   - objects#r:z_psfFluxMean
   - conesearch#r:z_psfFluxMean
-  summary@lsst:fink.photometry.z.psf.flux.mean_error:
+  summary@lsst:fink.photometry.z.psf.flux.mean.error:
   - objects#r:z_psfFluxMeanErr
   - conesearch#r:z_psfFluxMeanErr
   summary@lsst:fink.photometry.z.psf.flux.minimum:
@@ -247,10 +247,10 @@ mappings:
   summary@lsst:fink.forced_photometry.z.psf.flux.mean:
   - objects#r:z_fpFluxMean
   - conesearch#r:z_fpFluxMean
-  summary@lsst:fink.forced_photometry.z.psf.flux.mean_error:
+  summary@lsst:fink.forced_photometry.z.psf.flux.mean.error:
   - objects#r:z_fpFluxMeanErr
   - conesearch#r:z_fpFluxMeanErr
-  summary@lsst:fink.photometry.y.psf.flux.error_mean:
+  summary@lsst:fink.photometry.y.psf.flux.error.mean:
   - objects#r:y_psfFluxErrMean
   - conesearch#r:y_psfFluxErrMean
   summary@lsst:fink.photometry.y.psf.flux.maximum:
@@ -262,7 +262,7 @@ mappings:
   summary@lsst:fink.photometry.y.psf.flux.mean:
   - objects#r:y_psfFluxMean
   - conesearch#r:y_psfFluxMean
-  summary@lsst:fink.photometry.y.psf.flux.mean_error:
+  summary@lsst:fink.photometry.y.psf.flux.mean.error:
   - objects#r:y_psfFluxMeanErr
   - conesearch#r:y_psfFluxMeanErr
   summary@lsst:fink.photometry.y.psf.flux.minimum:
@@ -277,7 +277,7 @@ mappings:
   summary@lsst:fink.forced_photometry.y.psf.flux.mean:
   - objects#r:y_fpFluxMean
   - conesearch#r:y_fpFluxMean
-  summary@lsst:fink.forced_photometry.y.psf.flux.mean_error:
+  summary@lsst:fink.forced_photometry.y.psf.flux.mean.error:
   - objects#r:y_fpFluxMeanErr
   - conesearch#r:y_fpFluxMeanErr
   measurement@lsst:fink.identity.source_id:
@@ -327,11 +327,11 @@ mappings:
   - conesearch#r:dec
   - sso#r:dec
   - fp#r:dec
-  measurement@lsst:fink.position.ra_error:
+  measurement@lsst:fink.position.ra.error:
   - sources#r:raErr
   - conesearch#r:raErr
   - sso#r:raErr
-  measurement@lsst:fink.position.dec_error:
+  measurement@lsst:fink.position.dec.error:
   - sources#r:decErr
   - conesearch#r:decErr
   - sso#r:decErr
@@ -595,7 +595,7 @@ mappings:
   - sources#r:dipoleFluxDiff
   - conesearch#r:dipoleFluxDiff
   - sso#r:dipoleFluxDiff
-  measurement@lsst:fink.image_metrics.dipole.flux_difference_error:
+  measurement@lsst:fink.image_metrics.dipole.flux_difference.error:
   - sources#r:dipoleFluxDiffErr
   - conesearch#r:dipoleFluxDiffErr
   - sso#r:dipoleFluxDiffErr
@@ -607,7 +607,7 @@ mappings:
   - sources#r:dipoleMeanFlux
   - conesearch#r:dipoleMeanFlux
   - sso#r:dipoleMeanFlux
-  measurement@lsst:fink.image_metrics.dipole.mean_flux_error:
+  measurement@lsst:fink.image_metrics.dipole.mean_flux.error:
   - sources#r:dipoleMeanFluxErr
   - conesearch#r:dipoleMeanFluxErr
   - sso#r:dipoleMeanFluxErr
@@ -615,7 +615,7 @@ mappings:
   - sources#r:trailAngle
   - conesearch#r:trailAngle
   - sso#r:trailAngle
-  measurement@lsst:fink.image_metrics.trail.angle_error:
+  measurement@lsst:fink.image_metrics.trail.angle.error:
   - sources#r:trailAngleErr
   - conesearch#r:trailAngleErr
   - sso#r:trailAngleErr
@@ -627,7 +627,7 @@ mappings:
   - sources#r:trailDec
   - conesearch#r:trailDec
   - sso#r:trailDec
-  measurement@lsst:fink.image_metrics.trail.dec_error:
+  measurement@lsst:fink.image_metrics.trail.dec.error:
   - sources#r:trailDecErr
   - conesearch#r:trailDecErr
   - sso#r:trailDecErr
@@ -635,7 +635,7 @@ mappings:
   - sources#r:trailFlux
   - conesearch#r:trailFlux
   - sso#r:trailFlux
-  measurement@lsst:fink.image_metrics.trail.flux_error:
+  measurement@lsst:fink.image_metrics.trail.flux.error:
   - sources#r:trailFluxErr
   - conesearch#r:trailFluxErr
   - sso#r:trailFluxErr
@@ -643,7 +643,7 @@ mappings:
   - sources#r:trailLength
   - conesearch#r:trailLength
   - sso#r:trailLength
-  measurement@lsst:fink.image_metrics.trail.length_error:
+  measurement@lsst:fink.image_metrics.trail.length.error:
   - sources#r:trailLengthErr
   - conesearch#r:trailLengthErr
   - sso#r:trailLengthErr
@@ -651,7 +651,7 @@ mappings:
   - sources#r:trailRa
   - conesearch#r:trailRa
   - sso#r:trailRa
-  measurement@lsst:fink.image_metrics.trail.ra_error:
+  measurement@lsst:fink.image_metrics.trail.ra.error:
   - sources#r:trailRaErr
   - conesearch#r:trailRaErr
   - sso#r:trailRaErr
@@ -774,7 +774,7 @@ mappings:
   crossmatch@gaia_dr3:fink.astrometric_solution.parallax:
   - sources#f:xm_gaiadr3_Plx
   - conesearch#f:xm_gaiadr3_Plx
-  crossmatch@gaia_dr3:fink.astrometric_solution.parallax_error:
+  crossmatch@gaia_dr3:fink.astrometric_solution.parallax.error:
   - sources#f:xm_gaiadr3_e_Plx
   - conesearch#f:xm_gaiadr3_e_Plx
   crossmatch@gaia_dr3:fink.classification.assessment.variability.flag:
@@ -807,10 +807,10 @@ mappings:
   crossmatch@tns:fink.classification.best.class:
   - sources#f:xm_tns_type
   - conesearch#f:xm_tns_type
-  crossmatch@tns:fink.redshift.value:
+  crossmatch@tns:fink.redshift:
   - sources#f:xm_tns_redshift
   - conesearch#f:xm_tns_redshift
-  crossmatch@legacy_survey_dr8:fink.redshift.value:
+  crossmatch@legacy_survey_dr8:fink.redshift:
   - sources#f:xm_legacydr8_zphot
   - conesearch#f:xm_legacydr8_zphot
   crossmatch@legacy_survey_dr8:fink.redshift.error:
@@ -883,7 +883,7 @@ mappings:
   - sources#r:x
   - conesearch#r:x
   - sso#r:x
-  measurement@lsst:fink.position.image_x_error:
+  measurement@lsst:fink.position.image_x.error:
   - sources#r:xErr
   - conesearch#r:xErr
   - sso#r:xErr
@@ -891,7 +891,7 @@ mappings:
   - sources#r:y
   - conesearch#r:y
   - sso#r:y
-  measurement@lsst:fink.position.image_y_error:
+  measurement@lsst:fink.position.image_y.error:
   - sources#r:yErr
   - conesearch#r:yErr
   - sso#r:yErr

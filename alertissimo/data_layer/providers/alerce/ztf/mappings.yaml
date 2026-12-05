@@ -117,7 +117,7 @@ mappings:
   - catshtm_crossmatch#SDSS/DR10.distance.value
   crossmatch@ned:alerce.separation.total:
   - catshtm_crossmatch#NEDz.distance.value
-  crossmatch@ned:alerce.redshift.value:
+  crossmatch@ned:alerce.redshift:
   - catshtm_crossmatch#NEDz.z.value
   crossmatch@vsx:alerce.separation.total:
   - catshtm_crossmatch#AAVSO_VSX.distance.value
@@ -242,7 +242,7 @@ mappings:
   measurement@ztf:alerce.photometry.{filter}.psf.mag.corrected.error:
   - query_detections#sigmapsf_corr
   - query_lightcurve.detections#sigmapsf_corr
-  measurement@ztf:alerce.photometry.{filter}.psf.mag.corrected.extended_component_error:
+  measurement@ztf:alerce.photometry.{filter}.psf.mag.corrected.extended_component.error:
   - query_detections#sigmapsf_corr_ext
   - query_lightcurve.detections#sigmapsf_corr_ext
   measurement@ztf:alerce.photometry.{filter}.aperture.mag:
@@ -277,14 +277,14 @@ mappings:
   - query_forced_photometry#mag_corr
   measurement@ztf:alerce.forced_photometry.{filter}.mag.corrected.error:
   - query_forced_photometry#e_mag_corr
-  measurement@ztf:alerce.forced_photometry.{filter}.mag.corrected.extended_component_error:
+  measurement@ztf:alerce.forced_photometry.{filter}.mag.corrected.extended_component.error:
   - query_forced_photometry#e_mag_corr_ext
   summary@ztf:alerce.photometry.{filter}:
   - query_magstats#fid
-  summary@ztf:alerce.position.ra_error:
+  summary@ztf:alerce.position.ra.error:
   - query_object#sigmara
   - query_objects#sigmara
-  summary@ztf:alerce.position.dec_error:
+  summary@ztf:alerce.position.dec.error:
   - query_object#sigmadec
   - query_objects#sigmadec
   summary@ztf:alerce.time.timespan_days:
@@ -351,9 +351,9 @@ mappings:
   measurement@ztf:alerce.calibration.{filter}.color_coefficient_uncertainty:
   - query_forced_photometry#clrcounc
   - query_lightcurve.detections#clrcounc
-  measurement@ztf:alerce.position.ra_error:
+  measurement@ztf:alerce.position.ra.error:
   - query_forced_photometry#e_ra
-  measurement@ztf:alerce.position.dec_error:
+  measurement@ztf:alerce.position.dec.error:
   - query_forced_photometry#e_dec
   classification@{producer}:alerce.best.class:
   - query_object#class
@@ -412,7 +412,7 @@ mappings:
   - query_lightcurve.detections#magpsf_corr
   lightcurve@ztf:alerce.points.photometry.{filter}.psf.mag.corrected.error:
   - query_lightcurve.detections#sigmapsf_corr
-  lightcurve@ztf:alerce.points.photometry.{filter}.psf.mag.corrected.extended_component_error:
+  lightcurve@ztf:alerce.points.photometry.{filter}.psf.mag.corrected.extended_component.error:
   - query_lightcurve.detections#sigmapsf_corr_ext
   lightcurve@ztf:alerce.points.photometry.{filter}.aperture.mag:
   - query_lightcurve.detections#magap
@@ -468,7 +468,7 @@ mappings:
   - query_forced_photometry#mag_corr
   lightcurve@ztf:alerce.forced_photometry_points.forced_photometry.{filter}.mag.corrected.error:
   - query_forced_photometry#e_mag_corr
-  lightcurve@ztf:alerce.forced_photometry_points.forced_photometry.{filter}.mag.corrected.extended_component_error:
+  lightcurve@ztf:alerce.forced_photometry_points.forced_photometry.{filter}.mag.corrected.extended_component.error:
   - query_forced_photometry#e_mag_corr_ext
   lightcurve@ztf:alerce.forced_photometry_points.time.exposure:
   - query_forced_photometry#exptime
@@ -503,7 +503,7 @@ transforms:
       type: to_float
       skip_null: true
       note: Native NEDz distance is arcsec; retained without recomputing separation.
-  crossmatch@ned:alerce.redshift.value:
+  crossmatch@ned:alerce.redshift:
     catshtm_crossmatch#NEDz.z.value:
       type: to_float
       skip_null: true

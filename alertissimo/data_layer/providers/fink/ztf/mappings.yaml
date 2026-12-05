@@ -366,7 +366,7 @@ mappings:
   lightcurve@fink.magnitude_rate_points.photometry.{filter}.mag.rate:
   - objects#v:rate
   - latests#v:rate
-  lightcurve@fink.magnitude_rate_points.photometry.{filter}.mag.rate_error:
+  lightcurve@fink.magnitude_rate_points.photometry.{filter}.mag.rate.error:
   - objects#v:sigma(rate)
   - latests#v:sigma(rate)
   classification@fink.best.class:
@@ -501,12 +501,12 @@ mappings:
   - sso#i:candid
   - latests#i:candid
   - anomaly#i:candid
-  lightcurve@fink.feature_vector_points.g.value:
+  lightcurve@fink.feature_vector_points.g:
   - objects#d:lc_features_g
   - sso#d:lc_features_g
   - latests#d:lc_features_g
   - anomaly#d:lc_features_g
-  lightcurve@fink.feature_vector_points.r.value:
+  lightcurve@fink.feature_vector_points.r:
   - objects#d:lc_features_r
   - sso#d:lc_features_r
   - latests#d:lc_features_r
@@ -551,7 +551,7 @@ mappings:
   lightcurve@fink.color_points.color.g-r.rate:
   - objects#v:rate(g-r)
   - latests#v:rate(g-r)
-  lightcurve@fink.color_points.color.g-r.rate_error:
+  lightcurve@fink.color_points.color.g-r.rate.error:
   - objects#v:sigma(rate(g-r))
   - latests#v:sigma(rate(g-r))
   survey@fink.exposure_count:
@@ -876,7 +876,7 @@ mappings:
   - sso#d:mag_rate
   - latests#d:mag_rate
   - anomaly#d:mag_rate
-  lightcurve@fast_transient_rate:fink.magnitude_rate_points.photometry.{filter}.mag.rate_error:
+  lightcurve@fast_transient_rate:fink.magnitude_rate_points.photometry.{filter}.mag.rate.error:
   - objects#d:sigma_rate
   - sso#d:sigma_rate
   - latests#d:sigma_rate
@@ -3308,7 +3308,7 @@ transforms:
       skip_null: true
     latests#v:rate:
       skip_null: true
-  lightcurve@fink.magnitude_rate_points.photometry.{filter}.mag.rate_error:
+  lightcurve@fink.magnitude_rate_points.photometry.{filter}.mag.rate.error:
     objects#v:sigma(rate):
       skip_null: true
     latests#v:sigma(rate):
@@ -3329,7 +3329,7 @@ transforms:
     sso#sso_number:
       type: to_int
       skip_null: true
-  lightcurve@fink.feature_vector_points.g.value:
+  lightcurve@fink.feature_vector_points.g:
     objects#d:lc_features_g:
       type: array_decode
       skip_null: true
@@ -3346,7 +3346,7 @@ transforms:
       type: array_decode
       skip_null: true
       skip_empty: true
-  lightcurve@fink.feature_vector_points.r.value:
+  lightcurve@fink.feature_vector_points.r:
     objects#d:lc_features_r:
       type: array_decode
       skip_null: true
@@ -3392,7 +3392,7 @@ transforms:
       skip_null: true
     latests#v:rate(g-r):
       skip_null: true
-  lightcurve@fink.color_points.color.g-r.rate_error:
+  lightcurve@fink.color_points.color.g-r.rate.error:
     objects#v:sigma(rate(g-r)):
       skip_null: true
     latests#v:sigma(rate(g-r)):
@@ -3853,7 +3853,7 @@ transforms:
       requires: [d:mag_rate]
       type: value_map
       map: {"nan": null, "None": null}
-  lightcurve@fast_transient_rate:fink.magnitude_rate_points.photometry.{filter}.mag.rate_error:
+  lightcurve@fast_transient_rate:fink.magnitude_rate_points.photometry.{filter}.mag.rate.error:
     objects#d:sigma_rate:
       skip_null: true
       requires: [d:mag_rate]

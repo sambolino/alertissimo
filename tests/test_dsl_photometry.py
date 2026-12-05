@@ -119,7 +119,7 @@ def test_local_step_owns_no_calls_and_filters_derived_material_before_replay(gra
     assert validation.compilation.workflow.steps[1].required_components == ()
     result = execute_dsl(source, executor=executor, graph=graph, continue_from=None)
     assert len(result.portfolios) == 1
-    assert result.workflow.dsl_version == 15
+    assert result.workflow.dsl_version == 16
     assert [s.op for s in result.workflow.steps] == ['lookup', 'get_lightcurve', 'lightcurve', 'filter']
     assert result.run.steps[2].state.value == 'succeeded'
     assert result.run.steps[2].endpoint_plans == result.run.steps[2].execution_ids == ()
@@ -181,7 +181,7 @@ def test_rates_colours_and_snr_are_broker_local_source_immutable_and_limit_rate_
     assert limit['from_upper_limit'] is True and limit['time.delta'] == -1.
     assert limit['photometry.g.mag.rate'] is None
     assert measured['from_upper_limit'] is False and measured['photometry.g.mag.rate'] == -1.
-    assert measured['photometry.g.mag.rate_error'] == pytest.approx(math.hypot(.1, .2))
+    assert measured['photometry.g.mag.rate.error'] == pytest.approx(math.hypot(.1, .2))
     color, = alerce.fields['color_points']
     assert color['color.g-r.diff'] == .5 and color['time.delta'] == pytest.approx(.1)
     assert lasair.fields['magnitude_rate_points'] == ()
