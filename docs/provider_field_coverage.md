@@ -24,6 +24,300 @@ The same capture has 316 authoritative Alerts versus a 280-row secondary client
 lightcurve. Preserve the existing authoritative observation route instead of
 mapping duplicate representations as additional observations.
 
+## Quantity naming consistency (version 16, 5 December 2026)
+
+This phase-4 prerequisite changes names only, before the reviewed ANTARES
+catalogue additions. A quantity is a scalar leaf with metadata children; its own
+value has no `.value` wrapper. Errors and units are children, not suffixes.
+`_classification_core.value` remains a distinct measure kind beside class,
+score and probability. Mean uncertainty (`flux.error.mean`) and uncertainty of
+the mean (`flux.mean.error`) remain distinct statistics.
+
+The ontology also moves the unused radio/high-energy, image/trail, spectral and
+survey-selection error/unit/value declarations under their quantities, so the
+rule holds for the entire ontology. This adds no provider data or scientific
+interpretation. Existing descriptions and units move with their declarations;
+ICRS/epoch, σ(α cos δ) and μ_α* descriptions are clarified, and the stray
+magnitude-unit backtick is removed. The Gaia mas-to-degree correction is reserved
+for the Gaia catalogue PR: this prerequisite intentionally preserves every
+existing number and transform, including that known defect.
+
+### Compatibility and receipts
+
+New workflows use version 16. Serialized predicates (including element-relative
+collection paths), required components and named analysis operands that use a
+retired path fail with **recompile from its DSL text**. Retired spellings cannot
+fall through an ontology `{field}` wildcard. Older workflows that do not touch
+these paths retain their original version and load unchanged. Old presence tests
+on the collapsed containers also require recompilation: for example,
+`exists crossmatch.redshift` formerly accepted a record with only
+`redshift.error`, whereas the new scalar path tests the redshift value itself.
+Unchanged metadata references such as `redshift.error` and `distance.unit` do not
+require recompilation. Classification measure-kind `.value` references remain
+valid, including outputs named `distance` or `redshift`.
+
+Result-view ordering remains presentation intent, outside WorkflowIR; a saved
+view using a retired path gets the same recompilation remedy. Historical
+normalized records, completed execution receipts and frozen captures are not
+rewritten or migrated. Rename the source DSL and recompile for new execution.
+
+### Counts and offline value equivalence
+
+Baseline: main `9f2efe1d0fee1dea1f6ff78e25afff5c4a1fe053` (after #412).
+A before/after offline comparison normalized the same 27 frozen payload cases,
+covering all eight pairs and 6,088 records. It compared every field and nested
+array-point value after replacing only the declared semantic keys, ignoring
+random internal record IDs. Record types, counts and all values were identical
+(including zeros, nulls, vectors and non-finite-value representations).
+ANTARES catalogue/alert material was composed from the recorded fixtures as in
+its authoritative tests; the NGC 4526 capture supplies catsHTM redshift evidence.
+This is fixture evidence, not a live upstream claim.
+
+The entire parsed mapping documents are also identical after renaming keys in
+`mappings` and `transforms`: no raw reference, transform specification, payload
+selection, endpoint or source changes. The totals below count unique mapping keys;
+17 associated transform keys move too and are not additional scientific fields.
+
+| Pair | Mapping keys moved | Transform keys moved | Payload cases | Records compared |
+|---|---:|---:|---:|---:|
+| alerce/lsst | 14 | 1 | 4 | 61 |
+| alerce/ztf | 9 | 1 | 6 | 2,721 |
+| antares/lsst | 26 | 0 | 1 | 55 |
+| antares/ztf | 5 | 0 | 1 | 324 |
+| fink/lsst | 34 | 0 | 3 | 213 |
+| fink/ztf | 5 | 5 | 5 | 2,685 |
+| lasair/lsst | 36 | 5 | 3 | 13 |
+| lasair/ztf | 6 | 5 | 4 | 16 |
+| **Total** | **135** | **17** | **27** | **6,088** |
+
+Python audit: the one scientific producer containing a renamed literal was
+`orchestration/derivation/derive.py`, which now emits
+`photometry.<band>.mag.rate.error` with the same computed uncertainty. The
+semantic-path owner and WorkflowIR/result-view validators contain the explicit
+historical-name rejection logic. No other Python scientific path consumer needed
+a rename. Existing showcase programs contain none of these retired paths.
+
+### Focused sandbox verification
+
+Tests were run in owner-sized batches with `PYTHONPATH=.` and the existing
+`s1-venv/bin/python -m pytest -q -x --tb=short -p no:warnings` interpreter.
+Every file listed below passed; these are focused selections, not a full CI run.
+An obsolete feature-vector assertion found during the provider run was corrected
+and rechecked. The final provider batch passed 154 tests, the affected DSL/IR
+batch 482, and the showcase/registry batch 60. Compatibility, result-view,
+serialization and derivation checks were rechecked after the final guard changes
+(166 tests), with an additional version-15 continuation case. Full CI and the
+release-package check were deliberately not run in the sandbox.
+
+- Ontology/mapping owners: `test_semantic_paths.py`, `test_semantic_record_builder.py`,
+  `test_workflow_language_version.py`, `test_mapping_schema.py`,
+  `test_semantic_model_validation.py`, `test_photometry_mapping_migration.py`.
+- Frozen providers: `test_alerce_lsst_authoritative_payloads.py`,
+  `test_alerce_ztf_authoritative_payloads.py`, `test_antares_lsst_authoritative_payloads.py`,
+  `test_antares_ztf_authoritative_payloads.py`, `test_fink_lsst_authoritative_payloads.py`,
+  `test_fink_ztf_authoritative_payloads.py`, `test_lasair_lsst_live_capture.py`,
+  `test_lasair_ztf_authoritative_payloads.py`, `test_lasair_payload_example.py`.
+- Material/view owners: `test_intrinsic_array_collector.py`,
+  `test_portfolio_serialization.py`, `test_dsl_result_ordering.py`,
+  `test_dsl_photometry.py`, `test_orchestration_derivation.py`.
+- Affected DSL/IR: `test_dsl_crossmatch_catalogues.py`, `test_dsl_source_lists.py`,
+  `test_dsl_latest_walk.py`, `test_dsl_alerce_lsst_temporal.py`,
+  `test_dsl_counterpart_match.py`, `test_dsl_measurement_retrieval.py`,
+  `test_classification_native_taxon.py`, `test_dsl_initial_evidence.py`,
+  `test_dsl_initial_classification_evidence.py`, `test_dsl_confirm.py`,
+  `test_dsl_confirm_latest.py`, `test_orchestration_evidence_budget.py`,
+  `test_orchestration_ir_models.py`.
+- Showcase/registry guards: `test_dsl_showcase.py`, `test_alerce_registry_architecture.py`,
+  `test_antares_registry_architecture.py`, `test_fink_registry_architecture.py`,
+  `test_lasair_registry_architecture.py`.
+
+All filenames are under `tests/`. In addition,
+`PYTHONPATH=. python -m alertissimo.data_layer.runtime.mapping_schema --all`
+passed for all eight declarations. The before/after proof above is an independent
+normalization comparison, separate from pytest assertions.
+
+### Complete mapping-key moves by pair
+
+Each row is the full old and new key in that pair's existing `mappings.yaml`.
+Raw provider field names such as `ra_error` remain unchanged on the right-hand
+side of mappings. Native catalogue renames from the reviewed inventory are
+reserved for their individual catalogue PRs.
+
+#### alerce/lsst — 14 keys
+
+| Old key | New key |
+|---|---|
+| `crossmatch@ned:alerce.redshift.value` | `crossmatch@ned:alerce.redshift` |
+| `summary@lsst:alerce.position.ra_error` | `summary@lsst:alerce.position.ra.error` |
+| `summary@lsst:alerce.position.dec_error` | `summary@lsst:alerce.position.dec.error` |
+| `measurement@lsst:alerce.position.ra_error` | `measurement@lsst:alerce.position.ra.error` |
+| `measurement@lsst:alerce.position.dec_error` | `measurement@lsst:alerce.position.dec.error` |
+| `measurement@lsst:alerce.position.image_x_error` | `measurement@lsst:alerce.position.image_x.error` |
+| `measurement@lsst:alerce.position.image_y_error` | `measurement@lsst:alerce.position.image_y.error` |
+| `measurement@lsst:alerce.image_metrics.dipole.flux_difference_error` | `measurement@lsst:alerce.image_metrics.dipole.flux_difference.error` |
+| `measurement@lsst:alerce.image_metrics.dipole.mean_flux_error` | `measurement@lsst:alerce.image_metrics.dipole.mean_flux.error` |
+| `measurement@lsst:alerce.image_metrics.trail.angle_error` | `measurement@lsst:alerce.image_metrics.trail.angle.error` |
+| `measurement@lsst:alerce.image_metrics.trail.length_error` | `measurement@lsst:alerce.image_metrics.trail.length.error` |
+| `measurement@lsst:alerce.image_metrics.trail.flux_error` | `measurement@lsst:alerce.image_metrics.trail.flux.error` |
+| `measurement@lsst:alerce.image_metrics.trail.ra_error` | `measurement@lsst:alerce.image_metrics.trail.ra.error` |
+| `measurement@lsst:alerce.image_metrics.trail.dec_error` | `measurement@lsst:alerce.image_metrics.trail.dec.error` |
+
+#### alerce/ztf — 9 keys
+
+| Old key | New key |
+|---|---|
+| `crossmatch@ned:alerce.redshift.value` | `crossmatch@ned:alerce.redshift` |
+| `measurement@ztf:alerce.photometry.{filter}.psf.mag.corrected.extended_component_error` | `measurement@ztf:alerce.photometry.{filter}.psf.mag.corrected.extended_component.error` |
+| `measurement@ztf:alerce.forced_photometry.{filter}.mag.corrected.extended_component_error` | `measurement@ztf:alerce.forced_photometry.{filter}.mag.corrected.extended_component.error` |
+| `summary@ztf:alerce.position.ra_error` | `summary@ztf:alerce.position.ra.error` |
+| `summary@ztf:alerce.position.dec_error` | `summary@ztf:alerce.position.dec.error` |
+| `measurement@ztf:alerce.position.ra_error` | `measurement@ztf:alerce.position.ra.error` |
+| `measurement@ztf:alerce.position.dec_error` | `measurement@ztf:alerce.position.dec.error` |
+| `lightcurve@ztf:alerce.points.photometry.{filter}.psf.mag.corrected.extended_component_error` | `lightcurve@ztf:alerce.points.photometry.{filter}.psf.mag.corrected.extended_component.error` |
+| `lightcurve@ztf:alerce.forced_photometry_points.forced_photometry.{filter}.mag.corrected.extended_component_error` | `lightcurve@ztf:alerce.forced_photometry_points.forced_photometry.{filter}.mag.corrected.extended_component.error` |
+
+#### antares/lsst — 26 keys
+
+| Old key | New key |
+|---|---|
+| `measurement@lsst:antares.position.ra_error` | `measurement@lsst:antares.position.ra.error` |
+| `measurement@lsst:antares.position.dec_error` | `measurement@lsst:antares.position.dec.error` |
+| `measurement@lsst:antares.position.image_x_error` | `measurement@lsst:antares.position.image_x.error` |
+| `measurement@lsst:antares.position.image_y_error` | `measurement@lsst:antares.position.image_y.error` |
+| `measurement@lsst:antares.image_metrics.trail.angle_error` | `measurement@lsst:antares.image_metrics.trail.angle.error` |
+| `measurement@lsst:antares.image_metrics.trail.length_error` | `measurement@lsst:antares.image_metrics.trail.length.error` |
+| `measurement@lsst:antares.image_metrics.trail.flux_error` | `measurement@lsst:antares.image_metrics.trail.flux.error` |
+| `crossmatch@gaia_dr3:antares.astrometric_solution.parallax_error` | `crossmatch@gaia_dr3:antares.astrometric_solution.parallax.error` |
+| `crossmatch@gaia_dr3:antares.astrometric_solution.proper_motion_ra` | `crossmatch@gaia_dr3:antares.astrometric_solution.proper_motion.ra` |
+| `crossmatch@gaia_dr3:antares.astrometric_solution.proper_motion_dec` | `crossmatch@gaia_dr3:antares.astrometric_solution.proper_motion.dec` |
+| `crossmatch@gaia_dr3:antares.astrometric_solution.proper_motion_ra_error` | `crossmatch@gaia_dr3:antares.astrometric_solution.proper_motion.ra.error` |
+| `crossmatch@gaia_dr3:antares.astrometric_solution.proper_motion_dec_error` | `crossmatch@gaia_dr3:antares.astrometric_solution.proper_motion.dec.error` |
+| `summary@lsst:antares.position.ra_error` | `summary@lsst:antares.position.ra.error` |
+| `summary@lsst:antares.position.dec_error` | `summary@lsst:antares.position.dec.error` |
+| `summary@lsst:antares.photometry.g.psf.flux.error_mean` | `summary@lsst:antares.photometry.g.psf.flux.error.mean` |
+| `summary@lsst:antares.photometry.g.psf.flux.mean_error` | `summary@lsst:antares.photometry.g.psf.flux.mean.error` |
+| `summary@lsst:antares.photometry.i.psf.flux.error_mean` | `summary@lsst:antares.photometry.i.psf.flux.error.mean` |
+| `summary@lsst:antares.photometry.i.psf.flux.mean_error` | `summary@lsst:antares.photometry.i.psf.flux.mean.error` |
+| `summary@lsst:antares.photometry.r.psf.flux.error_mean` | `summary@lsst:antares.photometry.r.psf.flux.error.mean` |
+| `summary@lsst:antares.photometry.r.psf.flux.mean_error` | `summary@lsst:antares.photometry.r.psf.flux.mean.error` |
+| `summary@lsst:antares.photometry.z.psf.flux.error_mean` | `summary@lsst:antares.photometry.z.psf.flux.error.mean` |
+| `summary@lsst:antares.photometry.z.psf.flux.mean_error` | `summary@lsst:antares.photometry.z.psf.flux.mean.error` |
+| `crossmatch@gaia_dr3:antares.position.ra_error` | `crossmatch@gaia_dr3:antares.position.ra.error` |
+| `crossmatch@gaia_dr3:antares.position.dec_error` | `crossmatch@gaia_dr3:antares.position.dec.error` |
+| `crossmatch@milliquas:antares.redshift.value` | `crossmatch@milliquas:antares.redshift` |
+| `crossmatch@ned:antares.redshift.value` | `crossmatch@ned:antares.redshift` |
+
+#### antares/ztf — 5 keys
+
+| Old key | New key |
+|---|---|
+| `crossmatch@gaia_dr3:antares.astrometric_solution.parallax_error` | `crossmatch@gaia_dr3:antares.astrometric_solution.parallax.error` |
+| `crossmatch@gaia_dr3:antares.astrometric_solution.proper_motion_ra` | `crossmatch@gaia_dr3:antares.astrometric_solution.proper_motion.ra` |
+| `crossmatch@gaia_dr3:antares.astrometric_solution.proper_motion_dec` | `crossmatch@gaia_dr3:antares.astrometric_solution.proper_motion.dec` |
+| `crossmatch@gaia_dr3:antares.astrometric_solution.proper_motion_ra_error` | `crossmatch@gaia_dr3:antares.astrometric_solution.proper_motion.ra.error` |
+| `crossmatch@gaia_dr3:antares.astrometric_solution.proper_motion_dec_error` | `crossmatch@gaia_dr3:antares.astrometric_solution.proper_motion.dec.error` |
+
+#### fink/lsst — 34 keys
+
+| Old key | New key |
+|---|---|
+| `summary@lsst:fink.position.ra_error` | `summary@lsst:fink.position.ra.error` |
+| `summary@lsst:fink.position.dec_error` | `summary@lsst:fink.position.dec.error` |
+| `summary@lsst:fink.photometry.u.psf.flux.error_mean` | `summary@lsst:fink.photometry.u.psf.flux.error.mean` |
+| `summary@lsst:fink.photometry.u.psf.flux.mean_error` | `summary@lsst:fink.photometry.u.psf.flux.mean.error` |
+| `summary@lsst:fink.forced_photometry.u.psf.flux.mean_error` | `summary@lsst:fink.forced_photometry.u.psf.flux.mean.error` |
+| `summary@lsst:fink.photometry.g.psf.flux.error_mean` | `summary@lsst:fink.photometry.g.psf.flux.error.mean` |
+| `summary@lsst:fink.photometry.g.psf.flux.mean_error` | `summary@lsst:fink.photometry.g.psf.flux.mean.error` |
+| `summary@lsst:fink.forced_photometry.g.psf.flux.mean_error` | `summary@lsst:fink.forced_photometry.g.psf.flux.mean.error` |
+| `summary@lsst:fink.photometry.r.psf.flux.error_mean` | `summary@lsst:fink.photometry.r.psf.flux.error.mean` |
+| `summary@lsst:fink.photometry.r.psf.flux.mean_error` | `summary@lsst:fink.photometry.r.psf.flux.mean.error` |
+| `summary@lsst:fink.forced_photometry.r.psf.flux.mean_error` | `summary@lsst:fink.forced_photometry.r.psf.flux.mean.error` |
+| `summary@lsst:fink.photometry.i.psf.flux.error_mean` | `summary@lsst:fink.photometry.i.psf.flux.error.mean` |
+| `summary@lsst:fink.photometry.i.psf.flux.mean_error` | `summary@lsst:fink.photometry.i.psf.flux.mean.error` |
+| `summary@lsst:fink.forced_photometry.i.psf.flux.mean_error` | `summary@lsst:fink.forced_photometry.i.psf.flux.mean.error` |
+| `summary@lsst:fink.photometry.z.psf.flux.error_mean` | `summary@lsst:fink.photometry.z.psf.flux.error.mean` |
+| `summary@lsst:fink.photometry.z.psf.flux.mean_error` | `summary@lsst:fink.photometry.z.psf.flux.mean.error` |
+| `summary@lsst:fink.forced_photometry.z.psf.flux.mean_error` | `summary@lsst:fink.forced_photometry.z.psf.flux.mean.error` |
+| `summary@lsst:fink.photometry.y.psf.flux.error_mean` | `summary@lsst:fink.photometry.y.psf.flux.error.mean` |
+| `summary@lsst:fink.photometry.y.psf.flux.mean_error` | `summary@lsst:fink.photometry.y.psf.flux.mean.error` |
+| `summary@lsst:fink.forced_photometry.y.psf.flux.mean_error` | `summary@lsst:fink.forced_photometry.y.psf.flux.mean.error` |
+| `measurement@lsst:fink.position.ra_error` | `measurement@lsst:fink.position.ra.error` |
+| `measurement@lsst:fink.position.dec_error` | `measurement@lsst:fink.position.dec.error` |
+| `measurement@lsst:fink.image_metrics.dipole.flux_difference_error` | `measurement@lsst:fink.image_metrics.dipole.flux_difference.error` |
+| `measurement@lsst:fink.image_metrics.dipole.mean_flux_error` | `measurement@lsst:fink.image_metrics.dipole.mean_flux.error` |
+| `measurement@lsst:fink.image_metrics.trail.angle_error` | `measurement@lsst:fink.image_metrics.trail.angle.error` |
+| `measurement@lsst:fink.image_metrics.trail.dec_error` | `measurement@lsst:fink.image_metrics.trail.dec.error` |
+| `measurement@lsst:fink.image_metrics.trail.flux_error` | `measurement@lsst:fink.image_metrics.trail.flux.error` |
+| `measurement@lsst:fink.image_metrics.trail.length_error` | `measurement@lsst:fink.image_metrics.trail.length.error` |
+| `measurement@lsst:fink.image_metrics.trail.ra_error` | `measurement@lsst:fink.image_metrics.trail.ra.error` |
+| `crossmatch@gaia_dr3:fink.astrometric_solution.parallax_error` | `crossmatch@gaia_dr3:fink.astrometric_solution.parallax.error` |
+| `crossmatch@tns:fink.redshift.value` | `crossmatch@tns:fink.redshift` |
+| `crossmatch@legacy_survey_dr8:fink.redshift.value` | `crossmatch@legacy_survey_dr8:fink.redshift` |
+| `measurement@lsst:fink.position.image_x_error` | `measurement@lsst:fink.position.image_x.error` |
+| `measurement@lsst:fink.position.image_y_error` | `measurement@lsst:fink.position.image_y.error` |
+
+#### fink/ztf — 5 keys
+
+| Old key | New key |
+|---|---|
+| `lightcurve@fink.magnitude_rate_points.photometry.{filter}.mag.rate_error` | `lightcurve@fink.magnitude_rate_points.photometry.{filter}.mag.rate.error` |
+| `lightcurve@fink.feature_vector_points.g.value` | `lightcurve@fink.feature_vector_points.g` |
+| `lightcurve@fink.feature_vector_points.r.value` | `lightcurve@fink.feature_vector_points.r` |
+| `lightcurve@fink.color_points.color.g-r.rate_error` | `lightcurve@fink.color_points.color.g-r.rate.error` |
+| `lightcurve@fast_transient_rate:fink.magnitude_rate_points.photometry.{filter}.mag.rate_error` | `lightcurve@fast_transient_rate:fink.magnitude_rate_points.photometry.{filter}.mag.rate.error` |
+
+#### lasair/lsst — 36 keys
+
+| Old key | New key |
+|---|---|
+| `summary@lsst:lasair.position.ra_error` | `summary@lsst:lasair.position.ra.error` |
+| `summary@lsst:lasair.position.dec_error` | `summary@lsst:lasair.position.dec.error` |
+| `summary@lsst:lasair.photometry.u.psf.flux.error_mean` | `summary@lsst:lasair.photometry.u.psf.flux.error.mean` |
+| `summary@lsst:lasair.photometry.u.psf.flux.mean_error` | `summary@lsst:lasair.photometry.u.psf.flux.mean.error` |
+| `summary@lsst:lasair.forced_photometry.u.psf.flux.mean_error` | `summary@lsst:lasair.forced_photometry.u.psf.flux.mean.error` |
+| `summary@lsst:lasair.photometry.g.psf.flux.error_mean` | `summary@lsst:lasair.photometry.g.psf.flux.error.mean` |
+| `summary@lsst:lasair.photometry.g.psf.flux.mean_error` | `summary@lsst:lasair.photometry.g.psf.flux.mean.error` |
+| `summary@lsst:lasair.forced_photometry.g.psf.flux.mean_error` | `summary@lsst:lasair.forced_photometry.g.psf.flux.mean.error` |
+| `summary@lsst:lasair.photometry.r.psf.flux.error_mean` | `summary@lsst:lasair.photometry.r.psf.flux.error.mean` |
+| `summary@lsst:lasair.photometry.r.psf.flux.mean_error` | `summary@lsst:lasair.photometry.r.psf.flux.mean.error` |
+| `summary@lsst:lasair.forced_photometry.r.psf.flux.mean_error` | `summary@lsst:lasair.forced_photometry.r.psf.flux.mean.error` |
+| `summary@lsst:lasair.photometry.i.psf.flux.error_mean` | `summary@lsst:lasair.photometry.i.psf.flux.error.mean` |
+| `summary@lsst:lasair.photometry.i.psf.flux.mean_error` | `summary@lsst:lasair.photometry.i.psf.flux.mean.error` |
+| `summary@lsst:lasair.forced_photometry.i.psf.flux.mean_error` | `summary@lsst:lasair.forced_photometry.i.psf.flux.mean.error` |
+| `summary@lsst:lasair.photometry.z.psf.flux.error_mean` | `summary@lsst:lasair.photometry.z.psf.flux.error.mean` |
+| `summary@lsst:lasair.photometry.z.psf.flux.mean_error` | `summary@lsst:lasair.photometry.z.psf.flux.mean.error` |
+| `summary@lsst:lasair.forced_photometry.z.psf.flux.mean_error` | `summary@lsst:lasair.forced_photometry.z.psf.flux.mean.error` |
+| `summary@lsst:lasair.photometry.y.psf.flux.error_mean` | `summary@lsst:lasair.photometry.y.psf.flux.error.mean` |
+| `summary@lsst:lasair.photometry.y.psf.flux.mean_error` | `summary@lsst:lasair.photometry.y.psf.flux.mean.error` |
+| `summary@lsst:lasair.forced_photometry.y.psf.flux.mean_error` | `summary@lsst:lasair.forced_photometry.y.psf.flux.mean.error` |
+| `measurement@lsst:lasair.position.ra_error` | `measurement@lsst:lasair.position.ra.error` |
+| `measurement@lsst:lasair.position.dec_error` | `measurement@lsst:lasair.position.dec.error` |
+| `measurement@lsst:lasair.position.image_x_error` | `measurement@lsst:lasair.position.image_x.error` |
+| `measurement@lsst:lasair.position.image_y_error` | `measurement@lsst:lasair.position.image_y.error` |
+| `measurement@lsst:lasair.image_metrics.dipole.flux_difference_error` | `measurement@lsst:lasair.image_metrics.dipole.flux_difference.error` |
+| `measurement@lsst:lasair.image_metrics.dipole.mean_flux_error` | `measurement@lsst:lasair.image_metrics.dipole.mean_flux.error` |
+| `measurement@lsst:lasair.image_metrics.trail.angle_error` | `measurement@lsst:lasair.image_metrics.trail.angle.error` |
+| `measurement@lsst:lasair.image_metrics.trail.length_error` | `measurement@lsst:lasair.image_metrics.trail.length.error` |
+| `measurement@lsst:lasair.image_metrics.trail.flux_error` | `measurement@lsst:lasair.image_metrics.trail.flux.error` |
+| `measurement@lsst:lasair.image_metrics.trail.ra_error` | `measurement@lsst:lasair.image_metrics.trail.ra.error` |
+| `measurement@lsst:lasair.image_metrics.trail.dec_error` | `measurement@lsst:lasair.image_metrics.trail.dec.error` |
+| `crossmatch@{producer}:lasair.redshift.value` | `crossmatch@{producer}:lasair.redshift` |
+| `crossmatch@{producer}:lasair.distance.estimate.best.value` | `crossmatch@{producer}:lasair.distance.estimate.best` |
+| `crossmatch@{producer}:lasair.distance.estimate.redshift.value` | `crossmatch@{producer}:lasair.distance.estimate.redshift` |
+| `crossmatch@{producer}:lasair.distance.estimate.photometric_redshift.value` | `crossmatch@{producer}:lasair.distance.estimate.photometric_redshift` |
+| `crossmatch@{producer}:lasair.distance.estimate.direct.value` | `crossmatch@{producer}:lasair.distance.estimate.direct` |
+
+#### lasair/ztf — 6 keys
+
+| Old key | New key |
+|---|---|
+| `crossmatch@{producer}:lasair.redshift.value` | `crossmatch@{producer}:lasair.redshift` |
+| `crossmatch@{producer}:lasair.distance.estimate.best.value` | `crossmatch@{producer}:lasair.distance.estimate.best` |
+| `crossmatch@{producer}:lasair.distance.estimate.redshift.value` | `crossmatch@{producer}:lasair.distance.estimate.redshift` |
+| `crossmatch@{producer}:lasair.distance.estimate.photometric_redshift.value` | `crossmatch@{producer}:lasair.distance.estimate.photometric_redshift` |
+| `crossmatch@{producer}:lasair.distance.estimate.direct.value` | `crossmatch@{producer}:lasair.distance.estimate.direct` |
+| `crossmatch@tns:lasair.redshift.value` | `crossmatch@tns:lasair.redshift` |
+
 ## Per-field transform options
 
 `mappings.yaml` attaches transform options to an exact semantic-path/raw-reference
@@ -158,7 +452,7 @@ Fields beyond identity, separation and redshift remain in `unmapped_fields.yaml`
 for the later depth review.
 
 NGC 4526 supplies native **NEDz** `z=0.002058` at **2.0225138365 arcsec**. It maps
-to `crossmatch@ned:alerce.redshift.value` from that same response. The client's
+to `crossmatch@ned:alerce.redshift` from that same response. The client's
 `catshtm_redshift` scans `crossmatch_all` for a `z` column; no extra call, optional
 call or component requirement is added. `catshtm_conesearch` remains declared,
 but no recipe uses it: all nearby sources are not associations. The client raw-JSON

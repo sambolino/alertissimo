@@ -15,6 +15,45 @@ _RECORD_REFERENCE = re.compile(r"^\s*\$refs:\s*<([^>]+)>@")
 _FAMILY = re.compile(r"^\s*\$is:\s*<([^>]+)>\s*$")
 _DOMAIN = re.compile(r"^\s*([a-z][a-z0-9_-]*):\s*\[([^\]]*)\]\s*$")
 
+# Version-16 retired paths must not be admitted by a container's {field}
+# fallback. This is a compatibility boundary, never a receipt migration.
+_RENAMED_PHOTOMETRY = (
+    r"(?:photometry|forced_photometry)\.[^.]+\.(?:"
+    r"(?:psf\.)?mag\.(?:corrected\.extended_component_error|rate_error)|"
+    r"psf\.flux\.(?:mean_error|error_mean))"
+)
+_RENAMED_QUANTITIES = re.compile(
+    r"^(?:"
+    r"(?:crossmatch|summary|measurement(?:\.reference_image\.nearest_source)?|spectrum)"
+    r"\.position\.(?:ra_error|dec_error|image_x_error|image_y_error)|"
+    r"crossmatch\.distance\.(?:value|estimate\.[^.]+\.(?:value|scale_unit))|"
+    r"(?:crossmatch|measurement|spectrum|survey\.threshold)\.redshift\.value|"
+    r"lightcurve\.feature_vector_points\.[^.]+\.value|survey\.selection\.[^.]+\.value|"
+    r"(?:crossmatch|measurement\.reference_image\.nearest_source)\.astrometric_solution"
+    r"\.(?:parallax_error|proper_motion_(?:ra|dec)(?:_error)?)|"
+    r"(?:crossmatch|summary|measurement(?:\.reference_image(?:\.nearest_source)?|"
+    r"\.solar_system\.mpc_match)?|lightcurve\.(?:points|forced_photometry_points|"
+    r"magnitude_rate_points)|color_magnitude\.points|survey\.(?:threshold|aggregate))\."
+    + _RENAMED_PHOTOMETRY + r"|"
+    r"(?:crossmatch|measurement|color_color\.points|color_magnitude\.points|"
+    r"lightcurve\.color_points|survey\.aggregate)\.color\.[^.]+\.rate_error|"
+    r"measurement(?:\.reference_image\.nearest_source)?\.image_metrics\.(?:"
+    r"dipole\.(?:flux_difference_error|mean_flux_error)|"
+    r"trail\.(?:angle_error|length_error|flux_error|ra_error|dec_error))|"
+    r"measurement\.(?:neutrino\.energy_error|radio\.flux_density_error|"
+    r"(?:xray|gamma_ray)\.(?:(?:flux|flux_density)_(?:error|unit)|fluence_error|"
+    r"hardness_ratio\.value|spectral_fit\.(?:amplitude|alpha|beta|epeak)_error)|"
+    r"gamma_ray\.duration_t(?:90|50)_error)|spectrum\.data_product\.flux_density_error"
+    r")(?:\.|$)"
+)
+
+
+def renamed_quantity_path(semantic_path: str) -> bool:
+    """Whether a reference names a retired quantity path, including children."""
+    head, dot, tail = semantic_path.partition(".")
+    canonical = head.split("@", 1)[0] + dot + tail
+    return _RENAMED_QUANTITIES.search(canonical) is not None
+
 
 @dataclass
 class _Node:
@@ -121,7 +160,9 @@ class SemanticPathModel:
                 node = node_type(name, dynamic="{" in name)
                 if stack:
                     stack[-1][1].children.append(node)
-                elif declaration.group("open") == "<":
+                elif indent == 0:
+                    # Reusable quantities (distance, redshift) are scalar roots
+                    # with metadata children. Edge attributes are not roots.
                     roots[name] = node
                 stack.append((indent, node))
                 continue
@@ -171,6 +212,8 @@ class SemanticPathModel:
         return children
 
     def _path_nodes(self, semantic_path: str) -> tuple[_Node, ...]:
+        if renamed_quantity_path(semantic_path):
+            return ()
         head, *components = semantic_path.split(".")
         if "@" in head:
             parts = head.split("@")
@@ -225,7 +268,8 @@ class SemanticPathModel:
 
     def is_valid_element_path(self, collection_path: str, relative_path: str) -> bool:
         """Validate against declared items, never another Portfolio record."""
-        if (not relative_path or "@" in relative_path
+        if (renamed_quantity_path(collection_path + "." + relative_path)
+            or not relative_path or "@" in relative_path
             or relative_path.split(".", 1)[0] in self.record_types):
             return False
         nodes = [node.items for node in self._path_nodes(collection_path)
@@ -238,6 +282,8 @@ class SemanticPathModel:
 
     def is_valid(self, semantic_path: str) -> bool:
         """Return whether *semantic_path* can be composed from the ontology."""
+        if renamed_quantity_path(semantic_path):
+            return False
         head, separator, tail = semantic_path.partition(".")
         record_type, at, provider = head.partition("@")
         provider_parts = provider.split(":")

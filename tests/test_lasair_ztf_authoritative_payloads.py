@@ -133,7 +133,7 @@ def test_sherlock_z_and_photoz_are_not_collapsed_into_one_redshift_measurement()
         r for r in portfolio.records if r.semantic_type == "crossmatch@sdss_dr12:lasair"
     )
     fields = dict(record.fields)
-    assert fields["redshift.value"] == 0.03
+    assert fields["redshift"] == 0.03
     assert "redshift.error" not in fields
 
 

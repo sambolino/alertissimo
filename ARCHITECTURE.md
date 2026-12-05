@@ -520,7 +520,7 @@ No kind is guessed and no PR auto-merges. The classifier policy guide owns the
   completeness remain open. Required-component receipts independently prove explicit
   empty arrays; no persisted result fields are added.
   No Portfolio/result schema or runtime layer is added. WorkflowIR carries
-  `dsl_version`: new construction uses 8; unversioned serialized IR loads as 1,
+  `dsl_version`: new construction uses 16; unversioned serialized IR loads as 1,
   and newer versions are refused. Existing version-1/2/3/4 workflows retain their
   versions, except the refused pre-version-5 combination of confirm and latest;
   `get_measurement` requires 3 and cannot implicitly upgrade continuation.
@@ -537,6 +537,25 @@ The [field coverage contract](docs/provider_field_coverage.md) owns the audit
 checklist and dated targeted-catalogue snapshot. The existing
 [discovery guide](docs/discovery_integration.md) remains the implementation support
 baseline. Neither a mapping nor an admitted plan is live acceptance.
+
+## Quantity paths (version 16)
+
+A scalar bracket leaf may carry metadata children: `redshift` and
+`redshift.error`, `distance.estimate.geometric` and its `.modulus`, or
+`position.ra` and `.error`. Reusable scalar roots participate in `$ref` composition
+through the existing SemanticPathModel. Quantities have no `.value` wrapper;
+`_classification_core.value` is a measure kind and remains unchanged. Qualifiers
+are children rather than `_error`/`_unit` suffixes. Mean error and error of the
+mean remain separate quantities, at `.error.mean` and `.mean.error`.
+
+WorkflowIR checks retired references before validating collections/components,
+with an explicit recompilation remedy; the semantic-path owner prevents wildcard
+fallback from accepting retired names. Only workflows touching changed paths or
+the collapsed containers' former presence semantics require recompilation.
+Other older workflows keep their version and load unchanged. Result-view
+ordering stays outside execution and rejects retired expressions too. Historical
+records and completed receipts are never rewritten. The full per-pair rename and
+fixture-equivalence report is in the [field coverage contract](docs/provider_field_coverage.md#quantity-naming-consistency-version-16-5-december-2026).
 
 ## Temporal comparison scales (version 15)
 

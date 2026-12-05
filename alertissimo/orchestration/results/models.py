@@ -30,6 +30,7 @@ class ResultOrderSpec(ResultViewModel):
         from alertissimo.dsl.expression import ExistsExpression, ReferenceExpression, parse_expression
         from alertissimo.dsl.validation import resolve_expression_references, _reference_display
         from alertissimo.orchestration.ir.predicates import _collection_paths
+        from alertissimo.data_layer.semantic_model.semantic_paths import renamed_quantity_path
 
         paths = _collection_paths()
         expression = resolve_expression_references(
@@ -39,6 +40,8 @@ class ResultOrderSpec(ResultViewModel):
             raise ValueError("order by requires one ontology scalar reference")
         reference = expression.operand
         text = _reference_display(reference)
+        if renamed_quantity_path(text):
+            raise ValueError("quantity path changed in version 16; recompile from its DSL text")
         if (reference.resolution != "absolute" or not reference.field_path
             or not paths.is_valid(f"{reference.record_type}@dsl.{reference.field_path}")
             or not paths.is_scalar_path(text) or paths.array_boundaries(text)

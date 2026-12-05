@@ -81,7 +81,7 @@ mappings:
   - catshtm_crossmatch#SDSS/DR10.distance.value
   crossmatch@ned:alerce.separation.total:
   - catshtm_crossmatch#NEDz.distance.value
-  crossmatch@ned:alerce.redshift.value:
+  crossmatch@ned:alerce.redshift:
   - catshtm_crossmatch#NEDz.z.value
   crossmatch@vsx:alerce.separation.total:
   - catshtm_crossmatch#AAVSO_VSX.distance.value
@@ -120,9 +120,9 @@ mappings:
   summary@lsst:alerce.position.dec:
   - query_objects#meandec
   - query_object#meandec
-  summary@lsst:alerce.position.ra_error:
+  summary@lsst:alerce.position.ra.error:
   - query_object#sigmara
-  summary@lsst:alerce.position.dec_error:
+  summary@lsst:alerce.position.dec.error:
   - query_object#sigmadec
   summary@lsst:alerce.time.first_mjd:
   - query_objects#firstmjd
@@ -199,10 +199,10 @@ mappings:
   - query_lightcurve.detections#dec
   - query_forced_photometry#dec
   - query_lightcurve.forced_photometry#dec
-  measurement@lsst:alerce.position.ra_error:
+  measurement@lsst:alerce.position.ra.error:
   - query_detections#raErr
   - query_lightcurve.detections#raErr
-  measurement@lsst:alerce.position.dec_error:
+  measurement@lsst:alerce.position.dec.error:
   - query_detections#decErr
   - query_lightcurve.detections#decErr
   measurement@lsst:alerce.position.ra_dec_covariance:
@@ -214,10 +214,10 @@ mappings:
   measurement@lsst:alerce.position.image_y:
   - query_detections#y
   - query_lightcurve.detections#y
-  measurement@lsst:alerce.position.image_x_error:
+  measurement@lsst:alerce.position.image_x.error:
   - query_detections#xErr
   - query_lightcurve.detections#xErr
-  measurement@lsst:alerce.position.image_y_error:
+  measurement@lsst:alerce.position.image_y.error:
   - query_detections#yErr
   - query_lightcurve.detections#yErr
   measurement@lsst:alerce.provenance.producer.name:
@@ -381,7 +381,7 @@ mappings:
   measurement@lsst:alerce.image_metrics.dipole.flux_difference:
   - query_detections#dipoleFluxDiff
   - query_lightcurve.detections#dipoleFluxDiff
-  measurement@lsst:alerce.image_metrics.dipole.flux_difference_error:
+  measurement@lsst:alerce.image_metrics.dipole.flux_difference.error:
   - query_detections#dipoleFluxDiffErr
   - query_lightcurve.detections#dipoleFluxDiffErr
   measurement@lsst:alerce.image_metrics.dipole.length:
@@ -390,7 +390,7 @@ mappings:
   measurement@lsst:alerce.image_metrics.dipole.mean_flux:
   - query_detections#dipoleMeanFlux
   - query_lightcurve.detections#dipoleMeanFlux
-  measurement@lsst:alerce.image_metrics.dipole.mean_flux_error:
+  measurement@lsst:alerce.image_metrics.dipole.mean_flux.error:
   - query_detections#dipoleMeanFluxErr
   - query_lightcurve.detections#dipoleMeanFluxErr
   measurement@lsst:alerce.image_metrics.dipole.ndata:
@@ -402,7 +402,7 @@ mappings:
   measurement@lsst:alerce.image_metrics.trail.angle:
   - query_detections#trailAngle
   - query_lightcurve.detections#trailAngle
-  measurement@lsst:alerce.image_metrics.trail.angle_error:
+  measurement@lsst:alerce.image_metrics.trail.angle.error:
   - query_detections#trailAngleErr
   - query_lightcurve.detections#trailAngleErr
   measurement@lsst:alerce.image_metrics.trail.chi2:
@@ -411,13 +411,13 @@ mappings:
   measurement@lsst:alerce.image_metrics.trail.length:
   - query_detections#trailLength
   - query_lightcurve.detections#trailLength
-  measurement@lsst:alerce.image_metrics.trail.length_error:
+  measurement@lsst:alerce.image_metrics.trail.length.error:
   - query_detections#trailLengthErr
   - query_lightcurve.detections#trailLengthErr
   measurement@lsst:alerce.image_metrics.trail.flux:
   - query_detections#trailFlux
   - query_lightcurve.detections#trailFlux
-  measurement@lsst:alerce.image_metrics.trail.flux_error:
+  measurement@lsst:alerce.image_metrics.trail.flux.error:
   - query_detections#trailFluxErr
   - query_lightcurve.detections#trailFluxErr
   measurement@lsst:alerce.image_metrics.trail.ndata:
@@ -429,13 +429,13 @@ mappings:
   measurement@lsst:alerce.solar_system.identity.object_id:
   - query_detections#ssObjectId
   - query_lightcurve.detections#ssObjectId
-  measurement@lsst:alerce.image_metrics.trail.ra_error:
+  measurement@lsst:alerce.image_metrics.trail.ra.error:
   - query_detections#trailRaErr
   - query_lightcurve.detections#trailRaErr
   measurement@lsst:alerce.image_metrics.trail.dec:
   - query_detections#trailDec
   - query_lightcurve.detections#trailDec
-  measurement@lsst:alerce.image_metrics.trail.dec_error:
+  measurement@lsst:alerce.image_metrics.trail.dec.error:
   - query_detections#trailDecErr
   - query_lightcurve.detections#trailDecErr
   measurement@lsst:alerce.image_metrics.trail.flag_edge:
@@ -575,7 +575,7 @@ transforms:
       type: to_float
       skip_null: true
       note: Native NEDz distance is arcsec; retained without recomputing separation.
-  crossmatch@ned:alerce.redshift.value:
+  crossmatch@ned:alerce.redshift:
     catshtm_crossmatch#NEDz.z.value:
       type: to_float
       skip_null: true

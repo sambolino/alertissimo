@@ -134,7 +134,7 @@ def test_query_object_has_real_summary_and_no_fabricated_classification():
     assert [r.semantic_type for r in portfolio.records] == ["summary@ztf:alerce"]
     fields = dict(portfolio.records[0].fields)
     assert fields["identity.object_id"] == "ZTF18abbuksn"
-    assert fields["position.ra_error"] == 0.002804951162654439
+    assert fields["position.ra.error"] == 0.002804951162654439
     assert fields["time.timespan_days"] == 2745.665694399737
     assert not any(r.semantic_type.startswith("classification@") for r in portfolio.records)
     assert portfolio.edges == ()
@@ -148,7 +148,7 @@ def test_real_detection_and_non_detection_photometry():
     assert fields["photometry.g.psf.mag.error"] == 0.025473464
     assert fields["photometry.g.psf.mag.corrected"] == 15.443523
     assert fields["photometry.g.psf.mag.corrected.error"] == 100.0
-    assert fields["photometry.g.psf.mag.corrected.extended_component_error"] == 0.0035606765
+    assert fields["photometry.g.psf.mag.corrected.extended_component.error"] == 0.0035606765
     assert fields["photometry.g.aperture.mag"] == 17.6296
     assert fields["image_metrics.is_positive"] is True
 
@@ -173,7 +173,7 @@ def test_real_forced_photometry_astrometry_calibration_and_reference_source():
     assert fields["forced_photometry.g.mag.error"] == 0.010026260279119015
     assert fields["forced_photometry.g.mag.corrected"] == 15.397634320165597
     assert fields["forced_photometry.g.mag.corrected.error"] == 100.0
-    assert fields["forced_photometry.g.mag.corrected.extended_component_error"] == 0.0017584035219804597
+    assert fields["forced_photometry.g.mag.corrected.extended_component.error"] == 0.0017584035219804597
     assert fields["calibration.g.zero_point"] == 26.351499557495117
     assert fields["calibration.g.zero_point_uncertainty"] == 5.07220011058962e-06
     assert fields["calibration.g.zero_point_rms"] == 0.023729000240564346

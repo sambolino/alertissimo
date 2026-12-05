@@ -118,9 +118,9 @@ mappings:
   - locus_alerts#properties.lsst_diaSource_ra
   measurement@lsst:antares.position.dec:
   - locus_alerts#properties.lsst_diaSource_dec
-  measurement@lsst:antares.position.ra_error:
+  measurement@lsst:antares.position.ra.error:
   - locus_alerts#properties.lsst_diaSource_raErr
-  measurement@lsst:antares.position.dec_error:
+  measurement@lsst:antares.position.dec.error:
   - locus_alerts#properties.lsst_diaSource_decErr
   measurement@lsst:antares.position.ra_dec_covariance:
   - locus_alerts#properties.lsst_diaSource_ra_dec_Cov
@@ -128,9 +128,9 @@ mappings:
   - locus_alerts#properties.lsst_diaSource_x
   measurement@lsst:antares.position.image_y:
   - locus_alerts#properties.lsst_diaSource_y
-  measurement@lsst:antares.position.image_x_error:
+  measurement@lsst:antares.position.image_x.error:
   - locus_alerts#properties.lsst_diaSource_xErr
-  measurement@lsst:antares.position.image_y_error:
+  measurement@lsst:antares.position.image_y.error:
   - locus_alerts#properties.lsst_diaSource_yErr
   measurement@lsst:antares.quality.reliability:
   - locus_alerts#properties.lsst_diaSource_reliability
@@ -256,15 +256,15 @@ mappings:
   - locus_alerts#properties.lsst_diaSource_trail_flag
   measurement@lsst:antares.image_metrics.trail.angle:
   - locus_alerts#properties.lsst_diaSource_trailAngle
-  measurement@lsst:antares.image_metrics.trail.angle_error:
+  measurement@lsst:antares.image_metrics.trail.angle.error:
   - locus_alerts#properties.lsst_diaSource_trailAngleErr
   measurement@lsst:antares.image_metrics.trail.length:
   - locus_alerts#properties.lsst_diaSource_trailLength
-  measurement@lsst:antares.image_metrics.trail.length_error:
+  measurement@lsst:antares.image_metrics.trail.length.error:
   - locus_alerts#properties.lsst_diaSource_trailLengthErr
   measurement@lsst:antares.image_metrics.trail.flux:
   - locus_alerts#properties.lsst_diaSource_trailFlux
-  measurement@lsst:antares.image_metrics.trail.flux_error:
+  measurement@lsst:antares.image_metrics.trail.flux.error:
   - locus_alerts#properties.lsst_diaSource_trailFluxErr
   measurement@lsst:antares.image_metrics.trail.ndata:
   - locus_alerts#properties.lsst_diaSource_trailNdata
@@ -344,15 +344,15 @@ mappings:
   - locus_catalog_gaia_variability#de_icrs
   crossmatch@gaia_dr3:antares.astrometric_solution.parallax:
   - locus_catalog_gaia#parallax
-  crossmatch@gaia_dr3:antares.astrometric_solution.parallax_error:
+  crossmatch@gaia_dr3:antares.astrometric_solution.parallax.error:
   - locus_catalog_gaia#parallax_error
-  crossmatch@gaia_dr3:antares.astrometric_solution.proper_motion_ra:
+  crossmatch@gaia_dr3:antares.astrometric_solution.proper_motion.ra:
   - locus_catalog_gaia#pmra
-  crossmatch@gaia_dr3:antares.astrometric_solution.proper_motion_dec:
+  crossmatch@gaia_dr3:antares.astrometric_solution.proper_motion.dec:
   - locus_catalog_gaia#pmdec
-  crossmatch@gaia_dr3:antares.astrometric_solution.proper_motion_ra_error:
+  crossmatch@gaia_dr3:antares.astrometric_solution.proper_motion.ra.error:
   - locus_catalog_gaia#pmra_error
-  crossmatch@gaia_dr3:antares.astrometric_solution.proper_motion_dec_error:
+  crossmatch@gaia_dr3:antares.astrometric_solution.proper_motion.dec.error:
   - locus_catalog_gaia#pmdec_error
   crossmatch@gaia_dr3:antares.astrometric_solution.epoch:
   - locus_catalog_gaia#ref_epoch
@@ -394,15 +394,15 @@ mappings:
   - locus_catalog_ned#DEC_deg
   summary@lsst:antares.time.snapshot_mjd:
   - locus_alerts#properties.lsst_diaObject_validityStartMjdTai
-  summary@lsst:antares.position.ra_error:
+  summary@lsst:antares.position.ra.error:
   - locus_alerts#properties.lsst_diaObject_raErr
-  summary@lsst:antares.position.dec_error:
+  summary@lsst:antares.position.dec.error:
   - locus_alerts#properties.lsst_diaObject_decErr
   summary@lsst:antares.position.ra_dec_covariance:
   - locus_alerts#properties.lsst_diaObject_ra_dec_Cov
   summary@lsst:antares.detection_count:
   - locus_alerts#properties.lsst_diaObject_nDiaSources
-  summary@lsst:antares.photometry.g.psf.flux.error_mean:
+  summary@lsst:antares.photometry.g.psf.flux.error.mean:
   - locus_alerts#properties.lsst_diaObject_g_psfFluxErrMean
   summary@lsst:antares.photometry.g.psf.flux.maximum:
   - locus_alerts#properties.lsst_diaObject_g_psfFluxMax
@@ -410,7 +410,7 @@ mappings:
   - locus_alerts#properties.lsst_diaObject_g_psfFluxMaxSlope
   summary@lsst:antares.photometry.g.psf.flux.mean:
   - locus_alerts#properties.lsst_diaObject_g_psfFluxMean
-  summary@lsst:antares.photometry.g.psf.flux.mean_error:
+  summary@lsst:antares.photometry.g.psf.flux.mean.error:
   - locus_alerts#properties.lsst_diaObject_g_psfFluxMeanErr
   summary@lsst:antares.photometry.g.psf.flux.minimum:
   - locus_alerts#properties.lsst_diaObject_g_psfFluxMin
@@ -418,7 +418,7 @@ mappings:
   - locus_alerts#properties.lsst_diaObject_g_psfFluxNdata
   summary@lsst:antares.photometry.g.psf.flux.sigma:
   - locus_alerts#properties.lsst_diaObject_g_psfFluxSigma
-  summary@lsst:antares.photometry.i.psf.flux.error_mean:
+  summary@lsst:antares.photometry.i.psf.flux.error.mean:
   - locus_alerts#properties.lsst_diaObject_i_psfFluxErrMean
   summary@lsst:antares.photometry.i.psf.flux.maximum:
   - locus_alerts#properties.lsst_diaObject_i_psfFluxMax
@@ -426,7 +426,7 @@ mappings:
   - locus_alerts#properties.lsst_diaObject_i_psfFluxMaxSlope
   summary@lsst:antares.photometry.i.psf.flux.mean:
   - locus_alerts#properties.lsst_diaObject_i_psfFluxMean
-  summary@lsst:antares.photometry.i.psf.flux.mean_error:
+  summary@lsst:antares.photometry.i.psf.flux.mean.error:
   - locus_alerts#properties.lsst_diaObject_i_psfFluxMeanErr
   summary@lsst:antares.photometry.i.psf.flux.minimum:
   - locus_alerts#properties.lsst_diaObject_i_psfFluxMin
@@ -434,7 +434,7 @@ mappings:
   - locus_alerts#properties.lsst_diaObject_i_psfFluxNdata
   summary@lsst:antares.photometry.i.psf.flux.sigma:
   - locus_alerts#properties.lsst_diaObject_i_psfFluxSigma
-  summary@lsst:antares.photometry.r.psf.flux.error_mean:
+  summary@lsst:antares.photometry.r.psf.flux.error.mean:
   - locus_alerts#properties.lsst_diaObject_r_psfFluxErrMean
   summary@lsst:antares.photometry.r.psf.flux.maximum:
   - locus_alerts#properties.lsst_diaObject_r_psfFluxMax
@@ -442,7 +442,7 @@ mappings:
   - locus_alerts#properties.lsst_diaObject_r_psfFluxMaxSlope
   summary@lsst:antares.photometry.r.psf.flux.mean:
   - locus_alerts#properties.lsst_diaObject_r_psfFluxMean
-  summary@lsst:antares.photometry.r.psf.flux.mean_error:
+  summary@lsst:antares.photometry.r.psf.flux.mean.error:
   - locus_alerts#properties.lsst_diaObject_r_psfFluxMeanErr
   summary@lsst:antares.photometry.r.psf.flux.minimum:
   - locus_alerts#properties.lsst_diaObject_r_psfFluxMin
@@ -454,13 +454,13 @@ mappings:
   - locus_alerts#properties.lsst_diaObject_u_psfFluxNdata
   summary@lsst:antares.photometry.y.psf.flux.measurement_count:
   - locus_alerts#properties.lsst_diaObject_y_psfFluxNdata
-  summary@lsst:antares.photometry.z.psf.flux.error_mean:
+  summary@lsst:antares.photometry.z.psf.flux.error.mean:
   - locus_alerts#properties.lsst_diaObject_z_psfFluxErrMean
   summary@lsst:antares.photometry.z.psf.flux.maximum:
   - locus_alerts#properties.lsst_diaObject_z_psfFluxMax
   summary@lsst:antares.photometry.z.psf.flux.mean:
   - locus_alerts#properties.lsst_diaObject_z_psfFluxMean
-  summary@lsst:antares.photometry.z.psf.flux.mean_error:
+  summary@lsst:antares.photometry.z.psf.flux.mean.error:
   - locus_alerts#properties.lsst_diaObject_z_psfFluxMeanErr
   summary@lsst:antares.photometry.z.psf.flux.minimum:
   - locus_alerts#properties.lsst_diaObject_z_psfFluxMin
@@ -713,9 +713,9 @@ mappings:
   - locus_catalog_gaia#classprob_dsc_combmod_quasar
   crossmatch@gaia_dr3:antares.classification.assessment.gaia_dsc_star.probability:
   - locus_catalog_gaia#classprob_dsc_combmod_star
-  crossmatch@gaia_dr3:antares.position.ra_error:
+  crossmatch@gaia_dr3:antares.position.ra.error:
   - locus_catalog_gaia#ra_error
-  crossmatch@gaia_dr3:antares.position.dec_error:
+  crossmatch@gaia_dr3:antares.position.dec.error:
   - locus_catalog_gaia#dec_error
   crossmatch@gaia_dr3:antares.photometry.G.flux:
   - locus_catalog_gaia#phot_g_mean_flux
@@ -729,9 +729,9 @@ mappings:
   - locus_catalog_gaia#phot_rp_mean_flux
   crossmatch@gaia_dr3:antares.photometry.RP.flux.error:
   - locus_catalog_gaia#phot_rp_mean_flux_error
-  crossmatch@milliquas:antares.redshift.value:
+  crossmatch@milliquas:antares.redshift:
   - locus_catalog_milliquas#z
-  crossmatch@ned:antares.redshift.value:
+  crossmatch@ned:antares.redshift:
   - locus_catalog_ned#Redshift_1
   crossmatch@gaia_dr3_variability:antares.classification.assessment.gaia_variability.class:
   - locus_catalog_gaia_variability#class

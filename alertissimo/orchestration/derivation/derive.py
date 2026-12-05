@@ -294,7 +294,7 @@ def _photometry_features(points):
                 if a is not None and b is not None and a >= 0 and b >= 0:
                     uncertainty = hypot(a, b) / dt
                     if isfinite(uncertainty):
-                        point[f"photometry.{band}.mag.rate_error"] = uncertainty
+                        point[f"photometry.{band}.mag.rate.error"] = uncertainty
             rates.append(point)
     colors = []
     if not {"g", "r"} & invalid:

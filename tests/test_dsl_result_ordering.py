@@ -187,3 +187,16 @@ def test_version_11_result_refused_by_version_10_runtime_and_legacy_workflow_unc
         WorkflowIR.model_validate(raw["workflow"])
     with pytest.raises(ValidationError, match="newer than supported version 10"):
         WorkflowRun.model_validate({**raw["run"], "workflow": raw["workflow"]})
+
+
+def test_quantity_ordering_uses_new_scalar_leaf_and_refuses_retired_view_path():
+    with pytest.raises(ValidationError, match="recompile from its DSL text"):
+        ResultViewSpec.model_validate({"order_by": {"expression": "crossmatch@ned:alerce.redshift.value"}})
+    view = ResultViewSpec(order_by={"expression": "crossmatch@ned:alerce.redshift"})
+    items = [portfolio("B", 1, 0), portfolio("A", 1, 0)]
+    items = [replace(item, records=(*item.records, SemanticRecord(
+        InternalRecordId(f"ned:{i}"), "crossmatch@ned:alerce",
+        {"redshift": z, "redshift.error": .001},
+    ))) for i, (item, z) in enumerate(zip(items, [.1, 0.]))]
+    assert ids(apply_result_view(items, view)) == [("ztf", "A"), ("ztf", "B")]
+    assert ids(items) == [("ztf", "B"), ("ztf", "A")]

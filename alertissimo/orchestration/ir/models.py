@@ -18,7 +18,7 @@ from .predicates import Predicate, SemanticReference
 
 NonEmptyStr = Annotated[str, Field(min_length=1, pattern=r".*\S.*")]
 PositiveFloat = Annotated[float, Field(gt=0)]
-CURRENT_DSL_VERSION = 15
+CURRENT_DSL_VERSION = 16
 LIGHTCURVE_DERIVATION_METHOD = "photometry_v1"
 LIGHTCURVE_DERIVATION_ARRAYS = frozenset({"points", "forced_photometry_points", "magnitude_rate_points", "color_points"})
 
@@ -754,6 +754,87 @@ class WorkflowIR(IRModel):
     def legacy_version(cls, value: Any) -> Any:
         if isinstance(value, dict) and "dsl_version" not in value:
             return {**value, "dsl_version": 1}
+        return value
+
+    @model_validator(mode="before")
+    @classmethod
+    def quantity_path_meaning_contract(cls, value: Any) -> Any:
+        # Inspect serialized references before collection/component validation:
+        # otherwise an obsolete element path would fail without the remedy.
+        # Only semantic slots are inspected, never literals or provider params.
+        from alertissimo.data_layer.semantic_model.semantic_paths import renamed_quantity_path
+
+        if not isinstance(value, dict):
+            return value
+        steps = value.get("steps")
+        if not isinstance(steps, (list, tuple)):
+            return value
+        version = value.get("dsl_version", 1)
+        old = type(version) is int and version < 16
+
+        def check(path):
+            # Appending the old wrapper detects only quantities whose existing
+            # container-presence semantics became scalar-presence semantics.
+            if renamed_quantity_path(path) or (old and renamed_quantity_path(path + ".value")):
+                raise ValueError(
+                    f"quantity path {path!r} changed in version 16; recompile from its DSL text"
+                )
+
+        def reference_path(ref):
+            noun, path = ref.get("semantic_type"), ref.get("field_path", "")
+            return noun + "." + path.strip().strip(".") if isinstance(noun, str) and isinstance(path, str) else None
+
+        def reference(ref, collection=None):
+            if isinstance(ref, BaseModel):
+                ref = ref.model_dump()
+            if not isinstance(ref, dict):
+                return
+            if ref.get("kind") == "element_reference":
+                path = ref.get("field_path")
+                if collection and isinstance(path, str):
+                    check(collection + "." + path)
+            else:
+                path = reference_path(ref)
+                if path is not None:
+                    check(path)
+
+        def predicate(node, collection=None):
+            if isinstance(node, BaseModel):
+                node = node.model_dump()
+            if not isinstance(node, dict) or node.get("kind") == "literal":
+                return
+            if node.get("kind") == "aggregate":
+                ref = node.get("reference", {})
+                reference(ref)
+                collection = reference_path(ref) if isinstance(ref, dict) else None
+                predicate(node.get("condition"), collection)
+                return
+            reference(node, collection)
+            for name in ("reference", "left", "right", "operand"):
+                predicate(node.get(name), collection)
+            operands = node.get("operands", ())
+            if isinstance(operands, (list, tuple)):
+                for operand in operands:
+                    predicate(operand, collection)
+
+        for step in steps:
+            if isinstance(step, BaseModel):
+                step = step.model_dump()
+            if not isinstance(step, dict):
+                continue
+            predicate(step.get("predicate"))
+            for component in step.get("required_components") or ():
+                reference(component)
+            # These retained IR operations name full or record-relative operands
+            # as strings (the color-magnitude operand is point-relative).
+            for path in (step.get("field"), step.get("comparison_target"), step.get("magnitude_field"),
+                         *(step.get("group_by") or ())):
+                if isinstance(path, str):
+                    path = path.strip().strip(".")
+                    check(path)
+                    from .predicates import _collection_paths
+                    for noun in _collection_paths().concrete_record_types:
+                        check(noun + "." + path)
         return value
 
 

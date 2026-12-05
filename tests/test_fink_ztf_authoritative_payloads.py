@@ -152,8 +152,8 @@ def test_solar_system_identity_feature_vectors_and_sentinels():
     assert detection.fields["solar_system.iau_number"] == 8467
     assert detection.fields["solar_system.mpc_match.identity.object_id"] == "8467"
     feature_points = lightcurve.fields["feature_vector_points"]
-    assert any("g.value" in point for point in feature_points)
-    assert any("r.value" in point for point in feature_points)
+    assert any("g" in point for point in feature_points)
+    assert any("r" in point for point in feature_points)
     synthetic = _build("objects", [{"i:objectId": "ZTF-synthetic", "i:ssdistnr": -999.0, "i:ssmagnr": -999.0, "i:candid": -1}])
     assert not _records(synthetic, "measurement@ztf:fink")
 
@@ -248,7 +248,7 @@ def test_fast_transient_rate_has_its_own_product_without_replacing_query_time_ra
     result = _build(payload, [row])
     native, = _records(result, "lightcurve@fast_transient_rate:fink")
     rate, = native.fields["magnitude_rate_points"]
-    assert dict(rate) == {"photometry.g.mag.rate": -2., "photometry.g.mag.rate_error": .2,
+    assert dict(rate) == {"photometry.g.mag.rate": -2., "photometry.g.mag.rate.error": .2,
         "photometry.g.mag.rate_lower_percentile": -2.4, "photometry.g.mag.rate_upper_percentile": -1.6,
         "time.mjd": 60000., "time.delta": -.5, "from_upper_limit": True, "identity.source_id": 123}
     if payload in {"objects", "latests"}:
