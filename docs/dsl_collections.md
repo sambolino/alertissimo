@@ -93,6 +93,14 @@ For Gaia DR3 photometry, restrict ordinary all-band conditions to `in [G, BP, RP
 Its declared domain also includes `Grvs`, which exists only for bright stars;
 an absent Grvs magnitude remains unknown rather than disappearing from the domain.
 
+AllWISE declares `[W1, W2, W3, W4]` on either candidate survey. Its profile-fit
+magnitude is `photometry.{filter}.psf.mag`; native fluxes use `.flux.native` in DN.
+Use native symbols through explicit `in` restrictions: literal path components
+are currently lowercased by the expression parser. A new DSL quantifier over an
+explicitly empty producer domain fails validation with
+`<producer> declares no photometric bands`. It never falls back to survey bands.
+Previously saved empty-domain predicates retain unknown at replay.
+
 ```text
 with crossmatch from gaia_dr3 via antares
 filter for every {filter} in [G, BP, RP]: (

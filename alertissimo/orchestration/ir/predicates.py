@@ -373,8 +373,12 @@ def declared_filter_domains(predicate, *, semantic_paths=None, origins=(), colle
     return tuple(result)
 
 
-def validate_collection_predicate(predicate, *, semantic_paths=None, origins=()):
-    """Validate contextual collection invariants at DSL and canonical IR boundaries."""
+def validate_collection_predicate(predicate, *, semantic_paths=None, origins=(), require_photometric_bands=False):
+    """Validate contextual collection invariants at DSL and canonical IR boundaries.
+
+    New DSL requires nonempty band domains; saved IR retains empty-domain unknown
+    semantics for receipt-only replay rather than acquiring a load refusal.
+    """
     if not contains_collection_predicate(predicate):
         return
     model = semantic_paths or _collection_paths()
@@ -403,6 +407,12 @@ def validate_collection_predicate(predicate, *, semantic_paths=None, origins=())
             if node.parameter == "output" and not relevant:
                 raise ValueError("output domain requires a bound classification assessment path")
             if node.parameter == "filter":
+                if require_photometric_bands:
+                    for ref in relevant:
+                        if ref.semantic_type == "crossmatch" and ref.producer is not None:
+                            for origin in tuple(origins) or model.parameter_origins("photometry.{filter}") or ("",):
+                                if model.parameter_domain("photometry.{filter}", origin, producer=ref.producer) == ():
+                                    raise ValueError(f"{ref.producer} declares no photometric bands")
                 filter_domains = declared_filter_domains(node.operand, semantic_paths=model,
                                                          origins=origins, collection=collection)
                 if not filter_domains or any(domain is None for domain in filter_domains):

@@ -260,6 +260,26 @@ def _decode_serialized_array(value: Any) -> list[Any]:
     return decoded
 
 
+def _uncertainty_is_unknown(row: Any, specification: Mapping[str, Any] | None) -> bool:
+    """Suppress only source-flagged uncertainty; inspect this row without mutation."""
+    guard = (specification or {}).get("uncertainty_guard")
+    if guard is None:
+        return False
+    try:
+        code = extract_raw_field(row, guard["field"])
+    except RawFieldMissing:
+        return True
+    if code is None:
+        return True
+    if "index" in guard:
+        if not isinstance(code, str) or guard["index"] >= len(code):
+            return True
+        code = code[guard["index"]]
+    if "invalid_bits" in guard:
+        return type(code) is not int or code < 0 or bool(code & guard["invalid_bits"])
+    return code in guard["invalid_values"]
+
+
 def _apply_transform(value: Any, specification: Mapping[str, Any] | None) -> Any:
     if not specification:
         return value
@@ -268,6 +288,14 @@ def _apply_transform(value: Any, specification: Mapping[str, Any] | None) -> Any
         return value
     if transform_type == "boolean_not":
         return not bool(value)
+    if transform_type == "string_character":
+        index = specification["index"]
+        if not isinstance(value, str) or index >= len(value):
+            return None
+        character = value[index]
+        if "map" in specification:
+            return specification["map"].get(character, specification.get("default", character))
+        return character
     if transform_type == "value_map":
         fallback = specification.get("default", value)
         return specification["map"].get(value, fallback)
@@ -509,6 +537,8 @@ def build_portfolios_from_execution(
                             extract_raw_field(item.value, required) is None
                             for required in (specification or {}).get("requires", ())
                         ):
+                            continue
+                        if _uncertainty_is_unknown(item.value, specification):
                             continue
                         value = extract_raw_field(item.value, raw_field)
                     except RawFieldMissing:

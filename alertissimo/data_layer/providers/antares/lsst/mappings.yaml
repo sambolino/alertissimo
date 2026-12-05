@@ -318,34 +318,12 @@ mappings:
   - locus_alerts#properties.lsst_diaSource_apFlux_flag
   lightcurve@lsst:antares.points.photometry.{filter}.aperture.flags.aperture_truncated:
   - locus_alerts#properties.lsst_diaSource_apFlux_flag_apertureTruncated
-  crossmatch@allwise:antares.identity.object_id:
-  - locus_catalog_allwise#source_id
-  crossmatch@allwise:antares.position.ra:
-  - locus_catalog_allwise#ra
-  crossmatch@allwise:antares.position.dec:
-  - locus_catalog_allwise#decl
   crossmatch@gsc:antares.identity.object_id:
   - locus_catalog_bright#gscID2
   crossmatch@gsc:antares.position.ra:
   - locus_catalog_bright#RightAsc_deg
   crossmatch@gsc:antares.position.dec:
   - locus_catalog_bright#Declination_deg
-  crossmatch@allwise:antares.photometry.W1.mag:
-  - locus_catalog_allwise#w1mpro
-  crossmatch@allwise:antares.photometry.W1.mag.error:
-  - locus_catalog_allwise#w1sigmpro
-  crossmatch@allwise:antares.photometry.W2.mag:
-  - locus_catalog_allwise#w2mpro
-  crossmatch@allwise:antares.photometry.W2.mag.error:
-  - locus_catalog_allwise#w2sigmpro
-  crossmatch@allwise:antares.photometry.W3.mag:
-  - locus_catalog_allwise#w3mpro
-  crossmatch@allwise:antares.photometry.W3.mag.error:
-  - locus_catalog_allwise#w3sigmpro
-  crossmatch@allwise:antares.photometry.W4.mag:
-  - locus_catalog_allwise#w4mpro
-  crossmatch@allwise:antares.photometry.W4.mag.error:
-  - locus_catalog_allwise#w4sigmpro
   crossmatch@milliquas:antares.identity.object_id:
   - locus_catalog_milliquas#name
   crossmatch@milliquas:antares.position.ra:
@@ -914,6 +892,181 @@ mappings:
   # description: Imported Gaia source identifier; exact release-scoped integer identity. Preserve the ANTARES native value; matched-source context only, with no source-best or transient interpretation. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_variability_tables/ssec_dm_vari_classifier_result.html#vari_classifier_result-source_id
   crossmatch@gaia_dr3_variability:antares.identity.object_id:
   - locus_catalog_gaia_variability#source
+  # Reviewed AllWISE source context; no transient association hypothesis.
+  # description: Import alias used for catalogue dec: equatorial declination of the non-moving fit.  ANTARES decl is the catalogue dec import alias. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.position.dec:
+  - locus_catalog_allwise#decl
+  # description: Ecliptic latitude computed from the non-moving source fit equatorial position https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.position.ecliptic.latitude:
+  - locus_catalog_allwise#elat
+  # description: Ecliptic longitude computed from the non-moving source fit equatorial position https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.position.ecliptic.longitude:
+  - locus_catalog_allwise#elon
+  # description: Extended source flag https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.classification.assessment.extended_source.flag:
+  - locus_catalog_allwise#ext_flg
+  # description: Galactic latitude computed from the non-moving source fit equatorial position https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.position.galactic.latitude:
+  - locus_catalog_allwise#glat
+  # description: Galactic longitude, computed from the non-moving source fit equatorial position https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.position.galactic.longitude:
+  - locus_catalog_allwise#glon
+  # description: Active deblending flag https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.classification.assessment.active_deblend.flag:
+  - locus_catalog_allwise#na
+  # description: Photometric quality flag Z is a measurement without a measurable uncertainty; X/missing/short/unrecognized → unknown. No extra quality-code leaf. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.photometry.W1.upper_limit:
+  - locus_catalog_allwise#ph_qual
+  # description: Photometric quality flag Z is a measurement without a measurable uncertainty; X/missing/short/unrecognized → unknown. No extra quality-code leaf. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.photometry.W2.upper_limit:
+  - locus_catalog_allwise#ph_qual
+  # description: Photometric quality flag Z is a measurement without a measurable uncertainty; X/missing/short/unrecognized → unknown. No extra quality-code leaf. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.photometry.W3.upper_limit:
+  - locus_catalog_allwise#ph_qual
+  # description: Photometric quality flag Z is a measurement without a measurable uncertainty; X/missing/short/unrecognized → unknown. No extra quality-code leaf. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.photometry.W4.upper_limit:
+  - locus_catalog_allwise#ph_qual
+  # description: J2000 right ascension with respect to the 2MASS PSC reference frame from the non-moving source extraction https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.position.ra:
+  - locus_catalog_allwise#ra
+  # description: One-sigma uncertainty in declination coordinate from the non-moving source extraction  Convert the native arcsec uncertainty to degrees with factor 1/3600. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.position.dec.error:
+  - locus_catalog_allwise#sigdec
+  # description: Unique source ID, formed from a combination of the Atlas Tile ID, coadd_id , and sequential extracted source number, src , within the Tile https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.identity.object_id:
+  - locus_catalog_allwise#source_id
+  # description: Variability flag Native flag only, not a probability or a selected source class. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.photometry.W1.variability.flag:
+  - locus_catalog_allwise#var_flg
+  # description: Variability flag Native flag only, not a probability or a selected source class. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.photometry.W2.variability.flag:
+  - locus_catalog_allwise#var_flg
+  # description: Variability flag Native flag only, not a probability or a selected source class. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.photometry.W3.variability.flag:
+  - locus_catalog_allwise#var_flg
+  # description: Variability flag Native flag only, not a probability or a selected source class. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.photometry.W4.variability.flag:
+  - locus_catalog_allwise#var_flg
+  # description: The "raw" W1 source flux measured in profile-fit photometry in units of digital numbers  Native profile-fit digital numbers (DN); no calibration or unit conversion is inferred. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.photometry.W1.flux.native:
+  - locus_catalog_allwise#w1flux
+  # description: The "raw" W1 source flux measured in profile-fit photometry in units of digital numbers Required native unit; never relabel as nJy. Native profile-fit digital numbers (DN); no calibration or unit conversion is inferred. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.photometry.W1.flux.native.unit:
+  - locus_catalog_allwise#w1flux
+  # description: The "raw" W1 source flux measured in profile-fit photometry in units of digital numbers Native measurement method, not a calibration. Native profile-fit digital numbers (DN); no calibration or unit conversion is inferred. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.photometry.W1.flux.native.method:
+  - locus_catalog_allwise#w1flux
+  # description: W1 "standard" aperture magnitude Native curve-of-growth-corrected standard aperture: 8.25 arcsec in W1–W3, 16.5 arcsec in W4; radius is in the mapping description, not a new radius leaf. Curve-of-growth-corrected standard aperture radius: 8.25 arcsec (W1-W3), 16.5 arcsec (W4). https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.photometry.W1.aperture.mag:
+  - locus_catalog_allwise#w1mag
+  # description: W1 magnitude measured with profile-fitting photometry, or the magnitude of the 95% confidence brightness upper limit if the W1 flux measurement has SNR <2 Profile-fit value; upper-limit state comes from ph_qual, never solely from a missing error. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.photometry.W1.psf.mag:
+  - locus_catalog_allwise#w1mpro
+  # description: Reduced χ 2 of the W1 profile-fit photometry measurement https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.photometry.W1.psf.reduced_chi2:
+  - locus_catalog_allwise#w1rchi2
+  # description: Uncertainty in the "raw" W1 source flux measurement in profile-fit photometry in units of digital numbers  Native profile-fit digital numbers (DN); no calibration or unit conversion is inferred. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html ph_qual U is a brightness upper limit, X means no profile-fit measurement, and Z means a measured flux with unmeasurable flux uncertainty; U retains its raw flux error, while U/X/Z have no profile-fit magnitude error. Missing guard data makes the uncertainty unknown; the raw payload and any upper-limit magnitude are unchanged. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.photometry.W1.flux.native.error:
+  - locus_catalog_allwise#w1sigflux
+  # description: Uncertainty in the W1 "standard" aperture magnitude Native curve-of-growth-corrected standard aperture: 8.25 arcsec in W1–W3, 16.5 arcsec in W4; radius is in the mapping description, not a new radius leaf. Curve-of-growth-corrected standard aperture radius: 8.25 arcsec (W1-W3), 16.5 arcsec (W4). https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html Aperture flag bit 8 means all aperture pixels are unusable or the aperture flux is negative; bit 32 denotes a 95% brightness upper limit. Either suppresses the aperture uncertainty; other bits retain it. Missing guard data makes the uncertainty unknown; the raw payload and any upper-limit magnitude are unchanged. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.photometry.W1.aperture.mag.error:
+  - locus_catalog_allwise#w1sigm
+  # description: W1 profile-fit photometric measurement uncertainty in mag units Profile-fit value; upper-limit state comes from ph_qual, never solely from a missing error. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html ph_qual U is a brightness upper limit, X means no profile-fit measurement, and Z means a measured flux with unmeasurable flux uncertainty; U retains its raw flux error, while U/X/Z have no profile-fit magnitude error. Missing guard data makes the uncertainty unknown; the raw payload and any upper-limit magnitude are unchanged. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.photometry.W1.psf.mag.error:
+  - locus_catalog_allwise#w1sigmpro
+  # description: W1 profile-fit measurement signal-to-noise ratio https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.photometry.W1.psf.snr:
+  - locus_catalog_allwise#w1snr
+  # description: The "raw" W2 source flux measured in profile-fit photometry in units of digital numbers  Native profile-fit digital numbers (DN); no calibration or unit conversion is inferred. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.photometry.W2.flux.native:
+  - locus_catalog_allwise#w2flux
+  # description: The "raw" W2 source flux measured in profile-fit photometry in units of digital numbers Required native unit; never relabel as nJy. Native profile-fit digital numbers (DN); no calibration or unit conversion is inferred. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.photometry.W2.flux.native.unit:
+  - locus_catalog_allwise#w2flux
+  # description: The "raw" W2 source flux measured in profile-fit photometry in units of digital numbers Native measurement method, not a calibration. Native profile-fit digital numbers (DN); no calibration or unit conversion is inferred. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.photometry.W2.flux.native.method:
+  - locus_catalog_allwise#w2flux
+  # description: W2 "standard" aperture magnitude Native curve-of-growth-corrected standard aperture: 8.25 arcsec in W1–W3, 16.5 arcsec in W4; radius is in the mapping description, not a new radius leaf. Curve-of-growth-corrected standard aperture radius: 8.25 arcsec (W1-W3), 16.5 arcsec (W4). https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.photometry.W2.aperture.mag:
+  - locus_catalog_allwise#w2mag
+  # description: W2 magnitude measured with profile-fitting photometry, or the magnitude of the 95% confidence brightness upper limit if the W2 flux measurement has SNR <2 Profile-fit value; upper-limit state comes from ph_qual, never solely from a missing error. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.photometry.W2.psf.mag:
+  - locus_catalog_allwise#w2mpro
+  # description: Reduced χ 2 of the W2 profile-fit photometry measurement https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.photometry.W2.psf.reduced_chi2:
+  - locus_catalog_allwise#w2rchi2
+  # description: Uncertainty in the "raw" W2 source flux measurement in profile-fit photometry in units of digital numbers  Native profile-fit digital numbers (DN); no calibration or unit conversion is inferred. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html ph_qual U is a brightness upper limit, X means no profile-fit measurement, and Z means a measured flux with unmeasurable flux uncertainty; U retains its raw flux error, while U/X/Z have no profile-fit magnitude error. Missing guard data makes the uncertainty unknown; the raw payload and any upper-limit magnitude are unchanged. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.photometry.W2.flux.native.error:
+  - locus_catalog_allwise#w2sigflux
+  # description: Uncertainty in the W2 "standard" aperture magnitude Native curve-of-growth-corrected standard aperture: 8.25 arcsec in W1–W3, 16.5 arcsec in W4; radius is in the mapping description, not a new radius leaf. Curve-of-growth-corrected standard aperture radius: 8.25 arcsec (W1-W3), 16.5 arcsec (W4). https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html Aperture flag bit 8 means all aperture pixels are unusable or the aperture flux is negative; bit 32 denotes a 95% brightness upper limit. Either suppresses the aperture uncertainty; other bits retain it. Missing guard data makes the uncertainty unknown; the raw payload and any upper-limit magnitude are unchanged. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.photometry.W2.aperture.mag.error:
+  - locus_catalog_allwise#w2sigm
+  # description: W2 profile-fit photometric measurement uncertainty in mag units Profile-fit value; upper-limit state comes from ph_qual, never solely from a missing error. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html ph_qual U is a brightness upper limit, X means no profile-fit measurement, and Z means a measured flux with unmeasurable flux uncertainty; U retains its raw flux error, while U/X/Z have no profile-fit magnitude error. Missing guard data makes the uncertainty unknown; the raw payload and any upper-limit magnitude are unchanged. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.photometry.W2.psf.mag.error:
+  - locus_catalog_allwise#w2sigmpro
+  # description: W2 profile-fit measurement signal-to-noise ratio https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.photometry.W2.psf.snr:
+  - locus_catalog_allwise#w2snr
+  # description: The "raw" W3 source flux measured in profile-fit photometry in units of digital numbers  Native profile-fit digital numbers (DN); no calibration or unit conversion is inferred. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.photometry.W3.flux.native:
+  - locus_catalog_allwise#w3flux
+  # description: The "raw" W3 source flux measured in profile-fit photometry in units of digital numbers Required native unit; never relabel as nJy. Native profile-fit digital numbers (DN); no calibration or unit conversion is inferred. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.photometry.W3.flux.native.unit:
+  - locus_catalog_allwise#w3flux
+  # description: The "raw" W3 source flux measured in profile-fit photometry in units of digital numbers Native measurement method, not a calibration. Native profile-fit digital numbers (DN); no calibration or unit conversion is inferred. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.photometry.W3.flux.native.method:
+  - locus_catalog_allwise#w3flux
+  # description: W3 "standard" aperture magnitude Native curve-of-growth-corrected standard aperture: 8.25 arcsec in W1–W3, 16.5 arcsec in W4; radius is in the mapping description, not a new radius leaf. Curve-of-growth-corrected standard aperture radius: 8.25 arcsec (W1-W3), 16.5 arcsec (W4). https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.photometry.W3.aperture.mag:
+  - locus_catalog_allwise#w3mag
+  # description: W3 magnitude measured with profile-fitting photometry, or the magnitude of the 95% confidence brightness upper limit if the W3 flux measurement has SNR <2 Profile-fit value; upper-limit state comes from ph_qual, never solely from a missing error. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.photometry.W3.psf.mag:
+  - locus_catalog_allwise#w3mpro
+  # description: Reduced χ 2 of the W3 profile-fit photometry measurement https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.photometry.W3.psf.reduced_chi2:
+  - locus_catalog_allwise#w3rchi2
+  # description: Uncertainty in the "raw" W3 source flux measurement in profile-fit photometry in units of digital numbers  Native profile-fit digital numbers (DN); no calibration or unit conversion is inferred. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html ph_qual U is a brightness upper limit, X means no profile-fit measurement, and Z means a measured flux with unmeasurable flux uncertainty; U retains its raw flux error, while U/X/Z have no profile-fit magnitude error. Missing guard data makes the uncertainty unknown; the raw payload and any upper-limit magnitude are unchanged. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.photometry.W3.flux.native.error:
+  - locus_catalog_allwise#w3sigflux
+  # description: Uncertainty in the W3 "standard" aperture magnitude Native curve-of-growth-corrected standard aperture: 8.25 arcsec in W1–W3, 16.5 arcsec in W4; radius is in the mapping description, not a new radius leaf. Curve-of-growth-corrected standard aperture radius: 8.25 arcsec (W1-W3), 16.5 arcsec (W4). https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html Aperture flag bit 8 means all aperture pixels are unusable or the aperture flux is negative; bit 32 denotes a 95% brightness upper limit. Either suppresses the aperture uncertainty; other bits retain it. Missing guard data makes the uncertainty unknown; the raw payload and any upper-limit magnitude are unchanged. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.photometry.W3.aperture.mag.error:
+  - locus_catalog_allwise#w3sigm
+  # description: W3 profile-fit photometric measurement uncertainty in mag units Profile-fit value; upper-limit state comes from ph_qual, never solely from a missing error. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html ph_qual U is a brightness upper limit, X means no profile-fit measurement, and Z means a measured flux with unmeasurable flux uncertainty; U retains its raw flux error, while U/X/Z have no profile-fit magnitude error. Missing guard data makes the uncertainty unknown; the raw payload and any upper-limit magnitude are unchanged. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.photometry.W3.psf.mag.error:
+  - locus_catalog_allwise#w3sigmpro
+  # description: W3 profile-fit measurement signal-to-noise ratio https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.photometry.W3.psf.snr:
+  - locus_catalog_allwise#w3snr
+  # description: The "raw" W4 source flux measured in profile-fit photometry in units of digital numbers  Native profile-fit digital numbers (DN); no calibration or unit conversion is inferred. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.photometry.W4.flux.native:
+  - locus_catalog_allwise#w4flux
+  # description: The "raw" W4 source flux measured in profile-fit photometry in units of digital numbers Required native unit; never relabel as nJy. Native profile-fit digital numbers (DN); no calibration or unit conversion is inferred. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.photometry.W4.flux.native.unit:
+  - locus_catalog_allwise#w4flux
+  # description: The "raw" W4 source flux measured in profile-fit photometry in units of digital numbers Native measurement method, not a calibration. Native profile-fit digital numbers (DN); no calibration or unit conversion is inferred. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.photometry.W4.flux.native.method:
+  - locus_catalog_allwise#w4flux
+  # description: W4 "standard" aperture magnitude Native curve-of-growth-corrected standard aperture: 8.25 arcsec in W1–W3, 16.5 arcsec in W4; radius is in the mapping description, not a new radius leaf. Curve-of-growth-corrected standard aperture radius: 8.25 arcsec (W1-W3), 16.5 arcsec (W4). https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.photometry.W4.aperture.mag:
+  - locus_catalog_allwise#w4mag
+  # description: W4 magnitude measured with profile-fitting photometry, or the magnitude of the 95% confidence brightness upper limit if the W4 flux measurement has SNR <2 Profile-fit value; upper-limit state comes from ph_qual, never solely from a missing error. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.photometry.W4.psf.mag:
+  - locus_catalog_allwise#w4mpro
+  # description: Reduced χ 2 of the W4 profile-fit photometry measurement https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.photometry.W4.psf.reduced_chi2:
+  - locus_catalog_allwise#w4rchi2
+  # description: Uncertainty in the "raw" W4 source flux measurement in profile-fit photometry in units of digital numbers  Native profile-fit digital numbers (DN); no calibration or unit conversion is inferred. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html ph_qual U is a brightness upper limit, X means no profile-fit measurement, and Z means a measured flux with unmeasurable flux uncertainty; U retains its raw flux error, while U/X/Z have no profile-fit magnitude error. Missing guard data makes the uncertainty unknown; the raw payload and any upper-limit magnitude are unchanged. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.photometry.W4.flux.native.error:
+  - locus_catalog_allwise#w4sigflux
+  # description: Uncertainty in the W4 "standard" aperture magnitude Native curve-of-growth-corrected standard aperture: 8.25 arcsec in W1–W3, 16.5 arcsec in W4; radius is in the mapping description, not a new radius leaf. Curve-of-growth-corrected standard aperture radius: 8.25 arcsec (W1-W3), 16.5 arcsec (W4). https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html Aperture flag bit 8 means all aperture pixels are unusable or the aperture flux is negative; bit 32 denotes a 95% brightness upper limit. Either suppresses the aperture uncertainty; other bits retain it. Missing guard data makes the uncertainty unknown; the raw payload and any upper-limit magnitude are unchanged. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.photometry.W4.aperture.mag.error:
+  - locus_catalog_allwise#w4sigm
+  # description: W4 profile-fit photometric measurement uncertainty in mag units Profile-fit value; upper-limit state comes from ph_qual, never solely from a missing error. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html ph_qual U is a brightness upper limit, X means no profile-fit measurement, and Z means a measured flux with unmeasurable flux uncertainty; U retains its raw flux error, while U/X/Z have no profile-fit magnitude error. Missing guard data makes the uncertainty unknown; the raw payload and any upper-limit magnitude are unchanged. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.photometry.W4.psf.mag.error:
+  - locus_catalog_allwise#w4sigmpro
+  # description: W4 profile-fit measurement signal-to-noise ratio https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.photometry.W4.psf.snr:
+  - locus_catalog_allwise#w4snr
 transforms:
   lightcurve@lsst:antares.points.photometry.{filter}:
     locus_alerts#properties.lsst_diaSource_band:
@@ -1098,3 +1251,278 @@ transforms:
       skip_null: true
       note: Effective temperature from GSP-Phot Aeneas best library using BP/RP spectra GSP-Phot Aeneas best-library estimate from BP/RP spectra;
         lower/upper are the 16th/84th posterior percentiles, never symmetric errors. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-teff_gspphot
+  crossmatch@allwise:antares.photometry.W1.upper_limit:
+    locus_catalog_allwise#ph_qual:
+      type: string_character
+      index: 0
+      skip_null: true
+      map:
+        U: true
+        A: false
+        B: false
+        C: false
+        Z: false
+      default: null
+      note: Photometric quality flag Z is a measurement without a measurable uncertainty; X/missing/short/unrecognized → unknown. No extra quality-code
+        leaf. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.photometry.W2.upper_limit:
+    locus_catalog_allwise#ph_qual:
+      type: string_character
+      index: 1
+      skip_null: true
+      map:
+        U: true
+        A: false
+        B: false
+        C: false
+        Z: false
+      default: null
+      note: Photometric quality flag Z is a measurement without a measurable uncertainty; X/missing/short/unrecognized → unknown. No extra quality-code
+        leaf. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.photometry.W3.upper_limit:
+    locus_catalog_allwise#ph_qual:
+      type: string_character
+      index: 2
+      skip_null: true
+      map:
+        U: true
+        A: false
+        B: false
+        C: false
+        Z: false
+      default: null
+      note: Photometric quality flag Z is a measurement without a measurable uncertainty; X/missing/short/unrecognized → unknown. No extra quality-code
+        leaf. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.photometry.W4.upper_limit:
+    locus_catalog_allwise#ph_qual:
+      type: string_character
+      index: 3
+      skip_null: true
+      map:
+        U: true
+        A: false
+        B: false
+        C: false
+        Z: false
+      default: null
+      note: Photometric quality flag Z is a measurement without a measurable uncertainty; X/missing/short/unrecognized → unknown. No extra quality-code
+        leaf. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.position.dec.error:
+    locus_catalog_allwise#sigdec:
+      type: scale
+      factor: 0.0002777777777777778
+      skip_null: true
+      note: One-sigma uncertainty in declination coordinate from the non-moving source extraction  Convert the native arcsec uncertainty to degrees
+        with factor 1/3600. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.photometry.W1.variability.flag:
+    locus_catalog_allwise#var_flg:
+      type: string_character
+      index: 0
+      skip_null: true
+      note: Variability flag Native flag only, not a probability or a selected source class. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.photometry.W2.variability.flag:
+    locus_catalog_allwise#var_flg:
+      type: string_character
+      index: 1
+      skip_null: true
+      note: Variability flag Native flag only, not a probability or a selected source class. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.photometry.W3.variability.flag:
+    locus_catalog_allwise#var_flg:
+      type: string_character
+      index: 2
+      skip_null: true
+      note: Variability flag Native flag only, not a probability or a selected source class. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.photometry.W4.variability.flag:
+    locus_catalog_allwise#var_flg:
+      type: string_character
+      index: 3
+      skip_null: true
+      note: Variability flag Native flag only, not a probability or a selected source class. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.photometry.W1.flux.native.unit:
+    locus_catalog_allwise#w1flux:
+      type: value_map
+      map: {}
+      default: dn
+      skip_null: true
+      note: The "raw" W1 source flux measured in profile-fit photometry in units of digital numbers Required native unit; never relabel as nJy.
+        Native profile-fit digital numbers (DN); no calibration or unit conversion is inferred. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.photometry.W1.flux.native.method:
+    locus_catalog_allwise#w1flux:
+      type: value_map
+      map: {}
+      default: profile_fit
+      skip_null: true
+      note: The "raw" W1 source flux measured in profile-fit photometry in units of digital numbers Native measurement method, not a calibration.
+        Native profile-fit digital numbers (DN); no calibration or unit conversion is inferred. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.photometry.W2.flux.native.unit:
+    locus_catalog_allwise#w2flux:
+      type: value_map
+      map: {}
+      default: dn
+      skip_null: true
+      note: The "raw" W2 source flux measured in profile-fit photometry in units of digital numbers Required native unit; never relabel as nJy.
+        Native profile-fit digital numbers (DN); no calibration or unit conversion is inferred. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.photometry.W2.flux.native.method:
+    locus_catalog_allwise#w2flux:
+      type: value_map
+      map: {}
+      default: profile_fit
+      skip_null: true
+      note: The "raw" W2 source flux measured in profile-fit photometry in units of digital numbers Native measurement method, not a calibration.
+        Native profile-fit digital numbers (DN); no calibration or unit conversion is inferred. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.photometry.W3.flux.native.unit:
+    locus_catalog_allwise#w3flux:
+      type: value_map
+      map: {}
+      default: dn
+      skip_null: true
+      note: The "raw" W3 source flux measured in profile-fit photometry in units of digital numbers Required native unit; never relabel as nJy.
+        Native profile-fit digital numbers (DN); no calibration or unit conversion is inferred. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.photometry.W3.flux.native.method:
+    locus_catalog_allwise#w3flux:
+      type: value_map
+      map: {}
+      default: profile_fit
+      skip_null: true
+      note: The "raw" W3 source flux measured in profile-fit photometry in units of digital numbers Native measurement method, not a calibration.
+        Native profile-fit digital numbers (DN); no calibration or unit conversion is inferred. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.photometry.W4.flux.native.unit:
+    locus_catalog_allwise#w4flux:
+      type: value_map
+      map: {}
+      default: dn
+      skip_null: true
+      note: The "raw" W4 source flux measured in profile-fit photometry in units of digital numbers Required native unit; never relabel as nJy.
+        Native profile-fit digital numbers (DN); no calibration or unit conversion is inferred. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.photometry.W4.flux.native.method:
+    locus_catalog_allwise#w4flux:
+      type: value_map
+      map: {}
+      default: profile_fit
+      skip_null: true
+      note: The "raw" W4 source flux measured in profile-fit photometry in units of digital numbers Native measurement method, not a calibration.
+        Native profile-fit digital numbers (DN); no calibration or unit conversion is inferred. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.photometry.W1.psf.mag.error:
+    locus_catalog_allwise#w1sigmpro:
+      uncertainty_guard:
+        field: ph_qual
+        index: 0
+        invalid_values:
+        - U
+        - X
+        - Z
+      note: ph_qual U is a brightness upper limit, X means no profile-fit measurement, and Z means a measured flux with unmeasurable flux uncertainty;
+        U retains its raw flux error, while U/X/Z have no profile-fit magnitude error. Missing guard data makes the uncertainty unknown; the raw
+        payload and any upper-limit magnitude are unchanged. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.photometry.W1.flux.native.error:
+    locus_catalog_allwise#w1sigflux:
+      uncertainty_guard:
+        field: ph_qual
+        index: 0
+        invalid_values:
+        - X
+        - Z
+      note: ph_qual U is a brightness upper limit, X means no profile-fit measurement, and Z means a measured flux with unmeasurable flux uncertainty;
+        U retains its raw flux error, while U/X/Z have no profile-fit magnitude error. Missing guard data makes the uncertainty unknown; the raw
+        payload and any upper-limit magnitude are unchanged. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.photometry.W1.aperture.mag.error:
+    locus_catalog_allwise#w1sigm:
+      uncertainty_guard:
+        field: w1flg
+        invalid_bits: 40
+      note: Aperture flag bit 8 means all aperture pixels are unusable or the aperture flux is negative; bit 32 denotes a 95% brightness upper limit.
+        Either suppresses the aperture uncertainty; other bits retain it. Missing guard data makes the uncertainty unknown; the raw payload and
+        any upper-limit magnitude are unchanged. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.photometry.W2.psf.mag.error:
+    locus_catalog_allwise#w2sigmpro:
+      uncertainty_guard:
+        field: ph_qual
+        index: 1
+        invalid_values:
+        - U
+        - X
+        - Z
+      note: ph_qual U is a brightness upper limit, X means no profile-fit measurement, and Z means a measured flux with unmeasurable flux uncertainty;
+        U retains its raw flux error, while U/X/Z have no profile-fit magnitude error. Missing guard data makes the uncertainty unknown; the raw
+        payload and any upper-limit magnitude are unchanged. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.photometry.W2.flux.native.error:
+    locus_catalog_allwise#w2sigflux:
+      uncertainty_guard:
+        field: ph_qual
+        index: 1
+        invalid_values:
+        - X
+        - Z
+      note: ph_qual U is a brightness upper limit, X means no profile-fit measurement, and Z means a measured flux with unmeasurable flux uncertainty;
+        U retains its raw flux error, while U/X/Z have no profile-fit magnitude error. Missing guard data makes the uncertainty unknown; the raw
+        payload and any upper-limit magnitude are unchanged. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.photometry.W2.aperture.mag.error:
+    locus_catalog_allwise#w2sigm:
+      uncertainty_guard:
+        field: w2flg
+        invalid_bits: 40
+      note: Aperture flag bit 8 means all aperture pixels are unusable or the aperture flux is negative; bit 32 denotes a 95% brightness upper limit.
+        Either suppresses the aperture uncertainty; other bits retain it. Missing guard data makes the uncertainty unknown; the raw payload and
+        any upper-limit magnitude are unchanged. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.photometry.W3.psf.mag.error:
+    locus_catalog_allwise#w3sigmpro:
+      uncertainty_guard:
+        field: ph_qual
+        index: 2
+        invalid_values:
+        - U
+        - X
+        - Z
+      note: ph_qual U is a brightness upper limit, X means no profile-fit measurement, and Z means a measured flux with unmeasurable flux uncertainty;
+        U retains its raw flux error, while U/X/Z have no profile-fit magnitude error. Missing guard data makes the uncertainty unknown; the raw
+        payload and any upper-limit magnitude are unchanged. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.photometry.W3.flux.native.error:
+    locus_catalog_allwise#w3sigflux:
+      uncertainty_guard:
+        field: ph_qual
+        index: 2
+        invalid_values:
+        - X
+        - Z
+      note: ph_qual U is a brightness upper limit, X means no profile-fit measurement, and Z means a measured flux with unmeasurable flux uncertainty;
+        U retains its raw flux error, while U/X/Z have no profile-fit magnitude error. Missing guard data makes the uncertainty unknown; the raw
+        payload and any upper-limit magnitude are unchanged. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.photometry.W3.aperture.mag.error:
+    locus_catalog_allwise#w3sigm:
+      uncertainty_guard:
+        field: w3flg
+        invalid_bits: 40
+      note: Aperture flag bit 8 means all aperture pixels are unusable or the aperture flux is negative; bit 32 denotes a 95% brightness upper limit.
+        Either suppresses the aperture uncertainty; other bits retain it. Missing guard data makes the uncertainty unknown; the raw payload and
+        any upper-limit magnitude are unchanged. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.photometry.W4.psf.mag.error:
+    locus_catalog_allwise#w4sigmpro:
+      uncertainty_guard:
+        field: ph_qual
+        index: 3
+        invalid_values:
+        - U
+        - X
+        - Z
+      note: ph_qual U is a brightness upper limit, X means no profile-fit measurement, and Z means a measured flux with unmeasurable flux uncertainty;
+        U retains its raw flux error, while U/X/Z have no profile-fit magnitude error. Missing guard data makes the uncertainty unknown; the raw
+        payload and any upper-limit magnitude are unchanged. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.photometry.W4.flux.native.error:
+    locus_catalog_allwise#w4sigflux:
+      uncertainty_guard:
+        field: ph_qual
+        index: 3
+        invalid_values:
+        - X
+        - Z
+      note: ph_qual U is a brightness upper limit, X means no profile-fit measurement, and Z means a measured flux with unmeasurable flux uncertainty;
+        U retains its raw flux error, while U/X/Z have no profile-fit magnitude error. Missing guard data makes the uncertainty unknown; the raw
+        payload and any upper-limit magnitude are unchanged. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.photometry.W4.aperture.mag.error:
+    locus_catalog_allwise#w4sigm:
+      uncertainty_guard:
+        field: w4flg
+        invalid_bits: 40
+      note: Aperture flag bit 8 means all aperture pixels are unusable or the aperture flux is negative; bit 32 denotes a 95% brightness upper limit.
+        Either suppresses the aperture uncertainty; other bits retain it. Missing guard data makes the uncertainty unknown; the raw payload and
+        any upper-limit magnitude are unchanged. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html

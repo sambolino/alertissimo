@@ -38,14 +38,19 @@ classification record or retrieval recipe was introduced.
 
 | Current evidence branch | Mapped | Intentionally unmapped | Delegated / structural | Unaccounted |
 |---|---:|---:|---:|---:|
-| rich `get_by_ztf_object_id` composite | 140 | 762 | 712 | 0 |
+| rich `get_by_ztf_object_id` composite | 175 | 727 | 712 | 0 |
+| AllWISE | 44 | 255 | 0 | 0 |
 | Gaia DR3 source | 62 | 90 | 0 | 0 |
 | Gaia DR3 variability | 5 | 1 | 0 | 0 |
-| Bailer-Jones EDR3 distances | 8 | 2 | 0 | 0 |
+| Bailer-Jones EDR3 distances | 10 | 0 | 0 | 0 |
 
 The current table includes the reviewed Gaia source, variability and distance
 updates of 5 December 2026. Bailer-Jones medians and verified lower bounds stay
-in pc; the two unverified `_2` aliases remain ledgered, with no upper bound guessed.
+in pc. The maintainer accepted the `_2` aliases as upper bounds from CDS's
+case-only bound naming and the frozen lower < median < upper ordering.
+The AllWISE subset includes profile-fit and standard-aperture photometry, native
+DN flux and native flags. Flagged uncertainties are unknown even when the imported
+numeric field is zero; upper-limit magnitudes and all raw capture values remain.
 The variability classifier string is retained verbatim. No probability is inferred
 from the remaining `solid` field. Locus anomaly outputs remain explicit debt pending
 a verified method and validity interpretation; catalogue membership and filter tags

@@ -131,7 +131,8 @@ def lower_expression_predicate(
         )
 
     result = lower(resolved)
-    validate_collection_predicate(result, semantic_paths=semantic_paths, origins=origins)
+    validate_collection_predicate(result, semantic_paths=semantic_paths, origins=origins,
+                                  require_photometric_bands=True)
     return result
 
 

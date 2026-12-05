@@ -34,6 +34,7 @@ def test_historical_record_receipts_are_not_renamed_when_serialized():
         ("crossmatch@gaia_dr3:antares", {"classification.assessment.gaia_dsc_star.probability": 0.99}),
         ("crossmatch@gaia_dr3_variability:antares", {"classification.assessment.gaia_variability.class": "RS",
                                                   "classification.assessment.gaia_variability.method": "nTransits:5+"}),
+        ("crossmatch@allwise:antares", {"photometry.W4.mag": 9.076, "photometry.W4.mag.error": 0.0}),
     ):
         record = SemanticRecord(InternalRecordId("record:historical"), semantic_type, fields)
         portfolio = Portfolio(InternalPortfolioId("portfolio:historical"), (record,))

@@ -39,8 +39,8 @@ def test_core_fixtures_have_zero_unaccounted(name,endpoint):
 
 def test_rich_composite_has_zero_unaccounted():
     report=audit_payload(rich_locus(),broker='antares',origin='ztf',endpoint='get_by_ztf_object_id')
-    assert 'Mapped leaves: 140' in report
-    assert 'Intentionally unmapped leaves: 762' in report
+    assert 'Mapped leaves: 175' in report
+    assert 'Intentionally unmapped leaves: 727' in report
     assert 'Delegated / structural leaves: 712' in report
     assert 'Unaccounted leaves: 0' in report
 
@@ -113,7 +113,7 @@ def test_direct_catalog_rows_build_six_crossmatches():
     expected={'crossmatch@twomass_psc:antares','crossmatch@allwise:antares','crossmatch@gsc:antares','crossmatch@gaia_dr3:antares','crossmatch@gaia_dr3_variability:antares','crossmatch@bailer_jones_edr3:antares'}
     found={r.semantic_type for r in portfolio.records if r.semantic_type.startswith('crossmatch@')}; assert found==expected
     gaia=dict(records(portfolio,'crossmatch@gaia_dr3:antares')[0].fields); assert gaia['identity.object_id']==234619155551528704; assert gaia['astrometric_solution.parallax']==0.4750640015400165
-    wise=dict(records(portfolio,'crossmatch@allwise:antares')[0].fields); assert wise['photometry.W1.mag']==11.433
+    wise=dict(records(portfolio,'crossmatch@allwise:antares')[0].fields); assert wise['photometry.W1.psf.mag']==11.433
     assert portfolio.edges==()
 
 def test_search_cone_and_one_shot_iterator():
