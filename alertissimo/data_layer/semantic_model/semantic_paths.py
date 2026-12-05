@@ -70,8 +70,16 @@ def _output_rename(semantic_path: str, workflow_version: int | None = None):
     producer, colon, channel = qualifier.partition(":")
     producer = producer if at and producer not in {"dsl", "*"} else None
     channel = channel if colon else None
+    if noun != "crossmatch" or not dot:
+        return None
+    if (producer == "allwise" and channel in (None, "antares")
+        and (workflow_version is None or workflow_version < 19)):
+        match = re.fullmatch(r"photometry\.(W[1-4]|\{filter\})\.mag(\.error)?", tail, flags=re.IGNORECASE)
+        if match:
+            band = match[1] if match[1].startswith("{") else match[1].upper()
+            return head + ".photometry." + band + ".psf.mag" + (match[2] or ""), 19
     prefix = "classification.assessment."
-    if noun != "crossmatch" or not dot or not tail.startswith(prefix):
+    if not tail.startswith(prefix):
         return None
     output = tail[len(prefix):]
     for owner, broker, old, new, version in _OUTPUT_RENAMES:

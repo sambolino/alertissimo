@@ -533,3 +533,20 @@ def test_quantity_values_and_metadata_coexist_without_wrappers(tmp_path):
                      for i, path in enumerate(fields)},
     })
     assert dict(portfolio.records[0].fields) == fields
+
+
+@pytest.mark.parametrize('value,index,expected', [
+    ('AABU', 0, 'A'), ('AABU', 3, 'U'), ('00nn', 2, 'n'),
+    (None, 0, None), (12, 0, None), (['U'], 0, None), ('', 0, None), ('U', 1, None),
+])
+def test_string_character_preserves_native_characters_and_missing_is_unknown(value, index, expected):
+    from alertissimo.data_layer.runtime.record_builder import _apply_transform
+    assert _apply_transform(value, {'type': 'string_character', 'index': index}) == expected
+
+
+@pytest.mark.parametrize('value,expected', [('U', True), ('Z', False), ('A', False), ('X', None), ('?', None), (None, None), ('', None)])
+def test_string_character_lookup_keeps_limits_distinct_from_unmeasurable_errors(value, expected):
+    from alertissimo.data_layer.runtime.record_builder import _apply_transform
+    spec = {'type': 'string_character', 'index': 0, 'map': {'U': True, 'Z': False, 'A': False}, 'default': None}
+    assert _apply_transform(value, spec) is expected
+    assert _apply_transform(None, {**spec, 'default': False}) is None

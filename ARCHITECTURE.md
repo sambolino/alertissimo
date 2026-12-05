@@ -153,6 +153,15 @@ changes invalidate cached validation without relying on timestamps. Canonical IR
 collection-path validation likewise caches by resolved ontology path and content
 digest, parsing that exact snapshot so edits are visible within one process.
 
+Mapping `string_character` extracts one zero-based character and optionally uses
+the existing scalar map/default lookup; missing, non-string and short input is
+unknown. `uncertainty_guard` is restricted to `.error` leaves and only suppresses
+a value using a same-row field, optional character index, and exactly one of
+`invalid_values` or `invalid_bits`. It never substitutes a value or mutates raw
+payloads; missing guard data is unknown. The mapping loader checks option types,
+uncertainty scope and same-payload field ownership. Per-source mappings document
+the native codes; the shared builder applies them without provider branches.
+
 **Execution budgets.** Tune `data_layer/execution/policy.yaml`, not provider declarations or Python
 constants. Pagination retains its per-discovery-execution page cap. The run-wide
 `evidence_soft_calls` warns in planning; `evidence_max_calls` fails before an
@@ -520,7 +529,7 @@ No kind is guessed and no PR auto-merges. The classifier policy guide owns the
   completeness remain open. Required-component receipts independently prove explicit
   empty arrays; no persisted result fields are added.
   No Portfolio/result schema or runtime layer is added. WorkflowIR carries
-  `dsl_version`: new construction uses 18; unversioned serialized IR loads as 1,
+  `dsl_version`: new construction uses 19; unversioned serialized IR loads as 1,
   and newer versions are refused. Existing version-1/2/3/4 workflows retain their
   versions, except the refused pre-version-5 combination of confirm and latest;
   `get_measurement` requires 3 and cannot implicitly upgrade continuation.
@@ -562,7 +571,9 @@ remain separate PRs.
 Version 18 names ANTARES's Gaia variability source output `catalogue`, with its
 native class and method and no source-best selection. Bailer-Jones geometric and
 photogeometric posterior distances remain separate estimates in pc; unverified
-upper-bound aliases stay in the ledger. The frozen distance payload is ZTF-only.
+upper-bound aliases were initially kept in the ledger. Version 19 maps the accepted
+case-disambiguated CDS upper bounds in pc, guarded by frozen quantile-order tests.
+The frozen distance payload is ZTF-only.
 The shared semantic-path owner lists retired output spellings with their
 producer/channel scope, replacement and introduction version. Compilation,
 component checks, collection validation and result ordering use that owner, so
@@ -570,6 +581,15 @@ retired names cannot fall through an ontology wildcard. Historical workflows
 touching the renamed output require recompilation; unrelated workflows retain
 their version and completed receipts are never migrated. See the
 [variability and distance contract](docs/provider_field_coverage.md#antares-gaia-variability-and-bailer-jones-distances-version-18-5-december-2026).
+
+Version 19 reviews AllWISE on both ANTARES pairs: profile-fit magnitudes are
+`psf.mag`, instrumental flux is `flux.native` in DN, standard apertures remain
+separate, and native flags retain their documented interpretation. AllWISE bands
+are W1/W2/W3/W4, independently of candidate survey and observed values. Old
+AllWISE generic-magnitude references require recompilation; unrelated historical
+workflows retain their version and receipts. New DSL filter quantifiers reject
+an explicit empty producer domain with the producer's name. Historical empty-domain
+predicates still load and replay to unknown. See the [AllWISE contract](docs/provider_field_coverage.md#antares-allwise-depth-version-19-5-december-2026).
 
 ## Quantity paths (version 16)
 

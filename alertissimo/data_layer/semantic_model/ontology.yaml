@@ -663,6 +663,11 @@ levels:
       gaia_dr3: [G, BP, RP, Grvs]
       gaia_dr3_variability: []
       bailer_jones_edr3: []
+      allwise: [W1, W2, W3, W4]
+    <variability>:
+      description: "Variability information for this photometric band"
+      [flag]:
+        description: "Native variability flag for this photometric band"
     [extinction]:
       description: "Band extinction in magnitudes"
       unit: mag
@@ -895,6 +900,9 @@ levels:
               unit: mag
       [fit_chi2]:
         description: "Chi-square statistic of the PSF fit"
+      [reduced_chi2]:
+        description: "Chi-square per degree of freedom of the PSF fit"
+        unit: dimensionless
       [fit_log_likelihood]:
         description: "Log-likelihood of the PSF fit"
       [fit_ndata]:

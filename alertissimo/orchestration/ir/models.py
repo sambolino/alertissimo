@@ -18,7 +18,7 @@ from .predicates import Predicate, SemanticReference
 
 NonEmptyStr = Annotated[str, Field(min_length=1, pattern=r".*\S.*")]
 PositiveFloat = Annotated[float, Field(gt=0)]
-CURRENT_DSL_VERSION = 18
+CURRENT_DSL_VERSION = 19
 LIGHTCURVE_DERIVATION_METHOD = "photometry_v1"
 LIGHTCURVE_DERIVATION_ARRAYS = frozenset({"points", "forced_photometry_points", "magnitude_rate_points", "color_points"})
 
@@ -884,6 +884,8 @@ class WorkflowIR(IRModel):
                     if producer is not None or channel is not None:
                         head += "@" + (producer or "*") + (":" + channel if channel is not None else "")
                     reject_renamed_output_path(head + "." + path, workflow_version=version)
+                    if producer is None and channel in (None, "antares") and path.startswith("photometry.W"):
+                        reject_renamed_output_path("crossmatch@allwise:antares." + path, workflow_version=version)
                 if version < 17 and antares_possible and ref.get("producer") in (None, "gaia_dr3") and ref.get("channel") in (None, "antares"):
                     flux = any(path in (f"photometry.{band}.flux", f"photometry.{band}.flux.error")
                                for band in ("G", "BP", "RP", "{filter}"))

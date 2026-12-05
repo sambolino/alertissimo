@@ -307,12 +307,22 @@ The prerequisite is merged as #413. The first catalogue slice, merged as #414, i
 reviewed Gaia DR3 source subset on both ANTARES pairs at version 17, including
 corrected angular-error units, source-only DSC outputs, native fluxes and declared
 Gaia band domains. See its [coverage and compatibility contract](provider_field_coverage.md#antares-gaia-dr3-source-depth-version-17-5-december-2026).
-The next slice reviews Gaia DR3 variability on both pairs and Bailer-Jones EDR3
+Merged #415 reviews Gaia DR3 variability on both pairs and Bailer-Jones EDR3
 distances on ZTF at version 18. It renames the variability output to `catalogue`,
 rejects retired output names at compile time, and preserves null native-flux
 metadata. See the [slice contract](provider_field_coverage.md#antares-gaia-variability-and-bailer-jones-distances-version-18-5-december-2026).
-AllWISE follows in its own PR; its transform and uncertainty guards are not part
-of this slice.
+The AllWISE slice follows at version 19, including declared W1/W2/W3/W4 bands,
+the reviewed source photometry and uncertainty guards. It also maps the accepted
+Bailer-Jones upper bounds and diagnoses empty-band quantifiers. See the
+[AllWISE coverage contract](provider_field_coverage.md#antares-allwise-depth-version-19-5-december-2026).
+2MASS PSC is next in its own PR.
+
+Known parser limitation found during AllWISE verification: concrete band path
+components are lowercased (`W1` becomes `w1`, likewise `G` becomes `g`). Use the
+approved `{filter}` form with native symbols in `in [W1, W2, W3, W4]` (or Gaia's
+`in [G, BP, RP]`) to address these catalogue bands faithfully. Correcting literal
+parameter spelling is a separate compiler follow-up; this slice does not change
+the parser's case rules.
 
 All modes/latest plan on admitted ALeRCE/ZTF and Lasair/ZTF routes.
 Phase 3 admits ALeRCE/LSST temporal discovery and temporal cones using audited TAI

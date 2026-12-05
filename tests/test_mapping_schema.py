@@ -23,6 +23,27 @@ def write_yaml(path: Path, value) -> Path:
     return path
 
 
+@pytest.mark.parametrize('specification', [
+    {'type': 'string_character'}, {'type': 'string_character', 'index': True},
+    {'type': 'string_character', 'index': -1}, {'type': 'string_character', 'index': 1.0},
+    {'type': 'string_character', 'index': '1'}, {'type': 'value_map', 'map': {}, 'index': 0},
+])
+def test_string_character_requires_its_own_nonnegative_integer_index(tmp_path, valid_mapping, specification):
+    semantic = next(iter(valid_mapping['mappings']))
+    valid_mapping['transforms'] = {semantic: {'objects#oid': specification}}
+    with pytest.raises(MappingSchemaError, match='index'):
+        validate_mapping_file(write_yaml(tmp_path / 'mappings.yaml', valid_mapping))
+
+
+def test_string_character_accepts_value_map_options(tmp_path, valid_mapping):
+    semantic = next(iter(valid_mapping['mappings']))
+    valid_mapping['transforms'] = {semantic: {'objects#oid': {
+        'type': 'string_character', 'index': 3, 'map': {'U': True, 'A': False},
+        'default': None, 'skip_null': True,
+    }}}
+    validate_mapping_file(write_yaml(tmp_path / 'mappings.yaml', valid_mapping))
+
+
 @pytest.fixture
 def valid_mapping():
     return {
@@ -661,3 +682,49 @@ def test_strict_yaml_keeps_numeric_string_keys_distinct_and_alias_identity():
     assert yaml.safe_load("same: 1\nsame: 2") == {"same": 2}
     with pytest.raises(yaml.constructor.ConstructorError):
         runtime.safe_load_yaml("!!python/object:builtins.object {}")
+
+
+@pytest.mark.parametrize('guard', [
+    {'field': 'oid'}, {'field': 'oid', 'invalid_values': ['U'], 'invalid_bits': 8},
+    {'field': 'other#oid', 'invalid_values': ['U']},
+    {'field': 'unknown', 'invalid_values': ['U']},
+    {'field': 'oid', 'invalid_values': []}, {'field': 'oid', 'invalid_values': ['U', 'U']},
+    {'field': 'oid', 'invalid_values': [{}]}, {'field': 'oid', 'invalid_values': ['U'], 'index': True},
+    {'field': 'oid', 'invalid_values': ['U'], 'index': -1},
+    {'field': 'oid', 'invalid_bits': True}, {'field': 'oid', 'invalid_bits': 0},
+    {'field': 'oid', 'invalid_bits': 8, 'index': 0},
+])
+def test_uncertainty_guard_rejects_ambiguous_or_cross_row_declarations(tmp_path, valid_mapping, guard):
+    semantic = 'measurement@ztf:example.photometry.g.psf.mag.error'
+    valid_mapping['mappings'][semantic] = ['objects#sigma']
+    valid_mapping['transforms'] = {semantic: {'objects#sigma': {'uncertainty_guard': guard}}}
+    with pytest.raises(MappingSchemaError):
+        validate_mapping_file(write_yaml(tmp_path / 'mappings.yaml', valid_mapping))
+
+
+def test_uncertainty_guard_is_rejected_on_an_ordinary_quantity(tmp_path, valid_mapping):
+    semantic = next(iter(valid_mapping['mappings']))
+    valid_mapping['transforms'] = {semantic: {'objects#oid': {'uncertainty_guard': {
+        'field': 'oid', 'invalid_values': ['U'],
+    }}}}
+    with pytest.raises(MappingSchemaError, match='only on .error'):
+        validate_mapping_file(write_yaml(tmp_path / 'mappings.yaml', valid_mapping))
+
+
+def test_uncertainty_guard_can_use_ledgered_codes_but_not_another_payload_row(tmp_path, valid_mapping):
+    semantic = 'measurement@ztf:example.photometry.g.psf.mag.error'
+    valid_mapping['mappings'][semantic] = ['objects#sigma']
+    valid_mapping['transforms'] = {semantic: {'objects#sigma': {'uncertainty_guard': {
+        'field': 'quality', 'index': 0, 'invalid_values': ['U', 'X', 'Z'],
+    }}}}
+    write_yaml(tmp_path / 'unmapped_fields.yaml', {
+        'broker': 'example', 'origin': 'ztf', 'unmapped': [{'objects#quality': {'reason': 'native code'}}],
+    })
+    path = write_yaml(tmp_path / 'mappings.yaml', valid_mapping)
+    validate_mapping_file(path)
+    valid_mapping['payloads']['other'] = {'path': '.', 'object_partition': {'mode': 'single'}}
+    write_yaml(tmp_path / 'unmapped_fields.yaml', {
+        'broker': 'example', 'origin': 'ztf', 'unmapped': [{'other#quality': {'reason': 'different row'}}],
+    })
+    with pytest.raises(MappingSchemaError, match='same payload row'):
+        validate_mapping_file(write_yaml(path, valid_mapping))

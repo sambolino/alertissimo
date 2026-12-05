@@ -446,7 +446,10 @@ def test_explicit_empty_producer_domain_is_not_a_survey_fallback(monkeypatch):
         b'gaia_dr3: [G, BP, RP, Grvs]', b'gaia_dr3: []'))
     assert model.parameter_domain('photometry.{filter}', 'ztf', producer='gaia_dr3') == ()
     monkeypatch.setattr(evaluation, '_collection_paths', lambda: model)
-    pred = lower_expression_predicate('for every {filter}: (crossmatch@gaia_dr3:antares.photometry.{filter}.mag < 20)',
-                                      model.record_types, semantic_paths=model, origins=('ztf',))
+    source = 'for every {filter}: (crossmatch@gaia_dr3:antares.photometry.{filter}.mag < 20)'
+    with pytest.raises(ValueError, match='gaia_dr3 declares no photometric bands'):
+        lower_expression_predicate(source, model.record_types, semantic_paths=model, origins=('ztf',))
+    # A historical predicate is still unknown at replay; empty never means vacuous true.
+    pred = lower_expression_predicate(source, model.record_types, origins=('ztf',))
     p = candidate(('crossmatch@gaia_dr3:antares', {'photometry.g.mag': 10., 'photometry.r.mag': 10., 'photometry.i.mag': 10.}))
     assert evaluate_portfolio_predicate_truth(p, pred) is None

@@ -24,6 +24,174 @@ The same capture has 316 authoritative Alerts versus a 280-row secondary client
 lightcurve. Preserve the existing authoritative observation route instead of
 mapping duplicate representations as additional observations.
 
+## ANTARES AllWISE depth (version 19, 5 December 2026)
+
+Baseline: main `3a461fe`, after merged #415. This third approved catalogue PR
+implements pass 1c's AllWISE subset on both ANTARES pairs. It also includes the
+maintainer's two deltas: accepted Bailer-Jones upper bounds and a named validation
+error for a new DSL quantifier over an explicitly empty producer band domain.
+No endpoint, recipe, association edge or source-best selection is added.
+
+| Catalogue / pair | Previous mapped raw fields | Reviewed mapped raw fields | Semantic keys | Ledger fields |
+|---|---:|---:|---:|---:|
+| AllWISE / ZTF | 11 | 44 | 58 | 255 |
+| AllWISE / LSST | 11 | 44 | 58 | 255 |
+| Bailer-Jones / ZTF | 8 | 10 | 12 | 0 |
+
+All 299 observed AllWISE fields have one disposition. The 255 ledgered fields
+retain pass 1c's single reason: 241 specialist details, nine bookkeeping fields,
+five redundancies. Non-standard/elliptical apertures, apparent-motion diagnostics,
+coverage, background, repeatability and secondary associations remain raw. The
+rich ZTF composite now has 175 mapped, 727 ledgered, 712 structural and zero
+unaccounted leaves. Capture JSON bytes are unchanged.
+
+### Reviewed values and units
+
+Every mapping has a field description and the
+[AllWISE Explanatory Supplement II.1.a](https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html)
+immediately above its key; transform notes cite the source-specific conventions.
+The pass-1c report remains the field-by-field accepted subset.
+
+- Source ID, equatorial/galactic/ecliptic coordinates and native extended-source
+  and active-deblending flags stay on the matched source record. Imported `decl`
+  is the catalogue `dec` alias. `sigdec` converts arcsec to deg with the existing
+  scale transform; unestablished tangent-plane interpretation of `sigra` stays
+  ledgered rather than acquiring a guessed RA correction.
+- W1/W2/W3/W4 `w*mpro` and `w*sigmpro` use `psf.mag` and `.error`.
+  The native profile-fit magnitude, including a reported brightness upper limit,
+  is preserved. Reduced fit χ² uses the new generic `psf.reduced_chi2` leaf.
+  Native SNR remains `psf.snr`.
+- The standard curve-of-growth-corrected aperture uses existing `aperture.mag`
+  and `.error`. Its documented radius is 8.25 arcsec in W1–W3 and 16.5 arcsec
+  in W4; no new radius leaf is introduced.
+- Instrumental `w*flux`/`w*sigflux` use `flux.native[.error]`, with unit `dn`
+  and method `profile_fit`. Signed fluxes remain signed; no calibration to nJy
+  is inferred. Both constants use `skip_null`, so null or absent flux does not
+  assert unit/method metadata. Zero remains a value.
+- Native `var_flg` characters use the new generic per-band `variability.flag`.
+  They remain flags, never probabilities or a selected source classification.
+  `ph_qual` supplies per-band `upper_limit`; the source's `classification.best`
+  stays empty and none of this supplies a transient headline.
+
+Only two new ontology leaves are needed: `photometry.{filter}.psf.reduced_chi2`
+(dimensionless reduced fit χ²) and `photometry.{filter}.variability.flag` (a native
+per-band variability flag). Their descriptions define generic concepts. Native
+instrumental flux, ecliptic coordinates, aperture magnitudes and their metadata
+already have approved homes.
+
+### Character transform and uncertainty guard
+
+`string_character` has a zero-based non-negative integer `index`; Boolean,
+negative or fractional indexes are rejected. It returns the native character,
+optionally applying the existing scalar `map`/`default`. Missing, non-string and
+short input is unknown even if a non-null default exists. No transform pipeline
+is introduced. For AllWISE `ph_qual`, U maps to true; A/B/C/Z map to false;
+X and unrecognized/missing characters remain unknown. Z is a measured flux whose
+uncertainty could not be measured, so it never becomes an upper-limit vote.
+
+The approved `uncertainty_guard` belongs on transform specifications only for
+semantic paths ending in `.error`. It reads a `field` from the same payload row,
+optionally extracts character `index`, and declares exactly one of
+`invalid_values` or `invalid_bits`. The loader checks that the guard field is
+mapped or ledgered in that same payload. Missing guard data suppresses the error.
+It only suppresses: neither the error value nor any other scientific value is
+substituted or derived, and the raw payload is unchanged.
+
+| Guarded uncertainty | Source flag | Suppress for | Source meaning |
+|---|---|---|---|
+| `psf.mag.error` | Band character of `ph_qual` | U, X, Z | Brightness limit; no profile-fit measurement; unmeasurable flux uncertainty |
+| `flux.native.error` | Band character of `ph_qual` | X, Z | No profile-fit measurement; unmeasurable flux uncertainty |
+| `aperture.mag.error` | `w*flg` | Bits 8 or 32 (`40`) | All pixels unusable or negative aperture flux; 95% brightness upper limit |
+
+Both aperture bits are confirmed in the supplement. Contamination/saturation
+bits alone do not suppress an error. The frozen U rows' imported error of zero
+becomes unknown, while their magnitudes and upper-limit flags remain available.
+An unflagged zero is preserved; the guard is not an invented numeric threshold.
+
+### Bailer-Jones upper bounds and bands
+
+The maintainer accepted `b_rgeo2` and `b_rpgeo2` as `.geometric.upper` and
+`.photogeometric.upper`, based on the [CDS I/352 ReadMe](https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/I/352?format=html&tex=true):
+`b_rgeo`/`B_rgeo` and `b_rpgeo`/`B_rpgeo` differ only by case and describe
+16th/84th posterior percentiles. The frozen row satisfies lower < median < upper
+for both estimates: 1852.37036 < 1937.23474 < 2055.1958 pc and
+1809.71582 < 1897.83618 < 1987.95471 pc. Tests guard both orderings. Bounds stay
+asymmetric; no symmetric sigma or inverse-parallax estimate is derived. A known
+bound still declares pc if its median is missing. LSST receives no new distance
+payload or route.
+
+AllWISE declares `[W1, W2, W3, W4]` independently of candidate survey and delivered
+values. New DSL quantifiers over `gaia_dr3_variability: []` or
+`bailer_jones_edr3: []` fail validation with **`<producer> declares no photometric bands`**,
+including explicit restrictions. Older saved predicates still load and replay to
+unknown; they never acquire survey-band fallback or vacuous truth.
+
+The parser currently lowercases concrete path components (`W1` → `w1`, `G` → `g`).
+The verified native-band form is an explicit parameter restriction:
+
+```text
+with crossmatch from allwise via antares
+filter for every {filter} in [W1, W2]: (
+    crossmatch@allwise:antares.photometry.{filter}.psf.mag exists
+)
+```
+
+Literal-parameter spelling is recorded as a separate compiler follow-up, rather
+than changing the parser's case contract in this catalogue PR.
+
+### Renames and compatibility
+
+On each ANTARES pair, exactly eight existing keys move; source values are
+unchanged except for the explicitly guarded unavailable uncertainties:
+
+| Old relative path | New relative path |
+|---|---|
+| `photometry.W1.mag[.error]` | `photometry.W1.psf.mag[.error]` |
+| `photometry.W2.mag[.error]` | `photometry.W2.psf.mag[.error]` |
+| `photometry.W3.mag[.error]` | `photometry.W3.psf.mag[.error]` |
+| `photometry.W4.mag[.error]` | `photometry.W4.psf.mag[.error]` |
+
+Version 19 explains the retired AllWISE paths with **renamed to …** and requires
+**recompile from its DSL text** for affected historical references. Other
+producers' generic magnitudes remain valid. Unrelated version-18 workflows load
+and continue with their original version. Historical record fields and completed
+receipts are never renamed. Version-19 runs are refused by a version-18 runtime.
+
+### Focused verification
+
+The sandbox used `PYTHONPATH=. PYTHONDONTWRITEBYTECODE=1 python -m pytest -q -x --tb=short -p no:warnings`:
+
+- **631 passed:** `tests/test_antares_registry_architecture.py`,
+  `tests/test_antares_ztf_classification_context.py`, `tests/test_workflow_language_version.py`,
+  `tests/test_orchestration_collection_evaluation.py`, `tests/test_antares_ztf_authoritative_payloads.py`,
+  `tests/test_antares_lsst_authoritative_payloads.py`, `tests/test_mapping_schema.py`,
+  `tests/test_semantic_record_builder.py`.
+- **278 passed:** `tests/test_dsl_lowering.py`, `tests/test_dsl_formal_grammar.py`,
+  `tests/test_dsl_fragments.py`, `tests/test_dsl_predicate_preservation.py`,
+  `tests/test_dsl_result_ordering.py`, `tests/test_dsl_collection_syntax.py`,
+  `tests/test_orchestration_collection_predicates.py`, `tests/test_semantic_paths.py`,
+  `tests/test_portfolio_serialization.py`.
+- **531 passed:** `tests/test_classification_native_taxon.py`, `tests/test_dsl_alerce_lsst_temporal.py`,
+  `tests/test_dsl_confirm.py`, `tests/test_dsl_confirm_latest.py`, `tests/test_dsl_counterpart_match.py`,
+  `tests/test_dsl_initial_classification_evidence.py`, `tests/test_dsl_initial_evidence.py`,
+  `tests/test_dsl_latest_walk.py`, `tests/test_dsl_measurement_retrieval.py`, `tests/test_dsl_photometry.py`,
+  `tests/test_dsl_source_lists.py`, `tests/test_orchestration_evidence_budget.py`,
+  `tests/test_orchestration_ir_models.py`, `tests/test_dsl_crossmatch_catalogues.py`,
+  `tests/test_dsl_crossmatch_recipes.py`, `tests/test_api_continuation.py`.
+
+After adding explicit foreign-producer/retired-path cases and the historical
+AllWISE receipt assertion, the same invocation with `tests/test_semantic_paths.py`
+and `tests/test_portfolio_serialization.py` passed **88 tests** (overlapping the
+preceding batches). `PYTHONPATH=. PYTHONDONTWRITEBYTECODE=1 python -m alertissimo.data_layer.runtime.mapping_schema --all`
+passed for all eight pairs. A parsed before/after scope check confirmed that
+unrelated mappings, transforms, payload declarations and ledger entries are unchanged.
+
+The fixture tests cover all five AllWISE rows (one ZTF, four LSST), units and
+plausible magnitude ranges, signed/null flux, guard codes, same-row ownership,
+both distance orderings, one-call public queries, receipt-only replay and
+continuation. Full CI and the release-package check are left to the local
+handoff. No live association acceptance is claimed. 2MASS PSC follows separately.
+
 ## ANTARES Gaia variability and Bailer-Jones distances (version 18, 5 December 2026)
 
 Baseline: main `a4322a0`, after merged #414. This is the second approved
@@ -71,8 +239,9 @@ representation is not a verified recoverable integer identifier.
 The Bailer-Jones fixture retains geometric median 1937.23474 pc and lower bound
 1852.37036 pc, and photogeometric median 1897.83618 pc and lower bound
 1809.71582 pc. Lower bounds are the 16th posterior percentiles, not symmetric
-errors. `b_rgeo2` and `b_rpgeo2` remain **unestablished meaning**: neither alias
-has been verified as the author's uppercase upper-bound column. No upper bound,
+errors. Version 18 kept `b_rgeo2` and `b_rpgeo2` as **unestablished meaning** pending
+review of the author's case-only upper-bound names; the maintainer's accepted
+version-19 assignment and ordering evidence are recorded above. At version 18 no upper bound,
 selected distance or inverse-parallax estimate is inferred. The rich ZTF
 composite now accounts for 140 mapped, 762 ledgered, 712 structural and zero
 unaccounted leaves. Frozen capture bytes are unchanged.
@@ -111,8 +280,8 @@ value with its metadata. No transform change was needed for this guard.
 
 Offline tests cover exact normalized fixture values, ledger accounting, public
 queries with stored material, replay, continuation and selective recompilation.
-No live catalogue or association acceptance is claimed. AllWISE is next in its
-own PR; its transforms, uncertainty guard and mappings remain outside this slice.
+No live catalogue or association acceptance is claimed. The separate version-19
+AllWISE follow-up, including its transforms and uncertainty guard, is recorded above.
 
 ### Focused verification
 

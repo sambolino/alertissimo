@@ -32,7 +32,7 @@ PAYLOAD_KEYS = {"path", "endpoint", "description", "row_filter", "object_partiti
 OBJECT_PARTITION_KEYS = {"mode", "field"}
 TRANSFORM_KEYS = {
     "type", "map", "default", "factor", "skip_null", "skip_empty", "note", "object_key",
-    "requires",
+    "requires", "index", "uncertainty_guard",
 }
 TRANSFORM_TYPES = {
     "boolean_not",
@@ -43,6 +43,7 @@ TRANSFORM_TYPES = {
     "to_float",
     "to_int",
     "scale",
+    "string_character",
 }
 UNMAPPED_KEYS = {"broker", "origin", "unmapped", "notes"}
 UNMAPPED_VALUE_KEYS = {"reason", "note", "candidate_meaning"}
@@ -415,6 +416,29 @@ def _validate_mapping_file(path: Path, revision: tuple) -> None:
                 specification, TRANSFORM_KEYS,
                 f"{path}: transform {semantic_path!r} {raw_reference!r}",
             )
+            if "uncertainty_guard" in specification:
+                where = f"{path}: transform {semantic_path!r} {raw_reference!r} uncertainty_guard"
+                if not semantic_path.endswith(".error"):
+                    raise MappingSchemaError(f"{where} is allowed only on .error uncertainty leaves")
+                guard = _mapping(specification["uncertainty_guard"], where)
+                _allowed_keys(guard, {"field", "index", "invalid_values", "invalid_bits"}, where)
+                field = _nonempty_string(guard.get("field"), f"{where} field")
+                if field != field.strip() or "#" in field:
+                    raise MappingSchemaError(f"{where} field must be row-relative, without a payload qualifier")
+                required_row_fields.append((raw_reference, field))
+                if ("invalid_values" in guard) == ("invalid_bits" in guard):
+                    raise MappingSchemaError(f"{where} requires exactly one of invalid_values or invalid_bits")
+                if "index" in guard and (type(guard["index"]) is not int or guard["index"] < 0):
+                    raise MappingSchemaError(f"{where} index must be a non-negative integer")
+                if "invalid_bits" in guard:
+                    if type(guard["invalid_bits"]) is not int or guard["invalid_bits"] <= 0 or "index" in guard:
+                        raise MappingSchemaError(f"{where} invalid_bits must be a positive integer bit mask, without index")
+                else:
+                    codes = guard["invalid_values"]
+                    if (not isinstance(codes, list) or not codes
+                        or any(code is None or not isinstance(code, (str, int, float, bool)) for code in codes)
+                        or len(set(codes)) != len(codes)):
+                        raise MappingSchemaError(f"{where} invalid_values must be a non-empty list of distinct scalar codes")
             if "requires" in specification:
                 required = specification["requires"]
                 if (
@@ -441,6 +465,13 @@ def _validate_mapping_file(path: Path, revision: tuple) -> None:
                 raise MappingSchemaError(f"{path}: value_map transform requires 'map'")
             if transform_type == "scale" and "factor" not in specification:
                 raise MappingSchemaError(f"{path}: scale transform requires 'factor'")
+            if transform_type == "string_character" and "index" not in specification:
+                raise MappingSchemaError(f"{path}: string_character transform requires 'index'")
+            if "index" in specification and (
+                transform_type != "string_character" or type(specification["index"]) is not int
+                or specification["index"] < 0
+            ):
+                raise MappingSchemaError(f"{path}: index must be a non-negative integer on string_character transforms only")
             if "object_key" in specification:
                 _nonempty_string(
                     specification["object_key"],

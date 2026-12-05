@@ -199,3 +199,15 @@ def test_catalogue_variability_label_filters_without_becoming_a_candidate_headli
     assert record.get('classification.best.class') is None
     assert record.get('classification.assessment.catalogue.probability') is None
     assert not result.portfolios[0].records_of_type('classification@headline:antares')
+
+
+@pytest.mark.parametrize('producer', ['gaia_dr3_variability', 'bailer_jones_edr3'])
+@pytest.mark.parametrize('quantifier', ['any', 'every'])
+@pytest.mark.parametrize('restriction', ['', ' in [g]'])
+def test_no_band_producers_fail_public_filter_validation_with_their_name(graph, producer, quantifier, restriction):
+    source = (f'objects {OID} from ztf via antares\nwith crossmatch from {producer} via antares\n'
+              f'filter for {quantifier} {{filter}}{restriction}: ('
+              f'crossmatch@{producer}:antares.photometry.{{filter}}.mag exists)')
+    result = validate_dsl(source, graph=graph, continue_from=None)
+    assert not result.is_valid and not result.is_runnable
+    assert f'{producer} declares no photometric bands' in str(result.semantic)

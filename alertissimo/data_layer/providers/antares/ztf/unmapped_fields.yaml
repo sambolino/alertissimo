@@ -2652,869 +2652,991 @@ unmapped:
     reason: catalog_specific_quantity
     candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
 - locus_catalog_allwise#best_use_cntr:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: bookkeeping
+    note: Atlas extraction/tile/pixel/index or duplicate-resolution bookkeeping. best_use_cntr is not a source property or candidate association
+      rank. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#cc_flags:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#cntr:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: redundancy
+    note: Alternate encoding of the source already identified by mapped source_id; no replacement of the stable public identity is needed. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#coadd_id:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: bookkeeping
+    note: Atlas extraction/tile/pixel/index or duplicate-resolution bookkeeping. coadd_id is not a source property or candidate association rank.
+      https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#dec_pm:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Apparent-motion or native position-error detail; no pure-proper-motion or guessed RA-projection conversion. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#designation:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: redundancy
+    note: Alternate encoding of the source already identified by mapped source_id; no replacement of the stable public identity is needed. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#det_bit:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_allwise#elat:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_allwise#elon:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_allwise#ext_flg:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_allwise#glat:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_allwise#glon:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#h_m_2mass:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Outside the accepted new-structure subset; preserve the native specialist quantity without adding an ontology leaf. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#h_msig_2mass:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Outside the accepted new-structure subset; preserve the native specialist quantity without adding an ontology leaf. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#htm20:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: bookkeeping
+    note: Atlas extraction/tile/pixel/index or duplicate-resolution bookkeeping. htm20 is not a source property or candidate association rank.
+      https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#j_m_2mass:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Outside the accepted new-structure subset; preserve the native specialist quantity without adding an ontology leaf. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#j_msig_2mass:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Outside the accepted new-structure subset; preserve the native specialist quantity without adding an ontology leaf. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#k_m_2mass:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Outside the accepted new-structure subset; preserve the native specialist quantity without adding an ontology leaf. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#k_msig_2mass:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Outside the accepted new-structure subset; preserve the native specialist quantity without adding an ontology leaf. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#moon_lev:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#n_2mass:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_allwise#na:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Outside the accepted new-structure subset; preserve the native specialist quantity without adding an ontology leaf. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#nb:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#ngrp:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: bookkeeping
+    note: Atlas extraction/tile/pixel/index or duplicate-resolution bookkeeping. ngrp is not a source property or candidate association rank.
+      https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#pa_2mass:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_allwise#ph_qual:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Outside the accepted new-structure subset; preserve the native specialist quantity without adding an ontology leaf. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#pmcode:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Apparent-motion or native position-error detail; no pure-proper-motion or guessed RA-projection conversion. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#pmdec:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Apparent-motion or native position-error detail; no pure-proper-motion or guessed RA-projection conversion. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#pmra:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Apparent-motion or native position-error detail; no pure-proper-motion or guessed RA-projection conversion. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#q12:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#q23:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#q34:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#r_2mass:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Outside the accepted new-structure subset; preserve the native specialist quantity without adding an ontology leaf. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#ra_pm:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Apparent-motion or native position-error detail; no pure-proper-motion or guessed RA-projection conversion. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#rchi2:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#rchi2_pm:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Apparent-motion or native position-error detail; no pure-proper-motion or guessed RA-projection conversion. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#rel:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Outside the accepted new-structure subset; preserve the native specialist quantity without adding an ontology leaf. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#rho12:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#rho23:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#rho34:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#satnum:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#sid:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_allwise#sigdec:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: bookkeeping
+    note: Atlas extraction/tile/pixel/index or duplicate-resolution bookkeeping. sid is not a source property or candidate association rank. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#sigdec_pm:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Apparent-motion or native position-error detail; no pure-proper-motion or guessed RA-projection conversion. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#sigpmdec:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Apparent-motion or native position-error detail; no pure-proper-motion or guessed RA-projection conversion. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#sigpmra:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Apparent-motion or native position-error detail; no pure-proper-motion or guessed RA-projection conversion. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#sigra:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Apparent-motion or native position-error detail; no pure-proper-motion or guessed RA-projection conversion. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#sigra_pm:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Apparent-motion or native position-error detail; no pure-proper-motion or guessed RA-projection conversion. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#sigradec:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Apparent-motion or native position-error detail; no pure-proper-motion or guessed RA-projection conversion. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#sigradec_pm:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Apparent-motion or native position-error detail; no pure-proper-motion or guessed RA-projection conversion. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#spt_ind:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: bookkeeping
+    note: Atlas extraction/tile/pixel/index or duplicate-resolution bookkeeping. spt_ind is not a source property or candidate association rank.
+      https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#src:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: bookkeeping
+    note: Atlas extraction/tile/pixel/index or duplicate-resolution bookkeeping. src is not a source property or candidate association rank. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#tmass_key:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_allwise#var_flg:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Outside the accepted new-structure subset; preserve the native specialist quantity without adding an ontology leaf. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w1ba:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w1cc_map:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w1cc_map_str:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w1conf:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w1cov:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w1flg:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w1flg_1:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w1flg_2:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w1flg_3:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w1flg_4:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w1flg_5:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w1flg_6:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w1flg_7:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w1flg_8:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_allwise#w1flux:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w1gerr:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w1gflg:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w1gmag:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w1k:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w1m:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_allwise#w1mag:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w1mag_1:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w1mag_2:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w1mag_3:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w1mag_4:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w1mag_5:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w1mag_6:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w1mag_7:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w1mag_8:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w1magp:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w1mcor:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w1mjdmax:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w1mjdmean:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w1mjdmin:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w1mlq:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w1ndf:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w1nm:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w1pa:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_allwise#w1rchi2:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w1rchi2_pm:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w1rsemi:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w1sat:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_allwise#w1sigflux:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_allwise#w1sigm:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w1sigm_1:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w1sigm_2:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w1sigm_3:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w1sigm_4:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w1sigm_5:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w1sigm_6:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w1sigm_7:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w1sigm_8:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w1sigp1:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w1sigp2:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w1sigsk:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w1sky:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_allwise#w1snr:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w2ba:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w2cc_map:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w2cc_map_str:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w2conf:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w2cov:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w2flg:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w2flg_1:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w2flg_2:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w2flg_3:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w2flg_4:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w2flg_5:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w2flg_6:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w2flg_7:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w2flg_8:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_allwise#w2flux:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w2gerr:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w2gflg:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w2gmag:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w2k:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w2m:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_allwise#w2mag:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w2mag_1:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w2mag_2:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w2mag_3:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w2mag_4:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w2mag_5:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w2mag_6:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w2mag_7:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w2mag_8:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w2magp:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w2mcor:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w2mjdmax:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w2mjdmean:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w2mjdmin:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w2mlq:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w2ndf:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w2nm:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w2pa:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_allwise#w2rchi2:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w2rchi2_pm:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w2rsemi:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w2sat:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_allwise#w2sigflux:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_allwise#w2sigm:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w2sigm_1:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w2sigm_2:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w2sigm_3:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w2sigm_4:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w2sigm_5:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w2sigm_6:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w2sigm_7:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w2sigm_8:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w2sigp1:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w2sigp2:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w2sigsk:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w2sky:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_allwise#w2snr:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w3ba:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w3cc_map:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w3cc_map_str:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w3conf:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w3cov:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w3flg:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w3flg_1:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w3flg_2:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w3flg_3:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w3flg_4:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w3flg_5:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w3flg_6:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w3flg_7:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w3flg_8:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_allwise#w3flux:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w3gerr:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w3gflg:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w3gmag:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w3k:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w3m:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_allwise#w3mag:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w3mag_1:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w3mag_2:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w3mag_3:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w3mag_4:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w3mag_5:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w3mag_6:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w3mag_7:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w3mag_8:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w3magp:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w3mcor:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w3mjdmax:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w3mjdmean:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w3mjdmin:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w3mlq:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w3ndf:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w3nm:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w3pa:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_allwise#w3rchi2:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w3rchi2_pm:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w3rsemi:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w3sat:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_allwise#w3sigflux:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_allwise#w3sigm:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w3sigm_1:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w3sigm_2:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w3sigm_3:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w3sigm_4:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w3sigm_5:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w3sigm_6:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w3sigm_7:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w3sigm_8:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w3sigp1:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w3sigp2:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w3sigsk:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w3sky:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_allwise#w3snr:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w4ba:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w4cc_map:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w4cc_map_str:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w4conf:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w4cov:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w4flg:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w4flg_1:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w4flg_2:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w4flg_3:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w4flg_4:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w4flg_5:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w4flg_6:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w4flg_7:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w4flg_8:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_allwise#w4flux:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w4gerr:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w4gflg:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w4gmag:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w4k:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w4m:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_allwise#w4mag:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w4mag_1:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w4mag_2:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w4mag_3:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w4mag_4:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w4mag_5:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w4mag_6:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w4mag_7:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w4mag_8:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w4magp:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w4mcor:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w4mjdmax:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w4mjdmean:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w4mjdmin:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w4mlq:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w4ndf:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w4nm:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w4pa:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_allwise#w4rchi2:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w4rchi2_pm:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w4rsemi:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w4sat:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_allwise#w4sigflux:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_allwise#w4sigm:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w4sigm_1:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w4sigm_2:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w4sigm_3:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w4sigm_4:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w4sigm_5:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w4sigm_6:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w4sigm_7:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w4sigm_8:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w4sigp1:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w4sigp2:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w4sigsk:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w4sky:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_allwise#w4snr:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#wx:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: bookkeeping
+    note: Atlas extraction/tile/pixel/index or duplicate-resolution bookkeeping. wx is not a source property or candidate association rank. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#wy:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: bookkeeping
+    note: Atlas extraction/tile/pixel/index or duplicate-resolution bookkeeping. wy is not a source property or candidate association rank. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#x:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: redundancy
+    note: Unit-sphere Cartesian position duplicates the mapped ra/decl direction; do not interpret z as redshift. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#xscprox:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Outside the accepted new-structure subset; preserve the native specialist quantity without adding an ontology leaf. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#y:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: redundancy
+    note: Unit-sphere Cartesian position duplicates the mapped ra/decl direction; do not interpret z as redshift. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#z:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: redundancy
+    note: Unit-sphere Cartesian position duplicates the mapped ra/decl direction; do not interpret z as redshift. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_bright#BMag:
     reason: catalog_specific_quantity
     candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
@@ -3996,13 +4118,3 @@ unmapped:
 - locus_catalog_gaia_variability#solid:
     reason: unestablished meaning
     note: Unverified solution-ID alias stored as a float; no recovery of original integer digits or use as object identity. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_variability_tables/ssec_dm_vari_classifier_result.html
-- locus_catalog_bailer_jones#b_rgeo2:
-    reason: unestablished meaning
-    note: Suffix 2 is not an author-defined bound name. It could be a case-folding collision with B_rgeo/B_rpgeo, but ordering alone is not evidence.
-      Proposed upper leaves are reserved; fill only after the importer alias is verified. https://bailer-jones.www3.mpia.de/gedr3_distances.html
-      https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/I/352?format=html&tex=true
-- locus_catalog_bailer_jones#b_rpgeo2:
-    reason: unestablished meaning
-    note: Suffix 2 is not an author-defined bound name. It could be a case-folding collision with B_rgeo/B_rpgeo, but ordering alone is not evidence.
-      Proposed upper leaves are reserved; fill only after the importer alias is verified. https://bailer-jones.www3.mpia.de/gedr3_distances.html
-      https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/I/352?format=html&tex=true

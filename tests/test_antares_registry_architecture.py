@@ -351,30 +351,28 @@ def test_gaia_variability_keeps_five_native_source_fields_and_no_best(origin, in
     assert portfolio.edges == ()
 
 
-def test_bailer_jones_uses_published_pc_medians_and_lower_bounds_without_guessing_upper_aliases():
+def test_bailer_jones_uses_cds_pc_quantiles_with_case_disambiguated_upper_bounds():
     row, = catalogue_rows('ztf', 'gaia_edr3_distances_bailer_jones')
     portfolio, record = build_catalogue('ztf', 'gaia_edr3_distances_bailer_jones', 'bailer_jones_edr3', row)
     assert dict(record.fields) == {
         'identity.object_id': row['source'], 'position.ra': row['ra_icrs'], 'position.dec': row['de_icrs'],
         'distance.flag': row['flag'],
         'distance.estimate.geometric': row['rgeo'], 'distance.estimate.geometric.lower': row['b_rgeo'],
-        'distance.estimate.geometric.unit': 'pc',
+        'distance.estimate.geometric.unit': 'pc', 'distance.estimate.geometric.upper': row['b_rgeo2'],
         'distance.estimate.photogeometric': row['rpgeo'], 'distance.estimate.photogeometric.lower': row['b_rpgeo'],
-        'distance.estimate.photogeometric.unit': 'pc',
+        'distance.estimate.photogeometric.unit': 'pc', 'distance.estimate.photogeometric.upper': row['b_rpgeo2'],
     }
     assert record.get('distance.estimate.geometric') == 1937.23474
     assert record.get('distance.estimate.photogeometric') == 1897.83618
     assert type(record.get('identity.object_id')) is int
     assert record.get('distance.flag') == '10033' and isinstance(record.get('distance.flag'), str)
     for method in ('geometric', 'photogeometric'):
-        assert 0 < record.get('distance.estimate.' + method + '.lower') < record.get('distance.estimate.' + method)
-        assert record.get('distance.estimate.' + method + '.upper') is None
+        assert 0 < record.get('distance.estimate.' + method + '.lower') < record.get('distance.estimate.' + method) < record.get('distance.estimate.' + method + '.upper')
         assert record.get('distance.estimate.' + method + '.error') is None
     assert record.get('distance') is None
     debt = {k: v for entry in load('ztf', 'unmapped_fields.yaml')['unmapped'] for k, v in entry.items()
             if k.startswith('locus_catalog_bailer_jones#')}
-    assert set(debt) == {'locus_catalog_bailer_jones#b_rgeo2', 'locus_catalog_bailer_jones#b_rpgeo2'}
-    assert all(v['reason'] == 'unestablished meaning' for v in debt.values())
+    assert debt == {}
     assert catalogue_rows('lsst', 'gaia_edr3_distances_bailer_jones') == []
     assert not any('bailer_jones' in key for key in load('lsst', 'mappings.yaml')['payloads'])
     assert portfolio.edges == ()
@@ -383,7 +381,7 @@ def test_bailer_jones_uses_published_pc_medians_and_lower_bounds_without_guessin
 def test_bailer_jones_flag_and_missing_estimates_are_not_coerced_or_filled():
     from copy import deepcopy
     row = deepcopy(catalogue_rows('ztf', 'gaia_edr3_distances_bailer_jones')[0])
-    row.update(flag='00003', rgeo=None, rpgeo=None, b_rgeo2=1, b_rpgeo2=2)
+    row.update(flag='00003', rgeo=None, rpgeo=None, b_rgeo=None, b_rpgeo=None, b_rgeo2=None, b_rpgeo2=None)
     _, record = build_catalogue('ztf', 'gaia_edr3_distances_bailer_jones', 'bailer_jones_edr3', row)
     assert record.get('distance.flag') == '00003'
     for method in ('geometric', 'photogeometric'):
@@ -410,3 +408,155 @@ def test_every_native_flux_unit_constant_respects_null_missing_and_zero(origin, 
     assert record.get(method) == ('catalogue_mean' if state == 'zero' else None)
     spec = load(origin, 'mappings.yaml')['transforms'][f'crossmatch@gaia_dr3:antares.{unit}']
     assert spec['locus_catalog_gaia#' + raw]['skip_null'] is True
+
+
+def test_bailer_jones_bound_only_estimate_still_declares_pc_without_filling_the_median():
+    from copy import deepcopy
+    row = deepcopy(catalogue_rows('ztf', 'gaia_edr3_distances_bailer_jones')[0])
+    row.update(rgeo=None, b_rgeo=None)
+    _, record = build_catalogue('ztf', 'gaia_edr3_distances_bailer_jones', 'bailer_jones_edr3', row)
+    assert record.get('distance.estimate.geometric') is None
+    assert record.get('distance.estimate.geometric.upper') == row['b_rgeo2']
+    assert record.get('distance.estimate.geometric.unit') == 'pc'
+
+
+@pytest.mark.parametrize('origin,index', [('ztf', 0), ('lsst', 0), ('lsst', 1), ('lsst', 2), ('lsst', 3)])
+def test_allwise_reviewed_fixture_quantities_keep_units_flags_and_source_scope(origin, index):
+    from copy import deepcopy
+    row = catalogue_rows(origin, 'allwise')[index]
+    snapshot = deepcopy(row)
+    portfolio, record = build_catalogue(origin, 'allwise', 'allwise', row)
+    expected = {
+        'identity.object_id': row['source_id'], 'position.ra': row['ra'], 'position.dec': row['decl'],
+        'position.dec.error': row['sigdec'] / 3600,
+        'position.galactic.longitude': row['glon'], 'position.galactic.latitude': row['glat'],
+        'position.ecliptic.longitude': row['elon'], 'position.ecliptic.latitude': row['elat'],
+        'classification.assessment.extended_source.flag': row['ext_flg'],
+        'classification.assessment.active_deblend.flag': row['na'],
+    }
+    for index, band in enumerate(('W1', 'W2', 'W3', 'W4')):
+        raw, path = band.lower(), 'photometry.' + band
+        expected.update({
+            path + '.psf.mag': row[raw + 'mpro'], path + '.psf.snr': row[raw + 'snr'],
+            path + '.psf.reduced_chi2': row[raw + 'rchi2'],
+            path + '.aperture.mag': row[raw + 'mag'],
+            path + '.flux.native': row[raw + 'flux'], path + '.flux.native.unit': 'dn',
+            path + '.flux.native.method': 'profile_fit',
+            path + '.upper_limit': row['ph_qual'][index] == 'U',
+            path + '.variability.flag': row['var_flg'][index],
+        })
+        if row['ph_qual'][index] not in 'UXZ':
+            expected[path + '.psf.mag.error'] = row[raw + 'sigmpro']
+        if row['ph_qual'][index] not in 'XZ':
+            expected[path + '.flux.native.error'] = row[raw + 'sigflux']
+        if not row[raw + 'flg'] & 40:
+            expected[path + '.aperture.mag.error'] = row[raw + 'sigm']
+        assert -5 < record.get(path + '.psf.mag') < 30
+        assert not record.get(path + '.psf.mag.error') or record.get(path + '.psf.mag.error') > 0
+    assert dict(record.fields) == expected
+    assert 0 <= record.get('position.ra') < 360 and -90 <= record.get('position.dec') <= 90
+    assert record.get('position.dec.error') == pytest.approx(row['sigdec'] / 3600)
+    assert record.get('redshift') is None and record.get('classification.best.class') is None
+    assert not any(key.startswith('photometry.W1.mag') for key in record.fields)
+    assert row == snapshot and portfolio.edges == ()
+    debt = {k: v for entry in load(origin, 'unmapped_fields.yaml')['unmapped'] for k, v in entry.items()
+            if k.startswith('locus_catalog_allwise#')}
+    assert len(debt) == 255
+    assert {v['reason'] for v in debt.values()} == {'bookkeeping', 'redundancy', 'specialist detail: kept raw, mapped on request'}
+
+
+@pytest.mark.parametrize('origin', ['ztf', 'lsst'])
+@pytest.mark.parametrize('band', ['W1', 'W2', 'W3', 'W4'])
+@pytest.mark.parametrize('value', [None, 0, -5.0])
+def test_allwise_native_flux_metadata_is_null_guarded_and_signed_flux_is_preserved(origin, band, value):
+    from copy import deepcopy
+    row = deepcopy(catalogue_rows(origin, 'allwise')[0])
+    row[band.lower() + 'flux'] = value
+    _, record = build_catalogue(origin, 'allwise', 'allwise', row)
+    path = 'photometry.' + band + '.flux.native'
+    assert record.get(path) == value
+    assert record.get(path + '.unit') == ('dn' if value is not None else None)
+    assert record.get(path + '.method') == ('profile_fit' if value is not None else None)
+
+
+@pytest.mark.parametrize('origin', ['ztf', 'lsst'])
+def test_allwise_public_query_uses_catalogue_bands_and_receipt_only_replay(origin):
+    import json
+    from copy import deepcopy
+    from alertissimo.api import execute_dsl, validate_dsl
+    from alertissimo.data_layer.execution import ExecutionResult
+    from alertissimo.data_layer.representations import InternalExecutionId, InternalExecutionProvenance
+    from alertissimo.orchestration.normalization.normalize import normalize_workflow_execution
+    from alertissimo.orchestration.normalization import summary_object_identity
+    endpoint = 'get_by_ztf_object_id' if origin == 'ztf' else 'get_by_lsst_dia_object_id'
+    payload = json.loads((Path('tests/fixtures/antares') / origin / (endpoint + '.json')).read_text())
+    payload['catalog_objects'] = {'allwise': [catalogue_rows(origin, 'allwise')[0]]}
+    oid = payload['properties']['ztf_object_id'] if origin == 'ztf' else payload['properties']['survey']['lsst']['dia_object_id'][0]
+    calls = []
+    expected_route = ('antares', origin, endpoint)
+
+    class Executor:
+        def execute(self, broker, origin, endpoint, params=None, headers=None):
+            assert (broker, origin, endpoint) == expected_route
+            calls.append((endpoint, deepcopy(dict(params or {}))))
+            return ExecutionResult(deepcopy(payload), InternalExecutionProvenance(
+                InternalExecutionId('allwise:public'), broker, origin, endpoint, params=params))
+
+    source = (f'objects {oid} from {origin} via antares\nwith crossmatch from allwise via antares\n'
+              'filter for every {filter} in [W1, W2]: (crossmatch@allwise:antares.photometry.{filter}.psf.mag exists)')
+    assert validate_dsl(source, continue_from=None).is_runnable
+    executor = Executor()
+    result = execute_dsl(source, executor=executor, continue_from=None)
+    assert len(result.portfolios) == 1 and len(calls) == 1
+    replay = normalize_workflow_execution(result.staged.execution)
+    assert {summary_object_identity(p) for p in replay.steps[-1].portfolios} == {summary_object_identity(p) for p in result.portfolios}
+    child = execute_dsl('filter for every {filter} in [W1]: (crossmatch@allwise:antares.photometry.{filter}.flux.native.unit = "dn")',
+                        executor=executor, continue_from=result)
+    assert len(child.portfolios) == 1 and len(calls) == 1
+    retired = source.replace('.psf.mag', '.mag')
+    validation = validate_dsl(retired, continue_from=None)
+    assert not validation.is_valid and 'renamed to' in str(validation.semantic)
+
+
+@pytest.mark.parametrize('origin', ['ztf', 'lsst'])
+@pytest.mark.parametrize('code', ['A', 'B', 'C', 'U', 'X', 'Z'])
+def test_allwise_quality_codes_only_suppress_their_declared_uncertainties(origin, code):
+    from copy import deepcopy
+    row = deepcopy(catalogue_rows(origin, 'allwise')[0])
+    row.update(ph_qual=code + 'ABC', w1sigmpro=0.0, w1sigflux=2.0, w1sigm=0.3, w1flg=0)
+    snapshot = deepcopy(row)
+    _, record = build_catalogue(origin, 'allwise', 'allwise', row)
+    assert record.get('photometry.W1.psf.mag') == row['w1mpro']
+    assert record.get('photometry.W1.psf.mag.error') == (None if code in 'UXZ' else 0.0)
+    assert record.get('photometry.W1.flux.native.error') == (None if code in 'XZ' else 2.0)
+    assert record.get('photometry.W1.aperture.mag.error') == 0.3
+    assert record.get('photometry.W1.upper_limit') is ({'U': True, 'X': None}.get(code, False))
+    assert row == snapshot
+
+
+@pytest.mark.parametrize('bits', [0, 1, 8, 16, 32, 40, 48])
+def test_allwise_aperture_guard_uses_confirmed_bits_and_leaves_the_magnitude(bits):
+    from copy import deepcopy
+    row = deepcopy(catalogue_rows('ztf', 'allwise')[0])
+    row.update(w1flg=bits, w1sigm=0.25)
+    _, record = build_catalogue('ztf', 'allwise', 'allwise', row)
+    assert record.get('photometry.W1.aperture.mag.error') == (None if bits & 40 else 0.25)
+    assert record.get('photometry.W1.aperture.mag') == row['w1mag']
+
+
+@pytest.mark.parametrize('field,value', [('ph_qual', None), ('ph_qual', ''), ('ph_qual', 'A'), ('ph_qual', []),
+                                         ('w4flg', None), ('w4flg', '32'), ('w4flg', True)])
+def test_allwise_missing_or_unusable_guard_data_makes_only_the_error_unknown(field, value):
+    from copy import deepcopy
+    row = deepcopy(catalogue_rows('ztf', 'allwise')[0])
+    row.update(ph_qual='AAAA', w4flg=0, w4sigmpro=0.2, w4sigflux=3.0, w4sigm=0.4)
+    row[field] = value
+    _, record = build_catalogue('ztf', 'allwise', 'allwise', row)
+    suffixes = ('psf.mag.error', 'flux.native.error') if field == 'ph_qual' else ('aperture.mag.error',)
+    for suffix in suffixes:
+        assert record.get('photometry.W4.' + suffix) is None
+    assert record.get('photometry.W4.psf.mag') == row['w4mpro']
+    # Missing fields, as opposed to present nulls, follow the same rule.
+    row.pop(field)
+    _, record = build_catalogue('ztf', 'allwise', 'allwise', row)
+    assert all(record.get('photometry.W4.' + suffix) is None for suffix in suffixes)

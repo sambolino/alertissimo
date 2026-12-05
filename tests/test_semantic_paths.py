@@ -266,6 +266,8 @@ def test_bad_producer_domain_declarations_fail(declaration):
      'crossmatch@gaia_dr3:antares.classification.assessment.dsc_unlisted.score'),
     ('crossmatch@gaia_dr3_variability:antares.classification.assessment.gaia_variability.class',
      'crossmatch@gaia_dr3_variability:antares.classification.assessment.catalogue.class'),
+    ('crossmatch@allwise:antares.photometry.W1.mag', 'crossmatch@allwise:antares.photometry.W1.psf.mag'),
+    ('crossmatch@allwise:antares.photometry.w4.mag.error', 'crossmatch@allwise:antares.photometry.W4.psf.mag.error'),
 ])
 def test_retired_source_outputs_cannot_fall_through_ontology_wildcards(old, new):
     from alertissimo.data_layer.semantic_model.semantic_paths import renamed_output_path, reject_renamed_output_path
@@ -284,6 +286,9 @@ def test_retired_source_outputs_cannot_fall_through_ontology_wildcards(old, new)
     'crossmatch@other:antares.classification.assessment.gaia_variability.class',
     'crossmatch@gaia_dr3_variability:fink.classification.assessment.variability.class',
     'crossmatch@gaia_dr3:antares.classification.assessment.variability.flag',
+    'crossmatch@allwise:lasair.photometry.W1.mag',
+    'crossmatch@gaia_dr3:antares.photometry.G.mag',
+    'crossmatch@dsl.photometry.{filter}.mag',
 ])
 def test_output_retirement_preserves_other_selectors_and_property_flags(path):
     from alertissimo.data_layer.semantic_model.semantic_paths import renamed_output_path
