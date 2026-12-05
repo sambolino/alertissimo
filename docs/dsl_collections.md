@@ -78,14 +78,27 @@ on the scheduling rules below.
 - Work within the current candidate's material view, not across candidates or all
   historical snapshots. Preserve producer/channel qualifiers and output-local
   label/metric association.
-- `{filter}` defaults to the candidate origin's declared filters; observed bands
-  are not a substitute. `in [g, r]` restricts that domain deliberately.
+- `{filter}` uses the referenced catalogue producer's declared bands for
+  crossmatch records, and the candidate origin's declared filters for native
+  products. Observed bands are not a substitute. `in [g, r]` restricts a native
+  domain deliberately.
 - Other parameters share binding mechanics but need scoped domains. `{output}`
   refers to the relevant producer/model/container, not unrelated global outputs.
 - Declare missing metadata in existing semantic/provider owners. Require an
   explicit domain or report an unresolved one instead of inventing a default.
 - Parenthesized bodies delimit `for …:`; indentation remains cosmetic. Preserve
   existing scalar, existence and Boolean forms.
+
+For Gaia DR3 photometry, restrict ordinary all-band conditions to `in [G, BP, RP]`.
+Its declared domain also includes `Grvs`, which exists only for bright stars;
+an absent Grvs magnitude remains unknown rather than disappearing from the domain.
+
+```text
+with crossmatch from gaia_dr3 via antares
+filter for every {filter} in [G, BP, RP]: (
+    crossmatch@gaia_dr3:antares.photometry.{filter}.mag exists
+)
+```
 
 ## Measurement and forced-photometry idioms
 

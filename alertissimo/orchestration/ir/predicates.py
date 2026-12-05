@@ -448,12 +448,18 @@ def validate_collection_predicate(predicate, *, semantic_paths=None, origins=())
             if collection is None:
                 raise ValueError("element reference is only valid inside a count condition")
             absolute = ".".join(p for p in (path(collection), node.field_path) if p)
+            from alertissimo.data_layer.semantic_model.semantic_paths import reject_renamed_output_path
+            qualified_collection = collection.qualified_record_type + ("." + collection.field_path if collection.field_path else "")
+            reject_renamed_output_path(qualified_collection + "." + node.field_path)
             parameters(absolute, bound)
-            valid = (model.is_valid_element_path(path(collection), node.field_path)
-                     if collection.field_path else model.is_valid(f"{collection.semantic_type}@dsl.{node.field_path}"))
+            head = collection.qualified_record_type
+            valid = (model.is_valid_element_path(qualified_collection, node.field_path)
+                     if collection.field_path else model.is_valid((head if "@" in head else head + "@dsl") + "." + node.field_path))
             if not valid or node.field_path.split(".", 1)[0] in model.record_types:
                 raise ValueError("count conditions require paths relative to the current element")
         elif isinstance(node, SemanticReference):
+            from alertissimo.data_layer.semantic_model.semantic_paths import reject_renamed_output_path
+            reject_renamed_output_path(node.qualified_record_type + "." + node.field_path)
             if collection is not None:
                 raise ValueError("count conditions require element-relative references")
             parameters(path(node), bound)

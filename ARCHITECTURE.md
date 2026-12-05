@@ -520,7 +520,7 @@ No kind is guessed and no PR auto-merges. The classifier policy guide owns the
   completeness remain open. Required-component receipts independently prove explicit
   empty arrays; no persisted result fields are added.
   No Portfolio/result schema or runtime layer is added. WorkflowIR carries
-  `dsl_version`: new construction uses 17; unversioned serialized IR loads as 1,
+  `dsl_version`: new construction uses 18; unversioned serialized IR loads as 1,
   and newer versions are refused. Existing version-1/2/3/4 workflows retain their
   versions, except the refused pre-version-5 combination of confirm and latest;
   `get_measurement` requires 3 and cannot implicitly upgrade continuation.
@@ -558,6 +558,18 @@ filter quantifiers; other old workflows preserve their version. Receipts are
 never migrated. The [Gaia source contract](docs/provider_field_coverage.md#antares-gaia-dr3-source-depth-version-17-5-december-2026)
 records coverage, renames, units and fixture evidence. Later catalogue changes
 remain separate PRs.
+
+Version 18 names ANTARES's Gaia variability source output `catalogue`, with its
+native class and method and no source-best selection. Bailer-Jones geometric and
+photogeometric posterior distances remain separate estimates in pc; unverified
+upper-bound aliases stay in the ledger. The frozen distance payload is ZTF-only.
+The shared semantic-path owner lists retired output spellings with their
+producer/channel scope, replacement and introduction version. Compilation,
+component checks, collection validation and result ordering use that owner, so
+retired names cannot fall through an ontology wildcard. Historical workflows
+touching the renamed output require recompilation; unrelated workflows retain
+their version and completed receipts are never migrated. See the
+[variability and distance contract](docs/provider_field_coverage.md#antares-gaia-variability-and-bailer-jones-distances-version-18-5-december-2026).
 
 ## Quantity paths (version 16)
 

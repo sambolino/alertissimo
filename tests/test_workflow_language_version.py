@@ -12,10 +12,10 @@ from alertissimo.orchestration.runtime.models import WorkflowRun
 
 def test_new_ir_defaults_to_current_and_round_trips_without_version_drift():
     workflow = WorkflowIR(steps=[])
-    assert workflow.dsl_version == CURRENT_DSL_VERSION == 17
+    assert workflow.dsl_version == CURRENT_DSL_VERSION == 18
     assert WorkflowIR.model_validate(workflow.model_dump()) == workflow
     assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
-    assert WorkflowIR.model_json_schema()["properties"]["dsl_version"]["default"] == 17
+    assert WorkflowIR.model_json_schema()["properties"]["dsl_version"]["default"] == 18
 
 
 def test_unversioned_ir_loads_as_legacy_without_mutating_the_input():
@@ -35,7 +35,7 @@ def test_nested_and_adapter_deserialization_also_use_the_legacy_version():
     assert adapter.validate_python([{"steps": []}])[0].dsl_version == 1
     assert adapter.validate_json('[{"steps": []}]')[0].dsl_version == 1
     workflow = WorkflowIR(steps=[])
-    assert WorkflowRun(workflow=workflow, steps=()).workflow.dsl_version == 17
+    assert WorkflowRun(workflow=workflow, steps=()).workflow.dsl_version == 18
 
 
 @pytest.mark.parametrize("version", [0, -1, True, False, 1.0, "1", None])
@@ -98,7 +98,7 @@ def test_old_workflows_with_only_latest_or_confirm_still_load(version, steps):
     assert WorkflowIR.model_validate(workflow.model_dump()) == workflow
 
 
-@pytest.mark.parametrize("version", [1, 2, 3, 4, 5, 6, 7, 15, 16, CURRENT_DSL_VERSION])
+@pytest.mark.parametrize("version", [1, 2, 3, 4, 5, 6, 7, 15, 16, 17, CURRENT_DSL_VERSION])
 def test_scalar_fragment_continuation_preserves_the_existing_ir_version(version):
     from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
     from alertissimo.dsl import compile_surface, compile_surface_fragment, parse_surface_fragment, parse_surface_script
@@ -252,7 +252,7 @@ def test_version_sixteen_unaffected_catalogue_references_keep_their_version(prod
 
 def test_version_seventeen_is_refused_by_version_sixteen_runtime(monkeypatch):
     import alertissimo.orchestration.ir.models as models
-    snapshot = WorkflowIR(steps=[]).model_dump_json()
+    snapshot = WorkflowIR(steps=[], dsl_version=17).model_dump_json()
     monkeypatch.setattr(models, 'CURRENT_DSL_VERSION', 16)
     with pytest.raises(ValidationError, match='DSL version 17 is newer than supported version 16'):
         WorkflowIR.model_validate_json(snapshot)
@@ -266,3 +266,36 @@ def test_version_sixteen_unqualified_scalar_path_without_antares_material_is_unc
     workflow = WorkflowIR.model_validate(raw)
     assert workflow.dsl_version == 16
     assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
+
+
+@pytest.mark.parametrize('slot', ['predicate', 'component', 'element', 'analysis'])
+def test_version_seventeen_variability_references_require_named_recompilation(slot):
+    ref = {'kind': 'reference', 'semantic_type': 'crossmatch', 'producer': 'gaia_dr3_variability',
+           'channel': 'antares', 'field_path': 'classification.assessment.gaia_variability.class'}
+    if slot == 'component':
+        step = {'op': 'get_crossmatch', 'required_components': [ref]}
+    elif slot == 'analysis':
+        step = {'op': 'aggregate', 'field': 'crossmatch@gaia_dr3_variability:antares.' + ref['field_path']}
+    elif slot == 'element':
+        step = {'op': 'filter', 'predicate': {'kind': 'comparison', 'operator': '>=', 'left': {
+            'kind': 'aggregate', 'function': 'count', 'reference': {**ref, 'field_path': ''}, 'condition': {
+                'kind': 'exists', 'reference': {'kind': 'element_reference', 'field_path': ref['field_path']}}},
+            'right': {'kind': 'literal', 'value': 1}}}
+    else:
+        step = {'op': 'filter', 'predicate': {'kind': 'exists', 'reference': ref}}
+    raw = {'dsl_version': 17, 'steps': [step]}
+    before = json.dumps(raw)
+    for load in (lambda: WorkflowIR.model_validate(raw), lambda: WorkflowIR.model_validate_json(before),
+                 lambda: WorkflowRun.model_validate({'workflow': raw, 'steps': []})):
+        with pytest.raises(ValidationError, match='renamed to') as caught:
+            load()
+        assert 'assessment.catalogue.class' in str(caught.value) and 'recompile from its DSL text' in str(caught.value)
+    assert json.dumps(raw) == before
+
+
+def test_version_eighteen_run_is_refused_by_version_seventeen_runtime(monkeypatch):
+    import alertissimo.orchestration.ir.models as models
+    snapshot = WorkflowIR(steps=[]).model_dump_json()
+    monkeypatch.setattr(models, 'CURRENT_DSL_VERSION', 17)
+    with pytest.raises(ValidationError, match='DSL version 18 is newer than supported version 17'):
+        WorkflowRun.model_validate({'workflow': json.loads(snapshot), 'steps': []})

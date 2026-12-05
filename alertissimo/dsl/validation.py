@@ -419,9 +419,18 @@ def _validate_expression_paths(
             continue
         if reference.record_type is None or not reference.path:
             continue
-        semantic_path = (
-            f"{reference.record_type}@dsl.{'.'.join(reference.path)}"
-        )
+        from alertissimo.data_layer.semantic_model.semantic_paths import reject_renamed_output_path
+        head = reference.record_type
+        if reference.producer is not None or reference.channel is not None:
+            head += "@" + (reference.producer or "*") + (":" + reference.channel if reference.channel else "")
+        field = ".".join(reference.path)
+        try:
+            reject_renamed_output_path(head + "." + field)
+        except ValueError as exc:
+            issues.append(SurfaceValidationIssue(severity=ValidationSeverity.ERROR, code=code,
+                                                 message=str(exc), clause_index=clause_index))
+            continue
+        semantic_path = (head if "@" in head else head + "@dsl") + "." + field
         if not model.is_valid(semantic_path):
             issues.append(
                 SurfaceValidationIssue(
@@ -498,7 +507,20 @@ def validate_surface_semantics(
                 if "." in clause.product:
                     normalized = _normalize_noun(clause.product.split(".", 1)[0])
                     component = clause.product.split(".", 1)[1]
-                    if normalized != noun or not model.is_valid(f"{noun}@dsl.{component}"):
+                    from alertissimo.data_layer.semantic_model.semantic_paths import renamed_output_path
+                    broker = clause.via or (surface.candidates.effective_brokers[0]
+                                             if len(surface.candidates.effective_brokers) == 1 else None)
+                    head = noun
+                    if clause.source is not None or broker is not None:
+                        head += "@" + (clause.source or "*") + (":" + broker if broker else "")
+                    full_path = head + "." + component
+                    replacement = renamed_output_path(full_path)
+                    if replacement:
+                        issues.append(SurfaceValidationIssue(
+                            severity=ValidationSeverity.ERROR, code="unknown_requirement_component",
+                            message=f"ontology component {clause.product!r} was renamed to {replacement!r}", clause_index=index,
+                        ))
+                    elif normalized != noun or not model.is_valid((head if "@" in head else head + "@dsl") + "." + component):
                         issues.append(SurfaceValidationIssue(
                             severity=ValidationSeverity.ERROR, code="unknown_requirement_component",
                             message=f"unknown ontology component {clause.product!r}", clause_index=index,

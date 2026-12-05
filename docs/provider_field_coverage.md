@@ -24,6 +24,127 @@ The same capture has 316 authoritative Alerts versus a 280-row secondary client
 lightcurve. Preserve the existing authoritative observation route instead of
 mapping duplicate representations as additional observations.
 
+## ANTARES Gaia variability and Bailer-Jones distances (version 18, 5 December 2026)
+
+Baseline: main `a4322a0`, after merged #414. This is the second approved
+ANTARES catalogue slice from pass 1c. Gaia DR3 variability is reviewed on both
+pairs; Bailer-Jones EDR3 distances use the existing ZTF payload only. LSST has no
+reviewed distance fixture or declared payload, so no LSST distance route is added.
+No endpoint, recipe, source-best policy or association edge changes.
+
+| Catalogue / pair | Previously mapped raw fields | Reviewed mapped raw fields | Semantic keys | Ledger fields |
+|---|---:|---:|---:|---:|
+| Gaia DR3 variability / ZTF | 5 | 5 | 5 | 1 |
+| Gaia DR3 variability / LSST | 5 | 5 | 5 | 1 |
+| Bailer-Jones EDR3 distances / ZTF | 3 | 8 | 10 | 2 |
+
+### Field contract and evidence
+
+Every reviewed mapping has its catalogue documentation and source-specific
+description immediately above the key. Gaia variability uses the
+[ESA classifier-result data model](https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_variability_tables/ssec_dm_vari_classifier_result.html)
+and [Gaia source coordinates](https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html).
+Bailer-Jones uses the [author's catalogue description](https://bailer-jones.www3.mpia.de/gedr3_distances.html)
+and [author-distributed CDS ReadMe](https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/I/352?format=html&tex=true).
+The pass-1c samples and field definitions remain the reviewed inventory; this
+slice does not reinterpret the unresolved aliases.
+
+| Producer | Native field | Relative semantic path | Unit / transform |
+|---|---|---|---|
+| `gaia_dr3_variability` | `source` | `identity.object_id` | Exact native integer |
+| `gaia_dr3_variability` | `ra_icrs`, `de_icrs` | `position.ra`, `position.dec` | deg, unchanged |
+| `gaia_dr3_variability` | `class` | `classification.assessment.catalogue.class` | Native label, unchanged |
+| `gaia_dr3_variability` | `classifier` | `classification.assessment.catalogue.method` | Native string, unchanged |
+| `bailer_jones_edr3` | `source` | `identity.object_id` | Exact native integer |
+| `bailer_jones_edr3` | `ra_icrs`, `de_icrs` | `position.ra`, `position.dec` | deg, unchanged |
+| `bailer_jones_edr3` | `flag` | `distance.flag` | Full ABBCC string, including leading zeros |
+| `bailer_jones_edr3` | `rgeo`, `b_rgeo` | `distance.estimate.geometric`, `.geometric.lower` | pc, unchanged |
+| `bailer_jones_edr3` | `rpgeo`, `b_rpgeo` | `distance.estimate.photogeometric`, `.photogeometric.lower` | pc, unchanged |
+| `bailer_jones_edr3` | `rgeo`, `rpgeo` | Per-estimate `.unit` | Constant `pc`, `skip_null: true` |
+
+The three frozen variability rows retain RS/AGN and the exact native classifier
+string `nTransits:5+`. No probability is delivered or manufactured. Embedded
+`classification.best` stays empty and these labels never become transient
+headlines. `solid` remains ledgered as **unestablished meaning**: its floating
+representation is not a verified recoverable integer identifier.
+
+The Bailer-Jones fixture retains geometric median 1937.23474 pc and lower bound
+1852.37036 pc, and photogeometric median 1897.83618 pc and lower bound
+1809.71582 pc. Lower bounds are the 16th posterior percentiles, not symmetric
+errors. `b_rgeo2` and `b_rpgeo2` remain **unestablished meaning**: neither alias
+has been verified as the author's uppercase upper-bound column. No upper bound,
+selected distance or inverse-parallax estimate is inferred. The rich ZTF
+composite now accounts for 140 mapped, 762 ledgered, 712 structural and zero
+unaccounted leaves. Frozen capture bytes are unchanged.
+
+### Names, domains and compatibility
+
+On both ANTARES pairs, these are the only existing mapping-key renames:
+
+| Old relative path | New relative path |
+|---|---|
+| `classification.assessment.gaia_variability.class` | `classification.assessment.catalogue.class` |
+| `classification.assessment.gaia_variability.method` | `classification.assessment.catalogue.method` |
+
+Values, integer identities and source provenance remain unchanged. Version 18
+requires **recompile from its DSL text** only for affected older workflow
+references. Unrelated version-17 workflows load and continue without a version
+upgrade; completed historical receipts are never rewritten. A version-17 runtime
+refuses version-18 runs.
+
+The existing semantic-path owner now explains retired output names with
+**renamed to …**, before ontology wildcard matching: Gaia source `gaia_dsc_*`
+becomes `dsc_*`, and Gaia variability `gaia_variability` becomes `catalogue`.
+Rules are producer/channel scoped; the same words in literal values or other
+producers' output names are unaffected. Later output renames extend this owner
+rather than adding compiler-specific cases.
+
+Both reviewed producers declare an empty photometric band domain. They never
+inherit candidate-survey bands. Gaia source remains `[G, BP, RP, Grvs]`; ordinary
+all-band photometry conditions should explicitly use **`in [G, BP, RP]`**, because
+**Grvs exists only for bright stars**. See the [quantifier example](dsl_collections.md#scope-and-domains).
+
+All six Gaia native-flux unit constants already had `skip_null: true` on #414.
+The added tests check null, missing and zero fluxes on every G/BP/RP band on both
+pairs: null/missing fluxes assert neither unit nor method, while zero is a valid
+value with its metadata. No transform change was needed for this guard.
+
+Offline tests cover exact normalized fixture values, ledger accounting, public
+queries with stored material, replay, continuation and selective recompilation.
+No live catalogue or association acceptance is claimed. AllWISE is next in its
+own PR; its transforms, uncertainty guard and mappings remain outside this slice.
+
+### Focused verification
+
+Against baseline `a4322a0`, the sandbox ran the following three batches with
+`PYTHONPATH=. PYTHONDONTWRITEBYTECODE=1 python -m pytest -q -x --tb=short -p no:warnings`:
+
+- **309 passed:** `tests/test_antares_ztf_classification_context.py`,
+  `tests/test_semantic_paths.py`, `tests/test_workflow_language_version.py`,
+  `tests/test_dsl_result_ordering.py`, `tests/test_dsl_predicate_preservation.py`,
+  `tests/test_dsl_collection_syntax.py`.
+- **314 passed:** `tests/test_antares_registry_architecture.py`,
+  `tests/test_antares_ztf_authoritative_payloads.py`,
+  `tests/test_antares_lsst_authoritative_payloads.py`, `tests/test_mapping_schema.py`,
+  `tests/test_portfolio_serialization.py`, `tests/test_app_classification_comparison.py`.
+- **495 passed:** `tests/test_classification_native_taxon.py`,
+  `tests/test_dsl_alerce_lsst_temporal.py`, `tests/test_dsl_confirm.py`,
+  `tests/test_dsl_confirm_latest.py`, `tests/test_dsl_counterpart_match.py`,
+  `tests/test_dsl_initial_classification_evidence.py`, `tests/test_dsl_initial_evidence.py`,
+  `tests/test_dsl_latest_walk.py`, `tests/test_dsl_measurement_retrieval.py`,
+  `tests/test_dsl_photometry.py`, `tests/test_dsl_source_lists.py`,
+  `tests/test_orchestration_evidence_budget.py`, `tests/test_orchestration_ir_models.py`,
+  `tests/test_dsl_fragments.py`, `tests/test_dsl_multi_broker_classification.py`,
+  `tests/test_orchestration_collection_predicates.py`, `tests/test_api_continuation.py`.
+
+After extending the historical-receipt and explicit-empty-domain assertions,
+the same invocation with `tests/test_portfolio_serialization.py` and
+`tests/test_semantic_paths.py::test_gaia_domains_use_declared_native_bands_and_generic_new_quantity_descriptions`
+passed **6 tests**. This follow-up overlaps the preceding batches.
+`PYTHONPATH=. PYTHONDONTWRITEBYTECODE=1 python -m alertissimo.data_layer.runtime.mapping_schema --all`
+also passed all eight pairs. Full CI and the release-package check were not run
+in the sandbox; the local handoff includes them.
+
 ## ANTARES Gaia DR3 source depth (version 17, 5 December 2026)
 
 Baseline: main `b3ad995` after #413. This is the first approved catalogue PR:
@@ -150,7 +271,7 @@ These batches overlap; the counts are not a unique-test total. In addition,
 passed for all eight pairs. Full CI and the release-package check were not run
 in the sandbox; they remain in the local handoff commands.
 
-The next catalogue PR is Gaia DR3 variability plus Bailer-Jones distances.
+The version-18 variability/distance follow-up is recorded above.
 
 ## Quantity naming consistency (version 16, 5 December 2026)
 

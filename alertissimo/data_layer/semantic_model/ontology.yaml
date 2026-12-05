@@ -661,6 +661,8 @@ levels:
       lsst: [u, g, r, i, z, y]
     producer_domains:
       gaia_dr3: [G, BP, RP, Grvs]
+      gaia_dr3_variability: []
+      bailer_jones_edr3: []
     [extinction]:
       description: "Band extinction in magnitudes"
       unit: mag

@@ -178,7 +178,7 @@ def test_table_and_inspector_keep_score_scale_and_selected_record_provenance(mon
 
 def test_catalogue_context_is_not_relabelled_as_candidate_classification(monkeypatch):
     display = portfolio_to_display(portfolio(record("catalogue", {
-        "classification.assessment.gaia_variability.class": "AGN",
+        "classification.assessment.catalogue.class": "AGN",
     }, "crossmatch@gaia_dr3:antares")))
     messages = []
     fake = SimpleNamespace(markdown=lambda *_: None, info=messages.append)

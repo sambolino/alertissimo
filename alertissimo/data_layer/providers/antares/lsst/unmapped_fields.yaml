@@ -2315,9 +2315,6 @@ unmapped:
 - locus_catalog_bright#variableFlag:
     reason: catalog_specific_quantity
     note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
-- locus_catalog_gaia_variability#solid:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
 - locus_catalog_milliquas#b:
     reason: catalog_specific_quantity
     note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
@@ -3054,3 +3051,6 @@ unmapped:
 - locus_catalog_gaia#visibility_periods_used:
     reason: 'specialist detail: kept raw, mapped on request'
     note: Along/across-scan statistics, counters and other diagnostic quantities are outside the accepted astrometric-quality leaves. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-visibility_periods_used
+- locus_catalog_gaia_variability#solid:
+    reason: unestablished meaning
+    note: Unverified solution-ID alias stored as a float; no recovery of original integer digits or use as object identity. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_variability_tables/ssec_dm_vari_classifier_result.html

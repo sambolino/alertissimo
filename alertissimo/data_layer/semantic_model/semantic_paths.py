@@ -55,6 +55,50 @@ def renamed_quantity_path(semantic_path: str) -> bool:
     return _RENAMED_QUANTITIES.search(canonical) is not None
 
 
+# Historical source-output spellings. Extend this table when a rename lands;
+# all path consumers below share it. An ending underscore denotes a prefix
+# family; an exact suffix may name a whole output or just one measure kind.
+_OUTPUT_RENAMES = (
+    ("gaia_dr3", "antares", "gaia_dsc_", "dsc_", 17),
+    ("gaia_dr3_variability", "antares", "gaia_variability", "catalogue", 18),
+)
+
+
+def _output_rename(semantic_path: str, workflow_version: int | None = None):
+    head, dot, tail = semantic_path.partition(".")
+    noun, at, qualifier = head.partition("@")
+    producer, colon, channel = qualifier.partition(":")
+    producer = producer if at and producer not in {"dsl", "*"} else None
+    channel = channel if colon else None
+    prefix = "classification.assessment."
+    if noun != "crossmatch" or not dot or not tail.startswith(prefix):
+        return None
+    output = tail[len(prefix):]
+    for owner, broker, old, new, version in _OUTPUT_RENAMES:
+        if (producer not in (None, owner) or channel not in (None, broker)
+            or workflow_version is not None and workflow_version >= version):
+            continue
+        matches = (output.startswith(old) if old.endswith("_") else
+                   output == old or output.startswith(old + "."))
+        if matches:
+            return head + "." + prefix + new + output[len(old):], version
+    return None
+
+
+def renamed_output_path(semantic_path: str) -> str | None:
+    """Return the current spelling of a retired, selector-scoped output path."""
+    renamed = _output_rename(semantic_path)
+    return renamed[0] if renamed is not None else None
+
+
+def reject_renamed_output_path(semantic_path: str, *, workflow_version: int | None = None) -> None:
+    """Explain retired names before wildcard validation can accept them."""
+    renamed = _output_rename(semantic_path, workflow_version)
+    if renamed is not None:
+        replacement, version = renamed
+        raise ValueError(f"semantic output {semantic_path!r} was renamed to {replacement!r} in version {version}; recompile from its DSL text")
+
+
 @dataclass
 class _Node:
     name: str
@@ -217,7 +261,7 @@ class SemanticPathModel:
         return children
 
     def _path_nodes(self, semantic_path: str) -> tuple[_Node, ...]:
-        if renamed_quantity_path(semantic_path):
+        if renamed_quantity_path(semantic_path) or renamed_output_path(semantic_path):
             return ()
         head, *components = semantic_path.split(".")
         if "@" in head:
@@ -275,6 +319,7 @@ class SemanticPathModel:
     def is_valid_element_path(self, collection_path: str, relative_path: str) -> bool:
         """Validate against declared items, never another Portfolio record."""
         if (renamed_quantity_path(collection_path + "." + relative_path)
+            or renamed_output_path(collection_path + "." + relative_path)
             or not relative_path or "@" in relative_path
             or relative_path.split(".", 1)[0] in self.record_types):
             return False
@@ -288,7 +333,7 @@ class SemanticPathModel:
 
     def is_valid(self, semantic_path: str) -> bool:
         """Return whether *semantic_path* can be composed from the ontology."""
-        if renamed_quantity_path(semantic_path):
+        if renamed_quantity_path(semantic_path) or renamed_output_path(semantic_path):
             return False
         head, separator, tail = semantic_path.partition(".")
         record_type, at, provider = head.partition("@")

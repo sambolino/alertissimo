@@ -227,22 +227,6 @@ mappings:
   - locus_catalog_bright#RightAsc_deg
   crossmatch@gsc:antares.position.dec:
   - locus_catalog_bright#Declination_deg
-  crossmatch@gaia_dr3_variability:antares.identity.object_id:
-  - locus_catalog_gaia_variability#source
-  crossmatch@gaia_dr3_variability:antares.position.ra:
-  - locus_catalog_gaia_variability#ra_icrs
-  crossmatch@gaia_dr3_variability:antares.position.dec:
-  - locus_catalog_gaia_variability#de_icrs
-  crossmatch@gaia_dr3_variability:antares.classification.assessment.gaia_variability.class:
-  - locus_catalog_gaia_variability#class
-  crossmatch@gaia_dr3_variability:antares.classification.assessment.gaia_variability.method:
-  - locus_catalog_gaia_variability#classifier
-  crossmatch@bailer_jones_edr3:antares.identity.object_id:
-  - locus_catalog_bailer_jones#source
-  crossmatch@bailer_jones_edr3:antares.position.ra:
-  - locus_catalog_bailer_jones#ra_icrs
-  crossmatch@bailer_jones_edr3:antares.position.dec:
-  - locus_catalog_bailer_jones#de_icrs
   crossmatch@allwise:antares.photometry.W1.mag:
   - locus_catalog_allwise#w1mpro
   crossmatch@allwise:antares.photometry.W1.mag.error:
@@ -494,6 +478,52 @@ mappings:
   # description: Upper confidence level (84%) of effective temperature from GSP-Phot Aeneas best library using BP/RP spectra GSP-Phot Aeneas best-library estimate from BP/RP spectra; lower/upper are the 16th/84th posterior percentiles, never symmetric errors. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-teff_gspphot_upper
   crossmatch@gaia_dr3:antares.stellar_parameters.effective_temperature.upper:
   - locus_catalog_gaia#teff_gspphot_upper
+  # Reviewed Gaia variability and distance catalogue slice.
+  # description: ANTARES class imports Gaia best_class_name as a native variability label; this payload supplies no score or probability. Preserve the ANTARES native value; matched-source context only, with no source-best or transient interpretation. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_variability_tables/ssec_dm_vari_classifier_result.html#vari_classifier_result-best_class_name
+  crossmatch@gaia_dr3_variability:antares.classification.assessment.catalogue.class:
+  - locus_catalog_gaia_variability#class
+  # description: Imported classifier name corresponding to Gaia classifier_name; preserve ANTARES spelling of its value. Preserve the ANTARES native value; matched-source context only, with no source-best or transient interpretation. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_variability_tables/ssec_dm_vari_classifier_result.html#vari_classifier_result-classifier_name
+  crossmatch@gaia_dr3_variability:antares.classification.assessment.catalogue.method:
+  - locus_catalog_gaia_variability#classifier
+  # description: Imported ICRS declination; these coordinates are not columns of vari_classifier_result itself. Preserve the ANTARES native value; matched-source context only, with no source-best or transient interpretation. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_variability_tables/ssec_dm_vari_classifier_result.html Coordinate import uses Gaia ICRS degrees; no epoch is inferred. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html
+  crossmatch@gaia_dr3_variability:antares.position.dec:
+  - locus_catalog_gaia_variability#de_icrs
+  # description: Imported ICRS right ascension; these coordinates are not columns of vari_classifier_result itself. Preserve the ANTARES native value; matched-source context only, with no source-best or transient interpretation. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_variability_tables/ssec_dm_vari_classifier_result.html Coordinate import uses Gaia ICRS degrees; no epoch is inferred. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html
+  crossmatch@gaia_dr3_variability:antares.position.ra:
+  - locus_catalog_gaia_variability#ra_icrs
+  # description: Imported Gaia source identifier; exact release-scoped integer identity. Preserve the ANTARES native value; matched-source context only, with no source-best or transient interpretation. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_variability_tables/ssec_dm_vari_classifier_result.html#vari_classifier_result-source_id
+  crossmatch@gaia_dr3_variability:antares.identity.object_id:
+  - locus_catalog_gaia_variability#source
+  # description: The author-distributed b_rgeo / B_rgeo and b_rpgeo / B_rpgeo denote lower / upper (16th / 84th) distance-posterior bounds. This lower-case key matches the lower-bound name. Native distances and lower bounds are pc; lower is the 16th posterior percentile, not a symmetric uncertainty. https://bailer-jones.www3.mpia.de/gedr3_distances.html https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/I/352?format=html&tex=true
+  crossmatch@bailer_jones_edr3:antares.distance.estimate.geometric.lower:
+  - locus_catalog_bailer_jones#b_rgeo
+  # description: The author-distributed b_rgeo / B_rgeo and b_rpgeo / B_rpgeo denote lower / upper (16th / 84th) distance-posterior bounds. This lower-case key matches the lower-bound name. Native distances and lower bounds are pc; lower is the 16th posterior percentile, not a symmetric uncertainty. https://bailer-jones.www3.mpia.de/gedr3_distances.html https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/I/352?format=html&tex=true
+  crossmatch@bailer_jones_edr3:antares.distance.estimate.photogeometric.lower:
+  - locus_catalog_bailer_jones#b_rpgeo
+  # description: Imported ICRS declination associated with the EDR3 source; verify import join/epoch. https://bailer-jones.www3.mpia.de/gedr3_distances.html https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/I/352?format=html&tex=true
+  crossmatch@bailer_jones_edr3:antares.position.dec:
+  - locus_catalog_bailer_jones#de_icrs
+  # description: Distance catalogue diagnostic flag in ABBCC form (modality/photogeometric input diagnostics); preserve the full encoded string. https://bailer-jones.www3.mpia.de/gedr3_distances.html https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/I/352?format=html&tex=true
+  crossmatch@bailer_jones_edr3:antares.distance.flag:
+  - locus_catalog_bailer_jones#flag
+  # description: Imported ICRS right ascension associated with the EDR3 source; verify import join/epoch. https://bailer-jones.www3.mpia.de/gedr3_distances.html https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/I/352?format=html&tex=true
+  crossmatch@bailer_jones_edr3:antares.position.ra:
+  - locus_catalog_bailer_jones#ra_icrs
+  # description: Median of the geometric distance posterior; author r_med_geo. Native distances and lower bounds are pc; lower is the 16th posterior percentile, not a symmetric uncertainty. https://bailer-jones.www3.mpia.de/gedr3_distances.html https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/I/352?format=html&tex=true
+  crossmatch@bailer_jones_edr3:antares.distance.estimate.geometric:
+  - locus_catalog_bailer_jones#rgeo
+  # description: Median of the geometric distance posterior; author r_med_geo. Native distances and lower bounds are pc; lower is the 16th posterior percentile, not a symmetric uncertainty. https://bailer-jones.www3.mpia.de/gedr3_distances.html https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/I/352?format=html&tex=true
+  crossmatch@bailer_jones_edr3:antares.distance.estimate.geometric.unit:
+  - locus_catalog_bailer_jones#rgeo
+  # description: Median of the photogeometric distance posterior; author r_med_photogeo. Native distances and lower bounds are pc; lower is the 16th posterior percentile, not a symmetric uncertainty. https://bailer-jones.www3.mpia.de/gedr3_distances.html https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/I/352?format=html&tex=true
+  crossmatch@bailer_jones_edr3:antares.distance.estimate.photogeometric:
+  - locus_catalog_bailer_jones#rpgeo
+  # description: Median of the photogeometric distance posterior; author r_med_photogeo. Native distances and lower bounds are pc; lower is the 16th posterior percentile, not a symmetric uncertainty. https://bailer-jones.www3.mpia.de/gedr3_distances.html https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/I/352?format=html&tex=true
+  crossmatch@bailer_jones_edr3:antares.distance.estimate.photogeometric.unit:
+  - locus_catalog_bailer_jones#rpgeo
+  # description: Gaia EDR3 source identifier, imported as source. https://bailer-jones.www3.mpia.de/gedr3_distances.html https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/I/352?format=html&tex=true
+  crossmatch@bailer_jones_edr3:antares.identity.object_id:
+  - locus_catalog_bailer_jones#source
 transforms:
   lightcurve@ztf:antares.points.photometry.{filter}:
     locus_alerts#properties.ant_passband:
@@ -659,3 +689,19 @@ transforms:
       skip_null: true
       note: Effective temperature from GSP-Phot Aeneas best library using BP/RP spectra GSP-Phot Aeneas best-library estimate from BP/RP spectra;
         lower/upper are the 16th/84th posterior percentiles, never symmetric errors. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-teff_gspphot
+  crossmatch@bailer_jones_edr3:antares.distance.estimate.geometric.unit:
+    locus_catalog_bailer_jones#rgeo:
+      type: value_map
+      map: {}
+      default: pc
+      skip_null: true
+      note: Median of the geometric distance posterior; author r_med_geo. Native distances and lower bounds are pc; lower is the 16th posterior
+        percentile, not a symmetric uncertainty. https://bailer-jones.www3.mpia.de/gedr3_distances.html https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/I/352?format=html&tex=true
+  crossmatch@bailer_jones_edr3:antares.distance.estimate.photogeometric.unit:
+    locus_catalog_bailer_jones#rpgeo:
+      type: value_map
+      map: {}
+      default: pc
+      skip_null: true
+      note: Median of the photogeometric distance posterior; author r_med_photogeo. Native distances and lower bounds are pc; lower is the 16th
+        posterior percentile, not a symmetric uncertainty. https://bailer-jones.www3.mpia.de/gedr3_distances.html https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/I/352?format=html&tex=true

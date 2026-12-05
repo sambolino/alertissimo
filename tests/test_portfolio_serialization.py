@@ -28,14 +28,18 @@ def test_portfolio_serialization_is_plain_and_excludes_raw_payload():
 
 
 def test_historical_record_receipts_are_not_renamed_when_serialized():
-    fields = {"redshift.value": 0.002058, "position.ra_error": 0.0001,
-              "distance.estimate.geometric.value": 12.0}
-    record = SemanticRecord(InternalRecordId("record:historical"),
-                            "crossmatch@ned:alerce", fields)
-    portfolio = Portfolio(InternalPortfolioId("portfolio:historical"), (record,))
-    assert portfolio_to_dict(portfolio)["records"][0]["fields"] == fields
-    assert json.loads(portfolio_to_json(portfolio))["records"][0]["fields"] == fields
-    assert dict(record.fields) == fields
+    for semantic_type, fields in (
+        ("crossmatch@ned:alerce", {"redshift.value": 0.002058, "position.ra_error": 0.0001,
+                                  "distance.estimate.geometric.value": 12.0}),
+        ("crossmatch@gaia_dr3:antares", {"classification.assessment.gaia_dsc_star.probability": 0.99}),
+        ("crossmatch@gaia_dr3_variability:antares", {"classification.assessment.gaia_variability.class": "RS",
+                                                  "classification.assessment.gaia_variability.method": "nTransits:5+"}),
+    ):
+        record = SemanticRecord(InternalRecordId("record:historical"), semantic_type, fields)
+        portfolio = Portfolio(InternalPortfolioId("portfolio:historical"), (record,))
+        assert portfolio_to_dict(portfolio)["records"][0]["fields"] == fields
+        assert json.loads(portfolio_to_json(portfolio))["records"][0]["fields"] == fields
+        assert dict(record.fields) == fields
 
 
 def test_native_python_client_parameters_serialize_as_stable_text():
