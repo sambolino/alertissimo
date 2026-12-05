@@ -414,3 +414,39 @@ def test_mixed_band_conditions_treat_absent_branches_as_false_not_unknown():
                       'photometry.g.psf.mag < 19 or photometry.r.psf.mag < 19'):
         expression = f'count({LC}.points where {condition}) = 0'
         assert truth(p, expression, proof(p)) is True
+
+
+@pytest.mark.parametrize('origin', ['ztf', 'lsst'])
+def test_catalogue_filter_domain_is_declared_by_producer_not_survey_or_data(origin):
+    selector = 'crossmatch@gaia_dr3:antares'
+    p = candidate((selector, {f'photometry.{band}.mag': 15. for band in ('G', 'BP', 'RP', 'Grvs')}), origin=origin)
+    text = f'for every {{filter}}: ({selector}.photometry.{{filter}}.mag < 20)'
+    assert truth(p, text, origin=origin) is True
+    # Grvs remains in the declared domain when the delivered record lacks it.
+    missing = candidate((selector, {f'photometry.{band}.mag': 15. for band in ('G', 'BP', 'RP')}), origin=origin)
+    assert truth(missing, text, origin=origin) is None
+    assert truth(missing, f'for every {{filter}} in [G, BP, RP]: ({selector}.photometry.{{filter}}.mag < 20)', origin=origin) is True
+    with pytest.raises(ValueError, match='declared domain'):
+        predicate(f'for every {{filter}} in [g]: ({selector}.photometry.{{filter}}.mag < 20)', origin)
+    for unknown in ('crossmatch', 'crossmatch@not_declared:antares'):
+        with pytest.raises(ValueError, match='declared domain'):
+            predicate(f'for every {{filter}}: ({unknown}.photometry.{{filter}}.mag < 20)', origin)
+
+
+def test_one_quantifier_never_unions_incompatible_producer_and_survey_domains():
+    with pytest.raises(ValueError, match='incompatible declared producer domains'):
+        predicate('for every {filter}: (crossmatch@gaia_dr3:antares.photometry.{filter}.mag < 20 '
+                  'and summary@ztf:fink.photometry.{filter}.mag < 20)')
+
+
+def test_explicit_empty_producer_domain_is_not_a_survey_fallback(monkeypatch):
+    from alertissimo.data_layer.paths import ONTOLOGY_PATH
+    import alertissimo.orchestration.normalization.predicate as evaluation
+    model = SemanticPathModel.from_ontology(content=ONTOLOGY_PATH.read_bytes().replace(
+        b'gaia_dr3: [G, BP, RP, Grvs]', b'gaia_dr3: []'))
+    assert model.parameter_domain('photometry.{filter}', 'ztf', producer='gaia_dr3') == ()
+    monkeypatch.setattr(evaluation, '_collection_paths', lambda: model)
+    pred = lower_expression_predicate('for every {filter}: (crossmatch@gaia_dr3:antares.photometry.{filter}.mag < 20)',
+                                      model.record_types, semantic_paths=model, origins=('ztf',))
+    p = candidate(('crossmatch@gaia_dr3:antares', {'photometry.g.mag': 10., 'photometry.r.mag': 10., 'photometry.i.mag': 10.}))
+    assert evaluate_portfolio_predicate_truth(p, pred) is None

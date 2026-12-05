@@ -66,6 +66,7 @@ class _Node:
     is_array: bool = False
     items: "_Node | None" = None
     domains: dict[str, tuple[str, ...]] = field(default_factory=dict)
+    producer_domains: dict[str, tuple[str, ...]] = field(default_factory=dict)
 
     @property
     def parameter(self) -> str | None:
@@ -122,7 +123,7 @@ class SemanticPathModel:
         roots: dict[str, _Node] = {}
         stack: list[tuple[int, _Node]] = []
         record_types: set[str] = set()
-        domain_owner: tuple[int, _Node] | None = None
+        domain_owner: tuple[int, _Node, str] | None = None
 
         # A content-keyed caller can parse exactly the bytes it fingerprinted.
         text = source.read_text(encoding="utf-8") if content is None else content.decode("utf-8")
@@ -132,20 +133,21 @@ class SemanticPathModel:
                 continue
             indent = len(line) - len(line.lstrip())
             if domain_owner is not None:
-                domain_indent, owner = domain_owner
+                domain_indent, owner, domain_kind = domain_owner
+                declared = getattr(owner, domain_kind)
                 if indent > domain_indent:
                     match = _DOMAIN.fullmatch(line)
                     if match is None:
-                        raise ValueError("parameter domains require origin-keyed identifier lists")
-                    values = tuple(value.strip() for value in match.group(2).split(","))
-                    if (not values or len(values) != len(set(values))
+                        raise ValueError("parameter domains require keyed identifier lists")
+                    values = tuple(value.strip() for value in match.group(2).split(",")) if match.group(2).strip() else ()
+                    if ((not values and domain_kind == "domains") or len(values) != len(set(values))
                         or any(not re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]*", value) for value in values)
-                        or match.group(1) in owner.domains):
+                        or match.group(1) in declared):
                         raise ValueError("parameter domains must be nonempty, unique identifier lists")
-                    owner.domains[match.group(1)] = values
+                    declared[match.group(1)] = values
                     continue
-                if not owner.domains:
-                    raise ValueError("parameter domains must declare at least one origin")
+                if not declared:
+                    raise ValueError("parameter domains must declare at least one key")
                 domain_owner = None
             while stack and stack[-1][0] >= indent:
                 stack.pop()
@@ -173,10 +175,13 @@ class SemanticPathModel:
                 stack[-1][1].items = node
                 stack.append((indent, node))
                 continue
-            if stack and line.strip() == "domains:":
+            if stack and line.strip() in {"domains:", "producer_domains:"}:
                 if stack[-1][1].parameter is None:
                     raise ValueError("domains belong to an ontology path parameter")
-                domain_owner = (indent, stack[-1][1])
+                kind = line.strip()[:-1]
+                if kind == "producer_domains" and stack[-1][1].parameter != "filter":
+                    raise ValueError("producer_domains belong to a filter parameter")
+                domain_owner = (indent, stack[-1][1], kind)
                 continue
             reference = _REFERENCE.match(line)
             if reference and stack:
@@ -187,8 +192,8 @@ class SemanticPathModel:
             if line.strip() == "abstract: true" and len(stack) == 1:
                 stack[0][1].abstract = True
 
-        if domain_owner is not None and not domain_owner[1].domains:
-            raise ValueError("parameter domains must declare at least one origin")
+        if domain_owner is not None and not getattr(domain_owner[1], domain_owner[2]):
+            raise ValueError("parameter domains must declare at least one key")
         return cls(roots, frozenset(record_types))
 
     def _children(self, node: _Node, seen: frozenset[str] = frozenset()) -> list[_Node]:
@@ -251,9 +256,10 @@ class SemanticPathModel:
                     result.append((prefix, node.parameter))
         return tuple(result)
 
-    def parameter_domain(self, parameter_path: str, origin: str) -> tuple[str, ...] | None:
-        domains = {node.domains[origin] for node in self._path_nodes(parameter_path)
-                   if origin in node.domains}
+    def parameter_domain(self, parameter_path: str, origin: str, *, producer: str | None = None) -> tuple[str, ...] | None:
+        key, attribute = (origin, "domains") if producer is None else (producer, "producer_domains")
+        domains = {getattr(node, attribute)[key] for node in self._path_nodes(parameter_path)
+                   if key in getattr(node, attribute)}
         if len(domains) > 1:
             raise ValueError(f"ambiguous parameter domain at {parameter_path!r}")
         return next(iter(domains), None)

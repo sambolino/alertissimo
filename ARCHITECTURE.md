@@ -520,7 +520,7 @@ No kind is guessed and no PR auto-merges. The classifier policy guide owns the
   completeness remain open. Required-component receipts independently prove explicit
   empty arrays; no persisted result fields are added.
   No Portfolio/result schema or runtime layer is added. WorkflowIR carries
-  `dsl_version`: new construction uses 16; unversioned serialized IR loads as 1,
+  `dsl_version`: new construction uses 17; unversioned serialized IR loads as 1,
   and newer versions are refused. Existing version-1/2/3/4 workflows retain their
   versions, except the refused pre-version-5 combination of confirm and latest;
   `get_measurement` requires 3 and cannot implicitly upgrade continuation.
@@ -537,6 +537,27 @@ The [field coverage contract](docs/provider_field_coverage.md) owns the audit
 checklist and dated targeted-catalogue snapshot. The existing
 [discovery guide](docs/discovery_integration.md) remains the implementation support
 baseline. Neither a mapping nor an admitted plan is live acceptance.
+
+## Catalogue producer domains and Gaia source depth (version 17)
+
+The existing ordered ontology/domain owner reads `producer_domains` beside the
+survey `domains` on the photometry filter parameter. Crossmatch quantifiers use
+the referenced catalogue producer; native products retain their survey domain.
+The shared IR/domain helper serves validation and normalized evaluation, with
+no band inference from delivered values and no union of incompatible producer
+domains. Missing declarations are explicit; empty declarations never fall back
+to survey bands. Gaia DR3 declares G/BP/RP/Grvs on both ANTARES pairs.
+
+ANTARES Gaia source mappings use the reviewed source-only quantities, native
+instrumental flux units and corrected mas-to-deg angular uncertainties. Ontology
+descriptions stay generic; per-field mappings own catalogue definitions,
+algorithms and percentile conventions. Source DSC outputs have short `dsc_*`
+prefixes and never populate source `best` or candidate headlines. Version 17
+requires recompilation only for affected historical Gaia references or catalogue
+filter quantifiers; other old workflows preserve their version. Receipts are
+never migrated. The [Gaia source contract](docs/provider_field_coverage.md#antares-gaia-dr3-source-depth-version-17-5-december-2026)
+records coverage, renames, units and fixture evidence. Later catalogue changes
+remain separate PRs.
 
 ## Quantity paths (version 16)
 

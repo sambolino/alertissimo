@@ -127,3 +127,192 @@ def test_private_or_callable_attributes_are_not_payload_data():
     locus=FakeLocus()
     with pytest.raises(RawFieldMissing): extract_raw_field(locus,"__dict__")
     with pytest.raises(RawFieldMissing): extract_raw_field(locus,"alerts.append")
+
+
+# Reviewed pass-1c source fields plus the approved photometric excess factor.
+GAIA_FIELDS = set('''ag_gspphot ag_gspphot_lower ag_gspphot_upper
+astrometric_excess_noise astrometric_excess_noise_sig astrometric_gof_al astrometric_sigma5d_max
+b bp_g bp_rp classprob_dsc_combmod_galaxy classprob_dsc_combmod_quasar classprob_dsc_combmod_star
+dec dec_error distance_gspphot distance_gspphot_lower distance_gspphot_upper duplicated_source
+ebpminrp_gspphot ebpminrp_gspphot_lower ebpminrp_gspphot_upper ecl_lat ecl_lon g_rp
+grvs_mag grvs_mag_error ipd_frac_multi_peak ipd_gof_harmonic_amplitude l
+logg_gspphot logg_gspphot_lower logg_gspphot_upper mh_gspphot mh_gspphot_lower mh_gspphot_upper
+non_single_star parallax parallax_error phot_bp_mean_flux phot_bp_mean_flux_error phot_bp_mean_mag
+phot_bp_rp_excess_factor phot_g_mean_flux phot_g_mean_flux_error phot_g_mean_mag
+phot_rp_mean_flux phot_rp_mean_flux_error phot_rp_mean_mag phot_variable_flag
+pmdec pmdec_error pmra pmra_error ra ra_error ref_epoch ruwe
+source_id teff_gspphot teff_gspphot_lower teff_gspphot_upper'''.split())
+ESA_GAIA = 'https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html'
+
+
+def gaia_rows(origin):
+    import json
+    root = Path('tests/fixtures/antares') / origin
+    if origin == 'ztf':
+        return json.loads((root / 'catalog_objects.json').read_text())['gaia_dr3_gaia_source']
+    return [row for match in json.loads((root / 'catalog_crossmatch_probe.json').read_text())['matches']
+            for row in match['catalog_objects'].get('gaia_dr3_gaia_source', [])]
+
+
+def build_gaia(origin, row):
+    from alertissimo.data_layer.execution import ExecutionResult
+    from alertissimo.data_layer.representations import InternalExecutionId, InternalExecutionProvenance
+    from alertissimo.data_layer.runtime.record_builder import build_portfolio_from_execution
+    import json
+    endpoint = 'get_by_ztf_object_id' if origin == 'ztf' else 'get_by_lsst_dia_object_id'
+    payload = json.loads((Path('tests/fixtures/antares') / origin / (endpoint + '.json')).read_text())
+    payload['catalog_objects'] = {'gaia_dr3_gaia_source': [row]}
+    portfolio = build_portfolio_from_execution(ExecutionResult(
+        payload, InternalExecutionProvenance(InternalExecutionId('gaia:fixture'), 'antares', origin, endpoint)),
+        validate_semantic_model=True)
+    record, = portfolio.records_of_type('crossmatch@gaia_dr3:antares')
+    return portfolio, record
+
+
+@pytest.mark.parametrize('origin', ['ztf', 'lsst'])
+def test_gaia_approved_source_fields_have_exact_accounting_and_source_descriptions(origin):
+    doc = load(origin, 'mappings.yaml')
+    mappings = {k: v for k, v in doc['mappings'].items() if k.startswith('crossmatch@gaia_dr3:antares.')}
+    mapped = {ref.split('#')[1] for refs in mappings.values() for ref in refs}
+    assert mapped == GAIA_FIELDS and len(mapped) == 62
+    assert len(mappings) == 74
+    ledger = {k.split('#')[1]: v for entry in load(origin, 'unmapped_fields.yaml')['unmapped']
+              for k, v in entry.items() if k.startswith('locus_catalog_gaia#')}
+    observed = set().union(*(row.keys() for row in gaia_rows(origin)))
+    assert mapped.isdisjoint(ledger)
+    assert mapped | ledger.keys() == observed
+    assert len(ledger) == 90
+    assert {v['reason'] for v in ledger.values()} <= {
+        'bookkeeping', 'redundancy', 'unestablished meaning', 'specialist detail: kept raw, mapped on request'}
+    text = (ROOT / origin / 'mappings.yaml').read_text()
+    for key in mappings:
+        comment = text.split('  ' + key + ':', 1)[0].splitlines()[-1]
+        assert comment.startswith('  # description: ') and ESA_GAIA + '#gaia_source-' in comment
+    assert not any('.gaia_dsc_' in key for key in mappings)
+
+
+@pytest.mark.parametrize('origin,index', [('ztf', 0), *(('lsst', i) for i in range(5))])
+def test_frozen_gaia_quantities_keep_their_scientific_units_and_source_scope(origin, index):
+    row = gaia_rows(origin)[index]
+    portfolio, record = build_gaia(origin, row)
+    assert type(record.get('identity.object_id')) is int
+    assert record.get('identity.object_id') == row['source_id']
+    assert record.get('position.ra') == row['ra'] and 0 <= row['ra'] < 360
+    assert record.get('position.dec') == row['dec'] and -90 <= row['dec'] <= 90
+    for axis in ('ra', 'dec'):
+        assert record.get('position.' + axis + '.error') == pytest.approx(row[axis + '_error'] / 3_600_000, rel=1e-12, abs=0)
+    for path, raw in {
+        'astrometric_solution.parallax': 'parallax',
+        'astrometric_solution.parallax.error': 'parallax_error',
+        'astrometric_solution.proper_motion.ra': 'pmra',
+        'astrometric_solution.proper_motion.dec': 'pmdec',
+        'astrometric_solution.proper_motion.ra.error': 'pmra_error',
+        'astrometric_solution.proper_motion.dec.error': 'pmdec_error',
+        'astrometric_solution.epoch': 'ref_epoch',
+        'astrometric_solution.ruwe': 'ruwe',
+        'astrometric_solution.maximum_5d_error_axis': 'astrometric_sigma5d_max',
+        'astrometric_solution.excess_noise': 'astrometric_excess_noise',
+        'astrometric_solution.excess_noise.significance': 'astrometric_excess_noise_sig',
+        'astrometric_solution.goodness_of_fit': 'astrometric_gof_al',
+        'astrometric_solution.image_fit.harmonic_amplitude': 'ipd_gof_harmonic_amplitude',
+        'position.ecliptic.longitude': 'ecl_lon', 'position.ecliptic.latitude': 'ecl_lat',
+        'position.galactic.longitude': 'l', 'position.galactic.latitude': 'b',
+        'color.BP-G.diff': 'bp_g', 'color.BP-RP.diff': 'bp_rp', 'color.G-RP.diff': 'g_rp',
+        'classification.assessment.variability.flag': 'phot_variable_flag',
+        'quality.flux_excess_factor': 'phot_bp_rp_excess_factor',
+    }.items():
+        assert record.get(path) == row[raw]
+    assert record.get('astrometric_solution.image_fit.multi_peak_fraction') == row['ipd_frac_multi_peak'] / 100
+    assert record.get('classification.assessment.duplicated_source.flag') is False
+    assert record.get('classification.assessment.non_single_star.flag') == row['non_single_star']
+    for band in ('G', 'BP', 'RP'):
+        raw = 'phot_' + band.lower() + '_mean_'
+        assert record.get(f'photometry.{band}.mag') == row[raw + 'mag']
+        assert -5 < record.get(f'photometry.{band}.mag') < 30  # Fixture sanity, never a runtime cut.
+        assert record.get(f'photometry.{band}.flux.native') == row[raw + 'flux']
+        assert record.get(f'photometry.{band}.flux.native.error') == row[raw + 'flux_error']
+        assert record.get(f'photometry.{band}.flux.native.unit') == 'electron_per_second'
+        assert record.get(f'photometry.{band}.flux.native.method') == 'catalogue_mean'
+        assert f'photometry.{band}.flux' not in record.fields
+    for kind in ('galaxy', 'quasar', 'star'):
+        assert record.get(f'classification.assessment.dsc_{kind}.probability') == row[f'classprob_dsc_combmod_{kind}']
+    assert not any(key.startswith('classification.best.') for key in record.fields)
+    assert not any(key.startswith('classification.assessment.gaia_dsc_') for key in record.fields)
+    for path, native in [('stellar_parameters.effective_temperature', 'teff_gspphot'),
+                         ('stellar_parameters.log_surface_gravity', 'logg_gspphot'),
+                         ('stellar_parameters.metallicity', 'mh_gspphot'),
+                         ('photometry.G.extinction', 'ag_gspphot'),
+                         ('color.BP-RP.reddening', 'ebpminrp_gspphot'),
+                         ('distance.estimate.gspphot', 'distance_gspphot')]:
+        assert record.get(path) == row[native]
+        assert record.get(path + '.lower') == row[native + '_lower']
+        assert record.get(path + '.upper') == row[native + '_upper']
+        if row[native] is not None:
+            assert record.get(path + '.lower') <= record.get(path) <= record.get(path + '.upper')
+        if native != 'distance_gspphot':
+            assert record.get(path + '.method') == ('GSP-Phot Aeneas best library' if row[native] is not None else None)
+    if row['distance_gspphot'] is not None:
+        assert record.get('distance.estimate.gspphot.unit') == 'pc'
+        assert record.get('distance.estimate.gspphot') > 0
+        assert record.get('stellar_parameters.effective_temperature.method') == 'GSP-Phot Aeneas best library'
+    else:
+        assert record.get('distance.estimate.gspphot.unit') is None
+        assert record.get('stellar_parameters.effective_temperature.method') is None
+    assert record.get('photometry.Grvs.mag') == row['grvs_mag']
+    assert record.get('photometry.Grvs.mag.error') == row['grvs_mag_error']
+    assert portfolio.edges == ()
+
+
+@pytest.mark.parametrize('origin', ['ztf', 'lsst'])
+def test_gaia_signed_parallax_percent_and_missing_values_are_not_reinterpreted(origin):
+    from copy import deepcopy
+    row = deepcopy(gaia_rows(origin)[0])
+    row.update(parallax=-0.4, ipd_frac_multi_peak=25, duplicated_source='unknown', phot_g_mean_flux=None)
+    _, record = build_gaia(origin, row)
+    assert record.get('astrometric_solution.parallax') == -0.4
+    assert record.get('astrometric_solution.image_fit.multi_peak_fraction') == .25
+    assert record.get('classification.assessment.duplicated_source.flag') is None
+    assert record.get('photometry.G.flux.native') is None
+    assert record.get('photometry.G.flux.native.unit') is None
+    assert record.get('photometry.G.flux.native.method') is None
+
+
+@pytest.mark.parametrize('origin', ['ztf', 'lsst'])
+def test_gaia_fixture_query_executes_replays_and_continues_without_extra_calls(origin):
+    """Offline composition of recorded catalogue rows, not a live match claim."""
+    import json
+    from copy import deepcopy
+    from alertissimo.api import execute_dsl, validate_dsl
+    from alertissimo.data_layer.execution import ExecutionResult
+    from alertissimo.data_layer.representations import InternalExecutionId, InternalExecutionProvenance
+    from alertissimo.orchestration.normalization.normalize import normalize_workflow_execution
+    from alertissimo.orchestration.normalization import summary_object_identity
+    endpoint = 'get_by_ztf_object_id' if origin == 'ztf' else 'get_by_lsst_dia_object_id'
+    payload = json.loads((Path('tests/fixtures/antares') / origin / (endpoint + '.json')).read_text())
+    payload['catalog_objects'] = {'gaia_dr3_gaia_source': [gaia_rows(origin)[0]]}
+    oid = payload['properties']['ztf_object_id'] if origin == 'ztf' else payload['properties']['survey']['lsst']['dia_object_id'][0]
+
+    expected_route = ('antares', origin, endpoint)
+
+    class Executor:
+        def __init__(self):
+            self.calls = []
+
+        def execute(self, broker, origin, endpoint, params=None, headers=None):
+            assert (broker, origin, endpoint) == expected_route
+            self.calls.append((endpoint, deepcopy(dict(params or {}))))
+            return ExecutionResult(deepcopy(payload), InternalExecutionProvenance(
+                InternalExecutionId('gaia:public'), broker, origin, endpoint, params=params))
+
+    source = (f'objects {oid} from {origin} via antares\nwith crossmatch from gaia_dr3 via antares\n'
+              'filter for every {filter} in [G, BP, RP]: (crossmatch@gaia_dr3:antares.photometry.{filter}.mag < 30)')
+    validation = validate_dsl(source, continue_from=None)
+    assert validation.is_runnable, validation
+    executor = Executor()
+    result = execute_dsl(source, executor=executor, continue_from=None)
+    assert len(result.portfolios) == 1 and len(executor.calls) == 1
+    calls = deepcopy(executor.calls)
+    replay = normalize_workflow_execution(result.staged.execution)
+    assert {summary_object_identity(p) for p in replay.steps[-1].portfolios} == {summary_object_identity(p) for p in result.portfolios}
+    child = execute_dsl('filter exists crossmatch@gaia_dr3:antares.position.ra.error', executor=executor, continue_from=result)
+    assert len(child.portfolios) == 1 and executor.calls == calls
