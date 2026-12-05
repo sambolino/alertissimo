@@ -1,0 +1,1645 @@
+diff --git a/ARCHITECTURE.md b/ARCHITECTURE.md
+index 6a0d52197914f8c9e7417fca8b67639f3e6a1dee..0b5e468dfe6413f53381b946fc9730aff695ae6c 100644
+--- a/ARCHITECTURE.md
++++ b/ARCHITECTURE.md
+@@ -161,6 +161,10 @@ a value using a same-row field, optional character index, and exactly one of
+ payloads; missing guard data is unknown. The mapping loader checks option types,
+ uncertainty scope and same-payload field ownership. Per-source mappings document
+ the native codes; the shared builder applies them without provider branches.
++`bit_test: {mask: ...}` is a standalone Boolean transform with a positive integer
++mask. Any set masked bit gives true; zero gives false; missing, negative or
++non-integer flags give unknown without coercion. It does not form a pipeline
++with another value transform.
+ 
+ **Execution budgets.** Tune `data_layer/execution/policy.yaml`, not provider declarations or Python
+ constants. Pagination retains its per-discovery-execution page cap. The run-wide
+@@ -529,7 +533,7 @@ No kind is guessed and no PR auto-merges. The classifier policy guide owns the
+   completeness remain open. Required-component receipts independently prove explicit
+   empty arrays; no persisted result fields are added.
+   No Portfolio/result schema or runtime layer is added. WorkflowIR carries
+-  `dsl_version`: new construction uses 19; unversioned serialized IR loads as 1,
++  `dsl_version`: new construction uses 20; unversioned serialized IR loads as 1,
+   and newer versions are refused. Existing version-1/2/3/4 workflows retain their
+   versions, except the refused pre-version-5 combination of confirm and latest;
+   `get_measurement` requires 3 and cannot implicitly upgrade continuation.
+@@ -591,6 +595,16 @@ workflows retain their version and receipts. New DSL filter quantifiers reject
+ an explicit empty producer domain with the producer's name. Historical empty-domain
+ predicates still load and replay to unknown. See the [AllWISE contract](docs/provider_field_coverage.md#antares-allwise-depth-version-19-5-december-2026).
+ 
++Version 20 reviews 2MASS PSC on ANTARES/ZTF; no reviewed LSST payload is declared.
++Primary magnitude errors now map native combined total `*_msigcom` values, with
++F/U/X flags suppressing invalid uncertainties. Only affected older ZTF uncertainty
++references require recompilation; other historical intent and receipts retain
++their values and version. Source bands are J/H/K, and the position error ellipse
++keeps arcsec axes and degrees East of North. AllWISE standard-aperture limits use
++bit 32 independently of the band's primary limit flag; `sigra` stays ledgered
++because the on-sky projection convention is not explicit in the checked source.
++See the [2MASS and AllWISE delta contract](docs/provider_field_coverage.md#antares-2mass-psc-depth-version-20-6-december-2026).
++
+ ## Quantity paths (version 16)
+ 
+ A scalar bracket leaf may carry metadata children: `redshift` and
+diff --git a/alertissimo/data_layer/providers/antares/lsst/mappings.yaml b/alertissimo/data_layer/providers/antares/lsst/mappings.yaml
+index d9d16c7f82c2766cad1868c0d089962b0ce6fbf1..a1dcd31596e4895b3a85010d4f065f22b4b507ea 100644
+--- a/alertissimo/data_layer/providers/antares/lsst/mappings.yaml
++++ b/alertissimo/data_layer/providers/antares/lsst/mappings.yaml
+@@ -1067,6 +1067,19 @@ mappings:
+   # description: W4 profile-fit measurement signal-to-noise ratio https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+   crossmatch@allwise:antares.photometry.W4.psf.snr:
+   - locus_catalog_allwise#w4snr
++  # Standard-aperture limit state is independent of primary photometry.
++  # description: The standard-aperture flag bit 32 denotes a 95% brightness upper limit. Test that bit only; bit 8 alone is not sufficient to assert an aperture limit. The band-level upper_limit independently describes primary profile-fit photometry. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
++  crossmatch@allwise:antares.photometry.W1.aperture.upper_limit:
++  - locus_catalog_allwise#w1flg
++  # description: The standard-aperture flag bit 32 denotes a 95% brightness upper limit. Test that bit only; bit 8 alone is not sufficient to assert an aperture limit. The band-level upper_limit independently describes primary profile-fit photometry. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
++  crossmatch@allwise:antares.photometry.W2.aperture.upper_limit:
++  - locus_catalog_allwise#w2flg
++  # description: The standard-aperture flag bit 32 denotes a 95% brightness upper limit. Test that bit only; bit 8 alone is not sufficient to assert an aperture limit. The band-level upper_limit independently describes primary profile-fit photometry. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
++  crossmatch@allwise:antares.photometry.W3.aperture.upper_limit:
++  - locus_catalog_allwise#w3flg
++  # description: The standard-aperture flag bit 32 denotes a 95% brightness upper limit. Test that bit only; bit 8 alone is not sufficient to assert an aperture limit. The band-level upper_limit independently describes primary profile-fit photometry. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
++  crossmatch@allwise:antares.photometry.W4.aperture.upper_limit:
++  - locus_catalog_allwise#w4flg
+ transforms:
+   lightcurve@lsst:antares.points.photometry.{filter}:
+     locus_alerts#properties.lsst_diaSource_band:
+@@ -1526,3 +1539,31 @@ transforms:
+       note: Aperture flag bit 8 means all aperture pixels are unusable or the aperture flux is negative; bit 32 denotes a 95% brightness upper limit.
+         Either suppresses the aperture uncertainty; other bits retain it. Missing guard data makes the uncertainty unknown; the raw payload and
+         any upper-limit magnitude are unchanged. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
++  crossmatch@allwise:antares.photometry.W1.aperture.upper_limit:
++    locus_catalog_allwise#w1flg:
++      bit_test:
++        mask: 32
++      skip_null: true
++      note: The standard-aperture flag bit 32 denotes a 95% brightness upper limit. Test that bit only; bit 8 alone is not sufficient to assert
++        an aperture limit. The band-level upper_limit independently describes primary profile-fit photometry. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
++  crossmatch@allwise:antares.photometry.W2.aperture.upper_limit:
++    locus_catalog_allwise#w2flg:
++      bit_test:
++        mask: 32
++      skip_null: true
++      note: The standard-aperture flag bit 32 denotes a 95% brightness upper limit. Test that bit only; bit 8 alone is not sufficient to assert
++        an aperture limit. The band-level upper_limit independently describes primary profile-fit photometry. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
++  crossmatch@allwise:antares.photometry.W3.aperture.upper_limit:
++    locus_catalog_allwise#w3flg:
++      bit_test:
++        mask: 32
++      skip_null: true
++      note: The standard-aperture flag bit 32 denotes a 95% brightness upper limit. Test that bit only; bit 8 alone is not sufficient to assert
++        an aperture limit. The band-level upper_limit independently describes primary profile-fit photometry. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
++  crossmatch@allwise:antares.photometry.W4.aperture.upper_limit:
++    locus_catalog_allwise#w4flg:
++      bit_test:
++        mask: 32
++      skip_null: true
++      note: The standard-aperture flag bit 32 denotes a 95% brightness upper limit. Test that bit only; bit 8 alone is not sufficient to assert
++        an aperture limit. The band-level upper_limit independently describes primary profile-fit photometry. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+diff --git a/alertissimo/data_layer/providers/antares/lsst/unmapped_fields.yaml b/alertissimo/data_layer/providers/antares/lsst/unmapped_fields.yaml
+index 35bf3b4b20034d0b7cdc1bf75e22ec9c04d30ce1..0b5852855b94d3da47ab039b7dc081b28fb852df 100644
+--- a/alertissimo/data_layer/providers/antares/lsst/unmapped_fields.yaml
++++ b/alertissimo/data_layer/providers/antares/lsst/unmapped_fields.yaml
+@@ -1409,7 +1409,10 @@ unmapped:
+     note: Apparent-motion or native position-error detail; no pure-proper-motion or guessed RA-projection conversion. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+ - locus_catalog_allwise#sigra:
+     reason: 'specialist detail: kept raw, mapped on request'
+-    note: Apparent-motion or native position-error detail; no pure-proper-motion or guessed RA-projection conversion. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
++    note: 'II.1.a lists unit arcsec and states: "One-sigma uncertainty in right ascension coordinate from the non-moving source extraction." It
++      does not explicitly identify this column as an on-sky/great-circle uncertainty (sigma(alpha cos delta)); II.1.e, II.5 and V.3.b.ii do not
++      resolve that convention. Keep raw; do not apply a guessed projection or map position.ra.error. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
++      https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_5.html'
+ - locus_catalog_allwise#sigra_pm:
+     reason: 'specialist detail: kept raw, mapped on request'
+     note: Apparent-motion or native position-error detail; no pure-proper-motion or guessed RA-projection conversion. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+@@ -1449,10 +1452,6 @@ unmapped:
+     reason: 'specialist detail: kept raw, mapped on request'
+     note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+       are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+-- locus_catalog_allwise#w1flg:
+-    reason: 'specialist detail: kept raw, mapped on request'
+-    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+-      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+ - locus_catalog_allwise#w1flg_1:
+     reason: 'specialist detail: kept raw, mapped on request'
+     note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+@@ -1653,10 +1652,6 @@ unmapped:
+     reason: 'specialist detail: kept raw, mapped on request'
+     note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+       are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+-- locus_catalog_allwise#w2flg:
+-    reason: 'specialist detail: kept raw, mapped on request'
+-    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+-      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+ - locus_catalog_allwise#w2flg_1:
+     reason: 'specialist detail: kept raw, mapped on request'
+     note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+@@ -1857,10 +1852,6 @@ unmapped:
+     reason: 'specialist detail: kept raw, mapped on request'
+     note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+       are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+-- locus_catalog_allwise#w3flg:
+-    reason: 'specialist detail: kept raw, mapped on request'
+-    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+-      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+ - locus_catalog_allwise#w3flg_1:
+     reason: 'specialist detail: kept raw, mapped on request'
+     note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+@@ -2061,10 +2052,6 @@ unmapped:
+     reason: 'specialist detail: kept raw, mapped on request'
+     note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+       are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+-- locus_catalog_allwise#w4flg:
+-    reason: 'specialist detail: kept raw, mapped on request'
+-    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+-      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+ - locus_catalog_allwise#w4flg_1:
+     reason: 'specialist detail: kept raw, mapped on request'
+     note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+diff --git a/alertissimo/data_layer/providers/antares/ztf/mappings.yaml b/alertissimo/data_layer/providers/antares/ztf/mappings.yaml
+index d2854854ea7244063e71dd7fc529c1205c45fa94..0b1bb7a0fb107263d46fb11a135ab608e0c0b571 100644
+--- a/alertissimo/data_layer/providers/antares/ztf/mappings.yaml
++++ b/alertissimo/data_layer/providers/antares/ztf/mappings.yaml
+@@ -209,30 +209,12 @@ mappings:
+   - locus_alerts#properties.ztf_drb
+   lightcurve@ztf:antares.points.quality.real_bogus.version:
+   - locus_alerts#properties.ztf_drbversion
+-  crossmatch@twomass_psc:antares.identity.object_id:
+-  - locus_catalog_2mass#designation
+-  crossmatch@twomass_psc:antares.position.ra:
+-  - locus_catalog_2mass#ra
+-  crossmatch@twomass_psc:antares.position.dec:
+-  - locus_catalog_2mass#decl
+   crossmatch@gsc:antares.identity.object_id:
+   - locus_catalog_bright#gscID2
+   crossmatch@gsc:antares.position.ra:
+   - locus_catalog_bright#RightAsc_deg
+   crossmatch@gsc:antares.position.dec:
+   - locus_catalog_bright#Declination_deg
+-  crossmatch@twomass_psc:antares.photometry.J.mag:
+-  - locus_catalog_2mass#j_m
+-  crossmatch@twomass_psc:antares.photometry.J.mag.error:
+-  - locus_catalog_2mass#j_cmsig
+-  crossmatch@twomass_psc:antares.photometry.H.mag:
+-  - locus_catalog_2mass#h_m
+-  crossmatch@twomass_psc:antares.photometry.H.mag.error:
+-  - locus_catalog_2mass#h_cmsig
+-  crossmatch@twomass_psc:antares.photometry.K.mag:
+-  - locus_catalog_2mass#k_m
+-  crossmatch@twomass_psc:antares.photometry.K.mag.error:
+-  - locus_catalog_2mass#k_cmsig
+   # Reviewed Gaia DR3 source inventory (pass 1c plus photometric excess factor).
+   # description: Extinction in G band from GSP-Phot Aeneas best library using BP/RP spectra GSP-Phot Aeneas best-library estimate from BP/RP spectra; lower/upper are the 16th/84th posterior percentiles, never symmetric errors. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-ag_gspphot
+   crossmatch@gaia_dr3:antares.photometry.G.extinction:
+@@ -687,6 +669,110 @@ mappings:
+   # description: W4 profile-fit measurement signal-to-noise ratio https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+   crossmatch@allwise:antares.photometry.W4.psf.snr:
+   - locus_catalog_allwise#w4snr
++  # Reviewed 2MASS PSC matched-source context; no candidate classification.
++  # description: Import alias used for catalogue dec: ICRS J2000 declination.  ANTARES decl is the catalogue dec import alias. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
++  crossmatch@twomass_psc:antares.position.dec:
++  - locus_catalog_2mass#decl
++  # description: Sexagesimal, equatorial position-based source name in the form: hhmmssss + ddmmsss[ABC...] https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
++  crossmatch@twomass_psc:antares.identity.object_id:
++  - locus_catalog_2mass#designation
++  # description: Duplicate source flag https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
++  crossmatch@twomass_psc:antares.classification.assessment.duplicate_source.flag:
++  - locus_catalog_2mass#dup_src
++  # description: Position angle on the sky of the semi-major axis of the position uncertainty ellipse (East of North) https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
++  crossmatch@twomass_psc:antares.astrometric_solution.error_ellipse.position_angle:
++  - locus_catalog_2mass#err_ang
++  # description: Semi-major axis length of the one sigma position uncertainty ellipse https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
++  crossmatch@twomass_psc:antares.astrometric_solution.error_ellipse.semi_major_axis:
++  - locus_catalog_2mass#err_maj
++  # description: Semi-minor axis length of the one sigma position uncertainty ellipse https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
++  crossmatch@twomass_psc:antares.astrometric_solution.error_ellipse.semi_minor_axis:
++  - locus_catalog_2mass#err_min
++  # description: Extended source "contamination" flag https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
++  crossmatch@twomass_psc:antares.classification.assessment.extended_source_contamination.flag:
++  - locus_catalog_2mass#gal_contam
++  # description: Galactic latitude https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
++  crossmatch@twomass_psc:antares.position.galactic.latitude:
++  - locus_catalog_2mass#glat
++  # description: Galactic longitude https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
++  crossmatch@twomass_psc:antares.position.galactic.longitude:
++  - locus_catalog_2mass#glon
++  # description: Default H-band magnitude, or if the source is not detected in the H-band, the 95% confidence upper limit derived from a 4" radius aperture measurement taken at the position of the source on the Atlas Image https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
++  crossmatch@twomass_psc:antares.photometry.H.mag:
++  - locus_catalog_2mass#h_m
++  # description: H-band "standard" aperture magnitude Existing standard 4 arcsec curve-of-growth-corrected aperture; description only, no radius leaf. Native standard aperture has radius 4 arcsec with curve-of-growth correction; this is separate from the primary/default measurement. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
++  crossmatch@twomass_psc:antares.photometry.H.aperture.mag:
++  - locus_catalog_2mass#h_m_stdap
++  # description: Uncertainty in the H-band standard aperture magnitude  Native standard aperture has radius 4 arcsec with curve-of-growth correction; this is separate from the primary/default measurement. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
++  crossmatch@twomass_psc:antares.photometry.H.aperture.mag.error:
++  - locus_catalog_2mass#h_msig_stdap
++  # description: Combined, or total photometric uncertainty for the default H-band magnitude Total uncertainty. Preserve flag/sentinel in raw material; no new error_flag leaf. Use the native combined total uncertainty, not cmsig. ph_qual F means the reported uncertainty is a numeric flag (>8), U is a brightness upper limit and X means no valid brightness estimate; suppress these errors without changing raw values. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
++  crossmatch@twomass_psc:antares.photometry.H.mag.error:
++  - locus_catalog_2mass#h_msigcom
++  # description: Reduced chi-squared goodness-of-fit value for the H-band profile-fit photometry made on the 1.3 s "Read_2" exposures  This is the reduced goodness of fit of the 1.3-second Read_2 profile fit, not an unnormalized chi-square. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
++  crossmatch@twomass_psc:antares.photometry.H.psf.reduced_chi2:
++  - locus_catalog_2mass#h_psfchi
++  # description: Default J-band magnitude, or if the source is not detected in the J-band, the 95% confidence upper limit derived from a 4" radius aperture measurement taken at the position of the source on the Atlas Image https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
++  crossmatch@twomass_psc:antares.photometry.J.mag:
++  - locus_catalog_2mass#j_m
++  # description: J-band "standard" aperture magnitude Existing standard 4 arcsec curve-of-growth-corrected aperture; description only, no radius leaf. Native standard aperture has radius 4 arcsec with curve-of-growth correction; this is separate from the primary/default measurement. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
++  crossmatch@twomass_psc:antares.photometry.J.aperture.mag:
++  - locus_catalog_2mass#j_m_stdap
++  # description: Uncertainty in the J-band standard aperture magnitude  Native standard aperture has radius 4 arcsec with curve-of-growth correction; this is separate from the primary/default measurement. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
++  crossmatch@twomass_psc:antares.photometry.J.aperture.mag.error:
++  - locus_catalog_2mass#j_msig_stdap
++  # description: Combined, or total photometric uncertainty for the default J-band magnitude Total uncertainty. Preserve flag/sentinel in raw material; no new error_flag leaf. Use the native combined total uncertainty, not cmsig. ph_qual F means the reported uncertainty is a numeric flag (>8), U is a brightness upper limit and X means no valid brightness estimate; suppress these errors without changing raw values. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
++  crossmatch@twomass_psc:antares.photometry.J.mag.error:
++  - locus_catalog_2mass#j_msigcom
++  # description: Reduced chi-squared goodness-of-fit value for the J-band profile-fit photometry made on the 1.3 s "Read_2" exposures  This is the reduced goodness of fit of the 1.3-second Read_2 profile fit, not an unnormalized chi-square. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
++  crossmatch@twomass_psc:antares.photometry.J.psf.reduced_chi2:
++  - locus_catalog_2mass#j_psfchi
++  # description: The Julian Date of the source measurement accurate to + 30 seconds Native source epoch, not candidate discovery time; no invented time-scale conversion. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
++  crossmatch@twomass_psc:antares.provenance.time.mjd:
++  - locus_catalog_2mass#jdate
++  # description: Default K s -band magnitude, or if the source is not detected in the K s -band, the 95% confidence upper limit derived from a 4" radius aperture measurement taken at the position of the source on the Atlas Image https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
++  crossmatch@twomass_psc:antares.photometry.K.mag:
++  - locus_catalog_2mass#k_m
++  # description: K s -band "standard" aperture magnitude Existing standard 4 arcsec curve-of-growth-corrected aperture; description only, no radius leaf. Native standard aperture has radius 4 arcsec with curve-of-growth correction; this is separate from the primary/default measurement. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
++  crossmatch@twomass_psc:antares.photometry.K.aperture.mag:
++  - locus_catalog_2mass#k_m_stdap
++  # description: Uncertainty in the K s -band standard aperture magnitude  Native standard aperture has radius 4 arcsec with curve-of-growth correction; this is separate from the primary/default measurement. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
++  crossmatch@twomass_psc:antares.photometry.K.aperture.mag.error:
++  - locus_catalog_2mass#k_msig_stdap
++  # description: Combined, or total photometric uncertainty for the default K s -band magnitude Total uncertainty. Preserve flag/sentinel in raw material; no new error_flag leaf. Use the native combined total uncertainty, not cmsig. ph_qual F means the reported uncertainty is a numeric flag (>8), U is a brightness upper limit and X means no valid brightness estimate; suppress these errors without changing raw values. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
++  crossmatch@twomass_psc:antares.photometry.K.mag.error:
++  - locus_catalog_2mass#k_msigcom
++  # description: Reduced chi-squared goodness-of-fit value for the K s -band profile-fit photometry made on the 1.3 s "Read_2" exposures  This is the reduced goodness of fit of the 1.3-second Read_2 profile fit, not an unnormalized chi-square. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
++  crossmatch@twomass_psc:antares.photometry.K.psf.reduced_chi2:
++  - locus_catalog_2mass#k_psfchi
++  # description: Minor Planet Flag https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
++  crossmatch@twomass_psc:antares.classification.assessment.minor_planet_association.flag:
++  - locus_catalog_2mass#mp_flg
++  # description: Photometric quality flag U includes inconsistent deblends even with detected flux; X/missing/short/unrecognized → unknown. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
++  crossmatch@twomass_psc:antares.photometry.J.upper_limit:
++  - locus_catalog_2mass#ph_qual
++  # description: Photometric quality flag U includes inconsistent deblends even with detected flux; X/missing/short/unrecognized → unknown. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
++  crossmatch@twomass_psc:antares.photometry.H.upper_limit:
++  - locus_catalog_2mass#ph_qual
++  # description: Photometric quality flag U includes inconsistent deblends even with detected flux; X/missing/short/unrecognized → unknown. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
++  crossmatch@twomass_psc:antares.photometry.K.upper_limit:
++  - locus_catalog_2mass#ph_qual
++  # description: J2000 right ascension with respect to the ICRS https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
++  crossmatch@twomass_psc:antares.position.ra:
++  - locus_catalog_2mass#ra
++  # Standard-aperture limit state is independent of primary photometry.
++  # description: The standard-aperture flag bit 32 denotes a 95% brightness upper limit. Test that bit only; bit 8 alone is not sufficient to assert an aperture limit. The band-level upper_limit independently describes primary profile-fit photometry. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
++  crossmatch@allwise:antares.photometry.W1.aperture.upper_limit:
++  - locus_catalog_allwise#w1flg
++  # description: The standard-aperture flag bit 32 denotes a 95% brightness upper limit. Test that bit only; bit 8 alone is not sufficient to assert an aperture limit. The band-level upper_limit independently describes primary profile-fit photometry. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
++  crossmatch@allwise:antares.photometry.W2.aperture.upper_limit:
++  - locus_catalog_allwise#w2flg
++  # description: The standard-aperture flag bit 32 denotes a 95% brightness upper limit. Test that bit only; bit 8 alone is not sufficient to assert an aperture limit. The band-level upper_limit independently describes primary profile-fit photometry. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
++  crossmatch@allwise:antares.photometry.W3.aperture.upper_limit:
++  - locus_catalog_allwise#w3flg
++  # description: The standard-aperture flag bit 32 denotes a 95% brightness upper limit. Test that bit only; bit 8 alone is not sufficient to assert an aperture limit. The band-level upper_limit independently describes primary profile-fit photometry. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
++  crossmatch@allwise:antares.photometry.W4.aperture.upper_limit:
++  - locus_catalog_allwise#w4flg
+ transforms:
+   lightcurve@ztf:antares.points.photometry.{filter}:
+     locus_alerts#properties.ant_passband:
+@@ -1167,3 +1253,118 @@ transforms:
+       note: Aperture flag bit 8 means all aperture pixels are unusable or the aperture flux is negative; bit 32 denotes a 95% brightness upper limit.
+         Either suppresses the aperture uncertainty; other bits retain it. Missing guard data makes the uncertainty unknown; the raw payload and
+         any upper-limit magnitude are unchanged. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
++  crossmatch@twomass_psc:antares.photometry.H.mag.error:
++    locus_catalog_2mass#h_msigcom:
++      uncertainty_guard:
++        field: ph_qual
++        index: 1
++        invalid_values:
++        - F
++        - U
++        - X
++      note: Combined, or total photometric uncertainty for the default H-band magnitude Total uncertainty. Preserve flag/sentinel in raw material;
++        no new error_flag leaf. Use the native combined total uncertainty, not cmsig. ph_qual F means the reported uncertainty is a numeric flag
++        (>8), U is a brightness upper limit and X means no valid brightness estimate; suppress these errors without changing raw values. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
++  crossmatch@twomass_psc:antares.photometry.J.mag.error:
++    locus_catalog_2mass#j_msigcom:
++      uncertainty_guard:
++        field: ph_qual
++        index: 0
++        invalid_values:
++        - F
++        - U
++        - X
++      note: Combined, or total photometric uncertainty for the default J-band magnitude Total uncertainty. Preserve flag/sentinel in raw material;
++        no new error_flag leaf. Use the native combined total uncertainty, not cmsig. ph_qual F means the reported uncertainty is a numeric flag
++        (>8), U is a brightness upper limit and X means no valid brightness estimate; suppress these errors without changing raw values. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
++  crossmatch@twomass_psc:antares.provenance.time.mjd:
++    locus_catalog_2mass#jdate:
++      type: jd_to_mjd
++      skip_null: true
++      note: The Julian Date of the source measurement accurate to + 30 seconds Native source epoch, not candidate discovery time; no invented time-scale
++        conversion. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
++  crossmatch@twomass_psc:antares.photometry.K.mag.error:
++    locus_catalog_2mass#k_msigcom:
++      uncertainty_guard:
++        field: ph_qual
++        index: 2
++        invalid_values:
++        - F
++        - U
++        - X
++      note: Combined, or total photometric uncertainty for the default K s -band magnitude Total uncertainty. Preserve flag/sentinel in raw material;
++        no new error_flag leaf. Use the native combined total uncertainty, not cmsig. ph_qual F means the reported uncertainty is a numeric flag
++        (>8), U is a brightness upper limit and X means no valid brightness estimate; suppress these errors without changing raw values. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
++  crossmatch@twomass_psc:antares.photometry.J.upper_limit:
++    locus_catalog_2mass#ph_qual:
++      type: string_character
++      index: 0
++      map:
++        U: true
++        A: false
++        B: false
++        C: false
++        D: false
++        E: false
++        F: false
++      default: null
++      skip_null: true
++      note: Photometric quality flag U includes inconsistent deblends even with detected flux; X/missing/short/unrecognized → unknown. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
++  crossmatch@twomass_psc:antares.photometry.H.upper_limit:
++    locus_catalog_2mass#ph_qual:
++      type: string_character
++      index: 1
++      map:
++        U: true
++        A: false
++        B: false
++        C: false
++        D: false
++        E: false
++        F: false
++      default: null
++      skip_null: true
++      note: Photometric quality flag U includes inconsistent deblends even with detected flux; X/missing/short/unrecognized → unknown. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
++  crossmatch@twomass_psc:antares.photometry.K.upper_limit:
++    locus_catalog_2mass#ph_qual:
++      type: string_character
++      index: 2
++      map:
++        U: true
++        A: false
++        B: false
++        C: false
++        D: false
++        E: false
++        F: false
++      default: null
++      skip_null: true
++      note: Photometric quality flag U includes inconsistent deblends even with detected flux; X/missing/short/unrecognized → unknown. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
++  crossmatch@allwise:antares.photometry.W1.aperture.upper_limit:
++    locus_catalog_allwise#w1flg:
++      bit_test:
++        mask: 32
++      skip_null: true
++      note: The standard-aperture flag bit 32 denotes a 95% brightness upper limit. Test that bit only; bit 8 alone is not sufficient to assert
++        an aperture limit. The band-level upper_limit independently describes primary profile-fit photometry. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
++  crossmatch@allwise:antares.photometry.W2.aperture.upper_limit:
++    locus_catalog_allwise#w2flg:
++      bit_test:
++        mask: 32
++      skip_null: true
++      note: The standard-aperture flag bit 32 denotes a 95% brightness upper limit. Test that bit only; bit 8 alone is not sufficient to assert
++        an aperture limit. The band-level upper_limit independently describes primary profile-fit photometry. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
++  crossmatch@allwise:antares.photometry.W3.aperture.upper_limit:
++    locus_catalog_allwise#w3flg:
++      bit_test:
++        mask: 32
++      skip_null: true
++      note: The standard-aperture flag bit 32 denotes a 95% brightness upper limit. Test that bit only; bit 8 alone is not sufficient to assert
++        an aperture limit. The band-level upper_limit independently describes primary profile-fit photometry. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
++  crossmatch@allwise:antares.photometry.W4.aperture.upper_limit:
++    locus_catalog_allwise#w4flg:
++      bit_test:
++        mask: 32
++      skip_null: true
++      note: The standard-aperture flag bit 32 denotes a 95% brightness upper limit. Test that bit only; bit 8 alone is not sufficient to assert
++        an aperture limit. The band-level upper_limit independently describes primary profile-fit photometry. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+diff --git a/alertissimo/data_layer/providers/antares/ztf/unmapped_fields.yaml b/alertissimo/data_layer/providers/antares/ztf/unmapped_fields.yaml
+index 6c838f17e423bdfda51f1c2e261401ab779a544a..0ef6e04b740d816d531563edd138305c00b519c4 100644
+--- a/alertissimo/data_layer/providers/antares/ztf/unmapped_fields.yaml
++++ b/alertissimo/data_layer/providers/antares/ztf/unmapped_fields.yaml
+@@ -2478,179 +2478,135 @@ unmapped:
+     reason: unsupported_or_ambiguous_semantics
+     candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
+ - locus_catalog_2mass#a:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Outside the accepted new-structure subset; preserve the native specialist quantity without adding an ontology leaf. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
+ - locus_catalog_2mass#b_m_opt:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Outside the accepted new-structure subset; preserve the native specialist quantity without adding an ontology leaf. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
+ - locus_catalog_2mass#bl_flg:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Per-band/scan geometry, read/deblend details and scan-noise SNR need structure beyond this accepted subset; do not reuse PSF SNR for
++      a differently defined scan statistic. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
+ - locus_catalog_2mass#cc_flg:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Per-band/scan geometry, read/deblend details and scan-noise SNR need structure beyond this accepted subset; do not reuse PSF SNR for
++      a differently defined scan statistic. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
+ - locus_catalog_2mass#coadd:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
++    reason: bookkeeping
++    note: Import/scan/tile/index or scan-edge geometry bookkeeping. Keep documented provenance in the ledger; it is not candidate match separation
++      or source astrophysics. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
+ - locus_catalog_2mass#coadd_key:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
++    reason: bookkeeping
++    note: Import/scan/tile/index or scan-edge geometry bookkeeping. Keep documented provenance in the ledger; it is not candidate match separation
++      or source astrophysics. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
+ - locus_catalog_2mass#cx:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
++    reason: redundancy
++    note: Imported Cartesian helpers duplicate the mapped direction; do not promote them as independent measurements. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
+ - locus_catalog_2mass#cy:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
++    reason: redundancy
++    note: Imported Cartesian helpers duplicate the mapped direction; do not promote them as independent measurements. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
+ - locus_catalog_2mass#cz:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
++    reason: redundancy
++    note: Imported Cartesian helpers duplicate the mapped direction; do not promote them as independent measurements. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
+ - locus_catalog_2mass#date:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
++    reason: bookkeeping
++    note: Observing-night sunrise reference date, which can differ from the actual measurement date. The finer source epoch is already proposed
++      from jdate; do not replace it with this administrative day. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
+ - locus_catalog_2mass#dist_edge_ew:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Per-band/scan geometry, read/deblend details and scan-noise SNR need structure beyond this accepted subset; do not reuse PSF SNR for
++      a differently defined scan statistic. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
+ - locus_catalog_2mass#dist_edge_flg:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Per-band/scan geometry, read/deblend details and scan-noise SNR need structure beyond this accepted subset; do not reuse PSF SNR for
++      a differently defined scan statistic. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
+ - locus_catalog_2mass#dist_edge_ns:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Per-band/scan geometry, read/deblend details and scan-noise SNR need structure beyond this accepted subset; do not reuse PSF SNR for
++      a differently defined scan statistic. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
+ - locus_catalog_2mass#dist_opt:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+-- locus_catalog_2mass#dup_src:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+-- locus_catalog_2mass#err_ang:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+-- locus_catalog_2mass#err_maj:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+-- locus_catalog_2mass#err_min:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Outside the accepted new-structure subset; preserve the native specialist quantity without adding an ontology leaf. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
+ - locus_catalog_2mass#ext_key:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+-- locus_catalog_2mass#gal_contam:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+-- locus_catalog_2mass#glat:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+-- locus_catalog_2mass#glon:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+-- locus_catalog_2mass#h_m_stdap:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+-- locus_catalog_2mass#h_msig_stdap:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+-- locus_catalog_2mass#h_msigcom:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+-- locus_catalog_2mass#h_psfchi:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Outside the accepted new-structure subset; preserve the native specialist quantity without adding an ontology leaf. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
+ - locus_catalog_2mass#h_snr:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Per-band/scan geometry, read/deblend details and scan-noise SNR need structure beyond this accepted subset; do not reuse PSF SNR for
++      a differently defined scan statistic. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
+ - locus_catalog_2mass#hemis:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
++    reason: bookkeeping
++    note: Import/scan/tile/index or scan-edge geometry bookkeeping. Keep documented provenance in the ledger; it is not candidate match separation
++      or source astrophysics. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
+ - locus_catalog_2mass#htm16ID:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
++    reason: bookkeeping
++    note: Import/scan/tile/index or scan-edge geometry bookkeeping. Keep documented provenance in the ledger; it is not candidate match separation
++      or source astrophysics. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
+ - locus_catalog_2mass#htm20ID:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
++    reason: bookkeeping
++    note: Import/scan/tile/index or scan-edge geometry bookkeeping. Keep documented provenance in the ledger; it is not candidate match separation
++      or source astrophysics. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
+ - locus_catalog_2mass#id:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+-- locus_catalog_2mass#j_m_stdap:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+-- locus_catalog_2mass#j_msig_stdap:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+-- locus_catalog_2mass#j_msigcom:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+-- locus_catalog_2mass#j_psfchi:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
++    reason: bookkeeping
++    note: Import/scan/tile/index or scan-edge geometry bookkeeping. Keep documented provenance in the ledger; it is not candidate match separation
++      or source astrophysics. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
+ - locus_catalog_2mass#j_snr:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+-- locus_catalog_2mass#jdate:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+-- locus_catalog_2mass#k_m_stdap:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+-- locus_catalog_2mass#k_msig_stdap:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+-- locus_catalog_2mass#k_msigcom:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+-- locus_catalog_2mass#k_psfchi:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Per-band/scan geometry, read/deblend details and scan-noise SNR need structure beyond this accepted subset; do not reuse PSF SNR for
++      a differently defined scan statistic. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
+ - locus_catalog_2mass#k_snr:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+-- locus_catalog_2mass#mp_flg:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Per-band/scan geometry, read/deblend details and scan-noise SNR need structure beyond this accepted subset; do not reuse PSF SNR for
++      a differently defined scan statistic. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
+ - locus_catalog_2mass#ndet:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Per-band/scan geometry, read/deblend details and scan-noise SNR need structure beyond this accepted subset; do not reuse PSF SNR for
++      a differently defined scan statistic. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
+ - locus_catalog_2mass#nopt_mchs:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+-- locus_catalog_2mass#ph_qual:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Outside the accepted new-structure subset; preserve the native specialist quantity without adding an ontology leaf. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
+ - locus_catalog_2mass#phi_opt:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Outside the accepted new-structure subset; preserve the native specialist quantity without adding an ontology leaf. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
+ - locus_catalog_2mass#prox:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Outside the accepted new-structure subset; preserve the native specialist quantity without adding an ontology leaf. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
+ - locus_catalog_2mass#pts_key:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
++    reason: unestablished meaning
++    note: Exact imported key correspondence/scope is not established by the field dictionary. Preserve designation for object identity; do not
++      guess cntr equivalence. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
+ - locus_catalog_2mass#pxcntr:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Outside the accepted new-structure subset; preserve the native specialist quantity without adding an ontology leaf. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
+ - locus_catalog_2mass#pxpa:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Outside the accepted new-structure subset; preserve the native specialist quantity without adding an ontology leaf. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
+ - locus_catalog_2mass#rd_flg:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Per-band/scan geometry, read/deblend details and scan-noise SNR need structure beyond this accepted subset; do not reuse PSF SNR for
++      a differently defined scan statistic. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
+ - locus_catalog_2mass#scan:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
++    reason: bookkeeping
++    note: Import/scan/tile/index or scan-edge geometry bookkeeping. Keep documented provenance in the ledger; it is not candidate match separation
++      or source astrophysics. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
+ - locus_catalog_2mass#scan_key:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
++    reason: bookkeeping
++    note: Import/scan/tile/index or scan-edge geometry bookkeeping. Keep documented provenance in the ledger; it is not candidate match separation
++      or source astrophysics. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
+ - locus_catalog_2mass#sid:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
++    reason: bookkeeping
++    note: Import/scan/tile/index or scan-edge geometry bookkeeping. Keep documented provenance in the ledger; it is not candidate match separation
++      or source astrophysics. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
+ - locus_catalog_2mass#use_src:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Outside the accepted new-structure subset; preserve the native specialist quantity without adding an ontology leaf. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
+ - locus_catalog_2mass#vr_m_opt:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Outside the accepted new-structure subset; preserve the native specialist quantity without adding an ontology leaf. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
+ - locus_catalog_2mass#x_scan:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Per-band/scan geometry, read/deblend details and scan-noise SNR need structure beyond this accepted subset; do not reuse PSF SNR for
++      a differently defined scan statistic. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
+ - locus_catalog_allwise#best_use_cntr:
+     reason: bookkeeping
+     note: Atlas extraction/tile/pixel/index or duplicate-resolution bookkeeping. best_use_cntr is not a source property or candidate association
+@@ -2783,7 +2739,10 @@ unmapped:
+     note: Apparent-motion or native position-error detail; no pure-proper-motion or guessed RA-projection conversion. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+ - locus_catalog_allwise#sigra:
+     reason: 'specialist detail: kept raw, mapped on request'
+-    note: Apparent-motion or native position-error detail; no pure-proper-motion or guessed RA-projection conversion. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
++    note: 'II.1.a lists unit arcsec and states: "One-sigma uncertainty in right ascension coordinate from the non-moving source extraction." It
++      does not explicitly identify this column as an on-sky/great-circle uncertainty (sigma(alpha cos delta)); II.1.e, II.5 and V.3.b.ii do not
++      resolve that convention. Keep raw; do not apply a guessed projection or map position.ra.error. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
++      https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_5.html'
+ - locus_catalog_allwise#sigra_pm:
+     reason: 'specialist detail: kept raw, mapped on request'
+     note: Apparent-motion or native position-error detail; no pure-proper-motion or guessed RA-projection conversion. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+@@ -2823,10 +2782,6 @@ unmapped:
+     reason: 'specialist detail: kept raw, mapped on request'
+     note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+       are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+-- locus_catalog_allwise#w1flg:
+-    reason: 'specialist detail: kept raw, mapped on request'
+-    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+-      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+ - locus_catalog_allwise#w1flg_1:
+     reason: 'specialist detail: kept raw, mapped on request'
+     note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+@@ -3027,10 +2982,6 @@ unmapped:
+     reason: 'specialist detail: kept raw, mapped on request'
+     note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+       are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+-- locus_catalog_allwise#w2flg:
+-    reason: 'specialist detail: kept raw, mapped on request'
+-    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+-      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+ - locus_catalog_allwise#w2flg_1:
+     reason: 'specialist detail: kept raw, mapped on request'
+     note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+@@ -3231,10 +3182,6 @@ unmapped:
+     reason: 'specialist detail: kept raw, mapped on request'
+     note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+       are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+-- locus_catalog_allwise#w3flg:
+-    reason: 'specialist detail: kept raw, mapped on request'
+-    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+-      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+ - locus_catalog_allwise#w3flg_1:
+     reason: 'specialist detail: kept raw, mapped on request'
+     note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+@@ -3435,10 +3382,6 @@ unmapped:
+     reason: 'specialist detail: kept raw, mapped on request'
+     note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+       are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+-- locus_catalog_allwise#w4flg:
+-    reason: 'specialist detail: kept raw, mapped on request'
+-    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+-      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+ - locus_catalog_allwise#w4flg_1:
+     reason: 'specialist detail: kept raw, mapped on request'
+     note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
+@@ -4118,3 +4061,12 @@ unmapped:
+ - locus_catalog_gaia_variability#solid:
+     reason: unestablished meaning
+     note: Unverified solution-ID alias stored as a float; no recovery of original integer digits or use as object identity. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_variability_tables/ssec_dm_vari_classifier_result.html
++- locus_catalog_2mass#h_cmsig:
++    reason: redundancy
++    note: Corrected measurement-error component; total *_msigcom is the accepted mag.error. Keep cmsig raw, not a second error leaf. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
++- locus_catalog_2mass#j_cmsig:
++    reason: redundancy
++    note: Corrected measurement-error component; total *_msigcom is the accepted mag.error. Keep cmsig raw, not a second error leaf. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
++- locus_catalog_2mass#k_cmsig:
++    reason: redundancy
++    note: Corrected measurement-error component; total *_msigcom is the accepted mag.error. Keep cmsig raw, not a second error leaf. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
+diff --git a/alertissimo/data_layer/runtime/mapping_schema.py b/alertissimo/data_layer/runtime/mapping_schema.py
+index bd3ef03debf2a98e82e12d3683263d3b256cb82d..5c1c308dce8875a188e2f4ae0dd4ff5d7c1083b7 100644
+--- a/alertissimo/data_layer/runtime/mapping_schema.py
++++ b/alertissimo/data_layer/runtime/mapping_schema.py
+@@ -32,7 +32,7 @@ PAYLOAD_KEYS = {"path", "endpoint", "description", "row_filter", "object_partiti
+ OBJECT_PARTITION_KEYS = {"mode", "field"}
+ TRANSFORM_KEYS = {
+     "type", "map", "default", "factor", "skip_null", "skip_empty", "note", "object_key",
+-    "requires", "index", "uncertainty_guard",
++    "requires", "index", "uncertainty_guard", "bit_test",
+ }
+ TRANSFORM_TYPES = {
+     "boolean_not",
+@@ -416,6 +416,14 @@ def _validate_mapping_file(path: Path, revision: tuple) -> None:
+                 specification, TRANSFORM_KEYS,
+                 f"{path}: transform {semantic_path!r} {raw_reference!r}",
+             )
++            if "bit_test" in specification:
++                where = f"{path}: transform {semantic_path!r} {raw_reference!r} bit_test"
++                bit_test = _mapping(specification["bit_test"], where)
++                _allowed_keys(bit_test, {"mask"}, where)
++                if type(bit_test.get("mask")) is not int or bit_test["mask"] <= 0:
++                    raise MappingSchemaError(f"{where} mask must be a positive integer, not a Boolean")
++                if {"type", "map", "default", "factor", "index"} & specification.keys():
++                    raise MappingSchemaError(f"{where} is a standalone transform, not a transform pipeline")
+             if "uncertainty_guard" in specification:
+                 where = f"{path}: transform {semantic_path!r} {raw_reference!r} uncertainty_guard"
+                 if not semantic_path.endswith(".error"):
+diff --git a/alertissimo/data_layer/runtime/record_builder.py b/alertissimo/data_layer/runtime/record_builder.py
+index 43bd36bf01961bdf8e7afd3bc74ff58811a269a5..d625b6ba520b8bce9ca3442d2a0e79bd70288a34 100644
+--- a/alertissimo/data_layer/runtime/record_builder.py
++++ b/alertissimo/data_layer/runtime/record_builder.py
+@@ -283,6 +283,10 @@ def _uncertainty_is_unknown(row: Any, specification: Mapping[str, Any] | None) -
+ def _apply_transform(value: Any, specification: Mapping[str, Any] | None) -> Any:
+     if not specification:
+         return value
++    if "bit_test" in specification:
++        if type(value) is not int or value < 0:
++            return None
++        return bool(value & specification["bit_test"]["mask"])
+     transform_type = specification.get("type")
+     if transform_type is None:
+         return value
+diff --git a/alertissimo/data_layer/semantic_model/ontology.yaml b/alertissimo/data_layer/semantic_model/ontology.yaml
+index 340b5ae7768ae52997f884884898b9f3453c15ea..2537518daa7259a9888af3bfb2e9b3e8cb3e25a5 100644
+--- a/alertissimo/data_layer/semantic_model/ontology.yaml
++++ b/alertissimo/data_layer/semantic_model/ontology.yaml
+@@ -664,6 +664,7 @@ levels:
+       gaia_dr3_variability: []
+       bailer_jones_edr3: []
+       allwise: [W1, W2, W3, W4]
++      twomass_psc: [J, H, K]
+     <variability>:
+       description: "Variability information for this photometric band"
+       [flag]:
+@@ -680,7 +681,7 @@ levels:
+       [method]:
+         description: "Method used to estimate the band extinction"
+     [upper_limit]:
+-      description: "True if the photometric value represents an upper limit or non-detection"
++      description: "True if the band's primary photometric measurement represents an upper limit or non-detection"
+       type: boolean
+     [mag]:
+       description: "Generic calibrated magnitude"
+@@ -779,6 +780,9 @@ levels:
+       unit: mag
+     <aperture>:
+       description: "Photometry measured by integrating flux within a provider-defined aperture"
++      [upper_limit]:
++        description: "True if this aperture measurement represents a brightness upper limit"
++        type: boolean
+       [flux]:
+         description: "Aperture flux density"
+         unit: nJy
+@@ -1293,6 +1297,17 @@ levels:
+ <astrometric_solution>:
+   level: L6
+   description: "Astrometric solution of a catalog object"
++  <error_ellipse>:
++    description: "Position uncertainty ellipse"
++    [semi_major_axis]:
++      description: "Semi-major axis of the one-sigma position uncertainty ellipse"
++      unit: arcsec
++    [semi_minor_axis]:
++      description: "Semi-minor axis of the one-sigma position uncertainty ellipse"
++      unit: arcsec
++    [position_angle]:
++      description: "Position angle of the major axis, in degrees East of North"
++      unit: deg
+   [parallax]:
+     unit: mas
+     [error]:
+diff --git a/alertissimo/orchestration/ir/models.py b/alertissimo/orchestration/ir/models.py
+index 4fb8ec3397ab958dba1679312bfdf03c6ca5d37d..bc044e8c256e048ea40ec14403a0385023a12679 100644
+--- a/alertissimo/orchestration/ir/models.py
++++ b/alertissimo/orchestration/ir/models.py
+@@ -9,6 +9,7 @@ provider request.
+ from __future__ import annotations
+ 
+ from datetime import datetime, timedelta
++import re
+ from typing import Annotated, Any, Literal
+ 
+ from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator, model_serializer, model_validator
+@@ -18,7 +19,7 @@ from .predicates import Predicate, SemanticReference
+ 
+ NonEmptyStr = Annotated[str, Field(min_length=1, pattern=r".*\S.*")]
+ PositiveFloat = Annotated[float, Field(gt=0)]
+-CURRENT_DSL_VERSION = 19
++CURRENT_DSL_VERSION = 20
+ LIGHTCURVE_DERIVATION_METHOD = "photometry_v1"
+ LIGHTCURVE_DERIVATION_ARRAYS = frozenset({"points", "forced_photometry_points", "magnitude_rate_points", "color_points"})
+ 
+@@ -858,6 +859,11 @@ class WorkflowIR(IRModel):
+             if isinstance(authored, (list, tuple)):
+                 sources.extend(source.model_dump() if isinstance(source, BaseModel) else source for source in authored)
+         antares_possible = not sources or any(not isinstance(source, dict) or source.get("broker") in (None, "antares") for source in sources)
++        antares_ztf_possible = not sources or any(
++            not isinstance(source, dict)
++            or source.get("broker") in (None, "antares") and source.get("origin") in (None, "ztf")
++            for source in sources
++        )
+ 
+         def refuse():
+             raise ValueError("this workflow's Gaia source or catalogue filter-domain meaning changed in version 17; recompile from its DSL text")
+@@ -877,6 +883,10 @@ class WorkflowIR(IRModel):
+                 path = ref["field_path"].strip().strip(".")
+                 if version < 17 and filtering and "{filter}" in path:
+                     refuse()
++                if (version < 20 and antares_ztf_possible and ref.get("producer") in (None, "twomass_psc")
++                    and ref.get("channel") in (None, "antares")
++                    and re.fullmatch(r"photometry\.(?:J|H|K|\{filter\})\.mag\.error", path, flags=re.IGNORECASE)):
++                    raise ValueError("2MASS PSC magnitude errors changed to combined total uncertainties in version 20; recompile from its DSL text")
+                 if antares_possible:
+                     from alertissimo.data_layer.semantic_model.semantic_paths import reject_renamed_output_path
+                     head = "crossmatch"
+diff --git a/docs/dsl_collections.md b/docs/dsl_collections.md
+index f70a58824cdaa3b4c83d44d94185a53cbfeb03f8..25ab774d7ef763a3e69e4ff6568d2604aa268a6c 100644
+--- a/docs/dsl_collections.md
++++ b/docs/dsl_collections.md
+@@ -101,6 +101,13 @@ explicitly empty producer domain fails validation with
+ `<producer> declares no photometric bands`. It never falls back to survey bands.
+ Previously saved empty-domain predicates retain unknown at replay.
+ 
++2MASS PSC declares `[J, H, K]`; its primary magnitude is `.mag` with the
++combined total `.mag.error`, and its standard-aperture measurement is separate.
++The reviewed ANTARES payload is ZTF-only. A band-level `.upper_limit` describes
++the band's primary measurement. AllWISE's `.aperture.upper_limit` independently
++describes its standard aperture, using only aperture flag bit 32; one limit flag
++must never stand in for the other.
++
+ ```text
+ with crossmatch from gaia_dr3 via antares
+ filter for every {filter} in [G, BP, RP]: (
+diff --git a/docs/next_functional_work.md b/docs/next_functional_work.md
+index a91e03527e6f15150336dadd79cd49152946981a..de989bdf754f295f0a5bfe42eadaea3bab02b69f 100644
+--- a/docs/next_functional_work.md
++++ b/docs/next_functional_work.md
+@@ -311,11 +311,16 @@ Merged #415 reviews Gaia DR3 variability on both pairs and Bailer-Jones EDR3
+ distances on ZTF at version 18. It renames the variability output to `catalogue`,
+ rejects retired output names at compile time, and preserves null native-flux
+ metadata. See the [slice contract](provider_field_coverage.md#antares-gaia-variability-and-bailer-jones-distances-version-18-5-december-2026).
+-The AllWISE slice follows at version 19, including declared W1/W2/W3/W4 bands,
++Merged #416 supplies the AllWISE slice at version 19, including declared W1/W2/W3/W4 bands,
+ the reviewed source photometry and uncertainty guards. It also maps the accepted
+ Bailer-Jones upper bounds and diagnoses empty-band quantifiers. See the
+ [AllWISE coverage contract](provider_field_coverage.md#antares-allwise-depth-version-19-5-december-2026).
+-2MASS PSC is next in its own PR.
++The 2MASS PSC slice follows at version 20 on ANTARES/ZTF, using the reviewed
++source fields, total magnitude uncertainties and source bands. Its AllWISE
++deltas separate aperture limits from primary limits and keep `sigra` ledgered
++with the exact documented wording. See the
++[2MASS coverage contract](provider_field_coverage.md#antares-2mass-psc-depth-version-20-6-december-2026).
++GSC is next in its own PR; check fixture collisions before adopting `hstID` as identity.
+ 
+ Known parser limitation found during AllWISE verification: concrete band path
+ components are lowercased (`W1` becomes `w1`, likewise `G` becomes `g`). Use the
+diff --git a/docs/provider_field_coverage.md b/docs/provider_field_coverage.md
+index 2bce2ac49232337a25002d8362f653ad7c9d97c6..05e4f1e946950d3c815bd534c4d36ca84a5c0b59 100644
+--- a/docs/provider_field_coverage.md
++++ b/docs/provider_field_coverage.md
+@@ -24,6 +24,135 @@ The same capture has 316 authoritative Alerts versus a 280-row secondary client
+ lightcurve. Preserve the existing authoritative observation route instead of
+ mapping duplicate representations as additional observations.
+ 
++## ANTARES 2MASS PSC depth (version 20, 6 December 2026)
++
++Baseline: main `dac612d`, after merged #416. This fourth approved catalogue PR
++implements pass 1c's 2MASS PSC subset on ANTARES/ZTF. The reviewed captures contain
++one ZTF row and no LSST row; LSST has no declared 2MASS payload, and this PR adds
++none. AllWISE receives the separately approved aperture-limit flag on both pairs.
++Endpoints, recipes, candidate identity, headline selection and association edges
++are unchanged.
++
++| Catalogue / pair | Previously mapped raw fields | Reviewed mapped raw fields | Semantic keys | Ledger fields |
++|---|---:|---:|---:|---:|
++| 2MASS PSC / ZTF | 9 | 28 | 30 | 39 |
++| AllWISE / ZTF | 44 | 48 | 62 | 251 |
++| AllWISE / LSST | 44 | 48 | 62 | 251 |
++
++All 67 observed 2MASS fields have one disposition. The 39 ledgered fields have
++pass 1c's single reviewed reason each: 22 specialist details, ten bookkeeping,
++six redundancies and one unestablished meaning. Component `*_cmsig` uncertainties
++are ledgered as redundant with the chosen combined total `*_msigcom`; their raw
++values are retained. The rich ZTF composite now has 198 mapped, 704 ledgered,
++712 structural and zero unaccounted leaves. No capture JSON is edited.
++
++### Reviewed source quantities
++
++Each 2MASS mapping cites the catalogue's own
++[All-Sky PSC column descriptions](https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html)
++and states its source-specific convention immediately above the key. The reviewed
++inventory remains pass 1c; no additional specialist fields are promoted.
++
++- Native designation, ICRS equatorial and galactic coordinates remain exact.
++  The designation's trailing padding is preserved; no identity is reconstructed
++  from positions. Imported `decl` is the catalogue `dec` alias.
++- J/H/K primary/default magnitudes remain generic `.mag`; K denotes the native
++  K_s passband under the approved domain token. Standard curve-of-growth-corrected
++  4-arcsec aperture magnitudes and errors use the separate `.aperture.mag` paths.
++  Read_2 profile-fit reduced goodness-of-fit values use `.psf.reduced_chi2`.
++- Primary `.mag.error` now uses `*_msigcom`, the combined total uncertainty,
++  rather than the component measurement uncertainty. The frozen J, H and K
++  component values are approximately 0.020, 0.019 and 0.018 mag; their totals are
++  approximately 0.023, 0.021 and 0.020 mag. Tests compare the full native numbers.
++- The existing same-row uncertainty guard uses `ph_qual`: F means the numeric
++  error is a flag, U a brightness limit, and X no valid brightness estimate.
++  Those errors become unknown without changing either magnitude or raw value.
++  A/B/C/D/E errors are preserved, with no quality threshold invented. Missing
++  guard data is unknown. There is no new error-flag leaf or numeric clipping rule.
++- `string_character` maps primary U to `upper_limit: true`, A/B/C/D/E/F to false,
++  and X, missing or unrecognized codes to unknown. U includes inconsistent
++  deblends where flux was detected; it is not a claim that no flux exists.
++- The new generic `astrometric_solution.error_ellipse` contains arcsec
++  `semi_major_axis` and `semi_minor_axis`, and `position_angle` in degrees East
++  of North. Mapping descriptions identify the native one-sigma ellipse.
++- Native source JD is converted to `provenance.time.mjd` by subtracting
++  2400000.5. The documented epoch accuracy is about 30 seconds; no time-scale
++  conversion or candidate discovery-time interpretation is inferred.
++- Duplicate-source, extended-source-contamination and minor-planet-association
++  codes remain native flags in their named assessment outputs. Source `best`
++  stays empty; none supplies a transient headline or default confirmation vote.
++
++The producer domain is `[J, H, K]`, independent of candidate survey and observed
++data. Public offline queries use `{filter}` with that explicit restriction,
++avoiding the already recorded literal-band lowercasing limitation. They execute
++one ID lookup, reuse its catalogue material and replay/continue without calls.
++
++### AllWISE aperture upper limits and sigra review
++
++`photometry.{filter}.upper_limit` is clarified to describe the band's primary
++measurement. The new generic `photometry.{filter}.aperture.upper_limit` describes
++the aperture measurement independently. On both ANTARES pairs, AllWISE maps it
++from `w?flg` bit 32, documented as the standard-aperture 95% brightness upper-limit
++flag in the [AllWISE supplement](https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html).
++Bit 8 alone does not assert this new flag. The existing uncertainty guard still
++suppresses aperture errors for bits 8 or 32. Primary and aperture magnitudes
++remain available, and tests explicitly cover disagreeing limit states.
++
++The minimal declaration is `bit_test: {mask: 32}` on a transform specification,
++optionally with `skip_null`. A positive integer mask tests whether any masked
++bit is set. Zero input is false; missing, negative, Boolean, string and fractional
++inputs remain unknown without coercion. The loader rejects malformed masks and
++combination with another value-transform type; this is not a transform pipeline.
++
++AllWISE `sigra` remains ledgered on both pairs. II.1.a gives arcsec and a
++coordinate-uncertainty description; its exact wording and link are recorded in
++each ledger entry. The checked II.1.e, II.5 and V.3.b.ii sections do not explicitly
++settle the required on-sky/great-circle σ(α cos δ) convention. No projection or
++`position.ra.error` value is guessed. Existing `sigdec` scaling is unchanged.
++
++### Compatibility and verification
++
++There are no renamed 2MASS mapping keys. Instead, the meaning correction on
++`photometry.J/H/K.mag.error` changes its source from component to total
++uncertainty. Version 20 refuses affected older ANTARES/ZTF workflow references
++with **recompile from its DSL text**, including predicates, components, count
++conditions and retained analysis operands. Other producers and unaffected older
++fields retain their version. LSST-only material does not acquire a ZTF-specific
++refusal. Completed historical record fields and their old numeric errors are
++serialized unchanged. A version-19 runtime refuses a version-20 run.
++
++New leaves are the three generic error-ellipse quantities and the independent
++aperture upper-limit Boolean. The new bit test and existing character transform
++and uncertainty guard stay in their current shared mapping owners.
++
++Sandbox batches used `PYTHONPATH=. PYTHONDONTWRITEBYTECODE=1 python -m pytest -q -x --tb=short -p no:warnings`:
++
++- **644 passed:** `tests/test_antares_registry_architecture.py`,
++  `tests/test_antares_ztf_authoritative_payloads.py`, `tests/test_antares_lsst_authoritative_payloads.py`,
++  `tests/test_mapping_schema.py`, `tests/test_semantic_record_builder.py`,
++  `tests/test_workflow_language_version.py`, `tests/test_antares_ztf_classification_context.py`.
++- After refining the historical ZTF scope, **482 passed:** `tests/test_workflow_language_version.py`,
++  `tests/test_dsl_lowering.py`, `tests/test_dsl_formal_grammar.py`, `tests/test_dsl_fragments.py`,
++  `tests/test_dsl_predicate_preservation.py`, `tests/test_dsl_result_ordering.py`,
++  `tests/test_dsl_collection_syntax.py`, `tests/test_orchestration_collection_predicates.py`,
++  `tests/test_orchestration_collection_evaluation.py`, `tests/test_semantic_paths.py`,
++  `tests/test_portfolio_serialization.py`.
++- **531 passed:** `tests/test_classification_native_taxon.py`, `tests/test_dsl_alerce_lsst_temporal.py`,
++  `tests/test_dsl_confirm.py`, `tests/test_dsl_confirm_latest.py`, `tests/test_dsl_counterpart_match.py`,
++  `tests/test_dsl_initial_classification_evidence.py`, `tests/test_dsl_initial_evidence.py`,
++  `tests/test_dsl_latest_walk.py`, `tests/test_dsl_measurement_retrieval.py`, `tests/test_dsl_photometry.py`,
++  `tests/test_dsl_source_lists.py`, `tests/test_orchestration_evidence_budget.py`,
++  `tests/test_orchestration_ir_models.py`, `tests/test_dsl_crossmatch_catalogues.py`,
++  `tests/test_dsl_crossmatch_recipes.py`, `tests/test_api_continuation.py`.
++
++The final historical-number assertion passed `tests/test_portfolio_serialization.py`
++again (**5 tests**). These batches overlap. The mapping validator
++`PYTHONPATH=. PYTHONDONTWRITEBYTECODE=1 python -m alertissimo.data_layer.runtime.mapping_schema --all`
++passed all eight pairs. A parsed scope comparison confirms unchanged unrelated
++mappings, transforms, payload declarations and ledger entries. No live acceptance,
++full CI or release-package run is claimed here; those checks remain in the local
++handoff. GSC follows separately, with its required identity-collision check.
++
+ ## ANTARES AllWISE depth (version 19, 5 December 2026)
+ 
+ Baseline: main `3a461fe`, after merged #415. This third approved catalogue PR
+diff --git a/tests/fixtures/antares/ztf/README.md b/tests/fixtures/antares/ztf/README.md
+index 650acb239b938671595fd73ebaa6420cb649ac38..ce5f29f9cf0e0ef9a4f77e746fdc810708742f95 100644
+--- a/tests/fixtures/antares/ztf/README.md
++++ b/tests/fixtures/antares/ztf/README.md
+@@ -38,8 +38,9 @@ classification record or retrieval recipe was introduced.
+ 
+ | Current evidence branch | Mapped | Intentionally unmapped | Delegated / structural | Unaccounted |
+ |---|---:|---:|---:|---:|
+-| rich `get_by_ztf_object_id` composite | 175 | 727 | 712 | 0 |
+-| AllWISE | 44 | 255 | 0 | 0 |
++| rich `get_by_ztf_object_id` composite | 198 | 704 | 712 | 0 |
++| AllWISE | 48 | 251 | 0 | 0 |
++| 2MASS PSC | 28 | 39 | 0 | 0 |
+ | Gaia DR3 source | 62 | 90 | 0 | 0 |
+ | Gaia DR3 variability | 5 | 1 | 0 | 0 |
+ | Bailer-Jones EDR3 distances | 10 | 0 | 0 | 0 |
+@@ -51,6 +52,11 @@ case-only bound naming and the frozen lower < median < upper ordering.
+ The AllWISE subset includes profile-fit and standard-aperture photometry, native
+ DN flux and native flags. Flagged uncertainties are unknown even when the imported
+ numeric field is zero; upper-limit magnitudes and all raw capture values remain.
++AllWISE aperture-limit state now separately tests bit 32. The 2MASS review uses
++total `*_msigcom` errors rather than component `*_cmsig` errors, with source
++quality flags guarding invalid sigmas. The source error ellipse retains native
++arcsec axes and East-of-North angle; source JD is converted to MJD without a
++time-scale assumption. Raw IDs, including the designation's trailing space, are unchanged.
+ The variability classifier string is retained verbatim. No probability is inferred
+ from the remaining `solid` field. Locus anomaly outputs remain explicit debt pending
+ a verified method and validity interpretation; catalogue membership and filter tags
+diff --git a/tests/test_antares_registry_architecture.py b/tests/test_antares_registry_architecture.py
+index 9cd256afa6a7c783a61fcaf9881313069ed5caa2..09a65a58c3f1dc4e6e11301fd59d57b98111dc9e 100644
+--- a/tests/test_antares_registry_architecture.py
++++ b/tests/test_antares_registry_architecture.py
+@@ -440,6 +440,7 @@ def test_allwise_reviewed_fixture_quantities_keep_units_flags_and_source_scope(o
+             path + '.psf.mag': row[raw + 'mpro'], path + '.psf.snr': row[raw + 'snr'],
+             path + '.psf.reduced_chi2': row[raw + 'rchi2'],
+             path + '.aperture.mag': row[raw + 'mag'],
++            path + '.aperture.upper_limit': bool(row[raw + 'flg'] & 32),
+             path + '.flux.native': row[raw + 'flux'], path + '.flux.native.unit': 'dn',
+             path + '.flux.native.method': 'profile_fit',
+             path + '.upper_limit': row['ph_qual'][index] == 'U',
+@@ -461,7 +462,7 @@ def test_allwise_reviewed_fixture_quantities_keep_units_flags_and_source_scope(o
+     assert row == snapshot and portfolio.edges == ()
+     debt = {k: v for entry in load(origin, 'unmapped_fields.yaml')['unmapped'] for k, v in entry.items()
+             if k.startswith('locus_catalog_allwise#')}
+-    assert len(debt) == 255
++    assert len(debt) == 251
+     assert {v['reason'] for v in debt.values()} == {'bookkeeping', 'redundancy', 'specialist detail: kept raw, mapped on request'}
+ 
+ 
+@@ -560,3 +561,95 @@ def test_allwise_missing_or_unusable_guard_data_makes_only_the_error_unknown(fie
+     row.pop(field)
+     _, record = build_catalogue('ztf', 'allwise', 'allwise', row)
+     assert all(record.get('photometry.W4.' + suffix) is None for suffix in suffixes)
++
++
++def test_twomass_reviewed_source_fields_use_total_errors_and_native_ellipse_units():
++    from copy import deepcopy
++    row, = catalogue_rows('ztf', '2mass_psc')
++    snapshot = deepcopy(row)
++    portfolio, record = build_catalogue('ztf', '2mass_psc', 'twomass_psc', row)
++    expected = {
++        'identity.object_id': row['designation'], 'position.ra': row['ra'], 'position.dec': row['decl'],
++        'position.galactic.longitude': row['glon'], 'position.galactic.latitude': row['glat'],
++        'astrometric_solution.error_ellipse.semi_major_axis': row['err_maj'],
++        'astrometric_solution.error_ellipse.semi_minor_axis': row['err_min'],
++        'astrometric_solution.error_ellipse.position_angle': row['err_ang'],
++        'provenance.time.mjd': row['jdate'] - 2400000.5,
++        'classification.assessment.duplicate_source.flag': row['dup_src'],
++        'classification.assessment.extended_source_contamination.flag': row['gal_contam'],
++        'classification.assessment.minor_planet_association.flag': row['mp_flg'],
++    }
++    for band in ('J', 'H', 'K'):
++        prefix, path = band.lower(), 'photometry.' + band
++        expected.update({path + '.mag': row[prefix + '_m'], path + '.mag.error': row[prefix + '_msigcom'],
++                         path + '.aperture.mag': row[prefix + '_m_stdap'],
++                         path + '.aperture.mag.error': row[prefix + '_msig_stdap'],
++                         path + '.psf.reduced_chi2': row[prefix + '_psfchi'], path + '.upper_limit': False})
++        assert record.get(path + '.mag.error') != row[prefix + '_cmsig']
++        assert -5 < record.get(path + '.mag') < 30
++        assert 0 < record.get(path + '.mag.error') < 1
++    assert dict(record.fields) == expected
++    assert record.get('identity.object_id') == '03232355+3728045 '
++    assert record.get('astrometric_solution.error_ellipse.semi_major_axis') >= record.get('astrometric_solution.error_ellipse.semi_minor_axis') > 0
++    assert 0 <= record.get('astrometric_solution.error_ellipse.position_angle') < 180
++    assert 0 <= record.get('position.ra') < 360 and -90 <= record.get('position.dec') <= 90
++    assert row == snapshot and portfolio.edges == ()
++    assert record.get('classification.best.class') is None
++    debt = {k: v for entry in load('ztf', 'unmapped_fields.yaml')['unmapped'] for k, v in entry.items()
++            if k.startswith('locus_catalog_2mass#')}
++    assert len(debt) == 39
++    assert all(debt['locus_catalog_2mass#' + band + '_cmsig']['reason'] == 'redundancy' for band in 'jhk')
++    assert catalogue_rows('lsst', '2mass_psc') == []
++    assert not any('2mass' in name for name in load('lsst', 'mappings.yaml')['payloads'])
++
++
++@pytest.mark.parametrize('band,index', [('J', 0), ('H', 1), ('K', 2)])
++@pytest.mark.parametrize('code', ['A', 'B', 'C', 'D', 'E', 'F', 'U', 'X', '?'])
++def test_twomass_total_error_guard_and_primary_limits_follow_the_native_quality_code(band, index, code):
++    from copy import deepcopy
++    row = deepcopy(catalogue_rows('ztf', '2mass_psc')[0])
++    row['ph_qual'] = 'AAA'[:index] + code + 'AAA'[index + 1:]
++    row[band.lower() + '_msigcom'] = 8.888 if code == 'F' else 0.04
++    snapshot = deepcopy(row)
++    _, record = build_catalogue('ztf', '2mass_psc', 'twomass_psc', row)
++    assert record.get('photometry.' + band + '.mag.error') == (None if code in 'FUX' else row[band.lower() + '_msigcom'])
++    upper = True if code == 'U' else None if code in 'X?' else False
++    assert record.get('photometry.' + band + '.upper_limit') is upper
++    assert record.get('photometry.' + band + '.mag') == row[band.lower() + '_m']
++    assert row == snapshot
++
++
++@pytest.mark.parametrize('code', [None, '', 'A'])
++def test_twomass_missing_quality_data_does_not_assert_a_total_error(code):
++    from copy import deepcopy
++    row = deepcopy(catalogue_rows('ztf', '2mass_psc')[0]); row['ph_qual'] = code
++    _, record = build_catalogue('ztf', '2mass_psc', 'twomass_psc', row)
++    assert record.get('photometry.K.mag.error') is None and record.get('photometry.K.upper_limit') is None
++    row.pop('ph_qual')
++    _, record = build_catalogue('ztf', '2mass_psc', 'twomass_psc', row)
++    assert record.get('photometry.K.mag.error') is None
++
++
++@pytest.mark.parametrize('origin', ['ztf', 'lsst'])
++@pytest.mark.parametrize('primary,aperture', [('U', 0), ('A', 32), ('U', 32), ('A', 8), ('A', None)])
++def test_allwise_aperture_limit_is_independent_of_primary_photometry(origin, primary, aperture):
++    from copy import deepcopy
++    row = deepcopy(catalogue_rows(origin, 'allwise')[0]); row.update(ph_qual=primary + 'AAA', w1flg=aperture)
++    snapshot = deepcopy(row)
++    _, record = build_catalogue(origin, 'allwise', 'allwise', row)
++    assert record.get('photometry.W1.upper_limit') is (primary == 'U')
++    assert record.get('photometry.W1.aperture.upper_limit') is (None if aperture is None else bool(aperture & 32))
++    assert record.get('photometry.W1.psf.mag') == row['w1mpro']
++    assert record.get('photometry.W1.aperture.mag') == row['w1mag']
++    assert row == snapshot
++
++
++@pytest.mark.parametrize('origin', ['ztf', 'lsst'])
++def test_allwise_ra_uncertainty_stays_raw_without_a_verified_on_sky_definition(origin):
++    row = catalogue_rows(origin, 'allwise')[0]
++    _, record = build_catalogue(origin, 'allwise', 'allwise', row)
++    assert record.get('position.ra.error') is None
++    debt = {k: v for entry in load(origin, 'unmapped_fields.yaml')['unmapped'] for k, v in entry.items()}
++    note = debt['locus_catalog_allwise#sigra']['note']
++    assert 'One-sigma uncertainty in right ascension coordinate from the non-moving source extraction.' in note
++    assert 'sec2_1a.html' in note and 'sigma(alpha cos delta)' in note
+diff --git a/tests/test_antares_ztf_authoritative_payloads.py b/tests/test_antares_ztf_authoritative_payloads.py
+index b51d3911bc99246646ca717d05492e6330761e15..94d0c30c94ee4c7a14cd19d71e6b7babc5605d33 100644
+--- a/tests/test_antares_ztf_authoritative_payloads.py
++++ b/tests/test_antares_ztf_authoritative_payloads.py
+@@ -39,8 +39,8 @@ def test_core_fixtures_have_zero_unaccounted(name,endpoint):
+ 
+ def test_rich_composite_has_zero_unaccounted():
+     report=audit_payload(rich_locus(),broker='antares',origin='ztf',endpoint='get_by_ztf_object_id')
+-    assert 'Mapped leaves: 175' in report
+-    assert 'Intentionally unmapped leaves: 727' in report
++    assert 'Mapped leaves: 198' in report
++    assert 'Intentionally unmapped leaves: 704' in report
+     assert 'Delegated / structural leaves: 712' in report
+     assert 'Unaccounted leaves: 0' in report
+ 
+diff --git a/tests/test_antares_ztf_classification_context.py b/tests/test_antares_ztf_classification_context.py
+index 2e0bae57840e089005aca119032fcb3faaa6305a..4c50cf95b022e6ce1207fb71c521a1cc632a6c06 100644
+--- a/tests/test_antares_ztf_classification_context.py
++++ b/tests/test_antares_ztf_classification_context.py
+@@ -211,3 +211,23 @@ def test_no_band_producers_fail_public_filter_validation_with_their_name(graph,
+     result = validate_dsl(source, graph=graph, continue_from=None)
+     assert not result.is_valid and not result.is_runnable
+     assert f'{producer} declares no photometric bands' in str(result.semantic)
++
++
++def test_twomass_total_error_query_reuses_lookup_material_and_replays_without_calls(graph):
++    from alertissimo.orchestration.normalization.normalize import normalize_workflow_execution
++    executor = Executor()
++    source = (f'objects {OID} from ztf via antares\nwith crossmatch from twomass_psc via antares\n'
++              'filter for every {filter} in [J, H, K]: ('
++              'crossmatch@twomass_psc:antares.photometry.{filter}.mag.error < 0.1 and '
++              'crossmatch@twomass_psc:antares.photometry.{filter}.upper_limit = false)')
++    validation = validate_dsl(source, graph=graph, continue_from=None)
++    assert validation.is_runnable, validation
++    result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
++    assert len(result.portfolios) == 1 and len(executor.calls) == 1
++    replay = normalize_workflow_execution(result.staged.execution, graph=graph)
++    assert {summary_object_identity(p) for p in replay.steps[-1].portfolios} == {('ztf', OID)}
++    continued = execute_dsl('filter crossmatch@twomass_psc:antares.astrometric_solution.error_ellipse.semi_major_axis < 1',
++                            graph=graph, executor=executor, continue_from=result)
++    assert len(continued.portfolios) == 1 and len(executor.calls) == 1
++    unknown_band = source.replace('in [J, H, K]', 'in [W1]')
++    assert not validate_dsl(unknown_band, graph=graph, continue_from=None).is_valid
+diff --git a/tests/test_classification_native_taxon.py b/tests/test_classification_native_taxon.py
+index 70865a66dca85745bde04e177bb1784a1ea28367..92355349ff3529280fff163333f24d65ed19b1ec 100644
+--- a/tests/test_classification_native_taxon.py
++++ b/tests/test_classification_native_taxon.py
+@@ -274,7 +274,7 @@ def test_qualified_native_taxon_runs_through_public_facade_and_continuation(grap
+     source = start + (("with classification\nfilter " if placement == "filter" else "where ") + condition)
+     validation = validate_dsl(source, graph=graph, continue_from=None)
+     assert validation.is_runnable, validation.lowering_error
+-    assert validation.compilation.workflow.dsl_version == 19
++    assert validation.compilation.workflow.dsl_version == 20
+     executor = Executor()
+     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+     assert [summary_object_identity(p)[1] for p in result.portfolios] == [IDS[0]]
+@@ -283,7 +283,7 @@ def test_qualified_native_taxon_runs_through_public_facade_and_continuation(grap
+     before, calls = result.to_dict(), deepcopy(executor.calls)
+     child = execute_dsl("filter " + condition, graph=graph, executor=executor, continue_from=result)
+     assert [summary_object_identity(p)[1] for p in child.portfolios] == [IDS[0]]
+-    assert child.workflow.dsl_version == 19 and executor.calls == calls and result.to_dict() == before
++    assert child.workflow.dsl_version == 20 and executor.calls == calls and result.to_dict() == before
+     assert WorkflowIR.model_validate_json(child.workflow.model_dump_json()) == child.workflow
+     assert all("taxon" not in str(params) for _, params in executor.calls)
+ 
+@@ -430,7 +430,7 @@ def test_reused_raw_material_keeps_its_existing_native_interpretation(monkeypatc
+ 
+ def test_unversioned_native_interpretation_load_is_refused_and_current_construction_is_explicit():
+     steps = [FilterStep(predicate=predicate(f'classification@{BHRF}:alerce.best.taxon = "tde"'))]
+-    assert WorkflowIR(steps=steps).dsl_version == 19
++    assert WorkflowIR(steps=steps).dsl_version == 20
+     raw = {"steps": [step.model_dump(mode="json") for step in steps]}
+     with pytest.raises(ValidationError, match="meaning changed in version 6; recompile"):
+         WorkflowIR.model_validate(raw)
+diff --git a/tests/test_dsl_alerce_lsst_temporal.py b/tests/test_dsl_alerce_lsst_temporal.py
+index 667f81d195073a0e19bb4c670385ba6c72f85130..03b67541bc9205aa6ff3059553ce401843065acb 100644
+--- a/tests/test_dsl_alerce_lsst_temporal.py
++++ b/tests/test_dsl_alerce_lsst_temporal.py
+@@ -228,7 +228,7 @@ def test_version_fourteen_run_loads_and_continues_without_scale_fields(graph):
+ def test_current_run_is_refused_by_version_fourteen_runtime(graph, monkeypatch):
+     from alertissimo.orchestration.ir import models
+     current = execute_dsl("objects from lsst via alerce\nlatest 1", graph=graph, executor=Executor(), continue_from=None)
+-    assert current.workflow.dsl_version == 19
++    assert current.workflow.dsl_version == 20
+     snapshot = current.run.model_dump_json()
+     monkeypatch.setattr(models, "CURRENT_DSL_VERSION", 14)
+     with pytest.raises(ValidationError, match="newer than supported version 14"):
+diff --git a/tests/test_dsl_confirm.py b/tests/test_dsl_confirm.py
+index bce33452b184dd26a5aeabca6fea47c805cf50bd..723f7549bc57785138b4bf1487e198bb8fb2a838 100644
+--- a/tests/test_dsl_confirm.py
++++ b/tests/test_dsl_confirm.py
+@@ -222,7 +222,7 @@ def test_producer_voice_syntax_keeps_candidate_origin_and_broker_separate():
+     )
+     assert result.is_runnable, result.lowering_error
+     step = result.compilation.workflow.steps[-1]
+-    assert result.compilation.workflow.dsl_version == 19
++    assert result.compilation.workflow.dsl_version == 20
+     assert [(source.origin, source.broker, source.producer) for source in step.sources] == [
+         ("ztf", "alerce", None), ("ztf", "alerce", "lc_classifier_bhrf_forced_phot"),
+     ]
+diff --git a/tests/test_dsl_confirm_latest.py b/tests/test_dsl_confirm_latest.py
+index 39cb8e2cebb28780239deae8a14de4aee89eb0e7..8325110aa56ab48674e7e9939c857ca374d3a16c 100644
+--- a/tests/test_dsl_confirm_latest.py
++++ b/tests/test_dsl_confirm_latest.py
+@@ -86,7 +86,7 @@ def test_new_programs_rank_confirmed_survivors_independently_of_clause_order(gra
+     validation = validate_dsl(source, graph=graph, continue_from=None)
+     assert validation.is_runnable, validation.lowering_error
+     workflow = validation.compilation.workflow
+-    assert workflow.dsl_version == 19
++    assert workflow.dsl_version == 20
+     assert [step.op for step in workflow.steps] == ["cone_search", "confirm"]
+     assert workflow.steps[0].selection.after_step == 1
+     assert validation.plan.expected_calls["ztf/fink"]["evidence_calls_worst_case"] is None
+@@ -170,7 +170,7 @@ def test_version_5_runtime_refuses_version_6_workflow(graph, monkeypatch):
+     from alertissimo.orchestration.ir import models
+     workflow = validate_dsl(CONE + WHERE + CONFIRM + "latest 1\n", graph=graph,
+                             continue_from=None).compilation.workflow
+-    assert workflow.dsl_version == 19
++    assert workflow.dsl_version == 20
+     monkeypatch.setattr(models, "CURRENT_DSL_VERSION", 5)
+     with pytest.raises(ValidationError, match="newer than supported"):
+         WorkflowIR.model_validate_json(workflow.model_dump_json())
+diff --git a/tests/test_dsl_counterpart_match.py b/tests/test_dsl_counterpart_match.py
+index 1a257a48733803f3ed8e5150510c79f286ad9315..48971c34768ecd823dc4da999036b3a042960e57 100644
+--- a/tests/test_dsl_counterpart_match.py
++++ b/tests/test_dsl_counterpart_match.py
+@@ -109,7 +109,7 @@ def test_counterparts_acquired_per_candidate_with_symmetric_edges_and_no_identit
+     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+     other = "lsst" if origin == "ztf" else "ztf"
+     assert len(result.workflow.steps) == 2 and result.workflow.steps[1].op == "match"
+-    assert result.workflow.dsl_version == 19
++    assert result.workflow.dsl_version == 20
+     assert identities(result.portfolios) == {(origin, IDS[0]), (other, IDS[0])}
+     cones = [call for call in executor.calls if call[1] == other and call[2] != "objects"]
+     assert len(cones) == 2 and [call[3]["ra"] for call in cones] == [120., 121.]
+diff --git a/tests/test_dsl_initial_classification_evidence.py b/tests/test_dsl_initial_classification_evidence.py
+index 6677c658a3b8ab090350c0a8126069fe167a6043..eb3bab292727498d380fbe4221b355daae97d947 100644
+--- a/tests/test_dsl_initial_classification_evidence.py
++++ b/tests/test_dsl_initial_classification_evidence.py
+@@ -293,7 +293,7 @@ def test_missing_initial_material_precedes_attached_confirmation_and_latest(grap
+     assert validation.is_runnable, validation.lowering_error
+     workflow = validation.compilation.workflow
+     assert [step.op for step in workflow.steps] == ["cone_search", "get_classification", "filter", "confirm"]
+-    assert workflow.dsl_version == 19 and workflow.steps[1].evidence_for == 2
++    assert workflow.dsl_version == 20 and workflow.steps[1].evidence_for == 2
+     assert workflow.steps[0].selection.after_step == 3
+     assert workflow.steps[2].predicate == workflow.steps[3].predicate
+     checks = [check for check in validation.capabilities.checks if check.subject == "confirm"]
+diff --git a/tests/test_dsl_initial_evidence.py b/tests/test_dsl_initial_evidence.py
+index 96ad773f01cf3a9e350d467d3ad8beaf17c3486c..8e766b3143ae2a1aada3a27c685fd578769cae37 100644
+--- a/tests/test_dsl_initial_evidence.py
++++ b/tests/test_dsl_initial_evidence.py
+@@ -222,7 +222,7 @@ def test_evidence_index_requires_an_initial_filter_and_only_gets_accept_it():
+ def test_evidence_version_and_unset_serialization(monkeypatch):
+     from alertissimo.orchestration.ir import models
+     workflow = evidence_workflow()
+-    assert workflow.dsl_version == 19
++    assert workflow.dsl_version == 20
+     assert "evidence_for" not in GetMeasurementStep().model_dump()
+     raw = workflow.model_dump()
+     raw["dsl_version"] = 3
+diff --git a/tests/test_dsl_latest_walk.py b/tests/test_dsl_latest_walk.py
+index e91bcb58a309fa91076f46d59c9397596e741c79..089724583a1f34ebe460ddd9a98b1f63b6fc4146 100644
+--- a/tests/test_dsl_latest_walk.py
++++ b/tests/test_dsl_latest_walk.py
+@@ -114,7 +114,7 @@ def test_alerce_walk_verifies_only_an_ordered_prefix_and_never_refills(graph, mo
+     assert walk.status == "completed" and walk.cutoff is not None and walk.exhausted_plan_indexes == ()
+     assert walk.cutoff.object_id == expected[-1]
+     assert walk.cutoff.mjd == executor.recency[expected[-1]]
+-    assert result.workflow.dsl_version == 19
++    assert result.workflow.dsl_version == 20
+     assert WorkflowRun.model_validate_json(result.run.model_dump_json()) == result.run
+     snapshot, calls = result.to_dict(), deepcopy(executor.calls)
+     def forbidden(*args, **kwargs):
+diff --git a/tests/test_dsl_measurement_retrieval.py b/tests/test_dsl_measurement_retrieval.py
+index e1b7e186420e929375cddab93da6678622ac21f0..e426c4338cb92e3fd291ec3e5181be2d8c3b38f7 100644
+--- a/tests/test_dsl_measurement_retrieval.py
++++ b/tests/test_dsl_measurement_retrieval.py
+@@ -130,7 +130,7 @@ def test_measurement_is_a_distinct_step_with_a_declared_bound_recipe(graph, brok
+     result = validate_dsl(source, graph=graph, continue_from=None)
+     assert result.is_valid and result.is_runnable, result.lowering_error
+     workflow = result.compilation.workflow
+-    assert workflow.dsl_version == 19
++    assert workflow.dsl_version == 20
+     assert [step.op for step in workflow.steps] == ["lookup", "get_measurement"]
+     assert isinstance(workflow.steps[-1], GetMeasurementStep)
+     assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
+diff --git a/tests/test_dsl_photometry.py b/tests/test_dsl_photometry.py
+index c3cdd665d8dde6960b574043b77170d553fcff19..8bc5ca5b1c4799d9ea2b4a9db72027d64199b361 100644
+--- a/tests/test_dsl_photometry.py
++++ b/tests/test_dsl_photometry.py
+@@ -119,7 +119,7 @@ def test_local_step_owns_no_calls_and_filters_derived_material_before_replay(gra
+     assert validation.compilation.workflow.steps[1].required_components == ()
+     result = execute_dsl(source, executor=executor, graph=graph, continue_from=None)
+     assert len(result.portfolios) == 1
+-    assert result.workflow.dsl_version == 19
++    assert result.workflow.dsl_version == 20
+     assert [s.op for s in result.workflow.steps] == ['lookup', 'get_lightcurve', 'lightcurve', 'filter']
+     assert result.run.steps[2].state.value == 'succeeded'
+     assert result.run.steps[2].endpoint_plans == result.run.steps[2].execution_ids == ()
+diff --git a/tests/test_dsl_source_lists.py b/tests/test_dsl_source_lists.py
+index a5bec614ab8c3cf52ed78f88a07f2df8dd37be22..2217bf07364d973036fd13d85dcf173a822d8a2a 100644
+--- a/tests/test_dsl_source_lists.py
++++ b/tests/test_dsl_source_lists.py
+@@ -89,7 +89,7 @@ def test_each_cone_pair_runs_and_merges_only_within_its_survey(graph, origins, b
+     expected = {(origin, broker) for origin in origins.split(", ")
+                 for broker in brokers.split(", ")}
+     workflow = validated.compilation.workflow
+-    assert workflow.dsl_version == 19
++    assert workflow.dsl_version == 20
+     assert {(s.origin, s.broker) for s in workflow.steps[0].sources} == expected
+     assert {(p.origin, p.broker) for p in validated.plan.steps[0].endpoint_plans} == expected
+     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+@@ -231,7 +231,7 @@ def test_multi_broker_continuation_uses_saved_pairs_and_leaves_the_prefix_immuta
+     assert extended.steps[:len(saved.steps)] == saved.steps
+     assert [(s.broker, s.producer) for s in extended.steps[-1].sources] == [
+         ("fink", None), ("alerce", None)]
+-    assert extended.dsl_version == 19
++    assert extended.dsl_version == 20
+     # Neither record supplies the other's value to a conjunctive scalar witness.
+     rejected = execute_dsl("filter summary.detection_count >= 8 and summary.time.first_mjd > 59000",
+                            graph=graph, executor=executor, continue_from=first)
+@@ -575,7 +575,7 @@ def test_discovery_evidence_topups_and_receipt_only_replay(graph, case, monkeypa
+     if case == "budget":
+         executor.policy = ExecutionPolicy(2, 3, Path("topup-budget"), 1, 9, 9)
+     result = execute_dsl(source, graph=effective, executor=executor, continue_from=None)
+-    assert result.workflow.dsl_version == 19
++    assert result.workflow.dsl_version == 20
+     refs = [plan for step in result.run.steps for plan in step.endpoint_plans if plan.discovery_evidence_from]
+     assert refs
+     assert all(plan.candidate_input_from is not None and plan.execution_reuse_from is None for plan in refs)
+diff --git a/tests/test_mapping_schema.py b/tests/test_mapping_schema.py
+index 8677beea37edb544f9807a83900704509257167a..6b5494cbd3fe0314729b8f2faa88437bf12390f8 100644
+--- a/tests/test_mapping_schema.py
++++ b/tests/test_mapping_schema.py
+@@ -728,3 +728,23 @@ def test_uncertainty_guard_can_use_ledgered_codes_but_not_another_payload_row(tm
+     })
+     with pytest.raises(MappingSchemaError, match='same payload row'):
+         validate_mapping_file(write_yaml(path, valid_mapping))
++
++
++@pytest.mark.parametrize('bit_test', [None, {}, {'mask': True}, {'mask': 0}, {'mask': -1},
++                                    {'mask': 32.0}, {'mask': '32'}, {'mask': 32, 'default': False}])
++def test_bit_test_requires_only_a_positive_integer_mask(tmp_path, valid_mapping, bit_test):
++    semantic = next(iter(valid_mapping['mappings']))
++    valid_mapping['transforms'] = {semantic: {'objects#oid': {'bit_test': bit_test}}}
++    with pytest.raises(MappingSchemaError):
++        validate_mapping_file(write_yaml(tmp_path / 'mappings.yaml', valid_mapping))
++
++
++def test_bit_test_accepts_skip_null_but_not_a_transform_pipeline(tmp_path, valid_mapping):
++    semantic = next(iter(valid_mapping['mappings']))
++    spec = {'bit_test': {'mask': 32}, 'skip_null': True}
++    valid_mapping['transforms'] = {semantic: {'objects#oid': spec}}
++    path = write_yaml(tmp_path / 'mappings.yaml', valid_mapping)
++    validate_mapping_file(path)
++    spec['type'] = 'to_int'
++    with pytest.raises(MappingSchemaError, match='standalone transform'):
++        validate_mapping_file(write_yaml(path, valid_mapping))
+diff --git a/tests/test_orchestration_evidence_budget.py b/tests/test_orchestration_evidence_budget.py
+index d04b0fdfbaa35b865adc2bea1a41f37d0333f101..11020c4a7b664bd6539472a35cad225c0b682087 100644
+--- a/tests/test_orchestration_evidence_budget.py
++++ b/tests/test_orchestration_evidence_budget.py
+@@ -85,7 +85,7 @@ def test_batching_is_one_evidence_call_and_costs_are_transient(graph):
+     assert "expected_calls" not in result.plan.model_dump()
+     assert "plan_warnings" not in result.plan.model_dump()
+     assert WorkflowRun.model_validate_json(result.plan.model_dump_json()) == result.plan
+-    assert result.compilation.workflow.dsl_version == 19
++    assert result.compilation.workflow.dsl_version == 20
+ 
+ 
+ def test_soft_limit_is_global_and_changes_only_the_plan_warning(graph):
+diff --git a/tests/test_orchestration_ir_models.py b/tests/test_orchestration_ir_models.py
+index db963ae4295e86ebf81131409b58de13d2d9705a..503ea16e2309485f7fd34fb6955a85584da94128 100644
+--- a/tests/test_orchestration_ir_models.py
++++ b/tests/test_orchestration_ir_models.py
+@@ -284,7 +284,7 @@ def test_confirm_producer_source_round_trip_and_unset_wire_omission(producer):
+     source = Source(broker="alerce", origin="ztf", producer=producer)
+     workflow = WorkflowIR(steps=[ConfirmStep(sources=[source])])
+     raw = workflow.model_dump(mode="json")
+-    assert workflow.dsl_version == 19
++    assert workflow.dsl_version == 20
+     assert ("producer" in raw["steps"][0]["sources"][0]) is (producer is not None)
+     assert WorkflowIR.model_validate(raw) == workflow
+     assert WorkflowIR.model_validate_json(json.dumps(raw)) == workflow
+diff --git a/tests/test_portfolio_serialization.py b/tests/test_portfolio_serialization.py
+index 8d35e7281033ed5a024b9d91dda714bda6fc4605..8b3aba7bbd9c104aa01cc3b259c1f4fb5c095d5f 100644
+--- a/tests/test_portfolio_serialization.py
++++ b/tests/test_portfolio_serialization.py
+@@ -35,6 +35,7 @@ def test_historical_record_receipts_are_not_renamed_when_serialized():
+         ("crossmatch@gaia_dr3_variability:antares", {"classification.assessment.gaia_variability.class": "RS",
+                                                   "classification.assessment.gaia_variability.method": "nTransits:5+"}),
+         ("crossmatch@allwise:antares", {"photometry.W4.mag": 9.076, "photometry.W4.mag.error": 0.0}),
++        ("crossmatch@twomass_psc:antares", {"photometry.J.mag.error": 0.019999999552965164}),
+     ):
+         record = SemanticRecord(InternalRecordId("record:historical"), semantic_type, fields)
+         portfolio = Portfolio(InternalPortfolioId("portfolio:historical"), (record,))
+diff --git a/tests/test_semantic_record_builder.py b/tests/test_semantic_record_builder.py
+index eb62449af0b01762bd3bfab33d4443cceeaa6086..ec875624f3d035447c41d703856cda534e1e7be6 100644
+--- a/tests/test_semantic_record_builder.py
++++ b/tests/test_semantic_record_builder.py
+@@ -550,3 +550,10 @@ def test_string_character_lookup_keeps_limits_distinct_from_unmeasurable_errors(
+     spec = {'type': 'string_character', 'index': 0, 'map': {'U': True, 'Z': False, 'A': False}, 'default': None}
+     assert _apply_transform(value, spec) is expected
+     assert _apply_transform(None, {**spec, 'default': False}) is None
++
++
++@pytest.mark.parametrize('value,expected', [(0, False), (8, False), (16, False), (32, True), (40, True), (48, True),
++                                          (None, None), (True, None), (32.0, None), ('32', None), (-1, None)])
++def test_bit_test_is_boolean_for_integer_flags_and_never_coerces_missing_or_malformed_flags(value, expected):
++    from alertissimo.data_layer.runtime.record_builder import _apply_transform
++    assert _apply_transform(value, {'bit_test': {'mask': 32}}) is expected
+diff --git a/tests/test_workflow_language_version.py b/tests/test_workflow_language_version.py
+index a82c67eca758d84a129ccdf5131a6686903017c8..d471c2b0ede4405c0fec4a4dc946b070529327b1 100644
+--- a/tests/test_workflow_language_version.py
++++ b/tests/test_workflow_language_version.py
+@@ -12,10 +12,10 @@ from alertissimo.orchestration.runtime.models import WorkflowRun
+ 
+ def test_new_ir_defaults_to_current_and_round_trips_without_version_drift():
+     workflow = WorkflowIR(steps=[])
+-    assert workflow.dsl_version == CURRENT_DSL_VERSION == 19
++    assert workflow.dsl_version == CURRENT_DSL_VERSION == 20
+     assert WorkflowIR.model_validate(workflow.model_dump()) == workflow
+     assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
+-    assert WorkflowIR.model_json_schema()["properties"]["dsl_version"]["default"] == 19
++    assert WorkflowIR.model_json_schema()["properties"]["dsl_version"]["default"] == 20
+ 
+ 
+ def test_unversioned_ir_loads_as_legacy_without_mutating_the_input():
+@@ -35,7 +35,7 @@ def test_nested_and_adapter_deserialization_also_use_the_legacy_version():
+     assert adapter.validate_python([{"steps": []}])[0].dsl_version == 1
+     assert adapter.validate_json('[{"steps": []}]')[0].dsl_version == 1
+     workflow = WorkflowIR(steps=[])
+-    assert WorkflowRun(workflow=workflow, steps=()).workflow.dsl_version == 19
++    assert WorkflowRun(workflow=workflow, steps=()).workflow.dsl_version == 20
+ 
+ 
+ @pytest.mark.parametrize("version", [0, -1, True, False, 1.0, "1", None])
+@@ -98,7 +98,7 @@ def test_old_workflows_with_only_latest_or_confirm_still_load(version, steps):
+     assert WorkflowIR.model_validate(workflow.model_dump()) == workflow
+ 
+ 
+-@pytest.mark.parametrize("version", [1, 2, 3, 4, 5, 6, 7, 15, 16, 17, 18, CURRENT_DSL_VERSION])
++@pytest.mark.parametrize("version", [1, 2, 3, 4, 5, 6, 7, 15, 16, 17, 18, 19, CURRENT_DSL_VERSION])
+ def test_scalar_fragment_continuation_preserves_the_existing_ir_version(version):
+     from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
+     from alertissimo.dsl import compile_surface, compile_surface_fragment, parse_surface_fragment, parse_surface_script
+@@ -328,7 +328,65 @@ def test_version_eighteen_empty_band_predicate_loads_unchanged_for_historical_re
+ 
+ def test_version_nineteen_run_is_refused_by_version_eighteen_runtime(monkeypatch):
+     import alertissimo.orchestration.ir.models as models
+-    snapshot = WorkflowIR(steps=[]).model_dump_json()
++    snapshot = WorkflowIR(steps=[], dsl_version=19).model_dump_json()
+     monkeypatch.setattr(models, 'CURRENT_DSL_VERSION', 18)
+     with pytest.raises(ValidationError, match='DSL version 19 is newer than supported version 18'):
+         WorkflowRun.model_validate({'workflow': json.loads(snapshot), 'steps': []})
++
++
++@pytest.mark.parametrize('path', ['photometry.J.mag.error', 'photometry.k.mag.error', 'photometry.{filter}.mag.error'])
++@pytest.mark.parametrize('slot', ['predicate', 'component', 'analysis', 'element'])
++def test_version_nineteen_twomass_measurement_errors_require_recompilation_to_total_errors(path, slot):
++    ref = {'kind': 'reference', 'semantic_type': 'crossmatch', 'producer': 'twomass_psc',
++           'channel': 'antares', 'field_path': path}
++    if slot == 'component':
++        step = {'op': 'get_crossmatch', 'required_components': [ref]}
++    elif slot == 'analysis':
++        step = {'op': 'aggregate', 'field': 'crossmatch@twomass_psc:antares.' + path}
++    elif slot == 'element':
++        step = {'op': 'filter', 'predicate': {'kind': 'comparison', 'operator': '>=', 'left': {
++            'kind': 'aggregate', 'function': 'count', 'reference': {**ref, 'field_path': ''}, 'condition': {
++                'kind': 'exists', 'reference': {'kind': 'element_reference', 'field_path': path}}},
++            'right': {'kind': 'literal', 'value': 1}}}
++    else:
++        step = {'op': 'filter', 'predicate': {'kind': 'exists', 'reference': ref}}
++    raw = {'dsl_version': 19, 'steps': [step]}; before = json.dumps(raw)
++    for load in (lambda: WorkflowIR.model_validate(raw), lambda: WorkflowIR.model_validate_json(before),
++                 lambda: WorkflowRun.model_validate({'workflow': raw, 'steps': []})):
++        with pytest.raises(ValidationError, match='combined total uncertainties in version 20; recompile from its DSL text'):
++            load()
++    assert json.dumps(raw) == before
++
++
++@pytest.mark.parametrize('producer,channel,path', [
++    ('twomass_psc', 'antares', 'photometry.J.mag'),
++    ('twomass_psc', 'antares', 'position.ra'),
++    ('twomass_psc', 'antares', 'photometry.J.aperture.mag.error'),
++    ('twomass_psc', 'alerce', 'photometry.J.mag.error'),
++    ('gaia_dr3', 'antares', 'photometry.G.mag.error'),
++])
++def test_version_nineteen_unaffected_source_fields_keep_their_version(producer, channel, path):
++    raw = {'dsl_version': 19, 'steps': [{'op': 'filter', 'predicate': {'kind': 'exists', 'reference': {
++        'kind': 'reference', 'semantic_type': 'crossmatch', 'producer': producer, 'channel': channel, 'field_path': path}}}]}
++    before = json.dumps(raw)
++    loaded = WorkflowIR.model_validate_json(before)
++    assert loaded.dsl_version == 19 and json.dumps(raw) == before
++    assert WorkflowIR.model_validate_json(loaded.model_dump_json()) == loaded
++
++
++def test_version_twenty_run_is_refused_by_version_nineteen_runtime(monkeypatch):
++    import alertissimo.orchestration.ir.models as models
++    snapshot = WorkflowIR(steps=[]).model_dump_json()
++    monkeypatch.setattr(models, 'CURRENT_DSL_VERSION', 19)
++    with pytest.raises(ValidationError, match='DSL version 20 is newer than supported version 19'):
++        WorkflowRun.model_validate({'workflow': json.loads(snapshot), 'steps': []})
++
++
++def test_version_nineteen_lsst_only_material_does_not_acquire_a_ztf_total_error_refusal():
++    raw = {'dsl_version': 19, 'steps': [
++        {'op': 'get_crossmatch', 'sources': [{'broker': 'antares', 'origin': 'lsst'}]},
++        {'op': 'filter', 'predicate': {'kind': 'exists', 'reference': {
++            'kind': 'reference', 'semantic_type': 'crossmatch', 'producer': 'twomass_psc',
++            'channel': 'antares', 'field_path': 'photometry.J.mag.error'}}},
++    ]}
++    assert WorkflowIR.model_validate(raw).dsl_version == 19
