@@ -1,0 +1,1369 @@
+diff --git a/ARCHITECTURE.md b/ARCHITECTURE.md
+index 77dfb2eafd6e18f95b65c8f6daf1fe3ea921ad03..01090a3607681645b601040181870048b98ff390 100644
+--- a/ARCHITECTURE.md
++++ b/ARCHITECTURE.md
+@@ -520,7 +520,7 @@ No kind is guessed and no PR auto-merges. The classifier policy guide owns the
+   completeness remain open. Required-component receipts independently prove explicit
+   empty arrays; no persisted result fields are added.
+   No Portfolio/result schema or runtime layer is added. WorkflowIR carries
+-  `dsl_version`: new construction uses 17; unversioned serialized IR loads as 1,
++  `dsl_version`: new construction uses 18; unversioned serialized IR loads as 1,
+   and newer versions are refused. Existing version-1/2/3/4 workflows retain their
+   versions, except the refused pre-version-5 combination of confirm and latest;
+   `get_measurement` requires 3 and cannot implicitly upgrade continuation.
+@@ -559,6 +559,18 @@ never migrated. The [Gaia source contract](docs/provider_field_coverage.md#antar
+ records coverage, renames, units and fixture evidence. Later catalogue changes
+ remain separate PRs.
+ 
++Version 18 names ANTARES's Gaia variability source output `catalogue`, with its
++native class and method and no source-best selection. Bailer-Jones geometric and
++photogeometric posterior distances remain separate estimates in pc; unverified
++upper-bound aliases stay in the ledger. The frozen distance payload is ZTF-only.
++The shared semantic-path owner lists retired output spellings with their
++producer/channel scope, replacement and introduction version. Compilation,
++component checks, collection validation and result ordering use that owner, so
++retired names cannot fall through an ontology wildcard. Historical workflows
++touching the renamed output require recompilation; unrelated workflows retain
++their version and completed receipts are never migrated. See the
++[variability and distance contract](docs/provider_field_coverage.md#antares-gaia-variability-and-bailer-jones-distances-version-18-5-december-2026).
++
+ ## Quantity paths (version 16)
+ 
+ A scalar bracket leaf may carry metadata children: `redshift` and
+diff --git a/alertissimo/data_layer/providers/antares/lsst/mappings.yaml b/alertissimo/data_layer/providers/antares/lsst/mappings.yaml
+index c59f5858e229e3336e14e4529a8a7b52d926b1c1..4fcfc4c73e334eaa2dd4e9a05e78173e74180538 100644
+--- a/alertissimo/data_layer/providers/antares/lsst/mappings.yaml
++++ b/alertissimo/data_layer/providers/antares/lsst/mappings.yaml
+@@ -330,12 +330,6 @@ mappings:
+   - locus_catalog_bright#RightAsc_deg
+   crossmatch@gsc:antares.position.dec:
+   - locus_catalog_bright#Declination_deg
+-  crossmatch@gaia_dr3_variability:antares.identity.object_id:
+-  - locus_catalog_gaia_variability#source
+-  crossmatch@gaia_dr3_variability:antares.position.ra:
+-  - locus_catalog_gaia_variability#ra_icrs
+-  crossmatch@gaia_dr3_variability:antares.position.dec:
+-  - locus_catalog_gaia_variability#de_icrs
+   crossmatch@allwise:antares.photometry.W1.mag:
+   - locus_catalog_allwise#w1mpro
+   crossmatch@allwise:antares.photometry.W1.mag.error:
+@@ -677,10 +671,6 @@ mappings:
+   - locus_catalog_milliquas#z
+   crossmatch@ned:antares.redshift:
+   - locus_catalog_ned#Redshift_1
+-  crossmatch@gaia_dr3_variability:antares.classification.assessment.gaia_variability.class:
+-  - locus_catalog_gaia_variability#class
+-  crossmatch@gaia_dr3_variability:antares.classification.assessment.gaia_variability.method:
+-  - locus_catalog_gaia_variability#classifier
+   crossmatch@milliquas:antares.classification.assessment.catalogue.class:
+   - locus_catalog_milliquas#type
+   crossmatch@ned:antares.classification.assessment.catalogue.class:
+@@ -908,6 +898,22 @@ mappings:
+   # description: Upper confidence level (84%) of effective temperature from GSP-Phot Aeneas best library using BP/RP spectra GSP-Phot Aeneas best-library estimate from BP/RP spectra; lower/upper are the 16th/84th posterior percentiles, never symmetric errors. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-teff_gspphot_upper
+   crossmatch@gaia_dr3:antares.stellar_parameters.effective_temperature.upper:
+   - locus_catalog_gaia#teff_gspphot_upper
++  # Reviewed Gaia variability and distance catalogue slice.
++  # description: ANTARES class imports Gaia best_class_name as a native variability label; this payload supplies no score or probability. Preserve the ANTARES native value; matched-source context only, with no source-best or transient interpretation. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_variability_tables/ssec_dm_vari_classifier_result.html#vari_classifier_result-best_class_name
++  crossmatch@gaia_dr3_variability:antares.classification.assessment.catalogue.class:
++  - locus_catalog_gaia_variability#class
++  # description: Imported classifier name corresponding to Gaia classifier_name; preserve ANTARES spelling of its value. Preserve the ANTARES native value; matched-source context only, with no source-best or transient interpretation. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_variability_tables/ssec_dm_vari_classifier_result.html#vari_classifier_result-classifier_name
++  crossmatch@gaia_dr3_variability:antares.classification.assessment.catalogue.method:
++  - locus_catalog_gaia_variability#classifier
++  # description: Imported ICRS declination; these coordinates are not columns of vari_classifier_result itself. Preserve the ANTARES native value; matched-source context only, with no source-best or transient interpretation. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_variability_tables/ssec_dm_vari_classifier_result.html Coordinate import uses Gaia ICRS degrees; no epoch is inferred. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html
++  crossmatch@gaia_dr3_variability:antares.position.dec:
++  - locus_catalog_gaia_variability#de_icrs
++  # description: Imported ICRS right ascension; these coordinates are not columns of vari_classifier_result itself. Preserve the ANTARES native value; matched-source context only, with no source-best or transient interpretation. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_variability_tables/ssec_dm_vari_classifier_result.html Coordinate import uses Gaia ICRS degrees; no epoch is inferred. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html
++  crossmatch@gaia_dr3_variability:antares.position.ra:
++  - locus_catalog_gaia_variability#ra_icrs
++  # description: Imported Gaia source identifier; exact release-scoped integer identity. Preserve the ANTARES native value; matched-source context only, with no source-best or transient interpretation. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_variability_tables/ssec_dm_vari_classifier_result.html#vari_classifier_result-source_id
++  crossmatch@gaia_dr3_variability:antares.identity.object_id:
++  - locus_catalog_gaia_variability#source
+ transforms:
+   lightcurve@lsst:antares.points.photometry.{filter}:
+     locus_alerts#properties.lsst_diaSource_band:
+diff --git a/alertissimo/data_layer/providers/antares/lsst/unmapped_fields.yaml b/alertissimo/data_layer/providers/antares/lsst/unmapped_fields.yaml
+index 78b0d7cb07d7d40e55db76c861ab7093f0ee4619..4a277d6a25e3b340726c31547f068a3786add432 100644
+--- a/alertissimo/data_layer/providers/antares/lsst/unmapped_fields.yaml
++++ b/alertissimo/data_layer/providers/antares/lsst/unmapped_fields.yaml
+@@ -2315,9 +2315,6 @@ unmapped:
+ - locus_catalog_bright#variableFlag:
+     reason: catalog_specific_quantity
+     note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+-- locus_catalog_gaia_variability#solid:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+ - locus_catalog_milliquas#b:
+     reason: catalog_specific_quantity
+     note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+@@ -3054,3 +3051,6 @@ unmapped:
+ - locus_catalog_gaia#visibility_periods_used:
+     reason: 'specialist detail: kept raw, mapped on request'
+     note: Along/across-scan statistics, counters and other diagnostic quantities are outside the accepted astrometric-quality leaves. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-visibility_periods_used
++- locus_catalog_gaia_variability#solid:
++    reason: unestablished meaning
++    note: Unverified solution-ID alias stored as a float; no recovery of original integer digits or use as object identity. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_variability_tables/ssec_dm_vari_classifier_result.html
+diff --git a/alertissimo/data_layer/providers/antares/ztf/mappings.yaml b/alertissimo/data_layer/providers/antares/ztf/mappings.yaml
+index bb0cb94f84477b977293840006caeee6e43d5dd4..a8fa4d18d9903e5a7e01198d6cb78c93a1407628 100644
+--- a/alertissimo/data_layer/providers/antares/ztf/mappings.yaml
++++ b/alertissimo/data_layer/providers/antares/ztf/mappings.yaml
+@@ -227,22 +227,6 @@ mappings:
+   - locus_catalog_bright#RightAsc_deg
+   crossmatch@gsc:antares.position.dec:
+   - locus_catalog_bright#Declination_deg
+-  crossmatch@gaia_dr3_variability:antares.identity.object_id:
+-  - locus_catalog_gaia_variability#source
+-  crossmatch@gaia_dr3_variability:antares.position.ra:
+-  - locus_catalog_gaia_variability#ra_icrs
+-  crossmatch@gaia_dr3_variability:antares.position.dec:
+-  - locus_catalog_gaia_variability#de_icrs
+-  crossmatch@gaia_dr3_variability:antares.classification.assessment.gaia_variability.class:
+-  - locus_catalog_gaia_variability#class
+-  crossmatch@gaia_dr3_variability:antares.classification.assessment.gaia_variability.method:
+-  - locus_catalog_gaia_variability#classifier
+-  crossmatch@bailer_jones_edr3:antares.identity.object_id:
+-  - locus_catalog_bailer_jones#source
+-  crossmatch@bailer_jones_edr3:antares.position.ra:
+-  - locus_catalog_bailer_jones#ra_icrs
+-  crossmatch@bailer_jones_edr3:antares.position.dec:
+-  - locus_catalog_bailer_jones#de_icrs
+   crossmatch@allwise:antares.photometry.W1.mag:
+   - locus_catalog_allwise#w1mpro
+   crossmatch@allwise:antares.photometry.W1.mag.error:
+@@ -494,6 +478,52 @@ mappings:
+   # description: Upper confidence level (84%) of effective temperature from GSP-Phot Aeneas best library using BP/RP spectra GSP-Phot Aeneas best-library estimate from BP/RP spectra; lower/upper are the 16th/84th posterior percentiles, never symmetric errors. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-teff_gspphot_upper
+   crossmatch@gaia_dr3:antares.stellar_parameters.effective_temperature.upper:
+   - locus_catalog_gaia#teff_gspphot_upper
++  # Reviewed Gaia variability and distance catalogue slice.
++  # description: ANTARES class imports Gaia best_class_name as a native variability label; this payload supplies no score or probability. Preserve the ANTARES native value; matched-source context only, with no source-best or transient interpretation. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_variability_tables/ssec_dm_vari_classifier_result.html#vari_classifier_result-best_class_name
++  crossmatch@gaia_dr3_variability:antares.classification.assessment.catalogue.class:
++  - locus_catalog_gaia_variability#class
++  # description: Imported classifier name corresponding to Gaia classifier_name; preserve ANTARES spelling of its value. Preserve the ANTARES native value; matched-source context only, with no source-best or transient interpretation. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_variability_tables/ssec_dm_vari_classifier_result.html#vari_classifier_result-classifier_name
++  crossmatch@gaia_dr3_variability:antares.classification.assessment.catalogue.method:
++  - locus_catalog_gaia_variability#classifier
++  # description: Imported ICRS declination; these coordinates are not columns of vari_classifier_result itself. Preserve the ANTARES native value; matched-source context only, with no source-best or transient interpretation. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_variability_tables/ssec_dm_vari_classifier_result.html Coordinate import uses Gaia ICRS degrees; no epoch is inferred. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html
++  crossmatch@gaia_dr3_variability:antares.position.dec:
++  - locus_catalog_gaia_variability#de_icrs
++  # description: Imported ICRS right ascension; these coordinates are not columns of vari_classifier_result itself. Preserve the ANTARES native value; matched-source context only, with no source-best or transient interpretation. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_variability_tables/ssec_dm_vari_classifier_result.html Coordinate import uses Gaia ICRS degrees; no epoch is inferred. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html
++  crossmatch@gaia_dr3_variability:antares.position.ra:
++  - locus_catalog_gaia_variability#ra_icrs
++  # description: Imported Gaia source identifier; exact release-scoped integer identity. Preserve the ANTARES native value; matched-source context only, with no source-best or transient interpretation. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_variability_tables/ssec_dm_vari_classifier_result.html#vari_classifier_result-source_id
++  crossmatch@gaia_dr3_variability:antares.identity.object_id:
++  - locus_catalog_gaia_variability#source
++  # description: The author-distributed b_rgeo / B_rgeo and b_rpgeo / B_rpgeo denote lower / upper (16th / 84th) distance-posterior bounds. This lower-case key matches the lower-bound name. Native distances and lower bounds are pc; lower is the 16th posterior percentile, not a symmetric uncertainty. https://bailer-jones.www3.mpia.de/gedr3_distances.html https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/I/352?format=html&tex=true
++  crossmatch@bailer_jones_edr3:antares.distance.estimate.geometric.lower:
++  - locus_catalog_bailer_jones#b_rgeo
++  # description: The author-distributed b_rgeo / B_rgeo and b_rpgeo / B_rpgeo denote lower / upper (16th / 84th) distance-posterior bounds. This lower-case key matches the lower-bound name. Native distances and lower bounds are pc; lower is the 16th posterior percentile, not a symmetric uncertainty. https://bailer-jones.www3.mpia.de/gedr3_distances.html https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/I/352?format=html&tex=true
++  crossmatch@bailer_jones_edr3:antares.distance.estimate.photogeometric.lower:
++  - locus_catalog_bailer_jones#b_rpgeo
++  # description: Imported ICRS declination associated with the EDR3 source; verify import join/epoch. https://bailer-jones.www3.mpia.de/gedr3_distances.html https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/I/352?format=html&tex=true
++  crossmatch@bailer_jones_edr3:antares.position.dec:
++  - locus_catalog_bailer_jones#de_icrs
++  # description: Distance catalogue diagnostic flag in ABBCC form (modality/photogeometric input diagnostics); preserve the full encoded string. https://bailer-jones.www3.mpia.de/gedr3_distances.html https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/I/352?format=html&tex=true
++  crossmatch@bailer_jones_edr3:antares.distance.flag:
++  - locus_catalog_bailer_jones#flag
++  # description: Imported ICRS right ascension associated with the EDR3 source; verify import join/epoch. https://bailer-jones.www3.mpia.de/gedr3_distances.html https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/I/352?format=html&tex=true
++  crossmatch@bailer_jones_edr3:antares.position.ra:
++  - locus_catalog_bailer_jones#ra_icrs
++  # description: Median of the geometric distance posterior; author r_med_geo. Native distances and lower bounds are pc; lower is the 16th posterior percentile, not a symmetric uncertainty. https://bailer-jones.www3.mpia.de/gedr3_distances.html https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/I/352?format=html&tex=true
++  crossmatch@bailer_jones_edr3:antares.distance.estimate.geometric:
++  - locus_catalog_bailer_jones#rgeo
++  # description: Median of the geometric distance posterior; author r_med_geo. Native distances and lower bounds are pc; lower is the 16th posterior percentile, not a symmetric uncertainty. https://bailer-jones.www3.mpia.de/gedr3_distances.html https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/I/352?format=html&tex=true
++  crossmatch@bailer_jones_edr3:antares.distance.estimate.geometric.unit:
++  - locus_catalog_bailer_jones#rgeo
++  # description: Median of the photogeometric distance posterior; author r_med_photogeo. Native distances and lower bounds are pc; lower is the 16th posterior percentile, not a symmetric uncertainty. https://bailer-jones.www3.mpia.de/gedr3_distances.html https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/I/352?format=html&tex=true
++  crossmatch@bailer_jones_edr3:antares.distance.estimate.photogeometric:
++  - locus_catalog_bailer_jones#rpgeo
++  # description: Median of the photogeometric distance posterior; author r_med_photogeo. Native distances and lower bounds are pc; lower is the 16th posterior percentile, not a symmetric uncertainty. https://bailer-jones.www3.mpia.de/gedr3_distances.html https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/I/352?format=html&tex=true
++  crossmatch@bailer_jones_edr3:antares.distance.estimate.photogeometric.unit:
++  - locus_catalog_bailer_jones#rpgeo
++  # description: Gaia EDR3 source identifier, imported as source. https://bailer-jones.www3.mpia.de/gedr3_distances.html https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/I/352?format=html&tex=true
++  crossmatch@bailer_jones_edr3:antares.identity.object_id:
++  - locus_catalog_bailer_jones#source
+ transforms:
+   lightcurve@ztf:antares.points.photometry.{filter}:
+     locus_alerts#properties.ant_passband:
+@@ -659,3 +689,19 @@ transforms:
+       skip_null: true
+       note: Effective temperature from GSP-Phot Aeneas best library using BP/RP spectra GSP-Phot Aeneas best-library estimate from BP/RP spectra;
+         lower/upper are the 16th/84th posterior percentiles, never symmetric errors. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-teff_gspphot
++  crossmatch@bailer_jones_edr3:antares.distance.estimate.geometric.unit:
++    locus_catalog_bailer_jones#rgeo:
++      type: value_map
++      map: {}
++      default: pc
++      skip_null: true
++      note: Median of the geometric distance posterior; author r_med_geo. Native distances and lower bounds are pc; lower is the 16th posterior
++        percentile, not a symmetric uncertainty. https://bailer-jones.www3.mpia.de/gedr3_distances.html https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/I/352?format=html&tex=true
++  crossmatch@bailer_jones_edr3:antares.distance.estimate.photogeometric.unit:
++    locus_catalog_bailer_jones#rpgeo:
++      type: value_map
++      map: {}
++      default: pc
++      skip_null: true
++      note: Median of the photogeometric distance posterior; author r_med_photogeo. Native distances and lower bounds are pc; lower is the 16th
++        posterior percentile, not a symmetric uncertainty. https://bailer-jones.www3.mpia.de/gedr3_distances.html https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/I/352?format=html&tex=true
+diff --git a/alertissimo/data_layer/providers/antares/ztf/unmapped_fields.yaml b/alertissimo/data_layer/providers/antares/ztf/unmapped_fields.yaml
+index 9afc48fbbc5c8cca5d7448eca1c2f21b0e49462b..93dc93e5b97727d95fd7b4634b0fb267cd06bd2c 100644
+--- a/alertissimo/data_layer/providers/antares/ztf/unmapped_fields.yaml
++++ b/alertissimo/data_layer/providers/antares/ztf/unmapped_fields.yaml
+@@ -3689,30 +3689,6 @@ unmapped:
+ - locus_catalog_bright#variableFlag:
+     reason: catalog_specific_quantity
+     candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+-- locus_catalog_gaia_variability#solid:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+-- locus_catalog_bailer_jones#b_rgeo:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+-- locus_catalog_bailer_jones#b_rgeo2:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+-- locus_catalog_bailer_jones#b_rpgeo:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+-- locus_catalog_bailer_jones#b_rpgeo2:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+-- locus_catalog_bailer_jones#flag:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+-- locus_catalog_bailer_jones#rgeo:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+-- locus_catalog_bailer_jones#rpgeo:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+ - locus_catalog_gaia#astrometric_chi2_al:
+     reason: 'specialist detail: kept raw, mapped on request'
+     note: Along/across-scan statistics, counters and other diagnostic quantities are outside the accepted astrometric-quality leaves. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-astrometric_chi2_al
+@@ -4017,3 +3993,16 @@ unmapped:
+ - locus_catalog_gaia#visibility_periods_used:
+     reason: 'specialist detail: kept raw, mapped on request'
+     note: Along/across-scan statistics, counters and other diagnostic quantities are outside the accepted astrometric-quality leaves. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-visibility_periods_used
++- locus_catalog_gaia_variability#solid:
++    reason: unestablished meaning
++    note: Unverified solution-ID alias stored as a float; no recovery of original integer digits or use as object identity. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_variability_tables/ssec_dm_vari_classifier_result.html
++- locus_catalog_bailer_jones#b_rgeo2:
++    reason: unestablished meaning
++    note: Suffix 2 is not an author-defined bound name. It could be a case-folding collision with B_rgeo/B_rpgeo, but ordering alone is not evidence.
++      Proposed upper leaves are reserved; fill only after the importer alias is verified. https://bailer-jones.www3.mpia.de/gedr3_distances.html
++      https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/I/352?format=html&tex=true
++- locus_catalog_bailer_jones#b_rpgeo2:
++    reason: unestablished meaning
++    note: Suffix 2 is not an author-defined bound name. It could be a case-folding collision with B_rgeo/B_rpgeo, but ordering alone is not evidence.
++      Proposed upper leaves are reserved; fill only after the importer alias is verified. https://bailer-jones.www3.mpia.de/gedr3_distances.html
++      https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/I/352?format=html&tex=true
+diff --git a/alertissimo/data_layer/semantic_model/ontology.yaml b/alertissimo/data_layer/semantic_model/ontology.yaml
+index 44605f0d65b90b8530b14cf42e3365da17c8d4b5..265e9e424f2723c91ba1fe92b83f11afb338f148 100644
+--- a/alertissimo/data_layer/semantic_model/ontology.yaml
++++ b/alertissimo/data_layer/semantic_model/ontology.yaml
+@@ -661,6 +661,8 @@ levels:
+       lsst: [u, g, r, i, z, y]
+     producer_domains:
+       gaia_dr3: [G, BP, RP, Grvs]
++      gaia_dr3_variability: []
++      bailer_jones_edr3: []
+     [extinction]:
+       description: "Band extinction in magnitudes"
+       unit: mag
+diff --git a/alertissimo/data_layer/semantic_model/semantic_paths.py b/alertissimo/data_layer/semantic_model/semantic_paths.py
+index 80f42c1b6c3e4b1317c87a46fec4b9b88b64f218..150d3ba00b09bcf98005f5361af7f1c2bdd391f5 100644
+--- a/alertissimo/data_layer/semantic_model/semantic_paths.py
++++ b/alertissimo/data_layer/semantic_model/semantic_paths.py
+@@ -55,6 +55,50 @@ def renamed_quantity_path(semantic_path: str) -> bool:
+     return _RENAMED_QUANTITIES.search(canonical) is not None
+ 
+ 
++# Historical source-output spellings. Extend this table when a rename lands;
++# all path consumers below share it. An ending underscore denotes a prefix
++# family; an exact suffix may name a whole output or just one measure kind.
++_OUTPUT_RENAMES = (
++    ("gaia_dr3", "antares", "gaia_dsc_", "dsc_", 17),
++    ("gaia_dr3_variability", "antares", "gaia_variability", "catalogue", 18),
++)
++
++
++def _output_rename(semantic_path: str, workflow_version: int | None = None):
++    head, dot, tail = semantic_path.partition(".")
++    noun, at, qualifier = head.partition("@")
++    producer, colon, channel = qualifier.partition(":")
++    producer = producer if at and producer not in {"dsl", "*"} else None
++    channel = channel if colon else None
++    prefix = "classification.assessment."
++    if noun != "crossmatch" or not dot or not tail.startswith(prefix):
++        return None
++    output = tail[len(prefix):]
++    for owner, broker, old, new, version in _OUTPUT_RENAMES:
++        if (producer not in (None, owner) or channel not in (None, broker)
++            or workflow_version is not None and workflow_version >= version):
++            continue
++        matches = (output.startswith(old) if old.endswith("_") else
++                   output == old or output.startswith(old + "."))
++        if matches:
++            return head + "." + prefix + new + output[len(old):], version
++    return None
++
++
++def renamed_output_path(semantic_path: str) -> str | None:
++    """Return the current spelling of a retired, selector-scoped output path."""
++    renamed = _output_rename(semantic_path)
++    return renamed[0] if renamed is not None else None
++
++
++def reject_renamed_output_path(semantic_path: str, *, workflow_version: int | None = None) -> None:
++    """Explain retired names before wildcard validation can accept them."""
++    renamed = _output_rename(semantic_path, workflow_version)
++    if renamed is not None:
++        replacement, version = renamed
++        raise ValueError(f"semantic output {semantic_path!r} was renamed to {replacement!r} in version {version}; recompile from its DSL text")
++
++
+ @dataclass
+ class _Node:
+     name: str
+@@ -217,7 +261,7 @@ class SemanticPathModel:
+         return children
+ 
+     def _path_nodes(self, semantic_path: str) -> tuple[_Node, ...]:
+-        if renamed_quantity_path(semantic_path):
++        if renamed_quantity_path(semantic_path) or renamed_output_path(semantic_path):
+             return ()
+         head, *components = semantic_path.split(".")
+         if "@" in head:
+@@ -275,6 +319,7 @@ class SemanticPathModel:
+     def is_valid_element_path(self, collection_path: str, relative_path: str) -> bool:
+         """Validate against declared items, never another Portfolio record."""
+         if (renamed_quantity_path(collection_path + "." + relative_path)
++            or renamed_output_path(collection_path + "." + relative_path)
+             or not relative_path or "@" in relative_path
+             or relative_path.split(".", 1)[0] in self.record_types):
+             return False
+@@ -288,7 +333,7 @@ class SemanticPathModel:
+ 
+     def is_valid(self, semantic_path: str) -> bool:
+         """Return whether *semantic_path* can be composed from the ontology."""
+-        if renamed_quantity_path(semantic_path):
++        if renamed_quantity_path(semantic_path) or renamed_output_path(semantic_path):
+             return False
+         head, separator, tail = semantic_path.partition(".")
+         record_type, at, provider = head.partition("@")
+diff --git a/alertissimo/dsl/predicate_lowering.py b/alertissimo/dsl/predicate_lowering.py
+index 13c071c6f82c673540d029ef834653d12097a0f6..97a39cb05d91aa6fbb7f1652c73f47b8173ee441 100644
+--- a/alertissimo/dsl/predicate_lowering.py
++++ b/alertissimo/dsl/predicate_lowering.py
+@@ -46,6 +46,8 @@ def _reference(reference: ReferenceExpression) -> SemanticReference:
+         producer=reference.producer,
+         channel=reference.channel,
+     )
++    from alertissimo.data_layer.semantic_model.semantic_paths import reject_renamed_output_path
++    reject_renamed_output_path(result.qualified_record_type + "." + result.field_path)
+     if result.semantic_type == "classification" and result.field_path.endswith(".best.taxon"):
+         raise PredicateLoweringError("native taxon uses classification@producer:broker.best.taxon")
+     if native_classification_reference(result) and result.channel is None:
+diff --git a/alertissimo/dsl/validation.py b/alertissimo/dsl/validation.py
+index c42eca461c79e236c9fe1232369e87fbdc28e8dc..05171c49eceb18af0e72f739ac5979e74dd1221f 100644
+--- a/alertissimo/dsl/validation.py
++++ b/alertissimo/dsl/validation.py
+@@ -419,9 +419,18 @@ def _validate_expression_paths(
+             continue
+         if reference.record_type is None or not reference.path:
+             continue
+-        semantic_path = (
+-            f"{reference.record_type}@dsl.{'.'.join(reference.path)}"
+-        )
++        from alertissimo.data_layer.semantic_model.semantic_paths import reject_renamed_output_path
++        head = reference.record_type
++        if reference.producer is not None or reference.channel is not None:
++            head += "@" + (reference.producer or "*") + (":" + reference.channel if reference.channel else "")
++        field = ".".join(reference.path)
++        try:
++            reject_renamed_output_path(head + "." + field)
++        except ValueError as exc:
++            issues.append(SurfaceValidationIssue(severity=ValidationSeverity.ERROR, code=code,
++                                                 message=str(exc), clause_index=clause_index))
++            continue
++        semantic_path = (head if "@" in head else head + "@dsl") + "." + field
+         if not model.is_valid(semantic_path):
+             issues.append(
+                 SurfaceValidationIssue(
+@@ -498,7 +507,20 @@ def validate_surface_semantics(
+                 if "." in clause.product:
+                     normalized = _normalize_noun(clause.product.split(".", 1)[0])
+                     component = clause.product.split(".", 1)[1]
+-                    if normalized != noun or not model.is_valid(f"{noun}@dsl.{component}"):
++                    from alertissimo.data_layer.semantic_model.semantic_paths import renamed_output_path
++                    broker = clause.via or (surface.candidates.effective_brokers[0]
++                                             if len(surface.candidates.effective_brokers) == 1 else None)
++                    head = noun
++                    if clause.source is not None or broker is not None:
++                        head += "@" + (clause.source or "*") + (":" + broker if broker else "")
++                    full_path = head + "." + component
++                    replacement = renamed_output_path(full_path)
++                    if replacement:
++                        issues.append(SurfaceValidationIssue(
++                            severity=ValidationSeverity.ERROR, code="unknown_requirement_component",
++                            message=f"ontology component {clause.product!r} was renamed to {replacement!r}", clause_index=index,
++                        ))
++                    elif normalized != noun or not model.is_valid((head if "@" in head else head + "@dsl") + "." + component):
+                         issues.append(SurfaceValidationIssue(
+                             severity=ValidationSeverity.ERROR, code="unknown_requirement_component",
+                             message=f"unknown ontology component {clause.product!r}", clause_index=index,
+diff --git a/alertissimo/orchestration/ir/models.py b/alertissimo/orchestration/ir/models.py
+index 2561b5cab40e1f2b3e1ba6e6cde0b4189a01763f..1ecbb3f18e7c666dd6a86d330568a72ee3fed8d8 100644
+--- a/alertissimo/orchestration/ir/models.py
++++ b/alertissimo/orchestration/ir/models.py
+@@ -18,7 +18,7 @@ from .predicates import Predicate, SemanticReference
+ 
+ NonEmptyStr = Annotated[str, Field(min_length=1, pattern=r".*\S.*")]
+ PositiveFloat = Annotated[float, Field(gt=0)]
+-CURRENT_DSL_VERSION = 17
++CURRENT_DSL_VERSION = 18
+ LIGHTCURVE_DERIVATION_METHOD = "photometry_v1"
+ LIGHTCURVE_DERIVATION_ARRAYS = frozenset({"points", "forced_photometry_points", "magnitude_rate_points", "color_points"})
+ 
+@@ -237,8 +237,12 @@ class GetStep(Step):
+             raise ValueError("required components must be duplicate-free")
+         noun = getattr(self, "op", "").removeprefix("get_")
+         for component in self.required_components:
++            from alertissimo.data_layer.semantic_model.semantic_paths import reject_renamed_output_path
++            head = component.qualified_record_type
++            qualified = (head if "@" in head else head + "@dsl") + "." + component.field_path
++            reject_renamed_output_path(head + "." + component.field_path)
+             if (component.semantic_type != noun or not component.field_path
+-                or not _collection_paths().is_valid(f"{noun}@dsl.{component.field_path}")):
++                or not _collection_paths().is_valid(qualified)):
+                 raise ValueError(f"unknown component {component!r} under {noun!r}")
+             if self.sources and component.channel is not None and all(
+                 source.broker not in (None, component.channel) for source in self.sources
+@@ -841,8 +845,9 @@ class WorkflowIR(IRModel):
+     @classmethod
+     def gaia_source_meaning_contract(cls, value: Any) -> Any:
+         """Refuse affected historical intent, without migrating completed receipts."""
+-        if not isinstance(value, dict) or type(value.get("dsl_version", 1)) is not int or value.get("dsl_version", 1) >= 17:
++        if not isinstance(value, dict) or type(value.get("dsl_version", 1)) is not int:
+             return value
++        version = value.get("dsl_version", 1)
+         steps = value.get("steps", ())
+         if not isinstance(steps, (list, tuple)):
+             return value
+@@ -870,15 +875,19 @@ class WorkflowIR(IRModel):
+                 ref = {**collection, "field_path": collection.get("field_path", "") + "." + node.get("field_path", "")}
+             if ref.get("semantic_type") == "crossmatch" and isinstance(ref.get("field_path"), str):
+                 path = ref["field_path"].strip().strip(".")
+-                if filtering and "{filter}" in path:
++                if version < 17 and filtering and "{filter}" in path:
+                     refuse()
+-                if antares_possible and ref.get("producer") in (None, "gaia_dr3") and ref.get("channel") in (None, "antares"):
+-                    retired = any(path.startswith("classification.assessment.gaia_dsc_" + kind + ".")
+-                                  or path == "classification.assessment.gaia_dsc_" + kind
+-                                  for kind in ("star", "galaxy", "quasar"))
++                if antares_possible:
++                    from alertissimo.data_layer.semantic_model.semantic_paths import reject_renamed_output_path
++                    head = "crossmatch"
++                    producer, channel = ref.get("producer"), ref.get("channel")
++                    if producer is not None or channel is not None:
++                        head += "@" + (producer or "*") + (":" + channel if channel is not None else "")
++                    reject_renamed_output_path(head + "." + path, workflow_version=version)
++                if version < 17 and antares_possible and ref.get("producer") in (None, "gaia_dr3") and ref.get("channel") in (None, "antares"):
+                     flux = any(path in (f"photometry.{band}.flux", f"photometry.{band}.flux.error")
+                                for band in ("G", "BP", "RP", "{filter}"))
+-                    if retired or flux or path in ("position.ra.error", "position.dec.error"):
++                    if flux or path in ("position.ra.error", "position.dec.error"):
+                         refuse()
+             if node.get("kind") == "aggregate":
+                 visit(node.get("reference"), filtering=filtering)
+diff --git a/alertissimo/orchestration/ir/predicates.py b/alertissimo/orchestration/ir/predicates.py
+index 49e63809700cf3b84013ad8ffbbc8e810edf741e..9112caaf2499bd746a3a94aaa03dc8395d1a89de 100644
+--- a/alertissimo/orchestration/ir/predicates.py
++++ b/alertissimo/orchestration/ir/predicates.py
+@@ -448,12 +448,18 @@ def validate_collection_predicate(predicate, *, semantic_paths=None, origins=())
+             if collection is None:
+                 raise ValueError("element reference is only valid inside a count condition")
+             absolute = ".".join(p for p in (path(collection), node.field_path) if p)
++            from alertissimo.data_layer.semantic_model.semantic_paths import reject_renamed_output_path
++            qualified_collection = collection.qualified_record_type + ("." + collection.field_path if collection.field_path else "")
++            reject_renamed_output_path(qualified_collection + "." + node.field_path)
+             parameters(absolute, bound)
+-            valid = (model.is_valid_element_path(path(collection), node.field_path)
+-                     if collection.field_path else model.is_valid(f"{collection.semantic_type}@dsl.{node.field_path}"))
++            head = collection.qualified_record_type
++            valid = (model.is_valid_element_path(qualified_collection, node.field_path)
++                     if collection.field_path else model.is_valid((head if "@" in head else head + "@dsl") + "." + node.field_path))
+             if not valid or node.field_path.split(".", 1)[0] in model.record_types:
+                 raise ValueError("count conditions require paths relative to the current element")
+         elif isinstance(node, SemanticReference):
++            from alertissimo.data_layer.semantic_model.semantic_paths import reject_renamed_output_path
++            reject_renamed_output_path(node.qualified_record_type + "." + node.field_path)
+             if collection is not None:
+                 raise ValueError("count conditions require element-relative references")
+             parameters(path(node), bound)
+diff --git a/alertissimo/orchestration/results/models.py b/alertissimo/orchestration/results/models.py
+index 1d9eba441b72ee1828cbbe9450525e7f64fca3ca..f8086e3ce5be31f19e23343060dd4b16922fce4a 100644
+--- a/alertissimo/orchestration/results/models.py
++++ b/alertissimo/orchestration/results/models.py
+@@ -31,6 +31,7 @@ class ResultOrderSpec(ResultViewModel):
+         from alertissimo.dsl.validation import resolve_expression_references, _reference_display
+         from alertissimo.orchestration.ir.predicates import _collection_paths
+         from alertissimo.data_layer.semantic_model.semantic_paths import renamed_quantity_path
++        from alertissimo.data_layer.semantic_model.semantic_paths import reject_renamed_output_path
+ 
+         paths = _collection_paths()
+         expression = resolve_expression_references(
+@@ -40,10 +41,13 @@ class ResultOrderSpec(ResultViewModel):
+             raise ValueError("order by requires one ontology scalar reference")
+         reference = expression.operand
+         text = _reference_display(reference)
++        reject_renamed_output_path(text)
+         if renamed_quantity_path(text):
+             raise ValueError("quantity path changed in version 16; recompile from its DSL text")
++        head = text.partition(".")[0]
++        semantic_path = (head if "@" in head else head + "@dsl") + "." + reference.field_path
+         if (reference.resolution != "absolute" or not reference.field_path
+-            or not paths.is_valid(f"{reference.record_type}@dsl.{reference.field_path}")
++            or not paths.is_valid(semantic_path)
+             or not paths.is_scalar_path(text) or paths.array_boundaries(text)
+             or "{" in text or "}" in text):
+             raise ValueError("order by requires one ontology scalar reference")
+diff --git a/docs/dsl_collections.md b/docs/dsl_collections.md
+index 076b82908b2fa33ab27410b8958028d0865d81d3..cac19b10b99d3eda4bc81598031640819eb6779d 100644
+--- a/docs/dsl_collections.md
++++ b/docs/dsl_collections.md
+@@ -78,8 +78,10 @@ on the scheduling rules below.
+ - Work within the current candidate's material view, not across candidates or all
+   historical snapshots. Preserve producer/channel qualifiers and output-local
+   label/metric association.
+-- `{filter}` defaults to the candidate origin's declared filters; observed bands
+-  are not a substitute. `in [g, r]` restricts that domain deliberately.
++- `{filter}` uses the referenced catalogue producer's declared bands for
++  crossmatch records, and the candidate origin's declared filters for native
++  products. Observed bands are not a substitute. `in [g, r]` restricts a native
++  domain deliberately.
+ - Other parameters share binding mechanics but need scoped domains. `{output}`
+   refers to the relevant producer/model/container, not unrelated global outputs.
+ - Declare missing metadata in existing semantic/provider owners. Require an
+@@ -87,6 +89,17 @@ on the scheduling rules below.
+ - Parenthesized bodies delimit `for …:`; indentation remains cosmetic. Preserve
+   existing scalar, existence and Boolean forms.
+ 
++For Gaia DR3 photometry, restrict ordinary all-band conditions to `in [G, BP, RP]`.
++Its declared domain also includes `Grvs`, which exists only for bright stars;
++an absent Grvs magnitude remains unknown rather than disappearing from the domain.
++
++```text
++with crossmatch from gaia_dr3 via antares
++filter for every {filter} in [G, BP, RP]: (
++    crossmatch@gaia_dr3:antares.photometry.{filter}.mag exists
++)
++```
++
+ ## Measurement and forced-photometry idioms
+ 
+ The complete programs below use existing syntax and mappings. Counts select
+diff --git a/docs/next_functional_work.md b/docs/next_functional_work.md
+index e7f903b7e974a44c65f2b4cda3a1a21009ea0525..71d34310001236952fa779536605c6240361bdd5 100644
+--- a/docs/next_functional_work.md
++++ b/docs/next_functional_work.md
+@@ -303,11 +303,16 @@ and then one reviewed ANTARES catalogue PR at a time. The
+ [full rename report](provider_field_coverage.md#quantity-naming-consistency-version-16-5-december-2026)
+ records every moved mapping key and offline value-equivalence check. Catalogue
+ additions remain separate from that prerequisite; stop after NED before another pair.
+-The prerequisite is merged as #413. The first catalogue slice implements the
++The prerequisite is merged as #413. The first catalogue slice, merged as #414, implements the
+ reviewed Gaia DR3 source subset on both ANTARES pairs at version 17, including
+ corrected angular-error units, source-only DSC outputs, native fluxes and declared
+ Gaia band domains. See its [coverage and compatibility contract](provider_field_coverage.md#antares-gaia-dr3-source-depth-version-17-5-december-2026).
+-Gaia DR3 variability plus Bailer-Jones is next, in a separate PR.
++The next slice reviews Gaia DR3 variability on both pairs and Bailer-Jones EDR3
++distances on ZTF at version 18. It renames the variability output to `catalogue`,
++rejects retired output names at compile time, and preserves null native-flux
++metadata. See the [slice contract](provider_field_coverage.md#antares-gaia-variability-and-bailer-jones-distances-version-18-5-december-2026).
++AllWISE follows in its own PR; its transform and uncertainty guards are not part
++of this slice.
+ 
+ All modes/latest plan on admitted ALeRCE/ZTF and Lasair/ZTF routes.
+ Phase 3 admits ALeRCE/LSST temporal discovery and temporal cones using audited TAI
+diff --git a/docs/provider_field_coverage.md b/docs/provider_field_coverage.md
+index 3500d526093dc11fdb8029ba02d84abfd6b0601f..f88bd1ff712175dff4b2daeecbc8bf66eea304f8 100644
+--- a/docs/provider_field_coverage.md
++++ b/docs/provider_field_coverage.md
+@@ -24,6 +24,127 @@ The same capture has 316 authoritative Alerts versus a 280-row secondary client
+ lightcurve. Preserve the existing authoritative observation route instead of
+ mapping duplicate representations as additional observations.
+ 
++## ANTARES Gaia variability and Bailer-Jones distances (version 18, 5 December 2026)
++
++Baseline: main `a4322a0`, after merged #414. This is the second approved
++ANTARES catalogue slice from pass 1c. Gaia DR3 variability is reviewed on both
++pairs; Bailer-Jones EDR3 distances use the existing ZTF payload only. LSST has no
++reviewed distance fixture or declared payload, so no LSST distance route is added.
++No endpoint, recipe, source-best policy or association edge changes.
++
++| Catalogue / pair | Previously mapped raw fields | Reviewed mapped raw fields | Semantic keys | Ledger fields |
++|---|---:|---:|---:|---:|
++| Gaia DR3 variability / ZTF | 5 | 5 | 5 | 1 |
++| Gaia DR3 variability / LSST | 5 | 5 | 5 | 1 |
++| Bailer-Jones EDR3 distances / ZTF | 3 | 8 | 10 | 2 |
++
++### Field contract and evidence
++
++Every reviewed mapping has its catalogue documentation and source-specific
++description immediately above the key. Gaia variability uses the
++[ESA classifier-result data model](https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_variability_tables/ssec_dm_vari_classifier_result.html)
++and [Gaia source coordinates](https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html).
++Bailer-Jones uses the [author's catalogue description](https://bailer-jones.www3.mpia.de/gedr3_distances.html)
++and [author-distributed CDS ReadMe](https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/I/352?format=html&tex=true).
++The pass-1c samples and field definitions remain the reviewed inventory; this
++slice does not reinterpret the unresolved aliases.
++
++| Producer | Native field | Relative semantic path | Unit / transform |
++|---|---|---|---|
++| `gaia_dr3_variability` | `source` | `identity.object_id` | Exact native integer |
++| `gaia_dr3_variability` | `ra_icrs`, `de_icrs` | `position.ra`, `position.dec` | deg, unchanged |
++| `gaia_dr3_variability` | `class` | `classification.assessment.catalogue.class` | Native label, unchanged |
++| `gaia_dr3_variability` | `classifier` | `classification.assessment.catalogue.method` | Native string, unchanged |
++| `bailer_jones_edr3` | `source` | `identity.object_id` | Exact native integer |
++| `bailer_jones_edr3` | `ra_icrs`, `de_icrs` | `position.ra`, `position.dec` | deg, unchanged |
++| `bailer_jones_edr3` | `flag` | `distance.flag` | Full ABBCC string, including leading zeros |
++| `bailer_jones_edr3` | `rgeo`, `b_rgeo` | `distance.estimate.geometric`, `.geometric.lower` | pc, unchanged |
++| `bailer_jones_edr3` | `rpgeo`, `b_rpgeo` | `distance.estimate.photogeometric`, `.photogeometric.lower` | pc, unchanged |
++| `bailer_jones_edr3` | `rgeo`, `rpgeo` | Per-estimate `.unit` | Constant `pc`, `skip_null: true` |
++
++The three frozen variability rows retain RS/AGN and the exact native classifier
++string `nTransits:5+`. No probability is delivered or manufactured. Embedded
++`classification.best` stays empty and these labels never become transient
++headlines. `solid` remains ledgered as **unestablished meaning**: its floating
++representation is not a verified recoverable integer identifier.
++
++The Bailer-Jones fixture retains geometric median 1937.23474 pc and lower bound
++1852.37036 pc, and photogeometric median 1897.83618 pc and lower bound
++1809.71582 pc. Lower bounds are the 16th posterior percentiles, not symmetric
++errors. `b_rgeo2` and `b_rpgeo2` remain **unestablished meaning**: neither alias
++has been verified as the author's uppercase upper-bound column. No upper bound,
++selected distance or inverse-parallax estimate is inferred. The rich ZTF
++composite now accounts for 140 mapped, 762 ledgered, 712 structural and zero
++unaccounted leaves. Frozen capture bytes are unchanged.
++
++### Names, domains and compatibility
++
++On both ANTARES pairs, these are the only existing mapping-key renames:
++
++| Old relative path | New relative path |
++|---|---|
++| `classification.assessment.gaia_variability.class` | `classification.assessment.catalogue.class` |
++| `classification.assessment.gaia_variability.method` | `classification.assessment.catalogue.method` |
++
++Values, integer identities and source provenance remain unchanged. Version 18
++requires **recompile from its DSL text** only for affected older workflow
++references. Unrelated version-17 workflows load and continue without a version
++upgrade; completed historical receipts are never rewritten. A version-17 runtime
++refuses version-18 runs.
++
++The existing semantic-path owner now explains retired output names with
++**renamed to …**, before ontology wildcard matching: Gaia source `gaia_dsc_*`
++becomes `dsc_*`, and Gaia variability `gaia_variability` becomes `catalogue`.
++Rules are producer/channel scoped; the same words in literal values or other
++producers' output names are unaffected. Later output renames extend this owner
++rather than adding compiler-specific cases.
++
++Both reviewed producers declare an empty photometric band domain. They never
++inherit candidate-survey bands. Gaia source remains `[G, BP, RP, Grvs]`; ordinary
++all-band photometry conditions should explicitly use **`in [G, BP, RP]`**, because
++**Grvs exists only for bright stars**. See the [quantifier example](dsl_collections.md#scope-and-domains).
++
++All six Gaia native-flux unit constants already had `skip_null: true` on #414.
++The added tests check null, missing and zero fluxes on every G/BP/RP band on both
++pairs: null/missing fluxes assert neither unit nor method, while zero is a valid
++value with its metadata. No transform change was needed for this guard.
++
++Offline tests cover exact normalized fixture values, ledger accounting, public
++queries with stored material, replay, continuation and selective recompilation.
++No live catalogue or association acceptance is claimed. AllWISE is next in its
++own PR; its transforms, uncertainty guard and mappings remain outside this slice.
++
++### Focused verification
++
++Against baseline `a4322a0`, the sandbox ran the following three batches with
++`PYTHONPATH=. PYTHONDONTWRITEBYTECODE=1 python -m pytest -q -x --tb=short -p no:warnings`:
++
++- **309 passed:** `tests/test_antares_ztf_classification_context.py`,
++  `tests/test_semantic_paths.py`, `tests/test_workflow_language_version.py`,
++  `tests/test_dsl_result_ordering.py`, `tests/test_dsl_predicate_preservation.py`,
++  `tests/test_dsl_collection_syntax.py`.
++- **314 passed:** `tests/test_antares_registry_architecture.py`,
++  `tests/test_antares_ztf_authoritative_payloads.py`,
++  `tests/test_antares_lsst_authoritative_payloads.py`, `tests/test_mapping_schema.py`,
++  `tests/test_portfolio_serialization.py`, `tests/test_app_classification_comparison.py`.
++- **495 passed:** `tests/test_classification_native_taxon.py`,
++  `tests/test_dsl_alerce_lsst_temporal.py`, `tests/test_dsl_confirm.py`,
++  `tests/test_dsl_confirm_latest.py`, `tests/test_dsl_counterpart_match.py`,
++  `tests/test_dsl_initial_classification_evidence.py`, `tests/test_dsl_initial_evidence.py`,
++  `tests/test_dsl_latest_walk.py`, `tests/test_dsl_measurement_retrieval.py`,
++  `tests/test_dsl_photometry.py`, `tests/test_dsl_source_lists.py`,
++  `tests/test_orchestration_evidence_budget.py`, `tests/test_orchestration_ir_models.py`,
++  `tests/test_dsl_fragments.py`, `tests/test_dsl_multi_broker_classification.py`,
++  `tests/test_orchestration_collection_predicates.py`, `tests/test_api_continuation.py`.
++
++After extending the historical-receipt and explicit-empty-domain assertions,
++the same invocation with `tests/test_portfolio_serialization.py` and
++`tests/test_semantic_paths.py::test_gaia_domains_use_declared_native_bands_and_generic_new_quantity_descriptions`
++passed **6 tests**. This follow-up overlaps the preceding batches.
++`PYTHONPATH=. PYTHONDONTWRITEBYTECODE=1 python -m alertissimo.data_layer.runtime.mapping_schema --all`
++also passed all eight pairs. Full CI and the release-package check were not run
++in the sandbox; the local handoff includes them.
++
+ ## ANTARES Gaia DR3 source depth (version 17, 5 December 2026)
+ 
+ Baseline: main `b3ad995` after #413. This is the first approved catalogue PR:
+@@ -150,7 +271,7 @@ These batches overlap; the counts are not a unique-test total. In addition,
+ passed for all eight pairs. Full CI and the release-package check were not run
+ in the sandbox; they remain in the local handoff commands.
+ 
+-The next catalogue PR is Gaia DR3 variability plus Bailer-Jones distances.
++The version-18 variability/distance follow-up is recorded above.
+ 
+ ## Quantity naming consistency (version 16, 5 December 2026)
+ 
+diff --git a/tests/fixtures/antares/ztf/README.md b/tests/fixtures/antares/ztf/README.md
+index 96005c79468728fab668d7bb3ee3879766cb1d14..d74490bc47a005140aa2b6995d31e1185c02186b 100644
+--- a/tests/fixtures/antares/ztf/README.md
++++ b/tests/fixtures/antares/ztf/README.md
+@@ -38,11 +38,14 @@ classification record or retrieval recipe was introduced.
+ 
+ | Current evidence branch | Mapped | Intentionally unmapped | Delegated / structural | Unaccounted |
+ |---|---:|---:|---:|---:|
+-| rich `get_by_ztf_object_id` composite | 135 | 767 | 712 | 0 |
++| rich `get_by_ztf_object_id` composite | 140 | 762 | 712 | 0 |
+ | Gaia DR3 source | 62 | 90 | 0 | 0 |
+ | Gaia DR3 variability | 5 | 1 | 0 | 0 |
++| Bailer-Jones EDR3 distances | 8 | 2 | 0 | 0 |
+ 
+-The current table includes the reviewed Gaia source depth update of 5 December 2026.
++The current table includes the reviewed Gaia source, variability and distance
++updates of 5 December 2026. Bailer-Jones medians and verified lower bounds stay
++in pc; the two unverified `_2` aliases remain ledgered, with no upper bound guessed.
+ The variability classifier string is retained verbatim. No probability is inferred
+ from the remaining `solid` field. Locus anomaly outputs remain explicit debt pending
+ a verified method and validity interpretation; catalogue membership and filter tags
+diff --git a/tests/test_antares_registry_architecture.py b/tests/test_antares_registry_architecture.py
+index 435ecf544ad0297dec15ba4c261c1ceca22b6218..5254d1a4ae1bc73bf2e21cac4be1898feff5af49 100644
+--- a/tests/test_antares_registry_architecture.py
++++ b/tests/test_antares_registry_architecture.py
+@@ -155,17 +155,21 @@ def gaia_rows(origin):
+ 
+ 
+ def build_gaia(origin, row):
++    return build_catalogue(origin, 'gaia_dr3_gaia_source', 'gaia_dr3', row)
++
++
++def build_catalogue(origin, catalogue, producer, row):
+     from alertissimo.data_layer.execution import ExecutionResult
+     from alertissimo.data_layer.representations import InternalExecutionId, InternalExecutionProvenance
+     from alertissimo.data_layer.runtime.record_builder import build_portfolio_from_execution
+     import json
+     endpoint = 'get_by_ztf_object_id' if origin == 'ztf' else 'get_by_lsst_dia_object_id'
+     payload = json.loads((Path('tests/fixtures/antares') / origin / (endpoint + '.json')).read_text())
+-    payload['catalog_objects'] = {'gaia_dr3_gaia_source': [row]}
++    payload['catalog_objects'] = {catalogue: [row]}
+     portfolio = build_portfolio_from_execution(ExecutionResult(
+         payload, InternalExecutionProvenance(InternalExecutionId('gaia:fixture'), 'antares', origin, endpoint)),
+         validate_semantic_model=True)
+-    record, = portfolio.records_of_type('crossmatch@gaia_dr3:antares')
++    record, = portfolio.records_of_type(f'crossmatch@{producer}:antares')
+     return portfolio, record
+ 
+ 
+@@ -316,3 +320,93 @@ def test_gaia_fixture_query_executes_replays_and_continues_without_extra_calls(o
+     assert {summary_object_identity(p) for p in replay.steps[-1].portfolios} == {summary_object_identity(p) for p in result.portfolios}
+     child = execute_dsl('filter exists crossmatch@gaia_dr3:antares.position.ra.error', executor=executor, continue_from=result)
+     assert len(child.portfolios) == 1 and executor.calls == calls
++
++
++def catalogue_rows(origin, catalogue):
++    import json
++    root = Path('tests/fixtures/antares') / origin
++    if origin == 'ztf':
++        return json.loads((root / 'catalog_objects.json').read_text()).get(catalogue, [])
++    return [row for match in json.loads((root / 'catalog_crossmatch_probe.json').read_text())['matches']
++            for row in match['catalog_objects'].get(catalogue, [])]
++
++
++@pytest.mark.parametrize('origin,index', [('ztf', 0), ('lsst', 0), ('lsst', 1)])
++def test_gaia_variability_keeps_five_native_source_fields_and_no_best(origin, index):
++    row = catalogue_rows(origin, 'gaia_dr3_variability')[index]
++    portfolio, record = build_catalogue(origin, 'gaia_dr3_variability', 'gaia_dr3_variability', row)
++    assert dict(record.fields) == {
++        'identity.object_id': row['source'], 'position.ra': row['ra_icrs'], 'position.dec': row['de_icrs'],
++        'classification.assessment.catalogue.class': row['class'],
++        'classification.assessment.catalogue.method': row['classifier'],
++    }
++    assert type(record.get('identity.object_id')) is int
++    assert record.get('classification.assessment.catalogue.method') == 'nTransits:5+'
++    assert 0 <= record.get('position.ra') < 360 and -90 <= record.get('position.dec') <= 90
++    assert not any(key.startswith('classification.best.') for key in record.fields)
++    debt = {k: v for entry in load(origin, 'unmapped_fields.yaml')['unmapped'] for k, v in entry.items()
++            if k.startswith('locus_catalog_gaia_variability#')}
++    assert set(debt) == {'locus_catalog_gaia_variability#solid'}
++    assert debt['locus_catalog_gaia_variability#solid']['reason'] == 'unestablished meaning'
++    assert portfolio.edges == ()
++
++
++def test_bailer_jones_uses_published_pc_medians_and_lower_bounds_without_guessing_upper_aliases():
++    row, = catalogue_rows('ztf', 'gaia_edr3_distances_bailer_jones')
++    portfolio, record = build_catalogue('ztf', 'gaia_edr3_distances_bailer_jones', 'bailer_jones_edr3', row)
++    assert dict(record.fields) == {
++        'identity.object_id': row['source'], 'position.ra': row['ra_icrs'], 'position.dec': row['de_icrs'],
++        'distance.flag': row['flag'],
++        'distance.estimate.geometric': row['rgeo'], 'distance.estimate.geometric.lower': row['b_rgeo'],
++        'distance.estimate.geometric.unit': 'pc',
++        'distance.estimate.photogeometric': row['rpgeo'], 'distance.estimate.photogeometric.lower': row['b_rpgeo'],
++        'distance.estimate.photogeometric.unit': 'pc',
++    }
++    assert record.get('distance.estimate.geometric') == 1937.23474
++    assert record.get('distance.estimate.photogeometric') == 1897.83618
++    assert type(record.get('identity.object_id')) is int
++    assert record.get('distance.flag') == '10033' and isinstance(record.get('distance.flag'), str)
++    for method in ('geometric', 'photogeometric'):
++        assert 0 < record.get('distance.estimate.' + method + '.lower') < record.get('distance.estimate.' + method)
++        assert record.get('distance.estimate.' + method + '.upper') is None
++        assert record.get('distance.estimate.' + method + '.error') is None
++    assert record.get('distance') is None
++    debt = {k: v for entry in load('ztf', 'unmapped_fields.yaml')['unmapped'] for k, v in entry.items()
++            if k.startswith('locus_catalog_bailer_jones#')}
++    assert set(debt) == {'locus_catalog_bailer_jones#b_rgeo2', 'locus_catalog_bailer_jones#b_rpgeo2'}
++    assert all(v['reason'] == 'unestablished meaning' for v in debt.values())
++    assert catalogue_rows('lsst', 'gaia_edr3_distances_bailer_jones') == []
++    assert not any('bailer_jones' in key for key in load('lsst', 'mappings.yaml')['payloads'])
++    assert portfolio.edges == ()
++
++
++def test_bailer_jones_flag_and_missing_estimates_are_not_coerced_or_filled():
++    from copy import deepcopy
++    row = deepcopy(catalogue_rows('ztf', 'gaia_edr3_distances_bailer_jones')[0])
++    row.update(flag='00003', rgeo=None, rpgeo=None, b_rgeo2=1, b_rpgeo2=2)
++    _, record = build_catalogue('ztf', 'gaia_edr3_distances_bailer_jones', 'bailer_jones_edr3', row)
++    assert record.get('distance.flag') == '00003'
++    for method in ('geometric', 'photogeometric'):
++        assert record.get('distance.estimate.' + method) is None
++        assert record.get('distance.estimate.' + method + '.unit') is None
++        assert record.get('distance.estimate.' + method + '.upper') is None
++
++
++@pytest.mark.parametrize('origin', ['ztf', 'lsst'])
++@pytest.mark.parametrize('band', ['G', 'BP', 'RP'])
++@pytest.mark.parametrize('state', ['null', 'missing', 'zero'])
++def test_every_native_flux_unit_constant_respects_null_missing_and_zero(origin, band, state):
++    from copy import deepcopy
++    row = deepcopy(gaia_rows(origin)[0])
++    raw = 'phot_' + band.lower() + '_mean_flux'
++    if state == 'missing':
++        row.pop(raw)
++    else:
++        row[raw] = None if state == 'null' else 0
++    _, record = build_gaia(origin, row)
++    unit = f'photometry.{band}.flux.native.unit'
++    method = f'photometry.{band}.flux.native.method'
++    assert record.get(unit) == ('electron_per_second' if state == 'zero' else None)
++    assert record.get(method) == ('catalogue_mean' if state == 'zero' else None)
++    spec = load(origin, 'mappings.yaml')['transforms'][f'crossmatch@gaia_dr3:antares.{unit}']
++    assert spec['locus_catalog_gaia#' + raw]['skip_null'] is True
+diff --git a/tests/test_antares_ztf_authoritative_payloads.py b/tests/test_antares_ztf_authoritative_payloads.py
+index 8034b5d22bdb3e85ebd5291c82964a96237a3c5e..019a07e39e4201e34f94d1bd8704a8f28df5a4d4 100644
+--- a/tests/test_antares_ztf_authoritative_payloads.py
++++ b/tests/test_antares_ztf_authoritative_payloads.py
+@@ -39,8 +39,8 @@ def test_core_fixtures_have_zero_unaccounted(name,endpoint):
+ 
+ def test_rich_composite_has_zero_unaccounted():
+     report=audit_payload(rich_locus(),broker='antares',origin='ztf',endpoint='get_by_ztf_object_id')
+-    assert 'Mapped leaves: 135' in report
+-    assert 'Intentionally unmapped leaves: 767' in report
++    assert 'Mapped leaves: 140' in report
++    assert 'Intentionally unmapped leaves: 762' in report
+     assert 'Delegated / structural leaves: 712' in report
+     assert 'Unaccounted leaves: 0' in report
+ 
+diff --git a/tests/test_antares_ztf_classification_context.py b/tests/test_antares_ztf_classification_context.py
+index 66f19f951d2854414506ffe4ca7f366b1b38385b..148a2e14ea6a2b30038c66497f88556577f52ca7 100644
+--- a/tests/test_antares_ztf_classification_context.py
++++ b/tests/test_antares_ztf_classification_context.py
+@@ -74,8 +74,8 @@ def test_frozen_catalogue_fields_keep_values_identity_and_source_rows():
+     assert variability.get("identity.object_id") == variability_row["source"]
+     for field, raw in PROBABILITIES.items():
+         assert gaia.get(field) == gaia_row[raw]
+-    assert variability.get("classification.assessment.gaia_variability.class") == variability_row["class"] == "RS"
+-    assert variability.get("classification.assessment.gaia_variability.method") == variability_row["classifier"] == "nTransits:5+"
++    assert variability.get("classification.assessment.catalogue.class") == variability_row["class"] == "RS"
++    assert variability.get("classification.assessment.catalogue.method") == variability_row["classifier"] == "nTransits:5+"
+     assert gaia.internal_source.payload_key == "locus_catalog_gaia"
+     assert variability.internal_source.payload_key == "locus_catalog_gaia_variability"
+     assert gaia.internal_source.payload_index == variability.internal_source.payload_index == 0
+@@ -90,7 +90,7 @@ def test_ztf_uses_existing_lsst_semantic_paths_and_removes_only_mapped_debt():
+     ztf = yaml.safe_load((PROVIDERS_ROOT / "antares/ztf/mappings.yaml").read_text())["mappings"]
+     lsst = yaml.safe_load((PROVIDERS_ROOT / "antares/lsst/mappings.yaml").read_text())["mappings"]
+     paths = [GAIA + "." + path for path in PROBABILITIES]
+-    paths += [VARIABILITY + ".classification.assessment.gaia_variability." + leaf for leaf in ("class", "method")]
++    paths += [VARIABILITY + ".classification.assessment.catalogue." + leaf for leaf in ("class", "method")]
+     for path in paths:
+         assert ztf[path] == lsst[path]
+     debt = yaml.safe_load((PROVIDERS_ROOT / "antares/ztf/unmapped_fields.yaml").read_text())["unmapped"]
+@@ -145,3 +145,57 @@ def test_candidate_get_does_not_promote_catalogue_classification_to_candidate_ev
+     headline, = [r for p in result.portfolios for r in p.records
+                  if r.semantic_type == "classification@headline:antares"]
+     assert headline.get("best.taxon") is None
++
++
++def test_bailer_jones_public_query_and_replay_use_stored_catalogue_distances(graph):
++    from alertissimo.orchestration.normalization.normalize import normalize_workflow_execution
++    executor = Executor()
++    source = (f'objects {OID} from ztf via antares\nwith crossmatch from bailer_jones_edr3 via antares\n'
++              'filter crossmatch@bailer_jones_edr3:antares.distance.estimate.geometric > 1900\n'
++              'order by crossmatch@bailer_jones_edr3:antares.distance.estimate.photogeometric asc')
++    validation = validate_dsl(source, graph=graph, continue_from=None)
++    assert validation.is_runnable, validation
++    result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
++    assert {summary_object_identity(p) for p in result.portfolios} == {('ztf', OID)}
++    assert len(executor.calls) == 1
++    replay = normalize_workflow_execution(result.staged.execution, graph=graph)
++    assert {summary_object_identity(p) for p in replay.steps[-1].portfolios} == {('ztf', OID)}
++    continued = execute_dsl('filter crossmatch@bailer_jones_edr3:antares.distance.flag = "10033"',
++                            graph=graph, executor=executor, continue_from=result)
++    assert len(continued.portfolios) == 1 and len(executor.calls) == 1
++
++
++@pytest.mark.parametrize('clause,replacement', [
++    ('where crossmatch@gaia_dr3:antares.classification.assessment.gaia_dsc_star.probability > 0.9', 'assessment.dsc_star.probability'),
++    ('filter crossmatch@gaia_dr3:antares.classification.assessment.gaia_dsc_quasar.probability > 0.9', 'assessment.dsc_quasar.probability'),
++    ('with crossmatch from gaia_dr3 via antares where crossmatch.classification.assessment.gaia_dsc_galaxy.probability > 0.9', 'assessment.dsc_galaxy.probability'),
++    ('filter crossmatch@gaia_dr3_variability:antares.classification.assessment.gaia_variability.class = "RS"', 'assessment.catalogue.class'),
++    ('with crossmatch from gaia_dr3_variability via antares where crossmatch.classification.assessment.gaia_variability.method = "nTransits:5+"', 'assessment.catalogue.method'),
++    ('with crossmatch.classification.assessment.gaia_variability.class from gaia_dr3_variability via antares', 'assessment.catalogue.class'),
++    ('order by crossmatch@gaia_dr3:antares.classification.assessment.gaia_dsc_star.probability desc', 'assessment.dsc_star.probability'),
++])
++def test_public_compiler_rejects_retired_outputs_with_the_current_spelling(graph, clause, replacement):
++    source = f'objects {OID} from ztf via antares\n' + clause
++    validation = validate_dsl(source, graph=graph, continue_from=None)
++    assert not validation.is_valid and not validation.is_runnable
++    diagnostic = str(validation.parse_error) + ' ' + str(validation.semantic)
++    assert 'renamed to' in diagnostic and replacement in diagnostic
++
++
++def test_retired_output_words_in_literal_values_are_not_path_renames(graph):
++    validation = validate_dsl(f'objects {OID} from ztf via antares\nwith crossmatch from gaia_dr3_variability via antares\n'
++                             'filter crossmatch@gaia_dr3_variability:antares.classification.assessment.catalogue.class = "gaia_variability"',
++                             graph=graph, continue_from=None)
++    assert validation.is_runnable, validation
++
++
++def test_catalogue_variability_label_filters_without_becoming_a_candidate_headline(graph):
++    executor = Executor()
++    source = (f'objects {OID} from ztf via antares\nwith crossmatch from gaia_dr3_variability via antares\n'
++              'filter crossmatch@gaia_dr3_variability:antares.classification.assessment.catalogue.class = "RS"')
++    result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
++    assert len(result.portfolios) == 1 and len(executor.calls) == 1
++    record, = result.portfolios[0].records_of_type(VARIABILITY)
++    assert record.get('classification.best.class') is None
++    assert record.get('classification.assessment.catalogue.probability') is None
++    assert not result.portfolios[0].records_of_type('classification@headline:antares')
+diff --git a/tests/test_app_classification_comparison.py b/tests/test_app_classification_comparison.py
+index 059e984b9e635408bfc3c8d32491b55b575d5d33..cf8175db429c226338413731e54f6008112b26f0 100644
+--- a/tests/test_app_classification_comparison.py
++++ b/tests/test_app_classification_comparison.py
+@@ -178,7 +178,7 @@ def test_table_and_inspector_keep_score_scale_and_selected_record_provenance(mon
+ 
+ def test_catalogue_context_is_not_relabelled_as_candidate_classification(monkeypatch):
+     display = portfolio_to_display(portfolio(record("catalogue", {
+-        "classification.assessment.gaia_variability.class": "AGN",
++        "classification.assessment.catalogue.class": "AGN",
+     }, "crossmatch@gaia_dr3:antares")))
+     messages = []
+     fake = SimpleNamespace(markdown=lambda *_: None, info=messages.append)
+diff --git a/tests/test_classification_native_taxon.py b/tests/test_classification_native_taxon.py
+index b5b79d96e3f1b49d9e6ac82f3ac17a1f9e2e0d51..bbb0776ea325790990a1d3622f4838dd0e970e6b 100644
+--- a/tests/test_classification_native_taxon.py
++++ b/tests/test_classification_native_taxon.py
+@@ -274,7 +274,7 @@ def test_qualified_native_taxon_runs_through_public_facade_and_continuation(grap
+     source = start + (("with classification\nfilter " if placement == "filter" else "where ") + condition)
+     validation = validate_dsl(source, graph=graph, continue_from=None)
+     assert validation.is_runnable, validation.lowering_error
+-    assert validation.compilation.workflow.dsl_version == 17
++    assert validation.compilation.workflow.dsl_version == 18
+     executor = Executor()
+     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+     assert [summary_object_identity(p)[1] for p in result.portfolios] == [IDS[0]]
+@@ -283,7 +283,7 @@ def test_qualified_native_taxon_runs_through_public_facade_and_continuation(grap
+     before, calls = result.to_dict(), deepcopy(executor.calls)
+     child = execute_dsl("filter " + condition, graph=graph, executor=executor, continue_from=result)
+     assert [summary_object_identity(p)[1] for p in child.portfolios] == [IDS[0]]
+-    assert child.workflow.dsl_version == 17 and executor.calls == calls and result.to_dict() == before
++    assert child.workflow.dsl_version == 18 and executor.calls == calls and result.to_dict() == before
+     assert WorkflowIR.model_validate_json(child.workflow.model_dump_json()) == child.workflow
+     assert all("taxon" not in str(params) for _, params in executor.calls)
+ 
+@@ -430,7 +430,7 @@ def test_reused_raw_material_keeps_its_existing_native_interpretation(monkeypatc
+ 
+ def test_unversioned_native_interpretation_load_is_refused_and_current_construction_is_explicit():
+     steps = [FilterStep(predicate=predicate(f'classification@{BHRF}:alerce.best.taxon = "tde"'))]
+-    assert WorkflowIR(steps=steps).dsl_version == 17
++    assert WorkflowIR(steps=steps).dsl_version == 18
+     raw = {"steps": [step.model_dump(mode="json") for step in steps]}
+     with pytest.raises(ValidationError, match="meaning changed in version 6; recompile"):
+         WorkflowIR.model_validate(raw)
+diff --git a/tests/test_dsl_alerce_lsst_temporal.py b/tests/test_dsl_alerce_lsst_temporal.py
+index a8260f0912897c4b725af5fbf3c1fa4cc80dc6ad..ad2b6d79e666509fc2b2e1353ad700064a1fdfc1 100644
+--- a/tests/test_dsl_alerce_lsst_temporal.py
++++ b/tests/test_dsl_alerce_lsst_temporal.py
+@@ -228,7 +228,7 @@ def test_version_fourteen_run_loads_and_continues_without_scale_fields(graph):
+ def test_current_run_is_refused_by_version_fourteen_runtime(graph, monkeypatch):
+     from alertissimo.orchestration.ir import models
+     current = execute_dsl("objects from lsst via alerce\nlatest 1", graph=graph, executor=Executor(), continue_from=None)
+-    assert current.workflow.dsl_version == 17
++    assert current.workflow.dsl_version == 18
+     snapshot = current.run.model_dump_json()
+     monkeypatch.setattr(models, "CURRENT_DSL_VERSION", 14)
+     with pytest.raises(ValidationError, match="newer than supported version 14"):
+diff --git a/tests/test_dsl_confirm.py b/tests/test_dsl_confirm.py
+index 2f9737ac72fda41ed735bcb4bdb5eed9d8953a25..74f9d014c10d82bc31bc55b465b207c3008837b8 100644
+--- a/tests/test_dsl_confirm.py
++++ b/tests/test_dsl_confirm.py
+@@ -222,7 +222,7 @@ def test_producer_voice_syntax_keeps_candidate_origin_and_broker_separate():
+     )
+     assert result.is_runnable, result.lowering_error
+     step = result.compilation.workflow.steps[-1]
+-    assert result.compilation.workflow.dsl_version == 17
++    assert result.compilation.workflow.dsl_version == 18
+     assert [(source.origin, source.broker, source.producer) for source in step.sources] == [
+         ("ztf", "alerce", None), ("ztf", "alerce", "lc_classifier_bhrf_forced_phot"),
+     ]
+diff --git a/tests/test_dsl_confirm_latest.py b/tests/test_dsl_confirm_latest.py
+index f8e844c496a8b806fdcf90a465a36175a0b82bd4..3cfd9a7173328ca8e40bd68bc82cdef13ddcfd36 100644
+--- a/tests/test_dsl_confirm_latest.py
++++ b/tests/test_dsl_confirm_latest.py
+@@ -86,7 +86,7 @@ def test_new_programs_rank_confirmed_survivors_independently_of_clause_order(gra
+     validation = validate_dsl(source, graph=graph, continue_from=None)
+     assert validation.is_runnable, validation.lowering_error
+     workflow = validation.compilation.workflow
+-    assert workflow.dsl_version == 17
++    assert workflow.dsl_version == 18
+     assert [step.op for step in workflow.steps] == ["cone_search", "confirm"]
+     assert workflow.steps[0].selection.after_step == 1
+     assert validation.plan.expected_calls["ztf/fink"]["evidence_calls_worst_case"] is None
+@@ -170,7 +170,7 @@ def test_version_5_runtime_refuses_version_6_workflow(graph, monkeypatch):
+     from alertissimo.orchestration.ir import models
+     workflow = validate_dsl(CONE + WHERE + CONFIRM + "latest 1\n", graph=graph,
+                             continue_from=None).compilation.workflow
+-    assert workflow.dsl_version == 17
++    assert workflow.dsl_version == 18
+     monkeypatch.setattr(models, "CURRENT_DSL_VERSION", 5)
+     with pytest.raises(ValidationError, match="newer than supported"):
+         WorkflowIR.model_validate_json(workflow.model_dump_json())
+diff --git a/tests/test_dsl_counterpart_match.py b/tests/test_dsl_counterpart_match.py
+index 5cfd4eb657e29b93dde00aa3f78c39db1c46fb08..ebbea7677a924f8d1ad8dfac35a7a4fe2c81ba53 100644
+--- a/tests/test_dsl_counterpart_match.py
++++ b/tests/test_dsl_counterpart_match.py
+@@ -109,7 +109,7 @@ def test_counterparts_acquired_per_candidate_with_symmetric_edges_and_no_identit
+     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+     other = "lsst" if origin == "ztf" else "ztf"
+     assert len(result.workflow.steps) == 2 and result.workflow.steps[1].op == "match"
+-    assert result.workflow.dsl_version == 17
++    assert result.workflow.dsl_version == 18
+     assert identities(result.portfolios) == {(origin, IDS[0]), (other, IDS[0])}
+     cones = [call for call in executor.calls if call[1] == other and call[2] != "objects"]
+     assert len(cones) == 2 and [call[3]["ra"] for call in cones] == [120., 121.]
+diff --git a/tests/test_dsl_initial_classification_evidence.py b/tests/test_dsl_initial_classification_evidence.py
+index 97588ee3b6eabef72ea57e5b2b39481c5e6e43c2..819a1360381e84e7705260eeaceb0f37faada024 100644
+--- a/tests/test_dsl_initial_classification_evidence.py
++++ b/tests/test_dsl_initial_classification_evidence.py
+@@ -293,7 +293,7 @@ def test_missing_initial_material_precedes_attached_confirmation_and_latest(grap
+     assert validation.is_runnable, validation.lowering_error
+     workflow = validation.compilation.workflow
+     assert [step.op for step in workflow.steps] == ["cone_search", "get_classification", "filter", "confirm"]
+-    assert workflow.dsl_version == 17 and workflow.steps[1].evidence_for == 2
++    assert workflow.dsl_version == 18 and workflow.steps[1].evidence_for == 2
+     assert workflow.steps[0].selection.after_step == 3
+     assert workflow.steps[2].predicate == workflow.steps[3].predicate
+     checks = [check for check in validation.capabilities.checks if check.subject == "confirm"]
+diff --git a/tests/test_dsl_initial_evidence.py b/tests/test_dsl_initial_evidence.py
+index f59385869340532cc5b182dbc61b0af79ec7a2c9..7094dc2e1f8ac50748405deefb9fbc40085d4eff 100644
+--- a/tests/test_dsl_initial_evidence.py
++++ b/tests/test_dsl_initial_evidence.py
+@@ -222,7 +222,7 @@ def test_evidence_index_requires_an_initial_filter_and_only_gets_accept_it():
+ def test_evidence_version_and_unset_serialization(monkeypatch):
+     from alertissimo.orchestration.ir import models
+     workflow = evidence_workflow()
+-    assert workflow.dsl_version == 17
++    assert workflow.dsl_version == 18
+     assert "evidence_for" not in GetMeasurementStep().model_dump()
+     raw = workflow.model_dump()
+     raw["dsl_version"] = 3
+diff --git a/tests/test_dsl_latest_walk.py b/tests/test_dsl_latest_walk.py
+index 7f1f4830c94a990f429fae2a436eaaddef6888fb..5170e544cc487689a7febc6eb662cf85c5aec267 100644
+--- a/tests/test_dsl_latest_walk.py
++++ b/tests/test_dsl_latest_walk.py
+@@ -114,7 +114,7 @@ def test_alerce_walk_verifies_only_an_ordered_prefix_and_never_refills(graph, mo
+     assert walk.status == "completed" and walk.cutoff is not None and walk.exhausted_plan_indexes == ()
+     assert walk.cutoff.object_id == expected[-1]
+     assert walk.cutoff.mjd == executor.recency[expected[-1]]
+-    assert result.workflow.dsl_version == 17
++    assert result.workflow.dsl_version == 18
+     assert WorkflowRun.model_validate_json(result.run.model_dump_json()) == result.run
+     snapshot, calls = result.to_dict(), deepcopy(executor.calls)
+     def forbidden(*args, **kwargs):
+diff --git a/tests/test_dsl_measurement_retrieval.py b/tests/test_dsl_measurement_retrieval.py
+index d9d89e6d0117ce260252eec6bc7d571249ffbba1..eb4e656930d8c660b508114db9025df89543fc1f 100644
+--- a/tests/test_dsl_measurement_retrieval.py
++++ b/tests/test_dsl_measurement_retrieval.py
+@@ -130,7 +130,7 @@ def test_measurement_is_a_distinct_step_with_a_declared_bound_recipe(graph, brok
+     result = validate_dsl(source, graph=graph, continue_from=None)
+     assert result.is_valid and result.is_runnable, result.lowering_error
+     workflow = result.compilation.workflow
+-    assert workflow.dsl_version == 17
++    assert workflow.dsl_version == 18
+     assert [step.op for step in workflow.steps] == ["lookup", "get_measurement"]
+     assert isinstance(workflow.steps[-1], GetMeasurementStep)
+     assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
+diff --git a/tests/test_dsl_photometry.py b/tests/test_dsl_photometry.py
+index 1a2ab65e6c29f00dc93db4cac9cd5b752068fe41..1509bd8c9e24288f3734f3b676b5e8ac0ffb4730 100644
+--- a/tests/test_dsl_photometry.py
++++ b/tests/test_dsl_photometry.py
+@@ -119,7 +119,7 @@ def test_local_step_owns_no_calls_and_filters_derived_material_before_replay(gra
+     assert validation.compilation.workflow.steps[1].required_components == ()
+     result = execute_dsl(source, executor=executor, graph=graph, continue_from=None)
+     assert len(result.portfolios) == 1
+-    assert result.workflow.dsl_version == 17
++    assert result.workflow.dsl_version == 18
+     assert [s.op for s in result.workflow.steps] == ['lookup', 'get_lightcurve', 'lightcurve', 'filter']
+     assert result.run.steps[2].state.value == 'succeeded'
+     assert result.run.steps[2].endpoint_plans == result.run.steps[2].execution_ids == ()
+diff --git a/tests/test_dsl_source_lists.py b/tests/test_dsl_source_lists.py
+index b5aaf6b590f4f9d263ef79a67b31385f8502bc35..e10fe87fa88343036add2e433eef812be656e9b6 100644
+--- a/tests/test_dsl_source_lists.py
++++ b/tests/test_dsl_source_lists.py
+@@ -89,7 +89,7 @@ def test_each_cone_pair_runs_and_merges_only_within_its_survey(graph, origins, b
+     expected = {(origin, broker) for origin in origins.split(", ")
+                 for broker in brokers.split(", ")}
+     workflow = validated.compilation.workflow
+-    assert workflow.dsl_version == 17
++    assert workflow.dsl_version == 18
+     assert {(s.origin, s.broker) for s in workflow.steps[0].sources} == expected
+     assert {(p.origin, p.broker) for p in validated.plan.steps[0].endpoint_plans} == expected
+     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+@@ -231,7 +231,7 @@ def test_multi_broker_continuation_uses_saved_pairs_and_leaves_the_prefix_immuta
+     assert extended.steps[:len(saved.steps)] == saved.steps
+     assert [(s.broker, s.producer) for s in extended.steps[-1].sources] == [
+         ("fink", None), ("alerce", None)]
+-    assert extended.dsl_version == 17
++    assert extended.dsl_version == 18
+     # Neither record supplies the other's value to a conjunctive scalar witness.
+     rejected = execute_dsl("filter summary.detection_count >= 8 and summary.time.first_mjd > 59000",
+                            graph=graph, executor=executor, continue_from=first)
+@@ -575,7 +575,7 @@ def test_discovery_evidence_topups_and_receipt_only_replay(graph, case, monkeypa
+     if case == "budget":
+         executor.policy = ExecutionPolicy(2, 3, Path("topup-budget"), 1, 9, 9)
+     result = execute_dsl(source, graph=effective, executor=executor, continue_from=None)
+-    assert result.workflow.dsl_version == 17
++    assert result.workflow.dsl_version == 18
+     refs = [plan for step in result.run.steps for plan in step.endpoint_plans if plan.discovery_evidence_from]
+     assert refs
+     assert all(plan.candidate_input_from is not None and plan.execution_reuse_from is None for plan in refs)
+diff --git a/tests/test_orchestration_evidence_budget.py b/tests/test_orchestration_evidence_budget.py
+index e68af901d4da4a35db65638507c586917c96c410..48ceee72565135beecac94a0ad57d4e953d02174 100644
+--- a/tests/test_orchestration_evidence_budget.py
++++ b/tests/test_orchestration_evidence_budget.py
+@@ -85,7 +85,7 @@ def test_batching_is_one_evidence_call_and_costs_are_transient(graph):
+     assert "expected_calls" not in result.plan.model_dump()
+     assert "plan_warnings" not in result.plan.model_dump()
+     assert WorkflowRun.model_validate_json(result.plan.model_dump_json()) == result.plan
+-    assert result.compilation.workflow.dsl_version == 17
++    assert result.compilation.workflow.dsl_version == 18
+ 
+ 
+ def test_soft_limit_is_global_and_changes_only_the_plan_warning(graph):
+diff --git a/tests/test_orchestration_ir_models.py b/tests/test_orchestration_ir_models.py
+index 5b31888c516a1c9bc9e5eba91da463c49072c50d..e4a993ee15d300b00ef6fa42e0d6830d88d9438d 100644
+--- a/tests/test_orchestration_ir_models.py
++++ b/tests/test_orchestration_ir_models.py
+@@ -284,7 +284,7 @@ def test_confirm_producer_source_round_trip_and_unset_wire_omission(producer):
+     source = Source(broker="alerce", origin="ztf", producer=producer)
+     workflow = WorkflowIR(steps=[ConfirmStep(sources=[source])])
+     raw = workflow.model_dump(mode="json")
+-    assert workflow.dsl_version == 17
++    assert workflow.dsl_version == 18
+     assert ("producer" in raw["steps"][0]["sources"][0]) is (producer is not None)
+     assert WorkflowIR.model_validate(raw) == workflow
+     assert WorkflowIR.model_validate_json(json.dumps(raw)) == workflow
+diff --git a/tests/test_portfolio_serialization.py b/tests/test_portfolio_serialization.py
+index b7d21ab924b5a3ca715de8dc331afe890f27a1dd..c5696deb2e403154e0797d721b4c712bf0c50391 100644
+--- a/tests/test_portfolio_serialization.py
++++ b/tests/test_portfolio_serialization.py
+@@ -28,14 +28,18 @@ def test_portfolio_serialization_is_plain_and_excludes_raw_payload():
+ 
+ 
+ def test_historical_record_receipts_are_not_renamed_when_serialized():
+-    fields = {"redshift.value": 0.002058, "position.ra_error": 0.0001,
+-              "distance.estimate.geometric.value": 12.0}
+-    record = SemanticRecord(InternalRecordId("record:historical"),
+-                            "crossmatch@ned:alerce", fields)
+-    portfolio = Portfolio(InternalPortfolioId("portfolio:historical"), (record,))
+-    assert portfolio_to_dict(portfolio)["records"][0]["fields"] == fields
+-    assert json.loads(portfolio_to_json(portfolio))["records"][0]["fields"] == fields
+-    assert dict(record.fields) == fields
++    for semantic_type, fields in (
++        ("crossmatch@ned:alerce", {"redshift.value": 0.002058, "position.ra_error": 0.0001,
++                                  "distance.estimate.geometric.value": 12.0}),
++        ("crossmatch@gaia_dr3:antares", {"classification.assessment.gaia_dsc_star.probability": 0.99}),
++        ("crossmatch@gaia_dr3_variability:antares", {"classification.assessment.gaia_variability.class": "RS",
++                                                  "classification.assessment.gaia_variability.method": "nTransits:5+"}),
++    ):
++        record = SemanticRecord(InternalRecordId("record:historical"), semantic_type, fields)
++        portfolio = Portfolio(InternalPortfolioId("portfolio:historical"), (record,))
++        assert portfolio_to_dict(portfolio)["records"][0]["fields"] == fields
++        assert json.loads(portfolio_to_json(portfolio))["records"][0]["fields"] == fields
++        assert dict(record.fields) == fields
+ 
+ 
+ def test_native_python_client_parameters_serialize_as_stable_text():
+diff --git a/tests/test_semantic_paths.py b/tests/test_semantic_paths.py
+index bccde1956718fbfcc1eeef65d4ec85d54e994594..dbf738490bd0b39895c7c906a4c2387aacb2043d 100644
+--- a/tests/test_semantic_paths.py
++++ b/tests/test_semantic_paths.py
+@@ -235,6 +235,9 @@ def test_gaia_domains_use_declared_native_bands_and_generic_new_quantity_descrip
+     assert model.parameter_domain('photometry.{filter}', 'lsst', producer='gaia_dr3') == ('G', 'BP', 'RP', 'Grvs')
+     assert model.parameter_domain('photometry.{filter}', 'ztf', producer='missing') is None
+     assert model.parameter_domain('photometry.{filter}', 'ztf') == ('g', 'r', 'i')
++    for producer in ('gaia_dr3_variability', 'bailer_jones_edr3'):
++        for origin in ('ztf', 'lsst'):
++            assert model.parameter_domain('photometry.{filter}', origin, producer=producer) == ()
+     for tail in ('stellar_parameters.effective_temperature', 'stellar_parameters.effective_temperature.lower',
+                  'stellar_parameters.metallicity.method', 'photometry.G.extinction', 'color.BP-RP.reddening',
+                  'photometry.G.flux.native', 'photometry.G.flux.native.error', 'photometry.G.flux.native.unit',
+@@ -253,3 +256,49 @@ def test_bad_producer_domain_declarations_fail(declaration):
+     content = ONTOLOGY_PATH.read_text().replace('gaia_dr3: [G, BP, RP, Grvs]', declaration)
+     with pytest.raises(ValueError, match='parameter domains'):
+         SemanticPathModel.from_ontology(content=content.encode())
++
++
++@pytest.mark.parametrize('old,new', [
++    ('crossmatch@gaia_dr3:antares.classification.assessment.gaia_dsc_star.probability',
++     'crossmatch@gaia_dr3:antares.classification.assessment.dsc_star.probability'),
++    ('crossmatch.classification.assessment.gaia_dsc_galaxy', 'crossmatch.classification.assessment.dsc_galaxy'),
++    ('crossmatch@gaia_dr3:antares.classification.assessment.gaia_dsc_unlisted.score',
++     'crossmatch@gaia_dr3:antares.classification.assessment.dsc_unlisted.score'),
++    ('crossmatch@gaia_dr3_variability:antares.classification.assessment.gaia_variability.class',
++     'crossmatch@gaia_dr3_variability:antares.classification.assessment.catalogue.class'),
++])
++def test_retired_source_outputs_cannot_fall_through_ontology_wildcards(old, new):
++    from alertissimo.data_layer.semantic_model.semantic_paths import renamed_output_path, reject_renamed_output_path
++    model = SemanticPathModel.from_ontology()
++    assert renamed_output_path(old) == new
++    assert not model.is_scalar_path(old)
++    if '@' in old:
++        assert not model.is_valid(old)
++    with pytest.raises(ValueError, match='renamed to') as caught:
++        reject_renamed_output_path(old)
++    assert new in str(caught.value)
++
++
++@pytest.mark.parametrize('path', [
++    'classification@test.assessment.gaia_variability.class',
++    'crossmatch@other:antares.classification.assessment.gaia_variability.class',
++    'crossmatch@gaia_dr3_variability:fink.classification.assessment.variability.class',
++    'crossmatch@gaia_dr3:antares.classification.assessment.variability.flag',
++])
++def test_output_retirement_preserves_other_selectors_and_property_flags(path):
++    from alertissimo.data_layer.semantic_model.semantic_paths import renamed_output_path
++    assert renamed_output_path(path) is None
++    assert SemanticPathModel.from_ontology().is_valid(path)
++
++
++def test_future_output_rename_uses_the_same_compiler_path_and_does_not_retire_sibling_measures(monkeypatch):
++    from alertissimo.data_layer.semantic_model import semantic_paths
++    from alertissimo.dsl.predicate_lowering import lower_expression_predicate
++    model = SemanticPathModel.from_ontology()
++    monkeypatch.setattr(semantic_paths, '_OUTPUT_RENAMES', (*semantic_paths._OUTPUT_RENAMES,
++                         ('test_catalogue', 'test_broker', 'old_output.class', 'catalogue.class', 18)))
++    prefix = 'crossmatch@test_catalogue:test_broker.classification.assessment.'
++    with pytest.raises(ValueError, match='renamed to'):
++        lower_expression_predicate(prefix + 'old_output.class = "native"', model.record_types, semantic_paths=model)
++    assert semantic_paths.renamed_output_path(prefix + 'old_output.flag') is None
++    assert model.is_valid(prefix + 'old_output.flag')
+diff --git a/tests/test_workflow_language_version.py b/tests/test_workflow_language_version.py
+index e042a75080e26cb5d7e2e842cf9b0953f89e12c0..aa8051dd17fdfebeaeabec6f4632614f205c515f 100644
+--- a/tests/test_workflow_language_version.py
++++ b/tests/test_workflow_language_version.py
+@@ -12,10 +12,10 @@ from alertissimo.orchestration.runtime.models import WorkflowRun
+ 
+ def test_new_ir_defaults_to_current_and_round_trips_without_version_drift():
+     workflow = WorkflowIR(steps=[])
+-    assert workflow.dsl_version == CURRENT_DSL_VERSION == 17
++    assert workflow.dsl_version == CURRENT_DSL_VERSION == 18
+     assert WorkflowIR.model_validate(workflow.model_dump()) == workflow
+     assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
+-    assert WorkflowIR.model_json_schema()["properties"]["dsl_version"]["default"] == 17
++    assert WorkflowIR.model_json_schema()["properties"]["dsl_version"]["default"] == 18
+ 
+ 
+ def test_unversioned_ir_loads_as_legacy_without_mutating_the_input():
+@@ -35,7 +35,7 @@ def test_nested_and_adapter_deserialization_also_use_the_legacy_version():
+     assert adapter.validate_python([{"steps": []}])[0].dsl_version == 1
+     assert adapter.validate_json('[{"steps": []}]')[0].dsl_version == 1
+     workflow = WorkflowIR(steps=[])
+-    assert WorkflowRun(workflow=workflow, steps=()).workflow.dsl_version == 17
++    assert WorkflowRun(workflow=workflow, steps=()).workflow.dsl_version == 18
+ 
+ 
+ @pytest.mark.parametrize("version", [0, -1, True, False, 1.0, "1", None])
+@@ -98,7 +98,7 @@ def test_old_workflows_with_only_latest_or_confirm_still_load(version, steps):
+     assert WorkflowIR.model_validate(workflow.model_dump()) == workflow
+ 
+ 
+-@pytest.mark.parametrize("version", [1, 2, 3, 4, 5, 6, 7, 15, 16, CURRENT_DSL_VERSION])
++@pytest.mark.parametrize("version", [1, 2, 3, 4, 5, 6, 7, 15, 16, 17, CURRENT_DSL_VERSION])
+ def test_scalar_fragment_continuation_preserves_the_existing_ir_version(version):
+     from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
+     from alertissimo.dsl import compile_surface, compile_surface_fragment, parse_surface_fragment, parse_surface_script
+@@ -252,7 +252,7 @@ def test_version_sixteen_unaffected_catalogue_references_keep_their_version(prod
+ 
+ def test_version_seventeen_is_refused_by_version_sixteen_runtime(monkeypatch):
+     import alertissimo.orchestration.ir.models as models
+-    snapshot = WorkflowIR(steps=[]).model_dump_json()
++    snapshot = WorkflowIR(steps=[], dsl_version=17).model_dump_json()
+     monkeypatch.setattr(models, 'CURRENT_DSL_VERSION', 16)
+     with pytest.raises(ValidationError, match='DSL version 17 is newer than supported version 16'):
+         WorkflowIR.model_validate_json(snapshot)
+@@ -266,3 +266,36 @@ def test_version_sixteen_unqualified_scalar_path_without_antares_material_is_unc
+     workflow = WorkflowIR.model_validate(raw)
+     assert workflow.dsl_version == 16
+     assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
++
++
++@pytest.mark.parametrize('slot', ['predicate', 'component', 'element', 'analysis'])
++def test_version_seventeen_variability_references_require_named_recompilation(slot):
++    ref = {'kind': 'reference', 'semantic_type': 'crossmatch', 'producer': 'gaia_dr3_variability',
++           'channel': 'antares', 'field_path': 'classification.assessment.gaia_variability.class'}
++    if slot == 'component':
++        step = {'op': 'get_crossmatch', 'required_components': [ref]}
++    elif slot == 'analysis':
++        step = {'op': 'aggregate', 'field': 'crossmatch@gaia_dr3_variability:antares.' + ref['field_path']}
++    elif slot == 'element':
++        step = {'op': 'filter', 'predicate': {'kind': 'comparison', 'operator': '>=', 'left': {
++            'kind': 'aggregate', 'function': 'count', 'reference': {**ref, 'field_path': ''}, 'condition': {
++                'kind': 'exists', 'reference': {'kind': 'element_reference', 'field_path': ref['field_path']}}},
++            'right': {'kind': 'literal', 'value': 1}}}
++    else:
++        step = {'op': 'filter', 'predicate': {'kind': 'exists', 'reference': ref}}
++    raw = {'dsl_version': 17, 'steps': [step]}
++    before = json.dumps(raw)
++    for load in (lambda: WorkflowIR.model_validate(raw), lambda: WorkflowIR.model_validate_json(before),
++                 lambda: WorkflowRun.model_validate({'workflow': raw, 'steps': []})):
++        with pytest.raises(ValidationError, match='renamed to') as caught:
++            load()
++        assert 'assessment.catalogue.class' in str(caught.value) and 'recompile from its DSL text' in str(caught.value)
++    assert json.dumps(raw) == before
++
++
++def test_version_eighteen_run_is_refused_by_version_seventeen_runtime(monkeypatch):
++    import alertissimo.orchestration.ir.models as models
++    snapshot = WorkflowIR(steps=[]).model_dump_json()
++    monkeypatch.setattr(models, 'CURRENT_DSL_VERSION', 17)
++    with pytest.raises(ValidationError, match='DSL version 18 is newer than supported version 17'):
++        WorkflowRun.model_validate({'workflow': json.loads(snapshot), 'steps': []})
