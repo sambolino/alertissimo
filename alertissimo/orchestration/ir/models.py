@@ -18,7 +18,7 @@ from .predicates import Predicate, SemanticReference
 
 NonEmptyStr = Annotated[str, Field(min_length=1, pattern=r".*\S.*")]
 PositiveFloat = Annotated[float, Field(gt=0)]
-CURRENT_DSL_VERSION = 17
+CURRENT_DSL_VERSION = 18
 LIGHTCURVE_DERIVATION_METHOD = "photometry_v1"
 LIGHTCURVE_DERIVATION_ARRAYS = frozenset({"points", "forced_photometry_points", "magnitude_rate_points", "color_points"})
 
@@ -237,8 +237,12 @@ class GetStep(Step):
             raise ValueError("required components must be duplicate-free")
         noun = getattr(self, "op", "").removeprefix("get_")
         for component in self.required_components:
+            from alertissimo.data_layer.semantic_model.semantic_paths import reject_renamed_output_path
+            head = component.qualified_record_type
+            qualified = (head if "@" in head else head + "@dsl") + "." + component.field_path
+            reject_renamed_output_path(head + "." + component.field_path)
             if (component.semantic_type != noun or not component.field_path
-                or not _collection_paths().is_valid(f"{noun}@dsl.{component.field_path}")):
+                or not _collection_paths().is_valid(qualified)):
                 raise ValueError(f"unknown component {component!r} under {noun!r}")
             if self.sources and component.channel is not None and all(
                 source.broker not in (None, component.channel) for source in self.sources
@@ -841,8 +845,9 @@ class WorkflowIR(IRModel):
     @classmethod
     def gaia_source_meaning_contract(cls, value: Any) -> Any:
         """Refuse affected historical intent, without migrating completed receipts."""
-        if not isinstance(value, dict) or type(value.get("dsl_version", 1)) is not int or value.get("dsl_version", 1) >= 17:
+        if not isinstance(value, dict) or type(value.get("dsl_version", 1)) is not int:
             return value
+        version = value.get("dsl_version", 1)
         steps = value.get("steps", ())
         if not isinstance(steps, (list, tuple)):
             return value
@@ -870,15 +875,19 @@ class WorkflowIR(IRModel):
                 ref = {**collection, "field_path": collection.get("field_path", "") + "." + node.get("field_path", "")}
             if ref.get("semantic_type") == "crossmatch" and isinstance(ref.get("field_path"), str):
                 path = ref["field_path"].strip().strip(".")
-                if filtering and "{filter}" in path:
+                if version < 17 and filtering and "{filter}" in path:
                     refuse()
-                if antares_possible and ref.get("producer") in (None, "gaia_dr3") and ref.get("channel") in (None, "antares"):
-                    retired = any(path.startswith("classification.assessment.gaia_dsc_" + kind + ".")
-                                  or path == "classification.assessment.gaia_dsc_" + kind
-                                  for kind in ("star", "galaxy", "quasar"))
+                if antares_possible:
+                    from alertissimo.data_layer.semantic_model.semantic_paths import reject_renamed_output_path
+                    head = "crossmatch"
+                    producer, channel = ref.get("producer"), ref.get("channel")
+                    if producer is not None or channel is not None:
+                        head += "@" + (producer or "*") + (":" + channel if channel is not None else "")
+                    reject_renamed_output_path(head + "." + path, workflow_version=version)
+                if version < 17 and antares_possible and ref.get("producer") in (None, "gaia_dr3") and ref.get("channel") in (None, "antares"):
                     flux = any(path in (f"photometry.{band}.flux", f"photometry.{band}.flux.error")
                                for band in ("G", "BP", "RP", "{filter}"))
-                    if retired or flux or path in ("position.ra.error", "position.dec.error"):
+                    if flux or path in ("position.ra.error", "position.dec.error"):
                         refuse()
             if node.get("kind") == "aggregate":
                 visit(node.get("reference"), filtering=filtering)

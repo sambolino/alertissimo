@@ -38,11 +38,14 @@ classification record or retrieval recipe was introduced.
 
 | Current evidence branch | Mapped | Intentionally unmapped | Delegated / structural | Unaccounted |
 |---|---:|---:|---:|---:|
-| rich `get_by_ztf_object_id` composite | 135 | 767 | 712 | 0 |
+| rich `get_by_ztf_object_id` composite | 140 | 762 | 712 | 0 |
 | Gaia DR3 source | 62 | 90 | 0 | 0 |
 | Gaia DR3 variability | 5 | 1 | 0 | 0 |
+| Bailer-Jones EDR3 distances | 8 | 2 | 0 | 0 |
 
-The current table includes the reviewed Gaia source depth update of 5 December 2026.
+The current table includes the reviewed Gaia source, variability and distance
+updates of 5 December 2026. Bailer-Jones medians and verified lower bounds stay
+in pc; the two unverified `_2` aliases remain ledgered, with no upper bound guessed.
 The variability classifier string is retained verbatim. No probability is inferred
 from the remaining `solid` field. Locus anomaly outputs remain explicit debt pending
 a verified method and validity interpretation; catalogue membership and filter tags

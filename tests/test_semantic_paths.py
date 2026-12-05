@@ -235,6 +235,9 @@ def test_gaia_domains_use_declared_native_bands_and_generic_new_quantity_descrip
     assert model.parameter_domain('photometry.{filter}', 'lsst', producer='gaia_dr3') == ('G', 'BP', 'RP', 'Grvs')
     assert model.parameter_domain('photometry.{filter}', 'ztf', producer='missing') is None
     assert model.parameter_domain('photometry.{filter}', 'ztf') == ('g', 'r', 'i')
+    for producer in ('gaia_dr3_variability', 'bailer_jones_edr3'):
+        for origin in ('ztf', 'lsst'):
+            assert model.parameter_domain('photometry.{filter}', origin, producer=producer) == ()
     for tail in ('stellar_parameters.effective_temperature', 'stellar_parameters.effective_temperature.lower',
                  'stellar_parameters.metallicity.method', 'photometry.G.extinction', 'color.BP-RP.reddening',
                  'photometry.G.flux.native', 'photometry.G.flux.native.error', 'photometry.G.flux.native.unit',
@@ -253,3 +256,49 @@ def test_bad_producer_domain_declarations_fail(declaration):
     content = ONTOLOGY_PATH.read_text().replace('gaia_dr3: [G, BP, RP, Grvs]', declaration)
     with pytest.raises(ValueError, match='parameter domains'):
         SemanticPathModel.from_ontology(content=content.encode())
+
+
+@pytest.mark.parametrize('old,new', [
+    ('crossmatch@gaia_dr3:antares.classification.assessment.gaia_dsc_star.probability',
+     'crossmatch@gaia_dr3:antares.classification.assessment.dsc_star.probability'),
+    ('crossmatch.classification.assessment.gaia_dsc_galaxy', 'crossmatch.classification.assessment.dsc_galaxy'),
+    ('crossmatch@gaia_dr3:antares.classification.assessment.gaia_dsc_unlisted.score',
+     'crossmatch@gaia_dr3:antares.classification.assessment.dsc_unlisted.score'),
+    ('crossmatch@gaia_dr3_variability:antares.classification.assessment.gaia_variability.class',
+     'crossmatch@gaia_dr3_variability:antares.classification.assessment.catalogue.class'),
+])
+def test_retired_source_outputs_cannot_fall_through_ontology_wildcards(old, new):
+    from alertissimo.data_layer.semantic_model.semantic_paths import renamed_output_path, reject_renamed_output_path
+    model = SemanticPathModel.from_ontology()
+    assert renamed_output_path(old) == new
+    assert not model.is_scalar_path(old)
+    if '@' in old:
+        assert not model.is_valid(old)
+    with pytest.raises(ValueError, match='renamed to') as caught:
+        reject_renamed_output_path(old)
+    assert new in str(caught.value)
+
+
+@pytest.mark.parametrize('path', [
+    'classification@test.assessment.gaia_variability.class',
+    'crossmatch@other:antares.classification.assessment.gaia_variability.class',
+    'crossmatch@gaia_dr3_variability:fink.classification.assessment.variability.class',
+    'crossmatch@gaia_dr3:antares.classification.assessment.variability.flag',
+])
+def test_output_retirement_preserves_other_selectors_and_property_flags(path):
+    from alertissimo.data_layer.semantic_model.semantic_paths import renamed_output_path
+    assert renamed_output_path(path) is None
+    assert SemanticPathModel.from_ontology().is_valid(path)
+
+
+def test_future_output_rename_uses_the_same_compiler_path_and_does_not_retire_sibling_measures(monkeypatch):
+    from alertissimo.data_layer.semantic_model import semantic_paths
+    from alertissimo.dsl.predicate_lowering import lower_expression_predicate
+    model = SemanticPathModel.from_ontology()
+    monkeypatch.setattr(semantic_paths, '_OUTPUT_RENAMES', (*semantic_paths._OUTPUT_RENAMES,
+                         ('test_catalogue', 'test_broker', 'old_output.class', 'catalogue.class', 18)))
+    prefix = 'crossmatch@test_catalogue:test_broker.classification.assessment.'
+    with pytest.raises(ValueError, match='renamed to'):
+        lower_expression_predicate(prefix + 'old_output.class = "native"', model.record_types, semantic_paths=model)
+    assert semantic_paths.renamed_output_path(prefix + 'old_output.flag') is None
+    assert model.is_valid(prefix + 'old_output.flag')

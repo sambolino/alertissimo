@@ -16,10 +16,12 @@ class _FakeSemanticPaths:
     )
 
     def is_valid(self, semantic_path: str) -> bool:
-        return semantic_path in {
-            "summary@dsl.photometry.r.mag.mean",
-            "classification@dsl.best.class",
-            "classification@dsl.best.probability",
+        # Structural field availability is independent of producer/channel.
+        head, _, field = semantic_path.partition(".")
+        return head.partition("@")[0] + "." + field in {
+            "summary.photometry.r.mag.mean",
+            "classification.best.class",
+            "classification.best.probability",
         }
 
 
@@ -68,25 +70,35 @@ def test_static_validation_accepts_ontology_product_but_defers_capability():
     assert report.is_valid
 
 
-def test_scoped_classification_paths_are_validated_relative_to_requirement():
+@pytest.mark.parametrize("production_ontology", [False, True])
+def test_scoped_classification_paths_are_validated_relative_to_requirement(production_ontology):
+    from alertissimo.data_layer.semantic_model import SemanticPathModel
     surface = parse_surface_script(
         "objects from lsst via alerce\n"
         'with classification from lc_classifier where best.class = "SN" AND '
         "best.probability >= 0.8\n"
     )
 
-    report = validate_surface_semantics(surface, semantic_paths=_FakeSemanticPaths())
+    paths = SemanticPathModel.from_ontology() if production_ontology else _FakeSemanticPaths()
+    report = validate_surface_semantics(surface, semantic_paths=paths)
 
     assert report.is_valid
 
 
-def test_invalid_scoped_path_fails_ontology_validation():
+@pytest.mark.parametrize("production_ontology,field", [
+    (False, "best.nonsense"),
+    (False, "best.probability.nonsense"),
+    (True, "best.probability.nonsense"),
+])
+def test_invalid_scoped_path_fails_ontology_validation(production_ontology, field):
+    from alertissimo.data_layer.semantic_model import SemanticPathModel
     surface = parse_surface_script(
         "objects from lsst via alerce\n"
-        'with classification from lc_classifier where best.nonsense = "SN"\n'
+        f'with classification from lc_classifier where {field} = "SN"\n'
     )
 
-    report = validate_surface_semantics(surface, semantic_paths=_FakeSemanticPaths())
+    paths = SemanticPathModel.from_ontology() if production_ontology else _FakeSemanticPaths()
+    report = validate_surface_semantics(surface, semantic_paths=paths)
 
     assert not report.is_valid
     assert report.errors[0].code == "invalid_requirement_predicate_path"

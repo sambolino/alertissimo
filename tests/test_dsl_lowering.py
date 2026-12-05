@@ -51,10 +51,13 @@ class _FakeSemanticPaths:
     )
 
     def is_valid(self, semantic_path: str) -> bool:
-        return semantic_path in {
-            "summary@dsl.time.last_mjd",
-            "classification@dsl.best.class",
-            "classification@dsl.best.probability",
+        # The validator retains producer/channel qualifiers for rename checks.
+        # This stub models only structural field availability, like the ontology.
+        head, _, field = semantic_path.partition(".")
+        return head.partition("@")[0] + "." + field in {
+            "summary.time.last_mjd",
+            "classification.best.class",
+            "classification.best.probability",
         }
 
 
@@ -303,12 +306,15 @@ def test_general_where_is_candidate_search_predicate_not_filter_step():
     )
 
 
-def test_scoped_classification_predicate_implies_search_condition_and_requirement():
-    compilation = _lower(
+@pytest.mark.parametrize("production_ontology", [False, True])
+def test_scoped_classification_predicate_implies_search_condition_and_requirement(production_ontology):
+    from alertissimo.data_layer.semantic_model import SemanticPathModel
+    paths = SemanticPathModel.from_ontology() if production_ontology else _FakeSemanticPaths()
+    compilation = lower_surface(parse_surface_script(
         "objects from lsst via alerce\n"
         'with classification from lc_classifier where best.class = "SN" AND '
         "best.probability >= 0.8\n"
-    )
+    ), semantic_paths=paths)
 
     assert [type(step) for step in compilation.workflow.steps] == [
         SemanticSearchStep,

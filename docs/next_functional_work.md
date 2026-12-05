@@ -303,11 +303,16 @@ and then one reviewed ANTARES catalogue PR at a time. The
 [full rename report](provider_field_coverage.md#quantity-naming-consistency-version-16-5-december-2026)
 records every moved mapping key and offline value-equivalence check. Catalogue
 additions remain separate from that prerequisite; stop after NED before another pair.
-The prerequisite is merged as #413. The first catalogue slice implements the
+The prerequisite is merged as #413. The first catalogue slice, merged as #414, implements the
 reviewed Gaia DR3 source subset on both ANTARES pairs at version 17, including
 corrected angular-error units, source-only DSC outputs, native fluxes and declared
 Gaia band domains. See its [coverage and compatibility contract](provider_field_coverage.md#antares-gaia-dr3-source-depth-version-17-5-december-2026).
-Gaia DR3 variability plus Bailer-Jones is next, in a separate PR.
+The next slice reviews Gaia DR3 variability on both pairs and Bailer-Jones EDR3
+distances on ZTF at version 18. It renames the variability output to `catalogue`,
+rejects retired output names at compile time, and preserves null native-flux
+metadata. See the [slice contract](provider_field_coverage.md#antares-gaia-variability-and-bailer-jones-distances-version-18-5-december-2026).
+AllWISE follows in its own PR; its transform and uncertainty guards are not part
+of this slice.
 
 All modes/latest plan on admitted ALeRCE/ZTF and Lasair/ZTF routes.
 Phase 3 admits ALeRCE/LSST temporal discovery and temporal cones using audited TAI

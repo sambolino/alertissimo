@@ -74,8 +74,8 @@ def test_frozen_catalogue_fields_keep_values_identity_and_source_rows():
     assert variability.get("identity.object_id") == variability_row["source"]
     for field, raw in PROBABILITIES.items():
         assert gaia.get(field) == gaia_row[raw]
-    assert variability.get("classification.assessment.gaia_variability.class") == variability_row["class"] == "RS"
-    assert variability.get("classification.assessment.gaia_variability.method") == variability_row["classifier"] == "nTransits:5+"
+    assert variability.get("classification.assessment.catalogue.class") == variability_row["class"] == "RS"
+    assert variability.get("classification.assessment.catalogue.method") == variability_row["classifier"] == "nTransits:5+"
     assert gaia.internal_source.payload_key == "locus_catalog_gaia"
     assert variability.internal_source.payload_key == "locus_catalog_gaia_variability"
     assert gaia.internal_source.payload_index == variability.internal_source.payload_index == 0
@@ -90,7 +90,7 @@ def test_ztf_uses_existing_lsst_semantic_paths_and_removes_only_mapped_debt():
     ztf = yaml.safe_load((PROVIDERS_ROOT / "antares/ztf/mappings.yaml").read_text())["mappings"]
     lsst = yaml.safe_load((PROVIDERS_ROOT / "antares/lsst/mappings.yaml").read_text())["mappings"]
     paths = [GAIA + "." + path for path in PROBABILITIES]
-    paths += [VARIABILITY + ".classification.assessment.gaia_variability." + leaf for leaf in ("class", "method")]
+    paths += [VARIABILITY + ".classification.assessment.catalogue." + leaf for leaf in ("class", "method")]
     for path in paths:
         assert ztf[path] == lsst[path]
     debt = yaml.safe_load((PROVIDERS_ROOT / "antares/ztf/unmapped_fields.yaml").read_text())["unmapped"]
@@ -145,3 +145,57 @@ def test_candidate_get_does_not_promote_catalogue_classification_to_candidate_ev
     headline, = [r for p in result.portfolios for r in p.records
                  if r.semantic_type == "classification@headline:antares"]
     assert headline.get("best.taxon") is None
+
+
+def test_bailer_jones_public_query_and_replay_use_stored_catalogue_distances(graph):
+    from alertissimo.orchestration.normalization.normalize import normalize_workflow_execution
+    executor = Executor()
+    source = (f'objects {OID} from ztf via antares\nwith crossmatch from bailer_jones_edr3 via antares\n'
+              'filter crossmatch@bailer_jones_edr3:antares.distance.estimate.geometric > 1900\n'
+              'order by crossmatch@bailer_jones_edr3:antares.distance.estimate.photogeometric asc')
+    validation = validate_dsl(source, graph=graph, continue_from=None)
+    assert validation.is_runnable, validation
+    result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+    assert {summary_object_identity(p) for p in result.portfolios} == {('ztf', OID)}
+    assert len(executor.calls) == 1
+    replay = normalize_workflow_execution(result.staged.execution, graph=graph)
+    assert {summary_object_identity(p) for p in replay.steps[-1].portfolios} == {('ztf', OID)}
+    continued = execute_dsl('filter crossmatch@bailer_jones_edr3:antares.distance.flag = "10033"',
+                            graph=graph, executor=executor, continue_from=result)
+    assert len(continued.portfolios) == 1 and len(executor.calls) == 1
+
+
+@pytest.mark.parametrize('clause,replacement', [
+    ('where crossmatch@gaia_dr3:antares.classification.assessment.gaia_dsc_star.probability > 0.9', 'assessment.dsc_star.probability'),
+    ('filter crossmatch@gaia_dr3:antares.classification.assessment.gaia_dsc_quasar.probability > 0.9', 'assessment.dsc_quasar.probability'),
+    ('with crossmatch from gaia_dr3 via antares where crossmatch.classification.assessment.gaia_dsc_galaxy.probability > 0.9', 'assessment.dsc_galaxy.probability'),
+    ('filter crossmatch@gaia_dr3_variability:antares.classification.assessment.gaia_variability.class = "RS"', 'assessment.catalogue.class'),
+    ('with crossmatch from gaia_dr3_variability via antares where crossmatch.classification.assessment.gaia_variability.method = "nTransits:5+"', 'assessment.catalogue.method'),
+    ('with crossmatch.classification.assessment.gaia_variability.class from gaia_dr3_variability via antares', 'assessment.catalogue.class'),
+    ('order by crossmatch@gaia_dr3:antares.classification.assessment.gaia_dsc_star.probability desc', 'assessment.dsc_star.probability'),
+])
+def test_public_compiler_rejects_retired_outputs_with_the_current_spelling(graph, clause, replacement):
+    source = f'objects {OID} from ztf via antares\n' + clause
+    validation = validate_dsl(source, graph=graph, continue_from=None)
+    assert not validation.is_valid and not validation.is_runnable
+    diagnostic = str(validation.parse_error) + ' ' + str(validation.semantic)
+    assert 'renamed to' in diagnostic and replacement in diagnostic
+
+
+def test_retired_output_words_in_literal_values_are_not_path_renames(graph):
+    validation = validate_dsl(f'objects {OID} from ztf via antares\nwith crossmatch from gaia_dr3_variability via antares\n'
+                             'filter crossmatch@gaia_dr3_variability:antares.classification.assessment.catalogue.class = "gaia_variability"',
+                             graph=graph, continue_from=None)
+    assert validation.is_runnable, validation
+
+
+def test_catalogue_variability_label_filters_without_becoming_a_candidate_headline(graph):
+    executor = Executor()
+    source = (f'objects {OID} from ztf via antares\nwith crossmatch from gaia_dr3_variability via antares\n'
+              'filter crossmatch@gaia_dr3_variability:antares.classification.assessment.catalogue.class = "RS"')
+    result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+    assert len(result.portfolios) == 1 and len(executor.calls) == 1
+    record, = result.portfolios[0].records_of_type(VARIABILITY)
+    assert record.get('classification.best.class') is None
+    assert record.get('classification.assessment.catalogue.probability') is None
+    assert not result.portfolios[0].records_of_type('classification@headline:antares')

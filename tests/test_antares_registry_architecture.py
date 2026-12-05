@@ -155,17 +155,21 @@ def gaia_rows(origin):
 
 
 def build_gaia(origin, row):
+    return build_catalogue(origin, 'gaia_dr3_gaia_source', 'gaia_dr3', row)
+
+
+def build_catalogue(origin, catalogue, producer, row):
     from alertissimo.data_layer.execution import ExecutionResult
     from alertissimo.data_layer.representations import InternalExecutionId, InternalExecutionProvenance
     from alertissimo.data_layer.runtime.record_builder import build_portfolio_from_execution
     import json
     endpoint = 'get_by_ztf_object_id' if origin == 'ztf' else 'get_by_lsst_dia_object_id'
     payload = json.loads((Path('tests/fixtures/antares') / origin / (endpoint + '.json')).read_text())
-    payload['catalog_objects'] = {'gaia_dr3_gaia_source': [row]}
+    payload['catalog_objects'] = {catalogue: [row]}
     portfolio = build_portfolio_from_execution(ExecutionResult(
         payload, InternalExecutionProvenance(InternalExecutionId('gaia:fixture'), 'antares', origin, endpoint)),
         validate_semantic_model=True)
-    record, = portfolio.records_of_type('crossmatch@gaia_dr3:antares')
+    record, = portfolio.records_of_type(f'crossmatch@{producer}:antares')
     return portfolio, record
 
 
@@ -316,3 +320,93 @@ def test_gaia_fixture_query_executes_replays_and_continues_without_extra_calls(o
     assert {summary_object_identity(p) for p in replay.steps[-1].portfolios} == {summary_object_identity(p) for p in result.portfolios}
     child = execute_dsl('filter exists crossmatch@gaia_dr3:antares.position.ra.error', executor=executor, continue_from=result)
     assert len(child.portfolios) == 1 and executor.calls == calls
+
+
+def catalogue_rows(origin, catalogue):
+    import json
+    root = Path('tests/fixtures/antares') / origin
+    if origin == 'ztf':
+        return json.loads((root / 'catalog_objects.json').read_text()).get(catalogue, [])
+    return [row for match in json.loads((root / 'catalog_crossmatch_probe.json').read_text())['matches']
+            for row in match['catalog_objects'].get(catalogue, [])]
+
+
+@pytest.mark.parametrize('origin,index', [('ztf', 0), ('lsst', 0), ('lsst', 1)])
+def test_gaia_variability_keeps_five_native_source_fields_and_no_best(origin, index):
+    row = catalogue_rows(origin, 'gaia_dr3_variability')[index]
+    portfolio, record = build_catalogue(origin, 'gaia_dr3_variability', 'gaia_dr3_variability', row)
+    assert dict(record.fields) == {
+        'identity.object_id': row['source'], 'position.ra': row['ra_icrs'], 'position.dec': row['de_icrs'],
+        'classification.assessment.catalogue.class': row['class'],
+        'classification.assessment.catalogue.method': row['classifier'],
+    }
+    assert type(record.get('identity.object_id')) is int
+    assert record.get('classification.assessment.catalogue.method') == 'nTransits:5+'
+    assert 0 <= record.get('position.ra') < 360 and -90 <= record.get('position.dec') <= 90
+    assert not any(key.startswith('classification.best.') for key in record.fields)
+    debt = {k: v for entry in load(origin, 'unmapped_fields.yaml')['unmapped'] for k, v in entry.items()
+            if k.startswith('locus_catalog_gaia_variability#')}
+    assert set(debt) == {'locus_catalog_gaia_variability#solid'}
+    assert debt['locus_catalog_gaia_variability#solid']['reason'] == 'unestablished meaning'
+    assert portfolio.edges == ()
+
+
+def test_bailer_jones_uses_published_pc_medians_and_lower_bounds_without_guessing_upper_aliases():
+    row, = catalogue_rows('ztf', 'gaia_edr3_distances_bailer_jones')
+    portfolio, record = build_catalogue('ztf', 'gaia_edr3_distances_bailer_jones', 'bailer_jones_edr3', row)
+    assert dict(record.fields) == {
+        'identity.object_id': row['source'], 'position.ra': row['ra_icrs'], 'position.dec': row['de_icrs'],
+        'distance.flag': row['flag'],
+        'distance.estimate.geometric': row['rgeo'], 'distance.estimate.geometric.lower': row['b_rgeo'],
+        'distance.estimate.geometric.unit': 'pc',
+        'distance.estimate.photogeometric': row['rpgeo'], 'distance.estimate.photogeometric.lower': row['b_rpgeo'],
+        'distance.estimate.photogeometric.unit': 'pc',
+    }
+    assert record.get('distance.estimate.geometric') == 1937.23474
+    assert record.get('distance.estimate.photogeometric') == 1897.83618
+    assert type(record.get('identity.object_id')) is int
+    assert record.get('distance.flag') == '10033' and isinstance(record.get('distance.flag'), str)
+    for method in ('geometric', 'photogeometric'):
+        assert 0 < record.get('distance.estimate.' + method + '.lower') < record.get('distance.estimate.' + method)
+        assert record.get('distance.estimate.' + method + '.upper') is None
+        assert record.get('distance.estimate.' + method + '.error') is None
+    assert record.get('distance') is None
+    debt = {k: v for entry in load('ztf', 'unmapped_fields.yaml')['unmapped'] for k, v in entry.items()
+            if k.startswith('locus_catalog_bailer_jones#')}
+    assert set(debt) == {'locus_catalog_bailer_jones#b_rgeo2', 'locus_catalog_bailer_jones#b_rpgeo2'}
+    assert all(v['reason'] == 'unestablished meaning' for v in debt.values())
+    assert catalogue_rows('lsst', 'gaia_edr3_distances_bailer_jones') == []
+    assert not any('bailer_jones' in key for key in load('lsst', 'mappings.yaml')['payloads'])
+    assert portfolio.edges == ()
+
+
+def test_bailer_jones_flag_and_missing_estimates_are_not_coerced_or_filled():
+    from copy import deepcopy
+    row = deepcopy(catalogue_rows('ztf', 'gaia_edr3_distances_bailer_jones')[0])
+    row.update(flag='00003', rgeo=None, rpgeo=None, b_rgeo2=1, b_rpgeo2=2)
+    _, record = build_catalogue('ztf', 'gaia_edr3_distances_bailer_jones', 'bailer_jones_edr3', row)
+    assert record.get('distance.flag') == '00003'
+    for method in ('geometric', 'photogeometric'):
+        assert record.get('distance.estimate.' + method) is None
+        assert record.get('distance.estimate.' + method + '.unit') is None
+        assert record.get('distance.estimate.' + method + '.upper') is None
+
+
+@pytest.mark.parametrize('origin', ['ztf', 'lsst'])
+@pytest.mark.parametrize('band', ['G', 'BP', 'RP'])
+@pytest.mark.parametrize('state', ['null', 'missing', 'zero'])
+def test_every_native_flux_unit_constant_respects_null_missing_and_zero(origin, band, state):
+    from copy import deepcopy
+    row = deepcopy(gaia_rows(origin)[0])
+    raw = 'phot_' + band.lower() + '_mean_flux'
+    if state == 'missing':
+        row.pop(raw)
+    else:
+        row[raw] = None if state == 'null' else 0
+    _, record = build_gaia(origin, row)
+    unit = f'photometry.{band}.flux.native.unit'
+    method = f'photometry.{band}.flux.native.method'
+    assert record.get(unit) == ('electron_per_second' if state == 'zero' else None)
+    assert record.get(method) == ('catalogue_mean' if state == 'zero' else None)
+    spec = load(origin, 'mappings.yaml')['transforms'][f'crossmatch@gaia_dr3:antares.{unit}']
+    assert spec['locus_catalog_gaia#' + raw]['skip_null'] is True

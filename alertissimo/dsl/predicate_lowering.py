@@ -46,6 +46,8 @@ def _reference(reference: ReferenceExpression) -> SemanticReference:
         producer=reference.producer,
         channel=reference.channel,
     )
+    from alertissimo.data_layer.semantic_model.semantic_paths import reject_renamed_output_path
+    reject_renamed_output_path(result.qualified_record_type + "." + result.field_path)
     if result.semantic_type == "classification" and result.field_path.endswith(".best.taxon"):
         raise PredicateLoweringError("native taxon uses classification@producer:broker.best.taxon")
     if native_classification_reference(result) and result.channel is None:
