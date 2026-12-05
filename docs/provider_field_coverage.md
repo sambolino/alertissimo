@@ -24,6 +24,134 @@ The same capture has 316 authoritative Alerts versus a 280-row secondary client
 lightcurve. Preserve the existing authoritative observation route instead of
 mapping duplicate representations as additional observations.
 
+## ANTARES Gaia DR3 source depth (version 17, 5 December 2026)
+
+Baseline: main `b3ad995` after #413. This is the first approved catalogue PR:
+Gaia DR3 source on both ANTARES pairs, using pass 1c with the maintainer's
+photometric-excess-factor adjustment and the version-16 quantity naming rule.
+Gaia variability, Bailer-Jones and all other catalogues keep their declarations.
+No endpoint, recipe, retrieval, source-selection policy or association edge is added.
+The underlying source contract is the [ESA Gaia DR3 gaia_source data model](https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html).
+Each Gaia mapping has its field-specific source URL and description immediately
+above the key; transforms retain source-specific notes. Ontology descriptions are
+concept definitions, with no catalogue algorithms or posterior percentiles.
+
+| Pair | Previous mapped raw fields | Reviewed mapped raw fields | Semantic keys | Remaining Gaia ledger fields |
+|---|---:|---:|---:|---:|
+| ANTARES/ZTF | 17 | 62 | 74 | 90 |
+| ANTARES/LSST | 28 | 62 | 74 | 90 |
+
+The 152 observed Gaia fields have one disposition each. The extra approved
+`phot_bp_rp_excess_factor` maps to `quality.flux_excess_factor`, a dimensionless
+photometric consistency ratio; its mapping documents the native (BP+RP)/G
+interpretation. All other ledger reasons come from pass 1c. Unrelated catalogue
+ledger entries and mappings are unchanged. The rich ZTF composite now has 135
+mapped, 767 intentionally unmapped, 712 delegated/structural and zero
+unaccounted leaves; the earlier dated audit above remains historical evidence.
+
+### Units and source-only interpretation
+
+- Both `position.ra.error` and `position.dec.error` use the existing `scale`
+  transform with factor `1/3600000`, converting mas to deg. The RA quantity is
+  σ(α cos δ); no second cosine correction is applied. Parallaxes and proper
+  motions retain mas and mas/yr, including negative parallaxes. Epoch remains
+  the native Julian year in TCB.
+- G/BP/RP fluxes and their uncertainties live at
+  `photometry.<band>.flux.native[.error]`, with declared unit
+  `electron_per_second` and method `catalogue_mean`. No calibration is inferred.
+  Grvs magnitudes and their published uncertainty retain the native band name.
+- GSP-Phot effective temperature, logarithmic surface gravity, metallicity,
+  extinction and reddening use quantity leaves with lower/upper/method children.
+  Source descriptions record Aeneas best-library BP/RP estimates and the
+  16th/84th posterior bounds. They are not symmetric errors.
+  `distance.estimate.gspphot` and its bounds carry per-estimate unit `pc`.
+  Missing native values do not create a unit or method assertion.
+- DSC-Combmod output prefixes are `dsc_galaxy`, `dsc_quasar`, `dsc_star`.
+  Raw probabilities and source identity remain exact; embedded source
+  `classification.best` stays empty. Neither these outputs nor quality flags
+  supply the transient's headline, taxon, or default confirmation vote.
+- Astrometric quality and ecliptic position use the accepted general leaves.
+  Gaia's barycentric radial velocities, scan/correlation diagnostics and other
+  specialist quantities remain raw with their single reviewed ledger reason.
+
+### Producer bands and version compatibility
+
+The existing ontology filter declaration now accepts the approved
+`producer_domains` map alongside survey `domains`. Only `gaia_dr3` is declared
+in this PR, with `[G, BP, RP, Grvs]`, including pass 1b's reviewed Grvs extension.
+Catalogue filter quantifiers use the referenced crossmatch producer in both
+validation and evaluation, independently of populated data and candidate survey.
+Missing producers/declarations require explicit qualification or a later declared
+domain; mixed incompatible domains cannot be unioned. Explicit empty lists never
+fall back to survey bands and retain unknown quantified results. Native products
+keep their candidate-survey domains. An explicit `[G, BP, RP]` restriction is
+needed for an all-band magnitude condition when Grvs is unavailable.
+
+New workflows use version 17. Older workflows referencing the renamed ANTARES
+Gaia DSC outputs or generic G/BP/RP fluxes, the corrected Gaia angular errors,
+or catalogue filter quantifiers fail with **recompile from its DSL text**.
+Unrelated older workflows retain their version and continuation behavior.
+Historical completed receipts and fixture capture bytes are never rewritten.
+Only these existing ANTARES Gaia paths move in this PR:
+
+| Old relative path | New relative path |
+|---|---|
+| `classification.assessment.gaia_dsc_galaxy.probability` | `classification.assessment.dsc_galaxy.probability` |
+| `classification.assessment.gaia_dsc_quasar.probability` | `classification.assessment.dsc_quasar.probability` |
+| `classification.assessment.gaia_dsc_star.probability` | `classification.assessment.dsc_star.probability` |
+| `photometry.G.flux` | `photometry.G.flux.native` |
+| `photometry.G.flux.error` | `photometry.G.flux.native.error` |
+| `photometry.BP.flux` | `photometry.BP.flux.native` |
+| `photometry.BP.flux.error` | `photometry.BP.flux.native.error` |
+| `photometry.RP.flux` | `photometry.RP.flux.native` |
+| `photometry.RP.flux.error` | `photometry.RP.flux.native.error` |
+
+The flux keys previously existed on LSST; ZTF receives the same correct native
+shape as additions. Gaia-variability `catalogue` naming is reserved for the next PR.
+
+### Offline evidence
+
+Six frozen Gaia rows (one ZTF, five LSST) exercise exact integer identity, angular
+errors, signed parallaxes, native fluxes, magnitudes, astrometric diagnostics and
+available posterior values/bounds. LSST-null astrophysical parameters remain
+unknown. Synthetic boundary cases check percent-to-fraction scaling, missing
+flux metadata and unknown flag codes; they are not live science measurements.
+Public offline queries for each survey perform one ID lookup, reuse its Gaia
+material, replay without calls and continue without additional calls. A missing
+Grvs value remains a declared-domain member and gives unknown to an unrestricted
+all-band condition. No live association or acceptance claim is made.
+
+Focused sandbox commands used `PYTHONPATH=.` with
+`s1-venv/bin/python -m pytest -q -x --tb=short -p no:warnings`:
+
+- Source/schema/compatibility (586 passed): `tests/test_antares_registry_architecture.py`,
+  `tests/test_antares_ztf_authoritative_payloads.py`, `tests/test_antares_lsst_authoritative_payloads.py`,
+  `tests/test_antares_ztf_classification_context.py`, `tests/test_semantic_paths.py`,
+  `tests/test_workflow_language_version.py`, `tests/test_orchestration_collection_evaluation.py`,
+  `tests/test_dsl_collection_syntax.py`, `tests/test_collection_metadata.py`,
+  `tests/test_mapping_schema.py`, `tests/test_portfolio_serialization.py`.
+- Adjacent execution (572 passed): `tests/test_dsl_source_lists.py`, `tests/test_dsl_confirm.py`,
+  `tests/test_dsl_confirm_latest.py`, `tests/test_dsl_initial_evidence.py`,
+  `tests/test_dsl_initial_classification_evidence.py`, `tests/test_dsl_latest_walk.py`,
+  `tests/test_dsl_alerce_lsst_temporal.py`, `tests/test_dsl_counterpart_match.py`,
+  `tests/test_dsl_measurement_retrieval.py`, `tests/test_dsl_photometry.py`,
+  `tests/test_classification_native_taxon.py`, `tests/test_orchestration_evidence_budget.py`,
+  `tests/test_orchestration_ir_models.py`, `tests/test_dsl_showcase.py`,
+  `tests/test_dsl_crossmatch_catalogues.py`, `tests/test_orchestration_collection_admission.py`.
+- Collection/unit follow-up (112 passed): the six
+  `tests/test_antares_registry_architecture.py::test_frozen_gaia_quantities_keep_their_scientific_units_and_source_scope`
+  cases, `tests/test_orchestration_collection_predicates.py`,
+  `tests/test_collection_detection_completeness.py`, `tests/test_collection_mixed_detection_completeness.py`.
+  After the final guard adjustment, `tests/test_workflow_language_version.py` and
+  `tests/test_orchestration_ir_models.py` passed again (163 tests).
+
+These batches overlap; the counts are not a unique-test total. In addition,
+`PYTHONPATH=. python -m alertissimo.data_layer.runtime.mapping_schema --all`
+passed for all eight pairs. Full CI and the release-package check were not run
+in the sandbox; they remain in the local handoff commands.
+
+The next catalogue PR is Gaia DR3 variability plus Bailer-Jones distances.
+
 ## Quantity naming consistency (version 16, 5 December 2026)
 
 This phase-4 prerequisite changes names only, before the reviewed ANTARES
@@ -475,7 +603,7 @@ An existing catalogue-scoped example:
 ```text
 object ZTF20aafqubg from ztf via antares
 with crossmatch from gaia_dr3 via antares
-filter crossmatch@gaia_dr3:antares.classification.assessment.gaia_dsc_star.probability >= 0.99
+filter crossmatch@gaia_dr3:antares.classification.assessment.dsc_star.probability >= 0.99
 ```
 
 This is a matched-source condition, not the candidate's class. No new live result

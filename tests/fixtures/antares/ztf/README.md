@@ -38,10 +38,11 @@ classification record or retrieval recipe was introduced.
 
 | Current evidence branch | Mapped | Intentionally unmapped | Delegated / structural | Unaccounted |
 |---|---:|---:|---:|---:|
-| rich `get_by_ztf_object_id` composite | 90 | 812 | 712 | 0 |
-| Gaia DR3 source | 17 | 135 | 0 | 0 |
+| rich `get_by_ztf_object_id` composite | 135 | 767 | 712 | 0 |
+| Gaia DR3 source | 62 | 90 | 0 | 0 |
 | Gaia DR3 variability | 5 | 1 | 0 | 0 |
 
+The current table includes the reviewed Gaia source depth update of 5 December 2026.
 The variability classifier string is retained verbatim. No probability is inferred
 from the remaining `solid` field. Locus anomaly outputs remain explicit debt pending
 a verified method and validity interpretation; catalogue membership and filter tags

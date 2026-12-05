@@ -3689,411 +3689,6 @@ unmapped:
 - locus_catalog_bright#variableFlag:
     reason: catalog_specific_quantity
     candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#ag_gspphot:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#ag_gspphot_lower:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#ag_gspphot_upper:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#astrometric_chi2_al:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#astrometric_excess_noise:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#astrometric_excess_noise_sig:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#astrometric_gof_al:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#astrometric_matched_transits:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#astrometric_n_bad_obs_al:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#astrometric_n_good_obs_al:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#astrometric_n_obs_ac:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#astrometric_n_obs_al:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#astrometric_params_solved:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#astrometric_primary_flag:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#astrometric_sigma5d_max:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#azero_gspphot:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#azero_gspphot_lower:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#azero_gspphot_upper:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#b:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#bp_g:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#bp_rp:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#dec_error:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#dec_parallax_corr:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#dec_pmdec_corr:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#dec_pmra_corr:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#dec_pseudocolour_corr:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#designation:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#distance_gspphot:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#distance_gspphot_lower:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#distance_gspphot_upper:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#duplicated_source:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#ebpminrp_gspphot:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#ebpminrp_gspphot_lower:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#ebpminrp_gspphot_upper:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#ecl_lat:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#ecl_lon:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#g_rp:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#grvs_mag:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#grvs_mag_error:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#grvs_mag_nb_transits:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#has_epoch_photometry:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#has_epoch_rv:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#has_mcmc_gspphot:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#has_mcmc_msc:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#has_rvs:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#has_xp_continuous:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#has_xp_sampled:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#in_andromeda_survey:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#in_galaxy_candidates:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#in_qso_candidates:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#ipd_frac_multi_peak:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#ipd_frac_odd_win:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#ipd_gof_harmonic_amplitude:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#ipd_gof_harmonic_phase:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#l:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#libname_gspphot:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#logg_gspphot:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#logg_gspphot_lower:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#logg_gspphot_upper:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#matched_transits:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#matched_transits_removed:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#mh_gspphot:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#mh_gspphot_lower:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#mh_gspphot_upper:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#new_matched_transits:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#non_single_star:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#nu_eff_used_in_astrometry:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#parallax_over_error:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#parallax_pmdec_corr:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#parallax_pmra_corr:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#parallax_pseudocolour_corr:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#phot_bp_mean_flux:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#phot_bp_mean_flux_error:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#phot_bp_mean_flux_over_error:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#phot_bp_n_blended_transits:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#phot_bp_n_contaminated_transits:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#phot_bp_n_obs:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#phot_bp_rp_excess_factor:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#phot_g_mean_flux:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#phot_g_mean_flux_error:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#phot_g_mean_flux_over_error:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#phot_g_n_obs:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#phot_proc_mode:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#phot_rp_mean_flux:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#phot_rp_mean_flux_error:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#phot_rp_mean_flux_over_error:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#phot_rp_n_blended_transits:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#phot_rp_n_contaminated_transits:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#phot_rp_n_obs:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#phot_variable_flag:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#pm:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#pmdec_pseudocolour_corr:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#pmra_pmdec_corr:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#pmra_pseudocolour_corr:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#pseudocolour:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#pseudocolour_error:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#ra_dec_corr:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#ra_error:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#ra_parallax_corr:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#ra_pmdec_corr:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#ra_pmra_corr:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#ra_pseudocolour_corr:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#radial_velocity:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#radial_velocity_error:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#random_index:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#rv_amplitude_robust:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#rv_atm_param_origin:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#rv_chisq_pvalue:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#rv_expected_sig_to_noise:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#rv_method_used:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#rv_nb_deblended_transits:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#rv_nb_transits:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#rv_renormalised_gof:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#rv_template_fe_h:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#rv_template_logg:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#rv_template_teff:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#rv_time_duration:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#rv_visibility_periods_used:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#rvs_spec_sig_to_noise:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#scan_direction_mean_k1:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#scan_direction_mean_k2:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#scan_direction_mean_k3:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#scan_direction_mean_k4:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#scan_direction_strength_k1:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#scan_direction_strength_k2:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#scan_direction_strength_k3:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#scan_direction_strength_k4:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#solution_id:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#teff_gspphot:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#teff_gspphot_lower:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#teff_gspphot_upper:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#vbroad:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#vbroad_error:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#vbroad_nb_transits:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_gaia#visibility_periods_used:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
 - locus_catalog_gaia_variability#solid:
     reason: catalog_specific_quantity
     candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
@@ -4118,3 +3713,307 @@ unmapped:
 - locus_catalog_bailer_jones#rpgeo:
     reason: catalog_specific_quantity
     candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+- locus_catalog_gaia#astrometric_chi2_al:
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Along/across-scan statistics, counters and other diagnostic quantities are outside the accepted astrometric-quality leaves. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-astrometric_chi2_al
+- locus_catalog_gaia#astrometric_matched_transits:
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Along/across-scan statistics, counters and other diagnostic quantities are outside the accepted astrometric-quality leaves. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-astrometric_matched_transits
+- locus_catalog_gaia#astrometric_n_bad_obs_al:
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Along/across-scan statistics, counters and other diagnostic quantities are outside the accepted astrometric-quality leaves. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-astrometric_n_bad_obs_al
+- locus_catalog_gaia#astrometric_n_good_obs_al:
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Along/across-scan statistics, counters and other diagnostic quantities are outside the accepted astrometric-quality leaves. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-astrometric_n_good_obs_al
+- locus_catalog_gaia#astrometric_n_obs_ac:
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Along/across-scan statistics, counters and other diagnostic quantities are outside the accepted astrometric-quality leaves. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-astrometric_n_obs_ac
+- locus_catalog_gaia#astrometric_n_obs_al:
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Along/across-scan statistics, counters and other diagnostic quantities are outside the accepted astrometric-quality leaves. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-astrometric_n_obs_al
+- locus_catalog_gaia#astrometric_params_solved:
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Along/across-scan statistics, counters and other diagnostic quantities are outside the accepted astrometric-quality leaves. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-astrometric_params_solved
+- locus_catalog_gaia#astrometric_primary_flag:
+    reason: bookkeeping
+    note: Processing solution/index/availability or matching-lifecycle metadata; it does not itself measure source class, variability, binarity
+      or match quality. astrometric_primary_flag remains documented in the ledger. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-astrometric_primary_flag
+- locus_catalog_gaia#azero_gspphot:
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Correlations, scan geometry, astrometric spectral-fit detail or monochromatic extinction are explicitly specialist detail. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-azero_gspphot
+- locus_catalog_gaia#azero_gspphot_lower:
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Correlations, scan geometry, astrometric spectral-fit detail or monochromatic extinction are explicitly specialist detail. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-azero_gspphot_lower
+- locus_catalog_gaia#azero_gspphot_upper:
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Correlations, scan geometry, astrometric spectral-fit detail or monochromatic extinction are explicitly specialist detail. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-azero_gspphot_upper
+- locus_catalog_gaia#dec_parallax_corr:
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Correlations, scan geometry, astrometric spectral-fit detail or monochromatic extinction are explicitly specialist detail. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-dec_parallax_corr
+- locus_catalog_gaia#dec_pmdec_corr:
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Correlations, scan geometry, astrometric spectral-fit detail or monochromatic extinction are explicitly specialist detail. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-dec_pmdec_corr
+- locus_catalog_gaia#dec_pmra_corr:
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Correlations, scan geometry, astrometric spectral-fit detail or monochromatic extinction are explicitly specialist detail. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-dec_pmra_corr
+- locus_catalog_gaia#dec_pseudocolour_corr:
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Correlations, scan geometry, astrometric spectral-fit detail or monochromatic extinction are explicitly specialist detail. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-dec_pseudocolour_corr
+- locus_catalog_gaia#designation:
+    reason: redundancy
+    note: Human-readable Gaia release designation encodes the mapped source_id plus release context; the exact source_id remains identity.object_id.
+      Do not derive positions from the designation. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-designation
+- locus_catalog_gaia#grvs_mag_nb_transits:
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Along/across-scan statistics, counters and other diagnostic quantities are outside the accepted astrometric-quality leaves. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-grvs_mag_nb_transits
+- locus_catalog_gaia#has_epoch_photometry:
+    reason: bookkeeping
+    note: Processing solution/index/availability or matching-lifecycle metadata; it does not itself measure source class, variability, binarity
+      or match quality. has_epoch_photometry remains documented in the ledger. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-has_epoch_photometry
+- locus_catalog_gaia#has_epoch_rv:
+    reason: bookkeeping
+    note: Processing solution/index/availability or matching-lifecycle metadata; it does not itself measure source class, variability, binarity
+      or match quality. has_epoch_rv remains documented in the ledger. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-has_epoch_rv
+- locus_catalog_gaia#has_mcmc_gspphot:
+    reason: bookkeeping
+    note: Processing solution/index/availability or matching-lifecycle metadata; it does not itself measure source class, variability, binarity
+      or match quality. has_mcmc_gspphot remains documented in the ledger. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-has_mcmc_gspphot
+- locus_catalog_gaia#has_mcmc_msc:
+    reason: bookkeeping
+    note: Processing solution/index/availability or matching-lifecycle metadata; it does not itself measure source class, variability, binarity
+      or match quality. has_mcmc_msc remains documented in the ledger. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-has_mcmc_msc
+- locus_catalog_gaia#has_rvs:
+    reason: bookkeeping
+    note: Processing solution/index/availability or matching-lifecycle metadata; it does not itself measure source class, variability, binarity
+      or match quality. has_rvs remains documented in the ledger. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-has_rvs
+- locus_catalog_gaia#has_xp_continuous:
+    reason: bookkeeping
+    note: Processing solution/index/availability or matching-lifecycle metadata; it does not itself measure source class, variability, binarity
+      or match quality. has_xp_continuous remains documented in the ledger. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-has_xp_continuous
+- locus_catalog_gaia#has_xp_sampled:
+    reason: bookkeeping
+    note: Processing solution/index/availability or matching-lifecycle metadata; it does not itself measure source class, variability, binarity
+      or match quality. has_xp_sampled remains documented in the ledger. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-has_xp_sampled
+- locus_catalog_gaia#in_andromeda_survey:
+    reason: bookkeeping
+    note: Processing solution/index/availability or matching-lifecycle metadata; it does not itself measure source class, variability, binarity
+      or match quality. in_andromeda_survey remains documented in the ledger. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-in_andromeda_survey
+- locus_catalog_gaia#in_galaxy_candidates:
+    reason: bookkeeping
+    note: Processing solution/index/availability or matching-lifecycle metadata; it does not itself measure source class, variability, binarity
+      or match quality. in_galaxy_candidates remains documented in the ledger. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-in_galaxy_candidates
+- locus_catalog_gaia#in_qso_candidates:
+    reason: bookkeeping
+    note: Processing solution/index/availability or matching-lifecycle metadata; it does not itself measure source class, variability, binarity
+      or match quality. in_qso_candidates remains documented in the ledger. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-in_qso_candidates
+- locus_catalog_gaia#ipd_frac_odd_win:
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Along/across-scan statistics, counters and other diagnostic quantities are outside the accepted astrometric-quality leaves. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-ipd_frac_odd_win
+- locus_catalog_gaia#ipd_gof_harmonic_phase:
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Along/across-scan statistics, counters and other diagnostic quantities are outside the accepted astrometric-quality leaves. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-ipd_gof_harmonic_phase
+- locus_catalog_gaia#libname_gspphot:
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Detailed atmosphere-library selection; the accepted quantities carry GSP-Phot method context without a new library field. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-libname_gspphot
+- locus_catalog_gaia#matched_transits:
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Along/across-scan statistics, counters and other diagnostic quantities are outside the accepted astrometric-quality leaves. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-matched_transits
+- locus_catalog_gaia#matched_transits_removed:
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Along/across-scan statistics, counters and other diagnostic quantities are outside the accepted astrometric-quality leaves. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-matched_transits_removed
+- locus_catalog_gaia#new_matched_transits:
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Along/across-scan statistics, counters and other diagnostic quantities are outside the accepted astrometric-quality leaves. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-new_matched_transits
+- locus_catalog_gaia#nu_eff_used_in_astrometry:
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Correlations, scan geometry, astrometric spectral-fit detail or monochromatic extinction are explicitly specialist detail. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-nu_eff_used_in_astrometry
+- locus_catalog_gaia#parallax_over_error:
+    reason: redundancy
+    note: Derived ratio/norm of parallax and its error; no extra scalar/SNR leaf in this subset. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-parallax_over_error
+- locus_catalog_gaia#parallax_pmdec_corr:
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Correlations, scan geometry, astrometric spectral-fit detail or monochromatic extinction are explicitly specialist detail. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-parallax_pmdec_corr
+- locus_catalog_gaia#parallax_pmra_corr:
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Correlations, scan geometry, astrometric spectral-fit detail or monochromatic extinction are explicitly specialist detail. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-parallax_pmra_corr
+- locus_catalog_gaia#parallax_pseudocolour_corr:
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Correlations, scan geometry, astrometric spectral-fit detail or monochromatic extinction are explicitly specialist detail. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-parallax_pseudocolour_corr
+- locus_catalog_gaia#phot_bp_mean_flux_over_error:
+    reason: redundancy
+    note: Derived ratio/norm of mapped native flux and its error; no extra scalar/SNR leaf in this subset. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-phot_bp_mean_flux_over_error
+- locus_catalog_gaia#phot_bp_n_blended_transits:
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Along/across-scan statistics, counters and other diagnostic quantities are outside the accepted astrometric-quality leaves. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-phot_bp_n_blended_transits
+- locus_catalog_gaia#phot_bp_n_contaminated_transits:
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Along/across-scan statistics, counters and other diagnostic quantities are outside the accepted astrometric-quality leaves. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-phot_bp_n_contaminated_transits
+- locus_catalog_gaia#phot_bp_n_obs:
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Along/across-scan statistics, counters and other diagnostic quantities are outside the accepted astrometric-quality leaves. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-phot_bp_n_obs
+- locus_catalog_gaia#phot_g_mean_flux_over_error:
+    reason: redundancy
+    note: Derived ratio/norm of mapped native flux and its error; no extra scalar/SNR leaf in this subset. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-phot_g_mean_flux_over_error
+- locus_catalog_gaia#phot_g_n_obs:
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Along/across-scan statistics, counters and other diagnostic quantities are outside the accepted astrometric-quality leaves. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-phot_g_n_obs
+- locus_catalog_gaia#phot_proc_mode:
+    reason: bookkeeping
+    note: Processing solution/index/availability or matching-lifecycle metadata; it does not itself measure source class, variability, binarity
+      or match quality. phot_proc_mode remains documented in the ledger. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-phot_proc_mode
+- locus_catalog_gaia#phot_rp_mean_flux_over_error:
+    reason: redundancy
+    note: Derived ratio/norm of mapped native flux and its error; no extra scalar/SNR leaf in this subset. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-phot_rp_mean_flux_over_error
+- locus_catalog_gaia#phot_rp_n_blended_transits:
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Along/across-scan statistics, counters and other diagnostic quantities are outside the accepted astrometric-quality leaves. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-phot_rp_n_blended_transits
+- locus_catalog_gaia#phot_rp_n_contaminated_transits:
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Along/across-scan statistics, counters and other diagnostic quantities are outside the accepted astrometric-quality leaves. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-phot_rp_n_contaminated_transits
+- locus_catalog_gaia#phot_rp_n_obs:
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Along/across-scan statistics, counters and other diagnostic quantities are outside the accepted astrometric-quality leaves. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-phot_rp_n_obs
+- locus_catalog_gaia#pm:
+    reason: redundancy
+    note: Derived ratio/norm of proper-motion components; no extra scalar/SNR leaf in this subset. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-pm
+- locus_catalog_gaia#pmdec_pseudocolour_corr:
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Correlations, scan geometry, astrometric spectral-fit detail or monochromatic extinction are explicitly specialist detail. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-pmdec_pseudocolour_corr
+- locus_catalog_gaia#pmra_pmdec_corr:
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Correlations, scan geometry, astrometric spectral-fit detail or monochromatic extinction are explicitly specialist detail. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-pmra_pmdec_corr
+- locus_catalog_gaia#pmra_pseudocolour_corr:
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Correlations, scan geometry, astrometric spectral-fit detail or monochromatic extinction are explicitly specialist detail. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-pmra_pseudocolour_corr
+- locus_catalog_gaia#pseudocolour:
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Correlations, scan geometry, astrometric spectral-fit detail or monochromatic extinction are explicitly specialist detail. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-pseudocolour
+- locus_catalog_gaia#pseudocolour_error:
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Correlations, scan geometry, astrometric spectral-fit detail or monochromatic extinction are explicitly specialist detail. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-pseudocolour_error
+- locus_catalog_gaia#ra_dec_corr:
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Correlations, scan geometry, astrometric spectral-fit detail or monochromatic extinction are explicitly specialist detail. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-ra_dec_corr
+- locus_catalog_gaia#ra_parallax_corr:
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Correlations, scan geometry, astrometric spectral-fit detail or monochromatic extinction are explicitly specialist detail. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-ra_parallax_corr
+- locus_catalog_gaia#ra_pmdec_corr:
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Correlations, scan geometry, astrometric spectral-fit detail or monochromatic extinction are explicitly specialist detail. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-ra_pmdec_corr
+- locus_catalog_gaia#ra_pmra_corr:
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Correlations, scan geometry, astrometric spectral-fit detail or monochromatic extinction are explicitly specialist detail. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-ra_pmra_corr
+- locus_catalog_gaia#ra_pseudocolour_corr:
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Correlations, scan geometry, astrometric spectral-fit detail or monochromatic extinction are explicitly specialist detail. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-ra_pseudocolour_corr
+- locus_catalog_gaia#radial_velocity:
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Gaia radial velocities are barycentric, not heliocentric; line-broadening and fit diagnostics are outside the accepted subset. No frame
+      conversion or relabelling. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-radial_velocity
+- locus_catalog_gaia#radial_velocity_error:
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Gaia radial velocities are barycentric, not heliocentric; line-broadening and fit diagnostics are outside the accepted subset. No frame
+      conversion or relabelling. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-radial_velocity_error
+- locus_catalog_gaia#random_index:
+    reason: bookkeeping
+    note: Processing solution/index/availability or matching-lifecycle metadata; it does not itself measure source class, variability, binarity
+      or match quality. random_index remains documented in the ledger. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-random_index
+- locus_catalog_gaia#rv_amplitude_robust:
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Gaia radial velocities are barycentric, not heliocentric; line-broadening and fit diagnostics are outside the accepted subset. No frame
+      conversion or relabelling. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-rv_amplitude_robust
+- locus_catalog_gaia#rv_atm_param_origin:
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Gaia radial velocities are barycentric, not heliocentric; line-broadening and fit diagnostics are outside the accepted subset. No frame
+      conversion or relabelling. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-rv_atm_param_origin
+- locus_catalog_gaia#rv_chisq_pvalue:
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Gaia radial velocities are barycentric, not heliocentric; line-broadening and fit diagnostics are outside the accepted subset. No frame
+      conversion or relabelling. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-rv_chisq_pvalue
+- locus_catalog_gaia#rv_expected_sig_to_noise:
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Gaia radial velocities are barycentric, not heliocentric; line-broadening and fit diagnostics are outside the accepted subset. No frame
+      conversion or relabelling. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-rv_expected_sig_to_noise
+- locus_catalog_gaia#rv_method_used:
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Gaia radial velocities are barycentric, not heliocentric; line-broadening and fit diagnostics are outside the accepted subset. No frame
+      conversion or relabelling. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-rv_method_used
+- locus_catalog_gaia#rv_nb_deblended_transits:
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Gaia radial velocities are barycentric, not heliocentric; line-broadening and fit diagnostics are outside the accepted subset. No frame
+      conversion or relabelling. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-rv_nb_deblended_transits
+- locus_catalog_gaia#rv_nb_transits:
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Gaia radial velocities are barycentric, not heliocentric; line-broadening and fit diagnostics are outside the accepted subset. No frame
+      conversion or relabelling. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-rv_nb_transits
+- locus_catalog_gaia#rv_renormalised_gof:
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Gaia radial velocities are barycentric, not heliocentric; line-broadening and fit diagnostics are outside the accepted subset. No frame
+      conversion or relabelling. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-rv_renormalised_gof
+- locus_catalog_gaia#rv_template_fe_h:
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Gaia radial velocities are barycentric, not heliocentric; line-broadening and fit diagnostics are outside the accepted subset. No frame
+      conversion or relabelling. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-rv_template_fe_h
+- locus_catalog_gaia#rv_template_logg:
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Gaia radial velocities are barycentric, not heliocentric; line-broadening and fit diagnostics are outside the accepted subset. No frame
+      conversion or relabelling. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-rv_template_logg
+- locus_catalog_gaia#rv_template_teff:
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Gaia radial velocities are barycentric, not heliocentric; line-broadening and fit diagnostics are outside the accepted subset. No frame
+      conversion or relabelling. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-rv_template_teff
+- locus_catalog_gaia#rv_time_duration:
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Gaia radial velocities are barycentric, not heliocentric; line-broadening and fit diagnostics are outside the accepted subset. No frame
+      conversion or relabelling. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-rv_time_duration
+- locus_catalog_gaia#rv_visibility_periods_used:
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Gaia radial velocities are barycentric, not heliocentric; line-broadening and fit diagnostics are outside the accepted subset. No frame
+      conversion or relabelling. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-rv_visibility_periods_used
+- locus_catalog_gaia#rvs_spec_sig_to_noise:
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Gaia radial velocities are barycentric, not heliocentric; line-broadening and fit diagnostics are outside the accepted subset. No frame
+      conversion or relabelling. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-rvs_spec_sig_to_noise
+- locus_catalog_gaia#scan_direction_mean_k1:
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Correlations, scan geometry, astrometric spectral-fit detail or monochromatic extinction are explicitly specialist detail. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-scan_direction_mean_k1
+- locus_catalog_gaia#scan_direction_mean_k2:
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Correlations, scan geometry, astrometric spectral-fit detail or monochromatic extinction are explicitly specialist detail. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-scan_direction_mean_k2
+- locus_catalog_gaia#scan_direction_mean_k3:
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Correlations, scan geometry, astrometric spectral-fit detail or monochromatic extinction are explicitly specialist detail. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-scan_direction_mean_k3
+- locus_catalog_gaia#scan_direction_mean_k4:
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Correlations, scan geometry, astrometric spectral-fit detail or monochromatic extinction are explicitly specialist detail. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-scan_direction_mean_k4
+- locus_catalog_gaia#scan_direction_strength_k1:
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Correlations, scan geometry, astrometric spectral-fit detail or monochromatic extinction are explicitly specialist detail. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-scan_direction_strength_k1
+- locus_catalog_gaia#scan_direction_strength_k2:
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Correlations, scan geometry, astrometric spectral-fit detail or monochromatic extinction are explicitly specialist detail. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-scan_direction_strength_k2
+- locus_catalog_gaia#scan_direction_strength_k3:
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Correlations, scan geometry, astrometric spectral-fit detail or monochromatic extinction are explicitly specialist detail. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-scan_direction_strength_k3
+- locus_catalog_gaia#scan_direction_strength_k4:
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Correlations, scan geometry, astrometric spectral-fit detail or monochromatic extinction are explicitly specialist detail. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-scan_direction_strength_k4
+- locus_catalog_gaia#solution_id:
+    reason: bookkeeping
+    note: Processing solution/index/availability or matching-lifecycle metadata; it does not itself measure source class, variability, binarity
+      or match quality. solution_id remains documented in the ledger. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-solution_id
+- locus_catalog_gaia#vbroad:
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Gaia radial velocities are barycentric, not heliocentric; line-broadening and fit diagnostics are outside the accepted subset. No frame
+      conversion or relabelling. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-vbroad
+- locus_catalog_gaia#vbroad_error:
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Gaia radial velocities are barycentric, not heliocentric; line-broadening and fit diagnostics are outside the accepted subset. No frame
+      conversion or relabelling. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-vbroad_error
+- locus_catalog_gaia#vbroad_nb_transits:
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Gaia radial velocities are barycentric, not heliocentric; line-broadening and fit diagnostics are outside the accepted subset. No frame
+      conversion or relabelling. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-vbroad_nb_transits
+- locus_catalog_gaia#visibility_periods_used:
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Along/across-scan statistics, counters and other diagnostic quantities are outside the accepted astrometric-quality leaves. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-visibility_periods_used

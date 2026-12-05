@@ -313,6 +313,12 @@ levels:
       unit: deg
     [latitude]:
       unit: deg
+  <ecliptic>:
+    description: "Ecliptic coordinates of the represented position"
+    [longitude]:
+      unit: deg
+    [latitude]:
+      unit: deg
   level: L1, L6
   [cone_distance]:
     description: "Angular distance from search center"
@@ -595,6 +601,14 @@ levels:
       description: "Distance value"
       type: float
 
+      [unit]:
+        description: "Unit of this distance estimate and its bounds"
+        enum: [pc, kpc, Mpc, Gpc, ly, unknown]
+      [lower]:
+        description: "Lower bound of the distance estimate"
+      [upper]:
+        description: "Upper bound of the distance estimate"
+
       [modulus]:
         description: "Distance modulus"
         type: float
@@ -645,6 +659,19 @@ levels:
     domains:
       ztf: [g, r, i]
       lsst: [u, g, r, i, z, y]
+    producer_domains:
+      gaia_dr3: [G, BP, RP, Grvs]
+    [extinction]:
+      description: "Band extinction in magnitudes"
+      unit: mag
+      [lower]:
+        description: "Lower bound of the band extinction"
+        unit: mag
+      [upper]:
+        description: "Upper bound of the band extinction"
+        unit: mag
+      [method]:
+        description: "Method used to estimate the band extinction"
     [upper_limit]:
       description: "True if the photometric value represents an upper limit or non-detection"
       type: boolean
@@ -716,6 +743,15 @@ levels:
         unit: mag/day
     [flux]:
       description: "Generic calibrated photometric flux quantity"
+      [native]:
+        description: "Photometric flux in the source's native instrumental units"
+        [error]:
+          description: "Uncertainty of the native instrumental flux"
+        [unit]:
+          description: "Instrumental unit of the native flux and its uncertainty"
+          enum: [electron_per_second, dn]
+        [method]:
+          description: "Measurement or aggregation method for the native flux"
       [error]:
         description: "Uncertainty of the calibrated photometric flux quantity"
       level: L0, L4
@@ -881,6 +917,9 @@ levels:
 <quality>:
   level: L1, L2, L5, L6
   description: "Trust, significance, reliability, and usability metrics"
+  [flux_excess_factor]:
+    description: "Ratio comparing combined-passband flux with reference-passband flux, for photometric consistency assessment"
+    unit: dimensionless
   [real_bogus]:
     description: "Deep learning real/bogus score"
     type: float
@@ -1129,6 +1168,17 @@ levels:
   description: "Color measurements"
   <{filter1-filter2}>:
     description: "Difference in magnitudes between filters"
+    [reddening]:
+      description: "Color reddening in magnitudes"
+      unit: mag
+      [lower]:
+        description: "Lower bound of the color reddening"
+        unit: mag
+      [upper]:
+        description: "Upper bound of the color reddening"
+        unit: mag
+      [method]:
+        description: "Method used to estimate the color reddening"
     [diff]:
       description: "mag diff"
       unit: mag
@@ -1252,9 +1302,68 @@ levels:
   [epoch]:
     description: "Reference epoch of astrometric solution"
   [ruwe]:
-    description: "Gaia RUWE or equivalent astrometric quality metric"
+    description: "Renormalized unit-weight error of the astrometric solution"
+    unit: dimensionless
+  [excess_noise]:
+    description: "Additional angular noise required by the astrometric fit"
+    unit: mas
+    [significance]:
+      description: "Significance of the additional astrometric noise"
+      unit: dimensionless
+  [goodness_of_fit]:
+    description: "Goodness-of-fit statistic of the astrometric solution"
+    unit: dimensionless
+  [maximum_5d_error_axis]:
+    description: "Longest principal axis of the five-dimensional astrometric error ellipsoid"
+    unit: mas
+  <image_fit>:
+    description: "Image-profile fit diagnostics relevant to the astrometric solution"
+    [multi_peak_fraction]:
+      description: "Fraction of image windows showing multiple peaks"
+      unit: dimensionless
+      range: [0, 1]
+    [harmonic_amplitude]:
+      description: "Harmonic amplitude of the image-profile fit diagnostic"
+      unit: dimensionless
   [{field}]:
     description: "Catalog-specific astrometric solution fields"
+
+<stellar_parameters>:
+  level: L6
+  description: "Physical parameters of a stellar source"
+  [effective_temperature]:
+    description: "Stellar effective temperature"
+    unit: K
+    [lower]:
+      description: "Lower bound of the effective temperature"
+      unit: K
+    [upper]:
+      description: "Upper bound of the effective temperature"
+      unit: K
+    [method]:
+      description: "Method used to estimate the effective temperature"
+  [log_surface_gravity]:
+    description: "Base-ten logarithm of stellar surface gravity in cm/s²"
+    unit: dex
+    [lower]:
+      description: "Lower bound of the logarithmic surface gravity"
+      unit: dex
+    [upper]:
+      description: "Upper bound of the logarithmic surface gravity"
+      unit: dex
+    [method]:
+      description: "Method used to estimate the logarithmic surface gravity"
+  [metallicity]:
+    description: "Logarithmic stellar metal abundance relative to the reference solar abundance"
+    unit: dex
+    [lower]:
+      description: "Lower bound of the stellar metallicity"
+      unit: dex
+    [upper]:
+      description: "Upper bound of the stellar metallicity"
+      unit: dex
+    [method]:
+      description: "Method used to estimate the stellar metallicity"
 
 <solar_system>:
   level: L2
@@ -1732,6 +1841,7 @@ levels:
   $ref: <quality>(L6)
   $ref: <provenance>
   $ref: <astrometric_solution>
+  $ref: <stellar_parameters>
   [rank]:
     description: "Rank of this match among multiple candidate matches from the same external source"
     type: integer

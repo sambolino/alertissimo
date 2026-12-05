@@ -342,6 +342,37 @@ def _cached_collection_paths(path, digest, content):
     return SemanticPathModel.from_ontology(path, content=content)
 
 
+def declared_filter_domains(predicate, *, semantic_paths=None, origins=(), collection=None):
+    """Resolve each reference's declared bands, never its populated values.
+
+    Catalogue crossmatches use their producer's domain. Other products retain
+    the candidate survey domain. One quantifier cannot merge incompatible
+    producer domains; multi-survey programs resolve separately per candidate.
+    """
+    model = semantic_paths or _collection_paths()
+    refs = tuple(ref for ref in iter_semantic_references(predicate, collection)
+                 if "{filter}" in ref.field_path) if predicate is not None else ()
+    result = []
+    for origin in tuple(origins) or model.parameter_origins("photometry.{filter}") or ("",):
+        domains = []
+        for ref in refs:
+            if ref.semantic_type == "crossmatch":
+                domain = (model.parameter_domain("photometry.{filter}", origin, producer=ref.producer)
+                          if ref.producer is not None else None)
+            else:
+                domain = model.parameter_domain("photometry.{filter}", origin)
+            domains.append(domain)
+        if not refs:
+            domains.append(model.parameter_domain("photometry.{filter}", origin))
+        if any(domain is None for domain in domains):
+            result.append(None)
+        elif any(set(domain) != set(domains[0]) for domain in domains[1:]):
+            raise ValueError("filter quantifier references incompatible declared producer domains; qualify and quantify each product separately")
+        else:
+            result.append(domains[0])
+    return tuple(result)
+
+
 def validate_collection_predicate(predicate, *, semantic_paths=None, origins=()):
     """Validate contextual collection invariants at DSL and canonical IR boundaries."""
     if not contains_collection_predicate(predicate):
@@ -371,10 +402,11 @@ def validate_collection_predicate(predicate, *, semantic_paths=None, origins=())
             relevant = tuple(ref for ref in refs if "{" + node.parameter + "}" in ref.field_path)
             if node.parameter == "output" and not relevant:
                 raise ValueError("output domain requires a bound classification assessment path")
-            if node.parameter == "filter" and any(
-                model.parameter_domain("photometry.{filter}", origin) is None for origin in origins
-            ):
-                raise ValueError("candidate origin has no declared filter domain")
+            if node.parameter == "filter":
+                filter_domains = declared_filter_domains(node.operand, semantic_paths=model,
+                                                         origins=origins, collection=collection)
+                if not filter_domains or any(domain is None for domain in filter_domains):
+                    raise ValueError("filter quantifier requires a declared domain for the referenced producer or candidate origin; qualify catalogue crossmatches by producer")
             for ref in relevant:
                 scopes = {name for _, name in model.parameter_scopes(path(ref))}
                 if node.parameter not in scopes:
@@ -390,13 +422,14 @@ def validate_collection_predicate(predicate, *, semantic_paths=None, origins=())
                 # classification outputs do not supply a static declared domain.
                 domain_path = "photometry.{filter}" if node.parameter == "filter" else "classification.assessment.{output}"
                 domain_origins = tuple(origins) or model.parameter_origins(domain_path)
-                domains = [model.parameter_domain(domain_path, origin) for origin in domain_origins]
+                domains = (list(filter_domains) if node.parameter == "filter" else
+                           [model.parameter_domain(domain_path, origin) for origin in domain_origins])
                 if not domains or any(domain is None for domain in domains):
                     raise ValueError(f"explicit {node.parameter} restriction requires a declared finite domain")
                 if not origins:
                     domains = [set().union(*domains)]
                 if any(set(node.values) - set(domain) for domain in domains):
-                    raise ValueError("quantifier values must be members of the candidate origin's declared domain")
+                    raise ValueError("quantifier values must be members of the referenced producer or candidate origin's declared domain")
             visit(node.operand, bound | {node.parameter}, collection)
         elif isinstance(node, AggregateOperand):
             reference_path = path(node.reference)

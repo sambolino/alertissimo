@@ -24,7 +24,7 @@ OID = "ZTF20aafqubg"
 GAIA = "crossmatch@gaia_dr3:antares"
 VARIABILITY = "crossmatch@gaia_dr3_variability:antares"
 PROBABILITIES = {
-    f"classification.assessment.gaia_dsc_{label}.probability": f"classprob_dsc_combmod_{label}"
+    f"classification.assessment.dsc_{label}.probability": f"classprob_dsc_combmod_{label}"
     for label in ("galaxy", "quasar", "star")
 }
 
@@ -108,13 +108,13 @@ def test_public_crossmatch_retrieval_and_continuation_use_catalogue_predicate(gr
                         graph=graph, executor=executor, continue_from=None)
     snapshot = first.to_dict()
     selected = execute_dsl(
-        "filter crossmatch@gaia_dr3:antares.classification.assessment.gaia_dsc_star.probability >= 0.99\n",
+        "filter crossmatch@gaia_dr3:antares.classification.assessment.dsc_star.probability >= 0.99\n",
         graph=graph, executor=executor, continue_from=first,
     )
     assert {summary_object_identity(p) for p in selected.portfolios} == {("ztf", OID)}
     assert sum(r.semantic_type == "measurement@ztf:antares" for p in selected.portfolios for r in p.records) == 316
     rejected = execute_dsl(
-        "filter crossmatch@gaia_dr3:antares.classification.assessment.gaia_dsc_star.probability >= 1\n",
+        "filter crossmatch@gaia_dr3:antares.classification.assessment.dsc_star.probability >= 1\n",
         graph=graph, executor=executor, continue_from=selected,
     )
     assert rejected.portfolios == ()

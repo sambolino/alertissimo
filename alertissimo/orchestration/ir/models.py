@@ -18,7 +18,7 @@ from .predicates import Predicate, SemanticReference
 
 NonEmptyStr = Annotated[str, Field(min_length=1, pattern=r".*\S.*")]
 PositiveFloat = Annotated[float, Field(gt=0)]
-CURRENT_DSL_VERSION = 16
+CURRENT_DSL_VERSION = 17
 LIGHTCURVE_DERIVATION_METHOD = "photometry_v1"
 LIGHTCURVE_DERIVATION_ARRAYS = frozenset({"points", "forced_photometry_points", "magnitude_rate_points", "color_points"})
 
@@ -835,6 +835,76 @@ class WorkflowIR(IRModel):
                     from .predicates import _collection_paths
                     for noun in _collection_paths().concrete_record_types:
                         check(noun + "." + path)
+        return value
+
+    @model_validator(mode="before")
+    @classmethod
+    def gaia_source_meaning_contract(cls, value: Any) -> Any:
+        """Refuse affected historical intent, without migrating completed receipts."""
+        if not isinstance(value, dict) or type(value.get("dsl_version", 1)) is not int or value.get("dsl_version", 1) >= 17:
+            return value
+        steps = value.get("steps", ())
+        if not isinstance(steps, (list, tuple)):
+            return value
+        steps = [step.model_dump() if isinstance(step, BaseModel) else step for step in steps]
+        sources = []
+        for step in steps:
+            authored = step.get("sources") if isinstance(step, dict) else None
+            if isinstance(authored, (list, tuple)):
+                sources.extend(source.model_dump() if isinstance(source, BaseModel) else source for source in authored)
+        antares_possible = not sources or any(not isinstance(source, dict) or source.get("broker") in (None, "antares") for source in sources)
+
+        def refuse():
+            raise ValueError("this workflow's Gaia source or catalogue filter-domain meaning changed in version 17; recompile from its DSL text")
+
+        def visit(node, collection=None, filtering=False):
+            if isinstance(node, BaseModel):
+                node = node.model_dump()
+            if not isinstance(node, dict) or node.get("kind") == "literal":
+                return
+            if node.get("kind") == "quantifier" and node.get("parameter") == "filter":
+                filtering = True
+            ref = node
+            if (node.get("kind") == "element_reference" and isinstance(collection, dict)
+                and isinstance(collection.get("field_path", ""), str) and isinstance(node.get("field_path", ""), str)):
+                ref = {**collection, "field_path": collection.get("field_path", "") + "." + node.get("field_path", "")}
+            if ref.get("semantic_type") == "crossmatch" and isinstance(ref.get("field_path"), str):
+                path = ref["field_path"].strip().strip(".")
+                if filtering and "{filter}" in path:
+                    refuse()
+                if antares_possible and ref.get("producer") in (None, "gaia_dr3") and ref.get("channel") in (None, "antares"):
+                    retired = any(path.startswith("classification.assessment.gaia_dsc_" + kind + ".")
+                                  or path == "classification.assessment.gaia_dsc_" + kind
+                                  for kind in ("star", "galaxy", "quasar"))
+                    flux = any(path in (f"photometry.{band}.flux", f"photometry.{band}.flux.error")
+                               for band in ("G", "BP", "RP", "{filter}"))
+                    if retired or flux or path in ("position.ra.error", "position.dec.error"):
+                        refuse()
+            if node.get("kind") == "aggregate":
+                visit(node.get("reference"), filtering=filtering)
+                visit(node.get("condition"), node.get("reference"), filtering)
+                return
+            for name in ("reference", "left", "right", "operand"):
+                visit(node.get(name), collection, filtering)
+            operands = node.get("operands")
+            if isinstance(operands, (list, tuple)):
+                for operand in operands:
+                    visit(operand, collection, filtering)
+
+        for step in steps:
+            if isinstance(step, dict):
+                visit(step.get("predicate"))
+                for component in step.get("required_components") or ():
+                    visit(component)
+                for operand in (step.get("field"), step.get("comparison_target"), *(step.get("group_by") or ())):
+                    if isinstance(operand, str):
+                        head, dot, path = operand.strip().partition(".")
+                        noun, at, qualifier = head.partition("@")
+                        if dot and noun == "crossmatch":
+                            producer, colon, channel = qualifier.partition(":")
+                            visit({"semantic_type": noun, "field_path": path,
+                                   "producer": producer if at else None,
+                                   "channel": channel if colon else None})
         return value
 
 

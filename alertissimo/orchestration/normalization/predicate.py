@@ -337,11 +337,16 @@ def evaluate_portfolio_predicate_truth(
     def matching(reference):
         return records.get(_selector(reference), ())
 
-    def declared_filters():
+    def declared_filters(node, collection=None):
         from .models import summary_object_identity
+        from alertissimo.orchestration.ir.predicates import declared_filter_domains
         identity = summary_object_identity(portfolio)
-        return (_collection_paths().parameter_domain("photometry.{filter}", identity[0])
-                if identity else None)
+        if identity is None and not any(ref.semantic_type == "crossmatch" for ref in
+                                        iter_semantic_references(node, collection)):
+            return None
+        domains = declared_filter_domains(node, semantic_paths=_collection_paths(), origins=(identity[0],) if identity else (),
+                                          collection=collection)
+        return domains[0] if domains and all(domain == domains[0] for domain in domains) else None
 
     def ambiguous(reference, matches):
         from .models import summary_object_identity
@@ -497,7 +502,8 @@ def evaluate_portfolio_predicate_truth(
                                             product + "." + substitute(collection.field_path), "detections"))
                     if receipt is not None and receipt[0] is True:
                         delivered |= frozenset(receipt[1])
-        relative_paths = (projection,) if projection is not None else tuple(_element_paths(node.condition, declared_filters()))
+        relative_paths = (projection,) if projection is not None else tuple(_element_paths(
+            node.condition, declared_filters(node.condition, collection) if node.condition is not None else None))
         groups, bands = branch_requirements(collection, relative_paths)
         complete = complete and bands <= delivered
         if items is None:
@@ -592,14 +598,14 @@ def evaluate_portfolio_predicate_truth(
 
     def quantify(node, negate, element, collection):
         if node.parameter == "filter":
-            domain = declared_filters()
+            domain = declared_filters(node.operand, collection)
             if node.values is not None:
                 domain = node.values if domain is not None and set(node.values) <= set(domain) else None
             key = record = None
         else:
             domain, key, record = output_domain(node, element, collection)
         if not domain:
-            return None  # Empty data-derived domains remain unknown under NOT too.
+            return None  # Empty or unavailable domains remain unknown under NOT too.
         previous_parameter = parameters.get(node.parameter, _MISSING)
         previous_record = bound.get(key, _MISSING) if key is not None else _MISSING
         conjunction = (node.quantifier == "every") != negate

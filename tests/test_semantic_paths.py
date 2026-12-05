@@ -227,3 +227,29 @@ def test_retired_quantity_paths_do_not_fall_through_dynamic_fields(path):
     model = SemanticPathModel.from_ontology()
     assert not model.is_valid(path)
     assert not model.is_scalar_path(path)
+
+
+def test_gaia_domains_use_declared_native_bands_and_generic_new_quantity_descriptions():
+    model = SemanticPathModel.from_ontology()
+    assert model.parameter_domain('photometry.{filter}', 'ztf', producer='gaia_dr3') == ('G', 'BP', 'RP', 'Grvs')
+    assert model.parameter_domain('photometry.{filter}', 'lsst', producer='gaia_dr3') == ('G', 'BP', 'RP', 'Grvs')
+    assert model.parameter_domain('photometry.{filter}', 'ztf', producer='missing') is None
+    assert model.parameter_domain('photometry.{filter}', 'ztf') == ('g', 'r', 'i')
+    for tail in ('stellar_parameters.effective_temperature', 'stellar_parameters.effective_temperature.lower',
+                 'stellar_parameters.metallicity.method', 'photometry.G.extinction', 'color.BP-RP.reddening',
+                 'photometry.G.flux.native', 'photometry.G.flux.native.error', 'photometry.G.flux.native.unit',
+                 'astrometric_solution.excess_noise.significance', 'astrometric_solution.image_fit.multi_peak_fraction',
+                 'quality.flux_excess_factor', 'distance.estimate.gspphot.unit', 'position.ecliptic.latitude'):
+        assert model.is_valid('crossmatch@gaia_dr3:antares.' + tail), tail
+        assert model.is_scalar_path('crossmatch@gaia_dr3:antares.' + tail), tail
+    from alertissimo.data_layer.paths import ONTOLOGY_PATH
+    text = ONTOLOGY_PATH.read_text()
+    assert 'GSP-Phot' not in text and '16th' not in text and '84th' not in text
+
+
+@pytest.mark.parametrize('declaration', ['gaia_dr3: [G, G]', 'gaia_dr3: [1]', 'gaia_dr3: [G]\n      gaia_dr3: [BP]'])
+def test_bad_producer_domain_declarations_fail(declaration):
+    from alertissimo.data_layer.paths import ONTOLOGY_PATH
+    content = ONTOLOGY_PATH.read_text().replace('gaia_dr3: [G, BP, RP, Grvs]', declaration)
+    with pytest.raises(ValueError, match='parameter domains'):
+        SemanticPathModel.from_ontology(content=content.encode())

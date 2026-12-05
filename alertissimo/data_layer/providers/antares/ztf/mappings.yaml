@@ -227,20 +227,6 @@ mappings:
   - locus_catalog_bright#RightAsc_deg
   crossmatch@gsc:antares.position.dec:
   - locus_catalog_bright#Declination_deg
-  crossmatch@gaia_dr3:antares.identity.object_id:
-  - locus_catalog_gaia#source_id
-  crossmatch@gaia_dr3:antares.position.ra:
-  - locus_catalog_gaia#ra
-  crossmatch@gaia_dr3:antares.position.dec:
-  - locus_catalog_gaia#dec
-  # Class probabilities of the matched Gaia source; align with the LSST paths.
-  # These are DSC-Combmod outputs, not classification of the transient candidate.
-  crossmatch@gaia_dr3:antares.classification.assessment.gaia_dsc_galaxy.probability:
-  - locus_catalog_gaia#classprob_dsc_combmod_galaxy
-  crossmatch@gaia_dr3:antares.classification.assessment.gaia_dsc_quasar.probability:
-  - locus_catalog_gaia#classprob_dsc_combmod_quasar
-  crossmatch@gaia_dr3:antares.classification.assessment.gaia_dsc_star.probability:
-  - locus_catalog_gaia#classprob_dsc_combmod_star
   crossmatch@gaia_dr3_variability:antares.identity.object_id:
   - locus_catalog_gaia_variability#source
   crossmatch@gaia_dr3_variability:antares.position.ra:
@@ -257,28 +243,6 @@ mappings:
   - locus_catalog_bailer_jones#ra_icrs
   crossmatch@bailer_jones_edr3:antares.position.dec:
   - locus_catalog_bailer_jones#de_icrs
-  crossmatch@gaia_dr3:antares.astrometric_solution.parallax:
-  - locus_catalog_gaia#parallax
-  crossmatch@gaia_dr3:antares.astrometric_solution.parallax.error:
-  - locus_catalog_gaia#parallax_error
-  crossmatch@gaia_dr3:antares.astrometric_solution.proper_motion.ra:
-  - locus_catalog_gaia#pmra
-  crossmatch@gaia_dr3:antares.astrometric_solution.proper_motion.dec:
-  - locus_catalog_gaia#pmdec
-  crossmatch@gaia_dr3:antares.astrometric_solution.proper_motion.ra.error:
-  - locus_catalog_gaia#pmra_error
-  crossmatch@gaia_dr3:antares.astrometric_solution.proper_motion.dec.error:
-  - locus_catalog_gaia#pmdec_error
-  crossmatch@gaia_dr3:antares.astrometric_solution.epoch:
-  - locus_catalog_gaia#ref_epoch
-  crossmatch@gaia_dr3:antares.astrometric_solution.ruwe:
-  - locus_catalog_gaia#ruwe
-  crossmatch@gaia_dr3:antares.photometry.G.mag:
-  - locus_catalog_gaia#phot_g_mean_mag
-  crossmatch@gaia_dr3:antares.photometry.BP.mag:
-  - locus_catalog_gaia#phot_bp_mean_mag
-  crossmatch@gaia_dr3:antares.photometry.RP.mag:
-  - locus_catalog_gaia#phot_rp_mean_mag
   crossmatch@allwise:antares.photometry.W1.mag:
   - locus_catalog_allwise#w1mpro
   crossmatch@allwise:antares.photometry.W1.mag.error:
@@ -307,6 +271,229 @@ mappings:
   - locus_catalog_2mass#k_m
   crossmatch@twomass_psc:antares.photometry.K.mag.error:
   - locus_catalog_2mass#k_cmsig
+  # Reviewed Gaia DR3 source inventory (pass 1c plus photometric excess factor).
+  # description: Extinction in G band from GSP-Phot Aeneas best library using BP/RP spectra GSP-Phot Aeneas best-library estimate from BP/RP spectra; lower/upper are the 16th/84th posterior percentiles, never symmetric errors. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-ag_gspphot
+  crossmatch@gaia_dr3:antares.photometry.G.extinction:
+  - locus_catalog_gaia#ag_gspphot
+  # description: Extinction in G band from GSP-Phot Aeneas best library using BP/RP spectra GSP-Phot Aeneas best-library estimate from BP/RP spectra; lower/upper are the 16th/84th posterior percentiles, never symmetric errors. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-ag_gspphot
+  crossmatch@gaia_dr3:antares.photometry.G.extinction.method:
+  - locus_catalog_gaia#ag_gspphot
+  # description: Lower confidence level (16%) of extinction in G band from GSP-Phot Aeneas best library using BP/RP spectra GSP-Phot Aeneas best-library estimate from BP/RP spectra; lower/upper are the 16th/84th posterior percentiles, never symmetric errors. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-ag_gspphot_lower
+  crossmatch@gaia_dr3:antares.photometry.G.extinction.lower:
+  - locus_catalog_gaia#ag_gspphot_lower
+  # description: Upper confidence level (84%) of extinction in G band from GSP-Phot Aeneas best library using BP/RP spectra GSP-Phot Aeneas best-library estimate from BP/RP spectra; lower/upper are the 16th/84th posterior percentiles, never symmetric errors. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-ag_gspphot_upper
+  crossmatch@gaia_dr3:antares.photometry.G.extinction.upper:
+  - locus_catalog_gaia#ag_gspphot_upper
+  # description: Excess noise of the source https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-astrometric_excess_noise
+  crossmatch@gaia_dr3:antares.astrometric_solution.excess_noise:
+  - locus_catalog_gaia#astrometric_excess_noise
+  # description: Significance of excess noise https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-astrometric_excess_noise_sig
+  crossmatch@gaia_dr3:antares.astrometric_solution.excess_noise.significance:
+  - locus_catalog_gaia#astrometric_excess_noise_sig
+  # description: Goodness of fit statistic of model wrt along-scan observations https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-astrometric_gof_al
+  crossmatch@gaia_dr3:antares.astrometric_solution.goodness_of_fit:
+  - locus_catalog_gaia#astrometric_gof_al
+  # description: The longest semi-major axis of the 5-d error ellipsoid https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-astrometric_sigma5d_max
+  crossmatch@gaia_dr3:antares.astrometric_solution.maximum_5d_error_axis:
+  - locus_catalog_gaia#astrometric_sigma5d_max
+  # description: Galactic latitude https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-b
+  crossmatch@gaia_dr3:antares.position.galactic.latitude:
+  - locus_catalog_gaia#b
+  # description: BP - G colour https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-bp_g
+  crossmatch@gaia_dr3:antares.color.BP-G.diff:
+  - locus_catalog_gaia#bp_g
+  # description: BP - RP colour https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-bp_rp
+  crossmatch@gaia_dr3:antares.color.BP-RP.diff:
+  - locus_catalog_gaia#bp_rp
+  # description: Probability from DSC-Combmod of being a galaxy (data used: BP/RP spectrum, photometry, astrometry) DSC-Combmod probability for the matched source only; no best selection or transient interpretation. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-classprob_dsc_combmod_galaxy
+  crossmatch@gaia_dr3:antares.classification.assessment.dsc_galaxy.probability:
+  - locus_catalog_gaia#classprob_dsc_combmod_galaxy
+  # description: Probability from DSC-Combmod of being a quasar (data used: BP/RP spectrum, photometry, astrometry) DSC-Combmod probability for the matched source only; no best selection or transient interpretation. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-classprob_dsc_combmod_quasar
+  crossmatch@gaia_dr3:antares.classification.assessment.dsc_quasar.probability:
+  - locus_catalog_gaia#classprob_dsc_combmod_quasar
+  # description: Probability from DSC-Combmod of being a single star (but not a white dwarf) (data used: BP/RP spectrum, photometry, astrometry) DSC-Combmod probability for the matched source only; no best selection or transient interpretation. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-classprob_dsc_combmod_star
+  crossmatch@gaia_dr3:antares.classification.assessment.dsc_star.probability:
+  - locus_catalog_gaia#classprob_dsc_combmod_star
+  # description: Declination https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-dec
+  crossmatch@gaia_dr3:antares.position.dec:
+  - locus_catalog_gaia#dec
+  # description: Standard error of declination Native mas scaled by 1/3600000 to deg; ra_error is sigma(alpha cos(delta)), without another cosine factor. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-dec_error
+  crossmatch@gaia_dr3:antares.position.dec.error:
+  - locus_catalog_gaia#dec_error
+  # description: Distance from GSP-Phot Aeneas best library using BP/RP spectra GSP-Phot Aeneas best-library estimate from BP/RP spectra; lower/upper are the 16th/84th posterior percentiles, never symmetric errors. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-distance_gspphot
+  crossmatch@gaia_dr3:antares.distance.estimate.gspphot:
+  - locus_catalog_gaia#distance_gspphot
+  # description: Distance from GSP-Phot Aeneas best library using BP/RP spectra GSP-Phot Aeneas best-library estimate from BP/RP spectra; lower/upper are the 16th/84th posterior percentiles, never symmetric errors. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-distance_gspphot
+  crossmatch@gaia_dr3:antares.distance.estimate.gspphot.unit:
+  - locus_catalog_gaia#distance_gspphot
+  # description: Lower confidence level (16%) of distance from GSP-Phot Aeneas best library using BP/RP spectra GSP-Phot Aeneas best-library estimate from BP/RP spectra; lower/upper are the 16th/84th posterior percentiles, never symmetric errors. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-distance_gspphot_lower
+  crossmatch@gaia_dr3:antares.distance.estimate.gspphot.lower:
+  - locus_catalog_gaia#distance_gspphot_lower
+  # description: Upper confidence level (84%) of distance from GSP-Phot Aeneas best library using BP/RP spectra GSP-Phot Aeneas best-library estimate from BP/RP spectra; lower/upper are the 16th/84th posterior percentiles, never symmetric errors. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-distance_gspphot_upper
+  crossmatch@gaia_dr3:antares.distance.estimate.gspphot.upper:
+  - locus_catalog_gaia#distance_gspphot_upper
+  # description: Source with multiple source identifiers https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-duplicated_source
+  crossmatch@gaia_dr3:antares.classification.assessment.duplicated_source.flag:
+  - locus_catalog_gaia#duplicated_source
+  # description: Reddening E ⁢ ( G BP - G RP ) from GSP-Phot Aeneas best library using BP/RP spectra GSP-Phot Aeneas best-library estimate from BP/RP spectra; lower/upper are the 16th/84th posterior percentiles, never symmetric errors. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-ebpminrp_gspphot
+  crossmatch@gaia_dr3:antares.color.BP-RP.reddening:
+  - locus_catalog_gaia#ebpminrp_gspphot
+  # description: Reddening E ⁢ ( G BP - G RP ) from GSP-Phot Aeneas best library using BP/RP spectra GSP-Phot Aeneas best-library estimate from BP/RP spectra; lower/upper are the 16th/84th posterior percentiles, never symmetric errors. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-ebpminrp_gspphot
+  crossmatch@gaia_dr3:antares.color.BP-RP.reddening.method:
+  - locus_catalog_gaia#ebpminrp_gspphot
+  # description: Lower confidence level (16%) of reddening E ⁢ ( G BP - G RP ) from GSP-Phot Aeneas best library using BP/RP spectra GSP-Phot Aeneas best-library estimate from BP/RP spectra; lower/upper are the 16th/84th posterior percentiles, never symmetric errors. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-ebpminrp_gspphot_lower
+  crossmatch@gaia_dr3:antares.color.BP-RP.reddening.lower:
+  - locus_catalog_gaia#ebpminrp_gspphot_lower
+  # description: Upper confidence level (84%) of reddening E ⁢ ( G BP - G RP ) from GSP-Phot Aeneas best library using BP/RP spectra GSP-Phot Aeneas best-library estimate from BP/RP spectra; lower/upper are the 16th/84th posterior percentiles, never symmetric errors. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-ebpminrp_gspphot_upper
+  crossmatch@gaia_dr3:antares.color.BP-RP.reddening.upper:
+  - locus_catalog_gaia#ebpminrp_gspphot_upper
+  # description: Ecliptic latitude https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-ecl_lat
+  crossmatch@gaia_dr3:antares.position.ecliptic.latitude:
+  - locus_catalog_gaia#ecl_lat
+  # description: Ecliptic longitude https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-ecl_lon
+  crossmatch@gaia_dr3:antares.position.ecliptic.longitude:
+  - locus_catalog_gaia#ecl_lon
+  # description: G - RP colour https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-g_rp
+  crossmatch@gaia_dr3:antares.color.G-RP.diff:
+  - locus_catalog_gaia#g_rp
+  # description: Integrated Grvs magnitude https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-grvs_mag
+  crossmatch@gaia_dr3:antares.photometry.Grvs.mag:
+  - locus_catalog_gaia#grvs_mag
+  # description: Grvs magnitude uncertainty https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-grvs_mag_error
+  crossmatch@gaia_dr3:antares.photometry.Grvs.mag.error:
+  - locus_catalog_gaia#grvs_mag_error
+  # description: Percent of successful-IPD windows with more than one peak Percent converted to a fraction with scale(0.01). https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-ipd_frac_multi_peak
+  crossmatch@gaia_dr3:antares.astrometric_solution.image_fit.multi_peak_fraction:
+  - locus_catalog_gaia#ipd_frac_multi_peak
+  # description: Amplitude of the IPD GoF versus position angle of scan https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-ipd_gof_harmonic_amplitude
+  crossmatch@gaia_dr3:antares.astrometric_solution.image_fit.harmonic_amplitude:
+  - locus_catalog_gaia#ipd_gof_harmonic_amplitude
+  # description: Galactic longitude https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-l
+  crossmatch@gaia_dr3:antares.position.galactic.longitude:
+  - locus_catalog_gaia#l
+  # description: Surface gravity from GSP-Phot Aeneas best library using BP/RP spectra GSP-Phot Aeneas best-library estimate from BP/RP spectra; lower/upper are the 16th/84th posterior percentiles, never symmetric errors. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-logg_gspphot
+  crossmatch@gaia_dr3:antares.stellar_parameters.log_surface_gravity:
+  - locus_catalog_gaia#logg_gspphot
+  # description: Surface gravity from GSP-Phot Aeneas best library using BP/RP spectra GSP-Phot Aeneas best-library estimate from BP/RP spectra; lower/upper are the 16th/84th posterior percentiles, never symmetric errors. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-logg_gspphot
+  crossmatch@gaia_dr3:antares.stellar_parameters.log_surface_gravity.method:
+  - locus_catalog_gaia#logg_gspphot
+  # description: Lower confidence level (16%) of surface gravity from GSP-Phot Aeneas best library using BP/RP spectra GSP-Phot Aeneas best-library estimate from BP/RP spectra; lower/upper are the 16th/84th posterior percentiles, never symmetric errors. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-logg_gspphot_lower
+  crossmatch@gaia_dr3:antares.stellar_parameters.log_surface_gravity.lower:
+  - locus_catalog_gaia#logg_gspphot_lower
+  # description: Upper confidence level (84%) of surface gravity from GSP-Phot Aeneas best library using BP/RP spectra GSP-Phot Aeneas best-library estimate from BP/RP spectra; lower/upper are the 16th/84th posterior percentiles, never symmetric errors. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-logg_gspphot_upper
+  crossmatch@gaia_dr3:antares.stellar_parameters.log_surface_gravity.upper:
+  - locus_catalog_gaia#logg_gspphot_upper
+  # description: Iron abundance from GSP-Phot Aeneas best library using BP/RP spectra GSP-Phot Aeneas best-library estimate from BP/RP spectra; lower/upper are the 16th/84th posterior percentiles, never symmetric errors. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-mh_gspphot
+  crossmatch@gaia_dr3:antares.stellar_parameters.metallicity:
+  - locus_catalog_gaia#mh_gspphot
+  # description: Iron abundance from GSP-Phot Aeneas best library using BP/RP spectra GSP-Phot Aeneas best-library estimate from BP/RP spectra; lower/upper are the 16th/84th posterior percentiles, never symmetric errors. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-mh_gspphot
+  crossmatch@gaia_dr3:antares.stellar_parameters.metallicity.method:
+  - locus_catalog_gaia#mh_gspphot
+  # description: Lower confidence level (16%) of iron abundance from GSP-Phot Aeneas best library using BP/RP spectra GSP-Phot Aeneas best-library estimate from BP/RP spectra; lower/upper are the 16th/84th posterior percentiles, never symmetric errors. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-mh_gspphot_lower
+  crossmatch@gaia_dr3:antares.stellar_parameters.metallicity.lower:
+  - locus_catalog_gaia#mh_gspphot_lower
+  # description: Upper confidence level (84%) of iron abundance from GSP-Phot Aeneas best library using BP/RP spectra GSP-Phot Aeneas best-library estimate from BP/RP spectra; lower/upper are the 16th/84th posterior percentiles, never symmetric errors. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-mh_gspphot_upper
+  crossmatch@gaia_dr3:antares.stellar_parameters.metallicity.upper:
+  - locus_catalog_gaia#mh_gspphot_upper
+  # description: Flag indicating the availability of additional information in the various Non-Single Star tables https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-non_single_star
+  crossmatch@gaia_dr3:antares.classification.assessment.non_single_star.flag:
+  - locus_catalog_gaia#non_single_star
+  # description: Parallax https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-parallax
+  crossmatch@gaia_dr3:antares.astrometric_solution.parallax:
+  - locus_catalog_gaia#parallax
+  # description: Standard error of parallax https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-parallax_error
+  crossmatch@gaia_dr3:antares.astrometric_solution.parallax.error:
+  - locus_catalog_gaia#parallax_error
+  # description: Native instrumental flux; not calibrated flux density Native electrons per second; catalogue mean, with no calibration to physical flux. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-phot_bp_mean_flux
+  crossmatch@gaia_dr3:antares.photometry.BP.flux.native:
+  - locus_catalog_gaia#phot_bp_mean_flux
+  # description: Integrated BP mean flux Native electrons per second; catalogue mean, with no calibration to physical flux. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-phot_bp_mean_flux
+  crossmatch@gaia_dr3:antares.photometry.BP.flux.native.unit:
+  - locus_catalog_gaia#phot_bp_mean_flux
+  # description: Integrated BP mean flux Native electrons per second; catalogue mean, with no calibration to physical flux. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-phot_bp_mean_flux
+  crossmatch@gaia_dr3:antares.photometry.BP.flux.native.method:
+  - locus_catalog_gaia#phot_bp_mean_flux
+  # description: Native instrumental flux uncertainty Native electrons per second; catalogue mean, with no calibration to physical flux. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-phot_bp_mean_flux_error
+  crossmatch@gaia_dr3:antares.photometry.BP.flux.native.error:
+  - locus_catalog_gaia#phot_bp_mean_flux_error
+  # description: Integrated BP mean magnitude https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-phot_bp_mean_mag
+  crossmatch@gaia_dr3:antares.photometry.BP.mag:
+  - locus_catalog_gaia#phot_bp_mean_mag
+  # description: BP plus RP mean flux divided by G mean flux; native photometric blend/extension diagnostic. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-phot_bp_rp_excess_factor
+  crossmatch@gaia_dr3:antares.quality.flux_excess_factor:
+  - locus_catalog_gaia#phot_bp_rp_excess_factor
+  # description: Native instrumental flux; not calibrated flux density Native electrons per second; catalogue mean, with no calibration to physical flux. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-phot_g_mean_flux
+  crossmatch@gaia_dr3:antares.photometry.G.flux.native:
+  - locus_catalog_gaia#phot_g_mean_flux
+  # description: G-band mean flux Native electrons per second; catalogue mean, with no calibration to physical flux. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-phot_g_mean_flux
+  crossmatch@gaia_dr3:antares.photometry.G.flux.native.unit:
+  - locus_catalog_gaia#phot_g_mean_flux
+  # description: G-band mean flux Native electrons per second; catalogue mean, with no calibration to physical flux. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-phot_g_mean_flux
+  crossmatch@gaia_dr3:antares.photometry.G.flux.native.method:
+  - locus_catalog_gaia#phot_g_mean_flux
+  # description: Native instrumental flux uncertainty Native electrons per second; catalogue mean, with no calibration to physical flux. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-phot_g_mean_flux_error
+  crossmatch@gaia_dr3:antares.photometry.G.flux.native.error:
+  - locus_catalog_gaia#phot_g_mean_flux_error
+  # description: G-band mean magnitude https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-phot_g_mean_mag
+  crossmatch@gaia_dr3:antares.photometry.G.mag:
+  - locus_catalog_gaia#phot_g_mean_mag
+  # description: Native instrumental flux; not calibrated flux density Native electrons per second; catalogue mean, with no calibration to physical flux. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-phot_rp_mean_flux
+  crossmatch@gaia_dr3:antares.photometry.RP.flux.native:
+  - locus_catalog_gaia#phot_rp_mean_flux
+  # description: Integrated RP mean flux Native electrons per second; catalogue mean, with no calibration to physical flux. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-phot_rp_mean_flux
+  crossmatch@gaia_dr3:antares.photometry.RP.flux.native.unit:
+  - locus_catalog_gaia#phot_rp_mean_flux
+  # description: Integrated RP mean flux Native electrons per second; catalogue mean, with no calibration to physical flux. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-phot_rp_mean_flux
+  crossmatch@gaia_dr3:antares.photometry.RP.flux.native.method:
+  - locus_catalog_gaia#phot_rp_mean_flux
+  # description: Native instrumental flux uncertainty Native electrons per second; catalogue mean, with no calibration to physical flux. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-phot_rp_mean_flux_error
+  crossmatch@gaia_dr3:antares.photometry.RP.flux.native.error:
+  - locus_catalog_gaia#phot_rp_mean_flux_error
+  # description: Integrated RP mean magnitude https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-phot_rp_mean_mag
+  crossmatch@gaia_dr3:antares.photometry.RP.mag:
+  - locus_catalog_gaia#phot_rp_mean_mag
+  # description: Photometric variability flag https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-phot_variable_flag
+  crossmatch@gaia_dr3:antares.classification.assessment.variability.flag:
+  - locus_catalog_gaia#phot_variable_flag
+  # description: Proper motion in declination direction https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-pmdec
+  crossmatch@gaia_dr3:antares.astrometric_solution.proper_motion.dec:
+  - locus_catalog_gaia#pmdec
+  # description: Standard error of proper motion in declination direction https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-pmdec_error
+  crossmatch@gaia_dr3:antares.astrometric_solution.proper_motion.dec.error:
+  - locus_catalog_gaia#pmdec_error
+  # description: Proper motion in right ascension direction https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-pmra
+  crossmatch@gaia_dr3:antares.astrometric_solution.proper_motion.ra:
+  - locus_catalog_gaia#pmra
+  # description: Standard error of proper motion in right ascension direction https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-pmra_error
+  crossmatch@gaia_dr3:antares.astrometric_solution.proper_motion.ra.error:
+  - locus_catalog_gaia#pmra_error
+  # description: Right ascension https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-ra
+  crossmatch@gaia_dr3:antares.position.ra:
+  - locus_catalog_gaia#ra
+  # description: Standard error of right ascension Native mas scaled by 1/3600000 to deg; ra_error is sigma(alpha cos(delta)), without another cosine factor. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-ra_error
+  crossmatch@gaia_dr3:antares.position.ra.error:
+  - locus_catalog_gaia#ra_error
+  # description: Reference epoch Julian year in TCB. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-ref_epoch
+  crossmatch@gaia_dr3:antares.astrometric_solution.epoch:
+  - locus_catalog_gaia#ref_epoch
+  # description: Renormalised unit weight error https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-ruwe
+  crossmatch@gaia_dr3:antares.astrometric_solution.ruwe:
+  - locus_catalog_gaia#ruwe
+  # description: Unique source identifier (unique within a particular Data Release) https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-source_id
+  crossmatch@gaia_dr3:antares.identity.object_id:
+  - locus_catalog_gaia#source_id
+  # description: Effective temperature from GSP-Phot Aeneas best library using BP/RP spectra GSP-Phot Aeneas best-library estimate from BP/RP spectra; lower/upper are the 16th/84th posterior percentiles, never symmetric errors. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-teff_gspphot
+  crossmatch@gaia_dr3:antares.stellar_parameters.effective_temperature:
+  - locus_catalog_gaia#teff_gspphot
+  # description: Effective temperature from GSP-Phot Aeneas best library using BP/RP spectra GSP-Phot Aeneas best-library estimate from BP/RP spectra; lower/upper are the 16th/84th posterior percentiles, never symmetric errors. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-teff_gspphot
+  crossmatch@gaia_dr3:antares.stellar_parameters.effective_temperature.method:
+  - locus_catalog_gaia#teff_gspphot
+  # description: Lower confidence level (16%) of effective temperature from GSP-Phot Aeneas best library using BP/RP spectra GSP-Phot Aeneas best-library estimate from BP/RP spectra; lower/upper are the 16th/84th posterior percentiles, never symmetric errors. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-teff_gspphot_lower
+  crossmatch@gaia_dr3:antares.stellar_parameters.effective_temperature.lower:
+  - locus_catalog_gaia#teff_gspphot_lower
+  # description: Upper confidence level (84%) of effective temperature from GSP-Phot Aeneas best library using BP/RP spectra GSP-Phot Aeneas best-library estimate from BP/RP spectra; lower/upper are the 16th/84th posterior percentiles, never symmetric errors. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-teff_gspphot_upper
+  crossmatch@gaia_dr3:antares.stellar_parameters.effective_temperature.upper:
+  - locus_catalog_gaia#teff_gspphot_upper
 transforms:
   lightcurve@ztf:antares.points.photometry.{filter}:
     locus_alerts#properties.ant_passband:
@@ -353,3 +540,122 @@ transforms:
       default: null
       skip_null: true
       note: Only negative encodings observed in frozen 1.14.0 evidence; unknown tokens omitted.
+  crossmatch@gaia_dr3:antares.photometry.G.extinction.method:
+    locus_catalog_gaia#ag_gspphot:
+      type: value_map
+      map: {}
+      default: GSP-Phot Aeneas best library
+      skip_null: true
+      note: Extinction in G band from GSP-Phot Aeneas best library using BP/RP spectra GSP-Phot Aeneas best-library estimate from BP/RP spectra;
+        lower/upper are the 16th/84th posterior percentiles, never symmetric errors. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-ag_gspphot
+  crossmatch@gaia_dr3:antares.position.dec.error:
+    locus_catalog_gaia#dec_error:
+      type: scale
+      factor: 2.7777777777777776e-07
+      skip_null: true
+      note: Standard error of declination Native mas scaled by 1/3600000 to deg; ra_error is sigma(alpha cos(delta)), without another cosine factor.
+        https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-dec_error
+  crossmatch@gaia_dr3:antares.distance.estimate.gspphot.unit:
+    locus_catalog_gaia#distance_gspphot:
+      type: value_map
+      map: {}
+      default: pc
+      skip_null: true
+      note: Distance from GSP-Phot Aeneas best library using BP/RP spectra GSP-Phot Aeneas best-library estimate from BP/RP spectra; lower/upper
+        are the 16th/84th posterior percentiles, never symmetric errors. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-distance_gspphot
+  crossmatch@gaia_dr3:antares.classification.assessment.duplicated_source.flag:
+    locus_catalog_gaia#duplicated_source:
+      type: value_map
+      map:
+        'True': true
+        'False': false
+      default: null
+      skip_null: true
+      note: Source with multiple source identifiers https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-duplicated_source
+  crossmatch@gaia_dr3:antares.color.BP-RP.reddening.method:
+    locus_catalog_gaia#ebpminrp_gspphot:
+      type: value_map
+      map: {}
+      default: GSP-Phot Aeneas best library
+      skip_null: true
+      note: Reddening E ⁢ ( G BP - G RP ) from GSP-Phot Aeneas best library using BP/RP spectra GSP-Phot Aeneas best-library estimate from BP/RP
+        spectra; lower/upper are the 16th/84th posterior percentiles, never symmetric errors. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-ebpminrp_gspphot
+  crossmatch@gaia_dr3:antares.astrometric_solution.image_fit.multi_peak_fraction:
+    locus_catalog_gaia#ipd_frac_multi_peak:
+      type: scale
+      factor: 0.01
+      skip_null: true
+      note: Percent of successful-IPD windows with more than one peak Percent converted to a fraction with scale(0.01). https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-ipd_frac_multi_peak
+  crossmatch@gaia_dr3:antares.stellar_parameters.log_surface_gravity.method:
+    locus_catalog_gaia#logg_gspphot:
+      type: value_map
+      map: {}
+      default: GSP-Phot Aeneas best library
+      skip_null: true
+      note: Surface gravity from GSP-Phot Aeneas best library using BP/RP spectra GSP-Phot Aeneas best-library estimate from BP/RP spectra; lower/upper
+        are the 16th/84th posterior percentiles, never symmetric errors. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-logg_gspphot
+  crossmatch@gaia_dr3:antares.stellar_parameters.metallicity.method:
+    locus_catalog_gaia#mh_gspphot:
+      type: value_map
+      map: {}
+      default: GSP-Phot Aeneas best library
+      skip_null: true
+      note: Iron abundance from GSP-Phot Aeneas best library using BP/RP spectra GSP-Phot Aeneas best-library estimate from BP/RP spectra; lower/upper
+        are the 16th/84th posterior percentiles, never symmetric errors. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-mh_gspphot
+  crossmatch@gaia_dr3:antares.photometry.BP.flux.native.unit:
+    locus_catalog_gaia#phot_bp_mean_flux:
+      type: value_map
+      map: {}
+      default: electron_per_second
+      skip_null: true
+      note: Integrated BP mean flux Native electrons per second; catalogue mean, with no calibration to physical flux. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-phot_bp_mean_flux
+  crossmatch@gaia_dr3:antares.photometry.BP.flux.native.method:
+    locus_catalog_gaia#phot_bp_mean_flux:
+      type: value_map
+      map: {}
+      default: catalogue_mean
+      skip_null: true
+      note: Integrated BP mean flux Native electrons per second; catalogue mean, with no calibration to physical flux. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-phot_bp_mean_flux
+  crossmatch@gaia_dr3:antares.photometry.G.flux.native.unit:
+    locus_catalog_gaia#phot_g_mean_flux:
+      type: value_map
+      map: {}
+      default: electron_per_second
+      skip_null: true
+      note: G-band mean flux Native electrons per second; catalogue mean, with no calibration to physical flux. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-phot_g_mean_flux
+  crossmatch@gaia_dr3:antares.photometry.G.flux.native.method:
+    locus_catalog_gaia#phot_g_mean_flux:
+      type: value_map
+      map: {}
+      default: catalogue_mean
+      skip_null: true
+      note: G-band mean flux Native electrons per second; catalogue mean, with no calibration to physical flux. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-phot_g_mean_flux
+  crossmatch@gaia_dr3:antares.photometry.RP.flux.native.unit:
+    locus_catalog_gaia#phot_rp_mean_flux:
+      type: value_map
+      map: {}
+      default: electron_per_second
+      skip_null: true
+      note: Integrated RP mean flux Native electrons per second; catalogue mean, with no calibration to physical flux. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-phot_rp_mean_flux
+  crossmatch@gaia_dr3:antares.photometry.RP.flux.native.method:
+    locus_catalog_gaia#phot_rp_mean_flux:
+      type: value_map
+      map: {}
+      default: catalogue_mean
+      skip_null: true
+      note: Integrated RP mean flux Native electrons per second; catalogue mean, with no calibration to physical flux. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-phot_rp_mean_flux
+  crossmatch@gaia_dr3:antares.position.ra.error:
+    locus_catalog_gaia#ra_error:
+      type: scale
+      factor: 2.7777777777777776e-07
+      skip_null: true
+      note: Standard error of right ascension Native mas scaled by 1/3600000 to deg; ra_error is sigma(alpha cos(delta)), without another cosine
+        factor. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-ra_error
+  crossmatch@gaia_dr3:antares.stellar_parameters.effective_temperature.method:
+    locus_catalog_gaia#teff_gspphot:
+      type: value_map
+      map: {}
+      default: GSP-Phot Aeneas best library
+      skip_null: true
+      note: Effective temperature from GSP-Phot Aeneas best library using BP/RP spectra GSP-Phot Aeneas best-library estimate from BP/RP spectra;
+        lower/upper are the 16th/84th posterior percentiles, never symmetric errors. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-teff_gspphot
