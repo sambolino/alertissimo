@@ -12,10 +12,10 @@ from alertissimo.orchestration.runtime.models import WorkflowRun
 
 def test_new_ir_defaults_to_current_and_round_trips_without_version_drift():
     workflow = WorkflowIR(steps=[])
-    assert workflow.dsl_version == CURRENT_DSL_VERSION == 19
+    assert workflow.dsl_version == CURRENT_DSL_VERSION == 20
     assert WorkflowIR.model_validate(workflow.model_dump()) == workflow
     assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
-    assert WorkflowIR.model_json_schema()["properties"]["dsl_version"]["default"] == 19
+    assert WorkflowIR.model_json_schema()["properties"]["dsl_version"]["default"] == 20
 
 
 def test_unversioned_ir_loads_as_legacy_without_mutating_the_input():
@@ -35,7 +35,7 @@ def test_nested_and_adapter_deserialization_also_use_the_legacy_version():
     assert adapter.validate_python([{"steps": []}])[0].dsl_version == 1
     assert adapter.validate_json('[{"steps": []}]')[0].dsl_version == 1
     workflow = WorkflowIR(steps=[])
-    assert WorkflowRun(workflow=workflow, steps=()).workflow.dsl_version == 19
+    assert WorkflowRun(workflow=workflow, steps=()).workflow.dsl_version == 20
 
 
 @pytest.mark.parametrize("version", [0, -1, True, False, 1.0, "1", None])
@@ -98,7 +98,7 @@ def test_old_workflows_with_only_latest_or_confirm_still_load(version, steps):
     assert WorkflowIR.model_validate(workflow.model_dump()) == workflow
 
 
-@pytest.mark.parametrize("version", [1, 2, 3, 4, 5, 6, 7, 15, 16, 17, 18, CURRENT_DSL_VERSION])
+@pytest.mark.parametrize("version", [1, 2, 3, 4, 5, 6, 7, 15, 16, 17, 18, 19, CURRENT_DSL_VERSION])
 def test_scalar_fragment_continuation_preserves_the_existing_ir_version(version):
     from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
     from alertissimo.dsl import compile_surface, compile_surface_fragment, parse_surface_fragment, parse_surface_script
@@ -328,7 +328,65 @@ def test_version_eighteen_empty_band_predicate_loads_unchanged_for_historical_re
 
 def test_version_nineteen_run_is_refused_by_version_eighteen_runtime(monkeypatch):
     import alertissimo.orchestration.ir.models as models
-    snapshot = WorkflowIR(steps=[]).model_dump_json()
+    snapshot = WorkflowIR(steps=[], dsl_version=19).model_dump_json()
     monkeypatch.setattr(models, 'CURRENT_DSL_VERSION', 18)
     with pytest.raises(ValidationError, match='DSL version 19 is newer than supported version 18'):
         WorkflowRun.model_validate({'workflow': json.loads(snapshot), 'steps': []})
+
+
+@pytest.mark.parametrize('path', ['photometry.J.mag.error', 'photometry.k.mag.error', 'photometry.{filter}.mag.error'])
+@pytest.mark.parametrize('slot', ['predicate', 'component', 'analysis', 'element'])
+def test_version_nineteen_twomass_measurement_errors_require_recompilation_to_total_errors(path, slot):
+    ref = {'kind': 'reference', 'semantic_type': 'crossmatch', 'producer': 'twomass_psc',
+           'channel': 'antares', 'field_path': path}
+    if slot == 'component':
+        step = {'op': 'get_crossmatch', 'required_components': [ref]}
+    elif slot == 'analysis':
+        step = {'op': 'aggregate', 'field': 'crossmatch@twomass_psc:antares.' + path}
+    elif slot == 'element':
+        step = {'op': 'filter', 'predicate': {'kind': 'comparison', 'operator': '>=', 'left': {
+            'kind': 'aggregate', 'function': 'count', 'reference': {**ref, 'field_path': ''}, 'condition': {
+                'kind': 'exists', 'reference': {'kind': 'element_reference', 'field_path': path}}},
+            'right': {'kind': 'literal', 'value': 1}}}
+    else:
+        step = {'op': 'filter', 'predicate': {'kind': 'exists', 'reference': ref}}
+    raw = {'dsl_version': 19, 'steps': [step]}; before = json.dumps(raw)
+    for load in (lambda: WorkflowIR.model_validate(raw), lambda: WorkflowIR.model_validate_json(before),
+                 lambda: WorkflowRun.model_validate({'workflow': raw, 'steps': []})):
+        with pytest.raises(ValidationError, match='combined total uncertainties in version 20; recompile from its DSL text'):
+            load()
+    assert json.dumps(raw) == before
+
+
+@pytest.mark.parametrize('producer,channel,path', [
+    ('twomass_psc', 'antares', 'photometry.J.mag'),
+    ('twomass_psc', 'antares', 'position.ra'),
+    ('twomass_psc', 'antares', 'photometry.J.aperture.mag.error'),
+    ('twomass_psc', 'alerce', 'photometry.J.mag.error'),
+    ('gaia_dr3', 'antares', 'photometry.G.mag.error'),
+])
+def test_version_nineteen_unaffected_source_fields_keep_their_version(producer, channel, path):
+    raw = {'dsl_version': 19, 'steps': [{'op': 'filter', 'predicate': {'kind': 'exists', 'reference': {
+        'kind': 'reference', 'semantic_type': 'crossmatch', 'producer': producer, 'channel': channel, 'field_path': path}}}]}
+    before = json.dumps(raw)
+    loaded = WorkflowIR.model_validate_json(before)
+    assert loaded.dsl_version == 19 and json.dumps(raw) == before
+    assert WorkflowIR.model_validate_json(loaded.model_dump_json()) == loaded
+
+
+def test_version_twenty_run_is_refused_by_version_nineteen_runtime(monkeypatch):
+    import alertissimo.orchestration.ir.models as models
+    snapshot = WorkflowIR(steps=[]).model_dump_json()
+    monkeypatch.setattr(models, 'CURRENT_DSL_VERSION', 19)
+    with pytest.raises(ValidationError, match='DSL version 20 is newer than supported version 19'):
+        WorkflowRun.model_validate({'workflow': json.loads(snapshot), 'steps': []})
+
+
+def test_version_nineteen_lsst_only_material_does_not_acquire_a_ztf_total_error_refusal():
+    raw = {'dsl_version': 19, 'steps': [
+        {'op': 'get_crossmatch', 'sources': [{'broker': 'antares', 'origin': 'lsst'}]},
+        {'op': 'filter', 'predicate': {'kind': 'exists', 'reference': {
+            'kind': 'reference', 'semantic_type': 'crossmatch', 'producer': 'twomass_psc',
+            'channel': 'antares', 'field_path': 'photometry.J.mag.error'}}},
+    ]}
+    assert WorkflowIR.model_validate(raw).dsl_version == 19

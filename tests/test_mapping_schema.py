@@ -728,3 +728,23 @@ def test_uncertainty_guard_can_use_ledgered_codes_but_not_another_payload_row(tm
     })
     with pytest.raises(MappingSchemaError, match='same payload row'):
         validate_mapping_file(write_yaml(path, valid_mapping))
+
+
+@pytest.mark.parametrize('bit_test', [None, {}, {'mask': True}, {'mask': 0}, {'mask': -1},
+                                    {'mask': 32.0}, {'mask': '32'}, {'mask': 32, 'default': False}])
+def test_bit_test_requires_only_a_positive_integer_mask(tmp_path, valid_mapping, bit_test):
+    semantic = next(iter(valid_mapping['mappings']))
+    valid_mapping['transforms'] = {semantic: {'objects#oid': {'bit_test': bit_test}}}
+    with pytest.raises(MappingSchemaError):
+        validate_mapping_file(write_yaml(tmp_path / 'mappings.yaml', valid_mapping))
+
+
+def test_bit_test_accepts_skip_null_but_not_a_transform_pipeline(tmp_path, valid_mapping):
+    semantic = next(iter(valid_mapping['mappings']))
+    spec = {'bit_test': {'mask': 32}, 'skip_null': True}
+    valid_mapping['transforms'] = {semantic: {'objects#oid': spec}}
+    path = write_yaml(tmp_path / 'mappings.yaml', valid_mapping)
+    validate_mapping_file(path)
+    spec['type'] = 'to_int'
+    with pytest.raises(MappingSchemaError, match='standalone transform'):
+        validate_mapping_file(write_yaml(path, valid_mapping))

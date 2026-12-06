@@ -32,7 +32,7 @@ PAYLOAD_KEYS = {"path", "endpoint", "description", "row_filter", "object_partiti
 OBJECT_PARTITION_KEYS = {"mode", "field"}
 TRANSFORM_KEYS = {
     "type", "map", "default", "factor", "skip_null", "skip_empty", "note", "object_key",
-    "requires", "index", "uncertainty_guard",
+    "requires", "index", "uncertainty_guard", "bit_test",
 }
 TRANSFORM_TYPES = {
     "boolean_not",
@@ -416,6 +416,14 @@ def _validate_mapping_file(path: Path, revision: tuple) -> None:
                 specification, TRANSFORM_KEYS,
                 f"{path}: transform {semantic_path!r} {raw_reference!r}",
             )
+            if "bit_test" in specification:
+                where = f"{path}: transform {semantic_path!r} {raw_reference!r} bit_test"
+                bit_test = _mapping(specification["bit_test"], where)
+                _allowed_keys(bit_test, {"mask"}, where)
+                if type(bit_test.get("mask")) is not int or bit_test["mask"] <= 0:
+                    raise MappingSchemaError(f"{where} mask must be a positive integer, not a Boolean")
+                if {"type", "map", "default", "factor", "index"} & specification.keys():
+                    raise MappingSchemaError(f"{where} is a standalone transform, not a transform pipeline")
             if "uncertainty_guard" in specification:
                 where = f"{path}: transform {semantic_path!r} {raw_reference!r} uncertainty_guard"
                 if not semantic_path.endswith(".error"):

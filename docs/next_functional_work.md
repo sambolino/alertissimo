@@ -311,11 +311,16 @@ Merged #415 reviews Gaia DR3 variability on both pairs and Bailer-Jones EDR3
 distances on ZTF at version 18. It renames the variability output to `catalogue`,
 rejects retired output names at compile time, and preserves null native-flux
 metadata. See the [slice contract](provider_field_coverage.md#antares-gaia-variability-and-bailer-jones-distances-version-18-5-december-2026).
-The AllWISE slice follows at version 19, including declared W1/W2/W3/W4 bands,
+Merged #416 supplies the AllWISE slice at version 19, including declared W1/W2/W3/W4 bands,
 the reviewed source photometry and uncertainty guards. It also maps the accepted
 Bailer-Jones upper bounds and diagnoses empty-band quantifiers. See the
 [AllWISE coverage contract](provider_field_coverage.md#antares-allwise-depth-version-19-5-december-2026).
-2MASS PSC is next in its own PR.
+The 2MASS PSC slice follows at version 20 on ANTARES/ZTF, using the reviewed
+source fields, total magnitude uncertainties and source bands. Its AllWISE
+deltas separate aperture limits from primary limits and keep `sigra` ledgered
+with the exact documented wording. See the
+[2MASS coverage contract](provider_field_coverage.md#antares-2mass-psc-depth-version-20-6-december-2026).
+GSC is next in its own PR; check fixture collisions before adopting `hstID` as identity.
 
 Known parser limitation found during AllWISE verification: concrete band path
 components are lowercased (`W1` becomes `w1`, likewise `G` becomes `g`). Use the

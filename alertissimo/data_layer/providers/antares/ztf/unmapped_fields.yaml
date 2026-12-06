@@ -2478,179 +2478,135 @@ unmapped:
     reason: unsupported_or_ambiguous_semantics
     candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
 - locus_catalog_2mass#a:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Outside the accepted new-structure subset; preserve the native specialist quantity without adding an ontology leaf. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
 - locus_catalog_2mass#b_m_opt:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Outside the accepted new-structure subset; preserve the native specialist quantity without adding an ontology leaf. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
 - locus_catalog_2mass#bl_flg:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Per-band/scan geometry, read/deblend details and scan-noise SNR need structure beyond this accepted subset; do not reuse PSF SNR for
+      a differently defined scan statistic. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
 - locus_catalog_2mass#cc_flg:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Per-band/scan geometry, read/deblend details and scan-noise SNR need structure beyond this accepted subset; do not reuse PSF SNR for
+      a differently defined scan statistic. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
 - locus_catalog_2mass#coadd:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: bookkeeping
+    note: Import/scan/tile/index or scan-edge geometry bookkeeping. Keep documented provenance in the ledger; it is not candidate match separation
+      or source astrophysics. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
 - locus_catalog_2mass#coadd_key:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: bookkeeping
+    note: Import/scan/tile/index or scan-edge geometry bookkeeping. Keep documented provenance in the ledger; it is not candidate match separation
+      or source astrophysics. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
 - locus_catalog_2mass#cx:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: redundancy
+    note: Imported Cartesian helpers duplicate the mapped direction; do not promote them as independent measurements. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
 - locus_catalog_2mass#cy:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: redundancy
+    note: Imported Cartesian helpers duplicate the mapped direction; do not promote them as independent measurements. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
 - locus_catalog_2mass#cz:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: redundancy
+    note: Imported Cartesian helpers duplicate the mapped direction; do not promote them as independent measurements. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
 - locus_catalog_2mass#date:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: bookkeeping
+    note: Observing-night sunrise reference date, which can differ from the actual measurement date. The finer source epoch is already proposed
+      from jdate; do not replace it with this administrative day. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
 - locus_catalog_2mass#dist_edge_ew:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Per-band/scan geometry, read/deblend details and scan-noise SNR need structure beyond this accepted subset; do not reuse PSF SNR for
+      a differently defined scan statistic. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
 - locus_catalog_2mass#dist_edge_flg:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Per-band/scan geometry, read/deblend details and scan-noise SNR need structure beyond this accepted subset; do not reuse PSF SNR for
+      a differently defined scan statistic. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
 - locus_catalog_2mass#dist_edge_ns:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Per-band/scan geometry, read/deblend details and scan-noise SNR need structure beyond this accepted subset; do not reuse PSF SNR for
+      a differently defined scan statistic. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
 - locus_catalog_2mass#dist_opt:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_2mass#dup_src:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_2mass#err_ang:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_2mass#err_maj:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_2mass#err_min:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Outside the accepted new-structure subset; preserve the native specialist quantity without adding an ontology leaf. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
 - locus_catalog_2mass#ext_key:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_2mass#gal_contam:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_2mass#glat:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_2mass#glon:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_2mass#h_m_stdap:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_2mass#h_msig_stdap:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_2mass#h_msigcom:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_2mass#h_psfchi:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Outside the accepted new-structure subset; preserve the native specialist quantity without adding an ontology leaf. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
 - locus_catalog_2mass#h_snr:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Per-band/scan geometry, read/deblend details and scan-noise SNR need structure beyond this accepted subset; do not reuse PSF SNR for
+      a differently defined scan statistic. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
 - locus_catalog_2mass#hemis:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: bookkeeping
+    note: Import/scan/tile/index or scan-edge geometry bookkeeping. Keep documented provenance in the ledger; it is not candidate match separation
+      or source astrophysics. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
 - locus_catalog_2mass#htm16ID:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: bookkeeping
+    note: Import/scan/tile/index or scan-edge geometry bookkeeping. Keep documented provenance in the ledger; it is not candidate match separation
+      or source astrophysics. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
 - locus_catalog_2mass#htm20ID:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: bookkeeping
+    note: Import/scan/tile/index or scan-edge geometry bookkeeping. Keep documented provenance in the ledger; it is not candidate match separation
+      or source astrophysics. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
 - locus_catalog_2mass#id:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_2mass#j_m_stdap:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_2mass#j_msig_stdap:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_2mass#j_msigcom:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_2mass#j_psfchi:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: bookkeeping
+    note: Import/scan/tile/index or scan-edge geometry bookkeeping. Keep documented provenance in the ledger; it is not candidate match separation
+      or source astrophysics. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
 - locus_catalog_2mass#j_snr:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_2mass#jdate:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_2mass#k_m_stdap:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_2mass#k_msig_stdap:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_2mass#k_msigcom:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_2mass#k_psfchi:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Per-band/scan geometry, read/deblend details and scan-noise SNR need structure beyond this accepted subset; do not reuse PSF SNR for
+      a differently defined scan statistic. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
 - locus_catalog_2mass#k_snr:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_2mass#mp_flg:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Per-band/scan geometry, read/deblend details and scan-noise SNR need structure beyond this accepted subset; do not reuse PSF SNR for
+      a differently defined scan statistic. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
 - locus_catalog_2mass#ndet:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Per-band/scan geometry, read/deblend details and scan-noise SNR need structure beyond this accepted subset; do not reuse PSF SNR for
+      a differently defined scan statistic. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
 - locus_catalog_2mass#nopt_mchs:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_2mass#ph_qual:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Outside the accepted new-structure subset; preserve the native specialist quantity without adding an ontology leaf. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
 - locus_catalog_2mass#phi_opt:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Outside the accepted new-structure subset; preserve the native specialist quantity without adding an ontology leaf. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
 - locus_catalog_2mass#prox:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Outside the accepted new-structure subset; preserve the native specialist quantity without adding an ontology leaf. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
 - locus_catalog_2mass#pts_key:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: unestablished meaning
+    note: Exact imported key correspondence/scope is not established by the field dictionary. Preserve designation for object identity; do not
+      guess cntr equivalence. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
 - locus_catalog_2mass#pxcntr:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Outside the accepted new-structure subset; preserve the native specialist quantity without adding an ontology leaf. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
 - locus_catalog_2mass#pxpa:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Outside the accepted new-structure subset; preserve the native specialist quantity without adding an ontology leaf. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
 - locus_catalog_2mass#rd_flg:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Per-band/scan geometry, read/deblend details and scan-noise SNR need structure beyond this accepted subset; do not reuse PSF SNR for
+      a differently defined scan statistic. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
 - locus_catalog_2mass#scan:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: bookkeeping
+    note: Import/scan/tile/index or scan-edge geometry bookkeeping. Keep documented provenance in the ledger; it is not candidate match separation
+      or source astrophysics. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
 - locus_catalog_2mass#scan_key:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: bookkeeping
+    note: Import/scan/tile/index or scan-edge geometry bookkeeping. Keep documented provenance in the ledger; it is not candidate match separation
+      or source astrophysics. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
 - locus_catalog_2mass#sid:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: bookkeeping
+    note: Import/scan/tile/index or scan-edge geometry bookkeeping. Keep documented provenance in the ledger; it is not candidate match separation
+      or source astrophysics. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
 - locus_catalog_2mass#use_src:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Outside the accepted new-structure subset; preserve the native specialist quantity without adding an ontology leaf. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
 - locus_catalog_2mass#vr_m_opt:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Outside the accepted new-structure subset; preserve the native specialist quantity without adding an ontology leaf. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
 - locus_catalog_2mass#x_scan:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Per-band/scan geometry, read/deblend details and scan-noise SNR need structure beyond this accepted subset; do not reuse PSF SNR for
+      a differently defined scan statistic. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
 - locus_catalog_allwise#best_use_cntr:
     reason: bookkeeping
     note: Atlas extraction/tile/pixel/index or duplicate-resolution bookkeeping. best_use_cntr is not a source property or candidate association
@@ -2783,7 +2739,10 @@ unmapped:
     note: Apparent-motion or native position-error detail; no pure-proper-motion or guessed RA-projection conversion. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#sigra:
     reason: 'specialist detail: kept raw, mapped on request'
-    note: Apparent-motion or native position-error detail; no pure-proper-motion or guessed RA-projection conversion. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+    note: 'II.1.a lists unit arcsec and states: "One-sigma uncertainty in right ascension coordinate from the non-moving source extraction." It
+      does not explicitly identify this column as an on-sky/great-circle uncertainty (sigma(alpha cos delta)); II.1.e, II.5 and V.3.b.ii do not
+      resolve that convention. Keep raw; do not apply a guessed projection or map position.ra.error. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+      https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_5.html'
 - locus_catalog_allwise#sigra_pm:
     reason: 'specialist detail: kept raw, mapped on request'
     note: Apparent-motion or native position-error detail; no pure-proper-motion or guessed RA-projection conversion. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
@@ -2820,10 +2779,6 @@ unmapped:
     note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
       are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w1cov:
-    reason: 'specialist detail: kept raw, mapped on request'
-    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
-      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
-- locus_catalog_allwise#w1flg:
     reason: 'specialist detail: kept raw, mapped on request'
     note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
       are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
@@ -3027,10 +2982,6 @@ unmapped:
     reason: 'specialist detail: kept raw, mapped on request'
     note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
       are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
-- locus_catalog_allwise#w2flg:
-    reason: 'specialist detail: kept raw, mapped on request'
-    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
-      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w2flg_1:
     reason: 'specialist detail: kept raw, mapped on request'
     note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
@@ -3231,10 +3182,6 @@ unmapped:
     reason: 'specialist detail: kept raw, mapped on request'
     note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
       are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
-- locus_catalog_allwise#w3flg:
-    reason: 'specialist detail: kept raw, mapped on request'
-    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
-      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w3flg_1:
     reason: 'specialist detail: kept raw, mapped on request'
     note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
@@ -3432,10 +3379,6 @@ unmapped:
     note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
       are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w4cov:
-    reason: 'specialist detail: kept raw, mapped on request'
-    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
-      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
-- locus_catalog_allwise#w4flg:
     reason: 'specialist detail: kept raw, mapped on request'
     note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
       are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
@@ -4118,3 +4061,12 @@ unmapped:
 - locus_catalog_gaia_variability#solid:
     reason: unestablished meaning
     note: Unverified solution-ID alias stored as a float; no recovery of original integer digits or use as object identity. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_variability_tables/ssec_dm_vari_classifier_result.html
+- locus_catalog_2mass#h_cmsig:
+    reason: redundancy
+    note: Corrected measurement-error component; total *_msigcom is the accepted mag.error. Keep cmsig raw, not a second error leaf. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
+- locus_catalog_2mass#j_cmsig:
+    reason: redundancy
+    note: Corrected measurement-error component; total *_msigcom is the accepted mag.error. Keep cmsig raw, not a second error leaf. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
+- locus_catalog_2mass#k_cmsig:
+    reason: redundancy
+    note: Corrected measurement-error component; total *_msigcom is the accepted mag.error. Keep cmsig raw, not a second error leaf. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html

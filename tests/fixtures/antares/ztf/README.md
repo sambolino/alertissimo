@@ -38,8 +38,9 @@ classification record or retrieval recipe was introduced.
 
 | Current evidence branch | Mapped | Intentionally unmapped | Delegated / structural | Unaccounted |
 |---|---:|---:|---:|---:|
-| rich `get_by_ztf_object_id` composite | 175 | 727 | 712 | 0 |
-| AllWISE | 44 | 255 | 0 | 0 |
+| rich `get_by_ztf_object_id` composite | 198 | 704 | 712 | 0 |
+| AllWISE | 48 | 251 | 0 | 0 |
+| 2MASS PSC | 28 | 39 | 0 | 0 |
 | Gaia DR3 source | 62 | 90 | 0 | 0 |
 | Gaia DR3 variability | 5 | 1 | 0 | 0 |
 | Bailer-Jones EDR3 distances | 10 | 0 | 0 | 0 |
@@ -51,6 +52,11 @@ case-only bound naming and the frozen lower < median < upper ordering.
 The AllWISE subset includes profile-fit and standard-aperture photometry, native
 DN flux and native flags. Flagged uncertainties are unknown even when the imported
 numeric field is zero; upper-limit magnitudes and all raw capture values remain.
+AllWISE aperture-limit state now separately tests bit 32. The 2MASS review uses
+total `*_msigcom` errors rather than component `*_cmsig` errors, with source
+quality flags guarding invalid sigmas. The source error ellipse retains native
+arcsec axes and East-of-North angle; source JD is converted to MJD without a
+time-scale assumption. Raw IDs, including the designation's trailing space, are unchanged.
 The variability classifier string is retained verbatim. No probability is inferred
 from the remaining `solid` field. Locus anomaly outputs remain explicit debt pending
 a verified method and validity interpretation; catalogue membership and filter tags

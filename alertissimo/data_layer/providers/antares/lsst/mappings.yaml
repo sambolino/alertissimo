@@ -1067,6 +1067,19 @@ mappings:
   # description: W4 profile-fit measurement signal-to-noise ratio https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
   crossmatch@allwise:antares.photometry.W4.psf.snr:
   - locus_catalog_allwise#w4snr
+  # Standard-aperture limit state is independent of primary photometry.
+  # description: The standard-aperture flag bit 32 denotes a 95% brightness upper limit. Test that bit only; bit 8 alone is not sufficient to assert an aperture limit. The band-level upper_limit independently describes primary profile-fit photometry. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.photometry.W1.aperture.upper_limit:
+  - locus_catalog_allwise#w1flg
+  # description: The standard-aperture flag bit 32 denotes a 95% brightness upper limit. Test that bit only; bit 8 alone is not sufficient to assert an aperture limit. The band-level upper_limit independently describes primary profile-fit photometry. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.photometry.W2.aperture.upper_limit:
+  - locus_catalog_allwise#w2flg
+  # description: The standard-aperture flag bit 32 denotes a 95% brightness upper limit. Test that bit only; bit 8 alone is not sufficient to assert an aperture limit. The band-level upper_limit independently describes primary profile-fit photometry. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.photometry.W3.aperture.upper_limit:
+  - locus_catalog_allwise#w3flg
+  # description: The standard-aperture flag bit 32 denotes a 95% brightness upper limit. Test that bit only; bit 8 alone is not sufficient to assert an aperture limit. The band-level upper_limit independently describes primary profile-fit photometry. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.photometry.W4.aperture.upper_limit:
+  - locus_catalog_allwise#w4flg
 transforms:
   lightcurve@lsst:antares.points.photometry.{filter}:
     locus_alerts#properties.lsst_diaSource_band:
@@ -1526,3 +1539,31 @@ transforms:
       note: Aperture flag bit 8 means all aperture pixels are unusable or the aperture flux is negative; bit 32 denotes a 95% brightness upper limit.
         Either suppresses the aperture uncertainty; other bits retain it. Missing guard data makes the uncertainty unknown; the raw payload and
         any upper-limit magnitude are unchanged. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.photometry.W1.aperture.upper_limit:
+    locus_catalog_allwise#w1flg:
+      bit_test:
+        mask: 32
+      skip_null: true
+      note: The standard-aperture flag bit 32 denotes a 95% brightness upper limit. Test that bit only; bit 8 alone is not sufficient to assert
+        an aperture limit. The band-level upper_limit independently describes primary profile-fit photometry. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.photometry.W2.aperture.upper_limit:
+    locus_catalog_allwise#w2flg:
+      bit_test:
+        mask: 32
+      skip_null: true
+      note: The standard-aperture flag bit 32 denotes a 95% brightness upper limit. Test that bit only; bit 8 alone is not sufficient to assert
+        an aperture limit. The band-level upper_limit independently describes primary profile-fit photometry. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.photometry.W3.aperture.upper_limit:
+    locus_catalog_allwise#w3flg:
+      bit_test:
+        mask: 32
+      skip_null: true
+      note: The standard-aperture flag bit 32 denotes a 95% brightness upper limit. Test that bit only; bit 8 alone is not sufficient to assert
+        an aperture limit. The band-level upper_limit independently describes primary profile-fit photometry. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.photometry.W4.aperture.upper_limit:
+    locus_catalog_allwise#w4flg:
+      bit_test:
+        mask: 32
+      skip_null: true
+      note: The standard-aperture flag bit 32 denotes a 95% brightness upper limit. Test that bit only; bit 8 alone is not sufficient to assert
+        an aperture limit. The band-level upper_limit independently describes primary profile-fit photometry. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html

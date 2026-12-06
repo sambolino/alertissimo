@@ -550,3 +550,10 @@ def test_string_character_lookup_keeps_limits_distinct_from_unmeasurable_errors(
     spec = {'type': 'string_character', 'index': 0, 'map': {'U': True, 'Z': False, 'A': False}, 'default': None}
     assert _apply_transform(value, spec) is expected
     assert _apply_transform(None, {**spec, 'default': False}) is None
+
+
+@pytest.mark.parametrize('value,expected', [(0, False), (8, False), (16, False), (32, True), (40, True), (48, True),
+                                          (None, None), (True, None), (32.0, None), ('32', None), (-1, None)])
+def test_bit_test_is_boolean_for_integer_flags_and_never_coerces_missing_or_malformed_flags(value, expected):
+    from alertissimo.data_layer.runtime.record_builder import _apply_transform
+    assert _apply_transform(value, {'bit_test': {'mask': 32}}) is expected

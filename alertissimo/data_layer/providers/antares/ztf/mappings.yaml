@@ -209,30 +209,12 @@ mappings:
   - locus_alerts#properties.ztf_drb
   lightcurve@ztf:antares.points.quality.real_bogus.version:
   - locus_alerts#properties.ztf_drbversion
-  crossmatch@twomass_psc:antares.identity.object_id:
-  - locus_catalog_2mass#designation
-  crossmatch@twomass_psc:antares.position.ra:
-  - locus_catalog_2mass#ra
-  crossmatch@twomass_psc:antares.position.dec:
-  - locus_catalog_2mass#decl
   crossmatch@gsc:antares.identity.object_id:
   - locus_catalog_bright#gscID2
   crossmatch@gsc:antares.position.ra:
   - locus_catalog_bright#RightAsc_deg
   crossmatch@gsc:antares.position.dec:
   - locus_catalog_bright#Declination_deg
-  crossmatch@twomass_psc:antares.photometry.J.mag:
-  - locus_catalog_2mass#j_m
-  crossmatch@twomass_psc:antares.photometry.J.mag.error:
-  - locus_catalog_2mass#j_cmsig
-  crossmatch@twomass_psc:antares.photometry.H.mag:
-  - locus_catalog_2mass#h_m
-  crossmatch@twomass_psc:antares.photometry.H.mag.error:
-  - locus_catalog_2mass#h_cmsig
-  crossmatch@twomass_psc:antares.photometry.K.mag:
-  - locus_catalog_2mass#k_m
-  crossmatch@twomass_psc:antares.photometry.K.mag.error:
-  - locus_catalog_2mass#k_cmsig
   # Reviewed Gaia DR3 source inventory (pass 1c plus photometric excess factor).
   # description: Extinction in G band from GSP-Phot Aeneas best library using BP/RP spectra GSP-Phot Aeneas best-library estimate from BP/RP spectra; lower/upper are the 16th/84th posterior percentiles, never symmetric errors. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-ag_gspphot
   crossmatch@gaia_dr3:antares.photometry.G.extinction:
@@ -687,6 +669,110 @@ mappings:
   # description: W4 profile-fit measurement signal-to-noise ratio https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
   crossmatch@allwise:antares.photometry.W4.psf.snr:
   - locus_catalog_allwise#w4snr
+  # Reviewed 2MASS PSC matched-source context; no candidate classification.
+  # description: Import alias used for catalogue dec: ICRS J2000 declination.  ANTARES decl is the catalogue dec import alias. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
+  crossmatch@twomass_psc:antares.position.dec:
+  - locus_catalog_2mass#decl
+  # description: Sexagesimal, equatorial position-based source name in the form: hhmmssss + ddmmsss[ABC...] https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
+  crossmatch@twomass_psc:antares.identity.object_id:
+  - locus_catalog_2mass#designation
+  # description: Duplicate source flag https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
+  crossmatch@twomass_psc:antares.classification.assessment.duplicate_source.flag:
+  - locus_catalog_2mass#dup_src
+  # description: Position angle on the sky of the semi-major axis of the position uncertainty ellipse (East of North) https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
+  crossmatch@twomass_psc:antares.astrometric_solution.error_ellipse.position_angle:
+  - locus_catalog_2mass#err_ang
+  # description: Semi-major axis length of the one sigma position uncertainty ellipse https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
+  crossmatch@twomass_psc:antares.astrometric_solution.error_ellipse.semi_major_axis:
+  - locus_catalog_2mass#err_maj
+  # description: Semi-minor axis length of the one sigma position uncertainty ellipse https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
+  crossmatch@twomass_psc:antares.astrometric_solution.error_ellipse.semi_minor_axis:
+  - locus_catalog_2mass#err_min
+  # description: Extended source "contamination" flag https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
+  crossmatch@twomass_psc:antares.classification.assessment.extended_source_contamination.flag:
+  - locus_catalog_2mass#gal_contam
+  # description: Galactic latitude https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
+  crossmatch@twomass_psc:antares.position.galactic.latitude:
+  - locus_catalog_2mass#glat
+  # description: Galactic longitude https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
+  crossmatch@twomass_psc:antares.position.galactic.longitude:
+  - locus_catalog_2mass#glon
+  # description: Default H-band magnitude, or if the source is not detected in the H-band, the 95% confidence upper limit derived from a 4" radius aperture measurement taken at the position of the source on the Atlas Image https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
+  crossmatch@twomass_psc:antares.photometry.H.mag:
+  - locus_catalog_2mass#h_m
+  # description: H-band "standard" aperture magnitude Existing standard 4 arcsec curve-of-growth-corrected aperture; description only, no radius leaf. Native standard aperture has radius 4 arcsec with curve-of-growth correction; this is separate from the primary/default measurement. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
+  crossmatch@twomass_psc:antares.photometry.H.aperture.mag:
+  - locus_catalog_2mass#h_m_stdap
+  # description: Uncertainty in the H-band standard aperture magnitude  Native standard aperture has radius 4 arcsec with curve-of-growth correction; this is separate from the primary/default measurement. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
+  crossmatch@twomass_psc:antares.photometry.H.aperture.mag.error:
+  - locus_catalog_2mass#h_msig_stdap
+  # description: Combined, or total photometric uncertainty for the default H-band magnitude Total uncertainty. Preserve flag/sentinel in raw material; no new error_flag leaf. Use the native combined total uncertainty, not cmsig. ph_qual F means the reported uncertainty is a numeric flag (>8), U is a brightness upper limit and X means no valid brightness estimate; suppress these errors without changing raw values. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
+  crossmatch@twomass_psc:antares.photometry.H.mag.error:
+  - locus_catalog_2mass#h_msigcom
+  # description: Reduced chi-squared goodness-of-fit value for the H-band profile-fit photometry made on the 1.3 s "Read_2" exposures  This is the reduced goodness of fit of the 1.3-second Read_2 profile fit, not an unnormalized chi-square. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
+  crossmatch@twomass_psc:antares.photometry.H.psf.reduced_chi2:
+  - locus_catalog_2mass#h_psfchi
+  # description: Default J-band magnitude, or if the source is not detected in the J-band, the 95% confidence upper limit derived from a 4" radius aperture measurement taken at the position of the source on the Atlas Image https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
+  crossmatch@twomass_psc:antares.photometry.J.mag:
+  - locus_catalog_2mass#j_m
+  # description: J-band "standard" aperture magnitude Existing standard 4 arcsec curve-of-growth-corrected aperture; description only, no radius leaf. Native standard aperture has radius 4 arcsec with curve-of-growth correction; this is separate from the primary/default measurement. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
+  crossmatch@twomass_psc:antares.photometry.J.aperture.mag:
+  - locus_catalog_2mass#j_m_stdap
+  # description: Uncertainty in the J-band standard aperture magnitude  Native standard aperture has radius 4 arcsec with curve-of-growth correction; this is separate from the primary/default measurement. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
+  crossmatch@twomass_psc:antares.photometry.J.aperture.mag.error:
+  - locus_catalog_2mass#j_msig_stdap
+  # description: Combined, or total photometric uncertainty for the default J-band magnitude Total uncertainty. Preserve flag/sentinel in raw material; no new error_flag leaf. Use the native combined total uncertainty, not cmsig. ph_qual F means the reported uncertainty is a numeric flag (>8), U is a brightness upper limit and X means no valid brightness estimate; suppress these errors without changing raw values. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
+  crossmatch@twomass_psc:antares.photometry.J.mag.error:
+  - locus_catalog_2mass#j_msigcom
+  # description: Reduced chi-squared goodness-of-fit value for the J-band profile-fit photometry made on the 1.3 s "Read_2" exposures  This is the reduced goodness of fit of the 1.3-second Read_2 profile fit, not an unnormalized chi-square. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
+  crossmatch@twomass_psc:antares.photometry.J.psf.reduced_chi2:
+  - locus_catalog_2mass#j_psfchi
+  # description: The Julian Date of the source measurement accurate to + 30 seconds Native source epoch, not candidate discovery time; no invented time-scale conversion. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
+  crossmatch@twomass_psc:antares.provenance.time.mjd:
+  - locus_catalog_2mass#jdate
+  # description: Default K s -band magnitude, or if the source is not detected in the K s -band, the 95% confidence upper limit derived from a 4" radius aperture measurement taken at the position of the source on the Atlas Image https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
+  crossmatch@twomass_psc:antares.photometry.K.mag:
+  - locus_catalog_2mass#k_m
+  # description: K s -band "standard" aperture magnitude Existing standard 4 arcsec curve-of-growth-corrected aperture; description only, no radius leaf. Native standard aperture has radius 4 arcsec with curve-of-growth correction; this is separate from the primary/default measurement. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
+  crossmatch@twomass_psc:antares.photometry.K.aperture.mag:
+  - locus_catalog_2mass#k_m_stdap
+  # description: Uncertainty in the K s -band standard aperture magnitude  Native standard aperture has radius 4 arcsec with curve-of-growth correction; this is separate from the primary/default measurement. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
+  crossmatch@twomass_psc:antares.photometry.K.aperture.mag.error:
+  - locus_catalog_2mass#k_msig_stdap
+  # description: Combined, or total photometric uncertainty for the default K s -band magnitude Total uncertainty. Preserve flag/sentinel in raw material; no new error_flag leaf. Use the native combined total uncertainty, not cmsig. ph_qual F means the reported uncertainty is a numeric flag (>8), U is a brightness upper limit and X means no valid brightness estimate; suppress these errors without changing raw values. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
+  crossmatch@twomass_psc:antares.photometry.K.mag.error:
+  - locus_catalog_2mass#k_msigcom
+  # description: Reduced chi-squared goodness-of-fit value for the K s -band profile-fit photometry made on the 1.3 s "Read_2" exposures  This is the reduced goodness of fit of the 1.3-second Read_2 profile fit, not an unnormalized chi-square. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
+  crossmatch@twomass_psc:antares.photometry.K.psf.reduced_chi2:
+  - locus_catalog_2mass#k_psfchi
+  # description: Minor Planet Flag https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
+  crossmatch@twomass_psc:antares.classification.assessment.minor_planet_association.flag:
+  - locus_catalog_2mass#mp_flg
+  # description: Photometric quality flag U includes inconsistent deblends even with detected flux; X/missing/short/unrecognized → unknown. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
+  crossmatch@twomass_psc:antares.photometry.J.upper_limit:
+  - locus_catalog_2mass#ph_qual
+  # description: Photometric quality flag U includes inconsistent deblends even with detected flux; X/missing/short/unrecognized → unknown. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
+  crossmatch@twomass_psc:antares.photometry.H.upper_limit:
+  - locus_catalog_2mass#ph_qual
+  # description: Photometric quality flag U includes inconsistent deblends even with detected flux; X/missing/short/unrecognized → unknown. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
+  crossmatch@twomass_psc:antares.photometry.K.upper_limit:
+  - locus_catalog_2mass#ph_qual
+  # description: J2000 right ascension with respect to the ICRS https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
+  crossmatch@twomass_psc:antares.position.ra:
+  - locus_catalog_2mass#ra
+  # Standard-aperture limit state is independent of primary photometry.
+  # description: The standard-aperture flag bit 32 denotes a 95% brightness upper limit. Test that bit only; bit 8 alone is not sufficient to assert an aperture limit. The band-level upper_limit independently describes primary profile-fit photometry. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.photometry.W1.aperture.upper_limit:
+  - locus_catalog_allwise#w1flg
+  # description: The standard-aperture flag bit 32 denotes a 95% brightness upper limit. Test that bit only; bit 8 alone is not sufficient to assert an aperture limit. The band-level upper_limit independently describes primary profile-fit photometry. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.photometry.W2.aperture.upper_limit:
+  - locus_catalog_allwise#w2flg
+  # description: The standard-aperture flag bit 32 denotes a 95% brightness upper limit. Test that bit only; bit 8 alone is not sufficient to assert an aperture limit. The band-level upper_limit independently describes primary profile-fit photometry. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.photometry.W3.aperture.upper_limit:
+  - locus_catalog_allwise#w3flg
+  # description: The standard-aperture flag bit 32 denotes a 95% brightness upper limit. Test that bit only; bit 8 alone is not sufficient to assert an aperture limit. The band-level upper_limit independently describes primary profile-fit photometry. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.photometry.W4.aperture.upper_limit:
+  - locus_catalog_allwise#w4flg
 transforms:
   lightcurve@ztf:antares.points.photometry.{filter}:
     locus_alerts#properties.ant_passband:
@@ -1167,3 +1253,118 @@ transforms:
       note: Aperture flag bit 8 means all aperture pixels are unusable or the aperture flux is negative; bit 32 denotes a 95% brightness upper limit.
         Either suppresses the aperture uncertainty; other bits retain it. Missing guard data makes the uncertainty unknown; the raw payload and
         any upper-limit magnitude are unchanged. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@twomass_psc:antares.photometry.H.mag.error:
+    locus_catalog_2mass#h_msigcom:
+      uncertainty_guard:
+        field: ph_qual
+        index: 1
+        invalid_values:
+        - F
+        - U
+        - X
+      note: Combined, or total photometric uncertainty for the default H-band magnitude Total uncertainty. Preserve flag/sentinel in raw material;
+        no new error_flag leaf. Use the native combined total uncertainty, not cmsig. ph_qual F means the reported uncertainty is a numeric flag
+        (>8), U is a brightness upper limit and X means no valid brightness estimate; suppress these errors without changing raw values. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
+  crossmatch@twomass_psc:antares.photometry.J.mag.error:
+    locus_catalog_2mass#j_msigcom:
+      uncertainty_guard:
+        field: ph_qual
+        index: 0
+        invalid_values:
+        - F
+        - U
+        - X
+      note: Combined, or total photometric uncertainty for the default J-band magnitude Total uncertainty. Preserve flag/sentinel in raw material;
+        no new error_flag leaf. Use the native combined total uncertainty, not cmsig. ph_qual F means the reported uncertainty is a numeric flag
+        (>8), U is a brightness upper limit and X means no valid brightness estimate; suppress these errors without changing raw values. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
+  crossmatch@twomass_psc:antares.provenance.time.mjd:
+    locus_catalog_2mass#jdate:
+      type: jd_to_mjd
+      skip_null: true
+      note: The Julian Date of the source measurement accurate to + 30 seconds Native source epoch, not candidate discovery time; no invented time-scale
+        conversion. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
+  crossmatch@twomass_psc:antares.photometry.K.mag.error:
+    locus_catalog_2mass#k_msigcom:
+      uncertainty_guard:
+        field: ph_qual
+        index: 2
+        invalid_values:
+        - F
+        - U
+        - X
+      note: Combined, or total photometric uncertainty for the default K s -band magnitude Total uncertainty. Preserve flag/sentinel in raw material;
+        no new error_flag leaf. Use the native combined total uncertainty, not cmsig. ph_qual F means the reported uncertainty is a numeric flag
+        (>8), U is a brightness upper limit and X means no valid brightness estimate; suppress these errors without changing raw values. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
+  crossmatch@twomass_psc:antares.photometry.J.upper_limit:
+    locus_catalog_2mass#ph_qual:
+      type: string_character
+      index: 0
+      map:
+        U: true
+        A: false
+        B: false
+        C: false
+        D: false
+        E: false
+        F: false
+      default: null
+      skip_null: true
+      note: Photometric quality flag U includes inconsistent deblends even with detected flux; X/missing/short/unrecognized → unknown. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
+  crossmatch@twomass_psc:antares.photometry.H.upper_limit:
+    locus_catalog_2mass#ph_qual:
+      type: string_character
+      index: 1
+      map:
+        U: true
+        A: false
+        B: false
+        C: false
+        D: false
+        E: false
+        F: false
+      default: null
+      skip_null: true
+      note: Photometric quality flag U includes inconsistent deblends even with detected flux; X/missing/short/unrecognized → unknown. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
+  crossmatch@twomass_psc:antares.photometry.K.upper_limit:
+    locus_catalog_2mass#ph_qual:
+      type: string_character
+      index: 2
+      map:
+        U: true
+        A: false
+        B: false
+        C: false
+        D: false
+        E: false
+        F: false
+      default: null
+      skip_null: true
+      note: Photometric quality flag U includes inconsistent deblends even with detected flux; X/missing/short/unrecognized → unknown. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
+  crossmatch@allwise:antares.photometry.W1.aperture.upper_limit:
+    locus_catalog_allwise#w1flg:
+      bit_test:
+        mask: 32
+      skip_null: true
+      note: The standard-aperture flag bit 32 denotes a 95% brightness upper limit. Test that bit only; bit 8 alone is not sufficient to assert
+        an aperture limit. The band-level upper_limit independently describes primary profile-fit photometry. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.photometry.W2.aperture.upper_limit:
+    locus_catalog_allwise#w2flg:
+      bit_test:
+        mask: 32
+      skip_null: true
+      note: The standard-aperture flag bit 32 denotes a 95% brightness upper limit. Test that bit only; bit 8 alone is not sufficient to assert
+        an aperture limit. The band-level upper_limit independently describes primary profile-fit photometry. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.photometry.W3.aperture.upper_limit:
+    locus_catalog_allwise#w3flg:
+      bit_test:
+        mask: 32
+      skip_null: true
+      note: The standard-aperture flag bit 32 denotes a 95% brightness upper limit. Test that bit only; bit 8 alone is not sufficient to assert
+        an aperture limit. The band-level upper_limit independently describes primary profile-fit photometry. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@allwise:antares.photometry.W4.aperture.upper_limit:
+    locus_catalog_allwise#w4flg:
+      bit_test:
+        mask: 32
+      skip_null: true
+      note: The standard-aperture flag bit 32 denotes a 95% brightness upper limit. Test that bit only; bit 8 alone is not sufficient to assert
+        an aperture limit. The band-level upper_limit independently describes primary profile-fit photometry. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
