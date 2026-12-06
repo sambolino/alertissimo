@@ -1,0 +1,1277 @@
+diff --git a/ARCHITECTURE.md b/ARCHITECTURE.md
+index 75a5880..7290c03 100644
+--- a/ARCHITECTURE.md
++++ b/ARCHITECTURE.md
+@@ -616,13 +616,28 @@ describe the source, with no source `best` or transient vote. The unverified
+ position-angle convention stays ledgered. See the
+ [GSC coverage contract](docs/provider_field_coverage.md#antares-gsc-depth-version-21-6-december-2026).
+ 
++## ANTARES catalogue closeout (version 24)
++
++The query-context leaf `separation.from_search_center` is retired. NED
++`Distance_arcmin` and Fink cone `v:separation_degree` remain raw specialist detail;
++none becomes `separation.total` or a transient association separation. Affected
++intent requires recompilation; unaffected older workflows and completed receipts
++retain their versions and fields. GSC Dec proper motion/error map in mas/yr on
++both ANTARES pairs after the 2.4 metadata check; RA's cosine convention, the
++pixel scale and an East-of-North shape orientation remain unestablished.
++2MASS `pts_key` and Gaia variability `solid` are bookkeeping, never source IDs.
++NED aliases remain unestablished pending a live capture. See the
++[closeout contract](docs/provider_field_coverage.md#antares-catalogue-closeout-version-24-6-december-2026).
++The classification remodel, including ANTARES light-curve features, requires a
++separately authorized read-only inventory. Stop after this closeout.
++
+ ## NED source context (version 23)
+ 
+ ANTARES/LSST maps the reviewed NED subset in the existing crossmatch record:
+ foreground extinction/reddening, unbanded magnitude, native morphology,
+ heliocentric radial velocity, CMB Hubble-flow distance and cosmological distance
+ kinds. Null values remain unknown; distance/scale units require their own known
+-input. The original search-centre separation is never an association distance.
++input. The original search-centre offset stays raw and ledgered after the closeout.
+ No source best, transient hypothesis or cosmology is inferred. See the
+ [NED field contract](docs/provider_field_coverage.md#antares-ned-depth-version-23-6-december-2026).
+ 
+diff --git a/alertissimo/data_layer/providers/antares/lsst/mappings.yaml b/alertissimo/data_layer/providers/antares/lsst/mappings.yaml
+index cd4a597..7ca476f 100644
+--- a/alertissimo/data_layer/providers/antares/lsst/mappings.yaml
++++ b/alertissimo/data_layer/providers/antares/lsst/mappings.yaml
+@@ -1178,9 +1178,6 @@ mappings:
+   # description: Native red-side optical magnitude in mag. R denotes the catalogue channel, not a universal Cousins R passband. The raw comment identifies the response: j denotes SERC J/Bj and R photometry, G denotes Gaia astrometry. Preserve the value without a passband or magnitude-system conversion. https://www.quasars.org/Milliquas-ReadMe.txt https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VII/283?format=html&tex=true
+   crossmatch@milliquas:antares.photometry.R.mag:
+   - locus_catalog_milliquas#rmag
+-  # description: Angular distance from the NED positional-search field centre.  Arcmin converted to arcsec with scale(60). Distance from the original NED search centre, not a transient association separation. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
+-  crossmatch@ned:antares.separation.from_search_center:
+-  - locus_catalog_ned#Distance_arcmin
+ 
+   # description: Angular size distance for the selected cosmology and reference-frame-corrected redshift. Native Mpc. Preserve the reported quantity, not a calculation under an invented cosmology. Distances in Mpc and scale in pc/arcsec; retain the delivered value without assuming cosmological parameters. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
+   crossmatch@ned:antares.distance.estimate.cosmological.angular_diameter:
+@@ -1293,6 +1290,14 @@ mappings:
+   crossmatch@ned:antares.kinematics.radial_velocity.error:
+   - locus_catalog_ned#unc_heliocentric_velocity
+ 
++  # description: Declination proper motion in mas/yr. GSC 2.4.0 metadata declares decpm/decpmErr with these units; the captured legacy export names are DecProperMotion/DecProperMotionErr. Preserve the signed motion and uncertainty without rescaling. https://gsss.stsci.edu/webservices/vo/CatalogSearch.aspx?CATALOG=GSC240&RA=120&DEC=-6&SR=0&FORMAT=VOTABLE https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm
++  crossmatch@gsc:antares.astrometric_solution.proper_motion.dec:
++  - locus_catalog_bright#decProperMotion
++
++  # description: Declination proper-motion uncertainty in mas/yr. GSC 2.4.0 metadata declares decpm/decpmErr with these units; the captured legacy export names are DecProperMotion/DecProperMotionErr. Preserve the signed motion and uncertainty without rescaling. https://gsss.stsci.edu/webservices/vo/CatalogSearch.aspx?CATALOG=GSC240&RA=120&DEC=-6&SR=0&FORMAT=VOTABLE https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm
++  crossmatch@gsc:antares.astrometric_solution.proper_motion.dec.error:
++  - locus_catalog_bright#decProperMotionErr
++
+ transforms:
+   lightcurve@lsst:antares.points.photometry.{filter}:
+     locus_alerts#properties.lsst_diaSource_band:
+@@ -1780,14 +1785,6 @@ transforms:
+       skip_null: true
+       note: The standard-aperture flag bit 32 denotes a 95% brightness upper limit. Test that bit only; bit 8 alone is not sufficient to assert
+         an aperture limit. The band-level upper_limit independently describes primary profile-fit photometry. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+-  crossmatch@ned:antares.separation.from_search_center:
+-    locus_catalog_ned#Distance_arcmin:
+-      type: scale
+-      factor: 60
+-      skip_null: true
+-      note: Angular distance from the NED positional-search field centre.  Arcmin converted to arcsec with scale(60). Distance
+-        from the original NED search centre, not a transient association separation. https://ned.ipac.caltech.edu/help/objresult_help.html
+-        https://ned.ipac.caltech.edu/byname
+   crossmatch@ned:antares.distance.estimate.cosmological.unit:
+     locus_catalog_ned#angular_size_distance:
+       type: value_map
+diff --git a/alertissimo/data_layer/providers/antares/lsst/unmapped_fields.yaml b/alertissimo/data_layer/providers/antares/lsst/unmapped_fields.yaml
+index 916f23e..0b4f40e 100644
+--- a/alertissimo/data_layer/providers/antares/lsst/unmapped_fields.yaml
++++ b/alertissimo/data_layer/providers/antares/lsst/unmapped_fields.yaml
+@@ -2318,24 +2318,15 @@ unmapped:
+     reason: 'specialist detail: kept raw, mapped on request'
+     note: Conservative position error, not formal σ; the new conservative-error container is explicitly out of scope. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm
+       https://doi.org/10.1088/0004-6256/136/2/735
+-- locus_catalog_bright#decProperMotion:
+-    reason: unestablished meaning
+-    note: The export slot has mas/yr units, but the exact ANTARES release and RA-component convention are unestablished; public GSC2.3 withheld
+-      computed motions because of systematics. Do not map it into μ_α* merely by name. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm
+-      https://doi.org/10.1088/0004-6256/136/2/735
+-- locus_catalog_bright#decProperMotionErr:
+-    reason: unestablished meaning
+-    note: The export slot has mas/yr units, but the exact ANTARES release and RA-component convention are unestablished; public GSC2.3 withheld
+-      computed motions because of systematics. Do not map it into μ_α* merely by name. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm
+-      https://doi.org/10.1088/0004-6256/136/2/735
+ - locus_catalog_bright#deltaEpoch:
+     reason: 'specialist detail: kept raw, mapped on request'
+     note: Shape/epoch-baseline/status or native bandpass-code detail outside the accepted new leaves; native band names remain in the reused magnitude
+       paths. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
+ - locus_catalog_bright#eccentricity:
+     reason: 'specialist detail: kept raw, mapped on request'
+-    note: Shape/epoch-baseline/status or native bandpass-code detail outside the accepted new leaves; native band names remain in the reused magnitude
+-      paths. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
++    note: GSC 2.4.0 metadata calls this GSC2 obj eccentricity but supplies no defining axis formula. No new eccentricity leaf or
++      conversion to angular morphology axes is approved here. https://gsss.stsci.edu/webservices/vo/CatalogSearch.aspx?CATALOG=GSC240&RA=120&DEC=-6&SR=0&FORMAT=VOTABLE
++      https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm
+ - locus_catalog_bright#gsc1ID:
+     reason: 'specialist detail: kept raw, mapped on request'
+     note: Previous-catalogue cross-identifier; no new alias/key leaf in the accepted subset. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm
+@@ -2350,27 +2341,28 @@ unmapped:
+       https://doi.org/10.1088/0004-6256/136/2/735
+ - locus_catalog_bright#positionangle:
+     reason: unestablished meaning
+-    note: STScI field 50 lists degrees and Object Position Angle, but the checked documentation does not establish degrees East of North. The
+-      approved convention requires a documented conversion or a ledger disposition; preserve raw, without assuming a zero point or direction.
+-      https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
++    note: GSC 2.4.0 metadata describes positionAngle as GSC2 obj positionangle with unit deg. It does not state the zero direction
++      or orientation required to establish degrees East of North. Preserve raw; no position-angle conversion is inferred. https://gsss.stsci.edu/webservices/vo/CatalogSearch.aspx?CATALOG=GSC240&RA=120&DEC=-6&SR=0&FORMAT=VOTABLE
++      https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm
+ - locus_catalog_bright#raEpsilon:
+     reason: 'specialist detail: kept raw, mapped on request'
+     note: Conservative position error, not formal σ; the new conservative-error container is explicitly out of scope. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm
+       https://doi.org/10.1088/0004-6256/136/2/735
+ - locus_catalog_bright#raProperMotion:
+     reason: unestablished meaning
+-    note: The export slot has mas/yr units, but the exact ANTARES release and RA-component convention are unestablished; public GSC2.3 withheld
+-      computed motions because of systematics. Do not map it into μ_α* merely by name. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm
+-      https://doi.org/10.1088/0004-6256/136/2/735
++    note: GSC 2.4.0 metadata labels rapm as RA proper motion and rapmErr as RA pm error, both in mas/yr, but does not state whether
++      cos(dec) is applied. The ontology requires mu_alpha*; neither a cosine conversion nor identity is established for this imported
++      field. https://gsss.stsci.edu/webservices/vo/CatalogSearch.aspx?CATALOG=GSC240&RA=120&DEC=-6&SR=0&FORMAT=VOTABLE https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm
+ - locus_catalog_bright#raProperMotionErr:
+     reason: unestablished meaning
+-    note: The export slot has mas/yr units, but the exact ANTARES release and RA-component convention are unestablished; public GSC2.3 withheld
+-      computed motions because of systematics. Do not map it into μ_α* merely by name. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm
+-      https://doi.org/10.1088/0004-6256/136/2/735
++    note: GSC 2.4.0 metadata labels rapm as RA proper motion and rapmErr as RA pm error, both in mas/yr, but does not state whether
++      cos(dec) is applied. The ontology requires mu_alpha*; neither a cosine conversion nor identity is established for this imported
++      field. https://gsss.stsci.edu/webservices/vo/CatalogSearch.aspx?CATALOG=GSC240&RA=120&DEC=-6&SR=0&FORMAT=VOTABLE https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm
+ - locus_catalog_bright#semiMajorAxis:
+     reason: unestablished meaning
+-    note: Native size is in pixels and the angular pixel scale is not established; do not map to the accepted angular semi_major_axis. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm
+-      https://doi.org/10.1088/0004-6256/136/2/735
++    note: GSC 2.4.0 metadata describes semiMajorAxis as GSC2 obj size with unit pixel. An angular pixel scale for the imported
++      row is not established; do not map pixels to the accepted angular morphology axes. https://gsss.stsci.edu/webservices/vo/CatalogSearch.aspx?CATALOG=GSC240&RA=120&DEC=-6&SR=0&FORMAT=VOTABLE
++      https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm
+ - locus_catalog_bright#sid:
+     reason: bookkeeping
+     note: ANTARES import row/index helper; not an astrophysical property or globally scoped source identity. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm
+@@ -3156,9 +3148,14 @@ unmapped:
+     reason: 'specialist detail: kept raw, mapped on request'
+     note: Along/across-scan statistics, counters and other diagnostic quantities are outside the accepted astrometric-quality leaves. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-visibility_periods_used
+ - locus_catalog_gaia_variability#solid:
+-    reason: unestablished meaning
+-    note: Unverified solution-ID alias stored as a float; no recovery of original integer digits or use as object identity. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_variability_tables/ssec_dm_vari_classifier_result.html
++    reason: bookkeeping
++    note: Imported solution/processing identifier, stored as a float. Preserve raw; do not reconstruct lost integer digits or use
++      it as source identity. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_variability_tables/ssec_dm_vari_classifier_result.html
+ - locus_catalog_bright#gscID2:
+     reason: bookkeeping
+     note: Internal GSC row key. Under the listed identity proposal hstID becomes object_id; retain this local key raw rather than add an unaccepted
+       catalogue_key leaf. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
++- locus_catalog_ned#Distance_arcmin:
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: NED search-centre offset in arcmin; it is not a separation from the transient. Retained in raw receipts after retiring
++      separation.from_search_center; no replacement offset is inferred. https://ned.ipac.caltech.edu/help/objresult_help.html
+diff --git a/alertissimo/data_layer/providers/antares/ztf/mappings.yaml b/alertissimo/data_layer/providers/antares/ztf/mappings.yaml
+index acd57a4..b00d9c9 100644
+--- a/alertissimo/data_layer/providers/antares/ztf/mappings.yaml
++++ b/alertissimo/data_layer/providers/antares/ztf/mappings.yaml
+@@ -855,6 +855,14 @@ mappings:
+   # description: Flag for an object known to be variable; not a probability. Preserve the native flag, including zero; this is not a probability or a count. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
+   crossmatch@gsc:antares.classification.assessment.variable.flag:
+   - locus_catalog_bright#variableFlag
++  # description: Declination proper motion in mas/yr. GSC 2.4.0 metadata declares decpm/decpmErr with these units; the captured legacy export names are DecProperMotion/DecProperMotionErr. Preserve the signed motion and uncertainty without rescaling. https://gsss.stsci.edu/webservices/vo/CatalogSearch.aspx?CATALOG=GSC240&RA=120&DEC=-6&SR=0&FORMAT=VOTABLE https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm
++  crossmatch@gsc:antares.astrometric_solution.proper_motion.dec:
++  - locus_catalog_bright#decProperMotion
++
++  # description: Declination proper-motion uncertainty in mas/yr. GSC 2.4.0 metadata declares decpm/decpmErr with these units; the captured legacy export names are DecProperMotion/DecProperMotionErr. Preserve the signed motion and uncertainty without rescaling. https://gsss.stsci.edu/webservices/vo/CatalogSearch.aspx?CATALOG=GSC240&RA=120&DEC=-6&SR=0&FORMAT=VOTABLE https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm
++  crossmatch@gsc:antares.astrometric_solution.proper_motion.dec.error:
++  - locus_catalog_bright#decProperMotionErr
++
+ transforms:
+   lightcurve@ztf:antares.points.photometry.{filter}:
+     locus_alerts#properties.ant_passband:
+diff --git a/alertissimo/data_layer/providers/antares/ztf/unmapped_fields.yaml b/alertissimo/data_layer/providers/antares/ztf/unmapped_fields.yaml
+index 731f976..6378159 100644
+--- a/alertissimo/data_layer/providers/antares/ztf/unmapped_fields.yaml
++++ b/alertissimo/data_layer/providers/antares/ztf/unmapped_fields.yaml
+@@ -2572,9 +2572,9 @@ unmapped:
+     reason: 'specialist detail: kept raw, mapped on request'
+     note: Outside the accepted new-structure subset; preserve the native specialist quantity without adding an ontology leaf. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
+ - locus_catalog_2mass#pts_key:
+-    reason: unestablished meaning
+-    note: Exact imported key correspondence/scope is not established by the field dictionary. Preserve designation for object identity; do not
+-      guess cntr equivalence. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
++    reason: bookkeeping
++    note: Internal imported point-source row key; retain raw and keep designation as public source identity. No cntr equivalence
++      or identity fallback is inferred. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
+ - locus_catalog_2mass#pxcntr:
+     reason: 'specialist detail: kept raw, mapped on request'
+     note: Outside the accepted new-structure subset; preserve the native specialist quantity without adding an ontology leaf. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
+@@ -3648,24 +3648,15 @@ unmapped:
+     reason: 'specialist detail: kept raw, mapped on request'
+     note: Conservative position error, not formal σ; the new conservative-error container is explicitly out of scope. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm
+       https://doi.org/10.1088/0004-6256/136/2/735
+-- locus_catalog_bright#decProperMotion:
+-    reason: unestablished meaning
+-    note: The export slot has mas/yr units, but the exact ANTARES release and RA-component convention are unestablished; public GSC2.3 withheld
+-      computed motions because of systematics. Do not map it into μ_α* merely by name. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm
+-      https://doi.org/10.1088/0004-6256/136/2/735
+-- locus_catalog_bright#decProperMotionErr:
+-    reason: unestablished meaning
+-    note: The export slot has mas/yr units, but the exact ANTARES release and RA-component convention are unestablished; public GSC2.3 withheld
+-      computed motions because of systematics. Do not map it into μ_α* merely by name. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm
+-      https://doi.org/10.1088/0004-6256/136/2/735
+ - locus_catalog_bright#deltaEpoch:
+     reason: 'specialist detail: kept raw, mapped on request'
+     note: Shape/epoch-baseline/status or native bandpass-code detail outside the accepted new leaves; native band names remain in the reused magnitude
+       paths. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
+ - locus_catalog_bright#eccentricity:
+     reason: 'specialist detail: kept raw, mapped on request'
+-    note: Shape/epoch-baseline/status or native bandpass-code detail outside the accepted new leaves; native band names remain in the reused magnitude
+-      paths. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
++    note: GSC 2.4.0 metadata calls this GSC2 obj eccentricity but supplies no defining axis formula. No new eccentricity leaf or
++      conversion to angular morphology axes is approved here. https://gsss.stsci.edu/webservices/vo/CatalogSearch.aspx?CATALOG=GSC240&RA=120&DEC=-6&SR=0&FORMAT=VOTABLE
++      https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm
+ - locus_catalog_bright#gsc1ID:
+     reason: 'specialist detail: kept raw, mapped on request'
+     note: Previous-catalogue cross-identifier; no new alias/key leaf in the accepted subset. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm
+@@ -3680,27 +3671,28 @@ unmapped:
+       https://doi.org/10.1088/0004-6256/136/2/735
+ - locus_catalog_bright#positionangle:
+     reason: unestablished meaning
+-    note: STScI field 50 lists degrees and Object Position Angle, but the checked documentation does not establish degrees East of North. The
+-      approved convention requires a documented conversion or a ledger disposition; preserve raw, without assuming a zero point or direction.
+-      https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
++    note: GSC 2.4.0 metadata describes positionAngle as GSC2 obj positionangle with unit deg. It does not state the zero direction
++      or orientation required to establish degrees East of North. Preserve raw; no position-angle conversion is inferred. https://gsss.stsci.edu/webservices/vo/CatalogSearch.aspx?CATALOG=GSC240&RA=120&DEC=-6&SR=0&FORMAT=VOTABLE
++      https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm
+ - locus_catalog_bright#raEpsilon:
+     reason: 'specialist detail: kept raw, mapped on request'
+     note: Conservative position error, not formal σ; the new conservative-error container is explicitly out of scope. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm
+       https://doi.org/10.1088/0004-6256/136/2/735
+ - locus_catalog_bright#raProperMotion:
+     reason: unestablished meaning
+-    note: The export slot has mas/yr units, but the exact ANTARES release and RA-component convention are unestablished; public GSC2.3 withheld
+-      computed motions because of systematics. Do not map it into μ_α* merely by name. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm
+-      https://doi.org/10.1088/0004-6256/136/2/735
++    note: GSC 2.4.0 metadata labels rapm as RA proper motion and rapmErr as RA pm error, both in mas/yr, but does not state whether
++      cos(dec) is applied. The ontology requires mu_alpha*; neither a cosine conversion nor identity is established for this imported
++      field. https://gsss.stsci.edu/webservices/vo/CatalogSearch.aspx?CATALOG=GSC240&RA=120&DEC=-6&SR=0&FORMAT=VOTABLE https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm
+ - locus_catalog_bright#raProperMotionErr:
+     reason: unestablished meaning
+-    note: The export slot has mas/yr units, but the exact ANTARES release and RA-component convention are unestablished; public GSC2.3 withheld
+-      computed motions because of systematics. Do not map it into μ_α* merely by name. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm
+-      https://doi.org/10.1088/0004-6256/136/2/735
++    note: GSC 2.4.0 metadata labels rapm as RA proper motion and rapmErr as RA pm error, both in mas/yr, but does not state whether
++      cos(dec) is applied. The ontology requires mu_alpha*; neither a cosine conversion nor identity is established for this imported
++      field. https://gsss.stsci.edu/webservices/vo/CatalogSearch.aspx?CATALOG=GSC240&RA=120&DEC=-6&SR=0&FORMAT=VOTABLE https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm
+ - locus_catalog_bright#semiMajorAxis:
+     reason: unestablished meaning
+-    note: Native size is in pixels and the angular pixel scale is not established; do not map to the accepted angular semi_major_axis. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm
+-      https://doi.org/10.1088/0004-6256/136/2/735
++    note: GSC 2.4.0 metadata describes semiMajorAxis as GSC2 obj size with unit pixel. An angular pixel scale for the imported
++      row is not established; do not map pixels to the accepted angular morphology axes. https://gsss.stsci.edu/webservices/vo/CatalogSearch.aspx?CATALOG=GSC240&RA=120&DEC=-6&SR=0&FORMAT=VOTABLE
++      https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm
+ - locus_catalog_bright#sid:
+     reason: bookkeeping
+     note: ANTARES import row/index helper; not an astrophysical property or globally scoped source identity. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm
+@@ -4014,8 +4006,9 @@ unmapped:
+     reason: 'specialist detail: kept raw, mapped on request'
+     note: Along/across-scan statistics, counters and other diagnostic quantities are outside the accepted astrometric-quality leaves. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-visibility_periods_used
+ - locus_catalog_gaia_variability#solid:
+-    reason: unestablished meaning
+-    note: Unverified solution-ID alias stored as a float; no recovery of original integer digits or use as object identity. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_variability_tables/ssec_dm_vari_classifier_result.html
++    reason: bookkeeping
++    note: Imported solution/processing identifier, stored as a float. Preserve raw; do not reconstruct lost integer digits or use
++      it as source identity. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_variability_tables/ssec_dm_vari_classifier_result.html
+ - locus_catalog_2mass#h_cmsig:
+     reason: redundancy
+     note: Corrected measurement-error component; total *_msigcom is the accepted mag.error. Keep cmsig raw, not a second error leaf. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
+diff --git a/alertissimo/data_layer/providers/fink/lsst/mappings.yaml b/alertissimo/data_layer/providers/fink/lsst/mappings.yaml
+index 67ab81e..824f6ac 100644
+--- a/alertissimo/data_layer/providers/fink/lsst/mappings.yaml
++++ b/alertissimo/data_layer/providers/fink/lsst/mappings.yaml
+@@ -659,8 +659,6 @@ mappings:
+   - sources#r:ssObjectId
+   - conesearch#r:ssObjectId
+   - sso#r:ssObjectId
+-  measurement@lsst:fink.separation.from_search_center:
+-  - conesearch#v:separation_degree
+   measurement@lsst:fink.solar_system.designation:
+   - sso#r:designation
+   measurement@lsst:fink.solar_system.name:
+@@ -1034,10 +1032,6 @@ transforms:
+       skip_null: true
+     conesearch#r:firstDiaSourceMjdTai:
+       skip_null: true
+-  measurement@lsst:fink.separation.from_search_center:
+-    conesearch#v:separation_degree:
+-      type: scale
+-      factor: 3600
+   measurement@lsst:fink.solar_system.identity.object_id:
+     sources#r:ssObjectId: &optional_ss_object_id
+       type: value_map
+diff --git a/alertissimo/data_layer/providers/fink/lsst/unmapped_fields.yaml b/alertissimo/data_layer/providers/fink/lsst/unmapped_fields.yaml
+index f434852..cf1e055 100644
+--- a/alertissimo/data_layer/providers/fink/lsst/unmapped_fields.yaml
++++ b/alertissimo/data_layer/providers/fink/lsst/unmapped_fields.yaml
+@@ -196,3 +196,7 @@ unmapped:
+       aggregate and cannot be placed under a fabricated science subcontainer. Keep
+       explicit debt until the image-plane/aggregate measurement structure is modeled
+       without semantic collision.
++- conesearch#v:separation_degree:
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Cone query-centre offset in degrees; it is not an assertion-relative transient association separation. Retained in raw
++      receipts after retiring separation.from_search_center; no replacement offset is inferred. https://github.com/astrolabsoftware/fink-object-api/tree/1bd5c161497f515b0d0b343a42c10f2bc8f3fd2c
+diff --git a/alertissimo/data_layer/providers/fink/ztf/mappings.yaml b/alertissimo/data_layer/providers/fink/ztf/mappings.yaml
+index 0037058..26e1f07 100644
+--- a/alertissimo/data_layer/providers/fink/ztf/mappings.yaml
++++ b/alertissimo/data_layer/providers/fink/ztf/mappings.yaml
+@@ -75,8 +75,6 @@ mappings:
+   measurement@ztf:fink.position.distance_to_edge:
+   - objects#i:mindtoedge
+   - anomaly#i:mindtoedge
+-  measurement@ztf:fink.separation.from_search_center:
+-  - conesearch#v:separation_degree
+   measurement@ztf:fink.photometry.{filter}:
+   - objects#i:fid
+   - conesearch#i:fid
+@@ -1672,11 +1670,6 @@ transforms:
+     anomaly#i:jdendref:
+       type: jd_to_mjd
+       skip_null: true
+-  measurement@ztf:fink.separation.from_search_center:
+-    conesearch#v:separation_degree:
+-      type: scale
+-      factor: 3600
+-      skip_null: true
+   classification@sextractor:fink.assessment.star_galaxy.score:
+     objects#i:classtar:
+       skip_null: true
+diff --git a/alertissimo/data_layer/providers/fink/ztf/unmapped_fields.yaml b/alertissimo/data_layer/providers/fink/ztf/unmapped_fields.yaml
+index 028a400..753d1c8 100644
+--- a/alertissimo/data_layer/providers/fink/ztf/unmapped_fields.yaml
++++ b/alertissimo/data_layer/providers/fink/ztf/unmapped_fields.yaml
+@@ -319,3 +319,7 @@ unmapped:
+ - sso#d:nalerthist:
+     reason: semantic_scope_mismatch
+     note: Per-alert cumulative detection count (current+history), not a whole-lightcurve detection count.
++- conesearch#v:separation_degree:
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Cone query-centre offset in degrees; it is not an assertion-relative transient association separation. Retained in raw
++      receipts after retiring separation.from_search_center; no replacement offset is inferred. https://github.com/astrolabsoftware/fink-object-api/tree/1bd5c161497f515b0d0b343a42c10f2bc8f3fd2c
+diff --git a/alertissimo/data_layer/semantic_model/ontology.yaml b/alertissimo/data_layer/semantic_model/ontology.yaml
+index f63f650..3a9bee6 100644
+--- a/alertissimo/data_layer/semantic_model/ontology.yaml
++++ b/alertissimo/data_layer/semantic_model/ontology.yaml
+@@ -541,9 +541,6 @@ levels:
+   [east]:
+     description: "East-west angular component (negative = west)"
+     unit: arcsec
+-  [from_search_center]:
+-    description: "Angular separation from a query, cone-search, or alert-search center"
+-    unit: arcsec
+ 
+   level: L6
+   [reference]:
+diff --git a/alertissimo/data_layer/semantic_model/semantic_paths.py b/alertissimo/data_layer/semantic_model/semantic_paths.py
+index fdf5a32..1eadac4 100644
+--- a/alertissimo/data_layer/semantic_model/semantic_paths.py
++++ b/alertissimo/data_layer/semantic_model/semantic_paths.py
+@@ -55,6 +55,11 @@ def renamed_quantity_path(semantic_path: str) -> bool:
+     return _RENAMED_QUANTITIES.search(canonical) is not None
+ 
+ 
++def retired_quantity_path(semantic_path: str) -> bool:
++    """Whether a path names the version-24 retired query-centre offset."""
++    return re.search(r"(?:^|\.)separation\.from_search_center(?:\.|$)", semantic_path) is not None
++
++
+ def quantity_namespace_version(semantic_path: str) -> int:
+     """Version reserving formerly generic scalar/parameter names as containers.
+ 
+@@ -316,7 +321,8 @@ class SemanticPathModel:
+         return ".".join(result)
+ 
+     def _path_nodes(self, semantic_path: str) -> tuple[_Node, ...]:
+-        if renamed_quantity_path(semantic_path) or renamed_output_path(semantic_path):
++        if (renamed_quantity_path(semantic_path) or renamed_output_path(semantic_path)
++            or retired_quantity_path(semantic_path)):
+             return ()
+         head, *components = semantic_path.split(".")
+         if "@" in head:
+@@ -373,7 +379,8 @@ class SemanticPathModel:
+ 
+     def is_valid_element_path(self, collection_path: str, relative_path: str) -> bool:
+         """Validate against declared items, never another Portfolio record."""
+-        if (renamed_quantity_path(collection_path + "." + relative_path)
++        if (retired_quantity_path(collection_path + "." + relative_path)
++            or renamed_quantity_path(collection_path + "." + relative_path)
+             or renamed_output_path(collection_path + "." + relative_path)
+             or not relative_path or "@" in relative_path
+             or relative_path.split(".", 1)[0] in self.record_types):
+@@ -388,7 +395,8 @@ class SemanticPathModel:
+ 
+     def is_valid(self, semantic_path: str) -> bool:
+         """Return whether *semantic_path* can be composed from the ontology."""
+-        if renamed_quantity_path(semantic_path) or renamed_output_path(semantic_path):
++        if (renamed_quantity_path(semantic_path) or renamed_output_path(semantic_path)
++            or retired_quantity_path(semantic_path)):
+             return False
+         head, separator, tail = semantic_path.partition(".")
+         record_type, at, provider = head.partition("@")
+diff --git a/alertissimo/dsl/lowering.py b/alertissimo/dsl/lowering.py
+index 32e7d02..dd14a45 100644
+--- a/alertissimo/dsl/lowering.py
++++ b/alertissimo/dsl/lowering.py
+@@ -1541,7 +1541,7 @@ def _lower_fragment_intent(
+     """Lower continuation intent using its actual canonical base."""
+     # Validate the old prefix before a fresh clause can raise the run version.
+     # Completed intent must not escape a recompilation guard through an upgrade.
+-    if base_workflow.dsl_version < 23:
++    if base_workflow.dsl_version < 24:
+         try:
+             WorkflowIR.model_validate(base_workflow.model_dump())
+         except ValueError as error:
+diff --git a/alertissimo/orchestration/ir/models.py b/alertissimo/orchestration/ir/models.py
+index 9ca7184..71356ff 100644
+--- a/alertissimo/orchestration/ir/models.py
++++ b/alertissimo/orchestration/ir/models.py
+@@ -19,7 +19,7 @@ from .predicates import Predicate, SemanticReference
+ 
+ NonEmptyStr = Annotated[str, Field(min_length=1, pattern=r".*\S.*")]
+ PositiveFloat = Annotated[float, Field(gt=0)]
+-CURRENT_DSL_VERSION = 23
++CURRENT_DSL_VERSION = 24
+ LIGHTCURVE_DERIVATION_METHOD = "photometry_v1"
+ LIGHTCURVE_DERIVATION_ARRAYS = frozenset({"points", "forced_photometry_points", "magnitude_rate_points", "color_points"})
+ 
+@@ -767,7 +767,7 @@ class WorkflowIR(IRModel):
+         # Inspect serialized references before collection/component validation:
+         # otherwise an obsolete element path would fail without the remedy.
+         # Only semantic slots are inspected, never literals or provider params.
+-        from alertissimo.data_layer.semantic_model.semantic_paths import renamed_quantity_path, quantity_namespace_version
++        from alertissimo.data_layer.semantic_model.semantic_paths import renamed_quantity_path, quantity_namespace_version, retired_quantity_path
+ 
+         if not isinstance(value, dict):
+             return value
+@@ -778,6 +778,10 @@ class WorkflowIR(IRModel):
+         old = type(version) is int and version < 16
+ 
+         def check(path):
++            if retired_quantity_path(path):
++                raise ValueError(
++                    f"quantity path {path!r} was retired in version 24; recompile from its DSL text"
++                )
+             required = quantity_namespace_version(path)
+             if type(version) is int and version < required:
+                 raise ValueError(
+diff --git a/docs/next_functional_work.md b/docs/next_functional_work.md
+index c1df8bd..3bcb04b 100644
+--- a/docs/next_functional_work.md
++++ b/docs/next_functional_work.md
+@@ -343,14 +343,21 @@ The slug correction is merged as #420. The MILLIQUAS slice now reviews its seven
+ accepted source fields on ANTARES/LSST, adding native B/R magnitudes and their
+ producer domain; `qpct` stays ledgered and no ZTF payload is introduced. See the
+ [MILLIQUAS field contract](provider_field_coverage.md#antares-milliquas-depth-6-december-2026).
+-The NED slice completes this ANTARES sequence: 29/136 raw LSST fields mapped,
+-107 ledgered with reviewed reasons, no ZTF NED payload invented. Version 23
++The NED slice completes this ANTARES sequence: 28/136 raw LSST fields mapped,
++108 ledgered with reviewed reasons, no ZTF NED payload invented. Version 23
+ reserves the fixed unbanded/cosmological/kinematics/morphology namespaces;
+ affected older intent requires recompilation, while unrelated intent and
+ completed receipts are unchanged. `Redshift_1` stays mapped pending alias evidence.
+ See the [NED field contract](provider_field_coverage.md#antares-ned-depth-version-23-6-december-2026).
+-**Stop and report after NED. The classification remodel starts with a read-only
+-inventory only after the maintainer's go; no next pair is authorized here.**
++Merged #422 completes the catalogue PRs. The version-24 closeout retires the
++query-centre separation leaf (NED and its Fink cone users), reclassifies 2MASS
++`pts_key`/Gaia variability `solid` as bookkeeping, and adds GSC Dec motion/error
++after checking the GSC 2.4 metadata. RA motion and shape remain ledgered where
++conventions or angular units are unestablished; NED aliases still await a live capture.
++See the [closeout contract](provider_field_coverage.md#antares-catalogue-closeout-version-24-6-december-2026).
++**Stop here. The classification remodel starts with a read-only inventory on the
++maintainer's go and includes ANTARES light-curve features. No inventory,
++classification implementation or next pair is authorized by this closeout.**
+ 
+ All modes/latest plan on admitted ALeRCE/ZTF and Lasair/ZTF routes.
+ Phase 3 admits ALeRCE/LSST temporal discovery and temporal cones using audited TAI
+diff --git a/docs/provider_field_coverage.md b/docs/provider_field_coverage.md
+index 5ac3389..758d9b7 100644
+--- a/docs/provider_field_coverage.md
++++ b/docs/provider_field_coverage.md
+@@ -24,16 +24,65 @@ The same capture has 316 authoritative Alerts versus a 280-row secondary client
+ lightcurve. Preserve the existing authoritative observation route instead of
+ mapping duplicate representations as additional observations.
+ 
++## ANTARES catalogue closeout (version 24, 6 December 2026)
++
++Baseline: main `5c93bb4`, merged #422. This is the final ANTARES catalogue
++closeout; no classification remodel, feature interpretation or new pair starts.
++
++- Retire `separation.from_search_center` from the ontology. NED `Distance_arcmin`
++  is a search-context quantity, not a transient association offset; retain it as
++  specialist detail in the raw receipt. The same retired leaf had Fink/ZTF and
++  Fink/LSST cone mappings from `v:separation_degree`; these query-centre offsets
++  move to their existing ledgers too. Nothing is redirected to `separation.total`.
++- Reclassify 2MASS `pts_key` and Gaia variability `solid` as bookkeeping. Public
++  source identities and raw values remain unchanged; no integer precision is
++  reconstructed for the floating solution identifier.
++- Map GSC `decProperMotion` and `decProperMotionErr` unchanged, in mas/yr, to
++  `astrometric_solution.proper_motion.dec` and `.dec.error` on both ANTARES pairs.
++  Signed motions, zero values and unknowns are preserved. No positions are
++  propagated to another epoch.
++- Leave all NED alias columns unestablished pending a live known-galaxy capture;
++  `Redshift_1` remains the sole mapped redshift input, without a second-alias or
++  uncertainty fallback.
++
++### GSC 2.4 convention check
++
++The catalogue owner's [GSC 2.4.0 VOTable field metadata](https://gsss.stsci.edu/webservices/vo/CatalogSearch.aspx?CATALOG=GSC240&RA=120&DEC=-6&SR=0&FORMAT=VOTABLE)
++was read with a zero-radius request on 6 December 2026. This is schema evidence,
++not a new scientific sample or live nonempty acceptance run. Its identifiers
++`decpm`/`decpmErr` name the Dec proper motion/error and specify `mas/yr`,
++consistent with the [legacy export fields](https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm)
++`DecProperMotion`/`DecProperMotionErr` captured by ANTARES.
++
++| Imported field(s) | GSC 2.4 metadata wording and units | Closeout disposition |
++|---|---|---|
++| `decProperMotion`, `decProperMotionErr` | `DEC proper motion`, `DEC pm error`; mas/yr | Map to the existing Dec motion and error leaves |
++| `raProperMotion`, `raProperMotionErr` | `RA proper motion`, `RA pm error`; mas/yr | Unestablished meaning: the cosine convention is not stated; do not assume μ_α* or apply a cosine |
++| `semiMajorAxis` | `GSC2 obj size`; pixel | Unestablished angular scale; keep raw, with no guessed pixel-to-angle conversion |
++| `positionangle` | `GSC2 obj positionangle`; deg | Unestablished zero direction/orientation; degrees alone do not establish East of North |
++| `eccentricity` | `GSC2 obj eccentricity` | Specialist detail; no defining axis formula or new eccentricity leaf is adopted |
++
++These GSC decisions add two raw fields per pair: **31 mapped and 30 ledgered**
++of 61; all six captured sources keep their other fields and identities. NED now
++has **28 mapped raw fields, 32 semantic keys and 108 ledger entries** of 136.
++All removed fields remain in raw payloads. Fixtures are unchanged.
++
++Version 24 refuses intent naming the retired leaf, across predicates, required
++components, aggregate elements and retained analysis operands, with
++**recompile from its DSL text**. Fresh DSL cannot use it either. Unaffected
++version-23 workflows load and continue at version 23; completed historical
++receipts keep their original fields without migration.
++
+ ## ANTARES NED depth (version 23, 6 December 2026)
+ 
+ Baseline: main `0a71644`, after merged #421. This completes the approved ANTARES
+-catalogue sequence with pass 1c's NED subset. The fixtures contain one LSST NED
++catalogue sequence with pass 1c's NED subset, tightened by the version-24 closeout above. The fixtures contain one LSST NED
+ row and no ZTF NED row; no ZTF payload or route is invented. Existing retrieval,
+ assertion identity, source type and `Redshift_1` ownership are unchanged.
+ 
+ | Pair | Mapped raw fields | Semantic keys | Ledger fields | Unaccounted |
+ |---|---:|---:|---:|---:|
+-| ANTARES/LSST | 5 → 29 | 5 → 33 | 131 → 107 | 0 |
++| ANTARES/LSST | 5 → 28 | 5 → 32 | 131 → 108 | 0 |
+ 
+ Each mapping description cites NED's own [search-result guide](https://ned.ipac.caltech.edu/help/objresult_help.html)
+ and [named-object page](https://ned.ipac.caltech.edu/byname). The latter declares
+@@ -45,7 +94,7 @@ The reviewed destinations below are relative to `crossmatch@ned:antares`.
+ | `Object_Name`, `RA_deg`, `DEC_deg` | `identity.object_id`, `position.ra`, `position.dec` | Exact source name; degrees, unchanged |
+ | `Redshift_1` | `redshift` | Existing dimensionless mapping retained; no alias fallback |
+ | `Type` | `classification.assessment.catalogue.class` | Native source code; no source `best`, taxon or transient vote |
+-| `Distance_arcmin` | `separation.from_search_center` | arcmin × 60 → arcsec; never the transient association separation |
++| `Distance_arcmin` | ledger | Search-centre offset in arcmin; specialist detail, not a transient association separation |
+ | `angular_size_distance`, `co_moving_radial_distance`, `co_moving_tangential_distance`, `luminosity_distance` | `distance.estimate.cosmological.{angular_diameter,comoving_radial,comoving_transverse,luminosity}` | Mpc, unchanged; shared `.unit` only when a distance is known |
+ | `cosmology_corrected_scale_pc_arcsec` | `distance.estimate.cosmological.scale` | pc/arcsec; conditional `.scale.unit = pc_per_arcsec` |
+ | `hubble_flow_distance_3k_cmb` | `distance.estimate.hubble_flow` | CMB frame, Mpc; conditional `.unit` |
+@@ -58,7 +107,7 @@ The reviewed destinations below are relative to `crossmatch@ned:antares`.
+ | `morph_type` | `morphology.type` | Native text/code |
+ 
+ The captured source `APMUKS(BJ) B041005.43-463005.8` has RA/Dec
+-`62.90301/-46.37392` degrees, search-centre distance zero, native type `G`,
++`62.90301/-46.37392` degrees, raw search-centre distance zero (ledgered), native type `G`,
+ and unbanded magnitude `"19.27"` → `19.27`. Extinctions U/B/V/R/I/J/H/K/L are
+ `0.071/0.056/0.043/0.035/0.025/0.012/0.008/0.005/0.002` mag, and E(B−V) is
+ `0.013` mag. Delivered redshift, velocities, distances, scales and morphology
+@@ -73,7 +122,7 @@ candidate survey and row contents. `photometry.unbanded` is a fixed container,
+ never a filter value or a member of any producer domain. Thus a quantifier over
+ NED magnitudes remains unknown even though the unbanded magnitude is known.
+ 
+-The 107 ledger entries each carry one reviewed reason: 74 specialist details,
++The 108 ledger entries each carry one reviewed reason: 75 specialist details,
+ 4 bookkeeping fields, 16 unestablished meanings and 13 redundant fields. Other
+ velocity/Hubble-flow frames, ages, lookback time, volume and surface-brightness
+ dimming stay raw. `diam_maj/min` stay unestablished because the imported table's
+@@ -267,6 +316,7 @@ The paths below are relative to `crossmatch@gsc:antares`, on both pairs.
+ | `hstID` | `identity.object_id` | native string; identity |
+ | `RightAsc_deg`, `Declination_deg` | `position.ra`, `position.dec` | degrees; preserve ANTARES import helpers |
+ | `PositionEpoch` | `astrometric_solution.epoch` | native year; identity, no inferred time scale |
++| `decProperMotion`, `decProperMotionErr` | `astrometric_solution.proper_motion.dec`, `.dec.error` | mas/yr; identity, added by the version-24 closeout |
+ | `BMag`, `FpgMag`, `HMag`, `IMag`, `JMag`, `JpgMag`, `KMag`, `NpgMag`, `RMag`, `UMag`, `VMag` | `photometry.<native band>.mag` | mag; identity |
+ | Corresponding eleven `*MagErr` fields | `photometry.<native band>.mag.error` | mag; identity |
+ | `classification` | `classification.assessment.catalogue.class` | native integer code; identity |
+@@ -290,14 +340,15 @@ no taxon derivation, transient headline or default-confirmation vote.
+ 
+ ### Ledger and compatibility
+ 
+-Each pair maps 29 of the 61 raw fields to 29 semantic keys, up from three fields.
+-The remaining 32 fields have one reason each: 17 specialist details, five
+-redundancies, six unestablished meanings and four bookkeeping fields. This is
+-one fewer mapped field than pass 1c's proposal: `positionangle` stays ledgered
++Each pair now maps 31 of the 61 raw fields to 31 semantic keys, up from three fields.
++The remaining 30 fields have one reason each: 17 specialist details, five
++redundancies, four unestablished meanings and four bookkeeping fields. The shape
++angle from pass 1c's proposal, `positionangle`, stays ledgered
+ because the checked STScI field 50 gives degrees but does not establish East of
+ North. No conversion is guessed. Pixel-valued size lacks an established scale;
+-position errors and proper-motion conventions retain their reviewed ledger
+-dispositions. The rich ZTF composite is now 224 mapped, 678 ledgered, 712
++position errors and the RA proper-motion convention retain their reviewed ledger
++dispositions. The Dec motion/error are mapped after the 2.4 metadata check above.
++The rich ZTF composite is now 226 mapped, 676 ledgered, 712
+ structural and zero unaccounted leaves. Capture bytes are unchanged.
+ 
+ Version 21 marks the GSC identity change from internal numeric `gscID2` to public
+@@ -310,7 +361,7 @@ Completed record receipts keep their original fields and numeric IDs; no migrati
+ or rewrite is performed. No ontology leaves, persisted fields or IR operations
+ are added; only the existing producer-domain declaration is extended.
+ 
+-Fixture regressions compare all 29 native values on all six rows, positions and
++Fixture regressions compare all 31 native values on all six rows, positions and
+ units/ranges, missing IDs, zero codes, placeholder unknowns and complete field
+ accounting. Public offline queries on both surveys make one ID lookup and reuse
+ the stored catalogue material for replay and continuation, preserving candidate
+@@ -373,8 +424,8 @@ are unchanged.
+ | AllWISE / LSST | 44 | 48 | 62 | 251 |
+ 
+ All 67 observed 2MASS fields have one disposition. The 39 ledgered fields have
+-pass 1c's single reviewed reason each: 22 specialist details, ten bookkeeping,
+-six redundancies and one unestablished meaning. Component `*_cmsig` uncertainties
++the reviewed reason each, after the closeout: 22 specialist details, eleven bookkeeping
++and six redundancies. Component `*_cmsig` uncertainties
+ are ledgered as redundant with the chosen combined total `*_msigcom`; their raw
+ values are retained. The rich ZTF composite now has 198 mapped, 704 ledgered,
+ 712 structural and zero unaccounted leaves. No capture JSON is edited.
+@@ -697,7 +748,7 @@ slice does not reinterpret the unresolved aliases.
+ The three frozen variability rows retain RS/AGN and the exact native classifier
+ string `nTransits:5+`. No probability is delivered or manufactured. Embedded
+ `classification.best` stays empty and these labels never become transient
+-headlines. `solid` remains ledgered as **unestablished meaning**: its floating
++headlines. `solid` is ledgered as **bookkeeping** after the closeout: its floating
+ representation is not a verified recoverable integer identifier.
+ 
+ The Bailer-Jones fixture retains geometric median 1937.23474 pc and lower bound
+diff --git a/tests/test_antares_registry_architecture.py b/tests/test_antares_registry_architecture.py
+index dfbd19d..4b23c7f 100644
+--- a/tests/test_antares_registry_architecture.py
++++ b/tests/test_antares_registry_architecture.py
+@@ -347,7 +347,7 @@ def test_gaia_variability_keeps_five_native_source_fields_and_no_best(origin, in
+     debt = {k: v for entry in load(origin, 'unmapped_fields.yaml')['unmapped'] for k, v in entry.items()
+             if k.startswith('locus_catalog_gaia_variability#')}
+     assert set(debt) == {'locus_catalog_gaia_variability#solid'}
+-    assert debt['locus_catalog_gaia_variability#solid']['reason'] == 'unestablished meaning'
++    assert debt['locus_catalog_gaia_variability#solid']['reason'] == 'bookkeeping'
+     assert portfolio.edges == ()
+ 
+ 
+@@ -694,6 +694,8 @@ def test_gsc_fixture_values_keep_public_names_native_bands_and_unknown_placehold
+         'classification.assessment.catalogue.class': row['classification'],
+         'classification.assessment.multiple.flag': row['multipleFlag'],
+         'classification.assessment.variable.flag': row['variableFlag'],
++        'astrometric_solution.proper_motion.dec': row['decProperMotion'],
++        'astrometric_solution.proper_motion.dec.error': row['decProperMotionErr'],
+     }
+     bands = ('U', 'B', 'V', 'R', 'I', 'J', 'H', 'K', 'Jpg', 'Fpg', 'Npg')
+     for band in bands:
+@@ -702,7 +704,7 @@ def test_gsc_fixture_values_keep_public_names_native_bands_and_unknown_placehold
+         if row[band + 'Mag'] is not None:
+             assert 0 < record.get('photometry.' + band + '.mag') < 30
+             assert record.get('photometry.' + band + '.mag.error') > 0
+-    assert dict(record.fields) == expected and len(record.fields) == 29
++    assert dict(record.fields) == expected and len(record.fields) == 31
+     assert isinstance(record.get('identity.object_id'), str)
+     assert record.get('identity.object_id') != row['gscID2']
+     assert type(record.get('classification.assessment.catalogue.class')) is int
+@@ -714,11 +716,14 @@ def test_gsc_fixture_values_keep_public_names_native_bands_and_unknown_placehold
+     assert record.get('position.dec') == pytest.approx(math.degrees(row['Declination']), abs=1e-9, rel=0)
+     assert all(record.get('photometry.' + band + '.mag') is None for band in ('J', 'H', 'K'))
+     assert record.get('morphology.position_angle') is None
+-    assert not any('proper_motion' in field for field in record.fields)
++    assert record.get('astrometric_solution.proper_motion.ra') is None
++    assert record.get('astrometric_solution.proper_motion.ra.error') is None
++    assert abs(record.get('astrometric_solution.proper_motion.dec')) < 1000
++    assert 0 < record.get('astrometric_solution.proper_motion.dec.error') < 1000
+     assert row == snapshot and portfolio.edges == ()
+     debt = {k: v for entry in load(origin, 'unmapped_fields.yaml')['unmapped'] for k, v in entry.items()
+             if k.startswith('locus_catalog_bright#')}
+-    assert len(debt) == 32
++    assert len(debt) == 30
+     assert debt['locus_catalog_bright#gscID2']['reason'] == 'bookkeeping'
+     assert debt['locus_catalog_bright#positionangle']['reason'] == 'unestablished meaning'
+     assert all('gsc23_release_notes.htm' in value['note'] for value in debt.values())
+@@ -773,6 +778,8 @@ def test_gsc_public_query_preserves_candidate_identity_and_uses_receipts_for_rep
+     assert identities == {(origin, str(oid))} and len(calls) == 1
+     record, = result.portfolios[0].records_of_type('crossmatch@gsc:antares')
+     assert record.get('identity.object_id') == row['hstID']
++    assert record.get('astrometric_solution.proper_motion.dec') == row['decProperMotion']
++    assert record.get('astrometric_solution.proper_motion.dec.error') == row['decProperMotionErr']
+     before = result.to_dict()
+     replay = normalize_workflow_execution(result.staged.execution)
+     assert {summary_object_identity(p) for p in replay.steps[-1].portfolios} == identities
+@@ -953,11 +960,11 @@ def test_milliquas_capture_query_reuses_its_locus_receipt_for_replay_and_continu
+     assert dict(replayed_record.fields) == dict(record.fields)
+     continued = execute_dsl('filter crossmatch@milliquas:antares.redshift < 2', executor=Executor(), continue_from=result)
+     assert {summary_object_identity(item) for item in continued.portfolios} == {('lsst', oid)}
+-    assert result.workflow.dsl_version == 23 and payload == snapshot and len(calls) == 1
++    assert result.workflow.dsl_version == 24 and payload == snapshot and len(calls) == 1
+ 
+ 
+ NED_FIELDS = {
+-    'Object_Name', 'RA_deg', 'DEC_deg', 'Redshift_1', 'Type', 'Distance_arcmin',
++    'Object_Name', 'RA_deg', 'DEC_deg', 'Redshift_1', 'Type',
+     'angular_size_distance', 'co_moving_radial_distance', 'co_moving_tangential_distance',
+     'luminosity_distance', 'cosmology_corrected_scale_pc_arcsec', 'distance_moduli_3k_cmb',
+     'hubble_flow_distance_3k_cmb', 'hubble_flow_distance_scale_3k_cmb_pc_arcsec',
+@@ -976,12 +983,12 @@ def test_ned_review_accounts_for_all_136_fields_with_own_documentation():
+     mapped = {ref.split('#')[1] for refs in selected.values() for ref in refs}
+     debt = {key.split('#')[1]: value for entry in load('lsst', 'unmapped_fields.yaml')['unmapped']
+             for key, value in entry.items() if key.startswith('locus_catalog_ned#')}
+-    assert mapped == NED_FIELDS and len(mapped) == 29 and len(selected) == 33
+-    assert len(debt) == 107 and not mapped & debt.keys()
++    assert mapped == NED_FIELDS and len(mapped) == 28 and len(selected) == 32
++    assert len(debt) == 108 and not mapped & debt.keys()
+     row, = catalogue_rows('lsst', 'ned')
+     assert mapped | debt.keys() == set(row) and len(row) == 136
+     assert Counter(value['reason'] for value in debt.values()) == {
+-        'specialist detail: kept raw, mapped on request': 74, 'bookkeeping': 4,
++        'specialist detail: kept raw, mapped on request': 75, 'bookkeeping': 4,
+         'unestablished meaning': 16, 'redundancy': 13,
+     }
+     assert debt['redshift_2']['reason'] == debt['redshift_unc']['reason'] == 'unestablished meaning'
+@@ -1003,7 +1010,8 @@ def test_ned_capture_keeps_native_source_context_and_unknown_units():
+     portfolio, record = build_catalogue('lsst', 'ned', 'ned', row)
+     assert record.get('identity.object_id') == 'APMUKS(BJ) B041005.43-463005.8'
+     assert record.get('position.ra') == 62.90301 and record.get('position.dec') == -46.37392
+-    assert record.get('separation.from_search_center') == 0.0 and record.get('separation') is None
++    assert not any(path.startswith('separation.') for path in record.fields)
++    assert row['Distance_arcmin'] == 0.0
+     assert record.get('classification.assessment.catalogue.class') == 'G'
+     assert record.get('photometry.unbanded.mag') == 19.27
+     assert record.get('photometry.unbanded.band_label') is None
+@@ -1039,14 +1047,13 @@ def test_ned_synthetic_nonnull_routing_keeps_units_frames_and_values_separate():
+         'unc_distance_moduli_3k_cmb': ('distance.estimate.hubble_flow.modulus.error', 0.2),
+         'heliocentric_velocity': ('kinematics.radial_velocity', -100.0),
+         'unc_heliocentric_velocity': ('kinematics.radial_velocity.error', 5.0),
+-        'Distance_arcmin': ('separation.from_search_center', 0.5),
+     }
+     row.update({field: value for field, (_, value) in probes.items()})
+     row.update(Redshift_1=0.03, redshift_2=0.9, redshift_unc=0.7, morph_type='Sb')
+     snapshot = deepcopy(row)
+     _, record = build_catalogue('lsst', 'ned', 'ned', row)
+     for field, (path, value) in probes.items():
+-        assert record.get(path) == (30.0 if field == 'Distance_arcmin' else value)
++        assert record.get(path) == value
+     for method in ('cosmological', 'hubble_flow'):
+         assert record.get('distance.estimate.' + method + '.unit') == 'Mpc'
+         assert record.get('distance.estimate.' + method + '.scale.unit') == 'pc_per_arcsec'
+@@ -1138,4 +1145,57 @@ def test_ned_captured_locus_executes_and_reuses_receipts_without_new_calls(condi
+     assert dict(replayed_record.fields) == dict(record.fields)
+     continued = execute_dsl('filter crossmatch@ned:antares.color.B-V.reddening < 1', executor=Executor(), continue_from=result)
+     assert {summary_object_identity(item) for item in continued.portfolios} == {('lsst', oid)}
+-    assert result.workflow.dsl_version == 23 and payload == snapshot and len(calls) == 1
++    assert result.workflow.dsl_version == 24 and payload == snapshot and len(calls) == 1
++
++
++@pytest.mark.parametrize('origin', ['ztf', 'lsst'])
++def test_gsc_closeout_maps_dec_motion_and_keeps_unestablished_ra_and_shape_raw(origin):
++    from copy import deepcopy
++    row = deepcopy(catalogue_rows(origin, 'bright_guide_star_cat')[0])
++    for motion, error in ((-12.5, 0.0), (0.0, None), (None, None)):
++        row.update(decProperMotion=motion, decProperMotionErr=error)
++        snapshot = deepcopy(row)
++        _, record = build_catalogue(origin, 'bright_guide_star_cat', 'gsc', row)
++        assert record.get('astrometric_solution.proper_motion.dec') == motion
++        assert record.get('astrometric_solution.proper_motion.dec.error') == error
++        assert record.get('astrometric_solution.proper_motion.ra') is None
++        assert not any(path.startswith('morphology.') for path in record.fields)
++        assert row == snapshot
++    debt = {key: value for entry in load(origin, 'unmapped_fields.yaml')['unmapped'] for key, value in entry.items()}
++    for field in ('raProperMotion', 'raProperMotionErr', 'semiMajorAxis', 'positionangle', 'eccentricity'):
++        assert 'CATALOG=GSC240' in debt['locus_catalog_bright#' + field]['note']
++    assert 'cos(dec)' in debt['locus_catalog_bright#raProperMotion']['note']
++    assert 'unit pixel' in debt['locus_catalog_bright#semiMajorAxis']['note']
++    assert 'East of North' in debt['locus_catalog_bright#positionangle']['note']
++    assert 'GSC2 obj positionangle' in debt['locus_catalog_bright#positionangle']['note']
++
++
++def test_closeout_bookkeeping_keys_do_not_become_source_identity():
++    from copy import deepcopy
++    for origin, catalogue, raw, producer in (
++        ('ztf', '2mass_psc', 'pts_key', 'twomass_psc'),
++        ('ztf', 'gaia_dr3_variability', 'solid', 'gaia_dr3_variability'),
++        ('lsst', 'gaia_dr3_variability', 'solid', 'gaia_dr3_variability'),
++    ):
++        row = deepcopy(catalogue_rows(origin, catalogue)[0]); snapshot = deepcopy(row)
++        _, record = build_catalogue(origin, catalogue, producer, row)
++        assert record.get('identity.object_id') == row['designation' if producer == 'twomass_psc' else 'source']
++        assert not any(raw in path for path in record.fields)
++        payload_name = 'locus_catalog_2mass' if producer == 'twomass_psc' else 'locus_catalog_gaia_variability'
++        debt = {key: value for entry in load(origin, 'unmapped_fields.yaml')['unmapped'] for key, value in entry.items()}
++        assert debt[payload_name + '#' + raw]['reason'] == 'bookkeeping'
++        assert row == snapshot
++
++
++@pytest.mark.parametrize('offset', [None, 0.0, 0.5])
++def test_ned_search_centre_offset_stays_raw_and_cannot_be_an_association_offset(offset):
++    from copy import deepcopy
++    row = deepcopy(catalogue_rows('lsst', 'ned')[0]); row['Distance_arcmin'] = offset
++    snapshot = deepcopy(row)
++    _, record = build_catalogue('lsst', 'ned', 'ned', row)
++    assert not any(path.startswith('separation.') for path in record.fields)
++    assert row == snapshot
++    debt = {key: value for entry in load('lsst', 'unmapped_fields.yaml')['unmapped'] for key, value in entry.items()}
++    assert debt['locus_catalog_ned#Distance_arcmin']['reason'] == 'specialist detail: kept raw, mapped on request'
++    for alias in ('redshift_2', 'redshift_unc', 'Velocity_1', 'velocity_2'):
++        assert debt['locus_catalog_ned#' + alias]['reason'] == 'unestablished meaning'
+diff --git a/tests/test_antares_ztf_authoritative_payloads.py b/tests/test_antares_ztf_authoritative_payloads.py
+index fd7ddc2..e6f1060 100644
+--- a/tests/test_antares_ztf_authoritative_payloads.py
++++ b/tests/test_antares_ztf_authoritative_payloads.py
+@@ -39,8 +39,8 @@ def test_core_fixtures_have_zero_unaccounted(name,endpoint):
+ 
+ def test_rich_composite_has_zero_unaccounted():
+     report=audit_payload(rich_locus(),broker='antares',origin='ztf',endpoint='get_by_ztf_object_id')
+-    assert 'Mapped leaves: 224' in report
+-    assert 'Intentionally unmapped leaves: 678' in report
++    assert 'Mapped leaves: 226' in report
++    assert 'Intentionally unmapped leaves: 676' in report
+     assert 'Delegated / structural leaves: 712' in report
+     assert 'Unaccounted leaves: 0' in report
+ 
+diff --git a/tests/test_classification_native_taxon.py b/tests/test_classification_native_taxon.py
+index c5914a1..ae8d94a 100644
+--- a/tests/test_classification_native_taxon.py
++++ b/tests/test_classification_native_taxon.py
+@@ -274,7 +274,7 @@ def test_qualified_native_taxon_runs_through_public_facade_and_continuation(grap
+     source = start + (("with classification\nfilter " if placement == "filter" else "where ") + condition)
+     validation = validate_dsl(source, graph=graph, continue_from=None)
+     assert validation.is_runnable, validation.lowering_error
+-    assert validation.compilation.workflow.dsl_version == 23
++    assert validation.compilation.workflow.dsl_version == 24
+     executor = Executor()
+     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+     assert [summary_object_identity(p)[1] for p in result.portfolios] == [IDS[0]]
+@@ -283,7 +283,7 @@ def test_qualified_native_taxon_runs_through_public_facade_and_continuation(grap
+     before, calls = result.to_dict(), deepcopy(executor.calls)
+     child = execute_dsl("filter " + condition, graph=graph, executor=executor, continue_from=result)
+     assert [summary_object_identity(p)[1] for p in child.portfolios] == [IDS[0]]
+-    assert child.workflow.dsl_version == 23 and executor.calls == calls and result.to_dict() == before
++    assert child.workflow.dsl_version == 24 and executor.calls == calls and result.to_dict() == before
+     assert WorkflowIR.model_validate_json(child.workflow.model_dump_json()) == child.workflow
+     assert all("taxon" not in str(params) for _, params in executor.calls)
+ 
+@@ -434,7 +434,7 @@ def test_reused_raw_material_keeps_its_existing_native_interpretation(monkeypatc
+ 
+ def test_unversioned_native_interpretation_load_is_refused_and_current_construction_is_explicit():
+     steps = [FilterStep(predicate=predicate(f'classification@{BHRF}:alerce.best.taxon = "tde"'))]
+-    assert WorkflowIR(steps=steps).dsl_version == 23
++    assert WorkflowIR(steps=steps).dsl_version == 24
+     raw = {"steps": [step.model_dump(mode="json") for step in steps]}
+     with pytest.raises(ValidationError, match="meaning changed in version 6; recompile"):
+         WorkflowIR.model_validate(raw)
+diff --git a/tests/test_dsl_alerce_lsst_temporal.py b/tests/test_dsl_alerce_lsst_temporal.py
+index 7fb830a..8d75a4c 100644
+--- a/tests/test_dsl_alerce_lsst_temporal.py
++++ b/tests/test_dsl_alerce_lsst_temporal.py
+@@ -228,7 +228,7 @@ def test_version_fourteen_run_loads_and_continues_without_scale_fields(graph):
+ def test_current_run_is_refused_by_version_fourteen_runtime(graph, monkeypatch):
+     from alertissimo.orchestration.ir import models
+     current = execute_dsl("objects from lsst via alerce\nlatest 1", graph=graph, executor=Executor(), continue_from=None)
+-    assert current.workflow.dsl_version == 23
++    assert current.workflow.dsl_version == 24
+     snapshot = current.run.model_dump_json()
+     monkeypatch.setattr(models, "CURRENT_DSL_VERSION", 14)
+     with pytest.raises(ValidationError, match="newer than supported version 14"):
+diff --git a/tests/test_dsl_confirm.py b/tests/test_dsl_confirm.py
+index 17c56f7..ede8315 100644
+--- a/tests/test_dsl_confirm.py
++++ b/tests/test_dsl_confirm.py
+@@ -222,7 +222,7 @@ def test_producer_voice_syntax_keeps_candidate_origin_and_broker_separate():
+     )
+     assert result.is_runnable, result.lowering_error
+     step = result.compilation.workflow.steps[-1]
+-    assert result.compilation.workflow.dsl_version == 23
++    assert result.compilation.workflow.dsl_version == 24
+     assert [(source.origin, source.broker, source.producer) for source in step.sources] == [
+         ("ztf", "alerce", None), ("ztf", "alerce", "lc_classifier_bhrf_forced_phot"),
+     ]
+diff --git a/tests/test_dsl_confirm_latest.py b/tests/test_dsl_confirm_latest.py
+index 55a2350..408113b 100644
+--- a/tests/test_dsl_confirm_latest.py
++++ b/tests/test_dsl_confirm_latest.py
+@@ -86,7 +86,7 @@ def test_new_programs_rank_confirmed_survivors_independently_of_clause_order(gra
+     validation = validate_dsl(source, graph=graph, continue_from=None)
+     assert validation.is_runnable, validation.lowering_error
+     workflow = validation.compilation.workflow
+-    assert workflow.dsl_version == 23
++    assert workflow.dsl_version == 24
+     assert [step.op for step in workflow.steps] == ["cone_search", "confirm"]
+     assert workflow.steps[0].selection.after_step == 1
+     assert validation.plan.expected_calls["ztf/fink"]["evidence_calls_worst_case"] is None
+@@ -170,7 +170,7 @@ def test_version_5_runtime_refuses_version_6_workflow(graph, monkeypatch):
+     from alertissimo.orchestration.ir import models
+     workflow = validate_dsl(CONE + WHERE + CONFIRM + "latest 1\n", graph=graph,
+                             continue_from=None).compilation.workflow
+-    assert workflow.dsl_version == 23
++    assert workflow.dsl_version == 24
+     monkeypatch.setattr(models, "CURRENT_DSL_VERSION", 5)
+     with pytest.raises(ValidationError, match="newer than supported"):
+         WorkflowIR.model_validate_json(workflow.model_dump_json())
+diff --git a/tests/test_dsl_counterpart_match.py b/tests/test_dsl_counterpart_match.py
+index f0f03f8..57d59f4 100644
+--- a/tests/test_dsl_counterpart_match.py
++++ b/tests/test_dsl_counterpart_match.py
+@@ -109,7 +109,7 @@ def test_counterparts_acquired_per_candidate_with_symmetric_edges_and_no_identit
+     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+     other = "lsst" if origin == "ztf" else "ztf"
+     assert len(result.workflow.steps) == 2 and result.workflow.steps[1].op == "match"
+-    assert result.workflow.dsl_version == 23
++    assert result.workflow.dsl_version == 24
+     assert identities(result.portfolios) == {(origin, IDS[0]), (other, IDS[0])}
+     cones = [call for call in executor.calls if call[1] == other and call[2] != "objects"]
+     assert len(cones) == 2 and [call[3]["ra"] for call in cones] == [120., 121.]
+diff --git a/tests/test_dsl_expressions.py b/tests/test_dsl_expressions.py
+index 5944e5a..4486827 100644
+--- a/tests/test_dsl_expressions.py
++++ b/tests/test_dsl_expressions.py
+@@ -324,7 +324,7 @@ def test_literal_case_sensitive_alerce_output_matches_captured_probability(quali
+                for record in portfolio.records_of_type('classification@lc_classifier:alerce'))
+     assert result.workflow.steps[-1].predicate.left.field_path == 'assessment.SNIa.probability'
+     assert result.workflow.steps[-1].predicate.left.qualified_record_type == 'classification@lc_classifier:alerce'
+-    assert result.workflow.dsl_version == 23
++    assert result.workflow.dsl_version == 24
+     from alertissimo.api import validate_dsl
+     lower = f'filter classification@lc_classifier:alerce.assessment.snia.probability = {value}'
+     validation = validate_dsl(lower, continue_from=result)
+diff --git a/tests/test_dsl_initial_classification_evidence.py b/tests/test_dsl_initial_classification_evidence.py
+index 9025397..8486e6c 100644
+--- a/tests/test_dsl_initial_classification_evidence.py
++++ b/tests/test_dsl_initial_classification_evidence.py
+@@ -293,7 +293,7 @@ def test_missing_initial_material_precedes_attached_confirmation_and_latest(grap
+     assert validation.is_runnable, validation.lowering_error
+     workflow = validation.compilation.workflow
+     assert [step.op for step in workflow.steps] == ["cone_search", "get_classification", "filter", "confirm"]
+-    assert workflow.dsl_version == 23 and workflow.steps[1].evidence_for == 2
++    assert workflow.dsl_version == 24 and workflow.steps[1].evidence_for == 2
+     assert workflow.steps[0].selection.after_step == 3
+     assert workflow.steps[2].predicate == workflow.steps[3].predicate
+     checks = [check for check in validation.capabilities.checks if check.subject == "confirm"]
+diff --git a/tests/test_dsl_initial_evidence.py b/tests/test_dsl_initial_evidence.py
+index 6602251..c9bef26 100644
+--- a/tests/test_dsl_initial_evidence.py
++++ b/tests/test_dsl_initial_evidence.py
+@@ -222,7 +222,7 @@ def test_evidence_index_requires_an_initial_filter_and_only_gets_accept_it():
+ def test_evidence_version_and_unset_serialization(monkeypatch):
+     from alertissimo.orchestration.ir import models
+     workflow = evidence_workflow()
+-    assert workflow.dsl_version == 23
++    assert workflow.dsl_version == 24
+     assert "evidence_for" not in GetMeasurementStep().model_dump()
+     raw = workflow.model_dump()
+     raw["dsl_version"] = 3
+diff --git a/tests/test_dsl_latest_walk.py b/tests/test_dsl_latest_walk.py
+index b9bda68..210d488 100644
+--- a/tests/test_dsl_latest_walk.py
++++ b/tests/test_dsl_latest_walk.py
+@@ -114,7 +114,7 @@ def test_alerce_walk_verifies_only_an_ordered_prefix_and_never_refills(graph, mo
+     assert walk.status == "completed" and walk.cutoff is not None and walk.exhausted_plan_indexes == ()
+     assert walk.cutoff.object_id == expected[-1]
+     assert walk.cutoff.mjd == executor.recency[expected[-1]]
+-    assert result.workflow.dsl_version == 23
++    assert result.workflow.dsl_version == 24
+     assert WorkflowRun.model_validate_json(result.run.model_dump_json()) == result.run
+     snapshot, calls = result.to_dict(), deepcopy(executor.calls)
+     def forbidden(*args, **kwargs):
+diff --git a/tests/test_dsl_measurement_retrieval.py b/tests/test_dsl_measurement_retrieval.py
+index baf4d6c..dc17168 100644
+--- a/tests/test_dsl_measurement_retrieval.py
++++ b/tests/test_dsl_measurement_retrieval.py
+@@ -130,7 +130,7 @@ def test_measurement_is_a_distinct_step_with_a_declared_bound_recipe(graph, brok
+     result = validate_dsl(source, graph=graph, continue_from=None)
+     assert result.is_valid and result.is_runnable, result.lowering_error
+     workflow = result.compilation.workflow
+-    assert workflow.dsl_version == 23
++    assert workflow.dsl_version == 24
+     assert [step.op for step in workflow.steps] == ["lookup", "get_measurement"]
+     assert isinstance(workflow.steps[-1], GetMeasurementStep)
+     assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
+diff --git a/tests/test_dsl_photometry.py b/tests/test_dsl_photometry.py
+index a8ae596..f88ab8d 100644
+--- a/tests/test_dsl_photometry.py
++++ b/tests/test_dsl_photometry.py
+@@ -119,7 +119,7 @@ def test_local_step_owns_no_calls_and_filters_derived_material_before_replay(gra
+     assert validation.compilation.workflow.steps[1].required_components == ()
+     result = execute_dsl(source, executor=executor, graph=graph, continue_from=None)
+     assert len(result.portfolios) == 1
+-    assert result.workflow.dsl_version == 23
++    assert result.workflow.dsl_version == 24
+     assert [s.op for s in result.workflow.steps] == ['lookup', 'get_lightcurve', 'lightcurve', 'filter']
+     assert result.run.steps[2].state.value == 'succeeded'
+     assert result.run.steps[2].endpoint_plans == result.run.steps[2].execution_ids == ()
+diff --git a/tests/test_dsl_source_lists.py b/tests/test_dsl_source_lists.py
+index f73d47d..d80adb0 100644
+--- a/tests/test_dsl_source_lists.py
++++ b/tests/test_dsl_source_lists.py
+@@ -89,7 +89,7 @@ def test_each_cone_pair_runs_and_merges_only_within_its_survey(graph, origins, b
+     expected = {(origin, broker) for origin in origins.split(", ")
+                 for broker in brokers.split(", ")}
+     workflow = validated.compilation.workflow
+-    assert workflow.dsl_version == 23
++    assert workflow.dsl_version == 24
+     assert {(s.origin, s.broker) for s in workflow.steps[0].sources} == expected
+     assert {(p.origin, p.broker) for p in validated.plan.steps[0].endpoint_plans} == expected
+     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+@@ -231,7 +231,7 @@ def test_multi_broker_continuation_uses_saved_pairs_and_leaves_the_prefix_immuta
+     assert extended.steps[:len(saved.steps)] == saved.steps
+     assert [(s.broker, s.producer) for s in extended.steps[-1].sources] == [
+         ("fink", None), ("alerce", None)]
+-    assert extended.dsl_version == 23
++    assert extended.dsl_version == 24
+     # Neither record supplies the other's value to a conjunctive scalar witness.
+     rejected = execute_dsl("filter summary.detection_count >= 8 and summary.time.first_mjd > 59000",
+                            graph=graph, executor=executor, continue_from=first)
+@@ -575,7 +575,7 @@ def test_discovery_evidence_topups_and_receipt_only_replay(graph, case, monkeypa
+     if case == "budget":
+         executor.policy = ExecutionPolicy(2, 3, Path("topup-budget"), 1, 9, 9)
+     result = execute_dsl(source, graph=effective, executor=executor, continue_from=None)
+-    assert result.workflow.dsl_version == 23
++    assert result.workflow.dsl_version == 24
+     refs = [plan for step in result.run.steps for plan in step.endpoint_plans if plan.discovery_evidence_from]
+     assert refs
+     assert all(plan.candidate_input_from is not None and plan.execution_reuse_from is None for plan in refs)
+diff --git a/tests/test_fink_lsst_authoritative_payloads.py b/tests/test_fink_lsst_authoritative_payloads.py
+index c16f11d..c369c23 100644
+--- a/tests/test_fink_lsst_authoritative_payloads.py
++++ b/tests/test_fink_lsst_authoritative_payloads.py
+@@ -151,15 +151,18 @@ def test_first_mjd_native_precedence_and_documented_fallback(tmp_path):
+     assert fields["time.first_mjd"] == 61200.25
+ 
+ 
+-def test_cone_separation_is_scaled_to_arcseconds(tmp_path):
++def test_cone_query_offset_is_raw_ledger_detail_not_association_separation(tmp_path):
+     row = fixture("conesearch")[0]
++    snapshot = copy.deepcopy(row)
+     portfolio = _build_filtered(
+-        tmp_path, "conesearch", [row],
+-        ["measurement@lsst:fink.separation.from_search_center"],
+-    )
+-    assert portfolio.records[0].fields["separation.from_search_center"] == pytest.approx(
+-        0.13504932
++        tmp_path, "conesearch", [row], ["measurement@lsst:fink.identity.source_id"],
+     )
++    assert row["v:separation_degree"] * 3600 == pytest.approx(0.13504932)
++    assert not any(path.startswith("separation.") for record in portfolio.records for path in record.fields)
++    assert row == snapshot
++    debt = {key: value for entry in yaml.safe_load(UNMAPPED.read_text())["unmapped"] for key, value in entry.items()}
++    assert debt["conesearch#v:separation_degree"]["reason"] == "specialist detail: kept raw, mapped on request"
++    assert all("conesearch#v:separation_degree" not in refs for refs in registry()["mappings"].values())
+ 
+ 
+ @pytest.mark.parametrize("endpoint", ("sources", "conesearch"))
+diff --git a/tests/test_fink_registry_architecture.py b/tests/test_fink_registry_architecture.py
+index 4b0e6ad..5fb7e83 100644
+--- a/tests/test_fink_registry_architecture.py
++++ b/tests/test_fink_registry_architecture.py
+@@ -1,6 +1,7 @@
+ from pathlib import Path
+ 
+ import yaml
++import pytest
+ 
+ ROOT = Path(__file__).parents[1] / "alertissimo/data_layer/providers/fink"
+ ORIGINS = ("lsst", "ztf")
+@@ -105,7 +106,7 @@ def test_valid_fink_semantic_paths_are_preserved():
+     lsst = load("lsst", "mappings.yaml")["mappings"]
+     for path in (
+         "measurement@ztf:fink.position.image_x", "measurement@ztf:fink.position.image_y",
+-        "measurement@ztf:fink.position.distance_to_edge", "measurement@ztf:fink.separation.from_search_center",
++        "measurement@ztf:fink.position.distance_to_edge",
+         "measurement@ztf:fink.calibration.{filter}.zero_point", "measurement@ztf:fink.time.exposure",
+         "measurement@ztf:fink.quality.real_bogus",
+     ):
+@@ -124,3 +125,12 @@ def test_lsst_summary_flags_are_mapped_and_not_unmapped():
+     for path, refs in expected.items():
+         assert set(mappings[path]) == refs
+         assert not refs & unmapped_refs
++
++
++@pytest.mark.parametrize('origin', ORIGINS)
++def test_retired_cone_query_offset_is_ledgered_and_retained_raw(origin):
++    document = load(origin, 'mappings.yaml')
++    assert not any('separation.from_search_center' in path for path in document['mappings'])
++    assert not any('conesearch#v:separation_degree' in refs for refs in document['mappings'].values())
++    debt = {key: value for entry in load(origin, 'unmapped_fields.yaml')['unmapped'] for key, value in entry.items()}
++    assert debt['conesearch#v:separation_degree']['reason'] == 'specialist detail: kept raw, mapped on request'
+diff --git a/tests/test_orchestration_evidence_budget.py b/tests/test_orchestration_evidence_budget.py
+index 60c08ff..462c561 100644
+--- a/tests/test_orchestration_evidence_budget.py
++++ b/tests/test_orchestration_evidence_budget.py
+@@ -85,7 +85,7 @@ def test_batching_is_one_evidence_call_and_costs_are_transient(graph):
+     assert "expected_calls" not in result.plan.model_dump()
+     assert "plan_warnings" not in result.plan.model_dump()
+     assert WorkflowRun.model_validate_json(result.plan.model_dump_json()) == result.plan
+-    assert result.compilation.workflow.dsl_version == 23
++    assert result.compilation.workflow.dsl_version == 24
+ 
+ 
+ def test_soft_limit_is_global_and_changes_only_the_plan_warning(graph):
+diff --git a/tests/test_orchestration_ir_models.py b/tests/test_orchestration_ir_models.py
+index f6cbfe9..5353b78 100644
+--- a/tests/test_orchestration_ir_models.py
++++ b/tests/test_orchestration_ir_models.py
+@@ -284,7 +284,7 @@ def test_confirm_producer_source_round_trip_and_unset_wire_omission(producer):
+     source = Source(broker="alerce", origin="ztf", producer=producer)
+     workflow = WorkflowIR(steps=[ConfirmStep(sources=[source])])
+     raw = workflow.model_dump(mode="json")
+-    assert workflow.dsl_version == 23
++    assert workflow.dsl_version == 24
+     assert ("producer" in raw["steps"][0]["sources"][0]) is (producer is not None)
+     assert WorkflowIR.model_validate(raw) == workflow
+     assert WorkflowIR.model_validate_json(json.dumps(raw)) == workflow
+diff --git a/tests/test_portfolio_serialization.py b/tests/test_portfolio_serialization.py
+index db917cf..c1cf2f0 100644
+--- a/tests/test_portfolio_serialization.py
++++ b/tests/test_portfolio_serialization.py
+@@ -125,3 +125,11 @@ def test_pre_ned_completed_fields_are_never_rewritten_into_new_containers():
+     portfolio = Portfolio(InternalPortfolioId('historical:ned'), (record,))
+     assert portfolio_to_dict(portfolio)['records'][0]['fields'] == fields
+     assert json.loads(portfolio_to_json(portfolio))['records'][0]['fields'] == fields
++
++
++def test_completed_query_context_offsets_remain_in_historical_receipts():
++    fields = {'identity.object_id': 'old', 'separation.from_search_center': 0.0}
++    record = SemanticRecord(InternalRecordId('historical:query-offset'), 'crossmatch@ned:antares', fields)
++    portfolio = Portfolio(InternalPortfolioId('historical:query-offset'), (record,))
++    assert portfolio_to_dict(portfolio)['records'][0]['fields'] == fields
++    assert json.loads(portfolio_to_json(portfolio))['records'][0]['fields'] == fields
+diff --git a/tests/test_semantic_paths.py b/tests/test_semantic_paths.py
+index 6acc992..78a785d 100644
+--- a/tests/test_semantic_paths.py
++++ b/tests/test_semantic_paths.py
+@@ -353,3 +353,24 @@ def test_ned_ontology_definitions_remain_generic_with_no_value_wrappers():
+         block = text.split(start, 1)[1].split(stop, 1)[0]
+         assert '[value]:' not in block and 'NED' not in block
+         assert 'percentile' not in block and 'CMB' not in block
++
++
++@pytest.mark.parametrize('path', [
++    'crossmatch@ned:antares.separation.from_search_center',
++    'measurement@ztf:fink.separation.from_search_center',
++    'measurement@lsst:fink.separation.from_search_center',
++    'lightcurve@ztf:fink.points.separation.from_search_center',
++])
++def test_query_context_offset_is_not_an_ontology_quantity(path):
++    model = SemanticPathModel.from_ontology()
++    assert not model.is_valid(path) and not model.is_scalar_path(path)
++    assert '[from_search_center]:' not in Path('alertissimo/data_layer/semantic_model/ontology.yaml').read_text()
++    assert model.is_valid('crossmatch@ned:antares.separation.total')
++
++
++def test_retired_query_offset_cannot_be_compiled_as_a_fresh_filter_or_order():
++    from alertissimo.api import validate_dsl
++    for clause in ('filter crossmatch@ned:antares.separation.from_search_center < 1',
++                   'order by crossmatch@ned:antares.separation.from_search_center'):
++        source = 'objects 701511966295265 from lsst via antares\nwith crossmatch from ned via antares\n' + clause
++        assert not validate_dsl(source, continue_from=None).is_valid
+diff --git a/tests/test_workflow_language_version.py b/tests/test_workflow_language_version.py
+index f69051b..264ce6f 100644
+--- a/tests/test_workflow_language_version.py
++++ b/tests/test_workflow_language_version.py
+@@ -12,10 +12,10 @@ from alertissimo.orchestration.runtime.models import WorkflowRun
+ 
+ def test_new_ir_defaults_to_current_and_round_trips_without_version_drift():
+     workflow = WorkflowIR(steps=[])
+-    assert workflow.dsl_version == CURRENT_DSL_VERSION == 23
++    assert workflow.dsl_version == CURRENT_DSL_VERSION == 24
+     assert WorkflowIR.model_validate(workflow.model_dump()) == workflow
+     assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
+-    assert WorkflowIR.model_json_schema()["properties"]["dsl_version"]["default"] == 23
++    assert WorkflowIR.model_json_schema()["properties"]["dsl_version"]["default"] == 24
+ 
+ 
+ def test_unversioned_ir_loads_as_legacy_without_mutating_the_input():
+@@ -35,7 +35,7 @@ def test_nested_and_adapter_deserialization_also_use_the_legacy_version():
+     assert adapter.validate_python([{"steps": []}])[0].dsl_version == 1
+     assert adapter.validate_json('[{"steps": []}]')[0].dsl_version == 1
+     workflow = WorkflowIR(steps=[])
+-    assert WorkflowRun(workflow=workflow, steps=()).workflow.dsl_version == 23
++    assert WorkflowRun(workflow=workflow, steps=()).workflow.dsl_version == 24
+ 
+ 
+ @pytest.mark.parametrize("version", [0, -1, True, False, 1.0, "1", None])
+@@ -98,7 +98,7 @@ def test_old_workflows_with_only_latest_or_confirm_still_load(version, steps):
+     assert WorkflowIR.model_validate(workflow.model_dump()) == workflow
+ 
+ 
+-@pytest.mark.parametrize("version", [1, 2, 3, 4, 5, 6, 7, 15, 16, 17, 18, 19, 20, 21, 22, CURRENT_DSL_VERSION])
++@pytest.mark.parametrize("version", [1, 2, 3, 4, 5, 6, 7, 15, 16, 17, 18, 19, 20, 21, 22, 23, CURRENT_DSL_VERSION])
+ def test_scalar_fragment_continuation_preserves_the_existing_ir_version(version):
+     from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
+     from alertissimo.dsl import compile_surface, compile_surface_fragment, parse_surface_fragment, parse_surface_script
+@@ -626,7 +626,68 @@ def test_new_fragment_cannot_bypass_reserved_namespace_recompile_guard():
+ 
+ def test_version_twenty_three_run_is_refused_by_version_twenty_two_runtime(monkeypatch):
+     import alertissimo.orchestration.ir.models as models
+-    snapshot = WorkflowIR(steps=[]).model_dump_json()
++    snapshot = WorkflowIR(steps=[], dsl_version=23).model_dump_json()
+     monkeypatch.setattr(models, 'CURRENT_DSL_VERSION', 22)
+     with pytest.raises(ValidationError, match='DSL version 23 is newer than supported version 22'):
+         WorkflowRun.model_validate({'workflow': json.loads(snapshot), 'steps': []})
++
++
++@pytest.mark.parametrize('version', [2, 22, 23, 24])
++@pytest.mark.parametrize('slot', ['predicate', 'component', 'analysis', 'relative', 'element'])
++def test_retired_query_context_path_requires_recompile_in_all_semantic_slots(version, slot):
++    path = 'separation.from_search_center'
++    ref = {'kind': 'reference', 'semantic_type': 'crossmatch', 'producer': 'ned', 'channel': 'antares', 'field_path': path}
++    if slot == 'predicate':
++        step = {'op': 'filter', 'predicate': {'kind': 'exists', 'reference': ref}}
++    elif slot == 'component':
++        step = {'op': 'get_crossmatch', 'required_components': [ref]}
++    elif slot in ('analysis', 'relative'):
++        step = {'op': 'aggregate', 'field': ('crossmatch@ned:antares.' if slot == 'analysis' else '') + path}
++    else:
++        step = {'op': 'filter', 'predicate': {'kind': 'comparison', 'operator': '>=', 'left': {
++            'kind': 'aggregate', 'function': 'count', 'reference': {**ref, 'field_path': ''},
++            'condition': {'kind': 'exists', 'reference': {'kind': 'element_reference', 'field_path': path}}},
++            'right': {'kind': 'literal', 'value': 1}}}
++    raw = {'dsl_version': version, 'steps': [step]}; snapshot = json.dumps(raw)
++    for load in (lambda: WorkflowIR.model_validate(raw), lambda: WorkflowIR.model_validate_json(snapshot),
++                 lambda: WorkflowRun.model_validate({'workflow': raw, 'steps': []})):
++        with pytest.raises(ValidationError, match='retired in version 24; recompile from its DSL text'):
++            load()
++    assert json.dumps(raw) == snapshot
++
++
++def test_unchanged_version_twenty_three_intent_continues_without_upgrading():
++    from alertissimo.dsl import compile_surface, compile_surface_fragment, parse_surface_fragment, parse_surface_script
++    base = compile_surface(parse_surface_script('objects A from lsst via antares\nwith crossmatch from ned via antares')).workflow
++    base = WorkflowIR.model_validate({**base.model_dump(), 'dsl_version': 23})
++    snapshot = base.model_dump_json()
++    child = compile_surface_fragment(parse_surface_fragment('filter crossmatch@ned:antares.redshift < 1'), base).workflow
++    assert child.dsl_version == 23 and child.steps[:len(base.steps)] == base.steps
++    assert base.model_dump_json() == snapshot
++
++
++def test_retired_path_text_inside_a_literal_is_not_reinterpreted_as_a_reference():
++    raw = {'dsl_version': 23, 'steps': [{'op': 'filter', 'predicate': {'kind': 'comparison', 'operator': '=',
++        'left': {'kind': 'reference', 'semantic_type': 'summary', 'field_path': 'identity.object_id'},
++        'right': {'kind': 'literal', 'value': 'separation.from_search_center'}}}]}
++    assert WorkflowIR.model_validate(raw).dsl_version == 23
++
++
++def test_version_twenty_four_is_refused_by_version_twenty_three_runtime(monkeypatch):
++    import alertissimo.orchestration.ir.models as models
++    raw = WorkflowIR(steps=[]).model_dump()
++    monkeypatch.setattr(models, 'CURRENT_DSL_VERSION', 23)
++    with pytest.raises(ValidationError, match='DSL version 24 is newer than supported version 23'):
++        WorkflowRun.model_validate({'workflow': raw, 'steps': []})
++
++
++def test_continuation_cannot_upgrade_away_a_retired_path_in_its_old_prefix():
++    from alertissimo.dsl import SurfaceLoweringError, compile_surface_fragment, parse_surface_fragment
++    from alertissimo.orchestration.ir import FilterStep, ExistsPredicate, SemanticReference, LookupStep, Source, TargetSelector
++    stale = WorkflowIR.model_construct(dsl_version=23, steps=(
++        LookupStep(target=TargetSelector(ids=['A'], kind='object'), sources=[Source(broker='antares', origin='lsst')]),
++        FilterStep(predicate=ExistsPredicate(reference=SemanticReference(
++            semantic_type='crossmatch', producer='ned', channel='antares', field_path='separation.from_search_center'))),
++    ))
++    with pytest.raises(SurfaceLoweringError, match='retired in version 24; recompile from its DSL text'):
++        compile_surface_fragment(parse_surface_fragment('with crossmatch from ned via antares'), stale)
