@@ -665,6 +665,7 @@ levels:
       bailer_jones_edr3: []
       allwise: [W1, W2, W3, W4]
       twomass_psc: [J, H, K]
+      gsc: [U, B, V, R, I, J, H, K, Jpg, Fpg, Npg]
     <variability>:
       description: "Variability information for this photometric band"
       [flag]:

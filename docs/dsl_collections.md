@@ -10,6 +10,23 @@ does not authorize on-demand photometry computation.
 
 ## Canonical forms
 
+GSC catalogue photometry uses its producer's native domain
+`[U, B, V, R, I, J, H, K, Jpg, Fpg, Npg]`, on either candidate survey.
+J/H/K are placeholders in the reviewed captures, so a numerical comparison
+over every band remains unknown when it reaches those null values, including
+under `NOT`. To address the photographic bands explicitly, use, for example:
+
+```text
+filter for every {filter} in [Fpg, Jpg]: (
+    crossmatch@gsc:antares.photometry.{filter}.mag < 20
+)
+```
+
+This is a user-selected threshold over previously requested GSC material.
+The native plate bands are not converted to standard filters. Quantified band
+symbols preserve their spelling; concrete band path components still have the
+[recorded lowercasing limitation](next_functional_work.md#5-uniform-temporal-selection-and-global-latest).
+
 ```text
 where count(measurement@ztf:fink
             where quality.real_bogus > 0.9) >= 5

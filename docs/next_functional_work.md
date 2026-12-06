@@ -315,12 +315,18 @@ Merged #416 supplies the AllWISE slice at version 19, including declared W1/W2/W
 the reviewed source photometry and uncertainty guards. It also maps the accepted
 Bailer-Jones upper bounds and diagnoses empty-band quantifiers. See the
 [AllWISE coverage contract](provider_field_coverage.md#antares-allwise-depth-version-19-5-december-2026).
-The 2MASS PSC slice follows at version 20 on ANTARES/ZTF, using the reviewed
+Merged #417 supplies the 2MASS PSC slice at version 20 on ANTARES/ZTF, using the reviewed
 source fields, total magnitude uncertainties and source bands. Its AllWISE
 deltas separate aperture limits from primary limits and keep `sigra` ledgered
 with the exact documented wording. See the
 [2MASS coverage contract](provider_field_coverage.md#antares-2mass-psc-depth-version-20-6-december-2026).
-GSC is next in its own PR; check fixture collisions before adopting `hstID` as identity.
+The GSC slice follows at version 21 on both ANTARES pairs. The fixture check
+found six nonblank, distinct `hstID` values and no collisions before adopting
+them as public source IDs. It maps the reviewed source quantities, retains
+native plate bands and null placeholders, and keeps `positionangle` ledgered
+because East of North is not established. See the
+[GSC coverage contract](provider_field_coverage.md#antares-gsc-depth-version-21-6-december-2026).
+MILLIQUAS is next in its own reviewed catalogue PR, then NED; stop after NED.
 
 Known parser limitation found during AllWISE verification: concrete band path
 components are lowercased (`W1` becomes `w1`, likewise `G` becomes `g`). Use the

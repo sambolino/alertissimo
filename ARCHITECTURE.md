@@ -533,7 +533,7 @@ No kind is guessed and no PR auto-merges. The classifier policy guide owns the
   completeness remain open. Required-component receipts independently prove explicit
   empty arrays; no persisted result fields are added.
   No Portfolio/result schema or runtime layer is added. WorkflowIR carries
-  `dsl_version`: new construction uses 20; unversioned serialized IR loads as 1,
+  `dsl_version`: new construction uses 21; unversioned serialized IR loads as 1,
   and newer versions are refused. Existing version-1/2/3/4 workflows retain their
   versions, except the refused pre-version-5 combination of confirm and latest;
   `get_measurement` requires 3 and cannot implicitly upgrade continuation.
@@ -604,6 +604,17 @@ keeps arcsec axes and degrees East of North. AllWISE standard-aperture limits us
 bit 32 independently of the band's primary limit flag; `sigra` stays ledgered
 because the on-sky projection convention is not explicit in the checked source.
 See the [2MASS and AllWISE delta contract](docs/provider_field_coverage.md#antares-2mass-psc-depth-version-20-6-december-2026).
+
+Version 21 reviews GSC source context on both ANTARES pairs. The source identity
+uses the public `hstID`, after a collision check across all six frozen rows;
+there is no fallback to the internal `gscID2`. Historical intent referencing an
+affected crossmatch identity requires recompilation; unrelated version-20 intent
+still loads, and completed receipts retain their original IDs. GSC declares
+U/B/V/R/I/J/H/K/Jpg/Fpg/Npg bands independent of candidate survey and delivered
+values; null J/H/K placeholders remain unknown. Native morphology and flags
+describe the source, with no source `best` or transient vote. The unverified
+position-angle convention stays ledgered. See the
+[GSC coverage contract](docs/provider_field_coverage.md#antares-gsc-depth-version-21-6-december-2026).
 
 ## Quantity paths (version 16)
 

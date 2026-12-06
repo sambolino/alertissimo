@@ -439,6 +439,22 @@ def test_one_quantifier_never_unions_incompatible_producer_and_survey_domains():
                   'and summary@ztf:fink.photometry.{filter}.mag < 20)')
 
 
+@pytest.mark.parametrize('origin', ['ztf', 'lsst'])
+def test_gsc_filter_domain_retains_native_plate_bands_and_null_placeholders(origin):
+    selector = 'crossmatch@gsc:antares'
+    model = SemanticPathModel.from_ontology()
+    bands = ('U', 'B', 'V', 'R', 'I', 'J', 'H', 'K', 'Jpg', 'Fpg', 'Npg')
+    assert model.parameter_domain('photometry.{filter}', origin, producer='gsc') == bands
+    p = candidate((selector, {f'photometry.{band}.mag': None if band in ('J', 'H', 'K') else 15.
+                              for band in bands}), origin=origin)
+    text = f'for every {{filter}}: ({selector}.photometry.{{filter}}.mag < 20)'
+    assert truth(p, text, origin=origin) is None
+    assert truth(p, 'NOT (' + text + ')', origin=origin) is None
+    assert truth(p, f'for every {{filter}} in [Fpg, Jpg]: ({selector}.photometry.{{filter}}.mag < 20)', origin=origin) is True
+    with pytest.raises(ValueError, match='declared domain'):
+        predicate(f'for every {{filter}} in [g]: ({selector}.photometry.{{filter}}.mag < 20)', origin)
+
+
 def test_explicit_empty_producer_domain_is_not_a_survey_fallback(monkeypatch):
     from alertissimo.data_layer.paths import ONTOLOGY_PATH
     import alertissimo.orchestration.normalization.predicate as evaluation

@@ -293,7 +293,7 @@ def test_missing_initial_material_precedes_attached_confirmation_and_latest(grap
     assert validation.is_runnable, validation.lowering_error
     workflow = validation.compilation.workflow
     assert [step.op for step in workflow.steps] == ["cone_search", "get_classification", "filter", "confirm"]
-    assert workflow.dsl_version == 20 and workflow.steps[1].evidence_for == 2
+    assert workflow.dsl_version == 21 and workflow.steps[1].evidence_for == 2
     assert workflow.steps[0].selection.after_step == 3
     assert workflow.steps[2].predicate == workflow.steps[3].predicate
     checks = [check for check in validation.capabilities.checks if check.subject == "confirm"]

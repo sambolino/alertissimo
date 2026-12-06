@@ -19,7 +19,7 @@ from .predicates import Predicate, SemanticReference
 
 NonEmptyStr = Annotated[str, Field(min_length=1, pattern=r".*\S.*")]
 PositiveFloat = Annotated[float, Field(gt=0)]
-CURRENT_DSL_VERSION = 20
+CURRENT_DSL_VERSION = 21
 LIGHTCURVE_DERIVATION_METHOD = "photometry_v1"
 LIGHTCURVE_DERIVATION_ARRAYS = frozenset({"points", "forced_photometry_points", "magnitude_rate_points", "color_points"})
 
@@ -883,6 +883,10 @@ class WorkflowIR(IRModel):
                 path = ref["field_path"].strip().strip(".")
                 if version < 17 and filtering and "{filter}" in path:
                     refuse()
+                if (version < 21 and antares_possible and ref.get("producer") in (None, "*", "gsc")
+                    and ref.get("channel") in (None, "*", "antares")
+                    and (path in ("identity", "identity.object_id") or path.startswith("identity.object_id."))):
+                    raise ValueError("GSC source identity changed from internal gscID2 to public hstID in version 21; recompile from its DSL text")
                 if (version < 20 and antares_ztf_possible and ref.get("producer") in (None, "twomass_psc")
                     and ref.get("channel") in (None, "antares")
                     and re.fullmatch(r"photometry\.(?:J|H|K|\{filter\})\.mag\.error", path, flags=re.IGNORECASE)):
