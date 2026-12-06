@@ -72,6 +72,10 @@ def test_catalog_probe_direct_rows_zero_unaccounted_and_no_edges():
  gaia=[dict(r.fields) for r in records(p,'crossmatch@gaia_dr3:antares')]
  expected={'color.BP-RP.diff':0.6110668,'color.BP-G.diff':0.053186417,'color.G-RP.diff':0.5578804,'classification.assessment.dsc_galaxy.probability':1.3322759e-08,'classification.assessment.dsc_quasar.probability':0.97776324,'classification.assessment.dsc_star.probability':0.022236746}
  assert any(all(row.get(key)==value for key,value in expected.items()) for row in gaia)
+ milliquas=records(p,'crossmatch@milliquas:antares')
+ assert len(milliquas)==3
+ assert [(r.get('photometry.B.mag'),r.get('photometry.R.mag'),r.get('redshift')) for r in milliquas]==[(18.68,17.9,0.1),(20.58,20.05,1.7),(21.7,21.09,None)]
+ assert all(r.get('classification.best.class') is None and r.get('classification.assessment.catalogue.probability') is None for r in milliquas)
 def test_search_cone_and_by_id_summaries():
  for name,endpoint in [('get_by_id.json','get_by_id'),('search.json','search'),('cone_search.json','cone_search')]:assert len(records(build(endpoint,fixture(name)), 'summary@lsst:antares'))==1
 

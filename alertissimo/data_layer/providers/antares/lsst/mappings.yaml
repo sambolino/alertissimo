@@ -318,10 +318,13 @@ mappings:
   - locus_alerts#properties.lsst_diaSource_apFlux_flag
   lightcurve@lsst:antares.points.photometry.{filter}.aperture.flags.aperture_truncated:
   - locus_alerts#properties.lsst_diaSource_apFlux_flag_apertureTruncated
+  # description: Catalogue optical-source name, preserved verbatim; not the ANTARES sid import key. https://www.quasars.org/Milliquas-ReadMe.txt https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VII/283?format=html&tex=true
   crossmatch@milliquas:antares.identity.object_id:
   - locus_catalog_milliquas#name
+  # description: Catalogue J2000 right ascension in degrees; position epoch may vary. Preserve the delivered coordinate. https://www.quasars.org/Milliquas-ReadMe.txt https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VII/283?format=html&tex=true
   crossmatch@milliquas:antares.position.ra:
   - locus_catalog_milliquas#ra
+  # description: Catalogue J2000 declination in degrees; position epoch may vary. Preserve the delivered coordinate. https://www.quasars.org/Milliquas-ReadMe.txt https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VII/283?format=html&tex=true
   crossmatch@milliquas:antares.position.dec:
   - locus_catalog_milliquas#dec
   crossmatch@ned:antares.identity.object_id:
@@ -639,10 +642,12 @@ mappings:
   - locus_by_id#properties.feature_percent_amplitude_magn_z
   - search_loci#properties.feature_percent_amplitude_magn_z
   - cone_loci#properties.feature_percent_amplitude_magn_z
+  # description: Published or estimated redshift, dimensionless. Preserve null; the number alone establishes neither a spectroscopic method nor an uncertainty. https://www.quasars.org/Milliquas-ReadMe.txt https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VII/283?format=html&tex=true
   crossmatch@milliquas:antares.redshift:
   - locus_catalog_milliquas#z
   crossmatch@ned:antares.redshift:
   - locus_catalog_ned#Redshift_1
+  # description: Native object-class and association code, preserving case and all characters. No reviewed taxon, selected source best or transient classification is inferred. https://www.quasars.org/Milliquas-ReadMe.txt https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VII/283?format=html&tex=true
   crossmatch@milliquas:antares.classification.assessment.catalogue.class:
   - locus_catalog_milliquas#type
   crossmatch@ned:antares.classification.assessment.catalogue.class:
@@ -1162,6 +1167,12 @@ mappings:
   # description: Flag for an object known to be variable; not a probability. Preserve the native flag, including zero; this is not a probability or a count. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
   crossmatch@gsc:antares.classification.assessment.variable.flag:
   - locus_catalog_bright#variableFlag
+  # description: Native blue-side optical magnitude in mag. B denotes the catalogue channel, not a universal Johnson B passband. The raw comment identifies the response: j denotes SERC J/Bj and R photometry, G denotes Gaia astrometry. Preserve the value without a passband or magnitude-system conversion. https://www.quasars.org/Milliquas-ReadMe.txt https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VII/283?format=html&tex=true
+  crossmatch@milliquas:antares.photometry.B.mag:
+  - locus_catalog_milliquas#bmag
+  # description: Native red-side optical magnitude in mag. R denotes the catalogue channel, not a universal Cousins R passband. The raw comment identifies the response: j denotes SERC J/Bj and R photometry, G denotes Gaia astrometry. Preserve the value without a passband or magnitude-system conversion. https://www.quasars.org/Milliquas-ReadMe.txt https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VII/283?format=html&tex=true
+  crossmatch@milliquas:antares.photometry.R.mag:
+  - locus_catalog_milliquas#rmag
 transforms:
   lightcurve@lsst:antares.points.photometry.{filter}:
     locus_alerts#properties.lsst_diaSource_band:

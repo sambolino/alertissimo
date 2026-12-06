@@ -618,6 +618,12 @@ position-angle convention stays ledgered. See the
 
 ## Literal parameter spelling (version 22)
 
+ANTARES/LSST's reviewed MILLIQUAS subset adds native B/R magnitude channels and
+the `[B, R]` producer domain. The release remains unpinned; `qpct` remains raw
+ledger debt, and native source labels never supply candidate headlines or a
+selected source `best`. This additive data slice keeps version 22 and the existing
+lookup recipe. See the [MILLIQUAS field contract](docs/provider_field_coverage.md#antares-milliquas-depth-6-december-2026).
+
 Version 22 preserves literal ontology-parameter spelling in expressions, including
 bands, outputs and other dynamic names. Parsing keeps the input; scope resolution
 canonicalizes only fixed ontology keys, including within collection elements.
