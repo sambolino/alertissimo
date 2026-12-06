@@ -597,6 +597,39 @@ levels:
   <estimate>:
     description: "Named distance estimate where several distance estimates are carried in one record"
 
+    <cosmological>:
+      description: "Distances and angular scale for a cosmological model"
+      [luminosity]:
+        description: "Luminosity distance"
+        type: float
+      [comoving_radial]:
+        description: "Radial comoving distance"
+        type: float
+      [comoving_transverse]:
+        description: "Transverse comoving distance"
+        type: float
+      [angular_diameter]:
+        description: "Angular-diameter distance"
+        type: float
+      [unit]:
+        description: "Unit of the cosmological distances"
+        enum: [pc, kpc, Mpc, Gpc, ly, unknown]
+      [scale]:
+        description: "Physical length per angular interval"
+        type: float
+        [unit]:
+          description: "Angular-scale unit"
+          enum: [pc_per_arcsec, kpc_per_arcsec, unknown]
+      <cosmology>:
+        description: "Parameters of the cosmological model"
+        [hubble_constant]:
+          description: "Present-day cosmic expansion rate"
+          unit: km/s/Mpc
+        [omega_matter]:
+          description: "Matter density relative to the critical density"
+        [omega_lambda]:
+          description: "Cosmological-constant density relative to the critical density"
+
     [{method}]:
       description: "Distance value"
       type: float
@@ -612,6 +645,11 @@ levels:
       [modulus]:
         description: "Distance modulus"
         type: float
+        unit: mag
+
+        [error]:
+          description: "Distance-modulus uncertainty"
+          unit: mag
 
       [scale]:
         description: "Angular scale associated with this distance"
@@ -651,8 +689,31 @@ levels:
     range: [0, 1]
   [{field}]:
     description: "Redshift-specific additional field"
+<kinematics>:
+  description: "Motion of a source"
+  [radial_velocity]:
+    description: "Line-of-sight velocity in the heliocentric reference frame"
+    unit: km/s
+    [error]:
+      description: "Radial-velocity uncertainty"
+      unit: km/s
+
+<morphology>:
+  description: "Shape and structural character of a source"
+  [type]:
+    description: "Native morphological type or code"
+
 <photometry>:
   description: "Photometric measurements"
+  <unbanded>:
+    description: "Photometry without an established bandpass"
+    [mag]:
+      description: "Magnitude without an established bandpass"
+      unit: mag
+    [band_label]:
+      description: "Native band label, when supplied without an established filter identity"
+    [magnitude_system]:
+      description: "Magnitude system of the unbanded measurement, when established"
   <{filter}>:
     level: L1, L6
     description: "Bandpass filter"
@@ -667,6 +728,7 @@ levels:
       twomass_psc: [J, H, K]
       gsc: [U, B, V, R, I, J, H, K, Jpg, Fpg, Npg]
       milliquas: [B, R]
+      ned: [U, B, V, R, I, J, H, K, L]
     <variability>:
       description: "Variability information for this photometric band"
       [flag]:
@@ -1869,6 +1931,8 @@ levels:
   $ref: <provenance>
   $ref: <astrometric_solution>
   $ref: <stellar_parameters>
+  $ref: <kinematics>
+  $ref: <morphology>
   [rank]:
     description: "Rank of this match among multiple candidate matches from the same external source"
     type: integer

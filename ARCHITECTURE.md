@@ -616,6 +616,23 @@ describe the source, with no source `best` or transient vote. The unverified
 position-angle convention stays ledgered. See the
 [GSC coverage contract](docs/provider_field_coverage.md#antares-gsc-depth-version-21-6-december-2026).
 
+## NED source context (version 23)
+
+ANTARES/LSST maps the reviewed NED subset in the existing crossmatch record:
+foreground extinction/reddening, unbanded magnitude, native morphology,
+heliocentric radial velocity, CMB Hubble-flow distance and cosmological distance
+kinds. Null values remain unknown; distance/scale units require their own known
+input. The original search-centre separation is never an association distance.
+No source best, transient hypothesis or cosmology is inferred. See the
+[NED field contract](docs/provider_field_coverage.md#antares-ned-depth-version-23-6-december-2026).
+
+Fixed `photometry.unbanded` is outside all filter domains. Fixed ontology
+children take precedence over dynamic children consistently in path validation,
+canonicalization and parameter scope resolution. Version 23 refuses historical
+intent in the newly reserved unbanded/cosmological/kinematics/morphology
+namespaces; unaffected older intent loads unchanged. Completed receipts remain
+untouched. ANTARES catalogue depth stops here pending maintainer review.
+
 ## Literal parameter spelling (version 22)
 
 ANTARES/LSST's reviewed MILLIQUAS subset adds native B/R magnitude channels and

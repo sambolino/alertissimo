@@ -2424,398 +2424,433 @@ unmapped:
     note: Bibliographic, secondary-association or detailed morphology/passband-origin fields require structure not in the accepted subset. https://www.quasars.org/Milliquas-ReadMe.txt
       https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VII/283?format=html&tex=true
 - locus_catalog_ned#Associations:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Bibliographic reference/coverage detail; no bibliography container is accepted. https://ned.ipac.caltech.edu/help/objresult_help.html
+      https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#Diameter_Points:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
-- locus_catalog_ned#Distance_arcmin:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Bibliographic reference/coverage detail; no bibliography container is accepted. https://ned.ipac.caltech.edu/help/objresult_help.html
+      https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#No:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: bookkeeping
+    note: Local import/query row or spatial index, not an object identifier, measured source property or candidate rank. https://ned.ipac.caltech.edu/help/objresult_help.html
+      https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#Notes:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Bibliographic reference/coverage detail; no bibliography container is accepted. https://ned.ipac.caltech.edu/help/objresult_help.html
+      https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#Photometry_Points:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Bibliographic reference/coverage detail; no bibliography container is accepted. https://ned.ipac.caltech.edu/help/objresult_help.html
+      https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#Positions:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Bibliographic reference/coverage detail; no bibliography container is accepted. https://ned.ipac.caltech.edu/help/objresult_help.html
+      https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#Redshift_Flag:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: unestablished meaning
+    note: Legacy numbered/flag/reference alias lacks a demonstrated source-column role. Need its importer/table definition,
+      not an invented physical interpretation. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#Redshift_Points:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Bibliographic reference/coverage detail; no bibliography container is accepted. https://ned.ipac.caltech.edu/help/objresult_help.html
+      https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#References_:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Bibliographic reference/coverage detail; no bibliography container is accepted. https://ned.ipac.caltech.edu/help/objresult_help.html
+      https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#Velocity_1:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: unestablished meaning
+    note: Legacy numbered/flag/reference alias lacks a demonstrated source-column role. Need its importer/table definition,
+      not an invented physical interpretation. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#age_time_redshift:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Cosmological age, lookback, volume or surface-brightness detail; crossmatch.cosmology is explicitly dropped. https://ned.ipac.caltech.edu/help/objresult_help.html
+      https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#age_time_universe:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
-- locus_catalog_ned#angular_size_distance:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Cosmological age, lookback, volume or surface-brightness detail; crossmatch.cosmology is explicitly dropped. https://ned.ipac.caltech.edu/help/objresult_help.html
+      https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#angular_size_distance_moduli:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
-- locus_catalog_ned#co_moving_radial_distance:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: redundancy
+    note: Algebraic distance-modulus restatement of the corresponding mapped cosmological distance. Keep raw rather than invent
+      four unapproved nested modulus branches. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#co_moving_radial_distance_moduli:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
-- locus_catalog_ned#co_moving_tangential_distance:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: redundancy
+    note: Algebraic distance-modulus restatement of the corresponding mapped cosmological distance. Keep raw rather than invent
+      four unapproved nested modulus branches. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#co_moving_tangential_distance_moduli:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: redundancy
+    note: Algebraic distance-modulus restatement of the corresponding mapped cosmological distance. Keep raw rather than invent
+      four unapproved nested modulus branches. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#co_moving_volume:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Cosmological age, lookback, volume or surface-brightness detail; crossmatch.cosmology is explicitly dropped. https://ned.ipac.caltech.edu/help/objresult_help.html
+      https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#cosmology_corrected_scale_Mpc_degree:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: redundancy
+    note: Alternative unit representation of the mapped cosmological or CMB Hubble-flow scale. Keep raw; do not create unit-bearing
+      path names. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#cosmology_corrected_scale_kpc_arcmin:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: redundancy
+    note: Alternative unit representation of the mapped cosmological or CMB Hubble-flow scale. Keep raw; do not create unit-bearing
+      path names. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#cosmology_corrected_scale_kpc_arcsec:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
-- locus_catalog_ned#cosmology_corrected_scale_pc_arcsec:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: redundancy
+    note: Alternative unit representation of the mapped cosmological or CMB Hubble-flow scale. Keep raw; do not create unit-bearing
+      path names. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#cx:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: redundancy
+    note: Cartesian helpers duplicate the mapped RA_deg/DEC_deg direction; keep one position source. https://ned.ipac.caltech.edu/help/objresult_help.html
+      https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#cy:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: redundancy
+    note: Cartesian helpers duplicate the mapped RA_deg/DEC_deg direction; keep one position source. https://ned.ipac.caltech.edu/help/objresult_help.html
+      https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#cz:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: redundancy
+    note: Cartesian helpers duplicate the mapped RA_deg/DEC_deg direction; keep one position source. https://ned.ipac.caltech.edu/help/objresult_help.html
+      https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#diam_maj:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: unestablished meaning
+    note: Imported diameter table/version is unknown; legacy basic-data units are arcmin, modern quicklook can be arcsec.
+      No silent choice of angular unit. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#diam_min:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
-- locus_catalog_ned#distance_moduli_3k_cmb:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: unestablished meaning
+    note: Same unresolved table/unit distinction as diam_maj; a size home is plausible but physical conversion is not yet
+      established. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#distance_moduli_galactocentric:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-CMB Hubble-flow frame/correction; retain raw rather than create another estimate branch. https://ned.ipac.caltech.edu/help/objresult_help.html
+      https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#distance_moduli_lg:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-CMB Hubble-flow frame/correction; retain raw rather than create another estimate branch. https://ned.ipac.caltech.edu/help/objresult_help.html
+      https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#distance_moduli_vc:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-CMB Hubble-flow frame/correction; retain raw rather than create another estimate branch. https://ned.ipac.caltech.edu/help/objresult_help.html
+      https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#distance_moduli_vc_ga:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-CMB Hubble-flow frame/correction; retain raw rather than create another estimate branch. https://ned.ipac.caltech.edu/help/objresult_help.html
+      https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#distance_moduli_vc_ga_ss:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-CMB Hubble-flow frame/correction; retain raw rather than create another estimate branch. https://ned.ipac.caltech.edu/help/objresult_help.html
+      https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#gal_extinc_A:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
-- locus_catalog_ned#gal_extinc_B:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: unestablished meaning
+    note: The A passband/quantity is not established for this legacy import alias; do not guess V or a universal extinction.
+      https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#gal_extinc_BH:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
-- locus_catalog_ned#gal_extinc_E_B_minus_V:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
-- locus_catalog_ned#gal_extinc_H:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
-- locus_catalog_ned#gal_extinc_I:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
-- locus_catalog_ned#gal_extinc_J:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
-- locus_catalog_ned#gal_extinc_K:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
-- locus_catalog_ned#gal_extinc_L:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
-- locus_catalog_ned#gal_extinc_R:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
-- locus_catalog_ned#gal_extinc_U:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
-- locus_catalog_ned#gal_extinc_V:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: unestablished meaning
+    note: The imported BH quantity and exact dust-map role are unestablished; do not infer a band or a colour excess solely
+      from the abbreviation. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#galactocentric_velocity:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
-- locus_catalog_ned#heliocentric_velocity:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-heliocentric velocity frame/correction; no frame-qualified velocity tree is accepted. https://ned.ipac.caltech.edu/help/objresult_help.html
+      https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#htm16ID:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: bookkeeping
+    note: Local import/query row or spatial index, not an object identifier, measured source property or candidate rank. https://ned.ipac.caltech.edu/help/objresult_help.html
+      https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#htm20ID:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
-- locus_catalog_ned#hubble_flow_distance_3k_cmb:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: bookkeeping
+    note: Local import/query row or spatial index, not an object identifier, measured source property or candidate rank. https://ned.ipac.caltech.edu/help/objresult_help.html
+      https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#hubble_flow_distance_galactocentric:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-CMB Hubble-flow frame/correction; retain raw rather than create another estimate branch. https://ned.ipac.caltech.edu/help/objresult_help.html
+      https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#hubble_flow_distance_lg:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-CMB Hubble-flow frame/correction; retain raw rather than create another estimate branch. https://ned.ipac.caltech.edu/help/objresult_help.html
+      https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#hubble_flow_distance_scale_3k_cmb_Mpc_degree:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: redundancy
+    note: Alternative unit representation of the mapped cosmological or CMB Hubble-flow scale. Keep raw; do not create unit-bearing
+      path names. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#hubble_flow_distance_scale_3k_cmb_kpc_arcmin:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: redundancy
+    note: Alternative unit representation of the mapped cosmological or CMB Hubble-flow scale. Keep raw; do not create unit-bearing
+      path names. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#hubble_flow_distance_scale_3k_cmb_kpc_arcsec:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
-- locus_catalog_ned#hubble_flow_distance_scale_3k_cmb_pc_arcsec:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: redundancy
+    note: Alternative unit representation of the mapped cosmological or CMB Hubble-flow scale. Keep raw; do not create unit-bearing
+      path names. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#hubble_flow_distance_scale_galactocentric_Mpc_degree:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-CMB Hubble-flow frame/correction; retain raw rather than create another estimate branch. https://ned.ipac.caltech.edu/help/objresult_help.html
+      https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#hubble_flow_distance_scale_galactocentric_kpc_arcmin:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-CMB Hubble-flow frame/correction; retain raw rather than create another estimate branch. https://ned.ipac.caltech.edu/help/objresult_help.html
+      https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#hubble_flow_distance_scale_galactocentric_kpc_arcsec:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-CMB Hubble-flow frame/correction; retain raw rather than create another estimate branch. https://ned.ipac.caltech.edu/help/objresult_help.html
+      https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#hubble_flow_distance_scale_galactocentric_pc_arcsec:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-CMB Hubble-flow frame/correction; retain raw rather than create another estimate branch. https://ned.ipac.caltech.edu/help/objresult_help.html
+      https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#hubble_flow_distance_scale_lg_Mpc_degree:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-CMB Hubble-flow frame/correction; retain raw rather than create another estimate branch. https://ned.ipac.caltech.edu/help/objresult_help.html
+      https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#hubble_flow_distance_scale_lg_kpc_arcmin:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-CMB Hubble-flow frame/correction; retain raw rather than create another estimate branch. https://ned.ipac.caltech.edu/help/objresult_help.html
+      https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#hubble_flow_distance_scale_lg_kpc_arcsec:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-CMB Hubble-flow frame/correction; retain raw rather than create another estimate branch. https://ned.ipac.caltech.edu/help/objresult_help.html
+      https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#hubble_flow_distance_scale_lg_pc_arcsec:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-CMB Hubble-flow frame/correction; retain raw rather than create another estimate branch. https://ned.ipac.caltech.edu/help/objresult_help.html
+      https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#hubble_flow_distance_scale_vc_Mpc_degree:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-CMB Hubble-flow frame/correction; retain raw rather than create another estimate branch. https://ned.ipac.caltech.edu/help/objresult_help.html
+      https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#hubble_flow_distance_scale_vc_ga_Mpc_degree:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-CMB Hubble-flow frame/correction; retain raw rather than create another estimate branch. https://ned.ipac.caltech.edu/help/objresult_help.html
+      https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#hubble_flow_distance_scale_vc_ga_kpc_arcmin:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-CMB Hubble-flow frame/correction; retain raw rather than create another estimate branch. https://ned.ipac.caltech.edu/help/objresult_help.html
+      https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#hubble_flow_distance_scale_vc_ga_kpc_arcsec:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-CMB Hubble-flow frame/correction; retain raw rather than create another estimate branch. https://ned.ipac.caltech.edu/help/objresult_help.html
+      https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#hubble_flow_distance_scale_vc_ga_pc_arcsec:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-CMB Hubble-flow frame/correction; retain raw rather than create another estimate branch. https://ned.ipac.caltech.edu/help/objresult_help.html
+      https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#hubble_flow_distance_scale_vc_ga_ss_Mpc_degree:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-CMB Hubble-flow frame/correction; retain raw rather than create another estimate branch. https://ned.ipac.caltech.edu/help/objresult_help.html
+      https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#hubble_flow_distance_scale_vc_ga_ss_kpc_arcmin:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-CMB Hubble-flow frame/correction; retain raw rather than create another estimate branch. https://ned.ipac.caltech.edu/help/objresult_help.html
+      https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#hubble_flow_distance_scale_vc_ga_ss_kpc_arcsec:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-CMB Hubble-flow frame/correction; retain raw rather than create another estimate branch. https://ned.ipac.caltech.edu/help/objresult_help.html
+      https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#hubble_flow_distance_scale_vc_ga_ss_pc_arcsec:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-CMB Hubble-flow frame/correction; retain raw rather than create another estimate branch. https://ned.ipac.caltech.edu/help/objresult_help.html
+      https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#hubble_flow_distance_scale_vc_kpc_arcmin:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-CMB Hubble-flow frame/correction; retain raw rather than create another estimate branch. https://ned.ipac.caltech.edu/help/objresult_help.html
+      https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#hubble_flow_distance_scale_vc_kpc_arcsec:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-CMB Hubble-flow frame/correction; retain raw rather than create another estimate branch. https://ned.ipac.caltech.edu/help/objresult_help.html
+      https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#hubble_flow_distance_scale_vc_pc_arcsec:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-CMB Hubble-flow frame/correction; retain raw rather than create another estimate branch. https://ned.ipac.caltech.edu/help/objresult_help.html
+      https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#hubble_flow_distance_vc:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-CMB Hubble-flow frame/correction; retain raw rather than create another estimate branch. https://ned.ipac.caltech.edu/help/objresult_help.html
+      https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#hubble_flow_distance_vc_ga:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-CMB Hubble-flow frame/correction; retain raw rather than create another estimate branch. https://ned.ipac.caltech.edu/help/objresult_help.html
+      https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#hubble_flow_distance_vc_ga_ss:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-CMB Hubble-flow frame/correction; retain raw rather than create another estimate branch. https://ned.ipac.caltech.edu/help/objresult_help.html
+      https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#light_travel_time:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Cosmological age, lookback, volume or surface-brightness detail; crossmatch.cosmology is explicitly dropped. https://ned.ipac.caltech.edu/help/objresult_help.html
+      https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#local_group_velocity:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
-- locus_catalog_ned#luminosity_distance:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-heliocentric velocity frame/correction; no frame-qualified velocity tree is accepted. https://ned.ipac.caltech.edu/help/objresult_help.html
+      https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#luminosity_distance_moduli:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
-- locus_catalog_ned#magnitude:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
-- locus_catalog_ned#morph_type:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: redundancy
+    note: Algebraic distance-modulus restatement of the corresponding mapped cosmological distance. Keep raw rather than invent
+      four unapproved nested modulus branches. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#redshift_2:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: unestablished meaning
+    note: Second redshift alias cannot be assigned to the adopted or corrected estimate without the import contract. https://ned.ipac.caltech.edu/help/objresult_help.html
+      https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#redshift_corrected:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Corrected-redshift or other source-model detail outside the accepted new-structure subset. https://ned.ipac.caltech.edu/help/objresult_help.html
+      https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#redshift_flag_b:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: unestablished meaning
+    note: Legacy numbered/flag/reference alias lacks a demonstrated source-column role. Need its importer/table definition,
+      not an invented physical interpretation. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#redshift_unc:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: unestablished meaning
+    note: Which adopted redshift this uncertainty describes is not established; do not attach it to Redshift_1 or redshift_2
+      by spelling alone. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#refcode_2:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: unestablished meaning
+    note: Legacy numbered/flag/reference alias lacks a demonstrated source-column role. Need its importer/table definition,
+      not an invented physical interpretation. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#refcode_2a:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: unestablished meaning
+    note: Legacy numbered/flag/reference alias lacks a demonstrated source-column role. Need its importer/table definition,
+      not an invented physical interpretation. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#refcode_2b:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: unestablished meaning
+    note: Legacy numbered/flag/reference alias lacks a demonstrated source-column role. Need its importer/table definition,
+      not an invented physical interpretation. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#refcode_3k_cmb_velocity:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-heliocentric velocity frame/correction; no frame-qualified velocity tree is accepted. https://ned.ipac.caltech.edu/help/objresult_help.html
+      https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#refcode_galactocentric_velocity:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-heliocentric velocity frame/correction; no frame-qualified velocity tree is accepted. https://ned.ipac.caltech.edu/help/objresult_help.html
+      https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#refcode_heliocentric_velocity:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-heliocentric velocity frame/correction; no frame-qualified velocity tree is accepted. https://ned.ipac.caltech.edu/help/objresult_help.html
+      https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#refcode_local_group_velocity:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-heliocentric velocity frame/correction; no frame-qualified velocity tree is accepted. https://ned.ipac.caltech.edu/help/objresult_help.html
+      https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#refcode_virgo_great_attr_infall_velocity:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-heliocentric velocity frame/correction; no frame-qualified velocity tree is accepted. https://ned.ipac.caltech.edu/help/objresult_help.html
+      https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#refcode_virgo_great_attr_sscltr_infall_velocity:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-heliocentric velocity frame/correction; no frame-qualified velocity tree is accepted. https://ned.ipac.caltech.edu/help/objresult_help.html
+      https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#refcode_virgo_infall_velocity:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-heliocentric velocity frame/correction; no frame-qualified velocity tree is accepted. https://ned.ipac.caltech.edu/help/objresult_help.html
+      https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#sid:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: bookkeeping
+    note: Local import/query row or spatial index, not an object identifier, measured source property or candidate rank. https://ned.ipac.caltech.edu/help/objresult_help.html
+      https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#spare5:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: unestablished meaning
+    note: Legacy numbered/flag/reference alias lacks a demonstrated source-column role. Need its importer/table definition,
+      not an invented physical interpretation. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#surface_brightness_dimming:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Cosmological age, lookback, volume or surface-brightness detail; crossmatch.cosmology is explicitly dropped. https://ned.ipac.caltech.edu/help/objresult_help.html
+      https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#surface_brightness_dimming_mag:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Cosmological age, lookback, volume or surface-brightness detail; crossmatch.cosmology is explicitly dropped. https://ned.ipac.caltech.edu/help/objresult_help.html
+      https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#three_k_cmb_velocity:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-heliocentric velocity frame/correction; no frame-qualified velocity tree is accepted. https://ned.ipac.caltech.edu/help/objresult_help.html
+      https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#unc_3k_cmb_velocity:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
-- locus_catalog_ned#unc_distance_moduli_3k_cmb:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-heliocentric velocity frame/correction; no frame-qualified velocity tree is accepted. https://ned.ipac.caltech.edu/help/objresult_help.html
+      https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#unc_distance_moduli_galactocentric:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-CMB Hubble-flow frame/correction; retain raw rather than create another estimate branch. https://ned.ipac.caltech.edu/help/objresult_help.html
+      https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#unc_distance_moduli_lg:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-CMB Hubble-flow frame/correction; retain raw rather than create another estimate branch. https://ned.ipac.caltech.edu/help/objresult_help.html
+      https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#unc_distance_moduli_vc:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-CMB Hubble-flow frame/correction; retain raw rather than create another estimate branch. https://ned.ipac.caltech.edu/help/objresult_help.html
+      https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#unc_distance_moduli_vc_ga:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-CMB Hubble-flow frame/correction; retain raw rather than create another estimate branch. https://ned.ipac.caltech.edu/help/objresult_help.html
+      https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#unc_distance_moduli_vc_ga_ss:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-CMB Hubble-flow frame/correction; retain raw rather than create another estimate branch. https://ned.ipac.caltech.edu/help/objresult_help.html
+      https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#unc_galactocentric_velocity:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
-- locus_catalog_ned#unc_heliocentric_velocity:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-heliocentric velocity frame/correction; no frame-qualified velocity tree is accepted. https://ned.ipac.caltech.edu/help/objresult_help.html
+      https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#unc_hubble_flow_distance_3k_cmb:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: A standalone error on Hubble-flow distance would require an additional leaf beyond this subset; only the reported
+      modulus.error extension was accepted. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#unc_hubble_flow_distance_galactocentric:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-CMB Hubble-flow frame/correction; retain raw rather than create another estimate branch. https://ned.ipac.caltech.edu/help/objresult_help.html
+      https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#unc_hubble_flow_distance_lg:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-CMB Hubble-flow frame/correction; retain raw rather than create another estimate branch. https://ned.ipac.caltech.edu/help/objresult_help.html
+      https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#unc_hubble_flow_distance_vc:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-CMB Hubble-flow frame/correction; retain raw rather than create another estimate branch. https://ned.ipac.caltech.edu/help/objresult_help.html
+      https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#unc_hubble_flow_distance_vc_ga:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-CMB Hubble-flow frame/correction; retain raw rather than create another estimate branch. https://ned.ipac.caltech.edu/help/objresult_help.html
+      https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#unc_hubble_flow_distance_vc_ga_ss:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-CMB Hubble-flow frame/correction; retain raw rather than create another estimate branch. https://ned.ipac.caltech.edu/help/objresult_help.html
+      https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#unc_local_group_velocity:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-heliocentric velocity frame/correction; no frame-qualified velocity tree is accepted. https://ned.ipac.caltech.edu/help/objresult_help.html
+      https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#unc_virgo_great_attr_infall_velocity:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-heliocentric velocity frame/correction; no frame-qualified velocity tree is accepted. https://ned.ipac.caltech.edu/help/objresult_help.html
+      https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#unc_virgo_great_attr_sscltr_infall_velocity:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-heliocentric velocity frame/correction; no frame-qualified velocity tree is accepted. https://ned.ipac.caltech.edu/help/objresult_help.html
+      https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#unc_virgo_infall_velocity:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-heliocentric velocity frame/correction; no frame-qualified velocity tree is accepted. https://ned.ipac.caltech.edu/help/objresult_help.html
+      https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#velocity_2:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: unestablished meaning
+    note: Legacy numbered/flag/reference alias lacks a demonstrated source-column role. Need its importer/table definition,
+      not an invented physical interpretation. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#velocity_flag:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: unestablished meaning
+    note: Legacy numbered/flag/reference alias lacks a demonstrated source-column role. Need its importer/table definition,
+      not an invented physical interpretation. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#velocity_unc:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: unestablished meaning
+    note: Legacy numbered/flag/reference alias lacks a demonstrated source-column role. Need its importer/table definition,
+      not an invented physical interpretation. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#virgo_great_attr_infall_velocity:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-heliocentric velocity frame/correction; no frame-qualified velocity tree is accepted. https://ned.ipac.caltech.edu/help/objresult_help.html
+      https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#virgo_great_attr_sscltr_infall_velocity:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-heliocentric velocity frame/correction; no frame-qualified velocity tree is accepted. https://ned.ipac.caltech.edu/help/objresult_help.html
+      https://ned.ipac.caltech.edu/byname
 - locus_catalog_ned#virgo_infall_velocity:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Non-heliocentric velocity frame/correction; no frame-qualified velocity tree is accepted. https://ned.ipac.caltech.edu/help/objresult_help.html
+      https://ned.ipac.caltech.edu/byname
 - locus_catalog_gaia#astrometric_chi2_al:
     reason: 'specialist detail: kept raw, mapped on request'
     note: Along/across-scan statistics, counters and other diagnostic quantities are outside the accepted astrometric-quality leaves. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-astrometric_chi2_al

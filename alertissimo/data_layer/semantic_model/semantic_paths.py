@@ -55,6 +55,20 @@ def renamed_quantity_path(semantic_path: str) -> bool:
     return _RENAMED_QUANTITIES.search(canonical) is not None
 
 
+def quantity_namespace_version(semantic_path: str) -> int:
+    """Version reserving formerly generic scalar/parameter names as containers.
+
+    This guards historical intent only; completed record fields are never moved.
+    """
+    head, dot, tail = semantic_path.partition(".")
+    canonical = head.split("@", 1)[0] + dot + tail
+    if re.search(r"(?:^|\.)(?:photometry\.unbanded|distance\.estimate\.cosmological)(?:\.|$)", canonical):
+        return 23
+    if re.match(r"^crossmatch\.(?:kinematics|morphology)(?:\.|$)", canonical):
+        return 23
+    return 1
+
+
 # Historical source-output spellings. Extend this table when a rename lands;
 # all path consumers below share it. An ending underscore denotes a prefix
 # family; an exact suffix may name a whole output or just one measure kind.
@@ -390,7 +404,8 @@ class SemanticPathModel:
             return False
         nodes = self._children(self.roots[record_type])
         for component in tail.split("."):
-            matches = [node for node in nodes if node.dynamic or node.name == component]
+            matches = ([node for node in nodes if not node.dynamic and node.name == component]
+                       or [node for node in nodes if node.dynamic])
             if not matches:
                 return False
             nodes = [child for match in matches for child in self._children(match)]

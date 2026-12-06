@@ -19,7 +19,7 @@ from .predicates import Predicate, SemanticReference
 
 NonEmptyStr = Annotated[str, Field(min_length=1, pattern=r".*\S.*")]
 PositiveFloat = Annotated[float, Field(gt=0)]
-CURRENT_DSL_VERSION = 22
+CURRENT_DSL_VERSION = 23
 LIGHTCURVE_DERIVATION_METHOD = "photometry_v1"
 LIGHTCURVE_DERIVATION_ARRAYS = frozenset({"points", "forced_photometry_points", "magnitude_rate_points", "color_points"})
 
@@ -767,7 +767,7 @@ class WorkflowIR(IRModel):
         # Inspect serialized references before collection/component validation:
         # otherwise an obsolete element path would fail without the remedy.
         # Only semantic slots are inspected, never literals or provider params.
-        from alertissimo.data_layer.semantic_model.semantic_paths import renamed_quantity_path
+        from alertissimo.data_layer.semantic_model.semantic_paths import renamed_quantity_path, quantity_namespace_version
 
         if not isinstance(value, dict):
             return value
@@ -778,6 +778,11 @@ class WorkflowIR(IRModel):
         old = type(version) is int and version < 16
 
         def check(path):
+            required = quantity_namespace_version(path)
+            if type(version) is int and version < required:
+                raise ValueError(
+                    f"quantity namespace {path!r} changed in version {required}; recompile from its DSL text"
+                )
             # Appending the old wrapper detects only quantities whose existing
             # container-presence semantics became scalar-presence semantics.
             if renamed_quantity_path(path) or (old and renamed_quantity_path(path + ".value")):

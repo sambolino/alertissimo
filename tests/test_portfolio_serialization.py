@@ -116,3 +116,12 @@ def test_pre_case_fix_alerce_receipts_keep_their_folded_output_paths():
     portfolio = Portfolio(InternalPortfolioId('historical:folded'), (record,))
     assert portfolio_to_dict(portfolio)['records'][0]['fields'] == fields
     assert json.loads(portfolio_to_json(portfolio))['records'][0]['fields'] == fields
+
+
+def test_pre_ned_completed_fields_are_never_rewritten_into_new_containers():
+    fields = {'distance.estimate.cosmological': 120.0, 'photometry.unbanded.mag': 19.27,
+              'kinematics': 'raw legacy scalar', 'morphology': 'legacy code'}
+    record = SemanticRecord(InternalRecordId('historical:ned'), 'crossmatch@ned:antares', fields)
+    portfolio = Portfolio(InternalPortfolioId('historical:ned'), (record,))
+    assert portfolio_to_dict(portfolio)['records'][0]['fields'] == fields
+    assert json.loads(portfolio_to_json(portfolio))['records'][0]['fields'] == fields

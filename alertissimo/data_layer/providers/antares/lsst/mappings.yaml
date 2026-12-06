@@ -327,10 +327,13 @@ mappings:
   # description: Catalogue J2000 declination in degrees; position epoch may vary. Preserve the delivered coordinate. https://www.quasars.org/Milliquas-ReadMe.txt https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VII/283?format=html&tex=true
   crossmatch@milliquas:antares.position.dec:
   - locus_catalog_milliquas#dec
+  # description: NED preferred object name, drawn from its cross-identifications. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
   crossmatch@ned:antares.identity.object_id:
   - locus_catalog_ned#Object_Name
+  # description: Imported numeric right ascension; NED lists positions at the requested output equinox. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
   crossmatch@ned:antares.position.ra:
   - locus_catalog_ned#RA_deg
+  # description: Imported numeric declination; NED lists positions at the requested output equinox. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
   crossmatch@ned:antares.position.dec:
   - locus_catalog_ned#DEC_deg
   summary@lsst:antares.time.snapshot_mjd:
@@ -645,11 +648,13 @@ mappings:
   # description: Published or estimated redshift, dimensionless. Preserve null; the number alone establishes neither a spectroscopic method nor an uncertainty. https://www.quasars.org/Milliquas-ReadMe.txt https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VII/283?format=html&tex=true
   crossmatch@milliquas:antares.redshift:
   - locus_catalog_milliquas#z
+  # description: First imported redshift field; NED reports an adopted redshift, but this importer’s two-field layout is not documented. Alias role unresolved: retained exactly as instructed, not a newly validated interpretation. Keep the existing mapping until a known-galaxy capture settles the imported _1/_2 alias roles; no fallback or attached uncertainty. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
   crossmatch@ned:antares.redshift:
   - locus_catalog_ned#Redshift_1
   # description: Native object-class and association code, preserving case and all characters. No reviewed taxon, selected source best or transient classification is inferred. https://www.quasars.org/Milliquas-ReadMe.txt https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VII/283?format=html&tex=true
   crossmatch@milliquas:antares.classification.assessment.catalogue.class:
   - locus_catalog_milliquas#type
+  # description: NED preferred object-type code.  Native source type only; no selected best, taxon or transient hypothesis. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
   crossmatch@ned:antares.classification.assessment.catalogue.class:
   - locus_catalog_ned#Type
   # Reviewed Gaia DR3 source inventory (pass 1c plus photometric excess factor).
@@ -1173,6 +1178,121 @@ mappings:
   # description: Native red-side optical magnitude in mag. R denotes the catalogue channel, not a universal Cousins R passband. The raw comment identifies the response: j denotes SERC J/Bj and R photometry, G denotes Gaia astrometry. Preserve the value without a passband or magnitude-system conversion. https://www.quasars.org/Milliquas-ReadMe.txt https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VII/283?format=html&tex=true
   crossmatch@milliquas:antares.photometry.R.mag:
   - locus_catalog_milliquas#rmag
+  # description: Angular distance from the NED positional-search field centre.  Arcmin converted to arcsec with scale(60). Distance from the original NED search centre, not a transient association separation. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
+  crossmatch@ned:antares.separation.from_search_center:
+  - locus_catalog_ned#Distance_arcmin
+
+  # description: Angular size distance for the selected cosmology and reference-frame-corrected redshift. Native Mpc. Preserve the reported quantity, not a calculation under an invented cosmology. Distances in Mpc and scale in pc/arcsec; retain the delivered value without assuming cosmological parameters. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
+  crossmatch@ned:antares.distance.estimate.cosmological.angular_diameter:
+  - locus_catalog_ned#angular_size_distance
+
+  # description: Luminosity distance for the selected cosmology and reference-frame-corrected redshift. Shared cosmological-distance unit; model parameters stay unknown unless delivered/documented. Distances in Mpc and scale in pc/arcsec; retain the delivered value without assuming cosmological parameters. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
+  crossmatch@ned:antares.distance.estimate.cosmological.unit:
+  - locus_catalog_ned#angular_size_distance
+  - locus_catalog_ned#co_moving_radial_distance
+  - locus_catalog_ned#co_moving_tangential_distance
+  - locus_catalog_ned#luminosity_distance
+
+  # description: Co moving radial distance for the selected cosmology and reference-frame-corrected redshift. Native Mpc. Preserve the reported quantity, not a calculation under an invented cosmology. Distances in Mpc and scale in pc/arcsec; retain the delivered value without assuming cosmological parameters. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
+  crossmatch@ned:antares.distance.estimate.cosmological.comoving_radial:
+  - locus_catalog_ned#co_moving_radial_distance
+
+  # description: Co moving tangential distance for the selected cosmology and reference-frame-corrected redshift. Native Mpc. Preserve the reported quantity, not a calculation under an invented cosmology. Distances in Mpc and scale in pc/arcsec; retain the delivered value without assuming cosmological parameters. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
+  crossmatch@ned:antares.distance.estimate.cosmological.comoving_transverse:
+  - locus_catalog_ned#co_moving_tangential_distance
+
+  # description: Angular-to-linear scale for the selected cosmology; exact import frame metadata required. Existing scale leaf; CMB frame for hubble_flow. Distances in Mpc and scale in pc/arcsec; retain the delivered value without assuming cosmological parameters. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
+  crossmatch@ned:antares.distance.estimate.cosmological.scale:
+  - locus_catalog_ned#cosmology_corrected_scale_pc_arcsec
+
+  # description: Angular-to-linear scale for the selected cosmology; exact import frame metadata required. Existing spelling retained; candidate naming change only, not part of this rename set. Distances in Mpc and scale in pc/arcsec; retain the delivered value without assuming cosmological parameters. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
+  crossmatch@ned:antares.distance.estimate.cosmological.scale.unit:
+  - locus_catalog_ned#cosmology_corrected_scale_pc_arcsec
+
+  # description: distance modulus under CMB frame; preserve model and frame. Reported CMB-frame distance modulus/error; no error→percentile conversion. CMB (3K) reference frame; distances in Mpc, scale in pc/arcsec, modulus and its uncertainty in mag. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
+  crossmatch@ned:antares.distance.estimate.hubble_flow.modulus:
+  - locus_catalog_ned#distance_moduli_3k_cmb
+
+  # description: Foreground Galactic extinction in the B band under NED’s selected dust-map/calibration prescription. NED foreground Galactic extinction/colour excess; preserve native correction provenance. Unknown method remains unknown. Foreground Galactic extinction/reddening in magnitudes; no dust correction is applied to other fields. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
+  crossmatch@ned:antares.photometry.B.extinction:
+  - locus_catalog_ned#gal_extinc_B
+
+  # description: Foreground Galactic colour excess E(B−V), with the adopted dust map/correction law. NED foreground Galactic extinction/colour excess; preserve native correction provenance. Unknown method remains unknown. Foreground Galactic extinction/reddening in magnitudes; no dust correction is applied to other fields. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
+  crossmatch@ned:antares.color.B-V.reddening:
+  - locus_catalog_ned#gal_extinc_E_B_minus_V
+
+  # description: Foreground Galactic extinction in the H band under NED’s selected dust-map/calibration prescription. NED foreground Galactic extinction/colour excess; preserve native correction provenance. Unknown method remains unknown. Foreground Galactic extinction/reddening in magnitudes; no dust correction is applied to other fields. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
+  crossmatch@ned:antares.photometry.H.extinction:
+  - locus_catalog_ned#gal_extinc_H
+
+  # description: Foreground Galactic extinction in the I band under NED’s selected dust-map/calibration prescription. NED foreground Galactic extinction/colour excess; preserve native correction provenance. Unknown method remains unknown. Foreground Galactic extinction/reddening in magnitudes; no dust correction is applied to other fields. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
+  crossmatch@ned:antares.photometry.I.extinction:
+  - locus_catalog_ned#gal_extinc_I
+
+  # description: Foreground Galactic extinction in the J band under NED’s selected dust-map/calibration prescription. NED foreground Galactic extinction/colour excess; preserve native correction provenance. Unknown method remains unknown. Foreground Galactic extinction/reddening in magnitudes; no dust correction is applied to other fields. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
+  crossmatch@ned:antares.photometry.J.extinction:
+  - locus_catalog_ned#gal_extinc_J
+
+  # description: Foreground Galactic extinction in the K band under NED’s selected dust-map/calibration prescription. NED foreground Galactic extinction/colour excess; preserve native correction provenance. Unknown method remains unknown. Foreground Galactic extinction/reddening in magnitudes; no dust correction is applied to other fields. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
+  crossmatch@ned:antares.photometry.K.extinction:
+  - locus_catalog_ned#gal_extinc_K
+
+  # description: Foreground Galactic extinction in the L band under NED’s selected dust-map/calibration prescription. NED foreground Galactic extinction/colour excess; preserve native correction provenance. Unknown method remains unknown. Foreground Galactic extinction/reddening in magnitudes; no dust correction is applied to other fields. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
+  crossmatch@ned:antares.photometry.L.extinction:
+  - locus_catalog_ned#gal_extinc_L
+
+  # description: Foreground Galactic extinction in the R band under NED’s selected dust-map/calibration prescription. NED foreground Galactic extinction/colour excess; preserve native correction provenance. Unknown method remains unknown. Foreground Galactic extinction/reddening in magnitudes; no dust correction is applied to other fields. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
+  crossmatch@ned:antares.photometry.R.extinction:
+  - locus_catalog_ned#gal_extinc_R
+
+  # description: Foreground Galactic extinction in the U band under NED’s selected dust-map/calibration prescription. NED foreground Galactic extinction/colour excess; preserve native correction provenance. Unknown method remains unknown. Foreground Galactic extinction/reddening in magnitudes; no dust correction is applied to other fields. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
+  crossmatch@ned:antares.photometry.U.extinction:
+  - locus_catalog_ned#gal_extinc_U
+
+  # description: Foreground Galactic extinction in the V band under NED’s selected dust-map/calibration prescription. NED foreground Galactic extinction/colour excess; preserve native correction provenance. Unknown method remains unknown. Foreground Galactic extinction/reddening in magnitudes; no dust correction is applied to other fields. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
+  crossmatch@ned:antares.photometry.V.extinction:
+  - locus_catalog_ned#gal_extinc_V
+
+  # description: heliocentric radial velocity/corrected velocity; preserve frame and correction prescription. Heliocentric only. No conversion from Gaia barycentric or NED flow-corrected values. Heliocentric frame, km/s; no velocity inferred from redshift. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
+  crossmatch@ned:antares.kinematics.radial_velocity:
+  - locus_catalog_ned#heliocentric_velocity
+
+  # description: Hubble-flow distance under CMB frame; assumes the specified H0 and flow model. Native Mpc; CMB-frame Hubble-flow distance, stated in mapping description. CMB (3K) reference frame; distances in Mpc, scale in pc/arcsec, modulus and its uncertainty in mag. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
+  crossmatch@ned:antares.distance.estimate.hubble_flow:
+  - locus_catalog_ned#hubble_flow_distance_3k_cmb
+
+  # description: Hubble-flow distance under CMB frame; assumes the specified H0 and flow model. CMB frame; no extra frame-qualified path. CMB (3K) reference frame; distances in Mpc, scale in pc/arcsec, modulus and its uncertainty in mag. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
+  crossmatch@ned:antares.distance.estimate.hubble_flow.unit:
+  - locus_catalog_ned#hubble_flow_distance_3k_cmb
+
+  # description: Angular-to-linear scale for the explicitly named Hubble-flow reference-frame model; exact import frame metadata required. Existing scale leaf; CMB frame for hubble_flow. CMB (3K) reference frame; distances in Mpc, scale in pc/arcsec, modulus and its uncertainty in mag. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
+  crossmatch@ned:antares.distance.estimate.hubble_flow.scale:
+  - locus_catalog_ned#hubble_flow_distance_scale_3k_cmb_pc_arcsec
+
+  # description: Angular-to-linear scale for the explicitly named Hubble-flow reference-frame model; exact import frame metadata required. Existing spelling retained; candidate naming change only, not part of this rename set. CMB (3K) reference frame; distances in Mpc, scale in pc/arcsec, modulus and its uncertainty in mag. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
+  crossmatch@ned:antares.distance.estimate.hubble_flow.scale.unit:
+  - locus_catalog_ned#hubble_flow_distance_scale_3k_cmb_pc_arcsec
+
+  # description: Luminosity distance for the selected cosmology and reference-frame-corrected redshift. Native Mpc. Preserve the reported quantity, not a calculation under an invented cosmology. Distances in Mpc and scale in pc/arcsec; retain the delivered value without assuming cosmological parameters. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
+  crossmatch@ned:antares.distance.estimate.cosmological.luminosity:
+  - locus_catalog_ned#luminosity_distance
+
+  # description: Indicative basic optical magnitude; NED may append a band character, absent in this capture. Fixed unbanded child, not a filter value. band_label and magnitude_system remain unknown. Numeric magnitude only; the capture supplies no established passband or magnitude system. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
+  crossmatch@ned:antares.photometry.unbanded.mag:
+  - locus_catalog_ned#magnitude
+
+  # description: Catalogue-supplied basic galaxy morphology description. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
+  crossmatch@ned:antares.morphology.type:
+  - locus_catalog_ned#morph_type
+
+  # description: Uncertainty of the distance modulus under CMB frame; preserve model and frame. Reported CMB-frame distance modulus/error; no error→percentile conversion. CMB (3K) reference frame; distances in Mpc, scale in pc/arcsec, modulus and its uncertainty in mag. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
+  crossmatch@ned:antares.distance.estimate.hubble_flow.modulus.error:
+  - locus_catalog_ned#unc_distance_moduli_3k_cmb
+
+  # description: Uncertainty of heliocentric radial velocity/corrected velocity; preserve frame and correction prescription. Heliocentric only. No conversion from Gaia barycentric or NED flow-corrected values. Heliocentric frame, km/s; no velocity inferred from redshift. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
+  crossmatch@ned:antares.kinematics.radial_velocity.error:
+  - locus_catalog_ned#unc_heliocentric_velocity
+
 transforms:
   lightcurve@lsst:antares.points.photometry.{filter}:
     locus_alerts#properties.lsst_diaSource_band:
@@ -1660,3 +1780,79 @@ transforms:
       skip_null: true
       note: The standard-aperture flag bit 32 denotes a 95% brightness upper limit. Test that bit only; bit 8 alone is not sufficient to assert
         an aperture limit. The band-level upper_limit independently describes primary profile-fit photometry. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@ned:antares.separation.from_search_center:
+    locus_catalog_ned#Distance_arcmin:
+      type: scale
+      factor: 60
+      skip_null: true
+      note: Angular distance from the NED positional-search field centre.  Arcmin converted to arcsec with scale(60). Distance
+        from the original NED search centre, not a transient association separation. https://ned.ipac.caltech.edu/help/objresult_help.html
+        https://ned.ipac.caltech.edu/byname
+  crossmatch@ned:antares.distance.estimate.cosmological.unit:
+    locus_catalog_ned#angular_size_distance:
+      type: value_map
+      map: {}
+      default: Mpc
+      skip_null: true
+      note: Angular size distance for the selected cosmology and reference-frame-corrected redshift. Shared cosmological-distance
+        unit; model parameters stay unknown unless delivered/documented. Distances in Mpc and scale in pc/arcsec; retain the delivered
+        value without assuming cosmological parameters. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
+    locus_catalog_ned#co_moving_radial_distance:
+      type: value_map
+      map: {}
+      default: Mpc
+      skip_null: true
+      note: Co moving radial distance for the selected cosmology and reference-frame-corrected redshift. Shared cosmological-distance
+        unit; model parameters stay unknown unless delivered/documented. Distances in Mpc and scale in pc/arcsec; retain the delivered
+        value without assuming cosmological parameters. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
+    locus_catalog_ned#co_moving_tangential_distance:
+      type: value_map
+      map: {}
+      default: Mpc
+      skip_null: true
+      note: Co moving tangential distance for the selected cosmology and reference-frame-corrected redshift. Shared cosmological-distance
+        unit; model parameters stay unknown unless delivered/documented. Distances in Mpc and scale in pc/arcsec; retain the delivered
+        value without assuming cosmological parameters. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
+    locus_catalog_ned#luminosity_distance:
+      type: value_map
+      map: {}
+      default: Mpc
+      skip_null: true
+      note: Luminosity distance for the selected cosmology and reference-frame-corrected redshift. Shared cosmological-distance
+        unit; model parameters stay unknown unless delivered/documented. Distances in Mpc and scale in pc/arcsec; retain the delivered
+        value without assuming cosmological parameters. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
+  crossmatch@ned:antares.distance.estimate.cosmological.scale.unit:
+    locus_catalog_ned#cosmology_corrected_scale_pc_arcsec:
+      type: value_map
+      map: {}
+      default: pc_per_arcsec
+      skip_null: true
+      note: Angular-to-linear scale for the selected cosmology; exact import frame metadata required. Existing spelling retained;
+        candidate naming change only, not part of this rename set. Distances in Mpc and scale in pc/arcsec; retain the delivered
+        value without assuming cosmological parameters. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
+  crossmatch@ned:antares.distance.estimate.hubble_flow.unit:
+    locus_catalog_ned#hubble_flow_distance_3k_cmb:
+      type: value_map
+      map: {}
+      default: Mpc
+      skip_null: true
+      note: Hubble-flow distance under CMB frame; assumes the specified H0 and flow model. CMB frame; no extra frame-qualified
+        path. CMB (3K) reference frame; distances in Mpc, scale in pc/arcsec, modulus and its uncertainty in mag. https://ned.ipac.caltech.edu/help/objresult_help.html
+        https://ned.ipac.caltech.edu/byname
+  crossmatch@ned:antares.distance.estimate.hubble_flow.scale.unit:
+    locus_catalog_ned#hubble_flow_distance_scale_3k_cmb_pc_arcsec:
+      type: value_map
+      map: {}
+      default: pc_per_arcsec
+      skip_null: true
+      note: Angular-to-linear scale for the explicitly named Hubble-flow reference-frame model; exact import frame metadata required..
+        Existing spelling retained; candidate naming change only, not part of this rename set. CMB (3K) reference frame; distances
+        in Mpc, scale in pc/arcsec, modulus and its uncertainty in mag. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
+  crossmatch@ned:antares.photometry.unbanded.mag:
+    locus_catalog_ned#magnitude:
+      type: to_float
+      skip_null: true
+      skip_empty: true
+      note: Indicative basic optical magnitude; NED may append a band character, absent in this capture. Fixed unbanded child,
+        not a filter value. band_label and magnitude_system remain unknown. Numeric magnitude only; the capture supplies no established
+        passband or magnitude system. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
