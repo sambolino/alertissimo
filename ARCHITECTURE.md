@@ -533,7 +533,7 @@ No kind is guessed and no PR auto-merges. The classifier policy guide owns the
   completeness remain open. Required-component receipts independently prove explicit
   empty arrays; no persisted result fields are added.
   No Portfolio/result schema or runtime layer is added. WorkflowIR carries
-  `dsl_version`: new construction uses 21; unversioned serialized IR loads as 1,
+  `dsl_version`: new construction uses 22; unversioned serialized IR loads as 1,
   and newer versions are refused. Existing version-1/2/3/4 workflows retain their
   versions, except the refused pre-version-5 combination of confirm and latest;
   `get_measurement` requires 3 and cannot implicitly upgrade continuation.
@@ -615,6 +615,22 @@ values; null J/H/K placeholders remain unknown. Native morphology and flags
 describe the source, with no source `best` or transient vote. The unverified
 position-angle convention stays ledgered. See the
 [GSC coverage contract](docs/provider_field_coverage.md#antares-gsc-depth-version-21-6-december-2026).
+
+## Literal parameter spelling (version 22)
+
+Version 22 preserves literal ontology-parameter spelling in expressions, including
+bands, outputs and other dynamic names. Parsing keeps the input; scope resolution
+canonicalizes only fixed ontology keys, including within collection elements.
+Producer/channel slugs are not case-folded by this correction. Normalization
+preserves `{output}` case while retaining punctuation-to-underscore sanitization;
+producer slug normalization remains unchanged. Thus ALeRCE's vector uses
+`assessment.SNIa`, while Fink's declared lowercase outputs retain their names.
+Result-view ordering uses the same reference resolution, without execution sorting.
+Historical workflows with literal band/output components, or possibly folded
+other parameter values, require recompilation from DSL text. Fixed paths and
+unfolded parameter placeholders keep their version; completed receipts are never
+rewritten. A vocabulary-backed spelling hint is a warning, never a case-insensitive
+alias or a change in admission. The showcase includes literal Gaia/AllWISE bands.
 
 ## Quantity paths (version 16)
 

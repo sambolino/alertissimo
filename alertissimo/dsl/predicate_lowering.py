@@ -79,6 +79,7 @@ def lower_expression_predicate(
         scoped_noun=scoped_noun,
         scoped_producer=scoped_producer,
         scoped_channel=scoped_channel,
+        semantic_paths=semantic_paths,
     )
 
     def operand(value, *, element=False):

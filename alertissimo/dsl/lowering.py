@@ -1539,6 +1539,13 @@ def _lower_fragment_intent(
     semantic_paths=None, graph: CapabilityGraph | None = None,
 ) -> SurfaceCompilation:
     """Lower continuation intent using its actual canonical base."""
+    # Validate the old prefix before a fresh clause can raise the run version.
+    # Completed intent must not escape a recompilation guard through an upgrade.
+    if base_workflow.dsl_version < 22:
+        try:
+            WorkflowIR.model_validate(base_workflow.model_dump())
+        except ValueError as error:
+            raise SurfaceLoweringError(str(error), code="workflow_language_version") from error
     if base_workflow.dsl_version < 8:
         for index, clause in enumerate(context.clauses):
             if isinstance(clause, ConfirmClause) and not clause.brokers:
@@ -1644,11 +1651,27 @@ def _lower_fragment_intent(
             code="missing_requirement_occurrence",
         )
     try:
+        from alertissimo.orchestration.ir.predicates import _collection_paths
+        paths = semantic_paths if hasattr(semantic_paths, "parameter_scopes") else _collection_paths()
+
+        def literal_parameters(path):
+            return any(not prefix.rsplit(".", 1)[-1].startswith("{")
+                       for prefix, _ in paths.parameter_scopes(path))
+
+        new_references = []
+        for step in steps[len(base_workflow.steps):]:
+            new_references.extend(getattr(step, "required_components", ()))
+            if getattr(step, "predicate", None) is not None:
+                new_references.extend(iter_semantic_references(step.predicate))
+        spelling_version = 22 if (
+            any(literal_parameters(ref.ontology_path) for ref in new_references)
+            or any(literal_parameters(key.expression) for key in view.order_by or ())
+        ) else 1
         workflow = WorkflowIR(
             steps=steps,
             name=name if name is not None else base_workflow.name,
             description=base_workflow.description,
-            dsl_version=max(base_workflow.dsl_version, 11 if view.order_by else 1,
+            dsl_version=max(base_workflow.dsl_version, spelling_version, 11 if view.order_by else 1,
                             13 if any(isinstance(step, LightcurveStep) for step in steps[len(base_workflow.steps):]) else 1,
                             14 if any(isinstance(step, GetCrossmatchStep) or any(
                                 ref.semantic_type == "crossmatch" for ref in iter_semantic_references(step.predicate))

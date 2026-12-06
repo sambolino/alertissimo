@@ -211,6 +211,16 @@ characters to `_`, trim, and use `unknown` only for an empty result. Raw native
 names remain in descriptions; native request parameters are unchanged. The audit
 normalizes listing names with this same function before comparing them.
 
+From version 22, output identifiers preserve case while keeping the same
+punctuation-to-underscore sanitization. ALeRCE `SNIa` is therefore
+`classification@lc_classifier:alerce.assessment.SNIa.probability`; a native
+`SN Ia` output becomes `SN_Ia`. Producer/channel slugs and Fink's already-lowercase
+output names are unchanged. New DSL text must use the exact output spelling;
+where the producer's vocabulary gives one unambiguous case-only alternative,
+validation warns "did you mean …?" without aliasing the name. Historical literal
+output references require recompilation; completed receipts retain their original
+paths and values.
+
 ALeRCE uses shared reviewed label meanings across its classifiers. YAML anchors
 share identical rows, while each classifier retains its own vocabulary. The six
 Periodic/Stochastic/Transient child classifiers are `conditional_model`, with

@@ -185,10 +185,10 @@ def _reference(raw: str) -> ReferenceExpression:
         if colon:
             channel = channel_value or None
     return ReferenceExpression(
-        root=root.lower(),
-        path=tuple(item.lower() for item in path),
-        producer=producer.lower() if producer else None,
-        channel=channel.lower() if channel else None,
+        root=root,
+        path=tuple(path),
+        producer=producer or None,
+        channel=channel,
     )
 
 

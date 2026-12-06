@@ -274,7 +274,7 @@ def test_qualified_native_taxon_runs_through_public_facade_and_continuation(grap
     source = start + (("with classification\nfilter " if placement == "filter" else "where ") + condition)
     validation = validate_dsl(source, graph=graph, continue_from=None)
     assert validation.is_runnable, validation.lowering_error
-    assert validation.compilation.workflow.dsl_version == 21
+    assert validation.compilation.workflow.dsl_version == 22
     executor = Executor()
     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
     assert [summary_object_identity(p)[1] for p in result.portfolios] == [IDS[0]]
@@ -283,7 +283,7 @@ def test_qualified_native_taxon_runs_through_public_facade_and_continuation(grap
     before, calls = result.to_dict(), deepcopy(executor.calls)
     child = execute_dsl("filter " + condition, graph=graph, executor=executor, continue_from=result)
     assert [summary_object_identity(p)[1] for p in child.portfolios] == [IDS[0]]
-    assert child.workflow.dsl_version == 21 and executor.calls == calls and result.to_dict() == before
+    assert child.workflow.dsl_version == 22 and executor.calls == calls and result.to_dict() == before
     assert WorkflowIR.model_validate_json(child.workflow.model_dump_json()) == child.workflow
     assert all("taxon" not in str(params) for _, params in executor.calls)
 
@@ -334,8 +334,12 @@ def test_old_native_interpretation_workflows_are_refused_on_all_loading_paths(ve
     'classification@lc_classifier_bhrf_forced_phot:alerce.best.class = "TDE"',
     'classification@lc_classifier_bhrf_forced_phot:alerce.assessment.result.probability > 0.8',
 ])
-def test_older_headline_and_raw_native_workflows_keep_loading(version, expression):
+def test_older_fixed_headline_paths_load_but_literal_output_paths_require_recompilation(version, expression):
     raw = {"steps": [FilterStep(predicate=predicate(expression)).model_dump(mode="json")], "dsl_version": version}
+    if '.assessment.' in expression:
+        with pytest.raises(ValidationError, match='spelling contract changed in version 22; recompile from its DSL text'):
+            WorkflowIR.model_validate_json(json.dumps(raw))
+        return
     loaded = WorkflowIR.model_validate_json(json.dumps(raw))
     assert loaded.dsl_version == version
 
@@ -430,7 +434,7 @@ def test_reused_raw_material_keeps_its_existing_native_interpretation(monkeypatc
 
 def test_unversioned_native_interpretation_load_is_refused_and_current_construction_is_explicit():
     steps = [FilterStep(predicate=predicate(f'classification@{BHRF}:alerce.best.taxon = "tde"'))]
-    assert WorkflowIR(steps=steps).dsl_version == 21
+    assert WorkflowIR(steps=steps).dsl_version == 22
     raw = {"steps": [step.model_dump(mode="json") for step in steps]}
     with pytest.raises(ValidationError, match="meaning changed in version 6; recompile"):
         WorkflowIR.model_validate(raw)

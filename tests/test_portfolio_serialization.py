@@ -108,3 +108,11 @@ def test_portfolio_edge_serialization_uses_portfolio_endpoint_keys():
     assert result["fields"] == {"angular_separation": 0.7}
     assert "subject_record_id" not in result
     assert "target_record_id" not in result
+
+
+def test_pre_case_fix_alerce_receipts_keep_their_folded_output_paths():
+    fields = {'assessment.snia.class': 'SNIa', 'assessment.snia.probability': 0.0082}
+    record = SemanticRecord(InternalRecordId('historical:folded'), 'classification@lc_classifier:alerce', fields)
+    portfolio = Portfolio(InternalPortfolioId('historical:folded'), (record,))
+    assert portfolio_to_dict(portfolio)['records'][0]['fields'] == fields
+    assert json.loads(portfolio_to_json(portfolio))['records'][0]['fields'] == fields

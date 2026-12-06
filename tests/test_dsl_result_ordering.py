@@ -200,3 +200,14 @@ def test_quantity_ordering_uses_new_scalar_leaf_and_refuses_retired_view_path():
     ))) for i, (item, z) in enumerate(zip(items, [.1, 0.]))]
     assert ids(apply_result_view(items, view)) == [("ztf", "A"), ("ztf", "B")]
     assert ids(items) == [("ztf", "B"), ("ztf", "A")]
+
+
+def test_result_ordering_canonicalizes_fixed_keys_but_preserves_literal_parameters():
+    from alertissimo.orchestration.results import ResultOrderSpec
+    key = ResultOrderSpec(expression='Crossmatch@gaia_dr3:antares.Photometry.G.Mag')
+    assert key.expression == 'crossmatch@gaia_dr3:antares.photometry.G.mag'
+    assert key.reference.field_path == 'photometry.G.mag'
+    key = ResultOrderSpec(expression='classification@lc_classifier:alerce.Assessment.SNIa.Probability')
+    assert key.expression == 'classification@lc_classifier:alerce.assessment.SNIa.probability'
+    with pytest.raises(ValidationError, match='duplicate order by expression'):
+        ResultViewSpec(order_by=[{'expression': 'summary.Position.RA'}, {'expression': 'summary.position.ra'}])

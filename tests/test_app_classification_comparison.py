@@ -190,8 +190,9 @@ def test_catalogue_context_is_not_relabelled_as_candidate_classification(monkeyp
 
 def test_frozen_brokers_preserve_model_versions_numeric_labels_and_reliability():
     alerce = classification_rows(load_ui_portfolio("ztf_alerce_ZTF18abbuksn.json"))
-    assert any(r["output"] == "assessment.snia" and r["class"] == "SNIa"
-               and r["rank"] == 11 and r["version"] == "hierarchical_rf_1.1.0" for r in alerce)
+    assert any(r["output"] == "assessment.SNIa" and r["class"] == "SNIa"
+               and r["probability"] == 0.0082 and r["rank"] == 11
+               and r["version"] == "hierarchical_rf_1.1.0" for r in alerce)
     assert len({r["version"] for r in alerce if r["version"] is not None}) > 1
     fink = classification_rows(load_ui_portfolio("lsst_fink_170587117485817955.json"))
     cats = [r for r in fink if r["output"] == "assessment.cats"]

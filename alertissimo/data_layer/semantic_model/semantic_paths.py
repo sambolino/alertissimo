@@ -268,6 +268,39 @@ class SemanticPathModel:
                 children.append(target)
         return children
 
+    def canonical_path(self, semantic_path: str) -> str:
+        """Canonicalize fixed keys while preserving parameter values and slugs.
+
+        Fixed children take precedence over dynamic children, as in path lookup.
+        Unknown suffixes stay untouched for the ordinary path validator to reject.
+        """
+        head, *components = semantic_path.split(".")
+        noun, at, qualifier = head.partition("@")
+        roots = [node for name, node in self.roots.items() if name.casefold() == noun.casefold()]
+        if not roots:
+            return semantic_path
+        result = [roots[0].name + (at + qualifier if at else "")]
+        nodes = roots
+        for index, component in enumerate(components):
+            children = [child for node in nodes for child in self._children(node)]
+            fixed = [child for child in children if not child.dynamic and child.name.casefold() == component.casefold()]
+            names = {child.name for child in fixed}
+            if len(names) > 1:
+                raise ValueError(f"ambiguous fixed ontology key {component!r}")
+            nodes = fixed or [child for child in children if child.dynamic]
+            if not nodes:
+                result.extend(components[index:])
+                break
+            # A placeholder names an ontology parameter, rather than its value.
+            if fixed:
+                component = next(iter(names))
+            elif component.startswith("{"):
+                placeholders = {node.name for node in nodes if node.name.casefold() == component.casefold()}
+                if len(placeholders) == 1:
+                    component = next(iter(placeholders))
+            result.append(component)
+        return ".".join(result)
+
     def _path_nodes(self, semantic_path: str) -> tuple[_Node, ...]:
         if renamed_quantity_path(semantic_path) or renamed_output_path(semantic_path):
             return ()
