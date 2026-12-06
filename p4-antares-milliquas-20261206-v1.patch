@@ -1,0 +1,364 @@
+diff --git a/ARCHITECTURE.md b/ARCHITECTURE.md
+index 34211ee..64e2e19 100644
+--- a/ARCHITECTURE.md
++++ b/ARCHITECTURE.md
+@@ -618,6 +618,12 @@ position-angle convention stays ledgered. See the
+ 
+ ## Literal parameter spelling (version 22)
+ 
++ANTARES/LSST's reviewed MILLIQUAS subset adds native B/R magnitude channels and
++the `[B, R]` producer domain. The release remains unpinned; `qpct` remains raw
++ledger debt, and native source labels never supply candidate headlines or a
++selected source `best`. This additive data slice keeps version 22 and the existing
++lookup recipe. See the [MILLIQUAS field contract](docs/provider_field_coverage.md#antares-milliquas-depth-6-december-2026).
++
+ Version 22 preserves literal ontology-parameter spelling in expressions, including
+ bands, outputs and other dynamic names. Parsing keeps the input; scope resolution
+ canonicalizes only fixed ontology keys, including within collection elements.
+diff --git a/alertissimo/data_layer/providers/antares/lsst/mappings.yaml b/alertissimo/data_layer/providers/antares/lsst/mappings.yaml
+index 6d2aaeb..477ec7a 100644
+--- a/alertissimo/data_layer/providers/antares/lsst/mappings.yaml
++++ b/alertissimo/data_layer/providers/antares/lsst/mappings.yaml
+@@ -318,10 +318,13 @@ mappings:
+   - locus_alerts#properties.lsst_diaSource_apFlux_flag
+   lightcurve@lsst:antares.points.photometry.{filter}.aperture.flags.aperture_truncated:
+   - locus_alerts#properties.lsst_diaSource_apFlux_flag_apertureTruncated
++  # description: Catalogue optical-source name, preserved verbatim; not the ANTARES sid import key. https://www.quasars.org/Milliquas-ReadMe.txt https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VII/283?format=html&tex=true
+   crossmatch@milliquas:antares.identity.object_id:
+   - locus_catalog_milliquas#name
++  # description: Catalogue J2000 right ascension in degrees; position epoch may vary. Preserve the delivered coordinate. https://www.quasars.org/Milliquas-ReadMe.txt https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VII/283?format=html&tex=true
+   crossmatch@milliquas:antares.position.ra:
+   - locus_catalog_milliquas#ra
++  # description: Catalogue J2000 declination in degrees; position epoch may vary. Preserve the delivered coordinate. https://www.quasars.org/Milliquas-ReadMe.txt https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VII/283?format=html&tex=true
+   crossmatch@milliquas:antares.position.dec:
+   - locus_catalog_milliquas#dec
+   crossmatch@ned:antares.identity.object_id:
+@@ -639,10 +642,12 @@ mappings:
+   - locus_by_id#properties.feature_percent_amplitude_magn_z
+   - search_loci#properties.feature_percent_amplitude_magn_z
+   - cone_loci#properties.feature_percent_amplitude_magn_z
++  # description: Published or estimated redshift, dimensionless. Preserve null; the number alone establishes neither a spectroscopic method nor an uncertainty. https://www.quasars.org/Milliquas-ReadMe.txt https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VII/283?format=html&tex=true
+   crossmatch@milliquas:antares.redshift:
+   - locus_catalog_milliquas#z
+   crossmatch@ned:antares.redshift:
+   - locus_catalog_ned#Redshift_1
++  # description: Native object-class and association code, preserving case and all characters. No reviewed taxon, selected source best or transient classification is inferred. https://www.quasars.org/Milliquas-ReadMe.txt https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VII/283?format=html&tex=true
+   crossmatch@milliquas:antares.classification.assessment.catalogue.class:
+   - locus_catalog_milliquas#type
+   crossmatch@ned:antares.classification.assessment.catalogue.class:
+@@ -1162,6 +1167,12 @@ mappings:
+   # description: Flag for an object known to be variable; not a probability. Preserve the native flag, including zero; this is not a probability or a count. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
+   crossmatch@gsc:antares.classification.assessment.variable.flag:
+   - locus_catalog_bright#variableFlag
++  # description: Native blue-side optical magnitude in mag. B denotes the catalogue channel, not a universal Johnson B passband. The raw comment identifies the response: j denotes SERC J/Bj and R photometry, G denotes Gaia astrometry. Preserve the value without a passband or magnitude-system conversion. https://www.quasars.org/Milliquas-ReadMe.txt https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VII/283?format=html&tex=true
++  crossmatch@milliquas:antares.photometry.B.mag:
++  - locus_catalog_milliquas#bmag
++  # description: Native red-side optical magnitude in mag. R denotes the catalogue channel, not a universal Cousins R passband. The raw comment identifies the response: j denotes SERC J/Bj and R photometry, G denotes Gaia astrometry. Preserve the value without a passband or magnitude-system conversion. https://www.quasars.org/Milliquas-ReadMe.txt https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VII/283?format=html&tex=true
++  crossmatch@milliquas:antares.photometry.R.mag:
++  - locus_catalog_milliquas#rmag
+ transforms:
+   lightcurve@lsst:antares.points.photometry.{filter}:
+     locus_alerts#properties.lsst_diaSource_band:
+diff --git a/alertissimo/data_layer/providers/antares/lsst/unmapped_fields.yaml b/alertissimo/data_layer/providers/antares/lsst/unmapped_fields.yaml
+index 19e6002..efbe332 100644
+--- a/alertissimo/data_layer/providers/antares/lsst/unmapped_fields.yaml
++++ b/alertissimo/data_layer/providers/antares/lsst/unmapped_fields.yaml
+@@ -2380,44 +2380,49 @@ unmapped:
+     note: Shape/epoch-baseline/status or native bandpass-code detail outside the accepted new leaves; native band names remain in the reused magnitude
+       paths. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
+ - locus_catalog_milliquas#b:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+-- locus_catalog_milliquas#bmag:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Bibliographic, secondary-association or detailed morphology/passband-origin fields require structure not in the accepted subset. https://www.quasars.org/Milliquas-ReadMe.txt
++      https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VII/283?format=html&tex=true
+ - locus_catalog_milliquas#cite:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Bibliographic, secondary-association or detailed morphology/passband-origin fields require structure not in the accepted subset. https://www.quasars.org/Milliquas-ReadMe.txt
++      https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VII/283?format=html&tex=true
+ - locus_catalog_milliquas#comment:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Bibliographic, secondary-association or detailed morphology/passband-origin fields require structure not in the accepted subset. https://www.quasars.org/Milliquas-ReadMe.txt
++      https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VII/283?format=html&tex=true
+ - locus_catalog_milliquas#lobe1:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Bibliographic, secondary-association or detailed morphology/passband-origin fields require structure not in the accepted subset. https://www.quasars.org/Milliquas-ReadMe.txt
++      https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VII/283?format=html&tex=true
+ - locus_catalog_milliquas#lobe2:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Bibliographic, secondary-association or detailed morphology/passband-origin fields require structure not in the accepted subset. https://www.quasars.org/Milliquas-ReadMe.txt
++      https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VII/283?format=html&tex=true
+ - locus_catalog_milliquas#qpct:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: unestablished meaning
++    note: 'Percent is clear, but target depends on release/type: QSO probability for candidates versus association probability for known objects.
++      The fixture release is unpinned. No probability or target is inferred. https://www.quasars.org/Milliquas-ReadMe.txt https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VII/283?format=html&tex=true'
+ - locus_catalog_milliquas#r:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+-- locus_catalog_milliquas#rmag:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Bibliographic, secondary-association or detailed morphology/passband-origin fields require structure not in the accepted subset. https://www.quasars.org/Milliquas-ReadMe.txt
++      https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VII/283?format=html&tex=true
+ - locus_catalog_milliquas#rname:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Bibliographic, secondary-association or detailed morphology/passband-origin fields require structure not in the accepted subset. https://www.quasars.org/Milliquas-ReadMe.txt
++      https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VII/283?format=html&tex=true
+ - locus_catalog_milliquas#sid:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: bookkeeping
++    note: ANTARES import key absent from the author byte table; not a public optical-source identifier. https://www.quasars.org/Milliquas-ReadMe.txt
++      https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VII/283?format=html&tex=true
+ - locus_catalog_milliquas#xname:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Bibliographic, secondary-association or detailed morphology/passband-origin fields require structure not in the accepted subset. https://www.quasars.org/Milliquas-ReadMe.txt
++      https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VII/283?format=html&tex=true
+ - locus_catalog_milliquas#zcite:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Bibliographic, secondary-association or detailed morphology/passband-origin fields require structure not in the accepted subset. https://www.quasars.org/Milliquas-ReadMe.txt
++      https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VII/283?format=html&tex=true
+ - locus_catalog_ned#Associations:
+     reason: catalog_specific_quantity
+     note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+diff --git a/alertissimo/data_layer/semantic_model/ontology.yaml b/alertissimo/data_layer/semantic_model/ontology.yaml
+index 01ec59d..3910889 100644
+--- a/alertissimo/data_layer/semantic_model/ontology.yaml
++++ b/alertissimo/data_layer/semantic_model/ontology.yaml
+@@ -666,6 +666,7 @@ levels:
+       allwise: [W1, W2, W3, W4]
+       twomass_psc: [J, H, K]
+       gsc: [U, B, V, R, I, J, H, K, Jpg, Fpg, Npg]
++      milliquas: [B, R]
+     <variability>:
+       description: "Variability information for this photometric band"
+       [flag]:
+diff --git a/docs/next_functional_work.md b/docs/next_functional_work.md
+index c6fcd38..4bd124b 100644
+--- a/docs/next_functional_work.md
++++ b/docs/next_functional_work.md
+@@ -339,7 +339,11 @@ remain unchanged. Merged #419 supplies this case fix. Its follow-up restores
+ lowercase producer/channel qualifier canonicalization while retaining native
+ parameter spelling. This changes DSL spelling resolution only: stored IR and
+ receipts retain their interpretation, so the workflow version remains 22.
+-MILLIQUAS follows the slug correction, then NED; stop after NED.
++The slug correction is merged as #420. The MILLIQUAS slice now reviews its seven
++accepted source fields on ANTARES/LSST, adding native B/R magnitudes and their
++producer domain; `qpct` stays ledgered and no ZTF payload is introduced. See the
++[MILLIQUAS field contract](provider_field_coverage.md#antares-milliquas-depth-6-december-2026).
++NED is next; stop and report after NED, before the classification remodel.
+ 
+ All modes/latest plan on admitted ALeRCE/ZTF and Lasair/ZTF routes.
+ Phase 3 admits ALeRCE/LSST temporal discovery and temporal cones using audited TAI
+diff --git a/docs/provider_field_coverage.md b/docs/provider_field_coverage.md
+index c0fde6e..5747744 100644
+--- a/docs/provider_field_coverage.md
++++ b/docs/provider_field_coverage.md
+@@ -24,6 +24,52 @@ The same capture has 316 authoritative Alerts versus a 280-row secondary client
+ lightcurve. Preserve the existing authoritative observation route instead of
+ mapping duplicate representations as additional observations.
+ 
++## ANTARES MILLIQUAS depth (6 December 2026)
++
++Baseline: main `ab9c736`, after merged #420. This implements pass 1c's seven
++accepted MILLIQUAS fields on ANTARES/LSST: the existing source name, coordinates,
++native type and redshift, plus blue/red optical magnitudes. The fixtures contain
++three LSST rows and no ZTF rows; no ZTF payload or retrieval route is invented.
++The ANTARES release remains unpinned, so its producer stays `milliquas`.
++
++| Pair | Mapped raw fields / semantic keys | Ledger fields | Unaccounted fields |
++|---|---:|---:|---:|
++| ANTARES/LSST | 5 → 7 | 13 → 11 | 0 |
++
++Each mapping description cites the [author's ReadMe](https://www.quasars.org/Milliquas-ReadMe.txt)
++and the [historical author ReadMe at CDS](https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VII/283?format=html&tex=true).
++The current v8 documentation is a source for field definitions, not evidence that
++the ANTARES capture is v8. `bmag` and `rmag` map without conversion to
++`crossmatch@milliquas:antares.photometry.B.mag` and `.R.mag`. B/R mean native
++blue/red channels, not universal Johnson B/Cousins R. The raw `comment` value
++`jG` records SERC J/Bj and R photometry with Gaia astrometry. No magnitude system,
++uncertainty, limit flag or colour is inferred. The producer's declared domain is
++`[B, R]`, independent of the candidate survey and supplied values.
++
++The captured B/R pairs are `(18.68, 17.9)`, `(20.58, 20.05)` and `(21.7, 21.09)` mag.
++The existing `z` values remain `0.1`, `1.7` and null, with no spectroscopic method
++inferred. Source names and J2000 coordinates remain exact. Native type strings
++`q` and `X` stay in `classification.assessment.catalogue.class`; source `best`
++stays empty, with no taxon, headline or default-confirm vote.
++
++All 18 raw fields have one reviewed disposition. `b`, `cite`, `comment`, `lobe1`,
++`lobe2`, `r`, `rname`, `xname` and `zcite` are specialist details kept raw and mapped
++on request. `sid` is bookkeeping. `qpct` remains unestablished meaning: historical
++versions use different targets for candidate and already-classified objects, and
++the fixture release is unpinned. It is never divided by 100 into a generic
++classification probability. Raw codes, annotations and association names remain
++available in the captured receipts.
++
++This is additive field depth: no path rename, changed unit, workflow shape or
++operation is introduced, and `dsl_version` stays 22. Existing mappings and
++transforms retain their values; only the two magnitude paths and the reviewed
++producer-domain entry are added. Offline regressions check all three rows, exact
++field accounting, plausible units/ranges, null/zero handling and three-valued
++quantifiers. Literal-band and quantified DSL queries use a recorded locus with
++its own captured catalogue rows, make one ID lookup, preserve candidate identity,
++and replay/continue from the same receipt without calls. This is offline evidence,
++not a live acceptance or completeness claim.
++
+ ## Literal parameter spelling (version 22, 6 December 2026)
+ 
+ Baseline: main `ef593bf`, after merged #418. Expressions preserve literal band,
+diff --git a/tests/test_antares_lsst_authoritative_payloads.py b/tests/test_antares_lsst_authoritative_payloads.py
+index 0dfd5ad..519cee5 100644
+--- a/tests/test_antares_lsst_authoritative_payloads.py
++++ b/tests/test_antares_lsst_authoritative_payloads.py
+@@ -72,6 +72,10 @@ def test_catalog_probe_direct_rows_zero_unaccounted_and_no_edges():
+  gaia=[dict(r.fields) for r in records(p,'crossmatch@gaia_dr3:antares')]
+  expected={'color.BP-RP.diff':0.6110668,'color.BP-G.diff':0.053186417,'color.G-RP.diff':0.5578804,'classification.assessment.dsc_galaxy.probability':1.3322759e-08,'classification.assessment.dsc_quasar.probability':0.97776324,'classification.assessment.dsc_star.probability':0.022236746}
+  assert any(all(row.get(key)==value for key,value in expected.items()) for row in gaia)
++ milliquas=records(p,'crossmatch@milliquas:antares')
++ assert len(milliquas)==3
++ assert [(r.get('photometry.B.mag'),r.get('photometry.R.mag'),r.get('redshift')) for r in milliquas]==[(18.68,17.9,0.1),(20.58,20.05,1.7),(21.7,21.09,None)]
++ assert all(r.get('classification.best.class') is None and r.get('classification.assessment.catalogue.probability') is None for r in milliquas)
+ def test_search_cone_and_by_id_summaries():
+  for name,endpoint in [('get_by_id.json','get_by_id'),('search.json','search'),('cone_search.json','cone_search')]:assert len(records(build(endpoint,fixture(name)), 'summary@lsst:antares'))==1
+ 
+diff --git a/tests/test_antares_registry_architecture.py b/tests/test_antares_registry_architecture.py
+index c0e1654..791cd54 100644
+--- a/tests/test_antares_registry_architecture.py
++++ b/tests/test_antares_registry_architecture.py
+@@ -842,3 +842,115 @@ def test_literal_gaia_and_allwise_bands_execute_and_replay_with_exact_fixture_va
+     wrong_case = execute_dsl('filter crossmatch@gaia_dr3:antares.photometry.g.mag < 30',
+                              executor=executor, continue_from=result)
+     assert not wrong_case.portfolios and len(executor.calls) == 1
++
++
++@pytest.mark.parametrize('index', range(3))
++def test_milliquas_review_preserves_native_channels_labels_and_nullable_redshift(index):
++    from copy import deepcopy
++    row = catalogue_rows('lsst', 'milliquas')[index]
++    before = deepcopy(row)
++    portfolio, record = build_catalogue('lsst', 'milliquas', 'milliquas', row)
++    assert dict(record.fields) == {
++        'identity.object_id': row['name'], 'position.ra': row['ra'], 'position.dec': row['dec'],
++        'redshift': row['z'], 'classification.assessment.catalogue.class': row['type'],
++        'photometry.B.mag': row['bmag'], 'photometry.R.mag': row['rmag'],
++    }
++    assert (record.get('photometry.B.mag'), record.get('photometry.R.mag'), record.get('redshift')) == [
++        (18.68, 17.9, 0.1), (20.58, 20.05, 1.7), (21.7, 21.09, None),
++    ][index]
++    assert 0 <= record.get('position.ra') < 360 and -90 <= record.get('position.dec') <= 90
++    assert all(0 < record.get('photometry.' + band + '.mag') < 30 for band in ('B', 'R'))
++    assert record.get('identity.object_id') != row['sid'] and record.get('classification.assessment.catalogue.class') == ('q' if index < 2 else 'X')
++    assert record.get('classification.best.class') is None
++    assert record.get('classification.assessment.catalogue.probability') is None
++    assert record.get('classification.best.taxon') is None and record.get('redshift.method') is None
++    assert row == before and portfolio.edges == ()
++    if row['z'] is None:
++        from alertissimo.dsl.predicate_lowering import lower_expression_predicate
++        from alertissimo.orchestration.normalization.predicate import evaluate_portfolio_predicate_truth
++        for text in ('crossmatch@milliquas:antares.redshift < 2', 'NOT (crossmatch@milliquas:antares.redshift < 2)'):
++            assert evaluate_portfolio_predicate_truth(portfolio, lower_expression_predicate(text, frozenset({'crossmatch'}))) is None
++
++
++def test_milliquas_review_has_exact_field_accounting_citations_and_no_invented_ztf_payload():
++    from alertissimo.data_layer.semantic_model import SemanticPathModel
++    mappings = load('lsst', 'mappings.yaml')['mappings']
++    mapped = {ref.split('#')[1] for path, refs in mappings.items()
++              if path.startswith('crossmatch@milliquas:antares.') for ref in refs}
++    debt = {key.split('#')[1]: value for entry in load('lsst', 'unmapped_fields.yaml')['unmapped']
++            for key, value in entry.items() if key.startswith('locus_catalog_milliquas#')}
++    assert mapped == {'name', 'ra', 'dec', 'z', 'type', 'bmag', 'rmag'}
++    assert len(debt) == 11 and not mapped & debt.keys()
++    assert mapped | debt.keys() == set().union(*(row.keys() for row in catalogue_rows('lsst', 'milliquas')))
++    assert debt['qpct']['reason'] == 'unestablished meaning'
++    assert debt['sid']['reason'] == 'bookkeeping'
++    assert all(value['reason'] == 'specialist detail: kept raw, mapped on request'
++               for field, value in debt.items() if field not in ('qpct', 'sid'))
++    text = (ROOT / 'lsst/mappings.yaml').read_text()
++    for path in mappings:
++        if path.startswith('crossmatch@milliquas:antares.'):
++            description = text.split('  ' + path + ':\n')[0].rsplit('\n', 2)[-2]
++            assert 'description:' in description and 'quasars.org/Milliquas-ReadMe.txt' in description
++    assert all('quasars.org/Milliquas-ReadMe.txt' in value['note'] for value in debt.values())
++    assert catalogue_rows('ztf', 'milliquas') == []
++    assert not any('milliquas' in key for key in load('ztf', 'mappings.yaml')['payloads'])
++    model = SemanticPathModel.from_ontology()
++    assert model.parameter_domain('photometry.{filter}', 'lsst', producer='milliquas') == ('B', 'R')
++
++
++def test_milliquas_band_domain_does_not_depend_on_missing_or_zero_values():
++    from copy import deepcopy
++    from alertissimo.dsl.predicate_lowering import lower_expression_predicate
++    from alertissimo.orchestration.normalization.predicate import evaluate_portfolio_predicate_truth
++    row = deepcopy(catalogue_rows('lsst', 'milliquas')[0]); row.update(bmag=None, rmag=0.0)
++    portfolio, record = build_catalogue('lsst', 'milliquas', 'milliquas', row)
++    assert record.get('photometry.B.mag') is None and record.get('photometry.R.mag') == 0.0
++    expression = 'for every {filter}: (crossmatch@milliquas:antares.photometry.{filter}.mag < 30)'
++    for text in (expression, 'NOT (' + expression + ')'):
++        predicate = lower_expression_predicate(text, frozenset({'crossmatch'}), origins=('lsst',))
++        assert evaluate_portfolio_predicate_truth(portfolio, predicate) is None
++    with pytest.raises(ValueError, match='declared domain'):
++        lower_expression_predicate('for any {filter} in [g]: (crossmatch@milliquas:antares.photometry.{filter}.mag < 30)',
++                                   frozenset({'crossmatch'}), origins=('lsst',))
++
++
++@pytest.mark.parametrize('condition', [
++    'crossmatch@milliquas:antares.photometry.B.mag < 30 AND crossmatch@milliquas:antares.photometry.R.mag < 30',
++    'for every {filter} in [B, R]: (crossmatch@milliquas:antares.photometry.{filter}.mag < 30)',
++])
++def test_milliquas_capture_query_reuses_its_locus_receipt_for_replay_and_continuation(condition):
++    import json
++    from copy import deepcopy
++    from alertissimo.api import execute_dsl, validate_dsl
++    from alertissimo.data_layer.execution import ExecutionResult
++    from alertissimo.data_layer.representations import InternalExecutionId, InternalExecutionProvenance
++    from alertissimo.orchestration.normalization import normalize_workflow_execution, summary_object_identity
++    probe = json.loads(Path('tests/fixtures/antares/lsst/catalog_crossmatch_probe.json').read_text())
++    match = next(item for item in probe['matches'] if item['catalog_objects'].get('milliquas'))
++    payload = deepcopy(match['locus']); payload['catalog_objects'] = deepcopy(match['catalog_objects'])
++    snapshot = deepcopy(payload)
++    oid = str(payload['properties']['survey']['lsst']['dia_object_id'][0])
++    calls = []
++
++    class Executor:
++        def execute(self, broker, origin, endpoint, params=None, headers=None):
++            assert (broker, origin, endpoint) == ('antares', 'lsst', 'get_by_lsst_dia_object_id')
++            assert str(params['lsst_object_id']) == oid
++            calls.append(deepcopy(dict(params)))
++            return ExecutionResult(deepcopy(payload), InternalExecutionProvenance(
++                InternalExecutionId('milliquas:captured'), broker, origin, endpoint, params=params))
++
++    source = f'objects {oid} from lsst via antares\nwith crossmatch from milliquas via antares\nfilter ' + condition
++    assert validate_dsl(source, continue_from=None).is_runnable
++    result = execute_dsl(source, executor=Executor(), continue_from=None)
++    portfolio, = result.portfolios
++    assert summary_object_identity(portfolio) == ('lsst', oid)
++    record, = portfolio.records_of_type('crossmatch@milliquas:antares')
++    assert record.get('identity.object_id') == match['catalog_objects']['milliquas'][0]['name']
++    replay = normalize_workflow_execution(result.staged.execution)
++    replayed, = replay.steps[-1].portfolios
++    replayed_record, = replayed.records_of_type('crossmatch@milliquas:antares')
++    assert dict(replayed_record.fields) == dict(record.fields)
++    continued = execute_dsl('filter crossmatch@milliquas:antares.redshift < 2', executor=Executor(), continue_from=result)
++    assert {summary_object_identity(item) for item in continued.portfolios} == {('lsst', oid)}
++    assert result.workflow.dsl_version == 22 and payload == snapshot and len(calls) == 1
