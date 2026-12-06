@@ -335,7 +335,11 @@ ontology keys. Gaia `photometry.G.mag`, AllWISE `photometry.W1.psf.mag` and GSC
 `in [G, BP, RP]` still deliberately excludes Gaia's bright-star-only Grvs band.
 Historical workflows with possibly folded literal parameters require
 recompilation from their DSL text; unrelated intent and completed receipts
-remain unchanged. MILLIQUAS follows this priority fix as its own catalogue PR.
+remain unchanged. Merged #419 supplies this case fix. Its follow-up restores
+lowercase producer/channel qualifier canonicalization while retaining native
+parameter spelling. This changes DSL spelling resolution only: stored IR and
+receipts retain their interpretation, so the workflow version remains 22.
+MILLIQUAS follows the slug correction, then NED; stop after NED.
 
 All modes/latest plan on admitted ALeRCE/ZTF and Lasair/ZTF routes.
 Phase 3 admits ALeRCE/LSST temporal discovery and temporal cones using audited TAI

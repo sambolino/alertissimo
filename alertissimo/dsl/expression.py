@@ -187,8 +187,8 @@ def _reference(raw: str) -> ReferenceExpression:
     return ReferenceExpression(
         root=root,
         path=tuple(path),
-        producer=producer or None,
-        channel=channel,
+        producer=producer.lower() if producer else None,
+        channel=channel.lower() if channel else None,
     )
 
 

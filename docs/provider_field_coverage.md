@@ -28,8 +28,9 @@ mapping duplicate representations as additional observations.
 
 Baseline: main `ef593bf`, after merged #418. Expressions preserve literal band,
 output and other `{...}` values. Fixed keys canonicalize to their ontology spelling,
-including scoped and collection-element references; producer/channel slugs stay
-unchanged. Thus `crossmatch@gaia_dr3:antares.photometry.G.mag` and
+including scoped and collection-element references. Producer/channel qualifiers
+canonicalize to lowercase slugs; their record identities stay unchanged.
+Thus `crossmatch@gaia_dr3:antares.photometry.G.mag` and
 `crossmatch@allwise:antares.photometry.W1.psf.mag` match their native fields without
 a quantifier workaround. Explicit band restrictions still select a subset; Gaia
 `in [G, BP, RP]` deliberately excludes the bright-star-only Grvs band.
