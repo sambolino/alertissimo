@@ -1,0 +1,1902 @@
+diff --git a/ARCHITECTURE.md b/ARCHITECTURE.md
+index 64e2e19..75a5880 100644
+--- a/ARCHITECTURE.md
++++ b/ARCHITECTURE.md
+@@ -616,6 +616,23 @@ describe the source, with no source `best` or transient vote. The unverified
+ position-angle convention stays ledgered. See the
+ [GSC coverage contract](docs/provider_field_coverage.md#antares-gsc-depth-version-21-6-december-2026).
+ 
++## NED source context (version 23)
++
++ANTARES/LSST maps the reviewed NED subset in the existing crossmatch record:
++foreground extinction/reddening, unbanded magnitude, native morphology,
++heliocentric radial velocity, CMB Hubble-flow distance and cosmological distance
++kinds. Null values remain unknown; distance/scale units require their own known
++input. The original search-centre separation is never an association distance.
++No source best, transient hypothesis or cosmology is inferred. See the
++[NED field contract](docs/provider_field_coverage.md#antares-ned-depth-version-23-6-december-2026).
++
++Fixed `photometry.unbanded` is outside all filter domains. Fixed ontology
++children take precedence over dynamic children consistently in path validation,
++canonicalization and parameter scope resolution. Version 23 refuses historical
++intent in the newly reserved unbanded/cosmological/kinematics/morphology
++namespaces; unaffected older intent loads unchanged. Completed receipts remain
++untouched. ANTARES catalogue depth stops here pending maintainer review.
++
+ ## Literal parameter spelling (version 22)
+ 
+ ANTARES/LSST's reviewed MILLIQUAS subset adds native B/R magnitude channels and
+diff --git a/alertissimo/data_layer/providers/antares/lsst/mappings.yaml b/alertissimo/data_layer/providers/antares/lsst/mappings.yaml
+index 477ec7a..cd4a597 100644
+--- a/alertissimo/data_layer/providers/antares/lsst/mappings.yaml
++++ b/alertissimo/data_layer/providers/antares/lsst/mappings.yaml
+@@ -327,10 +327,13 @@ mappings:
+   # description: Catalogue J2000 declination in degrees; position epoch may vary. Preserve the delivered coordinate. https://www.quasars.org/Milliquas-ReadMe.txt https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VII/283?format=html&tex=true
+   crossmatch@milliquas:antares.position.dec:
+   - locus_catalog_milliquas#dec
++  # description: NED preferred object name, drawn from its cross-identifications. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
+   crossmatch@ned:antares.identity.object_id:
+   - locus_catalog_ned#Object_Name
++  # description: Imported numeric right ascension; NED lists positions at the requested output equinox. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
+   crossmatch@ned:antares.position.ra:
+   - locus_catalog_ned#RA_deg
++  # description: Imported numeric declination; NED lists positions at the requested output equinox. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
+   crossmatch@ned:antares.position.dec:
+   - locus_catalog_ned#DEC_deg
+   summary@lsst:antares.time.snapshot_mjd:
+@@ -645,11 +648,13 @@ mappings:
+   # description: Published or estimated redshift, dimensionless. Preserve null; the number alone establishes neither a spectroscopic method nor an uncertainty. https://www.quasars.org/Milliquas-ReadMe.txt https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VII/283?format=html&tex=true
+   crossmatch@milliquas:antares.redshift:
+   - locus_catalog_milliquas#z
++  # description: First imported redshift field; NED reports an adopted redshift, but this importer’s two-field layout is not documented. Alias role unresolved: retained exactly as instructed, not a newly validated interpretation. Keep the existing mapping until a known-galaxy capture settles the imported _1/_2 alias roles; no fallback or attached uncertainty. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
+   crossmatch@ned:antares.redshift:
+   - locus_catalog_ned#Redshift_1
+   # description: Native object-class and association code, preserving case and all characters. No reviewed taxon, selected source best or transient classification is inferred. https://www.quasars.org/Milliquas-ReadMe.txt https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VII/283?format=html&tex=true
+   crossmatch@milliquas:antares.classification.assessment.catalogue.class:
+   - locus_catalog_milliquas#type
++  # description: NED preferred object-type code.  Native source type only; no selected best, taxon or transient hypothesis. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
+   crossmatch@ned:antares.classification.assessment.catalogue.class:
+   - locus_catalog_ned#Type
+   # Reviewed Gaia DR3 source inventory (pass 1c plus photometric excess factor).
+@@ -1173,6 +1178,121 @@ mappings:
+   # description: Native red-side optical magnitude in mag. R denotes the catalogue channel, not a universal Cousins R passband. The raw comment identifies the response: j denotes SERC J/Bj and R photometry, G denotes Gaia astrometry. Preserve the value without a passband or magnitude-system conversion. https://www.quasars.org/Milliquas-ReadMe.txt https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VII/283?format=html&tex=true
+   crossmatch@milliquas:antares.photometry.R.mag:
+   - locus_catalog_milliquas#rmag
++  # description: Angular distance from the NED positional-search field centre.  Arcmin converted to arcsec with scale(60). Distance from the original NED search centre, not a transient association separation. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
++  crossmatch@ned:antares.separation.from_search_center:
++  - locus_catalog_ned#Distance_arcmin
++
++  # description: Angular size distance for the selected cosmology and reference-frame-corrected redshift. Native Mpc. Preserve the reported quantity, not a calculation under an invented cosmology. Distances in Mpc and scale in pc/arcsec; retain the delivered value without assuming cosmological parameters. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
++  crossmatch@ned:antares.distance.estimate.cosmological.angular_diameter:
++  - locus_catalog_ned#angular_size_distance
++
++  # description: Luminosity distance for the selected cosmology and reference-frame-corrected redshift. Shared cosmological-distance unit; model parameters stay unknown unless delivered/documented. Distances in Mpc and scale in pc/arcsec; retain the delivered value without assuming cosmological parameters. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
++  crossmatch@ned:antares.distance.estimate.cosmological.unit:
++  - locus_catalog_ned#angular_size_distance
++  - locus_catalog_ned#co_moving_radial_distance
++  - locus_catalog_ned#co_moving_tangential_distance
++  - locus_catalog_ned#luminosity_distance
++
++  # description: Co moving radial distance for the selected cosmology and reference-frame-corrected redshift. Native Mpc. Preserve the reported quantity, not a calculation under an invented cosmology. Distances in Mpc and scale in pc/arcsec; retain the delivered value without assuming cosmological parameters. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
++  crossmatch@ned:antares.distance.estimate.cosmological.comoving_radial:
++  - locus_catalog_ned#co_moving_radial_distance
++
++  # description: Co moving tangential distance for the selected cosmology and reference-frame-corrected redshift. Native Mpc. Preserve the reported quantity, not a calculation under an invented cosmology. Distances in Mpc and scale in pc/arcsec; retain the delivered value without assuming cosmological parameters. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
++  crossmatch@ned:antares.distance.estimate.cosmological.comoving_transverse:
++  - locus_catalog_ned#co_moving_tangential_distance
++
++  # description: Angular-to-linear scale for the selected cosmology; exact import frame metadata required. Existing scale leaf; CMB frame for hubble_flow. Distances in Mpc and scale in pc/arcsec; retain the delivered value without assuming cosmological parameters. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
++  crossmatch@ned:antares.distance.estimate.cosmological.scale:
++  - locus_catalog_ned#cosmology_corrected_scale_pc_arcsec
++
++  # description: Angular-to-linear scale for the selected cosmology; exact import frame metadata required. Existing spelling retained; candidate naming change only, not part of this rename set. Distances in Mpc and scale in pc/arcsec; retain the delivered value without assuming cosmological parameters. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
++  crossmatch@ned:antares.distance.estimate.cosmological.scale.unit:
++  - locus_catalog_ned#cosmology_corrected_scale_pc_arcsec
++
++  # description: distance modulus under CMB frame; preserve model and frame. Reported CMB-frame distance modulus/error; no error→percentile conversion. CMB (3K) reference frame; distances in Mpc, scale in pc/arcsec, modulus and its uncertainty in mag. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
++  crossmatch@ned:antares.distance.estimate.hubble_flow.modulus:
++  - locus_catalog_ned#distance_moduli_3k_cmb
++
++  # description: Foreground Galactic extinction in the B band under NED’s selected dust-map/calibration prescription. NED foreground Galactic extinction/colour excess; preserve native correction provenance. Unknown method remains unknown. Foreground Galactic extinction/reddening in magnitudes; no dust correction is applied to other fields. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
++  crossmatch@ned:antares.photometry.B.extinction:
++  - locus_catalog_ned#gal_extinc_B
++
++  # description: Foreground Galactic colour excess E(B−V), with the adopted dust map/correction law. NED foreground Galactic extinction/colour excess; preserve native correction provenance. Unknown method remains unknown. Foreground Galactic extinction/reddening in magnitudes; no dust correction is applied to other fields. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
++  crossmatch@ned:antares.color.B-V.reddening:
++  - locus_catalog_ned#gal_extinc_E_B_minus_V
++
++  # description: Foreground Galactic extinction in the H band under NED’s selected dust-map/calibration prescription. NED foreground Galactic extinction/colour excess; preserve native correction provenance. Unknown method remains unknown. Foreground Galactic extinction/reddening in magnitudes; no dust correction is applied to other fields. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
++  crossmatch@ned:antares.photometry.H.extinction:
++  - locus_catalog_ned#gal_extinc_H
++
++  # description: Foreground Galactic extinction in the I band under NED’s selected dust-map/calibration prescription. NED foreground Galactic extinction/colour excess; preserve native correction provenance. Unknown method remains unknown. Foreground Galactic extinction/reddening in magnitudes; no dust correction is applied to other fields. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
++  crossmatch@ned:antares.photometry.I.extinction:
++  - locus_catalog_ned#gal_extinc_I
++
++  # description: Foreground Galactic extinction in the J band under NED’s selected dust-map/calibration prescription. NED foreground Galactic extinction/colour excess; preserve native correction provenance. Unknown method remains unknown. Foreground Galactic extinction/reddening in magnitudes; no dust correction is applied to other fields. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
++  crossmatch@ned:antares.photometry.J.extinction:
++  - locus_catalog_ned#gal_extinc_J
++
++  # description: Foreground Galactic extinction in the K band under NED’s selected dust-map/calibration prescription. NED foreground Galactic extinction/colour excess; preserve native correction provenance. Unknown method remains unknown. Foreground Galactic extinction/reddening in magnitudes; no dust correction is applied to other fields. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
++  crossmatch@ned:antares.photometry.K.extinction:
++  - locus_catalog_ned#gal_extinc_K
++
++  # description: Foreground Galactic extinction in the L band under NED’s selected dust-map/calibration prescription. NED foreground Galactic extinction/colour excess; preserve native correction provenance. Unknown method remains unknown. Foreground Galactic extinction/reddening in magnitudes; no dust correction is applied to other fields. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
++  crossmatch@ned:antares.photometry.L.extinction:
++  - locus_catalog_ned#gal_extinc_L
++
++  # description: Foreground Galactic extinction in the R band under NED’s selected dust-map/calibration prescription. NED foreground Galactic extinction/colour excess; preserve native correction provenance. Unknown method remains unknown. Foreground Galactic extinction/reddening in magnitudes; no dust correction is applied to other fields. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
++  crossmatch@ned:antares.photometry.R.extinction:
++  - locus_catalog_ned#gal_extinc_R
++
++  # description: Foreground Galactic extinction in the U band under NED’s selected dust-map/calibration prescription. NED foreground Galactic extinction/colour excess; preserve native correction provenance. Unknown method remains unknown. Foreground Galactic extinction/reddening in magnitudes; no dust correction is applied to other fields. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
++  crossmatch@ned:antares.photometry.U.extinction:
++  - locus_catalog_ned#gal_extinc_U
++
++  # description: Foreground Galactic extinction in the V band under NED’s selected dust-map/calibration prescription. NED foreground Galactic extinction/colour excess; preserve native correction provenance. Unknown method remains unknown. Foreground Galactic extinction/reddening in magnitudes; no dust correction is applied to other fields. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
++  crossmatch@ned:antares.photometry.V.extinction:
++  - locus_catalog_ned#gal_extinc_V
++
++  # description: heliocentric radial velocity/corrected velocity; preserve frame and correction prescription. Heliocentric only. No conversion from Gaia barycentric or NED flow-corrected values. Heliocentric frame, km/s; no velocity inferred from redshift. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
++  crossmatch@ned:antares.kinematics.radial_velocity:
++  - locus_catalog_ned#heliocentric_velocity
++
++  # description: Hubble-flow distance under CMB frame; assumes the specified H0 and flow model. Native Mpc; CMB-frame Hubble-flow distance, stated in mapping description. CMB (3K) reference frame; distances in Mpc, scale in pc/arcsec, modulus and its uncertainty in mag. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
++  crossmatch@ned:antares.distance.estimate.hubble_flow:
++  - locus_catalog_ned#hubble_flow_distance_3k_cmb
++
++  # description: Hubble-flow distance under CMB frame; assumes the specified H0 and flow model. CMB frame; no extra frame-qualified path. CMB (3K) reference frame; distances in Mpc, scale in pc/arcsec, modulus and its uncertainty in mag. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
++  crossmatch@ned:antares.distance.estimate.hubble_flow.unit:
++  - locus_catalog_ned#hubble_flow_distance_3k_cmb
++
++  # description: Angular-to-linear scale for the explicitly named Hubble-flow reference-frame model; exact import frame metadata required. Existing scale leaf; CMB frame for hubble_flow. CMB (3K) reference frame; distances in Mpc, scale in pc/arcsec, modulus and its uncertainty in mag. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
++  crossmatch@ned:antares.distance.estimate.hubble_flow.scale:
++  - locus_catalog_ned#hubble_flow_distance_scale_3k_cmb_pc_arcsec
++
++  # description: Angular-to-linear scale for the explicitly named Hubble-flow reference-frame model; exact import frame metadata required. Existing spelling retained; candidate naming change only, not part of this rename set. CMB (3K) reference frame; distances in Mpc, scale in pc/arcsec, modulus and its uncertainty in mag. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
++  crossmatch@ned:antares.distance.estimate.hubble_flow.scale.unit:
++  - locus_catalog_ned#hubble_flow_distance_scale_3k_cmb_pc_arcsec
++
++  # description: Luminosity distance for the selected cosmology and reference-frame-corrected redshift. Native Mpc. Preserve the reported quantity, not a calculation under an invented cosmology. Distances in Mpc and scale in pc/arcsec; retain the delivered value without assuming cosmological parameters. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
++  crossmatch@ned:antares.distance.estimate.cosmological.luminosity:
++  - locus_catalog_ned#luminosity_distance
++
++  # description: Indicative basic optical magnitude; NED may append a band character, absent in this capture. Fixed unbanded child, not a filter value. band_label and magnitude_system remain unknown. Numeric magnitude only; the capture supplies no established passband or magnitude system. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
++  crossmatch@ned:antares.photometry.unbanded.mag:
++  - locus_catalog_ned#magnitude
++
++  # description: Catalogue-supplied basic galaxy morphology description. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
++  crossmatch@ned:antares.morphology.type:
++  - locus_catalog_ned#morph_type
++
++  # description: Uncertainty of the distance modulus under CMB frame; preserve model and frame. Reported CMB-frame distance modulus/error; no error→percentile conversion. CMB (3K) reference frame; distances in Mpc, scale in pc/arcsec, modulus and its uncertainty in mag. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
++  crossmatch@ned:antares.distance.estimate.hubble_flow.modulus.error:
++  - locus_catalog_ned#unc_distance_moduli_3k_cmb
++
++  # description: Uncertainty of heliocentric radial velocity/corrected velocity; preserve frame and correction prescription. Heliocentric only. No conversion from Gaia barycentric or NED flow-corrected values. Heliocentric frame, km/s; no velocity inferred from redshift. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
++  crossmatch@ned:antares.kinematics.radial_velocity.error:
++  - locus_catalog_ned#unc_heliocentric_velocity
++
+ transforms:
+   lightcurve@lsst:antares.points.photometry.{filter}:
+     locus_alerts#properties.lsst_diaSource_band:
+@@ -1660,3 +1780,79 @@ transforms:
+       skip_null: true
+       note: The standard-aperture flag bit 32 denotes a 95% brightness upper limit. Test that bit only; bit 8 alone is not sufficient to assert
+         an aperture limit. The band-level upper_limit independently describes primary profile-fit photometry. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
++  crossmatch@ned:antares.separation.from_search_center:
++    locus_catalog_ned#Distance_arcmin:
++      type: scale
++      factor: 60
++      skip_null: true
++      note: Angular distance from the NED positional-search field centre.  Arcmin converted to arcsec with scale(60). Distance
++        from the original NED search centre, not a transient association separation. https://ned.ipac.caltech.edu/help/objresult_help.html
++        https://ned.ipac.caltech.edu/byname
++  crossmatch@ned:antares.distance.estimate.cosmological.unit:
++    locus_catalog_ned#angular_size_distance:
++      type: value_map
++      map: {}
++      default: Mpc
++      skip_null: true
++      note: Angular size distance for the selected cosmology and reference-frame-corrected redshift. Shared cosmological-distance
++        unit; model parameters stay unknown unless delivered/documented. Distances in Mpc and scale in pc/arcsec; retain the delivered
++        value without assuming cosmological parameters. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
++    locus_catalog_ned#co_moving_radial_distance:
++      type: value_map
++      map: {}
++      default: Mpc
++      skip_null: true
++      note: Co moving radial distance for the selected cosmology and reference-frame-corrected redshift. Shared cosmological-distance
++        unit; model parameters stay unknown unless delivered/documented. Distances in Mpc and scale in pc/arcsec; retain the delivered
++        value without assuming cosmological parameters. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
++    locus_catalog_ned#co_moving_tangential_distance:
++      type: value_map
++      map: {}
++      default: Mpc
++      skip_null: true
++      note: Co moving tangential distance for the selected cosmology and reference-frame-corrected redshift. Shared cosmological-distance
++        unit; model parameters stay unknown unless delivered/documented. Distances in Mpc and scale in pc/arcsec; retain the delivered
++        value without assuming cosmological parameters. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
++    locus_catalog_ned#luminosity_distance:
++      type: value_map
++      map: {}
++      default: Mpc
++      skip_null: true
++      note: Luminosity distance for the selected cosmology and reference-frame-corrected redshift. Shared cosmological-distance
++        unit; model parameters stay unknown unless delivered/documented. Distances in Mpc and scale in pc/arcsec; retain the delivered
++        value without assuming cosmological parameters. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
++  crossmatch@ned:antares.distance.estimate.cosmological.scale.unit:
++    locus_catalog_ned#cosmology_corrected_scale_pc_arcsec:
++      type: value_map
++      map: {}
++      default: pc_per_arcsec
++      skip_null: true
++      note: Angular-to-linear scale for the selected cosmology; exact import frame metadata required. Existing spelling retained;
++        candidate naming change only, not part of this rename set. Distances in Mpc and scale in pc/arcsec; retain the delivered
++        value without assuming cosmological parameters. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
++  crossmatch@ned:antares.distance.estimate.hubble_flow.unit:
++    locus_catalog_ned#hubble_flow_distance_3k_cmb:
++      type: value_map
++      map: {}
++      default: Mpc
++      skip_null: true
++      note: Hubble-flow distance under CMB frame; assumes the specified H0 and flow model. CMB frame; no extra frame-qualified
++        path. CMB (3K) reference frame; distances in Mpc, scale in pc/arcsec, modulus and its uncertainty in mag. https://ned.ipac.caltech.edu/help/objresult_help.html
++        https://ned.ipac.caltech.edu/byname
++  crossmatch@ned:antares.distance.estimate.hubble_flow.scale.unit:
++    locus_catalog_ned#hubble_flow_distance_scale_3k_cmb_pc_arcsec:
++      type: value_map
++      map: {}
++      default: pc_per_arcsec
++      skip_null: true
++      note: Angular-to-linear scale for the explicitly named Hubble-flow reference-frame model; exact import frame metadata required..
++        Existing spelling retained; candidate naming change only, not part of this rename set. CMB (3K) reference frame; distances
++        in Mpc, scale in pc/arcsec, modulus and its uncertainty in mag. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
++  crossmatch@ned:antares.photometry.unbanded.mag:
++    locus_catalog_ned#magnitude:
++      type: to_float
++      skip_null: true
++      skip_empty: true
++      note: Indicative basic optical magnitude; NED may append a band character, absent in this capture. Fixed unbanded child,
++        not a filter value. band_label and magnitude_system remain unknown. Numeric magnitude only; the capture supplies no established
++        passband or magnitude system. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
+diff --git a/alertissimo/data_layer/providers/antares/lsst/unmapped_fields.yaml b/alertissimo/data_layer/providers/antares/lsst/unmapped_fields.yaml
+index efbe332..916f23e 100644
+--- a/alertissimo/data_layer/providers/antares/lsst/unmapped_fields.yaml
++++ b/alertissimo/data_layer/providers/antares/lsst/unmapped_fields.yaml
+@@ -2424,398 +2424,433 @@ unmapped:
+     note: Bibliographic, secondary-association or detailed morphology/passband-origin fields require structure not in the accepted subset. https://www.quasars.org/Milliquas-ReadMe.txt
+       https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VII/283?format=html&tex=true
+ - locus_catalog_ned#Associations:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Bibliographic reference/coverage detail; no bibliography container is accepted. https://ned.ipac.caltech.edu/help/objresult_help.html
++      https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#Diameter_Points:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+-- locus_catalog_ned#Distance_arcmin:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Bibliographic reference/coverage detail; no bibliography container is accepted. https://ned.ipac.caltech.edu/help/objresult_help.html
++      https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#No:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: bookkeeping
++    note: Local import/query row or spatial index, not an object identifier, measured source property or candidate rank. https://ned.ipac.caltech.edu/help/objresult_help.html
++      https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#Notes:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Bibliographic reference/coverage detail; no bibliography container is accepted. https://ned.ipac.caltech.edu/help/objresult_help.html
++      https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#Photometry_Points:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Bibliographic reference/coverage detail; no bibliography container is accepted. https://ned.ipac.caltech.edu/help/objresult_help.html
++      https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#Positions:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Bibliographic reference/coverage detail; no bibliography container is accepted. https://ned.ipac.caltech.edu/help/objresult_help.html
++      https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#Redshift_Flag:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: unestablished meaning
++    note: Legacy numbered/flag/reference alias lacks a demonstrated source-column role. Need its importer/table definition,
++      not an invented physical interpretation. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#Redshift_Points:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Bibliographic reference/coverage detail; no bibliography container is accepted. https://ned.ipac.caltech.edu/help/objresult_help.html
++      https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#References_:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Bibliographic reference/coverage detail; no bibliography container is accepted. https://ned.ipac.caltech.edu/help/objresult_help.html
++      https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#Velocity_1:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: unestablished meaning
++    note: Legacy numbered/flag/reference alias lacks a demonstrated source-column role. Need its importer/table definition,
++      not an invented physical interpretation. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#age_time_redshift:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Cosmological age, lookback, volume or surface-brightness detail; crossmatch.cosmology is explicitly dropped. https://ned.ipac.caltech.edu/help/objresult_help.html
++      https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#age_time_universe:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+-- locus_catalog_ned#angular_size_distance:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Cosmological age, lookback, volume or surface-brightness detail; crossmatch.cosmology is explicitly dropped. https://ned.ipac.caltech.edu/help/objresult_help.html
++      https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#angular_size_distance_moduli:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+-- locus_catalog_ned#co_moving_radial_distance:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: redundancy
++    note: Algebraic distance-modulus restatement of the corresponding mapped cosmological distance. Keep raw rather than invent
++      four unapproved nested modulus branches. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#co_moving_radial_distance_moduli:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+-- locus_catalog_ned#co_moving_tangential_distance:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: redundancy
++    note: Algebraic distance-modulus restatement of the corresponding mapped cosmological distance. Keep raw rather than invent
++      four unapproved nested modulus branches. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#co_moving_tangential_distance_moduli:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: redundancy
++    note: Algebraic distance-modulus restatement of the corresponding mapped cosmological distance. Keep raw rather than invent
++      four unapproved nested modulus branches. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#co_moving_volume:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Cosmological age, lookback, volume or surface-brightness detail; crossmatch.cosmology is explicitly dropped. https://ned.ipac.caltech.edu/help/objresult_help.html
++      https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#cosmology_corrected_scale_Mpc_degree:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: redundancy
++    note: Alternative unit representation of the mapped cosmological or CMB Hubble-flow scale. Keep raw; do not create unit-bearing
++      path names. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#cosmology_corrected_scale_kpc_arcmin:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: redundancy
++    note: Alternative unit representation of the mapped cosmological or CMB Hubble-flow scale. Keep raw; do not create unit-bearing
++      path names. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#cosmology_corrected_scale_kpc_arcsec:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+-- locus_catalog_ned#cosmology_corrected_scale_pc_arcsec:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: redundancy
++    note: Alternative unit representation of the mapped cosmological or CMB Hubble-flow scale. Keep raw; do not create unit-bearing
++      path names. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#cx:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: redundancy
++    note: Cartesian helpers duplicate the mapped RA_deg/DEC_deg direction; keep one position source. https://ned.ipac.caltech.edu/help/objresult_help.html
++      https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#cy:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: redundancy
++    note: Cartesian helpers duplicate the mapped RA_deg/DEC_deg direction; keep one position source. https://ned.ipac.caltech.edu/help/objresult_help.html
++      https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#cz:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: redundancy
++    note: Cartesian helpers duplicate the mapped RA_deg/DEC_deg direction; keep one position source. https://ned.ipac.caltech.edu/help/objresult_help.html
++      https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#diam_maj:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: unestablished meaning
++    note: Imported diameter table/version is unknown; legacy basic-data units are arcmin, modern quicklook can be arcsec.
++      No silent choice of angular unit. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#diam_min:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+-- locus_catalog_ned#distance_moduli_3k_cmb:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: unestablished meaning
++    note: Same unresolved table/unit distinction as diam_maj; a size home is plausible but physical conversion is not yet
++      established. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#distance_moduli_galactocentric:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Non-CMB Hubble-flow frame/correction; retain raw rather than create another estimate branch. https://ned.ipac.caltech.edu/help/objresult_help.html
++      https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#distance_moduli_lg:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Non-CMB Hubble-flow frame/correction; retain raw rather than create another estimate branch. https://ned.ipac.caltech.edu/help/objresult_help.html
++      https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#distance_moduli_vc:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Non-CMB Hubble-flow frame/correction; retain raw rather than create another estimate branch. https://ned.ipac.caltech.edu/help/objresult_help.html
++      https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#distance_moduli_vc_ga:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Non-CMB Hubble-flow frame/correction; retain raw rather than create another estimate branch. https://ned.ipac.caltech.edu/help/objresult_help.html
++      https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#distance_moduli_vc_ga_ss:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Non-CMB Hubble-flow frame/correction; retain raw rather than create another estimate branch. https://ned.ipac.caltech.edu/help/objresult_help.html
++      https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#gal_extinc_A:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+-- locus_catalog_ned#gal_extinc_B:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: unestablished meaning
++    note: The A passband/quantity is not established for this legacy import alias; do not guess V or a universal extinction.
++      https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#gal_extinc_BH:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+-- locus_catalog_ned#gal_extinc_E_B_minus_V:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+-- locus_catalog_ned#gal_extinc_H:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+-- locus_catalog_ned#gal_extinc_I:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+-- locus_catalog_ned#gal_extinc_J:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+-- locus_catalog_ned#gal_extinc_K:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+-- locus_catalog_ned#gal_extinc_L:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+-- locus_catalog_ned#gal_extinc_R:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+-- locus_catalog_ned#gal_extinc_U:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+-- locus_catalog_ned#gal_extinc_V:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: unestablished meaning
++    note: The imported BH quantity and exact dust-map role are unestablished; do not infer a band or a colour excess solely
++      from the abbreviation. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#galactocentric_velocity:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+-- locus_catalog_ned#heliocentric_velocity:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Non-heliocentric velocity frame/correction; no frame-qualified velocity tree is accepted. https://ned.ipac.caltech.edu/help/objresult_help.html
++      https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#htm16ID:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: bookkeeping
++    note: Local import/query row or spatial index, not an object identifier, measured source property or candidate rank. https://ned.ipac.caltech.edu/help/objresult_help.html
++      https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#htm20ID:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+-- locus_catalog_ned#hubble_flow_distance_3k_cmb:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: bookkeeping
++    note: Local import/query row or spatial index, not an object identifier, measured source property or candidate rank. https://ned.ipac.caltech.edu/help/objresult_help.html
++      https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#hubble_flow_distance_galactocentric:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Non-CMB Hubble-flow frame/correction; retain raw rather than create another estimate branch. https://ned.ipac.caltech.edu/help/objresult_help.html
++      https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#hubble_flow_distance_lg:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Non-CMB Hubble-flow frame/correction; retain raw rather than create another estimate branch. https://ned.ipac.caltech.edu/help/objresult_help.html
++      https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#hubble_flow_distance_scale_3k_cmb_Mpc_degree:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: redundancy
++    note: Alternative unit representation of the mapped cosmological or CMB Hubble-flow scale. Keep raw; do not create unit-bearing
++      path names. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#hubble_flow_distance_scale_3k_cmb_kpc_arcmin:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: redundancy
++    note: Alternative unit representation of the mapped cosmological or CMB Hubble-flow scale. Keep raw; do not create unit-bearing
++      path names. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#hubble_flow_distance_scale_3k_cmb_kpc_arcsec:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+-- locus_catalog_ned#hubble_flow_distance_scale_3k_cmb_pc_arcsec:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: redundancy
++    note: Alternative unit representation of the mapped cosmological or CMB Hubble-flow scale. Keep raw; do not create unit-bearing
++      path names. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#hubble_flow_distance_scale_galactocentric_Mpc_degree:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Non-CMB Hubble-flow frame/correction; retain raw rather than create another estimate branch. https://ned.ipac.caltech.edu/help/objresult_help.html
++      https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#hubble_flow_distance_scale_galactocentric_kpc_arcmin:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Non-CMB Hubble-flow frame/correction; retain raw rather than create another estimate branch. https://ned.ipac.caltech.edu/help/objresult_help.html
++      https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#hubble_flow_distance_scale_galactocentric_kpc_arcsec:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Non-CMB Hubble-flow frame/correction; retain raw rather than create another estimate branch. https://ned.ipac.caltech.edu/help/objresult_help.html
++      https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#hubble_flow_distance_scale_galactocentric_pc_arcsec:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Non-CMB Hubble-flow frame/correction; retain raw rather than create another estimate branch. https://ned.ipac.caltech.edu/help/objresult_help.html
++      https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#hubble_flow_distance_scale_lg_Mpc_degree:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Non-CMB Hubble-flow frame/correction; retain raw rather than create another estimate branch. https://ned.ipac.caltech.edu/help/objresult_help.html
++      https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#hubble_flow_distance_scale_lg_kpc_arcmin:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Non-CMB Hubble-flow frame/correction; retain raw rather than create another estimate branch. https://ned.ipac.caltech.edu/help/objresult_help.html
++      https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#hubble_flow_distance_scale_lg_kpc_arcsec:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Non-CMB Hubble-flow frame/correction; retain raw rather than create another estimate branch. https://ned.ipac.caltech.edu/help/objresult_help.html
++      https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#hubble_flow_distance_scale_lg_pc_arcsec:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Non-CMB Hubble-flow frame/correction; retain raw rather than create another estimate branch. https://ned.ipac.caltech.edu/help/objresult_help.html
++      https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#hubble_flow_distance_scale_vc_Mpc_degree:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Non-CMB Hubble-flow frame/correction; retain raw rather than create another estimate branch. https://ned.ipac.caltech.edu/help/objresult_help.html
++      https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#hubble_flow_distance_scale_vc_ga_Mpc_degree:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Non-CMB Hubble-flow frame/correction; retain raw rather than create another estimate branch. https://ned.ipac.caltech.edu/help/objresult_help.html
++      https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#hubble_flow_distance_scale_vc_ga_kpc_arcmin:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Non-CMB Hubble-flow frame/correction; retain raw rather than create another estimate branch. https://ned.ipac.caltech.edu/help/objresult_help.html
++      https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#hubble_flow_distance_scale_vc_ga_kpc_arcsec:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Non-CMB Hubble-flow frame/correction; retain raw rather than create another estimate branch. https://ned.ipac.caltech.edu/help/objresult_help.html
++      https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#hubble_flow_distance_scale_vc_ga_pc_arcsec:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Non-CMB Hubble-flow frame/correction; retain raw rather than create another estimate branch. https://ned.ipac.caltech.edu/help/objresult_help.html
++      https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#hubble_flow_distance_scale_vc_ga_ss_Mpc_degree:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Non-CMB Hubble-flow frame/correction; retain raw rather than create another estimate branch. https://ned.ipac.caltech.edu/help/objresult_help.html
++      https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#hubble_flow_distance_scale_vc_ga_ss_kpc_arcmin:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Non-CMB Hubble-flow frame/correction; retain raw rather than create another estimate branch. https://ned.ipac.caltech.edu/help/objresult_help.html
++      https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#hubble_flow_distance_scale_vc_ga_ss_kpc_arcsec:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Non-CMB Hubble-flow frame/correction; retain raw rather than create another estimate branch. https://ned.ipac.caltech.edu/help/objresult_help.html
++      https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#hubble_flow_distance_scale_vc_ga_ss_pc_arcsec:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Non-CMB Hubble-flow frame/correction; retain raw rather than create another estimate branch. https://ned.ipac.caltech.edu/help/objresult_help.html
++      https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#hubble_flow_distance_scale_vc_kpc_arcmin:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Non-CMB Hubble-flow frame/correction; retain raw rather than create another estimate branch. https://ned.ipac.caltech.edu/help/objresult_help.html
++      https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#hubble_flow_distance_scale_vc_kpc_arcsec:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Non-CMB Hubble-flow frame/correction; retain raw rather than create another estimate branch. https://ned.ipac.caltech.edu/help/objresult_help.html
++      https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#hubble_flow_distance_scale_vc_pc_arcsec:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Non-CMB Hubble-flow frame/correction; retain raw rather than create another estimate branch. https://ned.ipac.caltech.edu/help/objresult_help.html
++      https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#hubble_flow_distance_vc:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Non-CMB Hubble-flow frame/correction; retain raw rather than create another estimate branch. https://ned.ipac.caltech.edu/help/objresult_help.html
++      https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#hubble_flow_distance_vc_ga:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Non-CMB Hubble-flow frame/correction; retain raw rather than create another estimate branch. https://ned.ipac.caltech.edu/help/objresult_help.html
++      https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#hubble_flow_distance_vc_ga_ss:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Non-CMB Hubble-flow frame/correction; retain raw rather than create another estimate branch. https://ned.ipac.caltech.edu/help/objresult_help.html
++      https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#light_travel_time:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Cosmological age, lookback, volume or surface-brightness detail; crossmatch.cosmology is explicitly dropped. https://ned.ipac.caltech.edu/help/objresult_help.html
++      https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#local_group_velocity:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+-- locus_catalog_ned#luminosity_distance:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Non-heliocentric velocity frame/correction; no frame-qualified velocity tree is accepted. https://ned.ipac.caltech.edu/help/objresult_help.html
++      https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#luminosity_distance_moduli:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+-- locus_catalog_ned#magnitude:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+-- locus_catalog_ned#morph_type:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: redundancy
++    note: Algebraic distance-modulus restatement of the corresponding mapped cosmological distance. Keep raw rather than invent
++      four unapproved nested modulus branches. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#redshift_2:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: unestablished meaning
++    note: Second redshift alias cannot be assigned to the adopted or corrected estimate without the import contract. https://ned.ipac.caltech.edu/help/objresult_help.html
++      https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#redshift_corrected:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Corrected-redshift or other source-model detail outside the accepted new-structure subset. https://ned.ipac.caltech.edu/help/objresult_help.html
++      https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#redshift_flag_b:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: unestablished meaning
++    note: Legacy numbered/flag/reference alias lacks a demonstrated source-column role. Need its importer/table definition,
++      not an invented physical interpretation. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#redshift_unc:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: unestablished meaning
++    note: Which adopted redshift this uncertainty describes is not established; do not attach it to Redshift_1 or redshift_2
++      by spelling alone. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#refcode_2:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: unestablished meaning
++    note: Legacy numbered/flag/reference alias lacks a demonstrated source-column role. Need its importer/table definition,
++      not an invented physical interpretation. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#refcode_2a:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: unestablished meaning
++    note: Legacy numbered/flag/reference alias lacks a demonstrated source-column role. Need its importer/table definition,
++      not an invented physical interpretation. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#refcode_2b:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: unestablished meaning
++    note: Legacy numbered/flag/reference alias lacks a demonstrated source-column role. Need its importer/table definition,
++      not an invented physical interpretation. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#refcode_3k_cmb_velocity:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Non-heliocentric velocity frame/correction; no frame-qualified velocity tree is accepted. https://ned.ipac.caltech.edu/help/objresult_help.html
++      https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#refcode_galactocentric_velocity:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Non-heliocentric velocity frame/correction; no frame-qualified velocity tree is accepted. https://ned.ipac.caltech.edu/help/objresult_help.html
++      https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#refcode_heliocentric_velocity:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Non-heliocentric velocity frame/correction; no frame-qualified velocity tree is accepted. https://ned.ipac.caltech.edu/help/objresult_help.html
++      https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#refcode_local_group_velocity:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Non-heliocentric velocity frame/correction; no frame-qualified velocity tree is accepted. https://ned.ipac.caltech.edu/help/objresult_help.html
++      https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#refcode_virgo_great_attr_infall_velocity:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Non-heliocentric velocity frame/correction; no frame-qualified velocity tree is accepted. https://ned.ipac.caltech.edu/help/objresult_help.html
++      https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#refcode_virgo_great_attr_sscltr_infall_velocity:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Non-heliocentric velocity frame/correction; no frame-qualified velocity tree is accepted. https://ned.ipac.caltech.edu/help/objresult_help.html
++      https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#refcode_virgo_infall_velocity:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Non-heliocentric velocity frame/correction; no frame-qualified velocity tree is accepted. https://ned.ipac.caltech.edu/help/objresult_help.html
++      https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#sid:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: bookkeeping
++    note: Local import/query row or spatial index, not an object identifier, measured source property or candidate rank. https://ned.ipac.caltech.edu/help/objresult_help.html
++      https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#spare5:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: unestablished meaning
++    note: Legacy numbered/flag/reference alias lacks a demonstrated source-column role. Need its importer/table definition,
++      not an invented physical interpretation. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#surface_brightness_dimming:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Cosmological age, lookback, volume or surface-brightness detail; crossmatch.cosmology is explicitly dropped. https://ned.ipac.caltech.edu/help/objresult_help.html
++      https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#surface_brightness_dimming_mag:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Cosmological age, lookback, volume or surface-brightness detail; crossmatch.cosmology is explicitly dropped. https://ned.ipac.caltech.edu/help/objresult_help.html
++      https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#three_k_cmb_velocity:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Non-heliocentric velocity frame/correction; no frame-qualified velocity tree is accepted. https://ned.ipac.caltech.edu/help/objresult_help.html
++      https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#unc_3k_cmb_velocity:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+-- locus_catalog_ned#unc_distance_moduli_3k_cmb:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Non-heliocentric velocity frame/correction; no frame-qualified velocity tree is accepted. https://ned.ipac.caltech.edu/help/objresult_help.html
++      https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#unc_distance_moduli_galactocentric:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Non-CMB Hubble-flow frame/correction; retain raw rather than create another estimate branch. https://ned.ipac.caltech.edu/help/objresult_help.html
++      https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#unc_distance_moduli_lg:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Non-CMB Hubble-flow frame/correction; retain raw rather than create another estimate branch. https://ned.ipac.caltech.edu/help/objresult_help.html
++      https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#unc_distance_moduli_vc:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Non-CMB Hubble-flow frame/correction; retain raw rather than create another estimate branch. https://ned.ipac.caltech.edu/help/objresult_help.html
++      https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#unc_distance_moduli_vc_ga:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Non-CMB Hubble-flow frame/correction; retain raw rather than create another estimate branch. https://ned.ipac.caltech.edu/help/objresult_help.html
++      https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#unc_distance_moduli_vc_ga_ss:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Non-CMB Hubble-flow frame/correction; retain raw rather than create another estimate branch. https://ned.ipac.caltech.edu/help/objresult_help.html
++      https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#unc_galactocentric_velocity:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+-- locus_catalog_ned#unc_heliocentric_velocity:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Non-heliocentric velocity frame/correction; no frame-qualified velocity tree is accepted. https://ned.ipac.caltech.edu/help/objresult_help.html
++      https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#unc_hubble_flow_distance_3k_cmb:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: A standalone error on Hubble-flow distance would require an additional leaf beyond this subset; only the reported
++      modulus.error extension was accepted. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#unc_hubble_flow_distance_galactocentric:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Non-CMB Hubble-flow frame/correction; retain raw rather than create another estimate branch. https://ned.ipac.caltech.edu/help/objresult_help.html
++      https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#unc_hubble_flow_distance_lg:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Non-CMB Hubble-flow frame/correction; retain raw rather than create another estimate branch. https://ned.ipac.caltech.edu/help/objresult_help.html
++      https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#unc_hubble_flow_distance_vc:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Non-CMB Hubble-flow frame/correction; retain raw rather than create another estimate branch. https://ned.ipac.caltech.edu/help/objresult_help.html
++      https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#unc_hubble_flow_distance_vc_ga:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Non-CMB Hubble-flow frame/correction; retain raw rather than create another estimate branch. https://ned.ipac.caltech.edu/help/objresult_help.html
++      https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#unc_hubble_flow_distance_vc_ga_ss:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Non-CMB Hubble-flow frame/correction; retain raw rather than create another estimate branch. https://ned.ipac.caltech.edu/help/objresult_help.html
++      https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#unc_local_group_velocity:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Non-heliocentric velocity frame/correction; no frame-qualified velocity tree is accepted. https://ned.ipac.caltech.edu/help/objresult_help.html
++      https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#unc_virgo_great_attr_infall_velocity:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Non-heliocentric velocity frame/correction; no frame-qualified velocity tree is accepted. https://ned.ipac.caltech.edu/help/objresult_help.html
++      https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#unc_virgo_great_attr_sscltr_infall_velocity:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Non-heliocentric velocity frame/correction; no frame-qualified velocity tree is accepted. https://ned.ipac.caltech.edu/help/objresult_help.html
++      https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#unc_virgo_infall_velocity:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Non-heliocentric velocity frame/correction; no frame-qualified velocity tree is accepted. https://ned.ipac.caltech.edu/help/objresult_help.html
++      https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#velocity_2:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: unestablished meaning
++    note: Legacy numbered/flag/reference alias lacks a demonstrated source-column role. Need its importer/table definition,
++      not an invented physical interpretation. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#velocity_flag:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: unestablished meaning
++    note: Legacy numbered/flag/reference alias lacks a demonstrated source-column role. Need its importer/table definition,
++      not an invented physical interpretation. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#velocity_unc:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: unestablished meaning
++    note: Legacy numbered/flag/reference alias lacks a demonstrated source-column role. Need its importer/table definition,
++      not an invented physical interpretation. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#virgo_great_attr_infall_velocity:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Non-heliocentric velocity frame/correction; no frame-qualified velocity tree is accepted. https://ned.ipac.caltech.edu/help/objresult_help.html
++      https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#virgo_great_attr_sscltr_infall_velocity:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Non-heliocentric velocity frame/correction; no frame-qualified velocity tree is accepted. https://ned.ipac.caltech.edu/help/objresult_help.html
++      https://ned.ipac.caltech.edu/byname
+ - locus_catalog_ned#virgo_infall_velocity:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Non-heliocentric velocity frame/correction; no frame-qualified velocity tree is accepted. https://ned.ipac.caltech.edu/help/objresult_help.html
++      https://ned.ipac.caltech.edu/byname
+ - locus_catalog_gaia#astrometric_chi2_al:
+     reason: 'specialist detail: kept raw, mapped on request'
+     note: Along/across-scan statistics, counters and other diagnostic quantities are outside the accepted astrometric-quality leaves. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-astrometric_chi2_al
+diff --git a/alertissimo/data_layer/semantic_model/ontology.yaml b/alertissimo/data_layer/semantic_model/ontology.yaml
+index 3910889..f63f650 100644
+--- a/alertissimo/data_layer/semantic_model/ontology.yaml
++++ b/alertissimo/data_layer/semantic_model/ontology.yaml
+@@ -597,6 +597,39 @@ levels:
+   <estimate>:
+     description: "Named distance estimate where several distance estimates are carried in one record"
+ 
++    <cosmological>:
++      description: "Distances and angular scale for a cosmological model"
++      [luminosity]:
++        description: "Luminosity distance"
++        type: float
++      [comoving_radial]:
++        description: "Radial comoving distance"
++        type: float
++      [comoving_transverse]:
++        description: "Transverse comoving distance"
++        type: float
++      [angular_diameter]:
++        description: "Angular-diameter distance"
++        type: float
++      [unit]:
++        description: "Unit of the cosmological distances"
++        enum: [pc, kpc, Mpc, Gpc, ly, unknown]
++      [scale]:
++        description: "Physical length per angular interval"
++        type: float
++        [unit]:
++          description: "Angular-scale unit"
++          enum: [pc_per_arcsec, kpc_per_arcsec, unknown]
++      <cosmology>:
++        description: "Parameters of the cosmological model"
++        [hubble_constant]:
++          description: "Present-day cosmic expansion rate"
++          unit: km/s/Mpc
++        [omega_matter]:
++          description: "Matter density relative to the critical density"
++        [omega_lambda]:
++          description: "Cosmological-constant density relative to the critical density"
++
+     [{method}]:
+       description: "Distance value"
+       type: float
+@@ -612,6 +645,11 @@ levels:
+       [modulus]:
+         description: "Distance modulus"
+         type: float
++        unit: mag
++
++        [error]:
++          description: "Distance-modulus uncertainty"
++          unit: mag
+ 
+       [scale]:
+         description: "Angular scale associated with this distance"
+@@ -651,8 +689,31 @@ levels:
+     range: [0, 1]
+   [{field}]:
+     description: "Redshift-specific additional field"
++<kinematics>:
++  description: "Motion of a source"
++  [radial_velocity]:
++    description: "Line-of-sight velocity in the heliocentric reference frame"
++    unit: km/s
++    [error]:
++      description: "Radial-velocity uncertainty"
++      unit: km/s
++
++<morphology>:
++  description: "Shape and structural character of a source"
++  [type]:
++    description: "Native morphological type or code"
++
+ <photometry>:
+   description: "Photometric measurements"
++  <unbanded>:
++    description: "Photometry without an established bandpass"
++    [mag]:
++      description: "Magnitude without an established bandpass"
++      unit: mag
++    [band_label]:
++      description: "Native band label, when supplied without an established filter identity"
++    [magnitude_system]:
++      description: "Magnitude system of the unbanded measurement, when established"
+   <{filter}>:
+     level: L1, L6
+     description: "Bandpass filter"
+@@ -667,6 +728,7 @@ levels:
+       twomass_psc: [J, H, K]
+       gsc: [U, B, V, R, I, J, H, K, Jpg, Fpg, Npg]
+       milliquas: [B, R]
++      ned: [U, B, V, R, I, J, H, K, L]
+     <variability>:
+       description: "Variability information for this photometric band"
+       [flag]:
+@@ -1869,6 +1931,8 @@ levels:
+   $ref: <provenance>
+   $ref: <astrometric_solution>
+   $ref: <stellar_parameters>
++  $ref: <kinematics>
++  $ref: <morphology>
+   [rank]:
+     description: "Rank of this match among multiple candidate matches from the same external source"
+     type: integer
+diff --git a/alertissimo/data_layer/semantic_model/semantic_paths.py b/alertissimo/data_layer/semantic_model/semantic_paths.py
+index 761cdb7..fdf5a32 100644
+--- a/alertissimo/data_layer/semantic_model/semantic_paths.py
++++ b/alertissimo/data_layer/semantic_model/semantic_paths.py
+@@ -55,6 +55,20 @@ def renamed_quantity_path(semantic_path: str) -> bool:
+     return _RENAMED_QUANTITIES.search(canonical) is not None
+ 
+ 
++def quantity_namespace_version(semantic_path: str) -> int:
++    """Version reserving formerly generic scalar/parameter names as containers.
++
++    This guards historical intent only; completed record fields are never moved.
++    """
++    head, dot, tail = semantic_path.partition(".")
++    canonical = head.split("@", 1)[0] + dot + tail
++    if re.search(r"(?:^|\.)(?:photometry\.unbanded|distance\.estimate\.cosmological)(?:\.|$)", canonical):
++        return 23
++    if re.match(r"^crossmatch\.(?:kinematics|morphology)(?:\.|$)", canonical):
++        return 23
++    return 1
++
++
+ # Historical source-output spellings. Extend this table when a rename lands;
+ # all path consumers below share it. An ending underscore denotes a prefix
+ # family; an exact suffix may name a whole output or just one measure kind.
+@@ -390,7 +404,8 @@ class SemanticPathModel:
+             return False
+         nodes = self._children(self.roots[record_type])
+         for component in tail.split("."):
+-            matches = [node for node in nodes if node.dynamic or node.name == component]
++            matches = ([node for node in nodes if not node.dynamic and node.name == component]
++                       or [node for node in nodes if node.dynamic])
+             if not matches:
+                 return False
+             nodes = [child for match in matches for child in self._children(match)]
+diff --git a/alertissimo/dsl/lowering.py b/alertissimo/dsl/lowering.py
+index bba9abf..32e7d02 100644
+--- a/alertissimo/dsl/lowering.py
++++ b/alertissimo/dsl/lowering.py
+@@ -1541,7 +1541,7 @@ def _lower_fragment_intent(
+     """Lower continuation intent using its actual canonical base."""
+     # Validate the old prefix before a fresh clause can raise the run version.
+     # Completed intent must not escape a recompilation guard through an upgrade.
+-    if base_workflow.dsl_version < 22:
++    if base_workflow.dsl_version < 23:
+         try:
+             WorkflowIR.model_validate(base_workflow.model_dump())
+         except ValueError as error:
+@@ -1663,6 +1663,11 @@ def _lower_fragment_intent(
+             new_references.extend(getattr(step, "required_components", ()))
+             if getattr(step, "predicate", None) is not None:
+                 new_references.extend(iter_semantic_references(step.predicate))
++        from alertissimo.data_layer.semantic_model.semantic_paths import quantity_namespace_version
++        namespace_version = max((quantity_namespace_version(path) for path in (
++            *(ref.ontology_path for ref in new_references),
++            *(key.expression for key in view.order_by or ()),
++        )), default=1)
+         spelling_version = 22 if (
+             any(literal_parameters(ref.ontology_path) for ref in new_references)
+             or any(literal_parameters(key.expression) for key in view.order_by or ())
+@@ -1671,7 +1676,7 @@ def _lower_fragment_intent(
+             steps=steps,
+             name=name if name is not None else base_workflow.name,
+             description=base_workflow.description,
+-            dsl_version=max(base_workflow.dsl_version, spelling_version, 11 if view.order_by else 1,
++            dsl_version=max(base_workflow.dsl_version, namespace_version, spelling_version, 11 if view.order_by else 1,
+                             13 if any(isinstance(step, LightcurveStep) for step in steps[len(base_workflow.steps):]) else 1,
+                             14 if any(isinstance(step, GetCrossmatchStep) or any(
+                                 ref.semantic_type == "crossmatch" for ref in iter_semantic_references(step.predicate))
+diff --git a/alertissimo/orchestration/ir/models.py b/alertissimo/orchestration/ir/models.py
+index fb5ded8..9ca7184 100644
+--- a/alertissimo/orchestration/ir/models.py
++++ b/alertissimo/orchestration/ir/models.py
+@@ -19,7 +19,7 @@ from .predicates import Predicate, SemanticReference
+ 
+ NonEmptyStr = Annotated[str, Field(min_length=1, pattern=r".*\S.*")]
+ PositiveFloat = Annotated[float, Field(gt=0)]
+-CURRENT_DSL_VERSION = 22
++CURRENT_DSL_VERSION = 23
+ LIGHTCURVE_DERIVATION_METHOD = "photometry_v1"
+ LIGHTCURVE_DERIVATION_ARRAYS = frozenset({"points", "forced_photometry_points", "magnitude_rate_points", "color_points"})
+ 
+@@ -767,7 +767,7 @@ class WorkflowIR(IRModel):
+         # Inspect serialized references before collection/component validation:
+         # otherwise an obsolete element path would fail without the remedy.
+         # Only semantic slots are inspected, never literals or provider params.
+-        from alertissimo.data_layer.semantic_model.semantic_paths import renamed_quantity_path
++        from alertissimo.data_layer.semantic_model.semantic_paths import renamed_quantity_path, quantity_namespace_version
+ 
+         if not isinstance(value, dict):
+             return value
+@@ -778,6 +778,11 @@ class WorkflowIR(IRModel):
+         old = type(version) is int and version < 16
+ 
+         def check(path):
++            required = quantity_namespace_version(path)
++            if type(version) is int and version < required:
++                raise ValueError(
++                    f"quantity namespace {path!r} changed in version {required}; recompile from its DSL text"
++                )
+             # Appending the old wrapper detects only quantities whose existing
+             # container-presence semantics became scalar-presence semantics.
+             if renamed_quantity_path(path) or (old and renamed_quantity_path(path + ".value")):
+diff --git a/docs/next_functional_work.md b/docs/next_functional_work.md
+index 4bd124b..c1df8bd 100644
+--- a/docs/next_functional_work.md
++++ b/docs/next_functional_work.md
+@@ -326,7 +326,7 @@ them as public source IDs. It maps the reviewed source quantities, retains
+ native plate bands and null placeholders, and keeps `positionangle` ledgered
+ because East of North is not established. See the
+ [GSC coverage contract](provider_field_coverage.md#antares-gsc-depth-version-21-6-december-2026).
+-MILLIQUAS is next in its own reviewed catalogue PR, then NED; stop after NED.
++MILLIQUAS is merged as #421. The final reviewed NED slice is described below; stop after NED.
+ 
+ The priority compiler correction at version 22 preserves literal parameter
+ spelling (bands, outputs and other `{...}` values) while canonicalizing fixed
+@@ -343,7 +343,14 @@ The slug correction is merged as #420. The MILLIQUAS slice now reviews its seven
+ accepted source fields on ANTARES/LSST, adding native B/R magnitudes and their
+ producer domain; `qpct` stays ledgered and no ZTF payload is introduced. See the
+ [MILLIQUAS field contract](provider_field_coverage.md#antares-milliquas-depth-6-december-2026).
+-NED is next; stop and report after NED, before the classification remodel.
++The NED slice completes this ANTARES sequence: 29/136 raw LSST fields mapped,
++107 ledgered with reviewed reasons, no ZTF NED payload invented. Version 23
++reserves the fixed unbanded/cosmological/kinematics/morphology namespaces;
++affected older intent requires recompilation, while unrelated intent and
++completed receipts are unchanged. `Redshift_1` stays mapped pending alias evidence.
++See the [NED field contract](provider_field_coverage.md#antares-ned-depth-version-23-6-december-2026).
++**Stop and report after NED. The classification remodel starts with a read-only
++inventory only after the maintainer's go; no next pair is authorized here.**
+ 
+ All modes/latest plan on admitted ALeRCE/ZTF and Lasair/ZTF routes.
+ Phase 3 admits ALeRCE/LSST temporal discovery and temporal cones using audited TAI
+diff --git a/docs/provider_field_coverage.md b/docs/provider_field_coverage.md
+index 5747744..5ac3389 100644
+--- a/docs/provider_field_coverage.md
++++ b/docs/provider_field_coverage.md
+@@ -24,6 +24,74 @@ The same capture has 316 authoritative Alerts versus a 280-row secondary client
+ lightcurve. Preserve the existing authoritative observation route instead of
+ mapping duplicate representations as additional observations.
+ 
++## ANTARES NED depth (version 23, 6 December 2026)
++
++Baseline: main `0a71644`, after merged #421. This completes the approved ANTARES
++catalogue sequence with pass 1c's NED subset. The fixtures contain one LSST NED
++row and no ZTF NED row; no ZTF payload or route is invented. Existing retrieval,
++assertion identity, source type and `Redshift_1` ownership are unchanged.
++
++| Pair | Mapped raw fields | Semantic keys | Ledger fields | Unaccounted |
++|---|---:|---:|---:|---:|
++| ANTARES/LSST | 5 → 29 | 5 → 33 | 131 → 107 | 0 |
++
++Each mapping description cites NED's own [search-result guide](https://ned.ipac.caltech.edu/help/objresult_help.html)
++and [named-object page](https://ned.ipac.caltech.edu/byname). The latter declares
++Mpc distances, pc/arcsec angular scales, mag distance moduli and km/s velocities.
++The reviewed destinations below are relative to `crossmatch@ned:antares`.
++
++| Raw field(s) | Destination(s) | Units and realization |
++|---|---|---|
++| `Object_Name`, `RA_deg`, `DEC_deg` | `identity.object_id`, `position.ra`, `position.dec` | Exact source name; degrees, unchanged |
++| `Redshift_1` | `redshift` | Existing dimensionless mapping retained; no alias fallback |
++| `Type` | `classification.assessment.catalogue.class` | Native source code; no source `best`, taxon or transient vote |
++| `Distance_arcmin` | `separation.from_search_center` | arcmin × 60 → arcsec; never the transient association separation |
++| `angular_size_distance`, `co_moving_radial_distance`, `co_moving_tangential_distance`, `luminosity_distance` | `distance.estimate.cosmological.{angular_diameter,comoving_radial,comoving_transverse,luminosity}` | Mpc, unchanged; shared `.unit` only when a distance is known |
++| `cosmology_corrected_scale_pc_arcsec` | `distance.estimate.cosmological.scale` | pc/arcsec; conditional `.scale.unit = pc_per_arcsec` |
++| `hubble_flow_distance_3k_cmb` | `distance.estimate.hubble_flow` | CMB frame, Mpc; conditional `.unit` |
++| `hubble_flow_distance_scale_3k_cmb_pc_arcsec` | `distance.estimate.hubble_flow.scale` | CMB frame, pc/arcsec; conditional `.scale.unit` |
++| `distance_moduli_3k_cmb`, `unc_distance_moduli_3k_cmb` | `distance.estimate.hubble_flow.modulus`, `.modulus.error` | CMB frame, mag |
++| `heliocentric_velocity`, `unc_heliocentric_velocity` | `kinematics.radial_velocity`, `.error` | Heliocentric km/s, unchanged; not derived from redshift |
++| `gal_extinc_U/B/V/R/I/J/H/K/L` | `photometry.{U,B,V,R,I,J,H,K,L}.extinction` | Foreground Galactic extinction, mag; no correction applied to other values |
++| `gal_extinc_E_B_minus_V` | `color.B-V.reddening` | Foreground Galactic reddening, mag |
++| `magnitude` | `photometry.unbanded.mag` | Existing `to_float`, skipping null/empty; no band or magnitude system guessed |
++| `morph_type` | `morphology.type` | Native text/code |
++
++The captured source `APMUKS(BJ) B041005.43-463005.8` has RA/Dec
++`62.90301/-46.37392` degrees, search-centre distance zero, native type `G`,
++and unbanded magnitude `"19.27"` → `19.27`. Extinctions U/B/V/R/I/J/H/K/L are
++`0.071/0.056/0.043/0.035/0.025/0.012/0.008/0.005/0.002` mag, and E(B−V) is
++`0.013` mag. Delivered redshift, velocities, distances, scales and morphology
++are null. Tests preserve these unknowns and never attach a distance unit to a
++null distance. Non-null unit/frame checks use explicitly synthetic routing
++probes; they are not live nonempty distance or velocity evidence. No cosmology,
++velocity, distance or uncertainty is calculated. The ontology's nested
++`cosmology` parameters have generic definitions and no assumed/mapped constants.
++
++The NED producer domain is `[U, B, V, R, I, J, H, K, L]`, independent of the
++candidate survey and row contents. `photometry.unbanded` is a fixed container,
++never a filter value or a member of any producer domain. Thus a quantifier over
++NED magnitudes remains unknown even though the unbanded magnitude is known.
++
++The 107 ledger entries each carry one reviewed reason: 74 specialist details,
++4 bookkeeping fields, 16 unestablished meanings and 13 redundant fields. Other
++velocity/Hubble-flow frames, ages, lookback time, volume and surface-brightness
++dimming stay raw. `diam_maj/min` stay unestablished because the imported table's
++angular units are unresolved. `redshift_2`, `redshift_unc` and numbered aliases
++are not paired by spelling. `Redshift_1` stays mapped pending a known-galaxy
++capture that identifies the imported aliases and their uncertainty ownership.
++
++Version 23 reserves `photometry.unbanded`, `distance.estimate.cosmological`,
++`crossmatch.kinematics` and `crossmatch.morphology` as fixed containers where
++older ontology wildcards could denote scalars or parameters. Fixed children
++win over wildcard children in validation as in canonicalization. Historical
++workflows referencing these namespaces require **recompile from its DSL text**;
++unaffected version-22 intent loads/continues unchanged. New continuation clauses
++using these namespaces upgrade a safe prefix to 23. Completed receipts are never
++rewritten. This is additive field depth, not a new selection rule, recipe or
++edge design. **ANTARES catalogue implementation ends here; stop for review before
++the classification remodel or another pair's inventory.**
++
+ ## ANTARES MILLIQUAS depth (6 December 2026)
+ 
+ Baseline: main `ab9c736`, after merged #420. This implements pass 1c's seven
+diff --git a/tests/test_antares_registry_architecture.py b/tests/test_antares_registry_architecture.py
+index 791cd54..dfbd19d 100644
+--- a/tests/test_antares_registry_architecture.py
++++ b/tests/test_antares_registry_architecture.py
+@@ -953,4 +953,189 @@ def test_milliquas_capture_query_reuses_its_locus_receipt_for_replay_and_continu
+     assert dict(replayed_record.fields) == dict(record.fields)
+     continued = execute_dsl('filter crossmatch@milliquas:antares.redshift < 2', executor=Executor(), continue_from=result)
+     assert {summary_object_identity(item) for item in continued.portfolios} == {('lsst', oid)}
+-    assert result.workflow.dsl_version == 22 and payload == snapshot and len(calls) == 1
++    assert result.workflow.dsl_version == 23 and payload == snapshot and len(calls) == 1
++
++
++NED_FIELDS = {
++    'Object_Name', 'RA_deg', 'DEC_deg', 'Redshift_1', 'Type', 'Distance_arcmin',
++    'angular_size_distance', 'co_moving_radial_distance', 'co_moving_tangential_distance',
++    'luminosity_distance', 'cosmology_corrected_scale_pc_arcsec', 'distance_moduli_3k_cmb',
++    'hubble_flow_distance_3k_cmb', 'hubble_flow_distance_scale_3k_cmb_pc_arcsec',
++    'unc_distance_moduli_3k_cmb', 'heliocentric_velocity', 'unc_heliocentric_velocity',
++    'gal_extinc_U', 'gal_extinc_B', 'gal_extinc_V', 'gal_extinc_R', 'gal_extinc_I',
++    'gal_extinc_J', 'gal_extinc_H', 'gal_extinc_K', 'gal_extinc_L',
++    'gal_extinc_E_B_minus_V', 'magnitude', 'morph_type',
++}
++
++
++def test_ned_review_accounts_for_all_136_fields_with_own_documentation():
++    from collections import Counter
++    from alertissimo.data_layer.semantic_model import SemanticPathModel
++    mappings = load('lsst', 'mappings.yaml')['mappings']
++    selected = {path: refs for path, refs in mappings.items() if path.startswith('crossmatch@ned:antares.')}
++    mapped = {ref.split('#')[1] for refs in selected.values() for ref in refs}
++    debt = {key.split('#')[1]: value for entry in load('lsst', 'unmapped_fields.yaml')['unmapped']
++            for key, value in entry.items() if key.startswith('locus_catalog_ned#')}
++    assert mapped == NED_FIELDS and len(mapped) == 29 and len(selected) == 33
++    assert len(debt) == 107 and not mapped & debt.keys()
++    row, = catalogue_rows('lsst', 'ned')
++    assert mapped | debt.keys() == set(row) and len(row) == 136
++    assert Counter(value['reason'] for value in debt.values()) == {
++        'specialist detail: kept raw, mapped on request': 74, 'bookkeeping': 4,
++        'unestablished meaning': 16, 'redundancy': 13,
++    }
++    assert debt['redshift_2']['reason'] == debt['redshift_unc']['reason'] == 'unestablished meaning'
++    assert debt['diam_maj']['reason'] == debt['diam_min']['reason'] == 'unestablished meaning'
++    text = (ROOT / 'lsst/mappings.yaml').read_text()
++    for path in selected:
++        description = text.split('  ' + path + ':\n')[0].rsplit('\n', 2)[-2]
++        assert 'description:' in description and 'ned.ipac.caltech.edu/' in description
++    assert all('ned.ipac.caltech.edu/' in value['note'] for value in debt.values())
++    assert catalogue_rows('ztf', 'ned') == []
++    assert not any('ned' in key for key in load('ztf', 'mappings.yaml')['payloads'])
++    model = SemanticPathModel.from_ontology()
++    assert model.parameter_domain('photometry.{filter}', 'lsst', producer='ned') == ('U', 'B', 'V', 'R', 'I', 'J', 'H', 'K', 'L')
++
++
++def test_ned_capture_keeps_native_source_context_and_unknown_units():
++    from copy import deepcopy
++    row, = catalogue_rows('lsst', 'ned'); snapshot = deepcopy(row)
++    portfolio, record = build_catalogue('lsst', 'ned', 'ned', row)
++    assert record.get('identity.object_id') == 'APMUKS(BJ) B041005.43-463005.8'
++    assert record.get('position.ra') == 62.90301 and record.get('position.dec') == -46.37392
++    assert record.get('separation.from_search_center') == 0.0 and record.get('separation') is None
++    assert record.get('classification.assessment.catalogue.class') == 'G'
++    assert record.get('photometry.unbanded.mag') == 19.27
++    assert record.get('photometry.unbanded.band_label') is None
++    assert record.get('photometry.unbanded.magnitude_system') is None
++    expected = {'U': 0.071, 'B': 0.056, 'V': 0.043, 'R': 0.035, 'I': 0.025,
++                'J': 0.012, 'H': 0.008, 'K': 0.005, 'L': 0.002}
++    for band, value in expected.items():
++        assert record.get('photometry.' + band + '.extinction') == value
++    assert record.get('color.B-V.reddening') == 0.013
++    for path in ('redshift', 'redshift.error', 'kinematics.radial_velocity', 'kinematics.radial_velocity.error',
++                 'morphology.type', 'distance.estimate.cosmological.luminosity',
++                 'distance.estimate.hubble_flow', 'distance.estimate.hubble_flow.modulus.error',
++                 'classification.best.class', 'classification.best.taxon'):
++        assert record.get(path) is None
++    assert not any(path.endswith('.unit') for path in record.fields)
++    assert not any('.cosmology.' in path for path in record.fields)
++    assert portfolio.edges == () and row == snapshot
++
++
++def test_ned_synthetic_nonnull_routing_keeps_units_frames_and_values_separate():
++    """Routing probes only: the captured NED distances and velocities are null."""
++    from copy import deepcopy
++    row = deepcopy(catalogue_rows('lsst', 'ned')[0])
++    probes = {
++        'angular_size_distance': ('distance.estimate.cosmological.angular_diameter', 20.0),
++        'co_moving_radial_distance': ('distance.estimate.cosmological.comoving_radial', 21.0),
++        'co_moving_tangential_distance': ('distance.estimate.cosmological.comoving_transverse', 22.0),
++        'luminosity_distance': ('distance.estimate.cosmological.luminosity', 23.0),
++        'cosmology_corrected_scale_pc_arcsec': ('distance.estimate.cosmological.scale', 100.0),
++        'hubble_flow_distance_3k_cmb': ('distance.estimate.hubble_flow', 24.0),
++        'hubble_flow_distance_scale_3k_cmb_pc_arcsec': ('distance.estimate.hubble_flow.scale', 110.0),
++        'distance_moduli_3k_cmb': ('distance.estimate.hubble_flow.modulus', 31.9),
++        'unc_distance_moduli_3k_cmb': ('distance.estimate.hubble_flow.modulus.error', 0.2),
++        'heliocentric_velocity': ('kinematics.radial_velocity', -100.0),
++        'unc_heliocentric_velocity': ('kinematics.radial_velocity.error', 5.0),
++        'Distance_arcmin': ('separation.from_search_center', 0.5),
++    }
++    row.update({field: value for field, (_, value) in probes.items()})
++    row.update(Redshift_1=0.03, redshift_2=0.9, redshift_unc=0.7, morph_type='Sb')
++    snapshot = deepcopy(row)
++    _, record = build_catalogue('lsst', 'ned', 'ned', row)
++    for field, (path, value) in probes.items():
++        assert record.get(path) == (30.0 if field == 'Distance_arcmin' else value)
++    for method in ('cosmological', 'hubble_flow'):
++        assert record.get('distance.estimate.' + method + '.unit') == 'Mpc'
++        assert record.get('distance.estimate.' + method + '.scale.unit') == 'pc_per_arcsec'
++    assert record.get('redshift') == 0.03 and record.get('redshift.error') is None
++    assert record.get('morphology.type') == 'Sb' and record.get('separation') is None
++    assert not any('.cosmology.' in path for path in record.fields)
++    assert row == snapshot
++    row['Redshift_1'] = None
++    _, null = build_catalogue('lsst', 'ned', 'ned', row)
++    assert null.get('redshift') is None  # Never borrow the unresolved second alias.
++
++
++@pytest.mark.parametrize('method,field', [
++    ('cosmological', 'angular_size_distance'), ('cosmological', 'co_moving_radial_distance'),
++    ('cosmological', 'co_moving_tangential_distance'), ('cosmological', 'luminosity_distance'),
++    ('hubble_flow', 'hubble_flow_distance_3k_cmb'),
++])
++def test_ned_distance_unit_requires_its_value_and_zero_is_not_unknown(method, field):
++    from copy import deepcopy
++    row = deepcopy(catalogue_rows('lsst', 'ned')[0])
++    row['cosmology_corrected_scale_pc_arcsec'] = 1.0
++    _, record = build_catalogue('lsst', 'ned', 'ned', row)
++    assert record.get('distance.estimate.' + method + '.unit') is None
++    assert record.get('distance.estimate.cosmological.scale.unit') == 'pc_per_arcsec'
++    row[field] = 0.0
++    _, record = build_catalogue('lsst', 'ned', 'ned', row)
++    assert record.get('distance.estimate.' + method + '.unit') == 'Mpc'
++
++
++@pytest.mark.parametrize('value', [None, ''])
++def test_ned_missing_unbanded_magnitude_stays_unknown(value):
++    from copy import deepcopy
++    row = deepcopy(catalogue_rows('lsst', 'ned')[0]); row['magnitude'] = value
++    _, record = build_catalogue('lsst', 'ned', 'ned', row)
++    assert record.get('photometry.unbanded.mag') is None
++
++
++def test_ned_band_quantifier_never_uses_unbanded_magnitude():
++    from alertissimo.dsl.predicate_lowering import lower_expression_predicate
++    from alertissimo.orchestration.normalization.predicate import evaluate_portfolio_predicate_truth
++    portfolio, _ = build_catalogue('lsst', 'ned', 'ned', catalogue_rows('lsst', 'ned')[0])
++    for text in ('for every {filter}: (crossmatch@ned:antares.photometry.{filter}.extinction < 1)',):
++        predicate = lower_expression_predicate(text, frozenset({'crossmatch'}), origins=('lsst',))
++        assert evaluate_portfolio_predicate_truth(portfolio, predicate) is True
++    expression = 'for any {filter}: (crossmatch@ned:antares.photometry.{filter}.mag < 30)'
++    for text in (expression, 'NOT (' + expression + ')'):
++        predicate = lower_expression_predicate(text, frozenset({'crossmatch'}), origins=('lsst',))
++        assert evaluate_portfolio_predicate_truth(portfolio, predicate) is None
++    with pytest.raises(ValueError, match='declared domain'):
++        lower_expression_predicate('for any {filter} in [unbanded]: (crossmatch@ned:antares.photometry.{filter}.mag < 30)',
++                                   frozenset({'crossmatch'}), origins=('lsst',))
++
++
++@pytest.mark.parametrize('condition', [
++    'crossmatch@ned:antares.photometry.unbanded.mag < 30 AND crossmatch@ned:antares.photometry.B.extinction < 1',
++    'for every {filter}: (crossmatch@ned:antares.photometry.{filter}.extinction < 1)',
++])
++def test_ned_captured_locus_executes_and_reuses_receipts_without_new_calls(condition):
++    import json
++    from copy import deepcopy
++    from alertissimo.api import execute_dsl, validate_dsl
++    from alertissimo.data_layer.execution import ExecutionResult
++    from alertissimo.data_layer.representations import InternalExecutionId, InternalExecutionProvenance
++    from alertissimo.orchestration.normalization import normalize_workflow_execution, summary_object_identity
++    probe = json.loads(Path('tests/fixtures/antares/lsst/catalog_crossmatch_probe.json').read_text())
++    match = next(item for item in probe['matches'] if item['catalog_objects'].get('ned'))
++    payload = deepcopy(match['locus']); payload['catalog_objects'] = deepcopy(match['catalog_objects'])
++    snapshot = deepcopy(payload)
++    oid = str(payload['properties']['survey']['lsst']['dia_object_id'][0]); calls = []
++
++    class Executor:
++        def execute(self, broker, origin, endpoint, params=None, headers=None):
++            assert (broker, origin, endpoint) == ('antares', 'lsst', 'get_by_lsst_dia_object_id')
++            assert str(params['lsst_object_id']) == oid
++            calls.append(deepcopy(dict(params)))
++            return ExecutionResult(deepcopy(payload), InternalExecutionProvenance(
++                InternalExecutionId('ned:captured'), broker, origin, endpoint, params=params))
++
++    source = f'objects {oid} from lsst via antares\nwith crossmatch from ned via antares\nfilter ' + condition
++    assert validate_dsl(source, continue_from=None).is_runnable
++    result = execute_dsl(source, executor=Executor(), continue_from=None)
++    portfolio, = result.portfolios
++    assert summary_object_identity(portfolio) == ('lsst', oid)
++    record, = portfolio.records_of_type('crossmatch@ned:antares')
++    assert record.get('identity.object_id') == match['catalog_objects']['ned'][0]['Object_Name']
++    replay = normalize_workflow_execution(result.staged.execution)
++    replayed, = replay.steps[-1].portfolios
++    replayed_record, = replayed.records_of_type('crossmatch@ned:antares')
++    assert dict(replayed_record.fields) == dict(record.fields)
++    continued = execute_dsl('filter crossmatch@ned:antares.color.B-V.reddening < 1', executor=Executor(), continue_from=result)
++    assert {summary_object_identity(item) for item in continued.portfolios} == {('lsst', oid)}
++    assert result.workflow.dsl_version == 23 and payload == snapshot and len(calls) == 1
+diff --git a/tests/test_classification_native_taxon.py b/tests/test_classification_native_taxon.py
+index 392472d..c5914a1 100644
+--- a/tests/test_classification_native_taxon.py
++++ b/tests/test_classification_native_taxon.py
+@@ -274,7 +274,7 @@ def test_qualified_native_taxon_runs_through_public_facade_and_continuation(grap
+     source = start + (("with classification\nfilter " if placement == "filter" else "where ") + condition)
+     validation = validate_dsl(source, graph=graph, continue_from=None)
+     assert validation.is_runnable, validation.lowering_error
+-    assert validation.compilation.workflow.dsl_version == 22
++    assert validation.compilation.workflow.dsl_version == 23
+     executor = Executor()
+     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+     assert [summary_object_identity(p)[1] for p in result.portfolios] == [IDS[0]]
+@@ -283,7 +283,7 @@ def test_qualified_native_taxon_runs_through_public_facade_and_continuation(grap
+     before, calls = result.to_dict(), deepcopy(executor.calls)
+     child = execute_dsl("filter " + condition, graph=graph, executor=executor, continue_from=result)
+     assert [summary_object_identity(p)[1] for p in child.portfolios] == [IDS[0]]
+-    assert child.workflow.dsl_version == 22 and executor.calls == calls and result.to_dict() == before
++    assert child.workflow.dsl_version == 23 and executor.calls == calls and result.to_dict() == before
+     assert WorkflowIR.model_validate_json(child.workflow.model_dump_json()) == child.workflow
+     assert all("taxon" not in str(params) for _, params in executor.calls)
+ 
+@@ -434,7 +434,7 @@ def test_reused_raw_material_keeps_its_existing_native_interpretation(monkeypatc
+ 
+ def test_unversioned_native_interpretation_load_is_refused_and_current_construction_is_explicit():
+     steps = [FilterStep(predicate=predicate(f'classification@{BHRF}:alerce.best.taxon = "tde"'))]
+-    assert WorkflowIR(steps=steps).dsl_version == 22
++    assert WorkflowIR(steps=steps).dsl_version == 23
+     raw = {"steps": [step.model_dump(mode="json") for step in steps]}
+     with pytest.raises(ValidationError, match="meaning changed in version 6; recompile"):
+         WorkflowIR.model_validate(raw)
+diff --git a/tests/test_dsl_alerce_lsst_temporal.py b/tests/test_dsl_alerce_lsst_temporal.py
+index 969cf5a..7fb830a 100644
+--- a/tests/test_dsl_alerce_lsst_temporal.py
++++ b/tests/test_dsl_alerce_lsst_temporal.py
+@@ -228,7 +228,7 @@ def test_version_fourteen_run_loads_and_continues_without_scale_fields(graph):
+ def test_current_run_is_refused_by_version_fourteen_runtime(graph, monkeypatch):
+     from alertissimo.orchestration.ir import models
+     current = execute_dsl("objects from lsst via alerce\nlatest 1", graph=graph, executor=Executor(), continue_from=None)
+-    assert current.workflow.dsl_version == 22
++    assert current.workflow.dsl_version == 23
+     snapshot = current.run.model_dump_json()
+     monkeypatch.setattr(models, "CURRENT_DSL_VERSION", 14)
+     with pytest.raises(ValidationError, match="newer than supported version 14"):
+diff --git a/tests/test_dsl_confirm.py b/tests/test_dsl_confirm.py
+index 8727bfe..17c56f7 100644
+--- a/tests/test_dsl_confirm.py
++++ b/tests/test_dsl_confirm.py
+@@ -222,7 +222,7 @@ def test_producer_voice_syntax_keeps_candidate_origin_and_broker_separate():
+     )
+     assert result.is_runnable, result.lowering_error
+     step = result.compilation.workflow.steps[-1]
+-    assert result.compilation.workflow.dsl_version == 22
++    assert result.compilation.workflow.dsl_version == 23
+     assert [(source.origin, source.broker, source.producer) for source in step.sources] == [
+         ("ztf", "alerce", None), ("ztf", "alerce", "lc_classifier_bhrf_forced_phot"),
+     ]
+diff --git a/tests/test_dsl_confirm_latest.py b/tests/test_dsl_confirm_latest.py
+index 02d5243..55a2350 100644
+--- a/tests/test_dsl_confirm_latest.py
++++ b/tests/test_dsl_confirm_latest.py
+@@ -86,7 +86,7 @@ def test_new_programs_rank_confirmed_survivors_independently_of_clause_order(gra
+     validation = validate_dsl(source, graph=graph, continue_from=None)
+     assert validation.is_runnable, validation.lowering_error
+     workflow = validation.compilation.workflow
+-    assert workflow.dsl_version == 22
++    assert workflow.dsl_version == 23
+     assert [step.op for step in workflow.steps] == ["cone_search", "confirm"]
+     assert workflow.steps[0].selection.after_step == 1
+     assert validation.plan.expected_calls["ztf/fink"]["evidence_calls_worst_case"] is None
+@@ -170,7 +170,7 @@ def test_version_5_runtime_refuses_version_6_workflow(graph, monkeypatch):
+     from alertissimo.orchestration.ir import models
+     workflow = validate_dsl(CONE + WHERE + CONFIRM + "latest 1\n", graph=graph,
+                             continue_from=None).compilation.workflow
+-    assert workflow.dsl_version == 22
++    assert workflow.dsl_version == 23
+     monkeypatch.setattr(models, "CURRENT_DSL_VERSION", 5)
+     with pytest.raises(ValidationError, match="newer than supported"):
+         WorkflowIR.model_validate_json(workflow.model_dump_json())
+diff --git a/tests/test_dsl_counterpart_match.py b/tests/test_dsl_counterpart_match.py
+index a309504..f0f03f8 100644
+--- a/tests/test_dsl_counterpart_match.py
++++ b/tests/test_dsl_counterpart_match.py
+@@ -109,7 +109,7 @@ def test_counterparts_acquired_per_candidate_with_symmetric_edges_and_no_identit
+     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+     other = "lsst" if origin == "ztf" else "ztf"
+     assert len(result.workflow.steps) == 2 and result.workflow.steps[1].op == "match"
+-    assert result.workflow.dsl_version == 22
++    assert result.workflow.dsl_version == 23
+     assert identities(result.portfolios) == {(origin, IDS[0]), (other, IDS[0])}
+     cones = [call for call in executor.calls if call[1] == other and call[2] != "objects"]
+     assert len(cones) == 2 and [call[3]["ra"] for call in cones] == [120., 121.]
+diff --git a/tests/test_dsl_expressions.py b/tests/test_dsl_expressions.py
+index 37db76b..5944e5a 100644
+--- a/tests/test_dsl_expressions.py
++++ b/tests/test_dsl_expressions.py
+@@ -324,7 +324,7 @@ def test_literal_case_sensitive_alerce_output_matches_captured_probability(quali
+                for record in portfolio.records_of_type('classification@lc_classifier:alerce'))
+     assert result.workflow.steps[-1].predicate.left.field_path == 'assessment.SNIa.probability'
+     assert result.workflow.steps[-1].predicate.left.qualified_record_type == 'classification@lc_classifier:alerce'
+-    assert result.workflow.dsl_version == 22
++    assert result.workflow.dsl_version == 23
+     from alertissimo.api import validate_dsl
+     lower = f'filter classification@lc_classifier:alerce.assessment.snia.probability = {value}'
+     validation = validate_dsl(lower, continue_from=result)
+diff --git a/tests/test_dsl_initial_classification_evidence.py b/tests/test_dsl_initial_classification_evidence.py
+index 519795d..9025397 100644
+--- a/tests/test_dsl_initial_classification_evidence.py
++++ b/tests/test_dsl_initial_classification_evidence.py
+@@ -293,7 +293,7 @@ def test_missing_initial_material_precedes_attached_confirmation_and_latest(grap
+     assert validation.is_runnable, validation.lowering_error
+     workflow = validation.compilation.workflow
+     assert [step.op for step in workflow.steps] == ["cone_search", "get_classification", "filter", "confirm"]
+-    assert workflow.dsl_version == 22 and workflow.steps[1].evidence_for == 2
++    assert workflow.dsl_version == 23 and workflow.steps[1].evidence_for == 2
+     assert workflow.steps[0].selection.after_step == 3
+     assert workflow.steps[2].predicate == workflow.steps[3].predicate
+     checks = [check for check in validation.capabilities.checks if check.subject == "confirm"]
+diff --git a/tests/test_dsl_initial_evidence.py b/tests/test_dsl_initial_evidence.py
+index 43bfcdb..6602251 100644
+--- a/tests/test_dsl_initial_evidence.py
++++ b/tests/test_dsl_initial_evidence.py
+@@ -222,7 +222,7 @@ def test_evidence_index_requires_an_initial_filter_and_only_gets_accept_it():
+ def test_evidence_version_and_unset_serialization(monkeypatch):
+     from alertissimo.orchestration.ir import models
+     workflow = evidence_workflow()
+-    assert workflow.dsl_version == 22
++    assert workflow.dsl_version == 23
+     assert "evidence_for" not in GetMeasurementStep().model_dump()
+     raw = workflow.model_dump()
+     raw["dsl_version"] = 3
+diff --git a/tests/test_dsl_latest_walk.py b/tests/test_dsl_latest_walk.py
+index ec79efb..b9bda68 100644
+--- a/tests/test_dsl_latest_walk.py
++++ b/tests/test_dsl_latest_walk.py
+@@ -114,7 +114,7 @@ def test_alerce_walk_verifies_only_an_ordered_prefix_and_never_refills(graph, mo
+     assert walk.status == "completed" and walk.cutoff is not None and walk.exhausted_plan_indexes == ()
+     assert walk.cutoff.object_id == expected[-1]
+     assert walk.cutoff.mjd == executor.recency[expected[-1]]
+-    assert result.workflow.dsl_version == 22
++    assert result.workflow.dsl_version == 23
+     assert WorkflowRun.model_validate_json(result.run.model_dump_json()) == result.run
+     snapshot, calls = result.to_dict(), deepcopy(executor.calls)
+     def forbidden(*args, **kwargs):
+diff --git a/tests/test_dsl_measurement_retrieval.py b/tests/test_dsl_measurement_retrieval.py
+index 1cd7c4c..baf4d6c 100644
+--- a/tests/test_dsl_measurement_retrieval.py
++++ b/tests/test_dsl_measurement_retrieval.py
+@@ -130,7 +130,7 @@ def test_measurement_is_a_distinct_step_with_a_declared_bound_recipe(graph, brok
+     result = validate_dsl(source, graph=graph, continue_from=None)
+     assert result.is_valid and result.is_runnable, result.lowering_error
+     workflow = result.compilation.workflow
+-    assert workflow.dsl_version == 22
++    assert workflow.dsl_version == 23
+     assert [step.op for step in workflow.steps] == ["lookup", "get_measurement"]
+     assert isinstance(workflow.steps[-1], GetMeasurementStep)
+     assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
+diff --git a/tests/test_dsl_photometry.py b/tests/test_dsl_photometry.py
+index 05b8dcf..a8ae596 100644
+--- a/tests/test_dsl_photometry.py
++++ b/tests/test_dsl_photometry.py
+@@ -119,7 +119,7 @@ def test_local_step_owns_no_calls_and_filters_derived_material_before_replay(gra
+     assert validation.compilation.workflow.steps[1].required_components == ()
+     result = execute_dsl(source, executor=executor, graph=graph, continue_from=None)
+     assert len(result.portfolios) == 1
+-    assert result.workflow.dsl_version == 22
++    assert result.workflow.dsl_version == 23
+     assert [s.op for s in result.workflow.steps] == ['lookup', 'get_lightcurve', 'lightcurve', 'filter']
+     assert result.run.steps[2].state.value == 'succeeded'
+     assert result.run.steps[2].endpoint_plans == result.run.steps[2].execution_ids == ()
+diff --git a/tests/test_dsl_source_lists.py b/tests/test_dsl_source_lists.py
+index 33b92c8..f73d47d 100644
+--- a/tests/test_dsl_source_lists.py
++++ b/tests/test_dsl_source_lists.py
+@@ -89,7 +89,7 @@ def test_each_cone_pair_runs_and_merges_only_within_its_survey(graph, origins, b
+     expected = {(origin, broker) for origin in origins.split(", ")
+                 for broker in brokers.split(", ")}
+     workflow = validated.compilation.workflow
+-    assert workflow.dsl_version == 22
++    assert workflow.dsl_version == 23
+     assert {(s.origin, s.broker) for s in workflow.steps[0].sources} == expected
+     assert {(p.origin, p.broker) for p in validated.plan.steps[0].endpoint_plans} == expected
+     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+@@ -231,7 +231,7 @@ def test_multi_broker_continuation_uses_saved_pairs_and_leaves_the_prefix_immuta
+     assert extended.steps[:len(saved.steps)] == saved.steps
+     assert [(s.broker, s.producer) for s in extended.steps[-1].sources] == [
+         ("fink", None), ("alerce", None)]
+-    assert extended.dsl_version == 22
++    assert extended.dsl_version == 23
+     # Neither record supplies the other's value to a conjunctive scalar witness.
+     rejected = execute_dsl("filter summary.detection_count >= 8 and summary.time.first_mjd > 59000",
+                            graph=graph, executor=executor, continue_from=first)
+@@ -575,7 +575,7 @@ def test_discovery_evidence_topups_and_receipt_only_replay(graph, case, monkeypa
+     if case == "budget":
+         executor.policy = ExecutionPolicy(2, 3, Path("topup-budget"), 1, 9, 9)
+     result = execute_dsl(source, graph=effective, executor=executor, continue_from=None)
+-    assert result.workflow.dsl_version == 22
++    assert result.workflow.dsl_version == 23
+     refs = [plan for step in result.run.steps for plan in step.endpoint_plans if plan.discovery_evidence_from]
+     assert refs
+     assert all(plan.candidate_input_from is not None and plan.execution_reuse_from is None for plan in refs)
+diff --git a/tests/test_orchestration_evidence_budget.py b/tests/test_orchestration_evidence_budget.py
+index 5822aff..60c08ff 100644
+--- a/tests/test_orchestration_evidence_budget.py
++++ b/tests/test_orchestration_evidence_budget.py
+@@ -85,7 +85,7 @@ def test_batching_is_one_evidence_call_and_costs_are_transient(graph):
+     assert "expected_calls" not in result.plan.model_dump()
+     assert "plan_warnings" not in result.plan.model_dump()
+     assert WorkflowRun.model_validate_json(result.plan.model_dump_json()) == result.plan
+-    assert result.compilation.workflow.dsl_version == 22
++    assert result.compilation.workflow.dsl_version == 23
+ 
+ 
+ def test_soft_limit_is_global_and_changes_only_the_plan_warning(graph):
+diff --git a/tests/test_orchestration_ir_models.py b/tests/test_orchestration_ir_models.py
+index 16ac33e..f6cbfe9 100644
+--- a/tests/test_orchestration_ir_models.py
++++ b/tests/test_orchestration_ir_models.py
+@@ -284,7 +284,7 @@ def test_confirm_producer_source_round_trip_and_unset_wire_omission(producer):
+     source = Source(broker="alerce", origin="ztf", producer=producer)
+     workflow = WorkflowIR(steps=[ConfirmStep(sources=[source])])
+     raw = workflow.model_dump(mode="json")
+-    assert workflow.dsl_version == 22
++    assert workflow.dsl_version == 23
+     assert ("producer" in raw["steps"][0]["sources"][0]) is (producer is not None)
+     assert WorkflowIR.model_validate(raw) == workflow
+     assert WorkflowIR.model_validate_json(json.dumps(raw)) == workflow
+diff --git a/tests/test_portfolio_serialization.py b/tests/test_portfolio_serialization.py
+index 583e088..db917cf 100644
+--- a/tests/test_portfolio_serialization.py
++++ b/tests/test_portfolio_serialization.py
+@@ -116,3 +116,12 @@ def test_pre_case_fix_alerce_receipts_keep_their_folded_output_paths():
+     portfolio = Portfolio(InternalPortfolioId('historical:folded'), (record,))
+     assert portfolio_to_dict(portfolio)['records'][0]['fields'] == fields
+     assert json.loads(portfolio_to_json(portfolio))['records'][0]['fields'] == fields
++
++
++def test_pre_ned_completed_fields_are_never_rewritten_into_new_containers():
++    fields = {'distance.estimate.cosmological': 120.0, 'photometry.unbanded.mag': 19.27,
++              'kinematics': 'raw legacy scalar', 'morphology': 'legacy code'}
++    record = SemanticRecord(InternalRecordId('historical:ned'), 'crossmatch@ned:antares', fields)
++    portfolio = Portfolio(InternalPortfolioId('historical:ned'), (record,))
++    assert portfolio_to_dict(portfolio)['records'][0]['fields'] == fields
++    assert json.loads(portfolio_to_json(portfolio))['records'][0]['fields'] == fields
+diff --git a/tests/test_semantic_paths.py b/tests/test_semantic_paths.py
+index d605a0c..6acc992 100644
+--- a/tests/test_semantic_paths.py
++++ b/tests/test_semantic_paths.py
+@@ -323,3 +323,33 @@ def test_canonical_paths_preserve_dynamic_values_and_prefer_fixed_children():
+ def test_fixed_key_canonicalization_uses_declared_spelling_instead_of_lowercase():
+     model = SemanticPathModel.from_ontology(content=b'<example>:\n  <{name}>:\n    [FixedKey]:\n')
+     assert model.canonical_path('EXAMPLE.MyValue.fixedkey') == 'example.MyValue.FixedKey'
++
++
++def test_ned_fixed_containers_are_not_dynamic_parameters_or_scalar_values():
++    model = SemanticPathModel.from_ontology()
++    for path in ('photometry.unbanded', 'distance.estimate.cosmological', 'morphology', 'kinematics'):
++        full = 'crossmatch@ned:antares.' + path
++        assert not model.parameter_scopes(full)
++        assert not model.is_scalar_path(full)
++    for path in ('photometry.unbanded.mag', 'photometry.unbanded.band_label', 'photometry.unbanded.magnitude_system',
++                 'distance.estimate.cosmological.luminosity', 'distance.estimate.cosmological.comoving_radial',
++                 'distance.estimate.cosmological.comoving_transverse', 'distance.estimate.cosmological.angular_diameter',
++                 'distance.estimate.cosmological.scale.unit', 'distance.estimate.cosmological.cosmology.hubble_constant',
++                 'kinematics.radial_velocity.error', 'morphology.type', 'distance.estimate.hubble_flow.modulus.error'):
++        assert model.is_valid('crossmatch@ned:antares.' + path)
++        assert model.is_scalar_path('crossmatch@ned:antares.' + path)
++    assert model.canonical_path('crossmatch@ned:antares.Photometry.UNBANDED.Mag') == 'crossmatch@ned:antares.photometry.unbanded.mag'
++    assert not model.is_valid('crossmatch@ned:antares.photometry.unbanded.psf.mag')
++    assert model.parameter_scopes('crossmatch@ned:antares.photometry.B.extinction') == (
++        ('crossmatch@ned:antares.photometry.B', 'filter'),)
++    assert 'unbanded' not in model.parameter_domain('photometry.{filter}', 'lsst', producer='ned')
++
++
++def test_ned_ontology_definitions_remain_generic_with_no_value_wrappers():
++    text = Path('alertissimo/data_layer/semantic_model/ontology.yaml').read_text()
++    for start, stop in (('    <cosmological>:', '    [{method}]:'),
++                        ('<kinematics>:', '<morphology>:'), ('<morphology>:', '<photometry>:'),
++                        ('  <unbanded>:', '  <{filter}>:')):
++        block = text.split(start, 1)[1].split(stop, 1)[0]
++        assert '[value]:' not in block and 'NED' not in block
++        assert 'percentile' not in block and 'CMB' not in block
+diff --git a/tests/test_workflow_language_version.py b/tests/test_workflow_language_version.py
+index 2d71cb6..f69051b 100644
+--- a/tests/test_workflow_language_version.py
++++ b/tests/test_workflow_language_version.py
+@@ -12,10 +12,10 @@ from alertissimo.orchestration.runtime.models import WorkflowRun
+ 
+ def test_new_ir_defaults_to_current_and_round_trips_without_version_drift():
+     workflow = WorkflowIR(steps=[])
+-    assert workflow.dsl_version == CURRENT_DSL_VERSION == 22
++    assert workflow.dsl_version == CURRENT_DSL_VERSION == 23
+     assert WorkflowIR.model_validate(workflow.model_dump()) == workflow
+     assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
+-    assert WorkflowIR.model_json_schema()["properties"]["dsl_version"]["default"] == 22
++    assert WorkflowIR.model_json_schema()["properties"]["dsl_version"]["default"] == 23
+ 
+ 
+ def test_unversioned_ir_loads_as_legacy_without_mutating_the_input():
+@@ -35,7 +35,7 @@ def test_nested_and_adapter_deserialization_also_use_the_legacy_version():
+     assert adapter.validate_python([{"steps": []}])[0].dsl_version == 1
+     assert adapter.validate_json('[{"steps": []}]')[0].dsl_version == 1
+     workflow = WorkflowIR(steps=[])
+-    assert WorkflowRun(workflow=workflow, steps=()).workflow.dsl_version == 22
++    assert WorkflowRun(workflow=workflow, steps=()).workflow.dsl_version == 23
+ 
+ 
+ @pytest.mark.parametrize("version", [0, -1, True, False, 1.0, "1", None])
+@@ -98,7 +98,7 @@ def test_old_workflows_with_only_latest_or_confirm_still_load(version, steps):
+     assert WorkflowIR.model_validate(workflow.model_dump()) == workflow
+ 
+ 
+-@pytest.mark.parametrize("version", [1, 2, 3, 4, 5, 6, 7, 15, 16, 17, 18, 19, 20, 21, CURRENT_DSL_VERSION])
++@pytest.mark.parametrize("version", [1, 2, 3, 4, 5, 6, 7, 15, 16, 17, 18, 19, 20, 21, 22, CURRENT_DSL_VERSION])
+ def test_scalar_fragment_continuation_preserves_the_existing_ir_version(version):
+     from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
+     from alertissimo.dsl import compile_surface, compile_surface_fragment, parse_surface_fragment, parse_surface_script
+@@ -517,7 +517,7 @@ def test_historical_parameter_placeholders_and_literal_values_are_not_folded_pat
+ 
+ def test_version_twenty_two_run_is_refused_by_version_twenty_one_runtime(monkeypatch):
+     import alertissimo.orchestration.ir.models as models
+-    snapshot = WorkflowIR(steps=[]).model_dump_json()
++    snapshot = WorkflowIR(steps=[], dsl_version=22).model_dump_json()
+     monkeypatch.setattr(models, 'CURRENT_DSL_VERSION', 21)
+     with pytest.raises(ValidationError, match='DSL version 22 is newer than supported version 21'):
+         WorkflowRun.model_validate({'workflow': json.loads(snapshot), 'steps': []})
+@@ -555,3 +555,78 @@ def test_new_fragment_cannot_upgrade_away_an_unsafe_old_prefix():
+     stale = current.model_copy(update={'dsl_version': 21})
+     with pytest.raises(SurfaceLoweringError, match='recompile from its DSL text'):
+         compile_surface_fragment(parse_surface_fragment('with crossmatch from gaia_dr3 via antares'), stale)
++
++
++@pytest.mark.parametrize('path', [
++    'photometry.unbanded', 'photometry.unbanded.mag',
++    'distance.estimate.cosmological', 'distance.estimate.cosmological.scale',
++    'morphology', 'kinematics',
++])
++@pytest.mark.parametrize('slot', ['predicate', 'component', 'analysis', 'relative', 'element'])
++def test_reserved_quantity_namespaces_refuse_older_intent_with_recompile(path, slot):
++    ref = {'kind': 'reference', 'semantic_type': 'crossmatch', 'producer': 'ned', 'channel': 'antares', 'field_path': path}
++    if slot == 'predicate':
++        step = {'op': 'filter', 'predicate': {'kind': 'exists', 'reference': ref}}
++    elif slot == 'component':
++        step = {'op': 'get_crossmatch', 'required_components': [ref]}
++    elif slot in ('analysis', 'relative'):
++        step = {'op': 'aggregate', 'field': ('crossmatch@ned:antares.' if slot == 'analysis' else '') + path}
++    else:
++        step = {'op': 'filter', 'predicate': {'kind': 'comparison', 'operator': '>=', 'left': {
++            'kind': 'aggregate', 'function': 'count', 'reference': {**ref, 'field_path': ''},
++            'condition': {'kind': 'exists', 'reference': {'kind': 'element_reference', 'field_path': path}}},
++            'right': {'kind': 'literal', 'value': 1}}}
++    raw = {'dsl_version': 22, 'steps': [step]}; snapshot = json.dumps(raw)
++    for load in (lambda: WorkflowIR.model_validate(raw), lambda: WorkflowIR.model_validate_json(snapshot),
++                 lambda: WorkflowRun.model_validate({'workflow': raw, 'steps': []})):
++        with pytest.raises(ValidationError, match='changed in version 23; recompile from its DSL text'):
++            load()
++    assert json.dumps(raw) == snapshot
++
++
++@pytest.mark.parametrize('path', ['redshift', 'position.ra', 'photometry.B.extinction', 'distance.estimate.geometric.upper'])
++def test_unaffected_version_twenty_two_ned_intent_keeps_its_version(path):
++    raw = {'dsl_version': 22, 'steps': [{'op': 'filter', 'predicate': {'kind': 'exists', 'reference': {
++        'kind': 'reference', 'semantic_type': 'crossmatch', 'producer': 'ned', 'channel': 'antares', 'field_path': path}}}]}
++    loaded = WorkflowIR.model_validate(raw)
++    assert loaded.dsl_version == 22
++    assert WorkflowIR.model_validate_json(loaded.model_dump_json()) == loaded
++
++
++@pytest.mark.parametrize('fragment', [
++    'filter crossmatch@ned:antares.photometry.unbanded.mag < 30',
++    'filter crossmatch@ned:antares.distance.estimate.cosmological.luminosity < 100',
++    'order by crossmatch@ned:antares.photometry.unbanded.mag',
++    'filter crossmatch@ned:antares.kinematics.radial_velocity < 1000',
++    'filter crossmatch@ned:antares.morphology.type = "Sb"',
++])
++def test_new_reserved_namespace_fragment_upgrades_safe_old_prefix(fragment):
++    from alertissimo.dsl import compile_surface, compile_surface_fragment, parse_surface_fragment, parse_surface_script
++    base = compile_surface(parse_surface_script(
++        'objects 701511966295265 from lsst via antares\nwith crossmatch from ned via antares')).workflow
++    base = WorkflowIR.model_validate({**base.model_dump(), 'dsl_version': 22})
++    before = base.model_dump_json()
++    result = compile_surface_fragment(parse_surface_fragment(fragment), base)
++    assert result.workflow.dsl_version == 23
++    assert result.workflow.steps[:len(base.steps)] == base.steps and base.model_dump_json() == before
++
++
++def test_new_fragment_cannot_bypass_reserved_namespace_recompile_guard():
++    from alertissimo.dsl import SurfaceLoweringError, compile_surface_fragment, parse_surface_fragment
++    from alertissimo.orchestration.ir import FilterStep, ExistsPredicate, SemanticReference, LookupStep, Source, TargetSelector
++    current = WorkflowIR(steps=[
++        LookupStep(target=TargetSelector(ids=['A'], kind='object'), sources=[Source(broker='antares', origin='lsst')]),
++        FilterStep(predicate=ExistsPredicate(reference=SemanticReference(
++            semantic_type='crossmatch', producer='ned', channel='antares', field_path='photometry.unbanded.mag'))),
++    ])
++    stale = current.model_copy(update={'dsl_version': 22})
++    with pytest.raises(SurfaceLoweringError, match='changed in version 23; recompile from its DSL text'):
++        compile_surface_fragment(parse_surface_fragment('with crossmatch from ned via antares'), stale)
++
++
++def test_version_twenty_three_run_is_refused_by_version_twenty_two_runtime(monkeypatch):
++    import alertissimo.orchestration.ir.models as models
++    snapshot = WorkflowIR(steps=[]).model_dump_json()
++    monkeypatch.setattr(models, 'CURRENT_DSL_VERSION', 22)
++    with pytest.raises(ValidationError, match='DSL version 23 is newer than supported version 22'):
++        WorkflowRun.model_validate({'workflow': json.loads(snapshot), 'steps': []})
