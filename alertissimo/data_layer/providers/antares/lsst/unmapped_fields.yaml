@@ -2380,44 +2380,49 @@ unmapped:
     note: Shape/epoch-baseline/status or native bandpass-code detail outside the accepted new leaves; native band names remain in the reused magnitude
       paths. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
 - locus_catalog_milliquas#b:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
-- locus_catalog_milliquas#bmag:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Bibliographic, secondary-association or detailed morphology/passband-origin fields require structure not in the accepted subset. https://www.quasars.org/Milliquas-ReadMe.txt
+      https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VII/283?format=html&tex=true
 - locus_catalog_milliquas#cite:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Bibliographic, secondary-association or detailed morphology/passband-origin fields require structure not in the accepted subset. https://www.quasars.org/Milliquas-ReadMe.txt
+      https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VII/283?format=html&tex=true
 - locus_catalog_milliquas#comment:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Bibliographic, secondary-association or detailed morphology/passband-origin fields require structure not in the accepted subset. https://www.quasars.org/Milliquas-ReadMe.txt
+      https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VII/283?format=html&tex=true
 - locus_catalog_milliquas#lobe1:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Bibliographic, secondary-association or detailed morphology/passband-origin fields require structure not in the accepted subset. https://www.quasars.org/Milliquas-ReadMe.txt
+      https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VII/283?format=html&tex=true
 - locus_catalog_milliquas#lobe2:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Bibliographic, secondary-association or detailed morphology/passband-origin fields require structure not in the accepted subset. https://www.quasars.org/Milliquas-ReadMe.txt
+      https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VII/283?format=html&tex=true
 - locus_catalog_milliquas#qpct:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: unestablished meaning
+    note: 'Percent is clear, but target depends on release/type: QSO probability for candidates versus association probability for known objects.
+      The fixture release is unpinned. No probability or target is inferred. https://www.quasars.org/Milliquas-ReadMe.txt https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VII/283?format=html&tex=true'
 - locus_catalog_milliquas#r:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
-- locus_catalog_milliquas#rmag:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Bibliographic, secondary-association or detailed morphology/passband-origin fields require structure not in the accepted subset. https://www.quasars.org/Milliquas-ReadMe.txt
+      https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VII/283?format=html&tex=true
 - locus_catalog_milliquas#rname:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Bibliographic, secondary-association or detailed morphology/passband-origin fields require structure not in the accepted subset. https://www.quasars.org/Milliquas-ReadMe.txt
+      https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VII/283?format=html&tex=true
 - locus_catalog_milliquas#sid:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: bookkeeping
+    note: ANTARES import key absent from the author byte table; not a public optical-source identifier. https://www.quasars.org/Milliquas-ReadMe.txt
+      https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VII/283?format=html&tex=true
 - locus_catalog_milliquas#xname:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Bibliographic, secondary-association or detailed morphology/passband-origin fields require structure not in the accepted subset. https://www.quasars.org/Milliquas-ReadMe.txt
+      https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VII/283?format=html&tex=true
 - locus_catalog_milliquas#zcite:
-    reason: catalog_specific_quantity
-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Bibliographic, secondary-association or detailed morphology/passband-origin fields require structure not in the accepted subset. https://www.quasars.org/Milliquas-ReadMe.txt
+      https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VII/283?format=html&tex=true
 - locus_catalog_ned#Associations:
     reason: catalog_specific_quantity
     note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.

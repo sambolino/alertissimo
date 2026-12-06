@@ -842,3 +842,115 @@ def test_literal_gaia_and_allwise_bands_execute_and_replay_with_exact_fixture_va
     wrong_case = execute_dsl('filter crossmatch@gaia_dr3:antares.photometry.g.mag < 30',
                              executor=executor, continue_from=result)
     assert not wrong_case.portfolios and len(executor.calls) == 1
+
+
+@pytest.mark.parametrize('index', range(3))
+def test_milliquas_review_preserves_native_channels_labels_and_nullable_redshift(index):
+    from copy import deepcopy
+    row = catalogue_rows('lsst', 'milliquas')[index]
+    before = deepcopy(row)
+    portfolio, record = build_catalogue('lsst', 'milliquas', 'milliquas', row)
+    assert dict(record.fields) == {
+        'identity.object_id': row['name'], 'position.ra': row['ra'], 'position.dec': row['dec'],
+        'redshift': row['z'], 'classification.assessment.catalogue.class': row['type'],
+        'photometry.B.mag': row['bmag'], 'photometry.R.mag': row['rmag'],
+    }
+    assert (record.get('photometry.B.mag'), record.get('photometry.R.mag'), record.get('redshift')) == [
+        (18.68, 17.9, 0.1), (20.58, 20.05, 1.7), (21.7, 21.09, None),
+    ][index]
+    assert 0 <= record.get('position.ra') < 360 and -90 <= record.get('position.dec') <= 90
+    assert all(0 < record.get('photometry.' + band + '.mag') < 30 for band in ('B', 'R'))
+    assert record.get('identity.object_id') != row['sid'] and record.get('classification.assessment.catalogue.class') == ('q' if index < 2 else 'X')
+    assert record.get('classification.best.class') is None
+    assert record.get('classification.assessment.catalogue.probability') is None
+    assert record.get('classification.best.taxon') is None and record.get('redshift.method') is None
+    assert row == before and portfolio.edges == ()
+    if row['z'] is None:
+        from alertissimo.dsl.predicate_lowering import lower_expression_predicate
+        from alertissimo.orchestration.normalization.predicate import evaluate_portfolio_predicate_truth
+        for text in ('crossmatch@milliquas:antares.redshift < 2', 'NOT (crossmatch@milliquas:antares.redshift < 2)'):
+            assert evaluate_portfolio_predicate_truth(portfolio, lower_expression_predicate(text, frozenset({'crossmatch'}))) is None
+
+
+def test_milliquas_review_has_exact_field_accounting_citations_and_no_invented_ztf_payload():
+    from alertissimo.data_layer.semantic_model import SemanticPathModel
+    mappings = load('lsst', 'mappings.yaml')['mappings']
+    mapped = {ref.split('#')[1] for path, refs in mappings.items()
+              if path.startswith('crossmatch@milliquas:antares.') for ref in refs}
+    debt = {key.split('#')[1]: value for entry in load('lsst', 'unmapped_fields.yaml')['unmapped']
+            for key, value in entry.items() if key.startswith('locus_catalog_milliquas#')}
+    assert mapped == {'name', 'ra', 'dec', 'z', 'type', 'bmag', 'rmag'}
+    assert len(debt) == 11 and not mapped & debt.keys()
+    assert mapped | debt.keys() == set().union(*(row.keys() for row in catalogue_rows('lsst', 'milliquas')))
+    assert debt['qpct']['reason'] == 'unestablished meaning'
+    assert debt['sid']['reason'] == 'bookkeeping'
+    assert all(value['reason'] == 'specialist detail: kept raw, mapped on request'
+               for field, value in debt.items() if field not in ('qpct', 'sid'))
+    text = (ROOT / 'lsst/mappings.yaml').read_text()
+    for path in mappings:
+        if path.startswith('crossmatch@milliquas:antares.'):
+            description = text.split('  ' + path + ':\n')[0].rsplit('\n', 2)[-2]
+            assert 'description:' in description and 'quasars.org/Milliquas-ReadMe.txt' in description
+    assert all('quasars.org/Milliquas-ReadMe.txt' in value['note'] for value in debt.values())
+    assert catalogue_rows('ztf', 'milliquas') == []
+    assert not any('milliquas' in key for key in load('ztf', 'mappings.yaml')['payloads'])
+    model = SemanticPathModel.from_ontology()
+    assert model.parameter_domain('photometry.{filter}', 'lsst', producer='milliquas') == ('B', 'R')
+
+
+def test_milliquas_band_domain_does_not_depend_on_missing_or_zero_values():
+    from copy import deepcopy
+    from alertissimo.dsl.predicate_lowering import lower_expression_predicate
+    from alertissimo.orchestration.normalization.predicate import evaluate_portfolio_predicate_truth
+    row = deepcopy(catalogue_rows('lsst', 'milliquas')[0]); row.update(bmag=None, rmag=0.0)
+    portfolio, record = build_catalogue('lsst', 'milliquas', 'milliquas', row)
+    assert record.get('photometry.B.mag') is None and record.get('photometry.R.mag') == 0.0
+    expression = 'for every {filter}: (crossmatch@milliquas:antares.photometry.{filter}.mag < 30)'
+    for text in (expression, 'NOT (' + expression + ')'):
+        predicate = lower_expression_predicate(text, frozenset({'crossmatch'}), origins=('lsst',))
+        assert evaluate_portfolio_predicate_truth(portfolio, predicate) is None
+    with pytest.raises(ValueError, match='declared domain'):
+        lower_expression_predicate('for any {filter} in [g]: (crossmatch@milliquas:antares.photometry.{filter}.mag < 30)',
+                                   frozenset({'crossmatch'}), origins=('lsst',))
+
+
+@pytest.mark.parametrize('condition', [
+    'crossmatch@milliquas:antares.photometry.B.mag < 30 AND crossmatch@milliquas:antares.photometry.R.mag < 30',
+    'for every {filter} in [B, R]: (crossmatch@milliquas:antares.photometry.{filter}.mag < 30)',
+])
+def test_milliquas_capture_query_reuses_its_locus_receipt_for_replay_and_continuation(condition):
+    import json
+    from copy import deepcopy
+    from alertissimo.api import execute_dsl, validate_dsl
+    from alertissimo.data_layer.execution import ExecutionResult
+    from alertissimo.data_layer.representations import InternalExecutionId, InternalExecutionProvenance
+    from alertissimo.orchestration.normalization import normalize_workflow_execution, summary_object_identity
+    probe = json.loads(Path('tests/fixtures/antares/lsst/catalog_crossmatch_probe.json').read_text())
+    match = next(item for item in probe['matches'] if item['catalog_objects'].get('milliquas'))
+    payload = deepcopy(match['locus']); payload['catalog_objects'] = deepcopy(match['catalog_objects'])
+    snapshot = deepcopy(payload)
+    oid = str(payload['properties']['survey']['lsst']['dia_object_id'][0])
+    calls = []
+
+    class Executor:
+        def execute(self, broker, origin, endpoint, params=None, headers=None):
+            assert (broker, origin, endpoint) == ('antares', 'lsst', 'get_by_lsst_dia_object_id')
+            assert str(params['lsst_object_id']) == oid
+            calls.append(deepcopy(dict(params)))
+            return ExecutionResult(deepcopy(payload), InternalExecutionProvenance(
+                InternalExecutionId('milliquas:captured'), broker, origin, endpoint, params=params))
+
+    source = f'objects {oid} from lsst via antares\nwith crossmatch from milliquas via antares\nfilter ' + condition
+    assert validate_dsl(source, continue_from=None).is_runnable
+    result = execute_dsl(source, executor=Executor(), continue_from=None)
+    portfolio, = result.portfolios
+    assert summary_object_identity(portfolio) == ('lsst', oid)
+    record, = portfolio.records_of_type('crossmatch@milliquas:antares')
+    assert record.get('identity.object_id') == match['catalog_objects']['milliquas'][0]['name']
+    replay = normalize_workflow_execution(result.staged.execution)
+    replayed, = replay.steps[-1].portfolios
+    replayed_record, = replayed.records_of_type('crossmatch@milliquas:antares')
+    assert dict(replayed_record.fields) == dict(record.fields)
+    continued = execute_dsl('filter crossmatch@milliquas:antares.redshift < 2', executor=Executor(), continue_from=result)
+    assert {summary_object_identity(item) for item in continued.portfolios} == {('lsst', oid)}
+    assert result.workflow.dsl_version == 22 and payload == snapshot and len(calls) == 1

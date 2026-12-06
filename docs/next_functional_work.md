@@ -339,7 +339,11 @@ remain unchanged. Merged #419 supplies this case fix. Its follow-up restores
 lowercase producer/channel qualifier canonicalization while retaining native
 parameter spelling. This changes DSL spelling resolution only: stored IR and
 receipts retain their interpretation, so the workflow version remains 22.
-MILLIQUAS follows the slug correction, then NED; stop after NED.
+The slug correction is merged as #420. The MILLIQUAS slice now reviews its seven
+accepted source fields on ANTARES/LSST, adding native B/R magnitudes and their
+producer domain; `qpct` stays ledgered and no ZTF payload is introduced. See the
+[MILLIQUAS field contract](provider_field_coverage.md#antares-milliquas-depth-6-december-2026).
+NED is next; stop and report after NED, before the classification remodel.
 
 All modes/latest plan on admitted ALeRCE/ZTF and Lasair/ZTF routes.
 Phase 3 admits ALeRCE/LSST temporal discovery and temporal cones using audited TAI

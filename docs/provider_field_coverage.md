@@ -24,6 +24,52 @@ The same capture has 316 authoritative Alerts versus a 280-row secondary client
 lightcurve. Preserve the existing authoritative observation route instead of
 mapping duplicate representations as additional observations.
 
+## ANTARES MILLIQUAS depth (6 December 2026)
+
+Baseline: main `ab9c736`, after merged #420. This implements pass 1c's seven
+accepted MILLIQUAS fields on ANTARES/LSST: the existing source name, coordinates,
+native type and redshift, plus blue/red optical magnitudes. The fixtures contain
+three LSST rows and no ZTF rows; no ZTF payload or retrieval route is invented.
+The ANTARES release remains unpinned, so its producer stays `milliquas`.
+
+| Pair | Mapped raw fields / semantic keys | Ledger fields | Unaccounted fields |
+|---|---:|---:|---:|
+| ANTARES/LSST | 5 → 7 | 13 → 11 | 0 |
+
+Each mapping description cites the [author's ReadMe](https://www.quasars.org/Milliquas-ReadMe.txt)
+and the [historical author ReadMe at CDS](https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VII/283?format=html&tex=true).
+The current v8 documentation is a source for field definitions, not evidence that
+the ANTARES capture is v8. `bmag` and `rmag` map without conversion to
+`crossmatch@milliquas:antares.photometry.B.mag` and `.R.mag`. B/R mean native
+blue/red channels, not universal Johnson B/Cousins R. The raw `comment` value
+`jG` records SERC J/Bj and R photometry with Gaia astrometry. No magnitude system,
+uncertainty, limit flag or colour is inferred. The producer's declared domain is
+`[B, R]`, independent of the candidate survey and supplied values.
+
+The captured B/R pairs are `(18.68, 17.9)`, `(20.58, 20.05)` and `(21.7, 21.09)` mag.
+The existing `z` values remain `0.1`, `1.7` and null, with no spectroscopic method
+inferred. Source names and J2000 coordinates remain exact. Native type strings
+`q` and `X` stay in `classification.assessment.catalogue.class`; source `best`
+stays empty, with no taxon, headline or default-confirm vote.
+
+All 18 raw fields have one reviewed disposition. `b`, `cite`, `comment`, `lobe1`,
+`lobe2`, `r`, `rname`, `xname` and `zcite` are specialist details kept raw and mapped
+on request. `sid` is bookkeeping. `qpct` remains unestablished meaning: historical
+versions use different targets for candidate and already-classified objects, and
+the fixture release is unpinned. It is never divided by 100 into a generic
+classification probability. Raw codes, annotations and association names remain
+available in the captured receipts.
+
+This is additive field depth: no path rename, changed unit, workflow shape or
+operation is introduced, and `dsl_version` stays 22. Existing mappings and
+transforms retain their values; only the two magnitude paths and the reviewed
+producer-domain entry are added. Offline regressions check all three rows, exact
+field accounting, plausible units/ranges, null/zero handling and three-valued
+quantifiers. Literal-band and quantified DSL queries use a recorded locus with
+its own captured catalogue rows, make one ID lookup, preserve candidate identity,
+and replay/continue from the same receipt without calls. This is offline evidence,
+not a live acceptance or completeness claim.
+
 ## Literal parameter spelling (version 22, 6 December 2026)
 
 Baseline: main `ef593bf`, after merged #418. Expressions preserve literal band,
