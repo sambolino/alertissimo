@@ -22,7 +22,7 @@ from alertissimo.orchestration.runtime import WorkflowExecutionError
 IDS = ("ZTF20aaaaaaa", "ZTF20bbbbbbb", "ZTF20ccccccc")
 CONE = "objects from ztf via alerce\ninside (10, 20, 5arcsec)\n"
 LOOKUP = "objects " + ", ".join(IDS) + " from ztf via alerce\n"
-ASSESSMENT = "classification@lc_classifier:alerce.assessment.snia"
+ASSESSMENT = "classification@lc_classifier:alerce.assessment.SNIa"
 RAW = f'{ASSESSMENT}.class = "SNIa" and {ASSESSMENT}.probability >= 0.8'
 TAXON = 'classification.best.taxon = "supernova"'
 
@@ -293,7 +293,7 @@ def test_missing_initial_material_precedes_attached_confirmation_and_latest(grap
     assert validation.is_runnable, validation.lowering_error
     workflow = validation.compilation.workflow
     assert [step.op for step in workflow.steps] == ["cone_search", "get_classification", "filter", "confirm"]
-    assert workflow.dsl_version == 21 and workflow.steps[1].evidence_for == 2
+    assert workflow.dsl_version == 22 and workflow.steps[1].evidence_for == 2
     assert workflow.steps[0].selection.after_step == 3
     assert workflow.steps[2].predicate == workflow.steps[3].predicate
     checks = [check for check in validation.capabilities.checks if check.subject == "confirm"]

@@ -135,6 +135,7 @@ def resolve_expression_references(
     scoped_noun: str | None = None,
     scoped_producer: str | None = None,
     scoped_channel: str | None = None,
+    semantic_paths=None,
 ) -> Expression:
     """Resolve syntactic references against ontology record scope.
 
@@ -147,19 +148,31 @@ def resolve_expression_references(
     """
 
     parsed = parse_expression(expression) if isinstance(expression, str) else expression
+    if semantic_paths is None:
+        from alertissimo.orchestration.ir.predicates import _collection_paths
+        semantic_paths = _collection_paths()
+
+    def canonical(noun, parts):
+        text = ".".join((noun, *parts))
+        normalize = getattr(semantic_paths, "canonical_path", lambda value: value)
+        return tuple(normalize(text).split(".")[1:])
 
     def resolve_reference(
         reference: ReferenceExpression,
         *,
         allow_bare_record: bool,
-        element: bool = False,
+        element: ReferenceExpression | None = None,
     ) -> ReferenceExpression:
         root = _normalize_noun(reference.root)
         if element:
             if root in record_types or reference.producer is not None or reference.channel is not None:
                 raise ValueError("count conditions require paths relative to the current element")
-            return reference.model_copy(update={"root": root, "record_type": None,
+            parts = canonical(element.record_type or element.root,
+                              (*element.path, reference.root, *reference.path))[len(element.path):]
+            return reference.model_copy(update={"root": parts[0], "path": parts[1:], "record_type": None,
                                                 "resolution": "unresolved"})
+        if reference.record_type in record_types and reference.resolution != "unresolved":
+            return reference.model_copy(update={"path": canonical(reference.record_type, reference.path)})
         absolute_evidence = bool(
             reference.path
             or reference.producer is not None
@@ -179,6 +192,7 @@ def resolve_expression_references(
                     "producer": producer,
                     "channel": channel,
                     "resolution": "absolute",
+                    "path": canonical(root, reference.path),
                 }
             )
 
@@ -192,14 +206,14 @@ def resolve_expression_references(
                     "record_type": scoped_noun,
                     "producer": scoped_producer,
                     "channel": scoped_channel,
-                    "path": (root, *reference.path),
+                    "path": canonical(scoped_noun, (reference.root, *reference.path)),
                     "resolution": "scoped",
                 }
             )
 
         return reference.model_copy(update={"root": root})
 
-    def resolve_node(node: ExpressionModel, *, element: bool = False) -> ExpressionModel:
+    def resolve_node(node: ExpressionModel, *, element: ReferenceExpression | None = None) -> ExpressionModel:
         from .expression import (
             AggregateExpression,
             QuantifierExpression,
@@ -210,9 +224,10 @@ def resolve_expression_references(
         )
 
         if isinstance(node, AggregateExpression):
+            collection = resolve_reference(node.reference, allow_bare_record=True)
             return node.model_copy(update={
-                "reference": resolve_reference(node.reference, allow_bare_record=True),
-                "condition": (resolve_node(node.condition, element=True)
+                "reference": collection,
+                "condition": (resolve_node(node.condition, element=collection)
                               if node.condition is not None else None),
             })
         if isinstance(node, QuantifierExpression):
@@ -371,6 +386,7 @@ def _validate_expression_paths(
             scoped_noun=scoped_noun,
             scoped_producer=scoped_producer,
             scoped_channel=scoped_channel,
+            semantic_paths=model,
         )
         from .expression import contains_collection_expression
         if contains_collection_expression(resolved):
@@ -443,6 +459,27 @@ def _validate_expression_paths(
                     clause_index=clause_index,
                 )
             )
+        elif (reference.record_type == "classification" and reference.producer and reference.channel
+              and len(reference.path) >= 2 and reference.path[0] == "assessment"
+              and not reference.path[1].startswith("{")):
+            from alertissimo.data_layer.paths import PROVIDERS_ROOT
+            from alertissimo.data_layer.runtime.classification_headline import load_policy
+            from alertissimo.data_layer.runtime.record_builder import _semantic_identifier
+            output = reference.path[1]
+            labels = set()
+            for origin in origins:
+                if not (PROVIDERS_ROOT / reference.channel / origin / "classifiers.yaml").is_file():
+                    continue
+                for method in load_policy(reference.channel, origin)["classifiers"]:
+                    if method["producer"] == reference.producer:
+                        labels.update(_semantic_identifier(row["label"], preserve_case=True)
+                                      for row in method["vocabulary"])
+            suggestions = {label for label in labels if label != output and label.casefold() == output.casefold()}
+            if output not in labels and len(suggestions) == 1:
+                issues.append(SurfaceValidationIssue(
+                    severity=ValidationSeverity.WARNING, code="output_spelling_hint", clause_index=clause_index,
+                    message=f"output {output!r} is case-sensitive; did you mean {next(iter(suggestions))!r}?",
+                ))
     return issues
 
 

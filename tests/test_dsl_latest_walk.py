@@ -114,7 +114,7 @@ def test_alerce_walk_verifies_only_an_ordered_prefix_and_never_refills(graph, mo
     assert walk.status == "completed" and walk.cutoff is not None and walk.exhausted_plan_indexes == ()
     assert walk.cutoff.object_id == expected[-1]
     assert walk.cutoff.mjd == executor.recency[expected[-1]]
-    assert result.workflow.dsl_version == 21
+    assert result.workflow.dsl_version == 22
     assert WorkflowRun.model_validate_json(result.run.model_dump_json()) == result.run
     snapshot, calls = result.to_dict(), deepcopy(executor.calls)
     def forbidden(*args, **kwargs):
@@ -224,9 +224,17 @@ def test_receipt_validation_and_version_nine_continuation(graph, monkeypatch):
         StepRun.model_validate(raw)
     executor = Executor(size=30)
     validation = validate_dsl(COUNT_DSL, graph=graph, continue_from=None)
+    with pytest.raises(ValidationError, match='spelling contract changed in version 22; recompile from its DSL text'):
+        WorkflowIR.model_validate({**validation.compilation.workflow.model_dump(), "dsl_version": 9})
+    # Keep the version-9 replay contract under test with an equivalent explicit
+    # g-domain quantifier: its placeholder path was never case-folded.
+    legacy_source = COUNT_DSL.replace(
+        'count(measurement@ztf:alerce where photometry.g.psf.mag < 19) >= 3',
+        'for any {filter} in [g]: (count(measurement@ztf:alerce where photometry.{filter}.psf.mag < 19) >= 3)')
+    validation = validate_dsl(legacy_source, graph=graph, continue_from=None)
     legacy = WorkflowIR.model_validate({**validation.compilation.workflow.model_dump(), "dsl_version": 9})
     staged = execute_staged_workflow_run(plan_workflow(legacy, graph), EndpointRegistry(), executor, graph=graph)
-    parent = DSLExecutionResult(source=COUNT_DSL, surface=parse_surface_script(COUNT_DSL),
+    parent = DSLExecutionResult(source=legacy_source, surface=parse_surface_script(legacy_source),
         compilation=validation.compilation.model_copy(update={"workflow": legacy}), staged=staged, result=staged.normalized)
     assert "latest_walk" not in parent.run.model_dump_json()
     assert WorkflowRun.model_validate_json(parent.run.model_dump_json()) == parent.run

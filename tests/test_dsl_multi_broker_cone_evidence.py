@@ -21,8 +21,8 @@ from alertissimo.orchestration.runtime import WorkflowExecutionError
 IDS = tuple(f"ZTF20{letter * 7}" for letter in "abcd")
 CONE = "objects from ztf via alerce\ninside (124.88, -6.02, 5arcsec)\n"
 # query_probabilities maps class-specific assessments, not a synthesized best.
-ALABEL = "classification@lc_classifier:alerce.assessment.snia.class"
-APROB = "classification@lc_classifier:alerce.assessment.snia.probability"
+ALABEL = "classification@lc_classifier:alerce.assessment.SNIa.class"
+APROB = "classification@lc_classifier:alerce.assessment.SNIa.probability"
 FLABEL = "classification@fink:fink.best.class"
 FSCORE = "classification@fink:fink.assessment.sn_vs_all.probability"
 SUMMARY = "summary@ztf:alerce.detection_count"
@@ -149,7 +149,7 @@ def test_explicit_cross_broker_and_is_not_changed_to_or_or_quorum(graph):
     assert result.workflow.steps[-1].predicate.operator == "and"
 
 
-@pytest.mark.parametrize("assessment,expected", [("snia", [IDS[0], IDS[2]]), ("agn", [IDS[1]])])
+@pytest.mark.parametrize("assessment,expected", [("SNIa", [IDS[0], IDS[2]]), ("AGN", [IDS[1]])])
 def test_explicit_label_comparison_uses_both_qualified_assertions(graph, assessment, expected):
     label = f"classification@lc_classifier:alerce.assessment.{assessment}.class"
     result = execute_dsl(program(condition=f"{label} != {FLABEL}"), graph=graph,

@@ -23,9 +23,9 @@ filter for every {filter} in [Fpg, Jpg]: (
 ```
 
 This is a user-selected threshold over previously requested GSC material.
-The native plate bands are not converted to standard filters. Quantified band
-symbols preserve their spelling; concrete band path components still have the
-[recorded lowercasing limitation](next_functional_work.md#5-uniform-temporal-selection-and-global-latest).
+The native plate bands are not converted to standard filters. Both quantified
+symbols and literal band components preserve their spelling from version 22;
+`crossmatch@gsc:antares.photometry.Fpg.mag` is also a valid literal reference.
 
 ```text
 where count(measurement@ztf:fink
@@ -112,8 +112,9 @@ an absent Grvs magnitude remains unknown rather than disappearing from the domai
 
 AllWISE declares `[W1, W2, W3, W4]` on either candidate survey. Its profile-fit
 magnitude is `photometry.{filter}.psf.mag`; native fluxes use `.flux.native` in DN.
-Use native symbols through explicit `in` restrictions: literal path components
-are currently lowercased by the expression parser. A new DSL quantifier over an
+Literal references such as `crossmatch@allwise:antares.photometry.W1.psf.mag`
+retain the native band spelling. Explicit `in` restrictions select a subset of
+bands; they are not a case-preservation workaround. A new DSL quantifier over an
 explicitly empty producer domain fails validation with
 `<producer> declares no photometric bands`. It never falls back to survey bands.
 Previously saved empty-domain predicates retain unknown at replay.
@@ -493,7 +494,7 @@ and existing producer/channel and method-selection guards remain. For example:
 ```text
 objects from ztf via alerce
 inside (10, 20, 30arcsec)
-where classification@lc_classifier:alerce.assessment.snia.probability >= 0.8
+where classification@lc_classifier:alerce.assessment.SNIa.probability >= 0.8
 latest 1
 ```
 

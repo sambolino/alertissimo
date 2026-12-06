@@ -258,3 +258,67 @@ def test_scoped_with_predicate_uses_expression_grammar_as_actual_syntax_gate():
             "objects from lsst via alerce\n"
             "with classification from lc_classifier where best.probability >>> 0.8\n"
         )
+
+
+@pytest.mark.parametrize('text,path', [
+    ('Crossmatch@gaia_dr3:antares.PHOTOMETRY.G.MAG', 'photometry.G.mag'),
+    ('crossmatch@allwise:antares.Photometry.W1.Psf.Mag', 'photometry.W1.psf.mag'),
+    ('classification@lc_classifier:alerce.Assessment.SNIa.Probability', 'assessment.SNIa.probability'),
+    ('crossmatch@test:broker.Distance.Estimate.MyMethod.Lower', 'distance.estimate.MyMethod.lower'),
+    ('survey@test:broker.Selection.MySelection.Operator', 'selection.MySelection.operator'),
+])
+def test_fixed_keys_canonicalize_and_all_parameter_values_keep_their_spelling(text, path):
+    resolved = resolve_expression_references(text + ' exists', _RECORD_TYPES | {'survey'})
+    reference, = iter_references(resolved)
+    assert reference.field_path == path
+
+
+def test_reference_parser_preserves_parameter_text_and_qualifier_slugs():
+    parsed = parse_expression('classification@MyProducer:MyChannel.Assessment.SNIa.Probability > 0')
+    assert parsed.left.producer == 'MyProducer' and parsed.left.channel == 'MyChannel'
+    assert parsed.left.path == ('Assessment', 'SNIa', 'Probability')
+    resolved = resolve_expression_references(parsed, _RECORD_TYPES)
+    assert resolved.left.producer == 'MyProducer' and resolved.left.channel == 'MyChannel'
+    assert resolved.left.field_path == 'assessment.SNIa.probability'
+
+
+def test_scoped_and_element_references_use_their_own_ontology_context():
+    from alertissimo.dsl.predicate_lowering import lower_expression_predicate
+    resolved = resolve_expression_references('Assessment.SNIa.Probability > 0', _RECORD_TYPES,
+        scoped_noun='classification', scoped_producer='lc_classifier', scoped_channel='alerce')
+    assert resolved.left.field_path == 'assessment.SNIa.probability'
+    assert resolve_expression_references(resolved, _RECORD_TYPES, scoped_noun='classification') == resolved
+    condition = lower_expression_predicate(
+        'count(lightcurve.Points where Photometry.G.Psf.Mag < 30) >= 1', _RECORD_TYPES)
+    assert condition.left.condition.left.field_path == 'photometry.G.psf.mag'
+    assert condition.left.reference.field_path == 'points'
+    feature = lower_expression_predicate('count(lightcurve.Feature_Vector_Points where G > 0) >= 1', _RECORD_TYPES)
+    assert feature.left.condition.left.field_path == 'G'
+
+
+def test_literal_case_sensitive_alerce_output_matches_captured_probability():
+    import json
+    from pathlib import Path
+    from alertissimo.api import execute_dsl
+    from test_dsl_required_components import Executor
+    executor = Executor()
+    payload = json.loads(Path('tests/fixtures/alerce/ztf/query_probabilities.json').read_text())
+    executor.payloads['query_probabilities'] = payload
+    executor.payloads['query_objects'] = json.loads(Path('tests/fixtures/alerce/ztf/query_objects.json').read_text())
+    value = next(row['probability'] for row in payload
+                 if row['classifier_name'] == 'lc_classifier' and row['class_name'] == 'SNIa')
+    source = (executor.lookup + 'with classification from lc_classifier via alerce\n'
+              f'filter classification@lc_classifier:alerce.Assessment.SNIa.Probability = {value}')
+    result = execute_dsl(source, executor=executor, continue_from=None)
+    portfolio, = result.portfolios
+    assert any(record.get('assessment.SNIa.probability') == value
+               for record in portfolio.records_of_type('classification@lc_classifier:alerce'))
+    assert result.workflow.steps[-1].predicate.left.field_path == 'assessment.SNIa.probability'
+    from alertissimo.api import validate_dsl
+    lower = f'filter classification@lc_classifier:alerce.assessment.snia.probability = {value}'
+    validation = validate_dsl(lower, continue_from=result)
+    assert validation.is_runnable
+    assert any("did you mean 'SNIa'?" in warning.message for warning in validation.semantic.warnings)
+    calls = list(executor.calls)
+    assert not execute_dsl(lower, executor=executor, continue_from=result).portfolios
+    assert executor.calls == calls  # A hint never aliases or retrieves another output.

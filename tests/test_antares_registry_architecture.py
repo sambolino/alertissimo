@@ -786,3 +786,59 @@ def test_gsc_public_query_preserves_candidate_identity_and_uses_receipts_for_rep
     negated_unknown = execute_dsl('filter NOT (for every {filter}: (crossmatch@gsc:antares.photometry.{filter}.mag < 30))',
                                   executor=executor, continue_from=continued)
     assert not negated_unknown.portfolios and len(calls) == 1
+
+
+class CatalogueExecutor:
+    """Offline composition of captured lookup and catalogue rows, not a live join."""
+    def __init__(self, origin='ztf'):
+        import json
+        self.origin = origin
+        self.endpoint = 'get_by_ztf_object_id' if origin == 'ztf' else 'get_by_lsst_dia_object_id'
+        self.payload = json.loads((Path('tests/fixtures/antares') / origin / (self.endpoint + '.json')).read_text())
+        self.payload['catalog_objects'] = {'gaia_dr3_gaia_source': [gaia_rows(origin)[0]],
+                                          'allwise': [catalogue_rows(origin, 'allwise')[0]]}
+        self.oid = (self.payload['properties']['ztf_object_id'] if origin == 'ztf'
+                    else self.payload['properties']['survey']['lsst']['dia_object_id'][0])
+        self.calls = []
+
+    def execute(self, broker, origin, endpoint, params=None, headers=None):
+        from copy import deepcopy
+        from alertissimo.data_layer.execution import ExecutionResult
+        from alertissimo.data_layer.representations import InternalExecutionId, InternalExecutionProvenance
+        assert (broker, origin, endpoint) == ('antares', self.origin, self.endpoint)
+        self.calls.append((endpoint, deepcopy(dict(params or {}))))
+        return ExecutionResult(deepcopy(self.payload), InternalExecutionProvenance(
+            InternalExecutionId('literal:catalogues'), broker, origin, endpoint, params=params))
+
+
+@pytest.mark.parametrize('origin', ['ztf', 'lsst'])
+def test_literal_gaia_and_allwise_bands_execute_and_replay_with_exact_fixture_values(origin):
+    from alertissimo.api import execute_dsl, validate_dsl
+    from alertissimo.orchestration.normalization.normalize import normalize_workflow_execution
+    executor = CatalogueExecutor(origin)
+    g = gaia_rows(origin)[0]['phot_g_mean_mag']
+    w1 = catalogue_rows(origin, 'allwise')[0]['w1mpro']
+    source = (f'objects {executor.oid} from {origin} via antares\n'
+              'with crossmatch from gaia_dr3 via antares\nwith crossmatch from allwise via antares\n'
+              f'filter crossmatch@gaia_dr3:antares.Photometry.G.Mag = {g} AND '
+              f'crossmatch@allwise:antares.photometry.W1.psf.mag = {w1}')
+    validation = validate_dsl(source, continue_from=None)
+    assert validation.is_runnable, validation
+    result = execute_dsl(source, executor=executor, continue_from=None)
+    portfolio, = result.portfolios
+    gaia, = portfolio.records_of_type('crossmatch@gaia_dr3:antares')
+    wise, = portfolio.records_of_type('crossmatch@allwise:antares')
+    assert gaia.get('photometry.G.mag') == g and wise.get('photometry.W1.psf.mag') == w1
+    assert len(executor.calls) == 1
+    replay = normalize_workflow_execution(result.staged.execution)
+    replayed, = replay.steps[-1].portfolios
+    for semantic_type in ('crossmatch@gaia_dr3:antares', 'crossmatch@allwise:antares'):
+        original_record, = portfolio.records_of_type(semantic_type)
+        replayed_record, = replayed.records_of_type(semantic_type)
+        assert dict(replayed_record.fields) == dict(original_record.fields)
+    continued = execute_dsl(f'filter crossmatch@gaia_dr3:antares.photometry.G.mag = {g}',
+                            executor=executor, continue_from=result)
+    assert len(continued.portfolios) == 1 and len(executor.calls) == 1
+    wrong_case = execute_dsl('filter crossmatch@gaia_dr3:antares.photometry.g.mag < 30',
+                             executor=executor, continue_from=result)
+    assert not wrong_case.portfolios and len(executor.calls) == 1

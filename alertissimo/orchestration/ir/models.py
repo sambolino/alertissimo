@@ -19,7 +19,7 @@ from .predicates import Predicate, SemanticReference
 
 NonEmptyStr = Annotated[str, Field(min_length=1, pattern=r".*\S.*")]
 PositiveFloat = Annotated[float, Field(gt=0)]
-CURRENT_DSL_VERSION = 21
+CURRENT_DSL_VERSION = 22
 LIGHTCURVE_DERIVATION_METHOD = "photometry_v1"
 LIGHTCURVE_DERIVATION_ARRAYS = frozenset({"points", "forced_photometry_points", "magnitude_rate_points", "color_points"})
 
@@ -784,10 +784,24 @@ class WorkflowIR(IRModel):
                 raise ValueError(
                     f"quantity path {path!r} changed in version 16; recompile from its DSL text"
                 )
+            if type(version) is int and version < 22:
+                from .predicates import _collection_paths
+                for prefix, parameter in _collection_paths().parameter_scopes(path):
+                    component = prefix.rsplit(".", 1)[-1]
+                    if (not component.startswith("{") and
+                        (parameter in ("filter", "output") or component == component.lower()
+                         and any(character.isalpha() for character in component))):
+                        raise ValueError(
+                            f"parameter component {component!r} uses the spelling contract changed in version 22; "
+                            "recompile from its DSL text"
+                        )
 
         def reference_path(ref):
             noun, path = ref.get("semantic_type"), ref.get("field_path", "")
-            return noun + "." + path.strip().strip(".") if isinstance(noun, str) and isinstance(path, str) else None
+            if not isinstance(noun, str) or not isinstance(path, str):
+                return None
+            path = path.strip().strip(".")
+            return noun + ("." + path if path else "")
 
         def reference(ref, collection=None):
             if isinstance(ref, BaseModel):
@@ -808,6 +822,8 @@ class WorkflowIR(IRModel):
                 node = node.model_dump()
             if not isinstance(node, dict) or node.get("kind") == "literal":
                 return
+            if version == 1 and node.get("kind") in ("aggregate", "quantifier"):
+                raise ValueError("collection predicates require dsl_version 2")
             if node.get("kind") == "aggregate":
                 ref = node.get("reference", {})
                 reference(ref)

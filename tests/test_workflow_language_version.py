@@ -12,10 +12,10 @@ from alertissimo.orchestration.runtime.models import WorkflowRun
 
 def test_new_ir_defaults_to_current_and_round_trips_without_version_drift():
     workflow = WorkflowIR(steps=[])
-    assert workflow.dsl_version == CURRENT_DSL_VERSION == 21
+    assert workflow.dsl_version == CURRENT_DSL_VERSION == 22
     assert WorkflowIR.model_validate(workflow.model_dump()) == workflow
     assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
-    assert WorkflowIR.model_json_schema()["properties"]["dsl_version"]["default"] == 21
+    assert WorkflowIR.model_json_schema()["properties"]["dsl_version"]["default"] == 22
 
 
 def test_unversioned_ir_loads_as_legacy_without_mutating_the_input():
@@ -35,7 +35,7 @@ def test_nested_and_adapter_deserialization_also_use_the_legacy_version():
     assert adapter.validate_python([{"steps": []}])[0].dsl_version == 1
     assert adapter.validate_json('[{"steps": []}]')[0].dsl_version == 1
     workflow = WorkflowIR(steps=[])
-    assert WorkflowRun(workflow=workflow, steps=()).workflow.dsl_version == 21
+    assert WorkflowRun(workflow=workflow, steps=()).workflow.dsl_version == 22
 
 
 @pytest.mark.parametrize("version", [0, -1, True, False, 1.0, "1", None])
@@ -98,7 +98,7 @@ def test_old_workflows_with_only_latest_or_confirm_still_load(version, steps):
     assert WorkflowIR.model_validate(workflow.model_dump()) == workflow
 
 
-@pytest.mark.parametrize("version", [1, 2, 3, 4, 5, 6, 7, 15, 16, 17, 18, 19, 20, CURRENT_DSL_VERSION])
+@pytest.mark.parametrize("version", [1, 2, 3, 4, 5, 6, 7, 15, 16, 17, 18, 19, 20, 21, CURRENT_DSL_VERSION])
 def test_scalar_fragment_continuation_preserves_the_existing_ir_version(version):
     from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
     from alertissimo.dsl import compile_surface, compile_surface_fragment, parse_surface_fragment, parse_surface_script
@@ -241,10 +241,14 @@ def test_version_seventeen_refuses_historical_catalogue_quantifier_before_domain
     ('gaia_dr3', 'lasair', 'position.ra.error'),
     ('allwise', 'antares', 'photometry.W1.flux'),
 ])
-def test_version_sixteen_unaffected_catalogue_references_keep_their_version(producer, channel, path):
+def test_version_sixteen_catalogue_references_keep_their_version_except_literal_parameters(producer, channel, path):
     raw = {'dsl_version': 16, 'steps': [{'op': 'filter', 'predicate': {'kind': 'exists', 'reference': {
         'kind': 'reference', 'semantic_type': 'crossmatch', 'producer': producer, 'channel': channel,
         'field_path': path}}}]}
+    if path.startswith('photometry.'):
+        with pytest.raises(ValidationError, match='spelling contract changed in version 22; recompile from its DSL text'):
+            WorkflowIR.model_validate(raw)
+        return
     workflow = WorkflowIR.model_validate(raw)
     assert workflow.dsl_version == 16
     assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
@@ -365,10 +369,15 @@ def test_version_nineteen_twomass_measurement_errors_require_recompilation_to_to
     ('twomass_psc', 'alerce', 'photometry.J.mag.error'),
     ('gaia_dr3', 'antares', 'photometry.G.mag.error'),
 ])
-def test_version_nineteen_unaffected_source_fields_keep_their_version(producer, channel, path):
+def test_version_nineteen_source_fields_preserve_fixed_paths_but_literal_bands_require_recompilation(producer, channel, path):
     raw = {'dsl_version': 19, 'steps': [{'op': 'filter', 'predicate': {'kind': 'exists', 'reference': {
         'kind': 'reference', 'semantic_type': 'crossmatch', 'producer': producer, 'channel': channel, 'field_path': path}}}]}
     before = json.dumps(raw)
+    if path.startswith('photometry.'):
+        with pytest.raises(ValidationError, match='spelling contract changed in version 22; recompile from its DSL text'):
+            WorkflowIR.model_validate_json(before)
+        assert json.dumps(raw) == before
+        return
     loaded = WorkflowIR.model_validate_json(before)
     assert loaded.dsl_version == 19 and json.dumps(raw) == before
     assert WorkflowIR.model_validate_json(loaded.model_dump_json()) == loaded
@@ -389,7 +398,9 @@ def test_version_nineteen_lsst_only_material_does_not_acquire_a_ztf_total_error_
             'kind': 'reference', 'semantic_type': 'crossmatch', 'producer': 'twomass_psc',
             'channel': 'antares', 'field_path': 'photometry.J.mag.error'}}},
     ]}
-    assert WorkflowIR.model_validate(raw).dsl_version == 19
+    with pytest.raises(ValidationError, match='spelling contract changed in version 22; recompile from its DSL text') as caught:
+        WorkflowIR.model_validate(raw)
+    assert 'combined total uncertainties' not in str(caught.value)
 
 
 @pytest.mark.parametrize('path', ['identity', 'identity.object_id'])
@@ -423,17 +434,23 @@ def test_version_twenty_gsc_identity_references_require_recompilation(path, slot
     ('gsc', 'lasair', 'identity.object_id'), ('gaia_dr3', 'antares', 'identity.object_id'),
     ('allwise', 'antares', 'identity.object_id'),
 ])
-def test_version_twenty_unaffected_catalogue_intent_loads_without_identity_migration(producer, channel, path):
+def test_version_twenty_catalogue_intent_keeps_identity_and_requires_literal_band_recompilation(producer, channel, path):
     raw = {'dsl_version': 20, 'steps': [{'op': 'filter', 'predicate': {'kind': 'exists', 'reference': {
         'kind': 'reference', 'semantic_type': 'crossmatch', 'producer': producer, 'channel': channel, 'field_path': path}}}]}
-    before = json.dumps(raw); loaded = WorkflowIR.model_validate_json(before)
+    before = json.dumps(raw)
+    if path.startswith('photometry.'):
+        with pytest.raises(ValidationError, match='spelling contract changed in version 22; recompile from its DSL text'):
+            WorkflowIR.model_validate_json(before)
+        assert json.dumps(raw) == before
+        return
+    loaded = WorkflowIR.model_validate_json(before)
     assert loaded.dsl_version == 20 and json.dumps(raw) == before
     assert WorkflowIR.model_validate_json(loaded.model_dump_json()) == loaded
 
 
 def test_version_twenty_one_run_is_refused_by_version_twenty_runtime(monkeypatch):
     import alertissimo.orchestration.ir.models as models
-    snapshot = WorkflowIR(steps=[]).model_dump_json()
+    snapshot = WorkflowIR(steps=[], dsl_version=21).model_dump_json()
     monkeypatch.setattr(models, 'CURRENT_DSL_VERSION', 20)
     with pytest.raises(ValidationError, match='DSL version 21 is newer than supported version 20'):
         WorkflowRun.model_validate({'workflow': json.loads(snapshot), 'steps': []})
@@ -449,3 +466,92 @@ def test_version_twenty_candidate_identity_and_foreign_broker_intent_stay_compat
             'kind': 'reference', 'semantic_type': 'crossmatch', 'field_path': 'identity.object_id'}}},
     ]
     assert WorkflowIR.model_validate(raw).dsl_version == 20
+
+
+@pytest.mark.parametrize('noun,path', [
+    ('crossmatch', 'photometry.g.mag'), ('crossmatch', 'photometry.w1.psf.mag'),
+    ('classification', 'assessment.snia.probability'),
+    ('crossmatch', 'photometry.G.mag'), ('crossmatch', 'photometry.W1.psf.mag'),
+    ('classification', 'assessment.SNIa.probability'),
+    ('crossmatch', 'distance.estimate.mymethod.lower'),
+    ('survey', 'selection.myselection.operator'),
+    ('lightcurve', 'feature_vector_points.g'),
+])
+@pytest.mark.parametrize('slot', ['predicate', 'component', 'analysis', 'element'])
+def test_possibly_folded_literal_parameters_require_recompilation_on_historical_load(noun, path, slot):
+    ref = {'kind': 'reference', 'semantic_type': noun, 'field_path': path}
+    if slot == 'predicate':
+        step = {'op': 'filter', 'predicate': {'kind': 'exists', 'reference': ref}}
+    elif slot == 'component':
+        step = {'op': 'get_crossmatch', 'required_components': [ref]}
+    elif slot == 'analysis':
+        step = {'op': 'aggregate', 'field': noun + '.' + path}
+    else:
+        step = {'op': 'filter', 'predicate': {'kind': 'comparison', 'operator': '>=', 'left': {
+            'kind': 'aggregate', 'function': 'count', 'reference': {**ref, 'field_path': ''},
+            'condition': {'kind': 'exists', 'reference': {'kind': 'element_reference', 'field_path': path}}},
+            'right': {'kind': 'literal', 'value': 1}}}
+    raw = {'dsl_version': 21, 'steps': [step]}; snapshot = json.dumps(raw)
+    for load in (lambda: WorkflowIR.model_validate(raw), lambda: WorkflowIR.model_validate_json(snapshot),
+                 lambda: WorkflowRun.model_validate({'workflow': raw, 'steps': []})):
+        with pytest.raises(ValidationError, match='spelling contract changed in version 22; recompile from its DSL text'):
+            load()
+    assert json.dumps(raw) == snapshot
+
+
+@pytest.mark.parametrize('field', ['position.ra', 'redshift', 'distance.estimate.MyMethod.lower'])
+def test_historical_unfolded_parameter_and_fixed_paths_keep_their_version(field):
+    raw = {'dsl_version': 21, 'steps': [{'op': 'filter', 'predicate': {'kind': 'exists', 'reference': {
+        'kind': 'reference', 'semantic_type': 'crossmatch', 'producer': 'test', 'field_path': field}}}]}
+    assert WorkflowIR.model_validate(raw).dsl_version == 21
+
+
+def test_historical_parameter_placeholders_and_literal_values_are_not_folded_paths():
+    raw = {'dsl_version': 21, 'steps': [{'op': 'filter', 'predicate': {
+        'kind': 'quantifier', 'quantifier': 'any', 'parameter': 'output', 'operand': {
+            'kind': 'comparison', 'operator': '=', 'left': {'kind': 'reference', 'semantic_type': 'classification',
+                'producer': 'lc_classifier', 'field_path': 'assessment.{output}.class'},
+            'right': {'kind': 'literal', 'value': 'photometry.g.mag'}}}}]}
+    assert WorkflowIR.model_validate(raw).dsl_version == 21
+
+
+def test_version_twenty_two_run_is_refused_by_version_twenty_one_runtime(monkeypatch):
+    import alertissimo.orchestration.ir.models as models
+    snapshot = WorkflowIR(steps=[]).model_dump_json()
+    monkeypatch.setattr(models, 'CURRENT_DSL_VERSION', 21)
+    with pytest.raises(ValidationError, match='DSL version 22 is newer than supported version 21'):
+        WorkflowRun.model_validate({'workflow': json.loads(snapshot), 'steps': []})
+
+
+@pytest.mark.parametrize('base_source,fragment', [
+    ('objects ZTF20aafqubg from ztf via antares\nwith crossmatch from gaia_dr3 via antares\n',
+     'filter crossmatch@gaia_dr3:antares.photometry.G.mag < 30'),
+    ('objects ZTF20aafqubg from ztf via antares\nwith crossmatch from gaia_dr3 via antares\n',
+     'order by crossmatch@gaia_dr3:antares.photometry.G.mag asc'),
+    ('objects ZTF18abbuksn from ztf via alerce\nwith classification from lc_classifier via alerce\n',
+     'filter classification@lc_classifier:alerce.assessment.SNIa.probability > 0'),
+])
+def test_new_case_sensitive_fragment_raises_version_without_reinterpreting_old_prefix(base_source, fragment):
+    from alertissimo.dsl import compile_surface, compile_surface_fragment, parse_surface_fragment, parse_surface_script
+    base = compile_surface(parse_surface_script(base_source)).workflow
+    base = WorkflowIR.model_validate({**base.model_dump(), 'dsl_version': 21})
+    snapshot = base.model_dump_json()
+    result = compile_surface_fragment(parse_surface_fragment(fragment), base)
+    assert result.workflow.dsl_version == 22
+    assert result.workflow.steps[:len(base.steps)] == base.steps
+    assert base.model_dump_json() == snapshot and base.dsl_version == 21
+
+
+def test_new_fragment_cannot_upgrade_away_an_unsafe_old_prefix():
+    from alertissimo.dsl import SurfaceLoweringError, compile_surface_fragment, parse_surface_fragment
+    from alertissimo.orchestration.ir import FilterStep, ExistsPredicate, SemanticReference, LookupStep, Source, TargetSelector
+    current = WorkflowIR(steps=[
+        LookupStep(target=TargetSelector(ids=['A'], kind='object'), sources=[Source(broker='antares', origin='ztf')]),
+        FilterStep(predicate=ExistsPredicate(reference=SemanticReference(
+            semantic_type='crossmatch', producer='gaia_dr3', channel='antares', field_path='photometry.g.mag'))),
+    ])
+    # Simulate an in-memory object from the preceding runtime, rather than a
+    # deserialization that would already refuse this folded prefix.
+    stale = current.model_copy(update={'dsl_version': 21})
+    with pytest.raises(SurfaceLoweringError, match='recompile from its DSL text'):
+        compile_surface_fragment(parse_surface_fragment('with crossmatch from gaia_dr3 via antares'), stale)

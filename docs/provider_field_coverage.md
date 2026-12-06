@@ -24,6 +24,94 @@ The same capture has 316 authoritative Alerts versus a 280-row secondary client
 lightcurve. Preserve the existing authoritative observation route instead of
 mapping duplicate representations as additional observations.
 
+## Literal parameter spelling (version 22, 6 December 2026)
+
+Baseline: main `ef593bf`, after merged #418. Expressions preserve literal band,
+output and other `{...}` values. Fixed keys canonicalize to their ontology spelling,
+including scoped and collection-element references; producer/channel slugs stay
+unchanged. Thus `crossmatch@gaia_dr3:antares.photometry.G.mag` and
+`crossmatch@allwise:antares.photometry.W1.psf.mag` match their native fields without
+a quantifier workaround. Explicit band restrictions still select a subset; Gaia
+`in [G, BP, RP]` deliberately excludes the bright-star-only Grvs band.
+
+The same PR corrects the approved second source of case folding: normalization
+now preserves `{output}` case, retaining punctuation sanitization. ALeRCE's captured
+SNIa row becomes `assessment.SNIa.{class,probability,rank}`, and SN Ia becomes
+`SN_Ia`; Fink's already-lowercase outputs keep their fields and values. A producer's
+vocabulary can supply a unique "did you mean …?" warning for case-only mistakes.
+This never aliases the name: a new query with lowercase `snia` remains unknown.
+No native values, producer/channel slugs, YAML declarations or receipt fields change.
+
+Version 22 refuses historical workflows with literal band/output path components,
+or possibly folded lowercase values of other path parameters, with "recompile from
+its DSL text". Fixed-key intent and unfolded placeholders retain their version;
+completed historical record receipts are not rewritten. A fresh continuation that
+adds a literal parameter uses version 22 while retaining its completed prefix.
+The old prefix is checked before any version upgrade, so a stale in-memory workflow
+cannot use a new clause to bypass recompilation. Result-view references share the
+same canonicalization; execution does not sort. The 26th showcase program executes
+Gaia G and AllWISE W1 literals against an explicitly offline fixture composition.
+
+### Focused verification
+
+The sandbox used its virtualenv Python with the following exact selections and
+flags. Counts are per batch and overlap; no full CI or release-package check was
+run here. Live provider coverage is not inferred from these offline checks.
+
+
+```bash
+PYTHONPATH=. PYTHONDONTWRITEBYTECODE=1 python -m pytest -q -x --tb=short -p no:warnings \
+  tests/test_dsl_expressions.py tests/test_dsl_showcase.py \
+  tests/test_antares_registry_architecture.py tests/test_workflow_language_version.py \
+  tests/test_semantic_paths.py tests/test_alerce_classification_mappings.py \
+  tests/test_alerce_ztf_authoritative_payloads.py tests/test_alerce_lsst_authoritative_payloads.py \
+  tests/test_fink_ztf_authoritative_payloads.py tests/test_portfolio_serialization.py
+# 610 passed in 31.31s
+```
+
+
+```bash
+PYTHONPATH=. PYTHONDONTWRITEBYTECODE=1 python -m pytest -q -x --tb=short -p no:warnings \
+  tests/test_dsl_lowering.py tests/test_dsl_formal_grammar.py \
+  tests/test_dsl_predicate_preservation.py tests/test_dsl_collection_syntax.py \
+  tests/test_dsl_required_components.py tests/test_dsl_result_ordering.py \
+  tests/test_orchestration_collection_predicates.py tests/test_orchestration_collection_evaluation.py \
+  tests/test_dsl_fragments.py tests/test_api_continuation.py \
+  tests/test_dsl_alerce_classification.py tests/test_dsl_multi_broker_classification.py \
+  tests/test_fink_lsst_authoritative_payloads.py
+# 382 passed in 23.55s
+```
+
+
+```bash
+PYTHONPATH=. PYTHONDONTWRITEBYTECODE=1 python -m pytest -q -x --tb=short -p no:warnings \
+  tests/test_workflow_language_version.py tests/test_dsl_fragments.py \
+  tests/test_dsl_expressions.py tests/test_semantic_paths.py \
+  tests/test_dsl_result_ordering.py
+# 371 passed in 4.80s
+```
+
+
+```bash
+PYTHONPATH=. PYTHONDONTWRITEBYTECODE=1 python -m pytest -q -x --tb=short -p no:warnings \
+  tests/test_classification_native_taxon.py tests/test_classification_headline_policy.py \
+  tests/test_classification_headline_integration.py tests/test_semantic_record_builder.py \
+  tests/test_dsl_alerce_lsst_temporal.py tests/test_dsl_confirm.py \
+  tests/test_dsl_confirm_latest.py tests/test_dsl_counterpart_match.py \
+  tests/test_dsl_initial_classification_evidence.py tests/test_dsl_multi_broker_cone_evidence.py \
+  tests/test_dsl_initial_evidence.py
+# 479 passed in 36.71s
+```
+
+
+```bash
+PYTHONPATH=. PYTHONDONTWRITEBYTECODE=1 python -m pytest -q -x --tb=short -p no:warnings \
+  tests/test_dsl_latest_walk.py tests/test_dsl_measurement_retrieval.py \
+  tests/test_dsl_photometry.py tests/test_dsl_source_lists.py \
+  tests/test_orchestration_evidence_budget.py tests/test_orchestration_ir_models.py
+# 229 passed in 28.68s
+```
+
 ## ANTARES GSC depth (version 21, 6 December 2026)
 
 Baseline: main `31efd0f`, after merged #417. This fifth reviewed catalogue PR
@@ -78,7 +166,7 @@ of candidate survey and delivered values. J/H/K are unfilled placeholders in the
 checked export documentation and null in every reviewed row; they stay unknown.
 An unrestricted numerical `for every {filter}` and its negation both remain
 unknown on these rows. Explicit `[Fpg, Jpg]` examples use the existing quantifier
-form to preserve case, avoiding the recorded concrete-band lowercasing limitation.
+form; version 22 also preserves literal band spelling such as `photometry.Fpg.mag`.
 
 Native morphology codes include zero (star) on ZTF and three (non-star) on LSST.
 Zero stays an integer, and native flags stay flags, not probabilities or counts.
@@ -214,7 +302,8 @@ inventory remains pass 1c; no additional specialist fields are promoted.
 
 The producer domain is `[J, H, K]`, independent of candidate survey and observed
 data. Public offline queries use `{filter}` with that explicit restriction,
-avoiding the already recorded literal-band lowercasing limitation. They execute
+deliberately selecting those bands. Version 22 also admits exact-case literals.
+They execute
 one ID lookup, reuse its catalogue material and replay/continue without calls.
 
 ### AllWISE aperture upper limits and sigra review
@@ -385,8 +474,9 @@ values. New DSL quantifiers over `gaia_dr3_variability: []` or
 including explicit restrictions. Older saved predicates still load and replay to
 unknown; they never acquire survey-band fallback or vacuous truth.
 
-The parser currently lowercases concrete path components (`W1` → `w1`, `G` → `g`).
-The verified native-band form is an explicit parameter restriction:
+Version 22 preserves literal band spelling: `photometry.W1.psf.mag` and
+`photometry.G.mag` address the native fields. Explicit restrictions remain useful
+when deliberately selecting several bands:
 
 ```text
 with crossmatch from allwise via antares
@@ -395,8 +485,8 @@ filter for every {filter} in [W1, W2]: (
 )
 ```
 
-Literal-parameter spelling is recorded as a separate compiler follow-up, rather
-than changing the parser's case contract in this catalogue PR.
+The former concrete-band lowercasing limitation is resolved by the separate
+version-22 compiler correction; no quantifier workaround is required.
 
 ### Renames and compatibility
 

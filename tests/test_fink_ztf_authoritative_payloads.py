@@ -387,3 +387,10 @@ def test_frozen_scalar_accounting_and_positive_record_counts():
             )
     assert captured <= mapped | debt
     assert not (captured - mapped - debt)
+
+
+def test_existing_fink_lowercase_assessments_keep_their_native_fields():
+    records = _records(_build('objects'), 'classification@sextractor:fink')
+    expected = [{'assessment.star_galaxy.score': row['i:classtar']} for row in _payload('objects')
+                if row.get('i:classtar') is not None]
+    assert [dict(record.fields) for record in records] == expected

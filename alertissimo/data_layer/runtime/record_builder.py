@@ -118,9 +118,12 @@ SEMANTIC_TYPE_BINDING_FIELD_PATHS = {
 SEMANTIC_IDENTIFIER_PLACEHOLDERS = frozenset({"producer", "output"})
 
 
-def _semantic_identifier(value: Any) -> str:
-    """Normalize a payload label for use in a semantic path segment."""
-    normalized = re.sub(r"[^a-z0-9]+", "_", str(value).strip().lower()).strip("_")
+def _semantic_identifier(value: Any, *, preserve_case: bool = False) -> str:
+    """Sanitize a path identifier; outputs retain case, producer slugs do not."""
+    text = str(value).strip()
+    if not preserve_case:
+        text = text.lower()
+    normalized = re.sub(r"[^A-Za-z0-9]+", "_", text).strip("_")
     return normalized or "unknown"
 
 
@@ -176,7 +179,7 @@ def _resolve_dynamic_field_paths(fields: dict[str, Any]) -> dict[str, Any]:
             if name is None:
                 rewritten.append(segment)
             elif name in SEMANTIC_IDENTIFIER_PLACEHOLDERS:
-                rewritten.append(_semantic_identifier(bindings[name]))
+                rewritten.append(_semantic_identifier(bindings[name], preserve_case=name == "output"))
             else:
                 rewritten.append(str(bindings[name]))
         if unresolved:

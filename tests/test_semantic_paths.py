@@ -307,3 +307,19 @@ def test_future_output_rename_uses_the_same_compiler_path_and_does_not_retire_si
         lower_expression_predicate(prefix + 'old_output.class = "native"', model.record_types, semantic_paths=model)
     assert semantic_paths.renamed_output_path(prefix + 'old_output.flag') is None
     assert model.is_valid(prefix + 'old_output.flag')
+
+
+def test_canonical_paths_preserve_dynamic_values_and_prefer_fixed_children():
+    model = SemanticPathModel.from_ontology()
+    assert model.canonical_path('Crossmatch@MyProducer:MyChannel.Photometry.G.Flux.Native.Error') == (
+        'crossmatch@MyProducer:MyChannel.photometry.G.flux.native.error')
+    assert model.canonical_path('crossmatch@test.Quality.Flux_Excess_Factor') == 'crossmatch@test.quality.flux_excess_factor'
+    assert model.canonical_path('classification@test.Assessment.SNIa.Probability') == 'classification@test.assessment.SNIa.probability'
+    assert model.canonical_path('crossmatch@test.Distance.Estimate.MyMethod.Lower') == 'crossmatch@test.distance.estimate.MyMethod.lower'
+    assert model.canonical_path('crossmatch@test.Quality.MyDiagnostic') == 'crossmatch@test.quality.MyDiagnostic'
+    assert model.canonical_path('crossmatch@test.Photometry.{FILTER}.Mag') == 'crossmatch@test.photometry.{filter}.mag'
+
+
+def test_fixed_key_canonicalization_uses_declared_spelling_instead_of_lowercase():
+    model = SemanticPathModel.from_ontology(content=b'<example>:\n  <{name}>:\n    [FixedKey]:\n')
+    assert model.canonical_path('EXAMPLE.MyValue.fixedkey') == 'example.MyValue.FixedKey'

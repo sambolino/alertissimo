@@ -328,12 +328,14 @@ because East of North is not established. See the
 [GSC coverage contract](provider_field_coverage.md#antares-gsc-depth-version-21-6-december-2026).
 MILLIQUAS is next in its own reviewed catalogue PR, then NED; stop after NED.
 
-Known parser limitation found during AllWISE verification: concrete band path
-components are lowercased (`W1` becomes `w1`, likewise `G` becomes `g`). Use the
-approved `{filter}` form with native symbols in `in [W1, W2, W3, W4]` (or Gaia's
-`in [G, BP, RP]`) to address these catalogue bands faithfully. Correcting literal
-parameter spelling is a separate compiler follow-up; this slice does not change
-the parser's case rules.
+The priority compiler correction at version 22 preserves literal parameter
+spelling (bands, outputs and other `{...}` values) while canonicalizing fixed
+ontology keys. Gaia `photometry.G.mag`, AllWISE `photometry.W1.psf.mag` and GSC
+`photometry.Fpg.mag` no longer need a quantifier as a spelling workaround.
+`in [G, BP, RP]` still deliberately excludes Gaia's bright-star-only Grvs band.
+Historical workflows with possibly folded literal parameters require
+recompilation from their DSL text; unrelated intent and completed receipts
+remain unchanged. MILLIQUAS follows this priority fix as its own catalogue PR.
 
 All modes/latest plan on admitted ALeRCE/ZTF and Lasair/ZTF routes.
 Phase 3 admits ALeRCE/LSST temporal discovery and temporal cones using audited TAI

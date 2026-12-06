@@ -27,6 +27,7 @@ from test_dsl_source_lists import (
 from test_orchestration_confirm_downstream import _ConfirmThenGetExecutor, TARGET
 from test_dsl_counterpart_match import Executor as CounterpartExecutor, IDS as COUNTERPART_IDS
 from test_dsl_result_ordering import Executor as OrderingExecutor
+from test_antares_registry_architecture import CatalogueExecutor
 
 
 @dataclass(frozen=True)
@@ -121,6 +122,11 @@ CASES = (
              deferred_reason='measurement positions cannot substitute'),
     Showcase('25-unaudited-taxon-discovery', 'objects from ztf via fink\nwhere classification.best.taxon = "supernova"',
              NoCalls, deferred_reason='no supporter-complete search audit'),
+    Showcase('26-literal-catalogue-bands', 'objects ZTF20aafqubg from ztf via antares\n'
+             'with crossmatch from gaia_dr3 via antares\nwith crossmatch from allwise via antares\n'
+             'filter crossmatch@gaia_dr3:antares.photometry.G.mag < 30 AND '
+             'crossmatch@allwise:antares.photometry.W1.psf.mag < 30',
+             CatalogueExecutor, ztf('ZTF20aafqubg')),
 )
 
 
