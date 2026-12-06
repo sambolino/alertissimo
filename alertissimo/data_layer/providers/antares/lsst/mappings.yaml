@@ -1178,9 +1178,6 @@ mappings:
   # description: Native red-side optical magnitude in mag. R denotes the catalogue channel, not a universal Cousins R passband. The raw comment identifies the response: j denotes SERC J/Bj and R photometry, G denotes Gaia astrometry. Preserve the value without a passband or magnitude-system conversion. https://www.quasars.org/Milliquas-ReadMe.txt https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VII/283?format=html&tex=true
   crossmatch@milliquas:antares.photometry.R.mag:
   - locus_catalog_milliquas#rmag
-  # description: Angular distance from the NED positional-search field centre.  Arcmin converted to arcsec with scale(60). Distance from the original NED search centre, not a transient association separation. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
-  crossmatch@ned:antares.separation.from_search_center:
-  - locus_catalog_ned#Distance_arcmin
 
   # description: Angular size distance for the selected cosmology and reference-frame-corrected redshift. Native Mpc. Preserve the reported quantity, not a calculation under an invented cosmology. Distances in Mpc and scale in pc/arcsec; retain the delivered value without assuming cosmological parameters. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
   crossmatch@ned:antares.distance.estimate.cosmological.angular_diameter:
@@ -1292,6 +1289,14 @@ mappings:
   # description: Uncertainty of heliocentric radial velocity/corrected velocity; preserve frame and correction prescription. Heliocentric only. No conversion from Gaia barycentric or NED flow-corrected values. Heliocentric frame, km/s; no velocity inferred from redshift. https://ned.ipac.caltech.edu/help/objresult_help.html https://ned.ipac.caltech.edu/byname
   crossmatch@ned:antares.kinematics.radial_velocity.error:
   - locus_catalog_ned#unc_heliocentric_velocity
+
+  # description: Declination proper motion in mas/yr. GSC 2.4.0 metadata declares decpm/decpmErr with these units; the captured legacy export names are DecProperMotion/DecProperMotionErr. Preserve the signed motion and uncertainty without rescaling. https://gsss.stsci.edu/webservices/vo/CatalogSearch.aspx?CATALOG=GSC240&RA=120&DEC=-6&SR=0&FORMAT=VOTABLE https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm
+  crossmatch@gsc:antares.astrometric_solution.proper_motion.dec:
+  - locus_catalog_bright#decProperMotion
+
+  # description: Declination proper-motion uncertainty in mas/yr. GSC 2.4.0 metadata declares decpm/decpmErr with these units; the captured legacy export names are DecProperMotion/DecProperMotionErr. Preserve the signed motion and uncertainty without rescaling. https://gsss.stsci.edu/webservices/vo/CatalogSearch.aspx?CATALOG=GSC240&RA=120&DEC=-6&SR=0&FORMAT=VOTABLE https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm
+  crossmatch@gsc:antares.astrometric_solution.proper_motion.dec.error:
+  - locus_catalog_bright#decProperMotionErr
 
 transforms:
   lightcurve@lsst:antares.points.photometry.{filter}:
@@ -1780,14 +1785,6 @@ transforms:
       skip_null: true
       note: The standard-aperture flag bit 32 denotes a 95% brightness upper limit. Test that bit only; bit 8 alone is not sufficient to assert
         an aperture limit. The band-level upper_limit independently describes primary profile-fit photometry. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
-  crossmatch@ned:antares.separation.from_search_center:
-    locus_catalog_ned#Distance_arcmin:
-      type: scale
-      factor: 60
-      skip_null: true
-      note: Angular distance from the NED positional-search field centre.  Arcmin converted to arcsec with scale(60). Distance
-        from the original NED search centre, not a transient association separation. https://ned.ipac.caltech.edu/help/objresult_help.html
-        https://ned.ipac.caltech.edu/byname
   crossmatch@ned:antares.distance.estimate.cosmological.unit:
     locus_catalog_ned#angular_size_distance:
       type: value_map

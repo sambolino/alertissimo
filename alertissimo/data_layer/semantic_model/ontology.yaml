@@ -541,9 +541,6 @@ levels:
   [east]:
     description: "East-west angular component (negative = west)"
     unit: arcsec
-  [from_search_center]:
-    description: "Angular separation from a query, cone-search, or alert-search center"
-    unit: arcsec
 
   level: L6
   [reference]:

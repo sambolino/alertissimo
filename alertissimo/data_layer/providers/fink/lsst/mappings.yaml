@@ -659,8 +659,6 @@ mappings:
   - sources#r:ssObjectId
   - conesearch#r:ssObjectId
   - sso#r:ssObjectId
-  measurement@lsst:fink.separation.from_search_center:
-  - conesearch#v:separation_degree
   measurement@lsst:fink.solar_system.designation:
   - sso#r:designation
   measurement@lsst:fink.solar_system.name:
@@ -1034,10 +1032,6 @@ transforms:
       skip_null: true
     conesearch#r:firstDiaSourceMjdTai:
       skip_null: true
-  measurement@lsst:fink.separation.from_search_center:
-    conesearch#v:separation_degree:
-      type: scale
-      factor: 3600
   measurement@lsst:fink.solar_system.identity.object_id:
     sources#r:ssObjectId: &optional_ss_object_id
       type: value_map

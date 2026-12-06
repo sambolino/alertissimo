@@ -855,6 +855,14 @@ mappings:
   # description: Flag for an object known to be variable; not a probability. Preserve the native flag, including zero; this is not a probability or a count. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
   crossmatch@gsc:antares.classification.assessment.variable.flag:
   - locus_catalog_bright#variableFlag
+  # description: Declination proper motion in mas/yr. GSC 2.4.0 metadata declares decpm/decpmErr with these units; the captured legacy export names are DecProperMotion/DecProperMotionErr. Preserve the signed motion and uncertainty without rescaling. https://gsss.stsci.edu/webservices/vo/CatalogSearch.aspx?CATALOG=GSC240&RA=120&DEC=-6&SR=0&FORMAT=VOTABLE https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm
+  crossmatch@gsc:antares.astrometric_solution.proper_motion.dec:
+  - locus_catalog_bright#decProperMotion
+
+  # description: Declination proper-motion uncertainty in mas/yr. GSC 2.4.0 metadata declares decpm/decpmErr with these units; the captured legacy export names are DecProperMotion/DecProperMotionErr. Preserve the signed motion and uncertainty without rescaling. https://gsss.stsci.edu/webservices/vo/CatalogSearch.aspx?CATALOG=GSC240&RA=120&DEC=-6&SR=0&FORMAT=VOTABLE https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm
+  crossmatch@gsc:antares.astrometric_solution.proper_motion.dec.error:
+  - locus_catalog_bright#decProperMotionErr
+
 transforms:
   lightcurve@ztf:antares.points.photometry.{filter}:
     locus_alerts#properties.ant_passband:

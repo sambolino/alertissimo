@@ -196,3 +196,7 @@ unmapped:
       aggregate and cannot be placed under a fabricated science subcontainer. Keep
       explicit debt until the image-plane/aggregate measurement structure is modeled
       without semantic collision.
+- conesearch#v:separation_degree:
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Cone query-centre offset in degrees; it is not an assertion-relative transient association separation. Retained in raw
+      receipts after retiring separation.from_search_center; no replacement offset is inferred. https://github.com/astrolabsoftware/fink-object-api/tree/1bd5c161497f515b0d0b343a42c10f2bc8f3fd2c

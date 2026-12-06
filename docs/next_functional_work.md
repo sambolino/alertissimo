@@ -343,14 +343,21 @@ The slug correction is merged as #420. The MILLIQUAS slice now reviews its seven
 accepted source fields on ANTARES/LSST, adding native B/R magnitudes and their
 producer domain; `qpct` stays ledgered and no ZTF payload is introduced. See the
 [MILLIQUAS field contract](provider_field_coverage.md#antares-milliquas-depth-6-december-2026).
-The NED slice completes this ANTARES sequence: 29/136 raw LSST fields mapped,
-107 ledgered with reviewed reasons, no ZTF NED payload invented. Version 23
+The NED slice completes this ANTARES sequence: 28/136 raw LSST fields mapped,
+108 ledgered with reviewed reasons, no ZTF NED payload invented. Version 23
 reserves the fixed unbanded/cosmological/kinematics/morphology namespaces;
 affected older intent requires recompilation, while unrelated intent and
 completed receipts are unchanged. `Redshift_1` stays mapped pending alias evidence.
 See the [NED field contract](provider_field_coverage.md#antares-ned-depth-version-23-6-december-2026).
-**Stop and report after NED. The classification remodel starts with a read-only
-inventory only after the maintainer's go; no next pair is authorized here.**
+Merged #422 completes the catalogue PRs. The version-24 closeout retires the
+query-centre separation leaf (NED and its Fink cone users), reclassifies 2MASS
+`pts_key`/Gaia variability `solid` as bookkeeping, and adds GSC Dec motion/error
+after checking the GSC 2.4 metadata. RA motion and shape remain ledgered where
+conventions or angular units are unestablished; NED aliases still await a live capture.
+See the [closeout contract](provider_field_coverage.md#antares-catalogue-closeout-version-24-6-december-2026).
+**Stop here. The classification remodel starts with a read-only inventory on the
+maintainer's go and includes ANTARES light-curve features. No inventory,
+classification implementation or next pair is authorized by this closeout.**
 
 All modes/latest plan on admitted ALeRCE/ZTF and Lasair/ZTF routes.
 Phase 3 admits ALeRCE/LSST temporal discovery and temporal cones using audited TAI
