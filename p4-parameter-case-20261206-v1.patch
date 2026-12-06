@@ -1,0 +1,1385 @@
+diff --git a/ARCHITECTURE.md b/ARCHITECTURE.md
+index 16c14f9..a2278f9 100644
+--- a/ARCHITECTURE.md
++++ b/ARCHITECTURE.md
+@@ -533,7 +533,7 @@ No kind is guessed and no PR auto-merges. The classifier policy guide owns the
+   completeness remain open. Required-component receipts independently prove explicit
+   empty arrays; no persisted result fields are added.
+   No Portfolio/result schema or runtime layer is added. WorkflowIR carries
+-  `dsl_version`: new construction uses 21; unversioned serialized IR loads as 1,
++  `dsl_version`: new construction uses 22; unversioned serialized IR loads as 1,
+   and newer versions are refused. Existing version-1/2/3/4 workflows retain their
+   versions, except the refused pre-version-5 combination of confirm and latest;
+   `get_measurement` requires 3 and cannot implicitly upgrade continuation.
+@@ -616,6 +616,22 @@ describe the source, with no source `best` or transient vote. The unverified
+ position-angle convention stays ledgered. See the
+ [GSC coverage contract](docs/provider_field_coverage.md#antares-gsc-depth-version-21-6-december-2026).
+ 
++## Literal parameter spelling (version 22)
++
++Version 22 preserves literal ontology-parameter spelling in expressions, including
++bands, outputs and other dynamic names. Parsing keeps the input; scope resolution
++canonicalizes only fixed ontology keys, including within collection elements.
++Producer/channel slugs are not case-folded by this correction. Normalization
++preserves `{output}` case while retaining punctuation-to-underscore sanitization;
++producer slug normalization remains unchanged. Thus ALeRCE's vector uses
++`assessment.SNIa`, while Fink's declared lowercase outputs retain their names.
++Result-view ordering uses the same reference resolution, without execution sorting.
++Historical workflows with literal band/output components, or possibly folded
++other parameter values, require recompilation from DSL text. Fixed paths and
++unfolded parameter placeholders keep their version; completed receipts are never
++rewritten. A vocabulary-backed spelling hint is a warning, never a case-insensitive
++alias or a change in admission. The showcase includes literal Gaia/AllWISE bands.
++
+ ## Quantity paths (version 16)
+ 
+ A scalar bracket leaf may carry metadata children: `redshift` and
+diff --git a/README.md b/README.md
+index 1e9cf85..88f2660 100644
+--- a/README.md
++++ b/README.md
+@@ -96,12 +96,12 @@ Reaching that physical safety limit raises an explicit error; Alertissimo does n
+ 
+ ## DSL examples
+ 
+-The [offline DSL showcase](tests/test_dsl_showcase.py) contains 25 curated programs,
+-from object lookup to multi-broker taxon quorum, collections, local photometry and
+-cross-survey counterparts. Every runnable entry executes against existing recorded
+-or synthetic fixtures and checks the resulting identities; deferred entries name
+-their current reason and make no provider calls. The limit-predecessor example
+-explicitly checks unknown evidence. Its complete DSL strings also seed the phase-6
++The [offline DSL showcase](tests/test_dsl_showcase.py) contains 26 curated programs,
++from object lookup to multi-broker taxon quorum, collections, literal catalogue
++bands, local photometry and cross-survey counterparts. Every runnable entry
++executes against existing recorded or synthetic fixtures and checks the resulting
++identities; deferred entries name their current reason and make no provider calls.
++The limit-predecessor example explicitly checks unknown evidence. Its complete DSL strings also seed the phase-6
+ NLP handoff; offline success does not establish live route coverage.
+ 
+ For live end-to-end DSL acceptance examples, use:
+diff --git a/alertissimo/data_layer/runtime/record_builder.py b/alertissimo/data_layer/runtime/record_builder.py
+index d625b6b..f0921b7 100644
+--- a/alertissimo/data_layer/runtime/record_builder.py
++++ b/alertissimo/data_layer/runtime/record_builder.py
+@@ -118,9 +118,12 @@ SEMANTIC_TYPE_BINDING_FIELD_PATHS = {
+ SEMANTIC_IDENTIFIER_PLACEHOLDERS = frozenset({"producer", "output"})
+ 
+ 
+-def _semantic_identifier(value: Any) -> str:
+-    """Normalize a payload label for use in a semantic path segment."""
+-    normalized = re.sub(r"[^a-z0-9]+", "_", str(value).strip().lower()).strip("_")
++def _semantic_identifier(value: Any, *, preserve_case: bool = False) -> str:
++    """Sanitize a path identifier; outputs retain case, producer slugs do not."""
++    text = str(value).strip()
++    if not preserve_case:
++        text = text.lower()
++    normalized = re.sub(r"[^A-Za-z0-9]+", "_", text).strip("_")
+     return normalized or "unknown"
+ 
+ 
+@@ -176,7 +179,7 @@ def _resolve_dynamic_field_paths(fields: dict[str, Any]) -> dict[str, Any]:
+             if name is None:
+                 rewritten.append(segment)
+             elif name in SEMANTIC_IDENTIFIER_PLACEHOLDERS:
+-                rewritten.append(_semantic_identifier(bindings[name]))
++                rewritten.append(_semantic_identifier(bindings[name], preserve_case=name == "output"))
+             else:
+                 rewritten.append(str(bindings[name]))
+         if unresolved:
+diff --git a/alertissimo/data_layer/semantic_model/semantic_paths.py b/alertissimo/data_layer/semantic_model/semantic_paths.py
+index e48277e..761cdb7 100644
+--- a/alertissimo/data_layer/semantic_model/semantic_paths.py
++++ b/alertissimo/data_layer/semantic_model/semantic_paths.py
+@@ -268,6 +268,39 @@ class SemanticPathModel:
+                 children.append(target)
+         return children
+ 
++    def canonical_path(self, semantic_path: str) -> str:
++        """Canonicalize fixed keys while preserving parameter values and slugs.
++
++        Fixed children take precedence over dynamic children, as in path lookup.
++        Unknown suffixes stay untouched for the ordinary path validator to reject.
++        """
++        head, *components = semantic_path.split(".")
++        noun, at, qualifier = head.partition("@")
++        roots = [node for name, node in self.roots.items() if name.casefold() == noun.casefold()]
++        if not roots:
++            return semantic_path
++        result = [roots[0].name + (at + qualifier if at else "")]
++        nodes = roots
++        for index, component in enumerate(components):
++            children = [child for node in nodes for child in self._children(node)]
++            fixed = [child for child in children if not child.dynamic and child.name.casefold() == component.casefold()]
++            names = {child.name for child in fixed}
++            if len(names) > 1:
++                raise ValueError(f"ambiguous fixed ontology key {component!r}")
++            nodes = fixed or [child for child in children if child.dynamic]
++            if not nodes:
++                result.extend(components[index:])
++                break
++            # A placeholder names an ontology parameter, rather than its value.
++            if fixed:
++                component = next(iter(names))
++            elif component.startswith("{"):
++                placeholders = {node.name for node in nodes if node.name.casefold() == component.casefold()}
++                if len(placeholders) == 1:
++                    component = next(iter(placeholders))
++            result.append(component)
++        return ".".join(result)
++
+     def _path_nodes(self, semantic_path: str) -> tuple[_Node, ...]:
+         if renamed_quantity_path(semantic_path) or renamed_output_path(semantic_path):
+             return ()
+diff --git a/alertissimo/dsl/expression.py b/alertissimo/dsl/expression.py
+index 5ff9d32..ef75dec 100644
+--- a/alertissimo/dsl/expression.py
++++ b/alertissimo/dsl/expression.py
+@@ -185,10 +185,10 @@ def _reference(raw: str) -> ReferenceExpression:
+         if colon:
+             channel = channel_value or None
+     return ReferenceExpression(
+-        root=root.lower(),
+-        path=tuple(item.lower() for item in path),
+-        producer=producer.lower() if producer else None,
+-        channel=channel.lower() if channel else None,
++        root=root,
++        path=tuple(path),
++        producer=producer or None,
++        channel=channel,
+     )
+ 
+ 
+diff --git a/alertissimo/dsl/lowering.py b/alertissimo/dsl/lowering.py
+index 0365548..bba9abf 100644
+--- a/alertissimo/dsl/lowering.py
++++ b/alertissimo/dsl/lowering.py
+@@ -1539,6 +1539,13 @@ def _lower_fragment_intent(
+     semantic_paths=None, graph: CapabilityGraph | None = None,
+ ) -> SurfaceCompilation:
+     """Lower continuation intent using its actual canonical base."""
++    # Validate the old prefix before a fresh clause can raise the run version.
++    # Completed intent must not escape a recompilation guard through an upgrade.
++    if base_workflow.dsl_version < 22:
++        try:
++            WorkflowIR.model_validate(base_workflow.model_dump())
++        except ValueError as error:
++            raise SurfaceLoweringError(str(error), code="workflow_language_version") from error
+     if base_workflow.dsl_version < 8:
+         for index, clause in enumerate(context.clauses):
+             if isinstance(clause, ConfirmClause) and not clause.brokers:
+@@ -1644,11 +1651,27 @@ def _lower_fragment_intent(
+             code="missing_requirement_occurrence",
+         )
+     try:
++        from alertissimo.orchestration.ir.predicates import _collection_paths
++        paths = semantic_paths if hasattr(semantic_paths, "parameter_scopes") else _collection_paths()
++
++        def literal_parameters(path):
++            return any(not prefix.rsplit(".", 1)[-1].startswith("{")
++                       for prefix, _ in paths.parameter_scopes(path))
++
++        new_references = []
++        for step in steps[len(base_workflow.steps):]:
++            new_references.extend(getattr(step, "required_components", ()))
++            if getattr(step, "predicate", None) is not None:
++                new_references.extend(iter_semantic_references(step.predicate))
++        spelling_version = 22 if (
++            any(literal_parameters(ref.ontology_path) for ref in new_references)
++            or any(literal_parameters(key.expression) for key in view.order_by or ())
++        ) else 1
+         workflow = WorkflowIR(
+             steps=steps,
+             name=name if name is not None else base_workflow.name,
+             description=base_workflow.description,
+-            dsl_version=max(base_workflow.dsl_version, 11 if view.order_by else 1,
++            dsl_version=max(base_workflow.dsl_version, spelling_version, 11 if view.order_by else 1,
+                             13 if any(isinstance(step, LightcurveStep) for step in steps[len(base_workflow.steps):]) else 1,
+                             14 if any(isinstance(step, GetCrossmatchStep) or any(
+                                 ref.semantic_type == "crossmatch" for ref in iter_semantic_references(step.predicate))
+diff --git a/alertissimo/dsl/predicate_lowering.py b/alertissimo/dsl/predicate_lowering.py
+index ee24eea..a842717 100644
+--- a/alertissimo/dsl/predicate_lowering.py
++++ b/alertissimo/dsl/predicate_lowering.py
+@@ -79,6 +79,7 @@ def lower_expression_predicate(
+         scoped_noun=scoped_noun,
+         scoped_producer=scoped_producer,
+         scoped_channel=scoped_channel,
++        semantic_paths=semantic_paths,
+     )
+ 
+     def operand(value, *, element=False):
+diff --git a/alertissimo/dsl/validation.py b/alertissimo/dsl/validation.py
+index 05171c4..8c7100b 100644
+--- a/alertissimo/dsl/validation.py
++++ b/alertissimo/dsl/validation.py
+@@ -135,6 +135,7 @@ def resolve_expression_references(
+     scoped_noun: str | None = None,
+     scoped_producer: str | None = None,
+     scoped_channel: str | None = None,
++    semantic_paths=None,
+ ) -> Expression:
+     """Resolve syntactic references against ontology record scope.
+ 
+@@ -147,19 +148,31 @@ def resolve_expression_references(
+     """
+ 
+     parsed = parse_expression(expression) if isinstance(expression, str) else expression
++    if semantic_paths is None:
++        from alertissimo.orchestration.ir.predicates import _collection_paths
++        semantic_paths = _collection_paths()
++
++    def canonical(noun, parts):
++        text = ".".join((noun, *parts))
++        normalize = getattr(semantic_paths, "canonical_path", lambda value: value)
++        return tuple(normalize(text).split(".")[1:])
+ 
+     def resolve_reference(
+         reference: ReferenceExpression,
+         *,
+         allow_bare_record: bool,
+-        element: bool = False,
++        element: ReferenceExpression | None = None,
+     ) -> ReferenceExpression:
+         root = _normalize_noun(reference.root)
+         if element:
+             if root in record_types or reference.producer is not None or reference.channel is not None:
+                 raise ValueError("count conditions require paths relative to the current element")
+-            return reference.model_copy(update={"root": root, "record_type": None,
++            parts = canonical(element.record_type or element.root,
++                              (*element.path, reference.root, *reference.path))[len(element.path):]
++            return reference.model_copy(update={"root": parts[0], "path": parts[1:], "record_type": None,
+                                                 "resolution": "unresolved"})
++        if reference.record_type in record_types and reference.resolution != "unresolved":
++            return reference.model_copy(update={"path": canonical(reference.record_type, reference.path)})
+         absolute_evidence = bool(
+             reference.path
+             or reference.producer is not None
+@@ -179,6 +192,7 @@ def resolve_expression_references(
+                     "producer": producer,
+                     "channel": channel,
+                     "resolution": "absolute",
++                    "path": canonical(root, reference.path),
+                 }
+             )
+ 
+@@ -192,14 +206,14 @@ def resolve_expression_references(
+                     "record_type": scoped_noun,
+                     "producer": scoped_producer,
+                     "channel": scoped_channel,
+-                    "path": (root, *reference.path),
++                    "path": canonical(scoped_noun, (reference.root, *reference.path)),
+                     "resolution": "scoped",
+                 }
+             )
+ 
+         return reference.model_copy(update={"root": root})
+ 
+-    def resolve_node(node: ExpressionModel, *, element: bool = False) -> ExpressionModel:
++    def resolve_node(node: ExpressionModel, *, element: ReferenceExpression | None = None) -> ExpressionModel:
+         from .expression import (
+             AggregateExpression,
+             QuantifierExpression,
+@@ -210,9 +224,10 @@ def resolve_expression_references(
+         )
+ 
+         if isinstance(node, AggregateExpression):
++            collection = resolve_reference(node.reference, allow_bare_record=True)
+             return node.model_copy(update={
+-                "reference": resolve_reference(node.reference, allow_bare_record=True),
+-                "condition": (resolve_node(node.condition, element=True)
++                "reference": collection,
++                "condition": (resolve_node(node.condition, element=collection)
+                               if node.condition is not None else None),
+             })
+         if isinstance(node, QuantifierExpression):
+@@ -371,6 +386,7 @@ def _validate_expression_paths(
+             scoped_noun=scoped_noun,
+             scoped_producer=scoped_producer,
+             scoped_channel=scoped_channel,
++            semantic_paths=model,
+         )
+         from .expression import contains_collection_expression
+         if contains_collection_expression(resolved):
+@@ -443,6 +459,27 @@ def _validate_expression_paths(
+                     clause_index=clause_index,
+                 )
+             )
++        elif (reference.record_type == "classification" and reference.producer and reference.channel
++              and len(reference.path) >= 2 and reference.path[0] == "assessment"
++              and not reference.path[1].startswith("{")):
++            from alertissimo.data_layer.paths import PROVIDERS_ROOT
++            from alertissimo.data_layer.runtime.classification_headline import load_policy
++            from alertissimo.data_layer.runtime.record_builder import _semantic_identifier
++            output = reference.path[1]
++            labels = set()
++            for origin in origins:
++                if not (PROVIDERS_ROOT / reference.channel / origin / "classifiers.yaml").is_file():
++                    continue
++                for method in load_policy(reference.channel, origin)["classifiers"]:
++                    if method["producer"] == reference.producer:
++                        labels.update(_semantic_identifier(row["label"], preserve_case=True)
++                                      for row in method["vocabulary"])
++            suggestions = {label for label in labels if label != output and label.casefold() == output.casefold()}
++            if output not in labels and len(suggestions) == 1:
++                issues.append(SurfaceValidationIssue(
++                    severity=ValidationSeverity.WARNING, code="output_spelling_hint", clause_index=clause_index,
++                    message=f"output {output!r} is case-sensitive; did you mean {next(iter(suggestions))!r}?",
++                ))
+     return issues
+ 
+ 
+diff --git a/alertissimo/orchestration/ir/models.py b/alertissimo/orchestration/ir/models.py
+index 2ff7fec..fb5ded8 100644
+--- a/alertissimo/orchestration/ir/models.py
++++ b/alertissimo/orchestration/ir/models.py
+@@ -19,7 +19,7 @@ from .predicates import Predicate, SemanticReference
+ 
+ NonEmptyStr = Annotated[str, Field(min_length=1, pattern=r".*\S.*")]
+ PositiveFloat = Annotated[float, Field(gt=0)]
+-CURRENT_DSL_VERSION = 21
++CURRENT_DSL_VERSION = 22
+ LIGHTCURVE_DERIVATION_METHOD = "photometry_v1"
+ LIGHTCURVE_DERIVATION_ARRAYS = frozenset({"points", "forced_photometry_points", "magnitude_rate_points", "color_points"})
+ 
+@@ -784,10 +784,24 @@ class WorkflowIR(IRModel):
+                 raise ValueError(
+                     f"quantity path {path!r} changed in version 16; recompile from its DSL text"
+                 )
++            if type(version) is int and version < 22:
++                from .predicates import _collection_paths
++                for prefix, parameter in _collection_paths().parameter_scopes(path):
++                    component = prefix.rsplit(".", 1)[-1]
++                    if (not component.startswith("{") and
++                        (parameter in ("filter", "output") or component == component.lower()
++                         and any(character.isalpha() for character in component))):
++                        raise ValueError(
++                            f"parameter component {component!r} uses the spelling contract changed in version 22; "
++                            "recompile from its DSL text"
++                        )
+ 
+         def reference_path(ref):
+             noun, path = ref.get("semantic_type"), ref.get("field_path", "")
+-            return noun + "." + path.strip().strip(".") if isinstance(noun, str) and isinstance(path, str) else None
++            if not isinstance(noun, str) or not isinstance(path, str):
++                return None
++            path = path.strip().strip(".")
++            return noun + ("." + path if path else "")
+ 
+         def reference(ref, collection=None):
+             if isinstance(ref, BaseModel):
+@@ -808,6 +822,8 @@ class WorkflowIR(IRModel):
+                 node = node.model_dump()
+             if not isinstance(node, dict) or node.get("kind") == "literal":
+                 return
++            if version == 1 and node.get("kind") in ("aggregate", "quantifier"):
++                raise ValueError("collection predicates require dsl_version 2")
+             if node.get("kind") == "aggregate":
+                 ref = node.get("reference", {})
+                 reference(ref)
+diff --git a/docs/classification_headline_policy.md b/docs/classification_headline_policy.md
+index 376efce..cc6440a 100644
+--- a/docs/classification_headline_policy.md
++++ b/docs/classification_headline_policy.md
+@@ -211,6 +211,16 @@ characters to `_`, trim, and use `unknown` only for an empty result. Raw native
+ names remain in descriptions; native request parameters are unchanged. The audit
+ normalizes listing names with this same function before comparing them.
+ 
++From version 22, output identifiers preserve case while keeping the same
++punctuation-to-underscore sanitization. ALeRCE `SNIa` is therefore
++`classification@lc_classifier:alerce.assessment.SNIa.probability`; a native
++`SN Ia` output becomes `SN_Ia`. Producer/channel slugs and Fink's already-lowercase
++output names are unchanged. New DSL text must use the exact output spelling;
++where the producer's vocabulary gives one unambiguous case-only alternative,
++validation warns "did you mean …?" without aliasing the name. Historical literal
++output references require recompilation; completed receipts retain their original
++paths and values.
++
+ ALeRCE uses shared reviewed label meanings across its classifiers. YAML anchors
+ share identical rows, while each classifier retains its own vocabulary. The six
+ Periodic/Stochastic/Transient child classifiers are `conditional_model`, with
+diff --git a/docs/dsl_collections.md b/docs/dsl_collections.md
+index 93702db..77d1dfe 100644
+--- a/docs/dsl_collections.md
++++ b/docs/dsl_collections.md
+@@ -23,9 +23,9 @@ filter for every {filter} in [Fpg, Jpg]: (
+ ```
+ 
+ This is a user-selected threshold over previously requested GSC material.
+-The native plate bands are not converted to standard filters. Quantified band
+-symbols preserve their spelling; concrete band path components still have the
+-[recorded lowercasing limitation](next_functional_work.md#5-uniform-temporal-selection-and-global-latest).
++The native plate bands are not converted to standard filters. Both quantified
++symbols and literal band components preserve their spelling from version 22;
++`crossmatch@gsc:antares.photometry.Fpg.mag` is also a valid literal reference.
+ 
+ ```text
+ where count(measurement@ztf:fink
+@@ -112,8 +112,9 @@ an absent Grvs magnitude remains unknown rather than disappearing from the domai
+ 
+ AllWISE declares `[W1, W2, W3, W4]` on either candidate survey. Its profile-fit
+ magnitude is `photometry.{filter}.psf.mag`; native fluxes use `.flux.native` in DN.
+-Use native symbols through explicit `in` restrictions: literal path components
+-are currently lowercased by the expression parser. A new DSL quantifier over an
++Literal references such as `crossmatch@allwise:antares.photometry.W1.psf.mag`
++retain the native band spelling. Explicit `in` restrictions select a subset of
++bands; they are not a case-preservation workaround. A new DSL quantifier over an
+ explicitly empty producer domain fails validation with
+ `<producer> declares no photometric bands`. It never falls back to survey bands.
+ Previously saved empty-domain predicates retain unknown at replay.
+@@ -493,7 +494,7 @@ and existing producer/channel and method-selection guards remain. For example:
+ ```text
+ objects from ztf via alerce
+ inside (10, 20, 30arcsec)
+-where classification@lc_classifier:alerce.assessment.snia.probability >= 0.8
++where classification@lc_classifier:alerce.assessment.SNIa.probability >= 0.8
+ latest 1
+ ```
+ 
+diff --git a/docs/next_functional_work.md b/docs/next_functional_work.md
+index bacc449..e2a5f33 100644
+--- a/docs/next_functional_work.md
++++ b/docs/next_functional_work.md
+@@ -328,12 +328,14 @@ because East of North is not established. See the
+ [GSC coverage contract](provider_field_coverage.md#antares-gsc-depth-version-21-6-december-2026).
+ MILLIQUAS is next in its own reviewed catalogue PR, then NED; stop after NED.
+ 
+-Known parser limitation found during AllWISE verification: concrete band path
+-components are lowercased (`W1` becomes `w1`, likewise `G` becomes `g`). Use the
+-approved `{filter}` form with native symbols in `in [W1, W2, W3, W4]` (or Gaia's
+-`in [G, BP, RP]`) to address these catalogue bands faithfully. Correcting literal
+-parameter spelling is a separate compiler follow-up; this slice does not change
+-the parser's case rules.
++The priority compiler correction at version 22 preserves literal parameter
++spelling (bands, outputs and other `{...}` values) while canonicalizing fixed
++ontology keys. Gaia `photometry.G.mag`, AllWISE `photometry.W1.psf.mag` and GSC
++`photometry.Fpg.mag` no longer need a quantifier as a spelling workaround.
++`in [G, BP, RP]` still deliberately excludes Gaia's bright-star-only Grvs band.
++Historical workflows with possibly folded literal parameters require
++recompilation from their DSL text; unrelated intent and completed receipts
++remain unchanged. MILLIQUAS follows this priority fix as its own catalogue PR.
+ 
+ All modes/latest plan on admitted ALeRCE/ZTF and Lasair/ZTF routes.
+ Phase 3 admits ALeRCE/LSST temporal discovery and temporal cones using audited TAI
+diff --git a/docs/provider_field_coverage.md b/docs/provider_field_coverage.md
+index 72dcb4a..4195ae7 100644
+--- a/docs/provider_field_coverage.md
++++ b/docs/provider_field_coverage.md
+@@ -24,6 +24,94 @@ The same capture has 316 authoritative Alerts versus a 280-row secondary client
+ lightcurve. Preserve the existing authoritative observation route instead of
+ mapping duplicate representations as additional observations.
+ 
++## Literal parameter spelling (version 22, 6 December 2026)
++
++Baseline: main `ef593bf`, after merged #418. Expressions preserve literal band,
++output and other `{...}` values. Fixed keys canonicalize to their ontology spelling,
++including scoped and collection-element references; producer/channel slugs stay
++unchanged. Thus `crossmatch@gaia_dr3:antares.photometry.G.mag` and
++`crossmatch@allwise:antares.photometry.W1.psf.mag` match their native fields without
++a quantifier workaround. Explicit band restrictions still select a subset; Gaia
++`in [G, BP, RP]` deliberately excludes the bright-star-only Grvs band.
++
++The same PR corrects the approved second source of case folding: normalization
++now preserves `{output}` case, retaining punctuation sanitization. ALeRCE's captured
++SNIa row becomes `assessment.SNIa.{class,probability,rank}`, and SN Ia becomes
++`SN_Ia`; Fink's already-lowercase outputs keep their fields and values. A producer's
++vocabulary can supply a unique "did you mean …?" warning for case-only mistakes.
++This never aliases the name: a new query with lowercase `snia` remains unknown.
++No native values, producer/channel slugs, YAML declarations or receipt fields change.
++
++Version 22 refuses historical workflows with literal band/output path components,
++or possibly folded lowercase values of other path parameters, with "recompile from
++its DSL text". Fixed-key intent and unfolded placeholders retain their version;
++completed historical record receipts are not rewritten. A fresh continuation that
++adds a literal parameter uses version 22 while retaining its completed prefix.
++The old prefix is checked before any version upgrade, so a stale in-memory workflow
++cannot use a new clause to bypass recompilation. Result-view references share the
++same canonicalization; execution does not sort. The 26th showcase program executes
++Gaia G and AllWISE W1 literals against an explicitly offline fixture composition.
++
++### Focused verification
++
++The sandbox used its virtualenv Python with the following exact selections and
++flags. Counts are per batch and overlap; no full CI or release-package check was
++run here. Live provider coverage is not inferred from these offline checks.
++
++
++```bash
++PYTHONPATH=. PYTHONDONTWRITEBYTECODE=1 python -m pytest -q -x --tb=short -p no:warnings \
++  tests/test_dsl_expressions.py tests/test_dsl_showcase.py \
++  tests/test_antares_registry_architecture.py tests/test_workflow_language_version.py \
++  tests/test_semantic_paths.py tests/test_alerce_classification_mappings.py \
++  tests/test_alerce_ztf_authoritative_payloads.py tests/test_alerce_lsst_authoritative_payloads.py \
++  tests/test_fink_ztf_authoritative_payloads.py tests/test_portfolio_serialization.py
++# 610 passed in 31.31s
++```
++
++
++```bash
++PYTHONPATH=. PYTHONDONTWRITEBYTECODE=1 python -m pytest -q -x --tb=short -p no:warnings \
++  tests/test_dsl_lowering.py tests/test_dsl_formal_grammar.py \
++  tests/test_dsl_predicate_preservation.py tests/test_dsl_collection_syntax.py \
++  tests/test_dsl_required_components.py tests/test_dsl_result_ordering.py \
++  tests/test_orchestration_collection_predicates.py tests/test_orchestration_collection_evaluation.py \
++  tests/test_dsl_fragments.py tests/test_api_continuation.py \
++  tests/test_dsl_alerce_classification.py tests/test_dsl_multi_broker_classification.py \
++  tests/test_fink_lsst_authoritative_payloads.py
++# 382 passed in 23.55s
++```
++
++
++```bash
++PYTHONPATH=. PYTHONDONTWRITEBYTECODE=1 python -m pytest -q -x --tb=short -p no:warnings \
++  tests/test_workflow_language_version.py tests/test_dsl_fragments.py \
++  tests/test_dsl_expressions.py tests/test_semantic_paths.py \
++  tests/test_dsl_result_ordering.py
++# 371 passed in 4.80s
++```
++
++
++```bash
++PYTHONPATH=. PYTHONDONTWRITEBYTECODE=1 python -m pytest -q -x --tb=short -p no:warnings \
++  tests/test_classification_native_taxon.py tests/test_classification_headline_policy.py \
++  tests/test_classification_headline_integration.py tests/test_semantic_record_builder.py \
++  tests/test_dsl_alerce_lsst_temporal.py tests/test_dsl_confirm.py \
++  tests/test_dsl_confirm_latest.py tests/test_dsl_counterpart_match.py \
++  tests/test_dsl_initial_classification_evidence.py tests/test_dsl_multi_broker_cone_evidence.py \
++  tests/test_dsl_initial_evidence.py
++# 479 passed in 36.71s
++```
++
++
++```bash
++PYTHONPATH=. PYTHONDONTWRITEBYTECODE=1 python -m pytest -q -x --tb=short -p no:warnings \
++  tests/test_dsl_latest_walk.py tests/test_dsl_measurement_retrieval.py \
++  tests/test_dsl_photometry.py tests/test_dsl_source_lists.py \
++  tests/test_orchestration_evidence_budget.py tests/test_orchestration_ir_models.py
++# 229 passed in 28.68s
++```
++
+ ## ANTARES GSC depth (version 21, 6 December 2026)
+ 
+ Baseline: main `31efd0f`, after merged #417. This fifth reviewed catalogue PR
+@@ -78,7 +166,7 @@ of candidate survey and delivered values. J/H/K are unfilled placeholders in the
+ checked export documentation and null in every reviewed row; they stay unknown.
+ An unrestricted numerical `for every {filter}` and its negation both remain
+ unknown on these rows. Explicit `[Fpg, Jpg]` examples use the existing quantifier
+-form to preserve case, avoiding the recorded concrete-band lowercasing limitation.
++form; version 22 also preserves literal band spelling such as `photometry.Fpg.mag`.
+ 
+ Native morphology codes include zero (star) on ZTF and three (non-star) on LSST.
+ Zero stays an integer, and native flags stay flags, not probabilities or counts.
+@@ -214,7 +302,8 @@ inventory remains pass 1c; no additional specialist fields are promoted.
+ 
+ The producer domain is `[J, H, K]`, independent of candidate survey and observed
+ data. Public offline queries use `{filter}` with that explicit restriction,
+-avoiding the already recorded literal-band lowercasing limitation. They execute
++deliberately selecting those bands. Version 22 also admits exact-case literals.
++They execute
+ one ID lookup, reuse its catalogue material and replay/continue without calls.
+ 
+ ### AllWISE aperture upper limits and sigra review
+@@ -385,8 +474,9 @@ values. New DSL quantifiers over `gaia_dr3_variability: []` or
+ including explicit restrictions. Older saved predicates still load and replay to
+ unknown; they never acquire survey-band fallback or vacuous truth.
+ 
+-The parser currently lowercases concrete path components (`W1` → `w1`, `G` → `g`).
+-The verified native-band form is an explicit parameter restriction:
++Version 22 preserves literal band spelling: `photometry.W1.psf.mag` and
++`photometry.G.mag` address the native fields. Explicit restrictions remain useful
++when deliberately selecting several bands:
+ 
+ ```text
+ with crossmatch from allwise via antares
+@@ -395,8 +485,8 @@ filter for every {filter} in [W1, W2]: (
+ )
+ ```
+ 
+-Literal-parameter spelling is recorded as a separate compiler follow-up, rather
+-than changing the parser's case contract in this catalogue PR.
++The former concrete-band lowercasing limitation is resolved by the separate
++version-22 compiler correction; no quantifier workaround is required.
+ 
+ ### Renames and compatibility
+ 
+diff --git a/tests/test_alerce_classification_mappings.py b/tests/test_alerce_classification_mappings.py
+index 43ba532..9e592b3 100644
+--- a/tests/test_alerce_classification_mappings.py
++++ b/tests/test_alerce_classification_mappings.py
+@@ -64,9 +64,9 @@ def test_probability_version_is_provenance_and_class_is_assessment_namespace():
+     assert record.semantic_type == "classification@stamp_classifier:alerce"
+     assert record.fields["provenance.producer.name"] == "Stamp Classifier"
+     assert record.fields["provenance.producer.version"] == "1.2.0"
+-    assert record.fields["assessment.sn_ia.class"] == "SN Ia"
+-    assert record.fields["assessment.sn_ia.probability"] == 0.82
+-    assert record.fields["assessment.sn_ia.rank"] == 2
++    assert record.fields["assessment.SN_Ia.class"] == "SN Ia"
++    assert record.fields["assessment.SN_Ia.probability"] == 0.82
++    assert record.fields["assessment.SN_Ia.rank"] == 2
+     assert not any("1.2.0" in field for field in record.fields)
+ 
+ 
+@@ -86,7 +86,7 @@ def test_only_declared_identifier_placeholders_are_slugified():
+     assert _resolve_dynamic_field_paths({
+         "assessment.{output}": "SN Ia",
+         "assessment.{output}.probability": 0.82,
+-    }) == {"assessment.sn_ia.probability": 0.82}
++    }) == {"assessment.SN_Ia.probability": 0.82}
+     assert _resolve_dynamic_field_paths({
+         "photometry.{filter}": "g",
+         "photometry.{filter}.mag": 19.1,
+@@ -145,3 +145,13 @@ def test_payload_selection_uses_only_authoritative_nested_lightcurve_rows():
+     assert {record.internal_source.payload_key for record in detections} == expected_payloads
+     assert lightcurves[0].internal_source is None
+     assert len(lightcurves[0].fields["points"]) == 2
++
++
++def test_output_sanitization_preserves_case_and_punctuation_rules_without_changing_slugs():
++    from alertissimo.data_layer.runtime.record_builder import _semantic_identifier
++    assert _semantic_identifier(' Stamp Classifier! ') == 'stamp_classifier'
++    assert _semantic_identifier(' SN--Ia! ', preserve_case=True) == 'SN_Ia'
++    assert _semantic_identifier(' ! ', preserve_case=True) == 'unknown'
++    for output in ('star_galaxy', 'sn_vs_all', 'blazar_extreme_state_cdf_quantile'):
++        assert _resolve_dynamic_field_paths({'assessment.{output}': output,
++            'assessment.{output}.probability': 0.82}) == {'assessment.' + output + '.probability': 0.82}
+diff --git a/tests/test_alerce_lsst_authoritative_payloads.py b/tests/test_alerce_lsst_authoritative_payloads.py
+index b185f39..f1ebc5b 100644
+--- a/tests/test_alerce_lsst_authoritative_payloads.py
++++ b/tests/test_alerce_lsst_authoritative_payloads.py
+@@ -248,7 +248,7 @@ def test_shared_rubin_detection_fields_converge_with_antares_semantic_paths():
+ def test_probability_row_is_classifier_produced_assessment_not_computed_best():
+     row=fixture("query_probabilities")[0]; r=build("query_probabilities",[row]).records[0]
+     assert r.semantic_type=="classification@stamp_classifier_rubin_beta:alerce"
+-    assert dict(r.fields)=={"provenance.producer.name":"stamp_classifier_rubin_beta","provenance.producer.version":201,"assessment.sn.class":"SN","assessment.sn.probability":0.1623767,"assessment.sn.rank":2}
++    assert dict(r.fields)=={"provenance.producer.name":"stamp_classifier_rubin_beta","provenance.producer.version":201,"assessment.SN.class":"SN","assessment.SN.probability":0.1623767,"assessment.SN.rank":2}
+     assert "best.class" not in r.fields
+ 
+ def test_lightcurve_delegates_all_three_branches_without_edges():
+diff --git a/tests/test_alerce_ztf_authoritative_payloads.py b/tests/test_alerce_ztf_authoritative_payloads.py
+index 8c9e94e..bd68089 100644
+--- a/tests/test_alerce_ztf_authoritative_payloads.py
++++ b/tests/test_alerce_ztf_authoritative_payloads.py
+@@ -207,8 +207,8 @@ def test_real_classifier_row_uses_classifier_as_producer_and_alerce_as_channel()
+     assert dict(record.fields) == {
+         "provenance.producer.name": "lc_classifier",
+         "provenance.producer.version": "hierarchical_rf_1.1.0",
+-        "assessment.snia.class": "SNIa",
+-        "assessment.snia.probability": 0.0082,
+-        "assessment.snia.rank": 11,
++        "assessment.SNIa.class": "SNIa",
++        "assessment.SNIa.probability": 0.0082,
++        "assessment.SNIa.rank": 11,
+     }
+     assert portfolio.edges == ()
+diff --git a/tests/test_antares_registry_architecture.py b/tests/test_antares_registry_architecture.py
+index 334779f..c0e1654 100644
+--- a/tests/test_antares_registry_architecture.py
++++ b/tests/test_antares_registry_architecture.py
+@@ -786,3 +786,59 @@ def test_gsc_public_query_preserves_candidate_identity_and_uses_receipts_for_rep
+     negated_unknown = execute_dsl('filter NOT (for every {filter}: (crossmatch@gsc:antares.photometry.{filter}.mag < 30))',
+                                   executor=executor, continue_from=continued)
+     assert not negated_unknown.portfolios and len(calls) == 1
++
++
++class CatalogueExecutor:
++    """Offline composition of captured lookup and catalogue rows, not a live join."""
++    def __init__(self, origin='ztf'):
++        import json
++        self.origin = origin
++        self.endpoint = 'get_by_ztf_object_id' if origin == 'ztf' else 'get_by_lsst_dia_object_id'
++        self.payload = json.loads((Path('tests/fixtures/antares') / origin / (self.endpoint + '.json')).read_text())
++        self.payload['catalog_objects'] = {'gaia_dr3_gaia_source': [gaia_rows(origin)[0]],
++                                          'allwise': [catalogue_rows(origin, 'allwise')[0]]}
++        self.oid = (self.payload['properties']['ztf_object_id'] if origin == 'ztf'
++                    else self.payload['properties']['survey']['lsst']['dia_object_id'][0])
++        self.calls = []
++
++    def execute(self, broker, origin, endpoint, params=None, headers=None):
++        from copy import deepcopy
++        from alertissimo.data_layer.execution import ExecutionResult
++        from alertissimo.data_layer.representations import InternalExecutionId, InternalExecutionProvenance
++        assert (broker, origin, endpoint) == ('antares', self.origin, self.endpoint)
++        self.calls.append((endpoint, deepcopy(dict(params or {}))))
++        return ExecutionResult(deepcopy(self.payload), InternalExecutionProvenance(
++            InternalExecutionId('literal:catalogues'), broker, origin, endpoint, params=params))
++
++
++@pytest.mark.parametrize('origin', ['ztf', 'lsst'])
++def test_literal_gaia_and_allwise_bands_execute_and_replay_with_exact_fixture_values(origin):
++    from alertissimo.api import execute_dsl, validate_dsl
++    from alertissimo.orchestration.normalization.normalize import normalize_workflow_execution
++    executor = CatalogueExecutor(origin)
++    g = gaia_rows(origin)[0]['phot_g_mean_mag']
++    w1 = catalogue_rows(origin, 'allwise')[0]['w1mpro']
++    source = (f'objects {executor.oid} from {origin} via antares\n'
++              'with crossmatch from gaia_dr3 via antares\nwith crossmatch from allwise via antares\n'
++              f'filter crossmatch@gaia_dr3:antares.Photometry.G.Mag = {g} AND '
++              f'crossmatch@allwise:antares.photometry.W1.psf.mag = {w1}')
++    validation = validate_dsl(source, continue_from=None)
++    assert validation.is_runnable, validation
++    result = execute_dsl(source, executor=executor, continue_from=None)
++    portfolio, = result.portfolios
++    gaia, = portfolio.records_of_type('crossmatch@gaia_dr3:antares')
++    wise, = portfolio.records_of_type('crossmatch@allwise:antares')
++    assert gaia.get('photometry.G.mag') == g and wise.get('photometry.W1.psf.mag') == w1
++    assert len(executor.calls) == 1
++    replay = normalize_workflow_execution(result.staged.execution)
++    replayed, = replay.steps[-1].portfolios
++    for semantic_type in ('crossmatch@gaia_dr3:antares', 'crossmatch@allwise:antares'):
++        original_record, = portfolio.records_of_type(semantic_type)
++        replayed_record, = replayed.records_of_type(semantic_type)
++        assert dict(replayed_record.fields) == dict(original_record.fields)
++    continued = execute_dsl(f'filter crossmatch@gaia_dr3:antares.photometry.G.mag = {g}',
++                            executor=executor, continue_from=result)
++    assert len(continued.portfolios) == 1 and len(executor.calls) == 1
++    wrong_case = execute_dsl('filter crossmatch@gaia_dr3:antares.photometry.g.mag < 30',
++                             executor=executor, continue_from=result)
++    assert not wrong_case.portfolios and len(executor.calls) == 1
+diff --git a/tests/test_classification_native_taxon.py b/tests/test_classification_native_taxon.py
+index 915a2cc..392472d 100644
+--- a/tests/test_classification_native_taxon.py
++++ b/tests/test_classification_native_taxon.py
+@@ -274,7 +274,7 @@ def test_qualified_native_taxon_runs_through_public_facade_and_continuation(grap
+     source = start + (("with classification\nfilter " if placement == "filter" else "where ") + condition)
+     validation = validate_dsl(source, graph=graph, continue_from=None)
+     assert validation.is_runnable, validation.lowering_error
+-    assert validation.compilation.workflow.dsl_version == 21
++    assert validation.compilation.workflow.dsl_version == 22
+     executor = Executor()
+     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+     assert [summary_object_identity(p)[1] for p in result.portfolios] == [IDS[0]]
+@@ -283,7 +283,7 @@ def test_qualified_native_taxon_runs_through_public_facade_and_continuation(grap
+     before, calls = result.to_dict(), deepcopy(executor.calls)
+     child = execute_dsl("filter " + condition, graph=graph, executor=executor, continue_from=result)
+     assert [summary_object_identity(p)[1] for p in child.portfolios] == [IDS[0]]
+-    assert child.workflow.dsl_version == 21 and executor.calls == calls and result.to_dict() == before
++    assert child.workflow.dsl_version == 22 and executor.calls == calls and result.to_dict() == before
+     assert WorkflowIR.model_validate_json(child.workflow.model_dump_json()) == child.workflow
+     assert all("taxon" not in str(params) for _, params in executor.calls)
+ 
+@@ -334,8 +334,12 @@ def test_old_native_interpretation_workflows_are_refused_on_all_loading_paths(ve
+     'classification@lc_classifier_bhrf_forced_phot:alerce.best.class = "TDE"',
+     'classification@lc_classifier_bhrf_forced_phot:alerce.assessment.result.probability > 0.8',
+ ])
+-def test_older_headline_and_raw_native_workflows_keep_loading(version, expression):
++def test_older_fixed_headline_paths_load_but_literal_output_paths_require_recompilation(version, expression):
+     raw = {"steps": [FilterStep(predicate=predicate(expression)).model_dump(mode="json")], "dsl_version": version}
++    if '.assessment.' in expression:
++        with pytest.raises(ValidationError, match='spelling contract changed in version 22; recompile from its DSL text'):
++            WorkflowIR.model_validate_json(json.dumps(raw))
++        return
+     loaded = WorkflowIR.model_validate_json(json.dumps(raw))
+     assert loaded.dsl_version == version
+ 
+@@ -430,7 +434,7 @@ def test_reused_raw_material_keeps_its_existing_native_interpretation(monkeypatc
+ 
+ def test_unversioned_native_interpretation_load_is_refused_and_current_construction_is_explicit():
+     steps = [FilterStep(predicate=predicate(f'classification@{BHRF}:alerce.best.taxon = "tde"'))]
+-    assert WorkflowIR(steps=steps).dsl_version == 21
++    assert WorkflowIR(steps=steps).dsl_version == 22
+     raw = {"steps": [step.model_dump(mode="json") for step in steps]}
+     with pytest.raises(ValidationError, match="meaning changed in version 6; recompile"):
+         WorkflowIR.model_validate(raw)
+diff --git a/tests/test_dsl_alerce_lsst_temporal.py b/tests/test_dsl_alerce_lsst_temporal.py
+index 6a0c678..969cf5a 100644
+--- a/tests/test_dsl_alerce_lsst_temporal.py
++++ b/tests/test_dsl_alerce_lsst_temporal.py
+@@ -228,7 +228,7 @@ def test_version_fourteen_run_loads_and_continues_without_scale_fields(graph):
+ def test_current_run_is_refused_by_version_fourteen_runtime(graph, monkeypatch):
+     from alertissimo.orchestration.ir import models
+     current = execute_dsl("objects from lsst via alerce\nlatest 1", graph=graph, executor=Executor(), continue_from=None)
+-    assert current.workflow.dsl_version == 21
++    assert current.workflow.dsl_version == 22
+     snapshot = current.run.model_dump_json()
+     monkeypatch.setattr(models, "CURRENT_DSL_VERSION", 14)
+     with pytest.raises(ValidationError, match="newer than supported version 14"):
+diff --git a/tests/test_dsl_confirm.py b/tests/test_dsl_confirm.py
+index 436e42c..8727bfe 100644
+--- a/tests/test_dsl_confirm.py
++++ b/tests/test_dsl_confirm.py
+@@ -222,7 +222,7 @@ def test_producer_voice_syntax_keeps_candidate_origin_and_broker_separate():
+     )
+     assert result.is_runnable, result.lowering_error
+     step = result.compilation.workflow.steps[-1]
+-    assert result.compilation.workflow.dsl_version == 21
++    assert result.compilation.workflow.dsl_version == 22
+     assert [(source.origin, source.broker, source.producer) for source in step.sources] == [
+         ("ztf", "alerce", None), ("ztf", "alerce", "lc_classifier_bhrf_forced_phot"),
+     ]
+diff --git a/tests/test_dsl_confirm_latest.py b/tests/test_dsl_confirm_latest.py
+index d2fa0ad..02d5243 100644
+--- a/tests/test_dsl_confirm_latest.py
++++ b/tests/test_dsl_confirm_latest.py
+@@ -86,7 +86,7 @@ def test_new_programs_rank_confirmed_survivors_independently_of_clause_order(gra
+     validation = validate_dsl(source, graph=graph, continue_from=None)
+     assert validation.is_runnable, validation.lowering_error
+     workflow = validation.compilation.workflow
+-    assert workflow.dsl_version == 21
++    assert workflow.dsl_version == 22
+     assert [step.op for step in workflow.steps] == ["cone_search", "confirm"]
+     assert workflow.steps[0].selection.after_step == 1
+     assert validation.plan.expected_calls["ztf/fink"]["evidence_calls_worst_case"] is None
+@@ -170,7 +170,7 @@ def test_version_5_runtime_refuses_version_6_workflow(graph, monkeypatch):
+     from alertissimo.orchestration.ir import models
+     workflow = validate_dsl(CONE + WHERE + CONFIRM + "latest 1\n", graph=graph,
+                             continue_from=None).compilation.workflow
+-    assert workflow.dsl_version == 21
++    assert workflow.dsl_version == 22
+     monkeypatch.setattr(models, "CURRENT_DSL_VERSION", 5)
+     with pytest.raises(ValidationError, match="newer than supported"):
+         WorkflowIR.model_validate_json(workflow.model_dump_json())
+diff --git a/tests/test_dsl_counterpart_match.py b/tests/test_dsl_counterpart_match.py
+index a093397..a309504 100644
+--- a/tests/test_dsl_counterpart_match.py
++++ b/tests/test_dsl_counterpart_match.py
+@@ -109,7 +109,7 @@ def test_counterparts_acquired_per_candidate_with_symmetric_edges_and_no_identit
+     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+     other = "lsst" if origin == "ztf" else "ztf"
+     assert len(result.workflow.steps) == 2 and result.workflow.steps[1].op == "match"
+-    assert result.workflow.dsl_version == 21
++    assert result.workflow.dsl_version == 22
+     assert identities(result.portfolios) == {(origin, IDS[0]), (other, IDS[0])}
+     cones = [call for call in executor.calls if call[1] == other and call[2] != "objects"]
+     assert len(cones) == 2 and [call[3]["ra"] for call in cones] == [120., 121.]
+diff --git a/tests/test_dsl_expressions.py b/tests/test_dsl_expressions.py
+index 199998c..11b0f62 100644
+--- a/tests/test_dsl_expressions.py
++++ b/tests/test_dsl_expressions.py
+@@ -258,3 +258,67 @@ def test_scoped_with_predicate_uses_expression_grammar_as_actual_syntax_gate():
+             "objects from lsst via alerce\n"
+             "with classification from lc_classifier where best.probability >>> 0.8\n"
+         )
++
++
++@pytest.mark.parametrize('text,path', [
++    ('Crossmatch@gaia_dr3:antares.PHOTOMETRY.G.MAG', 'photometry.G.mag'),
++    ('crossmatch@allwise:antares.Photometry.W1.Psf.Mag', 'photometry.W1.psf.mag'),
++    ('classification@lc_classifier:alerce.Assessment.SNIa.Probability', 'assessment.SNIa.probability'),
++    ('crossmatch@test:broker.Distance.Estimate.MyMethod.Lower', 'distance.estimate.MyMethod.lower'),
++    ('survey@test:broker.Selection.MySelection.Operator', 'selection.MySelection.operator'),
++])
++def test_fixed_keys_canonicalize_and_all_parameter_values_keep_their_spelling(text, path):
++    resolved = resolve_expression_references(text + ' exists', _RECORD_TYPES | {'survey'})
++    reference, = iter_references(resolved)
++    assert reference.field_path == path
++
++
++def test_reference_parser_preserves_parameter_text_and_qualifier_slugs():
++    parsed = parse_expression('classification@MyProducer:MyChannel.Assessment.SNIa.Probability > 0')
++    assert parsed.left.producer == 'MyProducer' and parsed.left.channel == 'MyChannel'
++    assert parsed.left.path == ('Assessment', 'SNIa', 'Probability')
++    resolved = resolve_expression_references(parsed, _RECORD_TYPES)
++    assert resolved.left.producer == 'MyProducer' and resolved.left.channel == 'MyChannel'
++    assert resolved.left.field_path == 'assessment.SNIa.probability'
++
++
++def test_scoped_and_element_references_use_their_own_ontology_context():
++    from alertissimo.dsl.predicate_lowering import lower_expression_predicate
++    resolved = resolve_expression_references('Assessment.SNIa.Probability > 0', _RECORD_TYPES,
++        scoped_noun='classification', scoped_producer='lc_classifier', scoped_channel='alerce')
++    assert resolved.left.field_path == 'assessment.SNIa.probability'
++    assert resolve_expression_references(resolved, _RECORD_TYPES, scoped_noun='classification') == resolved
++    condition = lower_expression_predicate(
++        'count(lightcurve.Points where Photometry.G.Psf.Mag < 30) >= 1', _RECORD_TYPES)
++    assert condition.left.condition.left.field_path == 'photometry.G.psf.mag'
++    assert condition.left.reference.field_path == 'points'
++    feature = lower_expression_predicate('count(lightcurve.Feature_Vector_Points where G > 0) >= 1', _RECORD_TYPES)
++    assert feature.left.condition.left.field_path == 'G'
++
++
++def test_literal_case_sensitive_alerce_output_matches_captured_probability():
++    import json
++    from pathlib import Path
++    from alertissimo.api import execute_dsl
++    from test_dsl_required_components import Executor
++    executor = Executor()
++    payload = json.loads(Path('tests/fixtures/alerce/ztf/query_probabilities.json').read_text())
++    executor.payloads['query_probabilities'] = payload
++    executor.payloads['query_objects'] = json.loads(Path('tests/fixtures/alerce/ztf/query_objects.json').read_text())
++    value = next(row['probability'] for row in payload
++                 if row['classifier_name'] == 'lc_classifier' and row['class_name'] == 'SNIa')
++    source = (executor.lookup + 'with classification from lc_classifier via alerce\n'
++              f'filter classification@lc_classifier:alerce.Assessment.SNIa.Probability = {value}')
++    result = execute_dsl(source, executor=executor, continue_from=None)
++    portfolio, = result.portfolios
++    assert any(record.get('assessment.SNIa.probability') == value
++               for record in portfolio.records_of_type('classification@lc_classifier:alerce'))
++    assert result.workflow.steps[-1].predicate.left.field_path == 'assessment.SNIa.probability'
++    from alertissimo.api import validate_dsl
++    lower = f'filter classification@lc_classifier:alerce.assessment.snia.probability = {value}'
++    validation = validate_dsl(lower, continue_from=result)
++    assert validation.is_runnable
++    assert any("did you mean 'SNIa'?" in warning.message for warning in validation.semantic.warnings)
++    calls = list(executor.calls)
++    assert not execute_dsl(lower, executor=executor, continue_from=result).portfolios
++    assert executor.calls == calls  # A hint never aliases or retrieves another output.
+diff --git a/tests/test_dsl_initial_classification_evidence.py b/tests/test_dsl_initial_classification_evidence.py
+index 9298e0c..519795d 100644
+--- a/tests/test_dsl_initial_classification_evidence.py
++++ b/tests/test_dsl_initial_classification_evidence.py
+@@ -22,7 +22,7 @@ from alertissimo.orchestration.runtime import WorkflowExecutionError
+ IDS = ("ZTF20aaaaaaa", "ZTF20bbbbbbb", "ZTF20ccccccc")
+ CONE = "objects from ztf via alerce\ninside (10, 20, 5arcsec)\n"
+ LOOKUP = "objects " + ", ".join(IDS) + " from ztf via alerce\n"
+-ASSESSMENT = "classification@lc_classifier:alerce.assessment.snia"
++ASSESSMENT = "classification@lc_classifier:alerce.assessment.SNIa"
+ RAW = f'{ASSESSMENT}.class = "SNIa" and {ASSESSMENT}.probability >= 0.8'
+ TAXON = 'classification.best.taxon = "supernova"'
+ 
+@@ -293,7 +293,7 @@ def test_missing_initial_material_precedes_attached_confirmation_and_latest(grap
+     assert validation.is_runnable, validation.lowering_error
+     workflow = validation.compilation.workflow
+     assert [step.op for step in workflow.steps] == ["cone_search", "get_classification", "filter", "confirm"]
+-    assert workflow.dsl_version == 21 and workflow.steps[1].evidence_for == 2
++    assert workflow.dsl_version == 22 and workflow.steps[1].evidence_for == 2
+     assert workflow.steps[0].selection.after_step == 3
+     assert workflow.steps[2].predicate == workflow.steps[3].predicate
+     checks = [check for check in validation.capabilities.checks if check.subject == "confirm"]
+diff --git a/tests/test_dsl_initial_evidence.py b/tests/test_dsl_initial_evidence.py
+index 5fb9042..43bfcdb 100644
+--- a/tests/test_dsl_initial_evidence.py
++++ b/tests/test_dsl_initial_evidence.py
+@@ -222,7 +222,7 @@ def test_evidence_index_requires_an_initial_filter_and_only_gets_accept_it():
+ def test_evidence_version_and_unset_serialization(monkeypatch):
+     from alertissimo.orchestration.ir import models
+     workflow = evidence_workflow()
+-    assert workflow.dsl_version == 21
++    assert workflow.dsl_version == 22
+     assert "evidence_for" not in GetMeasurementStep().model_dump()
+     raw = workflow.model_dump()
+     raw["dsl_version"] = 3
+diff --git a/tests/test_dsl_latest_walk.py b/tests/test_dsl_latest_walk.py
+index 3a9b1f8..ec79efb 100644
+--- a/tests/test_dsl_latest_walk.py
++++ b/tests/test_dsl_latest_walk.py
+@@ -114,7 +114,7 @@ def test_alerce_walk_verifies_only_an_ordered_prefix_and_never_refills(graph, mo
+     assert walk.status == "completed" and walk.cutoff is not None and walk.exhausted_plan_indexes == ()
+     assert walk.cutoff.object_id == expected[-1]
+     assert walk.cutoff.mjd == executor.recency[expected[-1]]
+-    assert result.workflow.dsl_version == 21
++    assert result.workflow.dsl_version == 22
+     assert WorkflowRun.model_validate_json(result.run.model_dump_json()) == result.run
+     snapshot, calls = result.to_dict(), deepcopy(executor.calls)
+     def forbidden(*args, **kwargs):
+@@ -224,9 +224,17 @@ def test_receipt_validation_and_version_nine_continuation(graph, monkeypatch):
+         StepRun.model_validate(raw)
+     executor = Executor(size=30)
+     validation = validate_dsl(COUNT_DSL, graph=graph, continue_from=None)
++    with pytest.raises(ValidationError, match='spelling contract changed in version 22; recompile from its DSL text'):
++        WorkflowIR.model_validate({**validation.compilation.workflow.model_dump(), "dsl_version": 9})
++    # Keep the version-9 replay contract under test with an equivalent explicit
++    # g-domain quantifier: its placeholder path was never case-folded.
++    legacy_source = COUNT_DSL.replace(
++        'count(measurement@ztf:alerce where photometry.g.psf.mag < 19) >= 3',
++        'for any {filter} in [g]: (count(measurement@ztf:alerce where photometry.{filter}.psf.mag < 19) >= 3)')
++    validation = validate_dsl(legacy_source, graph=graph, continue_from=None)
+     legacy = WorkflowIR.model_validate({**validation.compilation.workflow.model_dump(), "dsl_version": 9})
+     staged = execute_staged_workflow_run(plan_workflow(legacy, graph), EndpointRegistry(), executor, graph=graph)
+-    parent = DSLExecutionResult(source=COUNT_DSL, surface=parse_surface_script(COUNT_DSL),
++    parent = DSLExecutionResult(source=legacy_source, surface=parse_surface_script(legacy_source),
+         compilation=validation.compilation.model_copy(update={"workflow": legacy}), staged=staged, result=staged.normalized)
+     assert "latest_walk" not in parent.run.model_dump_json()
+     assert WorkflowRun.model_validate_json(parent.run.model_dump_json()) == parent.run
+diff --git a/tests/test_dsl_measurement_retrieval.py b/tests/test_dsl_measurement_retrieval.py
+index e4edd47..1cd7c4c 100644
+--- a/tests/test_dsl_measurement_retrieval.py
++++ b/tests/test_dsl_measurement_retrieval.py
+@@ -130,7 +130,7 @@ def test_measurement_is_a_distinct_step_with_a_declared_bound_recipe(graph, brok
+     result = validate_dsl(source, graph=graph, continue_from=None)
+     assert result.is_valid and result.is_runnable, result.lowering_error
+     workflow = result.compilation.workflow
+-    assert workflow.dsl_version == 21
++    assert workflow.dsl_version == 22
+     assert [step.op for step in workflow.steps] == ["lookup", "get_measurement"]
+     assert isinstance(workflow.steps[-1], GetMeasurementStep)
+     assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
+diff --git a/tests/test_dsl_multi_broker_cone_evidence.py b/tests/test_dsl_multi_broker_cone_evidence.py
+index 18bcf83..a0dbd64 100644
+--- a/tests/test_dsl_multi_broker_cone_evidence.py
++++ b/tests/test_dsl_multi_broker_cone_evidence.py
+@@ -21,8 +21,8 @@ from alertissimo.orchestration.runtime import WorkflowExecutionError
+ IDS = tuple(f"ZTF20{letter * 7}" for letter in "abcd")
+ CONE = "objects from ztf via alerce\ninside (124.88, -6.02, 5arcsec)\n"
+ # query_probabilities maps class-specific assessments, not a synthesized best.
+-ALABEL = "classification@lc_classifier:alerce.assessment.snia.class"
+-APROB = "classification@lc_classifier:alerce.assessment.snia.probability"
++ALABEL = "classification@lc_classifier:alerce.assessment.SNIa.class"
++APROB = "classification@lc_classifier:alerce.assessment.SNIa.probability"
+ FLABEL = "classification@fink:fink.best.class"
+ FSCORE = "classification@fink:fink.assessment.sn_vs_all.probability"
+ SUMMARY = "summary@ztf:alerce.detection_count"
+@@ -149,7 +149,7 @@ def test_explicit_cross_broker_and_is_not_changed_to_or_or_quorum(graph):
+     assert result.workflow.steps[-1].predicate.operator == "and"
+ 
+ 
+-@pytest.mark.parametrize("assessment,expected", [("snia", [IDS[0], IDS[2]]), ("agn", [IDS[1]])])
++@pytest.mark.parametrize("assessment,expected", [("SNIa", [IDS[0], IDS[2]]), ("AGN", [IDS[1]])])
+ def test_explicit_label_comparison_uses_both_qualified_assertions(graph, assessment, expected):
+     label = f"classification@lc_classifier:alerce.assessment.{assessment}.class"
+     result = execute_dsl(program(condition=f"{label} != {FLABEL}"), graph=graph,
+diff --git a/tests/test_dsl_photometry.py b/tests/test_dsl_photometry.py
+index f7ea400..05b8dcf 100644
+--- a/tests/test_dsl_photometry.py
++++ b/tests/test_dsl_photometry.py
+@@ -119,7 +119,7 @@ def test_local_step_owns_no_calls_and_filters_derived_material_before_replay(gra
+     assert validation.compilation.workflow.steps[1].required_components == ()
+     result = execute_dsl(source, executor=executor, graph=graph, continue_from=None)
+     assert len(result.portfolios) == 1
+-    assert result.workflow.dsl_version == 21
++    assert result.workflow.dsl_version == 22
+     assert [s.op for s in result.workflow.steps] == ['lookup', 'get_lightcurve', 'lightcurve', 'filter']
+     assert result.run.steps[2].state.value == 'succeeded'
+     assert result.run.steps[2].endpoint_plans == result.run.steps[2].execution_ids == ()
+diff --git a/tests/test_dsl_result_ordering.py b/tests/test_dsl_result_ordering.py
+index f895115..bfaf8fe 100644
+--- a/tests/test_dsl_result_ordering.py
++++ b/tests/test_dsl_result_ordering.py
+@@ -200,3 +200,14 @@ def test_quantity_ordering_uses_new_scalar_leaf_and_refuses_retired_view_path():
+     ))) for i, (item, z) in enumerate(zip(items, [.1, 0.]))]
+     assert ids(apply_result_view(items, view)) == [("ztf", "A"), ("ztf", "B")]
+     assert ids(items) == [("ztf", "B"), ("ztf", "A")]
++
++
++def test_result_ordering_canonicalizes_fixed_keys_but_preserves_literal_parameters():
++    from alertissimo.orchestration.results import ResultOrderSpec
++    key = ResultOrderSpec(expression='Crossmatch@gaia_dr3:antares.Photometry.G.Mag')
++    assert key.expression == 'crossmatch@gaia_dr3:antares.photometry.G.mag'
++    assert key.reference.field_path == 'photometry.G.mag'
++    key = ResultOrderSpec(expression='classification@lc_classifier:alerce.Assessment.SNIa.Probability')
++    assert key.expression == 'classification@lc_classifier:alerce.assessment.SNIa.probability'
++    with pytest.raises(ValidationError, match='duplicate order by expression'):
++        ResultViewSpec(order_by=[{'expression': 'summary.Position.RA'}, {'expression': 'summary.position.ra'}])
+diff --git a/tests/test_dsl_showcase.py b/tests/test_dsl_showcase.py
+index f5aa67f..c859d2e 100644
+--- a/tests/test_dsl_showcase.py
++++ b/tests/test_dsl_showcase.py
+@@ -27,6 +27,7 @@ from test_dsl_source_lists import (
+ from test_orchestration_confirm_downstream import _ConfirmThenGetExecutor, TARGET
+ from test_dsl_counterpart_match import Executor as CounterpartExecutor, IDS as COUNTERPART_IDS
+ from test_dsl_result_ordering import Executor as OrderingExecutor
++from test_antares_registry_architecture import CatalogueExecutor
+ 
+ 
+ @dataclass(frozen=True)
+@@ -121,6 +122,11 @@ CASES = (
+              deferred_reason='measurement positions cannot substitute'),
+     Showcase('25-unaudited-taxon-discovery', 'objects from ztf via fink\nwhere classification.best.taxon = "supernova"',
+              NoCalls, deferred_reason='no supporter-complete search audit'),
++    Showcase('26-literal-catalogue-bands', 'objects ZTF20aafqubg from ztf via antares\n'
++             'with crossmatch from gaia_dr3 via antares\nwith crossmatch from allwise via antares\n'
++             'filter crossmatch@gaia_dr3:antares.photometry.G.mag < 30 AND '
++             'crossmatch@allwise:antares.photometry.W1.psf.mag < 30',
++             CatalogueExecutor, ztf('ZTF20aafqubg')),
+ )
+ 
+ 
+diff --git a/tests/test_dsl_source_lists.py b/tests/test_dsl_source_lists.py
+index 58fde8f..33b92c8 100644
+--- a/tests/test_dsl_source_lists.py
++++ b/tests/test_dsl_source_lists.py
+@@ -89,7 +89,7 @@ def test_each_cone_pair_runs_and_merges_only_within_its_survey(graph, origins, b
+     expected = {(origin, broker) for origin in origins.split(", ")
+                 for broker in brokers.split(", ")}
+     workflow = validated.compilation.workflow
+-    assert workflow.dsl_version == 21
++    assert workflow.dsl_version == 22
+     assert {(s.origin, s.broker) for s in workflow.steps[0].sources} == expected
+     assert {(p.origin, p.broker) for p in validated.plan.steps[0].endpoint_plans} == expected
+     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+@@ -231,7 +231,7 @@ def test_multi_broker_continuation_uses_saved_pairs_and_leaves_the_prefix_immuta
+     assert extended.steps[:len(saved.steps)] == saved.steps
+     assert [(s.broker, s.producer) for s in extended.steps[-1].sources] == [
+         ("fink", None), ("alerce", None)]
+-    assert extended.dsl_version == 21
++    assert extended.dsl_version == 22
+     # Neither record supplies the other's value to a conjunctive scalar witness.
+     rejected = execute_dsl("filter summary.detection_count >= 8 and summary.time.first_mjd > 59000",
+                            graph=graph, executor=executor, continue_from=first)
+@@ -575,7 +575,7 @@ def test_discovery_evidence_topups_and_receipt_only_replay(graph, case, monkeypa
+     if case == "budget":
+         executor.policy = ExecutionPolicy(2, 3, Path("topup-budget"), 1, 9, 9)
+     result = execute_dsl(source, graph=effective, executor=executor, continue_from=None)
+-    assert result.workflow.dsl_version == 21
++    assert result.workflow.dsl_version == 22
+     refs = [plan for step in result.run.steps for plan in step.endpoint_plans if plan.discovery_evidence_from]
+     assert refs
+     assert all(plan.candidate_input_from is not None and plan.execution_reuse_from is None for plan in refs)
+diff --git a/tests/test_fink_ztf_authoritative_payloads.py b/tests/test_fink_ztf_authoritative_payloads.py
+index 4d48293..51fdd11 100644
+--- a/tests/test_fink_ztf_authoritative_payloads.py
++++ b/tests/test_fink_ztf_authoritative_payloads.py
+@@ -387,3 +387,10 @@ def test_frozen_scalar_accounting_and_positive_record_counts():
+             )
+     assert captured <= mapped | debt
+     assert not (captured - mapped - debt)
++
++
++def test_existing_fink_lowercase_assessments_keep_their_native_fields():
++    records = _records(_build('objects'), 'classification@sextractor:fink')
++    expected = [{'assessment.star_galaxy.score': row['i:classtar']} for row in _payload('objects')
++                if row.get('i:classtar') is not None]
++    assert [dict(record.fields) for record in records] == expected
+diff --git a/tests/test_orchestration_evidence_budget.py b/tests/test_orchestration_evidence_budget.py
+index 5f72176..5822aff 100644
+--- a/tests/test_orchestration_evidence_budget.py
++++ b/tests/test_orchestration_evidence_budget.py
+@@ -85,7 +85,7 @@ def test_batching_is_one_evidence_call_and_costs_are_transient(graph):
+     assert "expected_calls" not in result.plan.model_dump()
+     assert "plan_warnings" not in result.plan.model_dump()
+     assert WorkflowRun.model_validate_json(result.plan.model_dump_json()) == result.plan
+-    assert result.compilation.workflow.dsl_version == 21
++    assert result.compilation.workflow.dsl_version == 22
+ 
+ 
+ def test_soft_limit_is_global_and_changes_only_the_plan_warning(graph):
+diff --git a/tests/test_orchestration_ir_models.py b/tests/test_orchestration_ir_models.py
+index 9b11ce2..16ac33e 100644
+--- a/tests/test_orchestration_ir_models.py
++++ b/tests/test_orchestration_ir_models.py
+@@ -284,7 +284,7 @@ def test_confirm_producer_source_round_trip_and_unset_wire_omission(producer):
+     source = Source(broker="alerce", origin="ztf", producer=producer)
+     workflow = WorkflowIR(steps=[ConfirmStep(sources=[source])])
+     raw = workflow.model_dump(mode="json")
+-    assert workflow.dsl_version == 21
++    assert workflow.dsl_version == 22
+     assert ("producer" in raw["steps"][0]["sources"][0]) is (producer is not None)
+     assert WorkflowIR.model_validate(raw) == workflow
+     assert WorkflowIR.model_validate_json(json.dumps(raw)) == workflow
+diff --git a/tests/test_portfolio_serialization.py b/tests/test_portfolio_serialization.py
+index 0a261a8..583e088 100644
+--- a/tests/test_portfolio_serialization.py
++++ b/tests/test_portfolio_serialization.py
+@@ -108,3 +108,11 @@ def test_portfolio_edge_serialization_uses_portfolio_endpoint_keys():
+     assert result["fields"] == {"angular_separation": 0.7}
+     assert "subject_record_id" not in result
+     assert "target_record_id" not in result
++
++
++def test_pre_case_fix_alerce_receipts_keep_their_folded_output_paths():
++    fields = {'assessment.snia.class': 'SNIa', 'assessment.snia.probability': 0.0082}
++    record = SemanticRecord(InternalRecordId('historical:folded'), 'classification@lc_classifier:alerce', fields)
++    portfolio = Portfolio(InternalPortfolioId('historical:folded'), (record,))
++    assert portfolio_to_dict(portfolio)['records'][0]['fields'] == fields
++    assert json.loads(portfolio_to_json(portfolio))['records'][0]['fields'] == fields
+diff --git a/tests/test_semantic_paths.py b/tests/test_semantic_paths.py
+index f57e0b5..d605a0c 100644
+--- a/tests/test_semantic_paths.py
++++ b/tests/test_semantic_paths.py
+@@ -307,3 +307,19 @@ def test_future_output_rename_uses_the_same_compiler_path_and_does_not_retire_si
+         lower_expression_predicate(prefix + 'old_output.class = "native"', model.record_types, semantic_paths=model)
+     assert semantic_paths.renamed_output_path(prefix + 'old_output.flag') is None
+     assert model.is_valid(prefix + 'old_output.flag')
++
++
++def test_canonical_paths_preserve_dynamic_values_and_prefer_fixed_children():
++    model = SemanticPathModel.from_ontology()
++    assert model.canonical_path('Crossmatch@MyProducer:MyChannel.Photometry.G.Flux.Native.Error') == (
++        'crossmatch@MyProducer:MyChannel.photometry.G.flux.native.error')
++    assert model.canonical_path('crossmatch@test.Quality.Flux_Excess_Factor') == 'crossmatch@test.quality.flux_excess_factor'
++    assert model.canonical_path('classification@test.Assessment.SNIa.Probability') == 'classification@test.assessment.SNIa.probability'
++    assert model.canonical_path('crossmatch@test.Distance.Estimate.MyMethod.Lower') == 'crossmatch@test.distance.estimate.MyMethod.lower'
++    assert model.canonical_path('crossmatch@test.Quality.MyDiagnostic') == 'crossmatch@test.quality.MyDiagnostic'
++    assert model.canonical_path('crossmatch@test.Photometry.{FILTER}.Mag') == 'crossmatch@test.photometry.{filter}.mag'
++
++
++def test_fixed_key_canonicalization_uses_declared_spelling_instead_of_lowercase():
++    model = SemanticPathModel.from_ontology(content=b'<example>:\n  <{name}>:\n    [FixedKey]:\n')
++    assert model.canonical_path('EXAMPLE.MyValue.fixedkey') == 'example.MyValue.FixedKey'
+diff --git a/tests/test_workflow_language_version.py b/tests/test_workflow_language_version.py
+index 0b971a8..2d71cb6 100644
+--- a/tests/test_workflow_language_version.py
++++ b/tests/test_workflow_language_version.py
+@@ -12,10 +12,10 @@ from alertissimo.orchestration.runtime.models import WorkflowRun
+ 
+ def test_new_ir_defaults_to_current_and_round_trips_without_version_drift():
+     workflow = WorkflowIR(steps=[])
+-    assert workflow.dsl_version == CURRENT_DSL_VERSION == 21
++    assert workflow.dsl_version == CURRENT_DSL_VERSION == 22
+     assert WorkflowIR.model_validate(workflow.model_dump()) == workflow
+     assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
+-    assert WorkflowIR.model_json_schema()["properties"]["dsl_version"]["default"] == 21
++    assert WorkflowIR.model_json_schema()["properties"]["dsl_version"]["default"] == 22
+ 
+ 
+ def test_unversioned_ir_loads_as_legacy_without_mutating_the_input():
+@@ -35,7 +35,7 @@ def test_nested_and_adapter_deserialization_also_use_the_legacy_version():
+     assert adapter.validate_python([{"steps": []}])[0].dsl_version == 1
+     assert adapter.validate_json('[{"steps": []}]')[0].dsl_version == 1
+     workflow = WorkflowIR(steps=[])
+-    assert WorkflowRun(workflow=workflow, steps=()).workflow.dsl_version == 21
++    assert WorkflowRun(workflow=workflow, steps=()).workflow.dsl_version == 22
+ 
+ 
+ @pytest.mark.parametrize("version", [0, -1, True, False, 1.0, "1", None])
+@@ -98,7 +98,7 @@ def test_old_workflows_with_only_latest_or_confirm_still_load(version, steps):
+     assert WorkflowIR.model_validate(workflow.model_dump()) == workflow
+ 
+ 
+-@pytest.mark.parametrize("version", [1, 2, 3, 4, 5, 6, 7, 15, 16, 17, 18, 19, 20, CURRENT_DSL_VERSION])
++@pytest.mark.parametrize("version", [1, 2, 3, 4, 5, 6, 7, 15, 16, 17, 18, 19, 20, 21, CURRENT_DSL_VERSION])
+ def test_scalar_fragment_continuation_preserves_the_existing_ir_version(version):
+     from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
+     from alertissimo.dsl import compile_surface, compile_surface_fragment, parse_surface_fragment, parse_surface_script
+@@ -241,10 +241,14 @@ def test_version_seventeen_refuses_historical_catalogue_quantifier_before_domain
+     ('gaia_dr3', 'lasair', 'position.ra.error'),
+     ('allwise', 'antares', 'photometry.W1.flux'),
+ ])
+-def test_version_sixteen_unaffected_catalogue_references_keep_their_version(producer, channel, path):
++def test_version_sixteen_catalogue_references_keep_their_version_except_literal_parameters(producer, channel, path):
+     raw = {'dsl_version': 16, 'steps': [{'op': 'filter', 'predicate': {'kind': 'exists', 'reference': {
+         'kind': 'reference', 'semantic_type': 'crossmatch', 'producer': producer, 'channel': channel,
+         'field_path': path}}}]}
++    if path.startswith('photometry.'):
++        with pytest.raises(ValidationError, match='spelling contract changed in version 22; recompile from its DSL text'):
++            WorkflowIR.model_validate(raw)
++        return
+     workflow = WorkflowIR.model_validate(raw)
+     assert workflow.dsl_version == 16
+     assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
+@@ -365,10 +369,15 @@ def test_version_nineteen_twomass_measurement_errors_require_recompilation_to_to
+     ('twomass_psc', 'alerce', 'photometry.J.mag.error'),
+     ('gaia_dr3', 'antares', 'photometry.G.mag.error'),
+ ])
+-def test_version_nineteen_unaffected_source_fields_keep_their_version(producer, channel, path):
++def test_version_nineteen_source_fields_preserve_fixed_paths_but_literal_bands_require_recompilation(producer, channel, path):
+     raw = {'dsl_version': 19, 'steps': [{'op': 'filter', 'predicate': {'kind': 'exists', 'reference': {
+         'kind': 'reference', 'semantic_type': 'crossmatch', 'producer': producer, 'channel': channel, 'field_path': path}}}]}
+     before = json.dumps(raw)
++    if path.startswith('photometry.'):
++        with pytest.raises(ValidationError, match='spelling contract changed in version 22; recompile from its DSL text'):
++            WorkflowIR.model_validate_json(before)
++        assert json.dumps(raw) == before
++        return
+     loaded = WorkflowIR.model_validate_json(before)
+     assert loaded.dsl_version == 19 and json.dumps(raw) == before
+     assert WorkflowIR.model_validate_json(loaded.model_dump_json()) == loaded
+@@ -389,7 +398,9 @@ def test_version_nineteen_lsst_only_material_does_not_acquire_a_ztf_total_error_
+             'kind': 'reference', 'semantic_type': 'crossmatch', 'producer': 'twomass_psc',
+             'channel': 'antares', 'field_path': 'photometry.J.mag.error'}}},
+     ]}
+-    assert WorkflowIR.model_validate(raw).dsl_version == 19
++    with pytest.raises(ValidationError, match='spelling contract changed in version 22; recompile from its DSL text') as caught:
++        WorkflowIR.model_validate(raw)
++    assert 'combined total uncertainties' not in str(caught.value)
+ 
+ 
+ @pytest.mark.parametrize('path', ['identity', 'identity.object_id'])
+@@ -423,17 +434,23 @@ def test_version_twenty_gsc_identity_references_require_recompilation(path, slot
+     ('gsc', 'lasair', 'identity.object_id'), ('gaia_dr3', 'antares', 'identity.object_id'),
+     ('allwise', 'antares', 'identity.object_id'),
+ ])
+-def test_version_twenty_unaffected_catalogue_intent_loads_without_identity_migration(producer, channel, path):
++def test_version_twenty_catalogue_intent_keeps_identity_and_requires_literal_band_recompilation(producer, channel, path):
+     raw = {'dsl_version': 20, 'steps': [{'op': 'filter', 'predicate': {'kind': 'exists', 'reference': {
+         'kind': 'reference', 'semantic_type': 'crossmatch', 'producer': producer, 'channel': channel, 'field_path': path}}}]}
+-    before = json.dumps(raw); loaded = WorkflowIR.model_validate_json(before)
++    before = json.dumps(raw)
++    if path.startswith('photometry.'):
++        with pytest.raises(ValidationError, match='spelling contract changed in version 22; recompile from its DSL text'):
++            WorkflowIR.model_validate_json(before)
++        assert json.dumps(raw) == before
++        return
++    loaded = WorkflowIR.model_validate_json(before)
+     assert loaded.dsl_version == 20 and json.dumps(raw) == before
+     assert WorkflowIR.model_validate_json(loaded.model_dump_json()) == loaded
+ 
+ 
+ def test_version_twenty_one_run_is_refused_by_version_twenty_runtime(monkeypatch):
+     import alertissimo.orchestration.ir.models as models
+-    snapshot = WorkflowIR(steps=[]).model_dump_json()
++    snapshot = WorkflowIR(steps=[], dsl_version=21).model_dump_json()
+     monkeypatch.setattr(models, 'CURRENT_DSL_VERSION', 20)
+     with pytest.raises(ValidationError, match='DSL version 21 is newer than supported version 20'):
+         WorkflowRun.model_validate({'workflow': json.loads(snapshot), 'steps': []})
+@@ -449,3 +466,92 @@ def test_version_twenty_candidate_identity_and_foreign_broker_intent_stay_compat
+             'kind': 'reference', 'semantic_type': 'crossmatch', 'field_path': 'identity.object_id'}}},
+     ]
+     assert WorkflowIR.model_validate(raw).dsl_version == 20
++
++
++@pytest.mark.parametrize('noun,path', [
++    ('crossmatch', 'photometry.g.mag'), ('crossmatch', 'photometry.w1.psf.mag'),
++    ('classification', 'assessment.snia.probability'),
++    ('crossmatch', 'photometry.G.mag'), ('crossmatch', 'photometry.W1.psf.mag'),
++    ('classification', 'assessment.SNIa.probability'),
++    ('crossmatch', 'distance.estimate.mymethod.lower'),
++    ('survey', 'selection.myselection.operator'),
++    ('lightcurve', 'feature_vector_points.g'),
++])
++@pytest.mark.parametrize('slot', ['predicate', 'component', 'analysis', 'element'])
++def test_possibly_folded_literal_parameters_require_recompilation_on_historical_load(noun, path, slot):
++    ref = {'kind': 'reference', 'semantic_type': noun, 'field_path': path}
++    if slot == 'predicate':
++        step = {'op': 'filter', 'predicate': {'kind': 'exists', 'reference': ref}}
++    elif slot == 'component':
++        step = {'op': 'get_crossmatch', 'required_components': [ref]}
++    elif slot == 'analysis':
++        step = {'op': 'aggregate', 'field': noun + '.' + path}
++    else:
++        step = {'op': 'filter', 'predicate': {'kind': 'comparison', 'operator': '>=', 'left': {
++            'kind': 'aggregate', 'function': 'count', 'reference': {**ref, 'field_path': ''},
++            'condition': {'kind': 'exists', 'reference': {'kind': 'element_reference', 'field_path': path}}},
++            'right': {'kind': 'literal', 'value': 1}}}
++    raw = {'dsl_version': 21, 'steps': [step]}; snapshot = json.dumps(raw)
++    for load in (lambda: WorkflowIR.model_validate(raw), lambda: WorkflowIR.model_validate_json(snapshot),
++                 lambda: WorkflowRun.model_validate({'workflow': raw, 'steps': []})):
++        with pytest.raises(ValidationError, match='spelling contract changed in version 22; recompile from its DSL text'):
++            load()
++    assert json.dumps(raw) == snapshot
++
++
++@pytest.mark.parametrize('field', ['position.ra', 'redshift', 'distance.estimate.MyMethod.lower'])
++def test_historical_unfolded_parameter_and_fixed_paths_keep_their_version(field):
++    raw = {'dsl_version': 21, 'steps': [{'op': 'filter', 'predicate': {'kind': 'exists', 'reference': {
++        'kind': 'reference', 'semantic_type': 'crossmatch', 'producer': 'test', 'field_path': field}}}]}
++    assert WorkflowIR.model_validate(raw).dsl_version == 21
++
++
++def test_historical_parameter_placeholders_and_literal_values_are_not_folded_paths():
++    raw = {'dsl_version': 21, 'steps': [{'op': 'filter', 'predicate': {
++        'kind': 'quantifier', 'quantifier': 'any', 'parameter': 'output', 'operand': {
++            'kind': 'comparison', 'operator': '=', 'left': {'kind': 'reference', 'semantic_type': 'classification',
++                'producer': 'lc_classifier', 'field_path': 'assessment.{output}.class'},
++            'right': {'kind': 'literal', 'value': 'photometry.g.mag'}}}}]}
++    assert WorkflowIR.model_validate(raw).dsl_version == 21
++
++
++def test_version_twenty_two_run_is_refused_by_version_twenty_one_runtime(monkeypatch):
++    import alertissimo.orchestration.ir.models as models
++    snapshot = WorkflowIR(steps=[]).model_dump_json()
++    monkeypatch.setattr(models, 'CURRENT_DSL_VERSION', 21)
++    with pytest.raises(ValidationError, match='DSL version 22 is newer than supported version 21'):
++        WorkflowRun.model_validate({'workflow': json.loads(snapshot), 'steps': []})
++
++
++@pytest.mark.parametrize('base_source,fragment', [
++    ('objects ZTF20aafqubg from ztf via antares\nwith crossmatch from gaia_dr3 via antares\n',
++     'filter crossmatch@gaia_dr3:antares.photometry.G.mag < 30'),
++    ('objects ZTF20aafqubg from ztf via antares\nwith crossmatch from gaia_dr3 via antares\n',
++     'order by crossmatch@gaia_dr3:antares.photometry.G.mag asc'),
++    ('objects ZTF18abbuksn from ztf via alerce\nwith classification from lc_classifier via alerce\n',
++     'filter classification@lc_classifier:alerce.assessment.SNIa.probability > 0'),
++])
++def test_new_case_sensitive_fragment_raises_version_without_reinterpreting_old_prefix(base_source, fragment):
++    from alertissimo.dsl import compile_surface, compile_surface_fragment, parse_surface_fragment, parse_surface_script
++    base = compile_surface(parse_surface_script(base_source)).workflow
++    base = WorkflowIR.model_validate({**base.model_dump(), 'dsl_version': 21})
++    snapshot = base.model_dump_json()
++    result = compile_surface_fragment(parse_surface_fragment(fragment), base)
++    assert result.workflow.dsl_version == 22
++    assert result.workflow.steps[:len(base.steps)] == base.steps
++    assert base.model_dump_json() == snapshot and base.dsl_version == 21
++
++
++def test_new_fragment_cannot_upgrade_away_an_unsafe_old_prefix():
++    from alertissimo.dsl import SurfaceLoweringError, compile_surface_fragment, parse_surface_fragment
++    from alertissimo.orchestration.ir import FilterStep, ExistsPredicate, SemanticReference, LookupStep, Source, TargetSelector
++    current = WorkflowIR(steps=[
++        LookupStep(target=TargetSelector(ids=['A'], kind='object'), sources=[Source(broker='antares', origin='ztf')]),
++        FilterStep(predicate=ExistsPredicate(reference=SemanticReference(
++            semantic_type='crossmatch', producer='gaia_dr3', channel='antares', field_path='photometry.g.mag'))),
++    ])
++    # Simulate an in-memory object from the preceding runtime, rather than a
++    # deserialization that would already refuse this folded prefix.
++    stale = current.model_copy(update={'dsl_version': 21})
++    with pytest.raises(SurfaceLoweringError, match='recompile from its DSL text'):
++        compile_surface_fragment(parse_surface_fragment('with crossmatch from gaia_dr3 via antares'), stale)
