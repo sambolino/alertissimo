@@ -1,0 +1,136 @@
+diff --git a/ARCHITECTURE.md b/ARCHITECTURE.md
+index a2278f9..34211ee 100644
+--- a/ARCHITECTURE.md
++++ b/ARCHITECTURE.md
+@@ -621,7 +621,8 @@ position-angle convention stays ledgered. See the
+ Version 22 preserves literal ontology-parameter spelling in expressions, including
+ bands, outputs and other dynamic names. Parsing keeps the input; scope resolution
+ canonicalizes only fixed ontology keys, including within collection elements.
+-Producer/channel slugs are not case-folded by this correction. Normalization
++Producer/channel qualifiers canonicalize to lowercase slugs when parsing DSL;
++literal path parameters retain their native case. Normalization
+ preserves `{output}` case while retaining punctuation-to-underscore sanitization;
+ producer slug normalization remains unchanged. Thus ALeRCE's vector uses
+ `assessment.SNIa`, while Fink's declared lowercase outputs retain their names.
+diff --git a/alertissimo/data_layer/semantic_model/metamodel.md b/alertissimo/data_layer/semantic_model/metamodel.md
+index 37aca84..22ed558 100644
+--- a/alertissimo/data_layer/semantic_model/metamodel.md
++++ b/alertissimo/data_layer/semantic_model/metamodel.md
+@@ -354,6 +354,11 @@ If AMPEL computes its own classification, the producer changes:
+ 
+ ### 14. Qualifier scope
+ 
++Producer and channel qualifiers are lowercase slugs. DSL input canonicalizes
++their case, so `@LC_CLASSIFIER:ALeRCE` addresses `@lc_classifier:alerce`.
++This does not case-fold path parameters: literal bands such as `G` and `W1`,
++and output identifiers such as `SNIa`, retain their spelling.
++
+ ```text
+ In ordinary composition, @producer and :channel appear on first-level records
+ composed directly into their structural parent, normally <portfolio>. The
+diff --git a/alertissimo/dsl/expression.py b/alertissimo/dsl/expression.py
+index ef75dec..b22d3dc 100644
+--- a/alertissimo/dsl/expression.py
++++ b/alertissimo/dsl/expression.py
+@@ -187,8 +187,8 @@ def _reference(raw: str) -> ReferenceExpression:
+     return ReferenceExpression(
+         root=root,
+         path=tuple(path),
+-        producer=producer or None,
+-        channel=channel,
++        producer=producer.lower() if producer else None,
++        channel=channel.lower() if channel else None,
+     )
+ 
+ 
+diff --git a/docs/next_functional_work.md b/docs/next_functional_work.md
+index e2a5f33..c6fcd38 100644
+--- a/docs/next_functional_work.md
++++ b/docs/next_functional_work.md
+@@ -335,7 +335,11 @@ ontology keys. Gaia `photometry.G.mag`, AllWISE `photometry.W1.psf.mag` and GSC
+ `in [G, BP, RP]` still deliberately excludes Gaia's bright-star-only Grvs band.
+ Historical workflows with possibly folded literal parameters require
+ recompilation from their DSL text; unrelated intent and completed receipts
+-remain unchanged. MILLIQUAS follows this priority fix as its own catalogue PR.
++remain unchanged. Merged #419 supplies this case fix. Its follow-up restores
++lowercase producer/channel qualifier canonicalization while retaining native
++parameter spelling. This changes DSL spelling resolution only: stored IR and
++receipts retain their interpretation, so the workflow version remains 22.
++MILLIQUAS follows the slug correction, then NED; stop after NED.
+ 
+ All modes/latest plan on admitted ALeRCE/ZTF and Lasair/ZTF routes.
+ Phase 3 admits ALeRCE/LSST temporal discovery and temporal cones using audited TAI
+diff --git a/docs/provider_field_coverage.md b/docs/provider_field_coverage.md
+index 4195ae7..c0fde6e 100644
+--- a/docs/provider_field_coverage.md
++++ b/docs/provider_field_coverage.md
+@@ -28,8 +28,9 @@ mapping duplicate representations as additional observations.
+ 
+ Baseline: main `ef593bf`, after merged #418. Expressions preserve literal band,
+ output and other `{...}` values. Fixed keys canonicalize to their ontology spelling,
+-including scoped and collection-element references; producer/channel slugs stay
+-unchanged. Thus `crossmatch@gaia_dr3:antares.photometry.G.mag` and
++including scoped and collection-element references. Producer/channel qualifiers
++canonicalize to lowercase slugs; their record identities stay unchanged.
++Thus `crossmatch@gaia_dr3:antares.photometry.G.mag` and
+ `crossmatch@allwise:antares.photometry.W1.psf.mag` match their native fields without
+ a quantifier workaround. Explicit band restrictions still select a subset; Gaia
+ `in [G, BP, RP]` deliberately excludes the bright-star-only Grvs band.
+diff --git a/tests/test_dsl_expressions.py b/tests/test_dsl_expressions.py
+index 11b0f62..37db76b 100644
+--- a/tests/test_dsl_expressions.py
++++ b/tests/test_dsl_expressions.py
+@@ -273,13 +273,21 @@ def test_fixed_keys_canonicalize_and_all_parameter_values_keep_their_spelling(te
+     assert reference.field_path == path
+ 
+ 
+-def test_reference_parser_preserves_parameter_text_and_qualifier_slugs():
+-    parsed = parse_expression('classification@MyProducer:MyChannel.Assessment.SNIa.Probability > 0')
+-    assert parsed.left.producer == 'MyProducer' and parsed.left.channel == 'MyChannel'
+-    assert parsed.left.path == ('Assessment', 'SNIa', 'Probability')
++@pytest.mark.parametrize('source,canonical', [
++    ('classification@MyProducer:MyChannel.Assessment.SNIa.Probability',
++     'classification@myproducer:mychannel.assessment.SNIa.probability'),
++    ('crossmatch@GAIA_DR3:ANTARES.Photometry.G.Mag',
++     'crossmatch@gaia_dr3:antares.photometry.G.mag'),
++    ('crossmatch@AllWISE:Antares.Photometry.W1.Psf.Mag',
++     'crossmatch@allwise:antares.photometry.W1.psf.mag'),
++])
++def test_qualifier_slugs_canonicalize_without_folding_parameter_values(source, canonical):
++    parsed = parse_expression(source + ' > 0')
++    qualifiers = canonical.split('@', 1)[1].split('.', 1)[0]
++    assert (parsed.left.producer, parsed.left.channel) == tuple(qualifiers.split(':'))
++    assert parsed.left.path == tuple(source.split('.')[1:])
+     resolved = resolve_expression_references(parsed, _RECORD_TYPES)
+-    assert resolved.left.producer == 'MyProducer' and resolved.left.channel == 'MyChannel'
+-    assert resolved.left.field_path == 'assessment.SNIa.probability'
++    assert resolved.left.semantic_record_type + '.' + resolved.left.field_path == canonical
+ 
+ 
+ def test_scoped_and_element_references_use_their_own_ontology_context():
+@@ -296,7 +304,8 @@ def test_scoped_and_element_references_use_their_own_ontology_context():
+     assert feature.left.condition.left.field_path == 'G'
+ 
+ 
+-def test_literal_case_sensitive_alerce_output_matches_captured_probability():
++@pytest.mark.parametrize('qualifiers', ['lc_classifier:alerce', 'LC_CLASSIFIER:ALERCE', 'Lc_Classifier:ALeRCE'])
++def test_literal_case_sensitive_alerce_output_matches_captured_probability(qualifiers):
+     import json
+     from pathlib import Path
+     from alertissimo.api import execute_dsl
+@@ -308,12 +317,14 @@ def test_literal_case_sensitive_alerce_output_matches_captured_probability():
+     value = next(row['probability'] for row in payload
+                  if row['classifier_name'] == 'lc_classifier' and row['class_name'] == 'SNIa')
+     source = (executor.lookup + 'with classification from lc_classifier via alerce\n'
+-              f'filter classification@lc_classifier:alerce.Assessment.SNIa.Probability = {value}')
++              f'filter classification@{qualifiers}.Assessment.SNIa.Probability = {value}')
+     result = execute_dsl(source, executor=executor, continue_from=None)
+     portfolio, = result.portfolios
+     assert any(record.get('assessment.SNIa.probability') == value
+                for record in portfolio.records_of_type('classification@lc_classifier:alerce'))
+     assert result.workflow.steps[-1].predicate.left.field_path == 'assessment.SNIa.probability'
++    assert result.workflow.steps[-1].predicate.left.qualified_record_type == 'classification@lc_classifier:alerce'
++    assert result.workflow.dsl_version == 22
+     from alertissimo.api import validate_dsl
+     lower = f'filter classification@lc_classifier:alerce.assessment.snia.probability = {value}'
+     validation = validate_dsl(lower, continue_from=result)
