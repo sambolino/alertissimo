@@ -653,3 +653,136 @@ def test_allwise_ra_uncertainty_stays_raw_without_a_verified_on_sky_definition(o
     note = debt['locus_catalog_allwise#sigra']['note']
     assert 'One-sigma uncertainty in right ascension coordinate from the non-moving source extraction.' in note
     assert 'sec2_1a.html' in note and 'sigma(alpha cos delta)' in note
+
+
+def test_gsc_public_identity_collision_check_across_all_frozen_antares_json():
+    import json
+    found = []
+
+    def walk(value, file):
+        if isinstance(value, dict):
+            rows = value.get('bright_guide_star_cat')
+            if isinstance(rows, list):
+                found.extend((file, row) for row in rows if isinstance(row, dict))
+            for item in value.values():
+                walk(item, file)
+        elif isinstance(value, list):
+            for item in value:
+                walk(item, file)
+
+    for file in Path('tests/fixtures/antares').rglob('*.json'):
+        walk(json.loads(file.read_text()), file)
+    assert len(found) == 6
+    assert sum('ztf' in file.parts for file, row in found) == 1
+    assert sum('lsst' in file.parts for file, row in found) == 5
+    ids = [row['hstID'] for file, row in found]
+    assert all(isinstance(value, str) and value.strip() for value in ids)
+    assert len(set(ids)) == len(ids)
+    assert set(ids) == {'NCMN000020', 'S2JD003906', 'S2JC006941', 'S2JD000920', 'S2HI010122', 'S2HJ012647'}
+
+
+@pytest.mark.parametrize('origin,index', [('ztf', 0), *[('lsst', i) for i in range(5)]])
+def test_gsc_fixture_values_keep_public_names_native_bands_and_unknown_placeholders(origin, index):
+    import math
+    from copy import deepcopy
+    row = catalogue_rows(origin, 'bright_guide_star_cat')[index]
+    snapshot = deepcopy(row)
+    portfolio, record = build_catalogue(origin, 'bright_guide_star_cat', 'gsc', row)
+    expected = {
+        'identity.object_id': row['hstID'], 'position.ra': row['RightAsc_deg'], 'position.dec': row['Declination_deg'],
+        'astrometric_solution.epoch': row['PositionEpoch'],
+        'classification.assessment.catalogue.class': row['classification'],
+        'classification.assessment.multiple.flag': row['multipleFlag'],
+        'classification.assessment.variable.flag': row['variableFlag'],
+    }
+    bands = ('U', 'B', 'V', 'R', 'I', 'J', 'H', 'K', 'Jpg', 'Fpg', 'Npg')
+    for band in bands:
+        expected['photometry.' + band + '.mag'] = row[band + 'Mag']
+        expected['photometry.' + band + '.mag.error'] = row[band + 'MagErr']
+        if row[band + 'Mag'] is not None:
+            assert 0 < record.get('photometry.' + band + '.mag') < 30
+            assert record.get('photometry.' + band + '.mag.error') > 0
+    assert dict(record.fields) == expected and len(record.fields) == 29
+    assert isinstance(record.get('identity.object_id'), str)
+    assert record.get('identity.object_id') != row['gscID2']
+    assert type(record.get('classification.assessment.catalogue.class')) is int
+    assert record.get('classification.assessment.catalogue.class') == (0 if origin == 'ztf' else 3)
+    assert record.get('classification.best.class') is None
+    assert 1800 < record.get('astrometric_solution.epoch') < 2100
+    assert 0 <= record.get('position.ra') < 360 and -90 <= record.get('position.dec') <= 90
+    assert record.get('position.ra') == pytest.approx(math.degrees(row['RightAsc']), abs=1e-9, rel=0)
+    assert record.get('position.dec') == pytest.approx(math.degrees(row['Declination']), abs=1e-9, rel=0)
+    assert all(record.get('photometry.' + band + '.mag') is None for band in ('J', 'H', 'K'))
+    assert record.get('morphology.position_angle') is None
+    assert not any('proper_motion' in field for field in record.fields)
+    assert row == snapshot and portfolio.edges == ()
+    debt = {k: v for entry in load(origin, 'unmapped_fields.yaml')['unmapped'] for k, v in entry.items()
+            if k.startswith('locus_catalog_bright#')}
+    assert len(debt) == 32
+    assert debt['locus_catalog_bright#gscID2']['reason'] == 'bookkeeping'
+    assert debt['locus_catalog_bright#positionangle']['reason'] == 'unestablished meaning'
+    assert all('gsc23_release_notes.htm' in value['note'] for value in debt.values())
+    assert not any('locus_catalog_bright#hstID' in entry for entry in load(origin, 'unmapped_fields.yaml')['unmapped'])
+
+
+@pytest.mark.parametrize('origin', ['ztf', 'lsst'])
+@pytest.mark.parametrize('state', ['null', 'missing'])
+def test_gsc_unknown_public_name_never_falls_back_to_internal_row_key(origin, state):
+    from copy import deepcopy
+    row = deepcopy(catalogue_rows(origin, 'bright_guide_star_cat')[0])
+    if state == 'null':
+        row['hstID'] = None
+    else:
+        row.pop('hstID')
+    _, record = build_catalogue(origin, 'bright_guide_star_cat', 'gsc', row)
+    assert record.get('identity.object_id') is None
+    assert record.get('position.ra') == row['RightAsc_deg']
+
+
+@pytest.mark.parametrize('origin', ['ztf', 'lsst'])
+def test_gsc_public_query_preserves_candidate_identity_and_uses_receipts_for_replay_and_continuation(origin):
+    import json
+    from copy import deepcopy
+    from alertissimo.api import execute_dsl, validate_dsl
+    from alertissimo.data_layer.execution import ExecutionResult
+    from alertissimo.data_layer.representations import InternalExecutionId, InternalExecutionProvenance
+    from alertissimo.orchestration.normalization import summary_object_identity
+    from alertissimo.orchestration.normalization.normalize import normalize_workflow_execution
+    endpoint = 'get_by_ztf_object_id' if origin == 'ztf' else 'get_by_lsst_dia_object_id'
+    payload = json.loads((Path('tests/fixtures/antares') / origin / (endpoint + '.json')).read_text())
+    row = catalogue_rows(origin, 'bright_guide_star_cat')[0]
+    payload['catalog_objects'] = {'bright_guide_star_cat': [row]}
+    oid = payload['properties']['ztf_object_id'] if origin == 'ztf' else payload['properties']['survey']['lsst']['dia_object_id'][0]
+    expected_route = ('antares', origin, endpoint)
+    calls = []
+
+    class Executor:
+        def execute(self, broker, origin, endpoint, params=None, headers=None):
+            assert (broker, origin, endpoint) == expected_route
+            calls.append((endpoint, deepcopy(dict(params or {}))))
+            return ExecutionResult(deepcopy(payload), InternalExecutionProvenance(
+                InternalExecutionId('gsc:public'), broker, origin, endpoint, params=params))
+
+    source = (f'objects {oid} from {origin} via antares\nwith crossmatch from gsc via antares\n'
+              'filter for every {filter} in [Fpg, Jpg]: (crossmatch@gsc:antares.photometry.{filter}.mag < 30)')
+    validation = validate_dsl(source, continue_from=None)
+    assert validation.is_runnable, validation
+    executor = Executor()
+    result = execute_dsl(source, executor=executor, continue_from=None)
+    identities = {summary_object_identity(p) for p in result.portfolios}
+    assert identities == {(origin, str(oid))} and len(calls) == 1
+    record, = result.portfolios[0].records_of_type('crossmatch@gsc:antares')
+    assert record.get('identity.object_id') == row['hstID']
+    before = result.to_dict()
+    replay = normalize_workflow_execution(result.staged.execution)
+    assert {summary_object_identity(p) for p in replay.steps[-1].portfolios} == identities
+    continued = execute_dsl(f'filter crossmatch@gsc:antares.identity.object_id = "{row["hstID"]}"',
+                            executor=executor, continue_from=result)
+    assert {summary_object_identity(p) for p in continued.portfolios} == identities
+    assert len(calls) == 1 and result.to_dict() == before
+    unknown = execute_dsl('filter for every {filter}: (crossmatch@gsc:antares.photometry.{filter}.mag < 30)',
+                          executor=executor, continue_from=continued)
+    assert not unknown.portfolios and len(calls) == 1
+    negated_unknown = execute_dsl('filter NOT (for every {filter}: (crossmatch@gsc:antares.photometry.{filter}.mag < 30))',
+                                  executor=executor, continue_from=continued)
+    assert not negated_unknown.portfolios and len(calls) == 1

@@ -24,6 +24,136 @@ The same capture has 316 authoritative Alerts versus a 280-row secondary client
 lightcurve. Preserve the existing authoritative observation route instead of
 mapping duplicate representations as additional observations.
 
+## ANTARES GSC depth (version 21, 6 December 2026)
+
+Baseline: main `31efd0f`, after merged #417. This fifth reviewed catalogue PR
+implements GSC source context on both ANTARES pairs, following pass 1c and the
+maintainer's position-angle and identity adjustments. It changes no endpoint,
+recipe, candidate identity, headline rule or association edge. The native
+`bright_guide_star_cat` catalogue retains producer `gsc`; the exact ANTARES release
+has not been independently identified, so no release-qualified name is invented.
+
+### Public identity check, completed before adoption
+
+The recursive check of every frozen ANTARES JSON file finds six catalogue rows,
+with six distinct, nonblank `hstID` strings and no collisions:
+
+| Pair | Public `hstID` | Former internal `gscID2` |
+|---|---|---:|
+| ZTF | NCMN000020 | 20 |
+| LSST | S2JD003906 | 3906 |
+| LSST | S2JC006941 | 6941 |
+| LSST | S2JD000920 | 920 |
+| LSST | S2HI010122 | 10122 |
+| LSST | S2HJ012647 | 12647 |
+
+This establishes fixture safety, not catalogue-wide uniqueness. `hstID` is the
+public HST-operations name in the catalogue export. It is preserved exactly,
+without reconstruction or fallback to `gscID2` when missing or null. The internal
+key becomes bookkeeping debt, not an additional semantic identity.
+
+### Reviewed fields and source conventions
+
+Each mapping description cites the primary
+[STScI GSC export notes](https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm)
+and [catalogue authors' paper](https://doi.org/10.1088/0004-6256/136/2/735).
+The paths below are relative to `crossmatch@gsc:antares`, on both pairs.
+
+| Raw fields | Semantic paths | Unit / transform |
+|---|---|---|
+| `hstID` | `identity.object_id` | native string; identity |
+| `RightAsc_deg`, `Declination_deg` | `position.ra`, `position.dec` | degrees; preserve ANTARES import helpers |
+| `PositionEpoch` | `astrometric_solution.epoch` | native year; identity, no inferred time scale |
+| `BMag`, `FpgMag`, `HMag`, `IMag`, `JMag`, `JpgMag`, `KMag`, `NpgMag`, `RMag`, `UMag`, `VMag` | `photometry.<native band>.mag` | mag; identity |
+| Corresponding eleven `*MagErr` fields | `photometry.<native band>.mag.error` | mag; identity |
+| `classification` | `classification.assessment.catalogue.class` | native integer code; identity |
+| `multipleFlag`, `variableFlag` | `classification.assessment.multiple.flag`, `.variable.flag` | native flags; identity |
+
+The imported degree helpers agree with conversion of native `RightAsc` and
+`Declination` radians within 1e-9 degree on all six rows (maximum discrepancy
+6.08e-11 degree). Their existing values are retained, without a second conversion.
+The natural plate bands Fpg/Jpg/Npg are preserved, without an AB/Johnson conversion.
+The declared producer domain is `[U, B, V, R, I, J, H, K, Jpg, Fpg, Npg]`, independent
+of candidate survey and delivered values. J/H/K are unfilled placeholders in the
+checked export documentation and null in every reviewed row; they stay unknown.
+An unrestricted numerical `for every {filter}` and its negation both remain
+unknown on these rows. Explicit `[Fpg, Jpg]` examples use the existing quantifier
+form to preserve case, avoiding the recorded concrete-band lowercasing limitation.
+
+Native morphology codes include zero (star) on ZTF and three (non-star) on LSST.
+Zero stays an integer, and native flags stay flags, not probabilities or counts.
+These describe the catalogue source: `classification.best` remains empty, with
+no taxon derivation, transient headline or default-confirmation vote.
+
+### Ledger and compatibility
+
+Each pair maps 29 of the 61 raw fields to 29 semantic keys, up from three fields.
+The remaining 32 fields have one reason each: 17 specialist details, five
+redundancies, six unestablished meanings and four bookkeeping fields. This is
+one fewer mapped field than pass 1c's proposal: `positionangle` stays ledgered
+because the checked STScI field 50 gives degrees but does not establish East of
+North. No conversion is guessed. Pixel-valued size lacks an established scale;
+position errors and proper-motion conventions retain their reviewed ledger
+dispositions. The rich ZTF composite is now 224 mapped, 678 ledgered, 712
+structural and zero unaccounted leaves. Capture bytes are unchanged.
+
+Version 21 marks the GSC identity change from internal numeric `gscID2` to public
+string `hstID`. A historical workflow referencing an affected crossmatch identity
+(including an unqualified producer/channel that could select GSC) is refused with
+"recompile from its DSL text". Predicate, component, aggregate-element and retained
+analysis operands are checked by the existing load validator. Unrelated version-20
+intent still loads without upgrading. A version-20 runtime refuses version 21.
+Completed record receipts keep their original fields and numeric IDs; no migration
+or rewrite is performed. No ontology leaves, persisted fields or IR operations
+are added; only the existing producer-domain declaration is extended.
+
+Fixture regressions compare all 29 native values on all six rows, positions and
+units/ranges, missing IDs, zero codes, placeholder unknowns and complete field
+accounting. Public offline queries on both surveys make one ID lookup and reuse
+the stored catalogue material for replay and continuation, preserving candidate
+survey/object identity. Those query fixtures explicitly combine a frozen lookup
+with a frozen GSC row; they are not new live captures or completeness claims.
+Verification used the sandbox virtualenv's Python with `PYTHONPATH=.` and
+`PYTHONDONTWRITEBYTECODE=1`. These focused selections passed (counts are per
+batch, with the version file deliberately rechecked after extending its tests):
+
+```bash
+python -m pytest -q -x --tb=short -p no:warnings \
+  tests/test_antares_registry_architecture.py \
+  tests/test_antares_ztf_authoritative_payloads.py \
+  tests/test_antares_lsst_authoritative_payloads.py \
+  tests/test_antares_ztf_classification_context.py \
+  tests/test_mapping_schema.py tests/test_workflow_language_version.py \
+  tests/test_app_classification_comparison.py \
+  tests/test_orchestration_collection_evaluation.py \
+  tests/test_portfolio_serialization.py
+# 698 passed
+
+python -m pytest -q -x --tb=short -p no:warnings \
+  tests/test_classification_native_taxon.py tests/test_dsl_alerce_lsst_temporal.py \
+  tests/test_dsl_confirm.py tests/test_dsl_confirm_latest.py \
+  tests/test_dsl_counterpart_match.py \
+  tests/test_dsl_initial_classification_evidence.py tests/test_dsl_initial_evidence.py \
+  tests/test_dsl_latest_walk.py tests/test_dsl_measurement_retrieval.py \
+  tests/test_dsl_photometry.py tests/test_dsl_source_lists.py \
+  tests/test_orchestration_evidence_budget.py tests/test_orchestration_ir_models.py
+# 428 passed
+
+python -m pytest -q -x --tb=short -p no:warnings \
+  tests/test_dsl_lowering.py tests/test_dsl_formal_grammar.py \
+  tests/test_dsl_fragments.py tests/test_dsl_predicate_preservation.py \
+  tests/test_dsl_result_ordering.py tests/test_dsl_collection_syntax.py \
+  tests/test_orchestration_collection_predicates.py tests/test_semantic_paths.py \
+  tests/test_dsl_crossmatch_catalogues.py tests/test_dsl_crossmatch_recipes.py \
+  tests/test_api_continuation.py tests/test_workflow_language_version.py
+# 550 passed
+```
+
+`PYTHONPATH=. python -m alertissimo.data_layer.runtime.mapping_schema --all`
+also passed for all eight pairs. Parsed before/after comparisons preserve every
+unrelated mapping, transform, payload declaration and ledger entry. Full CI and
+the release-package check were not run in the sandbox; both remain local/CI checks.
+
 ## ANTARES 2MASS PSC depth (version 20, 6 December 2026)
 
 Baseline: main `dac612d`, after merged #416. This fourth approved catalogue PR

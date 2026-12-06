@@ -3580,180 +3580,135 @@ unmapped:
 - locus_catalog_allwise#z:
     reason: redundancy
     note: Unit-sphere Cartesian position duplicates the mapped ra/decl direction; do not interpret z as redshift. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
-- locus_catalog_bright#BMag:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
 - locus_catalog_bright#BMagCode:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_bright#BMagErr:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Shape/epoch-baseline/status or native bandpass-code detail outside the accepted new leaves; native band names remain in the reused magnitude
+      paths. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
 - locus_catalog_bright#Declination:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_bright#FpgMag:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: redundancy
+    note: Direction is already mapped from the captured degree helper; radian→degree agreement was checked on all six rows. Keep one position
+      source rather than overwrite it twice. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
 - locus_catalog_bright#FpgMagCode:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_bright#FpgMagErr:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_bright#HMag:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Shape/epoch-baseline/status or native bandpass-code detail outside the accepted new leaves; native band names remain in the reused magnitude
+      paths. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
 - locus_catalog_bright#HMagCode:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_bright#HMagErr:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_bright#IMag:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Shape/epoch-baseline/status or native bandpass-code detail outside the accepted new leaves; native band names remain in the reused magnitude
+      paths. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
 - locus_catalog_bright#IMagCode:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_bright#IMagErr:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_bright#JMag:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Shape/epoch-baseline/status or native bandpass-code detail outside the accepted new leaves; native band names remain in the reused magnitude
+      paths. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
 - locus_catalog_bright#JMagCode:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_bright#JMagErr:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_bright#JpgMag:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Shape/epoch-baseline/status or native bandpass-code detail outside the accepted new leaves; native band names remain in the reused magnitude
+      paths. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
 - locus_catalog_bright#JpgMagCode:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_bright#JpgMagErr:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_bright#KMag:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Shape/epoch-baseline/status or native bandpass-code detail outside the accepted new leaves; native band names remain in the reused magnitude
+      paths. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
 - locus_catalog_bright#KMagCode:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_bright#KMagErr:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_bright#NpgMag:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Shape/epoch-baseline/status or native bandpass-code detail outside the accepted new leaves; native band names remain in the reused magnitude
+      paths. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
 - locus_catalog_bright#NpgMagCode:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_bright#NpgMagErr:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_bright#PositionEpoch:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_bright#RMag:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Shape/epoch-baseline/status or native bandpass-code detail outside the accepted new leaves; native band names remain in the reused magnitude
+      paths. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
 - locus_catalog_bright#RMagCode:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_bright#RMagErr:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Shape/epoch-baseline/status or native bandpass-code detail outside the accepted new leaves; native band names remain in the reused magnitude
+      paths. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
 - locus_catalog_bright#RightAsc:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_bright#UMag:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: redundancy
+    note: Direction is already mapped from the captured degree helper; radian→degree agreement was checked on all six rows. Keep one position
+      source rather than overwrite it twice. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
 - locus_catalog_bright#UMagCode:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_bright#UMagErr:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_bright#VMag:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Shape/epoch-baseline/status or native bandpass-code detail outside the accepted new leaves; native band names remain in the reused magnitude
+      paths. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
 - locus_catalog_bright#VMagCode:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_bright#VMagErr:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_bright#classification:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Shape/epoch-baseline/status or native bandpass-code detail outside the accepted new leaves; native band names remain in the reused magnitude
+      paths. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
 - locus_catalog_bright#cx:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: redundancy
+    note: Direction is already mapped from the captured degree helper; radian→degree agreement was checked on all six rows. Keep one position
+      source rather than overwrite it twice. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
 - locus_catalog_bright#cy:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: redundancy
+    note: Direction is already mapped from the captured degree helper; radian→degree agreement was checked on all six rows. Keep one position
+      source rather than overwrite it twice. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
 - locus_catalog_bright#cz:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: redundancy
+    note: Direction is already mapped from the captured degree helper; radian→degree agreement was checked on all six rows. Keep one position
+      source rather than overwrite it twice. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
 - locus_catalog_bright#decEpsilon:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Conservative position error, not formal σ; the new conservative-error container is explicitly out of scope. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm
+      https://doi.org/10.1088/0004-6256/136/2/735
 - locus_catalog_bright#decProperMotion:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: unestablished meaning
+    note: The export slot has mas/yr units, but the exact ANTARES release and RA-component convention are unestablished; public GSC2.3 withheld
+      computed motions because of systematics. Do not map it into μ_α* merely by name. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm
+      https://doi.org/10.1088/0004-6256/136/2/735
 - locus_catalog_bright#decProperMotionErr:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: unestablished meaning
+    note: The export slot has mas/yr units, but the exact ANTARES release and RA-component convention are unestablished; public GSC2.3 withheld
+      computed motions because of systematics. Do not map it into μ_α* merely by name. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm
+      https://doi.org/10.1088/0004-6256/136/2/735
 - locus_catalog_bright#deltaEpoch:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Shape/epoch-baseline/status or native bandpass-code detail outside the accepted new leaves; native band names remain in the reused magnitude
+      paths. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
 - locus_catalog_bright#eccentricity:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Shape/epoch-baseline/status or native bandpass-code detail outside the accepted new leaves; native band names remain in the reused magnitude
+      paths. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
 - locus_catalog_bright#gsc1ID:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_bright#hstID:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Previous-catalogue cross-identifier; no new alias/key leaf in the accepted subset. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm
+      https://doi.org/10.1088/0004-6256/136/2/735
 - locus_catalog_bright#htm16ID:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: bookkeeping
+    note: ANTARES import row/index helper; not an astrophysical property or globally scoped source identity. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm
+      https://doi.org/10.1088/0004-6256/136/2/735
 - locus_catalog_bright#htm20ID:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_bright#multipleFlag:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: bookkeeping
+    note: ANTARES import row/index helper; not an astrophysical property or globally scoped source identity. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm
+      https://doi.org/10.1088/0004-6256/136/2/735
 - locus_catalog_bright#positionangle:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: unestablished meaning
+    note: STScI field 50 lists degrees and Object Position Angle, but the checked documentation does not establish degrees East of North. The
+      approved convention requires a documented conversion or a ledger disposition; preserve raw, without assuming a zero point or direction.
+      https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
 - locus_catalog_bright#raEpsilon:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Conservative position error, not formal σ; the new conservative-error container is explicitly out of scope. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm
+      https://doi.org/10.1088/0004-6256/136/2/735
 - locus_catalog_bright#raProperMotion:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: unestablished meaning
+    note: The export slot has mas/yr units, but the exact ANTARES release and RA-component convention are unestablished; public GSC2.3 withheld
+      computed motions because of systematics. Do not map it into μ_α* merely by name. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm
+      https://doi.org/10.1088/0004-6256/136/2/735
 - locus_catalog_bright#raProperMotionErr:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: unestablished meaning
+    note: The export slot has mas/yr units, but the exact ANTARES release and RA-component convention are unestablished; public GSC2.3 withheld
+      computed motions because of systematics. Do not map it into μ_α* merely by name. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm
+      https://doi.org/10.1088/0004-6256/136/2/735
 - locus_catalog_bright#semiMajorAxis:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: unestablished meaning
+    note: Native size is in pixels and the angular pixel scale is not established; do not map to the accepted angular semi_major_axis. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm
+      https://doi.org/10.1088/0004-6256/136/2/735
 - locus_catalog_bright#sid:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: bookkeeping
+    note: ANTARES import row/index helper; not an astrophysical property or globally scoped source identity. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm
+      https://doi.org/10.1088/0004-6256/136/2/735
 - locus_catalog_bright#sourceStatus:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
-- locus_catalog_bright#variableFlag:
-    reason: catalog_specific_quantity
-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Shape/epoch-baseline/status or native bandpass-code detail outside the accepted new leaves; native band names remain in the reused magnitude
+      paths. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
 - locus_catalog_gaia#astrometric_chi2_al:
     reason: 'specialist detail: kept raw, mapped on request'
     note: Along/across-scan statistics, counters and other diagnostic quantities are outside the accepted astrometric-quality leaves. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-astrometric_chi2_al
@@ -4070,3 +4025,7 @@ unmapped:
 - locus_catalog_2mass#k_cmsig:
     reason: redundancy
     note: Corrected measurement-error component; total *_msigcom is the accepted mag.error. Keep cmsig raw, not a second error leaf. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
+- locus_catalog_bright#gscID2:
+    reason: bookkeeping
+    note: Internal GSC row key. Under the listed identity proposal hstID becomes object_id; retain this local key raw rather than add an unaccepted
+      catalogue_key leaf. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735

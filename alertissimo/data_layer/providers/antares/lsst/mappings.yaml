@@ -318,12 +318,6 @@ mappings:
   - locus_alerts#properties.lsst_diaSource_apFlux_flag
   lightcurve@lsst:antares.points.photometry.{filter}.aperture.flags.aperture_truncated:
   - locus_alerts#properties.lsst_diaSource_apFlux_flag_apertureTruncated
-  crossmatch@gsc:antares.identity.object_id:
-  - locus_catalog_bright#gscID2
-  crossmatch@gsc:antares.position.ra:
-  - locus_catalog_bright#RightAsc_deg
-  crossmatch@gsc:antares.position.dec:
-  - locus_catalog_bright#Declination_deg
   crossmatch@milliquas:antares.identity.object_id:
   - locus_catalog_milliquas#name
   crossmatch@milliquas:antares.position.ra:
@@ -1080,6 +1074,94 @@ mappings:
   # description: The standard-aperture flag bit 32 denotes a 95% brightness upper limit. Test that bit only; bit 8 alone is not sufficient to assert an aperture limit. The band-level upper_limit independently describes primary profile-fit photometry. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
   crossmatch@allwise:antares.photometry.W4.aperture.upper_limit:
   - locus_catalog_allwise#w4flg
+  # Reviewed GSC source context; identity collision check passed before adoption.
+  # description: B magnitude; the export bandpass code specifies the actual response. Preserve the native band label and value in mag, with no AB/Johnson conversion. The native MagCode remains raw; J/H/K are documented placeholders and stay unknown when null. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
+  crossmatch@gsc:antares.photometry.B.mag:
+  - locus_catalog_bright#BMag
+  # description: Uncertainty of the B magnitude; use with its native passband code. Preserve the native band label and value in mag, with no AB/Johnson conversion. The native MagCode remains raw; J/H/K are documented placeholders and stay unknown when null. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
+  crossmatch@gsc:antares.photometry.B.mag.error:
+  - locus_catalog_bright#BMagErr
+  # description: ANTARES-import degree helper for Declination; not a native STScI export column. The ANTARES degree helper agrees with the native radian coordinate on all six frozen rows; preserve the helper, without a second conversion. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
+  crossmatch@gsc:antares.position.dec:
+  - locus_catalog_bright#Declination_deg
+  # description: IIIaF photographic magnitude; the export bandpass code specifies the actual response. Preserve the native band label and value in mag, with no AB/Johnson conversion. The native MagCode remains raw; J/H/K are documented placeholders and stay unknown when null. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
+  crossmatch@gsc:antares.photometry.Fpg.mag:
+  - locus_catalog_bright#FpgMag
+  # description: Uncertainty of the IIIaF photographic magnitude; use with its native passband code. Preserve the native band label and value in mag, with no AB/Johnson conversion. The native MagCode remains raw; J/H/K are documented placeholders and stay unknown when null. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
+  crossmatch@gsc:antares.photometry.Fpg.mag.error:
+  - locus_catalog_bright#FpgMagErr
+  # description: 2MASS H placeholder magnitude; the export bandpass code specifies the actual response. Preserve the native band label and value in mag, with no AB/Johnson conversion. The native MagCode remains raw; J/H/K are documented placeholders and stay unknown when null. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
+  crossmatch@gsc:antares.photometry.H.mag:
+  - locus_catalog_bright#HMag
+  # description: Uncertainty of the 2MASS H placeholder magnitude; use with its native passband code. Preserve the native band label and value in mag, with no AB/Johnson conversion. The native MagCode remains raw; J/H/K are documented placeholders and stay unknown when null. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
+  crossmatch@gsc:antares.photometry.H.mag.error:
+  - locus_catalog_bright#HMagErr
+  # description: I magnitude; the export bandpass code specifies the actual response. Preserve the native band label and value in mag, with no AB/Johnson conversion. The native MagCode remains raw; J/H/K are documented placeholders and stay unknown when null. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
+  crossmatch@gsc:antares.photometry.I.mag:
+  - locus_catalog_bright#IMag
+  # description: Uncertainty of the I magnitude; use with its native passband code. Preserve the native band label and value in mag, with no AB/Johnson conversion. The native MagCode remains raw; J/H/K are documented placeholders and stay unknown when null. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
+  crossmatch@gsc:antares.photometry.I.mag.error:
+  - locus_catalog_bright#IMagErr
+  # description: 2MASS J placeholder magnitude; the export bandpass code specifies the actual response. Preserve the native band label and value in mag, with no AB/Johnson conversion. The native MagCode remains raw; J/H/K are documented placeholders and stay unknown when null. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
+  crossmatch@gsc:antares.photometry.J.mag:
+  - locus_catalog_bright#JMag
+  # description: Uncertainty of the 2MASS J placeholder magnitude; use with its native passband code. Preserve the native band label and value in mag, with no AB/Johnson conversion. The native MagCode remains raw; J/H/K are documented placeholders and stay unknown when null. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
+  crossmatch@gsc:antares.photometry.J.mag.error:
+  - locus_catalog_bright#JMagErr
+  # description: IIIaJ photographic magnitude; the export bandpass code specifies the actual response. Preserve the native band label and value in mag, with no AB/Johnson conversion. The native MagCode remains raw; J/H/K are documented placeholders and stay unknown when null. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
+  crossmatch@gsc:antares.photometry.Jpg.mag:
+  - locus_catalog_bright#JpgMag
+  # description: Uncertainty of the IIIaJ photographic magnitude; use with its native passband code. Preserve the native band label and value in mag, with no AB/Johnson conversion. The native MagCode remains raw; J/H/K are documented placeholders and stay unknown when null. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
+  crossmatch@gsc:antares.photometry.Jpg.mag.error:
+  - locus_catalog_bright#JpgMagErr
+  # description: 2MASS Ks placeholder magnitude; the export bandpass code specifies the actual response. Preserve the native band label and value in mag, with no AB/Johnson conversion. The native MagCode remains raw; J/H/K are documented placeholders and stay unknown when null. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
+  crossmatch@gsc:antares.photometry.K.mag:
+  - locus_catalog_bright#KMag
+  # description: Uncertainty of the 2MASS Ks placeholder magnitude; use with its native passband code. Preserve the native band label and value in mag, with no AB/Johnson conversion. The native MagCode remains raw; J/H/K are documented placeholders and stay unknown when null. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
+  crossmatch@gsc:antares.photometry.K.mag.error:
+  - locus_catalog_bright#KMagErr
+  # description: IV-N photographic magnitude; the export bandpass code specifies the actual response. Preserve the native band label and value in mag, with no AB/Johnson conversion. The native MagCode remains raw; J/H/K are documented placeholders and stay unknown when null. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
+  crossmatch@gsc:antares.photometry.Npg.mag:
+  - locus_catalog_bright#NpgMag
+  # description: Uncertainty of the IV-N photographic magnitude; use with its native passband code. Preserve the native band label and value in mag, with no AB/Johnson conversion. The native MagCode remains raw; J/H/K are documented placeholders and stay unknown when null. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
+  crossmatch@gsc:antares.photometry.Npg.mag.error:
+  - locus_catalog_bright#NpgMagErr
+  # description: Epoch of the represented source position. Native year of the source position; no MJD or TCB/UTC conversion is inferred. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
+  crossmatch@gsc:antares.astrometric_solution.epoch:
+  - locus_catalog_bright#PositionEpoch
+  # description: R magnitude; the export bandpass code specifies the actual response. Preserve the native band label and value in mag, with no AB/Johnson conversion. The native MagCode remains raw; J/H/K are documented placeholders and stay unknown when null. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
+  crossmatch@gsc:antares.photometry.R.mag:
+  - locus_catalog_bright#RMag
+  # description: Uncertainty of the R magnitude; use with its native passband code. Preserve the native band label and value in mag, with no AB/Johnson conversion. The native MagCode remains raw; J/H/K are documented placeholders and stay unknown when null. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
+  crossmatch@gsc:antares.photometry.R.mag.error:
+  - locus_catalog_bright#RMagErr
+  # description: ANTARES-import degree helper for RightAsc; not a native STScI export column. The ANTARES degree helper agrees with the native radian coordinate on all six frozen rows; preserve the helper, without a second conversion. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
+  crossmatch@gsc:antares.position.ra:
+  - locus_catalog_bright#RightAsc_deg
+  # description: U magnitude; the export bandpass code specifies the actual response. Preserve the native band label and value in mag, with no AB/Johnson conversion. The native MagCode remains raw; J/H/K are documented placeholders and stay unknown when null. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
+  crossmatch@gsc:antares.photometry.U.mag:
+  - locus_catalog_bright#UMag
+  # description: Uncertainty of the U magnitude; use with its native passband code. Preserve the native band label and value in mag, with no AB/Johnson conversion. The native MagCode remains raw; J/H/K are documented placeholders and stay unknown when null. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
+  crossmatch@gsc:antares.photometry.U.mag.error:
+  - locus_catalog_bright#UMagErr
+  # description: V magnitude; the export bandpass code specifies the actual response. Preserve the native band label and value in mag, with no AB/Johnson conversion. The native MagCode remains raw; J/H/K are documented placeholders and stay unknown when null. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
+  crossmatch@gsc:antares.photometry.V.mag:
+  - locus_catalog_bright#VMag
+  # description: Uncertainty of the V magnitude; use with its native passband code. Preserve the native band label and value in mag, with no AB/Johnson conversion. The native MagCode remains raw; J/H/K are documented placeholders and stay unknown when null. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
+  crossmatch@gsc:antares.photometry.V.mag.error:
+  - locus_catalog_bright#VMagErr
+  # description: GSC morphology code: star, galaxy, blend, non-star, unclassified or defect. Preserve the integer morphology code, including zero; no probability, selected source-best class, transient class or taxon is inferred. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
+  crossmatch@gsc:antares.classification.assessment.catalogue.class:
+  - locus_catalog_bright#classification
+  # description: GSC2 source name used for HST operations. Adopt the public HST-operations source name after checking six distinct, nonblank fixture values with no collisions; preserve it exactly, with no fallback to internal gscID2. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
+  crossmatch@gsc:antares.identity.object_id:
+  - locus_catalog_bright#hstID
+  # description: Flag for an object known to be multiple; not a component count by assumption. Preserve the native flag, including zero; this is not a probability or a count. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
+  crossmatch@gsc:antares.classification.assessment.multiple.flag:
+  - locus_catalog_bright#multipleFlag
+  # description: Flag for an object known to be variable; not a probability. Preserve the native flag, including zero; this is not a probability or a count. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
+  crossmatch@gsc:antares.classification.assessment.variable.flag:
+  - locus_catalog_bright#variableFlag
 transforms:
   lightcurve@lsst:antares.points.photometry.{filter}:
     locus_alerts#properties.lsst_diaSource_band:

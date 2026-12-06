@@ -38,12 +38,13 @@ classification record or retrieval recipe was introduced.
 
 | Current evidence branch | Mapped | Intentionally unmapped | Delegated / structural | Unaccounted |
 |---|---:|---:|---:|---:|
-| rich `get_by_ztf_object_id` composite | 198 | 704 | 712 | 0 |
+| rich `get_by_ztf_object_id` composite | 224 | 678 | 712 | 0 |
 | AllWISE | 48 | 251 | 0 | 0 |
 | 2MASS PSC | 28 | 39 | 0 | 0 |
 | Gaia DR3 source | 62 | 90 | 0 | 0 |
 | Gaia DR3 variability | 5 | 1 | 0 | 0 |
 | Bailer-Jones EDR3 distances | 10 | 0 | 0 | 0 |
+| Bright Guide Star Catalog | 29 | 32 | 0 | 0 |
 
 The current table includes the reviewed Gaia source, variability and distance
 updates of 5 December 2026. Bailer-Jones medians and verified lower bounds stay
@@ -61,6 +62,13 @@ The variability classifier string is retained verbatim. No probability is inferr
 from the remaining `solid` field. Locus anomaly outputs remain explicit debt pending
 a verified method and validity interpretation; catalogue membership and filter tags
 are not promoted to a transient physical class.
+
+The GSC review uses public `hstID` instead of the internal `gscID2`: the one ZTF
+row and five LSST rows have six distinct, nonblank names, with no collisions.
+The native photometry, year epoch, morphology code and flags stay exact, including
+the ZTF star code zero. J/H/K placeholders remain null. Imported degree helpers
+agree with native radians within 1e-9 degree on all six rows. Position angle stays
+raw because its East-of-North convention is unestablished. No capture bytes change.
 
 ### Alert and lightcurve convergence
 
