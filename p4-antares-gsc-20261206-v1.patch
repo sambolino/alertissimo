@@ -1,0 +1,1616 @@
+diff --git a/ARCHITECTURE.md b/ARCHITECTURE.md
+index 0b5e468..16c14f9 100644
+--- a/ARCHITECTURE.md
++++ b/ARCHITECTURE.md
+@@ -533,7 +533,7 @@ No kind is guessed and no PR auto-merges. The classifier policy guide owns the
+   completeness remain open. Required-component receipts independently prove explicit
+   empty arrays; no persisted result fields are added.
+   No Portfolio/result schema or runtime layer is added. WorkflowIR carries
+-  `dsl_version`: new construction uses 20; unversioned serialized IR loads as 1,
++  `dsl_version`: new construction uses 21; unversioned serialized IR loads as 1,
+   and newer versions are refused. Existing version-1/2/3/4 workflows retain their
+   versions, except the refused pre-version-5 combination of confirm and latest;
+   `get_measurement` requires 3 and cannot implicitly upgrade continuation.
+@@ -605,6 +605,17 @@ bit 32 independently of the band's primary limit flag; `sigra` stays ledgered
+ because the on-sky projection convention is not explicit in the checked source.
+ See the [2MASS and AllWISE delta contract](docs/provider_field_coverage.md#antares-2mass-psc-depth-version-20-6-december-2026).
+ 
++Version 21 reviews GSC source context on both ANTARES pairs. The source identity
++uses the public `hstID`, after a collision check across all six frozen rows;
++there is no fallback to the internal `gscID2`. Historical intent referencing an
++affected crossmatch identity requires recompilation; unrelated version-20 intent
++still loads, and completed receipts retain their original IDs. GSC declares
++U/B/V/R/I/J/H/K/Jpg/Fpg/Npg bands independent of candidate survey and delivered
++values; null J/H/K placeholders remain unknown. Native morphology and flags
++describe the source, with no source `best` or transient vote. The unverified
++position-angle convention stays ledgered. See the
++[GSC coverage contract](docs/provider_field_coverage.md#antares-gsc-depth-version-21-6-december-2026).
++
+ ## Quantity paths (version 16)
+ 
+ A scalar bracket leaf may carry metadata children: `redshift` and
+diff --git a/alertissimo/data_layer/providers/antares/lsst/mappings.yaml b/alertissimo/data_layer/providers/antares/lsst/mappings.yaml
+index a1dcd31..6d2aaeb 100644
+--- a/alertissimo/data_layer/providers/antares/lsst/mappings.yaml
++++ b/alertissimo/data_layer/providers/antares/lsst/mappings.yaml
+@@ -318,12 +318,6 @@ mappings:
+   - locus_alerts#properties.lsst_diaSource_apFlux_flag
+   lightcurve@lsst:antares.points.photometry.{filter}.aperture.flags.aperture_truncated:
+   - locus_alerts#properties.lsst_diaSource_apFlux_flag_apertureTruncated
+-  crossmatch@gsc:antares.identity.object_id:
+-  - locus_catalog_bright#gscID2
+-  crossmatch@gsc:antares.position.ra:
+-  - locus_catalog_bright#RightAsc_deg
+-  crossmatch@gsc:antares.position.dec:
+-  - locus_catalog_bright#Declination_deg
+   crossmatch@milliquas:antares.identity.object_id:
+   - locus_catalog_milliquas#name
+   crossmatch@milliquas:antares.position.ra:
+@@ -1080,6 +1074,94 @@ mappings:
+   # description: The standard-aperture flag bit 32 denotes a 95% brightness upper limit. Test that bit only; bit 8 alone is not sufficient to assert an aperture limit. The band-level upper_limit independently describes primary profile-fit photometry. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+   crossmatch@allwise:antares.photometry.W4.aperture.upper_limit:
+   - locus_catalog_allwise#w4flg
++  # Reviewed GSC source context; identity collision check passed before adoption.
++  # description: B magnitude; the export bandpass code specifies the actual response. Preserve the native band label and value in mag, with no AB/Johnson conversion. The native MagCode remains raw; J/H/K are documented placeholders and stay unknown when null. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
++  crossmatch@gsc:antares.photometry.B.mag:
++  - locus_catalog_bright#BMag
++  # description: Uncertainty of the B magnitude; use with its native passband code. Preserve the native band label and value in mag, with no AB/Johnson conversion. The native MagCode remains raw; J/H/K are documented placeholders and stay unknown when null. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
++  crossmatch@gsc:antares.photometry.B.mag.error:
++  - locus_catalog_bright#BMagErr
++  # description: ANTARES-import degree helper for Declination; not a native STScI export column. The ANTARES degree helper agrees with the native radian coordinate on all six frozen rows; preserve the helper, without a second conversion. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
++  crossmatch@gsc:antares.position.dec:
++  - locus_catalog_bright#Declination_deg
++  # description: IIIaF photographic magnitude; the export bandpass code specifies the actual response. Preserve the native band label and value in mag, with no AB/Johnson conversion. The native MagCode remains raw; J/H/K are documented placeholders and stay unknown when null. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
++  crossmatch@gsc:antares.photometry.Fpg.mag:
++  - locus_catalog_bright#FpgMag
++  # description: Uncertainty of the IIIaF photographic magnitude; use with its native passband code. Preserve the native band label and value in mag, with no AB/Johnson conversion. The native MagCode remains raw; J/H/K are documented placeholders and stay unknown when null. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
++  crossmatch@gsc:antares.photometry.Fpg.mag.error:
++  - locus_catalog_bright#FpgMagErr
++  # description: 2MASS H placeholder magnitude; the export bandpass code specifies the actual response. Preserve the native band label and value in mag, with no AB/Johnson conversion. The native MagCode remains raw; J/H/K are documented placeholders and stay unknown when null. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
++  crossmatch@gsc:antares.photometry.H.mag:
++  - locus_catalog_bright#HMag
++  # description: Uncertainty of the 2MASS H placeholder magnitude; use with its native passband code. Preserve the native band label and value in mag, with no AB/Johnson conversion. The native MagCode remains raw; J/H/K are documented placeholders and stay unknown when null. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
++  crossmatch@gsc:antares.photometry.H.mag.error:
++  - locus_catalog_bright#HMagErr
++  # description: I magnitude; the export bandpass code specifies the actual response. Preserve the native band label and value in mag, with no AB/Johnson conversion. The native MagCode remains raw; J/H/K are documented placeholders and stay unknown when null. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
++  crossmatch@gsc:antares.photometry.I.mag:
++  - locus_catalog_bright#IMag
++  # description: Uncertainty of the I magnitude; use with its native passband code. Preserve the native band label and value in mag, with no AB/Johnson conversion. The native MagCode remains raw; J/H/K are documented placeholders and stay unknown when null. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
++  crossmatch@gsc:antares.photometry.I.mag.error:
++  - locus_catalog_bright#IMagErr
++  # description: 2MASS J placeholder magnitude; the export bandpass code specifies the actual response. Preserve the native band label and value in mag, with no AB/Johnson conversion. The native MagCode remains raw; J/H/K are documented placeholders and stay unknown when null. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
++  crossmatch@gsc:antares.photometry.J.mag:
++  - locus_catalog_bright#JMag
++  # description: Uncertainty of the 2MASS J placeholder magnitude; use with its native passband code. Preserve the native band label and value in mag, with no AB/Johnson conversion. The native MagCode remains raw; J/H/K are documented placeholders and stay unknown when null. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
++  crossmatch@gsc:antares.photometry.J.mag.error:
++  - locus_catalog_bright#JMagErr
++  # description: IIIaJ photographic magnitude; the export bandpass code specifies the actual response. Preserve the native band label and value in mag, with no AB/Johnson conversion. The native MagCode remains raw; J/H/K are documented placeholders and stay unknown when null. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
++  crossmatch@gsc:antares.photometry.Jpg.mag:
++  - locus_catalog_bright#JpgMag
++  # description: Uncertainty of the IIIaJ photographic magnitude; use with its native passband code. Preserve the native band label and value in mag, with no AB/Johnson conversion. The native MagCode remains raw; J/H/K are documented placeholders and stay unknown when null. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
++  crossmatch@gsc:antares.photometry.Jpg.mag.error:
++  - locus_catalog_bright#JpgMagErr
++  # description: 2MASS Ks placeholder magnitude; the export bandpass code specifies the actual response. Preserve the native band label and value in mag, with no AB/Johnson conversion. The native MagCode remains raw; J/H/K are documented placeholders and stay unknown when null. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
++  crossmatch@gsc:antares.photometry.K.mag:
++  - locus_catalog_bright#KMag
++  # description: Uncertainty of the 2MASS Ks placeholder magnitude; use with its native passband code. Preserve the native band label and value in mag, with no AB/Johnson conversion. The native MagCode remains raw; J/H/K are documented placeholders and stay unknown when null. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
++  crossmatch@gsc:antares.photometry.K.mag.error:
++  - locus_catalog_bright#KMagErr
++  # description: IV-N photographic magnitude; the export bandpass code specifies the actual response. Preserve the native band label and value in mag, with no AB/Johnson conversion. The native MagCode remains raw; J/H/K are documented placeholders and stay unknown when null. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
++  crossmatch@gsc:antares.photometry.Npg.mag:
++  - locus_catalog_bright#NpgMag
++  # description: Uncertainty of the IV-N photographic magnitude; use with its native passband code. Preserve the native band label and value in mag, with no AB/Johnson conversion. The native MagCode remains raw; J/H/K are documented placeholders and stay unknown when null. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
++  crossmatch@gsc:antares.photometry.Npg.mag.error:
++  - locus_catalog_bright#NpgMagErr
++  # description: Epoch of the represented source position. Native year of the source position; no MJD or TCB/UTC conversion is inferred. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
++  crossmatch@gsc:antares.astrometric_solution.epoch:
++  - locus_catalog_bright#PositionEpoch
++  # description: R magnitude; the export bandpass code specifies the actual response. Preserve the native band label and value in mag, with no AB/Johnson conversion. The native MagCode remains raw; J/H/K are documented placeholders and stay unknown when null. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
++  crossmatch@gsc:antares.photometry.R.mag:
++  - locus_catalog_bright#RMag
++  # description: Uncertainty of the R magnitude; use with its native passband code. Preserve the native band label and value in mag, with no AB/Johnson conversion. The native MagCode remains raw; J/H/K are documented placeholders and stay unknown when null. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
++  crossmatch@gsc:antares.photometry.R.mag.error:
++  - locus_catalog_bright#RMagErr
++  # description: ANTARES-import degree helper for RightAsc; not a native STScI export column. The ANTARES degree helper agrees with the native radian coordinate on all six frozen rows; preserve the helper, without a second conversion. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
++  crossmatch@gsc:antares.position.ra:
++  - locus_catalog_bright#RightAsc_deg
++  # description: U magnitude; the export bandpass code specifies the actual response. Preserve the native band label and value in mag, with no AB/Johnson conversion. The native MagCode remains raw; J/H/K are documented placeholders and stay unknown when null. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
++  crossmatch@gsc:antares.photometry.U.mag:
++  - locus_catalog_bright#UMag
++  # description: Uncertainty of the U magnitude; use with its native passband code. Preserve the native band label and value in mag, with no AB/Johnson conversion. The native MagCode remains raw; J/H/K are documented placeholders and stay unknown when null. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
++  crossmatch@gsc:antares.photometry.U.mag.error:
++  - locus_catalog_bright#UMagErr
++  # description: V magnitude; the export bandpass code specifies the actual response. Preserve the native band label and value in mag, with no AB/Johnson conversion. The native MagCode remains raw; J/H/K are documented placeholders and stay unknown when null. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
++  crossmatch@gsc:antares.photometry.V.mag:
++  - locus_catalog_bright#VMag
++  # description: Uncertainty of the V magnitude; use with its native passband code. Preserve the native band label and value in mag, with no AB/Johnson conversion. The native MagCode remains raw; J/H/K are documented placeholders and stay unknown when null. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
++  crossmatch@gsc:antares.photometry.V.mag.error:
++  - locus_catalog_bright#VMagErr
++  # description: GSC morphology code: star, galaxy, blend, non-star, unclassified or defect. Preserve the integer morphology code, including zero; no probability, selected source-best class, transient class or taxon is inferred. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
++  crossmatch@gsc:antares.classification.assessment.catalogue.class:
++  - locus_catalog_bright#classification
++  # description: GSC2 source name used for HST operations. Adopt the public HST-operations source name after checking six distinct, nonblank fixture values with no collisions; preserve it exactly, with no fallback to internal gscID2. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
++  crossmatch@gsc:antares.identity.object_id:
++  - locus_catalog_bright#hstID
++  # description: Flag for an object known to be multiple; not a component count by assumption. Preserve the native flag, including zero; this is not a probability or a count. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
++  crossmatch@gsc:antares.classification.assessment.multiple.flag:
++  - locus_catalog_bright#multipleFlag
++  # description: Flag for an object known to be variable; not a probability. Preserve the native flag, including zero; this is not a probability or a count. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
++  crossmatch@gsc:antares.classification.assessment.variable.flag:
++  - locus_catalog_bright#variableFlag
+ transforms:
+   lightcurve@lsst:antares.points.photometry.{filter}:
+     locus_alerts#properties.lsst_diaSource_band:
+diff --git a/alertissimo/data_layer/providers/antares/lsst/unmapped_fields.yaml b/alertissimo/data_layer/providers/antares/lsst/unmapped_fields.yaml
+index 0b58528..19e6002 100644
+--- a/alertissimo/data_layer/providers/antares/lsst/unmapped_fields.yaml
++++ b/alertissimo/data_layer/providers/antares/lsst/unmapped_fields.yaml
+@@ -2250,180 +2250,135 @@ unmapped:
+ - locus_catalog_allwise#z:
+     reason: redundancy
+     note: Unit-sphere Cartesian position duplicates the mapped ra/decl direction; do not interpret z as redshift. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+-- locus_catalog_bright#BMag:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+ - locus_catalog_bright#BMagCode:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+-- locus_catalog_bright#BMagErr:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Shape/epoch-baseline/status or native bandpass-code detail outside the accepted new leaves; native band names remain in the reused magnitude
++      paths. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
+ - locus_catalog_bright#Declination:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+-- locus_catalog_bright#FpgMag:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: redundancy
++    note: Direction is already mapped from the captured degree helper; radian→degree agreement was checked on all six rows. Keep one position
++      source rather than overwrite it twice. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
+ - locus_catalog_bright#FpgMagCode:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+-- locus_catalog_bright#FpgMagErr:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+-- locus_catalog_bright#HMag:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Shape/epoch-baseline/status or native bandpass-code detail outside the accepted new leaves; native band names remain in the reused magnitude
++      paths. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
+ - locus_catalog_bright#HMagCode:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+-- locus_catalog_bright#HMagErr:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+-- locus_catalog_bright#IMag:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Shape/epoch-baseline/status or native bandpass-code detail outside the accepted new leaves; native band names remain in the reused magnitude
++      paths. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
+ - locus_catalog_bright#IMagCode:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+-- locus_catalog_bright#IMagErr:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+-- locus_catalog_bright#JMag:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Shape/epoch-baseline/status or native bandpass-code detail outside the accepted new leaves; native band names remain in the reused magnitude
++      paths. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
+ - locus_catalog_bright#JMagCode:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+-- locus_catalog_bright#JMagErr:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+-- locus_catalog_bright#JpgMag:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Shape/epoch-baseline/status or native bandpass-code detail outside the accepted new leaves; native band names remain in the reused magnitude
++      paths. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
+ - locus_catalog_bright#JpgMagCode:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+-- locus_catalog_bright#JpgMagErr:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+-- locus_catalog_bright#KMag:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Shape/epoch-baseline/status or native bandpass-code detail outside the accepted new leaves; native band names remain in the reused magnitude
++      paths. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
+ - locus_catalog_bright#KMagCode:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+-- locus_catalog_bright#KMagErr:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+-- locus_catalog_bright#NpgMag:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Shape/epoch-baseline/status or native bandpass-code detail outside the accepted new leaves; native band names remain in the reused magnitude
++      paths. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
+ - locus_catalog_bright#NpgMagCode:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+-- locus_catalog_bright#NpgMagErr:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+-- locus_catalog_bright#PositionEpoch:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+-- locus_catalog_bright#RMag:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Shape/epoch-baseline/status or native bandpass-code detail outside the accepted new leaves; native band names remain in the reused magnitude
++      paths. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
+ - locus_catalog_bright#RMagCode:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+-- locus_catalog_bright#RMagErr:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Shape/epoch-baseline/status or native bandpass-code detail outside the accepted new leaves; native band names remain in the reused magnitude
++      paths. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
+ - locus_catalog_bright#RightAsc:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+-- locus_catalog_bright#UMag:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: redundancy
++    note: Direction is already mapped from the captured degree helper; radian→degree agreement was checked on all six rows. Keep one position
++      source rather than overwrite it twice. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
+ - locus_catalog_bright#UMagCode:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+-- locus_catalog_bright#UMagErr:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+-- locus_catalog_bright#VMag:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Shape/epoch-baseline/status or native bandpass-code detail outside the accepted new leaves; native band names remain in the reused magnitude
++      paths. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
+ - locus_catalog_bright#VMagCode:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+-- locus_catalog_bright#VMagErr:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+-- locus_catalog_bright#classification:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Shape/epoch-baseline/status or native bandpass-code detail outside the accepted new leaves; native band names remain in the reused magnitude
++      paths. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
+ - locus_catalog_bright#cx:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: redundancy
++    note: Direction is already mapped from the captured degree helper; radian→degree agreement was checked on all six rows. Keep one position
++      source rather than overwrite it twice. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
+ - locus_catalog_bright#cy:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: redundancy
++    note: Direction is already mapped from the captured degree helper; radian→degree agreement was checked on all six rows. Keep one position
++      source rather than overwrite it twice. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
+ - locus_catalog_bright#cz:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: redundancy
++    note: Direction is already mapped from the captured degree helper; radian→degree agreement was checked on all six rows. Keep one position
++      source rather than overwrite it twice. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
+ - locus_catalog_bright#decEpsilon:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Conservative position error, not formal σ; the new conservative-error container is explicitly out of scope. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm
++      https://doi.org/10.1088/0004-6256/136/2/735
+ - locus_catalog_bright#decProperMotion:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: unestablished meaning
++    note: The export slot has mas/yr units, but the exact ANTARES release and RA-component convention are unestablished; public GSC2.3 withheld
++      computed motions because of systematics. Do not map it into μ_α* merely by name. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm
++      https://doi.org/10.1088/0004-6256/136/2/735
+ - locus_catalog_bright#decProperMotionErr:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: unestablished meaning
++    note: The export slot has mas/yr units, but the exact ANTARES release and RA-component convention are unestablished; public GSC2.3 withheld
++      computed motions because of systematics. Do not map it into μ_α* merely by name. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm
++      https://doi.org/10.1088/0004-6256/136/2/735
+ - locus_catalog_bright#deltaEpoch:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Shape/epoch-baseline/status or native bandpass-code detail outside the accepted new leaves; native band names remain in the reused magnitude
++      paths. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
+ - locus_catalog_bright#eccentricity:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Shape/epoch-baseline/status or native bandpass-code detail outside the accepted new leaves; native band names remain in the reused magnitude
++      paths. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
+ - locus_catalog_bright#gsc1ID:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+-- locus_catalog_bright#hstID:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Previous-catalogue cross-identifier; no new alias/key leaf in the accepted subset. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm
++      https://doi.org/10.1088/0004-6256/136/2/735
+ - locus_catalog_bright#htm16ID:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: bookkeeping
++    note: ANTARES import row/index helper; not an astrophysical property or globally scoped source identity. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm
++      https://doi.org/10.1088/0004-6256/136/2/735
+ - locus_catalog_bright#htm20ID:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+-- locus_catalog_bright#multipleFlag:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: bookkeeping
++    note: ANTARES import row/index helper; not an astrophysical property or globally scoped source identity. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm
++      https://doi.org/10.1088/0004-6256/136/2/735
+ - locus_catalog_bright#positionangle:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: unestablished meaning
++    note: STScI field 50 lists degrees and Object Position Angle, but the checked documentation does not establish degrees East of North. The
++      approved convention requires a documented conversion or a ledger disposition; preserve raw, without assuming a zero point or direction.
++      https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
+ - locus_catalog_bright#raEpsilon:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Conservative position error, not formal σ; the new conservative-error container is explicitly out of scope. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm
++      https://doi.org/10.1088/0004-6256/136/2/735
+ - locus_catalog_bright#raProperMotion:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: unestablished meaning
++    note: The export slot has mas/yr units, but the exact ANTARES release and RA-component convention are unestablished; public GSC2.3 withheld
++      computed motions because of systematics. Do not map it into μ_α* merely by name. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm
++      https://doi.org/10.1088/0004-6256/136/2/735
+ - locus_catalog_bright#raProperMotionErr:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: unestablished meaning
++    note: The export slot has mas/yr units, but the exact ANTARES release and RA-component convention are unestablished; public GSC2.3 withheld
++      computed motions because of systematics. Do not map it into μ_α* merely by name. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm
++      https://doi.org/10.1088/0004-6256/136/2/735
+ - locus_catalog_bright#semiMajorAxis:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: unestablished meaning
++    note: Native size is in pixels and the angular pixel scale is not established; do not map to the accepted angular semi_major_axis. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm
++      https://doi.org/10.1088/0004-6256/136/2/735
+ - locus_catalog_bright#sid:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: bookkeeping
++    note: ANTARES import row/index helper; not an astrophysical property or globally scoped source identity. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm
++      https://doi.org/10.1088/0004-6256/136/2/735
+ - locus_catalog_bright#sourceStatus:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+-- locus_catalog_bright#variableFlag:
+-    reason: catalog_specific_quantity
+-    note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Shape/epoch-baseline/status or native bandpass-code detail outside the accepted new leaves; native band names remain in the reused magnitude
++      paths. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
+ - locus_catalog_milliquas#b:
+     reason: catalog_specific_quantity
+     note: Catalog-specific direct-row quantity without a conservatively established exact ontology mapping.
+@@ -3163,3 +3118,7 @@ unmapped:
+ - locus_catalog_gaia_variability#solid:
+     reason: unestablished meaning
+     note: Unverified solution-ID alias stored as a float; no recovery of original integer digits or use as object identity. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_variability_tables/ssec_dm_vari_classifier_result.html
++- locus_catalog_bright#gscID2:
++    reason: bookkeeping
++    note: Internal GSC row key. Under the listed identity proposal hstID becomes object_id; retain this local key raw rather than add an unaccepted
++      catalogue_key leaf. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
+diff --git a/alertissimo/data_layer/providers/antares/ztf/mappings.yaml b/alertissimo/data_layer/providers/antares/ztf/mappings.yaml
+index 0b1bb7a..acd57a4 100644
+--- a/alertissimo/data_layer/providers/antares/ztf/mappings.yaml
++++ b/alertissimo/data_layer/providers/antares/ztf/mappings.yaml
+@@ -209,12 +209,6 @@ mappings:
+   - locus_alerts#properties.ztf_drb
+   lightcurve@ztf:antares.points.quality.real_bogus.version:
+   - locus_alerts#properties.ztf_drbversion
+-  crossmatch@gsc:antares.identity.object_id:
+-  - locus_catalog_bright#gscID2
+-  crossmatch@gsc:antares.position.ra:
+-  - locus_catalog_bright#RightAsc_deg
+-  crossmatch@gsc:antares.position.dec:
+-  - locus_catalog_bright#Declination_deg
+   # Reviewed Gaia DR3 source inventory (pass 1c plus photometric excess factor).
+   # description: Extinction in G band from GSP-Phot Aeneas best library using BP/RP spectra GSP-Phot Aeneas best-library estimate from BP/RP spectra; lower/upper are the 16th/84th posterior percentiles, never symmetric errors. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-ag_gspphot
+   crossmatch@gaia_dr3:antares.photometry.G.extinction:
+@@ -773,6 +767,94 @@ mappings:
+   # description: The standard-aperture flag bit 32 denotes a 95% brightness upper limit. Test that bit only; bit 8 alone is not sufficient to assert an aperture limit. The band-level upper_limit independently describes primary profile-fit photometry. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+   crossmatch@allwise:antares.photometry.W4.aperture.upper_limit:
+   - locus_catalog_allwise#w4flg
++  # Reviewed GSC source context; identity collision check passed before adoption.
++  # description: B magnitude; the export bandpass code specifies the actual response. Preserve the native band label and value in mag, with no AB/Johnson conversion. The native MagCode remains raw; J/H/K are documented placeholders and stay unknown when null. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
++  crossmatch@gsc:antares.photometry.B.mag:
++  - locus_catalog_bright#BMag
++  # description: Uncertainty of the B magnitude; use with its native passband code. Preserve the native band label and value in mag, with no AB/Johnson conversion. The native MagCode remains raw; J/H/K are documented placeholders and stay unknown when null. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
++  crossmatch@gsc:antares.photometry.B.mag.error:
++  - locus_catalog_bright#BMagErr
++  # description: ANTARES-import degree helper for Declination; not a native STScI export column. The ANTARES degree helper agrees with the native radian coordinate on all six frozen rows; preserve the helper, without a second conversion. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
++  crossmatch@gsc:antares.position.dec:
++  - locus_catalog_bright#Declination_deg
++  # description: IIIaF photographic magnitude; the export bandpass code specifies the actual response. Preserve the native band label and value in mag, with no AB/Johnson conversion. The native MagCode remains raw; J/H/K are documented placeholders and stay unknown when null. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
++  crossmatch@gsc:antares.photometry.Fpg.mag:
++  - locus_catalog_bright#FpgMag
++  # description: Uncertainty of the IIIaF photographic magnitude; use with its native passband code. Preserve the native band label and value in mag, with no AB/Johnson conversion. The native MagCode remains raw; J/H/K are documented placeholders and stay unknown when null. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
++  crossmatch@gsc:antares.photometry.Fpg.mag.error:
++  - locus_catalog_bright#FpgMagErr
++  # description: 2MASS H placeholder magnitude; the export bandpass code specifies the actual response. Preserve the native band label and value in mag, with no AB/Johnson conversion. The native MagCode remains raw; J/H/K are documented placeholders and stay unknown when null. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
++  crossmatch@gsc:antares.photometry.H.mag:
++  - locus_catalog_bright#HMag
++  # description: Uncertainty of the 2MASS H placeholder magnitude; use with its native passband code. Preserve the native band label and value in mag, with no AB/Johnson conversion. The native MagCode remains raw; J/H/K are documented placeholders and stay unknown when null. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
++  crossmatch@gsc:antares.photometry.H.mag.error:
++  - locus_catalog_bright#HMagErr
++  # description: I magnitude; the export bandpass code specifies the actual response. Preserve the native band label and value in mag, with no AB/Johnson conversion. The native MagCode remains raw; J/H/K are documented placeholders and stay unknown when null. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
++  crossmatch@gsc:antares.photometry.I.mag:
++  - locus_catalog_bright#IMag
++  # description: Uncertainty of the I magnitude; use with its native passband code. Preserve the native band label and value in mag, with no AB/Johnson conversion. The native MagCode remains raw; J/H/K are documented placeholders and stay unknown when null. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
++  crossmatch@gsc:antares.photometry.I.mag.error:
++  - locus_catalog_bright#IMagErr
++  # description: 2MASS J placeholder magnitude; the export bandpass code specifies the actual response. Preserve the native band label and value in mag, with no AB/Johnson conversion. The native MagCode remains raw; J/H/K are documented placeholders and stay unknown when null. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
++  crossmatch@gsc:antares.photometry.J.mag:
++  - locus_catalog_bright#JMag
++  # description: Uncertainty of the 2MASS J placeholder magnitude; use with its native passband code. Preserve the native band label and value in mag, with no AB/Johnson conversion. The native MagCode remains raw; J/H/K are documented placeholders and stay unknown when null. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
++  crossmatch@gsc:antares.photometry.J.mag.error:
++  - locus_catalog_bright#JMagErr
++  # description: IIIaJ photographic magnitude; the export bandpass code specifies the actual response. Preserve the native band label and value in mag, with no AB/Johnson conversion. The native MagCode remains raw; J/H/K are documented placeholders and stay unknown when null. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
++  crossmatch@gsc:antares.photometry.Jpg.mag:
++  - locus_catalog_bright#JpgMag
++  # description: Uncertainty of the IIIaJ photographic magnitude; use with its native passband code. Preserve the native band label and value in mag, with no AB/Johnson conversion. The native MagCode remains raw; J/H/K are documented placeholders and stay unknown when null. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
++  crossmatch@gsc:antares.photometry.Jpg.mag.error:
++  - locus_catalog_bright#JpgMagErr
++  # description: 2MASS Ks placeholder magnitude; the export bandpass code specifies the actual response. Preserve the native band label and value in mag, with no AB/Johnson conversion. The native MagCode remains raw; J/H/K are documented placeholders and stay unknown when null. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
++  crossmatch@gsc:antares.photometry.K.mag:
++  - locus_catalog_bright#KMag
++  # description: Uncertainty of the 2MASS Ks placeholder magnitude; use with its native passband code. Preserve the native band label and value in mag, with no AB/Johnson conversion. The native MagCode remains raw; J/H/K are documented placeholders and stay unknown when null. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
++  crossmatch@gsc:antares.photometry.K.mag.error:
++  - locus_catalog_bright#KMagErr
++  # description: IV-N photographic magnitude; the export bandpass code specifies the actual response. Preserve the native band label and value in mag, with no AB/Johnson conversion. The native MagCode remains raw; J/H/K are documented placeholders and stay unknown when null. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
++  crossmatch@gsc:antares.photometry.Npg.mag:
++  - locus_catalog_bright#NpgMag
++  # description: Uncertainty of the IV-N photographic magnitude; use with its native passband code. Preserve the native band label and value in mag, with no AB/Johnson conversion. The native MagCode remains raw; J/H/K are documented placeholders and stay unknown when null. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
++  crossmatch@gsc:antares.photometry.Npg.mag.error:
++  - locus_catalog_bright#NpgMagErr
++  # description: Epoch of the represented source position. Native year of the source position; no MJD or TCB/UTC conversion is inferred. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
++  crossmatch@gsc:antares.astrometric_solution.epoch:
++  - locus_catalog_bright#PositionEpoch
++  # description: R magnitude; the export bandpass code specifies the actual response. Preserve the native band label and value in mag, with no AB/Johnson conversion. The native MagCode remains raw; J/H/K are documented placeholders and stay unknown when null. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
++  crossmatch@gsc:antares.photometry.R.mag:
++  - locus_catalog_bright#RMag
++  # description: Uncertainty of the R magnitude; use with its native passband code. Preserve the native band label and value in mag, with no AB/Johnson conversion. The native MagCode remains raw; J/H/K are documented placeholders and stay unknown when null. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
++  crossmatch@gsc:antares.photometry.R.mag.error:
++  - locus_catalog_bright#RMagErr
++  # description: ANTARES-import degree helper for RightAsc; not a native STScI export column. The ANTARES degree helper agrees with the native radian coordinate on all six frozen rows; preserve the helper, without a second conversion. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
++  crossmatch@gsc:antares.position.ra:
++  - locus_catalog_bright#RightAsc_deg
++  # description: U magnitude; the export bandpass code specifies the actual response. Preserve the native band label and value in mag, with no AB/Johnson conversion. The native MagCode remains raw; J/H/K are documented placeholders and stay unknown when null. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
++  crossmatch@gsc:antares.photometry.U.mag:
++  - locus_catalog_bright#UMag
++  # description: Uncertainty of the U magnitude; use with its native passband code. Preserve the native band label and value in mag, with no AB/Johnson conversion. The native MagCode remains raw; J/H/K are documented placeholders and stay unknown when null. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
++  crossmatch@gsc:antares.photometry.U.mag.error:
++  - locus_catalog_bright#UMagErr
++  # description: V magnitude; the export bandpass code specifies the actual response. Preserve the native band label and value in mag, with no AB/Johnson conversion. The native MagCode remains raw; J/H/K are documented placeholders and stay unknown when null. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
++  crossmatch@gsc:antares.photometry.V.mag:
++  - locus_catalog_bright#VMag
++  # description: Uncertainty of the V magnitude; use with its native passband code. Preserve the native band label and value in mag, with no AB/Johnson conversion. The native MagCode remains raw; J/H/K are documented placeholders and stay unknown when null. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
++  crossmatch@gsc:antares.photometry.V.mag.error:
++  - locus_catalog_bright#VMagErr
++  # description: GSC morphology code: star, galaxy, blend, non-star, unclassified or defect. Preserve the integer morphology code, including zero; no probability, selected source-best class, transient class or taxon is inferred. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
++  crossmatch@gsc:antares.classification.assessment.catalogue.class:
++  - locus_catalog_bright#classification
++  # description: GSC2 source name used for HST operations. Adopt the public HST-operations source name after checking six distinct, nonblank fixture values with no collisions; preserve it exactly, with no fallback to internal gscID2. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
++  crossmatch@gsc:antares.identity.object_id:
++  - locus_catalog_bright#hstID
++  # description: Flag for an object known to be multiple; not a component count by assumption. Preserve the native flag, including zero; this is not a probability or a count. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
++  crossmatch@gsc:antares.classification.assessment.multiple.flag:
++  - locus_catalog_bright#multipleFlag
++  # description: Flag for an object known to be variable; not a probability. Preserve the native flag, including zero; this is not a probability or a count. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
++  crossmatch@gsc:antares.classification.assessment.variable.flag:
++  - locus_catalog_bright#variableFlag
+ transforms:
+   lightcurve@ztf:antares.points.photometry.{filter}:
+     locus_alerts#properties.ant_passband:
+diff --git a/alertissimo/data_layer/providers/antares/ztf/unmapped_fields.yaml b/alertissimo/data_layer/providers/antares/ztf/unmapped_fields.yaml
+index 0ef6e04..731f976 100644
+--- a/alertissimo/data_layer/providers/antares/ztf/unmapped_fields.yaml
++++ b/alertissimo/data_layer/providers/antares/ztf/unmapped_fields.yaml
+@@ -3580,180 +3580,135 @@ unmapped:
+ - locus_catalog_allwise#z:
+     reason: redundancy
+     note: Unit-sphere Cartesian position duplicates the mapped ra/decl direction; do not interpret z as redshift. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+-- locus_catalog_bright#BMag:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+ - locus_catalog_bright#BMagCode:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+-- locus_catalog_bright#BMagErr:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Shape/epoch-baseline/status or native bandpass-code detail outside the accepted new leaves; native band names remain in the reused magnitude
++      paths. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
+ - locus_catalog_bright#Declination:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+-- locus_catalog_bright#FpgMag:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
++    reason: redundancy
++    note: Direction is already mapped from the captured degree helper; radian→degree agreement was checked on all six rows. Keep one position
++      source rather than overwrite it twice. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
+ - locus_catalog_bright#FpgMagCode:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+-- locus_catalog_bright#FpgMagErr:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+-- locus_catalog_bright#HMag:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Shape/epoch-baseline/status or native bandpass-code detail outside the accepted new leaves; native band names remain in the reused magnitude
++      paths. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
+ - locus_catalog_bright#HMagCode:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+-- locus_catalog_bright#HMagErr:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+-- locus_catalog_bright#IMag:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Shape/epoch-baseline/status or native bandpass-code detail outside the accepted new leaves; native band names remain in the reused magnitude
++      paths. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
+ - locus_catalog_bright#IMagCode:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+-- locus_catalog_bright#IMagErr:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+-- locus_catalog_bright#JMag:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Shape/epoch-baseline/status or native bandpass-code detail outside the accepted new leaves; native band names remain in the reused magnitude
++      paths. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
+ - locus_catalog_bright#JMagCode:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+-- locus_catalog_bright#JMagErr:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+-- locus_catalog_bright#JpgMag:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Shape/epoch-baseline/status or native bandpass-code detail outside the accepted new leaves; native band names remain in the reused magnitude
++      paths. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
+ - locus_catalog_bright#JpgMagCode:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+-- locus_catalog_bright#JpgMagErr:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+-- locus_catalog_bright#KMag:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Shape/epoch-baseline/status or native bandpass-code detail outside the accepted new leaves; native band names remain in the reused magnitude
++      paths. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
+ - locus_catalog_bright#KMagCode:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+-- locus_catalog_bright#KMagErr:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+-- locus_catalog_bright#NpgMag:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Shape/epoch-baseline/status or native bandpass-code detail outside the accepted new leaves; native band names remain in the reused magnitude
++      paths. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
+ - locus_catalog_bright#NpgMagCode:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+-- locus_catalog_bright#NpgMagErr:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+-- locus_catalog_bright#PositionEpoch:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+-- locus_catalog_bright#RMag:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Shape/epoch-baseline/status or native bandpass-code detail outside the accepted new leaves; native band names remain in the reused magnitude
++      paths. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
+ - locus_catalog_bright#RMagCode:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+-- locus_catalog_bright#RMagErr:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Shape/epoch-baseline/status or native bandpass-code detail outside the accepted new leaves; native band names remain in the reused magnitude
++      paths. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
+ - locus_catalog_bright#RightAsc:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+-- locus_catalog_bright#UMag:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
++    reason: redundancy
++    note: Direction is already mapped from the captured degree helper; radian→degree agreement was checked on all six rows. Keep one position
++      source rather than overwrite it twice. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
+ - locus_catalog_bright#UMagCode:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+-- locus_catalog_bright#UMagErr:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+-- locus_catalog_bright#VMag:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Shape/epoch-baseline/status or native bandpass-code detail outside the accepted new leaves; native band names remain in the reused magnitude
++      paths. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
+ - locus_catalog_bright#VMagCode:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+-- locus_catalog_bright#VMagErr:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+-- locus_catalog_bright#classification:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Shape/epoch-baseline/status or native bandpass-code detail outside the accepted new leaves; native band names remain in the reused magnitude
++      paths. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
+ - locus_catalog_bright#cx:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
++    reason: redundancy
++    note: Direction is already mapped from the captured degree helper; radian→degree agreement was checked on all six rows. Keep one position
++      source rather than overwrite it twice. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
+ - locus_catalog_bright#cy:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
++    reason: redundancy
++    note: Direction is already mapped from the captured degree helper; radian→degree agreement was checked on all six rows. Keep one position
++      source rather than overwrite it twice. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
+ - locus_catalog_bright#cz:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
++    reason: redundancy
++    note: Direction is already mapped from the captured degree helper; radian→degree agreement was checked on all six rows. Keep one position
++      source rather than overwrite it twice. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
+ - locus_catalog_bright#decEpsilon:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Conservative position error, not formal σ; the new conservative-error container is explicitly out of scope. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm
++      https://doi.org/10.1088/0004-6256/136/2/735
+ - locus_catalog_bright#decProperMotion:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
++    reason: unestablished meaning
++    note: The export slot has mas/yr units, but the exact ANTARES release and RA-component convention are unestablished; public GSC2.3 withheld
++      computed motions because of systematics. Do not map it into μ_α* merely by name. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm
++      https://doi.org/10.1088/0004-6256/136/2/735
+ - locus_catalog_bright#decProperMotionErr:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
++    reason: unestablished meaning
++    note: The export slot has mas/yr units, but the exact ANTARES release and RA-component convention are unestablished; public GSC2.3 withheld
++      computed motions because of systematics. Do not map it into μ_α* merely by name. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm
++      https://doi.org/10.1088/0004-6256/136/2/735
+ - locus_catalog_bright#deltaEpoch:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Shape/epoch-baseline/status or native bandpass-code detail outside the accepted new leaves; native band names remain in the reused magnitude
++      paths. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
+ - locus_catalog_bright#eccentricity:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Shape/epoch-baseline/status or native bandpass-code detail outside the accepted new leaves; native band names remain in the reused magnitude
++      paths. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
+ - locus_catalog_bright#gsc1ID:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+-- locus_catalog_bright#hstID:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Previous-catalogue cross-identifier; no new alias/key leaf in the accepted subset. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm
++      https://doi.org/10.1088/0004-6256/136/2/735
+ - locus_catalog_bright#htm16ID:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
++    reason: bookkeeping
++    note: ANTARES import row/index helper; not an astrophysical property or globally scoped source identity. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm
++      https://doi.org/10.1088/0004-6256/136/2/735
+ - locus_catalog_bright#htm20ID:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+-- locus_catalog_bright#multipleFlag:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
++    reason: bookkeeping
++    note: ANTARES import row/index helper; not an astrophysical property or globally scoped source identity. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm
++      https://doi.org/10.1088/0004-6256/136/2/735
+ - locus_catalog_bright#positionangle:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
++    reason: unestablished meaning
++    note: STScI field 50 lists degrees and Object Position Angle, but the checked documentation does not establish degrees East of North. The
++      approved convention requires a documented conversion or a ledger disposition; preserve raw, without assuming a zero point or direction.
++      https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
+ - locus_catalog_bright#raEpsilon:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Conservative position error, not formal σ; the new conservative-error container is explicitly out of scope. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm
++      https://doi.org/10.1088/0004-6256/136/2/735
+ - locus_catalog_bright#raProperMotion:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
++    reason: unestablished meaning
++    note: The export slot has mas/yr units, but the exact ANTARES release and RA-component convention are unestablished; public GSC2.3 withheld
++      computed motions because of systematics. Do not map it into μ_α* merely by name. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm
++      https://doi.org/10.1088/0004-6256/136/2/735
+ - locus_catalog_bright#raProperMotionErr:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
++    reason: unestablished meaning
++    note: The export slot has mas/yr units, but the exact ANTARES release and RA-component convention are unestablished; public GSC2.3 withheld
++      computed motions because of systematics. Do not map it into μ_α* merely by name. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm
++      https://doi.org/10.1088/0004-6256/136/2/735
+ - locus_catalog_bright#semiMajorAxis:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
++    reason: unestablished meaning
++    note: Native size is in pixels and the angular pixel scale is not established; do not map to the accepted angular semi_major_axis. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm
++      https://doi.org/10.1088/0004-6256/136/2/735
+ - locus_catalog_bright#sid:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
++    reason: bookkeeping
++    note: ANTARES import row/index helper; not an astrophysical property or globally scoped source identity. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm
++      https://doi.org/10.1088/0004-6256/136/2/735
+ - locus_catalog_bright#sourceStatus:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
+-- locus_catalog_bright#variableFlag:
+-    reason: catalog_specific_quantity
+-    candidate_meaning: Catalog-native field lacking a conservative exact normalized concept in the current ontology.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Shape/epoch-baseline/status or native bandpass-code detail outside the accepted new leaves; native band names remain in the reused magnitude
++      paths. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
+ - locus_catalog_gaia#astrometric_chi2_al:
+     reason: 'specialist detail: kept raw, mapped on request'
+     note: Along/across-scan statistics, counters and other diagnostic quantities are outside the accepted astrometric-quality leaves. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-astrometric_chi2_al
+@@ -4070,3 +4025,7 @@ unmapped:
+ - locus_catalog_2mass#k_cmsig:
+     reason: redundancy
+     note: Corrected measurement-error component; total *_msigcom is the accepted mag.error. Keep cmsig raw, not a second error leaf. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
++- locus_catalog_bright#gscID2:
++    reason: bookkeeping
++    note: Internal GSC row key. Under the listed identity proposal hstID becomes object_id; retain this local key raw rather than add an unaccepted
++      catalogue_key leaf. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
+diff --git a/alertissimo/data_layer/semantic_model/ontology.yaml b/alertissimo/data_layer/semantic_model/ontology.yaml
+index 2537518..01ec59d 100644
+--- a/alertissimo/data_layer/semantic_model/ontology.yaml
++++ b/alertissimo/data_layer/semantic_model/ontology.yaml
+@@ -665,6 +665,7 @@ levels:
+       bailer_jones_edr3: []
+       allwise: [W1, W2, W3, W4]
+       twomass_psc: [J, H, K]
++      gsc: [U, B, V, R, I, J, H, K, Jpg, Fpg, Npg]
+     <variability>:
+       description: "Variability information for this photometric band"
+       [flag]:
+diff --git a/alertissimo/orchestration/ir/models.py b/alertissimo/orchestration/ir/models.py
+index bc044e8..2ff7fec 100644
+--- a/alertissimo/orchestration/ir/models.py
++++ b/alertissimo/orchestration/ir/models.py
+@@ -19,7 +19,7 @@ from .predicates import Predicate, SemanticReference
+ 
+ NonEmptyStr = Annotated[str, Field(min_length=1, pattern=r".*\S.*")]
+ PositiveFloat = Annotated[float, Field(gt=0)]
+-CURRENT_DSL_VERSION = 20
++CURRENT_DSL_VERSION = 21
+ LIGHTCURVE_DERIVATION_METHOD = "photometry_v1"
+ LIGHTCURVE_DERIVATION_ARRAYS = frozenset({"points", "forced_photometry_points", "magnitude_rate_points", "color_points"})
+ 
+@@ -883,6 +883,10 @@ class WorkflowIR(IRModel):
+                 path = ref["field_path"].strip().strip(".")
+                 if version < 17 and filtering and "{filter}" in path:
+                     refuse()
++                if (version < 21 and antares_possible and ref.get("producer") in (None, "*", "gsc")
++                    and ref.get("channel") in (None, "*", "antares")
++                    and (path in ("identity", "identity.object_id") or path.startswith("identity.object_id."))):
++                    raise ValueError("GSC source identity changed from internal gscID2 to public hstID in version 21; recompile from its DSL text")
+                 if (version < 20 and antares_ztf_possible and ref.get("producer") in (None, "twomass_psc")
+                     and ref.get("channel") in (None, "antares")
+                     and re.fullmatch(r"photometry\.(?:J|H|K|\{filter\})\.mag\.error", path, flags=re.IGNORECASE)):
+diff --git a/docs/dsl_collections.md b/docs/dsl_collections.md
+index 25ab774..93702db 100644
+--- a/docs/dsl_collections.md
++++ b/docs/dsl_collections.md
+@@ -10,6 +10,23 @@ does not authorize on-demand photometry computation.
+ 
+ ## Canonical forms
+ 
++GSC catalogue photometry uses its producer's native domain
++`[U, B, V, R, I, J, H, K, Jpg, Fpg, Npg]`, on either candidate survey.
++J/H/K are placeholders in the reviewed captures, so a numerical comparison
++over every band remains unknown when it reaches those null values, including
++under `NOT`. To address the photographic bands explicitly, use, for example:
++
++```text
++filter for every {filter} in [Fpg, Jpg]: (
++    crossmatch@gsc:antares.photometry.{filter}.mag < 20
++)
++```
++
++This is a user-selected threshold over previously requested GSC material.
++The native plate bands are not converted to standard filters. Quantified band
++symbols preserve their spelling; concrete band path components still have the
++[recorded lowercasing limitation](next_functional_work.md#5-uniform-temporal-selection-and-global-latest).
++
+ ```text
+ where count(measurement@ztf:fink
+             where quality.real_bogus > 0.9) >= 5
+diff --git a/docs/next_functional_work.md b/docs/next_functional_work.md
+index de989bd..bacc449 100644
+--- a/docs/next_functional_work.md
++++ b/docs/next_functional_work.md
+@@ -315,12 +315,18 @@ Merged #416 supplies the AllWISE slice at version 19, including declared W1/W2/W
+ the reviewed source photometry and uncertainty guards. It also maps the accepted
+ Bailer-Jones upper bounds and diagnoses empty-band quantifiers. See the
+ [AllWISE coverage contract](provider_field_coverage.md#antares-allwise-depth-version-19-5-december-2026).
+-The 2MASS PSC slice follows at version 20 on ANTARES/ZTF, using the reviewed
++Merged #417 supplies the 2MASS PSC slice at version 20 on ANTARES/ZTF, using the reviewed
+ source fields, total magnitude uncertainties and source bands. Its AllWISE
+ deltas separate aperture limits from primary limits and keep `sigra` ledgered
+ with the exact documented wording. See the
+ [2MASS coverage contract](provider_field_coverage.md#antares-2mass-psc-depth-version-20-6-december-2026).
+-GSC is next in its own PR; check fixture collisions before adopting `hstID` as identity.
++The GSC slice follows at version 21 on both ANTARES pairs. The fixture check
++found six nonblank, distinct `hstID` values and no collisions before adopting
++them as public source IDs. It maps the reviewed source quantities, retains
++native plate bands and null placeholders, and keeps `positionangle` ledgered
++because East of North is not established. See the
++[GSC coverage contract](provider_field_coverage.md#antares-gsc-depth-version-21-6-december-2026).
++MILLIQUAS is next in its own reviewed catalogue PR, then NED; stop after NED.
+ 
+ Known parser limitation found during AllWISE verification: concrete band path
+ components are lowercased (`W1` becomes `w1`, likewise `G` becomes `g`). Use the
+diff --git a/docs/provider_field_coverage.md b/docs/provider_field_coverage.md
+index 05e4f1e..72dcb4a 100644
+--- a/docs/provider_field_coverage.md
++++ b/docs/provider_field_coverage.md
+@@ -24,6 +24,136 @@ The same capture has 316 authoritative Alerts versus a 280-row secondary client
+ lightcurve. Preserve the existing authoritative observation route instead of
+ mapping duplicate representations as additional observations.
+ 
++## ANTARES GSC depth (version 21, 6 December 2026)
++
++Baseline: main `31efd0f`, after merged #417. This fifth reviewed catalogue PR
++implements GSC source context on both ANTARES pairs, following pass 1c and the
++maintainer's position-angle and identity adjustments. It changes no endpoint,
++recipe, candidate identity, headline rule or association edge. The native
++`bright_guide_star_cat` catalogue retains producer `gsc`; the exact ANTARES release
++has not been independently identified, so no release-qualified name is invented.
++
++### Public identity check, completed before adoption
++
++The recursive check of every frozen ANTARES JSON file finds six catalogue rows,
++with six distinct, nonblank `hstID` strings and no collisions:
++
++| Pair | Public `hstID` | Former internal `gscID2` |
++|---|---|---:|
++| ZTF | NCMN000020 | 20 |
++| LSST | S2JD003906 | 3906 |
++| LSST | S2JC006941 | 6941 |
++| LSST | S2JD000920 | 920 |
++| LSST | S2HI010122 | 10122 |
++| LSST | S2HJ012647 | 12647 |
++
++This establishes fixture safety, not catalogue-wide uniqueness. `hstID` is the
++public HST-operations name in the catalogue export. It is preserved exactly,
++without reconstruction or fallback to `gscID2` when missing or null. The internal
++key becomes bookkeeping debt, not an additional semantic identity.
++
++### Reviewed fields and source conventions
++
++Each mapping description cites the primary
++[STScI GSC export notes](https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm)
++and [catalogue authors' paper](https://doi.org/10.1088/0004-6256/136/2/735).
++The paths below are relative to `crossmatch@gsc:antares`, on both pairs.
++
++| Raw fields | Semantic paths | Unit / transform |
++|---|---|---|
++| `hstID` | `identity.object_id` | native string; identity |
++| `RightAsc_deg`, `Declination_deg` | `position.ra`, `position.dec` | degrees; preserve ANTARES import helpers |
++| `PositionEpoch` | `astrometric_solution.epoch` | native year; identity, no inferred time scale |
++| `BMag`, `FpgMag`, `HMag`, `IMag`, `JMag`, `JpgMag`, `KMag`, `NpgMag`, `RMag`, `UMag`, `VMag` | `photometry.<native band>.mag` | mag; identity |
++| Corresponding eleven `*MagErr` fields | `photometry.<native band>.mag.error` | mag; identity |
++| `classification` | `classification.assessment.catalogue.class` | native integer code; identity |
++| `multipleFlag`, `variableFlag` | `classification.assessment.multiple.flag`, `.variable.flag` | native flags; identity |
++
++The imported degree helpers agree with conversion of native `RightAsc` and
++`Declination` radians within 1e-9 degree on all six rows (maximum discrepancy
++6.08e-11 degree). Their existing values are retained, without a second conversion.
++The natural plate bands Fpg/Jpg/Npg are preserved, without an AB/Johnson conversion.
++The declared producer domain is `[U, B, V, R, I, J, H, K, Jpg, Fpg, Npg]`, independent
++of candidate survey and delivered values. J/H/K are unfilled placeholders in the
++checked export documentation and null in every reviewed row; they stay unknown.
++An unrestricted numerical `for every {filter}` and its negation both remain
++unknown on these rows. Explicit `[Fpg, Jpg]` examples use the existing quantifier
++form to preserve case, avoiding the recorded concrete-band lowercasing limitation.
++
++Native morphology codes include zero (star) on ZTF and three (non-star) on LSST.
++Zero stays an integer, and native flags stay flags, not probabilities or counts.
++These describe the catalogue source: `classification.best` remains empty, with
++no taxon derivation, transient headline or default-confirmation vote.
++
++### Ledger and compatibility
++
++Each pair maps 29 of the 61 raw fields to 29 semantic keys, up from three fields.
++The remaining 32 fields have one reason each: 17 specialist details, five
++redundancies, six unestablished meanings and four bookkeeping fields. This is
++one fewer mapped field than pass 1c's proposal: `positionangle` stays ledgered
++because the checked STScI field 50 gives degrees but does not establish East of
++North. No conversion is guessed. Pixel-valued size lacks an established scale;
++position errors and proper-motion conventions retain their reviewed ledger
++dispositions. The rich ZTF composite is now 224 mapped, 678 ledgered, 712
++structural and zero unaccounted leaves. Capture bytes are unchanged.
++
++Version 21 marks the GSC identity change from internal numeric `gscID2` to public
++string `hstID`. A historical workflow referencing an affected crossmatch identity
++(including an unqualified producer/channel that could select GSC) is refused with
++"recompile from its DSL text". Predicate, component, aggregate-element and retained
++analysis operands are checked by the existing load validator. Unrelated version-20
++intent still loads without upgrading. A version-20 runtime refuses version 21.
++Completed record receipts keep their original fields and numeric IDs; no migration
++or rewrite is performed. No ontology leaves, persisted fields or IR operations
++are added; only the existing producer-domain declaration is extended.
++
++Fixture regressions compare all 29 native values on all six rows, positions and
++units/ranges, missing IDs, zero codes, placeholder unknowns and complete field
++accounting. Public offline queries on both surveys make one ID lookup and reuse
++the stored catalogue material for replay and continuation, preserving candidate
++survey/object identity. Those query fixtures explicitly combine a frozen lookup
++with a frozen GSC row; they are not new live captures or completeness claims.
++Verification used the sandbox virtualenv's Python with `PYTHONPATH=.` and
++`PYTHONDONTWRITEBYTECODE=1`. These focused selections passed (counts are per
++batch, with the version file deliberately rechecked after extending its tests):
++
++```bash
++python -m pytest -q -x --tb=short -p no:warnings \
++  tests/test_antares_registry_architecture.py \
++  tests/test_antares_ztf_authoritative_payloads.py \
++  tests/test_antares_lsst_authoritative_payloads.py \
++  tests/test_antares_ztf_classification_context.py \
++  tests/test_mapping_schema.py tests/test_workflow_language_version.py \
++  tests/test_app_classification_comparison.py \
++  tests/test_orchestration_collection_evaluation.py \
++  tests/test_portfolio_serialization.py
++# 698 passed
++
++python -m pytest -q -x --tb=short -p no:warnings \
++  tests/test_classification_native_taxon.py tests/test_dsl_alerce_lsst_temporal.py \
++  tests/test_dsl_confirm.py tests/test_dsl_confirm_latest.py \
++  tests/test_dsl_counterpart_match.py \
++  tests/test_dsl_initial_classification_evidence.py tests/test_dsl_initial_evidence.py \
++  tests/test_dsl_latest_walk.py tests/test_dsl_measurement_retrieval.py \
++  tests/test_dsl_photometry.py tests/test_dsl_source_lists.py \
++  tests/test_orchestration_evidence_budget.py tests/test_orchestration_ir_models.py
++# 428 passed
++
++python -m pytest -q -x --tb=short -p no:warnings \
++  tests/test_dsl_lowering.py tests/test_dsl_formal_grammar.py \
++  tests/test_dsl_fragments.py tests/test_dsl_predicate_preservation.py \
++  tests/test_dsl_result_ordering.py tests/test_dsl_collection_syntax.py \
++  tests/test_orchestration_collection_predicates.py tests/test_semantic_paths.py \
++  tests/test_dsl_crossmatch_catalogues.py tests/test_dsl_crossmatch_recipes.py \
++  tests/test_api_continuation.py tests/test_workflow_language_version.py
++# 550 passed
++```
++
++`PYTHONPATH=. python -m alertissimo.data_layer.runtime.mapping_schema --all`
++also passed for all eight pairs. Parsed before/after comparisons preserve every
++unrelated mapping, transform, payload declaration and ledger entry. Full CI and
++the release-package check were not run in the sandbox; both remain local/CI checks.
++
+ ## ANTARES 2MASS PSC depth (version 20, 6 December 2026)
+ 
+ Baseline: main `dac612d`, after merged #416. This fourth approved catalogue PR
+diff --git a/tests/fixtures/antares/ztf/README.md b/tests/fixtures/antares/ztf/README.md
+index ce5f29f..1f802bd 100644
+--- a/tests/fixtures/antares/ztf/README.md
++++ b/tests/fixtures/antares/ztf/README.md
+@@ -38,12 +38,13 @@ classification record or retrieval recipe was introduced.
+ 
+ | Current evidence branch | Mapped | Intentionally unmapped | Delegated / structural | Unaccounted |
+ |---|---:|---:|---:|---:|
+-| rich `get_by_ztf_object_id` composite | 198 | 704 | 712 | 0 |
++| rich `get_by_ztf_object_id` composite | 224 | 678 | 712 | 0 |
+ | AllWISE | 48 | 251 | 0 | 0 |
+ | 2MASS PSC | 28 | 39 | 0 | 0 |
+ | Gaia DR3 source | 62 | 90 | 0 | 0 |
+ | Gaia DR3 variability | 5 | 1 | 0 | 0 |
+ | Bailer-Jones EDR3 distances | 10 | 0 | 0 | 0 |
++| Bright Guide Star Catalog | 29 | 32 | 0 | 0 |
+ 
+ The current table includes the reviewed Gaia source, variability and distance
+ updates of 5 December 2026. Bailer-Jones medians and verified lower bounds stay
+@@ -62,6 +63,13 @@ from the remaining `solid` field. Locus anomaly outputs remain explicit debt pen
+ a verified method and validity interpretation; catalogue membership and filter tags
+ are not promoted to a transient physical class.
+ 
++The GSC review uses public `hstID` instead of the internal `gscID2`: the one ZTF
++row and five LSST rows have six distinct, nonblank names, with no collisions.
++The native photometry, year epoch, morphology code and flags stay exact, including
++the ZTF star code zero. J/H/K placeholders remain null. Imported degree helpers
++agree with native radians within 1e-9 degree on all six rows. Position angle stays
++raw because its East-of-North convention is unestablished. No capture bytes change.
++
+ ### Alert and lightcurve convergence
+ 
+ The Alert audit now converges 17 additional established ZTF fields: aperture photometry (`ztf_magap`, `ztf_sigmagap`, `ztf_magapbig`, `ztf_sigmagapbig`), exposure (`ztf_exptime`), calibration (`ztf_magzpsci`, `ztf_magzpsciunc`, `ztf_magzpscirms`, `ztf_clrcoeff`, `ztf_clrcounc`), reference-source image metrics (`ztf_chinr`, `ztf_sharpnr`), and provenance (`ztf_pid`, `ztf_nid`, `ztf_rfid`, `ztf_field`, `ztf_programid`). All observed values of these mapped fields were inspected; none uses a missing-value sentinel in this fixture, so no sentinel transform is justified for them. Sentinel-bearing provider fields remain explicit debt rather than being cleaned generically.
+diff --git a/tests/test_antares_registry_architecture.py b/tests/test_antares_registry_architecture.py
+index 09a65a5..334779f 100644
+--- a/tests/test_antares_registry_architecture.py
++++ b/tests/test_antares_registry_architecture.py
+@@ -653,3 +653,136 @@ def test_allwise_ra_uncertainty_stays_raw_without_a_verified_on_sky_definition(o
+     note = debt['locus_catalog_allwise#sigra']['note']
+     assert 'One-sigma uncertainty in right ascension coordinate from the non-moving source extraction.' in note
+     assert 'sec2_1a.html' in note and 'sigma(alpha cos delta)' in note
++
++
++def test_gsc_public_identity_collision_check_across_all_frozen_antares_json():
++    import json
++    found = []
++
++    def walk(value, file):
++        if isinstance(value, dict):
++            rows = value.get('bright_guide_star_cat')
++            if isinstance(rows, list):
++                found.extend((file, row) for row in rows if isinstance(row, dict))
++            for item in value.values():
++                walk(item, file)
++        elif isinstance(value, list):
++            for item in value:
++                walk(item, file)
++
++    for file in Path('tests/fixtures/antares').rglob('*.json'):
++        walk(json.loads(file.read_text()), file)
++    assert len(found) == 6
++    assert sum('ztf' in file.parts for file, row in found) == 1
++    assert sum('lsst' in file.parts for file, row in found) == 5
++    ids = [row['hstID'] for file, row in found]
++    assert all(isinstance(value, str) and value.strip() for value in ids)
++    assert len(set(ids)) == len(ids)
++    assert set(ids) == {'NCMN000020', 'S2JD003906', 'S2JC006941', 'S2JD000920', 'S2HI010122', 'S2HJ012647'}
++
++
++@pytest.mark.parametrize('origin,index', [('ztf', 0), *[('lsst', i) for i in range(5)]])
++def test_gsc_fixture_values_keep_public_names_native_bands_and_unknown_placeholders(origin, index):
++    import math
++    from copy import deepcopy
++    row = catalogue_rows(origin, 'bright_guide_star_cat')[index]
++    snapshot = deepcopy(row)
++    portfolio, record = build_catalogue(origin, 'bright_guide_star_cat', 'gsc', row)
++    expected = {
++        'identity.object_id': row['hstID'], 'position.ra': row['RightAsc_deg'], 'position.dec': row['Declination_deg'],
++        'astrometric_solution.epoch': row['PositionEpoch'],
++        'classification.assessment.catalogue.class': row['classification'],
++        'classification.assessment.multiple.flag': row['multipleFlag'],
++        'classification.assessment.variable.flag': row['variableFlag'],
++    }
++    bands = ('U', 'B', 'V', 'R', 'I', 'J', 'H', 'K', 'Jpg', 'Fpg', 'Npg')
++    for band in bands:
++        expected['photometry.' + band + '.mag'] = row[band + 'Mag']
++        expected['photometry.' + band + '.mag.error'] = row[band + 'MagErr']
++        if row[band + 'Mag'] is not None:
++            assert 0 < record.get('photometry.' + band + '.mag') < 30
++            assert record.get('photometry.' + band + '.mag.error') > 0
++    assert dict(record.fields) == expected and len(record.fields) == 29
++    assert isinstance(record.get('identity.object_id'), str)
++    assert record.get('identity.object_id') != row['gscID2']
++    assert type(record.get('classification.assessment.catalogue.class')) is int
++    assert record.get('classification.assessment.catalogue.class') == (0 if origin == 'ztf' else 3)
++    assert record.get('classification.best.class') is None
++    assert 1800 < record.get('astrometric_solution.epoch') < 2100
++    assert 0 <= record.get('position.ra') < 360 and -90 <= record.get('position.dec') <= 90
++    assert record.get('position.ra') == pytest.approx(math.degrees(row['RightAsc']), abs=1e-9, rel=0)
++    assert record.get('position.dec') == pytest.approx(math.degrees(row['Declination']), abs=1e-9, rel=0)
++    assert all(record.get('photometry.' + band + '.mag') is None for band in ('J', 'H', 'K'))
++    assert record.get('morphology.position_angle') is None
++    assert not any('proper_motion' in field for field in record.fields)
++    assert row == snapshot and portfolio.edges == ()
++    debt = {k: v for entry in load(origin, 'unmapped_fields.yaml')['unmapped'] for k, v in entry.items()
++            if k.startswith('locus_catalog_bright#')}
++    assert len(debt) == 32
++    assert debt['locus_catalog_bright#gscID2']['reason'] == 'bookkeeping'
++    assert debt['locus_catalog_bright#positionangle']['reason'] == 'unestablished meaning'
++    assert all('gsc23_release_notes.htm' in value['note'] for value in debt.values())
++    assert not any('locus_catalog_bright#hstID' in entry for entry in load(origin, 'unmapped_fields.yaml')['unmapped'])
++
++
++@pytest.mark.parametrize('origin', ['ztf', 'lsst'])
++@pytest.mark.parametrize('state', ['null', 'missing'])
++def test_gsc_unknown_public_name_never_falls_back_to_internal_row_key(origin, state):
++    from copy import deepcopy
++    row = deepcopy(catalogue_rows(origin, 'bright_guide_star_cat')[0])
++    if state == 'null':
++        row['hstID'] = None
++    else:
++        row.pop('hstID')
++    _, record = build_catalogue(origin, 'bright_guide_star_cat', 'gsc', row)
++    assert record.get('identity.object_id') is None
++    assert record.get('position.ra') == row['RightAsc_deg']
++
++
++@pytest.mark.parametrize('origin', ['ztf', 'lsst'])
++def test_gsc_public_query_preserves_candidate_identity_and_uses_receipts_for_replay_and_continuation(origin):
++    import json
++    from copy import deepcopy
++    from alertissimo.api import execute_dsl, validate_dsl
++    from alertissimo.data_layer.execution import ExecutionResult
++    from alertissimo.data_layer.representations import InternalExecutionId, InternalExecutionProvenance
++    from alertissimo.orchestration.normalization import summary_object_identity
++    from alertissimo.orchestration.normalization.normalize import normalize_workflow_execution
++    endpoint = 'get_by_ztf_object_id' if origin == 'ztf' else 'get_by_lsst_dia_object_id'
++    payload = json.loads((Path('tests/fixtures/antares') / origin / (endpoint + '.json')).read_text())
++    row = catalogue_rows(origin, 'bright_guide_star_cat')[0]
++    payload['catalog_objects'] = {'bright_guide_star_cat': [row]}
++    oid = payload['properties']['ztf_object_id'] if origin == 'ztf' else payload['properties']['survey']['lsst']['dia_object_id'][0]
++    expected_route = ('antares', origin, endpoint)
++    calls = []
++
++    class Executor:
++        def execute(self, broker, origin, endpoint, params=None, headers=None):
++            assert (broker, origin, endpoint) == expected_route
++            calls.append((endpoint, deepcopy(dict(params or {}))))
++            return ExecutionResult(deepcopy(payload), InternalExecutionProvenance(
++                InternalExecutionId('gsc:public'), broker, origin, endpoint, params=params))
++
++    source = (f'objects {oid} from {origin} via antares\nwith crossmatch from gsc via antares\n'
++              'filter for every {filter} in [Fpg, Jpg]: (crossmatch@gsc:antares.photometry.{filter}.mag < 30)')
++    validation = validate_dsl(source, continue_from=None)
++    assert validation.is_runnable, validation
++    executor = Executor()
++    result = execute_dsl(source, executor=executor, continue_from=None)
++    identities = {summary_object_identity(p) for p in result.portfolios}
++    assert identities == {(origin, str(oid))} and len(calls) == 1
++    record, = result.portfolios[0].records_of_type('crossmatch@gsc:antares')
++    assert record.get('identity.object_id') == row['hstID']
++    before = result.to_dict()
++    replay = normalize_workflow_execution(result.staged.execution)
++    assert {summary_object_identity(p) for p in replay.steps[-1].portfolios} == identities
++    continued = execute_dsl(f'filter crossmatch@gsc:antares.identity.object_id = "{row["hstID"]}"',
++                            executor=executor, continue_from=result)
++    assert {summary_object_identity(p) for p in continued.portfolios} == identities
++    assert len(calls) == 1 and result.to_dict() == before
++    unknown = execute_dsl('filter for every {filter}: (crossmatch@gsc:antares.photometry.{filter}.mag < 30)',
++                          executor=executor, continue_from=continued)
++    assert not unknown.portfolios and len(calls) == 1
++    negated_unknown = execute_dsl('filter NOT (for every {filter}: (crossmatch@gsc:antares.photometry.{filter}.mag < 30))',
++                                  executor=executor, continue_from=continued)
++    assert not negated_unknown.portfolios and len(calls) == 1
+diff --git a/tests/test_antares_ztf_authoritative_payloads.py b/tests/test_antares_ztf_authoritative_payloads.py
+index 94d0c30..fd7ddc2 100644
+--- a/tests/test_antares_ztf_authoritative_payloads.py
++++ b/tests/test_antares_ztf_authoritative_payloads.py
+@@ -39,8 +39,8 @@ def test_core_fixtures_have_zero_unaccounted(name,endpoint):
+ 
+ def test_rich_composite_has_zero_unaccounted():
+     report=audit_payload(rich_locus(),broker='antares',origin='ztf',endpoint='get_by_ztf_object_id')
+-    assert 'Mapped leaves: 198' in report
+-    assert 'Intentionally unmapped leaves: 704' in report
++    assert 'Mapped leaves: 224' in report
++    assert 'Intentionally unmapped leaves: 678' in report
+     assert 'Delegated / structural leaves: 712' in report
+     assert 'Unaccounted leaves: 0' in report
+ 
+diff --git a/tests/test_classification_native_taxon.py b/tests/test_classification_native_taxon.py
+index 9235534..915a2cc 100644
+--- a/tests/test_classification_native_taxon.py
++++ b/tests/test_classification_native_taxon.py
+@@ -274,7 +274,7 @@ def test_qualified_native_taxon_runs_through_public_facade_and_continuation(grap
+     source = start + (("with classification\nfilter " if placement == "filter" else "where ") + condition)
+     validation = validate_dsl(source, graph=graph, continue_from=None)
+     assert validation.is_runnable, validation.lowering_error
+-    assert validation.compilation.workflow.dsl_version == 20
++    assert validation.compilation.workflow.dsl_version == 21
+     executor = Executor()
+     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+     assert [summary_object_identity(p)[1] for p in result.portfolios] == [IDS[0]]
+@@ -283,7 +283,7 @@ def test_qualified_native_taxon_runs_through_public_facade_and_continuation(grap
+     before, calls = result.to_dict(), deepcopy(executor.calls)
+     child = execute_dsl("filter " + condition, graph=graph, executor=executor, continue_from=result)
+     assert [summary_object_identity(p)[1] for p in child.portfolios] == [IDS[0]]
+-    assert child.workflow.dsl_version == 20 and executor.calls == calls and result.to_dict() == before
++    assert child.workflow.dsl_version == 21 and executor.calls == calls and result.to_dict() == before
+     assert WorkflowIR.model_validate_json(child.workflow.model_dump_json()) == child.workflow
+     assert all("taxon" not in str(params) for _, params in executor.calls)
+ 
+@@ -430,7 +430,7 @@ def test_reused_raw_material_keeps_its_existing_native_interpretation(monkeypatc
+ 
+ def test_unversioned_native_interpretation_load_is_refused_and_current_construction_is_explicit():
+     steps = [FilterStep(predicate=predicate(f'classification@{BHRF}:alerce.best.taxon = "tde"'))]
+-    assert WorkflowIR(steps=steps).dsl_version == 20
++    assert WorkflowIR(steps=steps).dsl_version == 21
+     raw = {"steps": [step.model_dump(mode="json") for step in steps]}
+     with pytest.raises(ValidationError, match="meaning changed in version 6; recompile"):
+         WorkflowIR.model_validate(raw)
+diff --git a/tests/test_dsl_alerce_lsst_temporal.py b/tests/test_dsl_alerce_lsst_temporal.py
+index 03b6754..6a0c678 100644
+--- a/tests/test_dsl_alerce_lsst_temporal.py
++++ b/tests/test_dsl_alerce_lsst_temporal.py
+@@ -228,7 +228,7 @@ def test_version_fourteen_run_loads_and_continues_without_scale_fields(graph):
+ def test_current_run_is_refused_by_version_fourteen_runtime(graph, monkeypatch):
+     from alertissimo.orchestration.ir import models
+     current = execute_dsl("objects from lsst via alerce\nlatest 1", graph=graph, executor=Executor(), continue_from=None)
+-    assert current.workflow.dsl_version == 20
++    assert current.workflow.dsl_version == 21
+     snapshot = current.run.model_dump_json()
+     monkeypatch.setattr(models, "CURRENT_DSL_VERSION", 14)
+     with pytest.raises(ValidationError, match="newer than supported version 14"):
+diff --git a/tests/test_dsl_confirm.py b/tests/test_dsl_confirm.py
+index 723f754..436e42c 100644
+--- a/tests/test_dsl_confirm.py
++++ b/tests/test_dsl_confirm.py
+@@ -222,7 +222,7 @@ def test_producer_voice_syntax_keeps_candidate_origin_and_broker_separate():
+     )
+     assert result.is_runnable, result.lowering_error
+     step = result.compilation.workflow.steps[-1]
+-    assert result.compilation.workflow.dsl_version == 20
++    assert result.compilation.workflow.dsl_version == 21
+     assert [(source.origin, source.broker, source.producer) for source in step.sources] == [
+         ("ztf", "alerce", None), ("ztf", "alerce", "lc_classifier_bhrf_forced_phot"),
+     ]
+diff --git a/tests/test_dsl_confirm_latest.py b/tests/test_dsl_confirm_latest.py
+index 8325110..d2fa0ad 100644
+--- a/tests/test_dsl_confirm_latest.py
++++ b/tests/test_dsl_confirm_latest.py
+@@ -86,7 +86,7 @@ def test_new_programs_rank_confirmed_survivors_independently_of_clause_order(gra
+     validation = validate_dsl(source, graph=graph, continue_from=None)
+     assert validation.is_runnable, validation.lowering_error
+     workflow = validation.compilation.workflow
+-    assert workflow.dsl_version == 20
++    assert workflow.dsl_version == 21
+     assert [step.op for step in workflow.steps] == ["cone_search", "confirm"]
+     assert workflow.steps[0].selection.after_step == 1
+     assert validation.plan.expected_calls["ztf/fink"]["evidence_calls_worst_case"] is None
+@@ -170,7 +170,7 @@ def test_version_5_runtime_refuses_version_6_workflow(graph, monkeypatch):
+     from alertissimo.orchestration.ir import models
+     workflow = validate_dsl(CONE + WHERE + CONFIRM + "latest 1\n", graph=graph,
+                             continue_from=None).compilation.workflow
+-    assert workflow.dsl_version == 20
++    assert workflow.dsl_version == 21
+     monkeypatch.setattr(models, "CURRENT_DSL_VERSION", 5)
+     with pytest.raises(ValidationError, match="newer than supported"):
+         WorkflowIR.model_validate_json(workflow.model_dump_json())
+diff --git a/tests/test_dsl_counterpart_match.py b/tests/test_dsl_counterpart_match.py
+index 48971c3..a093397 100644
+--- a/tests/test_dsl_counterpart_match.py
++++ b/tests/test_dsl_counterpart_match.py
+@@ -109,7 +109,7 @@ def test_counterparts_acquired_per_candidate_with_symmetric_edges_and_no_identit
+     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+     other = "lsst" if origin == "ztf" else "ztf"
+     assert len(result.workflow.steps) == 2 and result.workflow.steps[1].op == "match"
+-    assert result.workflow.dsl_version == 20
++    assert result.workflow.dsl_version == 21
+     assert identities(result.portfolios) == {(origin, IDS[0]), (other, IDS[0])}
+     cones = [call for call in executor.calls if call[1] == other and call[2] != "objects"]
+     assert len(cones) == 2 and [call[3]["ra"] for call in cones] == [120., 121.]
+diff --git a/tests/test_dsl_initial_classification_evidence.py b/tests/test_dsl_initial_classification_evidence.py
+index eb3bab2..9298e0c 100644
+--- a/tests/test_dsl_initial_classification_evidence.py
++++ b/tests/test_dsl_initial_classification_evidence.py
+@@ -293,7 +293,7 @@ def test_missing_initial_material_precedes_attached_confirmation_and_latest(grap
+     assert validation.is_runnable, validation.lowering_error
+     workflow = validation.compilation.workflow
+     assert [step.op for step in workflow.steps] == ["cone_search", "get_classification", "filter", "confirm"]
+-    assert workflow.dsl_version == 20 and workflow.steps[1].evidence_for == 2
++    assert workflow.dsl_version == 21 and workflow.steps[1].evidence_for == 2
+     assert workflow.steps[0].selection.after_step == 3
+     assert workflow.steps[2].predicate == workflow.steps[3].predicate
+     checks = [check for check in validation.capabilities.checks if check.subject == "confirm"]
+diff --git a/tests/test_dsl_initial_evidence.py b/tests/test_dsl_initial_evidence.py
+index 8e766b3..5fb9042 100644
+--- a/tests/test_dsl_initial_evidence.py
++++ b/tests/test_dsl_initial_evidence.py
+@@ -222,7 +222,7 @@ def test_evidence_index_requires_an_initial_filter_and_only_gets_accept_it():
+ def test_evidence_version_and_unset_serialization(monkeypatch):
+     from alertissimo.orchestration.ir import models
+     workflow = evidence_workflow()
+-    assert workflow.dsl_version == 20
++    assert workflow.dsl_version == 21
+     assert "evidence_for" not in GetMeasurementStep().model_dump()
+     raw = workflow.model_dump()
+     raw["dsl_version"] = 3
+diff --git a/tests/test_dsl_latest_walk.py b/tests/test_dsl_latest_walk.py
+index 0897245..3a9b1f8 100644
+--- a/tests/test_dsl_latest_walk.py
++++ b/tests/test_dsl_latest_walk.py
+@@ -114,7 +114,7 @@ def test_alerce_walk_verifies_only_an_ordered_prefix_and_never_refills(graph, mo
+     assert walk.status == "completed" and walk.cutoff is not None and walk.exhausted_plan_indexes == ()
+     assert walk.cutoff.object_id == expected[-1]
+     assert walk.cutoff.mjd == executor.recency[expected[-1]]
+-    assert result.workflow.dsl_version == 20
++    assert result.workflow.dsl_version == 21
+     assert WorkflowRun.model_validate_json(result.run.model_dump_json()) == result.run
+     snapshot, calls = result.to_dict(), deepcopy(executor.calls)
+     def forbidden(*args, **kwargs):
+diff --git a/tests/test_dsl_measurement_retrieval.py b/tests/test_dsl_measurement_retrieval.py
+index e426c43..e4edd47 100644
+--- a/tests/test_dsl_measurement_retrieval.py
++++ b/tests/test_dsl_measurement_retrieval.py
+@@ -130,7 +130,7 @@ def test_measurement_is_a_distinct_step_with_a_declared_bound_recipe(graph, brok
+     result = validate_dsl(source, graph=graph, continue_from=None)
+     assert result.is_valid and result.is_runnable, result.lowering_error
+     workflow = result.compilation.workflow
+-    assert workflow.dsl_version == 20
++    assert workflow.dsl_version == 21
+     assert [step.op for step in workflow.steps] == ["lookup", "get_measurement"]
+     assert isinstance(workflow.steps[-1], GetMeasurementStep)
+     assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
+diff --git a/tests/test_dsl_photometry.py b/tests/test_dsl_photometry.py
+index 8bc5ca5..f7ea400 100644
+--- a/tests/test_dsl_photometry.py
++++ b/tests/test_dsl_photometry.py
+@@ -119,7 +119,7 @@ def test_local_step_owns_no_calls_and_filters_derived_material_before_replay(gra
+     assert validation.compilation.workflow.steps[1].required_components == ()
+     result = execute_dsl(source, executor=executor, graph=graph, continue_from=None)
+     assert len(result.portfolios) == 1
+-    assert result.workflow.dsl_version == 20
++    assert result.workflow.dsl_version == 21
+     assert [s.op for s in result.workflow.steps] == ['lookup', 'get_lightcurve', 'lightcurve', 'filter']
+     assert result.run.steps[2].state.value == 'succeeded'
+     assert result.run.steps[2].endpoint_plans == result.run.steps[2].execution_ids == ()
+diff --git a/tests/test_dsl_source_lists.py b/tests/test_dsl_source_lists.py
+index 2217bf0..58fde8f 100644
+--- a/tests/test_dsl_source_lists.py
++++ b/tests/test_dsl_source_lists.py
+@@ -89,7 +89,7 @@ def test_each_cone_pair_runs_and_merges_only_within_its_survey(graph, origins, b
+     expected = {(origin, broker) for origin in origins.split(", ")
+                 for broker in brokers.split(", ")}
+     workflow = validated.compilation.workflow
+-    assert workflow.dsl_version == 20
++    assert workflow.dsl_version == 21
+     assert {(s.origin, s.broker) for s in workflow.steps[0].sources} == expected
+     assert {(p.origin, p.broker) for p in validated.plan.steps[0].endpoint_plans} == expected
+     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+@@ -231,7 +231,7 @@ def test_multi_broker_continuation_uses_saved_pairs_and_leaves_the_prefix_immuta
+     assert extended.steps[:len(saved.steps)] == saved.steps
+     assert [(s.broker, s.producer) for s in extended.steps[-1].sources] == [
+         ("fink", None), ("alerce", None)]
+-    assert extended.dsl_version == 20
++    assert extended.dsl_version == 21
+     # Neither record supplies the other's value to a conjunctive scalar witness.
+     rejected = execute_dsl("filter summary.detection_count >= 8 and summary.time.first_mjd > 59000",
+                            graph=graph, executor=executor, continue_from=first)
+@@ -575,7 +575,7 @@ def test_discovery_evidence_topups_and_receipt_only_replay(graph, case, monkeypa
+     if case == "budget":
+         executor.policy = ExecutionPolicy(2, 3, Path("topup-budget"), 1, 9, 9)
+     result = execute_dsl(source, graph=effective, executor=executor, continue_from=None)
+-    assert result.workflow.dsl_version == 20
++    assert result.workflow.dsl_version == 21
+     refs = [plan for step in result.run.steps for plan in step.endpoint_plans if plan.discovery_evidence_from]
+     assert refs
+     assert all(plan.candidate_input_from is not None and plan.execution_reuse_from is None for plan in refs)
+diff --git a/tests/test_orchestration_collection_evaluation.py b/tests/test_orchestration_collection_evaluation.py
+index 94d794e..df693f5 100644
+--- a/tests/test_orchestration_collection_evaluation.py
++++ b/tests/test_orchestration_collection_evaluation.py
+@@ -439,6 +439,22 @@ def test_one_quantifier_never_unions_incompatible_producer_and_survey_domains():
+                   'and summary@ztf:fink.photometry.{filter}.mag < 20)')
+ 
+ 
++@pytest.mark.parametrize('origin', ['ztf', 'lsst'])
++def test_gsc_filter_domain_retains_native_plate_bands_and_null_placeholders(origin):
++    selector = 'crossmatch@gsc:antares'
++    model = SemanticPathModel.from_ontology()
++    bands = ('U', 'B', 'V', 'R', 'I', 'J', 'H', 'K', 'Jpg', 'Fpg', 'Npg')
++    assert model.parameter_domain('photometry.{filter}', origin, producer='gsc') == bands
++    p = candidate((selector, {f'photometry.{band}.mag': None if band in ('J', 'H', 'K') else 15.
++                              for band in bands}), origin=origin)
++    text = f'for every {{filter}}: ({selector}.photometry.{{filter}}.mag < 20)'
++    assert truth(p, text, origin=origin) is None
++    assert truth(p, 'NOT (' + text + ')', origin=origin) is None
++    assert truth(p, f'for every {{filter}} in [Fpg, Jpg]: ({selector}.photometry.{{filter}}.mag < 20)', origin=origin) is True
++    with pytest.raises(ValueError, match='declared domain'):
++        predicate(f'for every {{filter}} in [g]: ({selector}.photometry.{{filter}}.mag < 20)', origin)
++
++
+ def test_explicit_empty_producer_domain_is_not_a_survey_fallback(monkeypatch):
+     from alertissimo.data_layer.paths import ONTOLOGY_PATH
+     import alertissimo.orchestration.normalization.predicate as evaluation
+diff --git a/tests/test_orchestration_evidence_budget.py b/tests/test_orchestration_evidence_budget.py
+index 11020c4..5f72176 100644
+--- a/tests/test_orchestration_evidence_budget.py
++++ b/tests/test_orchestration_evidence_budget.py
+@@ -85,7 +85,7 @@ def test_batching_is_one_evidence_call_and_costs_are_transient(graph):
+     assert "expected_calls" not in result.plan.model_dump()
+     assert "plan_warnings" not in result.plan.model_dump()
+     assert WorkflowRun.model_validate_json(result.plan.model_dump_json()) == result.plan
+-    assert result.compilation.workflow.dsl_version == 20
++    assert result.compilation.workflow.dsl_version == 21
+ 
+ 
+ def test_soft_limit_is_global_and_changes_only_the_plan_warning(graph):
+diff --git a/tests/test_orchestration_ir_models.py b/tests/test_orchestration_ir_models.py
+index 503ea16..9b11ce2 100644
+--- a/tests/test_orchestration_ir_models.py
++++ b/tests/test_orchestration_ir_models.py
+@@ -284,7 +284,7 @@ def test_confirm_producer_source_round_trip_and_unset_wire_omission(producer):
+     source = Source(broker="alerce", origin="ztf", producer=producer)
+     workflow = WorkflowIR(steps=[ConfirmStep(sources=[source])])
+     raw = workflow.model_dump(mode="json")
+-    assert workflow.dsl_version == 20
++    assert workflow.dsl_version == 21
+     assert ("producer" in raw["steps"][0]["sources"][0]) is (producer is not None)
+     assert WorkflowIR.model_validate(raw) == workflow
+     assert WorkflowIR.model_validate_json(json.dumps(raw)) == workflow
+diff --git a/tests/test_portfolio_serialization.py b/tests/test_portfolio_serialization.py
+index 8b3aba7..0a261a8 100644
+--- a/tests/test_portfolio_serialization.py
++++ b/tests/test_portfolio_serialization.py
+@@ -36,6 +36,7 @@ def test_historical_record_receipts_are_not_renamed_when_serialized():
+                                                   "classification.assessment.gaia_variability.method": "nTransits:5+"}),
+         ("crossmatch@allwise:antares", {"photometry.W4.mag": 9.076, "photometry.W4.mag.error": 0.0}),
+         ("crossmatch@twomass_psc:antares", {"photometry.J.mag.error": 0.019999999552965164}),
++        ("crossmatch@gsc:antares", {"identity.object_id": 20, "position.ra": 51.8481426196701}),
+     ):
+         record = SemanticRecord(InternalRecordId("record:historical"), semantic_type, fields)
+         portfolio = Portfolio(InternalPortfolioId("portfolio:historical"), (record,))
+diff --git a/tests/test_workflow_language_version.py b/tests/test_workflow_language_version.py
+index d471c2b..0b971a8 100644
+--- a/tests/test_workflow_language_version.py
++++ b/tests/test_workflow_language_version.py
+@@ -12,10 +12,10 @@ from alertissimo.orchestration.runtime.models import WorkflowRun
+ 
+ def test_new_ir_defaults_to_current_and_round_trips_without_version_drift():
+     workflow = WorkflowIR(steps=[])
+-    assert workflow.dsl_version == CURRENT_DSL_VERSION == 20
++    assert workflow.dsl_version == CURRENT_DSL_VERSION == 21
+     assert WorkflowIR.model_validate(workflow.model_dump()) == workflow
+     assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
+-    assert WorkflowIR.model_json_schema()["properties"]["dsl_version"]["default"] == 20
++    assert WorkflowIR.model_json_schema()["properties"]["dsl_version"]["default"] == 21
+ 
+ 
+ def test_unversioned_ir_loads_as_legacy_without_mutating_the_input():
+@@ -35,7 +35,7 @@ def test_nested_and_adapter_deserialization_also_use_the_legacy_version():
+     assert adapter.validate_python([{"steps": []}])[0].dsl_version == 1
+     assert adapter.validate_json('[{"steps": []}]')[0].dsl_version == 1
+     workflow = WorkflowIR(steps=[])
+-    assert WorkflowRun(workflow=workflow, steps=()).workflow.dsl_version == 20
++    assert WorkflowRun(workflow=workflow, steps=()).workflow.dsl_version == 21
+ 
+ 
+ @pytest.mark.parametrize("version", [0, -1, True, False, 1.0, "1", None])
+@@ -98,7 +98,7 @@ def test_old_workflows_with_only_latest_or_confirm_still_load(version, steps):
+     assert WorkflowIR.model_validate(workflow.model_dump()) == workflow
+ 
+ 
+-@pytest.mark.parametrize("version", [1, 2, 3, 4, 5, 6, 7, 15, 16, 17, 18, 19, CURRENT_DSL_VERSION])
++@pytest.mark.parametrize("version", [1, 2, 3, 4, 5, 6, 7, 15, 16, 17, 18, 19, 20, CURRENT_DSL_VERSION])
+ def test_scalar_fragment_continuation_preserves_the_existing_ir_version(version):
+     from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
+     from alertissimo.dsl import compile_surface, compile_surface_fragment, parse_surface_fragment, parse_surface_script
+@@ -376,7 +376,7 @@ def test_version_nineteen_unaffected_source_fields_keep_their_version(producer,
+ 
+ def test_version_twenty_run_is_refused_by_version_nineteen_runtime(monkeypatch):
+     import alertissimo.orchestration.ir.models as models
+-    snapshot = WorkflowIR(steps=[]).model_dump_json()
++    snapshot = WorkflowIR(steps=[], dsl_version=20).model_dump_json()
+     monkeypatch.setattr(models, 'CURRENT_DSL_VERSION', 19)
+     with pytest.raises(ValidationError, match='DSL version 20 is newer than supported version 19'):
+         WorkflowRun.model_validate({'workflow': json.loads(snapshot), 'steps': []})
+@@ -390,3 +390,62 @@ def test_version_nineteen_lsst_only_material_does_not_acquire_a_ztf_total_error_
+             'channel': 'antares', 'field_path': 'photometry.J.mag.error'}}},
+     ]}
+     assert WorkflowIR.model_validate(raw).dsl_version == 19
++
++
++@pytest.mark.parametrize('path', ['identity', 'identity.object_id'])
++@pytest.mark.parametrize('slot', ['predicate', 'component', 'analysis', 'element'])
++@pytest.mark.parametrize('producer,channel', [('gsc', 'antares'), ('gsc', None), (None, 'antares'), (None, None)])
++def test_version_twenty_gsc_identity_references_require_recompilation(path, slot, producer, channel):
++    ref = {'kind': 'reference', 'semantic_type': 'crossmatch', 'producer': producer, 'channel': channel, 'field_path': path}
++    if slot == 'component':
++        step = {'op': 'get_crossmatch', 'required_components': [ref]}
++    elif slot == 'analysis':
++        qualifier = ('@' + (producer or '*') + (':' + channel if channel else '')) if producer or channel else ''
++        step = {'op': 'aggregate', 'field': 'crossmatch' + qualifier + '.' + path}
++    elif slot == 'element':
++        step = {'op': 'filter', 'predicate': {'kind': 'comparison', 'operator': '>=', 'left': {
++            'kind': 'aggregate', 'function': 'count', 'reference': {**ref, 'field_path': ''}, 'condition': {
++                'kind': 'exists', 'reference': {'kind': 'element_reference', 'field_path': path}}},
++            'right': {'kind': 'literal', 'value': 1}}}
++    else:
++        step = {'op': 'filter', 'predicate': {'kind': 'exists', 'reference': ref}}
++    raw = {'dsl_version': 20, 'steps': [step]}; before = json.dumps(raw)
++    for load in (lambda: WorkflowIR.model_validate(raw), lambda: WorkflowIR.model_validate_json(before),
++                 lambda: WorkflowRun.model_validate({'workflow': raw, 'steps': []})):
++        with pytest.raises(ValidationError, match='GSC source identity changed') as caught:
++            load()
++        assert 'gscID2 to public hstID in version 21; recompile from its DSL text' in str(caught.value)
++    assert json.dumps(raw) == before
++
++
++@pytest.mark.parametrize('producer,channel,path', [
++    ('gsc', 'antares', 'position.ra'), ('gsc', 'antares', 'photometry.Fpg.mag'),
++    ('gsc', 'lasair', 'identity.object_id'), ('gaia_dr3', 'antares', 'identity.object_id'),
++    ('allwise', 'antares', 'identity.object_id'),
++])
++def test_version_twenty_unaffected_catalogue_intent_loads_without_identity_migration(producer, channel, path):
++    raw = {'dsl_version': 20, 'steps': [{'op': 'filter', 'predicate': {'kind': 'exists', 'reference': {
++        'kind': 'reference', 'semantic_type': 'crossmatch', 'producer': producer, 'channel': channel, 'field_path': path}}}]}
++    before = json.dumps(raw); loaded = WorkflowIR.model_validate_json(before)
++    assert loaded.dsl_version == 20 and json.dumps(raw) == before
++    assert WorkflowIR.model_validate_json(loaded.model_dump_json()) == loaded
++
++
++def test_version_twenty_one_run_is_refused_by_version_twenty_runtime(monkeypatch):
++    import alertissimo.orchestration.ir.models as models
++    snapshot = WorkflowIR(steps=[]).model_dump_json()
++    monkeypatch.setattr(models, 'CURRENT_DSL_VERSION', 20)
++    with pytest.raises(ValidationError, match='DSL version 21 is newer than supported version 20'):
++        WorkflowRun.model_validate({'workflow': json.loads(snapshot), 'steps': []})
++
++
++def test_version_twenty_candidate_identity_and_foreign_broker_intent_stay_compatible():
++    raw = {'dsl_version': 20, 'steps': [{'op': 'filter', 'predicate': {'kind': 'exists', 'reference': {
++        'kind': 'reference', 'semantic_type': 'summary', 'field_path': 'identity.object_id'}}}]}
++    assert WorkflowIR.model_validate(raw).dsl_version == 20
++    raw['steps'] = [
++        {'op': 'get_crossmatch', 'sources': [{'broker': 'lasair', 'origin': 'ztf'}]},
++        {'op': 'filter', 'predicate': {'kind': 'exists', 'reference': {
++            'kind': 'reference', 'semantic_type': 'crossmatch', 'field_path': 'identity.object_id'}}},
++    ]
++    assert WorkflowIR.model_validate(raw).dsl_version == 20
