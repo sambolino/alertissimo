@@ -353,3 +353,24 @@ def test_ned_ontology_definitions_remain_generic_with_no_value_wrappers():
         block = text.split(start, 1)[1].split(stop, 1)[0]
         assert '[value]:' not in block and 'NED' not in block
         assert 'percentile' not in block and 'CMB' not in block
+
+
+@pytest.mark.parametrize('path', [
+    'crossmatch@ned:antares.separation.from_search_center',
+    'measurement@ztf:fink.separation.from_search_center',
+    'measurement@lsst:fink.separation.from_search_center',
+    'lightcurve@ztf:fink.points.separation.from_search_center',
+])
+def test_query_context_offset_is_not_an_ontology_quantity(path):
+    model = SemanticPathModel.from_ontology()
+    assert not model.is_valid(path) and not model.is_scalar_path(path)
+    assert '[from_search_center]:' not in Path('alertissimo/data_layer/semantic_model/ontology.yaml').read_text()
+    assert model.is_valid('crossmatch@ned:antares.separation.total')
+
+
+def test_retired_query_offset_cannot_be_compiled_as_a_fresh_filter_or_order():
+    from alertissimo.api import validate_dsl
+    for clause in ('filter crossmatch@ned:antares.separation.from_search_center < 1',
+                   'order by crossmatch@ned:antares.separation.from_search_center'):
+        source = 'objects 701511966295265 from lsst via antares\nwith crossmatch from ned via antares\n' + clause
+        assert not validate_dsl(source, continue_from=None).is_valid

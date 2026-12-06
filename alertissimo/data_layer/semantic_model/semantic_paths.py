@@ -55,6 +55,11 @@ def renamed_quantity_path(semantic_path: str) -> bool:
     return _RENAMED_QUANTITIES.search(canonical) is not None
 
 
+def retired_quantity_path(semantic_path: str) -> bool:
+    """Whether a path names the version-24 retired query-centre offset."""
+    return re.search(r"(?:^|\.)separation\.from_search_center(?:\.|$)", semantic_path) is not None
+
+
 def quantity_namespace_version(semantic_path: str) -> int:
     """Version reserving formerly generic scalar/parameter names as containers.
 
@@ -316,7 +321,8 @@ class SemanticPathModel:
         return ".".join(result)
 
     def _path_nodes(self, semantic_path: str) -> tuple[_Node, ...]:
-        if renamed_quantity_path(semantic_path) or renamed_output_path(semantic_path):
+        if (renamed_quantity_path(semantic_path) or renamed_output_path(semantic_path)
+            or retired_quantity_path(semantic_path)):
             return ()
         head, *components = semantic_path.split(".")
         if "@" in head:
@@ -373,7 +379,8 @@ class SemanticPathModel:
 
     def is_valid_element_path(self, collection_path: str, relative_path: str) -> bool:
         """Validate against declared items, never another Portfolio record."""
-        if (renamed_quantity_path(collection_path + "." + relative_path)
+        if (retired_quantity_path(collection_path + "." + relative_path)
+            or renamed_quantity_path(collection_path + "." + relative_path)
             or renamed_output_path(collection_path + "." + relative_path)
             or not relative_path or "@" in relative_path
             or relative_path.split(".", 1)[0] in self.record_types):
@@ -388,7 +395,8 @@ class SemanticPathModel:
 
     def is_valid(self, semantic_path: str) -> bool:
         """Return whether *semantic_path* can be composed from the ontology."""
-        if renamed_quantity_path(semantic_path) or renamed_output_path(semantic_path):
+        if (renamed_quantity_path(semantic_path) or renamed_output_path(semantic_path)
+            or retired_quantity_path(semantic_path)):
             return False
         head, separator, tail = semantic_path.partition(".")
         record_type, at, provider = head.partition("@")

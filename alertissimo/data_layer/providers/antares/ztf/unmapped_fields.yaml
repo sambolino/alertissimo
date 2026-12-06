@@ -2572,9 +2572,9 @@ unmapped:
     reason: 'specialist detail: kept raw, mapped on request'
     note: Outside the accepted new-structure subset; preserve the native specialist quantity without adding an ontology leaf. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
 - locus_catalog_2mass#pts_key:
-    reason: unestablished meaning
-    note: Exact imported key correspondence/scope is not established by the field dictionary. Preserve designation for object identity; do not
-      guess cntr equivalence. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
+    reason: bookkeeping
+    note: Internal imported point-source row key; retain raw and keep designation as public source identity. No cntr equivalence
+      or identity fallback is inferred. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
 - locus_catalog_2mass#pxcntr:
     reason: 'specialist detail: kept raw, mapped on request'
     note: Outside the accepted new-structure subset; preserve the native specialist quantity without adding an ontology leaf. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
@@ -3648,24 +3648,15 @@ unmapped:
     reason: 'specialist detail: kept raw, mapped on request'
     note: Conservative position error, not formal σ; the new conservative-error container is explicitly out of scope. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm
       https://doi.org/10.1088/0004-6256/136/2/735
-- locus_catalog_bright#decProperMotion:
-    reason: unestablished meaning
-    note: The export slot has mas/yr units, but the exact ANTARES release and RA-component convention are unestablished; public GSC2.3 withheld
-      computed motions because of systematics. Do not map it into μ_α* merely by name. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm
-      https://doi.org/10.1088/0004-6256/136/2/735
-- locus_catalog_bright#decProperMotionErr:
-    reason: unestablished meaning
-    note: The export slot has mas/yr units, but the exact ANTARES release and RA-component convention are unestablished; public GSC2.3 withheld
-      computed motions because of systematics. Do not map it into μ_α* merely by name. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm
-      https://doi.org/10.1088/0004-6256/136/2/735
 - locus_catalog_bright#deltaEpoch:
     reason: 'specialist detail: kept raw, mapped on request'
     note: Shape/epoch-baseline/status or native bandpass-code detail outside the accepted new leaves; native band names remain in the reused magnitude
       paths. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
 - locus_catalog_bright#eccentricity:
     reason: 'specialist detail: kept raw, mapped on request'
-    note: Shape/epoch-baseline/status or native bandpass-code detail outside the accepted new leaves; native band names remain in the reused magnitude
-      paths. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
+    note: GSC 2.4.0 metadata calls this GSC2 obj eccentricity but supplies no defining axis formula. No new eccentricity leaf or
+      conversion to angular morphology axes is approved here. https://gsss.stsci.edu/webservices/vo/CatalogSearch.aspx?CATALOG=GSC240&RA=120&DEC=-6&SR=0&FORMAT=VOTABLE
+      https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm
 - locus_catalog_bright#gsc1ID:
     reason: 'specialist detail: kept raw, mapped on request'
     note: Previous-catalogue cross-identifier; no new alias/key leaf in the accepted subset. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm
@@ -3680,27 +3671,28 @@ unmapped:
       https://doi.org/10.1088/0004-6256/136/2/735
 - locus_catalog_bright#positionangle:
     reason: unestablished meaning
-    note: STScI field 50 lists degrees and Object Position Angle, but the checked documentation does not establish degrees East of North. The
-      approved convention requires a documented conversion or a ledger disposition; preserve raw, without assuming a zero point or direction.
-      https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm https://doi.org/10.1088/0004-6256/136/2/735
+    note: GSC 2.4.0 metadata describes positionAngle as GSC2 obj positionangle with unit deg. It does not state the zero direction
+      or orientation required to establish degrees East of North. Preserve raw; no position-angle conversion is inferred. https://gsss.stsci.edu/webservices/vo/CatalogSearch.aspx?CATALOG=GSC240&RA=120&DEC=-6&SR=0&FORMAT=VOTABLE
+      https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm
 - locus_catalog_bright#raEpsilon:
     reason: 'specialist detail: kept raw, mapped on request'
     note: Conservative position error, not formal σ; the new conservative-error container is explicitly out of scope. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm
       https://doi.org/10.1088/0004-6256/136/2/735
 - locus_catalog_bright#raProperMotion:
     reason: unestablished meaning
-    note: The export slot has mas/yr units, but the exact ANTARES release and RA-component convention are unestablished; public GSC2.3 withheld
-      computed motions because of systematics. Do not map it into μ_α* merely by name. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm
-      https://doi.org/10.1088/0004-6256/136/2/735
+    note: GSC 2.4.0 metadata labels rapm as RA proper motion and rapmErr as RA pm error, both in mas/yr, but does not state whether
+      cos(dec) is applied. The ontology requires mu_alpha*; neither a cosine conversion nor identity is established for this imported
+      field. https://gsss.stsci.edu/webservices/vo/CatalogSearch.aspx?CATALOG=GSC240&RA=120&DEC=-6&SR=0&FORMAT=VOTABLE https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm
 - locus_catalog_bright#raProperMotionErr:
     reason: unestablished meaning
-    note: The export slot has mas/yr units, but the exact ANTARES release and RA-component convention are unestablished; public GSC2.3 withheld
-      computed motions because of systematics. Do not map it into μ_α* merely by name. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm
-      https://doi.org/10.1088/0004-6256/136/2/735
+    note: GSC 2.4.0 metadata labels rapm as RA proper motion and rapmErr as RA pm error, both in mas/yr, but does not state whether
+      cos(dec) is applied. The ontology requires mu_alpha*; neither a cosine conversion nor identity is established for this imported
+      field. https://gsss.stsci.edu/webservices/vo/CatalogSearch.aspx?CATALOG=GSC240&RA=120&DEC=-6&SR=0&FORMAT=VOTABLE https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm
 - locus_catalog_bright#semiMajorAxis:
     reason: unestablished meaning
-    note: Native size is in pixels and the angular pixel scale is not established; do not map to the accepted angular semi_major_axis. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm
-      https://doi.org/10.1088/0004-6256/136/2/735
+    note: GSC 2.4.0 metadata describes semiMajorAxis as GSC2 obj size with unit pixel. An angular pixel scale for the imported
+      row is not established; do not map pixels to the accepted angular morphology axes. https://gsss.stsci.edu/webservices/vo/CatalogSearch.aspx?CATALOG=GSC240&RA=120&DEC=-6&SR=0&FORMAT=VOTABLE
+      https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm
 - locus_catalog_bright#sid:
     reason: bookkeeping
     note: ANTARES import row/index helper; not an astrophysical property or globally scoped source identity. https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm
@@ -4014,8 +4006,9 @@ unmapped:
     reason: 'specialist detail: kept raw, mapped on request'
     note: Along/across-scan statistics, counters and other diagnostic quantities are outside the accepted astrometric-quality leaves. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html#gaia_source-visibility_periods_used
 - locus_catalog_gaia_variability#solid:
-    reason: unestablished meaning
-    note: Unverified solution-ID alias stored as a float; no recovery of original integer digits or use as object identity. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_variability_tables/ssec_dm_vari_classifier_result.html
+    reason: bookkeeping
+    note: Imported solution/processing identifier, stored as a float. Preserve raw; do not reconstruct lost integer digits or use
+      it as source identity. https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_variability_tables/ssec_dm_vari_classifier_result.html
 - locus_catalog_2mass#h_cmsig:
     reason: redundancy
     note: Corrected measurement-error component; total *_msigcom is the accepted mag.error. Keep cmsig raw, not a second error leaf. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html

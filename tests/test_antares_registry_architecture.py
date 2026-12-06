@@ -347,7 +347,7 @@ def test_gaia_variability_keeps_five_native_source_fields_and_no_best(origin, in
     debt = {k: v for entry in load(origin, 'unmapped_fields.yaml')['unmapped'] for k, v in entry.items()
             if k.startswith('locus_catalog_gaia_variability#')}
     assert set(debt) == {'locus_catalog_gaia_variability#solid'}
-    assert debt['locus_catalog_gaia_variability#solid']['reason'] == 'unestablished meaning'
+    assert debt['locus_catalog_gaia_variability#solid']['reason'] == 'bookkeeping'
     assert portfolio.edges == ()
 
 
@@ -694,6 +694,8 @@ def test_gsc_fixture_values_keep_public_names_native_bands_and_unknown_placehold
         'classification.assessment.catalogue.class': row['classification'],
         'classification.assessment.multiple.flag': row['multipleFlag'],
         'classification.assessment.variable.flag': row['variableFlag'],
+        'astrometric_solution.proper_motion.dec': row['decProperMotion'],
+        'astrometric_solution.proper_motion.dec.error': row['decProperMotionErr'],
     }
     bands = ('U', 'B', 'V', 'R', 'I', 'J', 'H', 'K', 'Jpg', 'Fpg', 'Npg')
     for band in bands:
@@ -702,7 +704,7 @@ def test_gsc_fixture_values_keep_public_names_native_bands_and_unknown_placehold
         if row[band + 'Mag'] is not None:
             assert 0 < record.get('photometry.' + band + '.mag') < 30
             assert record.get('photometry.' + band + '.mag.error') > 0
-    assert dict(record.fields) == expected and len(record.fields) == 29
+    assert dict(record.fields) == expected and len(record.fields) == 31
     assert isinstance(record.get('identity.object_id'), str)
     assert record.get('identity.object_id') != row['gscID2']
     assert type(record.get('classification.assessment.catalogue.class')) is int
@@ -714,11 +716,14 @@ def test_gsc_fixture_values_keep_public_names_native_bands_and_unknown_placehold
     assert record.get('position.dec') == pytest.approx(math.degrees(row['Declination']), abs=1e-9, rel=0)
     assert all(record.get('photometry.' + band + '.mag') is None for band in ('J', 'H', 'K'))
     assert record.get('morphology.position_angle') is None
-    assert not any('proper_motion' in field for field in record.fields)
+    assert record.get('astrometric_solution.proper_motion.ra') is None
+    assert record.get('astrometric_solution.proper_motion.ra.error') is None
+    assert abs(record.get('astrometric_solution.proper_motion.dec')) < 1000
+    assert 0 < record.get('astrometric_solution.proper_motion.dec.error') < 1000
     assert row == snapshot and portfolio.edges == ()
     debt = {k: v for entry in load(origin, 'unmapped_fields.yaml')['unmapped'] for k, v in entry.items()
             if k.startswith('locus_catalog_bright#')}
-    assert len(debt) == 32
+    assert len(debt) == 30
     assert debt['locus_catalog_bright#gscID2']['reason'] == 'bookkeeping'
     assert debt['locus_catalog_bright#positionangle']['reason'] == 'unestablished meaning'
     assert all('gsc23_release_notes.htm' in value['note'] for value in debt.values())
@@ -773,6 +778,8 @@ def test_gsc_public_query_preserves_candidate_identity_and_uses_receipts_for_rep
     assert identities == {(origin, str(oid))} and len(calls) == 1
     record, = result.portfolios[0].records_of_type('crossmatch@gsc:antares')
     assert record.get('identity.object_id') == row['hstID']
+    assert record.get('astrometric_solution.proper_motion.dec') == row['decProperMotion']
+    assert record.get('astrometric_solution.proper_motion.dec.error') == row['decProperMotionErr']
     before = result.to_dict()
     replay = normalize_workflow_execution(result.staged.execution)
     assert {summary_object_identity(p) for p in replay.steps[-1].portfolios} == identities
@@ -953,11 +960,11 @@ def test_milliquas_capture_query_reuses_its_locus_receipt_for_replay_and_continu
     assert dict(replayed_record.fields) == dict(record.fields)
     continued = execute_dsl('filter crossmatch@milliquas:antares.redshift < 2', executor=Executor(), continue_from=result)
     assert {summary_object_identity(item) for item in continued.portfolios} == {('lsst', oid)}
-    assert result.workflow.dsl_version == 23 and payload == snapshot and len(calls) == 1
+    assert result.workflow.dsl_version == 24 and payload == snapshot and len(calls) == 1
 
 
 NED_FIELDS = {
-    'Object_Name', 'RA_deg', 'DEC_deg', 'Redshift_1', 'Type', 'Distance_arcmin',
+    'Object_Name', 'RA_deg', 'DEC_deg', 'Redshift_1', 'Type',
     'angular_size_distance', 'co_moving_radial_distance', 'co_moving_tangential_distance',
     'luminosity_distance', 'cosmology_corrected_scale_pc_arcsec', 'distance_moduli_3k_cmb',
     'hubble_flow_distance_3k_cmb', 'hubble_flow_distance_scale_3k_cmb_pc_arcsec',
@@ -976,12 +983,12 @@ def test_ned_review_accounts_for_all_136_fields_with_own_documentation():
     mapped = {ref.split('#')[1] for refs in selected.values() for ref in refs}
     debt = {key.split('#')[1]: value for entry in load('lsst', 'unmapped_fields.yaml')['unmapped']
             for key, value in entry.items() if key.startswith('locus_catalog_ned#')}
-    assert mapped == NED_FIELDS and len(mapped) == 29 and len(selected) == 33
-    assert len(debt) == 107 and not mapped & debt.keys()
+    assert mapped == NED_FIELDS and len(mapped) == 28 and len(selected) == 32
+    assert len(debt) == 108 and not mapped & debt.keys()
     row, = catalogue_rows('lsst', 'ned')
     assert mapped | debt.keys() == set(row) and len(row) == 136
     assert Counter(value['reason'] for value in debt.values()) == {
-        'specialist detail: kept raw, mapped on request': 74, 'bookkeeping': 4,
+        'specialist detail: kept raw, mapped on request': 75, 'bookkeeping': 4,
         'unestablished meaning': 16, 'redundancy': 13,
     }
     assert debt['redshift_2']['reason'] == debt['redshift_unc']['reason'] == 'unestablished meaning'
@@ -1003,7 +1010,8 @@ def test_ned_capture_keeps_native_source_context_and_unknown_units():
     portfolio, record = build_catalogue('lsst', 'ned', 'ned', row)
     assert record.get('identity.object_id') == 'APMUKS(BJ) B041005.43-463005.8'
     assert record.get('position.ra') == 62.90301 and record.get('position.dec') == -46.37392
-    assert record.get('separation.from_search_center') == 0.0 and record.get('separation') is None
+    assert not any(path.startswith('separation.') for path in record.fields)
+    assert row['Distance_arcmin'] == 0.0
     assert record.get('classification.assessment.catalogue.class') == 'G'
     assert record.get('photometry.unbanded.mag') == 19.27
     assert record.get('photometry.unbanded.band_label') is None
@@ -1039,14 +1047,13 @@ def test_ned_synthetic_nonnull_routing_keeps_units_frames_and_values_separate():
         'unc_distance_moduli_3k_cmb': ('distance.estimate.hubble_flow.modulus.error', 0.2),
         'heliocentric_velocity': ('kinematics.radial_velocity', -100.0),
         'unc_heliocentric_velocity': ('kinematics.radial_velocity.error', 5.0),
-        'Distance_arcmin': ('separation.from_search_center', 0.5),
     }
     row.update({field: value for field, (_, value) in probes.items()})
     row.update(Redshift_1=0.03, redshift_2=0.9, redshift_unc=0.7, morph_type='Sb')
     snapshot = deepcopy(row)
     _, record = build_catalogue('lsst', 'ned', 'ned', row)
     for field, (path, value) in probes.items():
-        assert record.get(path) == (30.0 if field == 'Distance_arcmin' else value)
+        assert record.get(path) == value
     for method in ('cosmological', 'hubble_flow'):
         assert record.get('distance.estimate.' + method + '.unit') == 'Mpc'
         assert record.get('distance.estimate.' + method + '.scale.unit') == 'pc_per_arcsec'
@@ -1138,4 +1145,57 @@ def test_ned_captured_locus_executes_and_reuses_receipts_without_new_calls(condi
     assert dict(replayed_record.fields) == dict(record.fields)
     continued = execute_dsl('filter crossmatch@ned:antares.color.B-V.reddening < 1', executor=Executor(), continue_from=result)
     assert {summary_object_identity(item) for item in continued.portfolios} == {('lsst', oid)}
-    assert result.workflow.dsl_version == 23 and payload == snapshot and len(calls) == 1
+    assert result.workflow.dsl_version == 24 and payload == snapshot and len(calls) == 1
+
+
+@pytest.mark.parametrize('origin', ['ztf', 'lsst'])
+def test_gsc_closeout_maps_dec_motion_and_keeps_unestablished_ra_and_shape_raw(origin):
+    from copy import deepcopy
+    row = deepcopy(catalogue_rows(origin, 'bright_guide_star_cat')[0])
+    for motion, error in ((-12.5, 0.0), (0.0, None), (None, None)):
+        row.update(decProperMotion=motion, decProperMotionErr=error)
+        snapshot = deepcopy(row)
+        _, record = build_catalogue(origin, 'bright_guide_star_cat', 'gsc', row)
+        assert record.get('astrometric_solution.proper_motion.dec') == motion
+        assert record.get('astrometric_solution.proper_motion.dec.error') == error
+        assert record.get('astrometric_solution.proper_motion.ra') is None
+        assert not any(path.startswith('morphology.') for path in record.fields)
+        assert row == snapshot
+    debt = {key: value for entry in load(origin, 'unmapped_fields.yaml')['unmapped'] for key, value in entry.items()}
+    for field in ('raProperMotion', 'raProperMotionErr', 'semiMajorAxis', 'positionangle', 'eccentricity'):
+        assert 'CATALOG=GSC240' in debt['locus_catalog_bright#' + field]['note']
+    assert 'cos(dec)' in debt['locus_catalog_bright#raProperMotion']['note']
+    assert 'unit pixel' in debt['locus_catalog_bright#semiMajorAxis']['note']
+    assert 'East of North' in debt['locus_catalog_bright#positionangle']['note']
+    assert 'GSC2 obj positionangle' in debt['locus_catalog_bright#positionangle']['note']
+
+
+def test_closeout_bookkeeping_keys_do_not_become_source_identity():
+    from copy import deepcopy
+    for origin, catalogue, raw, producer in (
+        ('ztf', '2mass_psc', 'pts_key', 'twomass_psc'),
+        ('ztf', 'gaia_dr3_variability', 'solid', 'gaia_dr3_variability'),
+        ('lsst', 'gaia_dr3_variability', 'solid', 'gaia_dr3_variability'),
+    ):
+        row = deepcopy(catalogue_rows(origin, catalogue)[0]); snapshot = deepcopy(row)
+        _, record = build_catalogue(origin, catalogue, producer, row)
+        assert record.get('identity.object_id') == row['designation' if producer == 'twomass_psc' else 'source']
+        assert not any(raw in path for path in record.fields)
+        payload_name = 'locus_catalog_2mass' if producer == 'twomass_psc' else 'locus_catalog_gaia_variability'
+        debt = {key: value for entry in load(origin, 'unmapped_fields.yaml')['unmapped'] for key, value in entry.items()}
+        assert debt[payload_name + '#' + raw]['reason'] == 'bookkeeping'
+        assert row == snapshot
+
+
+@pytest.mark.parametrize('offset', [None, 0.0, 0.5])
+def test_ned_search_centre_offset_stays_raw_and_cannot_be_an_association_offset(offset):
+    from copy import deepcopy
+    row = deepcopy(catalogue_rows('lsst', 'ned')[0]); row['Distance_arcmin'] = offset
+    snapshot = deepcopy(row)
+    _, record = build_catalogue('lsst', 'ned', 'ned', row)
+    assert not any(path.startswith('separation.') for path in record.fields)
+    assert row == snapshot
+    debt = {key: value for entry in load('lsst', 'unmapped_fields.yaml')['unmapped'] for key, value in entry.items()}
+    assert debt['locus_catalog_ned#Distance_arcmin']['reason'] == 'specialist detail: kept raw, mapped on request'
+    for alias in ('redshift_2', 'redshift_unc', 'Velocity_1', 'velocity_2'):
+        assert debt['locus_catalog_ned#' + alias]['reason'] == 'unestablished meaning'

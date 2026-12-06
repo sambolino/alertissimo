@@ -151,15 +151,18 @@ def test_first_mjd_native_precedence_and_documented_fallback(tmp_path):
     assert fields["time.first_mjd"] == 61200.25
 
 
-def test_cone_separation_is_scaled_to_arcseconds(tmp_path):
+def test_cone_query_offset_is_raw_ledger_detail_not_association_separation(tmp_path):
     row = fixture("conesearch")[0]
+    snapshot = copy.deepcopy(row)
     portfolio = _build_filtered(
-        tmp_path, "conesearch", [row],
-        ["measurement@lsst:fink.separation.from_search_center"],
+        tmp_path, "conesearch", [row], ["measurement@lsst:fink.identity.source_id"],
     )
-    assert portfolio.records[0].fields["separation.from_search_center"] == pytest.approx(
-        0.13504932
-    )
+    assert row["v:separation_degree"] * 3600 == pytest.approx(0.13504932)
+    assert not any(path.startswith("separation.") for record in portfolio.records for path in record.fields)
+    assert row == snapshot
+    debt = {key: value for entry in yaml.safe_load(UNMAPPED.read_text())["unmapped"] for key, value in entry.items()}
+    assert debt["conesearch#v:separation_degree"]["reason"] == "specialist detail: kept raw, mapped on request"
+    assert all("conesearch#v:separation_degree" not in refs for refs in registry()["mappings"].values())
 
 
 @pytest.mark.parametrize("endpoint", ("sources", "conesearch"))

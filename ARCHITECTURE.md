@@ -616,13 +616,28 @@ describe the source, with no source `best` or transient vote. The unverified
 position-angle convention stays ledgered. See the
 [GSC coverage contract](docs/provider_field_coverage.md#antares-gsc-depth-version-21-6-december-2026).
 
+## ANTARES catalogue closeout (version 24)
+
+The query-context leaf `separation.from_search_center` is retired. NED
+`Distance_arcmin` and Fink cone `v:separation_degree` remain raw specialist detail;
+none becomes `separation.total` or a transient association separation. Affected
+intent requires recompilation; unaffected older workflows and completed receipts
+retain their versions and fields. GSC Dec proper motion/error map in mas/yr on
+both ANTARES pairs after the 2.4 metadata check; RA's cosine convention, the
+pixel scale and an East-of-North shape orientation remain unestablished.
+2MASS `pts_key` and Gaia variability `solid` are bookkeeping, never source IDs.
+NED aliases remain unestablished pending a live capture. See the
+[closeout contract](docs/provider_field_coverage.md#antares-catalogue-closeout-version-24-6-december-2026).
+The classification remodel, including ANTARES light-curve features, requires a
+separately authorized read-only inventory. Stop after this closeout.
+
 ## NED source context (version 23)
 
 ANTARES/LSST maps the reviewed NED subset in the existing crossmatch record:
 foreground extinction/reddening, unbanded magnitude, native morphology,
 heliocentric radial velocity, CMB Hubble-flow distance and cosmological distance
 kinds. Null values remain unknown; distance/scale units require their own known
-input. The original search-centre separation is never an association distance.
+input. The original search-centre offset stays raw and ledgered after the closeout.
 No source best, transient hypothesis or cosmology is inferred. See the
 [NED field contract](docs/provider_field_coverage.md#antares-ned-depth-version-23-6-december-2026).
 

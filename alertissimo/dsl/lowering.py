@@ -1541,7 +1541,7 @@ def _lower_fragment_intent(
     """Lower continuation intent using its actual canonical base."""
     # Validate the old prefix before a fresh clause can raise the run version.
     # Completed intent must not escape a recompilation guard through an upgrade.
-    if base_workflow.dsl_version < 23:
+    if base_workflow.dsl_version < 24:
         try:
             WorkflowIR.model_validate(base_workflow.model_dump())
         except ValueError as error:

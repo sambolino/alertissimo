@@ -125,3 +125,11 @@ def test_pre_ned_completed_fields_are_never_rewritten_into_new_containers():
     portfolio = Portfolio(InternalPortfolioId('historical:ned'), (record,))
     assert portfolio_to_dict(portfolio)['records'][0]['fields'] == fields
     assert json.loads(portfolio_to_json(portfolio))['records'][0]['fields'] == fields
+
+
+def test_completed_query_context_offsets_remain_in_historical_receipts():
+    fields = {'identity.object_id': 'old', 'separation.from_search_center': 0.0}
+    record = SemanticRecord(InternalRecordId('historical:query-offset'), 'crossmatch@ned:antares', fields)
+    portfolio = Portfolio(InternalPortfolioId('historical:query-offset'), (record,))
+    assert portfolio_to_dict(portfolio)['records'][0]['fields'] == fields
+    assert json.loads(portfolio_to_json(portfolio))['records'][0]['fields'] == fields

@@ -1,6 +1,7 @@
 from pathlib import Path
 
 import yaml
+import pytest
 
 ROOT = Path(__file__).parents[1] / "alertissimo/data_layer/providers/fink"
 ORIGINS = ("lsst", "ztf")
@@ -105,7 +106,7 @@ def test_valid_fink_semantic_paths_are_preserved():
     lsst = load("lsst", "mappings.yaml")["mappings"]
     for path in (
         "measurement@ztf:fink.position.image_x", "measurement@ztf:fink.position.image_y",
-        "measurement@ztf:fink.position.distance_to_edge", "measurement@ztf:fink.separation.from_search_center",
+        "measurement@ztf:fink.position.distance_to_edge",
         "measurement@ztf:fink.calibration.{filter}.zero_point", "measurement@ztf:fink.time.exposure",
         "measurement@ztf:fink.quality.real_bogus",
     ):
@@ -124,3 +125,12 @@ def test_lsst_summary_flags_are_mapped_and_not_unmapped():
     for path, refs in expected.items():
         assert set(mappings[path]) == refs
         assert not refs & unmapped_refs
+
+
+@pytest.mark.parametrize('origin', ORIGINS)
+def test_retired_cone_query_offset_is_ledgered_and_retained_raw(origin):
+    document = load(origin, 'mappings.yaml')
+    assert not any('separation.from_search_center' in path for path in document['mappings'])
+    assert not any('conesearch#v:separation_degree' in refs for refs in document['mappings'].values())
+    debt = {key: value for entry in load(origin, 'unmapped_fields.yaml')['unmapped'] for key, value in entry.items()}
+    assert debt['conesearch#v:separation_degree']['reason'] == 'specialist detail: kept raw, mapped on request'

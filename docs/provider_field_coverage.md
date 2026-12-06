@@ -24,16 +24,65 @@ The same capture has 316 authoritative Alerts versus a 280-row secondary client
 lightcurve. Preserve the existing authoritative observation route instead of
 mapping duplicate representations as additional observations.
 
+## ANTARES catalogue closeout (version 24, 6 December 2026)
+
+Baseline: main `5c93bb4`, merged #422. This is the final ANTARES catalogue
+closeout; no classification remodel, feature interpretation or new pair starts.
+
+- Retire `separation.from_search_center` from the ontology. NED `Distance_arcmin`
+  is a search-context quantity, not a transient association offset; retain it as
+  specialist detail in the raw receipt. The same retired leaf had Fink/ZTF and
+  Fink/LSST cone mappings from `v:separation_degree`; these query-centre offsets
+  move to their existing ledgers too. Nothing is redirected to `separation.total`.
+- Reclassify 2MASS `pts_key` and Gaia variability `solid` as bookkeeping. Public
+  source identities and raw values remain unchanged; no integer precision is
+  reconstructed for the floating solution identifier.
+- Map GSC `decProperMotion` and `decProperMotionErr` unchanged, in mas/yr, to
+  `astrometric_solution.proper_motion.dec` and `.dec.error` on both ANTARES pairs.
+  Signed motions, zero values and unknowns are preserved. No positions are
+  propagated to another epoch.
+- Leave all NED alias columns unestablished pending a live known-galaxy capture;
+  `Redshift_1` remains the sole mapped redshift input, without a second-alias or
+  uncertainty fallback.
+
+### GSC 2.4 convention check
+
+The catalogue owner's [GSC 2.4.0 VOTable field metadata](https://gsss.stsci.edu/webservices/vo/CatalogSearch.aspx?CATALOG=GSC240&RA=120&DEC=-6&SR=0&FORMAT=VOTABLE)
+was read with a zero-radius request on 6 December 2026. This is schema evidence,
+not a new scientific sample or live nonempty acceptance run. Its identifiers
+`decpm`/`decpmErr` name the Dec proper motion/error and specify `mas/yr`,
+consistent with the [legacy export fields](https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm)
+`DecProperMotion`/`DecProperMotionErr` captured by ANTARES.
+
+| Imported field(s) | GSC 2.4 metadata wording and units | Closeout disposition |
+|---|---|---|
+| `decProperMotion`, `decProperMotionErr` | `DEC proper motion`, `DEC pm error`; mas/yr | Map to the existing Dec motion and error leaves |
+| `raProperMotion`, `raProperMotionErr` | `RA proper motion`, `RA pm error`; mas/yr | Unestablished meaning: the cosine convention is not stated; do not assume μ_α* or apply a cosine |
+| `semiMajorAxis` | `GSC2 obj size`; pixel | Unestablished angular scale; keep raw, with no guessed pixel-to-angle conversion |
+| `positionangle` | `GSC2 obj positionangle`; deg | Unestablished zero direction/orientation; degrees alone do not establish East of North |
+| `eccentricity` | `GSC2 obj eccentricity` | Specialist detail; no defining axis formula or new eccentricity leaf is adopted |
+
+These GSC decisions add two raw fields per pair: **31 mapped and 30 ledgered**
+of 61; all six captured sources keep their other fields and identities. NED now
+has **28 mapped raw fields, 32 semantic keys and 108 ledger entries** of 136.
+All removed fields remain in raw payloads. Fixtures are unchanged.
+
+Version 24 refuses intent naming the retired leaf, across predicates, required
+components, aggregate elements and retained analysis operands, with
+**recompile from its DSL text**. Fresh DSL cannot use it either. Unaffected
+version-23 workflows load and continue at version 23; completed historical
+receipts keep their original fields without migration.
+
 ## ANTARES NED depth (version 23, 6 December 2026)
 
 Baseline: main `0a71644`, after merged #421. This completes the approved ANTARES
-catalogue sequence with pass 1c's NED subset. The fixtures contain one LSST NED
+catalogue sequence with pass 1c's NED subset, tightened by the version-24 closeout above. The fixtures contain one LSST NED
 row and no ZTF NED row; no ZTF payload or route is invented. Existing retrieval,
 assertion identity, source type and `Redshift_1` ownership are unchanged.
 
 | Pair | Mapped raw fields | Semantic keys | Ledger fields | Unaccounted |
 |---|---:|---:|---:|---:|
-| ANTARES/LSST | 5 → 29 | 5 → 33 | 131 → 107 | 0 |
+| ANTARES/LSST | 5 → 28 | 5 → 32 | 131 → 108 | 0 |
 
 Each mapping description cites NED's own [search-result guide](https://ned.ipac.caltech.edu/help/objresult_help.html)
 and [named-object page](https://ned.ipac.caltech.edu/byname). The latter declares
@@ -45,7 +94,7 @@ The reviewed destinations below are relative to `crossmatch@ned:antares`.
 | `Object_Name`, `RA_deg`, `DEC_deg` | `identity.object_id`, `position.ra`, `position.dec` | Exact source name; degrees, unchanged |
 | `Redshift_1` | `redshift` | Existing dimensionless mapping retained; no alias fallback |
 | `Type` | `classification.assessment.catalogue.class` | Native source code; no source `best`, taxon or transient vote |
-| `Distance_arcmin` | `separation.from_search_center` | arcmin × 60 → arcsec; never the transient association separation |
+| `Distance_arcmin` | ledger | Search-centre offset in arcmin; specialist detail, not a transient association separation |
 | `angular_size_distance`, `co_moving_radial_distance`, `co_moving_tangential_distance`, `luminosity_distance` | `distance.estimate.cosmological.{angular_diameter,comoving_radial,comoving_transverse,luminosity}` | Mpc, unchanged; shared `.unit` only when a distance is known |
 | `cosmology_corrected_scale_pc_arcsec` | `distance.estimate.cosmological.scale` | pc/arcsec; conditional `.scale.unit = pc_per_arcsec` |
 | `hubble_flow_distance_3k_cmb` | `distance.estimate.hubble_flow` | CMB frame, Mpc; conditional `.unit` |
@@ -58,7 +107,7 @@ The reviewed destinations below are relative to `crossmatch@ned:antares`.
 | `morph_type` | `morphology.type` | Native text/code |
 
 The captured source `APMUKS(BJ) B041005.43-463005.8` has RA/Dec
-`62.90301/-46.37392` degrees, search-centre distance zero, native type `G`,
+`62.90301/-46.37392` degrees, raw search-centre distance zero (ledgered), native type `G`,
 and unbanded magnitude `"19.27"` → `19.27`. Extinctions U/B/V/R/I/J/H/K/L are
 `0.071/0.056/0.043/0.035/0.025/0.012/0.008/0.005/0.002` mag, and E(B−V) is
 `0.013` mag. Delivered redshift, velocities, distances, scales and morphology
@@ -73,7 +122,7 @@ candidate survey and row contents. `photometry.unbanded` is a fixed container,
 never a filter value or a member of any producer domain. Thus a quantifier over
 NED magnitudes remains unknown even though the unbanded magnitude is known.
 
-The 107 ledger entries each carry one reviewed reason: 74 specialist details,
+The 108 ledger entries each carry one reviewed reason: 75 specialist details,
 4 bookkeeping fields, 16 unestablished meanings and 13 redundant fields. Other
 velocity/Hubble-flow frames, ages, lookback time, volume and surface-brightness
 dimming stay raw. `diam_maj/min` stay unestablished because the imported table's
@@ -267,6 +316,7 @@ The paths below are relative to `crossmatch@gsc:antares`, on both pairs.
 | `hstID` | `identity.object_id` | native string; identity |
 | `RightAsc_deg`, `Declination_deg` | `position.ra`, `position.dec` | degrees; preserve ANTARES import helpers |
 | `PositionEpoch` | `astrometric_solution.epoch` | native year; identity, no inferred time scale |
+| `decProperMotion`, `decProperMotionErr` | `astrometric_solution.proper_motion.dec`, `.dec.error` | mas/yr; identity, added by the version-24 closeout |
 | `BMag`, `FpgMag`, `HMag`, `IMag`, `JMag`, `JpgMag`, `KMag`, `NpgMag`, `RMag`, `UMag`, `VMag` | `photometry.<native band>.mag` | mag; identity |
 | Corresponding eleven `*MagErr` fields | `photometry.<native band>.mag.error` | mag; identity |
 | `classification` | `classification.assessment.catalogue.class` | native integer code; identity |
@@ -290,14 +340,15 @@ no taxon derivation, transient headline or default-confirmation vote.
 
 ### Ledger and compatibility
 
-Each pair maps 29 of the 61 raw fields to 29 semantic keys, up from three fields.
-The remaining 32 fields have one reason each: 17 specialist details, five
-redundancies, six unestablished meanings and four bookkeeping fields. This is
-one fewer mapped field than pass 1c's proposal: `positionangle` stays ledgered
+Each pair now maps 31 of the 61 raw fields to 31 semantic keys, up from three fields.
+The remaining 30 fields have one reason each: 17 specialist details, five
+redundancies, four unestablished meanings and four bookkeeping fields. The shape
+angle from pass 1c's proposal, `positionangle`, stays ledgered
 because the checked STScI field 50 gives degrees but does not establish East of
 North. No conversion is guessed. Pixel-valued size lacks an established scale;
-position errors and proper-motion conventions retain their reviewed ledger
-dispositions. The rich ZTF composite is now 224 mapped, 678 ledgered, 712
+position errors and the RA proper-motion convention retain their reviewed ledger
+dispositions. The Dec motion/error are mapped after the 2.4 metadata check above.
+The rich ZTF composite is now 226 mapped, 676 ledgered, 712
 structural and zero unaccounted leaves. Capture bytes are unchanged.
 
 Version 21 marks the GSC identity change from internal numeric `gscID2` to public
@@ -310,7 +361,7 @@ Completed record receipts keep their original fields and numeric IDs; no migrati
 or rewrite is performed. No ontology leaves, persisted fields or IR operations
 are added; only the existing producer-domain declaration is extended.
 
-Fixture regressions compare all 29 native values on all six rows, positions and
+Fixture regressions compare all 31 native values on all six rows, positions and
 units/ranges, missing IDs, zero codes, placeholder unknowns and complete field
 accounting. Public offline queries on both surveys make one ID lookup and reuse
 the stored catalogue material for replay and continuation, preserving candidate
@@ -373,8 +424,8 @@ are unchanged.
 | AllWISE / LSST | 44 | 48 | 62 | 251 |
 
 All 67 observed 2MASS fields have one disposition. The 39 ledgered fields have
-pass 1c's single reviewed reason each: 22 specialist details, ten bookkeeping,
-six redundancies and one unestablished meaning. Component `*_cmsig` uncertainties
+the reviewed reason each, after the closeout: 22 specialist details, eleven bookkeeping
+and six redundancies. Component `*_cmsig` uncertainties
 are ledgered as redundant with the chosen combined total `*_msigcom`; their raw
 values are retained. The rich ZTF composite now has 198 mapped, 704 ledgered,
 712 structural and zero unaccounted leaves. No capture JSON is edited.
@@ -697,7 +748,7 @@ slice does not reinterpret the unresolved aliases.
 The three frozen variability rows retain RS/AGN and the exact native classifier
 string `nTransits:5+`. No probability is delivered or manufactured. Embedded
 `classification.best` stays empty and these labels never become transient
-headlines. `solid` remains ledgered as **unestablished meaning**: its floating
+headlines. `solid` is ledgered as **bookkeeping** after the closeout: its floating
 representation is not a verified recoverable integer identifier.
 
 The Bailer-Jones fixture retains geometric median 1937.23474 pc and lower bound
