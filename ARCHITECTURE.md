@@ -621,7 +621,8 @@ position-angle convention stays ledgered. See the
 Version 22 preserves literal ontology-parameter spelling in expressions, including
 bands, outputs and other dynamic names. Parsing keeps the input; scope resolution
 canonicalizes only fixed ontology keys, including within collection elements.
-Producer/channel slugs are not case-folded by this correction. Normalization
+Producer/channel qualifiers canonicalize to lowercase slugs when parsing DSL;
+literal path parameters retain their native case. Normalization
 preserves `{output}` case while retaining punctuation-to-underscore sanitization;
 producer slug normalization remains unchanged. Thus ALeRCE's vector uses
 `assessment.SNIa`, while Fink's declared lowercase outputs retain their names.

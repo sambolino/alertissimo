@@ -354,6 +354,11 @@ If AMPEL computes its own classification, the producer changes:
 
 ### 14. Qualifier scope
 
+Producer and channel qualifiers are lowercase slugs. DSL input canonicalizes
+their case, so `@LC_CLASSIFIER:ALeRCE` addresses `@lc_classifier:alerce`.
+This does not case-fold path parameters: literal bands such as `G` and `W1`,
+and output identifiers such as `SNIa`, retain their spelling.
+
 ```text
 In ordinary composition, @producer and :channel appear on first-level records
 composed directly into their structural parent, normally <portfolio>. The
