@@ -24,6 +24,74 @@ The same capture has 316 authoritative Alerts versus a 280-row secondary client
 lightcurve. Preserve the existing authoritative observation route instead of
 mapping duplicate representations as additional observations.
 
+## ANTARES NED depth (version 23, 6 December 2026)
+
+Baseline: main `0a71644`, after merged #421. This completes the approved ANTARES
+catalogue sequence with pass 1c's NED subset. The fixtures contain one LSST NED
+row and no ZTF NED row; no ZTF payload or route is invented. Existing retrieval,
+assertion identity, source type and `Redshift_1` ownership are unchanged.
+
+| Pair | Mapped raw fields | Semantic keys | Ledger fields | Unaccounted |
+|---|---:|---:|---:|---:|
+| ANTARES/LSST | 5 → 29 | 5 → 33 | 131 → 107 | 0 |
+
+Each mapping description cites NED's own [search-result guide](https://ned.ipac.caltech.edu/help/objresult_help.html)
+and [named-object page](https://ned.ipac.caltech.edu/byname). The latter declares
+Mpc distances, pc/arcsec angular scales, mag distance moduli and km/s velocities.
+The reviewed destinations below are relative to `crossmatch@ned:antares`.
+
+| Raw field(s) | Destination(s) | Units and realization |
+|---|---|---|
+| `Object_Name`, `RA_deg`, `DEC_deg` | `identity.object_id`, `position.ra`, `position.dec` | Exact source name; degrees, unchanged |
+| `Redshift_1` | `redshift` | Existing dimensionless mapping retained; no alias fallback |
+| `Type` | `classification.assessment.catalogue.class` | Native source code; no source `best`, taxon or transient vote |
+| `Distance_arcmin` | `separation.from_search_center` | arcmin × 60 → arcsec; never the transient association separation |
+| `angular_size_distance`, `co_moving_radial_distance`, `co_moving_tangential_distance`, `luminosity_distance` | `distance.estimate.cosmological.{angular_diameter,comoving_radial,comoving_transverse,luminosity}` | Mpc, unchanged; shared `.unit` only when a distance is known |
+| `cosmology_corrected_scale_pc_arcsec` | `distance.estimate.cosmological.scale` | pc/arcsec; conditional `.scale.unit = pc_per_arcsec` |
+| `hubble_flow_distance_3k_cmb` | `distance.estimate.hubble_flow` | CMB frame, Mpc; conditional `.unit` |
+| `hubble_flow_distance_scale_3k_cmb_pc_arcsec` | `distance.estimate.hubble_flow.scale` | CMB frame, pc/arcsec; conditional `.scale.unit` |
+| `distance_moduli_3k_cmb`, `unc_distance_moduli_3k_cmb` | `distance.estimate.hubble_flow.modulus`, `.modulus.error` | CMB frame, mag |
+| `heliocentric_velocity`, `unc_heliocentric_velocity` | `kinematics.radial_velocity`, `.error` | Heliocentric km/s, unchanged; not derived from redshift |
+| `gal_extinc_U/B/V/R/I/J/H/K/L` | `photometry.{U,B,V,R,I,J,H,K,L}.extinction` | Foreground Galactic extinction, mag; no correction applied to other values |
+| `gal_extinc_E_B_minus_V` | `color.B-V.reddening` | Foreground Galactic reddening, mag |
+| `magnitude` | `photometry.unbanded.mag` | Existing `to_float`, skipping null/empty; no band or magnitude system guessed |
+| `morph_type` | `morphology.type` | Native text/code |
+
+The captured source `APMUKS(BJ) B041005.43-463005.8` has RA/Dec
+`62.90301/-46.37392` degrees, search-centre distance zero, native type `G`,
+and unbanded magnitude `"19.27"` → `19.27`. Extinctions U/B/V/R/I/J/H/K/L are
+`0.071/0.056/0.043/0.035/0.025/0.012/0.008/0.005/0.002` mag, and E(B−V) is
+`0.013` mag. Delivered redshift, velocities, distances, scales and morphology
+are null. Tests preserve these unknowns and never attach a distance unit to a
+null distance. Non-null unit/frame checks use explicitly synthetic routing
+probes; they are not live nonempty distance or velocity evidence. No cosmology,
+velocity, distance or uncertainty is calculated. The ontology's nested
+`cosmology` parameters have generic definitions and no assumed/mapped constants.
+
+The NED producer domain is `[U, B, V, R, I, J, H, K, L]`, independent of the
+candidate survey and row contents. `photometry.unbanded` is a fixed container,
+never a filter value or a member of any producer domain. Thus a quantifier over
+NED magnitudes remains unknown even though the unbanded magnitude is known.
+
+The 107 ledger entries each carry one reviewed reason: 74 specialist details,
+4 bookkeeping fields, 16 unestablished meanings and 13 redundant fields. Other
+velocity/Hubble-flow frames, ages, lookback time, volume and surface-brightness
+dimming stay raw. `diam_maj/min` stay unestablished because the imported table's
+angular units are unresolved. `redshift_2`, `redshift_unc` and numbered aliases
+are not paired by spelling. `Redshift_1` stays mapped pending a known-galaxy
+capture that identifies the imported aliases and their uncertainty ownership.
+
+Version 23 reserves `photometry.unbanded`, `distance.estimate.cosmological`,
+`crossmatch.kinematics` and `crossmatch.morphology` as fixed containers where
+older ontology wildcards could denote scalars or parameters. Fixed children
+win over wildcard children in validation as in canonicalization. Historical
+workflows referencing these namespaces require **recompile from its DSL text**;
+unaffected version-22 intent loads/continues unchanged. New continuation clauses
+using these namespaces upgrade a safe prefix to 23. Completed receipts are never
+rewritten. This is additive field depth, not a new selection rule, recipe or
+edge design. **ANTARES catalogue implementation ends here; stop for review before
+the classification remodel or another pair's inventory.**
+
 ## ANTARES MILLIQUAS depth (6 December 2026)
 
 Baseline: main `ab9c736`, after merged #420. This implements pass 1c's seven

@@ -12,10 +12,10 @@ from alertissimo.orchestration.runtime.models import WorkflowRun
 
 def test_new_ir_defaults_to_current_and_round_trips_without_version_drift():
     workflow = WorkflowIR(steps=[])
-    assert workflow.dsl_version == CURRENT_DSL_VERSION == 22
+    assert workflow.dsl_version == CURRENT_DSL_VERSION == 23
     assert WorkflowIR.model_validate(workflow.model_dump()) == workflow
     assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
-    assert WorkflowIR.model_json_schema()["properties"]["dsl_version"]["default"] == 22
+    assert WorkflowIR.model_json_schema()["properties"]["dsl_version"]["default"] == 23
 
 
 def test_unversioned_ir_loads_as_legacy_without_mutating_the_input():
@@ -35,7 +35,7 @@ def test_nested_and_adapter_deserialization_also_use_the_legacy_version():
     assert adapter.validate_python([{"steps": []}])[0].dsl_version == 1
     assert adapter.validate_json('[{"steps": []}]')[0].dsl_version == 1
     workflow = WorkflowIR(steps=[])
-    assert WorkflowRun(workflow=workflow, steps=()).workflow.dsl_version == 22
+    assert WorkflowRun(workflow=workflow, steps=()).workflow.dsl_version == 23
 
 
 @pytest.mark.parametrize("version", [0, -1, True, False, 1.0, "1", None])
@@ -98,7 +98,7 @@ def test_old_workflows_with_only_latest_or_confirm_still_load(version, steps):
     assert WorkflowIR.model_validate(workflow.model_dump()) == workflow
 
 
-@pytest.mark.parametrize("version", [1, 2, 3, 4, 5, 6, 7, 15, 16, 17, 18, 19, 20, 21, CURRENT_DSL_VERSION])
+@pytest.mark.parametrize("version", [1, 2, 3, 4, 5, 6, 7, 15, 16, 17, 18, 19, 20, 21, 22, CURRENT_DSL_VERSION])
 def test_scalar_fragment_continuation_preserves_the_existing_ir_version(version):
     from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
     from alertissimo.dsl import compile_surface, compile_surface_fragment, parse_surface_fragment, parse_surface_script
@@ -517,7 +517,7 @@ def test_historical_parameter_placeholders_and_literal_values_are_not_folded_pat
 
 def test_version_twenty_two_run_is_refused_by_version_twenty_one_runtime(monkeypatch):
     import alertissimo.orchestration.ir.models as models
-    snapshot = WorkflowIR(steps=[]).model_dump_json()
+    snapshot = WorkflowIR(steps=[], dsl_version=22).model_dump_json()
     monkeypatch.setattr(models, 'CURRENT_DSL_VERSION', 21)
     with pytest.raises(ValidationError, match='DSL version 22 is newer than supported version 21'):
         WorkflowRun.model_validate({'workflow': json.loads(snapshot), 'steps': []})
@@ -555,3 +555,78 @@ def test_new_fragment_cannot_upgrade_away_an_unsafe_old_prefix():
     stale = current.model_copy(update={'dsl_version': 21})
     with pytest.raises(SurfaceLoweringError, match='recompile from its DSL text'):
         compile_surface_fragment(parse_surface_fragment('with crossmatch from gaia_dr3 via antares'), stale)
+
+
+@pytest.mark.parametrize('path', [
+    'photometry.unbanded', 'photometry.unbanded.mag',
+    'distance.estimate.cosmological', 'distance.estimate.cosmological.scale',
+    'morphology', 'kinematics',
+])
+@pytest.mark.parametrize('slot', ['predicate', 'component', 'analysis', 'relative', 'element'])
+def test_reserved_quantity_namespaces_refuse_older_intent_with_recompile(path, slot):
+    ref = {'kind': 'reference', 'semantic_type': 'crossmatch', 'producer': 'ned', 'channel': 'antares', 'field_path': path}
+    if slot == 'predicate':
+        step = {'op': 'filter', 'predicate': {'kind': 'exists', 'reference': ref}}
+    elif slot == 'component':
+        step = {'op': 'get_crossmatch', 'required_components': [ref]}
+    elif slot in ('analysis', 'relative'):
+        step = {'op': 'aggregate', 'field': ('crossmatch@ned:antares.' if slot == 'analysis' else '') + path}
+    else:
+        step = {'op': 'filter', 'predicate': {'kind': 'comparison', 'operator': '>=', 'left': {
+            'kind': 'aggregate', 'function': 'count', 'reference': {**ref, 'field_path': ''},
+            'condition': {'kind': 'exists', 'reference': {'kind': 'element_reference', 'field_path': path}}},
+            'right': {'kind': 'literal', 'value': 1}}}
+    raw = {'dsl_version': 22, 'steps': [step]}; snapshot = json.dumps(raw)
+    for load in (lambda: WorkflowIR.model_validate(raw), lambda: WorkflowIR.model_validate_json(snapshot),
+                 lambda: WorkflowRun.model_validate({'workflow': raw, 'steps': []})):
+        with pytest.raises(ValidationError, match='changed in version 23; recompile from its DSL text'):
+            load()
+    assert json.dumps(raw) == snapshot
+
+
+@pytest.mark.parametrize('path', ['redshift', 'position.ra', 'photometry.B.extinction', 'distance.estimate.geometric.upper'])
+def test_unaffected_version_twenty_two_ned_intent_keeps_its_version(path):
+    raw = {'dsl_version': 22, 'steps': [{'op': 'filter', 'predicate': {'kind': 'exists', 'reference': {
+        'kind': 'reference', 'semantic_type': 'crossmatch', 'producer': 'ned', 'channel': 'antares', 'field_path': path}}}]}
+    loaded = WorkflowIR.model_validate(raw)
+    assert loaded.dsl_version == 22
+    assert WorkflowIR.model_validate_json(loaded.model_dump_json()) == loaded
+
+
+@pytest.mark.parametrize('fragment', [
+    'filter crossmatch@ned:antares.photometry.unbanded.mag < 30',
+    'filter crossmatch@ned:antares.distance.estimate.cosmological.luminosity < 100',
+    'order by crossmatch@ned:antares.photometry.unbanded.mag',
+    'filter crossmatch@ned:antares.kinematics.radial_velocity < 1000',
+    'filter crossmatch@ned:antares.morphology.type = "Sb"',
+])
+def test_new_reserved_namespace_fragment_upgrades_safe_old_prefix(fragment):
+    from alertissimo.dsl import compile_surface, compile_surface_fragment, parse_surface_fragment, parse_surface_script
+    base = compile_surface(parse_surface_script(
+        'objects 701511966295265 from lsst via antares\nwith crossmatch from ned via antares')).workflow
+    base = WorkflowIR.model_validate({**base.model_dump(), 'dsl_version': 22})
+    before = base.model_dump_json()
+    result = compile_surface_fragment(parse_surface_fragment(fragment), base)
+    assert result.workflow.dsl_version == 23
+    assert result.workflow.steps[:len(base.steps)] == base.steps and base.model_dump_json() == before
+
+
+def test_new_fragment_cannot_bypass_reserved_namespace_recompile_guard():
+    from alertissimo.dsl import SurfaceLoweringError, compile_surface_fragment, parse_surface_fragment
+    from alertissimo.orchestration.ir import FilterStep, ExistsPredicate, SemanticReference, LookupStep, Source, TargetSelector
+    current = WorkflowIR(steps=[
+        LookupStep(target=TargetSelector(ids=['A'], kind='object'), sources=[Source(broker='antares', origin='lsst')]),
+        FilterStep(predicate=ExistsPredicate(reference=SemanticReference(
+            semantic_type='crossmatch', producer='ned', channel='antares', field_path='photometry.unbanded.mag'))),
+    ])
+    stale = current.model_copy(update={'dsl_version': 22})
+    with pytest.raises(SurfaceLoweringError, match='changed in version 23; recompile from its DSL text'):
+        compile_surface_fragment(parse_surface_fragment('with crossmatch from ned via antares'), stale)
+
+
+def test_version_twenty_three_run_is_refused_by_version_twenty_two_runtime(monkeypatch):
+    import alertissimo.orchestration.ir.models as models
+    snapshot = WorkflowIR(steps=[]).model_dump_json()
+    monkeypatch.setattr(models, 'CURRENT_DSL_VERSION', 22)
+    with pytest.raises(ValidationError, match='DSL version 23 is newer than supported version 22'):
+        WorkflowRun.model_validate({'workflow': json.loads(snapshot), 'steps': []})

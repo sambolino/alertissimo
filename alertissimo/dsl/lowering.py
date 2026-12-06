@@ -1541,7 +1541,7 @@ def _lower_fragment_intent(
     """Lower continuation intent using its actual canonical base."""
     # Validate the old prefix before a fresh clause can raise the run version.
     # Completed intent must not escape a recompilation guard through an upgrade.
-    if base_workflow.dsl_version < 22:
+    if base_workflow.dsl_version < 23:
         try:
             WorkflowIR.model_validate(base_workflow.model_dump())
         except ValueError as error:
@@ -1663,6 +1663,11 @@ def _lower_fragment_intent(
             new_references.extend(getattr(step, "required_components", ()))
             if getattr(step, "predicate", None) is not None:
                 new_references.extend(iter_semantic_references(step.predicate))
+        from alertissimo.data_layer.semantic_model.semantic_paths import quantity_namespace_version
+        namespace_version = max((quantity_namespace_version(path) for path in (
+            *(ref.ontology_path for ref in new_references),
+            *(key.expression for key in view.order_by or ()),
+        )), default=1)
         spelling_version = 22 if (
             any(literal_parameters(ref.ontology_path) for ref in new_references)
             or any(literal_parameters(key.expression) for key in view.order_by or ())
@@ -1671,7 +1676,7 @@ def _lower_fragment_intent(
             steps=steps,
             name=name if name is not None else base_workflow.name,
             description=base_workflow.description,
-            dsl_version=max(base_workflow.dsl_version, spelling_version, 11 if view.order_by else 1,
+            dsl_version=max(base_workflow.dsl_version, namespace_version, spelling_version, 11 if view.order_by else 1,
                             13 if any(isinstance(step, LightcurveStep) for step in steps[len(base_workflow.steps):]) else 1,
                             14 if any(isinstance(step, GetCrossmatchStep) or any(
                                 ref.semantic_type == "crossmatch" for ref in iter_semantic_references(step.predicate))

@@ -326,7 +326,7 @@ them as public source IDs. It maps the reviewed source quantities, retains
 native plate bands and null placeholders, and keeps `positionangle` ledgered
 because East of North is not established. See the
 [GSC coverage contract](provider_field_coverage.md#antares-gsc-depth-version-21-6-december-2026).
-MILLIQUAS is next in its own reviewed catalogue PR, then NED; stop after NED.
+MILLIQUAS is merged as #421. The final reviewed NED slice is described below; stop after NED.
 
 The priority compiler correction at version 22 preserves literal parameter
 spelling (bands, outputs and other `{...}` values) while canonicalizing fixed
@@ -343,7 +343,14 @@ The slug correction is merged as #420. The MILLIQUAS slice now reviews its seven
 accepted source fields on ANTARES/LSST, adding native B/R magnitudes and their
 producer domain; `qpct` stays ledgered and no ZTF payload is introduced. See the
 [MILLIQUAS field contract](provider_field_coverage.md#antares-milliquas-depth-6-december-2026).
-NED is next; stop and report after NED, before the classification remodel.
+The NED slice completes this ANTARES sequence: 29/136 raw LSST fields mapped,
+107 ledgered with reviewed reasons, no ZTF NED payload invented. Version 23
+reserves the fixed unbanded/cosmological/kinematics/morphology namespaces;
+affected older intent requires recompilation, while unrelated intent and
+completed receipts are unchanged. `Redshift_1` stays mapped pending alias evidence.
+See the [NED field contract](provider_field_coverage.md#antares-ned-depth-version-23-6-december-2026).
+**Stop and report after NED. The classification remodel starts with a read-only
+inventory only after the maintainer's go; no next pair is authorized here.**
 
 All modes/latest plan on admitted ALeRCE/ZTF and Lasair/ZTF routes.
 Phase 3 admits ALeRCE/LSST temporal discovery and temporal cones using audited TAI

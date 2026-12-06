@@ -953,4 +953,189 @@ def test_milliquas_capture_query_reuses_its_locus_receipt_for_replay_and_continu
     assert dict(replayed_record.fields) == dict(record.fields)
     continued = execute_dsl('filter crossmatch@milliquas:antares.redshift < 2', executor=Executor(), continue_from=result)
     assert {summary_object_identity(item) for item in continued.portfolios} == {('lsst', oid)}
-    assert result.workflow.dsl_version == 22 and payload == snapshot and len(calls) == 1
+    assert result.workflow.dsl_version == 23 and payload == snapshot and len(calls) == 1
+
+
+NED_FIELDS = {
+    'Object_Name', 'RA_deg', 'DEC_deg', 'Redshift_1', 'Type', 'Distance_arcmin',
+    'angular_size_distance', 'co_moving_radial_distance', 'co_moving_tangential_distance',
+    'luminosity_distance', 'cosmology_corrected_scale_pc_arcsec', 'distance_moduli_3k_cmb',
+    'hubble_flow_distance_3k_cmb', 'hubble_flow_distance_scale_3k_cmb_pc_arcsec',
+    'unc_distance_moduli_3k_cmb', 'heliocentric_velocity', 'unc_heliocentric_velocity',
+    'gal_extinc_U', 'gal_extinc_B', 'gal_extinc_V', 'gal_extinc_R', 'gal_extinc_I',
+    'gal_extinc_J', 'gal_extinc_H', 'gal_extinc_K', 'gal_extinc_L',
+    'gal_extinc_E_B_minus_V', 'magnitude', 'morph_type',
+}
+
+
+def test_ned_review_accounts_for_all_136_fields_with_own_documentation():
+    from collections import Counter
+    from alertissimo.data_layer.semantic_model import SemanticPathModel
+    mappings = load('lsst', 'mappings.yaml')['mappings']
+    selected = {path: refs for path, refs in mappings.items() if path.startswith('crossmatch@ned:antares.')}
+    mapped = {ref.split('#')[1] for refs in selected.values() for ref in refs}
+    debt = {key.split('#')[1]: value for entry in load('lsst', 'unmapped_fields.yaml')['unmapped']
+            for key, value in entry.items() if key.startswith('locus_catalog_ned#')}
+    assert mapped == NED_FIELDS and len(mapped) == 29 and len(selected) == 33
+    assert len(debt) == 107 and not mapped & debt.keys()
+    row, = catalogue_rows('lsst', 'ned')
+    assert mapped | debt.keys() == set(row) and len(row) == 136
+    assert Counter(value['reason'] for value in debt.values()) == {
+        'specialist detail: kept raw, mapped on request': 74, 'bookkeeping': 4,
+        'unestablished meaning': 16, 'redundancy': 13,
+    }
+    assert debt['redshift_2']['reason'] == debt['redshift_unc']['reason'] == 'unestablished meaning'
+    assert debt['diam_maj']['reason'] == debt['diam_min']['reason'] == 'unestablished meaning'
+    text = (ROOT / 'lsst/mappings.yaml').read_text()
+    for path in selected:
+        description = text.split('  ' + path + ':\n')[0].rsplit('\n', 2)[-2]
+        assert 'description:' in description and 'ned.ipac.caltech.edu/' in description
+    assert all('ned.ipac.caltech.edu/' in value['note'] for value in debt.values())
+    assert catalogue_rows('ztf', 'ned') == []
+    assert not any('ned' in key for key in load('ztf', 'mappings.yaml')['payloads'])
+    model = SemanticPathModel.from_ontology()
+    assert model.parameter_domain('photometry.{filter}', 'lsst', producer='ned') == ('U', 'B', 'V', 'R', 'I', 'J', 'H', 'K', 'L')
+
+
+def test_ned_capture_keeps_native_source_context_and_unknown_units():
+    from copy import deepcopy
+    row, = catalogue_rows('lsst', 'ned'); snapshot = deepcopy(row)
+    portfolio, record = build_catalogue('lsst', 'ned', 'ned', row)
+    assert record.get('identity.object_id') == 'APMUKS(BJ) B041005.43-463005.8'
+    assert record.get('position.ra') == 62.90301 and record.get('position.dec') == -46.37392
+    assert record.get('separation.from_search_center') == 0.0 and record.get('separation') is None
+    assert record.get('classification.assessment.catalogue.class') == 'G'
+    assert record.get('photometry.unbanded.mag') == 19.27
+    assert record.get('photometry.unbanded.band_label') is None
+    assert record.get('photometry.unbanded.magnitude_system') is None
+    expected = {'U': 0.071, 'B': 0.056, 'V': 0.043, 'R': 0.035, 'I': 0.025,
+                'J': 0.012, 'H': 0.008, 'K': 0.005, 'L': 0.002}
+    for band, value in expected.items():
+        assert record.get('photometry.' + band + '.extinction') == value
+    assert record.get('color.B-V.reddening') == 0.013
+    for path in ('redshift', 'redshift.error', 'kinematics.radial_velocity', 'kinematics.radial_velocity.error',
+                 'morphology.type', 'distance.estimate.cosmological.luminosity',
+                 'distance.estimate.hubble_flow', 'distance.estimate.hubble_flow.modulus.error',
+                 'classification.best.class', 'classification.best.taxon'):
+        assert record.get(path) is None
+    assert not any(path.endswith('.unit') for path in record.fields)
+    assert not any('.cosmology.' in path for path in record.fields)
+    assert portfolio.edges == () and row == snapshot
+
+
+def test_ned_synthetic_nonnull_routing_keeps_units_frames_and_values_separate():
+    """Routing probes only: the captured NED distances and velocities are null."""
+    from copy import deepcopy
+    row = deepcopy(catalogue_rows('lsst', 'ned')[0])
+    probes = {
+        'angular_size_distance': ('distance.estimate.cosmological.angular_diameter', 20.0),
+        'co_moving_radial_distance': ('distance.estimate.cosmological.comoving_radial', 21.0),
+        'co_moving_tangential_distance': ('distance.estimate.cosmological.comoving_transverse', 22.0),
+        'luminosity_distance': ('distance.estimate.cosmological.luminosity', 23.0),
+        'cosmology_corrected_scale_pc_arcsec': ('distance.estimate.cosmological.scale', 100.0),
+        'hubble_flow_distance_3k_cmb': ('distance.estimate.hubble_flow', 24.0),
+        'hubble_flow_distance_scale_3k_cmb_pc_arcsec': ('distance.estimate.hubble_flow.scale', 110.0),
+        'distance_moduli_3k_cmb': ('distance.estimate.hubble_flow.modulus', 31.9),
+        'unc_distance_moduli_3k_cmb': ('distance.estimate.hubble_flow.modulus.error', 0.2),
+        'heliocentric_velocity': ('kinematics.radial_velocity', -100.0),
+        'unc_heliocentric_velocity': ('kinematics.radial_velocity.error', 5.0),
+        'Distance_arcmin': ('separation.from_search_center', 0.5),
+    }
+    row.update({field: value for field, (_, value) in probes.items()})
+    row.update(Redshift_1=0.03, redshift_2=0.9, redshift_unc=0.7, morph_type='Sb')
+    snapshot = deepcopy(row)
+    _, record = build_catalogue('lsst', 'ned', 'ned', row)
+    for field, (path, value) in probes.items():
+        assert record.get(path) == (30.0 if field == 'Distance_arcmin' else value)
+    for method in ('cosmological', 'hubble_flow'):
+        assert record.get('distance.estimate.' + method + '.unit') == 'Mpc'
+        assert record.get('distance.estimate.' + method + '.scale.unit') == 'pc_per_arcsec'
+    assert record.get('redshift') == 0.03 and record.get('redshift.error') is None
+    assert record.get('morphology.type') == 'Sb' and record.get('separation') is None
+    assert not any('.cosmology.' in path for path in record.fields)
+    assert row == snapshot
+    row['Redshift_1'] = None
+    _, null = build_catalogue('lsst', 'ned', 'ned', row)
+    assert null.get('redshift') is None  # Never borrow the unresolved second alias.
+
+
+@pytest.mark.parametrize('method,field', [
+    ('cosmological', 'angular_size_distance'), ('cosmological', 'co_moving_radial_distance'),
+    ('cosmological', 'co_moving_tangential_distance'), ('cosmological', 'luminosity_distance'),
+    ('hubble_flow', 'hubble_flow_distance_3k_cmb'),
+])
+def test_ned_distance_unit_requires_its_value_and_zero_is_not_unknown(method, field):
+    from copy import deepcopy
+    row = deepcopy(catalogue_rows('lsst', 'ned')[0])
+    row['cosmology_corrected_scale_pc_arcsec'] = 1.0
+    _, record = build_catalogue('lsst', 'ned', 'ned', row)
+    assert record.get('distance.estimate.' + method + '.unit') is None
+    assert record.get('distance.estimate.cosmological.scale.unit') == 'pc_per_arcsec'
+    row[field] = 0.0
+    _, record = build_catalogue('lsst', 'ned', 'ned', row)
+    assert record.get('distance.estimate.' + method + '.unit') == 'Mpc'
+
+
+@pytest.mark.parametrize('value', [None, ''])
+def test_ned_missing_unbanded_magnitude_stays_unknown(value):
+    from copy import deepcopy
+    row = deepcopy(catalogue_rows('lsst', 'ned')[0]); row['magnitude'] = value
+    _, record = build_catalogue('lsst', 'ned', 'ned', row)
+    assert record.get('photometry.unbanded.mag') is None
+
+
+def test_ned_band_quantifier_never_uses_unbanded_magnitude():
+    from alertissimo.dsl.predicate_lowering import lower_expression_predicate
+    from alertissimo.orchestration.normalization.predicate import evaluate_portfolio_predicate_truth
+    portfolio, _ = build_catalogue('lsst', 'ned', 'ned', catalogue_rows('lsst', 'ned')[0])
+    for text in ('for every {filter}: (crossmatch@ned:antares.photometry.{filter}.extinction < 1)',):
+        predicate = lower_expression_predicate(text, frozenset({'crossmatch'}), origins=('lsst',))
+        assert evaluate_portfolio_predicate_truth(portfolio, predicate) is True
+    expression = 'for any {filter}: (crossmatch@ned:antares.photometry.{filter}.mag < 30)'
+    for text in (expression, 'NOT (' + expression + ')'):
+        predicate = lower_expression_predicate(text, frozenset({'crossmatch'}), origins=('lsst',))
+        assert evaluate_portfolio_predicate_truth(portfolio, predicate) is None
+    with pytest.raises(ValueError, match='declared domain'):
+        lower_expression_predicate('for any {filter} in [unbanded]: (crossmatch@ned:antares.photometry.{filter}.mag < 30)',
+                                   frozenset({'crossmatch'}), origins=('lsst',))
+
+
+@pytest.mark.parametrize('condition', [
+    'crossmatch@ned:antares.photometry.unbanded.mag < 30 AND crossmatch@ned:antares.photometry.B.extinction < 1',
+    'for every {filter}: (crossmatch@ned:antares.photometry.{filter}.extinction < 1)',
+])
+def test_ned_captured_locus_executes_and_reuses_receipts_without_new_calls(condition):
+    import json
+    from copy import deepcopy
+    from alertissimo.api import execute_dsl, validate_dsl
+    from alertissimo.data_layer.execution import ExecutionResult
+    from alertissimo.data_layer.representations import InternalExecutionId, InternalExecutionProvenance
+    from alertissimo.orchestration.normalization import normalize_workflow_execution, summary_object_identity
+    probe = json.loads(Path('tests/fixtures/antares/lsst/catalog_crossmatch_probe.json').read_text())
+    match = next(item for item in probe['matches'] if item['catalog_objects'].get('ned'))
+    payload = deepcopy(match['locus']); payload['catalog_objects'] = deepcopy(match['catalog_objects'])
+    snapshot = deepcopy(payload)
+    oid = str(payload['properties']['survey']['lsst']['dia_object_id'][0]); calls = []
+
+    class Executor:
+        def execute(self, broker, origin, endpoint, params=None, headers=None):
+            assert (broker, origin, endpoint) == ('antares', 'lsst', 'get_by_lsst_dia_object_id')
+            assert str(params['lsst_object_id']) == oid
+            calls.append(deepcopy(dict(params)))
+            return ExecutionResult(deepcopy(payload), InternalExecutionProvenance(
+                InternalExecutionId('ned:captured'), broker, origin, endpoint, params=params))
+
+    source = f'objects {oid} from lsst via antares\nwith crossmatch from ned via antares\nfilter ' + condition
+    assert validate_dsl(source, continue_from=None).is_runnable
+    result = execute_dsl(source, executor=Executor(), continue_from=None)
+    portfolio, = result.portfolios
+    assert summary_object_identity(portfolio) == ('lsst', oid)
+    record, = portfolio.records_of_type('crossmatch@ned:antares')
+    assert record.get('identity.object_id') == match['catalog_objects']['ned'][0]['Object_Name']
+    replay = normalize_workflow_execution(result.staged.execution)
+    replayed, = replay.steps[-1].portfolios
+    replayed_record, = replayed.records_of_type('crossmatch@ned:antares')
+    assert dict(replayed_record.fields) == dict(record.fields)
+    continued = execute_dsl('filter crossmatch@ned:antares.color.B-V.reddening < 1', executor=Executor(), continue_from=result)
+    assert {summary_object_identity(item) for item in continued.portfolios} == {('lsst', oid)}
+    assert result.workflow.dsl_version == 23 and payload == snapshot and len(calls) == 1

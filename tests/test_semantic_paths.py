@@ -323,3 +323,33 @@ def test_canonical_paths_preserve_dynamic_values_and_prefer_fixed_children():
 def test_fixed_key_canonicalization_uses_declared_spelling_instead_of_lowercase():
     model = SemanticPathModel.from_ontology(content=b'<example>:\n  <{name}>:\n    [FixedKey]:\n')
     assert model.canonical_path('EXAMPLE.MyValue.fixedkey') == 'example.MyValue.FixedKey'
+
+
+def test_ned_fixed_containers_are_not_dynamic_parameters_or_scalar_values():
+    model = SemanticPathModel.from_ontology()
+    for path in ('photometry.unbanded', 'distance.estimate.cosmological', 'morphology', 'kinematics'):
+        full = 'crossmatch@ned:antares.' + path
+        assert not model.parameter_scopes(full)
+        assert not model.is_scalar_path(full)
+    for path in ('photometry.unbanded.mag', 'photometry.unbanded.band_label', 'photometry.unbanded.magnitude_system',
+                 'distance.estimate.cosmological.luminosity', 'distance.estimate.cosmological.comoving_radial',
+                 'distance.estimate.cosmological.comoving_transverse', 'distance.estimate.cosmological.angular_diameter',
+                 'distance.estimate.cosmological.scale.unit', 'distance.estimate.cosmological.cosmology.hubble_constant',
+                 'kinematics.radial_velocity.error', 'morphology.type', 'distance.estimate.hubble_flow.modulus.error'):
+        assert model.is_valid('crossmatch@ned:antares.' + path)
+        assert model.is_scalar_path('crossmatch@ned:antares.' + path)
+    assert model.canonical_path('crossmatch@ned:antares.Photometry.UNBANDED.Mag') == 'crossmatch@ned:antares.photometry.unbanded.mag'
+    assert not model.is_valid('crossmatch@ned:antares.photometry.unbanded.psf.mag')
+    assert model.parameter_scopes('crossmatch@ned:antares.photometry.B.extinction') == (
+        ('crossmatch@ned:antares.photometry.B', 'filter'),)
+    assert 'unbanded' not in model.parameter_domain('photometry.{filter}', 'lsst', producer='ned')
+
+
+def test_ned_ontology_definitions_remain_generic_with_no_value_wrappers():
+    text = Path('alertissimo/data_layer/semantic_model/ontology.yaml').read_text()
+    for start, stop in (('    <cosmological>:', '    [{method}]:'),
+                        ('<kinematics>:', '<morphology>:'), ('<morphology>:', '<photometry>:'),
+                        ('  <unbanded>:', '  <{filter}>:')):
+        block = text.split(start, 1)[1].split(stop, 1)[0]
+        assert '[value]:' not in block and 'NED' not in block
+        assert 'percentile' not in block and 'CMB' not in block
