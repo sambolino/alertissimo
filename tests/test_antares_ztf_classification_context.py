@@ -211,3 +211,23 @@ def test_no_band_producers_fail_public_filter_validation_with_their_name(graph, 
     result = validate_dsl(source, graph=graph, continue_from=None)
     assert not result.is_valid and not result.is_runnable
     assert f'{producer} declares no photometric bands' in str(result.semantic)
+
+
+def test_twomass_total_error_query_reuses_lookup_material_and_replays_without_calls(graph):
+    from alertissimo.orchestration.normalization.normalize import normalize_workflow_execution
+    executor = Executor()
+    source = (f'objects {OID} from ztf via antares\nwith crossmatch from twomass_psc via antares\n'
+              'filter for every {filter} in [J, H, K]: ('
+              'crossmatch@twomass_psc:antares.photometry.{filter}.mag.error < 0.1 and '
+              'crossmatch@twomass_psc:antares.photometry.{filter}.upper_limit = false)')
+    validation = validate_dsl(source, graph=graph, continue_from=None)
+    assert validation.is_runnable, validation
+    result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+    assert len(result.portfolios) == 1 and len(executor.calls) == 1
+    replay = normalize_workflow_execution(result.staged.execution, graph=graph)
+    assert {summary_object_identity(p) for p in replay.steps[-1].portfolios} == {('ztf', OID)}
+    continued = execute_dsl('filter crossmatch@twomass_psc:antares.astrometric_solution.error_ellipse.semi_major_axis < 1',
+                            graph=graph, executor=executor, continue_from=result)
+    assert len(continued.portfolios) == 1 and len(executor.calls) == 1
+    unknown_band = source.replace('in [J, H, K]', 'in [W1]')
+    assert not validate_dsl(unknown_band, graph=graph, continue_from=None).is_valid

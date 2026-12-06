@@ -664,6 +664,7 @@ levels:
       gaia_dr3_variability: []
       bailer_jones_edr3: []
       allwise: [W1, W2, W3, W4]
+      twomass_psc: [J, H, K]
     <variability>:
       description: "Variability information for this photometric band"
       [flag]:
@@ -680,7 +681,7 @@ levels:
       [method]:
         description: "Method used to estimate the band extinction"
     [upper_limit]:
-      description: "True if the photometric value represents an upper limit or non-detection"
+      description: "True if the band's primary photometric measurement represents an upper limit or non-detection"
       type: boolean
     [mag]:
       description: "Generic calibrated magnitude"
@@ -779,6 +780,9 @@ levels:
       unit: mag
     <aperture>:
       description: "Photometry measured by integrating flux within a provider-defined aperture"
+      [upper_limit]:
+        description: "True if this aperture measurement represents a brightness upper limit"
+        type: boolean
       [flux]:
         description: "Aperture flux density"
         unit: nJy
@@ -1293,6 +1297,17 @@ levels:
 <astrometric_solution>:
   level: L6
   description: "Astrometric solution of a catalog object"
+  <error_ellipse>:
+    description: "Position uncertainty ellipse"
+    [semi_major_axis]:
+      description: "Semi-major axis of the one-sigma position uncertainty ellipse"
+      unit: arcsec
+    [semi_minor_axis]:
+      description: "Semi-minor axis of the one-sigma position uncertainty ellipse"
+      unit: arcsec
+    [position_angle]:
+      description: "Position angle of the major axis, in degrees East of North"
+      unit: deg
   [parallax]:
     unit: mas
     [error]:

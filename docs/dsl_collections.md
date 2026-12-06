@@ -101,6 +101,13 @@ explicitly empty producer domain fails validation with
 `<producer> declares no photometric bands`. It never falls back to survey bands.
 Previously saved empty-domain predicates retain unknown at replay.
 
+2MASS PSC declares `[J, H, K]`; its primary magnitude is `.mag` with the
+combined total `.mag.error`, and its standard-aperture measurement is separate.
+The reviewed ANTARES payload is ZTF-only. A band-level `.upper_limit` describes
+the band's primary measurement. AllWISE's `.aperture.upper_limit` independently
+describes its standard aperture, using only aperture flag bit 32; one limit flag
+must never stand in for the other.
+
 ```text
 with crossmatch from gaia_dr3 via antares
 filter for every {filter} in [G, BP, RP]: (

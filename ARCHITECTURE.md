@@ -161,6 +161,10 @@ a value using a same-row field, optional character index, and exactly one of
 payloads; missing guard data is unknown. The mapping loader checks option types,
 uncertainty scope and same-payload field ownership. Per-source mappings document
 the native codes; the shared builder applies them without provider branches.
+`bit_test: {mask: ...}` is a standalone Boolean transform with a positive integer
+mask. Any set masked bit gives true; zero gives false; missing, negative or
+non-integer flags give unknown without coercion. It does not form a pipeline
+with another value transform.
 
 **Execution budgets.** Tune `data_layer/execution/policy.yaml`, not provider declarations or Python
 constants. Pagination retains its per-discovery-execution page cap. The run-wide
@@ -529,7 +533,7 @@ No kind is guessed and no PR auto-merges. The classifier policy guide owns the
   completeness remain open. Required-component receipts independently prove explicit
   empty arrays; no persisted result fields are added.
   No Portfolio/result schema or runtime layer is added. WorkflowIR carries
-  `dsl_version`: new construction uses 19; unversioned serialized IR loads as 1,
+  `dsl_version`: new construction uses 20; unversioned serialized IR loads as 1,
   and newer versions are refused. Existing version-1/2/3/4 workflows retain their
   versions, except the refused pre-version-5 combination of confirm and latest;
   `get_measurement` requires 3 and cannot implicitly upgrade continuation.
@@ -590,6 +594,16 @@ AllWISE generic-magnitude references require recompilation; unrelated historical
 workflows retain their version and receipts. New DSL filter quantifiers reject
 an explicit empty producer domain with the producer's name. Historical empty-domain
 predicates still load and replay to unknown. See the [AllWISE contract](docs/provider_field_coverage.md#antares-allwise-depth-version-19-5-december-2026).
+
+Version 20 reviews 2MASS PSC on ANTARES/ZTF; no reviewed LSST payload is declared.
+Primary magnitude errors now map native combined total `*_msigcom` values, with
+F/U/X flags suppressing invalid uncertainties. Only affected older ZTF uncertainty
+references require recompilation; other historical intent and receipts retain
+their values and version. Source bands are J/H/K, and the position error ellipse
+keeps arcsec axes and degrees East of North. AllWISE standard-aperture limits use
+bit 32 independently of the band's primary limit flag; `sigra` stays ledgered
+because the on-sky projection convention is not explicit in the checked source.
+See the [2MASS and AllWISE delta contract](docs/provider_field_coverage.md#antares-2mass-psc-depth-version-20-6-december-2026).
 
 ## Quantity paths (version 16)
 

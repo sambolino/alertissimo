@@ -24,6 +24,135 @@ The same capture has 316 authoritative Alerts versus a 280-row secondary client
 lightcurve. Preserve the existing authoritative observation route instead of
 mapping duplicate representations as additional observations.
 
+## ANTARES 2MASS PSC depth (version 20, 6 December 2026)
+
+Baseline: main `dac612d`, after merged #416. This fourth approved catalogue PR
+implements pass 1c's 2MASS PSC subset on ANTARES/ZTF. The reviewed captures contain
+one ZTF row and no LSST row; LSST has no declared 2MASS payload, and this PR adds
+none. AllWISE receives the separately approved aperture-limit flag on both pairs.
+Endpoints, recipes, candidate identity, headline selection and association edges
+are unchanged.
+
+| Catalogue / pair | Previously mapped raw fields | Reviewed mapped raw fields | Semantic keys | Ledger fields |
+|---|---:|---:|---:|---:|
+| 2MASS PSC / ZTF | 9 | 28 | 30 | 39 |
+| AllWISE / ZTF | 44 | 48 | 62 | 251 |
+| AllWISE / LSST | 44 | 48 | 62 | 251 |
+
+All 67 observed 2MASS fields have one disposition. The 39 ledgered fields have
+pass 1c's single reviewed reason each: 22 specialist details, ten bookkeeping,
+six redundancies and one unestablished meaning. Component `*_cmsig` uncertainties
+are ledgered as redundant with the chosen combined total `*_msigcom`; their raw
+values are retained. The rich ZTF composite now has 198 mapped, 704 ledgered,
+712 structural and zero unaccounted leaves. No capture JSON is edited.
+
+### Reviewed source quantities
+
+Each 2MASS mapping cites the catalogue's own
+[All-Sky PSC column descriptions](https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html)
+and states its source-specific convention immediately above the key. The reviewed
+inventory remains pass 1c; no additional specialist fields are promoted.
+
+- Native designation, ICRS equatorial and galactic coordinates remain exact.
+  The designation's trailing padding is preserved; no identity is reconstructed
+  from positions. Imported `decl` is the catalogue `dec` alias.
+- J/H/K primary/default magnitudes remain generic `.mag`; K denotes the native
+  K_s passband under the approved domain token. Standard curve-of-growth-corrected
+  4-arcsec aperture magnitudes and errors use the separate `.aperture.mag` paths.
+  Read_2 profile-fit reduced goodness-of-fit values use `.psf.reduced_chi2`.
+- Primary `.mag.error` now uses `*_msigcom`, the combined total uncertainty,
+  rather than the component measurement uncertainty. The frozen J, H and K
+  component values are approximately 0.020, 0.019 and 0.018 mag; their totals are
+  approximately 0.023, 0.021 and 0.020 mag. Tests compare the full native numbers.
+- The existing same-row uncertainty guard uses `ph_qual`: F means the numeric
+  error is a flag, U a brightness limit, and X no valid brightness estimate.
+  Those errors become unknown without changing either magnitude or raw value.
+  A/B/C/D/E errors are preserved, with no quality threshold invented. Missing
+  guard data is unknown. There is no new error-flag leaf or numeric clipping rule.
+- `string_character` maps primary U to `upper_limit: true`, A/B/C/D/E/F to false,
+  and X, missing or unrecognized codes to unknown. U includes inconsistent
+  deblends where flux was detected; it is not a claim that no flux exists.
+- The new generic `astrometric_solution.error_ellipse` contains arcsec
+  `semi_major_axis` and `semi_minor_axis`, and `position_angle` in degrees East
+  of North. Mapping descriptions identify the native one-sigma ellipse.
+- Native source JD is converted to `provenance.time.mjd` by subtracting
+  2400000.5. The documented epoch accuracy is about 30 seconds; no time-scale
+  conversion or candidate discovery-time interpretation is inferred.
+- Duplicate-source, extended-source-contamination and minor-planet-association
+  codes remain native flags in their named assessment outputs. Source `best`
+  stays empty; none supplies a transient headline or default confirmation vote.
+
+The producer domain is `[J, H, K]`, independent of candidate survey and observed
+data. Public offline queries use `{filter}` with that explicit restriction,
+avoiding the already recorded literal-band lowercasing limitation. They execute
+one ID lookup, reuse its catalogue material and replay/continue without calls.
+
+### AllWISE aperture upper limits and sigra review
+
+`photometry.{filter}.upper_limit` is clarified to describe the band's primary
+measurement. The new generic `photometry.{filter}.aperture.upper_limit` describes
+the aperture measurement independently. On both ANTARES pairs, AllWISE maps it
+from `w?flg` bit 32, documented as the standard-aperture 95% brightness upper-limit
+flag in the [AllWISE supplement](https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html).
+Bit 8 alone does not assert this new flag. The existing uncertainty guard still
+suppresses aperture errors for bits 8 or 32. Primary and aperture magnitudes
+remain available, and tests explicitly cover disagreeing limit states.
+
+The minimal declaration is `bit_test: {mask: 32}` on a transform specification,
+optionally with `skip_null`. A positive integer mask tests whether any masked
+bit is set. Zero input is false; missing, negative, Boolean, string and fractional
+inputs remain unknown without coercion. The loader rejects malformed masks and
+combination with another value-transform type; this is not a transform pipeline.
+
+AllWISE `sigra` remains ledgered on both pairs. II.1.a gives arcsec and a
+coordinate-uncertainty description; its exact wording and link are recorded in
+each ledger entry. The checked II.1.e, II.5 and V.3.b.ii sections do not explicitly
+settle the required on-sky/great-circle σ(α cos δ) convention. No projection or
+`position.ra.error` value is guessed. Existing `sigdec` scaling is unchanged.
+
+### Compatibility and verification
+
+There are no renamed 2MASS mapping keys. Instead, the meaning correction on
+`photometry.J/H/K.mag.error` changes its source from component to total
+uncertainty. Version 20 refuses affected older ANTARES/ZTF workflow references
+with **recompile from its DSL text**, including predicates, components, count
+conditions and retained analysis operands. Other producers and unaffected older
+fields retain their version. LSST-only material does not acquire a ZTF-specific
+refusal. Completed historical record fields and their old numeric errors are
+serialized unchanged. A version-19 runtime refuses a version-20 run.
+
+New leaves are the three generic error-ellipse quantities and the independent
+aperture upper-limit Boolean. The new bit test and existing character transform
+and uncertainty guard stay in their current shared mapping owners.
+
+Sandbox batches used `PYTHONPATH=. PYTHONDONTWRITEBYTECODE=1 python -m pytest -q -x --tb=short -p no:warnings`:
+
+- **644 passed:** `tests/test_antares_registry_architecture.py`,
+  `tests/test_antares_ztf_authoritative_payloads.py`, `tests/test_antares_lsst_authoritative_payloads.py`,
+  `tests/test_mapping_schema.py`, `tests/test_semantic_record_builder.py`,
+  `tests/test_workflow_language_version.py`, `tests/test_antares_ztf_classification_context.py`.
+- After refining the historical ZTF scope, **482 passed:** `tests/test_workflow_language_version.py`,
+  `tests/test_dsl_lowering.py`, `tests/test_dsl_formal_grammar.py`, `tests/test_dsl_fragments.py`,
+  `tests/test_dsl_predicate_preservation.py`, `tests/test_dsl_result_ordering.py`,
+  `tests/test_dsl_collection_syntax.py`, `tests/test_orchestration_collection_predicates.py`,
+  `tests/test_orchestration_collection_evaluation.py`, `tests/test_semantic_paths.py`,
+  `tests/test_portfolio_serialization.py`.
+- **531 passed:** `tests/test_classification_native_taxon.py`, `tests/test_dsl_alerce_lsst_temporal.py`,
+  `tests/test_dsl_confirm.py`, `tests/test_dsl_confirm_latest.py`, `tests/test_dsl_counterpart_match.py`,
+  `tests/test_dsl_initial_classification_evidence.py`, `tests/test_dsl_initial_evidence.py`,
+  `tests/test_dsl_latest_walk.py`, `tests/test_dsl_measurement_retrieval.py`, `tests/test_dsl_photometry.py`,
+  `tests/test_dsl_source_lists.py`, `tests/test_orchestration_evidence_budget.py`,
+  `tests/test_orchestration_ir_models.py`, `tests/test_dsl_crossmatch_catalogues.py`,
+  `tests/test_dsl_crossmatch_recipes.py`, `tests/test_api_continuation.py`.
+
+The final historical-number assertion passed `tests/test_portfolio_serialization.py`
+again (**5 tests**). These batches overlap. The mapping validator
+`PYTHONPATH=. PYTHONDONTWRITEBYTECODE=1 python -m alertissimo.data_layer.runtime.mapping_schema --all`
+passed all eight pairs. A parsed scope comparison confirms unchanged unrelated
+mappings, transforms, payload declarations and ledger entries. No live acceptance,
+full CI or release-package run is claimed here; those checks remain in the local
+handoff. GSC follows separately, with its required identity-collision check.
+
 ## ANTARES AllWISE depth (version 19, 5 December 2026)
 
 Baseline: main `3a461fe`, after merged #415. This third approved catalogue PR

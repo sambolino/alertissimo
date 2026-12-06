@@ -440,6 +440,7 @@ def test_allwise_reviewed_fixture_quantities_keep_units_flags_and_source_scope(o
             path + '.psf.mag': row[raw + 'mpro'], path + '.psf.snr': row[raw + 'snr'],
             path + '.psf.reduced_chi2': row[raw + 'rchi2'],
             path + '.aperture.mag': row[raw + 'mag'],
+            path + '.aperture.upper_limit': bool(row[raw + 'flg'] & 32),
             path + '.flux.native': row[raw + 'flux'], path + '.flux.native.unit': 'dn',
             path + '.flux.native.method': 'profile_fit',
             path + '.upper_limit': row['ph_qual'][index] == 'U',
@@ -461,7 +462,7 @@ def test_allwise_reviewed_fixture_quantities_keep_units_flags_and_source_scope(o
     assert row == snapshot and portfolio.edges == ()
     debt = {k: v for entry in load(origin, 'unmapped_fields.yaml')['unmapped'] for k, v in entry.items()
             if k.startswith('locus_catalog_allwise#')}
-    assert len(debt) == 255
+    assert len(debt) == 251
     assert {v['reason'] for v in debt.values()} == {'bookkeeping', 'redundancy', 'specialist detail: kept raw, mapped on request'}
 
 
@@ -560,3 +561,95 @@ def test_allwise_missing_or_unusable_guard_data_makes_only_the_error_unknown(fie
     row.pop(field)
     _, record = build_catalogue('ztf', 'allwise', 'allwise', row)
     assert all(record.get('photometry.W4.' + suffix) is None for suffix in suffixes)
+
+
+def test_twomass_reviewed_source_fields_use_total_errors_and_native_ellipse_units():
+    from copy import deepcopy
+    row, = catalogue_rows('ztf', '2mass_psc')
+    snapshot = deepcopy(row)
+    portfolio, record = build_catalogue('ztf', '2mass_psc', 'twomass_psc', row)
+    expected = {
+        'identity.object_id': row['designation'], 'position.ra': row['ra'], 'position.dec': row['decl'],
+        'position.galactic.longitude': row['glon'], 'position.galactic.latitude': row['glat'],
+        'astrometric_solution.error_ellipse.semi_major_axis': row['err_maj'],
+        'astrometric_solution.error_ellipse.semi_minor_axis': row['err_min'],
+        'astrometric_solution.error_ellipse.position_angle': row['err_ang'],
+        'provenance.time.mjd': row['jdate'] - 2400000.5,
+        'classification.assessment.duplicate_source.flag': row['dup_src'],
+        'classification.assessment.extended_source_contamination.flag': row['gal_contam'],
+        'classification.assessment.minor_planet_association.flag': row['mp_flg'],
+    }
+    for band in ('J', 'H', 'K'):
+        prefix, path = band.lower(), 'photometry.' + band
+        expected.update({path + '.mag': row[prefix + '_m'], path + '.mag.error': row[prefix + '_msigcom'],
+                         path + '.aperture.mag': row[prefix + '_m_stdap'],
+                         path + '.aperture.mag.error': row[prefix + '_msig_stdap'],
+                         path + '.psf.reduced_chi2': row[prefix + '_psfchi'], path + '.upper_limit': False})
+        assert record.get(path + '.mag.error') != row[prefix + '_cmsig']
+        assert -5 < record.get(path + '.mag') < 30
+        assert 0 < record.get(path + '.mag.error') < 1
+    assert dict(record.fields) == expected
+    assert record.get('identity.object_id') == '03232355+3728045 '
+    assert record.get('astrometric_solution.error_ellipse.semi_major_axis') >= record.get('astrometric_solution.error_ellipse.semi_minor_axis') > 0
+    assert 0 <= record.get('astrometric_solution.error_ellipse.position_angle') < 180
+    assert 0 <= record.get('position.ra') < 360 and -90 <= record.get('position.dec') <= 90
+    assert row == snapshot and portfolio.edges == ()
+    assert record.get('classification.best.class') is None
+    debt = {k: v for entry in load('ztf', 'unmapped_fields.yaml')['unmapped'] for k, v in entry.items()
+            if k.startswith('locus_catalog_2mass#')}
+    assert len(debt) == 39
+    assert all(debt['locus_catalog_2mass#' + band + '_cmsig']['reason'] == 'redundancy' for band in 'jhk')
+    assert catalogue_rows('lsst', '2mass_psc') == []
+    assert not any('2mass' in name for name in load('lsst', 'mappings.yaml')['payloads'])
+
+
+@pytest.mark.parametrize('band,index', [('J', 0), ('H', 1), ('K', 2)])
+@pytest.mark.parametrize('code', ['A', 'B', 'C', 'D', 'E', 'F', 'U', 'X', '?'])
+def test_twomass_total_error_guard_and_primary_limits_follow_the_native_quality_code(band, index, code):
+    from copy import deepcopy
+    row = deepcopy(catalogue_rows('ztf', '2mass_psc')[0])
+    row['ph_qual'] = 'AAA'[:index] + code + 'AAA'[index + 1:]
+    row[band.lower() + '_msigcom'] = 8.888 if code == 'F' else 0.04
+    snapshot = deepcopy(row)
+    _, record = build_catalogue('ztf', '2mass_psc', 'twomass_psc', row)
+    assert record.get('photometry.' + band + '.mag.error') == (None if code in 'FUX' else row[band.lower() + '_msigcom'])
+    upper = True if code == 'U' else None if code in 'X?' else False
+    assert record.get('photometry.' + band + '.upper_limit') is upper
+    assert record.get('photometry.' + band + '.mag') == row[band.lower() + '_m']
+    assert row == snapshot
+
+
+@pytest.mark.parametrize('code', [None, '', 'A'])
+def test_twomass_missing_quality_data_does_not_assert_a_total_error(code):
+    from copy import deepcopy
+    row = deepcopy(catalogue_rows('ztf', '2mass_psc')[0]); row['ph_qual'] = code
+    _, record = build_catalogue('ztf', '2mass_psc', 'twomass_psc', row)
+    assert record.get('photometry.K.mag.error') is None and record.get('photometry.K.upper_limit') is None
+    row.pop('ph_qual')
+    _, record = build_catalogue('ztf', '2mass_psc', 'twomass_psc', row)
+    assert record.get('photometry.K.mag.error') is None
+
+
+@pytest.mark.parametrize('origin', ['ztf', 'lsst'])
+@pytest.mark.parametrize('primary,aperture', [('U', 0), ('A', 32), ('U', 32), ('A', 8), ('A', None)])
+def test_allwise_aperture_limit_is_independent_of_primary_photometry(origin, primary, aperture):
+    from copy import deepcopy
+    row = deepcopy(catalogue_rows(origin, 'allwise')[0]); row.update(ph_qual=primary + 'AAA', w1flg=aperture)
+    snapshot = deepcopy(row)
+    _, record = build_catalogue(origin, 'allwise', 'allwise', row)
+    assert record.get('photometry.W1.upper_limit') is (primary == 'U')
+    assert record.get('photometry.W1.aperture.upper_limit') is (None if aperture is None else bool(aperture & 32))
+    assert record.get('photometry.W1.psf.mag') == row['w1mpro']
+    assert record.get('photometry.W1.aperture.mag') == row['w1mag']
+    assert row == snapshot
+
+
+@pytest.mark.parametrize('origin', ['ztf', 'lsst'])
+def test_allwise_ra_uncertainty_stays_raw_without_a_verified_on_sky_definition(origin):
+    row = catalogue_rows(origin, 'allwise')[0]
+    _, record = build_catalogue(origin, 'allwise', 'allwise', row)
+    assert record.get('position.ra.error') is None
+    debt = {k: v for entry in load(origin, 'unmapped_fields.yaml')['unmapped'] for k, v in entry.items()}
+    note = debt['locus_catalog_allwise#sigra']['note']
+    assert 'One-sigma uncertainty in right ascension coordinate from the non-moving source extraction.' in note
+    assert 'sec2_1a.html' in note and 'sigma(alpha cos delta)' in note

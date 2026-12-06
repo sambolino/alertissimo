@@ -9,6 +9,7 @@ provider request.
 from __future__ import annotations
 
 from datetime import datetime, timedelta
+import re
 from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator, model_serializer, model_validator
@@ -18,7 +19,7 @@ from .predicates import Predicate, SemanticReference
 
 NonEmptyStr = Annotated[str, Field(min_length=1, pattern=r".*\S.*")]
 PositiveFloat = Annotated[float, Field(gt=0)]
-CURRENT_DSL_VERSION = 19
+CURRENT_DSL_VERSION = 20
 LIGHTCURVE_DERIVATION_METHOD = "photometry_v1"
 LIGHTCURVE_DERIVATION_ARRAYS = frozenset({"points", "forced_photometry_points", "magnitude_rate_points", "color_points"})
 
@@ -858,6 +859,11 @@ class WorkflowIR(IRModel):
             if isinstance(authored, (list, tuple)):
                 sources.extend(source.model_dump() if isinstance(source, BaseModel) else source for source in authored)
         antares_possible = not sources or any(not isinstance(source, dict) or source.get("broker") in (None, "antares") for source in sources)
+        antares_ztf_possible = not sources or any(
+            not isinstance(source, dict)
+            or source.get("broker") in (None, "antares") and source.get("origin") in (None, "ztf")
+            for source in sources
+        )
 
         def refuse():
             raise ValueError("this workflow's Gaia source or catalogue filter-domain meaning changed in version 17; recompile from its DSL text")
@@ -877,6 +883,10 @@ class WorkflowIR(IRModel):
                 path = ref["field_path"].strip().strip(".")
                 if version < 17 and filtering and "{filter}" in path:
                     refuse()
+                if (version < 20 and antares_ztf_possible and ref.get("producer") in (None, "twomass_psc")
+                    and ref.get("channel") in (None, "antares")
+                    and re.fullmatch(r"photometry\.(?:J|H|K|\{filter\})\.mag\.error", path, flags=re.IGNORECASE)):
+                    raise ValueError("2MASS PSC magnitude errors changed to combined total uncertainties in version 20; recompile from its DSL text")
                 if antares_possible:
                     from alertissimo.data_layer.semantic_model.semantic_paths import reject_renamed_output_path
                     head = "crossmatch"

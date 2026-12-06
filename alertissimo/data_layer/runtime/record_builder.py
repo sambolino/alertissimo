@@ -283,6 +283,10 @@ def _uncertainty_is_unknown(row: Any, specification: Mapping[str, Any] | None) -
 def _apply_transform(value: Any, specification: Mapping[str, Any] | None) -> Any:
     if not specification:
         return value
+    if "bit_test" in specification:
+        if type(value) is not int or value < 0:
+            return None
+        return bool(value & specification["bit_test"]["mask"])
     transform_type = specification.get("type")
     if transform_type is None:
         return value

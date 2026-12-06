@@ -1409,7 +1409,10 @@ unmapped:
     note: Apparent-motion or native position-error detail; no pure-proper-motion or guessed RA-projection conversion. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#sigra:
     reason: 'specialist detail: kept raw, mapped on request'
-    note: Apparent-motion or native position-error detail; no pure-proper-motion or guessed RA-projection conversion. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+    note: 'II.1.a lists unit arcsec and states: "One-sigma uncertainty in right ascension coordinate from the non-moving source extraction." It
+      does not explicitly identify this column as an on-sky/great-circle uncertainty (sigma(alpha cos delta)); II.1.e, II.5 and V.3.b.ii do not
+      resolve that convention. Keep raw; do not apply a guessed projection or map position.ra.error. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+      https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_5.html'
 - locus_catalog_allwise#sigra_pm:
     reason: 'specialist detail: kept raw, mapped on request'
     note: Apparent-motion or native position-error detail; no pure-proper-motion or guessed RA-projection conversion. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
@@ -1446,10 +1449,6 @@ unmapped:
     note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
       are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w1cov:
-    reason: 'specialist detail: kept raw, mapped on request'
-    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
-      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
-- locus_catalog_allwise#w1flg:
     reason: 'specialist detail: kept raw, mapped on request'
     note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
       are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
@@ -1653,10 +1652,6 @@ unmapped:
     reason: 'specialist detail: kept raw, mapped on request'
     note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
       are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
-- locus_catalog_allwise#w2flg:
-    reason: 'specialist detail: kept raw, mapped on request'
-    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
-      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w2flg_1:
     reason: 'specialist detail: kept raw, mapped on request'
     note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
@@ -1857,10 +1852,6 @@ unmapped:
     reason: 'specialist detail: kept raw, mapped on request'
     note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
       are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
-- locus_catalog_allwise#w3flg:
-    reason: 'specialist detail: kept raw, mapped on request'
-    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
-      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w3flg_1:
     reason: 'specialist detail: kept raw, mapped on request'
     note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
@@ -2058,10 +2049,6 @@ unmapped:
     note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
       are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
 - locus_catalog_allwise#w4cov:
-    reason: 'specialist detail: kept raw, mapped on request'
-    note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
-      are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
-- locus_catalog_allwise#w4flg:
     reason: 'specialist detail: kept raw, mapped on request'
     note: Non-standard/uncorrected fixed apertures, elliptical aperture, background, coverage, repeatability or additional per-band diagnostics/statistics
       are kept raw. Only the standard aperture, native flux, reduced χ² and variability flag are retained here. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
