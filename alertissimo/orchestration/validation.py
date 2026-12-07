@@ -698,6 +698,7 @@ def _classification_recipe_evidence(
             continue
         primary = endpoints[(recipe.broker, recipe.origin, first.endpoint)]
         raw.append(primary)
+        selector_proven = step.classifier is None
         for call in recipe.calls:
             endpoint = endpoints[(recipe.broker, recipe.origin, call.endpoint)]
             outputs = tuple(output for output in call.outputs
@@ -732,23 +733,25 @@ def _classification_recipe_evidence(
                 and parameter.parameter in endpoint.server_filters
                 for parameter in call.params
             )
-            # Mapped producer identity permits local selection without inventing
-            # a classifier request parameter. Each composed call needs its own proof.
+            # A named producer must be proved by the required output union.
+            # Complementary calls may supply different model producers; each
+            # still needs its own classification material and target proof.
             local_selector = any(
                 output.relative_field_path in {"provenance.producer.name", "provenance.producer.id"}
                 and (producer := _semantic_record_producer(output.semantic_record_type)) is not None
                 and _DYNAMIC_QUALIFIER.fullmatch(producer)
                 for output in outputs
             )
-            if not exact and not (dynamic and (translated or local_selector)):
-                if dynamic:
-                    reasons.append(
-                        "requested classifier has only a dynamic producer mapping "
-                        "without mapped producer identity or a declared server-filter translation"
-                    )
+            selector_proven |= exact or dynamic and (translated or local_selector)
+            if dynamic and not (translated or local_selector) and not exact:
+                reasons.append(
+                    "requested classifier has only a dynamic producer mapping "
+                    "without mapped producer identity or a declared server-filter translation"
+                )
                 break
         else:
-            choices.append((primary, recipe))
+            if selector_proven:
+                choices.append((primary, recipe))
     if step.target is not None and len(step.target.ids) > 1:
         collection = [
             choice for choice in choices

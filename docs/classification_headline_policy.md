@@ -47,9 +47,11 @@ Known unreviewed outputs do not trigger fallback, and unknown labels remain expl
 C2 extends this to every classifier/label source named by current mappings or
 captured fixtures. Offline tests compare both directions (emitted source to
 inventory, inventory to evidence), check each source's label domain, and detect
-new dynamic producers and annotation topics. Embedded Fink submodels keep their
-existing `classification@fink.assessment.*` paths: inventory entries describe the
-sources, without creating duplicate records or new request/voice syntax.
+new dynamic producers and annotation topics. Version 26 separates Fink's model
+producers and moves their old embedded paths to native contests/assessments;
+the composite `classification@fink` best and headline precedence stay unchanged.
+The [split crosswalk](provider_field_coverage.md#fink-classification-producer-split-version-26)
+records the renamed paths, evidence and recompilation boundary.
 Native-record taxon and explicit producer voices are described below. The weekly
 audit and its human review procedure are implemented by C5 and documented here.
 
@@ -672,7 +674,7 @@ scientific interpretation changes in this audit closeout.
 |---|---|
 | ALeRCE/LSST | Held. `stamp_classifier_rubin_beta_20260421` is explicitly `exact`, with endpoint-local versions `2.0.2` and `202`; it is not the ZTF label contract. The unversioned alias has no reviewed rank-one search contract. Keep the version distinctions; do not promote either entry to `label_contract`. See the [inventory](../alertissimo/data_layer/providers/alerce/lsst/classifiers.yaml) and [probability capture](../tests/fixtures/alerce/lsst/query_probabilities.json). |
 | Fink/ZTF | Held. `fink` is a broker-composite selected label, not a reviewed rank-one model search contract. The declared `latests` binding covers only a finite class domain; embedded score outputs supply no reviewed categorical thresholds. Historical-index membership and latest-observation headline selection remain different questions. See the [inventory](../alertissimo/data_layer/providers/fink/ztf/classifiers.yaml) and [bindings](../alertissimo/data_layer/providers/fink/ztf/capabilities.yaml). |
-| Fink/LSST | Held. The main `fink` output is broker-composite. CATS is an embedded assessment on `classification@fink`, with no separate mapped `classification@cats` record or reviewed rank-one search contract; there is no declared native class predicate binding. Do not invent an argmax or another producer record. See the [inventory](../alertissimo/data_layer/providers/fink/lsst/classifiers.yaml), [mappings](../alertissimo/data_layer/providers/fink/lsst/mappings.yaml) and [recipes](../alertissimo/data_layer/providers/fink/lsst/capabilities.yaml). |
+| Fink/LSST | Held for discovery. The main `fink` output remains broker-composite. Version 26 maps CATS's delivered argmax and maximum probability into its own record; bounded ID retrieval can select that producer. There is still no audited native class predicate binding/rank-one discovery contract. See the [inventory](../alertissimo/data_layer/providers/fink/lsst/classifiers.yaml), [mappings](../alertissimo/data_layer/providers/fink/lsst/mappings.yaml) and [recipes](../alertissimo/data_layer/providers/fink/lsst/capabilities.yaml). |
 | Lasair/ZTF | Held under this item's rank-one model rule. Sherlock is a contextual selected label; its reliability values describe synonym/association/annotation, not class rank or probability. The existing SQL equality binding is a raw-class contract, not a reviewed rank-one model contract. See the [inventory](../alertissimo/data_layer/providers/lasair/ztf/classifiers.yaml) and [bindings](../alertissimo/data_layer/providers/lasair/ztf/capabilities.yaml). |
 | Lasair/LSST | Held. The same contextual Sherlock distinction applies, and this pair has no native class predicate binding. LVRA is a score, not a selected categorical label. See the [inventory](../alertissimo/data_layer/providers/lasair/lsst/classifiers.yaml) and [recipes](../alertissimo/data_layer/providers/lasair/lsst/capabilities.yaml). |
 | ANTARES/ZTF | Held. Superphot+ is conditional on a supernova and needs classifier-input survey proof; DeSoto, tags and anomaly outputs retain the instruction's abstention decision. No unconditional reviewed rank-one model population can be obtained from those declarations. See the [inventory](../alertissimo/data_layer/providers/antares/ztf/classifiers.yaml). |

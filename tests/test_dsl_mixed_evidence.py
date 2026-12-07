@@ -23,8 +23,8 @@ from alertissimo.orchestration.validation import initial_material_gaps
 
 IDS = tuple(f"ZTF20{letter * 7}" for letter in "abcd")
 SUMMARY = "summary@ztf:alerce.detection_count"
-LABEL = "classification@fink:fink.best.class"
-PROB = "classification@fink:fink.assessment.sn_vs_all.probability"
+IA_PROB = "classification@snn:fink.contest.SNIa.nonIa.probability"
+PROB = "classification@snn:fink.contest.supernova.all.probability"
 COUNTS = (10, 10, 1, None)
 CONE = "objects from ztf via alerce\ninside (124.88, -6.02, 5arcsec)\n"
 
@@ -81,7 +81,7 @@ class Executor:
                 for point in range(2):
                     label = "SN candidate" if oid == IDS[1] or oid == IDS[0] and point == 0 else "AGN"
                     probability = 0.2 if oid == IDS[0] and point == 0 else 0.99
-                    assertion = {} if oid == IDS[3] else {"v:classification": label, "d:snn_sn_vs_all": probability}
+                    assertion = {} if oid == IDS[3] else {"v:classification": label, "d:snn_sn_vs_all": probability, "d:snn_snia_vs_nonia": 0.95 if label=="SN candidate" else 0.1}
                     quality = {} if oid == IDS[3] else {"i:drb": 0.95 if oid in (IDS[1], IDS[2]) else 0.2}
                     payload.append({"i:objectId": oid, "i:candid": 1000 + IDS.index(oid) * 10 + point,
                                     "i:jd": 2462000.5 + point, "i:fid": 1, "i:magpsf": 19.0,
@@ -94,10 +94,10 @@ class Executor:
 
 
 @pytest.mark.parametrize("condition,expected", [
-    (f'{SUMMARY} >= 5 and ({LABEL} = "SN candidate" and {PROB} >= 0.8)', [IDS[1]]),
-    (f'{SUMMARY} <= 2 or ({LABEL} = "SN candidate" and {PROB} >= 0.8)', [IDS[1], IDS[2]]),
-    (f'not ({SUMMARY} >= 5 or {LABEL} = "SN candidate")', [IDS[2]]),
-    (f'({SUMMARY} >= 5 and {LABEL} = "SN candidate") and {PROB} >= 0.8', [IDS[1]]),
+    (f'{SUMMARY} >= 5 and ({IA_PROB} >= 0.8 and {PROB} >= 0.8)', [IDS[1]]),
+    (f'{SUMMARY} <= 2 or ({IA_PROB} >= 0.8 and {PROB} >= 0.8)', [IDS[1], IDS[2]]),
+    (f'not ({SUMMARY} >= 5 or {IA_PROB} >= 0.8)', [IDS[2]]),
+    (f'({SUMMARY} >= 5 and {IA_PROB} >= 0.8) and {PROB} >= 0.8', [IDS[1]]),
 ])
 @pytest.mark.parametrize("requirement_first", [False, True])
 def test_full_mixed_expression_is_preserved_and_evaluated_after_retrieval(graph, condition, expected, requirement_first):
@@ -120,21 +120,21 @@ def test_full_mixed_expression_is_preserved_and_evaluated_after_retrieval(graph,
 
 
 def test_inline_mixed_predicate_keeps_summary_qualification_and_assertion_correlation(graph):
-    condition = f'{SUMMARY} >= 5 and best.class = "SN candidate" and assessment.sn_vs_all.probability >= 0.8'
+    condition = f'{SUMMARY} >= 5 and classification@snn:fink.contest.SNIa.nonIa.probability >= 0.8 and classification@snn:fink.contest.supernova.all.probability >= 0.8'
     result = execute_dsl(program(condition, inline=True), graph=graph, executor=Executor(), continue_from=None)
-    # A has an SN/low and AGN/high assertion, despite enough reported detections.
+    # A has high-Ia/low-SN and low-Ia/high-SN rows of the same SNN producer; no row satisfies both.
     assert identities(result.portfolios) == [IDS[1]]
 
 
 def test_named_classifier_does_not_treat_summary_origin_as_another_model(graph):
-    condition = f'{SUMMARY} >= 5 and {LABEL} = "SN candidate" and {PROB} >= 0.8'
-    source = program(condition).replace("classification via fink", "classification from fink via fink")
+    condition = f'{SUMMARY} >= 5 and {IA_PROB} >= 0.8 and {PROB} >= 0.8'
+    source = program(condition).replace("classification via fink", "classification from snn via fink")
     result = execute_dsl(source, graph=graph, executor=Executor(), continue_from=None)
     assert identities(result.portfolios) == [IDS[1]]
 
 
 def test_initial_condition_matches_explicit_retrieval_and_continuation_filter(graph):
-    condition = f'{SUMMARY} <= 2 or ({LABEL} = "SN candidate" and {PROB} >= 0.8)'
+    condition = f'{SUMMARY} <= 2 or ({IA_PROB} >= 0.8 and {PROB} >= 0.8)'
     fresh = execute_dsl(program(condition), graph=graph, executor=Executor(), continue_from=None)
     executor = Executor()
     base = execute_dsl(CONE, graph=graph, executor=executor, continue_from=None)
@@ -150,14 +150,14 @@ def test_initial_condition_matches_explicit_retrieval_and_continuation_filter(gr
     ("summary.detection_count", [IDS[1]]), (SUMMARY, []),
 ])
 def test_unqualified_summary_keeps_existing_any_matching_record_semantics(graph, summary, expected):
-    source = program(f'{summary} >= 20 and {LABEL} = "SN candidate" and {PROB} >= 0.8')
+    source = program(f'{summary} >= 20 and {IA_PROB} >= 0.8 and {PROB} >= 0.8')
     result = execute_dsl(source, graph=graph, executor=Executor(), continue_from=None)
     # Fink reports 50; ALeRCE reports <=10. Qualification determines the assertion.
     assert identities(result.portfolios) == expected
 
 
 def test_whole_or_runs_before_latest_and_continuation_never_refills_it(graph):
-    condition = f'{SUMMARY} <= 2 or ({LABEL} = "SN candidate" and {PROB} >= 0.8)'
+    condition = f'{SUMMARY} <= 2 or ({IA_PROB} >= 0.8 and {PROB} >= 0.8)'
     executor = Executor()
     first = execute_dsl(program(condition, latest=1), graph=graph, executor=executor, continue_from=None)
     assert identities(first.portfolios) == [IDS[1]]
@@ -176,7 +176,7 @@ def test_whole_or_runs_before_latest_and_continuation_never_refills_it(graph):
 
 
 def test_mixed_condition_composes_with_existing_time_and_latest_boundaries(graph):
-    condition = f'{SUMMARY} <= 2 or ({LABEL} = "SN candidate" and {PROB} >= 0.8)'
+    condition = f'{SUMMARY} <= 2 or ({IA_PROB} >= 0.8 and {PROB} >= 0.8)'
     source = program(condition, latest=2).replace("latest 2\n", "first within 10d\nlatest 2\n")
     reference = datetime(1858, 11, 17, tzinfo=timezone.utc) + timedelta(days=58005)
     executor = Executor()
@@ -188,7 +188,7 @@ def test_mixed_condition_composes_with_existing_time_and_latest_boundaries(graph
 
 
 def test_composite_discovery_can_supply_required_summary_fields(graph):
-    condition = f'summary@ztf:lasair.detection_count >= 5 and {LABEL} = "SN candidate" and {PROB} >= 0.8'
+    condition = f'summary@ztf:lasair.detection_count >= 5 and {IA_PROB} >= 0.8 and {PROB} >= 0.8'
     executor = Executor()
     result = execute_dsl(program(condition, latest=1, broker="lasair"), graph=graph, executor=executor, continue_from=None)
     assert identities(result.portfolios) == [IDS[1]]
@@ -219,7 +219,7 @@ def test_optional_or_unprojected_summary_cannot_establish_mixed_admission(graph,
                 recipe = replace(recipe, calls=tuple(calls))
             recipes.append(recipe)
         altered = replace(graph, recipe_capabilities=tuple(recipes))
-    condition = f'summary@ztf:lasair.detection_count >= 5 and {LABEL} = "SN candidate"'
+    condition = f'summary@ztf:lasair.detection_count >= 5 and {IA_PROB} >= 0.8'
     source = program(condition, broker="lasair", latest=1 if change == "projection" else None)
     validation = validate_dsl(source, graph=altered, continue_from=None)
     assert validation.is_valid and not validation.is_runnable
@@ -247,7 +247,7 @@ def test_legacy_classifier_producer_does_not_borrow_another_calls_broker(graph):
 
 
 def test_unqualified_classification_channels_stay_deferred(graph):
-    condition = f'{LABEL} = "SN candidate" and classification@lc_classifier.best.class = "SN"'
+    condition = f'{IA_PROB} >= 0.8 and classification@lc_classifier.best.class = "SN"'
     source = program(condition)
     assert not validate_dsl(source, graph=graph, continue_from=None).is_runnable
     executor = Executor()
@@ -257,7 +257,7 @@ def test_unqualified_classification_channels_stay_deferred(graph):
 
 
 def test_explicit_classification_supplies_mixed_measurement_evidence_before_latest(graph):
-    condition = f'{LABEL} = "SN candidate" and measurement@ztf:fink.quality.real_bogus >= 0.9'
+    condition = f'{IA_PROB} >= 0.8 and measurement@ztf:fink.quality.real_bogus >= 0.9'
     source = program(condition, latest=1)
     validation = validate_dsl(source, graph=graph, continue_from=None)
     assert validation.is_runnable, validation.lowering_error

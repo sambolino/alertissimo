@@ -745,25 +745,25 @@ mappings:
   classification@fink.best.description:
   - objects#f:main_label_classifier
   - conesearch#f:main_label_classifier
-  classification@fink.assessment.cats.class:
+  classification@cats:fink.assessment.{output}.class:
   - sources#f:clf_cats_class
   - conesearch#f:clf_cats_class
-  classification@fink.assessment.cats.description:
+  classification@cats:fink.assessment.{output}.description:
   - sources#f:clf_cats_class
   - conesearch#f:clf_cats_class
-  classification@fink.assessment.cats.score:
+  classification@cats:fink.assessment.{output}.probability:
   - sources#f:clf_cats_score
   - conesearch#f:clf_cats_score
-  classification@fink.assessment.early_snia.score:
+  classification@random_forest_snia:fink.contest.SNIa.nonIa.score:
   - sources#f:clf_earlySNIa_score
   - conesearch#f:clf_earlySNIa_score
-  classification@fink.assessment.snn_sn_vs_others.score:
+  classification@snn:fink.contest.supernova.others.score:
   - sources#f:clf_snnSnVsOthers_score
   - conesearch#f:clf_snnSnVsOthers_score
-  classification@fink.assessment.elephant.hostless_science_score:
+  summary@lsst:fink.feature.clf_elephant_kstest_science:
   - sources#f:clf_elephant_kstest_science
   - conesearch#f:clf_elephant_kstest_science
-  classification@fink.assessment.elephant.hostless_template_score:
+  summary@lsst:fink.feature.clf_elephant_kstest_template:
   - sources#f:clf_elephant_kstest_template
   - conesearch#f:clf_elephant_kstest_template
   crossmatch@gaia_dr3:fink.identity.object_id:
@@ -1017,6 +1017,21 @@ mappings:
   - fp#r:psfFlux
   lightcurve@lsst:fink.forced_photometry_points.forced_photometry.{filter}.psf.flux.error:
   - fp#r:psfFluxErr
+  classification@cats:fink.assessment.{output}:
+  - sources#f:clf_cats_class
+  - conesearch#f:clf_cats_class
+  classification@cats:fink.best.class:
+  - sources#f:clf_cats_class
+  - conesearch#f:clf_cats_class
+  classification@cats:fink.best.probability:
+  - sources#f:clf_cats_score
+  - conesearch#f:clf_cats_score
+  summary@lsst:fink.provenance.channel.science_version:
+  - sources#f:fink_science_version
+  - conesearch#f:fink_science_version
+  summary@lsst:fink.provenance.channel.version:
+  - sources#f:fink_broker_version
+  - conesearch#f:fink_broker_version
 transforms:
   crossmatch@gaia_dr3:fink.identity.object_id:
     sources#f:xm_gaiadr3_DR3Name: &valid_crossmatch_identity
@@ -1088,3 +1103,126 @@ transforms:
       type: value_map
       map: {}
       default: false
+
+  classification@cats:fink.assessment.{output}:
+    sources#f:clf_cats_class:
+      type: value_map
+      map:
+        11: SN_like
+        12: Fast
+        13: Long
+        21: Periodic
+        22: AGN
+      default: unknown
+      skip_null: true
+      note: Selected CATS wire class, not a reconstructed vector. fink-broker 5.0rc0 (312430be), science.py lines 329-352, maps
+        model indices to these wire codes and takes array_max of the documented probability vector; fink-science 8.52.0 (ec01ab7c),
+        rubin/cats/processor.py. Unknown native codes retain an unknown-named output and their unchanged class value.
+    conesearch#f:clf_cats_class:
+      type: value_map
+      map:
+        11: SN_like
+        12: Fast
+        13: Long
+        21: Periodic
+        22: AGN
+      default: unknown
+      skip_null: true
+      note: Selected CATS wire class, not a reconstructed vector. fink-broker 5.0rc0 (312430be), science.py lines 329-352, maps
+        model indices to these wire codes and takes array_max of the documented probability vector; fink-science 8.52.0 (ec01ab7c),
+        rubin/cats/processor.py. Unknown native codes retain an unknown-named output and their unchanged class value.
+  classification@cats:fink.best.probability:
+    sources#f:clf_cats_score:
+      type: value_map
+      map: {0: null, -1: null, "nan": null}
+      skip_null: true
+      note: 'Unchanged native maximum probability: https://github.com/astrolabsoftware/fink-broker/blob/5.0rc0/fink_broker/rubin/science.py#L324-L352
+        and https://github.com/astrolabsoftware/fink-science/blob/8.52.0/fink_science/rubin/cats/processor.py; frozen sources
+        report broker 5.0rc0 and science 8.52.0. No rescaling or other class probabilities are derived.'
+    conesearch#f:clf_cats_score:
+      type: value_map
+      map: {0: null, -1: null, "nan": null}
+      skip_null: true
+      note: 'Unchanged native maximum probability: https://github.com/astrolabsoftware/fink-broker/blob/5.0rc0/fink_broker/rubin/science.py#L324-L352
+        and https://github.com/astrolabsoftware/fink-science/blob/8.52.0/fink_science/rubin/cats/processor.py; frozen sources
+        report broker 5.0rc0 and science 8.52.0. No rescaling or other class probabilities are derived.'
+  classification@cats:fink.assessment.{output}.probability:
+    sources#f:clf_cats_score:
+      type: value_map
+      map: {0: null, -1: null, "nan": null}
+      skip_null: true
+      note: 'Unchanged native maximum probability: https://github.com/astrolabsoftware/fink-broker/blob/5.0rc0/fink_broker/rubin/science.py#L324-L352
+        and https://github.com/astrolabsoftware/fink-science/blob/8.52.0/fink_science/rubin/cats/processor.py; frozen sources
+        report broker 5.0rc0 and science 8.52.0. No rescaling or other class probabilities are derived.'
+    conesearch#f:clf_cats_score:
+      type: value_map
+      map: {0: null, -1: null, "nan": null}
+      skip_null: true
+      note: 'Unchanged native maximum probability: https://github.com/astrolabsoftware/fink-broker/blob/5.0rc0/fink_broker/rubin/science.py#L324-L352
+        and https://github.com/astrolabsoftware/fink-science/blob/8.52.0/fink_science/rubin/cats/processor.py; frozen sources
+        report broker 5.0rc0 and science 8.52.0. No rescaling or other class probabilities are derived.'
+  summary@lsst:fink.provenance.channel.science_version:
+    sources#f:fink_science_version:
+      type: value_map
+      map:
+        nan: null
+      skip_null: true
+      note: Native extractor implementation package / broker version. Feature names and native values remain unchanged; no version
+        is inferred.
+    conesearch#f:fink_science_version:
+      type: value_map
+      map:
+        nan: null
+      skip_null: true
+      note: Native extractor implementation package / broker version. Feature names and native values remain unchanged; no version
+        is inferred.
+  summary@lsst:fink.provenance.channel.version:
+    sources#f:fink_broker_version:
+      type: value_map
+      map:
+        nan: null
+      skip_null: true
+      note: Native extractor implementation package / broker version. Feature names and native values remain unchanged; no version
+        is inferred.
+    conesearch#f:fink_broker_version:
+      type: value_map
+      map:
+        nan: null
+      skip_null: true
+      note: Native extractor implementation package / broker version. Feature names and native values remain unchanged; no version
+        is inferred.
+
+  classification@random_forest_snia:fink.contest.SNIa.nonIa.score:
+    sources#f:clf_earlySNIa_score:
+      type: value_map
+      map:
+        -1: null
+        nan: null
+      skip_null: true
+      note: Native unavailable score sentinel; raw values remain in the receipt. No
+        class, probability or threshold is inferred.
+    conesearch#f:clf_earlySNIa_score:
+      type: value_map
+      map:
+        -1: null
+        nan: null
+      skip_null: true
+      note: Native unavailable score sentinel; raw values remain in the receipt. No
+        class, probability or threshold is inferred.
+  classification@snn:fink.contest.supernova.others.score:
+    sources#f:clf_snnSnVsOthers_score:
+      type: value_map
+      map:
+        -1: null
+        nan: null
+      skip_null: true
+      note: Native unavailable score sentinel; raw values remain in the receipt. No
+        class, probability or threshold is inferred.
+    conesearch#f:clf_snnSnVsOthers_score:
+      type: value_map
+      map:
+        -1: null
+        nan: null
+      skip_null: true
+      note: Native unavailable score sentinel; raw values remain in the receipt. No
+        class, probability or threshold is inferred.

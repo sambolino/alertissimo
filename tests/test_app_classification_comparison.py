@@ -195,9 +195,9 @@ def test_frozen_brokers_preserve_model_versions_numeric_labels_and_reliability()
                and r["version"] == "hierarchical_rf_1.1.0" for r in alerce)
     assert len({r["version"] for r in alerce if r["version"] is not None}) > 1
     fink = classification_rows(load_ui_portfolio("lsst_fink_170587117485817955.json"))
-    cats = [r for r in fink if r["output"] == "assessment.cats"]
-    assert cats and any(r["class"] == 11 and r["score"] == 0.998451 for r in cats)
-    assert all(r["probability"] is None and r["observation_mjd"] is not None for r in cats)
+    cats = [r for r in fink if r["output"] == "assessment.SN_like"]
+    assert cats and any(r["class"] == 11 and r["probability"] == 0.998451 for r in cats)
+    assert all(r["score"] is None and r["version"] is None and r["observation_mjd"] is not None for r in cats)
     lasair = classification_rows(load_ui_portfolio("ztf_lasair_ZTF20acpwljl.json"))
     assert any(r["producer"] == "sherlock" and r["class"] == "SN"
                and r["score"] == 2 and r["probability"] is None for r in lasair)
@@ -228,7 +228,7 @@ def test_frozen_multibroker_table_renders_and_its_source_record_can_be_selected(
     assert set(frame["Broker"]) == {"alerce", "fink"}
     assert {"Probability", "Score", "Rank", "Version", "Source ID"} <= set(frame.columns)
     rows = classification_rows(load_ui_portfolio(name))
-    selected = next(row["record_id"] for row in rows if row["output"] == "assessment.cats")
+    selected = next(row["record_id"] for row in rows if row["output"] == "assessment.SN_like")
     app.selectbox[0].set_value(selected).run(timeout=30)
     assert not app.exception
     assert app.selectbox[0].value == selected

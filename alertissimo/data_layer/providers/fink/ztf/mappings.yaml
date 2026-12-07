@@ -373,41 +373,41 @@ mappings:
   - sso#v:classification
   - anomaly#v:classification
   - conesearch#d:classification
-  classification@fink.assessment.rf_snia_vs_nonia.probability:
+  classification@random_forest_snia:fink.contest.SNIa.nonIa.probability:
   - objects#d:rf_snia_vs_nonia
   - sso#d:rf_snia_vs_nonia
   - latests#d:rf_snia_vs_nonia
   - anomaly#d:rf_snia_vs_nonia
-  classification@fink.assessment.sn_vs_all.probability:
+  classification@snn:fink.contest.supernova.all.probability:
   - objects#d:snn_sn_vs_all
   - sso#d:snn_sn_vs_all
   - latests#d:snn_sn_vs_all
   - anomaly#d:snn_sn_vs_all
-  classification@fink.assessment.snn_snia_vs_nonia.probability:
+  classification@snn:fink.contest.SNIa.nonIa.probability:
   - objects#d:snn_snia_vs_nonia
   - sso#d:snn_snia_vs_nonia
   - latests#d:snn_snia_vs_nonia
   - anomaly#d:snn_snia_vs_nonia
-  classification@fink.assessment.kn_vs_nonkn.probability:
+  classification@kilonova:fink.contest.kilonova.nonKilonova.probability:
   - objects#d:rf_kn_vs_nonkn
   - sso#d:rf_kn_vs_nonkn
   - latests#d:rf_kn_vs_nonkn
   - anomaly#d:rf_kn_vs_nonkn
-  classification@fink.assessment.microlensing.score:
+  classification@microlensing:fink.assessment.microlensing.score:
   - objects#d:mulens
   - sso#d:mulens
   - latests#d:mulens
   - anomaly#d:mulens
-  classification@fink.assessment.slsn.score:
+  classification@superluminous:fink.assessment.SLSN.score:
   - objects#d:slsn_score
   - sso#d:slsn_score
   - latests#d:slsn_score
   - anomaly#d:slsn_score
-  classification@fink.assessment.anomaly.score:
+  classification@anomaly_detection:fink.assessment.anomaly.score:
   - sso#d:anomaly_score
   - latests#d:anomaly_score
   - anomaly#d:anomaly_score
-  classification@fink.assessment.transient.value:
+  summary@ztf:fink.feature.is_transient:
   - sso#d:is_transient
   - latests#d:is_transient
   - anomaly#d:is_transient
@@ -516,7 +516,7 @@ mappings:
   - cutouts_array#b:cutoutScience_stampData
   - cutouts_array#b:cutoutTemplate_stampData
   - cutouts_array#b:cutoutDifference_stampData
-  classification@sextractor:fink.assessment.star_galaxy.score:
+  classification@sextractor:fink.contest.star.galaxy.score:
   - objects#i:classtar
   - sso#i:classtar
   - latests#i:classtar
@@ -592,7 +592,7 @@ mappings:
   - sso#i:szmag1
   - latests#i:szmag1
   - anomaly#i:szmag1
-  crossmatch@panstarrs:fink.classification.assessment.star_galaxy.score:
+  crossmatch@panstarrs:fink.classification.contest.star.galaxy.score:
   - objects#i:sgscore1
   - sso#i:sgscore1
   - latests#i:sgscore1
@@ -762,27 +762,27 @@ mappings:
   - statistics#class:simbad_tot
   survey@fink.selection.simbad_extragalactic_host.record_count:
   - statistics#class:simbad_gal
-  classification@fink.assessment.blazar_extreme_state_cdf_quantile.value:
+  summary@ztf:fink.feature.blazar_stats_cdf_quantile:
   - objects#d:blazar_stats_cdf_quantile
   - sso#d:blazar_stats_cdf_quantile
   - latests#d:blazar_stats_cdf_quantile
   - anomaly#d:blazar_stats_cdf_quantile
-  classification@fink.assessment.blazar_extreme_state_instantness_low.value:
+  summary@ztf:fink.feature.blazar_stats_instantness_low:
   - objects#d:blazar_stats_instantness_low
   - sso#d:blazar_stats_instantness_low
   - latests#d:blazar_stats_instantness_low
   - anomaly#d:blazar_stats_instantness_low
-  classification@fink.assessment.blazar_extreme_state_robustness_low.value:
+  summary@ztf:fink.feature.blazar_stats_robustness_low:
   - objects#d:blazar_stats_robustness_low
   - sso#d:blazar_stats_robustness_low
   - latests#d:blazar_stats_robustness_low
   - anomaly#d:blazar_stats_robustness_low
-  classification@fink.assessment.blazar_extreme_state_instantness_high.value:
+  summary@ztf:fink.feature.blazar_stats_instantness_high:
   - objects#d:blazar_stats_instantness_high
   - sso#d:blazar_stats_instantness_high
   - latests#d:blazar_stats_instantness_high
   - anomaly#d:blazar_stats_instantness_high
-  classification@fink.assessment.blazar_extreme_state_robustness_high.value:
+  summary@ztf:fink.feature.blazar_stats_robustness_high:
   - objects#d:blazar_stats_robustness_high
   - sso#d:blazar_stats_robustness_high
   - latests#d:blazar_stats_robustness_high
@@ -909,6 +909,12 @@ mappings:
   - sso#i:candid
   - latests#i:candid
   - anomaly#i:candid
+  summary@ztf:fink.provenance.channel.science_version:
+  - objects#i:fink_science_version
+  - anomaly#i:fink_science_version
+  summary@ztf:fink.provenance.channel.version:
+  - objects#i:fink_broker_version
+  - anomaly#i:fink_broker_version
 transforms:
   data_product@ztf:fink.payload:
     cutouts#b:cutoutScience_stampData: {object_key: science}
@@ -1430,7 +1436,7 @@ transforms:
     statistics#class:simbad_gal:
       type: to_int
       skip_null: true
-  classification@fink.assessment.blazar_extreme_state_cdf_quantile.value:
+  summary@ztf:fink.feature.blazar_stats_cdf_quantile:
     objects#d:blazar_stats_cdf_quantile:
       type: value_map
       map: &blazar_cdf_unavailable
@@ -1448,7 +1454,7 @@ transforms:
       type: value_map
       map: *blazar_cdf_unavailable
       skip_null: true
-  classification@fink.assessment.blazar_extreme_state_instantness_low.value:
+  summary@ztf:fink.feature.blazar_stats_instantness_low:
     objects#d:blazar_stats_instantness_low:
       type: value_map
       map:
@@ -1469,7 +1475,7 @@ transforms:
       map:
         -1: null
       skip_null: true
-  classification@fink.assessment.blazar_extreme_state_robustness_low.value:
+  summary@ztf:fink.feature.blazar_stats_robustness_low:
     objects#d:blazar_stats_robustness_low:
       type: value_map
       map:
@@ -1490,7 +1496,7 @@ transforms:
       map:
         -1: null
       skip_null: true
-  classification@fink.assessment.blazar_extreme_state_instantness_high.value:
+  summary@ztf:fink.feature.blazar_stats_instantness_high:
     objects#d:blazar_stats_instantness_high:
       type: value_map
       map:
@@ -1511,7 +1517,7 @@ transforms:
       map:
         -1: null
       skip_null: true
-  classification@fink.assessment.blazar_extreme_state_robustness_high.value:
+  summary@ztf:fink.feature.blazar_stats_robustness_high:
     objects#d:blazar_stats_robustness_high:
       type: value_map
       map:
@@ -1670,7 +1676,7 @@ transforms:
     anomaly#i:jdendref:
       type: jd_to_mjd
       skip_null: true
-  classification@sextractor:fink.assessment.star_galaxy.score:
+  classification@sextractor:fink.contest.star.galaxy.score:
     objects#i:classtar:
       skip_null: true
     sso#i:classtar:
@@ -2583,7 +2589,7 @@ transforms:
         -999: null
         -1: null
       skip_null: true
-  crossmatch@panstarrs:fink.classification.assessment.star_galaxy.score:
+  crossmatch@panstarrs:fink.classification.contest.star.galaxy.score:
     objects#i:sgscore1:
       type: value_map
       map:
@@ -2628,7 +2634,7 @@ transforms:
         -999: null
         -1: null
       skip_null: true
-  classification@fink.assessment.rf_snia_vs_nonia.probability:
+  classification@random_forest_snia:fink.contest.SNIa.nonIa.probability:
     objects#d:rf_snia_vs_nonia:
       type: value_map
       map:
@@ -2649,7 +2655,7 @@ transforms:
       map:
         -1: null
       skip_null: true
-  classification@fink.assessment.sn_vs_all.probability:
+  classification@snn:fink.contest.supernova.all.probability:
     objects#d:snn_sn_vs_all:
       type: value_map
       map:
@@ -2670,7 +2676,7 @@ transforms:
       map:
         -1: null
       skip_null: true
-  classification@fink.assessment.snn_snia_vs_nonia.probability:
+  classification@snn:fink.contest.SNIa.nonIa.probability:
     objects#d:snn_snia_vs_nonia:
       type: value_map
       map:
@@ -2691,7 +2697,7 @@ transforms:
       map:
         -1: null
       skip_null: true
-  classification@fink.assessment.kn_vs_nonkn.probability:
+  classification@kilonova:fink.contest.kilonova.nonKilonova.probability:
     objects#d:rf_kn_vs_nonkn:
       type: value_map
       map:
@@ -2712,7 +2718,7 @@ transforms:
       map:
         -1: null
       skip_null: true
-  classification@fink.assessment.microlensing.score:
+  classification@microlensing:fink.assessment.microlensing.score:
     objects#d:mulens:
       type: value_map
       map:
@@ -2733,7 +2739,7 @@ transforms:
       map:
         -1: null
       skip_null: true
-  classification@fink.assessment.slsn.score:
+  classification@superluminous:fink.assessment.SLSN.score:
     objects#d:slsn_score:
       type: value_map
       map:
@@ -2754,7 +2760,7 @@ transforms:
       map:
         -1: null
       skip_null: true
-  classification@fink.assessment.anomaly.score:
+  classification@anomaly_detection:fink.assessment.anomaly.score:
     sso#d:anomaly_score:
       type: value_map
       map:
@@ -2770,7 +2776,7 @@ transforms:
       map:
         -1: null
       skip_null: true
-  classification@fink.assessment.transient.value:
+  summary@ztf:fink.feature.is_transient:
     sso#d:is_transient:
       type: value_map
       map:
@@ -3989,3 +3995,34 @@ transforms:
       requires: [d:mag_rate]
       type: value_map
       map: {-1: null}
+
+  summary@ztf:fink.provenance.channel.science_version:
+    objects#i:fink_science_version:
+      type: value_map
+      map:
+        nan: null
+      skip_null: true
+      note: Native extractor implementation package / broker version. Feature names and native values remain unchanged; no version
+        is inferred.
+    anomaly#i:fink_science_version:
+      type: value_map
+      map:
+        nan: null
+      skip_null: true
+      note: Native extractor implementation package / broker version. Feature names and native values remain unchanged; no version
+        is inferred.
+  summary@ztf:fink.provenance.channel.version:
+    objects#i:fink_broker_version:
+      type: value_map
+      map:
+        nan: null
+      skip_null: true
+      note: Native extractor implementation package / broker version. Feature names and native values remain unchanged; no version
+        is inferred.
+    anomaly#i:fink_broker_version:
+      type: value_map
+      map:
+        nan: null
+      skip_null: true
+      note: Native extractor implementation package / broker version. Feature names and native values remain unchanged; no version
+        is inferred.

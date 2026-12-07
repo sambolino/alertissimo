@@ -86,6 +86,31 @@ _OUTPUT_RENAMES = (
     ("gaia_dr3_variability", "antares", "gaia_variability", "catalogue", 18),
 )
 
+# Version-26 relocations change assertion owners as well as relative paths.
+# Keep this in the existing path owner so DSL, stored views and IR share the
+# same refusal; it never rewrites historical records.
+_CLASSIFICATION_RELOCATIONS = (
+    ('classification', 'fink', 'assessment.rf_snia_vs_nonia', 'classification@random_forest_snia:fink.contest.SNIa.nonIa'),
+    ('classification', 'fink', 'assessment.sn_vs_all', 'classification@snn:fink.contest.supernova.all'),
+    ('classification', 'fink', 'assessment.snn_snia_vs_nonia', 'classification@snn:fink.contest.SNIa.nonIa'),
+    ('classification', 'fink', 'assessment.kn_vs_nonkn', 'classification@kilonova:fink.contest.kilonova.nonKilonova'),
+    ('classification', 'fink', 'assessment.microlensing', 'classification@microlensing:fink.assessment.microlensing'),
+    ('classification', 'fink', 'assessment.slsn', 'classification@superluminous:fink.assessment.SLSN'),
+    ('classification', 'fink', 'assessment.anomaly', 'classification@anomaly_detection:fink.assessment.anomaly'),
+    ('classification', 'fink', 'assessment.early_snia', 'classification@random_forest_snia:fink.contest.SNIa.nonIa'),
+    ('classification', 'fink', 'assessment.snn_sn_vs_others', 'classification@snn:fink.contest.supernova.others'),
+    ('classification', 'fink', 'assessment.cats.score', 'classification@cats:fink.assessment.{output}.probability'),
+    ('classification', 'fink', 'assessment.cats', 'classification@cats:fink.assessment.{output}'),
+    ('classification', 'sextractor', 'assessment.star_galaxy', 'classification@sextractor:fink.contest.star.galaxy'),
+    ('crossmatch', 'panstarrs', 'classification.assessment.star_galaxy', 'crossmatch@panstarrs:fink.classification.contest.star.galaxy'),
+    ('classification', 'fink', 'assessment.transient.value', 'summary@ztf:fink.feature.is_transient'),
+    ('classification', 'fink', 'assessment.elephant.hostless_science_score', 'summary@lsst:fink.feature.clf_elephant_kstest_science'),
+    ('classification', 'fink', 'assessment.elephant.hostless_template_score', 'summary@lsst:fink.feature.clf_elephant_kstest_template'),
+    *(( 'classification', 'fink', 'assessment.blazar_extreme_state_' + part + '.value',
+        'summary@ztf:fink.feature.blazar_stats_' + part)
+      for part in ('cdf_quantile', 'instantness_low', 'robustness_low', 'instantness_high', 'robustness_high')),
+)
+
 
 def _output_rename(semantic_path: str, workflow_version: int | None = None):
     head, dot, tail = semantic_path.partition(".")
@@ -93,6 +118,17 @@ def _output_rename(semantic_path: str, workflow_version: int | None = None):
     producer, colon, channel = qualifier.partition(":")
     producer = producer if at and producer not in {"dsl", "*"} else None
     channel = channel if colon else None
+    if channel in (None, 'fink') and (workflow_version is None or workflow_version < 26):
+        for family, owner, old, new in _CLASSIFICATION_RELOCATIONS:
+            if noun == family and producer in (None, owner) and (tail == old or tail.startswith(old + '.')):
+                return new + tail[len(old):], 26
+        if noun == 'classification' and producer in (None, 'fink'):
+            # These were containers in one composite assertion; they are now
+            # several separately qualified outputs, not a retained fused row.
+            for old, new in [('assessment.elephant', 'summary@lsst:fink.feature'),
+                             ('assessment.transient', 'summary@ztf:fink.feature.is_transient')]:
+                if tail == old:
+                    return new, 26
     if noun != "crossmatch" or not dot:
         return None
     if (producer == "allwise" and channel in (None, "antares")

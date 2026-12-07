@@ -70,7 +70,7 @@ def test_reference_inputs_keep_their_capture_row_and_reported_count():
     assert detection.get(PIXEL) == row["i:distnr"]
     assert detection.get("image_metrics.is_positive") is True
     assert ps1.get("separation.total") == row["i:distpsnr1"]
-    assert ps1.get("classification.assessment.star_galaxy.score") == row["i:sgscore1"]
+    assert ps1.get("classification.contest.star.galaxy.score") == row["i:sgscore1"]
     summaries = records(portfolios, "summary@ztf:fink")
     # Each historical alert retains its own reported-count snapshot. Match
     # every count to its source row rather than treating them as one aggregate.

@@ -899,7 +899,7 @@ def test_contest_domains_are_conditioned_and_never_native_categorical_votes():
     from alertissimo.orchestration.confirmation.capability import reviewed_classifier_voice
 
     policy = load_policy('fink', 'ztf')
-    row = classifier(policy, 'snn_snia_vs_nonia')['vocabulary'][0]
+    row = next(r for r in classifier(policy, 'snn')['vocabulary'] if r['label']=='SNIa.nonIa')
     assert row['positive'] == [2222] and row['within'] == [2220]
     positive = set(owner.resolve_taxon_set(row['positive']))
     within = set(owner.resolve_taxon_set(row['within']))
@@ -908,15 +908,15 @@ def test_contest_domains_are_conditioned_and_never_native_categorical_votes():
     assert positive.isdisjoint(reference) and positive | reference == within
     assert not (1200 in within or 1300 in within or 2332 in within)
     assert not ({'codes', 'reference'} & row.keys())
-    assert classifier(policy, 'sn_vs_all')['vocabulary'][0]['within'] == [0]
+    assert next(r for r in classifier(policy, 'snn')['vocabulary'] if r['label']=='supernova.all')['within'] == [0]
     assert classifier(policy, 'sextractor')['vocabulary'][0]['positive'] == [1200]
     assert classifier(policy, 'panstarrs')['vocabulary'][0]['scope'] == 'catalogue_association'
     assert not reviewed_classifier_voice('fink', 'ztf', 'sextractor')
     result = derive_headline_fields(portfolio('fink', rows=[('fink', {'best.class': 'SN candidate'})]),
                                     broker='fink', origin='ztf')
     assert result['best.taxon'] == (2220, 2242, 2246)
-    for pair, producer in [('fink/ztf', 'rf_snia_vs_nonia'), ('fink/ztf', 'kn_vs_nonkn'),
-                           ('fink/lsst', 'early_snia'), ('fink/lsst', 'snn_sn_vs_others'),
+    for pair, producer in [('fink/ztf', 'random_forest_snia'), ('fink/ztf', 'kilonova'),
+                           ('fink/lsst', 'random_forest_snia'), ('fink/lsst', 'snn'),
                            ('lasair/lsst', 'r0b_lvra')]:
         broker, origin = pair.split('/')
         unresolved = classifier(load_policy(broker, origin), producer)['vocabulary'][0]

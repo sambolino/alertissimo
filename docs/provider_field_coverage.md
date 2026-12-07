@@ -1787,3 +1787,79 @@ Useful current regressions:
 [`test_orchestration_crossmatch_recipes.py`](../tests/test_orchestration_crossmatch_recipes.py),
 and the provider authoritative-payload tests. Historical fixture reports may retain
 old counts alongside follow-ups; calculate current counts with the audit tool.
+
+## Fink classification producer split (version 26)
+
+The reviewed remodel now gives each Fink science module its own classification
+record. `classification@fink` keeps the broker composite best. The following
+crosswalk moves existing mapped values; it does not introduce a threshold,
+renormalize numbers, merge versions, or fabricate an additional class vector.
+Both surveys use the same module slug when the model is available there.
+
+| Previous relative path under classification@fink | New record and relative path | Survey |
+| --- | --- | --- |
+| assessment.rf_snia_vs_nonia.probability | classification@random_forest_snia:fink.contest.SNIa.nonIa.probability | ZTF |
+| assessment.sn_vs_all.probability | classification@snn:fink.contest.supernova.all.probability | ZTF |
+| assessment.snn_snia_vs_nonia.probability | classification@snn:fink.contest.SNIa.nonIa.probability | ZTF |
+| assessment.kn_vs_nonkn.probability | classification@kilonova:fink.contest.kilonova.nonKilonova.probability | ZTF |
+| assessment.microlensing.score | classification@microlensing:fink.assessment.microlensing.score | ZTF |
+| assessment.slsn.score | classification@superluminous:fink.assessment.SLSN.score | ZTF |
+| assessment.anomaly.score | classification@anomaly_detection:fink.assessment.anomaly.score | ZTF |
+| assessment.early_snia.score | classification@random_forest_snia:fink.contest.SNIa.nonIa.score | LSST |
+| assessment.snn_sn_vs_others.score | classification@snn:fink.contest.supernova.others.score | LSST |
+| assessment.cats.class / description / score | classification@cats:fink.assessment.<reported class>.class / description / probability | LSST |
+| assessment.transient.value | summary@ztf:fink.feature.is_transient | ZTF |
+| assessment.blazar_extreme_state_<statistic>.value | summary@ztf:fink.feature.blazar_stats_<statistic> | ZTF |
+| assessment.elephant.hostless_science_score | summary@lsst:fink.feature.clf_elephant_kstest_science | LSST |
+| assessment.elephant.hostless_template_score | summary@lsst:fink.feature.clf_elephant_kstest_template | LSST |
+
+`classification@sextractor:fink.assessment.star_galaxy.score` and the embedded
+Pan-STARRS counterpart move to their own `contest.star.galaxy.score` paths.
+Pan-STARRS's release review remains separate; its producer is still panstarrs.
+Blazar statistics retain the five native names cdf_quantile, instantness_low,
+robustness_low, instantness_high and robustness_high. Legacy m0/m1/m2 remain raw
+and ledgered; they are not aliases for the newer statistics. is_transient keeps
+Boolean false, blazar sentinels stay unknown, and ELEPHANT preserves both tests
+and nulls. The Fink native fast-transient rate product is unchanged.
+
+CATS's captured source rows report science **8.52.0** and broker **5.0rc0**.
+The matching [broker tag, science.py lines 324–352](https://github.com/astrolabsoftware/fink-broker/blob/312430be17c91e035dee7de3f1d133a8ab307d14/fink_broker/rubin/science.py#L324-L352)
+selects argmax and array_max from the probability vector returned by the
+[matching science processor](https://github.com/astrolabsoftware/fink-science/blob/ec01ab7c03bad16c46b3cb383b711dae5ad9badd/fink_science/rubin/cats/processor.py).
+Its class-index translation is 0–4 to wire 11/12/13/21/22. Output names are
+SN_like, Fast, Long, Periodic and AGN, respectively; only the delivered selected
+output is created. The native selection also supplies best.class/probability.
+Unknown wire classes keep their raw class under an unknown-named output; no
+class or taxon is guessed. A nonpositive CATS maximum is an unprocessed sentinel
+in the pinned broker code, so its probability stays unknown; the raw value remains
+in the receipt. RF and Rubin SNN retain their score quantities and
+unreviewed task/domain rows.
+
+Reported Fink science package and broker versions remain in their original
+measurement channel provenance, linked by the exact internal source row. No
+science package version is relabelled as a model checkpoint. Summary features
+retain the native extractor package version in channel.science_version. Versions and values in
+raw receipts are untouched. Same-row internal sources retain alert attribution;
+classification-to-measurement edges are the later lineage PR.
+
+Named retrieval (for example `with classification from cats via fink`) uses the
+existing classification recipe and all its required target-bound calls. An
+explicit producer must occur in that required output union; unknown names and
+unproved dynamic producers are rejected. Generic retrieval keeps complementary
+object and source evidence. A conjunction within one producer still needs one
+assertion witness. Different qualified producers may use different assertions;
+old queries relying on the former fused Fink record must be recompiled.
+
+Version 26 rejects changed path/owner references, including affected broad
+classification selectors (including unqualified native Rubin best.class and
+best.probability) and source-summary counts, with the recompilation
+remedy. Unqualified derived headline fields, including best.taxon and best.status,
+retain their headline-only meaning and load unchanged. Fresh retired spellings name
+their replacements. Unrelated older workflows, source captures and completed
+historical receipt fields are not rewritten; shared presentation still reads historical assessment spellings.
+
+The maintainer-approved **next PR 2b** implements per-output assessment taxon
+from reviewed vocabularies for ALeRCE vectors on both surveys, Gaia DSC, Fink's
+microlensing/superluminous targets and CATS. Contests have no per-record taxa;
+positive/within remain inventory metadata. Catalogue label moves remain the
+original PR 3; the original PR 6 closeout remains the stop point.

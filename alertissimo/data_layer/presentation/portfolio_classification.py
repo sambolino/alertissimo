@@ -55,8 +55,8 @@ def classification_rows(portfolio: Portfolio | dict[str, Any]) -> list[dict[str,
         headline = producer == "headline"
         linked = observations.get(source_key(record), [])
         outputs = list(dict.fromkeys(
-            "best" if key.startswith("best.") else ".".join(key.split(".")[:2])
-            for key in fields if key.startswith(("best.", "assessment."))
+            "best" if key.startswith("best.") else ".".join(key.split(".")[:3 if key.startswith('contest.') else 2])
+            for key in fields if key.startswith(("best.", "assessment.", "contest."))
         ))
         # A provenance-only classification is still material worth inspecting.
         for output in outputs or [""]:

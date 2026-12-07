@@ -87,7 +87,7 @@ def test_classtar_and_fink_final_classification_are_positive_products():
     portfolio = _build("objects")
     sextractor = _records(portfolio, "classification@sextractor:fink")
     fink = _records(portfolio, "classification@fink")
-    assert sextractor[0].fields["assessment.star_galaxy.score"] == 1.0
+    assert sextractor[0].fields["contest.star.galaxy.score"] == 1.0
     assert fink[0].fields["best.class"] == "SN candidate"
     assert not _records(_build("objects", [{"i:objectId": "ZTF-synthetic", "i:classtar": None}]), "classification@sextractor:fink")
 
@@ -95,9 +95,9 @@ def test_classtar_and_fink_final_classification_are_positive_products():
 def test_current_blazar_cdf_quantile_contract_maps_value_and_omits_sentinel():
     # This optional column is supported by the current official Fink object-API
     # and Fink Science sources, but is not present in the frozen capture.
-    present = _records(_build("objects", [{"i:objectId": "ZTF-synthetic", "d:blazar_stats_cdf_quantile": 0.73}]), "classification@fink")[0]
-    assert present.fields["assessment.blazar_extreme_state_cdf_quantile.value"] == 0.73
-    assert not _records(_build("objects", [{"i:objectId": "ZTF-synthetic", "d:blazar_stats_cdf_quantile": -1.0}]), "classification@fink")
+    present = _records(_build("objects", [{"i:objectId": "ZTF-synthetic", "d:blazar_stats_cdf_quantile": 0.73}]), "summary@ztf:fink")[0]
+    assert present.fields["feature.blazar_stats_cdf_quantile"] == 0.73
+    assert all(r.get("feature.blazar_stats_cdf_quantile") is None for r in _build("objects", [{"i:objectId": "ZTF-synthetic", "d:blazar_stats_cdf_quantile": -1.0}]).records)
 
 
 def test_candid_history_reference_times_calibration_and_fixed_color():
@@ -137,7 +137,7 @@ def test_gaia_and_panstarrs_rank_one_crossmatches_are_exact():
     assert ps1.fields["identity.object_id"] == 111471938187377161
     assert ps1.fields["separation.total"] == 10.793845
     assert ps1.fields["photometry.g.psf.mag"] == 17.85
-    assert ps1.fields["classification.assessment.star_galaxy.score"] == 0.734667
+    assert ps1.fields["classification.contest.star.galaxy.score"] == 0.734667
     debt = yaml.safe_load(DEBT.read_text(encoding="utf-8"))["unmapped"]
     debt_refs = {next(iter(entry)) for entry in debt}
     assert {"objects#i:objectidps2", "objects#i:objectidps3"} <= debt_refs
@@ -286,18 +286,18 @@ def test_blazar_extreme_state_assessments_are_explicit_and_suppress_minus_one():
         "d:blazar_stats_robustness_low": 0.2,
         "d:blazar_stats_instantness_high": 0.3,
         "d:blazar_stats_robustness_high": 0.4,
-    }]), "classification@fink")[0]
-    assert dict(positive.fields) == {
-        "assessment.blazar_extreme_state_instantness_low.value": 0.1,
-        "assessment.blazar_extreme_state_robustness_low.value": 0.2,
-        "assessment.blazar_extreme_state_instantness_high.value": 0.3,
-        "assessment.blazar_extreme_state_robustness_high.value": 0.4,
+    }]), "summary@ztf:fink")[0]
+    assert {k:v for k,v in positive.fields.items() if k.startswith("feature.")} == {
+        "feature.blazar_stats_instantness_low": 0.1,
+        "feature.blazar_stats_robustness_low": 0.2,
+        "feature.blazar_stats_instantness_high": 0.3,
+        "feature.blazar_stats_robustness_high": 0.4,
     }
     unavailable = _build("anomaly", [{"i:objectId": "ZTF-synthetic",
         "d:blazar_stats_instantness_low": -1,
         "d:blazar_stats_robustness_low": -1.0,
     }])
-    assert not _records(unavailable, "classification@fink")
+    assert not any(any(k.startswith("feature.blazar_stats_") for k in r.fields) for r in unavailable.records)
 
 
 def test_frozen_service_failures_are_never_scientific_values():
@@ -391,6 +391,6 @@ def test_frozen_scalar_accounting_and_positive_record_counts():
 
 def test_existing_fink_lowercase_assessments_keep_their_native_fields():
     records = _records(_build('objects'), 'classification@sextractor:fink')
-    expected = [{'assessment.star_galaxy.score': row['i:classtar']} for row in _payload('objects')
+    expected = [{'contest.star.galaxy.score': row['i:classtar']} for row in _payload('objects')
                 if row.get('i:classtar') is not None]
     assert [dict(record.fields) for record in records] == expected

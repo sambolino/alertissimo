@@ -513,7 +513,7 @@ Examples:
     portfolio.spectrum@gemini:archive.feature.si_ii_6355.velocity
     portfolio.data_product@gemini:archive.uri
     portfolio.crossmatch@gaia_dr3:fink.identity.object_id
-    portfolio.classification@fink.assessment.snia_vs_nonia.probability
+    portfolio.classification@snn:fink.contest.SNIa.nonIa.probability
     portfolio.survey@lsst:alertissimo.raw_alerts
     portfolio.survey@lsst:alertissimo.threshold.quality.signal_to_noise
     portfolio.survey@lsst:alertissimo.aggregate.separation.median

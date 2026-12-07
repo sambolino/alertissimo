@@ -222,7 +222,7 @@ def test_producer_voice_syntax_keeps_candidate_origin_and_broker_separate():
     )
     assert result.is_runnable, result.lowering_error
     step = result.compilation.workflow.steps[-1]
-    assert result.compilation.workflow.dsl_version == 25
+    assert result.compilation.workflow.dsl_version == 26
     assert [(source.origin, source.broker, source.producer) for source in step.sources] == [
         ("ztf", "alerce", None), ("ztf", "alerce", "lc_classifier_bhrf_forced_phot"),
     ]
@@ -232,7 +232,8 @@ def test_producer_voice_syntax_keeps_candidate_origin_and_broker_separate():
 @pytest.mark.parametrize("voice,reason", [
     ("ztf:alerce", "alerce has no classifier named ztf"),
     ("missing_classifier:alerce", "alerce has no classifier named missing_classifier"),
-    ("anomaly:fink", "no reviewed candidate rows"),
+    ("anomaly_detection:fink", "no reviewed candidate rows"),
+    ("anomaly:fink", "fink has no classifier named anomaly"),
 ])
 def test_invalid_or_unreviewed_classifier_voice_is_a_named_validation_error(voice, reason):
     from alertissimo.api import validate_dsl
@@ -240,7 +241,9 @@ def test_invalid_or_unreviewed_classifier_voice_is_a_named_validation_error(voic
     result = validate_dsl(f'object ZTF20aaaaaaa from ztf via fink\nconfirm by 1 via {voice}',
                           continue_from=None)
     assert not result.is_runnable
-    assert reason in str(result.lowering_error) + str(result.capabilities)
+    message = str(result.lowering_error) + str(result.capabilities)
+    assert reason in message
+    assert voice in message
 
 
 def test_superphot_explicit_voice_is_plannable_but_no_implicit_classifier_defaults_are_added():

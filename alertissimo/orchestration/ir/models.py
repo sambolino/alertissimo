@@ -19,7 +19,7 @@ from .predicates import Predicate, SemanticReference
 
 NonEmptyStr = Annotated[str, Field(min_length=1, pattern=r".*\S.*")]
 PositiveFloat = Annotated[float, Field(gt=0)]
-CURRENT_DSL_VERSION = 25
+CURRENT_DSL_VERSION = 26
 LIGHTCURVE_DERIVATION_METHOD = "photometry_v1"
 LIGHTCURVE_DERIVATION_ARRAYS = frozenset({"points", "forced_photometry_points", "magnitude_rate_points", "color_points"})
 
@@ -759,6 +759,96 @@ class WorkflowIR(IRModel):
     def legacy_version(cls, value: Any) -> Any:
         if isinstance(value, dict) and "dsl_version" not in value:
             return {**value, "dsl_version": 1}
+        return value
+
+    @model_validator(mode="before")
+    @classmethod
+    def fink_classification_meaning_contract(cls, value: Any) -> Any:
+        """Refuse changed assertion ownership; completed receipts are not migrated."""
+        from alertissimo.data_layer.semantic_model.semantic_paths import reject_renamed_output_path
+        from alertissimo.data_layer.runtime.classification_headline import HEADLINE_FIELDS
+
+        if not isinstance(value, dict) or type(value.get('dsl_version', 1)) is not int or value.get('dsl_version', 1) >= 26:
+            return value
+        steps = value.get('steps')
+        if not isinstance(steps, (list, tuple)):
+            return value
+        steps = [step.model_dump() if isinstance(step, BaseModel) else step for step in steps]
+        sources = [source for step in steps if isinstance(step, dict) for source in step.get('sources') or ()]
+        fink_possible = not sources or any(not isinstance(source, dict) or source.get('broker') in (None, 'fink') for source in sources)
+        fink_lsst_possible = not sources or any(
+            not isinstance(source, dict) or source.get('broker') in (None, 'fink') and source.get('origin') in (None, 'lsst')
+            for source in sources
+        )
+        model_producers = {'random_forest_snia', 'snn', 'kilonova', 'microlensing',
+                           'superluminous', 'anomaly_detection', 'cats'}
+
+        def visit(node, collection=None):
+            if isinstance(node, BaseModel):
+                node = node.model_dump()
+            if not isinstance(node, dict) or node.get('kind') == 'literal':
+                return
+            ref = node
+            if node.get('kind') == 'element_reference' and isinstance(collection, dict):
+                ref = {**collection, 'field_path': '.'.join(part for part in (
+                    collection.get('field_path', ''), node.get('field_path', '')) if part)}
+            noun, path = ref.get('semantic_type'), ref.get('field_path')
+            producer, channel = ref.get('producer'), ref.get('channel')
+            if (noun in {'classification', 'crossmatch'} and isinstance(path, str)
+                and channel in (None, '*', 'fink') and (fink_possible or channel == 'fink')):
+                head = noun + '@' + (producer or '*') + (':' + channel if channel is not None else '')
+                reject_renamed_output_path(head + '.' + path, workflow_version=value.get('dsl_version', 1))
+                if (noun == 'classification' and producer in model_producers
+                    or noun == 'classification' and producer == 'sextractor' and path.startswith('contest.star.galaxy')
+                    or noun == 'crossmatch' and producer in (None, '*', 'panstarrs') and path.startswith('classification.contest.star.galaxy')):
+                    raise ValueError('Fink model producer paths require version 26; recompile from its DSL text')
+                if noun == 'classification' and (
+                    producer in (None, '*', 'fink') and (not path or path == 'assessment' or path.startswith('assessment.{output}'))
+                    or producer in (None, '*') and fink_lsst_possible and (path == 'best' or path.startswith('best.')
+                        and path not in {'best.value', 'best.score', 'best.rank', 'best.method', 'best.description'}
+                        and not (producer is None and path in HEADLINE_FIELDS))
+                ):
+                    raise ValueError('Fink classification assertion ownership changed in version 26; recompile from its DSL text')
+            if (noun == 'summary' and isinstance(path, str) and (path == 'feature' or path.startswith('feature.'))
+                and channel in (None, '*', 'fink') and (fink_possible or channel == 'fink')):
+                raise ValueError('Fink feature relocations require version 26; recompile from its DSL text')
+            if node.get('kind') == 'aggregate':
+                collection_ref = node.get('reference')
+                if (node.get('function') == 'count' and isinstance(collection_ref, dict)
+                    and collection_ref.get('semantic_type') == 'summary' and not collection_ref.get('field_path')
+                    and collection_ref.get('channel') in (None, '*', 'fink') and fink_lsst_possible):
+                    raise ValueError('Fink source-summary membership changed in version 26; recompile from its DSL text')
+                visit(node.get('reference'))
+                visit(node.get('condition'), node.get('reference'))
+                return
+            for key in ('predicate', 'reference', 'left', 'right', 'operand'):
+                visit(node.get(key), collection)
+            for child in node.get('operands') or ():
+                visit(child, collection)
+
+        for step in steps:
+            if not isinstance(step, dict):
+                continue
+            if (fink_possible and step.get('op') == 'get_classification' and isinstance(step.get('classifier'), str) and step['classifier'].lower() in model_producers
+                and any(isinstance(source, dict) and source.get('broker') in (None, 'fink') for source in step.get('sources') or ({},))):
+                raise ValueError('Fink model producer retrieval requires version 26; recompile from its DSL text')
+            if step.get('op') == 'confirm' and any(
+                isinstance(source, dict) and source.get('broker') in (None, 'fink') and source.get('producer') in model_producers
+                for source in step.get('sources') or ()
+            ):
+                raise ValueError('Fink model producer voices require version 26; recompile from its DSL text')
+            visit(step.get('predicate'))
+            for ref in step.get('required_components') or ():
+                visit(ref)
+            for operand in (step.get('field'), step.get('comparison_target'), *(step.get('group_by') or ())):
+                if not isinstance(operand, str):
+                    continue
+                head, dot, path = operand.strip().partition('.')
+                noun, at, qualifier = head.partition('@')
+                if dot and noun in {'classification', 'crossmatch'}:
+                    producer, colon, channel = qualifier.partition(':')
+                    visit({'semantic_type': noun, 'field_path': path,
+                           'producer': producer if at else None, 'channel': channel if colon else None})
         return value
 
     @model_validator(mode="before")

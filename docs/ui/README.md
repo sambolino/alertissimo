@@ -79,7 +79,7 @@ objects from ztf via alerce
 inside (124.87996, -6.02050, 1arcsec)
 latest 10
 with classification via fink
-filter classification@fink:fink.assessment.sn_vs_all.probability >= 0.5
+filter classification@snn:fink.contest.supernova.all.probability >= 0.5
 ```
 
 Here the explicit later filter refines the selected latest population and never
@@ -105,7 +105,7 @@ exists and parentheses. Keywords are case-insensitive. Indentation is cosmetic;
 newlines and a trailing colon do not imply grouping, scope or AND.
 
 ```text
-classification@fink:fink.best.class = "SN candidate" AND classification@fink:fink.assessment.sn_vs_all.probability >= 0.5
+classification@fink:fink.best.class = "SN candidate" AND classification@snn:fink.contest.supernova.all.probability >= 0.5
 ```
 
 References have the forms `record.field`, `record@producer.field`, and
@@ -115,6 +115,9 @@ Suggest actual mapped fields: Fink's named probabilities are not a generic
 `best.probability`. Unknown evidence stays unknown under NOT. Class/metric
 conditions on one selector require one assertion witness; qualification does not
 calibrate different methods. Candidate filtering retains other survivor evidence.
+The two explicitly different producers in the example may use different native
+assertions. Two conditions on the same SNN producer still need one SNN assertion;
+the model split does not allow borrowing values from different rows of that model.
 
 ## Material requirements
 
