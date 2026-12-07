@@ -616,6 +616,32 @@ describe the source, with no source `best` or transient vote. The unverified
 position-angle convention stays ledgered. See the
 [GSC coverage contract](docs/provider_field_coverage.md#antares-gsc-depth-version-21-6-december-2026).
 
+## Classification remodel foundations (version 25)
+
+The classification core owns `taxon`, preserving `best.taxon` and allowing each
+assessment's reviewed target. The new `contest.<positive>.<reference>` container
+holds native probability/score measures. Contest vocabulary rows use a
+`positive.reference` label and `positive`/`within` taxon sets instead of `codes`;
+reference means within minus positive, and probability means P(positive | within).
+No taxon codes are copied onto the reference node. Unresolved task/checkpoint
+domains remain unreviewed, and score-only contest metadata cannot become a
+categorical headline, discovery label or default confirmation voice.
+
+Taxonomy code 0 resolves, everywhere, to the union of every dictionary root and
+its descendants, including future roots. Meta's stored numbering and children
+are unchanged. Local Star (1200, non-variable stellar source) and Galaxy (1300)
+are Static children, explicitly marked as Alertissimo extensions. Older intent
+using code 0 requires recompilation; unrelated older workflows still load.
+
+Summary features have native-name leaves at `feature.<name>` (multi-band) and
+`photometry.<band>.feature.<name>` (band-specific), with extractor/version in
+provenance and units in mapping descriptions. `crossmatch.transient.classification`
+reserves the association hypothesis separately from source classification.
+The new container namespaces refuse affected pre-25 intent with the recompilation
+remedy. These foundations do not move existing producer records, mappings or
+completed receipts. Producer splits, catalogue-label relocations, source lineage
+and the two-parameter contest quantifier follow as separate reviewed PRs.
+
 ## ANTARES catalogue closeout (version 24)
 
 The query-context leaf `separation.from_search_center` is retired. NED

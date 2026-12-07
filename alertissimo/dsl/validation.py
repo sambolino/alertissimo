@@ -473,7 +473,7 @@ def _validate_expression_paths(
                 for method in load_policy(reference.channel, origin)["classifiers"]:
                     if method["producer"] == reference.producer:
                         labels.update(_semantic_identifier(row["label"], preserve_case=True)
-                                      for row in method["vocabulary"])
+                                      for row in method["vocabulary"] if "codes" in row)
             suggestions = {label for label in labels if label != output and label.casefold() == output.casefold()}
             if output not in labels and len(suggestions) == 1:
                 issues.append(SurfaceValidationIssue(

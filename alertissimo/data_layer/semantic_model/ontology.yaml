@@ -1268,6 +1268,8 @@ levels:
         unit: mag/day
 
 <_classification_core>:
+  [taxon]:
+    description: "Reviewed taxonomy code set describing this output's target or reported type; not physical confirmation"
   [class]:
     description: "Class label, where applicable"
   [value]:
@@ -1298,8 +1300,6 @@ levels:
     $ref: <_classification_core>
     [native_class]:
       description: "Unchanged native label selected for this record or by the reviewed headline policy"
-    [taxon]:
-      description: "Candidate-scoped ELAsTiCC (plus local extension) code set from the reviewed vocabulary; not physical confirmation"
     [status]:
       description: "Explicit native or headline interpretation outcome, including missing, conflict, unsupported_version and error"
     [error_code]:
@@ -1351,6 +1351,20 @@ levels:
     description: "Named classification output, score, probability, label, or broker-provided classification field"
     <{output}>:
       $ref: <_classification_core>
+
+  <contest>:
+    description: "Binary classification questions and native two-pole scores"
+    <{positive}>:
+      description: "Positive side named by the producer's reviewed contest vocabulary"
+      <{reference}>:
+        description: "Reference side: vocabulary within minus positive; carries no copied taxon codes"
+        [probability]:
+          description: "Conditional probability of the positive side within the declared domain"
+          type: float
+          range: [0, 1]
+        [score]:
+          description: "Native score for the two-pole question, without implied probability calibration"
+          type: float
 
   $ref: <provenance>
 
@@ -1877,6 +1891,16 @@ levels:
   $ref: <forced_photometry>(L0)
   $ref: <flags>(L0)
   $ref: <provenance>
+  <photometry>:
+    <{filter}>:
+      <feature>:
+        description: "Native feature of this photometric band; extractor and version are provenance"
+        [{name}]:
+          description: "Native feature value; units and conventions are specified by its mapping"
+  <feature>:
+    description: "Native multi-band feature; extractor and version are provenance"
+    [{name}]:
+      description: "Native feature value; units and conventions are specified by its mapping"
   $edges:
     --canonical_for--> <summary>@{producer}:{channel}
   [detection_count]:
@@ -1930,6 +1954,9 @@ levels:
   $ref: <stellar_parameters>
   $ref: <kinematics>
   $ref: <morphology>
+  <transient>:
+    description: "Hypothesis about the transient implied by associating it with this source"
+    $ref: <classification>
   [rank]:
     description: "Rank of this match among multiple candidate matches from the same external source"
     type: integer

@@ -23,7 +23,7 @@ def reviewed_classifier_voice(broker, origin, producer) -> bool:
         return False
     inventory = policy.load_policy(broker, origin)
     return any(method["producer"] == producer and any(
-        row["status"] == "candidate" for row in method["vocabulary"]
+        row["status"] == "candidate" and bool(row.get("codes")) for row in method["vocabulary"]
     ) for method in inventory["classifiers"])
 
 

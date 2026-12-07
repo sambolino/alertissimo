@@ -8,7 +8,7 @@ provider inventories use `mapping_version: elasticc-v1` and policy IDs ending in
 and the operational audit does not change workflow meaning. Item-4a chunk 3 now
 admits reviewed headline-taxon discovery for ALeRCE/ZTF below. Item 4a also
 implements source lists, exact absence/selective top-ups and declared newest-first
-walks; current workflows use version 10. The [closeout](next_functional_work.md#4-semantic-discovery)
+walks; the classification remodel foundations below use version 25. The [closeout](next_functional_work.md#4-semantic-discovery)
 records the remaining route-specific limits.
 
 ## Classifier inventory
@@ -313,12 +313,40 @@ is score-only. Tags likewise preserve membership strings without class codes.
 
 ## Dictionary and scope
 
-Codes 0–2332 reproduce the ELAsTiCC hierarchy from Alex Malz and Rob Knop,
+The original ELAsTiCC nodes through 2332 retain their numbering and parent links from Alex Malz and Rob Knop,
 [LSSTDESC/elasticc commit 818ae71](https://github.com/LSSTDESC/elasticc/blob/818ae71e78d20b6f41810d7d6d9108ba4c17bcb1/taxonomy/taxonomy.ipynb).
 Ancestry follows explicit `parent` links, including Meta codes 0, 100, 200 and 300.
-It never follows digit arithmetic. The six nodes 9000, 9100, 9200, 9210, 9220 and
+It never follows digit arithmetic. Local Static children **1200 Star** (non-variable
+stellar source) and **1300 Galaxy** are Alertissimo extensions, not ELAsTiCC codes.
+The six nodes 9000, 9100, 9200, 9210, 9220 and
 9300 are reviewed Alertissimo-local extensions for moving, Solar System and
 artificial sources; they are not ELAsTiCC classes. No comet node is introduced.
+
+**Code 0's ordinary taxon-set meaning (version 25):** wherever it occurs in a set,
+resolve it to the union of every taxonomy root and all descendants, including
+future roots. This includes Meta and its children, Static, Variable and Moving.
+The dictionary itself documents this rule; it is not restricted to contests.
+No node is renumbered or reparented. Older workflows using code 0 require
+“recompile from its DSL text”; unaffected workflows and completed receipts stay
+unchanged. `star`/`1200` and `galaxy`/`1300` are ordinary aliases for the new nodes.
+
+### Remodel vocabulary foundations
+
+Ordinary label rows retain `codes`. A contest row instead has a `positive.reference`
+label plus `positive` and `within` code sets. Resolve the reference as within minus
+positive, never a copied reference code list. The probability is P(positive | within);
+a native score is not recalibrated. A documented versus-everything question uses
+`within: [0]` through ordinary taxonomy resolution. Known sides of unresolved
+domains may be recorded, but the row stays `unreviewed` with the unresolved side
+null. A reviewed row needs both nonempty valid sets, positive contained in within,
+and a nonempty reference. Contest labels are questions, not native categorical
+labels; they cannot supply categorical discovery pushdown, headlines or voices.
+
+The foundation records the reviewed SNN and star/galaxy domains under the existing
+inventory owners. It keeps RF checkpoint breadth, KN's exact background, Rubin
+SNN/EarlySNIa and LVRA physical taxonomy unresolved as approved. Splitting model
+producers and moving their mappings is the next PR, with its own compatibility
+boundary; this step does not create those records or alter current headlines.
 
 The cached dictionary validates unique integer codes, existing parents, acyclicity,
 unique trimmed/case-folded aliases and valid referenced codes. Every `/Other`

@@ -19,7 +19,7 @@ from .predicates import Predicate, SemanticReference
 
 NonEmptyStr = Annotated[str, Field(min_length=1, pattern=r".*\S.*")]
 PositiveFloat = Annotated[float, Field(gt=0)]
-CURRENT_DSL_VERSION = 24
+CURRENT_DSL_VERSION = 25
 LIGHTCURVE_DERIVATION_METHOD = "photometry_v1"
 LIGHTCURVE_DERIVATION_ARRAYS = frozenset({"points", "forced_photometry_points", "magnitude_rate_points", "color_points"})
 
@@ -759,6 +759,39 @@ class WorkflowIR(IRModel):
     def legacy_version(cls, value: Any) -> Any:
         if isinstance(value, dict) and "dsl_version" not in value:
             return {**value, "dsl_version": 1}
+        return value
+
+    @model_validator(mode="before")
+    @classmethod
+    def taxonomy_union_meaning_contract(cls, value: Any) -> Any:
+        """Old code-0 intent meant Meta only; never reinterpret it on load."""
+        if not isinstance(value, dict) or type(value.get("dsl_version", 1)) is not int or value.get("dsl_version", 1) >= 25:
+            return value
+
+        def visit(node):
+            if isinstance(node, BaseModel):
+                node = node.model_dump()
+            if not isinstance(node, dict):
+                return
+            if node.get("kind") == "comparison":
+                for ref, literal in ((node.get("left"), node.get("right")),
+                                     (node.get("right"), node.get("left"))):
+                    if isinstance(ref, dict) and isinstance(literal, dict):
+                        codes = literal.get("value")
+                        if (ref.get("kind") == "reference" and ref.get("semantic_type") == "classification"
+                            and ref.get("field_path") == "best.taxon" and literal.get("kind") == "literal"
+                            and isinstance(codes, (list, tuple)) and any(type(code) is int and code == 0 for code in codes)):
+                            raise ValueError("taxonomy code 0 changed to the all-root union in version 25; recompile from its DSL text")
+            for key, item in node.items():
+                if key != "value":
+                    if isinstance(item, (list, tuple)):
+                        for child in item:
+                            visit(child)
+                    else:
+                        visit(item)
+
+        for step in value.get("steps") or ():
+            visit(step)
         return value
 
     @model_validator(mode="before")

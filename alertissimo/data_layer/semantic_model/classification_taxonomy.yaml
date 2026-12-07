@@ -1,13 +1,19 @@
 # Classification taxonomy dictionary for Alertissimo headline comparison.
-# Codes 0–2332 reproduce the ELAsTiCC hierarchical taxonomy unchanged:
+# ELAsTiCC nodes 0–2332 retain their original numbering and parent links:
 #   LSSTDESC/elasticc, taxonomy/taxonomy.ipynb, commit 818ae71e78d20b6f41810d7d6d9108ba4c17bcb1
 #   https://github.com/LSSTDESC/elasticc/blob/818ae71e78d20b6f41810d7d6d9108ba4c17bcb1/taxonomy/taxonomy.ipynb
 #   Authors: Alex Malz, Rob Knop.
-# Codes 9000–9399 are an Alertissimo-local extension for real-sky classes that ELAsTiCC
+# Codes 1200 (Star) and 1300 (Galaxy), under Static, and codes 9000–9399
+# are an Alertissimo-local extension for real-sky classes that ELAsTiCC
 # did not simulate. They are not part of ELAsTiCC and must never be presented as such.
 # Do not add, renumber or reinterpret ELAsTiCC codes here. Extension changes need review.
+# Taxon-set resolution rule: wherever code 0 occurs, it denotes the union of
+# EVERY taxonomy root and all their descendants, including future roots. This
+# includes Meta and its unchanged children 100/200/300, Static (1000), Variable
+# (2000), and Moving (9000). It is an ordinary taxon-set rule, not contest-only.
+# The stored node 0 remains Meta; no nodes are reparented to implement the union.
 schema_version: 1
-taxonomy_id: elasticc-818ae71+alertissimo-ext-v1
+taxonomy_id: elasticc-818ae71+alertissimo-ext-v2
 nodes:
   - {"code": 0, "name": "Meta", "parent": null, "origin": "elasticc"}
   - {"code": 100, "name": "Meta/Other", "parent": 0, "origin": "elasticc", "used_for": "unused"}
@@ -15,6 +21,8 @@ nodes:
   - {"code": 300, "name": "NotClassified", "parent": 0, "origin": "elasticc"}
   - {"code": 1000, "name": "Static", "parent": null, "origin": "elasticc"}
   - {"code": 1100, "name": "Static/Other", "parent": 1000, "origin": "elasticc", "used_for": "unused"}
+  - {"code": 1200, "name": "Star", "parent": 1000, "origin": "alertissimo", "used_for": "non-variable stellar source"}
+  - {"code": 1300, "name": "Galaxy", "parent": 1000, "origin": "alertissimo"}
   - {"code": 2000, "name": "Variable", "parent": null, "origin": "elasticc"}
   - {"code": 2100, "name": "Variable/Other", "parent": 2000, "origin": "elasticc", "used_for": "unused"}
   - {"code": 2200, "name": "Non-Recurring", "parent": 2000, "origin": "elasticc"}
@@ -70,6 +78,10 @@ aliases:
   - {"alias": "static", "codes": [1000]}
   - {"alias": "1100", "codes": [1100]}
   - {"alias": "static_other", "codes": [1100]}
+  - {"alias": "1200", "codes": [1200]}
+  - {"alias": "star", "codes": [1200]}
+  - {"alias": "1300", "codes": [1300]}
+  - {"alias": "galaxy", "codes": [1300]}
   - {"alias": "2000", "codes": [2000]}
   - {"alias": "variable", "codes": [2000]}
   - {"alias": "2100", "codes": [2100]}
