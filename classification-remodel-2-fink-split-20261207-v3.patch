@@ -1,0 +1,30 @@
+diff --git a/tests/test_dsl_taxon_discovery.py b/tests/test_dsl_taxon_discovery.py
+index 24bae7d..268d9c2 100644
+--- a/tests/test_dsl_taxon_discovery.py
++++ b/tests/test_dsl_taxon_discovery.py
+@@ -388,7 +388,7 @@ def test_named_model_union_uses_its_current_candidate_rows_only(graph, monkeypat
+     ("alerce", "lsst", "stamp_classifier_rubin_beta", "rank-one label-contract search audit"),
+     ("fink", "ztf", "fink", "non-conditional model"),
+     ("fink", "lsst", "fink", "non-conditional model"),
+-    ("fink", "lsst", "cats", "no classification recipe maps the requested classifier"),
++    ("fink", "lsst", "cats", "rank-one label-contract search audit"),
+     ("lasair", "ztf", "sherlock", "non-conditional model"),
+     ("lasair", "lsst", "sherlock", "non-conditional model"),
+     ("antares", "ztf", "superphot_plus", "non-conditional model"),
+@@ -408,6 +408,7 @@ def test_remaining_pair_native_search_audits_do_not_borrow_alerce_ztf_contract(
+ 
+ @pytest.mark.parametrize("broker, origin, producer", [
+     ("alerce", "lsst", "stamp_classifier_rubin_beta_20260421"),
++    ("fink", "lsst", "cats"),
+     ("fink", "ztf", "fink"), ("fink", "lsst", "fink"),
+     ("lasair", "ztf", "sherlock"), ("lasair", "lsst", "sherlock"),
+     ("antares", "ztf", "superphot_plus"), ("antares", "lsst", "superphot_plus"),
+@@ -424,7 +425,7 @@ def test_remaining_pair_audits_preserve_bounded_native_questions(graph, broker,
+ 
+ @pytest.mark.parametrize("broker, origin, reason", [
+     ("fink", "ztf", "non-conditional model"),
+-    ("fink", "lsst", "no classification recipe maps the requested classifier"),
++    ("fink", "lsst", "non-conditional model"),
+     ("lasair", "ztf", "non-conditional model"),
+     ("lasair", "lsst", "non-conditional model"),
+ ])
