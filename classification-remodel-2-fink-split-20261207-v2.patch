@@ -1,0 +1,84 @@
+diff --git a/alertissimo/orchestration/ir/models.py b/alertissimo/orchestration/ir/models.py
+index d35bb13..be1635e 100644
+--- a/alertissimo/orchestration/ir/models.py
++++ b/alertissimo/orchestration/ir/models.py
+@@ -766,6 +766,7 @@ class WorkflowIR(IRModel):
+     def fink_classification_meaning_contract(cls, value: Any) -> Any:
+         """Refuse changed assertion ownership; completed receipts are not migrated."""
+         from alertissimo.data_layer.semantic_model.semantic_paths import reject_renamed_output_path
++        from alertissimo.data_layer.runtime.classification_headline import HEADLINE_FIELDS
+ 
+         if not isinstance(value, dict) or type(value.get('dsl_version', 1)) is not int or value.get('dsl_version', 1) >= 26:
+             return value
+@@ -804,7 +805,8 @@ class WorkflowIR(IRModel):
+                 if noun == 'classification' and (
+                     producer in (None, '*', 'fink') and (not path or path == 'assessment' or path.startswith('assessment.{output}'))
+                     or producer in (None, '*') and fink_lsst_possible and (path == 'best' or path.startswith('best.')
+-                        and path not in {'best.value', 'best.score', 'best.rank', 'best.method', 'best.description'})
++                        and path not in {'best.value', 'best.score', 'best.rank', 'best.method', 'best.description'}
++                        and not (producer is None and path in HEADLINE_FIELDS))
+                 ):
+                     raise ValueError('Fink classification assertion ownership changed in version 26; recompile from its DSL text')
+             if (noun == 'summary' and isinstance(path, str) and (path == 'feature' or path.startswith('feature.'))
+diff --git a/docs/provider_field_coverage.md b/docs/provider_field_coverage.md
+index 7b3a83a..f0dbeb6 100644
+--- a/docs/provider_field_coverage.md
++++ b/docs/provider_field_coverage.md
+@@ -1851,11 +1851,12 @@ assertion witness. Different qualified producers may use different assertions;
+ old queries relying on the former fused Fink record must be recompiled.
+ 
+ Version 26 rejects changed path/owner references, including affected broad
+-classification selectors (including unqualified Rubin best) and source-summary
+-counts, with the recompilation
+-remedy. Fresh retired spellings name their replacements. Unrelated older
+-workflows, source captures and completed historical receipt fields are not
+-rewritten; shared presentation still reads historical assessment spellings.
++classification selectors (including unqualified native Rubin best.class and
++best.probability) and source-summary counts, with the recompilation
++remedy. Unqualified derived headline fields, including best.taxon and best.status,
++retain their headline-only meaning and load unchanged. Fresh retired spellings name
++their replacements. Unrelated older workflows, source captures and completed
++historical receipt fields are not rewritten; shared presentation still reads historical assessment spellings.
+ 
+ The maintainer-approved **next PR 2b** implements per-output assessment taxon
+ from reviewed vocabularies for ALeRCE vectors on both surveys, Gaia DSC, Fink's
+diff --git a/tests/test_classification_native_taxon.py b/tests/test_classification_native_taxon.py
+index 1cc9ac2..a622074 100644
+--- a/tests/test_classification_native_taxon.py
++++ b/tests/test_classification_native_taxon.py
+@@ -120,7 +120,8 @@ def test_parent_labels_use_their_own_models_children():
+ @pytest.mark.parametrize("broker,producer,fields,status", [
+     ("lasair", "tns", {"best.class": "Other"}, "unreviewed"),
+     ("fink", "fink", {"best.class": "(TNS) Galaxy"}, "recognized_no_proposition"),
+-    ("fink", "anomaly", {"assessment.result.score": 0.2}, "score_only"),
++    ("fink", "anomaly_detection", {"assessment.anomaly.score": 0.2}, "score_only"),
++    ("fink", "anomaly", {"assessment.result.score": 0.2}, "classifier_unreviewed"),
+     ("fink", "fink", {"best.class": "Unknown"}, "sentinel"),
+     ("alerce", BHRF, {"best.class": "new-unmapped-label"}, "error"),
+ ])
+@@ -128,6 +129,7 @@ def test_abstaining_native_records_have_explicit_status_and_not_stays_unknown(br
+     result = policy.materialize_headlines(evidence(producer, fields, broker=broker))
+     record = native(result, producer)
+     assert record.get("best.status") == status
++    assert all(record.get(path) == value for path, value in fields.items())
+     assert record.get("best.taxon") is None
+     expression = predicate(f'classification@{producer}:{broker}.best.taxon = "supernova"')
+     negated = predicate(f'not (classification@{producer}:{broker}.best.taxon = "supernova")')
+diff --git a/tests/test_dsl_fink_classifier_remodel.py b/tests/test_dsl_fink_classifier_remodel.py
+index 20e50be..11ef420 100644
+--- a/tests/test_dsl_fink_classifier_remodel.py
++++ b/tests/test_dsl_fink_classifier_remodel.py
+@@ -252,3 +252,13 @@ def test_legacy_unqualified_best_cannot_gain_cats_as_an_extra_assertion():
+     raw['steps'].insert(0, {'op': 'lookup', 'target': {'ids': ['ZTF21abfmbix'], 'kind': 'object'},
+                            'sources': [{'broker': 'fink', 'origin': 'ztf'}]})
+     assert WorkflowIR.model_validate(raw).dsl_version == 25
++
++
++@pytest.mark.parametrize('field', ['best.taxon', 'best.status', 'best.source_method', 'best.native_probability'])
++@pytest.mark.parametrize('channel', [None, 'fink'])
++def test_legacy_headline_only_references_are_unaffected_by_native_producer_split(field, channel):
++    raw = {'dsl_version': 25, 'steps': [{'op': 'filter', 'predicate': {
++        'kind': 'exists', 'reference': {'semantic_type': 'classification',
++                                     'field_path': field, 'channel': channel}}}]}
++    assert WorkflowIR.model_validate(raw).dsl_version == 25
++    assert WorkflowRun.model_validate({'workflow': raw, 'steps': [{'step_index': 0}]}).workflow.dsl_version == 25
