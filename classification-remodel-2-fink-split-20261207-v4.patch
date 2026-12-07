@@ -1,0 +1,55 @@
+diff --git a/tests/test_orchestration_collection_admission.py b/tests/test_orchestration_collection_admission.py
+index ba1ae43..a0ca72b 100644
+--- a/tests/test_orchestration_collection_admission.py
++++ b/tests/test_orchestration_collection_admission.py
+@@ -35,6 +35,7 @@ LC = 'lightcurve@ztf:fink'
+ COUNT = f'count({LC}.points where photometry.g.psf.mag exists and photometry.g.upper_limit = false) >= 5'
+ EVERY = (f'for every {{filter}} in [g, r]: (count({LC}.points where '
+          'photometry.{filter}.psf.mag exists and photometry.{filter}.upper_limit = false) >= 5)')
++OUTPUT = 'for any {output}: (classification.assessment.{output}.probability >= 0.8)'
+ 
+ 
+ @pytest.fixture(scope='module')
+@@ -92,15 +93,15 @@ class Executor:
+         ))
+ 
+ 
+-@pytest.mark.parametrize('expression', [
+-    COUNT, EVERY, f'count({LC}.points) >= 10',
+-    f'for any {{filter}}: (min({LC}.points.photometry.{{filter}}.psf.mag) < 19)',
+-    f'max({LC}.points.photometry.g.psf.mag) < 19',
+-    'for any {output}: (classification.assessment.{output}.probability >= 0.8)',
++@pytest.mark.parametrize('expression, material', [
++    (COUNT, GET), (EVERY, GET), (f'count({LC}.points) >= 10', GET),
++    (f'for any {{filter}}: (min({LC}.points.photometry.{{filter}}.psf.mag) < 19)', GET),
++    (f'max({LC}.points.photometry.g.psf.mag) < 19', GET),
++    (OUTPUT, 'with classification from lc_classifier via alerce\n'),
+ ])
+-def test_later_collection_filters_validate_and_plan_after_required_material(graph, expression):
++def test_later_collection_filters_validate_and_plan_after_required_material(graph, expression, material):
+     # max < 19 is admissible but still unknown on open completeness.
+-    source = LOOKUP + GET + 'filter ' + expression
++    source = LOOKUP + material + 'filter ' + expression
+     result = validate_dsl(source, graph=graph, continue_from=None)
+     assert result.is_valid and result.is_runnable, result.lowering_error
+     assert result.compilation.workflow.dsl_version == CURRENT_DSL_VERSION
+@@ -109,6 +110,19 @@ def test_later_collection_filters_validate_and_plan_after_required_material(grap
+     assert plan.steps[-1].candidate_input_from.step_index == len(plan.steps) - 2
+ 
+ 
++@pytest.mark.parametrize('material', [GET, 'with classification via fink\n'])
++def test_fink_contests_do_not_supply_assessment_output_probabilities(graph, material):
++    source = LOOKUP + material + 'filter ' + OUTPUT
++    result = validate_dsl(source, graph=graph, continue_from=None)
++    assert result.is_valid and not result.is_runnable
++    assert 'classification.assessment.{output}.probability' in str(result.lowering_error)
++    assert 'material guaranteed before this step' in str(result.lowering_error)
++    executor = Executor()
++    with pytest.raises(SurfaceLoweringError, match='material guaranteed before this step'):
++        execute_dsl(source, graph=graph, executor=executor, continue_from=None)
++    assert executor.calls == []
++
++
+ @pytest.mark.parametrize('expression', [COUNT, EVERY])
+ def test_public_filter_selects_witnessed_candidates_and_binds_only_survivors(graph, expression):
+     executor = Executor()
