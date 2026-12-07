@@ -1,0 +1,1025 @@
+diff --git a/alertissimo/data_layer/presentation/portfolio_classification.py b/alertissimo/data_layer/presentation/portfolio_classification.py
+index 606425a5a208777fd1a54febc3d0c1c0306d18eb..5a1c1c2403df795dbdc796466b982a32a290ca3f 100644
+--- a/alertissimo/data_layer/presentation/portfolio_classification.py
++++ b/alertissimo/data_layer/presentation/portfolio_classification.py
+@@ -72,7 +72,7 @@ def classification_rows(portfolio: Portfolio | dict[str, Any]) -> list[dict[str,
+                 "output": output or None,
+                 "class": attributes.get("native_class", attributes.get("class")) if interpreted else attributes.get("class"),
+                 "headline": headline,
+-                "taxon": format_taxa(attributes.get("taxon")) if interpreted else None,
++                "taxon": format_taxa(attributes.get("taxon")) if interpreted or output.startswith("assessment.") else None,
+                 "scope": attributes.get("scope") if interpreted else None,
+                 "basis": attributes.get("basis") if interpreted else None,
+                 "candidate_status": attributes.get("candidate_status") if interpreted else None,
+diff --git a/alertissimo/data_layer/providers/antares/lsst/classifiers.yaml b/alertissimo/data_layer/providers/antares/lsst/classifiers.yaml
+index 289f325af71d06b533a2f081b74793d4850dff61..e643f2cdf58669a83a500d7a89290517a8ebb79f 100644
+--- a/alertissimo/data_layer/providers/antares/lsst/classifiers.yaml
++++ b/alertissimo/data_layer/providers/antares/lsst/classifiers.yaml
+@@ -62,6 +62,21 @@
+         {"label": "young_rubin_transients", "codes": null, "scope": "candidate", "status": "unreviewed"}
+       ],
+       "sentinels": []
++    },
++    {
++      "producer": "gaia_dr3",
++      "kind": "score_only",
++      "description": "Gaia DR3 DSC-Combmod class probabilities describe the matched Gaia source. The reviewed codes name the probability targets without selecting a class or supplying a transient vote.",
++      "sources": [
++        "alertissimo/data_layer/providers/antares/lsst/mappings.yaml",
++        "https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html"
++      ],
++      "vocabulary": [
++        {"label": "dsc_galaxy", "codes": [1300], "scope": "candidate", "status": "candidate"},
++        {"label": "dsc_quasar", "codes": [2332], "scope": "candidate", "status": "candidate"},
++        {"label": "dsc_star", "codes": [1200], "scope": "candidate", "status": "candidate"}
++      ],
++      "sentinels": []
+     }
+   ],
+   "note": "No default: classification input-survey provenance is unresolved. LSST locus membership does not establish an LSST classification.",
+diff --git a/alertissimo/data_layer/providers/antares/ztf/classifiers.yaml b/alertissimo/data_layer/providers/antares/ztf/classifiers.yaml
+index f8473aa4efd05f7947dde6be860833c17ddf3562..15a84af2b4575e5853a66ab3ff5fd62efc8c351b 100644
+--- a/alertissimo/data_layer/providers/antares/ztf/classifiers.yaml
++++ b/alertissimo/data_layer/providers/antares/ztf/classifiers.yaml
+@@ -100,6 +100,21 @@
+         {"label": "Inlier", "codes": null, "scope": "candidate", "status": "unreviewed"}
+       ],
+       "sentinels": []
++    },
++    {
++      "producer": "gaia_dr3",
++      "kind": "score_only",
++      "description": "Gaia DR3 DSC-Combmod class probabilities describe the matched Gaia source. The reviewed codes name the probability targets without selecting a class or supplying a transient vote.",
++      "sources": [
++        "alertissimo/data_layer/providers/antares/ztf/mappings.yaml",
++        "https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html"
++      ],
++      "vocabulary": [
++        {"label": "dsc_galaxy", "codes": [1300], "scope": "candidate", "status": "candidate"},
++        {"label": "dsc_quasar", "codes": [2332], "scope": "candidate", "status": "candidate"},
++        {"label": "dsc_star", "codes": [1200], "scope": "candidate", "status": "candidate"}
++      ],
++      "sentinels": []
+     }
+   ],
+   "note": "No default headline: Superphot+ presupposes a supernova. Its reviewed subtype vocabulary is retained for later explicit producer queries/voices. Delivery-survey membership does not establish classifier input-survey provenance; no provenance is fabricated.",
+diff --git a/alertissimo/data_layer/providers/fink/ztf/classifiers.yaml b/alertissimo/data_layer/providers/fink/ztf/classifiers.yaml
+index 84824753770e7fb62e36851d0f91dd4b433552f0..6b11ba90da7d0b3aa0eb0c08193487111904c7e0 100644
+--- a/alertissimo/data_layer/providers/fink/ztf/classifiers.yaml
++++ b/alertissimo/data_layer/providers/fink/ztf/classifiers.yaml
+@@ -859,7 +859,9 @@
+         "objects#d:mulens",
+         "sso#d:mulens"
+       ],
+-      "vocabulary": [],
++      "vocabulary": [
++        {"label": "microlensing", "codes": [2235], "scope": "candidate", "status": "candidate"}
++      ],
+       "sentinels": []
+     },
+     {
+@@ -899,7 +901,9 @@
+         "objects#d:slsn_score",
+         "sso#d:slsn_score"
+       ],
+-      "vocabulary": [],
++      "vocabulary": [
++        {"label": "SLSN", "codes": [2242], "scope": "candidate", "status": "candidate"}
++      ],
+       "sentinels": []
+     },
+     {
+diff --git a/alertissimo/data_layer/runtime/classification_headline.py b/alertissimo/data_layer/runtime/classification_headline.py
+index ff49af5d5cd39cb19b993f4c87ffed64ef89aac9..34f22a9871c3d6036240ba71ff35393a705a9668 100644
+--- a/alertissimo/data_layer/runtime/classification_headline.py
++++ b/alertissimo/data_layer/runtime/classification_headline.py
+@@ -23,6 +23,7 @@ from alertissimo.data_layer.paths import PROVIDERS_ROOT
+ from alertissimo.data_layer.representations import (
+     InternalEdgeId, InternalPortfolioId, InternalRecordId, Portfolio, SemanticRecord,
+ )
++from alertissimo.data_layer.semantic_model.semantic_paths import assessment_taxon_path
+ 
+ 
+ class HeadlinePolicyError(ValueError):
+@@ -93,6 +94,8 @@ def classifier_label_is_exclusive(broker, origin, producer, label, other_produce
+ 
+ def classification_material_available(reference, outputs) -> bool:
+     """Prove derived native fields from that producer's mapped input material."""
++    if assessment_taxon_path(reference.ontology_path):
++        return any(assessment_taxon_input(reference, field) for field in outputs)
+     if headline_material_available(reference, outputs):
+         return True
+     if not native_classification_reference(reference):
+@@ -110,6 +113,37 @@ def classification_material_available(reference, outputs) -> bool:
+     return False
+ 
+ 
++def assessment_taxon_input(reference, field) -> bool:
++    """Match a queried taxon to the native output that supplies its label or target."""
++    noun, _, qualifiers = field.semantic_record_type.partition("@")
++    producer, _, channel = qualifiers.partition(":")
++    dynamic = producer.startswith("{") and producer.endswith("}")
++    if (noun != reference.semantic_type or reference.channel not in (None, channel or field.broker)
++        or reference.producer not in (None, producer) and not dynamic):
++        return False
++    declared, _, measure = field.relative_field_path.rpartition(".")
++    requested = reference.field_path.removesuffix(".taxon")
++    declared_parent, _, output = declared.rpartition(".")
++    requested_parent, _, wanted = requested.rpartition(".")
++    if (declared_parent != requested_parent or not output
++        or output != wanted and "{output}" not in (output, wanted)
++        or measure not in {"class", "probability", "score"}):
++        return False
++    path = PROVIDERS_ROOT / field.broker / field.origin / "classifiers.yaml"
++    if not path.is_file():
++        return False
++    for method in load_policy(field.broker, field.origin)["classifiers"]:
++        if method["producer"] not in (producer, reference.producer) and not (dynamic and reference.producer is None):
++            continue
++        if measure == "class" and method["kind"] != "score_only":
++            return True
++        if measure != "class" and method["kind"] == "score_only" and any(
++            row["label"] == output and row.get("codes") for row in method["vocabulary"]
++        ):
++            return True
++    return False
++
++
+ def headline_search_predicate(predicate, *, broker, origin, graph):
+     """Back-translate a headline or named-model taxon into native label searches.
+ 
+@@ -230,12 +264,47 @@ def _translate_label(result, method, label):
+         result["best.subtype"] = row["subtype"]
+     if row["scope"] != "candidate" or row["codes"] is None:
+         return dict(result, **{"best.status": "recognized_no_proposition"})
+-    result["best.taxon"] = (resolve_taxon_set(row["codes"]) if 0 in row["codes"]
+-                            else tuple(sorted(row["codes"])))
++    result["best.taxon"] = _stored_taxon(row["codes"])
+     result["best.status"] = "available"
+     return result
+ 
+ 
++def _stored_taxon(codes):
++    return resolve_taxon_set(codes) if 0 in codes else tuple(sorted(codes))
++
++
++def derive_assessment_taxa(fields, *, prefix, method, origin):
++    """Recognize each delivered output independently of any selected classification."""
++    if method is None or not method["vocabulary"]:
++        return {}
++    if (field := method.get("input_survey_field")) and fields.get(field) != origin:
++        return {}
++    if method.get("version_rule") == "exact" and _key(fields.get("provenance.producer.version")) not in {
++        _key(version) for version in method["versions"]
++    }:
++        return {}
++    reviewed = {_key(row["label"]): row["codes"] for row in method["vocabulary"]
++                if row["status"] == "candidate" and row.get("codes")}
++    targets = method["kind"] == "score_only"
++    taxa = {}
++    for path, value in fields.items():
++        if not path.startswith(prefix + "."):
++            continue
++        output, _, measure = path[len(prefix) + 1:].partition(".")
++        if targets:
++            if measure not in {"score", "probability"} or type(value) not in (int, float) or not math.isfinite(value):
++                continue
++            label = output
++        elif measure == "class":
++            label = value
++        else:
++            continue
++        taxon_path = f"{prefix}.{output}.taxon"
++        if (codes := reviewed.get(_key(label))) and taxon_path not in fields:
++            taxa[taxon_path] = _stored_taxon(codes)
++    return taxa
++
++
+ def derive_native_fields(record, *, broker, origin, policy=None):
+     """Interpret this immutable assertion alone, never another version or method.
+ 
+diff --git a/alertissimo/data_layer/runtime/record_builder.py b/alertissimo/data_layer/runtime/record_builder.py
+index f0921b7356069dbfeac432ff5be46aada877a742..e176b2898b9fb240109ecc17963f6eaef65df09f 100644
+--- a/alertissimo/data_layer/runtime/record_builder.py
++++ b/alertissimo/data_layer/runtime/record_builder.py
+@@ -31,6 +31,7 @@ from alertissimo.data_layer.semantic_model.validation import (
+ )
+ 
+ from .capability_graph import split_semantic_path
++from .classification_headline import derive_assessment_taxa, load_policy
+ from .intrinsic_array_collector import (
+     IntrinsicArrayCollectionError,
+     collect_intrinsic_array_records,
+@@ -471,6 +472,9 @@ def build_portfolios_from_execution(
+     mappings_by_payload = _prepare_mappings_by_payload(mappings, transforms)
+     records_by_object: dict[Any, list[SemanticRecord]] = {}
+     make_record_id = record_id_factory or new_internal_record_id
++    broker, origin = execution.execution_provenance.broker, execution.execution_provenance.origin
++    inventory_path = root / broker / origin / "classifiers.yaml"
++    classifier_methods = None
+ 
+     # Search endpoints may return one-shot iterators. Materialize once so all
+     # payload definitions in this build see the identical finite result set.
+@@ -586,6 +590,17 @@ def build_portfolios_from_execution(
+                 fields = _resolve_dynamic_field_paths(fields)
+                 if not fields:
+                     continue
++                noun, _, qualifiers = semantic_type.partition("@")
++                producer, _, channel = qualifiers.partition(":")
++                prefix = {"classification": "assessment", "crossmatch": "classification.assessment"}.get(noun)
++                if (prefix and producer and channel in ("", broker)
++                    and any(path.startswith(prefix + ".") for path in fields)):
++                    if classifier_methods is None:
++                        classifier_methods = ({method["producer"]: method for method in
++                                               load_policy(broker, origin, providers_root=root)["classifiers"]}
++                                              if inventory_path.is_file() else {})
++                    fields.update(derive_assessment_taxa(fields, prefix=prefix, origin=origin,
++                                                         method=classifier_methods.get(producer)))
+                 records_by_object.setdefault(partition_key, []).append(
+                     SemanticRecord(
+                         internal_record_id=make_record_id(),
+diff --git a/alertissimo/data_layer/semantic_model/semantic_paths.py b/alertissimo/data_layer/semantic_model/semantic_paths.py
+index dde2e8eaa60fd2e8eb76178f6be0fa42ca241afc..304b003b016a6373dac6c2a6f16fee53dbe3e34d 100644
+--- a/alertissimo/data_layer/semantic_model/semantic_paths.py
++++ b/alertissimo/data_layer/semantic_model/semantic_paths.py
+@@ -60,11 +60,24 @@ def retired_quantity_path(semantic_path: str) -> bool:
+     return re.search(r"(?:^|\.)separation\.from_search_center(?:\.|$)", semantic_path) is not None
+ 
+ 
++def assessment_taxon_path(semantic_path: str) -> bool:
++    """Recognize an output's taxon on a classification or matched source."""
++    head, _, field = semantic_path.partition(".")
++    noun = head.split("@", 1)[0]
++    if noun == "crossmatch":
++        field = field.removeprefix("classification.") if field.startswith("classification.") else ""
++    elif noun != "classification":
++        return False
++    return re.fullmatch(r"assessment\.[^.]+\.taxon", field) is not None
++
++
+ def quantity_namespace_version(semantic_path: str) -> int:
+-    """Version reserving formerly generic scalar/parameter names as containers.
++    """Version that assigns meaning to a previously generic semantic path.
+ 
+     This guards historical intent only; completed record fields are never moved.
+     """
++    if assessment_taxon_path(semantic_path):
++        return 27
+     head, dot, tail = semantic_path.partition(".")
+     canonical = head.split("@", 1)[0] + dot + tail
+     if (re.match(r"^summary\.(?:feature|photometry\.[^.]+\.feature)(?:\.|$)", canonical)
+diff --git a/alertissimo/dsl/lowering.py b/alertissimo/dsl/lowering.py
+index dd14a45f4a6a81457451e38749d634b098c2262f..874e1742245e8898bd57a3f46b86b37db3bc5f4a 100644
+--- a/alertissimo/dsl/lowering.py
++++ b/alertissimo/dsl/lowering.py
+@@ -18,6 +18,7 @@ from pydantic import BaseModel, ConfigDict, ValidationError
+ 
+ from alertissimo.data_layer.runtime.capability_graph import CapabilityGraph
+ from alertissimo.data_layer.runtime.classification_headline import classification_derived_reference, headline_reference
++from alertissimo.data_layer.semantic_model.semantic_paths import assessment_taxon_path
+ from alertissimo.orchestration.ir import (
+     BooleanPredicate,
+     ClassifyStep,
+@@ -1168,7 +1169,8 @@ def _require_referenced_components(workflow: WorkflowIR, graph: CapabilityGraph,
+             if (not reference.field_path or classification_derived_reference(reference)
+                 or reference.semantic_type == "lightcurve" and reference.producer == "alertissimo"):
+                 continue
+-            component = reference.model_copy(update={"field_path": reference.field_path.split(".")[0]})
++            component = (reference if assessment_taxon_path(reference.ontology_path) else
++                         reference.model_copy(update={"field_path": reference.field_path.split(".")[0]}))
+             for owner_index in range(index - 1, population_start - 1, -1):
+                 owner = steps[owner_index]
+                 if not isinstance(owner, GetStep) or owner.op != "get_" + reference.semantic_type:
+diff --git a/alertissimo/dsl/predicate_lowering.py b/alertissimo/dsl/predicate_lowering.py
+index a8427176391cd832f9d00a3e0dc2ddfefc08f6aa..257ee4c02ec70a1690b7d333f132037d69facd98 100644
+--- a/alertissimo/dsl/predicate_lowering.py
++++ b/alertissimo/dsl/predicate_lowering.py
+@@ -16,6 +16,7 @@ from alertissimo.orchestration.ir.predicates import (
+     AggregateOperand, ElementReference, QuantifierPredicate, validate_collection_predicate,
+ )
+ from alertissimo.data_layer.runtime.classification_headline import native_classification_reference, resolve_taxon
++from alertissimo.data_layer.semantic_model.semantic_paths import assessment_taxon_path
+ 
+ from .expression import (
+     AggregateExpression,
+@@ -82,30 +83,33 @@ def lower_expression_predicate(
+         semantic_paths=semantic_paths,
+     )
+ 
+-    def operand(value, *, element=False):
++    def operand(value, *, collection=None):
+         if isinstance(value, AggregateExpression):
+-            if element:
++            if collection is not None:
+                 raise PredicateLoweringError("nested aggregates are not part of the beta DSL")
+-            return AggregateOperand(function=value.function, reference=_reference(value.reference),
+-                                    condition=(lower(value.condition, element=True)
++            reference = _reference(value.reference)
++            return AggregateOperand(function=value.function, reference=reference,
++                                    condition=(lower(value.condition, collection=reference)
+                                                if value.condition is not None else None))
+-        if element and isinstance(value, ReferenceExpression):
++        if collection is not None and isinstance(value, ReferenceExpression):
+             return ElementReference(field_path=".".join((value.root, *value.path)))
+         return _operand(value)
+ 
+-    def lower(node, *, element=False) -> Predicate:
++    def lower(node, *, collection=None) -> Predicate:
+         if isinstance(node, QuantifierExpression):
+             return QuantifierPredicate(quantifier=node.quantifier, parameter=node.parameter,
+-                                       values=node.values, operand=lower(node.operand, element=element))
++                                       values=node.values, operand=lower(node.operand, collection=collection))
+         if isinstance(node, ComparisonExpression):
+-            left, right = operand(node.left, element=element), operand(node.right, element=element)
++            left = operand(node.left, collection=collection)
++            right = operand(node.right, collection=collection)
+             for reference, literal in ((left, right), (right, left)):
+-                if (isinstance(reference, SemanticReference)
+-                        and reference.semantic_type == "classification"
+-                        and reference.field_path == "best.taxon"):
++                path = (reference.ontology_path if isinstance(reference, SemanticReference) else
++                        collection.ontology_path + "." + reference.field_path
++                        if isinstance(reference, ElementReference) else "")
++                if path == "classification.best.taxon" and isinstance(reference, SemanticReference) or assessment_taxon_path(path):
+                     if node.operator not in {"=", "!="} or not isinstance(literal, PredicateLiteral):
+                         raise PredicateLoweringError(
+-                            "classification.best.taxon requires = or != with an alias or code; "
++                            f"{path} requires = or != with an alias or code; "
+                             f"got {node.operator} {getattr(literal, 'value', literal)!r}"
+                         )
+                     try:
+@@ -121,12 +125,12 @@ def lower_expression_predicate(
+         if isinstance(node, BooleanExpression):
+             return BooleanPredicate(
+                 operator=node.operator,
+-                operands=tuple(lower(item, element=element) for item in node.operands),
++                operands=tuple(lower(item, collection=collection) for item in node.operands),
+             )
+         if isinstance(node, NotExpression):
+-            return NotPredicate(operand=lower(node.operand, element=element))
++            return NotPredicate(operand=lower(node.operand, collection=collection))
+         if isinstance(node, ExistsExpression):
+-            return ExistsPredicate(reference=operand(node.operand, element=element))
++            return ExistsPredicate(reference=operand(node.operand, collection=collection))
+         raise PredicateLoweringError(
+             f"unsupported expression node {type(node).__name__}"
+         )
+diff --git a/alertissimo/orchestration/confirmation/capability.py b/alertissimo/orchestration/confirmation/capability.py
+index 4e9b99cd8c87cf68894e587494d6b58f65bfe852..af71786a68509dc015e64747485f66e2a10a7895 100644
+--- a/alertissimo/orchestration/confirmation/capability.py
++++ b/alertissimo/orchestration/confirmation/capability.py
+@@ -22,7 +22,7 @@ def reviewed_classifier_voice(broker, origin, producer) -> bool:
+     if origin is None or not (policy.PROVIDERS_ROOT / broker / origin / "classifiers.yaml").is_file():
+         return False
+     inventory = policy.load_policy(broker, origin)
+-    return any(method["producer"] == producer and any(
++    return any(method["producer"] == producer and method["kind"] != "score_only" and any(
+         row["status"] == "candidate" and bool(row.get("codes")) for row in method["vocabulary"]
+     ) for method in inventory["classifiers"])
+ 
+diff --git a/alertissimo/orchestration/ir/models.py b/alertissimo/orchestration/ir/models.py
+index be1635e6dd04f952da1e83e812d94815eecdd13d..d8897d845554ff0697306f318cefa693c6b73b3a 100644
+--- a/alertissimo/orchestration/ir/models.py
++++ b/alertissimo/orchestration/ir/models.py
+@@ -19,7 +19,7 @@ from .predicates import Predicate, SemanticReference
+ 
+ NonEmptyStr = Annotated[str, Field(min_length=1, pattern=r".*\S.*")]
+ PositiveFloat = Annotated[float, Field(gt=0)]
+-CURRENT_DSL_VERSION = 26
++CURRENT_DSL_VERSION = 27
+ LIGHTCURVE_DERIVATION_METHOD = "photometry_v1"
+ LIGHTCURVE_DERIVATION_ARRAYS = frozenset({"points", "forced_photometry_points", "magnitude_rate_points", "color_points"})
+ 
+diff --git a/alertissimo/orchestration/ir/predicates.py b/alertissimo/orchestration/ir/predicates.py
+index beadf036f8a686718b536cfd01d3993374138184..07d5af3bc42ff4fcd5ec50f7aa3eb9b0bfe168b5 100644
+--- a/alertissimo/orchestration/ir/predicates.py
++++ b/alertissimo/orchestration/ir/predicates.py
+@@ -16,6 +16,8 @@ import re
+ 
+ from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator, model_validator
+ 
++from alertissimo.data_layer.semantic_model.semantic_paths import assessment_taxon_path
++
+ 
+ NonEmptyStr = Annotated[str, Field(min_length=1, pattern=r".*\S.*")]
+ 
+@@ -63,6 +65,10 @@ class SemanticReference(PredicateModel):
+             value += f"@*:{self.channel}"
+         return value
+ 
++    @property
++    def is_taxon(self) -> bool:
++        return self.ontology_path == "classification.best.taxon" or assessment_taxon_path(self.ontology_path)
++
+ 
+ class PredicateLiteral(PredicateModel):
+     kind: Literal["literal"] = "literal"
+@@ -138,16 +144,17 @@ class ComparisonPredicate(PredicateModel):
+     @model_validator(mode="after")
+     def restrict_code_sets(self):
+         for literal, reference in ((self.left, self.right), (self.right, self.left)):
+-            is_taxon = (isinstance(reference, SemanticReference)
+-                        and reference.semantic_type == "classification"
+-                        and reference.field_path == "best.taxon")
++            is_taxon = (isinstance(reference, SemanticReference) and reference.is_taxon
++                        or isinstance(reference, ElementReference) and any(
++                            assessment_taxon_path(noun + "." + reference.field_path)
++                            for noun in ("classification", "crossmatch")))
+             if isinstance(literal, PredicateLiteral):
+                 if isinstance(literal.value, tuple) and not (is_taxon and self.operator in {"=", "!="}):
+-                    raise ValueError("code tuples are only legal for classification.best.taxon = or !=")
++                    raise ValueError("code tuples are only legal for taxon comparisons using = or !=")
+                 if is_taxon and (self.operator not in {"=", "!="} or not isinstance(literal.value, tuple)):
+-                    raise ValueError("classification.best.taxon requires = or != and resolved code tuples")
++                    raise ValueError("taxon comparisons require = or != and resolved code tuples")
+             elif is_taxon:
+-                raise ValueError("classification.best.taxon requires a resolved literal")
++                raise ValueError("taxon comparisons require a resolved literal")
+         return self
+ 
+ 
+@@ -458,6 +465,8 @@ def validate_collection_predicate(predicate, *, semantic_paths=None, origins=(),
+             if collection is None:
+                 raise ValueError("element reference is only valid inside a count condition")
+             absolute = ".".join(p for p in (path(collection), node.field_path) if p)
++            if any(assessment_taxon_path(noun + "." + node.field_path) for noun in ("classification", "crossmatch")) and not assessment_taxon_path(absolute):
++                raise ValueError("assessment taxon comparisons require a classification or matched-source output")
+             from alertissimo.data_layer.semantic_model.semantic_paths import reject_renamed_output_path
+             qualified_collection = collection.qualified_record_type + ("." + collection.field_path if collection.field_path else "")
+             reject_renamed_output_path(qualified_collection + "." + node.field_path)
+diff --git a/alertissimo/orchestration/validation.py b/alertissimo/orchestration/validation.py
+index c9ac40b788aea12887fb802f16c3d65456d8a2e1..0ae09627104588cebcea4e0187347ea51d468324 100644
+--- a/alertissimo/orchestration/validation.py
++++ b/alertissimo/orchestration/validation.py
+@@ -35,8 +35,9 @@ from alertissimo.orchestration.confirmation.capability import (
+     confirmation_endpoints, classifier_voice_error, reviewed_classifier_voice, voice_predicate,
+ )
+ from alertissimo.data_layer.runtime.classification_headline import (
+-    classification_material_available, classification_derived_reference,
++    assessment_taxon_input, classification_material_available, classification_derived_reference,
+ )
++from alertissimo.data_layer.semantic_model.semantic_paths import assessment_taxon_path
+ from alertissimo.orchestration.ir.predicates import (
+     Predicate, SemanticReference, BooleanPredicate, and_predicates, iter_semantic_references, predicate_requires_reference,
+ )
+@@ -1313,6 +1314,8 @@ def component_output_matches(step: GetStep, field: FieldMappingCapability, compo
+     actual_producer = _semantic_record_producer(field.semantic_record_type)
+     if producer is not None and actual_producer != producer and not _DYNAMIC_QUALIFIER.fullmatch(actual_producer or ""):
+         return False
++    if assessment_taxon_path(component.ontology_path):
++        return assessment_taxon_input(component, field)
+     declared, requested = field.relative_field_path.split("."), component.field_path.split(".")
+     return len(declared) >= len(requested) and all(
+         actual == wanted or _DYNAMIC_QUALIFIER.fullmatch(actual) or _DYNAMIC_QUALIFIER.fullmatch(wanted)
+diff --git a/tests/test_alerce_classification_mappings.py b/tests/test_alerce_classification_mappings.py
+index 9e592b3ec79a1650498de299254d3e986222e125..29553fd37f0595803ce7b7b8e22e5f99ed3993af 100644
+--- a/tests/test_alerce_classification_mappings.py
++++ b/tests/test_alerce_classification_mappings.py
+@@ -70,6 +70,26 @@ def test_probability_version_is_provenance_and_class_is_assessment_namespace():
+     assert not any("1.2.0" in field for field in record.fields)
+ 
+ 
++def test_per_output_taxon_keeps_rank_and_is_scoped_to_the_delivering_model():
++    rows = [
++        {"classifier_name": producer, "class_name": label, "classifier_version": "1.2.0",
++         "probability": probability, "ranking": rank}
++        for producer, label, probability, rank in [
++            ("lc_classifier", "AGN", 0.9, 1),
++            ("lc_classifier", "SNIa", 0.1, 2),
++            ("stamp_classifier", "SNIa", 0.8, 2),
++        ]
++    ]
++    competing, record, other = _build("query_probabilities", rows).records
++    assert competing.get("assessment.AGN.taxon") == (2332,)
++    assert record.get("assessment.SNIa.taxon") == (2222,)
++    assert record.get("assessment.SNIa.rank") == 2
++    assert record.get("assessment.SNIa.probability") == 0.1
++    assert other.get("assessment.SNIa.class") == "SNIa"
++    assert not other.has("assessment.SNIa.taxon")
++    assert not record.has("best.taxon")
++
++
+ def test_filter_specific_calibration_paths_are_bound_from_fid():
+     portfolio = _build(
+         "query_forced_photometry",
+diff --git a/tests/test_alerce_lsst_authoritative_payloads.py b/tests/test_alerce_lsst_authoritative_payloads.py
+index f1ebc5bf19e2ce9cdfb9e1b716e29f1c6e5daa68..60f55362a9c81426efb19a05238b8a5cc68e0ac6 100644
+--- a/tests/test_alerce_lsst_authoritative_payloads.py
++++ b/tests/test_alerce_lsst_authoritative_payloads.py
+@@ -248,9 +248,19 @@ def test_shared_rubin_detection_fields_converge_with_antares_semantic_paths():
+ def test_probability_row_is_classifier_produced_assessment_not_computed_best():
+     row=fixture("query_probabilities")[0]; r=build("query_probabilities",[row]).records[0]
+     assert r.semantic_type=="classification@stamp_classifier_rubin_beta:alerce"
+-    assert dict(r.fields)=={"provenance.producer.name":"stamp_classifier_rubin_beta","provenance.producer.version":201,"assessment.SN.class":"SN","assessment.SN.probability":0.1623767,"assessment.SN.rank":2}
++    assert dict(r.fields)=={"provenance.producer.name":"stamp_classifier_rubin_beta","provenance.producer.version":201,"assessment.SN.class":"SN","assessment.SN.probability":0.1623767,"assessment.SN.rank":2,"assessment.SN.taxon":(2220,2242,2246)}
+     assert "best.class" not in r.fields
+ 
++
++def test_per_output_taxon_respects_the_pinned_rubin_classifier_version():
++    reviewed = next(row for row in fixture("query_probabilities")
++                    if row["classifier_version"] == 202 and row["class_name"] == "SN")
++    supported = build("query_probabilities", [reviewed]).records[0]
++    unsupported = build("query_probabilities", [{**reviewed, "classifier_version": "202"}]).records[0]
++    assert supported.get("assessment.SN.taxon") == (2220, 2242, 2246)
++    assert unsupported.get("assessment.SN.class") == "SN"
++    assert not unsupported.has("assessment.SN.taxon")
++
+ def test_lightcurve_delegates_all_three_branches_without_edges():
+     p=build("query_lightcurve",fixture("query_lightcurve"))
+     detections=[r for r in p.records if r.semantic_type=="measurement@lsst:alerce"]
+diff --git a/tests/test_antares_lsst_authoritative_payloads.py b/tests/test_antares_lsst_authoritative_payloads.py
+index 519cee511a15d3ae693cfaffe089d405b9c1e795..b45476d304644c5ed7809789f4f0aa33d0558c46 100644
+--- a/tests/test_antares_lsst_authoritative_payloads.py
++++ b/tests/test_antares_lsst_authoritative_payloads.py
+@@ -72,6 +72,8 @@ def test_catalog_probe_direct_rows_zero_unaccounted_and_no_edges():
+  gaia=[dict(r.fields) for r in records(p,'crossmatch@gaia_dr3:antares')]
+  expected={'color.BP-RP.diff':0.6110668,'color.BP-G.diff':0.053186417,'color.G-RP.diff':0.5578804,'classification.assessment.dsc_galaxy.probability':1.3322759e-08,'classification.assessment.dsc_quasar.probability':0.97776324,'classification.assessment.dsc_star.probability':0.022236746}
+  assert any(all(row.get(key)==value for key,value in expected.items()) for row in gaia)
++ assert any(all(row.get(f'classification.assessment.dsc_{label}.taxon') == (code,)
++                for label, code in [('star', 1200), ('galaxy', 1300), ('quasar', 2332)]) for row in gaia)
+  milliquas=records(p,'crossmatch@milliquas:antares')
+  assert len(milliquas)==3
+  assert [(r.get('photometry.B.mag'),r.get('photometry.R.mag'),r.get('redshift')) for r in milliquas]==[(18.68,17.9,0.1),(20.58,20.05,1.7),(21.7,21.09,None)]
+diff --git a/tests/test_antares_registry_architecture.py b/tests/test_antares_registry_architecture.py
+index 03a875316540a097bb250394d7ee4ede13d53010..03048d466dfbe2fd13610f8c31cb241f1730efab 100644
+--- a/tests/test_antares_registry_architecture.py
++++ b/tests/test_antares_registry_architecture.py
+@@ -960,7 +960,7 @@ def test_milliquas_capture_query_reuses_its_locus_receipt_for_replay_and_continu
+     assert dict(replayed_record.fields) == dict(record.fields)
+     continued = execute_dsl('filter crossmatch@milliquas:antares.redshift < 2', executor=Executor(), continue_from=result)
+     assert {summary_object_identity(item) for item in continued.portfolios} == {('lsst', oid)}
+-    assert result.workflow.dsl_version == 26 and payload == snapshot and len(calls) == 1
++    assert result.workflow.dsl_version == 27 and payload == snapshot and len(calls) == 1
+ 
+ 
+ NED_FIELDS = {
+@@ -1145,7 +1145,7 @@ def test_ned_captured_locus_executes_and_reuses_receipts_without_new_calls(condi
+     assert dict(replayed_record.fields) == dict(record.fields)
+     continued = execute_dsl('filter crossmatch@ned:antares.color.B-V.reddening < 1', executor=Executor(), continue_from=result)
+     assert {summary_object_identity(item) for item in continued.portfolios} == {('lsst', oid)}
+-    assert result.workflow.dsl_version == 26 and payload == snapshot and len(calls) == 1
++    assert result.workflow.dsl_version == 27 and payload == snapshot and len(calls) == 1
+ 
+ 
+ @pytest.mark.parametrize('origin', ['ztf', 'lsst'])
+diff --git a/tests/test_antares_ztf_classification_context.py b/tests/test_antares_ztf_classification_context.py
+index 4c50cf95b022e6ce1207fb71c521a1cc632a6c06..9ac81ea954ab90ff18ea31369b7819fccc9b603b 100644
+--- a/tests/test_antares_ztf_classification_context.py
++++ b/tests/test_antares_ztf_classification_context.py
+@@ -74,6 +74,9 @@ def test_frozen_catalogue_fields_keep_values_identity_and_source_rows():
+     assert variability.get("identity.object_id") == variability_row["source"]
+     for field, raw in PROBABILITIES.items():
+         assert gaia.get(field) == gaia_row[raw]
++    for name, code in (("star", 1200), ("galaxy", 1300), ("quasar", 2332)):
++        assert gaia.get(f"classification.assessment.dsc_{name}.taxon") == (code,)
++    assert not any(path.startswith("classification.best.") for path in gaia.fields)
+     assert variability.get("classification.assessment.catalogue.class") == variability_row["class"] == "RS"
+     assert variability.get("classification.assessment.catalogue.method") == variability_row["classifier"] == "nTransits:5+"
+     assert gaia.internal_source.payload_key == "locus_catalog_gaia"
+@@ -131,6 +134,24 @@ def test_missing_catalogue_relationship_supplies_no_invented_evidence(graph):
+                    for p in result.portfolios for r in p.records)
+ 
+ 
++def test_catalogue_taxon_filter_uses_the_same_source_as_the_probability(graph):
++    executor = Executor()
++    source = f"object {OID} from ztf via antares\nwith crossmatch from gaia_dr3 via antares\n"
++    prefix = GAIA + ".classification.assessment.dsc_star."
++    condition = f'filter {prefix}taxon = "static" and {prefix}probability >= 0.99\n'
++    selected = execute_dsl(source + condition, graph=graph, executor=executor, continue_from=None)
++    assert {summary_object_identity(p) for p in selected.portfolios} == {("ztf", OID)}
++    assert len(executor.calls) == 1
++    assert all(plan.predicate_realization is None or plan.predicate_realization.pushdown is None
++               for step in selected.run.steps for plan in step.endpoint_plans)
++    rejected = execute_dsl(f'filter {prefix}taxon != 1200\n', graph=graph, executor=executor,
++                           continue_from=selected)
++    assert rejected.portfolios == () and len(executor.calls) == 1
++    missing = execute_dsl(source + f'filter not ({prefix}taxon = "star")\n', graph=graph,
++                          executor=Executor(rich=False), continue_from=None)
++    assert missing.portfolios == ()
++
++
+ def test_candidate_get_does_not_promote_catalogue_classification_to_candidate_evidence(graph):
+     step = GetClassificationStep(sources=[Source(broker="antares", origin="ztf")])
+     assert validate_step_capabilities(step, graph).status == "supported"
+diff --git a/tests/test_classification_headline_policy.py b/tests/test_classification_headline_policy.py
+index f461503d32ca25043c58db36498a39755aa29c8e..d0d52023b97f185c2056746677463ddd1ff8d85d 100644
+--- a/tests/test_classification_headline_policy.py
++++ b/tests/test_classification_headline_policy.py
+@@ -587,18 +587,26 @@ def test_full_inventory_covers_mappings_fixtures_and_each_classifiers_labels(bro
+     mapped = {producer for assignments in _mapping_outputs(broker, origin).values()
+               for producer, _ in assignments}
+     seen = {producer for _, producer, _ in observed}
+-    # Source-scoped contest inventories are owned by an actual embedded
+-    # crossmatch mapping; the native alert-classifier audit excludes that scope.
++    # Source-scoped vocabulary is owned by embedded mappings, outside the
++    # native alert-classifier audit. Each reviewed target needs its own field.
+     mappings = yaml.safe_load((ROOT / 'alertissimo/data_layer/providers' / broker / origin / 'mappings.yaml').read_text())['mappings']
+     embedded = {path.split('@', 1)[1].split('.', 1)[0].split(':', 1)[0]
+                 for path in mappings if path.startswith('crossmatch@') and '.classification.' in path}
+     source_contests = {producer for producer, method in inventory.items() if method['vocabulary']
+                        and all('positive' in row and row['scope'] == 'catalogue_association'
+                                for row in method['vocabulary'])}
++    source_targets = {producer for producer in embedded if producer not in mapped | seen and
++                      inventory.get(producer, {}).get('kind') == 'score_only' and
++                      inventory[producer]['vocabulary'] and all(
++                          row.get('codes') and any(
++                              f'crossmatch@{producer}:{broker}.classification.assessment.{row["label"]}.{measure}' in mappings
++                              for measure in ('score', 'probability'))
++                          for row in inventory[producer]['vocabulary'])}
+     assert source_contests <= embedded
+-    assert not source_contests.intersection(policy['headline'])
++    assert not (source_contests | source_targets).intersection(policy['headline'])
+     assert mapped | seen <= inventory.keys(), (broker, origin, (mapped | seen) - inventory.keys())
+-    assert inventory.keys() <= mapped | seen | source_contests, (broker, origin, inventory.keys() - (mapped | seen | source_contests))
++    covered = mapped | seen | source_contests | source_targets
++    assert inventory.keys() <= covered, (broker, origin, inventory.keys() - covered)
+     for path, producer, label in observed:
+         if label is None:
+             continue
+@@ -734,7 +742,8 @@ def test_every_reviewed_candidate_mapping_is_exact(broker, origin):
+             expected = mappings["antares"]  # Same reviewed subtype meanings; input scope remains required.
+     policy = load_policy(broker, origin)
+     rows = [row for method in policy["classifiers"]
+-            if method["producer"] in policy["headline"] or broker == "antares"
++            if method["producer"] in policy["headline"]
++            or broker == "antares" and method["kind"] != "score_only"
+             for row in method["vocabulary"]]
+     assert {r["label"]: set(r["codes"]) for r in rows if r["status"] == "candidate"} == expected
+     assert all(r["codes"] is None for r in rows if r["status"] == "catalogue_association")
+diff --git a/tests/test_classification_native_taxon.py b/tests/test_classification_native_taxon.py
+index a62207497ca755c68d409f533a208ecb24f678b3..69f3b5bf1b5053b05552f88e343d97d70de8b775 100644
+--- a/tests/test_classification_native_taxon.py
++++ b/tests/test_classification_native_taxon.py
+@@ -276,7 +276,7 @@ def test_qualified_native_taxon_runs_through_public_facade_and_continuation(grap
+     source = start + (("with classification\nfilter " if placement == "filter" else "where ") + condition)
+     validation = validate_dsl(source, graph=graph, continue_from=None)
+     assert validation.is_runnable, validation.lowering_error
+-    assert validation.compilation.workflow.dsl_version == 26
++    assert validation.compilation.workflow.dsl_version == 27
+     executor = Executor()
+     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+     assert [summary_object_identity(p)[1] for p in result.portfolios] == [IDS[0]]
+@@ -285,7 +285,7 @@ def test_qualified_native_taxon_runs_through_public_facade_and_continuation(grap
+     before, calls = result.to_dict(), deepcopy(executor.calls)
+     child = execute_dsl("filter " + condition, graph=graph, executor=executor, continue_from=result)
+     assert [summary_object_identity(p)[1] for p in child.portfolios] == [IDS[0]]
+-    assert child.workflow.dsl_version == 26 and executor.calls == calls and result.to_dict() == before
++    assert child.workflow.dsl_version == 27 and executor.calls == calls and result.to_dict() == before
+     assert WorkflowIR.model_validate_json(child.workflow.model_dump_json()) == child.workflow
+     assert all("taxon" not in str(params) for _, params in executor.calls)
+ 
+@@ -436,7 +436,7 @@ def test_reused_raw_material_keeps_its_existing_native_interpretation(monkeypatc
+ 
+ def test_unversioned_native_interpretation_load_is_refused_and_current_construction_is_explicit():
+     steps = [FilterStep(predicate=predicate(f'classification@{BHRF}:alerce.best.taxon = "tde"'))]
+-    assert WorkflowIR(steps=steps).dsl_version == 26
++    assert WorkflowIR(steps=steps).dsl_version == 27
+     raw = {"steps": [step.model_dump(mode="json") for step in steps]}
+     with pytest.raises(ValidationError, match="meaning changed in version 6; recompile"):
+         WorkflowIR.model_validate(raw)
+diff --git a/tests/test_dsl_alerce_classification.py b/tests/test_dsl_alerce_classification.py
+index eff5fd8c635102018fef48c5fed3e3afa85866ad..a2a58d325b5ad79bc42c1b7c0a2375f799be926e 100644
+--- a/tests/test_dsl_alerce_classification.py
++++ b/tests/test_dsl_alerce_classification.py
+@@ -72,6 +72,25 @@ def classification_records(portfolios):
+             and not record.semantic_type.startswith("classification@headline:")]
+ 
+ 
++def test_assessment_taxon_quantifier_can_match_a_lower_ranked_output(monkeypatch):
++    calls, _ = recorded_client(monkeypatch, "ztf", probability_rows=[
++        {"classifier_name": "lc_classifier", "classifier_version": "fixture", "class_name": label,
++         "probability": probability, "ranking": rank}
++        for label, probability, rank in [("AGN", 0.7, 1), ("SNIa", 0.3, 2)]
++    ])
++    source = 'object ZTF21abfmbix from ztf via alerce\nwith classification via alerce\n'
++    first = execute_dsl(source, executor=RegistryEndpointExecutor(), continue_from=None)
++    before, calls_before = first.to_dict(), list(calls)
++    expression = ('filter for any {output}: (classification.assessment.{output}.taxon = "supernova" '
++                  'and classification.assessment.{output}.rank = 2)\n')
++    selected = execute_dsl(expression, executor=RegistryEndpointExecutor(), continue_from=first)
++    assert {summary_object_identity(p) for p in selected.portfolios} == {("ztf", "ZTF21abfmbix")}
++    rejected = execute_dsl(expression.replace("rank = 2", "rank = 1"),
++                           executor=RegistryEndpointExecutor(), continue_from=first)
++    assert rejected.portfolios == ()
++    assert first.to_dict() == before and calls == calls_before
++
++
+ @pytest.mark.parametrize("origin,oid,classifier", [
+     ("ztf", "ZTF21abfmbix", None),
+     ("ztf", "ZTF21abfmbix", "lc_classifier"),
+diff --git a/tests/test_dsl_alerce_lsst_temporal.py b/tests/test_dsl_alerce_lsst_temporal.py
+index 0f3a17be588b010d893cc99c1da52141919cfbee..3dca86cc29937e655cb86e74fba8639b0706bf07 100644
+--- a/tests/test_dsl_alerce_lsst_temporal.py
++++ b/tests/test_dsl_alerce_lsst_temporal.py
+@@ -228,7 +228,7 @@ def test_version_fourteen_run_loads_and_continues_without_scale_fields(graph):
+ def test_current_run_is_refused_by_version_fourteen_runtime(graph, monkeypatch):
+     from alertissimo.orchestration.ir import models
+     current = execute_dsl("objects from lsst via alerce\nlatest 1", graph=graph, executor=Executor(), continue_from=None)
+-    assert current.workflow.dsl_version == 26
++    assert current.workflow.dsl_version == 27
+     snapshot = current.run.model_dump_json()
+     monkeypatch.setattr(models, "CURRENT_DSL_VERSION", 14)
+     with pytest.raises(ValidationError, match="newer than supported version 14"):
+diff --git a/tests/test_dsl_confirm.py b/tests/test_dsl_confirm.py
+index 64e9e01f6c6532f9dd4f3c0e66972ca576c4ac81..f46a081e39c6926e3b968e06c7ce856b131d3050 100644
+--- a/tests/test_dsl_confirm.py
++++ b/tests/test_dsl_confirm.py
+@@ -222,7 +222,7 @@ def test_producer_voice_syntax_keeps_candidate_origin_and_broker_separate():
+     )
+     assert result.is_runnable, result.lowering_error
+     step = result.compilation.workflow.steps[-1]
+-    assert result.compilation.workflow.dsl_version == 26
++    assert result.compilation.workflow.dsl_version == 27
+     assert [(source.origin, source.broker, source.producer) for source in step.sources] == [
+         ("ztf", "alerce", None), ("ztf", "alerce", "lc_classifier_bhrf_forced_phot"),
+     ]
+diff --git a/tests/test_dsl_confirm_latest.py b/tests/test_dsl_confirm_latest.py
+index 0f67b81ee202eb064df4531a02bb8ddcc3430021..29896d03dbf693d1df7e98d3e66a8f37221b895b 100644
+--- a/tests/test_dsl_confirm_latest.py
++++ b/tests/test_dsl_confirm_latest.py
+@@ -86,7 +86,7 @@ def test_new_programs_rank_confirmed_survivors_independently_of_clause_order(gra
+     validation = validate_dsl(source, graph=graph, continue_from=None)
+     assert validation.is_runnable, validation.lowering_error
+     workflow = validation.compilation.workflow
+-    assert workflow.dsl_version == 26
++    assert workflow.dsl_version == 27
+     assert [step.op for step in workflow.steps] == ["cone_search", "confirm"]
+     assert workflow.steps[0].selection.after_step == 1
+     assert validation.plan.expected_calls["ztf/fink"]["evidence_calls_worst_case"] is None
+@@ -170,7 +170,7 @@ def test_version_5_runtime_refuses_version_6_workflow(graph, monkeypatch):
+     from alertissimo.orchestration.ir import models
+     workflow = validate_dsl(CONE + WHERE + CONFIRM + "latest 1\n", graph=graph,
+                             continue_from=None).compilation.workflow
+-    assert workflow.dsl_version == 26
++    assert workflow.dsl_version == 27
+     monkeypatch.setattr(models, "CURRENT_DSL_VERSION", 5)
+     with pytest.raises(ValidationError, match="newer than supported"):
+         WorkflowIR.model_validate_json(workflow.model_dump_json())
+diff --git a/tests/test_dsl_counterpart_match.py b/tests/test_dsl_counterpart_match.py
+index 9d5f18dcc8571c27d1156cde2789ba8416634031..e5075ef9dda95d4294d743179cebaf9f1284eac7 100644
+--- a/tests/test_dsl_counterpart_match.py
++++ b/tests/test_dsl_counterpart_match.py
+@@ -109,7 +109,7 @@ def test_counterparts_acquired_per_candidate_with_symmetric_edges_and_no_identit
+     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+     other = "lsst" if origin == "ztf" else "ztf"
+     assert len(result.workflow.steps) == 2 and result.workflow.steps[1].op == "match"
+-    assert result.workflow.dsl_version == 26
++    assert result.workflow.dsl_version == 27
+     assert identities(result.portfolios) == {(origin, IDS[0]), (other, IDS[0])}
+     cones = [call for call in executor.calls if call[1] == other and call[2] != "objects"]
+     assert len(cones) == 2 and [call[3]["ra"] for call in cones] == [120., 121.]
+diff --git a/tests/test_dsl_expressions.py b/tests/test_dsl_expressions.py
+index 613b7c6bb71d177f0c02beec068e2213aab270ad..4d9d26d8f25f234e93ac69e1087a7e5abd789b1f 100644
+--- a/tests/test_dsl_expressions.py
++++ b/tests/test_dsl_expressions.py
+@@ -324,7 +324,7 @@ def test_literal_case_sensitive_alerce_output_matches_captured_probability(quali
+                for record in portfolio.records_of_type('classification@lc_classifier:alerce'))
+     assert result.workflow.steps[-1].predicate.left.field_path == 'assessment.SNIa.probability'
+     assert result.workflow.steps[-1].predicate.left.qualified_record_type == 'classification@lc_classifier:alerce'
+-    assert result.workflow.dsl_version == 26
++    assert result.workflow.dsl_version == 27
+     from alertissimo.api import validate_dsl
+     lower = f'filter classification@lc_classifier:alerce.assessment.snia.probability = {value}'
+     validation = validate_dsl(lower, continue_from=result)
+diff --git a/tests/test_dsl_fink_classifier_remodel.py b/tests/test_dsl_fink_classifier_remodel.py
+index 11ef420fa4a2655946cdb1b87b08cb60c2abd185..28f79ee1c32344b39f21766b07750f0677e63670 100644
+--- a/tests/test_dsl_fink_classifier_remodel.py
++++ b/tests/test_dsl_fink_classifier_remodel.py
+@@ -18,6 +18,7 @@ from alertissimo.data_layer.runtime.record_builder import build_portfolios_from_
+ from alertissimo.data_layer.presentation.portfolio_classification import classification_rows
+ from alertissimo.dsl.predicate_lowering import lower_expression_predicate
+ from alertissimo.orchestration.ir import WorkflowIR
++from alertissimo.orchestration.confirmation.capability import reviewed_classifier_voice
+ from alertissimo.orchestration.normalization import normalize_workflow_execution
+ from alertissimo.orchestration.normalization.predicate import evaluate_portfolio_predicate_truth
+ from alertissimo.orchestration.runtime.models import WorkflowRun
+@@ -76,6 +77,22 @@ def test_ztf_models_keep_each_native_number_and_payload_row(endpoint):
+     assert all(edge.edge_type != '--derived_from-->' for p in portfolios for edge in p.edges)
+ 
+ 
++def test_one_sided_scores_get_target_taxa_without_becoming_voices():
++    first = {**fixture('ztf', 'objects')[0], 'd:mulens': 0.0, 'd:slsn_score': 0.01}
++    sentinel = {**first, 'd:mulens': -1, 'd:slsn_score': -1}
++    portfolio, = build('ztf', 'objects', [first, sentinel])
++    for producer, output, code, score in [
++        ('microlensing', 'microlensing', 2235, 0.0), ('superluminous', 'SLSN', 2242, 0.01),
++    ]:
++        record, = [r for r in portfolio.records if r.semantic_type == f'classification@{producer}:fink']
++        assert record.get(f'assessment.{output}.taxon') == (code,)
++        assert record.get(f'assessment.{output}.score') == score
++        assert not record.has('best.class') and not record.has('best.taxon')
++        assert not reviewed_classifier_voice('fink', 'ztf', producer)
++    assert all(not any(key.endswith('.taxon') for key in r.fields)
++               for r in portfolio.records if r.semantic_type == 'classification@snn:fink')
++
++
+ def test_cats_keeps_only_the_delivered_class_and_native_maximum_probability():
+     rows = fixture('lsst', 'sources')[:1]
+     rows += [{**deepcopy(rows[0]), 'f:clf_cats_class': 21, 'f:clf_cats_score': 0.65}]
+@@ -83,9 +100,10 @@ def test_cats_keeps_only_the_delivered_class_and_native_maximum_probability():
+     portfolio, = build('lsst', 'sources', rows)
+     cats = [record for record in portfolio.records if record.semantic_type == 'classification@cats:fink']
+     assert len(cats) == 2
+-    for record, row, output in zip(cats, rows, ['SN_like','Periodic']):
++    for record, row, output, taxon in zip(cats, rows, ['SN_like','Periodic'], [2220, 2320]):
+         assert record.get(f'assessment.{output}.class') == row['f:clf_cats_class']
+         assert record.get(f'assessment.{output}.probability') == row['f:clf_cats_score']
++        assert record.get(f'assessment.{output}.taxon') == (taxon,)
+         assert record.get('best.class') == row['f:clf_cats_class']
+         assert record.get('best.probability') == row['f:clf_cats_score']
+         assert {key.split('.')[1] for key in record.fields if key.startswith('assessment.')} == {output}
+@@ -137,6 +155,7 @@ class Executor:
+ @pytest.mark.parametrize('origin,oid,producer,condition', [
+     ('ztf','ZTF21abfmbix','snn','classification@snn:fink.contest.SNIa.nonIa.probability >= 0'),
+     ('lsst','170587117485817955','cats','classification@cats:fink.assessment.SN_like.probability > 0.9'),
++    ('lsst','170587117485817955','cats','classification@cats:fink.assessment.SN_like.taxon = "supernova"'),
+ ])
+ def test_named_model_retrieval_continuation_and_receipt_replay(origin,oid,producer,condition):
+     executor = Executor()
+@@ -203,7 +222,7 @@ def test_unaffected_version_25_workflow_and_newer_runtime_boundary(monkeypatch):
+         'left':{'kind':'reference','semantic_type':'classification','field_path':'best.class','producer':'fink','channel':'fink'},
+         'right':{'kind':'literal','value':'SN candidate'}}}]}
+     assert WorkflowIR.model_validate(raw).dsl_version == 25
+-    current = WorkflowIR(steps=[]).model_dump()
++    current = WorkflowIR(steps=[], dsl_version=26).model_dump()
+     monkeypatch.setattr(models,'CURRENT_DSL_VERSION',25)
+     with pytest.raises(ValidationError,match='DSL version 26 is newer than supported version 25'):
+         WorkflowIR.model_validate(current)
+@@ -229,6 +248,7 @@ def test_unprocessed_cats_sentinel_keeps_raw_value_but_has_no_probability():
+     assert record.get('best.probability') is None
+     assert record.get('best.taxon') is None
+     assert record.get('assessment.unknown.probability') is None
++    assert record.get('assessment.unknown.taxon') is None
+     assert row['f:clf_cats_score'] == 0
+ 
+ 
+diff --git a/tests/test_dsl_initial_classification_evidence.py b/tests/test_dsl_initial_classification_evidence.py
+index f9d78a03fb16e042558e4cc1307cf565a819b286..9c2929049ccb4991ec4981d522c462f5893b58fd 100644
+--- a/tests/test_dsl_initial_classification_evidence.py
++++ b/tests/test_dsl_initial_classification_evidence.py
+@@ -293,7 +293,7 @@ def test_missing_initial_material_precedes_attached_confirmation_and_latest(grap
+     assert validation.is_runnable, validation.lowering_error
+     workflow = validation.compilation.workflow
+     assert [step.op for step in workflow.steps] == ["cone_search", "get_classification", "filter", "confirm"]
+-    assert workflow.dsl_version == 26 and workflow.steps[1].evidence_for == 2
++    assert workflow.dsl_version == 27 and workflow.steps[1].evidence_for == 2
+     assert workflow.steps[0].selection.after_step == 3
+     assert workflow.steps[2].predicate == workflow.steps[3].predicate
+     checks = [check for check in validation.capabilities.checks if check.subject == "confirm"]
+diff --git a/tests/test_dsl_initial_evidence.py b/tests/test_dsl_initial_evidence.py
+index 7c37c0d26bc09f818a06020d2c888e8dec95dd9b..63c3dbbba69981606d19faf9d96da746ff4826ed 100644
+--- a/tests/test_dsl_initial_evidence.py
++++ b/tests/test_dsl_initial_evidence.py
+@@ -222,7 +222,7 @@ def test_evidence_index_requires_an_initial_filter_and_only_gets_accept_it():
+ def test_evidence_version_and_unset_serialization(monkeypatch):
+     from alertissimo.orchestration.ir import models
+     workflow = evidence_workflow()
+-    assert workflow.dsl_version == 26
++    assert workflow.dsl_version == 27
+     assert "evidence_for" not in GetMeasurementStep().model_dump()
+     raw = workflow.model_dump()
+     raw["dsl_version"] = 3
+diff --git a/tests/test_dsl_latest_walk.py b/tests/test_dsl_latest_walk.py
+index 1e85423bc5e0f198a080daef6d0cd3c681c64029..5101aa24348232593c78b7ff9f6f9c82dbed4ece 100644
+--- a/tests/test_dsl_latest_walk.py
++++ b/tests/test_dsl_latest_walk.py
+@@ -114,7 +114,7 @@ def test_alerce_walk_verifies_only_an_ordered_prefix_and_never_refills(graph, mo
+     assert walk.status == "completed" and walk.cutoff is not None and walk.exhausted_plan_indexes == ()
+     assert walk.cutoff.object_id == expected[-1]
+     assert walk.cutoff.mjd == executor.recency[expected[-1]]
+-    assert result.workflow.dsl_version == 26
++    assert result.workflow.dsl_version == 27
+     assert WorkflowRun.model_validate_json(result.run.model_dump_json()) == result.run
+     snapshot, calls = result.to_dict(), deepcopy(executor.calls)
+     def forbidden(*args, **kwargs):
+diff --git a/tests/test_dsl_measurement_retrieval.py b/tests/test_dsl_measurement_retrieval.py
+index 0b0814181382a185c4531c4ca1f3e625ff6c79ca..4699c40f83d9f2b3cd56ecbbc22fd00345ba35d9 100644
+--- a/tests/test_dsl_measurement_retrieval.py
++++ b/tests/test_dsl_measurement_retrieval.py
+@@ -130,7 +130,7 @@ def test_measurement_is_a_distinct_step_with_a_declared_bound_recipe(graph, brok
+     result = validate_dsl(source, graph=graph, continue_from=None)
+     assert result.is_valid and result.is_runnable, result.lowering_error
+     workflow = result.compilation.workflow
+-    assert workflow.dsl_version == 26
++    assert workflow.dsl_version == 27
+     assert [step.op for step in workflow.steps] == ["lookup", "get_measurement"]
+     assert isinstance(workflow.steps[-1], GetMeasurementStep)
+     assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
+diff --git a/tests/test_dsl_photometry.py b/tests/test_dsl_photometry.py
+index 6a8f99f92ec881bada174aad8bb143306078563b..77bfa567bc2d4ba541826cf8781197f162c37ea3 100644
+--- a/tests/test_dsl_photometry.py
++++ b/tests/test_dsl_photometry.py
+@@ -119,7 +119,7 @@ def test_local_step_owns_no_calls_and_filters_derived_material_before_replay(gra
+     assert validation.compilation.workflow.steps[1].required_components == ()
+     result = execute_dsl(source, executor=executor, graph=graph, continue_from=None)
+     assert len(result.portfolios) == 1
+-    assert result.workflow.dsl_version == 26
++    assert result.workflow.dsl_version == 27
+     assert [s.op for s in result.workflow.steps] == ['lookup', 'get_lightcurve', 'lightcurve', 'filter']
+     assert result.run.steps[2].state.value == 'succeeded'
+     assert result.run.steps[2].endpoint_plans == result.run.steps[2].execution_ids == ()
+diff --git a/tests/test_dsl_source_lists.py b/tests/test_dsl_source_lists.py
+index e09ee1e4e3141a028e9281f7f630928e733d3c95..c0e73d19d894e81e8bbeae8019868d0123840d06 100644
+--- a/tests/test_dsl_source_lists.py
++++ b/tests/test_dsl_source_lists.py
+@@ -89,7 +89,7 @@ def test_each_cone_pair_runs_and_merges_only_within_its_survey(graph, origins, b
+     expected = {(origin, broker) for origin in origins.split(", ")
+                 for broker in brokers.split(", ")}
+     workflow = validated.compilation.workflow
+-    assert workflow.dsl_version == 26
++    assert workflow.dsl_version == 27
+     assert {(s.origin, s.broker) for s in workflow.steps[0].sources} == expected
+     assert {(p.origin, p.broker) for p in validated.plan.steps[0].endpoint_plans} == expected
+     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+@@ -231,7 +231,7 @@ def test_multi_broker_continuation_uses_saved_pairs_and_leaves_the_prefix_immuta
+     assert extended.steps[:len(saved.steps)] == saved.steps
+     assert [(s.broker, s.producer) for s in extended.steps[-1].sources] == [
+         ("fink", None), ("alerce", None)]
+-    assert extended.dsl_version == 26
++    assert extended.dsl_version == 27
+     # Neither record supplies the other's value to a conjunctive scalar witness.
+     rejected = execute_dsl("filter summary.detection_count >= 8 and summary.time.first_mjd > 59000",
+                            graph=graph, executor=executor, continue_from=first)
+@@ -575,7 +575,7 @@ def test_discovery_evidence_topups_and_receipt_only_replay(graph, case, monkeypa
+     if case == "budget":
+         executor.policy = ExecutionPolicy(2, 3, Path("topup-budget"), 1, 9, 9)
+     result = execute_dsl(source, graph=effective, executor=executor, continue_from=None)
+-    assert result.workflow.dsl_version == 26
++    assert result.workflow.dsl_version == 27
+     refs = [plan for step in result.run.steps for plan in step.endpoint_plans if plan.discovery_evidence_from]
+     assert refs
+     assert all(plan.candidate_input_from is not None and plan.execution_reuse_from is None for plan in refs)
+diff --git a/tests/test_orchestration_evidence_budget.py b/tests/test_orchestration_evidence_budget.py
+index e534f926d0cd5f7ba0e2b0509e7b3d09f20109ba..735d6bd2863d858f729e5f669b21db7829c98b43 100644
+--- a/tests/test_orchestration_evidence_budget.py
++++ b/tests/test_orchestration_evidence_budget.py
+@@ -85,7 +85,7 @@ def test_batching_is_one_evidence_call_and_costs_are_transient(graph):
+     assert "expected_calls" not in result.plan.model_dump()
+     assert "plan_warnings" not in result.plan.model_dump()
+     assert WorkflowRun.model_validate_json(result.plan.model_dump_json()) == result.plan
+-    assert result.compilation.workflow.dsl_version == 26
++    assert result.compilation.workflow.dsl_version == 27
+ 
+ 
+ def test_soft_limit_is_global_and_changes_only_the_plan_warning(graph):
+diff --git a/tests/test_orchestration_ir_models.py b/tests/test_orchestration_ir_models.py
+index 3aa26121b18eb6e9cd9c60cfd48013ffc3621bd3..2689b975e0907e97caf71c1c469cab07694f0eaf 100644
+--- a/tests/test_orchestration_ir_models.py
++++ b/tests/test_orchestration_ir_models.py
+@@ -284,7 +284,7 @@ def test_confirm_producer_source_round_trip_and_unset_wire_omission(producer):
+     source = Source(broker="alerce", origin="ztf", producer=producer)
+     workflow = WorkflowIR(steps=[ConfirmStep(sources=[source])])
+     raw = workflow.model_dump(mode="json")
+-    assert workflow.dsl_version == 26
++    assert workflow.dsl_version == 27
+     assert ("producer" in raw["steps"][0]["sources"][0]) is (producer is not None)
+     assert WorkflowIR.model_validate(raw) == workflow
+     assert WorkflowIR.model_validate_json(json.dumps(raw)) == workflow
+diff --git a/tests/test_workflow_language_version.py b/tests/test_workflow_language_version.py
+index 5e74df9e669040590bc45713947ed72abaa24e60..a243b16b906421e55e712c5fcf14d07973ffa178 100644
+--- a/tests/test_workflow_language_version.py
++++ b/tests/test_workflow_language_version.py
+@@ -12,10 +12,10 @@ from alertissimo.orchestration.runtime.models import WorkflowRun
+ 
+ def test_new_ir_defaults_to_current_and_round_trips_without_version_drift():
+     workflow = WorkflowIR(steps=[])
+-    assert workflow.dsl_version == CURRENT_DSL_VERSION == 26
++    assert workflow.dsl_version == CURRENT_DSL_VERSION == 27
+     assert WorkflowIR.model_validate(workflow.model_dump()) == workflow
+     assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
+-    assert WorkflowIR.model_json_schema()["properties"]["dsl_version"]["default"] == 26
++    assert WorkflowIR.model_json_schema()["properties"]["dsl_version"]["default"] == 27
+ 
+ 
+ def test_unversioned_ir_loads_as_legacy_without_mutating_the_input():
+@@ -35,7 +35,7 @@ def test_nested_and_adapter_deserialization_also_use_the_legacy_version():
+     assert adapter.validate_python([{"steps": []}])[0].dsl_version == 1
+     assert adapter.validate_json('[{"steps": []}]')[0].dsl_version == 1
+     workflow = WorkflowIR(steps=[])
+-    assert WorkflowRun(workflow=workflow, steps=()).workflow.dsl_version == 26
++    assert WorkflowRun(workflow=workflow, steps=()).workflow.dsl_version == 27
+ 
+ 
+ @pytest.mark.parametrize("version", [0, -1, True, False, 1.0, "1", None])
+@@ -59,6 +59,21 @@ def test_newer_versions_are_refused_on_all_deserialization_paths():
+             load()
+ 
+ 
++@pytest.mark.parametrize("noun,path", [
++    ("classification", "assessment.SNIa.taxon"),
++    ("crossmatch", "classification.assessment.dsc_star.taxon"),
++])
++def test_old_assessment_taxon_references_require_recompilation(noun, path):
++    reference = {"kind": "reference", "semantic_type": noun, "field_path": path}
++    raw = {"dsl_version": 26, "steps": [
++        {"op": "filter", "predicate": {"kind": "exists", "reference": reference}},
++    ]}
++    with pytest.raises(ValidationError, match="version 27; recompile from its DSL text"):
++        WorkflowIR.model_validate_json(json.dumps(raw))
++    reference["field_path"] = path.removesuffix("taxon") + "probability"
++    assert WorkflowIR.model_validate(raw).dsl_version == 26
++
++
+ @pytest.mark.parametrize("version", [None, 1, 2, 3, 4])
+ @pytest.mark.parametrize("after_step", [None, 1])
+ def test_old_confirm_latest_workflows_are_refused_on_all_loading_paths(version, after_step):
