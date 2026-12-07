@@ -1,0 +1,1314 @@
+diff --git a/ARCHITECTURE.md b/ARCHITECTURE.md
+index 7290c03..b9ae5dd 100644
+--- a/ARCHITECTURE.md
++++ b/ARCHITECTURE.md
+@@ -616,6 +616,32 @@ describe the source, with no source `best` or transient vote. The unverified
+ position-angle convention stays ledgered. See the
+ [GSC coverage contract](docs/provider_field_coverage.md#antares-gsc-depth-version-21-6-december-2026).
+ 
++## Classification remodel foundations (version 25)
++
++The classification core owns `taxon`, preserving `best.taxon` and allowing each
++assessment's reviewed target. The new `contest.<positive>.<reference>` container
++holds native probability/score measures. Contest vocabulary rows use a
++`positive.reference` label and `positive`/`within` taxon sets instead of `codes`;
++reference means within minus positive, and probability means P(positive | within).
++No taxon codes are copied onto the reference node. Unresolved task/checkpoint
++domains remain unreviewed, and score-only contest metadata cannot become a
++categorical headline, discovery label or default confirmation voice.
++
++Taxonomy code 0 resolves, everywhere, to the union of every dictionary root and
++its descendants, including future roots. Meta's stored numbering and children
++are unchanged. Local Star (1200, non-variable stellar source) and Galaxy (1300)
++are Static children, explicitly marked as Alertissimo extensions. Older intent
++using code 0 requires recompilation; unrelated older workflows still load.
++
++Summary features have native-name leaves at `feature.<name>` (multi-band) and
++`photometry.<band>.feature.<name>` (band-specific), with extractor/version in
++provenance and units in mapping descriptions. `crossmatch.transient.classification`
++reserves the association hypothesis separately from source classification.
++The new container namespaces refuse affected pre-25 intent with the recompilation
++remedy. These foundations do not move existing producer records, mappings or
++completed receipts. Producer splits, catalogue-label relocations, source lineage
++and the two-parameter contest quantifier follow as separate reviewed PRs.
++
+ ## ANTARES catalogue closeout (version 24)
+ 
+ The query-context leaf `separation.from_search_center` is retired. NED
+diff --git a/alertissimo/data_layer/providers/fink/lsst/classifiers.yaml b/alertissimo/data_layer/providers/fink/lsst/classifiers.yaml
+index 4933f15..95c1831 100644
+--- a/alertissimo/data_layer/providers/fink/lsst/classifiers.yaml
++++ b/alertissimo/data_layer/providers/fink/lsst/classifiers.yaml
+@@ -132,13 +132,16 @@
+     {
+       "producer": "early_snia",
+       "kind": "score_only",
+-      "description": "Native/mapped source name: early_snia. Embedded Fink assessment early_snia, retained at classification@fink.assessment.early_snia; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
++      "description": "Native/mapped source name: early_snia. Embedded Fink assessment early_snia, retained at classification@fink.assessment.early_snia; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived. Unreviewed contest target/domain until the delivered Rubin model/checkpoint is pinned. A shared future random_forest_snia slug does not import the ZTF task domain. Keep the frozen wire measure score.",
+       "sources": [
++        "https://github.com/astrolabsoftware/fink-science/blob/master/fink_science/rubin/random_forest_snia/processor.py",
+         "alertissimo/data_layer/providers/fink/lsst/mappings.yaml",
+         "conesearch#f:clf_earlySNIa_score",
+         "sources#f:clf_earlySNIa_score"
+       ],
+-      "vocabulary": [],
++      "vocabulary": [
++        {"label": "SNIa.nonIa", "positive": null, "within": null, "scope": "candidate", "status": "unreviewed"}
++      ],
+       "sentinels": []
+     },
+     {
+@@ -158,13 +161,16 @@
+     {
+       "producer": "snn_sn_vs_others",
+       "kind": "score_only",
+-      "description": "Native/mapped source name: snn_sn_vs_others. Embedded Fink assessment snn_sn_vs_others, retained at classification@fink.assessment.snn_sn_vs_others; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
++      "description": "Native/mapped source name: snn_sn_vs_others. Embedded Fink assessment snn_sn_vs_others, retained at classification@fink.assessment.snn_sn_vs_others; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived. Unreviewed contest: the wire name says SN versus others but the generic processor documents Ia. The deployed callsite/checkpoint must settle positive and within; keep score and unknown taxonomy.",
+       "sources": [
++        "https://github.com/astrolabsoftware/fink-science/blob/master/fink_science/rubin/snn/processor.py",
+         "alertissimo/data_layer/providers/fink/lsst/mappings.yaml",
+         "conesearch#f:clf_snnSnVsOthers_score",
+         "sources#f:clf_snnSnVsOthers_score"
+       ],
+-      "vocabulary": [],
++      "vocabulary": [
++        {"label": "supernova.others", "positive": null, "within": null, "scope": "candidate", "status": "unreviewed"}
++      ],
+       "sentinels": []
+     }
+   ],
+diff --git a/alertissimo/data_layer/providers/fink/ztf/classifiers.yaml b/alertissimo/data_layer/providers/fink/ztf/classifiers.yaml
+index 6c04df7..bc652f4 100644
+--- a/alertissimo/data_layer/providers/fink/ztf/classifiers.yaml
++++ b/alertissimo/data_layer/providers/fink/ztf/classifiers.yaml
+@@ -896,15 +896,18 @@
+     {
+       "producer": "kn_vs_nonkn",
+       "kind": "score_only",
+-      "description": "Native/mapped source name: kn_vs_nonkn. Embedded Fink assessment kn_vs_nonkn, retained at classification@fink.assessment.kn_vs_nonkn; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
++      "description": "Native/mapped source name: kn_vs_nonkn. Embedded Fink assessment kn_vs_nonkn, retained at classification@fink.assessment.kn_vs_nonkn; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived. Unreviewed contest domain: the KN target is established, but the exact deployed non-KN class roster is not. Do not turn a simulated background or the word nonKN into within [0].",
+       "sources": [
++        "https://doi.org/10.1051/0004-6361/202245340",
+         "alertissimo/data_layer/providers/fink/ztf/mappings.yaml",
+         "anomaly#d:rf_kn_vs_nonkn",
+         "latests#d:rf_kn_vs_nonkn",
+         "objects#d:rf_kn_vs_nonkn",
+         "sso#d:rf_kn_vs_nonkn"
+       ],
+-      "vocabulary": [],
++      "vocabulary": [
++        {"label": "kilonova.nonKilonova", "positive": [2232], "within": null, "scope": "candidate", "status": "unreviewed"}
++      ],
+       "sentinels": []
+     },
+     {
+@@ -924,15 +927,19 @@
+     {
+       "producer": "rf_snia_vs_nonia",
+       "kind": "score_only",
+-      "description": "Native/mapped source name: rf_snia_vs_nonia. Embedded Fink assessment rf_snia_vs_nonia, retained at classification@fink.assessment.rf_snia_vs_nonia; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
++      "description": "Native/mapped source name: rf_snia_vs_nonia. Embedded Fink assessment rf_snia_vs_nonia, retained at classification@fink.assessment.rf_snia_vs_nonia; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived. Unreviewed contest target: the cited RF study groups Iax and 91bg-like with Ia, whereas a matching deployed checkpoint is not established. The versus-rest domain is documented, but positive stays unknown; do not guess [2222] or broaden it without the version proof.",
+       "sources": [
++        "https://doc.ztf.fink-broker.org/broker/science_modules/",
++        "https://doi.org/10.1051/0004-6361/202142715",
+         "alertissimo/data_layer/providers/fink/ztf/mappings.yaml",
+         "anomaly#d:rf_snia_vs_nonia",
+         "latests#d:rf_snia_vs_nonia",
+         "objects#d:rf_snia_vs_nonia",
+         "sso#d:rf_snia_vs_nonia"
+       ],
+-      "vocabulary": [],
++      "vocabulary": [
++        {"label": "SNIa.nonIa", "positive": null, "within": [0], "scope": "candidate", "status": "unreviewed"}
++      ],
+       "sentinels": []
+     },
+     {
+@@ -952,29 +959,35 @@
+     {
+       "producer": "sn_vs_all",
+       "kind": "score_only",
+-      "description": "Native/mapped source name: sn_vs_all. Embedded Fink assessment sn_vs_all, retained at classification@fink.assessment.sn_vs_all; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
++      "description": "Native/mapped source name: sn_vs_all. Embedded Fink assessment sn_vs_all, retained at classification@fink.assessment.sn_vs_all; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived. Contest metadata for the documented SN2 task (Ia plus core-collapse versus non-SNe, section 5.4.1). P(positive | within); within [0] uses the ordinary all-root taxonomy union. No new record, score calibration, threshold or headline eligibility is introduced. Deployment/model provenance must retain the documented task.",
+       "sources": [
++        "https://doi.org/10.1093/mnras/staa3602",
+         "alertissimo/data_layer/providers/fink/ztf/mappings.yaml",
+         "anomaly#d:snn_sn_vs_all",
+         "latests#d:snn_sn_vs_all",
+         "objects#d:snn_sn_vs_all",
+         "sso#d:snn_sn_vs_all"
+       ],
+-      "vocabulary": [],
++      "vocabulary": [
++        {"label": "supernova.all", "positive": [2222, 2223, 2224], "within": [0], "scope": "candidate", "status": "candidate"}
++      ],
+       "sentinels": []
+     },
+     {
+       "producer": "snn_snia_vs_nonia",
+       "kind": "score_only",
+-      "description": "Native/mapped source name: snn_snia_vs_nonia. Embedded Fink assessment snn_snia_vs_nonia, retained at classification@fink.assessment.snn_snia_vs_nonia; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
++      "description": "Native/mapped source name: snn_snia_vs_nonia. Embedded Fink assessment snn_snia_vs_nonia, retained at classification@fink.assessment.snn_snia_vs_nonia; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived. Contest metadata for documented SN1: Ia versus non-Ia SNe, not versus all sky populations (section 5.4.1). P(positive | within); reference is within minus positive. Keep model/version scope; this is metadata only until the producer split.",
+       "sources": [
++        "https://doi.org/10.1093/mnras/staa3602",
+         "alertissimo/data_layer/providers/fink/ztf/mappings.yaml",
+         "anomaly#d:snn_snia_vs_nonia",
+         "latests#d:snn_snia_vs_nonia",
+         "objects#d:snn_snia_vs_nonia",
+         "sso#d:snn_snia_vs_nonia"
+       ],
+-      "vocabulary": [],
++      "vocabulary": [
++        {"label": "SNIa.nonIa", "positive": [2222], "within": [2220], "scope": "candidate", "status": "candidate"}
++      ],
+       "sentinels": []
+     },
+     {
+@@ -993,12 +1006,39 @@
+     {
+       "producer": "sextractor",
+       "kind": "score_only",
+-      "description": "Native/mapped source name: sextractor. SExtractor star/galaxy score from i:classtar, already mapped on its own native classification record. A continuous score does not supply a categorical label or a calibrated class probability.",
++      "description": "Native/mapped source name: sextractor. SExtractor star/galaxy score from i:classtar, already mapped on its own native classification record. A continuous score does not supply a categorical label or a calibrated class probability. Reviewed native star/galaxy axis; positive Star (local 1200), within Star or Galaxy (local 1300). Reference is derived, never copied into a reference taxon. The numeric output remains a score and never supplies a categorical confirmation vote.",
+       "sources": [
++        "https://irsa.ipac.caltech.edu/data/ZTF/docs/ztf_pipelines_deliverables.pdf",
+         "alertissimo/data_layer/providers/fink/ztf/mappings.yaml",
+         "https://sextractor.readthedocs.io/en/latest/"
+       ],
+-      "vocabulary": [],
++      "vocabulary": [
++        {"label": "star.galaxy", "positive": [1200], "within": [1200, 1300], "scope": "candidate", "status": "candidate"}
++      ],
++      "sentinels": []
++    },
++    {
++      "producer": "panstarrs",
++      "kind": "score_only",
++      "description": "Embedded Pan-STARRS source star/galaxy axis from i:sgscore1. Catalogue source scope only. Positive Star (local 1200); within Star and Galaxy (local 1300); the reference is derived as within minus positive. Native score increases toward star, without a calibrated probability or categorical source best. Producer release review remains separate.",
++      "sources": [
++        "https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html",
++        "alertissimo/data_layer/providers/fink/ztf/mappings.yaml"
++      ],
++      "vocabulary": [
++        {
++          "label": "star.galaxy",
++          "positive": [
++            1200
++          ],
++          "within": [
++            1200,
++            1300
++          ],
++          "scope": "catalogue_association",
++          "status": "catalogue_association"
++        }
++      ],
+       "sentinels": []
+     }
+   ],
+diff --git a/alertissimo/data_layer/providers/lasair/lsst/classifiers.yaml b/alertissimo/data_layer/providers/lasair/lsst/classifiers.yaml
+index 6dcd2ef..879dcd6 100644
+--- a/alertissimo/data_layer/providers/lasair/lsst/classifiers.yaml
++++ b/alertissimo/data_layer/providers/lasair/lsst/classifiers.yaml
+@@ -100,13 +100,15 @@
+     {
+       "producer": "r0b_lvra",
+       "kind": "score_only",
+-      "description": "Native/mapped source name: r0b_lvra. The r0b Lasair Virtual Research Assistant annotation is a source-level real-or-bogus numeric score, serialized in the field named classification. It is not an object-level class label; no threshold or taxon is derived. LVRA is the framework, not an additional emitted classifier.",
++      "description": "Native/mapped source name: r0b_lvra. The r0b Lasair Virtual Research Assistant annotation is a source-level real-or-bogus numeric score, serialized in the field named classification. It is not an object-level class label; no threshold or taxon is derived. LVRA is the framework, not an additional emitted classifier. Unreviewed physical contest domain: real/bogus has no reviewed physical taxon codes. Keep native score and restricted applicability; neither an all-root domain nor a new physical class is inferred.",
+       "sources": [
+         "https://lasairvras.github.io/lvra-doc/r0b.html",
+         "tests/fixtures/lasair/lsst/capture_20260813T140948Z/object_default.json",
+         "tests/fixtures/lasair/lsst/capture_20260813T140948Z/object_with_context.json"
+       ],
+-      "vocabulary": [],
++      "vocabulary": [
++        {"label": "real.bogus", "positive": null, "within": null, "scope": "candidate", "status": "unreviewed"}
++      ],
+       "sentinels": []
+     }
+   ],
+diff --git a/alertissimo/data_layer/runtime/classification_headline.py b/alertissimo/data_layer/runtime/classification_headline.py
+index 8e1931b..ff49af5 100644
+--- a/alertissimo/data_layer/runtime/classification_headline.py
++++ b/alertissimo/data_layer/runtime/classification_headline.py
+@@ -85,7 +85,7 @@ def classifier_label_is_exclusive(broker, origin, producer, label, other_produce
+         method = methods.get(name)
+         if method is None:
+             return False
+-        labels = [row["label"] for row in method["vocabulary"]] + method["sentinels"]
++        labels = [row["label"] for row in method["vocabulary"] if "codes" in row] + method["sentinels"]
+         if not labels or any(type(value) is type(label) and value == label for value in labels):
+             return False
+     return True
+@@ -167,7 +167,7 @@ def headline_search_predicate(predicate, *, broker, origin, graph):
+             if len(classes) != 1 or not qualified and len(producers) != 1:
+                 break
+             for row in method["vocabulary"]:
+-                if row["status"] != "candidate" or compare_taxa(tuple(row["codes"]), literal.value) is not True:
++                if not row.get("codes") or row["status"] != "candidate" or compare_taxa(tuple(row["codes"]), literal.value) is not True:
+                     continue
+                 if ((classes[0].values is not None and not any(type(value) is type(row["label"]) and value == row["label"] for value in classes[0].values))
+                     or not qualified and producers[0].values is not None and method["producer"] not in producers[0].values):
+@@ -203,7 +203,8 @@ def _interpretation_digest(policy, producers, *, headline=False):
+     used = set()
+     for method in entries:
+         for row in method["vocabulary"]:
+-            for code in row["codes"] or ():
++            codes = tuple(row.get("codes") or ()) + tuple(row.get("positive") or ()) + tuple(row.get("within") or ())
++            for code in (nodes if 0 in codes else codes):
+                 while code is not None and code not in used:
+                     used.add(code)
+                     code = nodes[code]["parent"]
+@@ -217,7 +218,7 @@ def _translate_label(result, method, label):
+     key = _key(label)
+     if key in {_key(value) for value in method["sentinels"]}:
+         return dict(result, **{"best.status": "sentinel"})
+-    row = next((value for value in method["vocabulary"] if _key(value["label"]) == key), None)
++    row = next((value for value in method["vocabulary"] if "codes" in value and _key(value["label"]) == key), None)
+     if row is None:
+         return dict(result, **{"best.status": "error", "best.error_code": "unmapped_label"})
+     result.update({"best.scope": row["scope"], "best.candidate_status": {
+@@ -229,7 +230,8 @@ def _translate_label(result, method, label):
+         result["best.subtype"] = row["subtype"]
+     if row["scope"] != "candidate" or row["codes"] is None:
+         return dict(result, **{"best.status": "recognized_no_proposition"})
+-    result["best.taxon"] = tuple(sorted(row["codes"]))
++    result["best.taxon"] = (resolve_taxon_set(row["codes"]) if 0 in row["codes"]
++                            else tuple(sorted(row["codes"])))
+     result["best.status"] = "available"
+     return result
+ 
+@@ -515,7 +517,8 @@ def validate_taxonomy(taxonomy: Mapping) -> None:
+         if node["parent"] is not None and type(node["parent"]) is not int:
+             raise HeadlinePolicyError("invalid taxonomy parent")
+         if node["origin"] not in {"elasticc", "alertissimo"} or (
+-            node["origin"] == "alertissimo" and not 9000 <= code <= 9399
++            node["origin"] == "alertissimo" and not (
++                9000 <= code <= 9399 or code in {1200, 1300} and node["parent"] == 1000)
+         ):
+             raise HeadlinePolicyError("invalid taxonomy origin or extension range")
+         if node["name"].endswith("/Other") and (
+@@ -568,6 +571,32 @@ def load_taxonomy() -> dict:
+     return deepcopy(taxonomy)
+ 
+ 
++def resolve_taxon_set(codes, *, taxonomy=None) -> tuple[int, ...]:
++    """Resolve a taxon set to its nodes and descendants; 0 includes every root.
++
++    Meta's stored parent links are untouched. The union follows the current
++    dictionary, including future roots, in every use (not only contests).
++    """
++    taxonomy = load_taxonomy() if taxonomy is None else taxonomy
++    parents = {node["code"]: node["parent"] for node in taxonomy["nodes"]}
++    if not isinstance(codes, (tuple, list)) or not codes or any(
++        type(code) is not int or code not in parents for code in codes
++    ):
++        raise HeadlinePolicyError("taxon set requires dictionary integers")
++    if 0 in codes:
++        return tuple(sorted(parents))
++    selected = set(codes)
++    result = set()
++    for code in parents:
++        ancestor = code
++        while ancestor is not None:
++            if ancestor in selected:
++                result.add(code)
++                break
++            ancestor = parents[ancestor]
++    return tuple(sorted(result))
++
++
+ def resolve_taxon(value) -> tuple[int, ...]:
+     """Resolve a surface literal once; the frozen IR never retains aliases."""
+     from difflib import get_close_matches
+@@ -578,12 +607,14 @@ def resolve_taxon(value) -> tuple[int, ...]:
+     if key not in aliases:
+         suggestions = get_close_matches(key, aliases, n=5)
+         raise ValueError(f"Unknown classification taxon {value!r}. Closest aliases: {', '.join(suggestions) or 'none'}")
+-    return aliases[key]
++    codes = aliases[key]
++    return resolve_taxon_set(codes) if 0 in codes else codes
+ 
+ 
+ def compare_taxa(record_codes, query_codes: tuple[int, ...], operator: str = "=") -> bool | None:
+-    """Compare code sets using explicit parent links and three-valued logic."""
+-    parents = {node["code"]: node["parent"] for node in load_taxonomy()["nodes"]}
++    """Compare ordinary resolved taxon sets, including 0's all-root union."""
++    taxonomy = load_taxonomy()
++    parents = {node["code"]: node["parent"] for node in taxonomy["nodes"]}
+     if not isinstance(record_codes, (tuple, list)) or not record_codes or any(
+         type(code) is not int or code not in parents for code in record_codes
+     ):
+@@ -595,16 +626,11 @@ def compare_taxa(record_codes, query_codes: tuple[int, ...], operator: str = "="
+     if operator not in {"=", "!="}:
+         raise HeadlinePolicyError("taxon comparison only supports = and !=")
+ 
+-    def under(code, ancestor):
+-        while code is not None:
+-            if code == ancestor:
+-                return True
+-            code = parents[code]
+-        return False
+-
+-    if all(any(under(r, q) for q in query_codes) for r in record_codes):
++    record = set(resolve_taxon_set(record_codes, taxonomy=taxonomy))
++    query = set(resolve_taxon_set(query_codes, taxonomy=taxonomy))
++    if record <= query:
+         result = True
+-    elif not any(under(r, q) or under(q, r) for r in record_codes for q in query_codes):
++    elif record.isdisjoint(query):
+         result = False
+     else:
+         return None
+@@ -699,8 +725,9 @@ def validate_policy(policy: Mapping) -> None:
+             raise HeadlinePolicyError("vocabulary and sentinels must be lists")
+         labels = set()
+         for row in method["vocabulary"]:
+-            if (not isinstance(row, dict) or {"label", "codes", "scope", "status"} - set(row)
+-                or set(row) - {"label", "codes", "scope", "status", "subtype"}):
++            if (not isinstance(row, dict) or {"label", "scope", "status"} - set(row)
++                or set(row) - {"label", "codes", "scope", "status", "subtype", "positive", "within"}
++                or ("codes" in row) == ("positive" in row or "within" in row)):
+                 raise HeadlinePolicyError("invalid vocabulary row")
+             key = _key(row["label"])
+             if key is None or key in labels:
+@@ -711,6 +738,33 @@ def validate_policy(policy: Mapping) -> None:
+                 raise HeadlinePolicyError("invalid vocabulary scope or row status")
+             if row["status"] == "catalogue_association" and row["scope"] != "catalogue_association":
+                 raise HeadlinePolicyError("catalogue row requires catalogue association scope")
++            if "codes" not in row:
++                if not {"positive", "within"} <= row.keys() or "subtype" in row:
++                    raise HeadlinePolicyError("contest requires positive and within, without copied codes")
++                if not isinstance(row["label"], str) or not all(
++                    part and part.replace("_", "").isalnum() for part in row["label"].split(".")
++                ) or len(row["label"].split(".")) != 2:
++                    raise HeadlinePolicyError("contest label must name positive.reference")
++                if row["status"] == "candidate" and row["scope"] != "candidate":
++                    raise HeadlinePolicyError("candidate row requires candidate scope")
++                for name in ("positive", "within"):
++                    codes = row[name]
++                    if codes is None and row["status"] == "unreviewed":
++                        continue
++                    if (not isinstance(codes, list) or not codes or any(
++                        type(code) is not int or code not in nodes for code in codes
++                    ) or len(set(codes)) != len(codes)):
++                        raise HeadlinePolicyError(f"contest {name} must be a nonempty set of dictionary integers")
++                    for code in codes:
++                        node = nodes[code]
++                        if node["name"].endswith("/Other") and node["used_for"] == "unused":
++                            raise HeadlinePolicyError("referenced /Other code needs a documented used_for meaning")
++                if row["positive"] is not None and row["within"] is not None:
++                    positive = set(resolve_taxon_set(row["positive"], taxonomy={"nodes": list(nodes.values())}))
++                    within = set(resolve_taxon_set(row["within"], taxonomy={"nodes": list(nodes.values())}))
++                    if not positive <= within or positive == within:
++                        raise HeadlinePolicyError("contest positive must be within its domain with a nonempty reference")
++                continue
+             if row["status"] != "candidate":
+                 if row["codes"] is not None:
+                     raise HeadlinePolicyError("catalogue/unreviewed codes must be null")
+@@ -741,7 +795,7 @@ def validate_policy(policy: Mapping) -> None:
+             raise HeadlinePolicyError(f"headline producer {producer!r} is not in the inventory")
+         if method["kind"] in {"conditional_model", "filter_tag", "score_only", "reported"}:
+             raise HeadlinePolicyError(f"headline producer {producer!r} has a forbidden kind")
+-        if not any(row["status"] == "candidate" for row in method["vocabulary"]):
++        if not any(row["status"] == "candidate" and row.get("codes") for row in method["vocabulary"]):
+             raise HeadlinePolicyError(f"headline producer {producer!r} has no reviewed candidate rows")
+         if not {"basis", "version_rule"} <= set(method):
+             raise HeadlinePolicyError(f"headline producer {producer!r} requires selection rules")
+diff --git a/alertissimo/data_layer/semantic_model/classification_taxonomy.yaml b/alertissimo/data_layer/semantic_model/classification_taxonomy.yaml
+index 2b9c86e..bc66492 100644
+--- a/alertissimo/data_layer/semantic_model/classification_taxonomy.yaml
++++ b/alertissimo/data_layer/semantic_model/classification_taxonomy.yaml
+@@ -1,13 +1,19 @@
+ # Classification taxonomy dictionary for Alertissimo headline comparison.
+-# Codes 0–2332 reproduce the ELAsTiCC hierarchical taxonomy unchanged:
++# ELAsTiCC nodes 0–2332 retain their original numbering and parent links:
+ #   LSSTDESC/elasticc, taxonomy/taxonomy.ipynb, commit 818ae71e78d20b6f41810d7d6d9108ba4c17bcb1
+ #   https://github.com/LSSTDESC/elasticc/blob/818ae71e78d20b6f41810d7d6d9108ba4c17bcb1/taxonomy/taxonomy.ipynb
+ #   Authors: Alex Malz, Rob Knop.
+-# Codes 9000–9399 are an Alertissimo-local extension for real-sky classes that ELAsTiCC
++# Codes 1200 (Star) and 1300 (Galaxy), under Static, and codes 9000–9399
++# are an Alertissimo-local extension for real-sky classes that ELAsTiCC
+ # did not simulate. They are not part of ELAsTiCC and must never be presented as such.
+ # Do not add, renumber or reinterpret ELAsTiCC codes here. Extension changes need review.
++# Taxon-set resolution rule: wherever code 0 occurs, it denotes the union of
++# EVERY taxonomy root and all their descendants, including future roots. This
++# includes Meta and its unchanged children 100/200/300, Static (1000), Variable
++# (2000), and Moving (9000). It is an ordinary taxon-set rule, not contest-only.
++# The stored node 0 remains Meta; no nodes are reparented to implement the union.
+ schema_version: 1
+-taxonomy_id: elasticc-818ae71+alertissimo-ext-v1
++taxonomy_id: elasticc-818ae71+alertissimo-ext-v2
+ nodes:
+   - {"code": 0, "name": "Meta", "parent": null, "origin": "elasticc"}
+   - {"code": 100, "name": "Meta/Other", "parent": 0, "origin": "elasticc", "used_for": "unused"}
+@@ -15,6 +21,8 @@ nodes:
+   - {"code": 300, "name": "NotClassified", "parent": 0, "origin": "elasticc"}
+   - {"code": 1000, "name": "Static", "parent": null, "origin": "elasticc"}
+   - {"code": 1100, "name": "Static/Other", "parent": 1000, "origin": "elasticc", "used_for": "unused"}
++  - {"code": 1200, "name": "Star", "parent": 1000, "origin": "alertissimo", "used_for": "non-variable stellar source"}
++  - {"code": 1300, "name": "Galaxy", "parent": 1000, "origin": "alertissimo"}
+   - {"code": 2000, "name": "Variable", "parent": null, "origin": "elasticc"}
+   - {"code": 2100, "name": "Variable/Other", "parent": 2000, "origin": "elasticc", "used_for": "unused"}
+   - {"code": 2200, "name": "Non-Recurring", "parent": 2000, "origin": "elasticc"}
+@@ -70,6 +78,10 @@ aliases:
+   - {"alias": "static", "codes": [1000]}
+   - {"alias": "1100", "codes": [1100]}
+   - {"alias": "static_other", "codes": [1100]}
++  - {"alias": "1200", "codes": [1200]}
++  - {"alias": "star", "codes": [1200]}
++  - {"alias": "1300", "codes": [1300]}
++  - {"alias": "galaxy", "codes": [1300]}
+   - {"alias": "2000", "codes": [2000]}
+   - {"alias": "variable", "codes": [2000]}
+   - {"alias": "2100", "codes": [2100]}
+diff --git a/alertissimo/data_layer/semantic_model/ontology.yaml b/alertissimo/data_layer/semantic_model/ontology.yaml
+index 3a9bee6..231b807 100644
+--- a/alertissimo/data_layer/semantic_model/ontology.yaml
++++ b/alertissimo/data_layer/semantic_model/ontology.yaml
+@@ -1268,6 +1268,8 @@ levels:
+         unit: mag/day
+ 
+ <_classification_core>:
++  [taxon]:
++    description: "Reviewed taxonomy code set describing this output's target or reported type; not physical confirmation"
+   [class]:
+     description: "Class label, where applicable"
+   [value]:
+@@ -1298,8 +1300,6 @@ levels:
+     $ref: <_classification_core>
+     [native_class]:
+       description: "Unchanged native label selected for this record or by the reviewed headline policy"
+-    [taxon]:
+-      description: "Candidate-scoped ELAsTiCC (plus local extension) code set from the reviewed vocabulary; not physical confirmation"
+     [status]:
+       description: "Explicit native or headline interpretation outcome, including missing, conflict, unsupported_version and error"
+     [error_code]:
+@@ -1352,6 +1352,20 @@ levels:
+     <{output}>:
+       $ref: <_classification_core>
+ 
++  <contest>:
++    description: "Binary classification questions and native two-pole scores"
++    <{positive}>:
++      description: "Positive side named by the producer's reviewed contest vocabulary"
++      <{reference}>:
++        description: "Reference side: vocabulary within minus positive; carries no copied taxon codes"
++        [probability]:
++          description: "Conditional probability of the positive side within the declared domain"
++          type: float
++          range: [0, 1]
++        [score]:
++          description: "Native score for the two-pole question, without implied probability calibration"
++          type: float
++
+   $ref: <provenance>
+ 
+ 
+@@ -1877,6 +1891,16 @@ levels:
+   $ref: <forced_photometry>(L0)
+   $ref: <flags>(L0)
+   $ref: <provenance>
++  <photometry>:
++    <{filter}>:
++      <feature>:
++        description: "Native feature of this photometric band; extractor and version are provenance"
++        [{name}]:
++          description: "Native feature value; units and conventions are specified by its mapping"
++  <feature>:
++    description: "Native multi-band feature; extractor and version are provenance"
++    [{name}]:
++      description: "Native feature value; units and conventions are specified by its mapping"
+   $edges:
+     --canonical_for--> <summary>@{producer}:{channel}
+   [detection_count]:
+@@ -1930,6 +1954,9 @@ levels:
+   $ref: <stellar_parameters>
+   $ref: <kinematics>
+   $ref: <morphology>
++  <transient>:
++    description: "Hypothesis about the transient implied by associating it with this source"
++    $ref: <classification>
+   [rank]:
+     description: "Rank of this match among multiple candidate matches from the same external source"
+     type: integer
+diff --git a/alertissimo/data_layer/semantic_model/semantic_paths.py b/alertissimo/data_layer/semantic_model/semantic_paths.py
+index 1eadac4..abebfde 100644
+--- a/alertissimo/data_layer/semantic_model/semantic_paths.py
++++ b/alertissimo/data_layer/semantic_model/semantic_paths.py
+@@ -67,6 +67,10 @@ def quantity_namespace_version(semantic_path: str) -> int:
+     """
+     head, dot, tail = semantic_path.partition(".")
+     canonical = head.split("@", 1)[0] + dot + tail
++    if (re.match(r"^summary\.(?:feature|photometry\.[^.]+\.feature)(?:\.|$)", canonical)
++        or re.match(r"^classification\.contest(?:\.|$)", canonical)
++        or re.match(r"^crossmatch\.transient(?:\.|$)", canonical)):
++        return 25
+     if re.search(r"(?:^|\.)(?:photometry\.unbanded|distance\.estimate\.cosmological)(?:\.|$)", canonical):
+         return 23
+     if re.match(r"^crossmatch\.(?:kinematics|morphology)(?:\.|$)", canonical):
+diff --git a/alertissimo/dsl/validation.py b/alertissimo/dsl/validation.py
+index 8c7100b..49ab65d 100644
+--- a/alertissimo/dsl/validation.py
++++ b/alertissimo/dsl/validation.py
+@@ -473,7 +473,7 @@ def _validate_expression_paths(
+                 for method in load_policy(reference.channel, origin)["classifiers"]:
+                     if method["producer"] == reference.producer:
+                         labels.update(_semantic_identifier(row["label"], preserve_case=True)
+-                                      for row in method["vocabulary"])
++                                      for row in method["vocabulary"] if "codes" in row)
+             suggestions = {label for label in labels if label != output and label.casefold() == output.casefold()}
+             if output not in labels and len(suggestions) == 1:
+                 issues.append(SurfaceValidationIssue(
+diff --git a/alertissimo/orchestration/confirmation/capability.py b/alertissimo/orchestration/confirmation/capability.py
+index e5dc572..4e9b99c 100644
+--- a/alertissimo/orchestration/confirmation/capability.py
++++ b/alertissimo/orchestration/confirmation/capability.py
+@@ -23,7 +23,7 @@ def reviewed_classifier_voice(broker, origin, producer) -> bool:
+         return False
+     inventory = policy.load_policy(broker, origin)
+     return any(method["producer"] == producer and any(
+-        row["status"] == "candidate" for row in method["vocabulary"]
++        row["status"] == "candidate" and bool(row.get("codes")) for row in method["vocabulary"]
+     ) for method in inventory["classifiers"])
+ 
+ 
+diff --git a/alertissimo/orchestration/ir/models.py b/alertissimo/orchestration/ir/models.py
+index 71356ff..a5b02d0 100644
+--- a/alertissimo/orchestration/ir/models.py
++++ b/alertissimo/orchestration/ir/models.py
+@@ -19,7 +19,7 @@ from .predicates import Predicate, SemanticReference
+ 
+ NonEmptyStr = Annotated[str, Field(min_length=1, pattern=r".*\S.*")]
+ PositiveFloat = Annotated[float, Field(gt=0)]
+-CURRENT_DSL_VERSION = 24
++CURRENT_DSL_VERSION = 25
+ LIGHTCURVE_DERIVATION_METHOD = "photometry_v1"
+ LIGHTCURVE_DERIVATION_ARRAYS = frozenset({"points", "forced_photometry_points", "magnitude_rate_points", "color_points"})
+ 
+@@ -761,6 +761,39 @@ class WorkflowIR(IRModel):
+             return {**value, "dsl_version": 1}
+         return value
+ 
++    @model_validator(mode="before")
++    @classmethod
++    def taxonomy_union_meaning_contract(cls, value: Any) -> Any:
++        """Old code-0 intent meant Meta only; never reinterpret it on load."""
++        if not isinstance(value, dict) or type(value.get("dsl_version", 1)) is not int or value.get("dsl_version", 1) >= 25:
++            return value
++
++        def visit(node):
++            if isinstance(node, BaseModel):
++                node = node.model_dump()
++            if not isinstance(node, dict):
++                return
++            if node.get("kind") == "comparison":
++                for ref, literal in ((node.get("left"), node.get("right")),
++                                     (node.get("right"), node.get("left"))):
++                    if isinstance(ref, dict) and isinstance(literal, dict):
++                        codes = literal.get("value")
++                        if (ref.get("kind") == "reference" and ref.get("semantic_type") == "classification"
++                            and ref.get("field_path") == "best.taxon" and literal.get("kind") == "literal"
++                            and isinstance(codes, (list, tuple)) and any(type(code) is int and code == 0 for code in codes)):
++                            raise ValueError("taxonomy code 0 changed to the all-root union in version 25; recompile from its DSL text")
++            for key, item in node.items():
++                if key != "value":
++                    if isinstance(item, (list, tuple)):
++                        for child in item:
++                            visit(child)
++                    else:
++                        visit(item)
++
++        for step in value.get("steps") or ():
++            visit(step)
++        return value
++
+     @model_validator(mode="before")
+     @classmethod
+     def quantity_path_meaning_contract(cls, value: Any) -> Any:
+diff --git a/docs/classification_headline_policy.md b/docs/classification_headline_policy.md
+index cc6440a..2afa1ca 100644
+--- a/docs/classification_headline_policy.md
++++ b/docs/classification_headline_policy.md
+@@ -8,7 +8,7 @@ provider inventories use `mapping_version: elasticc-v1` and policy IDs ending in
+ and the operational audit does not change workflow meaning. Item-4a chunk 3 now
+ admits reviewed headline-taxon discovery for ALeRCE/ZTF below. Item 4a also
+ implements source lists, exact absence/selective top-ups and declared newest-first
+-walks; current workflows use version 10. The [closeout](next_functional_work.md#4-semantic-discovery)
++walks; the classification remodel foundations below use version 25. The [closeout](next_functional_work.md#4-semantic-discovery)
+ records the remaining route-specific limits.
+ 
+ ## Classifier inventory
+@@ -313,13 +313,41 @@ is score-only. Tags likewise preserve membership strings without class codes.
+ 
+ ## Dictionary and scope
+ 
+-Codes 0–2332 reproduce the ELAsTiCC hierarchy from Alex Malz and Rob Knop,
++The original ELAsTiCC nodes through 2332 retain their numbering and parent links from Alex Malz and Rob Knop,
+ [LSSTDESC/elasticc commit 818ae71](https://github.com/LSSTDESC/elasticc/blob/818ae71e78d20b6f41810d7d6d9108ba4c17bcb1/taxonomy/taxonomy.ipynb).
+ Ancestry follows explicit `parent` links, including Meta codes 0, 100, 200 and 300.
+-It never follows digit arithmetic. The six nodes 9000, 9100, 9200, 9210, 9220 and
++It never follows digit arithmetic. Local Static children **1200 Star** (non-variable
++stellar source) and **1300 Galaxy** are Alertissimo extensions, not ELAsTiCC codes.
++The six nodes 9000, 9100, 9200, 9210, 9220 and
+ 9300 are reviewed Alertissimo-local extensions for moving, Solar System and
+ artificial sources; they are not ELAsTiCC classes. No comet node is introduced.
+ 
++**Code 0's ordinary taxon-set meaning (version 25):** wherever it occurs in a set,
++resolve it to the union of every taxonomy root and all descendants, including
++future roots. This includes Meta and its children, Static, Variable and Moving.
++The dictionary itself documents this rule; it is not restricted to contests.
++No node is renumbered or reparented. Older workflows using code 0 require
++“recompile from its DSL text”; unaffected workflows and completed receipts stay
++unchanged. `star`/`1200` and `galaxy`/`1300` are ordinary aliases for the new nodes.
++
++### Remodel vocabulary foundations
++
++Ordinary label rows retain `codes`. A contest row instead has a `positive.reference`
++label plus `positive` and `within` code sets. Resolve the reference as within minus
++positive, never a copied reference code list. The probability is P(positive | within);
++a native score is not recalibrated. A documented versus-everything question uses
++`within: [0]` through ordinary taxonomy resolution. Known sides of unresolved
++domains may be recorded, but the row stays `unreviewed` with the unresolved side
++null. A reviewed row needs both nonempty valid sets, positive contained in within,
++and a nonempty reference. Contest labels are questions, not native categorical
++labels; they cannot supply categorical discovery pushdown, headlines or voices.
++
++The foundation records the reviewed SNN and star/galaxy domains under the existing
++inventory owners. It keeps RF checkpoint breadth, KN's exact background, Rubin
++SNN/EarlySNIa and LVRA physical taxonomy unresolved as approved. Splitting model
++producers and moving their mappings is the next PR, with its own compatibility
++boundary; this step does not create those records or alter current headlines.
++
+ The cached dictionary validates unique integer codes, existing parents, acyclicity,
+ unique trimmed/case-folded aliases and valid referenced codes. Every `/Other`
+ node has a meaning or `used_for: unused`. Only these meanings may be used by
+diff --git a/docs/next_functional_work.md b/docs/next_functional_work.md
+index 3bcb04b..79616f5 100644
+--- a/docs/next_functional_work.md
++++ b/docs/next_functional_work.md
+@@ -355,9 +355,24 @@ query-centre separation leaf (NED and its Fink cone users), reclassifies 2MASS
+ after checking the GSC 2.4 metadata. RA motion and shape remain ledgered where
+ conventions or angular units are unestablished; NED aliases still await a live capture.
+ See the [closeout contract](provider_field_coverage.md#antares-catalogue-closeout-version-24-6-december-2026).
+-**Stop here. The classification remodel starts with a read-only inventory on the
+-maintainer's go and includes ANTARES light-curve features. No inventory,
+-classification implementation or next pair is authorized by this closeout.**
++The maintainer approved classification remodel pass 1b, with code 0's all-root
++union applying to ordinary taxon sets. Implementation is six separate PRs:
++
++1. **Foundations (version 25):** core taxon, contest, summary feature containers,
++   crossmatch transient, local Static codes 1200/1300 and aliases, ordinary code-0
++   resolution, and validated contest vocabulary rows. Existing mappings stay put.
++2. **Next:** Fink producer split and feature relocations from the reviewed crosswalk.
++3. Embedded source labels best → assessment.catalogue on all pairs, and Fink's
++   Gaia variability class rename.
++4. Classification → measurement derived_from lineage for Fink alert rows and
++   Lasair r0b's explicit source-ID join.
++5. A separate two-parameter contest quantifier with data-derived domains and a
++   version bump; preserve the working assessment/output quantifier.
++6. Documentation and closeout; stop and report after this PR.
++
++Every stored path/meaning move gets the next free version and targeted
++“recompile from its DSL text”. Completed receipts remain immutable. The next
++pair's depth work and phases 5 onward are not part of this authorization.
+ 
+ All modes/latest plan on admitted ALeRCE/ZTF and Lasair/ZTF routes.
+ Phase 3 admits ALeRCE/LSST temporal discovery and temporal cones using audited TAI
+diff --git a/scripts/audit_classifiers.py b/scripts/audit_classifiers.py
+index da137ea..db53adc 100644
+--- a/scripts/audit_classifiers.py
++++ b/scripts/audit_classifiers.py
+@@ -246,9 +246,11 @@ def fixture_observations(broker, origin, mapped, root=ROOT):
+ 
+ def broad_codes(codes, taxonomy):
+     """Keep the first split below Variable (2200/2300), otherwise root branches."""
++    from alertissimo.data_layer.runtime.classification_headline import resolve_taxon_set
++
+     parents = {node["code"]: node["parent"] for node in taxonomy["nodes"]}
+     branches = set()
+-    for code in codes:
++    for code in resolve_taxon_set(tuple(codes), taxonomy=taxonomy) if codes else ():
+         while parents[code] not in (None, 2000):
+             code = parents[code]
+         branches.add(code)
+@@ -307,7 +309,7 @@ def compare(policy, observed, *, listed=None, complete_models=False, baseline=No
+             if kind not in ELIGIBLE_KINDS and not unknown_kind:
+                 continue
+             reviewed = {code for row in (method or {}).get("vocabulary", [])
+-                        if row["status"] == "candidate" for code in row["codes"]}
++                        if row["status"] == "candidate" for code in row.get("codes") or ()}
+             if len(broad_codes(reviewed, load_taxonomy())) >= 2 or (not reviewed and len(item["labels"]) >= 3):
+                 suggestions.append(producer)
+                 findings.append(f"possible headline for {policy['broker']}/{policy['origin']}: {producer} ("
+diff --git a/tests/test_antares_registry_architecture.py b/tests/test_antares_registry_architecture.py
+index 4b23c7f..4e5d7de 100644
+--- a/tests/test_antares_registry_architecture.py
++++ b/tests/test_antares_registry_architecture.py
+@@ -960,7 +960,7 @@ def test_milliquas_capture_query_reuses_its_locus_receipt_for_replay_and_continu
+     assert dict(replayed_record.fields) == dict(record.fields)
+     continued = execute_dsl('filter crossmatch@milliquas:antares.redshift < 2', executor=Executor(), continue_from=result)
+     assert {summary_object_identity(item) for item in continued.portfolios} == {('lsst', oid)}
+-    assert result.workflow.dsl_version == 24 and payload == snapshot and len(calls) == 1
++    assert result.workflow.dsl_version == 25 and payload == snapshot and len(calls) == 1
+ 
+ 
+ NED_FIELDS = {
+@@ -1145,7 +1145,7 @@ def test_ned_captured_locus_executes_and_reuses_receipts_without_new_calls(condi
+     assert dict(replayed_record.fields) == dict(record.fields)
+     continued = execute_dsl('filter crossmatch@ned:antares.color.B-V.reddening < 1', executor=Executor(), continue_from=result)
+     assert {summary_object_identity(item) for item in continued.portfolios} == {('lsst', oid)}
+-    assert result.workflow.dsl_version == 24 and payload == snapshot and len(calls) == 1
++    assert result.workflow.dsl_version == 25 and payload == snapshot and len(calls) == 1
+ 
+ 
+ @pytest.mark.parametrize('origin', ['ztf', 'lsst'])
+diff --git a/tests/test_audit_classifiers.py b/tests/test_audit_classifiers.py
+index 5071a59..5f5986f 100644
+--- a/tests/test_audit_classifiers.py
++++ b/tests/test_audit_classifiers.py
+@@ -493,3 +493,11 @@ def test_removals_use_recorded_advertised_labels_without_flagging_known_fink_ali
+     result=audit.compare(policy,current,listed=current,advertised=reference)
+     removals=[f for f in result["findings"] if "labels absent" in f]
+     assert removals==["labels absent from complete listing for fink: "+removed_key]
++
++
++def test_audit_broad_code_sets_use_the_ordinary_zero_union():
++    from scripts.audit_classifiers import broad_codes
++    from alertissimo.data_layer.runtime.classification_headline import load_taxonomy
++    taxonomy = load_taxonomy()
++    assert broad_codes([0], taxonomy) == {0, 1000, 2000, 2100, 2200, 2300, 9000}
++    assert broad_codes([0], taxonomy) == broad_codes([n['code'] for n in taxonomy['nodes']], taxonomy)
+diff --git a/tests/test_classification_headline_policy.py b/tests/test_classification_headline_policy.py
+index 18230e4..eb2d0e8 100644
+--- a/tests/test_classification_headline_policy.py
++++ b/tests/test_classification_headline_policy.py
+@@ -492,11 +492,12 @@ def test_elasticc_dictionary_is_exact_and_local_extension_is_marked():
+     assert {(n["code"], n["name"], n["parent"]) for n in taxonomy["nodes"] if n["origin"] == "elasticc"} == expected
+     extension = [n for n in taxonomy["nodes"] if n["code"] not in {row[0] for row in expected}]
+     assert {(n["code"], n["parent"]) for n in extension} == {
++        (1200, 1000), (1300, 1000),
+         (9000, None), (9100, 9000), (9200, 9000), (9210, 9200), (9220, 9200), (9300, 9000),
+     }
+-    assert all(n["origin"] == "alertissimo" and 9000 <= n["code"] <= 9399 for n in extension)
++    assert all(n["origin"] == "alertissimo" and (n["code"] in {1200, 1300} or 9000 <= n["code"] <= 9399) for n in extension)
+     used = {n["code"]: n["used_for"] for n in taxonomy["nodes"] if n.get("used_for", "unused") != "unused"}
+-    assert used == {2321: "other periodic variable stars, including ALeRCE Periodic-Other and RS CVn", 2331: "young stellar objects", 2231: "classical novae"}
++    assert used == {1200: "non-variable stellar source", 2321: "other periodic variable stars, including ALeRCE Periodic-Other and RS CVn", 2331: "young stellar objects", 2231: "classical novae"}
+     aliases = {a["alias"] for a in taxonomy["aliases"]}
+     assert "nova" not in aliases
+     assert {str(n["code"]) for n in taxonomy["nodes"]} <= aliases
+@@ -586,8 +587,18 @@ def test_full_inventory_covers_mappings_fixtures_and_each_classifiers_labels(bro
+     mapped = {producer for assignments in _mapping_outputs(broker, origin).values()
+               for producer, _ in assignments}
+     seen = {producer for _, producer, _ in observed}
++    # Source-scoped contest inventories are owned by an actual embedded
++    # crossmatch mapping; the native alert-classifier audit excludes that scope.
++    mappings = yaml.safe_load((ROOT / 'alertissimo/data_layer/providers' / broker / origin / 'mappings.yaml').read_text())['mappings']
++    embedded = {path.split('@', 1)[1].split('.', 1)[0].split(':', 1)[0]
++                for path in mappings if path.startswith('crossmatch@') and '.classification.' in path}
++    source_contests = {producer for producer, method in inventory.items() if method['vocabulary']
++                       and all('positive' in row and row['scope'] == 'catalogue_association'
++                               for row in method['vocabulary'])}
++    assert source_contests <= embedded
++    assert not source_contests.intersection(policy['headline'])
+     assert mapped | seen <= inventory.keys(), (broker, origin, (mapped | seen) - inventory.keys())
+-    assert inventory.keys() <= mapped | seen, (broker, origin, inventory.keys() - (mapped | seen))
++    assert inventory.keys() <= mapped | seen | source_contests, (broker, origin, inventory.keys() - (mapped | seen | source_contests))
+     for path, producer, label in observed:
+         if label is None:
+             continue
+@@ -672,7 +683,9 @@ def test_score_annotations_and_filter_tags_do_not_become_astronomical_labels():
+     annotation = {"annotations": [{"topic": "r0b_lvra", "classification": "0.1694707853916056"}]}
+     assert list(_native_outputs("lasair", "lsst", annotation, {})) == [("r0b_lvra", None)]
+     method = classifier(load_policy("lasair", "lsst"), "r0b_lvra")
+-    assert method["kind"] == "score_only" and method["vocabulary"] == []
++    assert method["kind"] == "score_only"
++    assert method["vocabulary"] == [{"label": "real.bogus", "positive": None, "within": None,
++                                      "scope": "candidate", "status": "unreviewed"}]
+     for origin in ("ztf", "lsst"):
+         policy = load_policy("antares", origin)
+         tags = classifier(policy, "tags")
+@@ -837,7 +850,8 @@ def test_every_reviewed_code_exists_and_normalized_names_are_unique():
+             assert len(producers) == len(set(producers))
+             assert all(name == _semantic_identifier(name) for name in producers)
+             for method in policy["classifiers"]:
+-                assert all(set(row["codes"]) <= codes for row in method["vocabulary"] if row["codes"] is not None)
++                assert all(set(row[name]) <= codes for row in method["vocabulary"]
++                           for name in ('codes', 'positive', 'within') if row.get(name) is not None)
+ 
+ 
+ def test_all_headline_rows_and_selection_rules_are_unchanged():
+@@ -850,3 +864,122 @@ def test_all_headline_rows_and_selection_rules_are_unchanged():
+             reviewed = classifier(current, producer)
+             assert {key: value for key, value in previous.items() if key != "description"} == {
+                 key: value for key, value in reviewed.items() if key != "description"}
++
++
++def test_code_zero_resolves_every_root_and_descendant_in_ordinary_taxon_sets(monkeypatch):
++    from alertissimo.data_layer.runtime import classification_headline as owner
++
++    taxonomy = owner.load_taxonomy()
++    # A future independent root must participate without changes to the resolver.
++    taxonomy['nodes'].extend([
++        {'code': 9398, 'name': 'Future root', 'parent': None, 'origin': 'alertissimo'},
++        {'code': 9399, 'name': 'Future child', 'parent': 9398, 'origin': 'alertissimo'},
++    ])
++    owner.validate_taxonomy(taxonomy)
++    monkeypatch.setattr(owner, 'load_taxonomy', lambda: deepcopy(taxonomy))
++    expected = tuple(sorted(node['code'] for node in taxonomy['nodes']))
++    assert owner.resolve_taxon_set([0]) == expected
++    assert owner.resolve_taxon_set([2222, 0]) == expected
++    assert owner.resolve_taxon(0) == owner.resolve_taxon('meta') == expected
++    assert {node['code'] for node in taxonomy['nodes'] if node['parent'] is None} == {0, 1000, 2000, 9000, 9398}
++    assert {node['code'] for node in taxonomy['nodes'] if node['parent'] == 0} == {100, 200, 300}
++    for code in expected:
++        assert owner.compare_taxa((code,), (0,)) is True
++        assert owner.compare_taxa((code,), expected) is True
++        assert owner.compare_taxa((code,), (0,), '!=') is False
++    assert owner.compare_taxa((0,), (2222,)) is None
++    assert owner.compare_taxa(None, (0,)) is None
++    assert owner.compare_taxa((1200,), owner.resolve_taxon('static')) is True
++    assert owner.resolve_taxon('star') == (1200,)
++    assert owner.resolve_taxon('galaxy') == (1300,)
++
++
++def test_contest_domains_are_conditioned_and_never_native_categorical_votes():
++    from alertissimo.data_layer.runtime import classification_headline as owner
++    from alertissimo.orchestration.confirmation.capability import reviewed_classifier_voice
++
++    policy = load_policy('fink', 'ztf')
++    row = classifier(policy, 'snn_snia_vs_nonia')['vocabulary'][0]
++    assert row['positive'] == [2222] and row['within'] == [2220]
++    positive = set(owner.resolve_taxon_set(row['positive']))
++    within = set(owner.resolve_taxon_set(row['within']))
++    reference = within - positive
++    assert 2223 in reference and 2224 in reference
++    assert positive.isdisjoint(reference) and positive | reference == within
++    assert not (1200 in within or 1300 in within or 2332 in within)
++    assert not ({'codes', 'reference'} & row.keys())
++    assert classifier(policy, 'sn_vs_all')['vocabulary'][0]['within'] == [0]
++    assert classifier(policy, 'sextractor')['vocabulary'][0]['positive'] == [1200]
++    assert classifier(policy, 'panstarrs')['vocabulary'][0]['scope'] == 'catalogue_association'
++    assert not reviewed_classifier_voice('fink', 'ztf', 'sextractor')
++    result = derive_headline_fields(portfolio('fink', rows=[('fink', {'best.class': 'SN candidate'})]),
++                                    broker='fink', origin='ztf')
++    assert result['best.taxon'] == (2220, 2242, 2246)
++    for pair, producer in [('fink/ztf', 'rf_snia_vs_nonia'), ('fink/ztf', 'kn_vs_nonkn'),
++                           ('fink/lsst', 'early_snia'), ('fink/lsst', 'snn_sn_vs_others'),
++                           ('lasair/lsst', 'r0b_lvra')]:
++        broker, origin = pair.split('/')
++        unresolved = classifier(load_policy(broker, origin), producer)['vocabulary'][0]
++        assert unresolved['status'] == 'unreviewed'
++        assert unresolved['positive'] is None or unresolved['within'] is None
++
++
++@pytest.mark.parametrize('defect', [
++    'missing_positive', 'missing_within', 'copied_codes', 'reference_codes',
++    'outside_domain', 'empty_reference', 'duplicate_codes', 'unknown_code',
++    'bool_code', 'empty_positive', 'null_reviewed', 'unused_other', 'bad_label',
++])
++def test_malformed_contest_vocabulary_is_rejected(defect):
++    policy = load_policy('fink', 'ztf')
++    row = classifier(policy, 'sextractor')['vocabulary'][0]
++    if defect.startswith('missing_'):
++        row.pop(defect.removeprefix('missing_'))
++    elif defect == 'copied_codes':
++        row['codes'] = [1200]
++    elif defect == 'reference_codes':
++        row['reference'] = [1300]
++    elif defect == 'outside_domain':
++        row['within'] = [1300]
++    elif defect == 'empty_reference':
++        row['within'] = [1200]
++    elif defect == 'duplicate_codes':
++        row['positive'] = [1200, 1200]
++    elif defect == 'unknown_code':
++        row['positive'] = [123456]
++    elif defect == 'bool_code':
++        row['within'] = [False]
++    elif defect == 'empty_positive':
++        row['positive'] = []
++    elif defect == 'null_reviewed':
++        row['positive'] = None
++    elif defect == 'unused_other':
++        row['positive'] = [1100]
++    else:
++        row['label'] = 'star'
++    with pytest.raises(HeadlinePolicyError):
++        validate_policy(policy)
++
++
++def test_contest_within_uses_ordinary_code_zero_resolution():
++    policy = load_policy('fink', 'ztf')
++    row = classifier(policy, 'sextractor')['vocabulary'][0]
++    row['within'] = [0]
++    validate_policy(policy)
++    # New Static codes are allowed only as explicitly local Static children.
++    from alertissimo.data_layer.runtime.classification_headline import load_taxonomy, validate_taxonomy
++    taxonomy = load_taxonomy()
++    next(node for node in taxonomy['nodes'] if node['code'] == 1200)['parent'] = 2000
++    with pytest.raises(HeadlinePolicyError, match='extension range'):
++        validate_taxonomy(taxonomy)
++
++
++def test_reported_code_zero_uses_the_same_union_without_rewriting_source_values():
++    from alertissimo.data_layer.runtime import classification_headline as owner
++    policy = load_policy('alerce', 'ztf')
++    next(row for row in classifier(policy, 'lc_classifier')['vocabulary'] if row['label'] == 'SNIa')['codes'] = [0]
++    source = portfolio(rows=[('lc_classifier', {'best.class': 'SNIa'})])
++    snapshot = dict(source.records[1].fields)
++    result = derive_headline_fields(source, broker='alerce', origin='ztf', policy=policy)
++    assert result['best.taxon'] == owner.resolve_taxon(0)
++    assert source.records[1].get('best.class') == 'SNIa'
++    assert dict(source.records[1].fields) == snapshot
+diff --git a/tests/test_classification_native_taxon.py b/tests/test_classification_native_taxon.py
+index ae8d94a..6732a4b 100644
+--- a/tests/test_classification_native_taxon.py
++++ b/tests/test_classification_native_taxon.py
+@@ -274,7 +274,7 @@ def test_qualified_native_taxon_runs_through_public_facade_and_continuation(grap
+     source = start + (("with classification\nfilter " if placement == "filter" else "where ") + condition)
+     validation = validate_dsl(source, graph=graph, continue_from=None)
+     assert validation.is_runnable, validation.lowering_error
+-    assert validation.compilation.workflow.dsl_version == 24
++    assert validation.compilation.workflow.dsl_version == 25
+     executor = Executor()
+     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+     assert [summary_object_identity(p)[1] for p in result.portfolios] == [IDS[0]]
+@@ -283,7 +283,7 @@ def test_qualified_native_taxon_runs_through_public_facade_and_continuation(grap
+     before, calls = result.to_dict(), deepcopy(executor.calls)
+     child = execute_dsl("filter " + condition, graph=graph, executor=executor, continue_from=result)
+     assert [summary_object_identity(p)[1] for p in child.portfolios] == [IDS[0]]
+-    assert child.workflow.dsl_version == 24 and executor.calls == calls and result.to_dict() == before
++    assert child.workflow.dsl_version == 25 and executor.calls == calls and result.to_dict() == before
+     assert WorkflowIR.model_validate_json(child.workflow.model_dump_json()) == child.workflow
+     assert all("taxon" not in str(params) for _, params in executor.calls)
+ 
+@@ -434,7 +434,7 @@ def test_reused_raw_material_keeps_its_existing_native_interpretation(monkeypatc
+ 
+ def test_unversioned_native_interpretation_load_is_refused_and_current_construction_is_explicit():
+     steps = [FilterStep(predicate=predicate(f'classification@{BHRF}:alerce.best.taxon = "tde"'))]
+-    assert WorkflowIR(steps=steps).dsl_version == 24
++    assert WorkflowIR(steps=steps).dsl_version == 25
+     raw = {"steps": [step.model_dump(mode="json") for step in steps]}
+     with pytest.raises(ValidationError, match="meaning changed in version 6; recompile"):
+         WorkflowIR.model_validate(raw)
+diff --git a/tests/test_dsl_alerce_lsst_temporal.py b/tests/test_dsl_alerce_lsst_temporal.py
+index 8d75a4c..98ea358 100644
+--- a/tests/test_dsl_alerce_lsst_temporal.py
++++ b/tests/test_dsl_alerce_lsst_temporal.py
+@@ -228,7 +228,7 @@ def test_version_fourteen_run_loads_and_continues_without_scale_fields(graph):
+ def test_current_run_is_refused_by_version_fourteen_runtime(graph, monkeypatch):
+     from alertissimo.orchestration.ir import models
+     current = execute_dsl("objects from lsst via alerce\nlatest 1", graph=graph, executor=Executor(), continue_from=None)
+-    assert current.workflow.dsl_version == 24
++    assert current.workflow.dsl_version == 25
+     snapshot = current.run.model_dump_json()
+     monkeypatch.setattr(models, "CURRENT_DSL_VERSION", 14)
+     with pytest.raises(ValidationError, match="newer than supported version 14"):
+diff --git a/tests/test_dsl_confirm.py b/tests/test_dsl_confirm.py
+index ede8315..c1e6b3a 100644
+--- a/tests/test_dsl_confirm.py
++++ b/tests/test_dsl_confirm.py
+@@ -222,7 +222,7 @@ def test_producer_voice_syntax_keeps_candidate_origin_and_broker_separate():
+     )
+     assert result.is_runnable, result.lowering_error
+     step = result.compilation.workflow.steps[-1]
+-    assert result.compilation.workflow.dsl_version == 24
++    assert result.compilation.workflow.dsl_version == 25
+     assert [(source.origin, source.broker, source.producer) for source in step.sources] == [
+         ("ztf", "alerce", None), ("ztf", "alerce", "lc_classifier_bhrf_forced_phot"),
+     ]
+diff --git a/tests/test_dsl_confirm_latest.py b/tests/test_dsl_confirm_latest.py
+index 408113b..bbfb069 100644
+--- a/tests/test_dsl_confirm_latest.py
++++ b/tests/test_dsl_confirm_latest.py
+@@ -86,7 +86,7 @@ def test_new_programs_rank_confirmed_survivors_independently_of_clause_order(gra
+     validation = validate_dsl(source, graph=graph, continue_from=None)
+     assert validation.is_runnable, validation.lowering_error
+     workflow = validation.compilation.workflow
+-    assert workflow.dsl_version == 24
++    assert workflow.dsl_version == 25
+     assert [step.op for step in workflow.steps] == ["cone_search", "confirm"]
+     assert workflow.steps[0].selection.after_step == 1
+     assert validation.plan.expected_calls["ztf/fink"]["evidence_calls_worst_case"] is None
+@@ -170,7 +170,7 @@ def test_version_5_runtime_refuses_version_6_workflow(graph, monkeypatch):
+     from alertissimo.orchestration.ir import models
+     workflow = validate_dsl(CONE + WHERE + CONFIRM + "latest 1\n", graph=graph,
+                             continue_from=None).compilation.workflow
+-    assert workflow.dsl_version == 24
++    assert workflow.dsl_version == 25
+     monkeypatch.setattr(models, "CURRENT_DSL_VERSION", 5)
+     with pytest.raises(ValidationError, match="newer than supported"):
+         WorkflowIR.model_validate_json(workflow.model_dump_json())
+diff --git a/tests/test_dsl_counterpart_match.py b/tests/test_dsl_counterpart_match.py
+index 57d59f4..0aad794 100644
+--- a/tests/test_dsl_counterpart_match.py
++++ b/tests/test_dsl_counterpart_match.py
+@@ -109,7 +109,7 @@ def test_counterparts_acquired_per_candidate_with_symmetric_edges_and_no_identit
+     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+     other = "lsst" if origin == "ztf" else "ztf"
+     assert len(result.workflow.steps) == 2 and result.workflow.steps[1].op == "match"
+-    assert result.workflow.dsl_version == 24
++    assert result.workflow.dsl_version == 25
+     assert identities(result.portfolios) == {(origin, IDS[0]), (other, IDS[0])}
+     cones = [call for call in executor.calls if call[1] == other and call[2] != "objects"]
+     assert len(cones) == 2 and [call[3]["ra"] for call in cones] == [120., 121.]
+diff --git a/tests/test_dsl_expressions.py b/tests/test_dsl_expressions.py
+index 4486827..17d9dad 100644
+--- a/tests/test_dsl_expressions.py
++++ b/tests/test_dsl_expressions.py
+@@ -324,7 +324,7 @@ def test_literal_case_sensitive_alerce_output_matches_captured_probability(quali
+                for record in portfolio.records_of_type('classification@lc_classifier:alerce'))
+     assert result.workflow.steps[-1].predicate.left.field_path == 'assessment.SNIa.probability'
+     assert result.workflow.steps[-1].predicate.left.qualified_record_type == 'classification@lc_classifier:alerce'
+-    assert result.workflow.dsl_version == 24
++    assert result.workflow.dsl_version == 25
+     from alertissimo.api import validate_dsl
+     lower = f'filter classification@lc_classifier:alerce.assessment.snia.probability = {value}'
+     validation = validate_dsl(lower, continue_from=result)
+diff --git a/tests/test_dsl_initial_classification_evidence.py b/tests/test_dsl_initial_classification_evidence.py
+index 8486e6c..2d46ed2 100644
+--- a/tests/test_dsl_initial_classification_evidence.py
++++ b/tests/test_dsl_initial_classification_evidence.py
+@@ -293,7 +293,7 @@ def test_missing_initial_material_precedes_attached_confirmation_and_latest(grap
+     assert validation.is_runnable, validation.lowering_error
+     workflow = validation.compilation.workflow
+     assert [step.op for step in workflow.steps] == ["cone_search", "get_classification", "filter", "confirm"]
+-    assert workflow.dsl_version == 24 and workflow.steps[1].evidence_for == 2
++    assert workflow.dsl_version == 25 and workflow.steps[1].evidence_for == 2
+     assert workflow.steps[0].selection.after_step == 3
+     assert workflow.steps[2].predicate == workflow.steps[3].predicate
+     checks = [check for check in validation.capabilities.checks if check.subject == "confirm"]
+diff --git a/tests/test_dsl_initial_evidence.py b/tests/test_dsl_initial_evidence.py
+index c9bef26..4d4caa7 100644
+--- a/tests/test_dsl_initial_evidence.py
++++ b/tests/test_dsl_initial_evidence.py
+@@ -222,7 +222,7 @@ def test_evidence_index_requires_an_initial_filter_and_only_gets_accept_it():
+ def test_evidence_version_and_unset_serialization(monkeypatch):
+     from alertissimo.orchestration.ir import models
+     workflow = evidence_workflow()
+-    assert workflow.dsl_version == 24
++    assert workflow.dsl_version == 25
+     assert "evidence_for" not in GetMeasurementStep().model_dump()
+     raw = workflow.model_dump()
+     raw["dsl_version"] = 3
+diff --git a/tests/test_dsl_latest_walk.py b/tests/test_dsl_latest_walk.py
+index 210d488..3b3fefb 100644
+--- a/tests/test_dsl_latest_walk.py
++++ b/tests/test_dsl_latest_walk.py
+@@ -114,7 +114,7 @@ def test_alerce_walk_verifies_only_an_ordered_prefix_and_never_refills(graph, mo
+     assert walk.status == "completed" and walk.cutoff is not None and walk.exhausted_plan_indexes == ()
+     assert walk.cutoff.object_id == expected[-1]
+     assert walk.cutoff.mjd == executor.recency[expected[-1]]
+-    assert result.workflow.dsl_version == 24
++    assert result.workflow.dsl_version == 25
+     assert WorkflowRun.model_validate_json(result.run.model_dump_json()) == result.run
+     snapshot, calls = result.to_dict(), deepcopy(executor.calls)
+     def forbidden(*args, **kwargs):
+diff --git a/tests/test_dsl_measurement_retrieval.py b/tests/test_dsl_measurement_retrieval.py
+index dc17168..e30f087 100644
+--- a/tests/test_dsl_measurement_retrieval.py
++++ b/tests/test_dsl_measurement_retrieval.py
+@@ -130,7 +130,7 @@ def test_measurement_is_a_distinct_step_with_a_declared_bound_recipe(graph, brok
+     result = validate_dsl(source, graph=graph, continue_from=None)
+     assert result.is_valid and result.is_runnable, result.lowering_error
+     workflow = result.compilation.workflow
+-    assert workflow.dsl_version == 24
++    assert workflow.dsl_version == 25
+     assert [step.op for step in workflow.steps] == ["lookup", "get_measurement"]
+     assert isinstance(workflow.steps[-1], GetMeasurementStep)
+     assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
+diff --git a/tests/test_dsl_photometry.py b/tests/test_dsl_photometry.py
+index f88ab8d..a2f5c65 100644
+--- a/tests/test_dsl_photometry.py
++++ b/tests/test_dsl_photometry.py
+@@ -119,7 +119,7 @@ def test_local_step_owns_no_calls_and_filters_derived_material_before_replay(gra
+     assert validation.compilation.workflow.steps[1].required_components == ()
+     result = execute_dsl(source, executor=executor, graph=graph, continue_from=None)
+     assert len(result.portfolios) == 1
+-    assert result.workflow.dsl_version == 24
++    assert result.workflow.dsl_version == 25
+     assert [s.op for s in result.workflow.steps] == ['lookup', 'get_lightcurve', 'lightcurve', 'filter']
+     assert result.run.steps[2].state.value == 'succeeded'
+     assert result.run.steps[2].endpoint_plans == result.run.steps[2].execution_ids == ()
+diff --git a/tests/test_dsl_source_lists.py b/tests/test_dsl_source_lists.py
+index d80adb0..a05cb42 100644
+--- a/tests/test_dsl_source_lists.py
++++ b/tests/test_dsl_source_lists.py
+@@ -89,7 +89,7 @@ def test_each_cone_pair_runs_and_merges_only_within_its_survey(graph, origins, b
+     expected = {(origin, broker) for origin in origins.split(", ")
+                 for broker in brokers.split(", ")}
+     workflow = validated.compilation.workflow
+-    assert workflow.dsl_version == 24
++    assert workflow.dsl_version == 25
+     assert {(s.origin, s.broker) for s in workflow.steps[0].sources} == expected
+     assert {(p.origin, p.broker) for p in validated.plan.steps[0].endpoint_plans} == expected
+     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+@@ -231,7 +231,7 @@ def test_multi_broker_continuation_uses_saved_pairs_and_leaves_the_prefix_immuta
+     assert extended.steps[:len(saved.steps)] == saved.steps
+     assert [(s.broker, s.producer) for s in extended.steps[-1].sources] == [
+         ("fink", None), ("alerce", None)]
+-    assert extended.dsl_version == 24
++    assert extended.dsl_version == 25
+     # Neither record supplies the other's value to a conjunctive scalar witness.
+     rejected = execute_dsl("filter summary.detection_count >= 8 and summary.time.first_mjd > 59000",
+                            graph=graph, executor=executor, continue_from=first)
+@@ -575,7 +575,7 @@ def test_discovery_evidence_topups_and_receipt_only_replay(graph, case, monkeypa
+     if case == "budget":
+         executor.policy = ExecutionPolicy(2, 3, Path("topup-budget"), 1, 9, 9)
+     result = execute_dsl(source, graph=effective, executor=executor, continue_from=None)
+-    assert result.workflow.dsl_version == 24
++    assert result.workflow.dsl_version == 25
+     refs = [plan for step in result.run.steps for plan in step.endpoint_plans if plan.discovery_evidence_from]
+     assert refs
+     assert all(plan.candidate_input_from is not None and plan.execution_reuse_from is None for plan in refs)
+diff --git a/tests/test_orchestration_evidence_budget.py b/tests/test_orchestration_evidence_budget.py
+index 462c561..3d0ff3a 100644
+--- a/tests/test_orchestration_evidence_budget.py
++++ b/tests/test_orchestration_evidence_budget.py
+@@ -85,7 +85,7 @@ def test_batching_is_one_evidence_call_and_costs_are_transient(graph):
+     assert "expected_calls" not in result.plan.model_dump()
+     assert "plan_warnings" not in result.plan.model_dump()
+     assert WorkflowRun.model_validate_json(result.plan.model_dump_json()) == result.plan
+-    assert result.compilation.workflow.dsl_version == 24
++    assert result.compilation.workflow.dsl_version == 25
+ 
+ 
+ def test_soft_limit_is_global_and_changes_only_the_plan_warning(graph):
+diff --git a/tests/test_orchestration_ir_models.py b/tests/test_orchestration_ir_models.py
+index 5353b78..7fab0c1 100644
+--- a/tests/test_orchestration_ir_models.py
++++ b/tests/test_orchestration_ir_models.py
+@@ -284,7 +284,7 @@ def test_confirm_producer_source_round_trip_and_unset_wire_omission(producer):
+     source = Source(broker="alerce", origin="ztf", producer=producer)
+     workflow = WorkflowIR(steps=[ConfirmStep(sources=[source])])
+     raw = workflow.model_dump(mode="json")
+-    assert workflow.dsl_version == 24
++    assert workflow.dsl_version == 25
+     assert ("producer" in raw["steps"][0]["sources"][0]) is (producer is not None)
+     assert WorkflowIR.model_validate(raw) == workflow
+     assert WorkflowIR.model_validate_json(json.dumps(raw)) == workflow
+diff --git a/tests/test_semantic_paths.py b/tests/test_semantic_paths.py
+index 78a785d..f3849bd 100644
+--- a/tests/test_semantic_paths.py
++++ b/tests/test_semantic_paths.py
+@@ -374,3 +374,28 @@ def test_retired_query_offset_cannot_be_compiled_as_a_fresh_filter_or_order():
+                    'order by crossmatch@ned:antares.separation.from_search_center'):
+         source = 'objects 701511966295265 from lsst via antares\nwith crossmatch from ned via antares\n' + clause
+         assert not validate_dsl(source, continue_from=None).is_valid
++
++
++def test_classification_remodel_foundations_have_scoped_parameters_and_no_reference_taxon():
++    model = SemanticPathModel.from_ontology()
++    for path in (
++        'classification@lc_classifier:alerce.assessment.SNIa.taxon',
++        'classification@fink:fink.best.taxon',
++        'classification@snn:fink.contest.SNIa.nonIa.probability',
++        'classification@sextractor:fink.contest.star.galaxy.score',
++        'crossmatch@panstarrs:fink.classification.contest.star.galaxy.score',
++        'crossmatch@sdss:lasair.transient.classification.best.taxon',
++        'summary@ztf:antares.photometry.g.feature.feature_amplitude_magn_g',
++        'summary@lsst:alerce.feature.multiband_feature',
++    ):
++        assert model.is_valid(path), path
++        assert model.is_scalar_path(path), path
++    assert not model.is_valid('classification@snn:fink.contest.SNIa.nonIa.taxon')
++    assert model.parameter_scopes('summary@ztf:antares.photometry.g.feature.Amplitude') == (
++        ('summary@ztf:antares.photometry.g', 'filter'),
++        ('summary@ztf:antares.photometry.g.feature.Amplitude', 'name'))
++    text = Path('alertissimo/data_layer/semantic_model/ontology.yaml').read_text()
++    core = text.split('<_classification_core>:', 1)[1].split('<classification>:', 1)[0]
++    best = text.split('  <best>:', 1)[1].split('  <assessment>:', 1)[0]
++    assert '  [taxon]:' in core and '[taxon]:' not in best
++    assert model.parameter_domain('photometry.{filter}', 'ztf') == ('g', 'r', 'i')
+diff --git a/tests/test_workflow_language_version.py b/tests/test_workflow_language_version.py
+index 264ce6f..0ff044e 100644
+--- a/tests/test_workflow_language_version.py
++++ b/tests/test_workflow_language_version.py
+@@ -12,10 +12,10 @@ from alertissimo.orchestration.runtime.models import WorkflowRun
+ 
+ def test_new_ir_defaults_to_current_and_round_trips_without_version_drift():
+     workflow = WorkflowIR(steps=[])
+-    assert workflow.dsl_version == CURRENT_DSL_VERSION == 24
++    assert workflow.dsl_version == CURRENT_DSL_VERSION == 25
+     assert WorkflowIR.model_validate(workflow.model_dump()) == workflow
+     assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
+-    assert WorkflowIR.model_json_schema()["properties"]["dsl_version"]["default"] == 24
++    assert WorkflowIR.model_json_schema()["properties"]["dsl_version"]["default"] == 25
+ 
+ 
+ def test_unversioned_ir_loads_as_legacy_without_mutating_the_input():
+@@ -35,7 +35,7 @@ def test_nested_and_adapter_deserialization_also_use_the_legacy_version():
+     assert adapter.validate_python([{"steps": []}])[0].dsl_version == 1
+     assert adapter.validate_json('[{"steps": []}]')[0].dsl_version == 1
+     workflow = WorkflowIR(steps=[])
+-    assert WorkflowRun(workflow=workflow, steps=()).workflow.dsl_version == 24
++    assert WorkflowRun(workflow=workflow, steps=()).workflow.dsl_version == 25
+ 
+ 
+ @pytest.mark.parametrize("version", [0, -1, True, False, 1.0, "1", None])
+@@ -98,7 +98,7 @@ def test_old_workflows_with_only_latest_or_confirm_still_load(version, steps):
+     assert WorkflowIR.model_validate(workflow.model_dump()) == workflow
+ 
+ 
+-@pytest.mark.parametrize("version", [1, 2, 3, 4, 5, 6, 7, 15, 16, 17, 18, 19, 20, 21, 22, 23, CURRENT_DSL_VERSION])
++@pytest.mark.parametrize("version", [1, 2, 3, 4, 5, 6, 7, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, CURRENT_DSL_VERSION])
+ def test_scalar_fragment_continuation_preserves_the_existing_ir_version(version):
+     from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
+     from alertissimo.dsl import compile_surface, compile_surface_fragment, parse_surface_fragment, parse_surface_script
+@@ -675,7 +675,7 @@ def test_retired_path_text_inside_a_literal_is_not_reinterpreted_as_a_reference(
+ 
+ def test_version_twenty_four_is_refused_by_version_twenty_three_runtime(monkeypatch):
+     import alertissimo.orchestration.ir.models as models
+-    raw = WorkflowIR(steps=[]).model_dump()
++    raw = WorkflowIR(steps=[], dsl_version=24).model_dump()
+     monkeypatch.setattr(models, 'CURRENT_DSL_VERSION', 23)
+     with pytest.raises(ValidationError, match='DSL version 24 is newer than supported version 23'):
+         WorkflowRun.model_validate({'workflow': raw, 'steps': []})
+@@ -691,3 +691,44 @@ def test_continuation_cannot_upgrade_away_a_retired_path_in_its_old_prefix():
+     ))
+     with pytest.raises(SurfaceLoweringError, match='retired in version 24; recompile from its DSL text'):
+         compile_surface_fragment(parse_surface_fragment('with crossmatch from ned via antares'), stale)
++
++
++@pytest.mark.parametrize('swap', [False, True])
++def test_old_code_zero_taxon_intent_requires_recompile_without_receipt_migration(swap):
++    reference = {'kind': 'reference', 'semantic_type': 'classification', 'field_path': 'best.taxon'}
++    literal = {'kind': 'literal', 'value': [0]}
++    predicate = {'kind': 'comparison', 'operator': '=', 'left': reference, 'right': literal}
++    if swap:
++        predicate['left'], predicate['right'] = literal, reference
++    raw = {'dsl_version': 24, 'steps': [{'op': 'filter', 'predicate': predicate}]}
++    snapshot = json.dumps(raw)
++    for load in (lambda: WorkflowIR.model_validate(raw), lambda: WorkflowIR.model_validate_json(snapshot),
++                 lambda: WorkflowRun.model_validate({'workflow': raw, 'steps': []}),
++                 lambda: TypeAdapter(list[WorkflowIR]).validate_python([raw])):
++        with pytest.raises(ValidationError, match='code 0.*version 25; recompile from its DSL text'):
++            load()
++    assert json.dumps(raw) == snapshot
++    current = {**raw, 'dsl_version': 25}
++    assert WorkflowIR.model_validate(current).dsl_version == 25
++    literal['value'] = [2222]
++    assert WorkflowIR.model_validate(raw).dsl_version == 24
++
++
++@pytest.mark.parametrize('noun,path', [
++    ('summary', 'feature'), ('summary', 'photometry.g.feature'),
++    ('classification', 'contest'), ('crossmatch', 'transient'),
++])
++def test_new_classification_namespaces_require_recompilation_of_old_intent(noun, path):
++    raw = {'dsl_version': 24, 'steps': [{'op': 'filter', 'predicate': {'kind': 'exists',
++        'reference': {'kind': 'reference', 'semantic_type': noun, 'field_path': path}}}]}
++    with pytest.raises(ValidationError, match='namespace.*version 25; recompile from its DSL text'):
++        WorkflowIR.model_validate(raw)
++    assert WorkflowIR.model_validate({**raw, 'dsl_version': 25}).dsl_version == 25
++
++
++def test_version_twenty_five_is_refused_by_version_twenty_four_runtime(monkeypatch):
++    from alertissimo.orchestration.ir import models
++    raw = WorkflowRun(workflow=WorkflowIR(steps=[]), steps=()).model_dump()
++    monkeypatch.setattr(models, 'CURRENT_DSL_VERSION', 24)
++    with pytest.raises(ValidationError, match='DSL version 25 is newer than supported version 24'):
++        WorkflowRun.model_validate(raw)
