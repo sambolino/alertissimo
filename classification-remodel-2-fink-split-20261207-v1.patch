@@ -1,0 +1,2402 @@
+diff --git a/ARCHITECTURE.md b/ARCHITECTURE.md
+index b9ae5dd..499a7b1 100644
+--- a/ARCHITECTURE.md
++++ b/ARCHITECTURE.md
+@@ -616,6 +616,36 @@ describe the source, with no source `best` or transient vote. The unverified
+ position-angle convention stays ledgered. See the
+ [GSC coverage contract](docs/provider_field_coverage.md#antares-gsc-depth-version-21-6-december-2026).
+ 
++## Fink classification producer split (version 26)
++
++Fink science module names now own the native model records: random_forest_snia,
++snn (both questions share one producer), kilonova, microlensing, superluminous,
++anomaly_detection and cats. The broker composite retains `classification@fink`
++best; embedded catalogue label moves follow in their separate PR. Producer
++qualifiers distinguish assertions: two questions in one SNN record share one
++witness, while explicitly different producers are independent witnesses.
++
++Blazar diagnostics, is_transient and ELEPHANT image tests are native-name summary
++features, without fabricated class labels or a new feature product. Native
++Fink science package and broker versions stay in provenance; a software package
++version is not a claimed training checkpoint. CATS's captured 8.52.0 science /
++5.0rc0 broker contract explicitly supplies a class argmax and maximum probability;
++normalization preserves those numbers and does not reconstruct other classes.
++Other scores keep their measure and unresolved contest metadata.
++
++Classification recipes retain every required targeted material call. Named
++producer support is proved by the required output union, allowing complementary
++calls to return different static producers. Every call still needs classification
++outputs and direct target proof; an unproved dynamic producer cannot supply a
++named classifier. No provider-specific planner branch or recipe shape is added.
++Changed historical paths and affected broad assertion/summary counts require
++recompilation; unrelated older workflows and completed receipts remain intact.
++Shared classification presentation handles contests and continues to display
++historical assessment spellings from stored material.
++
++Per-output taxon derivation is explicitly the next PR (2b), before the original
++catalogue-label stage. This split does not infer target membership from a score.
++
+ ## Classification remodel foundations (version 25)
+ 
+ The classification core owns `taxon`, preserving `best.taxon` and allowing each
+@@ -654,8 +684,8 @@ pixel scale and an East-of-North shape orientation remain unestablished.
+ 2MASS `pts_key` and Gaia variability `solid` are bookkeeping, never source IDs.
+ NED aliases remain unestablished pending a live capture. See the
+ [closeout contract](docs/provider_field_coverage.md#antares-catalogue-closeout-version-24-6-december-2026).
+-The classification remodel, including ANTARES light-curve features, requires a
+-separately authorized read-only inventory. Stop after this closeout.
++The subsequent classification remodel, including ANTARES light-curve features,
++follows its reviewed inventory and the implementation stages above.
+ 
+ ## NED source context (version 23)
+ 
+diff --git a/alertissimo/data_layer/presentation/portfolio_classification.py b/alertissimo/data_layer/presentation/portfolio_classification.py
+index 68fe043..606425a 100644
+--- a/alertissimo/data_layer/presentation/portfolio_classification.py
++++ b/alertissimo/data_layer/presentation/portfolio_classification.py
+@@ -55,8 +55,8 @@ def classification_rows(portfolio: Portfolio | dict[str, Any]) -> list[dict[str,
+         headline = producer == "headline"
+         linked = observations.get(source_key(record), [])
+         outputs = list(dict.fromkeys(
+-            "best" if key.startswith("best.") else ".".join(key.split(".")[:2])
+-            for key in fields if key.startswith(("best.", "assessment."))
++            "best" if key.startswith("best.") else ".".join(key.split(".")[:3 if key.startswith('contest.') else 2])
++            for key in fields if key.startswith(("best.", "assessment.", "contest."))
+         ))
+         # A provenance-only classification is still material worth inspecting.
+         for output in outputs or [""]:
+diff --git a/alertissimo/data_layer/providers/fink/lsst/classifiers.yaml b/alertissimo/data_layer/providers/fink/lsst/classifiers.yaml
+index 95c1831..c05f5c1 100644
+--- a/alertissimo/data_layer/providers/fink/lsst/classifiers.yaml
++++ b/alertissimo/data_layer/providers/fink/lsst/classifiers.yaml
+@@ -95,21 +95,58 @@
+     {
+       "producer": "cats",
+       "kind": "model",
+-      "description": "Native/mapped source name: cats. Embedded CATS class and score retain their existing classification@fink.assessment.cats paths. Published native codes use the same reviewed model meanings as the main label; -1 is unavailable, not a class.",
++      "description": "Fink science Rubin cats module. Native selected class and maximum probability, not a full vector. Wire codes 11/12/13/21/22 are distinct from internal indices 0-4. The frozen capture reports science 8.52.0 and broker 5.0rc0; the matching tagged pipeline explicitly selects argmax and array_max of the probability vector. Reported software versions remain in provenance; no training checkpoint is fabricated.",
+       "sources": [
+         "alertissimo/data_layer/providers/fink/lsst/mappings.yaml",
+         "conesearch#f:clf_cats_class",
+         "conesearch#f:clf_cats_score",
+         "sources#f:clf_cats_class",
+         "sources#f:clf_cats_score",
+-        "https://github.com/astrolabsoftware/fink-science/blob/cfb7ced/fink_science/rubin/cats/utilities.py"
++        "https://github.com/astrolabsoftware/fink-science/blob/cfb7ced/fink_science/rubin/cats/utilities.py",
++        "https://github.com/astrolabsoftware/fink-broker/blob/5.0rc0/fink_broker/rubin/science.py#L324-L352",
++        "https://github.com/astrolabsoftware/fink-science/blob/8.52.0/fink_science/rubin/cats/processor.py"
+       ],
+       "vocabulary": [
+-        {"label": 11, "codes": [2220], "scope": "candidate", "status": "candidate"},
+-        {"label": 12, "codes": [2230], "scope": "candidate", "status": "candidate"},
+-        {"label": 13, "codes": [2240], "scope": "candidate", "status": "candidate"},
+-        {"label": 21, "codes": [2320], "scope": "candidate", "status": "candidate"},
+-        {"label": 22, "codes": [2332], "scope": "candidate", "status": "candidate"}
++        {
++          "label": 11,
++          "codes": [
++            2220
++          ],
++          "scope": "candidate",
++          "status": "candidate"
++        },
++        {
++          "label": 12,
++          "codes": [
++            2230
++          ],
++          "scope": "candidate",
++          "status": "candidate"
++        },
++        {
++          "label": 13,
++          "codes": [
++            2240
++          ],
++          "scope": "candidate",
++          "status": "candidate"
++        },
++        {
++          "label": 21,
++          "codes": [
++            2320
++          ],
++          "scope": "candidate",
++          "status": "candidate"
++        },
++        {
++          "label": 22,
++          "codes": [
++            2332
++          ],
++          "scope": "candidate",
++          "status": "candidate"
++        }
+       ],
+       "sentinels": [
+         -1
+@@ -130,9 +167,9 @@
+       ]
+     },
+     {
+-      "producer": "early_snia",
++      "producer": "random_forest_snia",
+       "kind": "score_only",
+-      "description": "Native/mapped source name: early_snia. Embedded Fink assessment early_snia, retained at classification@fink.assessment.early_snia; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived. Unreviewed contest target/domain until the delivered Rubin model/checkpoint is pinned. A shared future random_forest_snia slug does not import the ZTF task domain. Keep the frozen wire measure score.",
++      "description": "Fink science random_forest_snia module. Native Ia contest under this model producer; Rubin keeps its native score measure and unresolved task/checkpoint metadata. The ZTF positive breadth remains unreviewed. No threshold or categorical class is inferred.",
+       "sources": [
+         "https://github.com/astrolabsoftware/fink-science/blob/master/fink_science/rubin/random_forest_snia/processor.py",
+         "alertissimo/data_layer/providers/fink/lsst/mappings.yaml",
+@@ -140,28 +177,20 @@
+         "sources#f:clf_earlySNIa_score"
+       ],
+       "vocabulary": [
+-        {"label": "SNIa.nonIa", "positive": null, "within": null, "scope": "candidate", "status": "unreviewed"}
++        {
++          "label": "SNIa.nonIa",
++          "positive": null,
++          "within": null,
++          "scope": "candidate",
++          "status": "unreviewed"
++        }
+       ],
+       "sentinels": []
+     },
+     {
+-      "producer": "elephant",
+-      "kind": "score_only",
+-      "description": "Native/mapped source name: elephant. Embedded Fink assessment elephant, retained at classification@fink.assessment.elephant; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
+-      "sources": [
+-        "alertissimo/data_layer/providers/fink/lsst/mappings.yaml",
+-        "conesearch#f:clf_elephant_kstest_science",
+-        "conesearch#f:clf_elephant_kstest_template",
+-        "sources#f:clf_elephant_kstest_science",
+-        "sources#f:clf_elephant_kstest_template"
+-      ],
+-      "vocabulary": [],
+-      "sentinels": []
+-    },
+-    {
+-      "producer": "snn_sn_vs_others",
++      "producer": "snn",
+       "kind": "score_only",
+-      "description": "Native/mapped source name: snn_sn_vs_others. Embedded Fink assessment snn_sn_vs_others, retained at classification@fink.assessment.snn_sn_vs_others; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived. Unreviewed contest: the wire name says SN versus others but the generic processor documents Ia. The deployed callsite/checkpoint must settle positive and within; keep score and unknown taxonomy.",
++      "description": "Fink science snn module. Separate native contests retain their own positive/within domain and checkpoint provenance. ZTF has two documented questions; Rubin SN-versus-others remains unresolved. No probabilities are summed and no taxon is copied onto records for contests.",
+       "sources": [
+         "https://github.com/astrolabsoftware/fink-science/blob/master/fink_science/rubin/snn/processor.py",
+         "alertissimo/data_layer/providers/fink/lsst/mappings.yaml",
+@@ -169,7 +198,13 @@
+         "sources#f:clf_snnSnVsOthers_score"
+       ],
+       "vocabulary": [
+-        {"label": "supernova.others", "positive": null, "within": null, "scope": "candidate", "status": "unreviewed"}
++        {
++          "label": "supernova.others",
++          "positive": null,
++          "within": null,
++          "scope": "candidate",
++          "status": "unreviewed"
++        }
+       ],
+       "sentinels": []
+     }
+diff --git a/alertissimo/data_layer/providers/fink/lsst/mappings.yaml b/alertissimo/data_layer/providers/fink/lsst/mappings.yaml
+index 824f6ac..d49d858 100644
+--- a/alertissimo/data_layer/providers/fink/lsst/mappings.yaml
++++ b/alertissimo/data_layer/providers/fink/lsst/mappings.yaml
+@@ -745,25 +745,25 @@ mappings:
+   classification@fink.best.description:
+   - objects#f:main_label_classifier
+   - conesearch#f:main_label_classifier
+-  classification@fink.assessment.cats.class:
++  classification@cats:fink.assessment.{output}.class:
+   - sources#f:clf_cats_class
+   - conesearch#f:clf_cats_class
+-  classification@fink.assessment.cats.description:
++  classification@cats:fink.assessment.{output}.description:
+   - sources#f:clf_cats_class
+   - conesearch#f:clf_cats_class
+-  classification@fink.assessment.cats.score:
++  classification@cats:fink.assessment.{output}.probability:
+   - sources#f:clf_cats_score
+   - conesearch#f:clf_cats_score
+-  classification@fink.assessment.early_snia.score:
++  classification@random_forest_snia:fink.contest.SNIa.nonIa.score:
+   - sources#f:clf_earlySNIa_score
+   - conesearch#f:clf_earlySNIa_score
+-  classification@fink.assessment.snn_sn_vs_others.score:
++  classification@snn:fink.contest.supernova.others.score:
+   - sources#f:clf_snnSnVsOthers_score
+   - conesearch#f:clf_snnSnVsOthers_score
+-  classification@fink.assessment.elephant.hostless_science_score:
++  summary@lsst:fink.feature.clf_elephant_kstest_science:
+   - sources#f:clf_elephant_kstest_science
+   - conesearch#f:clf_elephant_kstest_science
+-  classification@fink.assessment.elephant.hostless_template_score:
++  summary@lsst:fink.feature.clf_elephant_kstest_template:
+   - sources#f:clf_elephant_kstest_template
+   - conesearch#f:clf_elephant_kstest_template
+   crossmatch@gaia_dr3:fink.identity.object_id:
+@@ -1017,6 +1017,21 @@ mappings:
+   - fp#r:psfFlux
+   lightcurve@lsst:fink.forced_photometry_points.forced_photometry.{filter}.psf.flux.error:
+   - fp#r:psfFluxErr
++  classification@cats:fink.assessment.{output}:
++  - sources#f:clf_cats_class
++  - conesearch#f:clf_cats_class
++  classification@cats:fink.best.class:
++  - sources#f:clf_cats_class
++  - conesearch#f:clf_cats_class
++  classification@cats:fink.best.probability:
++  - sources#f:clf_cats_score
++  - conesearch#f:clf_cats_score
++  summary@lsst:fink.provenance.channel.science_version:
++  - sources#f:fink_science_version
++  - conesearch#f:fink_science_version
++  summary@lsst:fink.provenance.channel.version:
++  - sources#f:fink_broker_version
++  - conesearch#f:fink_broker_version
+ transforms:
+   crossmatch@gaia_dr3:fink.identity.object_id:
+     sources#f:xm_gaiadr3_DR3Name: &valid_crossmatch_identity
+@@ -1088,3 +1103,126 @@ transforms:
+       type: value_map
+       map: {}
+       default: false
++
++  classification@cats:fink.assessment.{output}:
++    sources#f:clf_cats_class:
++      type: value_map
++      map:
++        11: SN_like
++        12: Fast
++        13: Long
++        21: Periodic
++        22: AGN
++      default: unknown
++      skip_null: true
++      note: Selected CATS wire class, not a reconstructed vector. fink-broker 5.0rc0 (312430be), science.py lines 329-352, maps
++        model indices to these wire codes and takes array_max of the documented probability vector; fink-science 8.52.0 (ec01ab7c),
++        rubin/cats/processor.py. Unknown native codes retain an unknown-named output and their unchanged class value.
++    conesearch#f:clf_cats_class:
++      type: value_map
++      map:
++        11: SN_like
++        12: Fast
++        13: Long
++        21: Periodic
++        22: AGN
++      default: unknown
++      skip_null: true
++      note: Selected CATS wire class, not a reconstructed vector. fink-broker 5.0rc0 (312430be), science.py lines 329-352, maps
++        model indices to these wire codes and takes array_max of the documented probability vector; fink-science 8.52.0 (ec01ab7c),
++        rubin/cats/processor.py. Unknown native codes retain an unknown-named output and their unchanged class value.
++  classification@cats:fink.best.probability:
++    sources#f:clf_cats_score:
++      type: value_map
++      map: {0: null, -1: null, "nan": null}
++      skip_null: true
++      note: 'Unchanged native maximum probability: https://github.com/astrolabsoftware/fink-broker/blob/5.0rc0/fink_broker/rubin/science.py#L324-L352
++        and https://github.com/astrolabsoftware/fink-science/blob/8.52.0/fink_science/rubin/cats/processor.py; frozen sources
++        report broker 5.0rc0 and science 8.52.0. No rescaling or other class probabilities are derived.'
++    conesearch#f:clf_cats_score:
++      type: value_map
++      map: {0: null, -1: null, "nan": null}
++      skip_null: true
++      note: 'Unchanged native maximum probability: https://github.com/astrolabsoftware/fink-broker/blob/5.0rc0/fink_broker/rubin/science.py#L324-L352
++        and https://github.com/astrolabsoftware/fink-science/blob/8.52.0/fink_science/rubin/cats/processor.py; frozen sources
++        report broker 5.0rc0 and science 8.52.0. No rescaling or other class probabilities are derived.'
++  classification@cats:fink.assessment.{output}.probability:
++    sources#f:clf_cats_score:
++      type: value_map
++      map: {0: null, -1: null, "nan": null}
++      skip_null: true
++      note: 'Unchanged native maximum probability: https://github.com/astrolabsoftware/fink-broker/blob/5.0rc0/fink_broker/rubin/science.py#L324-L352
++        and https://github.com/astrolabsoftware/fink-science/blob/8.52.0/fink_science/rubin/cats/processor.py; frozen sources
++        report broker 5.0rc0 and science 8.52.0. No rescaling or other class probabilities are derived.'
++    conesearch#f:clf_cats_score:
++      type: value_map
++      map: {0: null, -1: null, "nan": null}
++      skip_null: true
++      note: 'Unchanged native maximum probability: https://github.com/astrolabsoftware/fink-broker/blob/5.0rc0/fink_broker/rubin/science.py#L324-L352
++        and https://github.com/astrolabsoftware/fink-science/blob/8.52.0/fink_science/rubin/cats/processor.py; frozen sources
++        report broker 5.0rc0 and science 8.52.0. No rescaling or other class probabilities are derived.'
++  summary@lsst:fink.provenance.channel.science_version:
++    sources#f:fink_science_version:
++      type: value_map
++      map:
++        nan: null
++      skip_null: true
++      note: Native extractor implementation package / broker version. Feature names and native values remain unchanged; no version
++        is inferred.
++    conesearch#f:fink_science_version:
++      type: value_map
++      map:
++        nan: null
++      skip_null: true
++      note: Native extractor implementation package / broker version. Feature names and native values remain unchanged; no version
++        is inferred.
++  summary@lsst:fink.provenance.channel.version:
++    sources#f:fink_broker_version:
++      type: value_map
++      map:
++        nan: null
++      skip_null: true
++      note: Native extractor implementation package / broker version. Feature names and native values remain unchanged; no version
++        is inferred.
++    conesearch#f:fink_broker_version:
++      type: value_map
++      map:
++        nan: null
++      skip_null: true
++      note: Native extractor implementation package / broker version. Feature names and native values remain unchanged; no version
++        is inferred.
++
++  classification@random_forest_snia:fink.contest.SNIa.nonIa.score:
++    sources#f:clf_earlySNIa_score:
++      type: value_map
++      map:
++        -1: null
++        nan: null
++      skip_null: true
++      note: Native unavailable score sentinel; raw values remain in the receipt. No
++        class, probability or threshold is inferred.
++    conesearch#f:clf_earlySNIa_score:
++      type: value_map
++      map:
++        -1: null
++        nan: null
++      skip_null: true
++      note: Native unavailable score sentinel; raw values remain in the receipt. No
++        class, probability or threshold is inferred.
++  classification@snn:fink.contest.supernova.others.score:
++    sources#f:clf_snnSnVsOthers_score:
++      type: value_map
++      map:
++        -1: null
++        nan: null
++      skip_null: true
++      note: Native unavailable score sentinel; raw values remain in the receipt. No
++        class, probability or threshold is inferred.
++    conesearch#f:clf_snnSnVsOthers_score:
++      type: value_map
++      map:
++        -1: null
++        nan: null
++      skip_null: true
++      note: Native unavailable score sentinel; raw values remain in the receipt. No
++        class, probability or threshold is inferred.
+diff --git a/alertissimo/data_layer/providers/fink/ztf/classifiers.yaml b/alertissimo/data_layer/providers/fink/ztf/classifiers.yaml
+index bc652f4..8482475 100644
+--- a/alertissimo/data_layer/providers/fink/ztf/classifiers.yaml
++++ b/alertissimo/data_layer/providers/fink/ztf/classifiers.yaml
+@@ -811,9 +811,9 @@
+       ]
+     },
+     {
+-      "producer": "anomaly",
++      "producer": "anomaly_detection",
+       "kind": "score_only",
+-      "description": "Native/mapped source name: anomaly. Embedded Fink assessment anomaly, retained at classification@fink.assessment.anomaly; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
++      "description": "Fink science anomaly_detection module, native one-sided anomaly score. Preserve its native scale and direction; there is no physical target taxon or default vote.",
+       "sources": [
+         "alertissimo/data_layer/providers/fink/ztf/mappings.yaml",
+         "anomaly#d:anomaly_score",
+@@ -824,79 +824,9 @@
+       "sentinels": []
+     },
+     {
+-      "producer": "blazar_extreme_state_cdf_quantile",
++      "producer": "kilonova",
+       "kind": "score_only",
+-      "description": "Native/mapped source name: blazar_extreme_state_cdf_quantile. Embedded Fink assessment blazar_extreme_state_cdf_quantile, retained at classification@fink.assessment.blazar_extreme_state_cdf_quantile; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
+-      "sources": [
+-        "alertissimo/data_layer/providers/fink/ztf/mappings.yaml",
+-        "anomaly#d:blazar_stats_cdf_quantile",
+-        "latests#d:blazar_stats_cdf_quantile",
+-        "objects#d:blazar_stats_cdf_quantile",
+-        "sso#d:blazar_stats_cdf_quantile"
+-      ],
+-      "vocabulary": [],
+-      "sentinels": []
+-    },
+-    {
+-      "producer": "blazar_extreme_state_instantness_high",
+-      "kind": "score_only",
+-      "description": "Native/mapped source name: blazar_extreme_state_instantness_high. Embedded Fink assessment blazar_extreme_state_instantness_high, retained at classification@fink.assessment.blazar_extreme_state_instantness_high; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
+-      "sources": [
+-        "alertissimo/data_layer/providers/fink/ztf/mappings.yaml",
+-        "anomaly#d:blazar_stats_instantness_high",
+-        "latests#d:blazar_stats_instantness_high",
+-        "objects#d:blazar_stats_instantness_high",
+-        "sso#d:blazar_stats_instantness_high"
+-      ],
+-      "vocabulary": [],
+-      "sentinels": []
+-    },
+-    {
+-      "producer": "blazar_extreme_state_instantness_low",
+-      "kind": "score_only",
+-      "description": "Native/mapped source name: blazar_extreme_state_instantness_low. Embedded Fink assessment blazar_extreme_state_instantness_low, retained at classification@fink.assessment.blazar_extreme_state_instantness_low; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
+-      "sources": [
+-        "alertissimo/data_layer/providers/fink/ztf/mappings.yaml",
+-        "anomaly#d:blazar_stats_instantness_low",
+-        "latests#d:blazar_stats_instantness_low",
+-        "objects#d:blazar_stats_instantness_low",
+-        "sso#d:blazar_stats_instantness_low"
+-      ],
+-      "vocabulary": [],
+-      "sentinels": []
+-    },
+-    {
+-      "producer": "blazar_extreme_state_robustness_high",
+-      "kind": "score_only",
+-      "description": "Native/mapped source name: blazar_extreme_state_robustness_high. Embedded Fink assessment blazar_extreme_state_robustness_high, retained at classification@fink.assessment.blazar_extreme_state_robustness_high; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
+-      "sources": [
+-        "alertissimo/data_layer/providers/fink/ztf/mappings.yaml",
+-        "anomaly#d:blazar_stats_robustness_high",
+-        "latests#d:blazar_stats_robustness_high",
+-        "objects#d:blazar_stats_robustness_high",
+-        "sso#d:blazar_stats_robustness_high"
+-      ],
+-      "vocabulary": [],
+-      "sentinels": []
+-    },
+-    {
+-      "producer": "blazar_extreme_state_robustness_low",
+-      "kind": "score_only",
+-      "description": "Native/mapped source name: blazar_extreme_state_robustness_low. Embedded Fink assessment blazar_extreme_state_robustness_low, retained at classification@fink.assessment.blazar_extreme_state_robustness_low; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
+-      "sources": [
+-        "alertissimo/data_layer/providers/fink/ztf/mappings.yaml",
+-        "anomaly#d:blazar_stats_robustness_low",
+-        "latests#d:blazar_stats_robustness_low",
+-        "objects#d:blazar_stats_robustness_low",
+-        "sso#d:blazar_stats_robustness_low"
+-      ],
+-      "vocabulary": [],
+-      "sentinels": []
+-    },
+-    {
+-      "producer": "kn_vs_nonkn",
+-      "kind": "score_only",
+-      "description": "Native/mapped source name: kn_vs_nonkn. Embedded Fink assessment kn_vs_nonkn, retained at classification@fink.assessment.kn_vs_nonkn; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived. Unreviewed contest domain: the KN target is established, but the exact deployed non-KN class roster is not. Do not turn a simulated background or the word nonKN into within [0].",
++      "description": "Fink science kilonova module. Native KN versus nonKN probability; the exact deployed within domain remains unreviewed. No threshold or categorical class is inferred.",
+       "sources": [
+         "https://doi.org/10.1051/0004-6361/202245340",
+         "alertissimo/data_layer/providers/fink/ztf/mappings.yaml",
+@@ -906,14 +836,22 @@
+         "sso#d:rf_kn_vs_nonkn"
+       ],
+       "vocabulary": [
+-        {"label": "kilonova.nonKilonova", "positive": [2232], "within": null, "scope": "candidate", "status": "unreviewed"}
++        {
++          "label": "kilonova.nonKilonova",
++          "positive": [
++            2232
++          ],
++          "within": null,
++          "scope": "candidate",
++          "status": "unreviewed"
++        }
+       ],
+       "sentinels": []
+     },
+     {
+       "producer": "microlensing",
+       "kind": "score_only",
+-      "description": "Native/mapped source name: microlensing. Embedded Fink assessment microlensing, retained at classification@fink.assessment.microlensing; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
++      "description": "Fink science microlensing module, one-sided native microlensing score. No probability calibration or threshold is inferred.",
+       "sources": [
+         "alertissimo/data_layer/providers/fink/ztf/mappings.yaml",
+         "anomaly#d:mulens",
+@@ -925,9 +863,9 @@
+       "sentinels": []
+     },
+     {
+-      "producer": "rf_snia_vs_nonia",
++      "producer": "random_forest_snia",
+       "kind": "score_only",
+-      "description": "Native/mapped source name: rf_snia_vs_nonia. Embedded Fink assessment rf_snia_vs_nonia, retained at classification@fink.assessment.rf_snia_vs_nonia; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived. Unreviewed contest target: the cited RF study groups Iax and 91bg-like with Ia, whereas a matching deployed checkpoint is not established. The versus-rest domain is documented, but positive stays unknown; do not guess [2222] or broaden it without the version proof.",
++      "description": "Fink science random_forest_snia module. Native Ia contest under this model producer; Rubin keeps its native score measure and unresolved task/checkpoint metadata. The ZTF positive breadth remains unreviewed. No threshold or categorical class is inferred.",
+       "sources": [
+         "https://doc.ztf.fink-broker.org/broker/science_modules/",
+         "https://doi.org/10.1051/0004-6361/202142715",
+@@ -938,14 +876,22 @@
+         "sso#d:rf_snia_vs_nonia"
+       ],
+       "vocabulary": [
+-        {"label": "SNIa.nonIa", "positive": null, "within": [0], "scope": "candidate", "status": "unreviewed"}
++        {
++          "label": "SNIa.nonIa",
++          "positive": null,
++          "within": [
++            0
++          ],
++          "scope": "candidate",
++          "status": "unreviewed"
++        }
+       ],
+       "sentinels": []
+     },
+     {
+-      "producer": "slsn",
++      "producer": "superluminous",
+       "kind": "score_only",
+-      "description": "Native/mapped source name: slsn. Embedded Fink assessment slsn, retained at classification@fink.assessment.slsn; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
++      "description": "Fink science ZTF superluminous module, one-sided native SLSN score. Unavailable sentinels remain unknown; no probability calibration or threshold is inferred.",
+       "sources": [
+         "alertissimo/data_layer/providers/fink/ztf/mappings.yaml",
+         "anomaly#d:slsn_score",
+@@ -957,70 +903,78 @@
+       "sentinels": []
+     },
+     {
+-      "producer": "sn_vs_all",
++      "producer": "snn",
+       "kind": "score_only",
+-      "description": "Native/mapped source name: sn_vs_all. Embedded Fink assessment sn_vs_all, retained at classification@fink.assessment.sn_vs_all; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived. Contest metadata for the documented SN2 task (Ia plus core-collapse versus non-SNe, section 5.4.1). P(positive | within); within [0] uses the ordinary all-root taxonomy union. No new record, score calibration, threshold or headline eligibility is introduced. Deployment/model provenance must retain the documented task.",
++      "description": "Fink science snn module. Separate native contests retain their own positive/within domain and checkpoint provenance. ZTF has two documented questions; Rubin SN-versus-others remains unresolved. No probabilities are summed and no taxon is copied onto records for contests.",
+       "sources": [
+         "https://doi.org/10.1093/mnras/staa3602",
+         "alertissimo/data_layer/providers/fink/ztf/mappings.yaml",
+         "anomaly#d:snn_sn_vs_all",
+         "latests#d:snn_sn_vs_all",
+         "objects#d:snn_sn_vs_all",
+-        "sso#d:snn_sn_vs_all"
+-      ],
+-      "vocabulary": [
+-        {"label": "supernova.all", "positive": [2222, 2223, 2224], "within": [0], "scope": "candidate", "status": "candidate"}
+-      ],
+-      "sentinels": []
+-    },
+-    {
+-      "producer": "snn_snia_vs_nonia",
+-      "kind": "score_only",
+-      "description": "Native/mapped source name: snn_snia_vs_nonia. Embedded Fink assessment snn_snia_vs_nonia, retained at classification@fink.assessment.snn_snia_vs_nonia; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived. Contest metadata for documented SN1: Ia versus non-Ia SNe, not versus all sky populations (section 5.4.1). P(positive | within); reference is within minus positive. Keep model/version scope; this is metadata only until the producer split.",
+-      "sources": [
+-        "https://doi.org/10.1093/mnras/staa3602",
+-        "alertissimo/data_layer/providers/fink/ztf/mappings.yaml",
++        "sso#d:snn_sn_vs_all",
+         "anomaly#d:snn_snia_vs_nonia",
+         "latests#d:snn_snia_vs_nonia",
+         "objects#d:snn_snia_vs_nonia",
+         "sso#d:snn_snia_vs_nonia"
+       ],
+       "vocabulary": [
+-        {"label": "SNIa.nonIa", "positive": [2222], "within": [2220], "scope": "candidate", "status": "candidate"}
+-      ],
+-      "sentinels": []
+-    },
+-    {
+-      "producer": "transient",
+-      "kind": "filter_tag",
+-      "description": "Native/mapped source name: transient. Embedded Fink assessment transient, retained at classification@fink.assessment.transient; this inventory entry does not create a separate native record. Its native is_transient flag is a filter decision without a selected categorical label; no class or threshold is derived.",
+-      "sources": [
+-        "alertissimo/data_layer/providers/fink/ztf/mappings.yaml",
+-        "anomaly#d:is_transient",
+-        "latests#d:is_transient",
+-        "sso#d:is_transient"
++        {
++          "label": "supernova.all",
++          "positive": [
++            2222,
++            2223,
++            2224
++          ],
++          "within": [
++            0
++          ],
++          "scope": "candidate",
++          "status": "candidate"
++        },
++        {
++          "label": "SNIa.nonIa",
++          "positive": [
++            2222
++          ],
++          "within": [
++            2220
++          ],
++          "scope": "candidate",
++          "status": "candidate"
++        }
+       ],
+-      "vocabulary": [],
+       "sentinels": []
+     },
+     {
+       "producer": "sextractor",
+       "kind": "score_only",
+-      "description": "Native/mapped source name: sextractor. SExtractor star/galaxy score from i:classtar, already mapped on its own native classification record. A continuous score does not supply a categorical label or a calibrated class probability. Reviewed native star/galaxy axis; positive Star (local 1200), within Star or Galaxy (local 1300). Reference is derived, never copied into a reference taxon. The numeric output remains a score and never supplies a categorical confirmation vote.",
++      "description": "SExtractor native star/galaxy axis in contest.star.galaxy.score. This score is not a calibrated probability or selected categorical class.",
+       "sources": [
+         "https://irsa.ipac.caltech.edu/data/ZTF/docs/ztf_pipelines_deliverables.pdf",
+         "alertissimo/data_layer/providers/fink/ztf/mappings.yaml",
+         "https://sextractor.readthedocs.io/en/latest/"
+       ],
+       "vocabulary": [
+-        {"label": "star.galaxy", "positive": [1200], "within": [1200, 1300], "scope": "candidate", "status": "candidate"}
++        {
++          "label": "star.galaxy",
++          "positive": [
++            1200
++          ],
++          "within": [
++            1200,
++            1300
++          ],
++          "scope": "candidate",
++          "status": "candidate"
++        }
+       ],
+       "sentinels": []
+     },
+     {
+       "producer": "panstarrs",
+       "kind": "score_only",
+-      "description": "Embedded Pan-STARRS source star/galaxy axis from i:sgscore1. Catalogue source scope only. Positive Star (local 1200); within Star and Galaxy (local 1300); the reference is derived as within minus positive. Native score increases toward star, without a calibrated probability or categorical source best. Producer release review remains separate.",
++      "description": "Pan-STARRS source native star/galaxy axis in embedded classification.contest.star.galaxy.score. Source scope only; no categorical source best or candidate vote is inferred. Release review is separate.",
+       "sources": [
+         "https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html",
+         "alertissimo/data_layer/providers/fink/ztf/mappings.yaml"
+diff --git a/alertissimo/data_layer/providers/fink/ztf/mappings.yaml b/alertissimo/data_layer/providers/fink/ztf/mappings.yaml
+index 26e1f07..fc04efd 100644
+--- a/alertissimo/data_layer/providers/fink/ztf/mappings.yaml
++++ b/alertissimo/data_layer/providers/fink/ztf/mappings.yaml
+@@ -373,41 +373,41 @@ mappings:
+   - sso#v:classification
+   - anomaly#v:classification
+   - conesearch#d:classification
+-  classification@fink.assessment.rf_snia_vs_nonia.probability:
++  classification@random_forest_snia:fink.contest.SNIa.nonIa.probability:
+   - objects#d:rf_snia_vs_nonia
+   - sso#d:rf_snia_vs_nonia
+   - latests#d:rf_snia_vs_nonia
+   - anomaly#d:rf_snia_vs_nonia
+-  classification@fink.assessment.sn_vs_all.probability:
++  classification@snn:fink.contest.supernova.all.probability:
+   - objects#d:snn_sn_vs_all
+   - sso#d:snn_sn_vs_all
+   - latests#d:snn_sn_vs_all
+   - anomaly#d:snn_sn_vs_all
+-  classification@fink.assessment.snn_snia_vs_nonia.probability:
++  classification@snn:fink.contest.SNIa.nonIa.probability:
+   - objects#d:snn_snia_vs_nonia
+   - sso#d:snn_snia_vs_nonia
+   - latests#d:snn_snia_vs_nonia
+   - anomaly#d:snn_snia_vs_nonia
+-  classification@fink.assessment.kn_vs_nonkn.probability:
++  classification@kilonova:fink.contest.kilonova.nonKilonova.probability:
+   - objects#d:rf_kn_vs_nonkn
+   - sso#d:rf_kn_vs_nonkn
+   - latests#d:rf_kn_vs_nonkn
+   - anomaly#d:rf_kn_vs_nonkn
+-  classification@fink.assessment.microlensing.score:
++  classification@microlensing:fink.assessment.microlensing.score:
+   - objects#d:mulens
+   - sso#d:mulens
+   - latests#d:mulens
+   - anomaly#d:mulens
+-  classification@fink.assessment.slsn.score:
++  classification@superluminous:fink.assessment.SLSN.score:
+   - objects#d:slsn_score
+   - sso#d:slsn_score
+   - latests#d:slsn_score
+   - anomaly#d:slsn_score
+-  classification@fink.assessment.anomaly.score:
++  classification@anomaly_detection:fink.assessment.anomaly.score:
+   - sso#d:anomaly_score
+   - latests#d:anomaly_score
+   - anomaly#d:anomaly_score
+-  classification@fink.assessment.transient.value:
++  summary@ztf:fink.feature.is_transient:
+   - sso#d:is_transient
+   - latests#d:is_transient
+   - anomaly#d:is_transient
+@@ -516,7 +516,7 @@ mappings:
+   - cutouts_array#b:cutoutScience_stampData
+   - cutouts_array#b:cutoutTemplate_stampData
+   - cutouts_array#b:cutoutDifference_stampData
+-  classification@sextractor:fink.assessment.star_galaxy.score:
++  classification@sextractor:fink.contest.star.galaxy.score:
+   - objects#i:classtar
+   - sso#i:classtar
+   - latests#i:classtar
+@@ -592,7 +592,7 @@ mappings:
+   - sso#i:szmag1
+   - latests#i:szmag1
+   - anomaly#i:szmag1
+-  crossmatch@panstarrs:fink.classification.assessment.star_galaxy.score:
++  crossmatch@panstarrs:fink.classification.contest.star.galaxy.score:
+   - objects#i:sgscore1
+   - sso#i:sgscore1
+   - latests#i:sgscore1
+@@ -762,27 +762,27 @@ mappings:
+   - statistics#class:simbad_tot
+   survey@fink.selection.simbad_extragalactic_host.record_count:
+   - statistics#class:simbad_gal
+-  classification@fink.assessment.blazar_extreme_state_cdf_quantile.value:
++  summary@ztf:fink.feature.blazar_stats_cdf_quantile:
+   - objects#d:blazar_stats_cdf_quantile
+   - sso#d:blazar_stats_cdf_quantile
+   - latests#d:blazar_stats_cdf_quantile
+   - anomaly#d:blazar_stats_cdf_quantile
+-  classification@fink.assessment.blazar_extreme_state_instantness_low.value:
++  summary@ztf:fink.feature.blazar_stats_instantness_low:
+   - objects#d:blazar_stats_instantness_low
+   - sso#d:blazar_stats_instantness_low
+   - latests#d:blazar_stats_instantness_low
+   - anomaly#d:blazar_stats_instantness_low
+-  classification@fink.assessment.blazar_extreme_state_robustness_low.value:
++  summary@ztf:fink.feature.blazar_stats_robustness_low:
+   - objects#d:blazar_stats_robustness_low
+   - sso#d:blazar_stats_robustness_low
+   - latests#d:blazar_stats_robustness_low
+   - anomaly#d:blazar_stats_robustness_low
+-  classification@fink.assessment.blazar_extreme_state_instantness_high.value:
++  summary@ztf:fink.feature.blazar_stats_instantness_high:
+   - objects#d:blazar_stats_instantness_high
+   - sso#d:blazar_stats_instantness_high
+   - latests#d:blazar_stats_instantness_high
+   - anomaly#d:blazar_stats_instantness_high
+-  classification@fink.assessment.blazar_extreme_state_robustness_high.value:
++  summary@ztf:fink.feature.blazar_stats_robustness_high:
+   - objects#d:blazar_stats_robustness_high
+   - sso#d:blazar_stats_robustness_high
+   - latests#d:blazar_stats_robustness_high
+@@ -909,6 +909,12 @@ mappings:
+   - sso#i:candid
+   - latests#i:candid
+   - anomaly#i:candid
++  summary@ztf:fink.provenance.channel.science_version:
++  - objects#i:fink_science_version
++  - anomaly#i:fink_science_version
++  summary@ztf:fink.provenance.channel.version:
++  - objects#i:fink_broker_version
++  - anomaly#i:fink_broker_version
+ transforms:
+   data_product@ztf:fink.payload:
+     cutouts#b:cutoutScience_stampData: {object_key: science}
+@@ -1430,7 +1436,7 @@ transforms:
+     statistics#class:simbad_gal:
+       type: to_int
+       skip_null: true
+-  classification@fink.assessment.blazar_extreme_state_cdf_quantile.value:
++  summary@ztf:fink.feature.blazar_stats_cdf_quantile:
+     objects#d:blazar_stats_cdf_quantile:
+       type: value_map
+       map: &blazar_cdf_unavailable
+@@ -1448,7 +1454,7 @@ transforms:
+       type: value_map
+       map: *blazar_cdf_unavailable
+       skip_null: true
+-  classification@fink.assessment.blazar_extreme_state_instantness_low.value:
++  summary@ztf:fink.feature.blazar_stats_instantness_low:
+     objects#d:blazar_stats_instantness_low:
+       type: value_map
+       map:
+@@ -1469,7 +1475,7 @@ transforms:
+       map:
+         -1: null
+       skip_null: true
+-  classification@fink.assessment.blazar_extreme_state_robustness_low.value:
++  summary@ztf:fink.feature.blazar_stats_robustness_low:
+     objects#d:blazar_stats_robustness_low:
+       type: value_map
+       map:
+@@ -1490,7 +1496,7 @@ transforms:
+       map:
+         -1: null
+       skip_null: true
+-  classification@fink.assessment.blazar_extreme_state_instantness_high.value:
++  summary@ztf:fink.feature.blazar_stats_instantness_high:
+     objects#d:blazar_stats_instantness_high:
+       type: value_map
+       map:
+@@ -1511,7 +1517,7 @@ transforms:
+       map:
+         -1: null
+       skip_null: true
+-  classification@fink.assessment.blazar_extreme_state_robustness_high.value:
++  summary@ztf:fink.feature.blazar_stats_robustness_high:
+     objects#d:blazar_stats_robustness_high:
+       type: value_map
+       map:
+@@ -1670,7 +1676,7 @@ transforms:
+     anomaly#i:jdendref:
+       type: jd_to_mjd
+       skip_null: true
+-  classification@sextractor:fink.assessment.star_galaxy.score:
++  classification@sextractor:fink.contest.star.galaxy.score:
+     objects#i:classtar:
+       skip_null: true
+     sso#i:classtar:
+@@ -2583,7 +2589,7 @@ transforms:
+         -999: null
+         -1: null
+       skip_null: true
+-  crossmatch@panstarrs:fink.classification.assessment.star_galaxy.score:
++  crossmatch@panstarrs:fink.classification.contest.star.galaxy.score:
+     objects#i:sgscore1:
+       type: value_map
+       map:
+@@ -2628,7 +2634,7 @@ transforms:
+         -999: null
+         -1: null
+       skip_null: true
+-  classification@fink.assessment.rf_snia_vs_nonia.probability:
++  classification@random_forest_snia:fink.contest.SNIa.nonIa.probability:
+     objects#d:rf_snia_vs_nonia:
+       type: value_map
+       map:
+@@ -2649,7 +2655,7 @@ transforms:
+       map:
+         -1: null
+       skip_null: true
+-  classification@fink.assessment.sn_vs_all.probability:
++  classification@snn:fink.contest.supernova.all.probability:
+     objects#d:snn_sn_vs_all:
+       type: value_map
+       map:
+@@ -2670,7 +2676,7 @@ transforms:
+       map:
+         -1: null
+       skip_null: true
+-  classification@fink.assessment.snn_snia_vs_nonia.probability:
++  classification@snn:fink.contest.SNIa.nonIa.probability:
+     objects#d:snn_snia_vs_nonia:
+       type: value_map
+       map:
+@@ -2691,7 +2697,7 @@ transforms:
+       map:
+         -1: null
+       skip_null: true
+-  classification@fink.assessment.kn_vs_nonkn.probability:
++  classification@kilonova:fink.contest.kilonova.nonKilonova.probability:
+     objects#d:rf_kn_vs_nonkn:
+       type: value_map
+       map:
+@@ -2712,7 +2718,7 @@ transforms:
+       map:
+         -1: null
+       skip_null: true
+-  classification@fink.assessment.microlensing.score:
++  classification@microlensing:fink.assessment.microlensing.score:
+     objects#d:mulens:
+       type: value_map
+       map:
+@@ -2733,7 +2739,7 @@ transforms:
+       map:
+         -1: null
+       skip_null: true
+-  classification@fink.assessment.slsn.score:
++  classification@superluminous:fink.assessment.SLSN.score:
+     objects#d:slsn_score:
+       type: value_map
+       map:
+@@ -2754,7 +2760,7 @@ transforms:
+       map:
+         -1: null
+       skip_null: true
+-  classification@fink.assessment.anomaly.score:
++  classification@anomaly_detection:fink.assessment.anomaly.score:
+     sso#d:anomaly_score:
+       type: value_map
+       map:
+@@ -2770,7 +2776,7 @@ transforms:
+       map:
+         -1: null
+       skip_null: true
+-  classification@fink.assessment.transient.value:
++  summary@ztf:fink.feature.is_transient:
+     sso#d:is_transient:
+       type: value_map
+       map:
+@@ -3989,3 +3995,34 @@ transforms:
+       requires: [d:mag_rate]
+       type: value_map
+       map: {-1: null}
++
++  summary@ztf:fink.provenance.channel.science_version:
++    objects#i:fink_science_version:
++      type: value_map
++      map:
++        nan: null
++      skip_null: true
++      note: Native extractor implementation package / broker version. Feature names and native values remain unchanged; no version
++        is inferred.
++    anomaly#i:fink_science_version:
++      type: value_map
++      map:
++        nan: null
++      skip_null: true
++      note: Native extractor implementation package / broker version. Feature names and native values remain unchanged; no version
++        is inferred.
++  summary@ztf:fink.provenance.channel.version:
++    objects#i:fink_broker_version:
++      type: value_map
++      map:
++        nan: null
++      skip_null: true
++      note: Native extractor implementation package / broker version. Feature names and native values remain unchanged; no version
++        is inferred.
++    anomaly#i:fink_broker_version:
++      type: value_map
++      map:
++        nan: null
++      skip_null: true
++      note: Native extractor implementation package / broker version. Feature names and native values remain unchanged; no version
++        is inferred.
+diff --git a/alertissimo/data_layer/semantic_model/metamodel.md b/alertissimo/data_layer/semantic_model/metamodel.md
+index 22ed558..d5226a4 100644
+--- a/alertissimo/data_layer/semantic_model/metamodel.md
++++ b/alertissimo/data_layer/semantic_model/metamodel.md
+@@ -513,7 +513,7 @@ Examples:
+     portfolio.spectrum@gemini:archive.feature.si_ii_6355.velocity
+     portfolio.data_product@gemini:archive.uri
+     portfolio.crossmatch@gaia_dr3:fink.identity.object_id
+-    portfolio.classification@fink.assessment.snia_vs_nonia.probability
++    portfolio.classification@snn:fink.contest.SNIa.nonIa.probability
+     portfolio.survey@lsst:alertissimo.raw_alerts
+     portfolio.survey@lsst:alertissimo.threshold.quality.signal_to_noise
+     portfolio.survey@lsst:alertissimo.aggregate.separation.median
+diff --git a/alertissimo/data_layer/semantic_model/semantic_paths.py b/alertissimo/data_layer/semantic_model/semantic_paths.py
+index abebfde..dde2e8e 100644
+--- a/alertissimo/data_layer/semantic_model/semantic_paths.py
++++ b/alertissimo/data_layer/semantic_model/semantic_paths.py
+@@ -86,6 +86,31 @@ _OUTPUT_RENAMES = (
+     ("gaia_dr3_variability", "antares", "gaia_variability", "catalogue", 18),
+ )
+ 
++# Version-26 relocations change assertion owners as well as relative paths.
++# Keep this in the existing path owner so DSL, stored views and IR share the
++# same refusal; it never rewrites historical records.
++_CLASSIFICATION_RELOCATIONS = (
++    ('classification', 'fink', 'assessment.rf_snia_vs_nonia', 'classification@random_forest_snia:fink.contest.SNIa.nonIa'),
++    ('classification', 'fink', 'assessment.sn_vs_all', 'classification@snn:fink.contest.supernova.all'),
++    ('classification', 'fink', 'assessment.snn_snia_vs_nonia', 'classification@snn:fink.contest.SNIa.nonIa'),
++    ('classification', 'fink', 'assessment.kn_vs_nonkn', 'classification@kilonova:fink.contest.kilonova.nonKilonova'),
++    ('classification', 'fink', 'assessment.microlensing', 'classification@microlensing:fink.assessment.microlensing'),
++    ('classification', 'fink', 'assessment.slsn', 'classification@superluminous:fink.assessment.SLSN'),
++    ('classification', 'fink', 'assessment.anomaly', 'classification@anomaly_detection:fink.assessment.anomaly'),
++    ('classification', 'fink', 'assessment.early_snia', 'classification@random_forest_snia:fink.contest.SNIa.nonIa'),
++    ('classification', 'fink', 'assessment.snn_sn_vs_others', 'classification@snn:fink.contest.supernova.others'),
++    ('classification', 'fink', 'assessment.cats.score', 'classification@cats:fink.assessment.{output}.probability'),
++    ('classification', 'fink', 'assessment.cats', 'classification@cats:fink.assessment.{output}'),
++    ('classification', 'sextractor', 'assessment.star_galaxy', 'classification@sextractor:fink.contest.star.galaxy'),
++    ('crossmatch', 'panstarrs', 'classification.assessment.star_galaxy', 'crossmatch@panstarrs:fink.classification.contest.star.galaxy'),
++    ('classification', 'fink', 'assessment.transient.value', 'summary@ztf:fink.feature.is_transient'),
++    ('classification', 'fink', 'assessment.elephant.hostless_science_score', 'summary@lsst:fink.feature.clf_elephant_kstest_science'),
++    ('classification', 'fink', 'assessment.elephant.hostless_template_score', 'summary@lsst:fink.feature.clf_elephant_kstest_template'),
++    *(( 'classification', 'fink', 'assessment.blazar_extreme_state_' + part + '.value',
++        'summary@ztf:fink.feature.blazar_stats_' + part)
++      for part in ('cdf_quantile', 'instantness_low', 'robustness_low', 'instantness_high', 'robustness_high')),
++)
++
+ 
+ def _output_rename(semantic_path: str, workflow_version: int | None = None):
+     head, dot, tail = semantic_path.partition(".")
+@@ -93,6 +118,17 @@ def _output_rename(semantic_path: str, workflow_version: int | None = None):
+     producer, colon, channel = qualifier.partition(":")
+     producer = producer if at and producer not in {"dsl", "*"} else None
+     channel = channel if colon else None
++    if channel in (None, 'fink') and (workflow_version is None or workflow_version < 26):
++        for family, owner, old, new in _CLASSIFICATION_RELOCATIONS:
++            if noun == family and producer in (None, owner) and (tail == old or tail.startswith(old + '.')):
++                return new + tail[len(old):], 26
++        if noun == 'classification' and producer in (None, 'fink'):
++            # These were containers in one composite assertion; they are now
++            # several separately qualified outputs, not a retained fused row.
++            for old, new in [('assessment.elephant', 'summary@lsst:fink.feature'),
++                             ('assessment.transient', 'summary@ztf:fink.feature.is_transient')]:
++                if tail == old:
++                    return new, 26
+     if noun != "crossmatch" or not dot:
+         return None
+     if (producer == "allwise" and channel in (None, "antares")
+diff --git a/alertissimo/orchestration/ir/models.py b/alertissimo/orchestration/ir/models.py
+index a5b02d0..d35bb13 100644
+--- a/alertissimo/orchestration/ir/models.py
++++ b/alertissimo/orchestration/ir/models.py
+@@ -19,7 +19,7 @@ from .predicates import Predicate, SemanticReference
+ 
+ NonEmptyStr = Annotated[str, Field(min_length=1, pattern=r".*\S.*")]
+ PositiveFloat = Annotated[float, Field(gt=0)]
+-CURRENT_DSL_VERSION = 25
++CURRENT_DSL_VERSION = 26
+ LIGHTCURVE_DERIVATION_METHOD = "photometry_v1"
+ LIGHTCURVE_DERIVATION_ARRAYS = frozenset({"points", "forced_photometry_points", "magnitude_rate_points", "color_points"})
+ 
+@@ -761,6 +761,94 @@ class WorkflowIR(IRModel):
+             return {**value, "dsl_version": 1}
+         return value
+ 
++    @model_validator(mode="before")
++    @classmethod
++    def fink_classification_meaning_contract(cls, value: Any) -> Any:
++        """Refuse changed assertion ownership; completed receipts are not migrated."""
++        from alertissimo.data_layer.semantic_model.semantic_paths import reject_renamed_output_path
++
++        if not isinstance(value, dict) or type(value.get('dsl_version', 1)) is not int or value.get('dsl_version', 1) >= 26:
++            return value
++        steps = value.get('steps')
++        if not isinstance(steps, (list, tuple)):
++            return value
++        steps = [step.model_dump() if isinstance(step, BaseModel) else step for step in steps]
++        sources = [source for step in steps if isinstance(step, dict) for source in step.get('sources') or ()]
++        fink_possible = not sources or any(not isinstance(source, dict) or source.get('broker') in (None, 'fink') for source in sources)
++        fink_lsst_possible = not sources or any(
++            not isinstance(source, dict) or source.get('broker') in (None, 'fink') and source.get('origin') in (None, 'lsst')
++            for source in sources
++        )
++        model_producers = {'random_forest_snia', 'snn', 'kilonova', 'microlensing',
++                           'superluminous', 'anomaly_detection', 'cats'}
++
++        def visit(node, collection=None):
++            if isinstance(node, BaseModel):
++                node = node.model_dump()
++            if not isinstance(node, dict) or node.get('kind') == 'literal':
++                return
++            ref = node
++            if node.get('kind') == 'element_reference' and isinstance(collection, dict):
++                ref = {**collection, 'field_path': '.'.join(part for part in (
++                    collection.get('field_path', ''), node.get('field_path', '')) if part)}
++            noun, path = ref.get('semantic_type'), ref.get('field_path')
++            producer, channel = ref.get('producer'), ref.get('channel')
++            if (noun in {'classification', 'crossmatch'} and isinstance(path, str)
++                and channel in (None, '*', 'fink') and (fink_possible or channel == 'fink')):
++                head = noun + '@' + (producer or '*') + (':' + channel if channel is not None else '')
++                reject_renamed_output_path(head + '.' + path, workflow_version=value.get('dsl_version', 1))
++                if (noun == 'classification' and producer in model_producers
++                    or noun == 'classification' and producer == 'sextractor' and path.startswith('contest.star.galaxy')
++                    or noun == 'crossmatch' and producer in (None, '*', 'panstarrs') and path.startswith('classification.contest.star.galaxy')):
++                    raise ValueError('Fink model producer paths require version 26; recompile from its DSL text')
++                if noun == 'classification' and (
++                    producer in (None, '*', 'fink') and (not path or path == 'assessment' or path.startswith('assessment.{output}'))
++                    or producer in (None, '*') and fink_lsst_possible and (path == 'best' or path.startswith('best.')
++                        and path not in {'best.value', 'best.score', 'best.rank', 'best.method', 'best.description'})
++                ):
++                    raise ValueError('Fink classification assertion ownership changed in version 26; recompile from its DSL text')
++            if (noun == 'summary' and isinstance(path, str) and (path == 'feature' or path.startswith('feature.'))
++                and channel in (None, '*', 'fink') and (fink_possible or channel == 'fink')):
++                raise ValueError('Fink feature relocations require version 26; recompile from its DSL text')
++            if node.get('kind') == 'aggregate':
++                collection_ref = node.get('reference')
++                if (node.get('function') == 'count' and isinstance(collection_ref, dict)
++                    and collection_ref.get('semantic_type') == 'summary' and not collection_ref.get('field_path')
++                    and collection_ref.get('channel') in (None, '*', 'fink') and fink_lsst_possible):
++                    raise ValueError('Fink source-summary membership changed in version 26; recompile from its DSL text')
++                visit(node.get('reference'))
++                visit(node.get('condition'), node.get('reference'))
++                return
++            for key in ('predicate', 'reference', 'left', 'right', 'operand'):
++                visit(node.get(key), collection)
++            for child in node.get('operands') or ():
++                visit(child, collection)
++
++        for step in steps:
++            if not isinstance(step, dict):
++                continue
++            if (fink_possible and step.get('op') == 'get_classification' and isinstance(step.get('classifier'), str) and step['classifier'].lower() in model_producers
++                and any(isinstance(source, dict) and source.get('broker') in (None, 'fink') for source in step.get('sources') or ({},))):
++                raise ValueError('Fink model producer retrieval requires version 26; recompile from its DSL text')
++            if step.get('op') == 'confirm' and any(
++                isinstance(source, dict) and source.get('broker') in (None, 'fink') and source.get('producer') in model_producers
++                for source in step.get('sources') or ()
++            ):
++                raise ValueError('Fink model producer voices require version 26; recompile from its DSL text')
++            visit(step.get('predicate'))
++            for ref in step.get('required_components') or ():
++                visit(ref)
++            for operand in (step.get('field'), step.get('comparison_target'), *(step.get('group_by') or ())):
++                if not isinstance(operand, str):
++                    continue
++                head, dot, path = operand.strip().partition('.')
++                noun, at, qualifier = head.partition('@')
++                if dot and noun in {'classification', 'crossmatch'}:
++                    producer, colon, channel = qualifier.partition(':')
++                    visit({'semantic_type': noun, 'field_path': path,
++                           'producer': producer if at else None, 'channel': channel if colon else None})
++        return value
++
+     @model_validator(mode="before")
+     @classmethod
+     def taxonomy_union_meaning_contract(cls, value: Any) -> Any:
+diff --git a/alertissimo/orchestration/validation.py b/alertissimo/orchestration/validation.py
+index ea7d829..c9ac40b 100644
+--- a/alertissimo/orchestration/validation.py
++++ b/alertissimo/orchestration/validation.py
+@@ -698,6 +698,7 @@ def _classification_recipe_evidence(
+             continue
+         primary = endpoints[(recipe.broker, recipe.origin, first.endpoint)]
+         raw.append(primary)
++        selector_proven = step.classifier is None
+         for call in recipe.calls:
+             endpoint = endpoints[(recipe.broker, recipe.origin, call.endpoint)]
+             outputs = tuple(output for output in call.outputs
+@@ -732,23 +733,25 @@ def _classification_recipe_evidence(
+                 and parameter.parameter in endpoint.server_filters
+                 for parameter in call.params
+             )
+-            # Mapped producer identity permits local selection without inventing
+-            # a classifier request parameter. Each composed call needs its own proof.
++            # A named producer must be proved by the required output union.
++            # Complementary calls may supply different model producers; each
++            # still needs its own classification material and target proof.
+             local_selector = any(
+                 output.relative_field_path in {"provenance.producer.name", "provenance.producer.id"}
+                 and (producer := _semantic_record_producer(output.semantic_record_type)) is not None
+                 and _DYNAMIC_QUALIFIER.fullmatch(producer)
+                 for output in outputs
+             )
+-            if not exact and not (dynamic and (translated or local_selector)):
+-                if dynamic:
+-                    reasons.append(
+-                        "requested classifier has only a dynamic producer mapping "
+-                        "without mapped producer identity or a declared server-filter translation"
+-                    )
++            selector_proven |= exact or dynamic and (translated or local_selector)
++            if dynamic and not (translated or local_selector) and not exact:
++                reasons.append(
++                    "requested classifier has only a dynamic producer mapping "
++                    "without mapped producer identity or a declared server-filter translation"
++                )
+                 break
+         else:
+-            choices.append((primary, recipe))
++            if selector_proven:
++                choices.append((primary, recipe))
+     if step.target is not None and len(step.target.ids) > 1:
+         collection = [
+             choice for choice in choices
+diff --git a/docs/classification_headline_policy.md b/docs/classification_headline_policy.md
+index 2afa1ca..21a11c1 100644
+--- a/docs/classification_headline_policy.md
++++ b/docs/classification_headline_policy.md
+@@ -47,9 +47,11 @@ Known unreviewed outputs do not trigger fallback, and unknown labels remain expl
+ C2 extends this to every classifier/label source named by current mappings or
+ captured fixtures. Offline tests compare both directions (emitted source to
+ inventory, inventory to evidence), check each source's label domain, and detect
+-new dynamic producers and annotation topics. Embedded Fink submodels keep their
+-existing `classification@fink.assessment.*` paths: inventory entries describe the
+-sources, without creating duplicate records or new request/voice syntax.
++new dynamic producers and annotation topics. Version 26 separates Fink's model
++producers and moves their old embedded paths to native contests/assessments;
++the composite `classification@fink` best and headline precedence stay unchanged.
++The [split crosswalk](provider_field_coverage.md#fink-classification-producer-split-version-26)
++records the renamed paths, evidence and recompilation boundary.
+ Native-record taxon and explicit producer voices are described below. The weekly
+ audit and its human review procedure are implemented by C5 and documented here.
+ 
+@@ -672,7 +674,7 @@ scientific interpretation changes in this audit closeout.
+ |---|---|
+ | ALeRCE/LSST | Held. `stamp_classifier_rubin_beta_20260421` is explicitly `exact`, with endpoint-local versions `2.0.2` and `202`; it is not the ZTF label contract. The unversioned alias has no reviewed rank-one search contract. Keep the version distinctions; do not promote either entry to `label_contract`. See the [inventory](../alertissimo/data_layer/providers/alerce/lsst/classifiers.yaml) and [probability capture](../tests/fixtures/alerce/lsst/query_probabilities.json). |
+ | Fink/ZTF | Held. `fink` is a broker-composite selected label, not a reviewed rank-one model search contract. The declared `latests` binding covers only a finite class domain; embedded score outputs supply no reviewed categorical thresholds. Historical-index membership and latest-observation headline selection remain different questions. See the [inventory](../alertissimo/data_layer/providers/fink/ztf/classifiers.yaml) and [bindings](../alertissimo/data_layer/providers/fink/ztf/capabilities.yaml). |
+-| Fink/LSST | Held. The main `fink` output is broker-composite. CATS is an embedded assessment on `classification@fink`, with no separate mapped `classification@cats` record or reviewed rank-one search contract; there is no declared native class predicate binding. Do not invent an argmax or another producer record. See the [inventory](../alertissimo/data_layer/providers/fink/lsst/classifiers.yaml), [mappings](../alertissimo/data_layer/providers/fink/lsst/mappings.yaml) and [recipes](../alertissimo/data_layer/providers/fink/lsst/capabilities.yaml). |
++| Fink/LSST | Held for discovery. The main `fink` output remains broker-composite. Version 26 maps CATS's delivered argmax and maximum probability into its own record; bounded ID retrieval can select that producer. There is still no audited native class predicate binding/rank-one discovery contract. See the [inventory](../alertissimo/data_layer/providers/fink/lsst/classifiers.yaml), [mappings](../alertissimo/data_layer/providers/fink/lsst/mappings.yaml) and [recipes](../alertissimo/data_layer/providers/fink/lsst/capabilities.yaml). |
+ | Lasair/ZTF | Held under this item's rank-one model rule. Sherlock is a contextual selected label; its reliability values describe synonym/association/annotation, not class rank or probability. The existing SQL equality binding is a raw-class contract, not a reviewed rank-one model contract. See the [inventory](../alertissimo/data_layer/providers/lasair/ztf/classifiers.yaml) and [bindings](../alertissimo/data_layer/providers/lasair/ztf/capabilities.yaml). |
+ | Lasair/LSST | Held. The same contextual Sherlock distinction applies, and this pair has no native class predicate binding. LVRA is a score, not a selected categorical label. See the [inventory](../alertissimo/data_layer/providers/lasair/lsst/classifiers.yaml) and [recipes](../alertissimo/data_layer/providers/lasair/lsst/capabilities.yaml). |
+ | ANTARES/ZTF | Held. Superphot+ is conditional on a supernova and needs classifier-input survey proof; DeSoto, tags and anomaly outputs retain the instruction's abstention decision. No unconditional reviewed rank-one model population can be obtained from those declarations. See the [inventory](../alertissimo/data_layer/providers/antares/ztf/classifiers.yaml). |
+diff --git a/docs/next_functional_work.md b/docs/next_functional_work.md
+index 79616f5..8499203 100644
+--- a/docs/next_functional_work.md
++++ b/docs/next_functional_work.md
+@@ -356,19 +356,29 @@ after checking the GSC 2.4 metadata. RA motion and shape remain ledgered where
+ conventions or angular units are unestablished; NED aliases still await a live capture.
+ See the [closeout contract](provider_field_coverage.md#antares-catalogue-closeout-version-24-6-december-2026).
+ The maintainer approved classification remodel pass 1b, with code 0's all-root
+-union applying to ordinary taxon sets. Implementation is six separate PRs:
++union applying to ordinary taxon sets. Implementation follows the six agreed
++stages below, with the approved taxon-derivation PR 2b after the Fink split:
+ 
+ 1. **Foundations (version 25):** core taxon, contest, summary feature containers,
+    crossmatch transient, local Static codes 1200/1300 and aliases, ordinary code-0
+    resolution, and validated contest vocabulary rows. Existing mappings stay put.
+-2. **Next:** Fink producer split and feature relocations from the reviewed crosswalk.
++2. **Fink split (version 26):** separate module producers, native contests and
++   feature relocations from the reviewed crosswalk. CATS keeps its delivered
++   selected class and native maximum probability; the matching 5.0rc0/8.52.0
++   upstream tags establish that wire contract. Existing scalar sources and
++   immutable receipts are preserved.
++   **Next, PR 2b (maintainer-approved split):** runtime per-output taxon derivation
++   from reviewed vocabulary rows, covering both ALeRCE vectors, Gaia DSC
++   (Star 1200, Galaxy 1300, quasar 2332), Fink microlensing (2235), superluminous
++   (2242) and CATS. Unreviewed/sentinel outputs stay unknown. Contests never
++   receive per-record taxa; their domains come from positive/within metadata.
+ 3. Embedded source labels best → assessment.catalogue on all pairs, and Fink's
+    Gaia variability class rename.
+ 4. Classification → measurement derived_from lineage for Fink alert rows and
+    Lasair r0b's explicit source-ID join.
+ 5. A separate two-parameter contest quantifier with data-derived domains and a
+    version bump; preserve the working assessment/output quantifier.
+-6. Documentation and closeout; stop and report after this PR.
++6. Documentation and closeout; stop and report after this original PR 6.
+ 
+ Every stored path/meaning move gets the next free version and targeted
+ “recompile from its DSL text”. Completed receipts remain immutable. The next
+diff --git a/docs/provider_field_coverage.md b/docs/provider_field_coverage.md
+index 758d9b7..7b3a83a 100644
+--- a/docs/provider_field_coverage.md
++++ b/docs/provider_field_coverage.md
+@@ -1787,3 +1787,78 @@ Useful current regressions:
+ [`test_orchestration_crossmatch_recipes.py`](../tests/test_orchestration_crossmatch_recipes.py),
+ and the provider authoritative-payload tests. Historical fixture reports may retain
+ old counts alongside follow-ups; calculate current counts with the audit tool.
++
++## Fink classification producer split (version 26)
++
++The reviewed remodel now gives each Fink science module its own classification
++record. `classification@fink` keeps the broker composite best. The following
++crosswalk moves existing mapped values; it does not introduce a threshold,
++renormalize numbers, merge versions, or fabricate an additional class vector.
++Both surveys use the same module slug when the model is available there.
++
++| Previous relative path under classification@fink | New record and relative path | Survey |
++| --- | --- | --- |
++| assessment.rf_snia_vs_nonia.probability | classification@random_forest_snia:fink.contest.SNIa.nonIa.probability | ZTF |
++| assessment.sn_vs_all.probability | classification@snn:fink.contest.supernova.all.probability | ZTF |
++| assessment.snn_snia_vs_nonia.probability | classification@snn:fink.contest.SNIa.nonIa.probability | ZTF |
++| assessment.kn_vs_nonkn.probability | classification@kilonova:fink.contest.kilonova.nonKilonova.probability | ZTF |
++| assessment.microlensing.score | classification@microlensing:fink.assessment.microlensing.score | ZTF |
++| assessment.slsn.score | classification@superluminous:fink.assessment.SLSN.score | ZTF |
++| assessment.anomaly.score | classification@anomaly_detection:fink.assessment.anomaly.score | ZTF |
++| assessment.early_snia.score | classification@random_forest_snia:fink.contest.SNIa.nonIa.score | LSST |
++| assessment.snn_sn_vs_others.score | classification@snn:fink.contest.supernova.others.score | LSST |
++| assessment.cats.class / description / score | classification@cats:fink.assessment.<reported class>.class / description / probability | LSST |
++| assessment.transient.value | summary@ztf:fink.feature.is_transient | ZTF |
++| assessment.blazar_extreme_state_<statistic>.value | summary@ztf:fink.feature.blazar_stats_<statistic> | ZTF |
++| assessment.elephant.hostless_science_score | summary@lsst:fink.feature.clf_elephant_kstest_science | LSST |
++| assessment.elephant.hostless_template_score | summary@lsst:fink.feature.clf_elephant_kstest_template | LSST |
++
++`classification@sextractor:fink.assessment.star_galaxy.score` and the embedded
++Pan-STARRS counterpart move to their own `contest.star.galaxy.score` paths.
++Pan-STARRS's release review remains separate; its producer is still panstarrs.
++Blazar statistics retain the five native names cdf_quantile, instantness_low,
++robustness_low, instantness_high and robustness_high. Legacy m0/m1/m2 remain raw
++and ledgered; they are not aliases for the newer statistics. is_transient keeps
++Boolean false, blazar sentinels stay unknown, and ELEPHANT preserves both tests
++and nulls. The Fink native fast-transient rate product is unchanged.
++
++CATS's captured source rows report science **8.52.0** and broker **5.0rc0**.
++The matching [broker tag, science.py lines 324–352](https://github.com/astrolabsoftware/fink-broker/blob/312430be17c91e035dee7de3f1d133a8ab307d14/fink_broker/rubin/science.py#L324-L352)
++selects argmax and array_max from the probability vector returned by the
++[matching science processor](https://github.com/astrolabsoftware/fink-science/blob/ec01ab7c03bad16c46b3cb383b711dae5ad9badd/fink_science/rubin/cats/processor.py).
++Its class-index translation is 0–4 to wire 11/12/13/21/22. Output names are
++SN_like, Fast, Long, Periodic and AGN, respectively; only the delivered selected
++output is created. The native selection also supplies best.class/probability.
++Unknown wire classes keep their raw class under an unknown-named output; no
++class or taxon is guessed. A nonpositive CATS maximum is an unprocessed sentinel
++in the pinned broker code, so its probability stays unknown; the raw value remains
++in the receipt. RF and Rubin SNN retain their score quantities and
++unreviewed task/domain rows.
++
++Reported Fink science package and broker versions remain in their original
++measurement channel provenance, linked by the exact internal source row. No
++science package version is relabelled as a model checkpoint. Summary features
++retain the native extractor package version in channel.science_version. Versions and values in
++raw receipts are untouched. Same-row internal sources retain alert attribution;
++classification-to-measurement edges are the later lineage PR.
++
++Named retrieval (for example `with classification from cats via fink`) uses the
++existing classification recipe and all its required target-bound calls. An
++explicit producer must occur in that required output union; unknown names and
++unproved dynamic producers are rejected. Generic retrieval keeps complementary
++object and source evidence. A conjunction within one producer still needs one
++assertion witness. Different qualified producers may use different assertions;
++old queries relying on the former fused Fink record must be recompiled.
++
++Version 26 rejects changed path/owner references, including affected broad
++classification selectors (including unqualified Rubin best) and source-summary
++counts, with the recompilation
++remedy. Fresh retired spellings name their replacements. Unrelated older
++workflows, source captures and completed historical receipt fields are not
++rewritten; shared presentation still reads historical assessment spellings.
++
++The maintainer-approved **next PR 2b** implements per-output assessment taxon
++from reviewed vocabularies for ALeRCE vectors on both surveys, Gaia DSC, Fink's
++microlensing/superluminous targets and CATS. Contests have no per-record taxa;
++positive/within remain inventory metadata. Catalogue label moves remain the
++original PR 3; the original PR 6 closeout remains the stop point.
+diff --git a/docs/ui/README.md b/docs/ui/README.md
+index e0d9f7d..0a42984 100644
+--- a/docs/ui/README.md
++++ b/docs/ui/README.md
+@@ -79,7 +79,7 @@ objects from ztf via alerce
+ inside (124.87996, -6.02050, 1arcsec)
+ latest 10
+ with classification via fink
+-filter classification@fink:fink.assessment.sn_vs_all.probability >= 0.5
++filter classification@snn:fink.contest.supernova.all.probability >= 0.5
+ ```
+ 
+ Here the explicit later filter refines the selected latest population and never
+@@ -105,7 +105,7 @@ exists and parentheses. Keywords are case-insensitive. Indentation is cosmetic;
+ newlines and a trailing colon do not imply grouping, scope or AND.
+ 
+ ```text
+-classification@fink:fink.best.class = "SN candidate" AND classification@fink:fink.assessment.sn_vs_all.probability >= 0.5
++classification@fink:fink.best.class = "SN candidate" AND classification@snn:fink.contest.supernova.all.probability >= 0.5
+ ```
+ 
+ References have the forms `record.field`, `record@producer.field`, and
+@@ -115,6 +115,9 @@ Suggest actual mapped fields: Fink's named probabilities are not a generic
+ `best.probability`. Unknown evidence stays unknown under NOT. Class/metric
+ conditions on one selector require one assertion witness; qualification does not
+ calibrate different methods. Candidate filtering retains other survivor evidence.
++The two explicitly different producers in the example may use different native
++assertions. Two conditions on the same SNN producer still need one SNN assertion;
++the model split does not allow borrowing values from different rows of that model.
+ 
+ ## Material requirements
+ 
+diff --git a/scripts/audit_classifiers.py b/scripts/audit_classifiers.py
+index db53adc..3ec3770 100644
+--- a/scripts/audit_classifiers.py
++++ b/scripts/audit_classifiers.py
+@@ -39,8 +39,16 @@ def mapping_outputs(broker, origin, providers_root=PROVIDERS_ROOT):
+     outputs = {}
+     for semantic, refs in mappings.items():
+         record, _, field = semantic.partition(".")
++        if record.startswith('summary@') and field.startswith('feature.'):
++            # These native diagnostics moved out of classification. Acknowledge
++            # their wire fields without rediscovering ELEPHANT as a classifier.
++            for ref in refs:
++                outputs.setdefault(ref.split('#', 1)[1], set())
++            continue
+         if not record.startswith("classification@"):
+             continue
++        if field.startswith('provenance.'):
++            continue
+         producer = record.partition("@")[2].partition(":")[0]
+         if "{" in producer:
+             continue
+diff --git a/tests/test_antares_registry_architecture.py b/tests/test_antares_registry_architecture.py
+index 4e5d7de..03a8753 100644
+--- a/tests/test_antares_registry_architecture.py
++++ b/tests/test_antares_registry_architecture.py
+@@ -960,7 +960,7 @@ def test_milliquas_capture_query_reuses_its_locus_receipt_for_replay_and_continu
+     assert dict(replayed_record.fields) == dict(record.fields)
+     continued = execute_dsl('filter crossmatch@milliquas:antares.redshift < 2', executor=Executor(), continue_from=result)
+     assert {summary_object_identity(item) for item in continued.portfolios} == {('lsst', oid)}
+-    assert result.workflow.dsl_version == 25 and payload == snapshot and len(calls) == 1
++    assert result.workflow.dsl_version == 26 and payload == snapshot and len(calls) == 1
+ 
+ 
+ NED_FIELDS = {
+@@ -1145,7 +1145,7 @@ def test_ned_captured_locus_executes_and_reuses_receipts_without_new_calls(condi
+     assert dict(replayed_record.fields) == dict(record.fields)
+     continued = execute_dsl('filter crossmatch@ned:antares.color.B-V.reddening < 1', executor=Executor(), continue_from=result)
+     assert {summary_object_identity(item) for item in continued.portfolios} == {('lsst', oid)}
+-    assert result.workflow.dsl_version == 25 and payload == snapshot and len(calls) == 1
++    assert result.workflow.dsl_version == 26 and payload == snapshot and len(calls) == 1
+ 
+ 
+ @pytest.mark.parametrize('origin', ['ztf', 'lsst'])
+diff --git a/tests/test_app_classification_comparison.py b/tests/test_app_classification_comparison.py
+index 5beece4..3c3e53f 100644
+--- a/tests/test_app_classification_comparison.py
++++ b/tests/test_app_classification_comparison.py
+@@ -195,9 +195,9 @@ def test_frozen_brokers_preserve_model_versions_numeric_labels_and_reliability()
+                and r["version"] == "hierarchical_rf_1.1.0" for r in alerce)
+     assert len({r["version"] for r in alerce if r["version"] is not None}) > 1
+     fink = classification_rows(load_ui_portfolio("lsst_fink_170587117485817955.json"))
+-    cats = [r for r in fink if r["output"] == "assessment.cats"]
+-    assert cats and any(r["class"] == 11 and r["score"] == 0.998451 for r in cats)
+-    assert all(r["probability"] is None and r["observation_mjd"] is not None for r in cats)
++    cats = [r for r in fink if r["output"] == "assessment.SN_like"]
++    assert cats and any(r["class"] == 11 and r["probability"] == 0.998451 for r in cats)
++    assert all(r["score"] is None and r["version"] is None and r["observation_mjd"] is not None for r in cats)
+     lasair = classification_rows(load_ui_portfolio("ztf_lasair_ZTF20acpwljl.json"))
+     assert any(r["producer"] == "sherlock" and r["class"] == "SN"
+                and r["score"] == 2 and r["probability"] is None for r in lasair)
+@@ -228,7 +228,7 @@ def test_frozen_multibroker_table_renders_and_its_source_record_can_be_selected(
+     assert set(frame["Broker"]) == {"alerce", "fink"}
+     assert {"Probability", "Score", "Rank", "Version", "Source ID"} <= set(frame.columns)
+     rows = classification_rows(load_ui_portfolio(name))
+-    selected = next(row["record_id"] for row in rows if row["output"] == "assessment.cats")
++    selected = next(row["record_id"] for row in rows if row["output"] == "assessment.SN_like")
+     app.selectbox[0].set_value(selected).run(timeout=30)
+     assert not app.exception
+     assert app.selectbox[0].value == selected
+diff --git a/tests/test_classification_headline_policy.py b/tests/test_classification_headline_policy.py
+index eb2d0e8..f461503 100644
+--- a/tests/test_classification_headline_policy.py
++++ b/tests/test_classification_headline_policy.py
+@@ -899,7 +899,7 @@ def test_contest_domains_are_conditioned_and_never_native_categorical_votes():
+     from alertissimo.orchestration.confirmation.capability import reviewed_classifier_voice
+ 
+     policy = load_policy('fink', 'ztf')
+-    row = classifier(policy, 'snn_snia_vs_nonia')['vocabulary'][0]
++    row = next(r for r in classifier(policy, 'snn')['vocabulary'] if r['label']=='SNIa.nonIa')
+     assert row['positive'] == [2222] and row['within'] == [2220]
+     positive = set(owner.resolve_taxon_set(row['positive']))
+     within = set(owner.resolve_taxon_set(row['within']))
+@@ -908,15 +908,15 @@ def test_contest_domains_are_conditioned_and_never_native_categorical_votes():
+     assert positive.isdisjoint(reference) and positive | reference == within
+     assert not (1200 in within or 1300 in within or 2332 in within)
+     assert not ({'codes', 'reference'} & row.keys())
+-    assert classifier(policy, 'sn_vs_all')['vocabulary'][0]['within'] == [0]
++    assert next(r for r in classifier(policy, 'snn')['vocabulary'] if r['label']=='supernova.all')['within'] == [0]
+     assert classifier(policy, 'sextractor')['vocabulary'][0]['positive'] == [1200]
+     assert classifier(policy, 'panstarrs')['vocabulary'][0]['scope'] == 'catalogue_association'
+     assert not reviewed_classifier_voice('fink', 'ztf', 'sextractor')
+     result = derive_headline_fields(portfolio('fink', rows=[('fink', {'best.class': 'SN candidate'})]),
+                                     broker='fink', origin='ztf')
+     assert result['best.taxon'] == (2220, 2242, 2246)
+-    for pair, producer in [('fink/ztf', 'rf_snia_vs_nonia'), ('fink/ztf', 'kn_vs_nonkn'),
+-                           ('fink/lsst', 'early_snia'), ('fink/lsst', 'snn_sn_vs_others'),
++    for pair, producer in [('fink/ztf', 'random_forest_snia'), ('fink/ztf', 'kilonova'),
++                           ('fink/lsst', 'random_forest_snia'), ('fink/lsst', 'snn'),
+                            ('lasair/lsst', 'r0b_lvra')]:
+         broker, origin = pair.split('/')
+         unresolved = classifier(load_policy(broker, origin), producer)['vocabulary'][0]
+diff --git a/tests/test_classification_native_taxon.py b/tests/test_classification_native_taxon.py
+index 6732a4b..1cc9ac2 100644
+--- a/tests/test_classification_native_taxon.py
++++ b/tests/test_classification_native_taxon.py
+@@ -274,7 +274,7 @@ def test_qualified_native_taxon_runs_through_public_facade_and_continuation(grap
+     source = start + (("with classification\nfilter " if placement == "filter" else "where ") + condition)
+     validation = validate_dsl(source, graph=graph, continue_from=None)
+     assert validation.is_runnable, validation.lowering_error
+-    assert validation.compilation.workflow.dsl_version == 25
++    assert validation.compilation.workflow.dsl_version == 26
+     executor = Executor()
+     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+     assert [summary_object_identity(p)[1] for p in result.portfolios] == [IDS[0]]
+@@ -283,7 +283,7 @@ def test_qualified_native_taxon_runs_through_public_facade_and_continuation(grap
+     before, calls = result.to_dict(), deepcopy(executor.calls)
+     child = execute_dsl("filter " + condition, graph=graph, executor=executor, continue_from=result)
+     assert [summary_object_identity(p)[1] for p in child.portfolios] == [IDS[0]]
+-    assert child.workflow.dsl_version == 25 and executor.calls == calls and result.to_dict() == before
++    assert child.workflow.dsl_version == 26 and executor.calls == calls and result.to_dict() == before
+     assert WorkflowIR.model_validate_json(child.workflow.model_dump_json()) == child.workflow
+     assert all("taxon" not in str(params) for _, params in executor.calls)
+ 
+@@ -434,7 +434,7 @@ def test_reused_raw_material_keeps_its_existing_native_interpretation(monkeypatc
+ 
+ def test_unversioned_native_interpretation_load_is_refused_and_current_construction_is_explicit():
+     steps = [FilterStep(predicate=predicate(f'classification@{BHRF}:alerce.best.taxon = "tde"'))]
+-    assert WorkflowIR(steps=steps).dsl_version == 25
++    assert WorkflowIR(steps=steps).dsl_version == 26
+     raw = {"steps": [step.model_dump(mode="json") for step in steps]}
+     with pytest.raises(ValidationError, match="meaning changed in version 6; recompile"):
+         WorkflowIR.model_validate(raw)
+diff --git a/tests/test_dsl_alerce_lsst_temporal.py b/tests/test_dsl_alerce_lsst_temporal.py
+index 98ea358..0f3a17b 100644
+--- a/tests/test_dsl_alerce_lsst_temporal.py
++++ b/tests/test_dsl_alerce_lsst_temporal.py
+@@ -228,7 +228,7 @@ def test_version_fourteen_run_loads_and_continues_without_scale_fields(graph):
+ def test_current_run_is_refused_by_version_fourteen_runtime(graph, monkeypatch):
+     from alertissimo.orchestration.ir import models
+     current = execute_dsl("objects from lsst via alerce\nlatest 1", graph=graph, executor=Executor(), continue_from=None)
+-    assert current.workflow.dsl_version == 25
++    assert current.workflow.dsl_version == 26
+     snapshot = current.run.model_dump_json()
+     monkeypatch.setattr(models, "CURRENT_DSL_VERSION", 14)
+     with pytest.raises(ValidationError, match="newer than supported version 14"):
+diff --git a/tests/test_dsl_confirm.py b/tests/test_dsl_confirm.py
+index c1e6b3a..6108d97 100644
+--- a/tests/test_dsl_confirm.py
++++ b/tests/test_dsl_confirm.py
+@@ -222,7 +222,7 @@ def test_producer_voice_syntax_keeps_candidate_origin_and_broker_separate():
+     )
+     assert result.is_runnable, result.lowering_error
+     step = result.compilation.workflow.steps[-1]
+-    assert result.compilation.workflow.dsl_version == 25
++    assert result.compilation.workflow.dsl_version == 26
+     assert [(source.origin, source.broker, source.producer) for source in step.sources] == [
+         ("ztf", "alerce", None), ("ztf", "alerce", "lc_classifier_bhrf_forced_phot"),
+     ]
+diff --git a/tests/test_dsl_confirm_latest.py b/tests/test_dsl_confirm_latest.py
+index bbfb069..0f67b81 100644
+--- a/tests/test_dsl_confirm_latest.py
++++ b/tests/test_dsl_confirm_latest.py
+@@ -86,7 +86,7 @@ def test_new_programs_rank_confirmed_survivors_independently_of_clause_order(gra
+     validation = validate_dsl(source, graph=graph, continue_from=None)
+     assert validation.is_runnable, validation.lowering_error
+     workflow = validation.compilation.workflow
+-    assert workflow.dsl_version == 25
++    assert workflow.dsl_version == 26
+     assert [step.op for step in workflow.steps] == ["cone_search", "confirm"]
+     assert workflow.steps[0].selection.after_step == 1
+     assert validation.plan.expected_calls["ztf/fink"]["evidence_calls_worst_case"] is None
+@@ -170,7 +170,7 @@ def test_version_5_runtime_refuses_version_6_workflow(graph, monkeypatch):
+     from alertissimo.orchestration.ir import models
+     workflow = validate_dsl(CONE + WHERE + CONFIRM + "latest 1\n", graph=graph,
+                             continue_from=None).compilation.workflow
+-    assert workflow.dsl_version == 25
++    assert workflow.dsl_version == 26
+     monkeypatch.setattr(models, "CURRENT_DSL_VERSION", 5)
+     with pytest.raises(ValidationError, match="newer than supported"):
+         WorkflowIR.model_validate_json(workflow.model_dump_json())
+diff --git a/tests/test_dsl_confirm_scope.py b/tests/test_dsl_confirm_scope.py
+index 16e8749..e87bf4e 100644
+--- a/tests/test_dsl_confirm_scope.py
++++ b/tests/test_dsl_confirm_scope.py
+@@ -22,10 +22,10 @@ from alertissimo.orchestration.runtime import WorkflowExecutionError
+ IDS = tuple(f"ZTF20{letter * 7}" for letter in "abcd")
+ LOOKUP = f"objects {', '.join(IDS)} from ztf via alerce\n"
+ CONDITION = 'classification.best.class = "SN"'
+-SCOPED = ('with classification from fink via fink where best.class = "SN" '
+-          'and assessment.sn_vs_all.probability >= 0.8\n')
++SCOPED = ('with classification via fink where classification@fink:fink.best.class = "SN" '
++          'and classification@snn:fink.contest.supernova.all.probability >= 0.8\n')
+ QUALIFIED = ('classification@fink:fink.best.class = "SN" '
+-             'and classification@fink:fink.assessment.sn_vs_all.probability >= 0.8')
++             'and classification@snn:fink.contest.supernova.all.probability >= 0.8')
+ 
+ 
+ @pytest.fixture(scope="module")
+diff --git a/tests/test_dsl_counterpart_match.py b/tests/test_dsl_counterpart_match.py
+index 0aad794..9d5f18d 100644
+--- a/tests/test_dsl_counterpart_match.py
++++ b/tests/test_dsl_counterpart_match.py
+@@ -109,7 +109,7 @@ def test_counterparts_acquired_per_candidate_with_symmetric_edges_and_no_identit
+     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+     other = "lsst" if origin == "ztf" else "ztf"
+     assert len(result.workflow.steps) == 2 and result.workflow.steps[1].op == "match"
+-    assert result.workflow.dsl_version == 25
++    assert result.workflow.dsl_version == 26
+     assert identities(result.portfolios) == {(origin, IDS[0]), (other, IDS[0])}
+     cones = [call for call in executor.calls if call[1] == other and call[2] != "objects"]
+     assert len(cones) == 2 and [call[3]["ra"] for call in cones] == [120., 121.]
+diff --git a/tests/test_dsl_expressions.py b/tests/test_dsl_expressions.py
+index 17d9dad..613b7c6 100644
+--- a/tests/test_dsl_expressions.py
++++ b/tests/test_dsl_expressions.py
+@@ -324,7 +324,7 @@ def test_literal_case_sensitive_alerce_output_matches_captured_probability(quali
+                for record in portfolio.records_of_type('classification@lc_classifier:alerce'))
+     assert result.workflow.steps[-1].predicate.left.field_path == 'assessment.SNIa.probability'
+     assert result.workflow.steps[-1].predicate.left.qualified_record_type == 'classification@lc_classifier:alerce'
+-    assert result.workflow.dsl_version == 25
++    assert result.workflow.dsl_version == 26
+     from alertissimo.api import validate_dsl
+     lower = f'filter classification@lc_classifier:alerce.assessment.snia.probability = {value}'
+     validation = validate_dsl(lower, continue_from=result)
+diff --git a/tests/test_dsl_fink_classifier_remodel.py b/tests/test_dsl_fink_classifier_remodel.py
+new file mode 100644
+index 0000000..20e50be
+--- /dev/null
++++ b/tests/test_dsl_fink_classifier_remodel.py
+@@ -0,0 +1,254 @@
++"""Version-26 assertion owners over frozen data; no broker calls or guessed taxa."""
++from copy import deepcopy
++from itertools import count
++import json
++from pathlib import Path
++
++import pytest
++from pydantic import ValidationError
++
++from alertissimo.api import execute_dsl, validate_dsl
++from alertissimo.data_layer.execution import ExecutionResult
++from alertissimo.data_layer.representations import (
++    InternalExecutionId, InternalExecutionProvenance, InternalPortfolioId,
++    InternalRecordId, Portfolio, SemanticRecord,
++)
++from alertissimo.data_layer.runtime.classification_headline import load_policy
++from alertissimo.data_layer.runtime.record_builder import build_portfolios_from_execution
++from alertissimo.data_layer.presentation.portfolio_classification import classification_rows
++from alertissimo.dsl.predicate_lowering import lower_expression_predicate
++from alertissimo.orchestration.ir import WorkflowIR
++from alertissimo.orchestration.normalization import normalize_workflow_execution
++from alertissimo.orchestration.normalization.predicate import evaluate_portfolio_predicate_truth
++from alertissimo.orchestration.runtime.models import WorkflowRun
++from scripts.audit_classifiers import mapping_outputs, observe_probe
++
++
++FIXTURES = Path(__file__).parent / 'fixtures/fink'
++
++
++def fixture(origin, endpoint):
++    filename = {'objects': 'objects_core', 'sso': 'sso_core'}.get(endpoint, endpoint) if origin == 'ztf' else endpoint
++    return json.loads((FIXTURES / origin / (filename + '.json')).read_text())
++
++
++def build(origin, endpoint, rows):
++    return build_portfolios_from_execution(ExecutionResult(
++        payload=rows, execution_provenance=InternalExecutionProvenance(
++            InternalExecutionId('split:fixture'), 'fink', origin, endpoint)),
++        validate_semantic_model=True)
++
++
++@pytest.mark.parametrize('endpoint', ['objects', 'sso', 'latests', 'anomaly'])
++def test_ztf_models_keep_each_native_number_and_payload_row(endpoint):
++    rows = fixture('ztf', endpoint)
++    snapshot = deepcopy(rows)
++    portfolios = build('ztf', endpoint, rows)
++    by_row = {(record.semantic_type, record.internal_source.payload_index): record
++              for portfolio in portfolios for record in portfolio.records}
++    expected = [
++        ('random_forest_snia', 'contest.SNIa.nonIa.probability', 'd:rf_snia_vs_nonia'),
++        ('snn', 'contest.supernova.all.probability', 'd:snn_sn_vs_all'),
++        ('snn', 'contest.SNIa.nonIa.probability', 'd:snn_snia_vs_nonia'),
++        ('kilonova', 'contest.kilonova.nonKilonova.probability', 'd:rf_kn_vs_nonkn'),
++        ('microlensing', 'assessment.microlensing.score', 'd:mulens'),
++        ('superluminous', 'assessment.SLSN.score', 'd:slsn_score'),
++        ('anomaly_detection', 'assessment.anomaly.score', 'd:anomaly_score'),
++        ('sextractor', 'contest.star.galaxy.score', 'i:classtar'),
++    ]
++    for index, row in enumerate(rows):
++        for producer, path, raw in expected:
++            record = by_row.get((f'classification@{producer}:fink', index))
++            value = row.get(raw)
++            if value is None or value == -1:
++                assert record is None or record.get(path) is None
++            else:
++                assert record is not None, (endpoint, index, producer)
++                assert record.get(path) == value
++                assert record.internal_source == by_row[('measurement@ztf:fink', index)].internal_source
++                if producer != 'sextractor' and row.get('i:fink_science_version') is not None and endpoint in {'objects','anomaly'}:
++                    assert by_row[('measurement@ztf:fink', index)].get('provenance.channel.science_version') == row['i:fink_science_version']
++                    assert record.get('provenance.producer.version') is None
++        composite = by_row.get(('classification@fink', index))
++        if composite is not None:
++            assert not any(key.startswith('assessment.') for key in composite.fields)
++    assert rows == snapshot
++    assert all(edge.edge_type != '--derived_from-->' for p in portfolios for edge in p.edges)
++
++
++def test_cats_keeps_only_the_delivered_class_and_native_maximum_probability():
++    rows = fixture('lsst', 'sources')[:1]
++    rows += [{**deepcopy(rows[0]), 'f:clf_cats_class': 21, 'f:clf_cats_score': 0.65}]
++    snapshot = deepcopy(rows)
++    portfolio, = build('lsst', 'sources', rows)
++    cats = [record for record in portfolio.records if record.semantic_type == 'classification@cats:fink']
++    assert len(cats) == 2
++    for record, row, output in zip(cats, rows, ['SN_like','Periodic']):
++        assert record.get(f'assessment.{output}.class') == row['f:clf_cats_class']
++        assert record.get(f'assessment.{output}.probability') == row['f:clf_cats_score']
++        assert record.get('best.class') == row['f:clf_cats_class']
++        assert record.get('best.probability') == row['f:clf_cats_score']
++        assert {key.split('.')[1] for key in record.fields if key.startswith('assessment.')} == {output}
++        measurement, = [r for r in portfolio.records if r.semantic_type == 'measurement@lsst:fink'
++                         and r.internal_source == record.internal_source]
++        assert measurement.get('provenance.channel.science_version') == '8.52.0'
++        assert measurement.get('provenance.channel.version') == '5.0rc0'
++        assert record.get('provenance.producer.version') is None
++    assert rows == snapshot
++
++
++def test_feature_relocations_keep_false_zero_null_and_source_versions():
++    row = {'i:objectId': 'ZTF-synthetic', 'd:is_transient': False,
++           'd:blazar_stats_cdf_quantile': 0.0, 'd:blazar_stats_instantness_low': 0.2,
++           'd:blazar_stats_robustness_low': 0.3, 'd:blazar_stats_instantness_high': 0.4,
++           'd:blazar_stats_robustness_high': 0.5, 'i:fink_science_version': 'native-version'}
++    portfolio, = build('ztf', 'anomaly', [row])
++    summary, = [record for record in portfolio.records if record.semantic_type == 'summary@ztf:fink']
++    assert summary.get('feature.is_transient') is False
++    for key, value in row.items():
++        if key.startswith('d:blazar_stats'):
++            assert summary.get('feature.' + key[2:]) == value
++    assert summary.get('provenance.channel.science_version') == 'native-version'
++    assert not any(record.semantic_type.startswith('classification@') for record in portfolio.records)
++    source = fixture('lsst', 'sources')[0]
++    for values in [(0.2, 0.4), (None, None)]:
++        row = {**deepcopy(source), 'f:clf_elephant_kstest_science': values[0],
++               'f:clf_elephant_kstest_template': values[1]}
++        p, = build('lsst', 'sources', [row])
++        summary, = [r for r in p.records if r.semantic_type == 'summary@lsst:fink']
++        assert summary.get('feature.clf_elephant_kstest_science') == values[0]
++        assert summary.get('feature.clf_elephant_kstest_template') == values[1]
++        assert summary.get('provenance.channel.science_version') == '8.52.0'
++        assert not any(key.startswith('assessment.elephant') for r in p.records for key in r.fields)
++        assert 'elephant' not in observe_probe('fink','lsst',[row],mapping_outputs('fink','lsst'))
++
++
++class Executor:
++    def __init__(self):
++        self.calls, self.ids = [], count()
++
++    def execute(self, broker, origin, endpoint, params=None, headers=None):
++        assert broker == 'fink' and endpoint in {'objects','sources'}
++        self.calls.append((origin,endpoint))
++        return ExecutionResult(payload=fixture(origin,endpoint), execution_provenance=InternalExecutionProvenance(
++            InternalExecutionId(f'split:{next(self.ids)}'),broker,origin,endpoint,params=dict(params or {})))
++
++
++@pytest.mark.parametrize('origin,oid,producer,condition', [
++    ('ztf','ZTF21abfmbix','snn','classification@snn:fink.contest.SNIa.nonIa.probability >= 0'),
++    ('lsst','170587117485817955','cats','classification@cats:fink.assessment.SN_like.probability > 0.9'),
++])
++def test_named_model_retrieval_continuation_and_receipt_replay(origin,oid,producer,condition):
++    executor = Executor()
++    source = f'objects {oid} from {origin} via fink\nwith classification from {producer} via fink\nfilter {condition}\n'
++    validation = validate_dsl(source,continue_from=None)
++    assert validation.is_runnable, validation.lowering_error
++    result = execute_dsl(source,executor=executor,continue_from=None)
++    assert len(result.portfolios) == 1
++    before, calls = result.to_dict(), list(executor.calls)
++    child = execute_dsl('filter '+condition,executor=executor,continue_from=result)
++    assert len(child.portfolios) == 1 and executor.calls == calls
++    assert result.to_dict() == before
++    replay = normalize_workflow_execution(result.staged.execution)
++    assert len(replay.steps[-1].portfolios) == 1 and executor.calls == calls
++    saved = WorkflowRun.model_validate_json(result.run.model_dump_json())
++    assert saved.workflow == result.workflow
++    rows = classification_rows(result.portfolios[0])
++    assert any(row['producer'] == producer and row['output'].startswith(('contest.','assessment.')) for row in rows)
++
++
++def test_two_snn_questions_still_require_one_assertion_witness():
++    prefix = 'classification@snn:fink.contest.'
++    predicate = lower_expression_predicate(prefix+'SNIa.nonIa.probability > 0.8 and '+prefix+'supernova.all.probability > 0.8', frozenset({'classification'}))
++    def record(identifier, ia, sn):
++        return SemanticRecord(InternalRecordId(identifier), 'classification@snn:fink', {
++            'contest.SNIa.nonIa.probability': ia, 'contest.supernova.all.probability': sn})
++    p = Portfolio(InternalPortfolioId('witness'), (record('one',0.95,0.2),record('two',0.2,0.95)))
++    assert evaluate_portfolio_predicate_truth(p,predicate) is False
++    good = Portfolio(p.internal_portfolio_id, p.records+(record('three',0.95,0.95),))
++    assert evaluate_portfolio_predicate_truth(good,predicate) is True
++
++
++@pytest.mark.parametrize('path,new', [
++    ('classification@fink:fink.assessment.rf_snia_vs_nonia.probability','classification@random_forest_snia:fink.contest.SNIa.nonIa.probability'),
++    ('classification@fink:fink.assessment.sn_vs_all.probability','classification@snn:fink.contest.supernova.all.probability'),
++    ('classification@fink:fink.assessment.cats.score','classification@cats:fink.assessment.{output}.probability'),
++    ('classification@sextractor:fink.assessment.star_galaxy.score','classification@sextractor:fink.contest.star.galaxy.score'),
++    ('crossmatch@panstarrs:fink.classification.assessment.star_galaxy.score','crossmatch@panstarrs:fink.classification.contest.star.galaxy.score'),
++    ('classification@fink:fink.assessment.transient.value','summary@ztf:fink.feature.is_transient'),
++    ('classification@fink:fink.assessment.elephant.hostless_science_score','summary@lsst:fink.feature.clf_elephant_kstest_science'),
++])
++def test_retired_paths_explain_recompile_in_both_new_dsl_and_stored_ir(path,new):
++    script = 'objects ZTF21abfmbix from ztf via fink\nfilter '+path+' >= 0'
++    validation = validate_dsl(script,continue_from=None)
++    assert not validation.is_valid
++    message = ' '.join(issue.message for issue in validation.semantic.errors)
++    assert 'renamed to' in message and new in message
++    noun, field = path.split('.',1)
++    family, qualifier = noun.split('@',1)
++    producer, channel = qualifier.split(':')
++    raw = {'dsl_version':25,'steps':[{'op':'filter','predicate':{'kind':'comparison','operator':'>=',
++        'left':{'kind':'reference','semantic_type':family,'field_path':field,'producer':producer,'channel':channel},
++        'right':{'kind':'literal','value':0}}}]}
++    snapshot = deepcopy(raw)
++    for load in (lambda: WorkflowIR.model_validate(raw),lambda: WorkflowRun.model_validate({'workflow':raw,'steps':[]})):
++        with pytest.raises(ValidationError,match='version 26; recompile from its DSL text'):
++            load()
++    assert raw == snapshot
++
++
++def test_unaffected_version_25_workflow_and_newer_runtime_boundary(monkeypatch):
++    from alertissimo.orchestration.ir import models
++    raw = {'dsl_version':25,'steps':[{'op':'filter','predicate':{'kind':'comparison','operator':'=',
++        'left':{'kind':'reference','semantic_type':'classification','field_path':'best.class','producer':'fink','channel':'fink'},
++        'right':{'kind':'literal','value':'SN candidate'}}}]}
++    assert WorkflowIR.model_validate(raw).dsl_version == 25
++    current = WorkflowIR(steps=[]).model_dump()
++    monkeypatch.setattr(models,'CURRENT_DSL_VERSION',25)
++    with pytest.raises(ValidationError,match='DSL version 26 is newer than supported version 25'):
++        WorkflowIR.model_validate(current)
++
++
++def test_split_inventory_keeps_unknown_contest_domains_and_no_feature_classifiers():
++    ztf = {method['producer']:method for method in load_policy('fink','ztf')['classifiers']}
++    assert len(ztf['snn']['vocabulary']) == 2
++    assert ztf['random_forest_snia']['vocabulary'][0]['positive'] is None
++    assert ztf['kilonova']['vocabulary'][0]['within'] is None
++    assert not {'sn_vs_all','snn_snia_vs_nonia','kn_vs_nonkn','transient','elephant'} & ztf.keys()
++    assert not any(name.startswith('blazar_extreme_state_') for name in ztf)
++    lsst = {method['producer']:method for method in load_policy('fink','lsst')['classifiers']}
++    assert lsst['snn']['vocabulary'][0]['status'] == 'unreviewed'
++    assert lsst['random_forest_snia']['vocabulary'][0]['status'] == 'unreviewed'
++
++
++def test_unprocessed_cats_sentinel_keeps_raw_value_but_has_no_probability():
++    row = {**fixture('lsst', 'sources')[0], 'f:clf_cats_class': -1, 'f:clf_cats_score': 0}
++    portfolio, = build('lsst', 'sources', [row])
++    record, = [r for r in portfolio.records if r.semantic_type == 'classification@cats:fink']
++    assert record.get('best.class') == -1
++    assert record.get('best.probability') is None
++    assert record.get('best.taxon') is None
++    assert record.get('assessment.unknown.probability') is None
++    assert row['f:clf_cats_score'] == 0
++
++
++def test_version_25_cannot_silently_gain_new_model_material_on_continuation():
++    for step in [
++        {'op': 'get_classification', 'classifier': 'CATS', 'sources': [{'broker': 'fink', 'origin': 'lsst'}]},
++        {'op': 'filter', 'predicate': {'kind': 'exists', 'reference': {
++            'semantic_type': 'classification', 'producer': 'snn', 'channel': 'fink',
++            'field_path': 'contest.supernova.all.probability'}}},
++    ]:
++        with pytest.raises(ValidationError, match='version 26; recompile from its DSL text'):
++            WorkflowIR.model_validate({'dsl_version': 25, 'steps': [step]})
++
++
++def test_legacy_unqualified_best_cannot_gain_cats_as_an_extra_assertion():
++    raw = {'dsl_version': 25, 'steps': [{'op': 'filter', 'predicate': {
++        'kind': 'exists', 'reference': {'semantic_type': 'classification', 'field_path': 'best.class'}}}]}
++    with pytest.raises(ValidationError, match='version 26; recompile from its DSL text'):
++        WorkflowIR.model_validate(raw)
++    # A survey-bounded ZTF request has no newly selected CATS best.
++    raw['steps'].insert(0, {'op': 'lookup', 'target': {'ids': ['ZTF21abfmbix'], 'kind': 'object'},
++                           'sources': [{'broker': 'fink', 'origin': 'ztf'}]})
++    assert WorkflowIR.model_validate(raw).dsl_version == 25
+diff --git a/tests/test_dsl_initial_classification_evidence.py b/tests/test_dsl_initial_classification_evidence.py
+index 2d46ed2..f9d78a0 100644
+--- a/tests/test_dsl_initial_classification_evidence.py
++++ b/tests/test_dsl_initial_classification_evidence.py
+@@ -293,7 +293,7 @@ def test_missing_initial_material_precedes_attached_confirmation_and_latest(grap
+     assert validation.is_runnable, validation.lowering_error
+     workflow = validation.compilation.workflow
+     assert [step.op for step in workflow.steps] == ["cone_search", "get_classification", "filter", "confirm"]
+-    assert workflow.dsl_version == 25 and workflow.steps[1].evidence_for == 2
++    assert workflow.dsl_version == 26 and workflow.steps[1].evidence_for == 2
+     assert workflow.steps[0].selection.after_step == 3
+     assert workflow.steps[2].predicate == workflow.steps[3].predicate
+     checks = [check for check in validation.capabilities.checks if check.subject == "confirm"]
+diff --git a/tests/test_dsl_initial_evidence.py b/tests/test_dsl_initial_evidence.py
+index 4d4caa7..7c37c0d 100644
+--- a/tests/test_dsl_initial_evidence.py
++++ b/tests/test_dsl_initial_evidence.py
+@@ -222,7 +222,7 @@ def test_evidence_index_requires_an_initial_filter_and_only_gets_accept_it():
+ def test_evidence_version_and_unset_serialization(monkeypatch):
+     from alertissimo.orchestration.ir import models
+     workflow = evidence_workflow()
+-    assert workflow.dsl_version == 25
++    assert workflow.dsl_version == 26
+     assert "evidence_for" not in GetMeasurementStep().model_dump()
+     raw = workflow.model_dump()
+     raw["dsl_version"] = 3
+diff --git a/tests/test_dsl_latest_walk.py b/tests/test_dsl_latest_walk.py
+index 3b3fefb..1e85423 100644
+--- a/tests/test_dsl_latest_walk.py
++++ b/tests/test_dsl_latest_walk.py
+@@ -114,7 +114,7 @@ def test_alerce_walk_verifies_only_an_ordered_prefix_and_never_refills(graph, mo
+     assert walk.status == "completed" and walk.cutoff is not None and walk.exhausted_plan_indexes == ()
+     assert walk.cutoff.object_id == expected[-1]
+     assert walk.cutoff.mjd == executor.recency[expected[-1]]
+-    assert result.workflow.dsl_version == 25
++    assert result.workflow.dsl_version == 26
+     assert WorkflowRun.model_validate_json(result.run.model_dump_json()) == result.run
+     snapshot, calls = result.to_dict(), deepcopy(executor.calls)
+     def forbidden(*args, **kwargs):
+diff --git a/tests/test_dsl_measurement_retrieval.py b/tests/test_dsl_measurement_retrieval.py
+index e30f087..0b08141 100644
+--- a/tests/test_dsl_measurement_retrieval.py
++++ b/tests/test_dsl_measurement_retrieval.py
+@@ -130,7 +130,7 @@ def test_measurement_is_a_distinct_step_with_a_declared_bound_recipe(graph, brok
+     result = validate_dsl(source, graph=graph, continue_from=None)
+     assert result.is_valid and result.is_runnable, result.lowering_error
+     workflow = result.compilation.workflow
+-    assert workflow.dsl_version == 25
++    assert workflow.dsl_version == 26
+     assert [step.op for step in workflow.steps] == ["lookup", "get_measurement"]
+     assert isinstance(workflow.steps[-1], GetMeasurementStep)
+     assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
+diff --git a/tests/test_dsl_mixed_evidence.py b/tests/test_dsl_mixed_evidence.py
+index bba4a97..e1540de 100644
+--- a/tests/test_dsl_mixed_evidence.py
++++ b/tests/test_dsl_mixed_evidence.py
+@@ -23,8 +23,8 @@ from alertissimo.orchestration.validation import initial_material_gaps
+ 
+ IDS = tuple(f"ZTF20{letter * 7}" for letter in "abcd")
+ SUMMARY = "summary@ztf:alerce.detection_count"
+-LABEL = "classification@fink:fink.best.class"
+-PROB = "classification@fink:fink.assessment.sn_vs_all.probability"
++IA_PROB = "classification@snn:fink.contest.SNIa.nonIa.probability"
++PROB = "classification@snn:fink.contest.supernova.all.probability"
+ COUNTS = (10, 10, 1, None)
+ CONE = "objects from ztf via alerce\ninside (124.88, -6.02, 5arcsec)\n"
+ 
+@@ -81,7 +81,7 @@ class Executor:
+                 for point in range(2):
+                     label = "SN candidate" if oid == IDS[1] or oid == IDS[0] and point == 0 else "AGN"
+                     probability = 0.2 if oid == IDS[0] and point == 0 else 0.99
+-                    assertion = {} if oid == IDS[3] else {"v:classification": label, "d:snn_sn_vs_all": probability}
++                    assertion = {} if oid == IDS[3] else {"v:classification": label, "d:snn_sn_vs_all": probability, "d:snn_snia_vs_nonia": 0.95 if label=="SN candidate" else 0.1}
+                     quality = {} if oid == IDS[3] else {"i:drb": 0.95 if oid in (IDS[1], IDS[2]) else 0.2}
+                     payload.append({"i:objectId": oid, "i:candid": 1000 + IDS.index(oid) * 10 + point,
+                                     "i:jd": 2462000.5 + point, "i:fid": 1, "i:magpsf": 19.0,
+@@ -94,10 +94,10 @@ class Executor:
+ 
+ 
+ @pytest.mark.parametrize("condition,expected", [
+-    (f'{SUMMARY} >= 5 and ({LABEL} = "SN candidate" and {PROB} >= 0.8)', [IDS[1]]),
+-    (f'{SUMMARY} <= 2 or ({LABEL} = "SN candidate" and {PROB} >= 0.8)', [IDS[1], IDS[2]]),
+-    (f'not ({SUMMARY} >= 5 or {LABEL} = "SN candidate")', [IDS[2]]),
+-    (f'({SUMMARY} >= 5 and {LABEL} = "SN candidate") and {PROB} >= 0.8', [IDS[1]]),
++    (f'{SUMMARY} >= 5 and ({IA_PROB} >= 0.8 and {PROB} >= 0.8)', [IDS[1]]),
++    (f'{SUMMARY} <= 2 or ({IA_PROB} >= 0.8 and {PROB} >= 0.8)', [IDS[1], IDS[2]]),
++    (f'not ({SUMMARY} >= 5 or {IA_PROB} >= 0.8)', [IDS[2]]),
++    (f'({SUMMARY} >= 5 and {IA_PROB} >= 0.8) and {PROB} >= 0.8', [IDS[1]]),
+ ])
+ @pytest.mark.parametrize("requirement_first", [False, True])
+ def test_full_mixed_expression_is_preserved_and_evaluated_after_retrieval(graph, condition, expected, requirement_first):
+@@ -120,21 +120,21 @@ def test_full_mixed_expression_is_preserved_and_evaluated_after_retrieval(graph,
+ 
+ 
+ def test_inline_mixed_predicate_keeps_summary_qualification_and_assertion_correlation(graph):
+-    condition = f'{SUMMARY} >= 5 and best.class = "SN candidate" and assessment.sn_vs_all.probability >= 0.8'
++    condition = f'{SUMMARY} >= 5 and classification@snn:fink.contest.SNIa.nonIa.probability >= 0.8 and classification@snn:fink.contest.supernova.all.probability >= 0.8'
+     result = execute_dsl(program(condition, inline=True), graph=graph, executor=Executor(), continue_from=None)
+-    # A has an SN/low and AGN/high assertion, despite enough reported detections.
++    # A has high-Ia/low-SN and low-Ia/high-SN rows of the same SNN producer; no row satisfies both.
+     assert identities(result.portfolios) == [IDS[1]]
+ 
+ 
+ def test_named_classifier_does_not_treat_summary_origin_as_another_model(graph):
+-    condition = f'{SUMMARY} >= 5 and {LABEL} = "SN candidate" and {PROB} >= 0.8'
+-    source = program(condition).replace("classification via fink", "classification from fink via fink")
++    condition = f'{SUMMARY} >= 5 and {IA_PROB} >= 0.8 and {PROB} >= 0.8'
++    source = program(condition).replace("classification via fink", "classification from snn via fink")
+     result = execute_dsl(source, graph=graph, executor=Executor(), continue_from=None)
+     assert identities(result.portfolios) == [IDS[1]]
+ 
+ 
+ def test_initial_condition_matches_explicit_retrieval_and_continuation_filter(graph):
+-    condition = f'{SUMMARY} <= 2 or ({LABEL} = "SN candidate" and {PROB} >= 0.8)'
++    condition = f'{SUMMARY} <= 2 or ({IA_PROB} >= 0.8 and {PROB} >= 0.8)'
+     fresh = execute_dsl(program(condition), graph=graph, executor=Executor(), continue_from=None)
+     executor = Executor()
+     base = execute_dsl(CONE, graph=graph, executor=executor, continue_from=None)
+@@ -150,14 +150,14 @@ def test_initial_condition_matches_explicit_retrieval_and_continuation_filter(gr
+     ("summary.detection_count", [IDS[1]]), (SUMMARY, []),
+ ])
+ def test_unqualified_summary_keeps_existing_any_matching_record_semantics(graph, summary, expected):
+-    source = program(f'{summary} >= 20 and {LABEL} = "SN candidate" and {PROB} >= 0.8')
++    source = program(f'{summary} >= 20 and {IA_PROB} >= 0.8 and {PROB} >= 0.8')
+     result = execute_dsl(source, graph=graph, executor=Executor(), continue_from=None)
+     # Fink reports 50; ALeRCE reports <=10. Qualification determines the assertion.
+     assert identities(result.portfolios) == expected
+ 
+ 
+ def test_whole_or_runs_before_latest_and_continuation_never_refills_it(graph):
+-    condition = f'{SUMMARY} <= 2 or ({LABEL} = "SN candidate" and {PROB} >= 0.8)'
++    condition = f'{SUMMARY} <= 2 or ({IA_PROB} >= 0.8 and {PROB} >= 0.8)'
+     executor = Executor()
+     first = execute_dsl(program(condition, latest=1), graph=graph, executor=executor, continue_from=None)
+     assert identities(first.portfolios) == [IDS[1]]
+@@ -176,7 +176,7 @@ def test_whole_or_runs_before_latest_and_continuation_never_refills_it(graph):
+ 
+ 
+ def test_mixed_condition_composes_with_existing_time_and_latest_boundaries(graph):
+-    condition = f'{SUMMARY} <= 2 or ({LABEL} = "SN candidate" and {PROB} >= 0.8)'
++    condition = f'{SUMMARY} <= 2 or ({IA_PROB} >= 0.8 and {PROB} >= 0.8)'
+     source = program(condition, latest=2).replace("latest 2\n", "first within 10d\nlatest 2\n")
+     reference = datetime(1858, 11, 17, tzinfo=timezone.utc) + timedelta(days=58005)
+     executor = Executor()
+@@ -188,7 +188,7 @@ def test_mixed_condition_composes_with_existing_time_and_latest_boundaries(graph
+ 
+ 
+ def test_composite_discovery_can_supply_required_summary_fields(graph):
+-    condition = f'summary@ztf:lasair.detection_count >= 5 and {LABEL} = "SN candidate" and {PROB} >= 0.8'
++    condition = f'summary@ztf:lasair.detection_count >= 5 and {IA_PROB} >= 0.8 and {PROB} >= 0.8'
+     executor = Executor()
+     result = execute_dsl(program(condition, latest=1, broker="lasair"), graph=graph, executor=executor, continue_from=None)
+     assert identities(result.portfolios) == [IDS[1]]
+@@ -219,7 +219,7 @@ def test_optional_or_unprojected_summary_cannot_establish_mixed_admission(graph,
+                 recipe = replace(recipe, calls=tuple(calls))
+             recipes.append(recipe)
+         altered = replace(graph, recipe_capabilities=tuple(recipes))
+-    condition = f'summary@ztf:lasair.detection_count >= 5 and {LABEL} = "SN candidate"'
++    condition = f'summary@ztf:lasair.detection_count >= 5 and {IA_PROB} >= 0.8'
+     source = program(condition, broker="lasair", latest=1 if change == "projection" else None)
+     validation = validate_dsl(source, graph=altered, continue_from=None)
+     assert validation.is_valid and not validation.is_runnable
+@@ -247,7 +247,7 @@ def test_legacy_classifier_producer_does_not_borrow_another_calls_broker(graph):
+ 
+ 
+ def test_unqualified_classification_channels_stay_deferred(graph):
+-    condition = f'{LABEL} = "SN candidate" and classification@lc_classifier.best.class = "SN"'
++    condition = f'{IA_PROB} >= 0.8 and classification@lc_classifier.best.class = "SN"'
+     source = program(condition)
+     assert not validate_dsl(source, graph=graph, continue_from=None).is_runnable
+     executor = Executor()
+@@ -257,7 +257,7 @@ def test_unqualified_classification_channels_stay_deferred(graph):
+ 
+ 
+ def test_explicit_classification_supplies_mixed_measurement_evidence_before_latest(graph):
+-    condition = f'{LABEL} = "SN candidate" and measurement@ztf:fink.quality.real_bogus >= 0.9'
++    condition = f'{IA_PROB} >= 0.8 and measurement@ztf:fink.quality.real_bogus >= 0.9'
+     source = program(condition, latest=1)
+     validation = validate_dsl(source, graph=graph, continue_from=None)
+     assert validation.is_runnable, validation.lowering_error
+diff --git a/tests/test_dsl_multi_broker_classification.py b/tests/test_dsl_multi_broker_classification.py
+index a7bcfbd..779491b 100644
+--- a/tests/test_dsl_multi_broker_classification.py
++++ b/tests/test_dsl_multi_broker_classification.py
+@@ -174,7 +174,7 @@ def test_public_retrieval_retains_candidates_and_attributable_assertions(graph,
+ 
+ 
+ def test_scoped_selection_and_continuation_reuse_the_same_material(graph):
+-    scoped = 'best.class = "SN candidate" and assessment.sn_vs_all.probability >= 0.8'
++    scoped = 'best.class = "SN candidate" and classification@snn:fink.contest.supernova.all.probability >= 0.8'
+     fresh = execute_dsl(LOOKUP + MULTI.rstrip() + " where " + scoped + "\n",
+                         graph=graph, executor=Executor(), continue_from=None)
+     executor = Executor()
+diff --git a/tests/test_dsl_multi_broker_cone_evidence.py b/tests/test_dsl_multi_broker_cone_evidence.py
+index a0dbd64..a2519a9 100644
+--- a/tests/test_dsl_multi_broker_cone_evidence.py
++++ b/tests/test_dsl_multi_broker_cone_evidence.py
+@@ -24,9 +24,10 @@ CONE = "objects from ztf via alerce\ninside (124.88, -6.02, 5arcsec)\n"
+ ALABEL = "classification@lc_classifier:alerce.assessment.SNIa.class"
+ APROB = "classification@lc_classifier:alerce.assessment.SNIa.probability"
+ FLABEL = "classification@fink:fink.best.class"
+-FSCORE = "classification@fink:fink.assessment.sn_vs_all.probability"
++FSCORE = "classification@snn:fink.contest.supernova.all.probability"
++FIA = "classification@snn:fink.contest.SNIa.nonIa.probability"
+ SUMMARY = "summary@ztf:alerce.detection_count"
+-CONDITION = f'({ALABEL} = "SNIa" and {APROB} >= 0.8) or ({FLABEL} = "SN candidate" and {FSCORE} >= 0.8)'
++CONDITION = f'({ALABEL} = "SNIa" and {APROB} >= 0.8) or ({FIA} >= 0.8 and {FSCORE} >= 0.8)'
+ NOW = datetime(1858, 11, 17, tzinfo=timezone.utc) + timedelta(days=58005)
+ 
+ 
+@@ -96,7 +97,8 @@ class Executor:
+                  "i:sigmapsf": 0.1, "i:ra": 124.88, "i:dec": -6.02,
+                  "i:ndethist": 50, "i:jdendhist": 2465000.5,
+                  **({} if oid == IDS[3] else {"v:classification": "SN candidate" if oid == IDS[1] else "AGN",
+-                                             "d:snn_sn_vs_all": 0.95})}
++                                             "d:snn_sn_vs_all": 0.95,
++                                             "d:snn_snia_vs_nonia": 0.95 if oid == IDS[1] else 0.1})}
+                 for oid in params["objectId"].split(",") for point in range(2)
+             ]
+         return ExecutionResult(payload=payload, execution_provenance=InternalExecutionProvenance(
+@@ -109,7 +111,7 @@ class Executor:
+     "with classification via alerce, fink\n",
+     "with classification via fink, alerce\n",
+     "with classification via alerce\nwith classification via fink\n",
+-    "with classification from lc_classifier via alerce\nwith classification from fink via fink\n",
++    "with classification from lc_classifier via alerce\nwith classification from snn via fink\n",
+     "",  # Both qualified channels imply their existing targeted Gets.
+ ])
+ @pytest.mark.parametrize("temporal_only", [False, True])
+diff --git a/tests/test_dsl_photometry.py b/tests/test_dsl_photometry.py
+index a2f5c65..6a8f99f 100644
+--- a/tests/test_dsl_photometry.py
++++ b/tests/test_dsl_photometry.py
+@@ -119,7 +119,7 @@ def test_local_step_owns_no_calls_and_filters_derived_material_before_replay(gra
+     assert validation.compilation.workflow.steps[1].required_components == ()
+     result = execute_dsl(source, executor=executor, graph=graph, continue_from=None)
+     assert len(result.portfolios) == 1
+-    assert result.workflow.dsl_version == 25
++    assert result.workflow.dsl_version == 26
+     assert [s.op for s in result.workflow.steps] == ['lookup', 'get_lightcurve', 'lightcurve', 'filter']
+     assert result.run.steps[2].state.value == 'succeeded'
+     assert result.run.steps[2].endpoint_plans == result.run.steps[2].execution_ids == ()
+diff --git a/tests/test_dsl_source_lists.py b/tests/test_dsl_source_lists.py
+index a05cb42..e09ee1e 100644
+--- a/tests/test_dsl_source_lists.py
++++ b/tests/test_dsl_source_lists.py
+@@ -89,7 +89,7 @@ def test_each_cone_pair_runs_and_merges_only_within_its_survey(graph, origins, b
+     expected = {(origin, broker) for origin in origins.split(", ")
+                 for broker in brokers.split(", ")}
+     workflow = validated.compilation.workflow
+-    assert workflow.dsl_version == 25
++    assert workflow.dsl_version == 26
+     assert {(s.origin, s.broker) for s in workflow.steps[0].sources} == expected
+     assert {(p.origin, p.broker) for p in validated.plan.steps[0].endpoint_plans} == expected
+     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+@@ -231,7 +231,7 @@ def test_multi_broker_continuation_uses_saved_pairs_and_leaves_the_prefix_immuta
+     assert extended.steps[:len(saved.steps)] == saved.steps
+     assert [(s.broker, s.producer) for s in extended.steps[-1].sources] == [
+         ("fink", None), ("alerce", None)]
+-    assert extended.dsl_version == 25
++    assert extended.dsl_version == 26
+     # Neither record supplies the other's value to a conjunctive scalar witness.
+     rejected = execute_dsl("filter summary.detection_count >= 8 and summary.time.first_mjd > 59000",
+                            graph=graph, executor=executor, continue_from=first)
+@@ -575,7 +575,7 @@ def test_discovery_evidence_topups_and_receipt_only_replay(graph, case, monkeypa
+     if case == "budget":
+         executor.policy = ExecutionPolicy(2, 3, Path("topup-budget"), 1, 9, 9)
+     result = execute_dsl(source, graph=effective, executor=executor, continue_from=None)
+-    assert result.workflow.dsl_version == 25
++    assert result.workflow.dsl_version == 26
+     refs = [plan for step in result.run.steps for plan in step.endpoint_plans if plan.discovery_evidence_from]
+     assert refs
+     assert all(plan.candidate_input_from is not None and plan.execution_reuse_from is None for plan in refs)
+diff --git a/tests/test_fink_ztf_authoritative_payloads.py b/tests/test_fink_ztf_authoritative_payloads.py
+index 51fdd11..adb5c2d 100644
+--- a/tests/test_fink_ztf_authoritative_payloads.py
++++ b/tests/test_fink_ztf_authoritative_payloads.py
+@@ -87,7 +87,7 @@ def test_classtar_and_fink_final_classification_are_positive_products():
+     portfolio = _build("objects")
+     sextractor = _records(portfolio, "classification@sextractor:fink")
+     fink = _records(portfolio, "classification@fink")
+-    assert sextractor[0].fields["assessment.star_galaxy.score"] == 1.0
++    assert sextractor[0].fields["contest.star.galaxy.score"] == 1.0
+     assert fink[0].fields["best.class"] == "SN candidate"
+     assert not _records(_build("objects", [{"i:objectId": "ZTF-synthetic", "i:classtar": None}]), "classification@sextractor:fink")
+ 
+@@ -95,9 +95,9 @@ def test_classtar_and_fink_final_classification_are_positive_products():
+ def test_current_blazar_cdf_quantile_contract_maps_value_and_omits_sentinel():
+     # This optional column is supported by the current official Fink object-API
+     # and Fink Science sources, but is not present in the frozen capture.
+-    present = _records(_build("objects", [{"i:objectId": "ZTF-synthetic", "d:blazar_stats_cdf_quantile": 0.73}]), "classification@fink")[0]
+-    assert present.fields["assessment.blazar_extreme_state_cdf_quantile.value"] == 0.73
+-    assert not _records(_build("objects", [{"i:objectId": "ZTF-synthetic", "d:blazar_stats_cdf_quantile": -1.0}]), "classification@fink")
++    present = _records(_build("objects", [{"i:objectId": "ZTF-synthetic", "d:blazar_stats_cdf_quantile": 0.73}]), "summary@ztf:fink")[0]
++    assert present.fields["feature.blazar_stats_cdf_quantile"] == 0.73
++    assert all(r.get("feature.blazar_stats_cdf_quantile") is None for r in _build("objects", [{"i:objectId": "ZTF-synthetic", "d:blazar_stats_cdf_quantile": -1.0}]).records)
+ 
+ 
+ def test_candid_history_reference_times_calibration_and_fixed_color():
+@@ -137,7 +137,7 @@ def test_gaia_and_panstarrs_rank_one_crossmatches_are_exact():
+     assert ps1.fields["identity.object_id"] == 111471938187377161
+     assert ps1.fields["separation.total"] == 10.793845
+     assert ps1.fields["photometry.g.psf.mag"] == 17.85
+-    assert ps1.fields["classification.assessment.star_galaxy.score"] == 0.734667
++    assert ps1.fields["classification.contest.star.galaxy.score"] == 0.734667
+     debt = yaml.safe_load(DEBT.read_text(encoding="utf-8"))["unmapped"]
+     debt_refs = {next(iter(entry)) for entry in debt}
+     assert {"objects#i:objectidps2", "objects#i:objectidps3"} <= debt_refs
+@@ -286,18 +286,18 @@ def test_blazar_extreme_state_assessments_are_explicit_and_suppress_minus_one():
+         "d:blazar_stats_robustness_low": 0.2,
+         "d:blazar_stats_instantness_high": 0.3,
+         "d:blazar_stats_robustness_high": 0.4,
+-    }]), "classification@fink")[0]
+-    assert dict(positive.fields) == {
+-        "assessment.blazar_extreme_state_instantness_low.value": 0.1,
+-        "assessment.blazar_extreme_state_robustness_low.value": 0.2,
+-        "assessment.blazar_extreme_state_instantness_high.value": 0.3,
+-        "assessment.blazar_extreme_state_robustness_high.value": 0.4,
++    }]), "summary@ztf:fink")[0]
++    assert {k:v for k,v in positive.fields.items() if k.startswith("feature.")} == {
++        "feature.blazar_stats_instantness_low": 0.1,
++        "feature.blazar_stats_robustness_low": 0.2,
++        "feature.blazar_stats_instantness_high": 0.3,
++        "feature.blazar_stats_robustness_high": 0.4,
+     }
+     unavailable = _build("anomaly", [{"i:objectId": "ZTF-synthetic",
+         "d:blazar_stats_instantness_low": -1,
+         "d:blazar_stats_robustness_low": -1.0,
+     }])
+-    assert not _records(unavailable, "classification@fink")
++    assert not any(any(k.startswith("feature.blazar_stats_") for k in r.fields) for r in unavailable.records)
+ 
+ 
+ def test_frozen_service_failures_are_never_scientific_values():
+@@ -391,6 +391,6 @@ def test_frozen_scalar_accounting_and_positive_record_counts():
+ 
+ def test_existing_fink_lowercase_assessments_keep_their_native_fields():
+     records = _records(_build('objects'), 'classification@sextractor:fink')
+-    expected = [{'assessment.star_galaxy.score': row['i:classtar']} for row in _payload('objects')
++    expected = [{'contest.star.galaxy.score': row['i:classtar']} for row in _payload('objects')
+                 if row.get('i:classtar') is not None]
+     assert [dict(record.fields) for record in records] == expected
+diff --git a/tests/test_orchestration_evidence_budget.py b/tests/test_orchestration_evidence_budget.py
+index 3d0ff3a..e534f92 100644
+--- a/tests/test_orchestration_evidence_budget.py
++++ b/tests/test_orchestration_evidence_budget.py
+@@ -85,7 +85,7 @@ def test_batching_is_one_evidence_call_and_costs_are_transient(graph):
+     assert "expected_calls" not in result.plan.model_dump()
+     assert "plan_warnings" not in result.plan.model_dump()
+     assert WorkflowRun.model_validate_json(result.plan.model_dump_json()) == result.plan
+-    assert result.compilation.workflow.dsl_version == 25
++    assert result.compilation.workflow.dsl_version == 26
+ 
+ 
+ def test_soft_limit_is_global_and_changes_only_the_plan_warning(graph):
+diff --git a/tests/test_orchestration_fink_lsst_classification.py b/tests/test_orchestration_fink_lsst_classification.py
+index 1a41676..d021ae6 100644
+--- a/tests/test_orchestration_fink_lsst_classification.py
++++ b/tests/test_orchestration_fink_lsst_classification.py
+@@ -94,7 +94,7 @@ def test_public_retrieval_preserves_both_evidence_levels_and_source_rows(graph,
+     validation = validate_dsl(source, graph=graph, continue_from=None)
+     assert validation.is_runnable, validation.lowering_error
+     check, = (check for check in validation.capabilities.checks if check.subject == "requirement")
+-    assert {name for item in check.evidence for name in item.endpoints} == {"objects", "sources"}
++    assert {name for item in check.evidence for name in item.endpoints} == ({"objects", "sources"} if classifier is None else {"objects"})
+     executor = Executor()
+     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+     assert executor.calls == ["objects", "sources"]
+@@ -106,12 +106,18 @@ def test_public_retrieval_preserves_both_evidence_levels_and_source_rows(graph,
+     classes = [record for record in portfolio.records if record.semantic_type == "classification@fink"]
+     labels = [record for record in classes if record.get("best.class") is not None]
+     assert len(labels) == 1 and endpoint(portfolio, labels[0]) == "objects"
+-    assessments = [record for record in classes if record.get("assessment.cats.score") is not None]
+-    assert len(assessments) == len(payload("sources")) == 16
++    assessments = [record for record in portfolio.records if record.semantic_type == "classification@cats:fink"]
++    assert len(assessments) == (16 if classifier is None else 0)
++    # Producer selection changes the view, never the required physical receipts.
++    assert len(payload("sources")) == 16
+     for record in assessments:
+         assert endpoint(portfolio, record) == "sources"
+         row = payload("sources")[record.internal_source.payload_index]
+-        assert record.get("assessment.cats.score") == row["f:clf_cats_score"]
++        if row["f:clf_cats_class"] == -1:
++            assert record.get('best.probability') is None and record.get('best.taxon') is None
++        else:
++            assert record.get('best.probability') == row['f:clf_cats_score']
++        assert record.get('best.class') == row['f:clf_cats_class']
+     assert sum(record.semantic_type == "measurement@lsst:fink" for record in portfolio.records) == 16
+     physical = [execution for step in result.staged.execution.steps for execution in step.executions
+                 if execution.execution_provenance.endpoint == "sources"]
+@@ -123,7 +129,7 @@ def test_continuation_preserves_prefix_and_does_not_repeat_object_or_source_requ
+     first = execute_dsl(LOOKUP, graph=graph, executor=executor, continue_from=None)
+     snapshot = first.to_dict()
+     second = execute_dsl("with classification via fink\n", graph=graph, executor=executor, continue_from=first)
+-    third = execute_dsl("filter exists classification@fink:fink.assessment.cats.score\n",
++    third = execute_dsl("filter exists classification@cats:fink.assessment.SN_like.probability\n",
+                         graph=graph, executor=executor, continue_from=second)
+     assert executor.calls == ["objects", "sources"]
+     assert first.to_dict() == snapshot
+@@ -146,12 +152,12 @@ def test_empty_source_response_is_not_an_invented_assessment(graph):
+                          graph=graph, executor=executor, continue_from=None)
+     portfolio, = result.portfolios
+     assert any(r.get("best.class") is not None for r in portfolio.records if r.semantic_type == "classification@fink")
+-    assert not any(r.get("assessment.cats.score") is not None for r in portfolio.records)
++    assert not any(r.get("assessment.SN_like.probability") is not None for r in portfolio.records)
+     assert executor.calls == ["objects", "sources"]
+ 
+ 
+-@pytest.mark.parametrize("classifier", ["cats", "unknown_model"])
+-def test_assessment_names_are_not_invented_producers(graph, classifier):
++@pytest.mark.parametrize("classifier", ["unknown_model"])
++def test_unknown_names_are_not_invented_producers(graph, classifier):
+     executor = Executor()
+     with pytest.raises(SurfaceLoweringError):
+         execute_dsl(LOOKUP + f"with classification from {classifier} via fink\n",
+@@ -180,7 +186,7 @@ def test_every_composite_call_needs_its_own_classification_and_target_evidence(t
+         plan_step(get(), build_capability_graph(root))
+ 
+ 
+-def test_requested_producer_must_be_supplied_by_each_composite_call(graph):
++def test_requested_producer_must_be_supplied_by_required_output_union(graph):
+     recipe, = graph.query_recipes(broker="fink", origin="lsst", op="get_classification")
+     first, second = recipe.calls
+     other = replace(second, outputs=tuple(
+@@ -193,7 +199,19 @@ def test_requested_producer_must_be_supplied_by_each_composite_call(graph):
+         for item in graph.recipe_capabilities
+     ))
+     assert validate_step_capabilities(get(), changed).status == "supported"
+-    assert validate_step_capabilities(get("fink"), changed).status == "unsupported"
++    assert validate_step_capabilities(get("fink"), changed).status == "supported"
++    assert validate_step_capabilities(get("cats"), changed).status == "unsupported"
++    # Removing every occurrence must also reject the original composite name.
++    no_fink = replace(first, outputs=tuple(
++        replace(field, semantic_record_type="classification@other")
++        if field.semantic_record_type.startswith("classification@") else field
++        for field in first.outputs
++    ))
++    absent = replace(graph, recipe_capabilities=tuple(
++        replace(item, calls=(no_fink, other)) if item is recipe else item
++        for item in graph.recipe_capabilities
++    ))
++    assert validate_step_capabilities(get("fink"), absent).status == "unsupported"
+ 
+ 
+ def test_duplicate_composite_recipes_remain_ambiguous(graph):
+diff --git a/tests/test_orchestration_ir_models.py b/tests/test_orchestration_ir_models.py
+index 7fab0c1..3aa2612 100644
+--- a/tests/test_orchestration_ir_models.py
++++ b/tests/test_orchestration_ir_models.py
+@@ -284,7 +284,7 @@ def test_confirm_producer_source_round_trip_and_unset_wire_omission(producer):
+     source = Source(broker="alerce", origin="ztf", producer=producer)
+     workflow = WorkflowIR(steps=[ConfirmStep(sources=[source])])
+     raw = workflow.model_dump(mode="json")
+-    assert workflow.dsl_version == 25
++    assert workflow.dsl_version == 26
+     assert ("producer" in raw["steps"][0]["sources"][0]) is (producer is not None)
+     assert WorkflowIR.model_validate(raw) == workflow
+     assert WorkflowIR.model_validate_json(json.dumps(raw)) == workflow
+diff --git a/tests/test_orchestration_predicate_evidence.py b/tests/test_orchestration_predicate_evidence.py
+index e3f5e8e..6ffec42 100644
+--- a/tests/test_orchestration_predicate_evidence.py
++++ b/tests/test_orchestration_predicate_evidence.py
+@@ -257,7 +257,8 @@ class WorkflowExecutor:
+                  "i:fid": 1, "i:magpsf": 19.0, "i:sigmapsf": 0.1, "i:ndethist": 2,
+                  "i:ra": 120.0, "i:dec": -6.0,
+                  "v:classification": "SN candidate" if point == 0 else "AGN",
+-                 "d:snn_sn_vs_all": (0.2 if oid == self.ids[0] else 0.9) if point == 0 else 0.99}
++                 "d:snn_sn_vs_all": (0.2 if oid == self.ids[0] else 0.9) if point == 0 else 0.99,
++                 "d:snn_snia_vs_nonia": 0.95 if point == 0 else 0.1}
+                 for index, oid in enumerate(params["objectId"].split(",")) for point in range(2)
+             ]
+         return ExecutionResult(payload=payload, execution_provenance=InternalExecutionProvenance(
+@@ -273,7 +274,7 @@ def graph():
+ 
+ def test_fresh_and_continuation_select_the_same_assertion_without_losing_measurements(graph):
+     base = f"objects {','.join(WorkflowExecutor.ids)} from ztf via alerce\n"
+-    scoped = ('best.class = "SN candidate" and assessment.sn_vs_all.probability >= 0.8 '
++    scoped = ('classification@snn:fink.contest.SNIa.nonIa.probability >= 0.8 and classification@snn:fink.contest.supernova.all.probability >= 0.8 '
+               'and summary.detection_count >= 1')
+     fresh = execute_dsl(base + "with classification via fink where " + scoped + "\n",
+                         graph=graph, executor=WorkflowExecutor(), continue_from=None)
+@@ -282,8 +283,8 @@ def test_fresh_and_continuation_select_the_same_assertion_without_losing_measure
+                         graph=graph, executor=executor, continue_from=None)
+     old_calls, snapshot = list(executor.calls), first.to_dict()
+     second = execute_dsl(
+-        'filter classification@fink:fink.best.class = "SN candidate" and '
+-        'classification@fink:fink.assessment.sn_vs_all.probability >= 0.8 '
++        'filter classification@snn:fink.contest.SNIa.nonIa.probability >= 0.8 and '
++        'classification@snn:fink.contest.supernova.all.probability >= 0.8 '
+         'and summary.detection_count >= 1\n',
+         graph=graph, executor=executor, continue_from=first,
+     )
+diff --git a/tests/test_reference_workflow_material.py b/tests/test_reference_workflow_material.py
+index 9480e8b..f270016 100644
+--- a/tests/test_reference_workflow_material.py
++++ b/tests/test_reference_workflow_material.py
+@@ -70,7 +70,7 @@ def test_reference_inputs_keep_their_capture_row_and_reported_count():
+     assert detection.get(PIXEL) == row["i:distnr"]
+     assert detection.get("image_metrics.is_positive") is True
+     assert ps1.get("separation.total") == row["i:distpsnr1"]
+-    assert ps1.get("classification.assessment.star_galaxy.score") == row["i:sgscore1"]
++    assert ps1.get("classification.contest.star.galaxy.score") == row["i:sgscore1"]
+     summaries = records(portfolios, "summary@ztf:fink")
+     # Each historical alert retains its own reported-count snapshot. Match
+     # every count to its source row rather than treating them as one aggregate.
+diff --git a/tests/test_workflow_language_version.py b/tests/test_workflow_language_version.py
+index 0ff044e..5e74df9 100644
+--- a/tests/test_workflow_language_version.py
++++ b/tests/test_workflow_language_version.py
+@@ -12,10 +12,10 @@ from alertissimo.orchestration.runtime.models import WorkflowRun
+ 
+ def test_new_ir_defaults_to_current_and_round_trips_without_version_drift():
+     workflow = WorkflowIR(steps=[])
+-    assert workflow.dsl_version == CURRENT_DSL_VERSION == 25
++    assert workflow.dsl_version == CURRENT_DSL_VERSION == 26
+     assert WorkflowIR.model_validate(workflow.model_dump()) == workflow
+     assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
+-    assert WorkflowIR.model_json_schema()["properties"]["dsl_version"]["default"] == 25
++    assert WorkflowIR.model_json_schema()["properties"]["dsl_version"]["default"] == 26
+ 
+ 
+ def test_unversioned_ir_loads_as_legacy_without_mutating_the_input():
+@@ -35,7 +35,7 @@ def test_nested_and_adapter_deserialization_also_use_the_legacy_version():
+     assert adapter.validate_python([{"steps": []}])[0].dsl_version == 1
+     assert adapter.validate_json('[{"steps": []}]')[0].dsl_version == 1
+     workflow = WorkflowIR(steps=[])
+-    assert WorkflowRun(workflow=workflow, steps=()).workflow.dsl_version == 25
++    assert WorkflowRun(workflow=workflow, steps=()).workflow.dsl_version == 26
+ 
+ 
+ @pytest.mark.parametrize("version", [0, -1, True, False, 1.0, "1", None])
+@@ -98,7 +98,7 @@ def test_old_workflows_with_only_latest_or_confirm_still_load(version, steps):
+     assert WorkflowIR.model_validate(workflow.model_dump()) == workflow
+ 
+ 
+-@pytest.mark.parametrize("version", [1, 2, 3, 4, 5, 6, 7, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, CURRENT_DSL_VERSION])
++@pytest.mark.parametrize("version", [1, 2, 3, 4, 5, 6, 7, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, CURRENT_DSL_VERSION])
+ def test_scalar_fragment_continuation_preserves_the_existing_ir_version(version):
+     from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
+     from alertissimo.dsl import compile_surface, compile_surface_fragment, parse_surface_fragment, parse_surface_script
+@@ -695,7 +695,7 @@ def test_continuation_cannot_upgrade_away_a_retired_path_in_its_old_prefix():
+ 
+ @pytest.mark.parametrize('swap', [False, True])
+ def test_old_code_zero_taxon_intent_requires_recompile_without_receipt_migration(swap):
+-    reference = {'kind': 'reference', 'semantic_type': 'classification', 'field_path': 'best.taxon'}
++    reference = {'kind': 'reference', 'semantic_type': 'classification', 'field_path': 'best.taxon', 'channel': 'alerce'}
+     literal = {'kind': 'literal', 'value': [0]}
+     predicate = {'kind': 'comparison', 'operator': '=', 'left': reference, 'right': literal}
+     if swap:
+@@ -720,7 +720,7 @@ def test_old_code_zero_taxon_intent_requires_recompile_without_receipt_migration
+ ])
+ def test_new_classification_namespaces_require_recompilation_of_old_intent(noun, path):
+     raw = {'dsl_version': 24, 'steps': [{'op': 'filter', 'predicate': {'kind': 'exists',
+-        'reference': {'kind': 'reference', 'semantic_type': noun, 'field_path': path}}}]}
++        'reference': {'kind': 'reference', 'semantic_type': noun, 'field_path': path, 'channel': 'alerce'}}}]}
+     with pytest.raises(ValidationError, match='namespace.*version 25; recompile from its DSL text'):
+         WorkflowIR.model_validate(raw)
+     assert WorkflowIR.model_validate({**raw, 'dsl_version': 25}).dsl_version == 25
+@@ -728,7 +728,7 @@ def test_new_classification_namespaces_require_recompilation_of_old_intent(noun,
+ 
+ def test_version_twenty_five_is_refused_by_version_twenty_four_runtime(monkeypatch):
+     from alertissimo.orchestration.ir import models
+-    raw = WorkflowRun(workflow=WorkflowIR(steps=[]), steps=()).model_dump()
++    raw = WorkflowRun(workflow=WorkflowIR(steps=[], dsl_version=25), steps=()).model_dump()
+     monkeypatch.setattr(models, 'CURRENT_DSL_VERSION', 24)
+     with pytest.raises(ValidationError, match='DSL version 25 is newer than supported version 24'):
+         WorkflowRun.model_validate(raw)
