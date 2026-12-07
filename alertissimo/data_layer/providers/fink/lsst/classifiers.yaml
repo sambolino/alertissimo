@@ -132,13 +132,16 @@
     {
       "producer": "early_snia",
       "kind": "score_only",
-      "description": "Native/mapped source name: early_snia. Embedded Fink assessment early_snia, retained at classification@fink.assessment.early_snia; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
+      "description": "Native/mapped source name: early_snia. Embedded Fink assessment early_snia, retained at classification@fink.assessment.early_snia; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived. Unreviewed contest target/domain until the delivered Rubin model/checkpoint is pinned. A shared future random_forest_snia slug does not import the ZTF task domain. Keep the frozen wire measure score.",
       "sources": [
+        "https://github.com/astrolabsoftware/fink-science/blob/master/fink_science/rubin/random_forest_snia/processor.py",
         "alertissimo/data_layer/providers/fink/lsst/mappings.yaml",
         "conesearch#f:clf_earlySNIa_score",
         "sources#f:clf_earlySNIa_score"
       ],
-      "vocabulary": [],
+      "vocabulary": [
+        {"label": "SNIa.nonIa", "positive": null, "within": null, "scope": "candidate", "status": "unreviewed"}
+      ],
       "sentinels": []
     },
     {
@@ -158,13 +161,16 @@
     {
       "producer": "snn_sn_vs_others",
       "kind": "score_only",
-      "description": "Native/mapped source name: snn_sn_vs_others. Embedded Fink assessment snn_sn_vs_others, retained at classification@fink.assessment.snn_sn_vs_others; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
+      "description": "Native/mapped source name: snn_sn_vs_others. Embedded Fink assessment snn_sn_vs_others, retained at classification@fink.assessment.snn_sn_vs_others; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived. Unreviewed contest: the wire name says SN versus others but the generic processor documents Ia. The deployed callsite/checkpoint must settle positive and within; keep score and unknown taxonomy.",
       "sources": [
+        "https://github.com/astrolabsoftware/fink-science/blob/master/fink_science/rubin/snn/processor.py",
         "alertissimo/data_layer/providers/fink/lsst/mappings.yaml",
         "conesearch#f:clf_snnSnVsOthers_score",
         "sources#f:clf_snnSnVsOthers_score"
       ],
-      "vocabulary": [],
+      "vocabulary": [
+        {"label": "supernova.others", "positive": null, "within": null, "scope": "candidate", "status": "unreviewed"}
+      ],
       "sentinels": []
     }
   ],

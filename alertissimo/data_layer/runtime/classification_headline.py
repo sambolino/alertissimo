@@ -85,7 +85,7 @@ def classifier_label_is_exclusive(broker, origin, producer, label, other_produce
         method = methods.get(name)
         if method is None:
             return False
-        labels = [row["label"] for row in method["vocabulary"]] + method["sentinels"]
+        labels = [row["label"] for row in method["vocabulary"] if "codes" in row] + method["sentinels"]
         if not labels or any(type(value) is type(label) and value == label for value in labels):
             return False
     return True
@@ -167,7 +167,7 @@ def headline_search_predicate(predicate, *, broker, origin, graph):
             if len(classes) != 1 or not qualified and len(producers) != 1:
                 break
             for row in method["vocabulary"]:
-                if row["status"] != "candidate" or compare_taxa(tuple(row["codes"]), literal.value) is not True:
+                if not row.get("codes") or row["status"] != "candidate" or compare_taxa(tuple(row["codes"]), literal.value) is not True:
                     continue
                 if ((classes[0].values is not None and not any(type(value) is type(row["label"]) and value == row["label"] for value in classes[0].values))
                     or not qualified and producers[0].values is not None and method["producer"] not in producers[0].values):
@@ -203,7 +203,8 @@ def _interpretation_digest(policy, producers, *, headline=False):
     used = set()
     for method in entries:
         for row in method["vocabulary"]:
-            for code in row["codes"] or ():
+            codes = tuple(row.get("codes") or ()) + tuple(row.get("positive") or ()) + tuple(row.get("within") or ())
+            for code in (nodes if 0 in codes else codes):
                 while code is not None and code not in used:
                     used.add(code)
                     code = nodes[code]["parent"]
@@ -217,7 +218,7 @@ def _translate_label(result, method, label):
     key = _key(label)
     if key in {_key(value) for value in method["sentinels"]}:
         return dict(result, **{"best.status": "sentinel"})
-    row = next((value for value in method["vocabulary"] if _key(value["label"]) == key), None)
+    row = next((value for value in method["vocabulary"] if "codes" in value and _key(value["label"]) == key), None)
     if row is None:
         return dict(result, **{"best.status": "error", "best.error_code": "unmapped_label"})
     result.update({"best.scope": row["scope"], "best.candidate_status": {
@@ -229,7 +230,8 @@ def _translate_label(result, method, label):
         result["best.subtype"] = row["subtype"]
     if row["scope"] != "candidate" or row["codes"] is None:
         return dict(result, **{"best.status": "recognized_no_proposition"})
-    result["best.taxon"] = tuple(sorted(row["codes"]))
+    result["best.taxon"] = (resolve_taxon_set(row["codes"]) if 0 in row["codes"]
+                            else tuple(sorted(row["codes"])))
     result["best.status"] = "available"
     return result
 
@@ -515,7 +517,8 @@ def validate_taxonomy(taxonomy: Mapping) -> None:
         if node["parent"] is not None and type(node["parent"]) is not int:
             raise HeadlinePolicyError("invalid taxonomy parent")
         if node["origin"] not in {"elasticc", "alertissimo"} or (
-            node["origin"] == "alertissimo" and not 9000 <= code <= 9399
+            node["origin"] == "alertissimo" and not (
+                9000 <= code <= 9399 or code in {1200, 1300} and node["parent"] == 1000)
         ):
             raise HeadlinePolicyError("invalid taxonomy origin or extension range")
         if node["name"].endswith("/Other") and (
@@ -568,6 +571,32 @@ def load_taxonomy() -> dict:
     return deepcopy(taxonomy)
 
 
+def resolve_taxon_set(codes, *, taxonomy=None) -> tuple[int, ...]:
+    """Resolve a taxon set to its nodes and descendants; 0 includes every root.
+
+    Meta's stored parent links are untouched. The union follows the current
+    dictionary, including future roots, in every use (not only contests).
+    """
+    taxonomy = load_taxonomy() if taxonomy is None else taxonomy
+    parents = {node["code"]: node["parent"] for node in taxonomy["nodes"]}
+    if not isinstance(codes, (tuple, list)) or not codes or any(
+        type(code) is not int or code not in parents for code in codes
+    ):
+        raise HeadlinePolicyError("taxon set requires dictionary integers")
+    if 0 in codes:
+        return tuple(sorted(parents))
+    selected = set(codes)
+    result = set()
+    for code in parents:
+        ancestor = code
+        while ancestor is not None:
+            if ancestor in selected:
+                result.add(code)
+                break
+            ancestor = parents[ancestor]
+    return tuple(sorted(result))
+
+
 def resolve_taxon(value) -> tuple[int, ...]:
     """Resolve a surface literal once; the frozen IR never retains aliases."""
     from difflib import get_close_matches
@@ -578,12 +607,14 @@ def resolve_taxon(value) -> tuple[int, ...]:
     if key not in aliases:
         suggestions = get_close_matches(key, aliases, n=5)
         raise ValueError(f"Unknown classification taxon {value!r}. Closest aliases: {', '.join(suggestions) or 'none'}")
-    return aliases[key]
+    codes = aliases[key]
+    return resolve_taxon_set(codes) if 0 in codes else codes
 
 
 def compare_taxa(record_codes, query_codes: tuple[int, ...], operator: str = "=") -> bool | None:
-    """Compare code sets using explicit parent links and three-valued logic."""
-    parents = {node["code"]: node["parent"] for node in load_taxonomy()["nodes"]}
+    """Compare ordinary resolved taxon sets, including 0's all-root union."""
+    taxonomy = load_taxonomy()
+    parents = {node["code"]: node["parent"] for node in taxonomy["nodes"]}
     if not isinstance(record_codes, (tuple, list)) or not record_codes or any(
         type(code) is not int or code not in parents for code in record_codes
     ):
@@ -595,16 +626,11 @@ def compare_taxa(record_codes, query_codes: tuple[int, ...], operator: str = "="
     if operator not in {"=", "!="}:
         raise HeadlinePolicyError("taxon comparison only supports = and !=")
 
-    def under(code, ancestor):
-        while code is not None:
-            if code == ancestor:
-                return True
-            code = parents[code]
-        return False
-
-    if all(any(under(r, q) for q in query_codes) for r in record_codes):
+    record = set(resolve_taxon_set(record_codes, taxonomy=taxonomy))
+    query = set(resolve_taxon_set(query_codes, taxonomy=taxonomy))
+    if record <= query:
         result = True
-    elif not any(under(r, q) or under(q, r) for r in record_codes for q in query_codes):
+    elif record.isdisjoint(query):
         result = False
     else:
         return None
@@ -699,8 +725,9 @@ def validate_policy(policy: Mapping) -> None:
             raise HeadlinePolicyError("vocabulary and sentinels must be lists")
         labels = set()
         for row in method["vocabulary"]:
-            if (not isinstance(row, dict) or {"label", "codes", "scope", "status"} - set(row)
-                or set(row) - {"label", "codes", "scope", "status", "subtype"}):
+            if (not isinstance(row, dict) or {"label", "scope", "status"} - set(row)
+                or set(row) - {"label", "codes", "scope", "status", "subtype", "positive", "within"}
+                or ("codes" in row) == ("positive" in row or "within" in row)):
                 raise HeadlinePolicyError("invalid vocabulary row")
             key = _key(row["label"])
             if key is None or key in labels:
@@ -711,6 +738,33 @@ def validate_policy(policy: Mapping) -> None:
                 raise HeadlinePolicyError("invalid vocabulary scope or row status")
             if row["status"] == "catalogue_association" and row["scope"] != "catalogue_association":
                 raise HeadlinePolicyError("catalogue row requires catalogue association scope")
+            if "codes" not in row:
+                if not {"positive", "within"} <= row.keys() or "subtype" in row:
+                    raise HeadlinePolicyError("contest requires positive and within, without copied codes")
+                if not isinstance(row["label"], str) or not all(
+                    part and part.replace("_", "").isalnum() for part in row["label"].split(".")
+                ) or len(row["label"].split(".")) != 2:
+                    raise HeadlinePolicyError("contest label must name positive.reference")
+                if row["status"] == "candidate" and row["scope"] != "candidate":
+                    raise HeadlinePolicyError("candidate row requires candidate scope")
+                for name in ("positive", "within"):
+                    codes = row[name]
+                    if codes is None and row["status"] == "unreviewed":
+                        continue
+                    if (not isinstance(codes, list) or not codes or any(
+                        type(code) is not int or code not in nodes for code in codes
+                    ) or len(set(codes)) != len(codes)):
+                        raise HeadlinePolicyError(f"contest {name} must be a nonempty set of dictionary integers")
+                    for code in codes:
+                        node = nodes[code]
+                        if node["name"].endswith("/Other") and node["used_for"] == "unused":
+                            raise HeadlinePolicyError("referenced /Other code needs a documented used_for meaning")
+                if row["positive"] is not None and row["within"] is not None:
+                    positive = set(resolve_taxon_set(row["positive"], taxonomy={"nodes": list(nodes.values())}))
+                    within = set(resolve_taxon_set(row["within"], taxonomy={"nodes": list(nodes.values())}))
+                    if not positive <= within or positive == within:
+                        raise HeadlinePolicyError("contest positive must be within its domain with a nonempty reference")
+                continue
             if row["status"] != "candidate":
                 if row["codes"] is not None:
                     raise HeadlinePolicyError("catalogue/unreviewed codes must be null")
@@ -741,7 +795,7 @@ def validate_policy(policy: Mapping) -> None:
             raise HeadlinePolicyError(f"headline producer {producer!r} is not in the inventory")
         if method["kind"] in {"conditional_model", "filter_tag", "score_only", "reported"}:
             raise HeadlinePolicyError(f"headline producer {producer!r} has a forbidden kind")
-        if not any(row["status"] == "candidate" for row in method["vocabulary"]):
+        if not any(row["status"] == "candidate" and row.get("codes") for row in method["vocabulary"]):
             raise HeadlinePolicyError(f"headline producer {producer!r} has no reviewed candidate rows")
         if not {"basis", "version_rule"} <= set(method):
             raise HeadlinePolicyError(f"headline producer {producer!r} requires selection rules")

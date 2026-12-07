@@ -492,11 +492,12 @@ def test_elasticc_dictionary_is_exact_and_local_extension_is_marked():
     assert {(n["code"], n["name"], n["parent"]) for n in taxonomy["nodes"] if n["origin"] == "elasticc"} == expected
     extension = [n for n in taxonomy["nodes"] if n["code"] not in {row[0] for row in expected}]
     assert {(n["code"], n["parent"]) for n in extension} == {
+        (1200, 1000), (1300, 1000),
         (9000, None), (9100, 9000), (9200, 9000), (9210, 9200), (9220, 9200), (9300, 9000),
     }
-    assert all(n["origin"] == "alertissimo" and 9000 <= n["code"] <= 9399 for n in extension)
+    assert all(n["origin"] == "alertissimo" and (n["code"] in {1200, 1300} or 9000 <= n["code"] <= 9399) for n in extension)
     used = {n["code"]: n["used_for"] for n in taxonomy["nodes"] if n.get("used_for", "unused") != "unused"}
-    assert used == {2321: "other periodic variable stars, including ALeRCE Periodic-Other and RS CVn", 2331: "young stellar objects", 2231: "classical novae"}
+    assert used == {1200: "non-variable stellar source", 2321: "other periodic variable stars, including ALeRCE Periodic-Other and RS CVn", 2331: "young stellar objects", 2231: "classical novae"}
     aliases = {a["alias"] for a in taxonomy["aliases"]}
     assert "nova" not in aliases
     assert {str(n["code"]) for n in taxonomy["nodes"]} <= aliases
@@ -586,8 +587,18 @@ def test_full_inventory_covers_mappings_fixtures_and_each_classifiers_labels(bro
     mapped = {producer for assignments in _mapping_outputs(broker, origin).values()
               for producer, _ in assignments}
     seen = {producer for _, producer, _ in observed}
+    # Source-scoped contest inventories are owned by an actual embedded
+    # crossmatch mapping; the native alert-classifier audit excludes that scope.
+    mappings = yaml.safe_load((ROOT / 'alertissimo/data_layer/providers' / broker / origin / 'mappings.yaml').read_text())['mappings']
+    embedded = {path.split('@', 1)[1].split('.', 1)[0].split(':', 1)[0]
+                for path in mappings if path.startswith('crossmatch@') and '.classification.' in path}
+    source_contests = {producer for producer, method in inventory.items() if method['vocabulary']
+                       and all('positive' in row and row['scope'] == 'catalogue_association'
+                               for row in method['vocabulary'])}
+    assert source_contests <= embedded
+    assert not source_contests.intersection(policy['headline'])
     assert mapped | seen <= inventory.keys(), (broker, origin, (mapped | seen) - inventory.keys())
-    assert inventory.keys() <= mapped | seen, (broker, origin, inventory.keys() - (mapped | seen))
+    assert inventory.keys() <= mapped | seen | source_contests, (broker, origin, inventory.keys() - (mapped | seen | source_contests))
     for path, producer, label in observed:
         if label is None:
             continue
@@ -672,7 +683,9 @@ def test_score_annotations_and_filter_tags_do_not_become_astronomical_labels():
     annotation = {"annotations": [{"topic": "r0b_lvra", "classification": "0.1694707853916056"}]}
     assert list(_native_outputs("lasair", "lsst", annotation, {})) == [("r0b_lvra", None)]
     method = classifier(load_policy("lasair", "lsst"), "r0b_lvra")
-    assert method["kind"] == "score_only" and method["vocabulary"] == []
+    assert method["kind"] == "score_only"
+    assert method["vocabulary"] == [{"label": "real.bogus", "positive": None, "within": None,
+                                      "scope": "candidate", "status": "unreviewed"}]
     for origin in ("ztf", "lsst"):
         policy = load_policy("antares", origin)
         tags = classifier(policy, "tags")
@@ -837,7 +850,8 @@ def test_every_reviewed_code_exists_and_normalized_names_are_unique():
             assert len(producers) == len(set(producers))
             assert all(name == _semantic_identifier(name) for name in producers)
             for method in policy["classifiers"]:
-                assert all(set(row["codes"]) <= codes for row in method["vocabulary"] if row["codes"] is not None)
+                assert all(set(row[name]) <= codes for row in method["vocabulary"]
+                           for name in ('codes', 'positive', 'within') if row.get(name) is not None)
 
 
 def test_all_headline_rows_and_selection_rules_are_unchanged():
@@ -850,3 +864,122 @@ def test_all_headline_rows_and_selection_rules_are_unchanged():
             reviewed = classifier(current, producer)
             assert {key: value for key, value in previous.items() if key != "description"} == {
                 key: value for key, value in reviewed.items() if key != "description"}
+
+
+def test_code_zero_resolves_every_root_and_descendant_in_ordinary_taxon_sets(monkeypatch):
+    from alertissimo.data_layer.runtime import classification_headline as owner
+
+    taxonomy = owner.load_taxonomy()
+    # A future independent root must participate without changes to the resolver.
+    taxonomy['nodes'].extend([
+        {'code': 9398, 'name': 'Future root', 'parent': None, 'origin': 'alertissimo'},
+        {'code': 9399, 'name': 'Future child', 'parent': 9398, 'origin': 'alertissimo'},
+    ])
+    owner.validate_taxonomy(taxonomy)
+    monkeypatch.setattr(owner, 'load_taxonomy', lambda: deepcopy(taxonomy))
+    expected = tuple(sorted(node['code'] for node in taxonomy['nodes']))
+    assert owner.resolve_taxon_set([0]) == expected
+    assert owner.resolve_taxon_set([2222, 0]) == expected
+    assert owner.resolve_taxon(0) == owner.resolve_taxon('meta') == expected
+    assert {node['code'] for node in taxonomy['nodes'] if node['parent'] is None} == {0, 1000, 2000, 9000, 9398}
+    assert {node['code'] for node in taxonomy['nodes'] if node['parent'] == 0} == {100, 200, 300}
+    for code in expected:
+        assert owner.compare_taxa((code,), (0,)) is True
+        assert owner.compare_taxa((code,), expected) is True
+        assert owner.compare_taxa((code,), (0,), '!=') is False
+    assert owner.compare_taxa((0,), (2222,)) is None
+    assert owner.compare_taxa(None, (0,)) is None
+    assert owner.compare_taxa((1200,), owner.resolve_taxon('static')) is True
+    assert owner.resolve_taxon('star') == (1200,)
+    assert owner.resolve_taxon('galaxy') == (1300,)
+
+
+def test_contest_domains_are_conditioned_and_never_native_categorical_votes():
+    from alertissimo.data_layer.runtime import classification_headline as owner
+    from alertissimo.orchestration.confirmation.capability import reviewed_classifier_voice
+
+    policy = load_policy('fink', 'ztf')
+    row = classifier(policy, 'snn_snia_vs_nonia')['vocabulary'][0]
+    assert row['positive'] == [2222] and row['within'] == [2220]
+    positive = set(owner.resolve_taxon_set(row['positive']))
+    within = set(owner.resolve_taxon_set(row['within']))
+    reference = within - positive
+    assert 2223 in reference and 2224 in reference
+    assert positive.isdisjoint(reference) and positive | reference == within
+    assert not (1200 in within or 1300 in within or 2332 in within)
+    assert not ({'codes', 'reference'} & row.keys())
+    assert classifier(policy, 'sn_vs_all')['vocabulary'][0]['within'] == [0]
+    assert classifier(policy, 'sextractor')['vocabulary'][0]['positive'] == [1200]
+    assert classifier(policy, 'panstarrs')['vocabulary'][0]['scope'] == 'catalogue_association'
+    assert not reviewed_classifier_voice('fink', 'ztf', 'sextractor')
+    result = derive_headline_fields(portfolio('fink', rows=[('fink', {'best.class': 'SN candidate'})]),
+                                    broker='fink', origin='ztf')
+    assert result['best.taxon'] == (2220, 2242, 2246)
+    for pair, producer in [('fink/ztf', 'rf_snia_vs_nonia'), ('fink/ztf', 'kn_vs_nonkn'),
+                           ('fink/lsst', 'early_snia'), ('fink/lsst', 'snn_sn_vs_others'),
+                           ('lasair/lsst', 'r0b_lvra')]:
+        broker, origin = pair.split('/')
+        unresolved = classifier(load_policy(broker, origin), producer)['vocabulary'][0]
+        assert unresolved['status'] == 'unreviewed'
+        assert unresolved['positive'] is None or unresolved['within'] is None
+
+
+@pytest.mark.parametrize('defect', [
+    'missing_positive', 'missing_within', 'copied_codes', 'reference_codes',
+    'outside_domain', 'empty_reference', 'duplicate_codes', 'unknown_code',
+    'bool_code', 'empty_positive', 'null_reviewed', 'unused_other', 'bad_label',
+])
+def test_malformed_contest_vocabulary_is_rejected(defect):
+    policy = load_policy('fink', 'ztf')
+    row = classifier(policy, 'sextractor')['vocabulary'][0]
+    if defect.startswith('missing_'):
+        row.pop(defect.removeprefix('missing_'))
+    elif defect == 'copied_codes':
+        row['codes'] = [1200]
+    elif defect == 'reference_codes':
+        row['reference'] = [1300]
+    elif defect == 'outside_domain':
+        row['within'] = [1300]
+    elif defect == 'empty_reference':
+        row['within'] = [1200]
+    elif defect == 'duplicate_codes':
+        row['positive'] = [1200, 1200]
+    elif defect == 'unknown_code':
+        row['positive'] = [123456]
+    elif defect == 'bool_code':
+        row['within'] = [False]
+    elif defect == 'empty_positive':
+        row['positive'] = []
+    elif defect == 'null_reviewed':
+        row['positive'] = None
+    elif defect == 'unused_other':
+        row['positive'] = [1100]
+    else:
+        row['label'] = 'star'
+    with pytest.raises(HeadlinePolicyError):
+        validate_policy(policy)
+
+
+def test_contest_within_uses_ordinary_code_zero_resolution():
+    policy = load_policy('fink', 'ztf')
+    row = classifier(policy, 'sextractor')['vocabulary'][0]
+    row['within'] = [0]
+    validate_policy(policy)
+    # New Static codes are allowed only as explicitly local Static children.
+    from alertissimo.data_layer.runtime.classification_headline import load_taxonomy, validate_taxonomy
+    taxonomy = load_taxonomy()
+    next(node for node in taxonomy['nodes'] if node['code'] == 1200)['parent'] = 2000
+    with pytest.raises(HeadlinePolicyError, match='extension range'):
+        validate_taxonomy(taxonomy)
+
+
+def test_reported_code_zero_uses_the_same_union_without_rewriting_source_values():
+    from alertissimo.data_layer.runtime import classification_headline as owner
+    policy = load_policy('alerce', 'ztf')
+    next(row for row in classifier(policy, 'lc_classifier')['vocabulary'] if row['label'] == 'SNIa')['codes'] = [0]
+    source = portfolio(rows=[('lc_classifier', {'best.class': 'SNIa'})])
+    snapshot = dict(source.records[1].fields)
+    result = derive_headline_fields(source, broker='alerce', origin='ztf', policy=policy)
+    assert result['best.taxon'] == owner.resolve_taxon(0)
+    assert source.records[1].get('best.class') == 'SNIa'
+    assert dict(source.records[1].fields) == snapshot

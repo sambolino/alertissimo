@@ -493,3 +493,11 @@ def test_removals_use_recorded_advertised_labels_without_flagging_known_fink_ali
     result=audit.compare(policy,current,listed=current,advertised=reference)
     removals=[f for f in result["findings"] if "labels absent" in f]
     assert removals==["labels absent from complete listing for fink: "+removed_key]
+
+
+def test_audit_broad_code_sets_use_the_ordinary_zero_union():
+    from scripts.audit_classifiers import broad_codes
+    from alertissimo.data_layer.runtime.classification_headline import load_taxonomy
+    taxonomy = load_taxonomy()
+    assert broad_codes([0], taxonomy) == {0, 1000, 2000, 2100, 2200, 2300, 9000}
+    assert broad_codes([0], taxonomy) == broad_codes([n['code'] for n in taxonomy['nodes']], taxonomy)

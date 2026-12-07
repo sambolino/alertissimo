@@ -67,6 +67,10 @@ def quantity_namespace_version(semantic_path: str) -> int:
     """
     head, dot, tail = semantic_path.partition(".")
     canonical = head.split("@", 1)[0] + dot + tail
+    if (re.match(r"^summary\.(?:feature|photometry\.[^.]+\.feature)(?:\.|$)", canonical)
+        or re.match(r"^classification\.contest(?:\.|$)", canonical)
+        or re.match(r"^crossmatch\.transient(?:\.|$)", canonical)):
+        return 25
     if re.search(r"(?:^|\.)(?:photometry\.unbanded|distance\.estimate\.cosmological)(?:\.|$)", canonical):
         return 23
     if re.match(r"^crossmatch\.(?:kinematics|morphology)(?:\.|$)", canonical):

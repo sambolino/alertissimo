@@ -374,3 +374,28 @@ def test_retired_query_offset_cannot_be_compiled_as_a_fresh_filter_or_order():
                    'order by crossmatch@ned:antares.separation.from_search_center'):
         source = 'objects 701511966295265 from lsst via antares\nwith crossmatch from ned via antares\n' + clause
         assert not validate_dsl(source, continue_from=None).is_valid
+
+
+def test_classification_remodel_foundations_have_scoped_parameters_and_no_reference_taxon():
+    model = SemanticPathModel.from_ontology()
+    for path in (
+        'classification@lc_classifier:alerce.assessment.SNIa.taxon',
+        'classification@fink:fink.best.taxon',
+        'classification@snn:fink.contest.SNIa.nonIa.probability',
+        'classification@sextractor:fink.contest.star.galaxy.score',
+        'crossmatch@panstarrs:fink.classification.contest.star.galaxy.score',
+        'crossmatch@sdss:lasair.transient.classification.best.taxon',
+        'summary@ztf:antares.photometry.g.feature.feature_amplitude_magn_g',
+        'summary@lsst:alerce.feature.multiband_feature',
+    ):
+        assert model.is_valid(path), path
+        assert model.is_scalar_path(path), path
+    assert not model.is_valid('classification@snn:fink.contest.SNIa.nonIa.taxon')
+    assert model.parameter_scopes('summary@ztf:antares.photometry.g.feature.Amplitude') == (
+        ('summary@ztf:antares.photometry.g', 'filter'),
+        ('summary@ztf:antares.photometry.g.feature.Amplitude', 'name'))
+    text = Path('alertissimo/data_layer/semantic_model/ontology.yaml').read_text()
+    core = text.split('<_classification_core>:', 1)[1].split('<classification>:', 1)[0]
+    best = text.split('  <best>:', 1)[1].split('  <assessment>:', 1)[0]
+    assert '  [taxon]:' in core and '[taxon]:' not in best
+    assert model.parameter_domain('photometry.{filter}', 'ztf') == ('g', 'r', 'i')

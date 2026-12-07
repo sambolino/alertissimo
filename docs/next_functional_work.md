@@ -355,9 +355,24 @@ query-centre separation leaf (NED and its Fink cone users), reclassifies 2MASS
 after checking the GSC 2.4 metadata. RA motion and shape remain ledgered where
 conventions or angular units are unestablished; NED aliases still await a live capture.
 See the [closeout contract](provider_field_coverage.md#antares-catalogue-closeout-version-24-6-december-2026).
-**Stop here. The classification remodel starts with a read-only inventory on the
-maintainer's go and includes ANTARES light-curve features. No inventory,
-classification implementation or next pair is authorized by this closeout.**
+The maintainer approved classification remodel pass 1b, with code 0's all-root
+union applying to ordinary taxon sets. Implementation is six separate PRs:
+
+1. **Foundations (version 25):** core taxon, contest, summary feature containers,
+   crossmatch transient, local Static codes 1200/1300 and aliases, ordinary code-0
+   resolution, and validated contest vocabulary rows. Existing mappings stay put.
+2. **Next:** Fink producer split and feature relocations from the reviewed crosswalk.
+3. Embedded source labels best → assessment.catalogue on all pairs, and Fink's
+   Gaia variability class rename.
+4. Classification → measurement derived_from lineage for Fink alert rows and
+   Lasair r0b's explicit source-ID join.
+5. A separate two-parameter contest quantifier with data-derived domains and a
+   version bump; preserve the working assessment/output quantifier.
+6. Documentation and closeout; stop and report after this PR.
+
+Every stored path/meaning move gets the next free version and targeted
+“recompile from its DSL text”. Completed receipts remain immutable. The next
+pair's depth work and phases 5 onward are not part of this authorization.
 
 All modes/latest plan on admitted ALeRCE/ZTF and Lasair/ZTF routes.
 Phase 3 admits ALeRCE/LSST temporal discovery and temporal cones using audited TAI

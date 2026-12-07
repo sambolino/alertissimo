@@ -246,9 +246,11 @@ def fixture_observations(broker, origin, mapped, root=ROOT):
 
 def broad_codes(codes, taxonomy):
     """Keep the first split below Variable (2200/2300), otherwise root branches."""
+    from alertissimo.data_layer.runtime.classification_headline import resolve_taxon_set
+
     parents = {node["code"]: node["parent"] for node in taxonomy["nodes"]}
     branches = set()
-    for code in codes:
+    for code in resolve_taxon_set(tuple(codes), taxonomy=taxonomy) if codes else ():
         while parents[code] not in (None, 2000):
             code = parents[code]
         branches.add(code)
@@ -307,7 +309,7 @@ def compare(policy, observed, *, listed=None, complete_models=False, baseline=No
             if kind not in ELIGIBLE_KINDS and not unknown_kind:
                 continue
             reviewed = {code for row in (method or {}).get("vocabulary", [])
-                        if row["status"] == "candidate" for code in row["codes"]}
+                        if row["status"] == "candidate" for code in row.get("codes") or ()}
             if len(broad_codes(reviewed, load_taxonomy())) >= 2 or (not reviewed and len(item["labels"]) >= 3):
                 suggestions.append(producer)
                 findings.append(f"possible headline for {policy['broker']}/{policy['origin']}: {producer} ("

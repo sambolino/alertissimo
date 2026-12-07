@@ -896,15 +896,18 @@
     {
       "producer": "kn_vs_nonkn",
       "kind": "score_only",
-      "description": "Native/mapped source name: kn_vs_nonkn. Embedded Fink assessment kn_vs_nonkn, retained at classification@fink.assessment.kn_vs_nonkn; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
+      "description": "Native/mapped source name: kn_vs_nonkn. Embedded Fink assessment kn_vs_nonkn, retained at classification@fink.assessment.kn_vs_nonkn; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived. Unreviewed contest domain: the KN target is established, but the exact deployed non-KN class roster is not. Do not turn a simulated background or the word nonKN into within [0].",
       "sources": [
+        "https://doi.org/10.1051/0004-6361/202245340",
         "alertissimo/data_layer/providers/fink/ztf/mappings.yaml",
         "anomaly#d:rf_kn_vs_nonkn",
         "latests#d:rf_kn_vs_nonkn",
         "objects#d:rf_kn_vs_nonkn",
         "sso#d:rf_kn_vs_nonkn"
       ],
-      "vocabulary": [],
+      "vocabulary": [
+        {"label": "kilonova.nonKilonova", "positive": [2232], "within": null, "scope": "candidate", "status": "unreviewed"}
+      ],
       "sentinels": []
     },
     {
@@ -924,15 +927,19 @@
     {
       "producer": "rf_snia_vs_nonia",
       "kind": "score_only",
-      "description": "Native/mapped source name: rf_snia_vs_nonia. Embedded Fink assessment rf_snia_vs_nonia, retained at classification@fink.assessment.rf_snia_vs_nonia; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
+      "description": "Native/mapped source name: rf_snia_vs_nonia. Embedded Fink assessment rf_snia_vs_nonia, retained at classification@fink.assessment.rf_snia_vs_nonia; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived. Unreviewed contest target: the cited RF study groups Iax and 91bg-like with Ia, whereas a matching deployed checkpoint is not established. The versus-rest domain is documented, but positive stays unknown; do not guess [2222] or broaden it without the version proof.",
       "sources": [
+        "https://doc.ztf.fink-broker.org/broker/science_modules/",
+        "https://doi.org/10.1051/0004-6361/202142715",
         "alertissimo/data_layer/providers/fink/ztf/mappings.yaml",
         "anomaly#d:rf_snia_vs_nonia",
         "latests#d:rf_snia_vs_nonia",
         "objects#d:rf_snia_vs_nonia",
         "sso#d:rf_snia_vs_nonia"
       ],
-      "vocabulary": [],
+      "vocabulary": [
+        {"label": "SNIa.nonIa", "positive": null, "within": [0], "scope": "candidate", "status": "unreviewed"}
+      ],
       "sentinels": []
     },
     {
@@ -952,29 +959,35 @@
     {
       "producer": "sn_vs_all",
       "kind": "score_only",
-      "description": "Native/mapped source name: sn_vs_all. Embedded Fink assessment sn_vs_all, retained at classification@fink.assessment.sn_vs_all; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
+      "description": "Native/mapped source name: sn_vs_all. Embedded Fink assessment sn_vs_all, retained at classification@fink.assessment.sn_vs_all; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived. Contest metadata for the documented SN2 task (Ia plus core-collapse versus non-SNe, section 5.4.1). P(positive | within); within [0] uses the ordinary all-root taxonomy union. No new record, score calibration, threshold or headline eligibility is introduced. Deployment/model provenance must retain the documented task.",
       "sources": [
+        "https://doi.org/10.1093/mnras/staa3602",
         "alertissimo/data_layer/providers/fink/ztf/mappings.yaml",
         "anomaly#d:snn_sn_vs_all",
         "latests#d:snn_sn_vs_all",
         "objects#d:snn_sn_vs_all",
         "sso#d:snn_sn_vs_all"
       ],
-      "vocabulary": [],
+      "vocabulary": [
+        {"label": "supernova.all", "positive": [2222, 2223, 2224], "within": [0], "scope": "candidate", "status": "candidate"}
+      ],
       "sentinels": []
     },
     {
       "producer": "snn_snia_vs_nonia",
       "kind": "score_only",
-      "description": "Native/mapped source name: snn_snia_vs_nonia. Embedded Fink assessment snn_snia_vs_nonia, retained at classification@fink.assessment.snn_snia_vs_nonia; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
+      "description": "Native/mapped source name: snn_snia_vs_nonia. Embedded Fink assessment snn_snia_vs_nonia, retained at classification@fink.assessment.snn_snia_vs_nonia; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived. Contest metadata for documented SN1: Ia versus non-Ia SNe, not versus all sky populations (section 5.4.1). P(positive | within); reference is within minus positive. Keep model/version scope; this is metadata only until the producer split.",
       "sources": [
+        "https://doi.org/10.1093/mnras/staa3602",
         "alertissimo/data_layer/providers/fink/ztf/mappings.yaml",
         "anomaly#d:snn_snia_vs_nonia",
         "latests#d:snn_snia_vs_nonia",
         "objects#d:snn_snia_vs_nonia",
         "sso#d:snn_snia_vs_nonia"
       ],
-      "vocabulary": [],
+      "vocabulary": [
+        {"label": "SNIa.nonIa", "positive": [2222], "within": [2220], "scope": "candidate", "status": "candidate"}
+      ],
       "sentinels": []
     },
     {
@@ -993,12 +1006,39 @@
     {
       "producer": "sextractor",
       "kind": "score_only",
-      "description": "Native/mapped source name: sextractor. SExtractor star/galaxy score from i:classtar, already mapped on its own native classification record. A continuous score does not supply a categorical label or a calibrated class probability.",
+      "description": "Native/mapped source name: sextractor. SExtractor star/galaxy score from i:classtar, already mapped on its own native classification record. A continuous score does not supply a categorical label or a calibrated class probability. Reviewed native star/galaxy axis; positive Star (local 1200), within Star or Galaxy (local 1300). Reference is derived, never copied into a reference taxon. The numeric output remains a score and never supplies a categorical confirmation vote.",
       "sources": [
+        "https://irsa.ipac.caltech.edu/data/ZTF/docs/ztf_pipelines_deliverables.pdf",
         "alertissimo/data_layer/providers/fink/ztf/mappings.yaml",
         "https://sextractor.readthedocs.io/en/latest/"
       ],
-      "vocabulary": [],
+      "vocabulary": [
+        {"label": "star.galaxy", "positive": [1200], "within": [1200, 1300], "scope": "candidate", "status": "candidate"}
+      ],
+      "sentinels": []
+    },
+    {
+      "producer": "panstarrs",
+      "kind": "score_only",
+      "description": "Embedded Pan-STARRS source star/galaxy axis from i:sgscore1. Catalogue source scope only. Positive Star (local 1200); within Star and Galaxy (local 1300); the reference is derived as within minus positive. Native score increases toward star, without a calibrated probability or categorical source best. Producer release review remains separate.",
+      "sources": [
+        "https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html",
+        "alertissimo/data_layer/providers/fink/ztf/mappings.yaml"
+      ],
+      "vocabulary": [
+        {
+          "label": "star.galaxy",
+          "positive": [
+            1200
+          ],
+          "within": [
+            1200,
+            1300
+          ],
+          "scope": "catalogue_association",
+          "status": "catalogue_association"
+        }
+      ],
       "sentinels": []
     }
   ],

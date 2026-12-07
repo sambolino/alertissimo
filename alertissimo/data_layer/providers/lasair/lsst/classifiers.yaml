@@ -100,13 +100,15 @@
     {
       "producer": "r0b_lvra",
       "kind": "score_only",
-      "description": "Native/mapped source name: r0b_lvra. The r0b Lasair Virtual Research Assistant annotation is a source-level real-or-bogus numeric score, serialized in the field named classification. It is not an object-level class label; no threshold or taxon is derived. LVRA is the framework, not an additional emitted classifier.",
+      "description": "Native/mapped source name: r0b_lvra. The r0b Lasair Virtual Research Assistant annotation is a source-level real-or-bogus numeric score, serialized in the field named classification. It is not an object-level class label; no threshold or taxon is derived. LVRA is the framework, not an additional emitted classifier. Unreviewed physical contest domain: real/bogus has no reviewed physical taxon codes. Keep native score and restricted applicability; neither an all-root domain nor a new physical class is inferred.",
       "sources": [
         "https://lasairvras.github.io/lvra-doc/r0b.html",
         "tests/fixtures/lasair/lsst/capture_20260813T140948Z/object_default.json",
         "tests/fixtures/lasair/lsst/capture_20260813T140948Z/object_with_context.json"
       ],
-      "vocabulary": [],
+      "vocabulary": [
+        {"label": "real.bogus", "positive": null, "within": null, "scope": "candidate", "status": "unreviewed"}
+      ],
       "sentinels": []
     }
   ],
