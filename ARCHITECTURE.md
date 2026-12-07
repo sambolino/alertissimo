@@ -616,6 +616,36 @@ describe the source, with no source `best` or transient vote. The unverified
 position-angle convention stays ledgered. See the
 [GSC coverage contract](docs/provider_field_coverage.md#antares-gsc-depth-version-21-6-december-2026).
 
+## Fink classification producer split (version 26)
+
+Fink science module names now own the native model records: random_forest_snia,
+snn (both questions share one producer), kilonova, microlensing, superluminous,
+anomaly_detection and cats. The broker composite retains `classification@fink`
+best; embedded catalogue label moves follow in their separate PR. Producer
+qualifiers distinguish assertions: two questions in one SNN record share one
+witness, while explicitly different producers are independent witnesses.
+
+Blazar diagnostics, is_transient and ELEPHANT image tests are native-name summary
+features, without fabricated class labels or a new feature product. Native
+Fink science package and broker versions stay in provenance; a software package
+version is not a claimed training checkpoint. CATS's captured 8.52.0 science /
+5.0rc0 broker contract explicitly supplies a class argmax and maximum probability;
+normalization preserves those numbers and does not reconstruct other classes.
+Other scores keep their measure and unresolved contest metadata.
+
+Classification recipes retain every required targeted material call. Named
+producer support is proved by the required output union, allowing complementary
+calls to return different static producers. Every call still needs classification
+outputs and direct target proof; an unproved dynamic producer cannot supply a
+named classifier. No provider-specific planner branch or recipe shape is added.
+Changed historical paths and affected broad assertion/summary counts require
+recompilation; unrelated older workflows and completed receipts remain intact.
+Shared classification presentation handles contests and continues to display
+historical assessment spellings from stored material.
+
+Per-output taxon derivation is explicitly the next PR (2b), before the original
+catalogue-label stage. This split does not infer target membership from a score.
+
 ## Classification remodel foundations (version 25)
 
 The classification core owns `taxon`, preserving `best.taxon` and allowing each
@@ -654,8 +684,8 @@ pixel scale and an East-of-North shape orientation remain unestablished.
 2MASS `pts_key` and Gaia variability `solid` are bookkeeping, never source IDs.
 NED aliases remain unestablished pending a live capture. See the
 [closeout contract](docs/provider_field_coverage.md#antares-catalogue-closeout-version-24-6-december-2026).
-The classification remodel, including ANTARES light-curve features, requires a
-separately authorized read-only inventory. Stop after this closeout.
+The subsequent classification remodel, including ANTARES light-curve features,
+follows its reviewed inventory and the implementation stages above.
 
 ## NED source context (version 23)
 

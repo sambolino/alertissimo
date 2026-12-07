@@ -22,10 +22,10 @@ from alertissimo.orchestration.runtime import WorkflowExecutionError
 IDS = tuple(f"ZTF20{letter * 7}" for letter in "abcd")
 LOOKUP = f"objects {', '.join(IDS)} from ztf via alerce\n"
 CONDITION = 'classification.best.class = "SN"'
-SCOPED = ('with classification from fink via fink where best.class = "SN" '
-          'and assessment.sn_vs_all.probability >= 0.8\n')
+SCOPED = ('with classification via fink where classification@fink:fink.best.class = "SN" '
+          'and classification@snn:fink.contest.supernova.all.probability >= 0.8\n')
 QUALIFIED = ('classification@fink:fink.best.class = "SN" '
-             'and classification@fink:fink.assessment.sn_vs_all.probability >= 0.8')
+             'and classification@snn:fink.contest.supernova.all.probability >= 0.8')
 
 
 @pytest.fixture(scope="module")

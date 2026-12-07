@@ -24,9 +24,10 @@ CONE = "objects from ztf via alerce\ninside (124.88, -6.02, 5arcsec)\n"
 ALABEL = "classification@lc_classifier:alerce.assessment.SNIa.class"
 APROB = "classification@lc_classifier:alerce.assessment.SNIa.probability"
 FLABEL = "classification@fink:fink.best.class"
-FSCORE = "classification@fink:fink.assessment.sn_vs_all.probability"
+FSCORE = "classification@snn:fink.contest.supernova.all.probability"
+FIA = "classification@snn:fink.contest.SNIa.nonIa.probability"
 SUMMARY = "summary@ztf:alerce.detection_count"
-CONDITION = f'({ALABEL} = "SNIa" and {APROB} >= 0.8) or ({FLABEL} = "SN candidate" and {FSCORE} >= 0.8)'
+CONDITION = f'({ALABEL} = "SNIa" and {APROB} >= 0.8) or ({FIA} >= 0.8 and {FSCORE} >= 0.8)'
 NOW = datetime(1858, 11, 17, tzinfo=timezone.utc) + timedelta(days=58005)
 
 
@@ -96,7 +97,8 @@ class Executor:
                  "i:sigmapsf": 0.1, "i:ra": 124.88, "i:dec": -6.02,
                  "i:ndethist": 50, "i:jdendhist": 2465000.5,
                  **({} if oid == IDS[3] else {"v:classification": "SN candidate" if oid == IDS[1] else "AGN",
-                                             "d:snn_sn_vs_all": 0.95})}
+                                             "d:snn_sn_vs_all": 0.95,
+                                             "d:snn_snia_vs_nonia": 0.95 if oid == IDS[1] else 0.1})}
                 for oid in params["objectId"].split(",") for point in range(2)
             ]
         return ExecutionResult(payload=payload, execution_provenance=InternalExecutionProvenance(
@@ -109,7 +111,7 @@ class Executor:
     "with classification via alerce, fink\n",
     "with classification via fink, alerce\n",
     "with classification via alerce\nwith classification via fink\n",
-    "with classification from lc_classifier via alerce\nwith classification from fink via fink\n",
+    "with classification from lc_classifier via alerce\nwith classification from snn via fink\n",
     "",  # Both qualified channels imply their existing targeted Gets.
 ])
 @pytest.mark.parametrize("temporal_only", [False, True])

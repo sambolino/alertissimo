@@ -12,10 +12,10 @@ from alertissimo.orchestration.runtime.models import WorkflowRun
 
 def test_new_ir_defaults_to_current_and_round_trips_without_version_drift():
     workflow = WorkflowIR(steps=[])
-    assert workflow.dsl_version == CURRENT_DSL_VERSION == 25
+    assert workflow.dsl_version == CURRENT_DSL_VERSION == 26
     assert WorkflowIR.model_validate(workflow.model_dump()) == workflow
     assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
-    assert WorkflowIR.model_json_schema()["properties"]["dsl_version"]["default"] == 25
+    assert WorkflowIR.model_json_schema()["properties"]["dsl_version"]["default"] == 26
 
 
 def test_unversioned_ir_loads_as_legacy_without_mutating_the_input():
@@ -35,7 +35,7 @@ def test_nested_and_adapter_deserialization_also_use_the_legacy_version():
     assert adapter.validate_python([{"steps": []}])[0].dsl_version == 1
     assert adapter.validate_json('[{"steps": []}]')[0].dsl_version == 1
     workflow = WorkflowIR(steps=[])
-    assert WorkflowRun(workflow=workflow, steps=()).workflow.dsl_version == 25
+    assert WorkflowRun(workflow=workflow, steps=()).workflow.dsl_version == 26
 
 
 @pytest.mark.parametrize("version", [0, -1, True, False, 1.0, "1", None])
@@ -98,7 +98,7 @@ def test_old_workflows_with_only_latest_or_confirm_still_load(version, steps):
     assert WorkflowIR.model_validate(workflow.model_dump()) == workflow
 
 
-@pytest.mark.parametrize("version", [1, 2, 3, 4, 5, 6, 7, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, CURRENT_DSL_VERSION])
+@pytest.mark.parametrize("version", [1, 2, 3, 4, 5, 6, 7, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, CURRENT_DSL_VERSION])
 def test_scalar_fragment_continuation_preserves_the_existing_ir_version(version):
     from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
     from alertissimo.dsl import compile_surface, compile_surface_fragment, parse_surface_fragment, parse_surface_script
@@ -695,7 +695,7 @@ def test_continuation_cannot_upgrade_away_a_retired_path_in_its_old_prefix():
 
 @pytest.mark.parametrize('swap', [False, True])
 def test_old_code_zero_taxon_intent_requires_recompile_without_receipt_migration(swap):
-    reference = {'kind': 'reference', 'semantic_type': 'classification', 'field_path': 'best.taxon'}
+    reference = {'kind': 'reference', 'semantic_type': 'classification', 'field_path': 'best.taxon', 'channel': 'alerce'}
     literal = {'kind': 'literal', 'value': [0]}
     predicate = {'kind': 'comparison', 'operator': '=', 'left': reference, 'right': literal}
     if swap:
@@ -720,7 +720,7 @@ def test_old_code_zero_taxon_intent_requires_recompile_without_receipt_migration
 ])
 def test_new_classification_namespaces_require_recompilation_of_old_intent(noun, path):
     raw = {'dsl_version': 24, 'steps': [{'op': 'filter', 'predicate': {'kind': 'exists',
-        'reference': {'kind': 'reference', 'semantic_type': noun, 'field_path': path}}}]}
+        'reference': {'kind': 'reference', 'semantic_type': noun, 'field_path': path, 'channel': 'alerce'}}}]}
     with pytest.raises(ValidationError, match='namespace.*version 25; recompile from its DSL text'):
         WorkflowIR.model_validate(raw)
     assert WorkflowIR.model_validate({**raw, 'dsl_version': 25}).dsl_version == 25
@@ -728,7 +728,7 @@ def test_new_classification_namespaces_require_recompilation_of_old_intent(noun,
 
 def test_version_twenty_five_is_refused_by_version_twenty_four_runtime(monkeypatch):
     from alertissimo.orchestration.ir import models
-    raw = WorkflowRun(workflow=WorkflowIR(steps=[]), steps=()).model_dump()
+    raw = WorkflowRun(workflow=WorkflowIR(steps=[], dsl_version=25), steps=()).model_dump()
     monkeypatch.setattr(models, 'CURRENT_DSL_VERSION', 24)
     with pytest.raises(ValidationError, match='DSL version 25 is newer than supported version 24'):
         WorkflowRun.model_validate(raw)

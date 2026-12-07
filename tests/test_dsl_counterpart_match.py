@@ -109,7 +109,7 @@ def test_counterparts_acquired_per_candidate_with_symmetric_edges_and_no_identit
     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
     other = "lsst" if origin == "ztf" else "ztf"
     assert len(result.workflow.steps) == 2 and result.workflow.steps[1].op == "match"
-    assert result.workflow.dsl_version == 25
+    assert result.workflow.dsl_version == 26
     assert identities(result.portfolios) == {(origin, IDS[0]), (other, IDS[0])}
     cones = [call for call in executor.calls if call[1] == other and call[2] != "objects"]
     assert len(cones) == 2 and [call[3]["ra"] for call in cones] == [120., 121.]

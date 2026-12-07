@@ -174,7 +174,7 @@ def test_public_retrieval_retains_candidates_and_attributable_assertions(graph, 
 
 
 def test_scoped_selection_and_continuation_reuse_the_same_material(graph):
-    scoped = 'best.class = "SN candidate" and assessment.sn_vs_all.probability >= 0.8'
+    scoped = 'best.class = "SN candidate" and classification@snn:fink.contest.supernova.all.probability >= 0.8'
     fresh = execute_dsl(LOOKUP + MULTI.rstrip() + " where " + scoped + "\n",
                         graph=graph, executor=Executor(), continue_from=None)
     executor = Executor()

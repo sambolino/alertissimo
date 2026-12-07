@@ -120,7 +120,8 @@ def test_parent_labels_use_their_own_models_children():
 @pytest.mark.parametrize("broker,producer,fields,status", [
     ("lasair", "tns", {"best.class": "Other"}, "unreviewed"),
     ("fink", "fink", {"best.class": "(TNS) Galaxy"}, "recognized_no_proposition"),
-    ("fink", "anomaly", {"assessment.result.score": 0.2}, "score_only"),
+    ("fink", "anomaly_detection", {"assessment.anomaly.score": 0.2}, "score_only"),
+    ("fink", "anomaly", {"assessment.result.score": 0.2}, "classifier_unreviewed"),
     ("fink", "fink", {"best.class": "Unknown"}, "sentinel"),
     ("alerce", BHRF, {"best.class": "new-unmapped-label"}, "error"),
 ])
@@ -128,6 +129,7 @@ def test_abstaining_native_records_have_explicit_status_and_not_stays_unknown(br
     result = policy.materialize_headlines(evidence(producer, fields, broker=broker))
     record = native(result, producer)
     assert record.get("best.status") == status
+    assert all(record.get(path) == value for path, value in fields.items())
     assert record.get("best.taxon") is None
     expression = predicate(f'classification@{producer}:{broker}.best.taxon = "supernova"')
     negated = predicate(f'not (classification@{producer}:{broker}.best.taxon = "supernova")')
@@ -274,7 +276,7 @@ def test_qualified_native_taxon_runs_through_public_facade_and_continuation(grap
     source = start + (("with classification\nfilter " if placement == "filter" else "where ") + condition)
     validation = validate_dsl(source, graph=graph, continue_from=None)
     assert validation.is_runnable, validation.lowering_error
-    assert validation.compilation.workflow.dsl_version == 25
+    assert validation.compilation.workflow.dsl_version == 26
     executor = Executor()
     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
     assert [summary_object_identity(p)[1] for p in result.portfolios] == [IDS[0]]
@@ -283,7 +285,7 @@ def test_qualified_native_taxon_runs_through_public_facade_and_continuation(grap
     before, calls = result.to_dict(), deepcopy(executor.calls)
     child = execute_dsl("filter " + condition, graph=graph, executor=executor, continue_from=result)
     assert [summary_object_identity(p)[1] for p in child.portfolios] == [IDS[0]]
-    assert child.workflow.dsl_version == 25 and executor.calls == calls and result.to_dict() == before
+    assert child.workflow.dsl_version == 26 and executor.calls == calls and result.to_dict() == before
     assert WorkflowIR.model_validate_json(child.workflow.model_dump_json()) == child.workflow
     assert all("taxon" not in str(params) for _, params in executor.calls)
 
@@ -434,7 +436,7 @@ def test_reused_raw_material_keeps_its_existing_native_interpretation(monkeypatc
 
 def test_unversioned_native_interpretation_load_is_refused_and_current_construction_is_explicit():
     steps = [FilterStep(predicate=predicate(f'classification@{BHRF}:alerce.best.taxon = "tde"'))]
-    assert WorkflowIR(steps=steps).dsl_version == 25
+    assert WorkflowIR(steps=steps).dsl_version == 26
     raw = {"steps": [step.model_dump(mode="json") for step in steps]}
     with pytest.raises(ValidationError, match="meaning changed in version 6; recompile"):
         WorkflowIR.model_validate(raw)

@@ -39,7 +39,15 @@ def mapping_outputs(broker, origin, providers_root=PROVIDERS_ROOT):
     outputs = {}
     for semantic, refs in mappings.items():
         record, _, field = semantic.partition(".")
+        if record.startswith('summary@') and field.startswith('feature.'):
+            # These native diagnostics moved out of classification. Acknowledge
+            # their wire fields without rediscovering ELEPHANT as a classifier.
+            for ref in refs:
+                outputs.setdefault(ref.split('#', 1)[1], set())
+            continue
         if not record.startswith("classification@"):
+            continue
+        if field.startswith('provenance.'):
             continue
         producer = record.partition("@")[2].partition(":")[0]
         if "{" in producer:

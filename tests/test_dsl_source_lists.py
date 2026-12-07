@@ -89,7 +89,7 @@ def test_each_cone_pair_runs_and_merges_only_within_its_survey(graph, origins, b
     expected = {(origin, broker) for origin in origins.split(", ")
                 for broker in brokers.split(", ")}
     workflow = validated.compilation.workflow
-    assert workflow.dsl_version == 25
+    assert workflow.dsl_version == 26
     assert {(s.origin, s.broker) for s in workflow.steps[0].sources} == expected
     assert {(p.origin, p.broker) for p in validated.plan.steps[0].endpoint_plans} == expected
     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
@@ -231,7 +231,7 @@ def test_multi_broker_continuation_uses_saved_pairs_and_leaves_the_prefix_immuta
     assert extended.steps[:len(saved.steps)] == saved.steps
     assert [(s.broker, s.producer) for s in extended.steps[-1].sources] == [
         ("fink", None), ("alerce", None)]
-    assert extended.dsl_version == 25
+    assert extended.dsl_version == 26
     # Neither record supplies the other's value to a conjunctive scalar witness.
     rejected = execute_dsl("filter summary.detection_count >= 8 and summary.time.first_mjd > 59000",
                            graph=graph, executor=executor, continue_from=first)
@@ -575,7 +575,7 @@ def test_discovery_evidence_topups_and_receipt_only_replay(graph, case, monkeypa
     if case == "budget":
         executor.policy = ExecutionPolicy(2, 3, Path("topup-budget"), 1, 9, 9)
     result = execute_dsl(source, graph=effective, executor=executor, continue_from=None)
-    assert result.workflow.dsl_version == 25
+    assert result.workflow.dsl_version == 26
     refs = [plan for step in result.run.steps for plan in step.endpoint_plans if plan.discovery_evidence_from]
     assert refs
     assert all(plan.candidate_input_from is not None and plan.execution_reuse_from is None for plan in refs)

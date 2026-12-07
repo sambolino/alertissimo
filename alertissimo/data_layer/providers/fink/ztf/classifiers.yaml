@@ -811,9 +811,9 @@
       ]
     },
     {
-      "producer": "anomaly",
+      "producer": "anomaly_detection",
       "kind": "score_only",
-      "description": "Native/mapped source name: anomaly. Embedded Fink assessment anomaly, retained at classification@fink.assessment.anomaly; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
+      "description": "Fink science anomaly_detection module, native one-sided anomaly score. Preserve its native scale and direction; there is no physical target taxon or default vote.",
       "sources": [
         "alertissimo/data_layer/providers/fink/ztf/mappings.yaml",
         "anomaly#d:anomaly_score",
@@ -824,79 +824,9 @@
       "sentinels": []
     },
     {
-      "producer": "blazar_extreme_state_cdf_quantile",
+      "producer": "kilonova",
       "kind": "score_only",
-      "description": "Native/mapped source name: blazar_extreme_state_cdf_quantile. Embedded Fink assessment blazar_extreme_state_cdf_quantile, retained at classification@fink.assessment.blazar_extreme_state_cdf_quantile; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
-      "sources": [
-        "alertissimo/data_layer/providers/fink/ztf/mappings.yaml",
-        "anomaly#d:blazar_stats_cdf_quantile",
-        "latests#d:blazar_stats_cdf_quantile",
-        "objects#d:blazar_stats_cdf_quantile",
-        "sso#d:blazar_stats_cdf_quantile"
-      ],
-      "vocabulary": [],
-      "sentinels": []
-    },
-    {
-      "producer": "blazar_extreme_state_instantness_high",
-      "kind": "score_only",
-      "description": "Native/mapped source name: blazar_extreme_state_instantness_high. Embedded Fink assessment blazar_extreme_state_instantness_high, retained at classification@fink.assessment.blazar_extreme_state_instantness_high; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
-      "sources": [
-        "alertissimo/data_layer/providers/fink/ztf/mappings.yaml",
-        "anomaly#d:blazar_stats_instantness_high",
-        "latests#d:blazar_stats_instantness_high",
-        "objects#d:blazar_stats_instantness_high",
-        "sso#d:blazar_stats_instantness_high"
-      ],
-      "vocabulary": [],
-      "sentinels": []
-    },
-    {
-      "producer": "blazar_extreme_state_instantness_low",
-      "kind": "score_only",
-      "description": "Native/mapped source name: blazar_extreme_state_instantness_low. Embedded Fink assessment blazar_extreme_state_instantness_low, retained at classification@fink.assessment.blazar_extreme_state_instantness_low; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
-      "sources": [
-        "alertissimo/data_layer/providers/fink/ztf/mappings.yaml",
-        "anomaly#d:blazar_stats_instantness_low",
-        "latests#d:blazar_stats_instantness_low",
-        "objects#d:blazar_stats_instantness_low",
-        "sso#d:blazar_stats_instantness_low"
-      ],
-      "vocabulary": [],
-      "sentinels": []
-    },
-    {
-      "producer": "blazar_extreme_state_robustness_high",
-      "kind": "score_only",
-      "description": "Native/mapped source name: blazar_extreme_state_robustness_high. Embedded Fink assessment blazar_extreme_state_robustness_high, retained at classification@fink.assessment.blazar_extreme_state_robustness_high; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
-      "sources": [
-        "alertissimo/data_layer/providers/fink/ztf/mappings.yaml",
-        "anomaly#d:blazar_stats_robustness_high",
-        "latests#d:blazar_stats_robustness_high",
-        "objects#d:blazar_stats_robustness_high",
-        "sso#d:blazar_stats_robustness_high"
-      ],
-      "vocabulary": [],
-      "sentinels": []
-    },
-    {
-      "producer": "blazar_extreme_state_robustness_low",
-      "kind": "score_only",
-      "description": "Native/mapped source name: blazar_extreme_state_robustness_low. Embedded Fink assessment blazar_extreme_state_robustness_low, retained at classification@fink.assessment.blazar_extreme_state_robustness_low; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
-      "sources": [
-        "alertissimo/data_layer/providers/fink/ztf/mappings.yaml",
-        "anomaly#d:blazar_stats_robustness_low",
-        "latests#d:blazar_stats_robustness_low",
-        "objects#d:blazar_stats_robustness_low",
-        "sso#d:blazar_stats_robustness_low"
-      ],
-      "vocabulary": [],
-      "sentinels": []
-    },
-    {
-      "producer": "kn_vs_nonkn",
-      "kind": "score_only",
-      "description": "Native/mapped source name: kn_vs_nonkn. Embedded Fink assessment kn_vs_nonkn, retained at classification@fink.assessment.kn_vs_nonkn; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived. Unreviewed contest domain: the KN target is established, but the exact deployed non-KN class roster is not. Do not turn a simulated background or the word nonKN into within [0].",
+      "description": "Fink science kilonova module. Native KN versus nonKN probability; the exact deployed within domain remains unreviewed. No threshold or categorical class is inferred.",
       "sources": [
         "https://doi.org/10.1051/0004-6361/202245340",
         "alertissimo/data_layer/providers/fink/ztf/mappings.yaml",
@@ -906,14 +836,22 @@
         "sso#d:rf_kn_vs_nonkn"
       ],
       "vocabulary": [
-        {"label": "kilonova.nonKilonova", "positive": [2232], "within": null, "scope": "candidate", "status": "unreviewed"}
+        {
+          "label": "kilonova.nonKilonova",
+          "positive": [
+            2232
+          ],
+          "within": null,
+          "scope": "candidate",
+          "status": "unreviewed"
+        }
       ],
       "sentinels": []
     },
     {
       "producer": "microlensing",
       "kind": "score_only",
-      "description": "Native/mapped source name: microlensing. Embedded Fink assessment microlensing, retained at classification@fink.assessment.microlensing; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
+      "description": "Fink science microlensing module, one-sided native microlensing score. No probability calibration or threshold is inferred.",
       "sources": [
         "alertissimo/data_layer/providers/fink/ztf/mappings.yaml",
         "anomaly#d:mulens",
@@ -925,9 +863,9 @@
       "sentinels": []
     },
     {
-      "producer": "rf_snia_vs_nonia",
+      "producer": "random_forest_snia",
       "kind": "score_only",
-      "description": "Native/mapped source name: rf_snia_vs_nonia. Embedded Fink assessment rf_snia_vs_nonia, retained at classification@fink.assessment.rf_snia_vs_nonia; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived. Unreviewed contest target: the cited RF study groups Iax and 91bg-like with Ia, whereas a matching deployed checkpoint is not established. The versus-rest domain is documented, but positive stays unknown; do not guess [2222] or broaden it without the version proof.",
+      "description": "Fink science random_forest_snia module. Native Ia contest under this model producer; Rubin keeps its native score measure and unresolved task/checkpoint metadata. The ZTF positive breadth remains unreviewed. No threshold or categorical class is inferred.",
       "sources": [
         "https://doc.ztf.fink-broker.org/broker/science_modules/",
         "https://doi.org/10.1051/0004-6361/202142715",
@@ -938,14 +876,22 @@
         "sso#d:rf_snia_vs_nonia"
       ],
       "vocabulary": [
-        {"label": "SNIa.nonIa", "positive": null, "within": [0], "scope": "candidate", "status": "unreviewed"}
+        {
+          "label": "SNIa.nonIa",
+          "positive": null,
+          "within": [
+            0
+          ],
+          "scope": "candidate",
+          "status": "unreviewed"
+        }
       ],
       "sentinels": []
     },
     {
-      "producer": "slsn",
+      "producer": "superluminous",
       "kind": "score_only",
-      "description": "Native/mapped source name: slsn. Embedded Fink assessment slsn, retained at classification@fink.assessment.slsn; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
+      "description": "Fink science ZTF superluminous module, one-sided native SLSN score. Unavailable sentinels remain unknown; no probability calibration or threshold is inferred.",
       "sources": [
         "alertissimo/data_layer/providers/fink/ztf/mappings.yaml",
         "anomaly#d:slsn_score",
@@ -957,70 +903,78 @@
       "sentinels": []
     },
     {
-      "producer": "sn_vs_all",
+      "producer": "snn",
       "kind": "score_only",
-      "description": "Native/mapped source name: sn_vs_all. Embedded Fink assessment sn_vs_all, retained at classification@fink.assessment.sn_vs_all; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived. Contest metadata for the documented SN2 task (Ia plus core-collapse versus non-SNe, section 5.4.1). P(positive | within); within [0] uses the ordinary all-root taxonomy union. No new record, score calibration, threshold or headline eligibility is introduced. Deployment/model provenance must retain the documented task.",
+      "description": "Fink science snn module. Separate native contests retain their own positive/within domain and checkpoint provenance. ZTF has two documented questions; Rubin SN-versus-others remains unresolved. No probabilities are summed and no taxon is copied onto records for contests.",
       "sources": [
         "https://doi.org/10.1093/mnras/staa3602",
         "alertissimo/data_layer/providers/fink/ztf/mappings.yaml",
         "anomaly#d:snn_sn_vs_all",
         "latests#d:snn_sn_vs_all",
         "objects#d:snn_sn_vs_all",
-        "sso#d:snn_sn_vs_all"
-      ],
-      "vocabulary": [
-        {"label": "supernova.all", "positive": [2222, 2223, 2224], "within": [0], "scope": "candidate", "status": "candidate"}
-      ],
-      "sentinels": []
-    },
-    {
-      "producer": "snn_snia_vs_nonia",
-      "kind": "score_only",
-      "description": "Native/mapped source name: snn_snia_vs_nonia. Embedded Fink assessment snn_snia_vs_nonia, retained at classification@fink.assessment.snn_snia_vs_nonia; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived. Contest metadata for documented SN1: Ia versus non-Ia SNe, not versus all sky populations (section 5.4.1). P(positive | within); reference is within minus positive. Keep model/version scope; this is metadata only until the producer split.",
-      "sources": [
-        "https://doi.org/10.1093/mnras/staa3602",
-        "alertissimo/data_layer/providers/fink/ztf/mappings.yaml",
+        "sso#d:snn_sn_vs_all",
         "anomaly#d:snn_snia_vs_nonia",
         "latests#d:snn_snia_vs_nonia",
         "objects#d:snn_snia_vs_nonia",
         "sso#d:snn_snia_vs_nonia"
       ],
       "vocabulary": [
-        {"label": "SNIa.nonIa", "positive": [2222], "within": [2220], "scope": "candidate", "status": "candidate"}
+        {
+          "label": "supernova.all",
+          "positive": [
+            2222,
+            2223,
+            2224
+          ],
+          "within": [
+            0
+          ],
+          "scope": "candidate",
+          "status": "candidate"
+        },
+        {
+          "label": "SNIa.nonIa",
+          "positive": [
+            2222
+          ],
+          "within": [
+            2220
+          ],
+          "scope": "candidate",
+          "status": "candidate"
+        }
       ],
-      "sentinels": []
-    },
-    {
-      "producer": "transient",
-      "kind": "filter_tag",
-      "description": "Native/mapped source name: transient. Embedded Fink assessment transient, retained at classification@fink.assessment.transient; this inventory entry does not create a separate native record. Its native is_transient flag is a filter decision without a selected categorical label; no class or threshold is derived.",
-      "sources": [
-        "alertissimo/data_layer/providers/fink/ztf/mappings.yaml",
-        "anomaly#d:is_transient",
-        "latests#d:is_transient",
-        "sso#d:is_transient"
-      ],
-      "vocabulary": [],
       "sentinels": []
     },
     {
       "producer": "sextractor",
       "kind": "score_only",
-      "description": "Native/mapped source name: sextractor. SExtractor star/galaxy score from i:classtar, already mapped on its own native classification record. A continuous score does not supply a categorical label or a calibrated class probability. Reviewed native star/galaxy axis; positive Star (local 1200), within Star or Galaxy (local 1300). Reference is derived, never copied into a reference taxon. The numeric output remains a score and never supplies a categorical confirmation vote.",
+      "description": "SExtractor native star/galaxy axis in contest.star.galaxy.score. This score is not a calibrated probability or selected categorical class.",
       "sources": [
         "https://irsa.ipac.caltech.edu/data/ZTF/docs/ztf_pipelines_deliverables.pdf",
         "alertissimo/data_layer/providers/fink/ztf/mappings.yaml",
         "https://sextractor.readthedocs.io/en/latest/"
       ],
       "vocabulary": [
-        {"label": "star.galaxy", "positive": [1200], "within": [1200, 1300], "scope": "candidate", "status": "candidate"}
+        {
+          "label": "star.galaxy",
+          "positive": [
+            1200
+          ],
+          "within": [
+            1200,
+            1300
+          ],
+          "scope": "candidate",
+          "status": "candidate"
+        }
       ],
       "sentinels": []
     },
     {
       "producer": "panstarrs",
       "kind": "score_only",
-      "description": "Embedded Pan-STARRS source star/galaxy axis from i:sgscore1. Catalogue source scope only. Positive Star (local 1200); within Star and Galaxy (local 1300); the reference is derived as within minus positive. Native score increases toward star, without a calibrated probability or categorical source best. Producer release review remains separate.",
+      "description": "Pan-STARRS source native star/galaxy axis in embedded classification.contest.star.galaxy.score. Source scope only; no categorical source best or candidate vote is inferred. Release review is separate.",
       "sources": [
         "https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html",
         "alertissimo/data_layer/providers/fink/ztf/mappings.yaml"

@@ -94,7 +94,7 @@ def test_public_retrieval_preserves_both_evidence_levels_and_source_rows(graph, 
     validation = validate_dsl(source, graph=graph, continue_from=None)
     assert validation.is_runnable, validation.lowering_error
     check, = (check for check in validation.capabilities.checks if check.subject == "requirement")
-    assert {name for item in check.evidence for name in item.endpoints} == {"objects", "sources"}
+    assert {name for item in check.evidence for name in item.endpoints} == ({"objects", "sources"} if classifier is None else {"objects"})
     executor = Executor()
     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
     assert executor.calls == ["objects", "sources"]
@@ -106,12 +106,18 @@ def test_public_retrieval_preserves_both_evidence_levels_and_source_rows(graph, 
     classes = [record for record in portfolio.records if record.semantic_type == "classification@fink"]
     labels = [record for record in classes if record.get("best.class") is not None]
     assert len(labels) == 1 and endpoint(portfolio, labels[0]) == "objects"
-    assessments = [record for record in classes if record.get("assessment.cats.score") is not None]
-    assert len(assessments) == len(payload("sources")) == 16
+    assessments = [record for record in portfolio.records if record.semantic_type == "classification@cats:fink"]
+    assert len(assessments) == (16 if classifier is None else 0)
+    # Producer selection changes the view, never the required physical receipts.
+    assert len(payload("sources")) == 16
     for record in assessments:
         assert endpoint(portfolio, record) == "sources"
         row = payload("sources")[record.internal_source.payload_index]
-        assert record.get("assessment.cats.score") == row["f:clf_cats_score"]
+        if row["f:clf_cats_class"] == -1:
+            assert record.get('best.probability') is None and record.get('best.taxon') is None
+        else:
+            assert record.get('best.probability') == row['f:clf_cats_score']
+        assert record.get('best.class') == row['f:clf_cats_class']
     assert sum(record.semantic_type == "measurement@lsst:fink" for record in portfolio.records) == 16
     physical = [execution for step in result.staged.execution.steps for execution in step.executions
                 if execution.execution_provenance.endpoint == "sources"]
@@ -123,7 +129,7 @@ def test_continuation_preserves_prefix_and_does_not_repeat_object_or_source_requ
     first = execute_dsl(LOOKUP, graph=graph, executor=executor, continue_from=None)
     snapshot = first.to_dict()
     second = execute_dsl("with classification via fink\n", graph=graph, executor=executor, continue_from=first)
-    third = execute_dsl("filter exists classification@fink:fink.assessment.cats.score\n",
+    third = execute_dsl("filter exists classification@cats:fink.assessment.SN_like.probability\n",
                         graph=graph, executor=executor, continue_from=second)
     assert executor.calls == ["objects", "sources"]
     assert first.to_dict() == snapshot
@@ -146,12 +152,12 @@ def test_empty_source_response_is_not_an_invented_assessment(graph):
                          graph=graph, executor=executor, continue_from=None)
     portfolio, = result.portfolios
     assert any(r.get("best.class") is not None for r in portfolio.records if r.semantic_type == "classification@fink")
-    assert not any(r.get("assessment.cats.score") is not None for r in portfolio.records)
+    assert not any(r.get("assessment.SN_like.probability") is not None for r in portfolio.records)
     assert executor.calls == ["objects", "sources"]
 
 
-@pytest.mark.parametrize("classifier", ["cats", "unknown_model"])
-def test_assessment_names_are_not_invented_producers(graph, classifier):
+@pytest.mark.parametrize("classifier", ["unknown_model"])
+def test_unknown_names_are_not_invented_producers(graph, classifier):
     executor = Executor()
     with pytest.raises(SurfaceLoweringError):
         execute_dsl(LOOKUP + f"with classification from {classifier} via fink\n",
@@ -180,7 +186,7 @@ def test_every_composite_call_needs_its_own_classification_and_target_evidence(t
         plan_step(get(), build_capability_graph(root))
 
 
-def test_requested_producer_must_be_supplied_by_each_composite_call(graph):
+def test_requested_producer_must_be_supplied_by_required_output_union(graph):
     recipe, = graph.query_recipes(broker="fink", origin="lsst", op="get_classification")
     first, second = recipe.calls
     other = replace(second, outputs=tuple(
@@ -193,7 +199,19 @@ def test_requested_producer_must_be_supplied_by_each_composite_call(graph):
         for item in graph.recipe_capabilities
     ))
     assert validate_step_capabilities(get(), changed).status == "supported"
-    assert validate_step_capabilities(get("fink"), changed).status == "unsupported"
+    assert validate_step_capabilities(get("fink"), changed).status == "supported"
+    assert validate_step_capabilities(get("cats"), changed).status == "unsupported"
+    # Removing every occurrence must also reject the original composite name.
+    no_fink = replace(first, outputs=tuple(
+        replace(field, semantic_record_type="classification@other")
+        if field.semantic_record_type.startswith("classification@") else field
+        for field in first.outputs
+    ))
+    absent = replace(graph, recipe_capabilities=tuple(
+        replace(item, calls=(no_fink, other)) if item is recipe else item
+        for item in graph.recipe_capabilities
+    ))
+    assert validate_step_capabilities(get("fink"), absent).status == "unsupported"
 
 
 def test_duplicate_composite_recipes_remain_ambiguous(graph):

@@ -95,21 +95,58 @@
     {
       "producer": "cats",
       "kind": "model",
-      "description": "Native/mapped source name: cats. Embedded CATS class and score retain their existing classification@fink.assessment.cats paths. Published native codes use the same reviewed model meanings as the main label; -1 is unavailable, not a class.",
+      "description": "Fink science Rubin cats module. Native selected class and maximum probability, not a full vector. Wire codes 11/12/13/21/22 are distinct from internal indices 0-4. The frozen capture reports science 8.52.0 and broker 5.0rc0; the matching tagged pipeline explicitly selects argmax and array_max of the probability vector. Reported software versions remain in provenance; no training checkpoint is fabricated.",
       "sources": [
         "alertissimo/data_layer/providers/fink/lsst/mappings.yaml",
         "conesearch#f:clf_cats_class",
         "conesearch#f:clf_cats_score",
         "sources#f:clf_cats_class",
         "sources#f:clf_cats_score",
-        "https://github.com/astrolabsoftware/fink-science/blob/cfb7ced/fink_science/rubin/cats/utilities.py"
+        "https://github.com/astrolabsoftware/fink-science/blob/cfb7ced/fink_science/rubin/cats/utilities.py",
+        "https://github.com/astrolabsoftware/fink-broker/blob/5.0rc0/fink_broker/rubin/science.py#L324-L352",
+        "https://github.com/astrolabsoftware/fink-science/blob/8.52.0/fink_science/rubin/cats/processor.py"
       ],
       "vocabulary": [
-        {"label": 11, "codes": [2220], "scope": "candidate", "status": "candidate"},
-        {"label": 12, "codes": [2230], "scope": "candidate", "status": "candidate"},
-        {"label": 13, "codes": [2240], "scope": "candidate", "status": "candidate"},
-        {"label": 21, "codes": [2320], "scope": "candidate", "status": "candidate"},
-        {"label": 22, "codes": [2332], "scope": "candidate", "status": "candidate"}
+        {
+          "label": 11,
+          "codes": [
+            2220
+          ],
+          "scope": "candidate",
+          "status": "candidate"
+        },
+        {
+          "label": 12,
+          "codes": [
+            2230
+          ],
+          "scope": "candidate",
+          "status": "candidate"
+        },
+        {
+          "label": 13,
+          "codes": [
+            2240
+          ],
+          "scope": "candidate",
+          "status": "candidate"
+        },
+        {
+          "label": 21,
+          "codes": [
+            2320
+          ],
+          "scope": "candidate",
+          "status": "candidate"
+        },
+        {
+          "label": 22,
+          "codes": [
+            2332
+          ],
+          "scope": "candidate",
+          "status": "candidate"
+        }
       ],
       "sentinels": [
         -1
@@ -130,9 +167,9 @@
       ]
     },
     {
-      "producer": "early_snia",
+      "producer": "random_forest_snia",
       "kind": "score_only",
-      "description": "Native/mapped source name: early_snia. Embedded Fink assessment early_snia, retained at classification@fink.assessment.early_snia; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived. Unreviewed contest target/domain until the delivered Rubin model/checkpoint is pinned. A shared future random_forest_snia slug does not import the ZTF task domain. Keep the frozen wire measure score.",
+      "description": "Fink science random_forest_snia module. Native Ia contest under this model producer; Rubin keeps its native score measure and unresolved task/checkpoint metadata. The ZTF positive breadth remains unreviewed. No threshold or categorical class is inferred.",
       "sources": [
         "https://github.com/astrolabsoftware/fink-science/blob/master/fink_science/rubin/random_forest_snia/processor.py",
         "alertissimo/data_layer/providers/fink/lsst/mappings.yaml",
@@ -140,28 +177,20 @@
         "sources#f:clf_earlySNIa_score"
       ],
       "vocabulary": [
-        {"label": "SNIa.nonIa", "positive": null, "within": null, "scope": "candidate", "status": "unreviewed"}
+        {
+          "label": "SNIa.nonIa",
+          "positive": null,
+          "within": null,
+          "scope": "candidate",
+          "status": "unreviewed"
+        }
       ],
       "sentinels": []
     },
     {
-      "producer": "elephant",
+      "producer": "snn",
       "kind": "score_only",
-      "description": "Native/mapped source name: elephant. Embedded Fink assessment elephant, retained at classification@fink.assessment.elephant; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived.",
-      "sources": [
-        "alertissimo/data_layer/providers/fink/lsst/mappings.yaml",
-        "conesearch#f:clf_elephant_kstest_science",
-        "conesearch#f:clf_elephant_kstest_template",
-        "sources#f:clf_elephant_kstest_science",
-        "sources#f:clf_elephant_kstest_template"
-      ],
-      "vocabulary": [],
-      "sentinels": []
-    },
-    {
-      "producer": "snn_sn_vs_others",
-      "kind": "score_only",
-      "description": "Native/mapped source name: snn_sn_vs_others. Embedded Fink assessment snn_sn_vs_others, retained at classification@fink.assessment.snn_sn_vs_others; this inventory entry does not create a separate native record. It supplies quantitative/flag outputs without a selected categorical label; no threshold or class is derived. Unreviewed contest: the wire name says SN versus others but the generic processor documents Ia. The deployed callsite/checkpoint must settle positive and within; keep score and unknown taxonomy.",
+      "description": "Fink science snn module. Separate native contests retain their own positive/within domain and checkpoint provenance. ZTF has two documented questions; Rubin SN-versus-others remains unresolved. No probabilities are summed and no taxon is copied onto records for contests.",
       "sources": [
         "https://github.com/astrolabsoftware/fink-science/blob/master/fink_science/rubin/snn/processor.py",
         "alertissimo/data_layer/providers/fink/lsst/mappings.yaml",
@@ -169,7 +198,13 @@
         "sources#f:clf_snnSnVsOthers_score"
       ],
       "vocabulary": [
-        {"label": "supernova.others", "positive": null, "within": null, "scope": "candidate", "status": "unreviewed"}
+        {
+          "label": "supernova.others",
+          "positive": null,
+          "within": null,
+          "scope": "candidate",
+          "status": "unreviewed"
+        }
       ],
       "sentinels": []
     }

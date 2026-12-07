@@ -257,7 +257,8 @@ class WorkflowExecutor:
                  "i:fid": 1, "i:magpsf": 19.0, "i:sigmapsf": 0.1, "i:ndethist": 2,
                  "i:ra": 120.0, "i:dec": -6.0,
                  "v:classification": "SN candidate" if point == 0 else "AGN",
-                 "d:snn_sn_vs_all": (0.2 if oid == self.ids[0] else 0.9) if point == 0 else 0.99}
+                 "d:snn_sn_vs_all": (0.2 if oid == self.ids[0] else 0.9) if point == 0 else 0.99,
+                 "d:snn_snia_vs_nonia": 0.95 if point == 0 else 0.1}
                 for index, oid in enumerate(params["objectId"].split(",")) for point in range(2)
             ]
         return ExecutionResult(payload=payload, execution_provenance=InternalExecutionProvenance(
@@ -273,7 +274,7 @@ def graph():
 
 def test_fresh_and_continuation_select_the_same_assertion_without_losing_measurements(graph):
     base = f"objects {','.join(WorkflowExecutor.ids)} from ztf via alerce\n"
-    scoped = ('best.class = "SN candidate" and assessment.sn_vs_all.probability >= 0.8 '
+    scoped = ('classification@snn:fink.contest.SNIa.nonIa.probability >= 0.8 and classification@snn:fink.contest.supernova.all.probability >= 0.8 '
               'and summary.detection_count >= 1')
     fresh = execute_dsl(base + "with classification via fink where " + scoped + "\n",
                         graph=graph, executor=WorkflowExecutor(), continue_from=None)
@@ -282,8 +283,8 @@ def test_fresh_and_continuation_select_the_same_assertion_without_losing_measure
                         graph=graph, executor=executor, continue_from=None)
     old_calls, snapshot = list(executor.calls), first.to_dict()
     second = execute_dsl(
-        'filter classification@fink:fink.best.class = "SN candidate" and '
-        'classification@fink:fink.assessment.sn_vs_all.probability >= 0.8 '
+        'filter classification@snn:fink.contest.SNIa.nonIa.probability >= 0.8 and '
+        'classification@snn:fink.contest.supernova.all.probability >= 0.8 '
         'and summary.detection_count >= 1\n',
         graph=graph, executor=executor, continue_from=first,
     )
