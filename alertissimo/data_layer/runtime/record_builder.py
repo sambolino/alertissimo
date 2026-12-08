@@ -31,7 +31,7 @@ from alertissimo.data_layer.semantic_model.validation import (
 )
 
 from .capability_graph import split_semantic_path
-from .classification_headline import derive_assessment_taxa, load_policy
+from .classification_headline import derive_output_taxa, load_policy
 from .intrinsic_array_collector import (
     IntrinsicArrayCollectionError,
     collect_intrinsic_array_records,
@@ -592,15 +592,16 @@ def build_portfolios_from_execution(
                     continue
                 noun, _, qualifiers = semantic_type.partition("@")
                 producer, _, channel = qualifiers.partition(":")
-                prefix = {"classification": "assessment", "crossmatch": "classification.assessment"}.get(noun)
-                if (prefix and producer and channel in ("", broker)
-                    and any(path.startswith(prefix + ".") for path in fields)):
+                prefix = {"classification": "", "crossmatch": "classification."}.get(noun)
+                if (prefix is not None and producer and channel in ("", broker) and any(
+                    path.startswith((prefix + "assessment.", prefix + "contest.")) for path in fields
+                )):
                     if classifier_methods is None:
                         classifier_methods = ({method["producer"]: method for method in
                                                load_policy(broker, origin, providers_root=root)["classifiers"]}
                                               if inventory_path.is_file() else {})
-                    fields.update(derive_assessment_taxa(fields, prefix=prefix, origin=origin,
-                                                         method=classifier_methods.get(producer)))
+                    fields.update(derive_output_taxa(fields, prefix=prefix, origin=origin,
+                                                     method=classifier_methods.get(producer)))
                 records_by_object.setdefault(partition_key, []).append(
                     SemanticRecord(
                         internal_record_id=make_record_id(),

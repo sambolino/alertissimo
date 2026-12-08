@@ -16,7 +16,7 @@ import re
 
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator, model_validator
 
-from alertissimo.data_layer.semantic_model.semantic_paths import assessment_taxon_path
+from alertissimo.data_layer.semantic_model.semantic_paths import output_taxon_path
 
 
 NonEmptyStr = Annotated[str, Field(min_length=1, pattern=r".*\S.*")]
@@ -67,7 +67,7 @@ class SemanticReference(PredicateModel):
 
     @property
     def is_taxon(self) -> bool:
-        return self.ontology_path == "classification.best.taxon" or assessment_taxon_path(self.ontology_path)
+        return self.ontology_path == "classification.best.taxon" or output_taxon_path(self.ontology_path)
 
 
 class PredicateLiteral(PredicateModel):
@@ -146,7 +146,7 @@ class ComparisonPredicate(PredicateModel):
         for literal, reference in ((self.left, self.right), (self.right, self.left)):
             is_taxon = (isinstance(reference, SemanticReference) and reference.is_taxon
                         or isinstance(reference, ElementReference) and any(
-                            assessment_taxon_path(noun + "." + reference.field_path)
+                            output_taxon_path(noun + "." + reference.field_path)
                             for noun in ("classification", "crossmatch")))
             if isinstance(literal, PredicateLiteral):
                 if isinstance(literal.value, tuple) and not (is_taxon and self.operator in {"=", "!="}):
@@ -465,8 +465,8 @@ def validate_collection_predicate(predicate, *, semantic_paths=None, origins=(),
             if collection is None:
                 raise ValueError("element reference is only valid inside a count condition")
             absolute = ".".join(p for p in (path(collection), node.field_path) if p)
-            if any(assessment_taxon_path(noun + "." + node.field_path) for noun in ("classification", "crossmatch")) and not assessment_taxon_path(absolute):
-                raise ValueError("assessment taxon comparisons require a classification or matched-source output")
+            if any(output_taxon_path(noun + "." + node.field_path) for noun in ("classification", "crossmatch")) and not output_taxon_path(absolute):
+                raise ValueError("output taxon comparisons require a classification or matched-source output")
             from alertissimo.data_layer.semantic_model.semantic_paths import reject_renamed_output_path
             qualified_collection = collection.qualified_record_type + ("." + collection.field_path if collection.field_path else "")
             reject_renamed_output_path(qualified_collection + "." + node.field_path)

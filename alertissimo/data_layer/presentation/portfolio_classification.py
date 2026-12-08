@@ -57,12 +57,15 @@ def classification_rows(portfolio: Portfolio | dict[str, Any]) -> list[dict[str,
         outputs = list(dict.fromkeys(
             "best" if key.startswith("best.") else ".".join(key.split(".")[:3 if key.startswith('contest.') else 2])
             for key in fields if key.startswith(("best.", "assessment.", "contest."))
+            and not (key.startswith("contest.") and key.count(".") == 2 and key.endswith(".taxon"))
         ))
         # A provenance-only classification is still material worth inspecting.
         for output in outputs or [""]:
             attributes = {key[len(output) + 1:]: value for key, value in fields.items()
                           if output and key.startswith(output + ".")}
             interpreted = output == "best" and attributes.get("status") is not None
+            taxon = (fields.get(output.rsplit(".", 1)[0] + ".taxon") if output.startswith("contest.")
+                     else attributes.get("taxon") if interpreted or output.startswith("assessment.") else None)
             rows.append({
                 "broker": execution.get("broker") or channel or None,
                 "origin": fields.get("best.survey") if headline else execution.get("origin"),
@@ -72,7 +75,7 @@ def classification_rows(portfolio: Portfolio | dict[str, Any]) -> list[dict[str,
                 "output": output or None,
                 "class": attributes.get("native_class", attributes.get("class")) if interpreted else attributes.get("class"),
                 "headline": headline,
-                "taxon": format_taxa(attributes.get("taxon")) if interpreted or output.startswith("assessment.") else None,
+                "taxon": format_taxa(taxon),
                 "scope": attributes.get("scope") if interpreted else None,
                 "basis": attributes.get("basis") if interpreted else None,
                 "candidate_status": attributes.get("candidate_status") if interpreted else None,

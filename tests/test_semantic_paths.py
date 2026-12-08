@@ -382,8 +382,10 @@ def test_classification_remodel_foundations_have_scoped_parameters_and_no_refere
         'classification@lc_classifier:alerce.assessment.SNIa.taxon',
         'classification@fink:fink.best.taxon',
         'classification@snn:fink.contest.SNIa.nonIa.probability',
+        'classification@snn:fink.contest.SNIa.taxon',
         'classification@sextractor:fink.contest.star.galaxy.score',
         'crossmatch@panstarrs:fink.classification.contest.star.galaxy.score',
+        'crossmatch@panstarrs:fink.classification.contest.star.taxon',
         'crossmatch@sdss:lasair.transient.classification.best.taxon',
         'summary@ztf:antares.photometry.g.feature.feature_amplitude_magn_g',
         'summary@lsst:alerce.feature.multiband_feature',
@@ -391,6 +393,10 @@ def test_classification_remodel_foundations_have_scoped_parameters_and_no_refere
         assert model.is_valid(path), path
         assert model.is_scalar_path(path), path
     assert not model.is_valid('classification@snn:fink.contest.SNIa.nonIa.taxon')
+    assert not model.is_valid('classification@snn:fink.contest.SNIa.taxon.score')
+    within = 'classification@snn:fink.contest.SNIa.within'
+    assert not model.is_scalar_path(within)
+    assert model.parameter_scopes(within)[-1] == (within, 'reference')
     assert model.parameter_scopes('summary@ztf:antares.photometry.g.feature.Amplitude') == (
         ('summary@ztf:antares.photometry.g', 'filter'),
         ('summary@ztf:antares.photometry.g.feature.Amplitude', 'name'))

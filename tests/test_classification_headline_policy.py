@@ -936,7 +936,7 @@ def test_contest_domains_are_conditioned_and_never_native_categorical_votes():
 @pytest.mark.parametrize('defect', [
     'missing_positive', 'missing_within', 'copied_codes', 'reference_codes',
     'outside_domain', 'empty_reference', 'duplicate_codes', 'unknown_code',
-    'bool_code', 'empty_positive', 'null_reviewed', 'unused_other', 'bad_label',
+    'bool_code', 'empty_positive', 'null_reviewed', 'unused_other', 'bad_label', 'reserved_reference',
 ])
 def test_malformed_contest_vocabulary_is_rejected(defect):
     policy = load_policy('fink', 'ztf')
@@ -963,6 +963,8 @@ def test_malformed_contest_vocabulary_is_rejected(defect):
         row['positive'] = None
     elif defect == 'unused_other':
         row['positive'] = [1100]
+    elif defect == 'reserved_reference':
+        row['label'] = 'star.taxon'
     else:
         row['label'] = 'star'
     with pytest.raises(HeadlinePolicyError):

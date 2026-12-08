@@ -60,7 +60,7 @@ def retired_quantity_path(semantic_path: str) -> bool:
     return re.search(r"(?:^|\.)separation\.from_search_center(?:\.|$)", semantic_path) is not None
 
 
-def assessment_taxon_path(semantic_path: str) -> bool:
+def output_taxon_path(semantic_path: str) -> bool:
     """Recognize an output's taxon on a classification or matched source."""
     head, _, field = semantic_path.partition(".")
     noun = head.split("@", 1)[0]
@@ -68,7 +68,7 @@ def assessment_taxon_path(semantic_path: str) -> bool:
         field = field.removeprefix("classification.") if field.startswith("classification.") else ""
     elif noun != "classification":
         return False
-    return re.fullmatch(r"assessment\.[^.]+\.taxon", field) is not None
+    return re.fullmatch(r"(?:assessment|contest)\.[^.]+\.taxon", field) is not None
 
 
 def quantity_namespace_version(semantic_path: str) -> int:
@@ -76,10 +76,12 @@ def quantity_namespace_version(semantic_path: str) -> int:
 
     This guards historical intent only; completed record fields are never moved.
     """
-    if assessment_taxon_path(semantic_path):
-        return 27
     head, dot, tail = semantic_path.partition(".")
     canonical = head.split("@", 1)[0] + dot + tail
+    if re.match(r"^(?:classification|crossmatch\.classification)\.contest\.[^.]+\.taxon(?:\.|$)", canonical):
+        return 28
+    if output_taxon_path(canonical):
+        return 27
     if (re.match(r"^summary\.(?:feature|photometry\.[^.]+\.feature)(?:\.|$)", canonical)
         or re.match(r"^classification\.contest(?:\.|$)", canonical)
         or re.match(r"^crossmatch\.transient(?:\.|$)", canonical)):

@@ -138,6 +138,7 @@ def test_gaia_and_panstarrs_rank_one_crossmatches_are_exact():
     assert ps1.fields["separation.total"] == 10.793845
     assert ps1.fields["photometry.g.psf.mag"] == 17.85
     assert ps1.fields["classification.contest.star.galaxy.score"] == 0.734667
+    assert ps1.fields["classification.contest.star.taxon"] == (1200,)
     debt = yaml.safe_load(DEBT.read_text(encoding="utf-8"))["unmapped"]
     debt_refs = {next(iter(entry)) for entry in debt}
     assert {"objects#i:objectidps2", "objects#i:objectidps3"} <= debt_refs
@@ -391,6 +392,7 @@ def test_frozen_scalar_accounting_and_positive_record_counts():
 
 def test_existing_fink_lowercase_assessments_keep_their_native_fields():
     records = _records(_build('objects'), 'classification@sextractor:fink')
-    expected = [{'contest.star.galaxy.score': row['i:classtar']} for row in _payload('objects')
+    expected = [{'contest.star.galaxy.score': row['i:classtar'], 'contest.star.taxon': (1200,)}
+                for row in _payload('objects')
                 if row.get('i:classtar') is not None]
     assert [dict(record.fields) for record in records] == expected

@@ -643,8 +643,11 @@ recompilation; unrelated older workflows and completed receipts remain intact.
 Shared classification presentation handles contests and continues to display
 historical assessment spellings from stored material.
 
-Per-output taxon derivation is explicitly the next PR (2b), before the original
-catalogue-label stage. This split does not infer target membership from a score.
+PR 2b (v27) materializes assessment taxa from reviewed producer vocabularies.
+Its v28 follow-up uses the same normalization owner to materialize
+`contest.<positive>.taxon` for delivered contests with known positives.
+The qualifier `within` stays in the inventory. These taxa describe the output
+targets and do not select a class or establish membership.
 
 ## Classification remodel foundations (version 25)
 

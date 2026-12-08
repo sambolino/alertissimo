@@ -18,7 +18,7 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 
 from alertissimo.data_layer.runtime.capability_graph import CapabilityGraph
 from alertissimo.data_layer.runtime.classification_headline import classification_derived_reference, headline_reference
-from alertissimo.data_layer.semantic_model.semantic_paths import assessment_taxon_path
+from alertissimo.data_layer.semantic_model.semantic_paths import output_taxon_path
 from alertissimo.orchestration.ir import (
     BooleanPredicate,
     ClassifyStep,
@@ -1169,7 +1169,7 @@ def _require_referenced_components(workflow: WorkflowIR, graph: CapabilityGraph,
             if (not reference.field_path or classification_derived_reference(reference)
                 or reference.semantic_type == "lightcurve" and reference.producer == "alertissimo"):
                 continue
-            component = (reference if assessment_taxon_path(reference.ontology_path) else
+            component = (reference if output_taxon_path(reference.ontology_path) else
                          reference.model_copy(update={"field_path": reference.field_path.split(".")[0]}))
             for owner_index in range(index - 1, population_start - 1, -1):
                 owner = steps[owner_index]

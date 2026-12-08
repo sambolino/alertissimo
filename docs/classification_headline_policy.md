@@ -344,6 +344,12 @@ null. A reviewed row needs both nonempty valid sets, positive contained in withi
 and a nonempty reference. Contest labels are questions, not native categorical
 labels; they cannot supply categorical discovery pushdown, headlines or voices.
 
+DSL v28 exposes the reviewed positive target of a delivered contest at
+`contest.<positive>.taxon`. A known positive can be exposed while its `within`
+domain is unresolved. The `within` set lives in the vocabulary, and the third
+component of a path such as `contest.SNIa.within` occupies the reference slot.
+Conflicting positive sets for the same target on one record leave its taxon unknown.
+
 The foundation records the reviewed SNN and star/galaxy domains under the existing
 inventory owners. It keeps RF checkpoint breadth, KN's exact background, Rubin
 SNN/EarlySNIa and LVRA physical taxonomy unresolved as approved. Splitting model
