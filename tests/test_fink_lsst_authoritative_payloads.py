@@ -199,14 +199,14 @@ def test_real_catalog_qualifiers_keep_native_type_label_fields(tmp_path, endpoin
     # Populate an absent/null optional catalogue type with a controlled label.
     row = copy.deepcopy(fixture(endpoint)[0])
     row[f"f:xm_x{catalog}_type"] = "synthetic-type-label"
-    path = f"crossmatch@{catalog}:fink.classification.best.class"
+    path = f"crossmatch@{catalog}:fink.classification.assessment.catalogue.class"
     mappings = registry()["mappings"]
     assert mappings[path] == [f"sources#f:xm_x{catalog}_type", f"conesearch#f:xm_x{catalog}_type"]
     assert not any(key.startswith(f"crossmatch@x{catalog}:fink.") for key in mappings)
     portfolio = _build_filtered(tmp_path, endpoint, [row], [path])
     record, = portfolio.records
     assert record.semantic_type == f"crossmatch@{catalog}:fink"
-    assert dict(record.fields) == {"classification.best.class": "synthetic-type-label"}
+    assert dict(record.fields) == {"classification.assessment.catalogue.class": "synthetic-type-label"}
 
     # Align catalogue identity, not field meaning: ZTF still carries a matched ID.
     ztf = yaml.safe_load((MAPPINGS.parents[1] / "ztf/mappings.yaml").read_text())
@@ -322,8 +322,8 @@ def test_rubin_native_destinations_converge_with_alerce_and_antares():
 def test_milliquas_native_type_is_matched_source_context(tmp_path, endpoint):
     row = copy.deepcopy(fixture(endpoint)[0])
     row["f:xm_milliquas_type"] = "Q"
-    path = "crossmatch@milliquas:fink.classification.best.class"
+    path = "crossmatch@milliquas:fink.classification.assessment.catalogue.class"
     portfolio = _build_filtered(tmp_path, endpoint, [row], [path])
     record, = portfolio.records
     assert record.semantic_type == "crossmatch@milliquas:fink"
-    assert dict(record.fields) == {"classification.best.class": "Q"}
+    assert dict(record.fields) == {"classification.assessment.catalogue.class": "Q"}

@@ -1667,7 +1667,7 @@ def _lower_fragment_intent(
                 new_references.extend(iter_semantic_references(step.predicate))
         from alertissimo.data_layer.semantic_model.semantic_paths import quantity_namespace_version
         namespace_version = max((quantity_namespace_version(path) for path in (
-            *(ref.ontology_path for ref in new_references),
+            *(ref.qualified_record_type + "." + ref.field_path for ref in new_references),
             *(key.expression for key in view.order_by or ()),
         )), default=1)
         spelling_version = 22 if (

@@ -266,6 +266,11 @@ def test_bad_producer_domain_declarations_fail(declaration):
      'crossmatch@gaia_dr3:antares.classification.assessment.dsc_unlisted.score'),
     ('crossmatch@gaia_dr3_variability:antares.classification.assessment.gaia_variability.class',
      'crossmatch@gaia_dr3_variability:antares.classification.assessment.catalogue.class'),
+    ('crossmatch@gaia_dr3_variability:fink.classification.assessment.variability.class',
+     'crossmatch@gaia_dr3_variability:fink.classification.assessment.catalogue.class'),
+    ('crossmatch@tns:fink.classification.best.class',
+     'crossmatch@tns:fink.classification.assessment.catalogue.class'),
+    ('crossmatch.classification.best', 'crossmatch.classification.assessment.catalogue'),
     ('crossmatch@allwise:antares.photometry.W1.mag', 'crossmatch@allwise:antares.photometry.W1.psf.mag'),
     ('crossmatch@allwise:antares.photometry.w4.mag.error', 'crossmatch@allwise:antares.photometry.W4.psf.mag.error'),
 ])
@@ -284,8 +289,10 @@ def test_retired_source_outputs_cannot_fall_through_ontology_wildcards(old, new)
 @pytest.mark.parametrize('path', [
     'classification@test.assessment.gaia_variability.class',
     'crossmatch@other:antares.classification.assessment.gaia_variability.class',
-    'crossmatch@gaia_dr3_variability:fink.classification.assessment.variability.class',
+    'crossmatch@gaia_dr3:fink.classification.assessment.variability.flag',
     'crossmatch@gaia_dr3:antares.classification.assessment.variability.flag',
+    'classification@tns:fink.best.class',
+    'crossmatch@sdss:lasair.transient.classification.best.class',
     'crossmatch@allwise:lasair.photometry.W1.mag',
     'crossmatch@gaia_dr3:antares.photometry.G.mag',
     'crossmatch@dsl.photometry.{filter}.mag',
@@ -294,6 +301,16 @@ def test_output_retirement_preserves_other_selectors_and_property_flags(path):
     from alertissimo.data_layer.semantic_model.semantic_paths import renamed_output_path
     assert renamed_output_path(path) is None
     assert SemanticPathModel.from_ontology().is_valid(path)
+
+
+def test_all_provider_mappings_put_matched_catalogue_labels_outside_best():
+    from alertissimo.data_layer.paths import PROVIDERS_ROOT
+    from alertissimo.data_layer.runtime import safe_load_yaml
+
+    for path in PROVIDERS_ROOT.glob('*/*/mappings.yaml'):
+        mappings = safe_load_yaml(path.read_bytes(), source=path)['mappings']
+        assert not [key for key in mappings if key.startswith('crossmatch@')
+                    and key.partition('.')[2].startswith('classification.best.')], path
 
 
 def test_future_output_rename_uses_the_same_compiler_path_and_does_not_retire_sibling_measures(monkeypatch):

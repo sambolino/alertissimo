@@ -19,7 +19,7 @@ from .predicates import Predicate, SemanticReference
 
 NonEmptyStr = Annotated[str, Field(min_length=1, pattern=r".*\S.*")]
 PositiveFloat = Annotated[float, Field(gt=0)]
-CURRENT_DSL_VERSION = 28
+CURRENT_DSL_VERSION = 29
 LIGHTCURVE_DERIVATION_METHOD = "photometry_v1"
 LIGHTCURVE_DERIVATION_ARRAYS = frozenset({"points", "forced_photometry_points", "magnitude_rate_points", "color_points"})
 
@@ -899,13 +899,17 @@ class WorkflowIR(IRModel):
             return value
         version = value.get("dsl_version", 1)
         old = type(version) is int and version < 16
+        steps = [step.model_dump() if isinstance(step, BaseModel) else step for step in steps]
+        sources = [source for step in steps if isinstance(step, dict) for source in step.get("sources") or ()]
+        fink_possible = not sources or any(not isinstance(source, dict) or source.get("broker") in (None, "fink")
+                                           for source in sources)
 
         def check(path):
             if retired_quantity_path(path):
                 raise ValueError(
                     f"quantity path {path!r} was retired in version 24; recompile from its DSL text"
                 )
-            required = quantity_namespace_version(path)
+            required = quantity_namespace_version(path, fink_possible=fink_possible)
             if type(version) is int and version < required:
                 raise ValueError(
                     f"quantity namespace {path!r} changed in version {required}; recompile from its DSL text"
@@ -932,6 +936,11 @@ class WorkflowIR(IRModel):
             noun, path = ref.get("semantic_type"), ref.get("field_path", "")
             if not isinstance(noun, str) or not isinstance(path, str):
                 return None
+            producer, channel = ref.get("producer"), ref.get("channel")
+            if isinstance(producer, str) or isinstance(channel, str):
+                noun += "@" + (producer if isinstance(producer, str) else "*")
+                if isinstance(channel, str):
+                    noun += ":" + channel
             path = path.strip().strip(".")
             return noun + ("." + path if path else "")
 
@@ -971,8 +980,6 @@ class WorkflowIR(IRModel):
                     predicate(operand, collection)
 
         for step in steps:
-            if isinstance(step, BaseModel):
-                step = step.model_dump()
             if not isinstance(step, dict):
                 continue
             predicate(step.get("predicate"))

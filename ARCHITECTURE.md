@@ -621,7 +621,7 @@ position-angle convention stays ledgered. See the
 Fink science module names now own the native model records: random_forest_snia,
 snn (both questions share one producer), kilonova, microlensing, superluminous,
 anomaly_detection and cats. The broker composite retains `classification@fink`
-best; embedded catalogue label moves follow in their separate PR. Producer
+best. Embedded catalogue labels use the matched-source assessment. Producer
 qualifiers distinguish assertions: two questions in one SNN record share one
 witness, while explicitly different producers are independent witnesses.
 
@@ -648,6 +648,15 @@ Its v28 follow-up uses the same normalization owner to materialize
 `contest.<positive>.taxon` for delivered contests with known positives.
 The qualifier `within` stays in the inventory. These taxa describe the output
 targets and do not select a class or establish membership.
+
+## Matched-source catalogue labels (version 29)
+
+Matched-source labels use `crossmatch.classification.assessment.catalogue.class`.
+The Fink Gaia DR3 variability catalogue's class uses the same output. The
+catalogue producer and delivering broker remain on the crossmatch qualifier.
+TNS reports about the candidate keep their separate `classification@tns` record.
+Stored workflows with affected selectors require recompilation. Persisted
+material keeps the field names recorded at acquisition.
 
 ## Classification remodel foundations (version 25)
 

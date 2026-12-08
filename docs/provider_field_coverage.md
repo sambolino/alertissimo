@@ -1328,7 +1328,7 @@ release; Fink/ZTF therefore keeps `panstarrs` pending verification. AllWISE rema
 | ALeRCE/ZTF | `catshtm_crossmatch` at each candidate's own summary position; 17 mapped catalogues below. |
 | ALeRCE/LSST | The same survey-independent positional service, with separate candidate/survey ownership. |
 | Fink/ZTF | Existing `objects` ID lookup, now also mapping `d:x3hsp` / `d:x4lac`. Other endpoint-only mappings are not automatically promised by this recipe. |
-| Fink/LSST | Existing `sources` lookup; `f:xm_milliquas_type` now maps to `crossmatch@milliquas:fink.classification.best.class`. |
+| Fink/LSST | Existing `sources` lookup; `f:xm_milliquas_type` now maps to `crossmatch@milliquas:fink.classification.assessment.catalogue.class`. |
 | Lasair/ZTF | One composed recipe: batched `objects` for TNS context and `sherlock_objects(lite=false)` for full Sherlock assertions. |
 | Lasair/LSST | One composed recipe: `object` fans out per ID, while `sherlock_object(lite=false)` uses its declared CSV binding. No plural LSST Sherlock endpoint is invented. |
 | ANTARES/ZTF | Existing `get_by_ztf_object_id`; canonical releases above, assertion scope retained. |
@@ -1430,8 +1430,8 @@ Fink uses the semantic catalogue names `3hsp`/`4lac` on both surveys:
 
 | Catalogue | ZTF mapping and native response fields | LSST mapping and native response fields |
 |---|---|---|
-| 3HSP | `crossmatch@3hsp:fink.identity.object_id` from `objects`/`sso`/`latests`/`anomaly` field `d:x3hsp` | `crossmatch@3hsp:fink.classification.best.class` from `sources`/`conesearch` field `f:xm_x3hsp_type` |
-| 4LAC | `crossmatch@4lac:fink.identity.object_id` from `objects`/`sso`/`latests`/`anomaly` field `d:x4lac` | `crossmatch@4lac:fink.classification.best.class` from `sources`/`conesearch` field `f:xm_x4lac_type` |
+| 3HSP | `crossmatch@3hsp:fink.identity.object_id` from `objects`/`sso`/`latests`/`anomaly` field `d:x3hsp` | `crossmatch@3hsp:fink.classification.assessment.catalogue.class` from `sources`/`conesearch` field `f:xm_x3hsp_type` |
+| 4LAC | `crossmatch@4lac:fink.identity.object_id` from `objects`/`sso`/`latests`/`anomaly` field `d:x4lac` | `crossmatch@4lac:fink.classification.assessment.catalogue.class` from `sources`/`conesearch` field `f:xm_x4lac_type` |
 
 The leading `x` is native Fink column spelling, not part of the semantic catalogue
 name. Native response keys and endpoint parameter values remain unchanged; these
@@ -1862,5 +1862,8 @@ PR 2b implements per-output assessment taxon
 from reviewed vocabularies for ALeRCE vectors on both surveys, Gaia DSC, Fink's
 microlensing/superluminous targets and CATS. The v28 follow-up materializes
 `contest.<positive>.taxon` for delivered contests with a reviewed positive.
-The conditional domain `within` stays in the vocabulary. Catalogue label moves remain the
-original PR 3; the original PR 6 closeout remains the stop point.
+The conditional domain `within` stays in the vocabulary. PR 3 (v29) moves
+Fink catalogue labels and the Gaia variability catalogue class to
+`classification.assessment.catalogue.class` on their crossmatch records. The
+other broker/survey mappings already use catalogue assessments for their
+embedded source labels. PR 6 remains the closeout.

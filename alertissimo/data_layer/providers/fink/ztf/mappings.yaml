@@ -430,17 +430,17 @@ mappings:
   - sso#d:tracklet
   - latests#d:tracklet
   - anomaly#d:tracklet
-  crossmatch@simbad:fink.classification.best.class:
+  crossmatch@simbad:fink.classification.assessment.catalogue.class:
   - objects#d:cdsxmatch
   - conesearch#d:cdsxmatch
   - sso#d:cdsxmatch
   - latests#d:cdsxmatch
   - anomaly#d:cdsxmatch
-  crossmatch@gcvs:fink.classification.best.class:
+  crossmatch@gcvs:fink.classification.assessment.catalogue.class:
   - sso#d:gcvs
   - latests#d:gcvs
   - anomaly#d:gcvs
-  crossmatch@vsx:fink.classification.best.class:
+  crossmatch@vsx:fink.classification.assessment.catalogue.class:
   - sso#d:vsx
   - latests#d:vsx
   - anomaly#d:vsx
@@ -448,7 +448,7 @@ mappings:
   - sso#d:spicy_id
   - latests#d:spicy_id
   - anomaly#d:spicy_id
-  crossmatch@spicy:fink.classification.best.class:
+  crossmatch@spicy:fink.classification.assessment.catalogue.class:
   - sso#d:spicy_class
   - latests#d:spicy_class
   - anomaly#d:spicy_class
@@ -605,7 +605,7 @@ mappings:
   - sso#d:tns
   - latests#d:tns
   - anomaly#d:tns
-  crossmatch@tns:fink.classification.best.class:
+  crossmatch@tns:fink.classification.assessment.catalogue.class:
   - objects#d:tns
   - sso#d:tns
   - latests#d:tns
@@ -615,7 +615,7 @@ mappings:
   - latests#d:gaiaVarFlag
   - anomaly#d:gaiaVarFlag
   # Separate VizieR I/358/vclassre query; it is not the I/355 Gaia DR3 row.
-  crossmatch@gaia_dr3_variability:fink.classification.assessment.variability.class:
+  crossmatch@gaia_dr3_variability:fink.classification.assessment.catalogue.class:
   - sso#d:gaiaClass
   - latests#d:gaiaClass
   - anomaly#d:gaiaClass
@@ -1830,7 +1830,7 @@ transforms:
         ? ''
         : null
       skip_null: true
-  crossmatch@simbad:fink.classification.best.class:
+  crossmatch@simbad:fink.classification.assessment.catalogue.class:
     objects#d:cdsxmatch:
       type: value_map
       map:
@@ -1867,7 +1867,7 @@ transforms:
         ? ''
         : null
       skip_null: true
-  crossmatch@gcvs:fink.classification.best.class:
+  crossmatch@gcvs:fink.classification.assessment.catalogue.class:
     sso#d:gcvs:
       type: value_map
       map:
@@ -1901,7 +1901,7 @@ transforms:
         -999: null
         -1: null
       skip_null: true
-  crossmatch@vsx:fink.classification.best.class:
+  crossmatch@vsx:fink.classification.assessment.catalogue.class:
     sso#d:vsx:
       type: value_map
       map:
@@ -1970,7 +1970,7 @@ transforms:
         -999: null
         -1: null
       skip_null: true
-  crossmatch@spicy:fink.classification.best.class:
+  crossmatch@spicy:fink.classification.assessment.catalogue.class:
     sso#d:spicy_class:
       type: value_map
       map:
@@ -3444,7 +3444,7 @@ transforms:
         : null
         Unknown: null
       skip_null: true
-  crossmatch@tns:fink.classification.best.class:
+  crossmatch@tns:fink.classification.assessment.catalogue.class:
     objects#d:tns:
       type: value_map
       map:
@@ -3502,7 +3502,7 @@ transforms:
       default: null
       skip_null: true
   # VizieR I/358/vclassre variability classification is a distinct catalog query.
-  crossmatch@gaia_dr3_variability:fink.classification.assessment.variability.class:
+  crossmatch@gaia_dr3_variability:fink.classification.assessment.catalogue.class:
     sso#d:gaiaClass:
       type: value_map
       map:

@@ -80,6 +80,28 @@ def graph():
     return build_capability_graph()
 
 
+def test_captured_fink_tns_label_keeps_a_separate_catalogue_assessment(graph):
+    capture = json.loads((ROOT / 'fink/lsst/classifier_audit_tns.json').read_text())
+    row, = capture['payload']
+    oid = str(row['r:diaObjectId'])
+    raw, = build_portfolios_from_execution(ExecutionResult(
+        capture['payload'], InternalExecutionProvenance(InternalExecutionId('tns:captured'),
+                                                        'fink', 'lsst', 'sources')))
+    candidate, = [record for record in raw.records if record.semantic_type == 'classification@tns:fink']
+    matched, = [record for record in raw.records if record.semantic_type == 'crossmatch@tns:fink']
+    assert candidate.get('best.class') == matched.get('classification.assessment.catalogue.class') == 'SN Ia'
+    assert matched.get('identity.object_id') == 'SN 2025mbp' and matched.get('redshift') == 0.04616
+    assert not matched.has('classification.best.class')
+    program = f'object {oid} from lsst via fink\nwith crossmatch from tns via fink\n'
+    condition = 'filter crossmatch@tns:fink.classification.assessment.catalogue.class = "SN Ia"'
+    validation = validate_dsl(program + condition, graph=graph, continue_from=None)
+    assert validation.is_runnable, validation.lowering_error
+    retired = validate_dsl(program + condition.replace('assessment.catalogue', 'best'), graph=graph,
+                           continue_from=None)
+    assert not retired.is_valid
+    assert any('renamed to' in issue.message for issue in retired.semantic.errors)
+
+
 @pytest.mark.parametrize("broker,origin", PAIRS)
 @pytest.mark.parametrize("label,codes,subtype", [
     ("SN Ia", (2222,), None), ("TDE", (2243,), None), ("SN", (2220, 2242, 2246), None),

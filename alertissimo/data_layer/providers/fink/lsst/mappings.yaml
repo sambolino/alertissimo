@@ -55,7 +55,7 @@ payloads:
     endpoint: tags
     path: "[]"
 mappings:
-  crossmatch@milliquas:fink.classification.best.class:
+  crossmatch@milliquas:fink.classification.assessment.catalogue.class:
   - sources#f:xm_milliquas_type
   - conesearch#f:xm_milliquas_type
   summary@lsst:fink.identity.object_id:
@@ -778,22 +778,22 @@ mappings:
   crossmatch@gaia_dr3:fink.classification.assessment.variability.flag:
   - sources#f:xm_gaiadr3_VarFlag
   - conesearch#f:xm_gaiadr3_VarFlag
-  crossmatch@gcvs:fink.classification.best.class:
+  crossmatch@gcvs:fink.classification.assessment.catalogue.class:
   - sources#f:xm_gcvs_type
   - conesearch#f:xm_gcvs_type
-  crossmatch@vsx:fink.classification.best.class:
+  crossmatch@vsx:fink.classification.assessment.catalogue.class:
   - sources#f:xm_vsx_Type
   - conesearch#f:xm_vsx_Type
-  crossmatch@simbad:fink.classification.best.class:
+  crossmatch@simbad:fink.classification.assessment.catalogue.class:
   - sources#f:xm_simbad_otype
   - conesearch#f:xm_simbad_otype
-  crossmatch@spicy:fink.classification.best.class:
+  crossmatch@spicy:fink.classification.assessment.catalogue.class:
   - sources#f:xm_spicy_class
   - conesearch#f:xm_spicy_class
-  crossmatch@3hsp:fink.classification.best.class:
+  crossmatch@3hsp:fink.classification.assessment.catalogue.class:
   - sources#f:xm_x3hsp_type
   - conesearch#f:xm_x3hsp_type
-  crossmatch@4lac:fink.classification.best.class:
+  crossmatch@4lac:fink.classification.assessment.catalogue.class:
   - sources#f:xm_x4lac_type
   - conesearch#f:xm_x4lac_type
   crossmatch@tns:fink.identity.object_id:
@@ -802,7 +802,7 @@ mappings:
   classification@tns:fink.best.class:
   - sources#f:xm_tns_type
   - conesearch#f:xm_tns_type
-  crossmatch@tns:fink.classification.best.class:
+  crossmatch@tns:fink.classification.assessment.catalogue.class:
   - sources#f:xm_tns_type
   - conesearch#f:xm_tns_type
   crossmatch@tns:fink.redshift:
