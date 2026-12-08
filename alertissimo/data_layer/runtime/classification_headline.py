@@ -127,7 +127,9 @@ def output_taxon_input(reference, field) -> bool:
     requested_parent, _, wanted = requested.rpartition(".")
     contest = requested_parent in {"contest", "classification.contest"}
     if contest:
-        if declared_parent != requested or measure not in {"probability", "score"}:
+        scope, _, positive = declared_parent.rpartition(".")
+        if (scope != requested_parent or not positive or wanted not in (positive, "{positive}")
+            or measure not in {"probability", "score"}):
             return False
     elif (declared_parent != requested_parent or not output
           or output != wanted and "{output}" not in (output, wanted)

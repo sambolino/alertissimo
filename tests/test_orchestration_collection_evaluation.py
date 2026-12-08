@@ -278,6 +278,50 @@ def test_count_record_condition_output_domain_stays_on_its_element():
     assert truth(p, expression + ' = 1') is None
 
 
+CONTEST = 'classification@snn:fink.contest'
+PAIR = f'{CONTEST}.{{positive}}.{{reference}}'
+ANY_CONTEST = 'for any {positive}, {reference}: '
+
+
+@pytest.mark.parametrize('nested', [False, True])
+def test_contest_domain_contains_only_delivered_pairs_and_keeps_case(nested):
+    fields = {'contest': {'SNIa': {'nonIa': {'probability': 0.2}, 'taxon': (2222,)},
+                          'star': {'galaxy': {'probability': 0.99}, 'taxon': (1200,)}}} if nested else {
+        'contest.SNIa.nonIa.probability': 0.2, 'contest.SNIa.taxon': (2222,),
+        'contest.star.galaxy.probability': 0.99, 'contest.star.taxon': (1200,),
+    }
+    p = candidate(('classification@snn:fink', fields))
+    assert truth(p, ANY_CONTEST + f'(not (exists {PAIR}.probability))') is False
+    matches_ia = f'{CONTEST}.{{positive}}.taxon = "snia"'
+    assert truth(p, ANY_CONTEST + f'({matches_ia} and {PAIR}.probability > 0.8)') is False
+    assert truth(p, ANY_CONTEST + f'({matches_ia} and {PAIR}.probability <= 0.2)') is True
+
+
+def test_contest_pairs_never_join_measures_from_different_assertions():
+    p = candidate(('classification@snn:fink', {'contest.SNIa.nonIa.score': 0.95}),
+                  ('classification@snn:fink', {'contest.SNIa.nonIa.probability': 0.95}))
+    assert truth(p, ANY_CONTEST + f'({PAIR}.probability >= 0.8)') is True
+    assert truth(p, ANY_CONTEST + f'({PAIR}.score >= 0.8 and {PAIR}.probability >= 0.8)') is None
+    assert truth(p, ANY_CONTEST + f'(not (exists {PAIR}.probability))') is True
+    condition = 'count(classification@snn:fink where ' + ANY_CONTEST + '(contest.{positive}.{reference}.score > 0.8))'
+    assert truth(p, condition + ' >= 1') is True
+
+
+@pytest.mark.parametrize('fields', [{}, {'contest.SNIa.taxon': (2222,), 'contest.SNIa.within': (2220,)},
+                                    {'contest.SNIa.nonIa.probability': None}])
+def test_empty_or_unavailable_paired_measures_stay_unknown_under_negation(fields):
+    p = candidate(('classification@snn:fink', fields))
+    expression = ANY_CONTEST + f'({PAIR}.probability > 0.5)'
+    assert truth(p, expression) is None
+    assert truth(p, f'not ({expression})') is None
+
+
+def test_contest_taxon_stays_unknown_for_an_unreviewed_positive():
+    p = candidate(('classification@snn:fink', {'contest.SNIa.nonIa.probability': 0.9}))
+    expression = ANY_CONTEST + f'({CONTEST}.{{positive}}.taxon = "snia" and {PAIR}.probability > 0.8)'
+    assert truth(p, expression) is None
+
+
 def test_multiple_products_never_pool_or_pick_first_even_with_complete_test_proofs():
     p = candidate(curve([point()] * 4), curve([point()] * 5))
     for expression in (f'count({LC}.points) >= 5', f'min({LC}.points.photometry.g.psf.mag) < 19'):

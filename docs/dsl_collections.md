@@ -60,7 +60,29 @@ where for any {output}: (
 )
 ```
 
-The last threshold is a query example, not a classifier acceptance policy.
+```text
+filter for any {positive}, {reference}: (
+    classification@snn:fink.contest.{positive}.taxon = "snia"
+    and classification@snn:fink.contest.{positive}.{reference}.probability >= 0.8
+)
+```
+
+The thresholds are query examples. A contest quantifier requires material from
+one classification or matched-source selector. It evaluates each delivered
+`(positive, reference)` pair on its own assertion, including when the selector
+matches several alert rows. It keeps the producer's spelling and follows the
+existing any-record semantics for scalar predicates. The positive taxon can be
+tested alongside either the probability or the native score. A taxon leaf by
+itself creates no pair, an unreviewed positive's taxon remains unknown, and an
+empty contest domain is unknown even under negation. The same form can be used
+inside a record count with element-relative paths. Contest pairs use `for any`
+with a data-derived domain.
+
+DSL v31 stores both contest parameter names in the quantifier's `parameter`
+array. Single-parameter nodes retain their string shape and older compatible
+workflows keep their versions. A continuation with a new paired quantifier
+raises the version and keeps the completed prefix.
+
 Magnitude examples do not imply automatic conversion of flux-only/negative values.
 `max(<projection path>) <op> <number>` is admitted by the design symmetrically
 with `min`. Quantifiers may nest, but an inner parameter may not shadow an outer

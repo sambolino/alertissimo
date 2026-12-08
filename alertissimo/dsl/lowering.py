@@ -51,6 +51,7 @@ from alertissimo.orchestration.ir import (
     and_predicates,
     iter_semantic_references,
 )
+from alertissimo.orchestration.ir.models import CONTEST_QUANTIFIER_VERSION
 from alertissimo.orchestration.results import ResultOrderSpec, ResultViewSpec
 
 from .capability_validation import (
@@ -1543,7 +1544,7 @@ def _lower_fragment_intent(
     """Lower continuation intent using its actual canonical base."""
     # Validate the old prefix before a fresh clause can raise the run version.
     # Completed intent must not escape a recompilation guard through an upgrade.
-    if base_workflow.dsl_version < 30:
+    if base_workflow.dsl_version < CONTEST_QUANTIFIER_VERSION:
         try:
             WorkflowIR.model_validate(base_workflow.model_dump())
         except ValueError as error:
@@ -1683,11 +1684,16 @@ def _lower_fragment_intent(
             any(literal_parameters(ref.ontology_path) for ref in new_references)
             or any(literal_parameters(key.expression) for key in view.order_by or ())
         ) else 1
+        # Validation requires a joint reference in every contest quantifier.
+        contest_version = CONTEST_QUANTIFIER_VERSION if any(
+            ".{positive}.{reference}" in ref.field_path for ref in new_references
+        ) else 1
         workflow = WorkflowIR(
             steps=steps,
             name=name if name is not None else base_workflow.name,
             description=base_workflow.description,
-            dsl_version=max(base_workflow.dsl_version, namespace_version, spelling_version, 11 if view.order_by else 1,
+            dsl_version=max(base_workflow.dsl_version, namespace_version, spelling_version, contest_version,
+                            11 if view.order_by else 1,
                             13 if any(isinstance(step, LightcurveStep) for step in steps[len(base_workflow.steps):]) else 1,
                             14 if any(isinstance(step, GetCrossmatchStep) or any(
                                 ref.semantic_type == "crossmatch" for ref in iter_semantic_references(step.predicate))

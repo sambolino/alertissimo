@@ -28,7 +28,7 @@ comparison: operand COMP_OP operand
 aggregate: COUNT "(" reference (WHERE expression)? ")" -> count_aggregate
          | MIN "(" reference ")"                     -> min_aggregate
          | MAX "(" reference ")"                     -> max_aggregate
-quantifier: FOR quantifier_kind PARAMETER domain_restriction? ":" "(" expression ")"
+quantifier: FOR quantifier_kind PARAMETER ("," PARAMETER)? domain_restriction? ":" "(" expression ")"
 quantifier_kind: "any"i -> any_kind
                | "every"i -> every_kind
 domain_restriction: "in"i "[" [DOMAIN_VALUE ("," DOMAIN_VALUE)*] "]"

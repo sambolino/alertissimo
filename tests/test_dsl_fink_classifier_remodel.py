@@ -16,6 +16,7 @@ from alertissimo.data_layer.representations import (
 from alertissimo.data_layer.runtime.classification_headline import load_policy
 from alertissimo.data_layer.runtime.record_builder import build_portfolios_from_execution
 from alertissimo.data_layer.presentation.portfolio_classification import classification_rows
+from alertissimo.dsl import compile_surface_fragment, parse_surface_fragment
 from alertissimo.dsl.predicate_lowering import lower_expression_predicate
 from alertissimo.orchestration.ir import WorkflowIR
 from alertissimo.orchestration.confirmation.capability import reviewed_classifier_voice
@@ -230,6 +231,38 @@ def test_two_snn_questions_still_require_one_assertion_witness():
     assert evaluate_portfolio_predicate_truth(p,predicate) is False
     good = Portfolio(p.internal_portfolio_id, p.records+(record('three',0.95,0.95),))
     assert evaluate_portfolio_predicate_truth(good,predicate) is True
+
+
+@pytest.mark.parametrize('placement', ['where', 'filter', 'count', 'crossmatch'])
+def test_paired_contest_quantifier_uses_existing_offline_material(placement):
+    start = 'object ZTF21abfmbix from ztf via fink\n'
+    names = 'for any {positive}, {reference}: '
+    condition = names + ('(classification@snn:fink.contest.{positive}.taxon = "snia" and '
+                         'classification@snn:fink.contest.{positive}.{reference}.probability >= 0)')
+    retrieval = 'with classification from snn via fink\n'
+    if placement == 'count':
+        condition = 'count(classification@snn:fink where ' + condition.replace('classification@snn:fink.', '') + ') >= 1'
+    elif placement == 'crossmatch':
+        retrieval = 'with crossmatch from panstarrs via fink\n'
+        condition = names + '(crossmatch@panstarrs:fink.classification.contest.{positive}.{reference}.score >= 0)'
+    source = start + ('where ' if placement == 'where' else retrieval + 'filter ') + condition
+    executor = Executor()
+    result = execute_dsl(source, executor=executor, continue_from=None)
+    assert len(result.portfolios) == 1 and executor.calls == [('ztf', 'objects')]
+    assert result.workflow.dsl_version == 31
+    assert WorkflowRun.model_validate_json(result.run.model_dump_json()).workflow == result.workflow
+    assert len(normalize_workflow_execution(result.staged.execution).steps[-1].portfolios) == 1
+
+    snapshot = result.to_dict()
+    child = execute_dsl('filter ' + condition, executor=executor, continue_from=result)
+    assert len(child.portfolios) == 1 and executor.calls == [('ztf', 'objects')]
+    assert result.to_dict() == snapshot
+
+    prefix = result.workflow.steps[:-1]
+    old = WorkflowIR(steps=prefix, dsl_version=30)
+    continued = compile_surface_fragment(parse_surface_fragment('filter ' + condition), old)
+    assert continued.workflow.dsl_version == 31 and continued.workflow.steps[:len(prefix)] == prefix
+    assert old.dsl_version == 30
 
 
 @pytest.mark.parametrize('path,new', [

@@ -681,8 +681,16 @@ provenance and units in mapping descriptions. `crossmatch.transient.classificati
 reserves the association hypothesis separately from source classification.
 The new container namespaces refuse affected pre-25 intent with the recompilation
 remedy. These foundations do not move existing producer records, mappings or
-completed receipts. Producer splits, catalogue-label relocations, source lineage
-and the two-parameter contest quantifier follow as separate reviewed PRs.
+completed receipts.
+
+## Paired contest quantifier (version 31)
+
+`for any {positive}, {reference}` binds a delivered pair on one assertion. It
+can test that pair's probability or score alongside the positive taxon, including
+in an element-relative count condition. Classification and matched-source
+selectors keep their existing evidence routes. The body is evaluated locally and
+an empty domain gives unknown. Existing assessment and band quantifiers keep their
+single-parameter representation. See [collection predicates](docs/dsl_collections.md).
 
 ## ANTARES catalogue closeout (version 24)
 

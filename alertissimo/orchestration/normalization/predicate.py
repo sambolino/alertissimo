@@ -165,6 +165,26 @@ def _branch_present(value: Any, path: str) -> bool:
     return bool(dot and _branch_present(value.get(first, _MISSING), rest))
 
 
+def _contest_pairs(record: SemanticRecord, prefix: str) -> tuple[tuple[str, str], ...]:
+    """Read the delivered pairs on this assertion, preserving producer spelling."""
+    measures = {"probability", "score"}
+    pairs = {}
+    for path in record.fields:
+        if path.startswith(prefix + "."):
+            parts = path[len(prefix) + 1:].split(".")
+            if len(parts) == 3 and parts[0] and parts[1] and parts[2] in measures:
+                pairs[parts[0], parts[1]] = None
+    nested = _lookup(record, prefix)
+    if isinstance(nested, Mapping):
+        for positive, references in nested.items():
+            if not isinstance(positive, str) or not positive or not isinstance(references, Mapping):
+                continue
+            for reference, fields in references.items():
+                if isinstance(reference, str) and reference and isinstance(fields, Mapping) and measures.intersection(fields):
+                    pairs[positive, reference] = None
+    return tuple(pairs)
+
+
 def _array_members(value: Any, path: str) -> tuple[tuple[Any, ...] | None, bool]:
     """Resolve an explicit array path within one product, retaining malformed gaps."""
     if isinstance(value, SemanticRecord):
@@ -597,16 +617,26 @@ def evaluate_portfolio_predicate_truth(
         return domain, key, record
 
     def quantify(node, negate, element, collection):
+        contest = isinstance(node.parameter, tuple)
+        names = node.parameter if contest else (node.parameter,)
+        key = record = None
         if node.parameter == "filter":
             domain = declared_filters(node.operand, collection)
             if node.values is not None:
                 domain = node.values if domain is not None and set(node.values) <= set(domain) else None
-            key = record = None
+        elif contest:
+            reference = next((ref for ref in iter_semantic_references(node.operand, collection)
+                              if ".{positive}.{reference}" in ref.field_path), None)
+            if reference is None:
+                return None
+            assertion = element if collection is not None else bound.get(_selector(reference))
+            prefix = reference.field_path.split(".{positive}", 1)[0]
+            domain = _contest_pairs(assertion, prefix) if isinstance(assertion, SemanticRecord) else ()
         else:
             domain, key, record = output_domain(node, element, collection)
         if not domain:
             return None  # Empty or unavailable domains remain unknown under NOT too.
-        previous_parameter = parameters.get(node.parameter, _MISSING)
+        previous_parameters = {name: parameters.get(name, _MISSING) for name in names}
         previous_record = bound.get(key, _MISSING) if key is not None else _MISSING
         conjunction = (node.quantifier == "every") != negate
         unknown = False
@@ -614,7 +644,7 @@ def evaluate_portfolio_predicate_truth(
             if key is not None:
                 bound[key] = record
             for value in domain:
-                parameters[node.parameter] = value
+                parameters.update(zip(names, value if contest else (value,), strict=True))
                 result = evaluate(node.operand, negate=negate, element=element, collection=collection)
                 if result is None:
                     unknown = True
@@ -622,10 +652,11 @@ def evaluate_portfolio_predicate_truth(
                     return result
             return None if unknown else conjunction
         finally:
-            if previous_parameter is _MISSING:
-                parameters.pop(node.parameter, None)
-            else:
-                parameters[node.parameter] = previous_parameter
+            for name, previous in previous_parameters.items():
+                if previous is _MISSING:
+                    parameters.pop(name, None)
+                else:
+                    parameters[name] = previous
             if key is not None:
                 if previous_record is _MISSING:
                     bound.pop(key, None)
@@ -643,9 +674,8 @@ def evaluate_portfolio_predicate_truth(
             if path is None:
                 return None
             reference = node.reference.model_copy(update={"field_path": path})
-            if "{output}" in node.reference.field_path:
-                # A new output quantifier binds one assertion. Preserve the
-                # whole-view explicit-absence rule only for existing scalar forms.
+            if any("{" + name + "}" in node.reference.field_path for name in ("output", "positive", "reference")):
+                # Data-derived quantifiers check existence on the bound assertion.
                 record = bound.get(_selector(node.reference))
                 return not (record is not None and _existing_component(
                     record, reference, portfolio, value=operand_value(node.reference, element)))
