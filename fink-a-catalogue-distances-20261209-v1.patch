@@ -1,0 +1,1440 @@
+diff --git a/ARCHITECTURE.md b/ARCHITECTURE.md
+index b0f1de29d5110bc8bc30958831bcaa461b040b76..8e3a26eed160c701d6e084e58b910e0b7bb64a42 100644
+--- a/ARCHITECTURE.md
++++ b/ARCHITECTURE.md
+@@ -533,7 +533,7 @@ No kind is guessed and no PR auto-merges. The classifier policy guide owns the
+   completeness remain open. Required-component receipts independently prove explicit
+   empty arrays; no persisted result fields are added.
+   No Portfolio/result schema or runtime layer is added. WorkflowIR carries
+-  `dsl_version`: new construction uses 32; unversioned serialized IR loads as 1,
++  `dsl_version`: new construction uses 34; unversioned serialized IR loads as 1,
+   and newer versions are refused. Existing version-1/2/3/4 workflows retain their
+   versions, except the refused pre-version-5 combination of confirm and latest;
+   `get_measurement` requires 3 and cannot implicitly upgrade continuation.
+diff --git a/alertissimo/data_layer/providers/antares/ztf/classifiers.yaml b/alertissimo/data_layer/providers/antares/ztf/classifiers.yaml
+index e83bcabcead1b12366a57d87ce30469689e92f10..7395ded7f646f091a40668383d36891650043665 100644
+--- a/alertissimo/data_layer/providers/antares/ztf/classifiers.yaml
++++ b/alertissimo/data_layer/providers/antares/ztf/classifiers.yaml
+@@ -148,7 +148,7 @@
+       "sentinels": []
+     },
+     {
+-      "producer": "panstarrs",
++      "producer": "panstarrs_dr1",
+       "kind": "score_only",
+       "description": "Native star/galaxy score of the nearest Pan-STARRS source in the ZTF alert packet. Source scope only. Catalogue release review is separate.",
+       "sources": [
+diff --git a/alertissimo/data_layer/providers/antares/ztf/mappings.yaml b/alertissimo/data_layer/providers/antares/ztf/mappings.yaml
+index 14a24fd40cb40f8b5907fc3717fe60ce515c81ae..5031430f165c15e8ffe6b0d0842363a8346a1c4c 100644
+--- a/alertissimo/data_layer/providers/antares/ztf/mappings.yaml
++++ b/alertissimo/data_layer/providers/antares/ztf/mappings.yaml
+@@ -1965,16 +1965,16 @@ mappings:
+   classification@sextractor:antares.contest.star.galaxy.score:
+   - locus_alerts#properties.ztf_classtar
+   # description: properties.ztf_objectidps1. Identifier of the nearest PS1 source within 30 arcsec. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
+-  crossmatch@panstarrs:antares.identity.object_id:
++  crossmatch@panstarrs_dr1:antares.identity.object_id:
+   - locus_alerts#properties.ztf_objectidps1
+   # description: properties.ztf_distpsnr1. Separation to the rank-1 PS1 source in arcsec. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
+-  crossmatch@panstarrs:antares.separation.total:
++  crossmatch@panstarrs_dr1:antares.separation.total:
+   - locus_alerts#properties.ztf_distpsnr1
+   # description: properties.ztf_sgscore1. Rank-1 PS1 source morphology score. Values closer to one favour star. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
+-  crossmatch@panstarrs:antares.classification.contest.star.galaxy.score:
++  crossmatch@panstarrs_dr1:antares.classification.contest.star.galaxy.score:
+   - locus_alerts#properties.ztf_sgscore1
+   # description: properties.ztf_nmtchps. Total number of PS1 matches within 30 arcsec. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
+-  crossmatch@panstarrs:antares.match_count:
++  crossmatch@panstarrs_dr1:antares.match_count:
+   - locus_alerts#properties.ztf_nmtchps
+   # description: properties.ztf_neargaia. Separation to the nearest Gaia DR1 source in arcsec, with no brightness cut. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
+   crossmatch@gaia_dr1:antares.separation.total:
+@@ -1983,16 +1983,16 @@ mappings:
+   crossmatch@gaia_dr1:antares.photometry.G.mag:
+   - locus_alerts#properties.ztf_maggaia
+   # description: properties.ztf_sgmag1. Rank-1 PS1 source g-band PSF magnitude. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
+-  crossmatch@panstarrs:antares.photometry.g.psf.mag:
++  crossmatch@panstarrs_dr1:antares.photometry.g.psf.mag:
+   - locus_alerts#properties.ztf_sgmag1
+   # description: properties.ztf_srmag1. Rank-1 PS1 source r-band PSF magnitude. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
+-  crossmatch@panstarrs:antares.photometry.r.psf.mag:
++  crossmatch@panstarrs_dr1:antares.photometry.r.psf.mag:
+   - locus_alerts#properties.ztf_srmag1
+   # description: properties.ztf_simag1. Rank-1 PS1 source i-band PSF magnitude. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
+-  crossmatch@panstarrs:antares.photometry.i.psf.mag:
++  crossmatch@panstarrs_dr1:antares.photometry.i.psf.mag:
+   - locus_alerts#properties.ztf_simag1
+   # description: properties.ztf_szmag1. Rank-1 PS1 source z-band PSF magnitude. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
+-  crossmatch@panstarrs:antares.photometry.z.psf.mag:
++  crossmatch@panstarrs_dr1:antares.photometry.z.psf.mag:
+   - locus_alerts#properties.ztf_szmag1
+ 
+ transforms:
+@@ -2064,25 +2064,25 @@ transforms:
+     locus_alerts#properties.ztf_ssmagnr: {type: value_map, map: {-999: null}, skip_null: true}
+   classification@sextractor:antares.contest.star.galaxy.score:
+     locus_alerts#properties.ztf_classtar: {skip_null: true}
+-  crossmatch@panstarrs:antares.identity.object_id:
++  crossmatch@panstarrs_dr1:antares.identity.object_id:
+     locus_alerts#properties.ztf_objectidps1: &ztf_packet_catalogue_null {type: value_map, map: {'': null, Unknown: null, nan: null, None: null, -999: null, -1: null}, skip_null: true}
+-  crossmatch@panstarrs:antares.separation.total:
++  crossmatch@panstarrs_dr1:antares.separation.total:
+     locus_alerts#properties.ztf_distpsnr1: *ztf_packet_catalogue_null
+-  crossmatch@panstarrs:antares.classification.contest.star.galaxy.score:
++  crossmatch@panstarrs_dr1:antares.classification.contest.star.galaxy.score:
+     locus_alerts#properties.ztf_sgscore1: *ztf_packet_catalogue_null
+-  crossmatch@panstarrs:antares.match_count:
++  crossmatch@panstarrs_dr1:antares.match_count:
+     locus_alerts#properties.ztf_nmtchps: *ztf_packet_catalogue_null
+   crossmatch@gaia_dr1:antares.separation.total:
+     locus_alerts#properties.ztf_neargaia: *ztf_packet_catalogue_null
+   crossmatch@gaia_dr1:antares.photometry.G.mag:
+     locus_alerts#properties.ztf_maggaia: *ztf_packet_catalogue_null
+-  crossmatch@panstarrs:antares.photometry.g.psf.mag:
++  crossmatch@panstarrs_dr1:antares.photometry.g.psf.mag:
+     locus_alerts#properties.ztf_sgmag1: *ztf_packet_catalogue_null
+-  crossmatch@panstarrs:antares.photometry.r.psf.mag:
++  crossmatch@panstarrs_dr1:antares.photometry.r.psf.mag:
+     locus_alerts#properties.ztf_srmag1: *ztf_packet_catalogue_null
+-  crossmatch@panstarrs:antares.photometry.i.psf.mag:
++  crossmatch@panstarrs_dr1:antares.photometry.i.psf.mag:
+     locus_alerts#properties.ztf_simag1: *ztf_packet_catalogue_null
+-  crossmatch@panstarrs:antares.photometry.z.psf.mag:
++  crossmatch@panstarrs_dr1:antares.photometry.z.psf.mag:
+     locus_alerts#properties.ztf_szmag1: *ztf_packet_catalogue_null
+   summary@ztf:antares.detection_count:
+     locus#properties.num_mag_values: &antares_locus_detection_count
+diff --git a/alertissimo/data_layer/providers/fink/lsst/mappings.yaml b/alertissimo/data_layer/providers/fink/lsst/mappings.yaml
+index d601c72a99e5ead74d7f48da8b56b6ca34556009..9a3a96616cbddfbf3a3662d348d32e792eb0e705 100644
+--- a/alertissimo/data_layer/providers/fink/lsst/mappings.yaml
++++ b/alertissimo/data_layer/providers/fink/lsst/mappings.yaml
+@@ -826,12 +826,17 @@ mappings:
+   crossmatch@mangrove:fink.identity.hyperleda_id:
+   - sources#f:xm_mangrove_HyperLEDA_name
+   - conesearch#f:xm_mangrove_HyperLEDA_name
+-  crossmatch@mangrove:fink.separation.total:
++  crossmatch@mangrove:fink.distance.estimate.cosmological.angular_diameter:
+   - sources#f:xm_mangrove_ang_dist
+   - conesearch#f:xm_mangrove_ang_dist
+-  crossmatch@mangrove:fink.luminosity_distance:
++  crossmatch@mangrove:fink.distance.estimate.cosmological.luminosity:
+   - sources#f:xm_mangrove_lum_dist
+   - conesearch#f:xm_mangrove_lum_dist
++  crossmatch@mangrove:fink.distance.estimate.cosmological.unit:
++  - sources#f:xm_mangrove_lum_dist
++  - conesearch#f:xm_mangrove_lum_dist
++  - sources#f:xm_mangrove_ang_dist
++  - conesearch#f:xm_mangrove_ang_dist
+   survey@lsst:fink.time.night:
+   - statistics#f:night
+   survey@lsst:fink.alert_count:
+@@ -1033,6 +1038,26 @@ mappings:
+   - sources#f:fink_broker_version
+   - conesearch#f:fink_broker_version
+ transforms:
++  crossmatch@mangrove:fink.distance.estimate.cosmological.luminosity:
++    sources#f:xm_mangrove_lum_dist: &mangrove_positive_distance
++      type: positive_float
++      skip_null: true
++      note: Luminosity distance of the matched Mangrove galaxy, in Mpc.
++    conesearch#f:xm_mangrove_lum_dist: *mangrove_positive_distance
++  crossmatch@mangrove:fink.distance.estimate.cosmological.angular_diameter:
++    sources#f:xm_mangrove_ang_dist:
++      type: positive_float
++      skip_null: true
++      note: Angular-diameter distance of the matched Mangrove galaxy, in Mpc. This is a cosmological distance.
++    conesearch#f:xm_mangrove_ang_dist: *mangrove_positive_distance
++  crossmatch@mangrove:fink.distance.estimate.cosmological.unit:
++    sources#f:xm_mangrove_lum_dist: &mangrove_distance_unit
++      type: positive_float
++      default: Mpc
++      skip_null: true
++    conesearch#f:xm_mangrove_lum_dist: *mangrove_distance_unit
++    sources#f:xm_mangrove_ang_dist: *mangrove_distance_unit
++    conesearch#f:xm_mangrove_ang_dist: *mangrove_distance_unit
+   crossmatch@gaia_dr3:fink.identity.object_id:
+     sources#f:xm_gaiadr3_DR3Name: &valid_crossmatch_identity
+       type: value_map
+diff --git a/alertissimo/data_layer/providers/fink/ztf/classifiers.yaml b/alertissimo/data_layer/providers/fink/ztf/classifiers.yaml
+index 2ba94b0d3a8913f5777347f1780c4f85725373df..66b90571dcf6eddbbeab3e57223c05f01705999b 100644
+--- a/alertissimo/data_layer/providers/fink/ztf/classifiers.yaml
++++ b/alertissimo/data_layer/providers/fink/ztf/classifiers.yaml
+@@ -976,7 +976,7 @@
+       "sentinels": []
+     },
+     {
+-      "producer": "panstarrs",
++      "producer": "panstarrs_dr1",
+       "kind": "score_only",
+       "description": "Pan-STARRS source native star/galaxy axis in embedded classification.contest.star.galaxy.score. Source scope only; no categorical source best or candidate vote is inferred. Release review is separate.",
+       "sources": [
+diff --git a/alertissimo/data_layer/providers/fink/ztf/mappings.yaml b/alertissimo/data_layer/providers/fink/ztf/mappings.yaml
+index 0f3e72d8d54ffc1afcc34b033ac7a3085752e466..79116d65938eb91780a47e4269f65620abcbdb74 100644
+--- a/alertissimo/data_layer/providers/fink/ztf/mappings.yaml
++++ b/alertissimo/data_layer/providers/fink/ztf/mappings.yaml
+@@ -474,17 +474,26 @@ mappings:
+   - sso#d:mangrove_HyperLEDA_name
+   - latests#d:mangrove_HyperLEDA_name
+   - anomaly#d:mangrove_HyperLEDA_name
+-  crossmatch@mangrove:fink.separation.total:
++  crossmatch@mangrove:fink.distance.estimate.cosmological.angular_diameter:
+   - objects#d:mangrove_ang_dist
+   - sso#d:mangrove_ang_dist
+   - latests#d:mangrove_ang_dist
+   - anomaly#d:mangrove_ang_dist
+-  crossmatch@mangrove:fink.luminosity_distance:
++  crossmatch@mangrove:fink.distance.estimate.cosmological.luminosity:
+   - objects#d:mangrove_lum_dist
+   - sso#d:mangrove_lum_dist
+   - latests#d:mangrove_lum_dist
+   - anomaly#d:mangrove_lum_dist
+-  crossmatch@panstarrs:fink.match_count:
++  crossmatch@mangrove:fink.distance.estimate.cosmological.unit:
++  - objects#d:mangrove_lum_dist
++  - sso#d:mangrove_lum_dist
++  - latests#d:mangrove_lum_dist
++  - anomaly#d:mangrove_lum_dist
++  - objects#d:mangrove_ang_dist
++  - sso#d:mangrove_ang_dist
++  - latests#d:mangrove_ang_dist
++  - anomaly#d:mangrove_ang_dist
++  crossmatch@panstarrs_dr1:fink.match_count:
+   - objects#i:nmtchps
+   - sso#i:nmtchps
+   - latests#i:nmtchps
+@@ -562,37 +571,37 @@ mappings:
+   - statistics#basic:sci
+   survey@fink.snapshot_key:
+   - statistics#key:key
+-  crossmatch@panstarrs:fink.identity.object_id:
++  crossmatch@panstarrs_dr1:fink.identity.object_id:
+   - objects#i:objectidps1
+   - sso#i:objectidps1
+   - latests#i:objectidps1
+   - anomaly#i:objectidps1
+-  crossmatch@panstarrs:fink.separation.total:
++  crossmatch@panstarrs_dr1:fink.separation.total:
+   - objects#i:distpsnr1
+   - sso#i:distpsnr1
+   - latests#i:distpsnr1
+   - anomaly#i:distpsnr1
+-  crossmatch@panstarrs:fink.photometry.g.psf.mag:
++  crossmatch@panstarrs_dr1:fink.photometry.g.psf.mag:
+   - objects#i:sgmag1
+   - sso#i:sgmag1
+   - latests#i:sgmag1
+   - anomaly#i:sgmag1
+-  crossmatch@panstarrs:fink.photometry.r.psf.mag:
++  crossmatch@panstarrs_dr1:fink.photometry.r.psf.mag:
+   - objects#i:srmag1
+   - sso#i:srmag1
+   - latests#i:srmag1
+   - anomaly#i:srmag1
+-  crossmatch@panstarrs:fink.photometry.i.psf.mag:
++  crossmatch@panstarrs_dr1:fink.photometry.i.psf.mag:
+   - objects#i:simag1
+   - sso#i:simag1
+   - latests#i:simag1
+   - anomaly#i:simag1
+-  crossmatch@panstarrs:fink.photometry.z.psf.mag:
++  crossmatch@panstarrs_dr1:fink.photometry.z.psf.mag:
+   - objects#i:szmag1
+   - sso#i:szmag1
+   - latests#i:szmag1
+   - anomaly#i:szmag1
+-  crossmatch@panstarrs:fink.classification.contest.star.galaxy.score:
++  crossmatch@panstarrs_dr1:fink.classification.contest.star.galaxy.score:
+   - objects#i:sgscore1
+   - sso#i:sgscore1
+   - latests#i:sgscore1
+@@ -916,6 +925,34 @@ mappings:
+   - objects#i:fink_broker_version
+   - anomaly#i:fink_broker_version
+ transforms:
++  crossmatch@mangrove:fink.distance.estimate.cosmological.luminosity:
++    objects#d:mangrove_lum_dist: &mangrove_positive_distance
++      type: positive_float
++      skip_null: true
++      note: Luminosity distance of the matched Mangrove galaxy, in Mpc.
++    sso#d:mangrove_lum_dist: *mangrove_positive_distance
++    latests#d:mangrove_lum_dist: *mangrove_positive_distance
++    anomaly#d:mangrove_lum_dist: *mangrove_positive_distance
++  crossmatch@mangrove:fink.distance.estimate.cosmological.angular_diameter:
++    objects#d:mangrove_ang_dist:
++      type: positive_float
++      skip_null: true
++      note: Angular-diameter distance of the matched Mangrove galaxy, in Mpc. This is a cosmological distance.
++    sso#d:mangrove_ang_dist: *mangrove_positive_distance
++    latests#d:mangrove_ang_dist: *mangrove_positive_distance
++    anomaly#d:mangrove_ang_dist: *mangrove_positive_distance
++  crossmatch@mangrove:fink.distance.estimate.cosmological.unit:
++    objects#d:mangrove_lum_dist: &mangrove_distance_unit
++      type: positive_float
++      default: Mpc
++      skip_null: true
++    sso#d:mangrove_lum_dist: *mangrove_distance_unit
++    latests#d:mangrove_lum_dist: *mangrove_distance_unit
++    anomaly#d:mangrove_lum_dist: *mangrove_distance_unit
++    objects#d:mangrove_ang_dist: *mangrove_distance_unit
++    sso#d:mangrove_ang_dist: *mangrove_distance_unit
++    latests#d:mangrove_ang_dist: *mangrove_distance_unit
++    anomaly#d:mangrove_ang_dist: *mangrove_distance_unit
+   data_product@ztf:fink.payload:
+     cutouts#b:cutoutScience_stampData: {object_key: science}
+     cutouts#b:cutoutTemplate_stampData: {object_key: template}
+@@ -2184,97 +2221,7 @@ transforms:
+         -999: null
+         -1: null
+       skip_null: true
+-  crossmatch@mangrove:fink.separation.total:
+-    objects#d:mangrove_ang_dist:
+-      type: value_map
+-      map:
+-        ? ''
+-        : null
+-        Unknown: null
+-        nan: null
+-        None: null
+-        -999: null
+-        -1: null
+-      skip_null: true
+-    sso#d:mangrove_ang_dist:
+-      type: value_map
+-      map:
+-        ? ''
+-        : null
+-        Unknown: null
+-        nan: null
+-        None: null
+-        -999: null
+-        -1: null
+-      skip_null: true
+-    latests#d:mangrove_ang_dist:
+-      type: value_map
+-      map:
+-        ? ''
+-        : null
+-        Unknown: null
+-        nan: null
+-        None: null
+-        -999: null
+-        -1: null
+-      skip_null: true
+-    anomaly#d:mangrove_ang_dist:
+-      type: value_map
+-      map:
+-        ? ''
+-        : null
+-        Unknown: null
+-        nan: null
+-        None: null
+-        -999: null
+-        -1: null
+-      skip_null: true
+-  crossmatch@mangrove:fink.luminosity_distance:
+-    objects#d:mangrove_lum_dist:
+-      type: value_map
+-      map:
+-        ? ''
+-        : null
+-        Unknown: null
+-        nan: null
+-        None: null
+-        -999: null
+-        -1: null
+-      skip_null: true
+-    sso#d:mangrove_lum_dist:
+-      type: value_map
+-      map:
+-        ? ''
+-        : null
+-        Unknown: null
+-        nan: null
+-        None: null
+-        -999: null
+-        -1: null
+-      skip_null: true
+-    latests#d:mangrove_lum_dist:
+-      type: value_map
+-      map:
+-        ? ''
+-        : null
+-        Unknown: null
+-        nan: null
+-        None: null
+-        -999: null
+-        -1: null
+-      skip_null: true
+-    anomaly#d:mangrove_lum_dist:
+-      type: value_map
+-      map:
+-        ? ''
+-        : null
+-        Unknown: null
+-        nan: null
+-        None: null
+-        -999: null
+-        -1: null
+-      skip_null: true
+-  crossmatch@panstarrs:fink.match_count:
++  crossmatch@panstarrs_dr1:fink.match_count:
+     objects#i:nmtchps:
+       type: value_map
+       map:
+@@ -2319,7 +2266,7 @@ transforms:
+         -999: null
+         -1: null
+       skip_null: true
+-  crossmatch@panstarrs:fink.identity.object_id:
++  crossmatch@panstarrs_dr1:fink.identity.object_id:
+     objects#i:objectidps1:
+       type: value_map
+       map:
+@@ -2364,7 +2311,7 @@ transforms:
+         -999: null
+         -1: null
+       skip_null: true
+-  crossmatch@panstarrs:fink.separation.total:
++  crossmatch@panstarrs_dr1:fink.separation.total:
+     objects#i:distpsnr1:
+       type: value_map
+       map:
+@@ -2409,7 +2356,7 @@ transforms:
+         -999: null
+         -1: null
+       skip_null: true
+-  crossmatch@panstarrs:fink.photometry.g.psf.mag:
++  crossmatch@panstarrs_dr1:fink.photometry.g.psf.mag:
+     objects#i:sgmag1:
+       type: value_map
+       map:
+@@ -2454,7 +2401,7 @@ transforms:
+         -999: null
+         -1: null
+       skip_null: true
+-  crossmatch@panstarrs:fink.photometry.r.psf.mag:
++  crossmatch@panstarrs_dr1:fink.photometry.r.psf.mag:
+     objects#i:srmag1:
+       type: value_map
+       map:
+@@ -2499,7 +2446,7 @@ transforms:
+         -999: null
+         -1: null
+       skip_null: true
+-  crossmatch@panstarrs:fink.photometry.i.psf.mag:
++  crossmatch@panstarrs_dr1:fink.photometry.i.psf.mag:
+     objects#i:simag1:
+       type: value_map
+       map:
+@@ -2544,7 +2491,7 @@ transforms:
+         -999: null
+         -1: null
+       skip_null: true
+-  crossmatch@panstarrs:fink.photometry.z.psf.mag:
++  crossmatch@panstarrs_dr1:fink.photometry.z.psf.mag:
+     objects#i:szmag1:
+       type: value_map
+       map:
+@@ -2589,7 +2536,7 @@ transforms:
+         -999: null
+         -1: null
+       skip_null: true
+-  crossmatch@panstarrs:fink.classification.contest.star.galaxy.score:
++  crossmatch@panstarrs_dr1:fink.classification.contest.star.galaxy.score:
+     objects#i:sgscore1:
+       type: value_map
+       map:
+diff --git a/alertissimo/data_layer/runtime/mapping_schema.py b/alertissimo/data_layer/runtime/mapping_schema.py
+index 90b207d7306988b57e24f6cf200581e3106874de..7dae291e00d02b8e70325482491b4d1743a6ba72 100644
+--- a/alertissimo/data_layer/runtime/mapping_schema.py
++++ b/alertissimo/data_layer/runtime/mapping_schema.py
+@@ -41,6 +41,7 @@ TRANSFORM_TYPES = {
+     "array_decode",
+     "to_string_strip",
+     "to_float",
++    "positive_float",
+     "to_int",
+     "scale",
+     "string_character",
+diff --git a/alertissimo/data_layer/runtime/record_builder.py b/alertissimo/data_layer/runtime/record_builder.py
+index 36866fbea1b267fb7ecc3aa7d05b6dcb7f1e2380..12722782885acbca7e3ece528de8a48efc8b5d06 100644
+--- a/alertissimo/data_layer/runtime/record_builder.py
++++ b/alertissimo/data_layer/runtime/record_builder.py
+@@ -4,6 +4,7 @@ from __future__ import annotations
+ 
+ from dataclasses import dataclass
+ import json
++from math import isfinite
+ import re
+ from collections.abc import Iterator, Mapping
+ from decimal import Decimal, InvalidOperation
+@@ -321,6 +322,14 @@ def _apply_transform(value: Any, specification: Mapping[str, Any] | None) -> Any
+         return value * specification["factor"]
+     if transform_type == "to_string_strip":
+         return str(value).strip()
++    if transform_type == "positive_float":
++        if isinstance(value, bool):
++            return None
++        try:
++            numeric = float(value)
++        except (OverflowError, TypeError, ValueError):
++            return None
++        return specification.get("default", numeric) if isfinite(numeric) and numeric > 0 else None
+     if transform_type == "to_float":
+         try:
+             return float(value)
+diff --git a/alertissimo/data_layer/semantic_model/ontology.yaml b/alertissimo/data_layer/semantic_model/ontology.yaml
+index 1bbe19dc7a23074b5f4bd26f165c4a73c98e86da..2c2894269803c6b7dcdd1e434e25234f0cae3349 100644
+--- a/alertissimo/data_layer/semantic_model/ontology.yaml
++++ b/alertissimo/data_layer/semantic_model/ontology.yaml
+@@ -246,7 +246,7 @@
+ #   are formats or encodings, not record classes.
+ #
+ #   Do not fake producers to encode rank or array position. Multiple Pan-STARRS
+-#   candidates are repeated crossmatch@panstarrs:fink records with rank or
++#   candidates are repeated crossmatch@panstarrs_dr1:fink records with rank or
+ #   internal instance identifiers, not crossmatch@panstarrs_2:fink unless a
+ #   source truly is a distinct producer.
+ #
+@@ -1925,9 +1925,6 @@ levels:
+   [match_count]:
+     description: "Number of candidate matches or matched records reported by the source"
+     type: integer
+-  [luminosity_distance]:
+-    description: "Legacy shortcut for catalog-provided luminosity distance associated with the matched object; prefer distance or distance.estimate.* for new mappings"
+-    unit: Mpc
+   [{field}]:
+     description: "Catalog-specific additional fields"
+ 
+diff --git a/alertissimo/data_layer/semantic_model/semantic_paths.py b/alertissimo/data_layer/semantic_model/semantic_paths.py
+index b43c9a2e3feeae0a9a69888409288309fc9f9938..fa89d7693d454aaf9661b15c91aae2c54e806c9e 100644
+--- a/alertissimo/data_layer/semantic_model/semantic_paths.py
++++ b/alertissimo/data_layer/semantic_model/semantic_paths.py
+@@ -86,8 +86,16 @@ def quantity_namespace_version(
+         return 29
+     noun, _, qualifiers = head.partition("@")
+     producer, _, channel = qualifiers.partition(":")
++    rename = _output_rename(semantic_path)
++    if rename is not None and rename[1] == PACKET_CATALOGUE_DISTANCE_VERSION:
++        return PACKET_CATALOGUE_DISTANCE_VERSION
++    if noun == "crossmatch" and (
++        producer == "panstarrs_dr1" and channel in {"fink", "antares"}
++        or producer == "mangrove" and channel in {"", "*", "fink"}
++        and tail.startswith("distance.estimate.cosmological.")
++    ):
++        return PACKET_CATALOGUE_DISTANCE_VERSION
+     if antares_lsst_possible:
+-        rename = _output_rename(semantic_path)
+         if rename is not None and rename[1] == ANTARES_LOCUS_FEATURE_VERSION:
+             return ANTARES_LOCUS_FEATURE_VERSION
+         if noun == "summary" and (
+@@ -176,7 +184,7 @@ _CLASSIFICATION_RELOCATIONS = (
+     ('classification', 'fink', 'assessment.cats.score', 'classification@cats:fink.assessment.{output}.probability'),
+     ('classification', 'fink', 'assessment.cats', 'classification@cats:fink.assessment.{output}'),
+     ('classification', 'sextractor', 'assessment.star_galaxy', 'classification@sextractor:fink.contest.star.galaxy'),
+-    ('crossmatch', 'panstarrs', 'classification.assessment.star_galaxy', 'crossmatch@panstarrs:fink.classification.contest.star.galaxy'),
++    ('crossmatch', 'panstarrs', 'classification.assessment.star_galaxy', 'crossmatch@panstarrs_dr1:fink.classification.contest.star.galaxy'),
+     ('classification', 'fink', 'assessment.transient.value', 'summary@ztf:fink.feature.is_transient'),
+     ('classification', 'fink', 'assessment.elephant.hostless_science_score', 'summary@lsst:fink.feature.clf_elephant_kstest_science'),
+     ('classification', 'fink', 'assessment.elephant.hostless_template_score', 'summary@lsst:fink.feature.clf_elephant_kstest_template'),
+@@ -187,6 +195,7 @@ _CLASSIFICATION_RELOCATIONS = (
+ 
+ 
+ ANTARES_LOCUS_FEATURE_VERSION = 33
++PACKET_CATALOGUE_DISTANCE_VERSION = 34
+ # Retired shared photometry leaves had a single mapped source: ANTARES/LSST.
+ _ANTARES_PHOTOMETRY_RENAMES = {
+     "flux.anderson_darling_normal": "anderson_darling_normal_flux",
+@@ -222,6 +231,20 @@ def _output_rename(semantic_path: str, workflow_version: int | None = None):
+     producer, colon, channel = qualifier.partition(":")
+     producer = producer if at and producer not in {"dsl", "*"} else None
+     channel = channel if colon else None
++    if noun == "crossmatch" and (workflow_version is None or workflow_version < PACKET_CATALOGUE_DISTANCE_VERSION):
++        if producer == "panstarrs":
++            replacement = "crossmatch@panstarrs_dr1" + (":" + channel if channel else "")
++            old = "classification.assessment.star_galaxy"
++            if tail == old or tail.startswith(old + "."):
++                tail = "classification.contest.star.galaxy" + tail[len(old):]
++            return replacement + ("." + tail if tail else ""), PACKET_CATALOGUE_DISTANCE_VERSION
++        if producer in (None, "mangrove") and channel in (None, "*", "fink"):
++            replacement = {
++                "luminosity_distance": "luminosity",
++                "separation.total": "angular_diameter" if producer == "mangrove" else None,
++            }.get(tail)
++            if replacement:
++                return "crossmatch@mangrove:fink.distance.estimate.cosmological." + replacement, PACKET_CATALOGUE_DISTANCE_VERSION
+     if (
+         noun == "summary" and channel in (None, "*", "antares")
+         and producer in (None, "antares", "lsst")
+diff --git a/alertissimo/dsl/lowering.py b/alertissimo/dsl/lowering.py
+index acaa23cfcf8985b84be07f749c71e36875aa6938..b2cf41bc13bdc8788504651cb2c96b4538c0c8ef 100644
+--- a/alertissimo/dsl/lowering.py
++++ b/alertissimo/dsl/lowering.py
+@@ -815,6 +815,13 @@ def _lower_requirement(
+     sources = _candidate_sources(surface, broker=effective_broker)
+ 
+     if noun == "crossmatch":
++        if clause.source:
++            from alertissimo.data_layer.semantic_model.semantic_paths import renamed_output_path
++            if replacement := renamed_output_path(f"crossmatch@{clause.source.lower()}"):
++                raise SurfaceLoweringError(
++                    f"crossmatch producer {clause.source!r} was renamed to {replacement.partition('@')[2]!r}",
++                    code="renamed_output", clause_index=clause_index,
++                )
+         _require_plain_product(clause, noun, clause_index=clause_index)
+         _reject_method(clause, clause_index=clause_index)
+         return GetCrossmatchStep(sources=sources, catalog=clause.source)
+@@ -1682,6 +1689,9 @@ def _lower_fragment_intent(
+         ) for path in (
+             *(ref.qualified_record_type + "." + ref.field_path for ref in new_references),
+             *(key.expression for key in view.order_by or ()),
++            *(f"crossmatch@{step.catalog.lower()}:{source.broker}" for step in new_steps
++              if isinstance(step, GetCrossmatchStep) and step.catalog
++              for source in step.sources if source.broker),
+             *("classification@r0b_lvra:lasair" for step in new_steps if
+               isinstance(step, GetClassificationStep) and step.classifier == "r0b_lvra"),
+         )), default=1)
+diff --git a/alertissimo/dsl/validation.py b/alertissimo/dsl/validation.py
+index 49ab65dea883582a68afd4f5a6068978bce3b76b..d9e60a6a9d5035376e3ba39781b195e997ca6bbd 100644
+--- a/alertissimo/dsl/validation.py
++++ b/alertissimo/dsl/validation.py
+@@ -541,10 +541,18 @@ def validate_surface_semantics(
+                     )
+                 )
+             else:
++                from alertissimo.data_layer.semantic_model.semantic_paths import renamed_output_path
++                if noun == "crossmatch" and clause.source and "." not in clause.product:
++                    replacement = renamed_output_path(f"crossmatch@{clause.source.lower()}")
++                    if replacement:
++                        issues.append(SurfaceValidationIssue(
++                            severity=ValidationSeverity.ERROR, code="renamed_output",
++                            message=f"crossmatch producer {clause.source!r} was renamed to {replacement.partition('@')[2]!r}",
++                            clause_index=index,
++                        ))
+                 if "." in clause.product:
+                     normalized = _normalize_noun(clause.product.split(".", 1)[0])
+                     component = clause.product.split(".", 1)[1]
+-                    from alertissimo.data_layer.semantic_model.semantic_paths import renamed_output_path
+                     broker = clause.via or (surface.candidates.effective_brokers[0]
+                                              if len(surface.candidates.effective_brokers) == 1 else None)
+                     head = noun
+diff --git a/alertissimo/orchestration/ir/models.py b/alertissimo/orchestration/ir/models.py
+index 7bc9800693a2b377fba7e594e8e0a2e65399dbd5..4134b7b29290427988fda8240acb92bef39f4f50 100644
+--- a/alertissimo/orchestration/ir/models.py
++++ b/alertissimo/orchestration/ir/models.py
+@@ -14,7 +14,7 @@ from typing import Annotated, Any, Literal
+ 
+ from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator, model_serializer, model_validator
+ 
+-from alertissimo.data_layer.semantic_model.semantic_paths import ANTARES_LOCUS_FEATURE_VERSION
++from alertissimo.data_layer.semantic_model.semantic_paths import PACKET_CATALOGUE_DISTANCE_VERSION
+ 
+ from .predicates import Predicate, SemanticReference
+ 
+@@ -23,7 +23,7 @@ NonEmptyStr = Annotated[str, Field(min_length=1, pattern=r".*\S.*")]
+ PositiveFloat = Annotated[float, Field(gt=0)]
+ CONTEST_QUANTIFIER_VERSION = 31
+ CONTEST_EVERY_VERSION = 32
+-CURRENT_DSL_VERSION = ANTARES_LOCUS_FEATURE_VERSION
++CURRENT_DSL_VERSION = PACKET_CATALOGUE_DISTANCE_VERSION
+ LIGHTCURVE_DERIVATION_METHOD = "photometry_v1"
+ LIGHTCURVE_DERIVATION_ARRAYS = frozenset({"points", "forced_photometry_points", "magnitude_rate_points", "color_points"})
+ 
+@@ -894,7 +894,9 @@ class WorkflowIR(IRModel):
+         # Inspect serialized references before collection/component validation:
+         # otherwise an obsolete element path would fail without the remedy.
+         # Only semantic slots are inspected, never literals or provider params.
+-        from alertissimo.data_layer.semantic_model.semantic_paths import renamed_quantity_path, quantity_namespace_version, retired_quantity_path
++        from alertissimo.data_layer.semantic_model.semantic_paths import (
++            renamed_quantity_path, quantity_namespace_version, retired_quantity_path,
++        )
+ 
+         if not isinstance(value, dict):
+             return value
+@@ -1013,6 +1015,13 @@ class WorkflowIR(IRModel):
+         for step in steps:
+             if not isinstance(step, dict):
+                 continue
++            if step.get("op") == "get_crossmatch" and isinstance(step.get("catalog"), str):
++                catalog = step["catalog"].lower()
++                check(f"crossmatch@{catalog}")
++                for source in step.get("sources") or ():
++                    broker = source.get("broker") if isinstance(source, dict) else getattr(source, "broker", None)
++                    if broker:
++                        check(f"crossmatch@{catalog}:{broker}")
+             if step.get("op") == "get_classification" and step.get("classifier") == "r0b_lvra":
+                 check("classification@r0b_lvra:lasair")
+             predicate(step.get("predicate"))
+diff --git a/docs/dsl_collections.md b/docs/dsl_collections.md
+index 64fd326b362fc243ad6d86cdf13ace89047ef214..a1764f29ac69a589554529e5f9dc29ba2d49a2d2 100644
+--- a/docs/dsl_collections.md
++++ b/docs/dsl_collections.md
+@@ -399,7 +399,7 @@ placement rules below without changing these scientific decisions.
+    `every` for all/none. Scalar, existence, Boolean, taxon and broker-local voting
+    semantics stay unchanged; version 5 changes the ordering of latest and initial confirmation.
+ 10. **Language version.** No text marker is added. Newly constructed WorkflowIR
+-    defaults to integer `dsl_version: 33`; serialized IR missing the field loads
++    defaults to integer `dsl_version: 34`; serialized IR missing the field loads
+     as pre-collection version 1, including within a WorkflowRun. A runtime refuses
+     a newer version. Scalar continuation preserves the existing version. Version
+     2 remains sufficient for collection syntax; `get_measurement` and nonempty
+diff --git a/docs/provider_field_coverage.md b/docs/provider_field_coverage.md
+index 25e257a89185a67c0d34a68a0a2a0e3fec4dae5b..9b644a989bbce819b80240fc9f972c5f65e6ade0 100644
+--- a/docs/provider_field_coverage.md
++++ b/docs/provider_field_coverage.md
+@@ -1,4 +1,25 @@
+-# Provider field coverage and catalogue retrieval
++# Provider field coverage
++
++## ZTF packet PS1 and Fink Mangrove distances (version 34)
++
++The ZTF pipeline uses Pan-STARRS DR1 for the ranked alert packet source fields.
++Fink/ZTF and ANTARES/ZTF now emit `crossmatch@panstarrs_dr1` on their respective
++channels. For PS1 source 111471938187377161, the DR1 position reproduces fourteen
++packet separations within 0.00000052 arcsec. The DR2 position differs by
++0.136–0.138 arcsec. See the [ZTF pipeline specification](https://irsa.ipac.caltech.edu/data/ZTF/docs/ztf_pipelines_deliverables.pdf)
++and [MAST Pan-STARRS API](https://catalogs.mast.stsci.edu/docs/panstarrs.html).
++
++On both Fink surveys, Mangrove `lum_dist` and `ang_dist` are the matched
++galaxy's luminosity and angular-diameter distances. Both use Mpc and map under
++`crossmatch@mangrove:fink.distance.estimate.cosmological`. The projected Rubin
++fixture gives 204.03029 and 186.54881 Mpc, consistent with distance duality at
++the independently reported transient redshift of 0.04616. Native missing and
++invalid values stay unknown. The former `separation.total` path on this
++producer is retired. The mapped value belongs to the matched galaxy and
++carries no event-to-galaxy offset.
++
++Fresh DSL diagnostics name the replacement paths. Stored workflows using the
++old paths or qualifiers require recompilation from their DSL text.
+ 
+ Contract for [implementation item 3](next_functional_work.md#3-catalogue-crossmatches-and-field-coverage).
+ Maximize broker diversity: catalogues, associations, distances, redshifts, matched-
+@@ -79,7 +100,7 @@ ZTF's native SExtractor score uses
+ `classification@sextractor:antares.contest.star.galaxy.score`. A
+ `--derived_from-->` edge identifies the measurement from the same alert row.
+ The PS1 rank-1 source and Gaia DR1 unrestricted nearest neighbour are separate
+-alert-scoped crossmatch records, using `panstarrs` and `gaia_dr1` respectively.
++alert-scoped crossmatch records, using `panstarrs_dr1` and `gaia_dr1` respectively.
+ The Pan-STARRS release is unpinned. Its morphology score describes the matched
+ source. MPC distance, name and magnitude stay on the ZTF measurement, with
+ native `-999` and `"null"` sentinels treated as unknown.
+@@ -1383,9 +1404,9 @@ qualifier with "recompile from its DSL text"; unaffected older workflows load.
+ Fink's [science-module documentation](https://doc.ztf.fink-broker.org/broker/science_modules/)
+ identifies `gaiaClass` as Gaia DR3 variability classes. Fink/ZTF `gaia_dr1` and
+ `gaia_dr3` remain distinct. The reviewed [ZTF alert schema](https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html)
+-and Fink documentation call the alert fields PS1 without establishing their
+-release; Fink/ZTF therefore keeps `panstarrs` pending verification. AllWISE remains
+-`allwise`, and ANTARES/LSST's MILLIQUAS release remains unestablished.
++and Fink documentation call the alert fields PS1. Version 34 establishes the
++ZTF packet release as DR1 on Fink and ANTARES. AllWISE remains `allwise`, and
++ANTARES/LSST's MILLIQUAS release remains unestablished.
+ 
+ | Pair | Admitted targeted route and assertion-level changes |
+ |---|---|
+@@ -1879,7 +1900,7 @@ Both surveys use the same module slug when the model is available there.
+ 
+ `classification@sextractor:fink.assessment.star_galaxy.score` and the embedded
+ Pan-STARRS counterpart move to their own `contest.star.galaxy.score` paths.
+-Pan-STARRS's release review remains separate; its producer is still panstarrs.
++Version 34 subsequently qualifies the packet producer as `panstarrs_dr1`.
+ Blazar statistics retain the five native names cdf_quantile, instantness_low,
+ robustness_low, instantness_high and robustness_high. Legacy m0/m1/m2 remain raw
+ and ledgered; they are not aliases for the newer statistics. is_transient keeps
+diff --git a/tests/fixtures/fink/lsst/mangrove_distance.json b/tests/fixtures/fink/lsst/mangrove_distance.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..b45025c886f8c69a72618e878e32f57bbc1b1bf2
+--- /dev/null
++++ b/tests/fixtures/fink/lsst/mangrove_distance.json
+@@ -0,0 +1,17 @@
++{
++  "source": "Fink/LSST /api/v1/sources, SN 2025mbp, DiaObject 170028510695916335",
++  "scope": "Column projection of one public response row originally checked during PR #430",
++  "payload": [
++    {
++      "f:xm_mangrove_2MASS_name": "10062208+0109317",
++      "f:xm_mangrove_HyperLEDA_name": "1186323",
++      "f:xm_mangrove_ang_dist": 186.54881,
++      "f:xm_mangrove_lum_dist": 204.03029,
++      "f:xm_tns_fullname": "SN 2025mbp",
++      "f:xm_tns_redshift": 0.04616,
++      "r:diaObjectId": 170028510695916335,
++      "r:diaSourceId": 171312775577993404,
++      "r:midpointMjdTai": 61382.3418504758
++    }
++  ]
++}
+diff --git a/tests/test_antares_locus_summary.py b/tests/test_antares_locus_summary.py
+index 2aa3116b7e5dee014b3f97c4851d420a1fbdfc33..9fde48a2ffdfcd321ed0b74dde00fda1009a31bb 100644
+--- a/tests/test_antares_locus_summary.py
++++ b/tests/test_antares_locus_summary.py
+@@ -261,7 +261,7 @@ def test_discovery_predicate_and_continuation_use_the_relocated_feature():
+     snapshot = first.to_dict()
+     child = execute_dsl(f"filter {NEW} > 0.1", executor=executor, continue_from=first)
+     assert len(child.portfolios) == 1
+-    assert child.workflow.dsl_version == 33
++    assert child.workflow.dsl_version == 34
+     assert calls == [("antares", "lsst", "cone_search")]
+     assert first.to_dict() == snapshot
+     assert not validate_dsl(f"filter {OLD} > 0.1", continue_from=first).is_valid
+diff --git a/tests/test_antares_registry_architecture.py b/tests/test_antares_registry_architecture.py
+index 016869b04249a1dd0798a09ce128d65bbd7dab6c..a7e265ccdcdd3eb8529f2640326329ea59e6ab26 100644
+--- a/tests/test_antares_registry_architecture.py
++++ b/tests/test_antares_registry_architecture.py
+@@ -960,7 +960,7 @@ def test_milliquas_capture_query_reuses_its_locus_receipt_for_replay_and_continu
+     assert dict(replayed_record.fields) == dict(record.fields)
+     continued = execute_dsl('filter crossmatch@milliquas:antares.redshift < 2', executor=Executor(), continue_from=result)
+     assert {summary_object_identity(item) for item in continued.portfolios} == {('lsst', oid)}
+-    assert result.workflow.dsl_version == 33 and payload == snapshot and len(calls) == 1
++    assert result.workflow.dsl_version == 34 and payload == snapshot and len(calls) == 1
+ 
+ 
+ NED_FIELDS = {
+@@ -1145,7 +1145,7 @@ def test_ned_captured_locus_executes_and_reuses_receipts_without_new_calls(condi
+     assert dict(replayed_record.fields) == dict(record.fields)
+     continued = execute_dsl('filter crossmatch@ned:antares.color.B-V.reddening < 1', executor=Executor(), continue_from=result)
+     assert {summary_object_identity(item) for item in continued.portfolios} == {('lsst', oid)}
+-    assert result.workflow.dsl_version == 33 and payload == snapshot and len(calls) == 1
++    assert result.workflow.dsl_version == 34 and payload == snapshot and len(calls) == 1
+ 
+ 
+ @pytest.mark.parametrize('origin', ['ztf', 'lsst'])
+diff --git a/tests/test_antares_ztf_authoritative_payloads.py b/tests/test_antares_ztf_authoritative_payloads.py
+index 633ddb6ea32d997e8ae081a32d8bfdf6034669ee..abbd66250ceb15542d5327915b3e485fb3509ddd 100644
+--- a/tests/test_antares_ztf_authoritative_payloads.py
++++ b/tests/test_antares_ztf_authoritative_payloads.py
+@@ -193,7 +193,7 @@ def test_frozen_sextractor_edges_and_catalogue_matches_keep_the_supplying_alert(
+         assert score.get('best.class') is None and score.get('contest.star.galaxy.probability') is None
+     assert len(portfolio.edges) == len({edge.subject for edge in portfolio.edges}) == 70
+ 
+-    ps1 = records(portfolio, 'crossmatch@panstarrs:antares')
++    ps1 = records(portfolio, 'crossmatch@panstarrs_dr1:antares')
+     gaia = records(portfolio, 'crossmatch@gaia_dr1:antares')
+     assert len(ps1) == len(gaia) == 39
+     for source in ps1:
+@@ -226,7 +226,7 @@ def test_ztf_packet_sentinels_are_unknown_and_valid_mpc_values_stay_on_the_alert
+     payload = fixture('get_by_ztf_object_id.json')
+     payload['alerts'] = [alert]
+     portfolio = build('get_by_ztf_object_id', payload)
+-    ps1, = records(portfolio, 'crossmatch@panstarrs:antares')
++    ps1, = records(portfolio, 'crossmatch@panstarrs_dr1:antares')
+     assert ps1.get('photometry.g.psf.mag') is None
+     assert ps1.get('classification.contest.star.galaxy.score') == 0.0
+     assert not records(portfolio, 'crossmatch@gaia_dr1:antares')
+diff --git a/tests/test_antares_ztf_classification_context.py b/tests/test_antares_ztf_classification_context.py
+index 8a17237b26f26a55c10a2a67f4d12cfd9494e469..447b9ba77da7e9df72e4b70fdfca5654275e72d8 100644
+--- a/tests/test_antares_ztf_classification_context.py
++++ b/tests/test_antares_ztf_classification_context.py
+@@ -266,14 +266,14 @@ def test_packet_scores_and_rank_one_source_can_be_queried_on_reused_antares_mate
+     query = (
+         f'objects {OID} from ztf via antares\n'
+         'with classification from sextractor via antares\n'
+-        'with crossmatch from panstarrs via antares\n'
++        'with crossmatch from panstarrs_dr1 via antares\n'
+         'filter classification@sextractor:antares.contest.star.galaxy.score > 0.5 '
+-        'and crossmatch@panstarrs:antares.separation.total < 1'
++        'and crossmatch@panstarrs_dr1:antares.separation.total < 1'
+     )
+     result = execute_dsl(query, graph=graph, executor=executor, continue_from=None)
+     assert len(executor.calls) == 1
+     portfolio, = result.portfolios
+-    assert portfolio.records_of_type('crossmatch@panstarrs:antares')
++    assert portfolio.records_of_type('crossmatch@panstarrs_dr1:antares')
+     assert portfolio.records_of_type('classification@sextractor:antares')
+     assert len(portfolio.edges) == 70
+     headline, = portfolio.records_of_type('classification@headline:antares')
+diff --git a/tests/test_application_portfolio_access.py b/tests/test_application_portfolio_access.py
+index 0ea79443ccceba6bb7e330c2205c8dd38d3e886c..1d32352afd0676757dadfe952b3e54293a3edd96 100644
+--- a/tests/test_application_portfolio_access.py
++++ b/tests/test_application_portfolio_access.py
+@@ -71,7 +71,7 @@ def candidate(oid, *, origin="ztf", magnitude=19.0):
+             "provenance.producer.name": "lc_classifier", "provenance.producer.version": "v2",
+             "assessment.SN.class": "SN", "assessment.SN.probability": 0.9,
+         }, class_v2),
+-        record("ps1", "crossmatch@panstarrs:fink", {
++        record("ps1", "crossmatch@panstarrs_dr1:fink", {
+             "separation.total": 0.3, "classification.assessment.star_galaxy.score": 0.2,
+         }),
+     ), executions=(
+@@ -138,7 +138,7 @@ def test_views_keep_limits_counts_exact_identifiers_and_auditable_crossmatches()
+     assert isinstance(ordinary["fields.identity.source_id"], int)
+     assert ordinary["fields.quality.real_bogus"] == 0.97
+     assert ordinary["source.payload_index"] == 0
+-    ps1, = p.records_of_type("crossmatch@panstarrs:fink")
++    ps1, = p.records_of_type("crossmatch@panstarrs_dr1:fink")
+     assert ps1.internal_source == p.get_record(ordinary["internal_record_id"]).internal_source
+     assert p.execution(ps1.internal_source.internal_execution_id).broker == "fink"
+     assert record_frame(p, "crossmatch").iloc[0]["fields.separation.total"] == 0.3
+@@ -191,6 +191,6 @@ def test_public_dsl_result_exposes_separate_candidates_and_serializes_the_same_e
+         assert set(ordinary["value"]) == {19.0 - index}
+         assert {r.get("best.class") for r in classification_records(p, semantic_type="classification@fink")} == {f"class-{index}"}
+         assert set(record_frame(p, "measurement")["fields.identity.source_id"]) == {LARGE_ID + index}
+-        assert {r.get("separation.total") for r in p.records_of_type("crossmatch@panstarrs:fink")} == {0.2 + index}
++        assert {r.get("separation.total") for r in p.records_of_type("crossmatch@panstarrs_dr1:fink")} == {0.2 + index}
+         assert set(record_frame(p, "summary")["fields.detection_count"]) == {17 + index}
+         assert all(e.origin == "ztf" and e.broker == "fink" for e in p.executions)
+diff --git a/tests/test_classification_headline_policy.py b/tests/test_classification_headline_policy.py
+index 20ae77cdd667b27b13029282a39c7c8387f6f106..52ffd29fdfcb5e3667c540c38faff35949369b9b 100644
+--- a/tests/test_classification_headline_policy.py
++++ b/tests/test_classification_headline_policy.py
+@@ -919,7 +919,7 @@ def test_contest_domains_are_conditioned_and_never_native_categorical_votes():
+     assert not ({'codes', 'reference'} & row.keys())
+     assert next(r for r in classifier(policy, 'snn')['vocabulary'] if r['label']=='supernova.all')['within'] == [0]
+     assert classifier(policy, 'sextractor')['vocabulary'][0]['positive'] == [1200]
+-    assert classifier(policy, 'panstarrs')['vocabulary'][0]['scope'] == 'catalogue_association'
++    assert classifier(policy, 'panstarrs_dr1')['vocabulary'][0]['scope'] == 'catalogue_association'
+     assert not reviewed_classifier_voice('fink', 'ztf', 'sextractor')
+     result = derive_headline_fields(portfolio('fink', rows=[('fink', {'best.class': 'SN candidate'})]),
+                                     broker='fink', origin='ztf')
+diff --git a/tests/test_classification_native_taxon.py b/tests/test_classification_native_taxon.py
+index a922552c2f2aeb6a6efff8f78845dae838fd929b..0387f6ab7730b300a0e7942f15ab48a2b8f35ee9 100644
+--- a/tests/test_classification_native_taxon.py
++++ b/tests/test_classification_native_taxon.py
+@@ -276,7 +276,7 @@ def test_qualified_native_taxon_runs_through_public_facade_and_continuation(grap
+     source = start + (("with classification\nfilter " if placement == "filter" else "where ") + condition)
+     validation = validate_dsl(source, graph=graph, continue_from=None)
+     assert validation.is_runnable, validation.lowering_error
+-    assert validation.compilation.workflow.dsl_version == 33
++    assert validation.compilation.workflow.dsl_version == 34
+     executor = Executor()
+     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+     assert [summary_object_identity(p)[1] for p in result.portfolios] == [IDS[0]]
+@@ -285,7 +285,7 @@ def test_qualified_native_taxon_runs_through_public_facade_and_continuation(grap
+     before, calls = result.to_dict(), deepcopy(executor.calls)
+     child = execute_dsl("filter " + condition, graph=graph, executor=executor, continue_from=result)
+     assert [summary_object_identity(p)[1] for p in child.portfolios] == [IDS[0]]
+-    assert child.workflow.dsl_version == 33 and executor.calls == calls and result.to_dict() == before
++    assert child.workflow.dsl_version == 34 and executor.calls == calls and result.to_dict() == before
+     assert WorkflowIR.model_validate_json(child.workflow.model_dump_json()) == child.workflow
+     assert all("taxon" not in str(params) for _, params in executor.calls)
+ 
+@@ -436,7 +436,7 @@ def test_reused_raw_material_keeps_its_existing_native_interpretation(monkeypatc
+ 
+ def test_unversioned_native_interpretation_load_is_refused_and_current_construction_is_explicit():
+     steps = [FilterStep(predicate=predicate(f'classification@{BHRF}:alerce.best.taxon = "tde"'))]
+-    assert WorkflowIR(steps=steps).dsl_version == 33
++    assert WorkflowIR(steps=steps).dsl_version == 34
+     raw = {"steps": [step.model_dump(mode="json") for step in steps]}
+     with pytest.raises(ValidationError, match="meaning changed in version 6; recompile"):
+         WorkflowIR.model_validate(raw)
+diff --git a/tests/test_dsl_alerce_lsst_temporal.py b/tests/test_dsl_alerce_lsst_temporal.py
+index a607804d8f3cb391513a754d5b80c462addd2cb0..ddf0b9ea1daf3f85a9a2cecfb146e1fc79594266 100644
+--- a/tests/test_dsl_alerce_lsst_temporal.py
++++ b/tests/test_dsl_alerce_lsst_temporal.py
+@@ -228,7 +228,7 @@ def test_version_fourteen_run_loads_and_continues_without_scale_fields(graph):
+ def test_current_run_is_refused_by_version_fourteen_runtime(graph, monkeypatch):
+     from alertissimo.orchestration.ir import models
+     current = execute_dsl("objects from lsst via alerce\nlatest 1", graph=graph, executor=Executor(), continue_from=None)
+-    assert current.workflow.dsl_version == 33
++    assert current.workflow.dsl_version == 34
+     snapshot = current.run.model_dump_json()
+     monkeypatch.setattr(models, "CURRENT_DSL_VERSION", 14)
+     with pytest.raises(ValidationError, match="newer than supported version 14"):
+diff --git a/tests/test_dsl_confirm.py b/tests/test_dsl_confirm.py
+index 5a8e85bb12231d0bb91eaa985a4fc8849fffad16..76055dcb8150ee37c6c14c412d56259485a64806 100644
+--- a/tests/test_dsl_confirm.py
++++ b/tests/test_dsl_confirm.py
+@@ -222,7 +222,7 @@ def test_producer_voice_syntax_keeps_candidate_origin_and_broker_separate():
+     )
+     assert result.is_runnable, result.lowering_error
+     step = result.compilation.workflow.steps[-1]
+-    assert result.compilation.workflow.dsl_version == 33
++    assert result.compilation.workflow.dsl_version == 34
+     assert [(source.origin, source.broker, source.producer) for source in step.sources] == [
+         ("ztf", "alerce", None), ("ztf", "alerce", "lc_classifier_bhrf_forced_phot"),
+     ]
+diff --git a/tests/test_dsl_confirm_latest.py b/tests/test_dsl_confirm_latest.py
+index c0f16a9567ccef55bbd6274c25c339b1420bdb0f..e94a8ad749374a3a8b219f9d226415bb0162eb0a 100644
+--- a/tests/test_dsl_confirm_latest.py
++++ b/tests/test_dsl_confirm_latest.py
+@@ -86,7 +86,7 @@ def test_new_programs_rank_confirmed_survivors_independently_of_clause_order(gra
+     validation = validate_dsl(source, graph=graph, continue_from=None)
+     assert validation.is_runnable, validation.lowering_error
+     workflow = validation.compilation.workflow
+-    assert workflow.dsl_version == 33
++    assert workflow.dsl_version == 34
+     assert [step.op for step in workflow.steps] == ["cone_search", "confirm"]
+     assert workflow.steps[0].selection.after_step == 1
+     assert validation.plan.expected_calls["ztf/fink"]["evidence_calls_worst_case"] is None
+@@ -170,7 +170,7 @@ def test_version_5_runtime_refuses_version_6_workflow(graph, monkeypatch):
+     from alertissimo.orchestration.ir import models
+     workflow = validate_dsl(CONE + WHERE + CONFIRM + "latest 1\n", graph=graph,
+                             continue_from=None).compilation.workflow
+-    assert workflow.dsl_version == 33
++    assert workflow.dsl_version == 34
+     monkeypatch.setattr(models, "CURRENT_DSL_VERSION", 5)
+     with pytest.raises(ValidationError, match="newer than supported"):
+         WorkflowIR.model_validate_json(workflow.model_dump_json())
+diff --git a/tests/test_dsl_counterpart_match.py b/tests/test_dsl_counterpart_match.py
+index 64f62551185ab05749fc81748bc2af5c27c3a84e..d03367875cd5b70eec6f6bd94fb0712723606895 100644
+--- a/tests/test_dsl_counterpart_match.py
++++ b/tests/test_dsl_counterpart_match.py
+@@ -109,7 +109,7 @@ def test_counterparts_acquired_per_candidate_with_symmetric_edges_and_no_identit
+     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+     other = "lsst" if origin == "ztf" else "ztf"
+     assert len(result.workflow.steps) == 2 and result.workflow.steps[1].op == "match"
+-    assert result.workflow.dsl_version == 33
++    assert result.workflow.dsl_version == 34
+     assert identities(result.portfolios) == {(origin, IDS[0]), (other, IDS[0])}
+     cones = [call for call in executor.calls if call[1] == other and call[2] != "objects"]
+     assert len(cones) == 2 and [call[3]["ra"] for call in cones] == [120., 121.]
+diff --git a/tests/test_dsl_crossmatch_catalogues.py b/tests/test_dsl_crossmatch_catalogues.py
+index 3f35eb008e3e0175aac982f4c55807045e42155f..3ba6df99df897adc9864e783fccde8c85c5cf77c 100644
+--- a/tests/test_dsl_crossmatch_catalogues.py
++++ b/tests/test_dsl_crossmatch_catalogues.py
+@@ -14,8 +14,7 @@ from alertissimo.data_layer.execution import transports
+ from alertissimo.data_layer.representations import InternalExecutionId, InternalExecutionProvenance
+ from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
+ from alertissimo.data_layer.runtime.record_builder import build_portfolios_from_execution
+-from alertissimo.orchestration.ir import WorkflowIR, FilterStep, GetCrossmatchStep, Source
+-from alertissimo.dsl.predicate_lowering import lower_expression_predicate
++from alertissimo.orchestration.ir import WorkflowIR, ExistsPredicate, FilterStep, GetCrossmatchStep, SemanticReference, Source
+ from alertissimo.orchestration.normalization import normalize_workflow_execution, summary_object_identity
+ from alertissimo.orchestration.local_semantics import finalize_local_semantics
+ from scripts.audit_classifiers import sherlock_catalogue_findings
+@@ -165,8 +164,9 @@ def test_python_raw_adapter_preserves_physical_units_and_declared_catalogue_tran
+ @pytest.mark.parametrize("producer,broker,origin", [("gaia", "antares", "ztf"), ("legacydr8", "fink", "lsst"),
+                                                     ("panstarrs", "lasair", "ztf"), ("milliquas", "lasair", "lsst")])
+ def test_renamed_qualifiers_in_old_workflows_require_recompilation(producer, broker, origin):
+-    predicate = lower_expression_predicate(f'crossmatch@{producer}:{broker}.identity.object_id exists',
+-                                           frozenset({"crossmatch"}))
++    predicate = ExistsPredicate(reference=SemanticReference(
++        semantic_type="crossmatch", producer=producer, channel=broker, field_path="identity.object_id"
++    ))
+     workflow = WorkflowIR(steps=[FilterStep(predicate=predicate)])
+     raw = workflow.model_dump(mode="json"); raw["dsl_version"] = 13
+     with pytest.raises(ValidationError, match="recompile from its DSL text"):
+@@ -175,7 +175,7 @@ def test_renamed_qualifiers_in_old_workflows_require_recompilation(producer, bro
+ 
+ 
+ def test_unchanged_catalogue_names_keep_loading_old_workflows():
+-    for producer, broker, origin in [("panstarrs", "fink", "ztf"), ("milliquas", "antares", "lsst")]:
++    for producer, broker, origin in [("gaia_dr1", "fink", "ztf"), ("milliquas", "antares", "lsst")]:
+         step = GetCrossmatchStep(catalog=producer, sources=[Source(broker=broker, origin=origin)])
+         assert WorkflowIR.model_validate({"steps": [step.model_dump()], "dsl_version": 13}).dsl_version == 13
+ 
+@@ -400,14 +400,17 @@ def test_old_unqualified_selector_checks_enrichment_brokers_not_only_discovery()
+     from alertissimo.orchestration.ir import LookupStep, TargetSelector
+     lookup = LookupStep(target=TargetSelector(ids=["ZTF20aaaaaaa"], kind="object"),
+                         sources=[Source(broker="fink", origin="ztf")])
+-    predicate = lower_expression_predicate('crossmatch@panstarrs.identity.object_id exists', frozenset({"crossmatch"}))
++    predicate = ExistsPredicate(reference=SemanticReference(
++        semantic_type="crossmatch", producer="panstarrs", field_path="identity.object_id"
++    ))
+     workflow = WorkflowIR(steps=[lookup, GetCrossmatchStep(sources=[Source(broker="lasair", origin="ztf")]),
+                                  FilterStep(predicate=predicate)])
+     raw = workflow.model_dump(mode="json"); raw["dsl_version"] = 13
+     with pytest.raises(ValidationError, match="recompile from its DSL text"):
+         WorkflowIR.model_validate(raw)
+-    raw["steps"].pop(1)  # Fink/ZTF alone still uses its unchanged PS1 qualifier.
+-    assert WorkflowIR.model_validate(raw).dsl_version == 13
++    raw["steps"].pop(1)  # Fink/ZTF is now covered by the version-34 rename.
++    with pytest.raises(ValidationError, match="version 34.*recompile"):
++        WorkflowIR.model_validate(raw)
+ 
+ 
+ @pytest.mark.parametrize("origin", ["ztf", "lsst"])
+@@ -435,3 +438,37 @@ def test_alerce_enrichment_family_includes_crossmatch_with_position_owned_calls(
+         assert any(r.semantic_type == "crossmatch@wise:alerce" for p in executed.portfolios for r in p.records)
+     replay = finalize_local_semantics(normalize_workflow_execution(executed.staged.execution))
+     assert {summary_object_identity(p) for p in replay.steps[-1].portfolios} == {(origin, executor.ids[0])}
++
++
++@pytest.mark.parametrize("broker", ["fink", "antares"])
++def test_packet_ps1_rename_in_retrieval_and_stored_reference(broker):
++    header = f"object ZTF21abfmbix from ztf via {broker}"
++    retired = validate_dsl(header + f"\nwith crossmatch from panstarrs via {broker}", continue_from=None)
++    assert not retired.is_valid
++    assert "renamed to" in str(retired.semantic) and "panstarrs_dr1" in str(retired.semantic)
++    current = validate_dsl(header + f"\nwith crossmatch from panstarrs_dr1 via {broker}", continue_from=None)
++    assert current.is_runnable
++    raw = current.compilation.workflow.model_dump(mode="json")
++    raw["dsl_version"] = 33
++    raw["steps"][-1]["catalog"] = "panstarrs"
++    with pytest.raises(ValidationError, match="version 34.*recompile"):
++        WorkflowIR.model_validate(raw)
++    old_ref = f"crossmatch@panstarrs:{broker}.identity.object_id"
++    retired = validate_dsl(header + f"\nfilter {old_ref} exists", continue_from=None)
++    assert not retired.is_valid
++    assert f"crossmatch@panstarrs_dr1:{broker}.identity.object_id" in str(retired.semantic)
++
++
++@pytest.mark.parametrize("old,leaf", [("luminosity_distance", "luminosity"), ("separation.total", "angular_diameter")])
++def test_mangrove_retired_paths_fail_with_their_current_spelling(old, leaf):
++    query = ("object 170028510695916335 from lsst via fink\n"
++             f"with crossmatch from mangrove via fink\nfilter crossmatch@mangrove:fink.{old} exists")
++    result = validate_dsl(query, continue_from=None)
++    assert not result.is_valid
++    assert f"crossmatch@mangrove:fink.distance.estimate.cosmological.{leaf}" in str(result.semantic)
++    predicate = ExistsPredicate(reference=SemanticReference(
++        semantic_type="crossmatch", producer="mangrove", channel="fink", field_path=old,
++    ))
++    raw = {"dsl_version": 33, "steps": [FilterStep(predicate=predicate).model_dump()]}
++    with pytest.raises(ValidationError, match="version 34.*recompile"):
++        WorkflowIR.model_validate(raw)
+diff --git a/tests/test_dsl_crossmatch_recipes.py b/tests/test_dsl_crossmatch_recipes.py
+index 43a7d22bad5a5f64e7a6de5c1fe98378dd688733..ecfef2cffa95948d7364e45dfd361728ed41f32c 100644
+--- a/tests/test_dsl_crossmatch_recipes.py
++++ b/tests/test_dsl_crossmatch_recipes.py
+@@ -55,7 +55,7 @@ def test_fink_lsst_uses_real_catalog_names_without_x_aliases(graph, catalog):
+ @pytest.mark.parametrize("broker, origin, catalog, status", [
+     ("antares", "ztf", "gaia_dr3", "supported"),
+     ("antares", "lsst", "gaia_dr3", "supported"),
+-    ("fink", "ztf", "PANSTARRS", "supported"),
++    ("fink", "ztf", "PANSTARRS_DR1", "supported"),
+     ("fink", "lsst", "gaia_dr3", "supported"),
+     ("fink", "ztf", "gaia_dr3", "unsupported"),
+     ("lasair", "ztf", "gaia_dr3", "supported"),
+diff --git a/tests/test_dsl_expressions.py b/tests/test_dsl_expressions.py
+index c921746f4dd192b7e22509905ed3fd2e541ca145..a8466b667ee2f932147dcc2674caac634e79d091 100644
+--- a/tests/test_dsl_expressions.py
++++ b/tests/test_dsl_expressions.py
+@@ -324,7 +324,7 @@ def test_literal_case_sensitive_alerce_output_matches_captured_probability(quali
+                for record in portfolio.records_of_type('classification@lc_classifier:alerce'))
+     assert result.workflow.steps[-1].predicate.left.field_path == 'assessment.SNIa.probability'
+     assert result.workflow.steps[-1].predicate.left.qualified_record_type == 'classification@lc_classifier:alerce'
+-    assert result.workflow.dsl_version == 33
++    assert result.workflow.dsl_version == 34
+     from alertissimo.api import validate_dsl
+     lower = f'filter classification@lc_classifier:alerce.assessment.snia.probability = {value}'
+     validation = validate_dsl(lower, continue_from=result)
+diff --git a/tests/test_dsl_fink_classifier_remodel.py b/tests/test_dsl_fink_classifier_remodel.py
+index 4a6aa5cdbeba5a51d55587748a6a36f6cdc2d08e..100610a62800a4edbaf79c2729efd3bfa985e3ce 100644
+--- a/tests/test_dsl_fink_classifier_remodel.py
++++ b/tests/test_dsl_fink_classifier_remodel.py
+@@ -247,13 +247,13 @@ def test_paired_contest_quantifier_uses_existing_offline_material(placement):
+     if placement == 'count':
+         condition = 'count(classification@snn:fink where ' + condition.replace('classification@snn:fink.', '') + ') >= 1'
+     elif placement == 'crossmatch':
+-        retrieval = 'with crossmatch from panstarrs via fink\n'
+-        condition = names + '(crossmatch@panstarrs:fink.classification.contest.{positive}.{reference}.score >= 0)'
++        retrieval = 'with crossmatch from panstarrs_dr1 via fink\n'
++        condition = names + '(crossmatch@panstarrs_dr1:fink.classification.contest.{positive}.{reference}.score >= 0)'
+     source = start + ('where ' if placement == 'where' else retrieval + 'filter ') + condition
+     executor = Executor()
+     result = execute_dsl(source, executor=executor, continue_from=None)
+     assert len(result.portfolios) == 1 and executor.calls == [('ztf', 'objects')]
+-    assert result.workflow.dsl_version == 33
++    assert result.workflow.dsl_version == 34
+     assert WorkflowRun.model_validate_json(result.run.model_dump_json()).workflow == result.workflow
+     assert len(normalize_workflow_execution(result.staged.execution).steps[-1].portfolios) == 1
+ 
+@@ -263,9 +263,13 @@ def test_paired_contest_quantifier_uses_existing_offline_material(placement):
+     assert result.to_dict() == snapshot
+ 
+     prefix = result.workflow.steps[:-1]
++    if placement == 'crossmatch':
++        # An older workflow can have all crossmatches without the new DR1 selector.
++        prefix = validate_dsl(start + 'with crossmatch via fink', continue_from=None).compilation.workflow.steps
+     old = WorkflowIR(steps=prefix, dsl_version=30)
+     continued = compile_surface_fragment(parse_surface_fragment('filter ' + condition), old)
+-    assert continued.workflow.dsl_version == 31 and continued.workflow.steps[:len(prefix)] == prefix
++    assert continued.workflow.dsl_version == (34 if placement == 'crossmatch' else 31)
++    assert continued.workflow.steps[:len(prefix)] == prefix
+     assert old.dsl_version == 30
+ 
+ 
+@@ -289,7 +293,7 @@ def test_every_contest_executes_and_upgrades_a_v31_continuation(threshold, expec
+     ('classification@fink:fink.assessment.sn_vs_all.probability','classification@snn:fink.contest.supernova.all.probability'),
+     ('classification@fink:fink.assessment.cats.score','classification@cats:fink.assessment.{output}.probability'),
+     ('classification@sextractor:fink.assessment.star_galaxy.score','classification@sextractor:fink.contest.star.galaxy.score'),
+-    ('crossmatch@panstarrs:fink.classification.assessment.star_galaxy.score','crossmatch@panstarrs:fink.classification.contest.star.galaxy.score'),
++    ('crossmatch@panstarrs:fink.classification.assessment.star_galaxy.score','crossmatch@panstarrs_dr1:fink.classification.contest.star.galaxy.score'),
+     ('classification@fink:fink.assessment.transient.value','summary@ztf:fink.feature.is_transient'),
+     ('classification@fink:fink.assessment.elephant.hostless_science_score','summary@lsst:fink.feature.clf_elephant_kstest_science'),
+ ])
+@@ -307,7 +311,8 @@ def test_retired_paths_explain_recompile_in_both_new_dsl_and_stored_ir(path,new)
+         'right':{'kind':'literal','value':0}}}]}
+     snapshot = deepcopy(raw)
+     for load in (lambda: WorkflowIR.model_validate(raw),lambda: WorkflowRun.model_validate({'workflow':raw,'steps':[]})):
+-        with pytest.raises(ValidationError,match='version 26; recompile from its DSL text'):
++        version = 34 if path.startswith('crossmatch@panstarrs:') else 26
++        with pytest.raises(ValidationError, match=f'version {version}; recompile from its DSL text'):
+             load()
+     assert raw == snapshot
+ 
+diff --git a/tests/test_dsl_initial_classification_evidence.py b/tests/test_dsl_initial_classification_evidence.py
+index 1f67d8e7ef521404b3bb66bc693670e27d529cfc..4330b7dbbee160d3449aa0cbadbe4ad564e000ac 100644
+--- a/tests/test_dsl_initial_classification_evidence.py
++++ b/tests/test_dsl_initial_classification_evidence.py
+@@ -293,7 +293,7 @@ def test_missing_initial_material_precedes_attached_confirmation_and_latest(grap
+     assert validation.is_runnable, validation.lowering_error
+     workflow = validation.compilation.workflow
+     assert [step.op for step in workflow.steps] == ["cone_search", "get_classification", "filter", "confirm"]
+-    assert workflow.dsl_version == 33 and workflow.steps[1].evidence_for == 2
++    assert workflow.dsl_version == 34 and workflow.steps[1].evidence_for == 2
+     assert workflow.steps[0].selection.after_step == 3
+     assert workflow.steps[2].predicate == workflow.steps[3].predicate
+     checks = [check for check in validation.capabilities.checks if check.subject == "confirm"]
+diff --git a/tests/test_dsl_initial_evidence.py b/tests/test_dsl_initial_evidence.py
+index 17ae314687a1f55d2814aa701390caaca3849cb1..4f86023b8b17bc32524bc7517d6bdcf0fc0e1d6e 100644
+--- a/tests/test_dsl_initial_evidence.py
++++ b/tests/test_dsl_initial_evidence.py
+@@ -222,7 +222,7 @@ def test_evidence_index_requires_an_initial_filter_and_only_gets_accept_it():
+ def test_evidence_version_and_unset_serialization(monkeypatch):
+     from alertissimo.orchestration.ir import models
+     workflow = evidence_workflow()
+-    assert workflow.dsl_version == 33
++    assert workflow.dsl_version == 34
+     assert "evidence_for" not in GetMeasurementStep().model_dump()
+     raw = workflow.model_dump()
+     raw["dsl_version"] = 3
+diff --git a/tests/test_dsl_latest_walk.py b/tests/test_dsl_latest_walk.py
+index b879ef39737ae9a468cfa36a0d1420477df4df80..4e743cbecd406e0aa4199a87e3283cca21b112ce 100644
+--- a/tests/test_dsl_latest_walk.py
++++ b/tests/test_dsl_latest_walk.py
+@@ -114,7 +114,7 @@ def test_alerce_walk_verifies_only_an_ordered_prefix_and_never_refills(graph, mo
+     assert walk.status == "completed" and walk.cutoff is not None and walk.exhausted_plan_indexes == ()
+     assert walk.cutoff.object_id == expected[-1]
+     assert walk.cutoff.mjd == executor.recency[expected[-1]]
+-    assert result.workflow.dsl_version == 33
++    assert result.workflow.dsl_version == 34
+     assert WorkflowRun.model_validate_json(result.run.model_dump_json()) == result.run
+     snapshot, calls = result.to_dict(), deepcopy(executor.calls)
+     def forbidden(*args, **kwargs):
+diff --git a/tests/test_dsl_measurement_retrieval.py b/tests/test_dsl_measurement_retrieval.py
+index e16f78b4602c8647320946e5d4f39ae4726482d5..9589f55abda9ab3cf2489eb3961cbf65455e419b 100644
+--- a/tests/test_dsl_measurement_retrieval.py
++++ b/tests/test_dsl_measurement_retrieval.py
+@@ -130,7 +130,7 @@ def test_measurement_is_a_distinct_step_with_a_declared_bound_recipe(graph, brok
+     result = validate_dsl(source, graph=graph, continue_from=None)
+     assert result.is_valid and result.is_runnable, result.lowering_error
+     workflow = result.compilation.workflow
+-    assert workflow.dsl_version == 33
++    assert workflow.dsl_version == 34
+     assert [step.op for step in workflow.steps] == ["lookup", "get_measurement"]
+     assert isinstance(workflow.steps[-1], GetMeasurementStep)
+     assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
+diff --git a/tests/test_dsl_photometry.py b/tests/test_dsl_photometry.py
+index 314455d0c6fab60fadf562da8f3d7b2924f542d2..733a20f77406e47b8a8d4780ad5dc4dd45cf812f 100644
+--- a/tests/test_dsl_photometry.py
++++ b/tests/test_dsl_photometry.py
+@@ -119,7 +119,7 @@ def test_local_step_owns_no_calls_and_filters_derived_material_before_replay(gra
+     assert validation.compilation.workflow.steps[1].required_components == ()
+     result = execute_dsl(source, executor=executor, graph=graph, continue_from=None)
+     assert len(result.portfolios) == 1
+-    assert result.workflow.dsl_version == 33
++    assert result.workflow.dsl_version == 34
+     assert [s.op for s in result.workflow.steps] == ['lookup', 'get_lightcurve', 'lightcurve', 'filter']
+     assert result.run.steps[2].state.value == 'succeeded'
+     assert result.run.steps[2].endpoint_plans == result.run.steps[2].execution_ids == ()
+diff --git a/tests/test_dsl_source_lists.py b/tests/test_dsl_source_lists.py
+index 0a143351d57adf061b1f87eb57e927e8926408fe..9476630c201160aa9c98313e474437d944ff1768 100644
+--- a/tests/test_dsl_source_lists.py
++++ b/tests/test_dsl_source_lists.py
+@@ -89,7 +89,7 @@ def test_each_cone_pair_runs_and_merges_only_within_its_survey(graph, origins, b
+     expected = {(origin, broker) for origin in origins.split(", ")
+                 for broker in brokers.split(", ")}
+     workflow = validated.compilation.workflow
+-    assert workflow.dsl_version == 33
++    assert workflow.dsl_version == 34
+     assert {(s.origin, s.broker) for s in workflow.steps[0].sources} == expected
+     assert {(p.origin, p.broker) for p in validated.plan.steps[0].endpoint_plans} == expected
+     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+@@ -231,7 +231,7 @@ def test_multi_broker_continuation_uses_saved_pairs_and_leaves_the_prefix_immuta
+     assert extended.steps[:len(saved.steps)] == saved.steps
+     assert [(s.broker, s.producer) for s in extended.steps[-1].sources] == [
+         ("fink", None), ("alerce", None)]
+-    assert extended.dsl_version == 33
++    assert extended.dsl_version == 34
+     # Neither record supplies the other's value to a conjunctive scalar witness.
+     rejected = execute_dsl("filter summary.detection_count >= 8 and summary.time.first_mjd > 59000",
+                            graph=graph, executor=executor, continue_from=first)
+@@ -575,7 +575,7 @@ def test_discovery_evidence_topups_and_receipt_only_replay(graph, case, monkeypa
+     if case == "budget":
+         executor.policy = ExecutionPolicy(2, 3, Path("topup-budget"), 1, 9, 9)
+     result = execute_dsl(source, graph=effective, executor=executor, continue_from=None)
+-    assert result.workflow.dsl_version == 33
++    assert result.workflow.dsl_version == 34
+     refs = [plan for step in result.run.steps for plan in step.endpoint_plans if plan.discovery_evidence_from]
+     assert refs
+     assert all(plan.candidate_input_from is not None and plan.execution_reuse_from is None for plan in refs)
+diff --git a/tests/test_fink_lsst_authoritative_payloads.py b/tests/test_fink_lsst_authoritative_payloads.py
+index ffc112a0ab431400cccb2edf4ce3742d8e0e6934..f182427e242f7bcf4e9d5d3176514d93c0c60b0f 100644
+--- a/tests/test_fink_lsst_authoritative_payloads.py
++++ b/tests/test_fink_lsst_authoritative_payloads.py
+@@ -327,3 +327,24 @@ def test_milliquas_native_type_is_matched_source_context(tmp_path, endpoint):
+     record, = portfolio.records
+     assert record.semantic_type == "crossmatch@milliquas:fink"
+     assert dict(record.fields) == {"classification.assessment.catalogue.class": "Q"}
++
++
++def test_mangrove_distances_preserve_mpc_and_the_captured_distance_relation():
++    payload = fixture("mangrove_distance")["payload"]
++    execution = ExecutionResult(payload, InternalExecutionProvenance(
++        InternalExecutionId("execution:mangrove"), "fink", "lsst", "sources",
++    ))
++    portfolio, = build_portfolios_from_execution(execution, validate_semantic_model=True)
++    record, = portfolio.records_of_type("crossmatch@mangrove:fink")
++    base = "distance.estimate.cosmological."
++    luminosity = record.fields[base + "luminosity"]
++    angular = record.fields[base + "angular_diameter"]
++    assert record.fields[base + "unit"] == "Mpc"
++    assert record.fields["identity.hyperleda_id"] == "1186323"
++    assert luminosity == 204.03029
++    assert angular == 186.54881
++    # The distance ratio is consistent with the independently delivered TNS
++    # redshift at the 0.1% level, allowing for the distinct galaxy estimate.
++    redshift = payload[0]["f:xm_tns_redshift"]
++    assert luminosity == pytest.approx((1 + redshift) ** 2 * angular, rel=0.001)
++    assert "separation.total" not in record.fields
+diff --git a/tests/test_fink_ztf_authoritative_payloads.py b/tests/test_fink_ztf_authoritative_payloads.py
+index 573e5cc30ef032182a0dc12811b88ac8033cc949..4cb383d3347557b32a01fc79663fd3e54b022214 100644
+--- a/tests/test_fink_ztf_authoritative_payloads.py
++++ b/tests/test_fink_ztf_authoritative_payloads.py
+@@ -131,7 +131,7 @@ def test_distnr_pixels_are_not_emitted_as_angular_reference_separation():
+ def test_gaia_and_panstarrs_rank_one_crossmatches_are_exact():
+     portfolio = _build("objects")
+     gaia = _records(portfolio, "crossmatch@gaia_dr1:fink")[0]
+-    ps1 = _records(portfolio, "crossmatch@panstarrs:fink")[0]
++    ps1 = _records(portfolio, "crossmatch@panstarrs_dr1:fink")[0]
+     assert gaia.fields["separation.total"] == 10.74585
+     assert gaia.fields["photometry.G.mag"] == 15.864706
+     assert ps1.fields["identity.object_id"] == 111471938187377161
+@@ -396,3 +396,19 @@ def test_existing_fink_lowercase_assessments_keep_their_native_fields():
+                 for row in _payload('objects')
+                 if row.get('i:classtar') is not None]
+     assert [dict(record.fields) for record in records] == expected
++
++
++@pytest.mark.parametrize("endpoint", ["objects", "anomaly", "latests", "sso"])
++def test_mangrove_distance_numeric_strings_and_missing_values(endpoint):
++    row = {"i:objectId": "ZTF-synthetic", "d:mangrove_lum_dist": "204.03029",
++           "d:mangrove_ang_dist": "186.54881"}
++    if endpoint == "sso":
++        row["sso_number"] = 8467
++    record, = _records(_build(endpoint, [row]), "crossmatch@mangrove:fink")
++    assert dict(record.fields) == {
++        "distance.estimate.cosmological.luminosity": 204.03029,
++        "distance.estimate.cosmological.angular_diameter": 186.54881,
++        "distance.estimate.cosmological.unit": "Mpc",
++    }
++    row.update({"d:mangrove_lum_dist": "None", "d:mangrove_ang_dist": "NaN"})
++    assert not _records(_build(endpoint, [row]), "crossmatch@mangrove:fink")
+diff --git a/tests/test_orchestration_crossmatch_capability.py b/tests/test_orchestration_crossmatch_capability.py
+index 8b1bdd08486623d828b084ef984f3f34733ddf00..366df101dfde230e60ba33016cdf09f66da152ce 100644
+--- a/tests/test_orchestration_crossmatch_capability.py
++++ b/tests/test_orchestration_crossmatch_capability.py
+@@ -26,7 +26,7 @@ def test_fink_ztf_catalog_qualified_target_selects_object_lookup():
+     graph = build_capability_graph()
+     step = GetCrossmatchStep(
+         target=_target("ZTF18abbuksn"),
+-        catalog="panstarrs",
++        catalog="panstarrs_dr1",
+         sources=[Source(broker="fink", origin="ztf")],
+     )
+ 
+diff --git a/tests/test_orchestration_crossmatch_recipes.py b/tests/test_orchestration_crossmatch_recipes.py
+index 9fd5c37e46101de7e3101e243af39466ad1eec65..a8b1684f32e00460ee8241b4ebb873597ff76c3a 100644
+--- a/tests/test_orchestration_crossmatch_recipes.py
++++ b/tests/test_orchestration_crossmatch_recipes.py
+@@ -28,7 +28,7 @@ def graph():
+     return build_capability_graph()
+ 
+ 
+-def crossmatch(broker="fink", origin="ztf", catalog="panstarrs", ids=("1", "2"), radius=None):
++def crossmatch(broker="fink", origin="ztf", catalog="panstarrs_dr1", ids=("1", "2"), radius=None):
+     return GetCrossmatchStep(
+         target=TargetSelector(ids=list(ids), kind="object") if ids is not None else None,
+         catalog=catalog, radius=radius, sources=[Source(broker=broker, origin=origin)],
+@@ -51,7 +51,7 @@ def edit_yaml(path, update):
+ @pytest.mark.parametrize("broker,origin,catalog,endpoint,physical,values", [
+     ("antares", "ztf", "gaia_dr3", "get_by_ztf_object_id", "ztf_object_id", ["1", "2"]),
+     ("antares", "lsst", "gaia_dr3", "get_by_lsst_dia_object_id", "lsst_object_id", ["1", "2"]),
+-    ("fink", "ztf", "PANSTARRS", "objects", "objectId", ["1,2"]),
++    ("fink", "ztf", "PANSTARRS_DR1", "objects", "objectId", ["1,2"]),
+     ("fink", "lsst", "gaia_dr3", "sources", "diaObjectId", ["1,2"]),
+     ("lasair", "ztf", "tns", "objects", "objectIds", ["1,2"]),
+     ("lasair", "lsst", "tns", "object", "objectId", ["1", "2"]),
+diff --git a/tests/test_orchestration_evidence_budget.py b/tests/test_orchestration_evidence_budget.py
+index 3c2da56cb01e52ad305a7f673fbcb49731294ef0..bde72d4a27be40bee2bc6c0d9383584326ac63f0 100644
+--- a/tests/test_orchestration_evidence_budget.py
++++ b/tests/test_orchestration_evidence_budget.py
+@@ -85,7 +85,7 @@ def test_batching_is_one_evidence_call_and_costs_are_transient(graph):
+     assert "expected_calls" not in result.plan.model_dump()
+     assert "plan_warnings" not in result.plan.model_dump()
+     assert WorkflowRun.model_validate_json(result.plan.model_dump_json()) == result.plan
+-    assert result.compilation.workflow.dsl_version == 33
++    assert result.compilation.workflow.dsl_version == 34
+ 
+ 
+ def test_soft_limit_is_global_and_changes_only_the_plan_warning(graph):
+diff --git a/tests/test_orchestration_ir_models.py b/tests/test_orchestration_ir_models.py
+index c1eefb0975d6d8bda7179521831a259056b145d6..c7ac0cc765fb4f4eabbe1cb88bff2e1b6e61dcda 100644
+--- a/tests/test_orchestration_ir_models.py
++++ b/tests/test_orchestration_ir_models.py
+@@ -284,7 +284,7 @@ def test_confirm_producer_source_round_trip_and_unset_wire_omission(producer):
+     source = Source(broker="alerce", origin="ztf", producer=producer)
+     workflow = WorkflowIR(steps=[ConfirmStep(sources=[source])])
+     raw = workflow.model_dump(mode="json")
+-    assert workflow.dsl_version == 33
++    assert workflow.dsl_version == 34
+     assert ("producer" in raw["steps"][0]["sources"][0]) is (producer is not None)
+     assert WorkflowIR.model_validate(raw) == workflow
+     assert WorkflowIR.model_validate_json(json.dumps(raw)) == workflow
+diff --git a/tests/test_orchestration_lasair_classification.py b/tests/test_orchestration_lasair_classification.py
+index 1b9d8f9fa5a0578dfe9fc860ff70b5b5cead5150..5c4424eb2356fa919ec64c95c01e4bbf3b9b6b65 100644
+--- a/tests/test_orchestration_lasair_classification.py
++++ b/tests/test_orchestration_lasair_classification.py
+@@ -123,7 +123,7 @@ def test_r0b_retrieval_keeps_its_edge_through_execution_and_selection(graph):
+     executor = Executor("lsst")
+     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+     assert executor.calls == ["object"]
+-    assert result.workflow.dsl_version == 33
++    assert result.workflow.dsl_version == 34
+     with pytest.raises(ValidationError, match="version 30; recompile"):
+         WorkflowIR.model_validate({**result.workflow.model_dump(), "dsl_version": 29})
+     legacy_lookup = WorkflowIR(steps=result.workflow.steps[:1], dsl_version=29)
+diff --git a/tests/test_reference_workflow_material.py b/tests/test_reference_workflow_material.py
+index f270016b6e1ce8f1a11b8cc4d2e4392012c49ef1..d9360e8b21732e20b2e526033e5fcedbee997497 100644
+--- a/tests/test_reference_workflow_material.py
++++ b/tests/test_reference_workflow_material.py
+@@ -58,7 +58,7 @@ def test_reference_inputs_keep_their_capture_row_and_reported_count():
+     portfolios = build("objects", payload)
+     detections = records(portfolios, "measurement@ztf:fink")
+     detection = next(r for r in detections if r.internal_source.payload_index == 0)
+-    ps1 = next(r for r in records(portfolios, "crossmatch@panstarrs:fink")
++    ps1 = next(r for r in records(portfolios, "crossmatch@panstarrs_dr1:fink")
+                if r.internal_source.payload_index == 0)
+     row = payload[0]
+     assert detection.internal_source == ps1.internal_source
+diff --git a/tests/test_semantic_paths.py b/tests/test_semantic_paths.py
+index e2b5b2a8432819edfc5eecf9a9ea4bb895db69e3..e82e70c26684e1523afcf15a1dcba7de18ea3d1e 100644
+--- a/tests/test_semantic_paths.py
++++ b/tests/test_semantic_paths.py
+@@ -401,8 +401,8 @@ def test_classification_remodel_foundations_have_scoped_parameters_and_no_refere
+         'classification@snn:fink.contest.SNIa.nonIa.probability',
+         'classification@snn:fink.contest.SNIa.taxon',
+         'classification@sextractor:fink.contest.star.galaxy.score',
+-        'crossmatch@panstarrs:fink.classification.contest.star.galaxy.score',
+-        'crossmatch@panstarrs:fink.classification.contest.star.taxon',
++        'crossmatch@panstarrs_dr1:fink.classification.contest.star.galaxy.score',
++        'crossmatch@panstarrs_dr1:fink.classification.contest.star.taxon',
+         'crossmatch@sdss:lasair.transient.classification.best.taxon',
+         'summary@ztf:antares.photometry.g.feature.feature_amplitude_magn_g',
+         'summary@lsst:alerce.feature.multiband_feature',
+diff --git a/tests/test_workflow_language_version.py b/tests/test_workflow_language_version.py
+index 5d06701eb724e09d354c767028b46c5729123a25..f61165a6222d9546d735a75bba1dc07b68050e3f 100644
+--- a/tests/test_workflow_language_version.py
++++ b/tests/test_workflow_language_version.py
+@@ -12,10 +12,10 @@ from alertissimo.orchestration.runtime.models import WorkflowRun
+ 
+ def test_new_ir_defaults_to_current_and_round_trips_without_version_drift():
+     workflow = WorkflowIR(steps=[])
+-    assert workflow.dsl_version == CURRENT_DSL_VERSION == 33
++    assert workflow.dsl_version == CURRENT_DSL_VERSION == 34
+     assert WorkflowIR.model_validate(workflow.model_dump()) == workflow
+     assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
+-    assert WorkflowIR.model_json_schema()["properties"]["dsl_version"]["default"] == 33
++    assert WorkflowIR.model_json_schema()["properties"]["dsl_version"]["default"] == 34
+ 
+ 
+ def test_unversioned_ir_loads_as_legacy_without_mutating_the_input():
+@@ -35,7 +35,7 @@ def test_nested_and_adapter_deserialization_also_use_the_legacy_version():
+     assert adapter.validate_python([{"steps": []}])[0].dsl_version == 1
+     assert adapter.validate_json('[{"steps": []}]')[0].dsl_version == 1
+     workflow = WorkflowIR(steps=[])
+-    assert WorkflowRun(workflow=workflow, steps=()).workflow.dsl_version == 33
++    assert WorkflowRun(workflow=workflow, steps=()).workflow.dsl_version == 34
+ 
+ 
+ @pytest.mark.parametrize("version", [0, -1, True, False, 1.0, "1", None])
