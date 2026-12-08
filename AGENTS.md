@@ -21,6 +21,7 @@ invariants, retired interfaces and functional priorities before changing code.
   `.patch` files only to `artifact-delivery`; the maintainer fetches/applies them
   and runs tests and all implementation git/gh commands locally. Include the full
   retrieval, apply, test, commit, push, PR, check and squash/update commands.
+  After opening a PR, wait five seconds before the first `gh pr checks --watch`.
 
 ## Scientific and architectural contracts
 

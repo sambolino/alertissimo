@@ -97,15 +97,32 @@ def test_quoted_parentheses_and_comment_markers_do_not_change_group_depth():
     "count(lightcurve.points) > true",
     "for any {filter} in []: (count(lightcurve.points) > 1)",
     "for any {filter} in [g, g]: (count(lightcurve.points) > 1)",
-    "for any {positive}: (classification.contest.{positive}.taxon = 2222)",
-    "for any {reference}, {positive}: (exists classification.contest.{positive}.{reference})",
     "for any {filter}, {output}: (exists classification.assessment.{output}.class)",
-    "for every {positive}, {reference}: (exists classification.contest.{positive}.{reference})",
     "for any {positive}, {reference} in [SNIa]: (exists classification.contest.{positive}.{reference})",
+    "for every {positive}, {reference} in [SNIa]: (exists classification@snn:fink.contest.{positive}.{reference})",
 ])
 def test_unagreed_or_structurally_invalid_syntax_is_rejected(source):
     with pytest.raises(DSLParseError):
         parse_surface_script(PREFIX + "filter " + source)
+
+
+@pytest.mark.parametrize('header', ['any {reference}, {positive}', 'any {positive}', 'every {positive}'])
+def test_contest_binder_errors_show_the_paired_form(header):
+    source = PREFIX + 'filter for ' + header + ': (exists classification@snn:fink.contest.{positive}.{reference})'
+    result = validate_dsl(source, continue_from=None)
+    assert result.parse_error.message == 'contest quantifiers are written `for any|every {positive}, {reference}`'
+
+
+@pytest.mark.parametrize('body', [
+    'classification.contest.{positive}.{reference}.probability > 0.5',
+    'classification@snn:fink.contest.{positive}.{reference}.probability > 0.5 and '
+    'classification@kilonova:fink.contest.{positive}.taxon = 2232',
+])
+def test_every_contest_reports_the_single_producer_requirement(body):
+    result = validate_dsl(PREFIX + 'filter for every {positive}, {reference}: (' + body + ')', continue_from=None)
+    assert result.parse_error is None
+    issue, = result.semantic.errors
+    assert issue.message == '`for every` over contests needs a single producer, for example `classification@snn:fink.contest…`'
 
 
 @pytest.mark.parametrize("source", [

@@ -355,9 +355,8 @@ query-centre separation leaf (NED and its Fink cone users), reclassifies 2MASS
 after checking the GSC 2.4 metadata. RA motion and shape remain ledgered where
 conventions or angular units are unestablished; NED aliases still await a live capture.
 See the [closeout contract](provider_field_coverage.md#antares-catalogue-closeout-version-24-6-december-2026).
-The maintainer approved classification remodel pass 1b, with code 0's all-root
-union applying to ordinary taxon sets. Implementation follows the six agreed
-stages below, with the approved taxon-derivation PR 2b after the Fink split:
+Classification remodel pass 1b closes with the following changes. Code 0's
+all-root union applies to ordinary taxon sets.
 
 1. **Foundations (version 25):** core taxon, contest, summary feature containers,
    crossmatch transient, local Static codes 1200/1300 and aliases, ordinary code-0
@@ -372,18 +371,20 @@ stages below, with the approved taxon-derivation PR 2b after the Fink split:
    (Star 1200, Galaxy 1300, quasar 2332), Fink microlensing (2235), superluminous
    (2242) and CATS. Unreviewed and sentinel outputs stay unknown. Version 28
    adds the reviewed contest positive taxon and keeps the domain in the vocabulary.
-3. **Catalogue labels (version 29):** embedded source labels move from `best`
+3. **Catalogue labels (version 29, #430):** embedded source labels move from `best`
    to `assessment.catalogue`, including Fink's Gaia variability class. The
    ANTARES/ZTF Superphot+ and Fink/LSST TNS probes exercise the delivered labels.
-4. Classification → measurement derived_from lineage for Fink alert rows and
-   Lasair r0b's explicit source-ID join.
-5. A separate two-parameter contest quantifier with data-derived domains and a
-   version bump; preserve the working assessment/output quantifier.
-6. Documentation and closeout; stop and report after this original PR 6.
+4. **Measurement lineage (version 30, #431):** `--derived_from-->` links Fink
+   classifiers to their alert row and Lasair r0b to its explicit diaSource.
+5. **Contest quantification (version 31, #432):** paired `any` uses delivered
+   contests on each assertion. The assessment/output quantifier keeps its scope.
+6. **Closeout (version 32):** paired `every` requires a named producer and follows
+   the existing assertion ambiguity rule. [Collection syntax and semantics](dsl_collections.md)
 
 Every stored path/meaning move gets the next free version and targeted
 “recompile from its DSL text”. Completed receipts remain immutable. The next
-pair's depth work and phases 5 onward are not part of this authorization.
+gated step is the ANTARES non-catalogue pass. Other pair-depth passes follow
+with separate maintainer approval.
 
 All modes/latest plan on admitted ALeRCE/ZTF and Lasair/ZTF routes.
 Phase 3 admits ALeRCE/LSST temporal discovery and temporal cones using audited TAI

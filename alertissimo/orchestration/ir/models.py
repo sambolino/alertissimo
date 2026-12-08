@@ -20,7 +20,8 @@ from .predicates import Predicate, SemanticReference
 NonEmptyStr = Annotated[str, Field(min_length=1, pattern=r".*\S.*")]
 PositiveFloat = Annotated[float, Field(gt=0)]
 CONTEST_QUANTIFIER_VERSION = 31
-CURRENT_DSL_VERSION = CONTEST_QUANTIFIER_VERSION
+CONTEST_EVERY_VERSION = 32
+CURRENT_DSL_VERSION = CONTEST_EVERY_VERSION
 LIGHTCURVE_DERIVATION_METHOD = "photometry_v1"
 LIGHTCURVE_DERIVATION_ARRAYS = frozenset({"points", "forced_photometry_points", "magnitude_rate_points", "color_points"})
 
@@ -972,9 +973,12 @@ class WorkflowIR(IRModel):
                 node = node.model_dump()
             if not isinstance(node, dict) or node.get("kind") == "literal":
                 return
-            if (node.get("kind") == "quantifier" and type(version) is int and version < CONTEST_QUANTIFIER_VERSION
+            if (node.get("kind") == "quantifier" and type(version) is int
                 and node.get("parameter") in (("positive", "reference"), ["positive", "reference"])):
-                raise ValueError(f"contest quantifiers require DSL version {CONTEST_QUANTIFIER_VERSION}; recompile from its DSL text")
+                if node.get("quantifier") == "every" and version < CONTEST_EVERY_VERSION:
+                    raise ValueError(f"for every over contests requires DSL version {CONTEST_EVERY_VERSION}; recompile from its DSL text")
+                if version < CONTEST_QUANTIFIER_VERSION:
+                    raise ValueError(f"contest quantifiers require DSL version {CONTEST_QUANTIFIER_VERSION}; recompile from its DSL text")
             if version == 1 and node.get("kind") in ("aggregate", "quantifier"):
                 raise ValueError("collection predicates require dsl_version 2")
             if node.get("kind") == "aggregate":

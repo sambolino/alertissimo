@@ -186,13 +186,17 @@ def test_feature_relocations_keep_false_zero_null_and_source_versions():
 
 
 class Executor:
-    def __init__(self):
+    def __init__(self, *, first_alert_only=False):
         self.calls, self.ids = [], count()
+        self.first_alert_only = first_alert_only
 
     def execute(self, broker, origin, endpoint, params=None, headers=None):
         assert broker == 'fink' and endpoint in {'objects','sources'}
         self.calls.append((origin,endpoint))
-        return ExecutionResult(payload=fixture(origin,endpoint), execution_provenance=InternalExecutionProvenance(
+        payload = fixture(origin, endpoint)
+        if self.first_alert_only:
+            payload = payload[:1]
+        return ExecutionResult(payload=payload, execution_provenance=InternalExecutionProvenance(
             InternalExecutionId(f'split:{next(self.ids)}'),broker,origin,endpoint,params=dict(params or {})))
 
 
@@ -249,7 +253,7 @@ def test_paired_contest_quantifier_uses_existing_offline_material(placement):
     executor = Executor()
     result = execute_dsl(source, executor=executor, continue_from=None)
     assert len(result.portfolios) == 1 and executor.calls == [('ztf', 'objects')]
-    assert result.workflow.dsl_version == 31
+    assert result.workflow.dsl_version == 32
     assert WorkflowRun.model_validate_json(result.run.model_dump_json()).workflow == result.workflow
     assert len(normalize_workflow_execution(result.staged.execution).steps[-1].portfolios) == 1
 
@@ -263,6 +267,21 @@ def test_paired_contest_quantifier_uses_existing_offline_material(placement):
     continued = compile_surface_fragment(parse_surface_fragment('filter ' + condition), old)
     assert continued.workflow.dsl_version == 31 and continued.workflow.steps[:len(prefix)] == prefix
     assert old.dsl_version == 30
+
+
+@pytest.mark.parametrize('threshold,expected', [(0.0, 1), (0.5, 0)])
+def test_every_contest_executes_and_upgrades_a_v31_continuation(threshold, expected):
+    source = 'object ZTF21abfmbix from ztf via fink\nwith classification from snn via fink\n'
+    fragment = ('filter for every {positive}, {reference}: ('
+                f'classification@snn:fink.contest.{{positive}}.{{reference}}.probability > {threshold})')
+    executor = Executor(first_alert_only=True)
+    result = execute_dsl(source + fragment, executor=executor, continue_from=None)
+    assert len(result.portfolios) == expected and executor.calls == [('ztf', 'objects')]
+    prefix = result.workflow.steps[:-1]
+    old = WorkflowIR(steps=prefix, dsl_version=31)
+    continued = compile_surface_fragment(parse_surface_fragment(fragment), old)
+    assert continued.workflow.dsl_version == 32
+    assert continued.workflow.steps[:len(prefix)] == old.steps and old.dsl_version == 31
 
 
 @pytest.mark.parametrize('path,new', [

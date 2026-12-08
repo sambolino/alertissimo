@@ -67,21 +67,29 @@ filter for any {positive}, {reference}: (
 )
 ```
 
-The thresholds are query examples. A contest quantifier requires material from
-one classification or matched-source selector. It evaluates each delivered
-`(positive, reference)` pair on its own assertion, including when the selector
-matches several alert rows. It keeps the producer's spelling and follows the
-existing any-record semantics for scalar predicates. The positive taxon can be
-tested alongside either the probability or the native score. A taxon leaf by
-itself creates no pair, an unreviewed positive's taxon remains unknown, and an
-empty contest domain is unknown even under negation. The same form can be used
-inside a record count with element-relative paths. Contest pairs use `for any`
-with a data-derived domain.
+```text
+filter for every {positive}, {reference}: (
+    classification@snn:fink.contest.{positive}.{reference}.probability > 0.5
+)
+```
 
-DSL v31 stores both contest parameter names in the quantifier's `parameter`
-array. Single-parameter nodes retain their string shape and older compatible
-workflows keep their versions. A continuation with a new paired quantifier
-raises the version and keeps the completed prefix.
+The SuperNNova consistency query above checks each delivered probability against
+an example threshold. `for every` requires one named producer. `for any` accepts
+qualified or unqualified selectors. Each pair keeps the producer's spelling and
+its own assertion. You can test the positive taxon alongside a probability or
+native score. A taxon leaf alone creates no pair, and an unreviewed positive's
+taxon remains unknown. An empty contest domain is unknown even under negation.
+Both forms can use element-relative paths inside a record count.
+
+`every` ranges over the contests the producer actually delivers, so check the
+broker's documentation because adding a question can change the result.
+When multiple assertions match the named producer, a stand-alone `for every`
+returns unknown with an ambiguity diagnostic, as it does for `{output}`.
+
+DSL v31 adds paired `any` and stores both parameter names in the quantifier's
+`parameter` array. DSL v32 adds paired `every`. Single-parameter nodes retain
+their string shape. A continuation raises the version when a new quantifier
+requires it and keeps the completed prefix.
 
 Magnitude examples do not imply automatic conversion of flux-only/negative values.
 `max(<projection path>) <op> <number>` is admitted by the design symmetrically
@@ -381,16 +389,17 @@ placement rules below without changing these scientific decisions.
    `lightcurve@ztf:fink.points`. Multiple runtime records carrying the requested
    array produce unknown and a visible `ambiguous_product` diagnostic, not an exception. Never combine
    measurement records with lightcurve points into one count.
-8. **Output scope is one classification record.** `every {output}` requires
-   qualification to one producer. Multiple records/versions even after that
-   qualification produce unknown plus `ambiguous_product`. Unqualified
-   `any {output}` preserves the existing implicit any-record binding.
+8. **Data-derived domains use one assertion at a time.** `every {output}` and
+   `every {positive}, {reference}` require qualification to one producer.
+   Multiple matches give unknown with `ambiguous_product` outside an
+   element-relative count. Unqualified `any {output}` and either qualification
+   of paired `any` use the implicit any-record binding.
 9. **Scalar compatibility.** Scalar predicates on multi-record nouns keep their
    existing implicit any-record meaning, including under NOT. Use counts or
    `every` for all/none. Scalar, existence, Boolean, taxon and broker-local voting
    semantics stay unchanged; version 5 changes the ordering of latest and initial confirmation.
 10. **Language version.** No text marker is added. Newly constructed WorkflowIR
-    defaults to integer `dsl_version: 10`; serialized IR missing the field loads
+    defaults to integer `dsl_version: 32`; serialized IR missing the field loads
     as pre-collection version 1, including within a WorkflowRun. A runtime refuses
     a newer version. Scalar continuation preserves the existing version. Version
     2 remains sufficient for collection syntax; `get_measurement` and nonempty

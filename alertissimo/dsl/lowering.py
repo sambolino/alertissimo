@@ -51,7 +51,7 @@ from alertissimo.orchestration.ir import (
     and_predicates,
     iter_semantic_references,
 )
-from alertissimo.orchestration.ir.models import CONTEST_QUANTIFIER_VERSION
+from alertissimo.orchestration.ir.models import CONTEST_EVERY_VERSION, CONTEST_QUANTIFIER_VERSION
 from alertissimo.orchestration.results import ResultOrderSpec, ResultViewSpec
 
 from .capability_validation import (
@@ -1544,7 +1544,7 @@ def _lower_fragment_intent(
     """Lower continuation intent using its actual canonical base."""
     # Validate the old prefix before a fresh clause can raise the run version.
     # Completed intent must not escape a recompilation guard through an upgrade.
-    if base_workflow.dsl_version < CONTEST_QUANTIFIER_VERSION:
+    if base_workflow.dsl_version < CONTEST_EVERY_VERSION:
         try:
             WorkflowIR.model_validate(base_workflow.model_dump())
         except ValueError as error:
@@ -1654,7 +1654,7 @@ def _lower_fragment_intent(
             code="missing_requirement_occurrence",
         )
     try:
-        from alertissimo.orchestration.ir.predicates import _collection_paths
+        from alertissimo.orchestration.ir.predicates import _collection_paths, iter_quantifiers
         paths = semantic_paths if hasattr(semantic_paths, "parameter_scopes") else _collection_paths()
 
         def literal_parameters(path):
@@ -1684,10 +1684,11 @@ def _lower_fragment_intent(
             any(literal_parameters(ref.ontology_path) for ref in new_references)
             or any(literal_parameters(key.expression) for key in view.order_by or ())
         ) else 1
-        # Validation requires a joint reference in every contest quantifier.
-        contest_version = CONTEST_QUANTIFIER_VERSION if any(
-            ".{positive}.{reference}" in ref.field_path for ref in new_references
-        ) else 1
+        contest_version = max((
+            CONTEST_EVERY_VERSION if quantifier.quantifier == "every" else CONTEST_QUANTIFIER_VERSION
+            for step in new_steps for quantifier in iter_quantifiers(getattr(step, "predicate", None))
+            if isinstance(quantifier.parameter, tuple)
+        ), default=1)
         workflow = WorkflowIR(
             steps=steps,
             name=name if name is not None else base_workflow.name,
