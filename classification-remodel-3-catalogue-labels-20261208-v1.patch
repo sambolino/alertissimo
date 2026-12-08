@@ -1,0 +1,1037 @@
+diff --git a/ARCHITECTURE.md b/ARCHITECTURE.md
+index b546f56c454764d002ce30877ed5ad71c1c306cf..dafbf07f5c51681441dbf85eca4aa4a347e8f25b 100644
+--- a/ARCHITECTURE.md
++++ b/ARCHITECTURE.md
+@@ -621,7 +621,7 @@ position-angle convention stays ledgered. See the
+ Fink science module names now own the native model records: random_forest_snia,
+ snn (both questions share one producer), kilonova, microlensing, superluminous,
+ anomaly_detection and cats. The broker composite retains `classification@fink`
+-best; embedded catalogue label moves follow in their separate PR. Producer
++best. Embedded catalogue labels use the matched-source assessment. Producer
+ qualifiers distinguish assertions: two questions in one SNN record share one
+ witness, while explicitly different producers are independent witnesses.
+ 
+@@ -649,6 +649,15 @@ Its v28 follow-up uses the same normalization owner to materialize
+ The qualifier `within` stays in the inventory. These taxa describe the output
+ targets and do not select a class or establish membership.
+ 
++## Matched-source catalogue labels (version 29)
++
++Matched-source labels use `crossmatch.classification.assessment.catalogue.class`.
++The Fink Gaia DR3 variability catalogue's class uses the same output. The
++catalogue producer and delivering broker remain on the crossmatch qualifier.
++TNS reports about the candidate keep their separate `classification@tns` record.
++Stored workflows with affected selectors require recompilation. Persisted
++material keeps the field names recorded at acquisition.
++
+ ## Classification remodel foundations (version 25)
+ 
+ The classification core owns `taxon`, preserving `best.taxon` and allowing each
+diff --git a/alertissimo/data_layer/providers/antares/ztf/classifiers.yaml b/alertissimo/data_layer/providers/antares/ztf/classifiers.yaml
+index dc634cebc76b97113036eb43ede873c9f67792bd..e3444609a2a2e6cb72734bb3da6515f59e63a4f3 100644
+--- a/alertissimo/data_layer/providers/antares/ztf/classifiers.yaml
++++ b/alertissimo/data_layer/providers/antares/ztf/classifiers.yaml
+@@ -19,6 +19,9 @@
+       "basis": "model",
+       "input_survey_field": "provenance.input_survey",
+       "description": "Native/mapped source name: superphot_plus. Superphot+ assigns supernova subtypes assuming the object is a supernova. It is not an unconditional candidate classifier or a headline; classifier input-survey provenance remains required.",
++      "sources": [
++        "tests/fixtures/antares/ztf/classifier_audit_superphot_plus.json"
++      ],
+       "vocabulary": [
+         {"label": "SN Ia", "codes": [2222], "scope": "candidate", "status": "candidate", "subtype": "Ia"},
+         {"label": "SN II", "codes": [2224], "scope": "candidate", "status": "candidate", "subtype": "II"},
+@@ -45,17 +48,22 @@
+       "sources": [
+         "tests/fixtures/antares/ztf/capture_manifest.json",
+         "tests/fixtures/antares/ztf/classifier_audit_425.json",
++        "tests/fixtures/antares/ztf/classifier_audit_superphot_plus.json",
+         "tests/fixtures/antares/ztf/cone_search.json",
+         "tests/fixtures/antares/ztf/get_by_id.json",
+         "tests/fixtures/antares/ztf/get_by_ztf_object_id.json",
+         "tests/fixtures/antares/ztf/search.json"
+       ],
+       "vocabulary": [
++        {"label": "LAISS_RFC_AD_filter", "codes": null, "scope": "candidate", "status": "unreviewed"},
+         {"label": "dimmers", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "high_amplitude_transient_candidate", "codes": null, "scope": "candidate", "status": "unreviewed"},
+         {"label": "in_LSSTDDF", "codes": null, "scope": "candidate", "status": "unreviewed"},
+         {"label": "iso_forest_anomaly_detection", "codes": null, "scope": "candidate", "status": "unreviewed"},
+         {"label": "lc_feature_extractor", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "lsst_scimma_quality_transient", "codes": null, "scope": "candidate", "status": "unreviewed"}
++        {"label": "lsst_scimma_quality_transient", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "refitt_newsources_snrcut", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "superphot_plus_classified", "codes": null, "scope": "candidate", "status": "unreviewed"}
+       ],
+       "sentinels": []
+     },
+@@ -128,5 +136,5 @@
+     }
+   ],
+   "note": "No default headline: Superphot+ presupposes a supernova. Its reviewed subtype vocabulary is retained for later explicit producer queries/voices. Delivery-survey membership does not establish classifier input-survey provenance; no provenance is fabricated.",
+-  "audit": {"listing": null, "probes": ["ZTF20aafqubg", "ZTF25aadnurc"]}
++  "audit": {"listing": null, "probes": ["ZTF20aafqubg", "ZTF25aadnurc", "ZTF23aberpzw"]}
+ }
+diff --git a/alertissimo/data_layer/providers/fink/lsst/classifiers.yaml b/alertissimo/data_layer/providers/fink/lsst/classifiers.yaml
+index a435a870c2603bbb5a950cea9f8e6aa1c04807fd..651e065e5a1512796248976d1d6585c3363dccf8 100644
+--- a/alertissimo/data_layer/providers/fink/lsst/classifiers.yaml
++++ b/alertissimo/data_layer/providers/fink/lsst/classifiers.yaml
+@@ -21,6 +21,7 @@
+       "version_rule": "label_contract",
+       "description": "Externally reported transient classification from TNS, usually spectroscopic. Explicit native taxon/voice only; never a broker headline. Broad SN includes SN-like, SLSN and PISN; subclasses retain only their established dictionary meanings. Labels without a reviewed dictionary translation remain unreviewed. No assessment basis or model score is invented.",
+       "sources": [
++        "tests/fixtures/fink/lsst/classifier_audit_tns.json",
+         "alertissimo/data_layer/providers/fink/lsst/mappings.yaml",
+         "https://github.com/astrolabsoftware/fink-science/blob/master/fink_science/rubin/xmatch/processor.py",
+         "https://www.wis-tns.org/search",
+@@ -210,5 +211,5 @@
+     }
+   ],
+   "note": "Only main_label_classifier mapped to best.class, not main_label_crossmatch or per-source CATS assessments. Numeric published codes are exact; string codes are not silently coerced. Code 11 means SN-like candidate assessment, not confirmed SN. Version-independent published code contract. CATS_CLASS_DICT labels 22 as non-Periodic (AGN), supporting the 2332 mapping.",
+-  "audit": {"listing": null, "probes": ["170587117485817955"]}
++  "audit": {"listing": null, "probes": ["170587117485817955", "170028510695916335"]}
+ }
+diff --git a/alertissimo/data_layer/providers/fink/lsst/mappings.yaml b/alertissimo/data_layer/providers/fink/lsst/mappings.yaml
+index d49d858adfd2520616e895fe4c6e9314a55da98a..d601c72a99e5ead74d7f48da8b56b6ca34556009 100644
+--- a/alertissimo/data_layer/providers/fink/lsst/mappings.yaml
++++ b/alertissimo/data_layer/providers/fink/lsst/mappings.yaml
+@@ -55,7 +55,7 @@ payloads:
+     endpoint: tags
+     path: "[]"
+ mappings:
+-  crossmatch@milliquas:fink.classification.best.class:
++  crossmatch@milliquas:fink.classification.assessment.catalogue.class:
+   - sources#f:xm_milliquas_type
+   - conesearch#f:xm_milliquas_type
+   summary@lsst:fink.identity.object_id:
+@@ -778,22 +778,22 @@ mappings:
+   crossmatch@gaia_dr3:fink.classification.assessment.variability.flag:
+   - sources#f:xm_gaiadr3_VarFlag
+   - conesearch#f:xm_gaiadr3_VarFlag
+-  crossmatch@gcvs:fink.classification.best.class:
++  crossmatch@gcvs:fink.classification.assessment.catalogue.class:
+   - sources#f:xm_gcvs_type
+   - conesearch#f:xm_gcvs_type
+-  crossmatch@vsx:fink.classification.best.class:
++  crossmatch@vsx:fink.classification.assessment.catalogue.class:
+   - sources#f:xm_vsx_Type
+   - conesearch#f:xm_vsx_Type
+-  crossmatch@simbad:fink.classification.best.class:
++  crossmatch@simbad:fink.classification.assessment.catalogue.class:
+   - sources#f:xm_simbad_otype
+   - conesearch#f:xm_simbad_otype
+-  crossmatch@spicy:fink.classification.best.class:
++  crossmatch@spicy:fink.classification.assessment.catalogue.class:
+   - sources#f:xm_spicy_class
+   - conesearch#f:xm_spicy_class
+-  crossmatch@3hsp:fink.classification.best.class:
++  crossmatch@3hsp:fink.classification.assessment.catalogue.class:
+   - sources#f:xm_x3hsp_type
+   - conesearch#f:xm_x3hsp_type
+-  crossmatch@4lac:fink.classification.best.class:
++  crossmatch@4lac:fink.classification.assessment.catalogue.class:
+   - sources#f:xm_x4lac_type
+   - conesearch#f:xm_x4lac_type
+   crossmatch@tns:fink.identity.object_id:
+@@ -802,7 +802,7 @@ mappings:
+   classification@tns:fink.best.class:
+   - sources#f:xm_tns_type
+   - conesearch#f:xm_tns_type
+-  crossmatch@tns:fink.classification.best.class:
++  crossmatch@tns:fink.classification.assessment.catalogue.class:
+   - sources#f:xm_tns_type
+   - conesearch#f:xm_tns_type
+   crossmatch@tns:fink.redshift:
+diff --git a/alertissimo/data_layer/providers/fink/ztf/mappings.yaml b/alertissimo/data_layer/providers/fink/ztf/mappings.yaml
+index fc04efdc0c0502d951acb125a6e2191a97c7eee2..0f3e72d8d54ffc1afcc34b033ac7a3085752e466 100644
+--- a/alertissimo/data_layer/providers/fink/ztf/mappings.yaml
++++ b/alertissimo/data_layer/providers/fink/ztf/mappings.yaml
+@@ -430,17 +430,17 @@ mappings:
+   - sso#d:tracklet
+   - latests#d:tracklet
+   - anomaly#d:tracklet
+-  crossmatch@simbad:fink.classification.best.class:
++  crossmatch@simbad:fink.classification.assessment.catalogue.class:
+   - objects#d:cdsxmatch
+   - conesearch#d:cdsxmatch
+   - sso#d:cdsxmatch
+   - latests#d:cdsxmatch
+   - anomaly#d:cdsxmatch
+-  crossmatch@gcvs:fink.classification.best.class:
++  crossmatch@gcvs:fink.classification.assessment.catalogue.class:
+   - sso#d:gcvs
+   - latests#d:gcvs
+   - anomaly#d:gcvs
+-  crossmatch@vsx:fink.classification.best.class:
++  crossmatch@vsx:fink.classification.assessment.catalogue.class:
+   - sso#d:vsx
+   - latests#d:vsx
+   - anomaly#d:vsx
+@@ -448,7 +448,7 @@ mappings:
+   - sso#d:spicy_id
+   - latests#d:spicy_id
+   - anomaly#d:spicy_id
+-  crossmatch@spicy:fink.classification.best.class:
++  crossmatch@spicy:fink.classification.assessment.catalogue.class:
+   - sso#d:spicy_class
+   - latests#d:spicy_class
+   - anomaly#d:spicy_class
+@@ -605,7 +605,7 @@ mappings:
+   - sso#d:tns
+   - latests#d:tns
+   - anomaly#d:tns
+-  crossmatch@tns:fink.classification.best.class:
++  crossmatch@tns:fink.classification.assessment.catalogue.class:
+   - objects#d:tns
+   - sso#d:tns
+   - latests#d:tns
+@@ -615,7 +615,7 @@ mappings:
+   - latests#d:gaiaVarFlag
+   - anomaly#d:gaiaVarFlag
+   # Separate VizieR I/358/vclassre query; it is not the I/355 Gaia DR3 row.
+-  crossmatch@gaia_dr3_variability:fink.classification.assessment.variability.class:
++  crossmatch@gaia_dr3_variability:fink.classification.assessment.catalogue.class:
+   - sso#d:gaiaClass
+   - latests#d:gaiaClass
+   - anomaly#d:gaiaClass
+@@ -1830,7 +1830,7 @@ transforms:
+         ? ''
+         : null
+       skip_null: true
+-  crossmatch@simbad:fink.classification.best.class:
++  crossmatch@simbad:fink.classification.assessment.catalogue.class:
+     objects#d:cdsxmatch:
+       type: value_map
+       map:
+@@ -1867,7 +1867,7 @@ transforms:
+         ? ''
+         : null
+       skip_null: true
+-  crossmatch@gcvs:fink.classification.best.class:
++  crossmatch@gcvs:fink.classification.assessment.catalogue.class:
+     sso#d:gcvs:
+       type: value_map
+       map:
+@@ -1901,7 +1901,7 @@ transforms:
+         -999: null
+         -1: null
+       skip_null: true
+-  crossmatch@vsx:fink.classification.best.class:
++  crossmatch@vsx:fink.classification.assessment.catalogue.class:
+     sso#d:vsx:
+       type: value_map
+       map:
+@@ -1970,7 +1970,7 @@ transforms:
+         -999: null
+         -1: null
+       skip_null: true
+-  crossmatch@spicy:fink.classification.best.class:
++  crossmatch@spicy:fink.classification.assessment.catalogue.class:
+     sso#d:spicy_class:
+       type: value_map
+       map:
+@@ -3444,7 +3444,7 @@ transforms:
+         : null
+         Unknown: null
+       skip_null: true
+-  crossmatch@tns:fink.classification.best.class:
++  crossmatch@tns:fink.classification.assessment.catalogue.class:
+     objects#d:tns:
+       type: value_map
+       map:
+@@ -3502,7 +3502,7 @@ transforms:
+       default: null
+       skip_null: true
+   # VizieR I/358/vclassre variability classification is a distinct catalog query.
+-  crossmatch@gaia_dr3_variability:fink.classification.assessment.variability.class:
++  crossmatch@gaia_dr3_variability:fink.classification.assessment.catalogue.class:
+     sso#d:gaiaClass:
+       type: value_map
+       map:
+diff --git a/alertissimo/data_layer/semantic_model/semantic_paths.py b/alertissimo/data_layer/semantic_model/semantic_paths.py
+index c1607c0f722fb8033dd7a7c50ab30e17ad63d916..0c04fd79b40db601e682f8d19bb1f16377da2643 100644
+--- a/alertissimo/data_layer/semantic_model/semantic_paths.py
++++ b/alertissimo/data_layer/semantic_model/semantic_paths.py
+@@ -71,13 +71,22 @@ def output_taxon_path(semantic_path: str) -> bool:
+     return re.fullmatch(r"(?:assessment|contest)\.[^.]+\.taxon", field) is not None
+ 
+ 
+-def quantity_namespace_version(semantic_path: str) -> int:
++def quantity_namespace_version(semantic_path: str, *, fink_possible: bool = True) -> int:
+     """Version that assigns meaning to a previously generic semantic path.
+ 
+     This guards historical intent only; completed record fields are never moved.
+     """
+     head, dot, tail = semantic_path.partition(".")
+     canonical = head.split("@", 1)[0] + dot + tail
++    if _catalogue_label_rename(semantic_path):
++        return 29
++    noun, _, qualifiers = head.partition("@")
++    producer, _, channel = qualifiers.partition(":")
++    if (noun == "crossmatch" and (channel == "fink" or channel in ("", "*") and fink_possible)
++        and (producer in ("", "*", "dsl") or producer in _FINK_CATALOGUE_LABEL_PRODUCERS)
++        and tail in {"classification.assessment", "classification.assessment.catalogue",
++                     "classification.assessment.catalogue.class", "classification.assessment.catalogue.taxon"}):
++        return 29
+     if re.match(r"^(?:classification|crossmatch\.classification)\.contest\.[^.]+\.taxon(?:\.|$)", canonical):
+         return 28
+     if output_taxon_path(canonical):
+@@ -101,6 +110,29 @@ _OUTPUT_RENAMES = (
+     ("gaia_dr3_variability", "antares", "gaia_variability", "catalogue", 18),
+ )
+ 
++_FINK_CATALOGUE_LABEL_PRODUCERS = frozenset({
++    "3hsp", "4lac", "gaia_dr3_variability", "gcvs", "milliquas", "simbad", "spicy", "tns", "vsx",
++})
++
++
++def _catalogue_label_rename(semantic_path: str) -> str | None:
++    """Retire source-level best and Fink's former Gaia variability label path."""
++    head, _, tail = semantic_path.partition(".")
++    noun, _, qualifiers = head.partition("@")
++    if noun != "crossmatch":
++        return None
++    old = "classification.best"
++    if tail == old or tail.startswith(old + "."):
++        return head + ".classification.assessment.catalogue" + tail[len(old):]
++    producer, _, channel = qualifiers.partition(":")
++    old = "classification.assessment.variability"
++    if (channel in ("", "*", "fink") and (
++        producer == "gaia_dr3_variability" and (tail == old or tail.startswith(old + "."))
++        or producer in ("", "*", "dsl") and tail == old + ".class"
++    )):
++        return head + ".classification.assessment.catalogue" + tail[len(old):]
++    return None
++
+ # Version-26 relocations change assertion owners as well as relative paths.
+ # Keep this in the existing path owner so DSL, stored views and IR share the
+ # same refusal; it never rewrites historical records.
+@@ -128,6 +160,9 @@ _CLASSIFICATION_RELOCATIONS = (
+ 
+ 
+ def _output_rename(semantic_path: str, workflow_version: int | None = None):
++    if workflow_version is None or workflow_version < 29:
++        if replacement := _catalogue_label_rename(semantic_path):
++            return replacement, 29
+     head, dot, tail = semantic_path.partition(".")
+     noun, at, qualifier = head.partition("@")
+     producer, colon, channel = qualifier.partition(":")
+diff --git a/alertissimo/dsl/lowering.py b/alertissimo/dsl/lowering.py
+index 03595a6d4892bbace5f67e012c33d24b58ce57b6..d172f0167022c7b31469e5005a4d4cc828cc548a 100644
+--- a/alertissimo/dsl/lowering.py
++++ b/alertissimo/dsl/lowering.py
+@@ -1667,7 +1667,7 @@ def _lower_fragment_intent(
+                 new_references.extend(iter_semantic_references(step.predicate))
+         from alertissimo.data_layer.semantic_model.semantic_paths import quantity_namespace_version
+         namespace_version = max((quantity_namespace_version(path) for path in (
+-            *(ref.ontology_path for ref in new_references),
++            *(ref.qualified_record_type + "." + ref.field_path for ref in new_references),
+             *(key.expression for key in view.order_by or ()),
+         )), default=1)
+         spelling_version = 22 if (
+diff --git a/alertissimo/orchestration/ir/models.py b/alertissimo/orchestration/ir/models.py
+index f8a34fac3d0d5a2b95879f2776c498a9b4dc5f2a..859a7db3bcf936d52ff60e66c0ea77e21d18d67b 100644
+--- a/alertissimo/orchestration/ir/models.py
++++ b/alertissimo/orchestration/ir/models.py
+@@ -19,7 +19,7 @@ from .predicates import Predicate, SemanticReference
+ 
+ NonEmptyStr = Annotated[str, Field(min_length=1, pattern=r".*\S.*")]
+ PositiveFloat = Annotated[float, Field(gt=0)]
+-CURRENT_DSL_VERSION = 28
++CURRENT_DSL_VERSION = 29
+ LIGHTCURVE_DERIVATION_METHOD = "photometry_v1"
+ LIGHTCURVE_DERIVATION_ARRAYS = frozenset({"points", "forced_photometry_points", "magnitude_rate_points", "color_points"})
+ 
+@@ -899,13 +899,17 @@ class WorkflowIR(IRModel):
+             return value
+         version = value.get("dsl_version", 1)
+         old = type(version) is int and version < 16
++        steps = [step.model_dump() if isinstance(step, BaseModel) else step for step in steps]
++        sources = [source for step in steps if isinstance(step, dict) for source in step.get("sources") or ()]
++        fink_possible = not sources or any(not isinstance(source, dict) or source.get("broker") in (None, "fink")
++                                           for source in sources)
+ 
+         def check(path):
+             if retired_quantity_path(path):
+                 raise ValueError(
+                     f"quantity path {path!r} was retired in version 24; recompile from its DSL text"
+                 )
+-            required = quantity_namespace_version(path)
++            required = quantity_namespace_version(path, fink_possible=fink_possible)
+             if type(version) is int and version < required:
+                 raise ValueError(
+                     f"quantity namespace {path!r} changed in version {required}; recompile from its DSL text"
+@@ -932,6 +936,11 @@ class WorkflowIR(IRModel):
+             noun, path = ref.get("semantic_type"), ref.get("field_path", "")
+             if not isinstance(noun, str) or not isinstance(path, str):
+                 return None
++            producer, channel = ref.get("producer"), ref.get("channel")
++            if isinstance(producer, str) or isinstance(channel, str):
++                noun += "@" + (producer if isinstance(producer, str) else "*")
++                if isinstance(channel, str):
++                    noun += ":" + channel
+             path = path.strip().strip(".")
+             return noun + ("." + path if path else "")
+ 
+@@ -971,8 +980,6 @@ class WorkflowIR(IRModel):
+                     predicate(operand, collection)
+ 
+         for step in steps:
+-            if isinstance(step, BaseModel):
+-                step = step.model_dump()
+             if not isinstance(step, dict):
+                 continue
+             predicate(step.get("predicate"))
+diff --git a/docs/classification_headline_policy.md b/docs/classification_headline_policy.md
+index bc127fd234554981b3b7c97f057f02c9a7aede78..00e1783ebc3e21c02ea5ad33554d399d7964d748 100644
+--- a/docs/classification_headline_policy.md
++++ b/docs/classification_headline_policy.md
+@@ -287,12 +287,12 @@ The frozen pre-review headline-policy fixture and captured material protect the
+ reviewed scientific headline outcomes. Native interpretation and digest scoping
+ are the version-6 contract above; producer voices use the version-7 contract below.
+ 
+-**Superphot+ input survey:** neither pair's saved payloads contains a Superphot+
+-assessment or per-assessment input-survey provenance. Delivery `survey`, locus
+-membership and a classifier early/full/version name cannot provide it. No mapping
+-is added. The existing `input_survey_field: provenance.input_survey` requirement
+-is retained for native assessments and explicit voices; missing proof must give
+-`input_scope_unresolved`. Both default headline lists remain empty.
++**Superphot+ input survey:** the ANTARES/ZTF audit probe for the confirmed SN
++2023swf (`ZTF23aberpzw`) delivers a Superphot+ `SN II` assessment. Delivery
++survey, locus membership and classifier version cannot establish the model's
++input survey. The `input_survey_field: provenance.input_survey` requirement
++applies to native interpretations and explicit voices. Missing proof gives
++`input_scope_unresolved`. [Superphot+ probe evidence](../tests/fixtures/antares/ztf/classifier_audit_superphot_plus.json)
+ 
+ **DeSoto:** the repository maps `properties.desoto_transient_type` and
+ `properties.desoto_transient_prob`, but captures contain neither. Inspection of
+@@ -749,6 +749,12 @@ probe-only. Missing classifier coverage is printed per pair; the current ANTARES
+ captures do not exercise DeSoto or establish Superphot+ input survey. A successful
+ probe is a finite observation, not proof of every classifier's output domain.
+ 
++The Fink/LSST TNS probe `170028510695916335` delivers `SN 2025mbp` with type
++`SN Ia` on the `sources` route. The candidate report is a `classification@tns:fink`
++record. Its catalogue entry carries the source label at
++`crossmatch@tns:fink.classification.assessment.catalogue.class`.
++[Fink TNS probe evidence](../tests/fixtures/fink/lsst/classifier_audit_tns.json)
++
+ Only a successful complete listing can establish a removed classifier or an
+ absent advertised label. Probe absence never does. Advertised-label removals
+ compare against the captured listing where available, so Fink's intentionally
+@@ -914,8 +920,8 @@ service's availability or completeness for every response.
+   are three exposed fields of a five-class model, not a distribution to renormalize.
+   Captured variability class `RS` and method `nTransits:5+` remain verbatim on the
+   crossmatch. The [ANTARES FAQ](https://antares.noirlab.edu/faq) describes tags as
+-  filter membership, not physical classes or probabilities. Existing ZTF captures
+-  contain no Superphot+ labels; those mappings have synthetic coverage only.
++  filter membership. The confirmed-SN ZTF audit probe supplies a native
++  Superphot+ label and probability, with the input-scope guard described above.
+ 
+ 
+ ## Explicit classifier voices in confirmation (version 7)
+diff --git a/docs/next_functional_work.md b/docs/next_functional_work.md
+index 84992032256c445f502f512a5b099369b8047cde..ea2d69da4a0e5faa2f9cd327f7dd0323c40b58ec 100644
+--- a/docs/next_functional_work.md
++++ b/docs/next_functional_work.md
+@@ -367,13 +367,14 @@ stages below, with the approved taxon-derivation PR 2b after the Fink split:
+    selected class and native maximum probability; the matching 5.0rc0/8.52.0
+    upstream tags establish that wire contract. Existing scalar sources and
+    immutable receipts are preserved.
+-   **Next, PR 2b (maintainer-approved split):** runtime per-output taxon derivation
++   **PR 2b (version 27):** runtime per-output taxon derivation
+    from reviewed vocabulary rows, covering both ALeRCE vectors, Gaia DSC
+    (Star 1200, Galaxy 1300, quasar 2332), Fink microlensing (2235), superluminous
+-   (2242) and CATS. Unreviewed/sentinel outputs stay unknown. Contests never
+-   receive per-record taxa; their domains come from positive/within metadata.
+-3. Embedded source labels best → assessment.catalogue on all pairs, and Fink's
+-   Gaia variability class rename.
++   (2242) and CATS. Unreviewed and sentinel outputs stay unknown. Version 28
++   adds the reviewed contest positive taxon and keeps the domain in the vocabulary.
++3. **Catalogue labels (version 29):** embedded source labels move from `best`
++   to `assessment.catalogue`, including Fink's Gaia variability class. The
++   ANTARES/ZTF Superphot+ and Fink/LSST TNS probes exercise the delivered labels.
+ 4. Classification → measurement derived_from lineage for Fink alert rows and
+    Lasair r0b's explicit source-ID join.
+ 5. A separate two-parameter contest quantifier with data-derived domains and a
+diff --git a/docs/provider_field_coverage.md b/docs/provider_field_coverage.md
+index 73192341767fbe4066b813f709279e432c668221..2eec2507846de56ff65a1928b4b99955df33617e 100644
+--- a/docs/provider_field_coverage.md
++++ b/docs/provider_field_coverage.md
+@@ -1328,7 +1328,7 @@ release; Fink/ZTF therefore keeps `panstarrs` pending verification. AllWISE rema
+ | ALeRCE/ZTF | `catshtm_crossmatch` at each candidate's own summary position; 17 mapped catalogues below. |
+ | ALeRCE/LSST | The same survey-independent positional service, with separate candidate/survey ownership. |
+ | Fink/ZTF | Existing `objects` ID lookup, now also mapping `d:x3hsp` / `d:x4lac`. Other endpoint-only mappings are not automatically promised by this recipe. |
+-| Fink/LSST | Existing `sources` lookup; `f:xm_milliquas_type` now maps to `crossmatch@milliquas:fink.classification.best.class`. |
++| Fink/LSST | Existing `sources` lookup; `f:xm_milliquas_type` now maps to `crossmatch@milliquas:fink.classification.assessment.catalogue.class`. |
+ | Lasair/ZTF | One composed recipe: batched `objects` for TNS context and `sherlock_objects(lite=false)` for full Sherlock assertions. |
+ | Lasair/LSST | One composed recipe: `object` fans out per ID, while `sherlock_object(lite=false)` uses its declared CSV binding. No plural LSST Sherlock endpoint is invented. |
+ | ANTARES/ZTF | Existing `get_by_ztf_object_id`; canonical releases above, assertion scope retained. |
+@@ -1430,8 +1430,8 @@ Fink uses the semantic catalogue names `3hsp`/`4lac` on both surveys:
+ 
+ | Catalogue | ZTF mapping and native response fields | LSST mapping and native response fields |
+ |---|---|---|
+-| 3HSP | `crossmatch@3hsp:fink.identity.object_id` from `objects`/`sso`/`latests`/`anomaly` field `d:x3hsp` | `crossmatch@3hsp:fink.classification.best.class` from `sources`/`conesearch` field `f:xm_x3hsp_type` |
+-| 4LAC | `crossmatch@4lac:fink.identity.object_id` from `objects`/`sso`/`latests`/`anomaly` field `d:x4lac` | `crossmatch@4lac:fink.classification.best.class` from `sources`/`conesearch` field `f:xm_x4lac_type` |
++| 3HSP | `crossmatch@3hsp:fink.identity.object_id` from `objects`/`sso`/`latests`/`anomaly` field `d:x3hsp` | `crossmatch@3hsp:fink.classification.assessment.catalogue.class` from `sources`/`conesearch` field `f:xm_x3hsp_type` |
++| 4LAC | `crossmatch@4lac:fink.identity.object_id` from `objects`/`sso`/`latests`/`anomaly` field `d:x4lac` | `crossmatch@4lac:fink.classification.assessment.catalogue.class` from `sources`/`conesearch` field `f:xm_x4lac_type` |
+ 
+ The leading `x` is native Fink column spelling, not part of the semantic catalogue
+ name. Native response keys and endpoint parameter values remain unchanged; these
+@@ -1862,5 +1862,8 @@ PR 2b implements per-output assessment taxon
+ from reviewed vocabularies for ALeRCE vectors on both surveys, Gaia DSC, Fink's
+ microlensing/superluminous targets and CATS. The v28 follow-up materializes
+ `contest.<positive>.taxon` for delivered contests with a reviewed positive.
+-The conditional domain `within` stays in the vocabulary. Catalogue label moves remain the
+-original PR 3; the original PR 6 closeout remains the stop point.
++The conditional domain `within` stays in the vocabulary. PR 3 (v29) moves
++Fink catalogue labels and the Gaia variability catalogue class to
++`classification.assessment.catalogue.class` on their crossmatch records. The
++other broker/survey mappings already use catalogue assessments for their
++embedded source labels. PR 6 remains the closeout.
+diff --git a/tests/fixtures/antares/ztf/classifier_audit_superphot_plus.json b/tests/fixtures/antares/ztf/classifier_audit_superphot_plus.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..a33de0999dac1b5adf79d3c15b647e17ad379d21
+--- /dev/null
++++ b/tests/fixtures/antares/ztf/classifier_audit_superphot_plus.json
+@@ -0,0 +1,30 @@
++{
++  "captured_on": "2026-12-08",
++  "source": "https://api.antares.noirlab.edu/v1/loci/ANT2023t7ysju3gaa9q",
++  "scope": "Classifier-audit fields from the first result of the ZTF object lookup.",
++  "confirmation": {
++    "source": "https://www.wis-tns.org/object/2023swf",
++    "designation": "SN 2023swf",
++    "type": "SN II"
++  },
++  "payload": {
++    "locus_id": "ANT2023t7ysju3gaa9q",
++    "properties": {
++      "ztf_object_id": "ZTF23aberpzw",
++      "superphot_plus_class": "SN II",
++      "superphot_plus_class_prob": 0.7743846774101257,
++      "anomaly_type": "Inlier",
++      "anomaly_mask": "Fail",
++      "anomaly_score": 0.4898831779974001
++    },
++    "tags": [
++      "LAISS_RFC_AD_filter",
++      "iso_forest_anomaly_detection",
++      "refitt_newsources_snrcut",
++      "lsst_scimma_quality_transient",
++      "superphot_plus_classified",
++      "lc_feature_extractor",
++      "high_amplitude_transient_candidate"
++    ]
++  }
++}
+diff --git a/tests/fixtures/fink/lsst/classifier_audit_tns.json b/tests/fixtures/fink/lsst/classifier_audit_tns.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..21b74de2cb655769ec251852cb6d5c8042be33ca
+--- /dev/null
++++ b/tests/fixtures/fink/lsst/classifier_audit_tns.json
+@@ -0,0 +1,14 @@
++{
++  "captured_on": "2026-12-08",
++  "source": "https://api.lsst.fink-portal.org/api/v1/sources?diaObjectId=170028510695916335",
++  "scope": "Identifiers and TNS fields from one classified source row in the live object history.",
++  "payload": [
++    {
++      "r:diaObjectId": 170028510695916335,
++      "r:diaSourceId": 171312775577993404,
++      "f:xm_tns_fullname": "SN 2025mbp",
++      "f:xm_tns_type": "SN Ia",
++      "f:xm_tns_redshift": 0.04616
++    }
++  ]
++}
+diff --git a/tests/test_antares_registry_architecture.py b/tests/test_antares_registry_architecture.py
+index 3586ba8f2e3101399cfb89cf2f2ca657c3c65c92..1cc60a5bf9309a28286d77f3e0c0dac8d3c4ebe7 100644
+--- a/tests/test_antares_registry_architecture.py
++++ b/tests/test_antares_registry_architecture.py
+@@ -960,7 +960,7 @@ def test_milliquas_capture_query_reuses_its_locus_receipt_for_replay_and_continu
+     assert dict(replayed_record.fields) == dict(record.fields)
+     continued = execute_dsl('filter crossmatch@milliquas:antares.redshift < 2', executor=Executor(), continue_from=result)
+     assert {summary_object_identity(item) for item in continued.portfolios} == {('lsst', oid)}
+-    assert result.workflow.dsl_version == 28 and payload == snapshot and len(calls) == 1
++    assert result.workflow.dsl_version == 29 and payload == snapshot and len(calls) == 1
+ 
+ 
+ NED_FIELDS = {
+@@ -1145,7 +1145,7 @@ def test_ned_captured_locus_executes_and_reuses_receipts_without_new_calls(condi
+     assert dict(replayed_record.fields) == dict(record.fields)
+     continued = execute_dsl('filter crossmatch@ned:antares.color.B-V.reddening < 1', executor=Executor(), continue_from=result)
+     assert {summary_object_identity(item) for item in continued.portfolios} == {('lsst', oid)}
+-    assert result.workflow.dsl_version == 28 and payload == snapshot and len(calls) == 1
++    assert result.workflow.dsl_version == 29 and payload == snapshot and len(calls) == 1
+ 
+ 
+ @pytest.mark.parametrize('origin', ['ztf', 'lsst'])
+diff --git a/tests/test_audit_classifiers.py b/tests/test_audit_classifiers.py
+index e76fb1807b5781278e700bcc1ab1af0d94a2392f..344423a213dfa6c505add59819c8c15235caa47d 100644
+--- a/tests/test_audit_classifiers.py
++++ b/tests/test_audit_classifiers.py
+@@ -250,6 +250,19 @@ def test_all_audit_probe_ids_have_existing_fixture_evidence():
+         assert policy["audit"]["listing"] is None or (policy["broker"],policy["origin"]) in {("alerce","ztf"),("fink","ztf")}
+ 
+ 
++@pytest.mark.parametrize('broker,origin,fixture_name,object_id,producer,label', [
++    ('antares', 'ztf', 'classifier_audit_superphot_plus', 'ZTF23aberpzw', 'superphot_plus', 'SN II'),
++    ('fink', 'lsst', 'classifier_audit_tns', '170028510695916335', 'tns', 'SN Ia'),
++])
++def test_classified_audit_probes_emit_the_reviewed_producer(broker, origin, fixture_name, object_id, producer, label):
++    fixture = json.loads((ROOT / 'tests/fixtures' / broker / origin / (fixture_name + '.json')).read_text())
++    policy = load_policy(broker, origin)
++    assert object_id in policy['audit']['probes']
++    observed = audit.observe_probe(broker, origin, fixture['payload'], audit.mapping_outputs(broker, origin))
++    assert observed[producer]['labels'] == {audit.key(label): label}
++    assert not audit.compare(policy, observed)['additions']
++
++
+ def test_audit_metadata_does_not_change_interpretation_digests():
+     # Audit settings are operational metadata outside native/headline digest scope.
+     from tests.test_classification_headline_policy import portfolio, ranked
+diff --git a/tests/test_classification_headline_policy.py b/tests/test_classification_headline_policy.py
+index 4e9f5db39d8d0eda876b34f736a4ba252a490b76..20ae77cdd667b27b13029282a39c7c8387f6f106 100644
+--- a/tests/test_classification_headline_policy.py
++++ b/tests/test_classification_headline_policy.py
+@@ -659,10 +659,10 @@ def test_superphot_inventory_does_not_fabricate_input_survey(origin):
+     mappings = yaml.safe_load(mapping_path.read_text())["mappings"]
+     assert not any(path.startswith("classification@superphot_plus:") and path.endswith(".provenance.input_survey")
+                    for path in mappings)
+-    # Current captures contain neither an assessment nor classifier input-survey
+-    # provenance. Delivery survey and the classifier's early/full/version name
+-    # cannot supply that missing evidence. Reassess if future captures add it.
+-    assert not tuple(_fixture_labels("antares", origin, {"superphot_plus"}))
++    # The confirmed-SN probe observes the classifier in ZTF delivery. Only
++    # classifier-specific input-survey evidence could establish its scope.
++    captured_labels = {label for _, label in _fixture_labels("antares", origin, {"superphot_plus"})}
++    assert captured_labels == ({"SN II"} if origin == "ztf" else set())
+     def input_fields(value):
+         if isinstance(value, list):
+             return [key for item in value for key in input_fields(item)]
+diff --git a/tests/test_classification_native_taxon.py b/tests/test_classification_native_taxon.py
+index 40df9d668ad086808713167e1f45ea379cd5e273..67afeb3b97f02c95dda014373150614565ece967 100644
+--- a/tests/test_classification_native_taxon.py
++++ b/tests/test_classification_native_taxon.py
+@@ -276,7 +276,7 @@ def test_qualified_native_taxon_runs_through_public_facade_and_continuation(grap
+     source = start + (("with classification\nfilter " if placement == "filter" else "where ") + condition)
+     validation = validate_dsl(source, graph=graph, continue_from=None)
+     assert validation.is_runnable, validation.lowering_error
+-    assert validation.compilation.workflow.dsl_version == 28
++    assert validation.compilation.workflow.dsl_version == 29
+     executor = Executor()
+     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+     assert [summary_object_identity(p)[1] for p in result.portfolios] == [IDS[0]]
+@@ -285,7 +285,7 @@ def test_qualified_native_taxon_runs_through_public_facade_and_continuation(grap
+     before, calls = result.to_dict(), deepcopy(executor.calls)
+     child = execute_dsl("filter " + condition, graph=graph, executor=executor, continue_from=result)
+     assert [summary_object_identity(p)[1] for p in child.portfolios] == [IDS[0]]
+-    assert child.workflow.dsl_version == 28 and executor.calls == calls and result.to_dict() == before
++    assert child.workflow.dsl_version == 29 and executor.calls == calls and result.to_dict() == before
+     assert WorkflowIR.model_validate_json(child.workflow.model_dump_json()) == child.workflow
+     assert all("taxon" not in str(params) for _, params in executor.calls)
+ 
+@@ -436,7 +436,7 @@ def test_reused_raw_material_keeps_its_existing_native_interpretation(monkeypatc
+ 
+ def test_unversioned_native_interpretation_load_is_refused_and_current_construction_is_explicit():
+     steps = [FilterStep(predicate=predicate(f'classification@{BHRF}:alerce.best.taxon = "tde"'))]
+-    assert WorkflowIR(steps=steps).dsl_version == 28
++    assert WorkflowIR(steps=steps).dsl_version == 29
+     raw = {"steps": [step.model_dump(mode="json") for step in steps]}
+     with pytest.raises(ValidationError, match="meaning changed in version 6; recompile"):
+         WorkflowIR.model_validate(raw)
+diff --git a/tests/test_dsl_alerce_lsst_temporal.py b/tests/test_dsl_alerce_lsst_temporal.py
+index 26d8f085f07128a1a32c87d7c7e65cb2350c9815..567c18d53eefc95b34ec741166ac82fdff3b50c6 100644
+--- a/tests/test_dsl_alerce_lsst_temporal.py
++++ b/tests/test_dsl_alerce_lsst_temporal.py
+@@ -228,7 +228,7 @@ def test_version_fourteen_run_loads_and_continues_without_scale_fields(graph):
+ def test_current_run_is_refused_by_version_fourteen_runtime(graph, monkeypatch):
+     from alertissimo.orchestration.ir import models
+     current = execute_dsl("objects from lsst via alerce\nlatest 1", graph=graph, executor=Executor(), continue_from=None)
+-    assert current.workflow.dsl_version == 28
++    assert current.workflow.dsl_version == 29
+     snapshot = current.run.model_dump_json()
+     monkeypatch.setattr(models, "CURRENT_DSL_VERSION", 14)
+     with pytest.raises(ValidationError, match="newer than supported version 14"):
+diff --git a/tests/test_dsl_confirm.py b/tests/test_dsl_confirm.py
+index 5172c657ed6278d02041bdae9544ff0b23387c58..86f32cc7245d5109998d55cb5129597f841ae59a 100644
+--- a/tests/test_dsl_confirm.py
++++ b/tests/test_dsl_confirm.py
+@@ -222,7 +222,7 @@ def test_producer_voice_syntax_keeps_candidate_origin_and_broker_separate():
+     )
+     assert result.is_runnable, result.lowering_error
+     step = result.compilation.workflow.steps[-1]
+-    assert result.compilation.workflow.dsl_version == 28
++    assert result.compilation.workflow.dsl_version == 29
+     assert [(source.origin, source.broker, source.producer) for source in step.sources] == [
+         ("ztf", "alerce", None), ("ztf", "alerce", "lc_classifier_bhrf_forced_phot"),
+     ]
+diff --git a/tests/test_dsl_confirm_latest.py b/tests/test_dsl_confirm_latest.py
+index e569313b620e60a95cfe574a54eeda797226a3d6..c5044d4d4a83536bff29c44eeb83b51a20a140d3 100644
+--- a/tests/test_dsl_confirm_latest.py
++++ b/tests/test_dsl_confirm_latest.py
+@@ -86,7 +86,7 @@ def test_new_programs_rank_confirmed_survivors_independently_of_clause_order(gra
+     validation = validate_dsl(source, graph=graph, continue_from=None)
+     assert validation.is_runnable, validation.lowering_error
+     workflow = validation.compilation.workflow
+-    assert workflow.dsl_version == 28
++    assert workflow.dsl_version == 29
+     assert [step.op for step in workflow.steps] == ["cone_search", "confirm"]
+     assert workflow.steps[0].selection.after_step == 1
+     assert validation.plan.expected_calls["ztf/fink"]["evidence_calls_worst_case"] is None
+@@ -170,7 +170,7 @@ def test_version_5_runtime_refuses_version_6_workflow(graph, monkeypatch):
+     from alertissimo.orchestration.ir import models
+     workflow = validate_dsl(CONE + WHERE + CONFIRM + "latest 1\n", graph=graph,
+                             continue_from=None).compilation.workflow
+-    assert workflow.dsl_version == 28
++    assert workflow.dsl_version == 29
+     monkeypatch.setattr(models, "CURRENT_DSL_VERSION", 5)
+     with pytest.raises(ValidationError, match="newer than supported"):
+         WorkflowIR.model_validate_json(workflow.model_dump_json())
+diff --git a/tests/test_dsl_counterpart_match.py b/tests/test_dsl_counterpart_match.py
+index e667ae10a8251799c1da837232fea54bfcec70d6..020ba66ec9f298a59ae159fa70079e7b509ade89 100644
+--- a/tests/test_dsl_counterpart_match.py
++++ b/tests/test_dsl_counterpart_match.py
+@@ -109,7 +109,7 @@ def test_counterparts_acquired_per_candidate_with_symmetric_edges_and_no_identit
+     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+     other = "lsst" if origin == "ztf" else "ztf"
+     assert len(result.workflow.steps) == 2 and result.workflow.steps[1].op == "match"
+-    assert result.workflow.dsl_version == 28
++    assert result.workflow.dsl_version == 29
+     assert identities(result.portfolios) == {(origin, IDS[0]), (other, IDS[0])}
+     cones = [call for call in executor.calls if call[1] == other and call[2] != "objects"]
+     assert len(cones) == 2 and [call[3]["ra"] for call in cones] == [120., 121.]
+diff --git a/tests/test_dsl_expressions.py b/tests/test_dsl_expressions.py
+index cc1ffb055e5e00476f157a5a887edb66f2a1f61d..77a2326d4d8fd89185f2194b81937c083a188efa 100644
+--- a/tests/test_dsl_expressions.py
++++ b/tests/test_dsl_expressions.py
+@@ -324,7 +324,7 @@ def test_literal_case_sensitive_alerce_output_matches_captured_probability(quali
+                for record in portfolio.records_of_type('classification@lc_classifier:alerce'))
+     assert result.workflow.steps[-1].predicate.left.field_path == 'assessment.SNIa.probability'
+     assert result.workflow.steps[-1].predicate.left.qualified_record_type == 'classification@lc_classifier:alerce'
+-    assert result.workflow.dsl_version == 28
++    assert result.workflow.dsl_version == 29
+     from alertissimo.api import validate_dsl
+     lower = f'filter classification@lc_classifier:alerce.assessment.snia.probability = {value}'
+     validation = validate_dsl(lower, continue_from=result)
+diff --git a/tests/test_dsl_initial_classification_evidence.py b/tests/test_dsl_initial_classification_evidence.py
+index 73754134e75ff9d56bbec28c5cc45727cd34de23..454b006f567328b2f1b32502bb3377cd825cdb2a 100644
+--- a/tests/test_dsl_initial_classification_evidence.py
++++ b/tests/test_dsl_initial_classification_evidence.py
+@@ -293,7 +293,7 @@ def test_missing_initial_material_precedes_attached_confirmation_and_latest(grap
+     assert validation.is_runnable, validation.lowering_error
+     workflow = validation.compilation.workflow
+     assert [step.op for step in workflow.steps] == ["cone_search", "get_classification", "filter", "confirm"]
+-    assert workflow.dsl_version == 28 and workflow.steps[1].evidence_for == 2
++    assert workflow.dsl_version == 29 and workflow.steps[1].evidence_for == 2
+     assert workflow.steps[0].selection.after_step == 3
+     assert workflow.steps[2].predicate == workflow.steps[3].predicate
+     checks = [check for check in validation.capabilities.checks if check.subject == "confirm"]
+diff --git a/tests/test_dsl_initial_evidence.py b/tests/test_dsl_initial_evidence.py
+index bfc7c4e30fddd75e1b062ea09e6ded45c6ffa856..c0a221ecd9062cb2e66f56c0e2ff42d5dc2999b8 100644
+--- a/tests/test_dsl_initial_evidence.py
++++ b/tests/test_dsl_initial_evidence.py
+@@ -222,7 +222,7 @@ def test_evidence_index_requires_an_initial_filter_and_only_gets_accept_it():
+ def test_evidence_version_and_unset_serialization(monkeypatch):
+     from alertissimo.orchestration.ir import models
+     workflow = evidence_workflow()
+-    assert workflow.dsl_version == 28
++    assert workflow.dsl_version == 29
+     assert "evidence_for" not in GetMeasurementStep().model_dump()
+     raw = workflow.model_dump()
+     raw["dsl_version"] = 3
+diff --git a/tests/test_dsl_latest_walk.py b/tests/test_dsl_latest_walk.py
+index be865144375d90db2492557f3be823716ddc4f28..123c9846b8b7a72e53d6eea373bc56bb268bb54b 100644
+--- a/tests/test_dsl_latest_walk.py
++++ b/tests/test_dsl_latest_walk.py
+@@ -114,7 +114,7 @@ def test_alerce_walk_verifies_only_an_ordered_prefix_and_never_refills(graph, mo
+     assert walk.status == "completed" and walk.cutoff is not None and walk.exhausted_plan_indexes == ()
+     assert walk.cutoff.object_id == expected[-1]
+     assert walk.cutoff.mjd == executor.recency[expected[-1]]
+-    assert result.workflow.dsl_version == 28
++    assert result.workflow.dsl_version == 29
+     assert WorkflowRun.model_validate_json(result.run.model_dump_json()) == result.run
+     snapshot, calls = result.to_dict(), deepcopy(executor.calls)
+     def forbidden(*args, **kwargs):
+diff --git a/tests/test_dsl_measurement_retrieval.py b/tests/test_dsl_measurement_retrieval.py
+index 1da9936001eafc581f529711a400dfeb6c028043..f2d4295d87d4716465a74ef9b1728c6d4cab7ba0 100644
+--- a/tests/test_dsl_measurement_retrieval.py
++++ b/tests/test_dsl_measurement_retrieval.py
+@@ -130,7 +130,7 @@ def test_measurement_is_a_distinct_step_with_a_declared_bound_recipe(graph, brok
+     result = validate_dsl(source, graph=graph, continue_from=None)
+     assert result.is_valid and result.is_runnable, result.lowering_error
+     workflow = result.compilation.workflow
+-    assert workflow.dsl_version == 28
++    assert workflow.dsl_version == 29
+     assert [step.op for step in workflow.steps] == ["lookup", "get_measurement"]
+     assert isinstance(workflow.steps[-1], GetMeasurementStep)
+     assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
+diff --git a/tests/test_dsl_photometry.py b/tests/test_dsl_photometry.py
+index cb4a60f12931231274eb091db1546ca2d05ce638..779ee42a28b9822c8fd0df2804f7c9207057710e 100644
+--- a/tests/test_dsl_photometry.py
++++ b/tests/test_dsl_photometry.py
+@@ -119,7 +119,7 @@ def test_local_step_owns_no_calls_and_filters_derived_material_before_replay(gra
+     assert validation.compilation.workflow.steps[1].required_components == ()
+     result = execute_dsl(source, executor=executor, graph=graph, continue_from=None)
+     assert len(result.portfolios) == 1
+-    assert result.workflow.dsl_version == 28
++    assert result.workflow.dsl_version == 29
+     assert [s.op for s in result.workflow.steps] == ['lookup', 'get_lightcurve', 'lightcurve', 'filter']
+     assert result.run.steps[2].state.value == 'succeeded'
+     assert result.run.steps[2].endpoint_plans == result.run.steps[2].execution_ids == ()
+diff --git a/tests/test_dsl_source_lists.py b/tests/test_dsl_source_lists.py
+index 5c23c626126c92c6b8a89008f22042eca1a6a159..686c71561cd7c99bd993d8ebbd11550040e2b786 100644
+--- a/tests/test_dsl_source_lists.py
++++ b/tests/test_dsl_source_lists.py
+@@ -89,7 +89,7 @@ def test_each_cone_pair_runs_and_merges_only_within_its_survey(graph, origins, b
+     expected = {(origin, broker) for origin in origins.split(", ")
+                 for broker in brokers.split(", ")}
+     workflow = validated.compilation.workflow
+-    assert workflow.dsl_version == 28
++    assert workflow.dsl_version == 29
+     assert {(s.origin, s.broker) for s in workflow.steps[0].sources} == expected
+     assert {(p.origin, p.broker) for p in validated.plan.steps[0].endpoint_plans} == expected
+     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+@@ -231,7 +231,7 @@ def test_multi_broker_continuation_uses_saved_pairs_and_leaves_the_prefix_immuta
+     assert extended.steps[:len(saved.steps)] == saved.steps
+     assert [(s.broker, s.producer) for s in extended.steps[-1].sources] == [
+         ("fink", None), ("alerce", None)]
+-    assert extended.dsl_version == 28
++    assert extended.dsl_version == 29
+     # Neither record supplies the other's value to a conjunctive scalar witness.
+     rejected = execute_dsl("filter summary.detection_count >= 8 and summary.time.first_mjd > 59000",
+                            graph=graph, executor=executor, continue_from=first)
+@@ -575,7 +575,7 @@ def test_discovery_evidence_topups_and_receipt_only_replay(graph, case, monkeypa
+     if case == "budget":
+         executor.policy = ExecutionPolicy(2, 3, Path("topup-budget"), 1, 9, 9)
+     result = execute_dsl(source, graph=effective, executor=executor, continue_from=None)
+-    assert result.workflow.dsl_version == 28
++    assert result.workflow.dsl_version == 29
+     refs = [plan for step in result.run.steps for plan in step.endpoint_plans if plan.discovery_evidence_from]
+     assert refs
+     assert all(plan.candidate_input_from is not None and plan.execution_reuse_from is None for plan in refs)
+diff --git a/tests/test_fink_lsst_authoritative_payloads.py b/tests/test_fink_lsst_authoritative_payloads.py
+index c369c23497fa892a12ed1a72a8d978f0b4745f92..ffc112a0ab431400cccb2edf4ce3742d8e0e6934 100644
+--- a/tests/test_fink_lsst_authoritative_payloads.py
++++ b/tests/test_fink_lsst_authoritative_payloads.py
+@@ -199,14 +199,14 @@ def test_real_catalog_qualifiers_keep_native_type_label_fields(tmp_path, endpoin
+     # Populate an absent/null optional catalogue type with a controlled label.
+     row = copy.deepcopy(fixture(endpoint)[0])
+     row[f"f:xm_x{catalog}_type"] = "synthetic-type-label"
+-    path = f"crossmatch@{catalog}:fink.classification.best.class"
++    path = f"crossmatch@{catalog}:fink.classification.assessment.catalogue.class"
+     mappings = registry()["mappings"]
+     assert mappings[path] == [f"sources#f:xm_x{catalog}_type", f"conesearch#f:xm_x{catalog}_type"]
+     assert not any(key.startswith(f"crossmatch@x{catalog}:fink.") for key in mappings)
+     portfolio = _build_filtered(tmp_path, endpoint, [row], [path])
+     record, = portfolio.records
+     assert record.semantic_type == f"crossmatch@{catalog}:fink"
+-    assert dict(record.fields) == {"classification.best.class": "synthetic-type-label"}
++    assert dict(record.fields) == {"classification.assessment.catalogue.class": "synthetic-type-label"}
+ 
+     # Align catalogue identity, not field meaning: ZTF still carries a matched ID.
+     ztf = yaml.safe_load((MAPPINGS.parents[1] / "ztf/mappings.yaml").read_text())
+@@ -322,8 +322,8 @@ def test_rubin_native_destinations_converge_with_alerce_and_antares():
+ def test_milliquas_native_type_is_matched_source_context(tmp_path, endpoint):
+     row = copy.deepcopy(fixture(endpoint)[0])
+     row["f:xm_milliquas_type"] = "Q"
+-    path = "crossmatch@milliquas:fink.classification.best.class"
++    path = "crossmatch@milliquas:fink.classification.assessment.catalogue.class"
+     portfolio = _build_filtered(tmp_path, endpoint, [row], [path])
+     record, = portfolio.records
+     assert record.semantic_type == "crossmatch@milliquas:fink"
+-    assert dict(record.fields) == {"classification.best.class": "Q"}
++    assert dict(record.fields) == {"classification.assessment.catalogue.class": "Q"}
+diff --git a/tests/test_fink_ztf_authoritative_payloads.py b/tests/test_fink_ztf_authoritative_payloads.py
+index d65d16dfcfee69cca6ad6c2187967c5b6d15e415..573e5cc30ef032182a0dc12811b88ac8033cc949 100644
+--- a/tests/test_fink_ztf_authoritative_payloads.py
++++ b/tests/test_fink_ztf_authoritative_payloads.py
+@@ -163,7 +163,7 @@ def test_anomaly_splits_gaia_dr1_and_dr3_and_rejects_default_astrometry():
+     portfolio = next(p for p in _build_all("anomaly") if _records(p, "classification@fink") and _records(p, "classification@fink")[0].fields.get("best.class") == "RRLyr")
+     assert _records(portfolio, "classification@fink")[0].fields["best.class"] == "RRLyr"
+     assert _records(portfolio, "crossmatch@simbad:fink")[0].fields[
+-        "classification.best.class"
++        "classification.assessment.catalogue.class"
+     ] == "RRLyr"
+     dr1 = _records(portfolio, "crossmatch@gaia_dr1:fink")[0]
+     dr3 = _records(portfolio, "crossmatch@gaia_dr3:fink")[0]
+@@ -189,7 +189,7 @@ def test_gaia_catalog_queries_and_variability_sentinels_stay_separate():
+         "identity.object_id": "Gaia DR3 123",
+         "classification.assessment.variability.flag": True,
+     }
+-    assert variability.fields["classification.assessment.variability.class"] == "RR"
++    assert variability.fields["classification.assessment.catalogue.class"] == "RR"
+ 
+     unavailable = _build("anomaly", [{"i:objectId": "ZTF-synthetic", "d:DR3Name": "Unknown", "d:gaiaVarFlag": 0}])
+     assert not _records(unavailable, "crossmatch@gaia_dr3:fink")
+@@ -229,7 +229,7 @@ def test_upper_limit_fixture_preserves_limit_semantics_without_measurements():
+ 
+ def test_tns_alert_field_is_catalog_type_not_identity():
+     record = _records(_build("objects", [{"i:objectId": "ZTF-synthetic", "d:tns": "SN Ia"}]), "crossmatch@tns:fink")[0]
+-    assert record.fields["classification.best.class"] == "SN Ia"
++    assert record.fields["classification.assessment.catalogue.class"] == "SN Ia"
+     assert "identity.object_id" not in record.fields
+ 
+ 
+diff --git a/tests/test_orchestration_evidence_budget.py b/tests/test_orchestration_evidence_budget.py
+index 5eff8f8414abdec0bb3da81b8a24af8aecce3cfb..8a08e86423ba85f5eb5eb05b4a0a4f1576b54285 100644
+--- a/tests/test_orchestration_evidence_budget.py
++++ b/tests/test_orchestration_evidence_budget.py
+@@ -85,7 +85,7 @@ def test_batching_is_one_evidence_call_and_costs_are_transient(graph):
+     assert "expected_calls" not in result.plan.model_dump()
+     assert "plan_warnings" not in result.plan.model_dump()
+     assert WorkflowRun.model_validate_json(result.plan.model_dump_json()) == result.plan
+-    assert result.compilation.workflow.dsl_version == 28
++    assert result.compilation.workflow.dsl_version == 29
+ 
+ 
+ def test_soft_limit_is_global_and_changes_only_the_plan_warning(graph):
+diff --git a/tests/test_orchestration_ir_models.py b/tests/test_orchestration_ir_models.py
+index cb41b9366c914f273683793f8d7eeeaf0c886935..135f20d18117bad6600c2b4a4a5f42751f386234 100644
+--- a/tests/test_orchestration_ir_models.py
++++ b/tests/test_orchestration_ir_models.py
+@@ -284,7 +284,7 @@ def test_confirm_producer_source_round_trip_and_unset_wire_omission(producer):
+     source = Source(broker="alerce", origin="ztf", producer=producer)
+     workflow = WorkflowIR(steps=[ConfirmStep(sources=[source])])
+     raw = workflow.model_dump(mode="json")
+-    assert workflow.dsl_version == 28
++    assert workflow.dsl_version == 29
+     assert ("producer" in raw["steps"][0]["sources"][0]) is (producer is not None)
+     assert WorkflowIR.model_validate(raw) == workflow
+     assert WorkflowIR.model_validate_json(json.dumps(raw)) == workflow
+diff --git a/tests/test_semantic_paths.py b/tests/test_semantic_paths.py
+index af534fd035d25417ebf70432f2d887def63ba13b..6d01be285600397cc341a434b7acf39325fcb412 100644
+--- a/tests/test_semantic_paths.py
++++ b/tests/test_semantic_paths.py
+@@ -266,6 +266,11 @@ def test_bad_producer_domain_declarations_fail(declaration):
+      'crossmatch@gaia_dr3:antares.classification.assessment.dsc_unlisted.score'),
+     ('crossmatch@gaia_dr3_variability:antares.classification.assessment.gaia_variability.class',
+      'crossmatch@gaia_dr3_variability:antares.classification.assessment.catalogue.class'),
++    ('crossmatch@gaia_dr3_variability:fink.classification.assessment.variability.class',
++     'crossmatch@gaia_dr3_variability:fink.classification.assessment.catalogue.class'),
++    ('crossmatch@tns:fink.classification.best.class',
++     'crossmatch@tns:fink.classification.assessment.catalogue.class'),
++    ('crossmatch.classification.best', 'crossmatch.classification.assessment.catalogue'),
+     ('crossmatch@allwise:antares.photometry.W1.mag', 'crossmatch@allwise:antares.photometry.W1.psf.mag'),
+     ('crossmatch@allwise:antares.photometry.w4.mag.error', 'crossmatch@allwise:antares.photometry.W4.psf.mag.error'),
+ ])
+@@ -284,8 +289,10 @@ def test_retired_source_outputs_cannot_fall_through_ontology_wildcards(old, new)
+ @pytest.mark.parametrize('path', [
+     'classification@test.assessment.gaia_variability.class',
+     'crossmatch@other:antares.classification.assessment.gaia_variability.class',
+-    'crossmatch@gaia_dr3_variability:fink.classification.assessment.variability.class',
++    'crossmatch@gaia_dr3:fink.classification.assessment.variability.flag',
+     'crossmatch@gaia_dr3:antares.classification.assessment.variability.flag',
++    'classification@tns:fink.best.class',
++    'crossmatch@sdss:lasair.transient.classification.best.class',
+     'crossmatch@allwise:lasair.photometry.W1.mag',
+     'crossmatch@gaia_dr3:antares.photometry.G.mag',
+     'crossmatch@dsl.photometry.{filter}.mag',
+@@ -296,6 +303,16 @@ def test_output_retirement_preserves_other_selectors_and_property_flags(path):
+     assert SemanticPathModel.from_ontology().is_valid(path)
+ 
+ 
++def test_all_provider_mappings_put_matched_catalogue_labels_outside_best():
++    from alertissimo.data_layer.paths import PROVIDERS_ROOT
++    from alertissimo.data_layer.runtime import safe_load_yaml
++
++    for path in PROVIDERS_ROOT.glob('*/*/mappings.yaml'):
++        mappings = safe_load_yaml(path.read_bytes(), source=path)['mappings']
++        assert not [key for key in mappings if key.startswith('crossmatch@')
++                    and key.partition('.')[2].startswith('classification.best.')], path
++
++
+ def test_future_output_rename_uses_the_same_compiler_path_and_does_not_retire_sibling_measures(monkeypatch):
+     from alertissimo.data_layer.semantic_model import semantic_paths
+     from alertissimo.dsl.predicate_lowering import lower_expression_predicate
+diff --git a/tests/test_tns_classification.py b/tests/test_tns_classification.py
+index 680fa9dc5a52f7facbf63a3c4c3c02a63caa559a..9ee8ce67a640b5bc550976ce15d0c6a21d7f00c3 100644
+--- a/tests/test_tns_classification.py
++++ b/tests/test_tns_classification.py
+@@ -80,6 +80,28 @@ def graph():
+     return build_capability_graph()
+ 
+ 
++def test_captured_fink_tns_label_keeps_a_separate_catalogue_assessment(graph):
++    capture = json.loads((ROOT / 'fink/lsst/classifier_audit_tns.json').read_text())
++    row, = capture['payload']
++    oid = str(row['r:diaObjectId'])
++    raw, = build_portfolios_from_execution(ExecutionResult(
++        capture['payload'], InternalExecutionProvenance(InternalExecutionId('tns:captured'),
++                                                        'fink', 'lsst', 'sources')))
++    candidate, = [record for record in raw.records if record.semantic_type == 'classification@tns:fink']
++    matched, = [record for record in raw.records if record.semantic_type == 'crossmatch@tns:fink']
++    assert candidate.get('best.class') == matched.get('classification.assessment.catalogue.class') == 'SN Ia'
++    assert matched.get('identity.object_id') == 'SN 2025mbp' and matched.get('redshift') == 0.04616
++    assert not matched.has('classification.best.class')
++    program = f'object {oid} from lsst via fink\nwith crossmatch from tns via fink\n'
++    condition = 'filter crossmatch@tns:fink.classification.assessment.catalogue.class = "SN Ia"'
++    validation = validate_dsl(program + condition, graph=graph, continue_from=None)
++    assert validation.is_runnable, validation.lowering_error
++    retired = validate_dsl(program + condition.replace('assessment.catalogue', 'best'), graph=graph,
++                           continue_from=None)
++    assert not retired.is_valid
++    assert any('renamed to' in issue.message for issue in retired.semantic.errors)
++
++
+ @pytest.mark.parametrize("broker,origin", PAIRS)
+ @pytest.mark.parametrize("label,codes,subtype", [
+     ("SN Ia", (2222,), None), ("TDE", (2243,), None), ("SN", (2220, 2242, 2246), None),
+diff --git a/tests/test_workflow_language_version.py b/tests/test_workflow_language_version.py
+index 38363a1b993607991ad95c5cf0855c68a5d80a79..86655d999212d01d8d18ae9f657231371cce080f 100644
+--- a/tests/test_workflow_language_version.py
++++ b/tests/test_workflow_language_version.py
+@@ -12,10 +12,10 @@ from alertissimo.orchestration.runtime.models import WorkflowRun
+ 
+ def test_new_ir_defaults_to_current_and_round_trips_without_version_drift():
+     workflow = WorkflowIR(steps=[])
+-    assert workflow.dsl_version == CURRENT_DSL_VERSION == 28
++    assert workflow.dsl_version == CURRENT_DSL_VERSION == 29
+     assert WorkflowIR.model_validate(workflow.model_dump()) == workflow
+     assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
+-    assert WorkflowIR.model_json_schema()["properties"]["dsl_version"]["default"] == 28
++    assert WorkflowIR.model_json_schema()["properties"]["dsl_version"]["default"] == 29
+ 
+ 
+ def test_unversioned_ir_loads_as_legacy_without_mutating_the_input():
+@@ -35,7 +35,7 @@ def test_nested_and_adapter_deserialization_also_use_the_legacy_version():
+     assert adapter.validate_python([{"steps": []}])[0].dsl_version == 1
+     assert adapter.validate_json('[{"steps": []}]')[0].dsl_version == 1
+     workflow = WorkflowIR(steps=[])
+-    assert WorkflowRun(workflow=workflow, steps=()).workflow.dsl_version == 28
++    assert WorkflowRun(workflow=workflow, steps=()).workflow.dsl_version == 29
+ 
+ 
+ @pytest.mark.parametrize("version", [0, -1, True, False, 1.0, "1", None])
+@@ -84,6 +84,31 @@ def test_version_27_contest_taxon_reference_requires_recompilation(path):
+     assert WorkflowIR.model_validate(raw).dsl_version == 27
+ 
+ 
++@pytest.mark.parametrize('producer,path', [
++    ('tns', 'classification.best.class'),
++    ('tns', 'classification.assessment.catalogue.class'),
++    ('gaia_dr3_variability', 'classification.assessment.variability.class'),
++    ('gaia_dr3_variability', 'classification.assessment.catalogue'),
++])
++def test_pre_29_fink_catalogue_label_selectors_require_recompilation(producer, path):
++    ref = {'kind': 'reference', 'semantic_type': 'crossmatch', 'field_path': path,
++           'producer': producer, 'channel': 'fink'}
++    raw = {'dsl_version': 28, 'steps': [{'op': 'filter', 'predicate': {'kind': 'exists', 'reference': ref}}]}
++    with pytest.raises(ValidationError, match='version 29; recompile from its DSL text'):
++        WorkflowIR.model_validate_json(json.dumps(raw))
++
++
++def test_pre_29_existing_antares_catalogue_assessments_still_load():
++    raw = {'dsl_version': 28, 'steps': [
++        {'op': 'lookup', 'sources': [{'broker': 'antares', 'origin': 'ztf'}],
++         'target': {'kind': 'object', 'ids': ['ZTF20aafqubg']}},
++        {'op': 'filter', 'predicate': {'kind': 'exists', 'reference': {
++            'kind': 'reference', 'semantic_type': 'crossmatch',
++            'field_path': 'classification.assessment.catalogue.class'}}},
++    ]}
++    assert WorkflowIR.model_validate(raw).dsl_version == 28
++
++
+ @pytest.mark.parametrize("version", [None, 1, 2, 3, 4])
+ @pytest.mark.parametrize("after_step", [None, 1])
+ def test_old_confirm_latest_workflows_are_refused_on_all_loading_paths(version, after_step):
