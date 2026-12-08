@@ -30,6 +30,12 @@ TITLE = "Classifier drift audit"
 ELIGIBLE_KINDS = {"model", "contextual", "broker_composite"}
 PENDING_START = "<!-- classifier-audit-unresolved\n"
 PENDING_END = "\n-->"
+ANTARES_LABEL_PROPERTIES = {
+    "superphot_plus_class": "superphot_plus",
+    "desoto_transient_type": "desoto",
+    "anomaly_type": "anomaly_type",
+    "anomaly_mask": "anomaly_mask",
+}
 
 
 def mapping_outputs(broker, origin, providers_root=PROVIDERS_ROOT):
@@ -105,9 +111,7 @@ def native_outputs(broker, origin, value, mapped):
                             numeric = False
                         yield annotation["topic"], None if numeric else label
         elif broker == "antares":
-            for raw, producer in (("superphot_plus_class", "superphot_plus"),
-                                  ("desoto_transient_type", "desoto"),
-                                  ("anomaly_type", "anomaly_type"), ("anomaly_mask", "anomaly_mask")):
+            for raw, producer in ANTARES_LABEL_PROPERTIES.items():
                 if value.get(raw) is not None:
                     yield producer, value[raw]
             if value.get("anomaly_score") is not None:
@@ -176,8 +180,8 @@ def observe_probe(broker, origin, payload, mapped):
                         for suffix in ("_class", "_classification", "_type"):
                             if (raw.endswith(suffix) and "properties." + raw not in mapped
                                 and output is not None and isinstance(output, (str, int, float))):
-                                add(observed, raw[:-len(suffix)], output,
-                                    properties.get(raw[:-len(suffix)] + "_version"))
+                                producer = ANTARES_LABEL_PROPERTIES.get(raw, raw.removesuffix(suffix))
+                                add(observed, producer, output, properties.get(producer + "_version"))
                                 break
             if broker == "fink":
                 for raw, output in value.items():
@@ -434,19 +438,26 @@ def collect(policy, *, executor=None, registry=None, graph=None, pending=None):
             try:
                 for plan in plan_step(step, graph):
                     for call in bind_endpoint_calls(step, plan, registry):
-                        key = (plan.endpoint, json.dumps(dict(call.params), sort_keys=True))
-                        if key not in completed:
+                        call_key = (plan.endpoint, json.dumps(dict(call.params), sort_keys=True))
+                        if call_key not in completed:
                             result = executor.execute(broker, origin, plan.endpoint, dict(call.params))
                             catalogue_payloads.append(result.payload)
-                            completed.add(key)
+                            completed.add(call_key)
             except Exception:
                 failures.append(f"{object_id}: Sherlock catalogue probe unavailable")
     merge_observations(observed, probed)
     covered = set(observed)
     # The rolling issue retains unresolved observations even if this week's
-    # samples no longer emit them. Inventory admission is the only resolution.
+    # samples no longer emit them.
     inventory = {m["producer"] for m in policy["classifiers"]}
     carried = {p: item for p, item in (pending or {}).items() if p not in inventory}
+    # The previous suffix fallback duplicated the ANTARES/ZTF Inlier verdict as
+    # an unknown producer in #425. Retire just that saved duplicate when the
+    # admitted anomaly_type source independently supplies the same verdict.
+    if ((broker, origin) == ("antares", "ztf") and "anomaly_type" in inventory
+        and key("Inlier") in probed.get("anomaly_type", {}).get("labels", {})
+        and carried.get("anomaly") == {"labels": {key("Inlier"): "Inlier"}, "versions": {}, "kind": None}):
+        del carried["anomaly"]
     merge_observations(observed, carried)
     baseline = fixture_observations(broker, origin, mapped)
     reference = ROOT / "tests/fixtures/classifiers" / f"{broker}_{origin}_listing.json"

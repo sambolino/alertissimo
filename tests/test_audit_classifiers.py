@@ -191,6 +191,12 @@ class FakeExecutor:
         elif broker == "alerce" and origin == "ztf" and endpoint == "query_objects" and params.get("oid") == "ZTF20aaelulu":
             selected = "lc" if params["classifier"] == "lc_classifier" else "stamp"
             payload = json.loads((ROOT/"tests/fixtures/alerce/ztf/headlines"/(selected+".json")).read_text())["payload"]
+        elif ((broker, origin, endpoint) == ("antares", "ztf", "get_by_ztf_object_id")
+              and params.get("ztf_object_id") == "ZTF25aadnurc"
+              or (broker, origin, endpoint) == ("lasair", "lsst", "object")
+              and params.get("objectId") == "170028512510476404"):
+            path = ROOT / "tests/fixtures" / broker / origin / "classifier_audit_425.json"
+            payload = json.loads(path.read_text())["payload"]
         else:
             filenames = {("fink","ztf","objects"):"objects_core.json", ("lasair","ztf","objects"):"capture_20260813T110413Z/objects_plural.json", ("lasair","lsst","object"):"capture_20260813T140948Z/object_default.json"}
             filenames.update({("lasair","ztf","sherlock_objects"):"capture_20260813T110413Z/sherlock_objects_full.json",
@@ -329,6 +335,38 @@ def test_property_based_unknown_antares_classifier_is_reported_each_run():
         assert any("kind unknown, needs review" in f for f in result["findings"])
         unchanged,unresolved=audit.candidate_policy(policy,result["additions"])
         assert unchanged==policy and unresolved==["new_general"]
+
+
+def test_antares_audit_retires_only_the_old_anomaly_type_duplicate():
+    policy = load_policy("antares", "ztf")
+    pending = observed("anomaly", ("Inlier",))
+    audit.merge_observations(pending, observed("new_general", ("SN",)))
+    executor = FakeExecutor("antares", "ztf")
+    result, updated = audit.collect(policy, executor=executor, pending=pending)
+    assert ("antares", "ztf", "get_by_ztf_object_id", {"ztf_object_id": "ZTF25aadnurc"}) in executor.calls
+    assert result["unresolved"] == {"new_general": pending["new_general"]}
+    assert not {"anomaly", "anomaly_type", "anomaly_mask", "anomaly_score", "tags"} & result["additions"].keys()
+    assert updated == policy
+
+    result, _ = audit.collect(policy, executor=FakeExecutor("antares", "ztf", fail=True), pending=pending)
+    assert result["unresolved"] == pending
+
+
+def test_lasair_audit_admits_lvra_and_r0b_as_separate_score_sources():
+    policy = load_policy("lasair", "lsst")
+    executor = FakeExecutor("lasair", "lsst")
+    result, updated = audit.collect(policy, executor=executor, pending=observed("lvra"))
+    probe = ("lasair", "lsst", "object", {"objectId": "170028512510476404"})
+    assert probe in executor.calls
+    payload = executor.execute(*probe).payload
+    mapped = audit.mapping_outputs("lasair", "lsst")
+    assert audit.observe_probe("lasair", "lsst", payload, mapped) == {
+        **observed("lvra"), **observed("r0b_lvra"),
+    }
+    assert not result["unresolved"] and updated == policy
+    method = next(item for item in updated["classifiers"] if item["producer"] == "lvra")
+    assert method["kind"] == "score_only" and method["vocabulary"] == []
+    assert updated["headline"] == ["sherlock"]
 
 
 def test_aliased_vocabulary_changes_only_its_own_classifier():

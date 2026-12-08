@@ -1,0 +1,49 @@
+{
+  "captured_on": "2026-12-08",
+  "source": "https://api.lasair.lsst.ac.uk/objects/170028512510476404/",
+  "scope": "Public annotation rows and selected JSON metadata, adapted to the classifier audit input. Scores are the displayed strings.",
+  "payload": {
+    "diaObjectId": "170028512510476404",
+    "annotations": [
+      {
+        "topic": "LVRA",
+        "classification": "0.016871",
+        "classdict": {
+          "blame_diaSourceId": 171312766777819370,
+          "champion": {
+            "version": "0.2",
+            "extragal": 0.0168708,
+            "mover": 1.46457e-05,
+            "real": 0.00303738,
+            "bogus": 0.977827,
+            "agn": 0.00225042
+          },
+          "challenger": {
+            "version": "0.2-random",
+            "extragal": 0.0271163,
+            "mover": 2.03004e-05,
+            "real": 0.0329201,
+            "bogus": 0.939269,
+            "agn": 0.00067427
+          },
+          "retired": {
+            "version": "0.1",
+            "extragal": 0.412346,
+            "mover": 0.000215157,
+            "real": 0.020315,
+            "bogus": 0.554483,
+            "agn": 0.012641
+          }
+        }
+      },
+      {
+        "topic": "r0b_lvra",
+        "classification": "0.5462038128222569",
+        "classdict": {
+          "blame_diaSourceId": "171312766777819370",
+          "model_version": "a1"
+        }
+      }
+    ]
+  }
+}
