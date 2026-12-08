@@ -40,7 +40,7 @@ def _leaf_paths(value: Any, prefix: str = "") -> set[str]:
     return {prefix} if prefix else set()
 
 
-def _delegated_roots(payload_path: str, definitions: dict[str, Any]) -> set[str]:
+def _delegated_paths(payload_path: str, definitions: dict[str, Any]) -> set[str]:
     """Find branches owned by definitions nested below this definition."""
     roots: set[str] = set()
     for definition in definitions.values():
@@ -48,9 +48,9 @@ def _delegated_roots(payload_path: str, definitions: dict[str, Any]) -> set[str]
         if child == payload_path:
             continue
         if payload_path == "." and not child.startswith("[]"):
-            roots.add(child.split(".", 1)[0].removesuffix("[]").removesuffix("{}"))
+            roots.add(child.removesuffix("[]").removesuffix("{}"))
         elif payload_path == "[]" and child.startswith("[]."):
-            roots.add(child[3:].split(".", 1)[0].removesuffix("[]").removesuffix("{}"))
+            roots.add(child[3:].removesuffix("[]").removesuffix("{}"))
     return roots
 
 
@@ -103,7 +103,7 @@ def audit_payload(
     observed_leaves: set[str] = set()
     for payload_key, definition in definitions.items():
         items = resolve_payload_items(payload, payload_key=payload_key, payload_path=definition["path"])
-        delegated = _delegated_roots(definition["path"], definitions)
+        delegated = _delegated_paths(definition["path"], definitions)
         mapped_raw = {raw for _, raw in refs_by_payload[payload_key]}
         for semantic_path, raw_path in refs_by_payload[payload_key]:
             reference = f"{payload_key}#{raw_path} -> {semantic_path}"
@@ -114,8 +114,7 @@ def audit_payload(
         for item in items:
             for raw_path in _leaf_paths(item.value):
                 reference = f"{payload_key}#{raw_path}"
-                root_name = raw_path.split(".", 1)[0]
-                if root_name in delegated:
+                if any(raw_path == path or raw_path.startswith(f"{path}.") for path in delegated):
                     delegated_leaves.add(reference)
                     continue
                 observed_leaves.add(reference)

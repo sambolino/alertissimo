@@ -71,7 +71,10 @@ def output_taxon_path(semantic_path: str) -> bool:
     return re.fullmatch(r"(?:assessment|contest)\.[^.]+\.taxon", field) is not None
 
 
-def quantity_namespace_version(semantic_path: str, *, fink_possible: bool = True) -> int:
+def quantity_namespace_version(
+    semantic_path: str, *, fink_possible: bool = True, lasair_lsst_possible: bool = True,
+    classification_membership: bool = False,
+) -> int:
     """Version that assigns meaning to a previously generic semantic path.
 
     This guards historical intent only; completed record fields are never moved.
@@ -82,6 +85,11 @@ def quantity_namespace_version(semantic_path: str, *, fink_possible: bool = True
         return 29
     noun, _, qualifiers = head.partition("@")
     producer, _, channel = qualifiers.partition(":")
+    if (noun == "classification" and channel in ("", "*", "lasair") and lasair_lsst_possible
+        and (producer == "r0b_lvra" or producer in ("", "*", "dsl")
+             and (not tail and classification_membership
+                  or tail in {"contest", "contest.real", "contest.real.bogus", "contest.real.bogus.score"}))):
+        return 30
     if (noun == "crossmatch" and (channel == "fink" or channel in ("", "*") and fink_possible)
         and (producer in ("", "*", "dsl") or producer in _FINK_CATALOGUE_LABEL_PRODUCERS)
         and tail in {"classification.assessment", "classification.assessment.catalogue",

@@ -74,7 +74,15 @@ def test_ztf_models_keep_each_native_number_and_payload_row(endpoint):
         if composite is not None:
             assert not any(key.startswith('assessment.') for key in composite.fields)
     assert rows == snapshot
-    assert all(edge.edge_type != '--derived_from-->' for p in portfolios for edge in p.edges)
+    for portfolio in portfolios:
+        measurements = {r.internal_source: r for r in portfolio.records if r.semantic_type == 'measurement@ztf:fink'}
+        native = [r for r in portfolio.records if r.semantic_type.startswith('classification@')
+                  and r.semantic_type != 'classification@tns:fink' and r.internal_source in measurements]
+        assert native
+        assert [(e.edge_type, e.subject, e.target, e.internal_source) for e in portfolio.edges] == [
+            ('--derived_from-->', r.internal_record_id, measurements[r.internal_source].internal_record_id, r.internal_source)
+            for r in native
+        ]
 
 
 def test_one_sided_scores_get_target_taxa_without_becoming_voices():
@@ -129,7 +137,25 @@ def test_cats_keeps_only_the_delivered_class_and_native_maximum_probability():
         assert measurement.get('provenance.channel.science_version') == '8.52.0'
         assert measurement.get('provenance.channel.version') == '5.0rc0'
         assert record.get('provenance.producer.version') is None
+        edge, = [edge for edge in portfolio.edges if edge.subject == record.internal_record_id]
+        assert edge.edge_type == '--derived_from-->' and edge.target == measurement.internal_record_id
     assert rows == snapshot
+
+
+def test_fink_does_not_link_another_row_at_the_same_time_or_an_object_label():
+    row = {'i:objectId': 'ZTF-synthetic', 'i:jd': 2459000.5}
+    classified = {'i:objectId': row['i:objectId'], 'd:snn_snia_vs_nonia': 0.6}
+    portfolio, = build('ztf', 'objects', [row, classified])
+    assert not portfolio.edges
+    assert any(r.semantic_type == 'classification@snn:fink' for r in portfolio.records)
+
+    source = {**fixture('lsst', 'sources')[0], 'f:main_label_classifier': 'SN candidate',
+              'f:xm_tns_type': 'SN Ia'}
+    portfolio, = build('lsst', 'conesearch', [source])
+    object_labels = {r.internal_record_id for r in portfolio.records
+                     if r.semantic_type in {'classification@fink', 'classification@tns:fink'}}
+    assert len(object_labels) == 2
+    assert portfolio.edges and all(e.subject not in object_labels for e in portfolio.edges)
 
 
 def test_feature_relocations_keep_false_zero_null_and_source_versions():

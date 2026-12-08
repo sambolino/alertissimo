@@ -248,35 +248,25 @@ unmapped:
     reason: authoritative_field_deferred
     candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
       path was selected; no ontology extension is introduced here.
-- object#lasairData.annotations.annotationID:
+- annotations#annotationID:
     reason: provider_annotation_structure_deferred
     candidate_meaning: Lasair annotation records require producer/topic-aware repeated-record treatment; preserve raw evidence
       without inventing a flat semantic slot.
-- object#lasairData.annotations.classdict:
+- annotations#classdict:
+    reason: provider_annotation_structure_deferred
+    candidate_meaning: The r0b adapter reads blame_diaSourceId for edge linkage. The annotation metadata remains in the raw receipt.
+- annotations#explanation:
     reason: provider_annotation_structure_deferred
     candidate_meaning: Lasair annotation records require producer/topic-aware repeated-record treatment; preserve raw evidence
       without inventing a flat semantic slot.
-- object#lasairData.annotations.classification:
+- annotations#timestamp:
     reason: provider_annotation_structure_deferred
     candidate_meaning: Lasair annotation records require producer/topic-aware repeated-record treatment; preserve raw evidence
       without inventing a flat semantic slot.
-- object#lasairData.annotations.explanation:
+- annotations#topic:
     reason: provider_annotation_structure_deferred
-    candidate_meaning: Lasair annotation records require producer/topic-aware repeated-record treatment; preserve raw evidence
-      without inventing a flat semantic slot.
-- object#lasairData.annotations.timestamp:
-    reason: provider_annotation_structure_deferred
-    candidate_meaning: Lasair annotation records require producer/topic-aware repeated-record treatment; preserve raw evidence
-      without inventing a flat semantic slot.
-- object#lasairData.annotations.topic:
-    reason: provider_annotation_structure_deferred
-    candidate_meaning: Lasair annotation records require producer/topic-aware repeated-record treatment; preserve raw evidence
-      without inventing a flat semantic slot.
-- object#lasairData.annotations.url:
-    reason: provider_annotation_structure_deferred
-    candidate_meaning: Lasair annotation records require producer/topic-aware repeated-record treatment; preserve raw evidence
-      without inventing a flat semantic slot.
-- object#lasairData.annotations.version:
+    candidate_meaning: The r0b adapter selects the exact r0b_lvra topic. Other annotation topics remain in the raw receipt.
+- annotations#url:
     reason: provider_annotation_structure_deferred
     candidate_meaning: Lasair annotation records require producer/topic-aware repeated-record treatment; preserve raw evidence
       without inventing a flat semantic slot.

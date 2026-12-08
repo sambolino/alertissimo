@@ -1543,7 +1543,7 @@ def _lower_fragment_intent(
     """Lower continuation intent using its actual canonical base."""
     # Validate the old prefix before a fresh clause can raise the run version.
     # Completed intent must not escape a recompilation guard through an upgrade.
-    if base_workflow.dsl_version < 24:
+    if base_workflow.dsl_version < 30:
         try:
             WorkflowIR.model_validate(base_workflow.model_dump())
         except ValueError as error:
@@ -1661,14 +1661,23 @@ def _lower_fragment_intent(
                        for prefix, _ in paths.parameter_scopes(path))
 
         new_references = []
-        for step in steps[len(base_workflow.steps):]:
+        new_steps = steps[len(base_workflow.steps):]
+        for step in new_steps:
             new_references.extend(getattr(step, "required_components", ()))
             if getattr(step, "predicate", None) is not None:
                 new_references.extend(iter_semantic_references(step.predicate))
         from alertissimo.data_layer.semantic_model.semantic_paths import quantity_namespace_version
-        namespace_version = max((quantity_namespace_version(path) for path in (
+        sources = [source for step in steps for source in getattr(step, "sources", ()) or ()]
+        lasair_lsst_possible = not sources or any(
+            source.broker in (None, "lasair") and source.origin in (None, "lsst") for source in sources
+        )
+        namespace_version = max((quantity_namespace_version(
+            path, lasair_lsst_possible=lasair_lsst_possible, classification_membership=True,
+        ) for path in (
             *(ref.qualified_record_type + "." + ref.field_path for ref in new_references),
             *(key.expression for key in view.order_by or ()),
+            *("classification@r0b_lvra:lasair" for step in new_steps if
+              isinstance(step, GetClassificationStep) and step.classifier == "r0b_lvra"),
         )), default=1)
         spelling_version = 22 if (
             any(literal_parameters(ref.ontology_path) for ref in new_references)

@@ -7,15 +7,16 @@ import json
 from pathlib import Path
 
 import pytest
+from pydantic import ValidationError
 
 from alertissimo.api import execute_dsl, validate_dsl
 from alertissimo.data_layer.execution import EndpointRegistry, ExecutionResult
 from alertissimo.data_layer.representations import InternalExecutionId, InternalExecutionProvenance
 from alertissimo.data_layer.runtime.capability_graph import build_capability_graph
 from alertissimo.data_layer.runtime.serialization import portfolio_to_dict
-from alertissimo.dsl import SurfaceLoweringError
+from alertissimo.dsl import SurfaceLoweringError, compile_surface_fragment, parse_surface_fragment
 from alertissimo.orchestration.binding import bind_endpoint_calls
-from alertissimo.orchestration.ir import GetClassificationStep, GetCrossmatchStep, Source, TargetSelector
+from alertissimo.orchestration.ir import GetClassificationStep, GetCrossmatchStep, Source, TargetSelector, WorkflowIR
 from alertissimo.orchestration.planner import plan_step
 from alertissimo.orchestration.runtime import EndpointPlan, EndpointPlanRef, WorkflowExecutionError
 from alertissimo.orchestration.normalization import summary_object_identity
@@ -114,6 +115,44 @@ def test_recorded_class_description_and_reliability_survive_public_retrieval(gra
         provenance = portfolio.execution(record.internal_source.internal_execution_id)
         assert (provenance.broker, provenance.origin) == ("lasair", origin)
         assert provenance.endpoint in {"object", "objects"}
+
+
+def test_r0b_retrieval_keeps_its_edge_through_execution_and_selection(graph):
+    oid = CASES["lsst"][0]
+    source = f"object {oid} from lsst via lasair\nwith classification from r0b_lvra via lasair\n"
+    executor = Executor("lsst")
+    result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+    assert executor.calls == ["object"]
+    assert result.workflow.dsl_version == 30
+    with pytest.raises(ValidationError, match="version 30; recompile"):
+        WorkflowIR.model_validate({**result.workflow.model_dump(), "dsl_version": 29})
+    legacy_lookup = WorkflowIR(steps=result.workflow.steps[:1], dsl_version=29)
+    continuation = compile_surface_fragment(
+        parse_surface_fragment("with classification from r0b_lvra via lasair"), legacy_lookup, graph=graph,
+    )
+    assert continuation.workflow.dsl_version == 30
+    assert continuation.workflow.steps[:1] == legacy_lookup.steps
+    portfolio, = result.portfolios
+    edge, = portfolio.edges
+    score = portfolio.get_record(edge.subject)
+    assert score.semantic_type == "classification@r0b_lvra:lasair"
+    assert portfolio.get_record(edge.target).get("identity.source_id") == 170666304482574503
+    assert edge.internal_source == score.internal_source
+
+
+@pytest.mark.parametrize("origin", ["lsst", "ztf"])
+def test_stored_classification_count_only_changes_for_lsst_lasair(graph, origin):
+    oid = CASES[origin][0]
+    source = (f"object {oid} from {origin} via lasair\nwith classification via lasair\n"
+              "filter count(classification) > 1\n")
+    current = validate_dsl(source, graph=graph)
+    assert current.is_runnable, current.lowering_error
+    old = {**current.compilation.workflow.model_dump(), "dsl_version": 29}
+    if origin == "lsst":
+        with pytest.raises(ValidationError, match="version 30; recompile"):
+            WorkflowIR.model_validate(old)
+    else:
+        assert WorkflowIR.model_validate(old).dsl_version == 29
 
 
 @pytest.mark.parametrize("origin", ["ztf", "lsst"])

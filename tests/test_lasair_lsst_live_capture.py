@@ -55,6 +55,53 @@ def test_live_query_and_cone_all_are_fully_accounted():
  q=next(r for r in _build('query',_fixture('query_object')).records if r.semantic_type=='summary@lsst:lasair');assert q.fields['identity.object_id']==313761042336317573
  c=next(r for r in _build('cone',_fixture('cone_all')).records if r.semantic_type=='summary@lsst:lasair');assert c.fields['identity.object_id']==313761042336317573
 
+
+@pytest.mark.parametrize('name', ('object_default', 'object_with_context'))
+def test_r0b_links_only_the_blamed_detection_in_the_capture(name):
+    payload = _fixture(name)
+    portfolio = _build('object', payload)
+    edge, = portfolio.edges
+    score = portfolio.get_record(edge.subject)
+    detection = portfolio.get_record(edge.target)
+    index, annotation = next((i, row) for i, row in enumerate(payload['lasairData']['annotations'])
+                             if row['topic'] == 'r0b_lvra')
+    assert edge.edge_type == '--derived_from-->'
+    assert score.semantic_type == 'classification@r0b_lvra:lasair'
+    assert dict(score.fields) == {'contest.real.bogus.score': float(annotation['classification']),
+                                  'provenance.producer.version': annotation['version']}
+    assert edge.internal_source == score.internal_source
+    assert edge.internal_source.payload_index == index
+    assert detection.internal_source.payload_key == 'diaSourcesList'
+    assert detection.get('identity.source_id') == int(json.loads(annotation['classdict'])['blame_diaSourceId'])
+
+
+@pytest.mark.parametrize('mode', ('missing', 'malformed', 'forced-only', 'ambiguous', 'rounded'))
+def test_r0b_score_survives_an_unusable_source_pointer(mode):
+    payload = _fixture('object_with_context')
+    detection = payload['diaSourcesList'][0]
+    source_id = detection['diaSourceId']
+    metadata = {
+        'missing': '{}',
+        'malformed': '{?',
+        'forced-only': json.dumps({'blame_diaSourceId': str(payload['diaForcedSourcesList'][0]['diaForcedSourceId'])}),
+        'ambiguous': json.dumps({'blame_diaSourceId': str(source_id)}),
+        'rounded': json.dumps({'blame_diaSourceId': float(source_id)}),
+    }[mode]
+    if mode == 'ambiguous':
+        payload['diaSourcesList'].append({**detection, 'midpointMjdTai': detection['midpointMjdTai'] + 1})
+    payload['lasairData']['annotations'] = [
+        {'topic': 'LVRA', 'classification': '0.8', 'classdict': json.dumps({'blame_diaSourceId': source_id})},
+        {'topic': 'r0b_lvra', 'classification': 'NaN', 'classdict': json.dumps({'blame_diaSourceId': source_id})},
+        {'topic': 'r0b_lvra', 'classification': '0', 'classdict': metadata,
+         'timestamp': detection['midpointMjdTai']},
+    ]
+    portfolio = _build('object', payload)
+    score, = [r for r in portfolio.records if r.semantic_type == 'classification@r0b_lvra:lasair']
+    assert dict(score.fields) == {'contest.real.bogus.score': 0.0}
+    assert score.internal_source.payload_index == 2
+    assert all(r.semantic_type != 'classification@lvra:lasair' for r in portfolio.records)
+    assert not portfolio.edges
+
 def test_live_sherlock_lite_and_full_are_fully_accounted():
  for endpoint,names in (('sherlock_object',('sherlock_object_lite','sherlock_object_full')),('sherlock_position',('sherlock_position_lite','sherlock_position_full'))):
   for name in names:_zero(endpoint,name)
