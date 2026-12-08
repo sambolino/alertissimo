@@ -260,7 +260,7 @@ Fink/LSST CATS uses the already-agreed 11/12/13/21/22 code meanings. The pinned
 define the model category names (internal indices 0-4) and missing-output sentinel;
 those internal indices are not substituted for the broker's emitted codes.
 CATS `-1`, crossmatch `Fail`, and ANTARES/ZTF anomaly-mask `Fail` are sentinels.
-`anomaly_type` is a filter verdict, so its `Inlier` row remains unreviewed.
+`anomaly_type` is a filter verdict. Its captured `Inlier` and `Outlier` rows remain unreviewed.
 
 Intentionally unreviewed: ANTARES tags and anomaly-type verdicts, Lasair TNS `SN`,
 and the empty DeSoto interfaces. The captured `lantern_xgboost_t2.0.7_c0.95` value
@@ -302,16 +302,21 @@ the existing model-shaped mapping interface only; algorithm, training domain,
 labels, independence and any relationship to Superphot+ are unverified. No label,
 code, version rule or headline eligibility is invented. This remains evidence debt.
 
-**r0b/LVRA:** the captured `r0b_lvra` topic supplies a numeric string in the field
+**Lasair LSST annotations:** the captured `r0b_lvra` topic supplies a numeric string in the field
 named `classification`. The [author's documentation](https://lasairvras.github.io/lvra-doc/r0b.html)
 identifies a source-level real-or-bogus score, with restricted applicability.
-It is `score_only`, with no categorical vocabulary, threshold or derived taxon;
-LVRA is the framework, not an additional emitted classifier.
+The separate `LVRA` topic (inventory slug `lvra`) reports the champion's
+`extragal` score in `classification`. Its annotation metadata distinguishes
+the champion, challenger and retired model outputs. Both topics are score-only.
+The audit probe `170028512510476404` shows both annotations on the same object.
+[Public Lasair annotation evidence](../tests/fixtures/lasair/lsst/classifier_audit_425.json)
 
 **ANTARES anomaly outputs:** the [published isolation-forest filter](https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/if_anomaly_detection/)
-describes anomalousness and mask decisions, not astrophysical classes. Only the
-captured `Inlier` verdict remains unreviewed; `Fail` is a mask sentinel. The native score
-is score-only. Tags likewise preserve membership strings without class codes.
+describes anomalousness and mask decisions. The existing probe `ZTF20aafqubg`
+emits `anomaly_type: Inlier`, and the audit probe `ZTF25aadnurc` emits
+`anomaly_type: Outlier` and `anomaly_mask: Pass`. The verdicts and the captured
+tags carry no class codes. The native score is score-only, and `Fail` is a mask sentinel.
+[ANTARES probe evidence](../tests/fixtures/antares/ztf/classifier_audit_425.json)
 
 ## Dictionary and scope
 
@@ -830,6 +835,10 @@ editing the report. Adding a reviewed kind removes the pending-kind warning from
 new audit output; it does not by itself grant a taxon or a headline slot. If a run
 has no findings, it creates no GitHub update, so review any retained issue text
 against the source revision and run link rather than treating it as a live view.
+
+For #425, the ANTARES/ZTF suffix fallback duplicated `anomaly_type` as `anomaly`.
+When a fresh probe supplies the original `anomaly_type: Inlier` verdict, the
+audit clears that exact saved duplicate from the carried evidence.
 
 Review the issue and draft as follows:
 

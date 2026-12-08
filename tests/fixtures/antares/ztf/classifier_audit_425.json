@@ -1,0 +1,21 @@
+{
+  "captured_on": "2026-12-08",
+  "source": "https://api.antares.noirlab.edu/v1/loci/ANT2025m9a8qmtnwvvu",
+  "scope": "Classifier audit excerpt from the first locus returned by the ZTF object lookup.",
+  "payload": {
+    "locus_id": "ANT2025m9a8qmtnwvvu",
+    "properties": {
+      "ztf_object_id": "ZTF25aadnurc",
+      "anomaly_type": "Outlier",
+      "anomaly_mask": "Pass",
+      "anomaly_score": 0.5520178824057446
+    },
+    "tags": [
+      "lsst_scimma_quality_transient",
+      "in_LSSTDDF",
+      "lc_feature_extractor",
+      "iso_forest_anomaly_detection",
+      "dimmers"
+    ]
+  }
+}

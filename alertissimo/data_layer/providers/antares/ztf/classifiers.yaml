@@ -44,6 +44,7 @@
       "description": "Native/mapped source name: tags. Native locus tag membership, including filter and feature-processing tags. Each tag is preserved literally as an unreviewed label; membership is not a physical candidate class.",
       "sources": [
         "tests/fixtures/antares/ztf/capture_manifest.json",
+        "tests/fixtures/antares/ztf/classifier_audit_425.json",
         "tests/fixtures/antares/ztf/cone_search.json",
         "tests/fixtures/antares/ztf/get_by_id.json",
         "tests/fixtures/antares/ztf/get_by_ztf_object_id.json",
@@ -51,7 +52,10 @@
       ],
       "vocabulary": [
         {"label": "dimmers", "codes": null, "scope": "candidate", "status": "unreviewed"},
-        {"label": "lc_feature_extractor", "codes": null, "scope": "candidate", "status": "unreviewed"}
+        {"label": "in_LSSTDDF", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "iso_forest_anomaly_detection", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "lc_feature_extractor", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "lsst_scimma_quality_transient", "codes": null, "scope": "candidate", "status": "unreviewed"}
       ],
       "sentinels": []
     },
@@ -61,12 +65,15 @@
       "description": "Native/mapped source name: anomaly_mask. Quality/masking decision accompanying the anomaly filter. Pass/Fail are filter decisions, not candidate classes; only captured labels are inventoried.",
       "sources": [
         "https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/if_anomaly_detection/",
+        "tests/fixtures/antares/ztf/classifier_audit_425.json",
         "tests/fixtures/antares/ztf/cone_search.json",
         "tests/fixtures/antares/ztf/get_by_id.json",
         "tests/fixtures/antares/ztf/get_by_ztf_object_id.json",
         "tests/fixtures/antares/ztf/search.json"
       ],
-      "vocabulary": [],
+      "vocabulary": [
+        {"label": "Pass", "codes": null, "scope": "candidate", "status": "unreviewed"}
+      ],
       "sentinels": [
         "Fail"
       ]
@@ -77,6 +84,7 @@
       "description": "Native/mapped source name: anomaly_score. Native isolation-forest anomaly score. No class, acceptance threshold or probability calibration is inferred.",
       "sources": [
         "https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/if_anomaly_detection/",
+        "tests/fixtures/antares/ztf/classifier_audit_425.json",
         "tests/fixtures/antares/ztf/cone_search.json",
         "tests/fixtures/antares/ztf/get_by_id.json",
         "tests/fixtures/antares/ztf/get_by_ztf_object_id.json",
@@ -91,13 +99,15 @@
       "description": "Native/mapped source name: anomaly_type. Isolation-forest anomaly decision output: Inlier/Outlier/TBD describe anomalousness, not an astronomical class. Only captured labels are inventoried, unreviewed and non-voting.",
       "sources": [
         "https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/if_anomaly_detection/",
+        "tests/fixtures/antares/ztf/classifier_audit_425.json",
         "tests/fixtures/antares/ztf/cone_search.json",
         "tests/fixtures/antares/ztf/get_by_id.json",
         "tests/fixtures/antares/ztf/get_by_ztf_object_id.json",
         "tests/fixtures/antares/ztf/search.json"
       ],
       "vocabulary": [
-        {"label": "Inlier", "codes": null, "scope": "candidate", "status": "unreviewed"}
+        {"label": "Inlier", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "Outlier", "codes": null, "scope": "candidate", "status": "unreviewed"}
       ],
       "sentinels": []
     },
@@ -118,5 +128,5 @@
     }
   ],
   "note": "No default headline: Superphot+ presupposes a supernova. Its reviewed subtype vocabulary is retained for later explicit producer queries/voices. Delivery-survey membership does not establish classifier input-survey provenance; no provenance is fabricated.",
-  "audit": {"listing": null, "probes": ["ZTF20aafqubg"]}
+  "audit": {"listing": null, "probes": ["ZTF20aafqubg", "ZTF25aadnurc"]}
 }

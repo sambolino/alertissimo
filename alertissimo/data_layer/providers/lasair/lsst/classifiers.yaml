@@ -100,7 +100,7 @@
     {
       "producer": "r0b_lvra",
       "kind": "score_only",
-      "description": "Native/mapped source name: r0b_lvra. The r0b Lasair Virtual Research Assistant annotation is a source-level real-or-bogus numeric score, serialized in the field named classification. It is not an object-level class label; no threshold or taxon is derived. LVRA is the framework, not an additional emitted classifier. Unreviewed physical contest domain: real/bogus has no reviewed physical taxon codes. Keep native score and restricted applicability; neither an all-root domain nor a new physical class is inferred.",
+      "description": "Native/mapped source name: r0b_lvra. The r0b Lasair Virtual Research Assistant annotation is a source-level real-or-bogus numeric score serialized in classification. It is separate from the LVRA annotation. Unreviewed physical contest domain: real/bogus has no reviewed physical taxon codes. The native score retains its restricted applicability.",
       "sources": [
         "https://lasairvras.github.io/lvra-doc/r0b.html",
         "tests/fixtures/lasair/lsst/capture_20260813T140948Z/object_default.json",
@@ -110,8 +110,20 @@
         {"label": "real.bogus", "positive": null, "within": null, "scope": "candidate", "status": "unreviewed"}
       ],
       "sentinels": []
+    },
+    {
+      "producer": "lvra",
+      "kind": "score_only",
+      "description": "Native annotation topic LVRA. The numeric classification is the champion extragal score; champion, challenger and retired entries identify separate model outputs in its annotation metadata. Inventory the annotation for drift checks. It supplies no categorical labels or candidate taxon codes.",
+      "sources": [
+        "https://api.lasair.lsst.ac.uk/annotators/LVRA/",
+        "https://api.lasair.lsst.ac.uk/objects/170028512510476404/",
+        "tests/fixtures/lasair/lsst/classifier_audit_425.json"
+      ],
+      "vocabulary": [],
+      "sentinels": []
     }
   ],
   "note": "Candidate contextual assessment only. Native reliability 1=synonym, 2=association, 3=annotation stays a score; it is never a probability or acceptance threshold. No crossmatch catalogue classification is eligible. Published native-label meaning is the reviewed version-independent contract; source version, when absent, remains absent. BS (near a bright star: likely artefact or stellar) and NT (nuclear position) are contextual unions, not classes.",
-  "audit": {"listing": null, "probes": ["313761042336317573"]}
+  "audit": {"listing": null, "probes": ["313761042336317573", "170028512510476404"]}
 }
