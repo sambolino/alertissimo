@@ -118,3 +118,32 @@ def test_diaobject_psf_aggregates_follow_frozen_alert_values():
    for band in 'ugrizy':
     prefix=f'lsst_diaObject_{band}_'
     if key.startswith(prefix) and key[len(prefix):] in suffix:assert snapshot[f'photometry.{band}.psf.{suffix[key[len(prefix):]]}']==value
+
+
+def test_diaobject_science_flux_means_preserve_njy_and_snapshot_membership():
+    from math import fsum, sqrt
+
+    alerts = fixture('alerts.json')
+    portfolio = build('get_by_lsst_dia_object_id', rich_locus())
+    snapshots = {
+        record.internal_source.payload_index: record
+        for record in records(portfolio, 'summary@lsst:antares')
+        if record.get('time.snapshot_mjd') is not None
+    }
+    measurements = records(portfolio, 'measurement@lsst:antares')
+    for index, raw in enumerate(alerts):
+        for band in 'griz':
+            mean = f'forced_photometry.{band}.psf.flux.mean'
+            key = f'lsst_diaObject_{band}_scienceFluxMean'
+            assert snapshots[index].get(mean) == raw['properties'].get(key)
+            assert snapshots[index].get(mean + '.error') == raw['properties'].get(key + 'Err')
+        assert measurements[index].get('provenance.producer.program.target_name') == raw['properties']['lsst_target_name']
+
+    final = max(snapshots.values(), key=lambda record: record.get('detection_count'))
+    for band in 'griz':
+        raw_rows = [item['properties'] for item in alerts if item['properties']['lsst_diaSource_band'] == band]
+        weights = [1 / raw['lsst_diaSource_scienceFluxErr'] ** 2 for raw in raw_rows]
+        weighted = fsum(raw['lsst_diaSource_scienceFlux'] * w for raw, w in zip(raw_rows, weights, strict=True))
+        mean = f'forced_photometry.{band}.psf.flux.mean'
+        assert final.get(mean) == pytest.approx(weighted / fsum(weights), rel=2e-7)
+        assert final.get(mean + '.error') == pytest.approx(sqrt(1 / fsum(weights)), rel=2e-7)

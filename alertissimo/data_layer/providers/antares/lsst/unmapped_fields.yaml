@@ -150,65 +150,38 @@ unmapped:
     reason: 'specialist detail: kept raw, mapped on request'
     candidate_meaning: Native locus roster. An index has no stable meaning across retrievals.
 - locus_alerts#mjd:
-    reason: redundant_raw_alias
-    note: Exact duplicate of the mapped producer-native Rubin quantity across all 16 alerts.
+    reason: "redundancy"
+    candidate_meaning: Matches the mapped Rubin midpoint in TAI MJD.
 - locus_alerts#processed_at:
-    reason: processing_metadata
-    note: Provider field lacks an exact existing semantic concept or is a redundant/schema-specific quantity.
+    reason: "bookkeeping"
+    candidate_meaning: ANTARES broker processing timestamp.
 - locus_alerts#properties.ant_dec:
-    reason: redundant_raw_alias
-    note: ANTARES raw alias duplicates the mapped producer-native Rubin value.
+    reason: "redundancy"
+    candidate_meaning: Matches the mapped Rubin declination.
 - locus_alerts#properties.ant_maglim:
-    reason: unsupported_or_ambiguous_semantics
-    note: Equals ant_mag in all 16 alerts; no independent evidence supports limiting-magnitude semantics.
+    reason: "unestablished meaning"
+    candidate_meaning: The captured value equals the detected magnitude. Rubin limiting-magnitude semantics are unverified.
 - locus_alerts#properties.ant_mjd:
-    reason: redundant_raw_alias
-    note: ANTARES raw alias duplicates the mapped producer-native Rubin value.
+    reason: "redundancy"
+    candidate_meaning: Matches the mapped Rubin midpoint in TAI MJD.
 - locus_alerts#properties.ant_passband:
-    reason: processing_metadata
-    note: Provider field lacks an exact existing semantic concept or is a redundant/schema-specific quantity.
+    reason: "redundancy"
+    candidate_meaning: Matches the mapped Rubin band.
 - locus_alerts#properties.ant_ra:
-    reason: redundant_raw_alias
-    note: ANTARES raw alias duplicates the mapped producer-native Rubin value.
+    reason: "redundancy"
+    candidate_meaning: Matches the mapped Rubin right ascension.
 - locus_alerts#properties.ant_survey:
-    reason: provider_derived_feature
-    note: Observed value 4 has no established LSST meaning.
+    reason: "unestablished meaning"
+    candidate_meaning: Only native code 4 is observed. A Rubin alert-state contract has not been established.
 - locus_alerts#properties.ant_time_received:
-    reason: processing_metadata
-    note: Provider field lacks an exact existing semantic concept or is a redundant/schema-specific quantity.
-- locus_alerts#properties.lsst_diaObject_g_scienceFluxMean:
-    reason: diaobject_snapshot_quantity
-    note: Rubin DiaObject snapshot quantity without an exact reusable ontology concept.
-- locus_alerts#properties.lsst_diaObject_g_scienceFluxMeanErr:
-    reason: diaobject_snapshot_quantity
-    note: Rubin DiaObject snapshot quantity without an exact reusable ontology concept.
-- locus_alerts#properties.lsst_diaObject_i_scienceFluxMean:
-    reason: diaobject_snapshot_quantity
-    note: Rubin DiaObject snapshot quantity without an exact reusable ontology concept.
-- locus_alerts#properties.lsst_diaObject_i_scienceFluxMeanErr:
-    reason: diaobject_snapshot_quantity
-    note: Rubin DiaObject snapshot quantity without an exact reusable ontology concept.
-- locus_alerts#properties.lsst_diaObject_r_scienceFluxMean:
-    reason: diaobject_snapshot_quantity
-    note: Rubin DiaObject snapshot quantity without an exact reusable ontology concept.
-- locus_alerts#properties.lsst_diaObject_r_scienceFluxMeanErr:
-    reason: diaobject_snapshot_quantity
-    note: Rubin DiaObject snapshot quantity without an exact reusable ontology concept.
-- locus_alerts#properties.lsst_diaObject_z_scienceFluxMean:
-    reason: diaobject_snapshot_quantity
-    note: Rubin DiaObject snapshot quantity without an exact reusable ontology concept.
-- locus_alerts#properties.lsst_diaObject_z_scienceFluxMeanErr:
-    reason: diaobject_snapshot_quantity
-    note: Rubin DiaObject snapshot quantity without an exact reusable ontology concept.
+    reason: "bookkeeping"
+    candidate_meaning: ANTARES receipt timestamp.
 - locus_alerts#properties.lsst_diaSource_parentDiaSourceId:
-    reason: relationship_requires_edge
-    note: Native Rubin identifier of the parent DiaSource from which this DiaSource was deblended. The authoritative transient capture contains zero/absence, and the semantic model represents such parent relationships on the edge plane rather than as intrinsic record identity. Promote when mapping-driven edge construction and non-sentinel authoritative evidence are available.
+    reason: "specialist detail: kept raw, mapped on request"
+    candidate_meaning: Deblending relationship to a parent detection. The captured native values are zero.
 - locus_alerts#properties.lsst_observation_reason:
-    reason: processing_metadata
-    note: Provider field lacks an exact existing semantic concept or is a redundant/schema-specific quantity.
-- locus_alerts#properties.lsst_target_name:
-    reason: processing_metadata
-    note: Provider field lacks an exact existing semantic concept or is a redundant/schema-specific quantity.
+    reason: "bookkeeping"
+    candidate_meaning: Rubin scheduler reason for the visit.
 - locus_catalog_allwise#best_use_cntr:
     reason: bookkeeping
     note: Atlas extraction/tile/pixel/index or duplicate-resolution bookkeeping. best_use_cntr is not a source property or candidate association
