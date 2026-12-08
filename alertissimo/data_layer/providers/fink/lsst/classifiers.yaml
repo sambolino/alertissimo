@@ -21,6 +21,7 @@
       "version_rule": "label_contract",
       "description": "Externally reported transient classification from TNS, usually spectroscopic. Explicit native taxon/voice only; never a broker headline. Broad SN includes SN-like, SLSN and PISN; subclasses retain only their established dictionary meanings. Labels without a reviewed dictionary translation remain unreviewed. No assessment basis or model score is invented.",
       "sources": [
+        "tests/fixtures/fink/lsst/classifier_audit_tns.json",
         "alertissimo/data_layer/providers/fink/lsst/mappings.yaml",
         "https://github.com/astrolabsoftware/fink-science/blob/master/fink_science/rubin/xmatch/processor.py",
         "https://www.wis-tns.org/search",
@@ -210,5 +211,5 @@
     }
   ],
   "note": "Only main_label_classifier mapped to best.class, not main_label_crossmatch or per-source CATS assessments. Numeric published codes are exact; string codes are not silently coerced. Code 11 means SN-like candidate assessment, not confirmed SN. Version-independent published code contract. CATS_CLASS_DICT labels 22 as non-Periodic (AGN), supporting the 2332 mapping.",
-  "audit": {"listing": null, "probes": ["170587117485817955"]}
+  "audit": {"listing": null, "probes": ["170587117485817955", "170028510695916335"]}
 }

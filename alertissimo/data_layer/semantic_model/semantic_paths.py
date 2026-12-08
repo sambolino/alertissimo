@@ -71,13 +71,22 @@ def output_taxon_path(semantic_path: str) -> bool:
     return re.fullmatch(r"(?:assessment|contest)\.[^.]+\.taxon", field) is not None
 
 
-def quantity_namespace_version(semantic_path: str) -> int:
+def quantity_namespace_version(semantic_path: str, *, fink_possible: bool = True) -> int:
     """Version that assigns meaning to a previously generic semantic path.
 
     This guards historical intent only; completed record fields are never moved.
     """
     head, dot, tail = semantic_path.partition(".")
     canonical = head.split("@", 1)[0] + dot + tail
+    if _catalogue_label_rename(semantic_path):
+        return 29
+    noun, _, qualifiers = head.partition("@")
+    producer, _, channel = qualifiers.partition(":")
+    if (noun == "crossmatch" and (channel == "fink" or channel in ("", "*") and fink_possible)
+        and (producer in ("", "*", "dsl") or producer in _FINK_CATALOGUE_LABEL_PRODUCERS)
+        and tail in {"classification.assessment", "classification.assessment.catalogue",
+                     "classification.assessment.catalogue.class", "classification.assessment.catalogue.taxon"}):
+        return 29
     if re.match(r"^(?:classification|crossmatch\.classification)\.contest\.[^.]+\.taxon(?:\.|$)", canonical):
         return 28
     if output_taxon_path(canonical):
@@ -100,6 +109,29 @@ _OUTPUT_RENAMES = (
     ("gaia_dr3", "antares", "gaia_dsc_", "dsc_", 17),
     ("gaia_dr3_variability", "antares", "gaia_variability", "catalogue", 18),
 )
+
+_FINK_CATALOGUE_LABEL_PRODUCERS = frozenset({
+    "3hsp", "4lac", "gaia_dr3_variability", "gcvs", "milliquas", "simbad", "spicy", "tns", "vsx",
+})
+
+
+def _catalogue_label_rename(semantic_path: str) -> str | None:
+    """Retire source-level best and Fink's former Gaia variability label path."""
+    head, _, tail = semantic_path.partition(".")
+    noun, _, qualifiers = head.partition("@")
+    if noun != "crossmatch":
+        return None
+    old = "classification.best"
+    if tail == old or tail.startswith(old + "."):
+        return head + ".classification.assessment.catalogue" + tail[len(old):]
+    producer, _, channel = qualifiers.partition(":")
+    old = "classification.assessment.variability"
+    if (channel in ("", "*", "fink") and (
+        producer == "gaia_dr3_variability" and (tail == old or tail.startswith(old + "."))
+        or producer in ("", "*", "dsl") and tail == old + ".class"
+    )):
+        return head + ".classification.assessment.catalogue" + tail[len(old):]
+    return None
 
 # Version-26 relocations change assertion owners as well as relative paths.
 # Keep this in the existing path owner so DSL, stored views and IR share the
@@ -128,6 +160,9 @@ _CLASSIFICATION_RELOCATIONS = (
 
 
 def _output_rename(semantic_path: str, workflow_version: int | None = None):
+    if workflow_version is None or workflow_version < 29:
+        if replacement := _catalogue_label_rename(semantic_path):
+            return replacement, 29
     head, dot, tail = semantic_path.partition(".")
     noun, at, qualifier = head.partition("@")
     producer, colon, channel = qualifier.partition(":")

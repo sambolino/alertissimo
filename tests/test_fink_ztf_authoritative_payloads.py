@@ -163,7 +163,7 @@ def test_anomaly_splits_gaia_dr1_and_dr3_and_rejects_default_astrometry():
     portfolio = next(p for p in _build_all("anomaly") if _records(p, "classification@fink") and _records(p, "classification@fink")[0].fields.get("best.class") == "RRLyr")
     assert _records(portfolio, "classification@fink")[0].fields["best.class"] == "RRLyr"
     assert _records(portfolio, "crossmatch@simbad:fink")[0].fields[
-        "classification.best.class"
+        "classification.assessment.catalogue.class"
     ] == "RRLyr"
     dr1 = _records(portfolio, "crossmatch@gaia_dr1:fink")[0]
     dr3 = _records(portfolio, "crossmatch@gaia_dr3:fink")[0]
@@ -189,7 +189,7 @@ def test_gaia_catalog_queries_and_variability_sentinels_stay_separate():
         "identity.object_id": "Gaia DR3 123",
         "classification.assessment.variability.flag": True,
     }
-    assert variability.fields["classification.assessment.variability.class"] == "RR"
+    assert variability.fields["classification.assessment.catalogue.class"] == "RR"
 
     unavailable = _build("anomaly", [{"i:objectId": "ZTF-synthetic", "d:DR3Name": "Unknown", "d:gaiaVarFlag": 0}])
     assert not _records(unavailable, "crossmatch@gaia_dr3:fink")
@@ -229,7 +229,7 @@ def test_upper_limit_fixture_preserves_limit_semantics_without_measurements():
 
 def test_tns_alert_field_is_catalog_type_not_identity():
     record = _records(_build("objects", [{"i:objectId": "ZTF-synthetic", "d:tns": "SN Ia"}]), "crossmatch@tns:fink")[0]
-    assert record.fields["classification.best.class"] == "SN Ia"
+    assert record.fields["classification.assessment.catalogue.class"] == "SN Ia"
     assert "identity.object_id" not in record.fields
 
 

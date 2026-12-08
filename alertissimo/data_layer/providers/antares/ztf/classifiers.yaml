@@ -19,6 +19,9 @@
       "basis": "model",
       "input_survey_field": "provenance.input_survey",
       "description": "Native/mapped source name: superphot_plus. Superphot+ assigns supernova subtypes assuming the object is a supernova. It is not an unconditional candidate classifier or a headline; classifier input-survey provenance remains required.",
+      "sources": [
+        "tests/fixtures/antares/ztf/classifier_audit_superphot_plus.json"
+      ],
       "vocabulary": [
         {"label": "SN Ia", "codes": [2222], "scope": "candidate", "status": "candidate", "subtype": "Ia"},
         {"label": "SN II", "codes": [2224], "scope": "candidate", "status": "candidate", "subtype": "II"},
@@ -45,17 +48,22 @@
       "sources": [
         "tests/fixtures/antares/ztf/capture_manifest.json",
         "tests/fixtures/antares/ztf/classifier_audit_425.json",
+        "tests/fixtures/antares/ztf/classifier_audit_superphot_plus.json",
         "tests/fixtures/antares/ztf/cone_search.json",
         "tests/fixtures/antares/ztf/get_by_id.json",
         "tests/fixtures/antares/ztf/get_by_ztf_object_id.json",
         "tests/fixtures/antares/ztf/search.json"
       ],
       "vocabulary": [
+        {"label": "LAISS_RFC_AD_filter", "codes": null, "scope": "candidate", "status": "unreviewed"},
         {"label": "dimmers", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "high_amplitude_transient_candidate", "codes": null, "scope": "candidate", "status": "unreviewed"},
         {"label": "in_LSSTDDF", "codes": null, "scope": "candidate", "status": "unreviewed"},
         {"label": "iso_forest_anomaly_detection", "codes": null, "scope": "candidate", "status": "unreviewed"},
         {"label": "lc_feature_extractor", "codes": null, "scope": "candidate", "status": "unreviewed"},
-        {"label": "lsst_scimma_quality_transient", "codes": null, "scope": "candidate", "status": "unreviewed"}
+        {"label": "lsst_scimma_quality_transient", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "refitt_newsources_snrcut", "codes": null, "scope": "candidate", "status": "unreviewed"},
+        {"label": "superphot_plus_classified", "codes": null, "scope": "candidate", "status": "unreviewed"}
       ],
       "sentinels": []
     },
@@ -128,5 +136,5 @@
     }
   ],
   "note": "No default headline: Superphot+ presupposes a supernova. Its reviewed subtype vocabulary is retained for later explicit producer queries/voices. Delivery-survey membership does not establish classifier input-survey provenance; no provenance is fabricated.",
-  "audit": {"listing": null, "probes": ["ZTF20aafqubg", "ZTF25aadnurc"]}
+  "audit": {"listing": null, "probes": ["ZTF20aafqubg", "ZTF25aadnurc", "ZTF23aberpzw"]}
 }

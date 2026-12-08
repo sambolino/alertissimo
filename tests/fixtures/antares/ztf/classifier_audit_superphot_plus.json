@@ -1,0 +1,30 @@
+{
+  "captured_on": "2026-12-08",
+  "source": "https://api.antares.noirlab.edu/v1/loci/ANT2023t7ysju3gaa9q",
+  "scope": "Classifier-audit fields from the first result of the ZTF object lookup.",
+  "confirmation": {
+    "source": "https://www.wis-tns.org/object/2023swf",
+    "designation": "SN 2023swf",
+    "type": "SN II"
+  },
+  "payload": {
+    "locus_id": "ANT2023t7ysju3gaa9q",
+    "properties": {
+      "ztf_object_id": "ZTF23aberpzw",
+      "superphot_plus_class": "SN II",
+      "superphot_plus_class_prob": 0.7743846774101257,
+      "anomaly_type": "Inlier",
+      "anomaly_mask": "Fail",
+      "anomaly_score": 0.4898831779974001
+    },
+    "tags": [
+      "LAISS_RFC_AD_filter",
+      "iso_forest_anomaly_detection",
+      "refitt_newsources_snrcut",
+      "lsst_scimma_quality_transient",
+      "superphot_plus_classified",
+      "lc_feature_extractor",
+      "high_amplitude_transient_candidate"
+    ]
+  }
+}

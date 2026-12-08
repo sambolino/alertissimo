@@ -287,12 +287,12 @@ The frozen pre-review headline-policy fixture and captured material protect the
 reviewed scientific headline outcomes. Native interpretation and digest scoping
 are the version-6 contract above; producer voices use the version-7 contract below.
 
-**Superphot+ input survey:** neither pair's saved payloads contains a Superphot+
-assessment or per-assessment input-survey provenance. Delivery `survey`, locus
-membership and a classifier early/full/version name cannot provide it. No mapping
-is added. The existing `input_survey_field: provenance.input_survey` requirement
-is retained for native assessments and explicit voices; missing proof must give
-`input_scope_unresolved`. Both default headline lists remain empty.
+**Superphot+ input survey:** the ANTARES/ZTF audit probe for the confirmed SN
+2023swf (`ZTF23aberpzw`) delivers a Superphot+ `SN II` assessment. Delivery
+survey, locus membership and classifier version cannot establish the model's
+input survey. The `input_survey_field: provenance.input_survey` requirement
+applies to native interpretations and explicit voices. Missing proof gives
+`input_scope_unresolved`. [Superphot+ probe evidence](../tests/fixtures/antares/ztf/classifier_audit_superphot_plus.json)
 
 **DeSoto:** the repository maps `properties.desoto_transient_type` and
 `properties.desoto_transient_prob`, but captures contain neither. Inspection of
@@ -749,6 +749,12 @@ probe-only. Missing classifier coverage is printed per pair; the current ANTARES
 captures do not exercise DeSoto or establish Superphot+ input survey. A successful
 probe is a finite observation, not proof of every classifier's output domain.
 
+The Fink/LSST TNS probe `170028510695916335` delivers `SN 2025mbp` with type
+`SN Ia` on the `sources` route. The candidate report is a `classification@tns:fink`
+record. Its catalogue entry carries the source label at
+`crossmatch@tns:fink.classification.assessment.catalogue.class`.
+[Fink TNS probe evidence](../tests/fixtures/fink/lsst/classifier_audit_tns.json)
+
 Only a successful complete listing can establish a removed classifier or an
 absent advertised label. Probe absence never does. Advertised-label removals
 compare against the captured listing where available, so Fink's intentionally
@@ -914,8 +920,8 @@ service's availability or completeness for every response.
   are three exposed fields of a five-class model, not a distribution to renormalize.
   Captured variability class `RS` and method `nTransits:5+` remain verbatim on the
   crossmatch. The [ANTARES FAQ](https://antares.noirlab.edu/faq) describes tags as
-  filter membership, not physical classes or probabilities. Existing ZTF captures
-  contain no Superphot+ labels; those mappings have synthetic coverage only.
+  filter membership. The confirmed-SN ZTF audit probe supplies a native
+  Superphot+ label and probability, with the input-scope guard described above.
 
 
 ## Explicit classifier voices in confirmation (version 7)

@@ -659,10 +659,10 @@ def test_superphot_inventory_does_not_fabricate_input_survey(origin):
     mappings = yaml.safe_load(mapping_path.read_text())["mappings"]
     assert not any(path.startswith("classification@superphot_plus:") and path.endswith(".provenance.input_survey")
                    for path in mappings)
-    # Current captures contain neither an assessment nor classifier input-survey
-    # provenance. Delivery survey and the classifier's early/full/version name
-    # cannot supply that missing evidence. Reassess if future captures add it.
-    assert not tuple(_fixture_labels("antares", origin, {"superphot_plus"}))
+    # The confirmed-SN probe observes the classifier in ZTF delivery. Only
+    # classifier-specific input-survey evidence could establish its scope.
+    captured_labels = {label for _, label in _fixture_labels("antares", origin, {"superphot_plus"})}
+    assert captured_labels == ({"SN II"} if origin == "ztf" else set())
     def input_fields(value):
         if isinstance(value, list):
             return [key for item in value for key in input_fields(item)]

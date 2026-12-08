@@ -367,13 +367,14 @@ stages below, with the approved taxon-derivation PR 2b after the Fink split:
    selected class and native maximum probability; the matching 5.0rc0/8.52.0
    upstream tags establish that wire contract. Existing scalar sources and
    immutable receipts are preserved.
-   **Next, PR 2b (maintainer-approved split):** runtime per-output taxon derivation
+   **PR 2b (version 27):** runtime per-output taxon derivation
    from reviewed vocabulary rows, covering both ALeRCE vectors, Gaia DSC
    (Star 1200, Galaxy 1300, quasar 2332), Fink microlensing (2235), superluminous
-   (2242) and CATS. Unreviewed/sentinel outputs stay unknown. Contests never
-   receive per-record taxa; their domains come from positive/within metadata.
-3. Embedded source labels best → assessment.catalogue on all pairs, and Fink's
-   Gaia variability class rename.
+   (2242) and CATS. Unreviewed and sentinel outputs stay unknown. Version 28
+   adds the reviewed contest positive taxon and keeps the domain in the vocabulary.
+3. **Catalogue labels (version 29):** embedded source labels move from `best`
+   to `assessment.catalogue`, including Fink's Gaia variability class. The
+   ANTARES/ZTF Superphot+ and Fink/LSST TNS probes exercise the delivered labels.
 4. Classification → measurement derived_from lineage for Fink alert rows and
    Lasair r0b's explicit source-ID join.
 5. A separate two-parameter contest quantifier with data-derived domains and a

@@ -250,6 +250,19 @@ def test_all_audit_probe_ids_have_existing_fixture_evidence():
         assert policy["audit"]["listing"] is None or (policy["broker"],policy["origin"]) in {("alerce","ztf"),("fink","ztf")}
 
 
+@pytest.mark.parametrize('broker,origin,fixture_name,object_id,producer,label', [
+    ('antares', 'ztf', 'classifier_audit_superphot_plus', 'ZTF23aberpzw', 'superphot_plus', 'SN II'),
+    ('fink', 'lsst', 'classifier_audit_tns', '170028510695916335', 'tns', 'SN Ia'),
+])
+def test_classified_audit_probes_emit_the_reviewed_producer(broker, origin, fixture_name, object_id, producer, label):
+    fixture = json.loads((ROOT / 'tests/fixtures' / broker / origin / (fixture_name + '.json')).read_text())
+    policy = load_policy(broker, origin)
+    assert object_id in policy['audit']['probes']
+    observed = audit.observe_probe(broker, origin, fixture['payload'], audit.mapping_outputs(broker, origin))
+    assert observed[producer]['labels'] == {audit.key(label): label}
+    assert not audit.compare(policy, observed)['additions']
+
+
 def test_audit_metadata_does_not_change_interpretation_digests():
     # Audit settings are operational metadata outside native/headline digest scope.
     from tests.test_classification_headline_policy import portfolio, ranked
