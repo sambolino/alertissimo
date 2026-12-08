@@ -23,7 +23,7 @@ from alertissimo.data_layer.paths import PROVIDERS_ROOT
 from alertissimo.data_layer.representations import (
     InternalEdgeId, InternalPortfolioId, InternalRecordId, Portfolio, SemanticRecord,
 )
-from alertissimo.data_layer.semantic_model.semantic_paths import assessment_taxon_path
+from alertissimo.data_layer.semantic_model.semantic_paths import output_taxon_path
 
 
 class HeadlinePolicyError(ValueError):
@@ -94,8 +94,8 @@ def classifier_label_is_exclusive(broker, origin, producer, label, other_produce
 
 def classification_material_available(reference, outputs) -> bool:
     """Prove derived native fields from that producer's mapped input material."""
-    if assessment_taxon_path(reference.ontology_path):
-        return any(assessment_taxon_input(reference, field) for field in outputs)
+    if output_taxon_path(reference.ontology_path):
+        return any(output_taxon_input(reference, field) for field in outputs)
     if headline_material_available(reference, outputs):
         return True
     if not native_classification_reference(reference):
@@ -113,7 +113,7 @@ def classification_material_available(reference, outputs) -> bool:
     return False
 
 
-def assessment_taxon_input(reference, field) -> bool:
+def output_taxon_input(reference, field) -> bool:
     """Match a queried taxon to the native output that supplies its label or target."""
     noun, _, qualifiers = field.semantic_record_type.partition("@")
     producer, _, channel = qualifiers.partition(":")
@@ -125,15 +125,26 @@ def assessment_taxon_input(reference, field) -> bool:
     requested = reference.field_path.removesuffix(".taxon")
     declared_parent, _, output = declared.rpartition(".")
     requested_parent, _, wanted = requested.rpartition(".")
-    if (declared_parent != requested_parent or not output
-        or output != wanted and "{output}" not in (output, wanted)
-        or measure not in {"class", "probability", "score"}):
+    contest = requested_parent in {"contest", "classification.contest"}
+    if contest:
+        if declared_parent != requested or measure not in {"probability", "score"}:
+            return False
+    elif (declared_parent != requested_parent or not output
+          or output != wanted and "{output}" not in (output, wanted)
+          or measure not in {"class", "probability", "score"}):
         return False
     path = PROVIDERS_ROOT / field.broker / field.origin / "classifiers.yaml"
     if not path.is_file():
         return False
     for method in load_policy(field.broker, field.origin)["classifiers"]:
         if method["producer"] not in (producer, reference.producer) and not (dynamic and reference.producer is None):
+            continue
+        if contest:
+            # A delivered question can have an unreviewed positive. Material
+            # proof admits it and the local comparison can stay unknown.
+            label = declared.removeprefix(requested_parent + ".")
+            if any("positive" in row and row["label"] == label for row in method["vocabulary"]):
+                return True
             continue
         if measure == "class" and method["kind"] != "score_only":
             return True
@@ -273,7 +284,7 @@ def _stored_taxon(codes):
     return resolve_taxon_set(codes) if 0 in codes else tuple(sorted(codes))
 
 
-def derive_assessment_taxa(fields, *, prefix, method, origin):
+def derive_output_taxa(fields, *, prefix, method, origin):
     """Recognize each delivered output independently of any selected classification."""
     if method is None or not method["vocabulary"]:
         return {}
@@ -285,12 +296,23 @@ def derive_assessment_taxa(fields, *, prefix, method, origin):
         return {}
     reviewed = {_key(row["label"]): row["codes"] for row in method["vocabulary"]
                 if row["status"] == "candidate" and row.get("codes")}
+    positives = {row["label"]: row["positive"] for row in method["vocabulary"] if "positive" in row}
     targets = method["kind"] == "score_only"
     taxa = {}
+    contest_taxa = {}
     for path, value in fields.items():
-        if not path.startswith(prefix + "."):
+        if path.startswith(prefix + "contest."):
+            label, _, measure = path.removeprefix(prefix + "contest.").rpartition(".")
+            if (label in positives and measure in {"score", "probability"}
+                and type(value) in (int, float) and math.isfinite(value)):
+                positive = label.partition(".")[0]
+                codes = positives[label]
+                taxon_path = f"{prefix}contest.{positive}.taxon"
+                contest_taxa.setdefault(taxon_path, set()).add(_stored_taxon(codes) if codes else None)
             continue
-        output, _, measure = path[len(prefix) + 1:].partition(".")
+        if not path.startswith(prefix + "assessment."):
+            continue
+        output, _, measure = path.removeprefix(prefix + "assessment.").partition(".")
         if targets:
             if measure not in {"score", "probability"} or type(value) not in (int, float) or not math.isfinite(value):
                 continue
@@ -299,9 +321,12 @@ def derive_assessment_taxa(fields, *, prefix, method, origin):
             label = value
         else:
             continue
-        taxon_path = f"{prefix}.{output}.taxon"
+        taxon_path = f"{prefix}assessment.{output}.taxon"
         if (codes := reviewed.get(_key(label))) and taxon_path not in fields:
             taxa[taxon_path] = _stored_taxon(codes)
+    for path, codes in contest_taxa.items():
+        if len(codes) == 1 and None not in codes and path not in fields:
+            taxa[path], = codes
     return taxa
 
 
@@ -814,6 +839,8 @@ def validate_policy(policy: Mapping) -> None:
                     part and part.replace("_", "").isalnum() for part in row["label"].split(".")
                 ) or len(row["label"].split(".")) != 2:
                     raise HeadlinePolicyError("contest label must name positive.reference")
+                if row["label"].endswith(".taxon"):
+                    raise HeadlinePolicyError("contest reference cannot use the reserved taxon leaf")
                 if row["status"] == "candidate" and row["scope"] != "candidate":
                     raise HeadlinePolicyError("candidate row requires candidate scope")
                 for name in ("positive", "within"):

@@ -16,7 +16,7 @@ from alertissimo.orchestration.ir.predicates import (
     AggregateOperand, ElementReference, QuantifierPredicate, validate_collection_predicate,
 )
 from alertissimo.data_layer.runtime.classification_headline import native_classification_reference, resolve_taxon
-from alertissimo.data_layer.semantic_model.semantic_paths import assessment_taxon_path
+from alertissimo.data_layer.semantic_model.semantic_paths import output_taxon_path
 
 from .expression import (
     AggregateExpression,
@@ -106,7 +106,7 @@ def lower_expression_predicate(
                 path = (reference.ontology_path if isinstance(reference, SemanticReference) else
                         collection.ontology_path + "." + reference.field_path
                         if isinstance(reference, ElementReference) else "")
-                if path == "classification.best.taxon" and isinstance(reference, SemanticReference) or assessment_taxon_path(path):
+                if path == "classification.best.taxon" and isinstance(reference, SemanticReference) or output_taxon_path(path):
                     if node.operator not in {"=", "!="} or not isinstance(literal, PredicateLiteral):
                         raise PredicateLoweringError(
                             f"{path} requires = or != with an alias or code; "

@@ -89,8 +89,25 @@ def test_one_sided_scores_get_target_taxa_without_becoming_voices():
         assert record.get(f'assessment.{output}.score') == score
         assert not record.has('best.class') and not record.has('best.taxon')
         assert not reviewed_classifier_voice('fink', 'ztf', producer)
-    assert all(not any(key.endswith('.taxon') for key in r.fields)
-               for r in portfolio.records if r.semantic_type == 'classification@snn:fink')
+
+
+def test_contest_uses_the_delivered_question_and_its_reviewed_positive():
+    row = {**fixture('ztf', 'objects')[0], 'd:snn_snia_vs_nonia': 0.0,
+           'd:snn_sn_vs_all': -1, 'd:rf_snia_vs_nonia': 0.6, 'd:rf_kn_vs_nonkn': 0.07}
+    portfolio, = build('ztf', 'objects', [row])
+    records = {r.semantic_type: r for r in portfolio.records}
+    snn = records['classification@snn:fink']
+    assert dict(snn.fields) == {'contest.SNIa.nonIa.probability': 0.0, 'contest.SNIa.taxon': (2222,)}
+    assert not snn.has('contest.SNIa.within')
+    assert not records['classification@random_forest_snia:fink'].has('contest.SNIa.taxon')
+    kn = records['classification@kilonova:fink']
+    assert kn.get('contest.kilonova.taxon') == (2232,)  # Only its within domain is unresolved.
+    outputs = [r for r in classification_rows(portfolio) if r['producer'] == 'snn']
+    output, = outputs
+    assert output['output'] == 'contest.SNIa.nonIa' and output['taxon'] == '2222 Ia'
+    condition = lower_expression_predicate('exists classification@snn:fink.contest.SNIa.within',
+                                           frozenset({'classification'}))
+    assert evaluate_portfolio_predicate_truth(portfolio, condition) is False
 
 
 def test_cats_keeps_only_the_delivered_class_and_native_maximum_probability():
@@ -154,6 +171,7 @@ class Executor:
 
 @pytest.mark.parametrize('origin,oid,producer,condition', [
     ('ztf','ZTF21abfmbix','snn','classification@snn:fink.contest.SNIa.nonIa.probability >= 0'),
+    ('ztf','ZTF21abfmbix','snn','classification@snn:fink.contest.SNIa.taxon = "snia"'),
     ('lsst','170587117485817955','cats','classification@cats:fink.assessment.SN_like.probability > 0.9'),
     ('lsst','170587117485817955','cats','classification@cats:fink.assessment.SN_like.taxon = "supernova"'),
 ])

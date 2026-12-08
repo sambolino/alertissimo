@@ -1858,8 +1858,9 @@ retain their headline-only meaning and load unchanged. Fresh retired spellings n
 their replacements. Unrelated older workflows, source captures and completed
 historical receipt fields are not rewritten; shared presentation still reads historical assessment spellings.
 
-The maintainer-approved **next PR 2b** implements per-output assessment taxon
+PR 2b implements per-output assessment taxon
 from reviewed vocabularies for ALeRCE vectors on both surveys, Gaia DSC, Fink's
-microlensing/superluminous targets and CATS. Contests have no per-record taxa;
-positive/within remain inventory metadata. Catalogue label moves remain the
+microlensing/superluminous targets and CATS. The v28 follow-up materializes
+`contest.<positive>.taxon` for delivered contests with a reviewed positive.
+The conditional domain `within` stays in the vocabulary. Catalogue label moves remain the
 original PR 3; the original PR 6 closeout remains the stop point.

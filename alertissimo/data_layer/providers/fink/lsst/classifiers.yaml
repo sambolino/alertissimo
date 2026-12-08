@@ -190,7 +190,7 @@
     {
       "producer": "snn",
       "kind": "score_only",
-      "description": "Fink science snn module. Separate native contests retain their own positive/within domain and checkpoint provenance. ZTF has two documented questions; Rubin SN-versus-others remains unresolved. No probabilities are summed and no taxon is copied onto records for contests.",
+      "description": "Fink science snn module. Separate native contests retain their own positive/within domain and checkpoint provenance. ZTF has two documented questions; Rubin SN-versus-others remains unresolved. Reviewed positive targets can supply the output taxon. The conditional domain stays in the vocabulary.",
       "sources": [
         "https://github.com/astrolabsoftware/fink-science/blob/master/fink_science/rubin/snn/processor.py",
         "alertissimo/data_layer/providers/fink/lsst/mappings.yaml",

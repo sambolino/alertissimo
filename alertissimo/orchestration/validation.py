@@ -35,9 +35,9 @@ from alertissimo.orchestration.confirmation.capability import (
     confirmation_endpoints, classifier_voice_error, reviewed_classifier_voice, voice_predicate,
 )
 from alertissimo.data_layer.runtime.classification_headline import (
-    assessment_taxon_input, classification_material_available, classification_derived_reference,
+    output_taxon_input, classification_material_available, classification_derived_reference,
 )
-from alertissimo.data_layer.semantic_model.semantic_paths import assessment_taxon_path
+from alertissimo.data_layer.semantic_model.semantic_paths import output_taxon_path
 from alertissimo.orchestration.ir.predicates import (
     Predicate, SemanticReference, BooleanPredicate, and_predicates, iter_semantic_references, predicate_requires_reference,
 )
@@ -1314,8 +1314,8 @@ def component_output_matches(step: GetStep, field: FieldMappingCapability, compo
     actual_producer = _semantic_record_producer(field.semantic_record_type)
     if producer is not None and actual_producer != producer and not _DYNAMIC_QUALIFIER.fullmatch(actual_producer or ""):
         return False
-    if assessment_taxon_path(component.ontology_path):
-        return assessment_taxon_input(component, field)
+    if output_taxon_path(component.ontology_path):
+        return output_taxon_input(component, field)
     declared, requested = field.relative_field_path.split("."), component.field_path.split(".")
     return len(declared) >= len(requested) and all(
         actual == wanted or _DYNAMIC_QUALIFIER.fullmatch(actual) or _DYNAMIC_QUALIFIER.fullmatch(wanted)

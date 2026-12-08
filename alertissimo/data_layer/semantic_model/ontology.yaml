@@ -1356,6 +1356,8 @@ levels:
     description: "Binary classification questions and native two-pole scores"
     <{positive}>:
       description: "Positive side named by the producer's reviewed contest vocabulary"
+      [taxon]:
+        description: "Reviewed taxonomy code set for the positive target of a delivered contest"
       <{reference}>:
         description: "Reference side: vocabulary within minus positive; carries no copied taxon codes"
         [probability]:
