@@ -1,0 +1,368 @@
+diff --git a/alertissimo/data_layer/providers/antares/ztf/classifiers.yaml b/alertissimo/data_layer/providers/antares/ztf/classifiers.yaml
+index 15a84af2b4575e5853a66ab3ff5fd62efc8c351b..dc634cebc76b97113036eb43ede873c9f67792bd 100644
+--- a/alertissimo/data_layer/providers/antares/ztf/classifiers.yaml
++++ b/alertissimo/data_layer/providers/antares/ztf/classifiers.yaml
+@@ -44,6 +44,7 @@
+       "description": "Native/mapped source name: tags. Native locus tag membership, including filter and feature-processing tags. Each tag is preserved literally as an unreviewed label; membership is not a physical candidate class.",
+       "sources": [
+         "tests/fixtures/antares/ztf/capture_manifest.json",
++        "tests/fixtures/antares/ztf/classifier_audit_425.json",
+         "tests/fixtures/antares/ztf/cone_search.json",
+         "tests/fixtures/antares/ztf/get_by_id.json",
+         "tests/fixtures/antares/ztf/get_by_ztf_object_id.json",
+@@ -51,7 +52,10 @@
+       ],
+       "vocabulary": [
+         {"label": "dimmers", "codes": null, "scope": "candidate", "status": "unreviewed"},
+-        {"label": "lc_feature_extractor", "codes": null, "scope": "candidate", "status": "unreviewed"}
++        {"label": "in_LSSTDDF", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "iso_forest_anomaly_detection", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "lc_feature_extractor", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "lsst_scimma_quality_transient", "codes": null, "scope": "candidate", "status": "unreviewed"}
+       ],
+       "sentinels": []
+     },
+@@ -61,12 +65,15 @@
+       "description": "Native/mapped source name: anomaly_mask. Quality/masking decision accompanying the anomaly filter. Pass/Fail are filter decisions, not candidate classes; only captured labels are inventoried.",
+       "sources": [
+         "https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/if_anomaly_detection/",
++        "tests/fixtures/antares/ztf/classifier_audit_425.json",
+         "tests/fixtures/antares/ztf/cone_search.json",
+         "tests/fixtures/antares/ztf/get_by_id.json",
+         "tests/fixtures/antares/ztf/get_by_ztf_object_id.json",
+         "tests/fixtures/antares/ztf/search.json"
+       ],
+-      "vocabulary": [],
++      "vocabulary": [
++        {"label": "Pass", "codes": null, "scope": "candidate", "status": "unreviewed"}
++      ],
+       "sentinels": [
+         "Fail"
+       ]
+@@ -77,6 +84,7 @@
+       "description": "Native/mapped source name: anomaly_score. Native isolation-forest anomaly score. No class, acceptance threshold or probability calibration is inferred.",
+       "sources": [
+         "https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/if_anomaly_detection/",
++        "tests/fixtures/antares/ztf/classifier_audit_425.json",
+         "tests/fixtures/antares/ztf/cone_search.json",
+         "tests/fixtures/antares/ztf/get_by_id.json",
+         "tests/fixtures/antares/ztf/get_by_ztf_object_id.json",
+@@ -91,13 +99,15 @@
+       "description": "Native/mapped source name: anomaly_type. Isolation-forest anomaly decision output: Inlier/Outlier/TBD describe anomalousness, not an astronomical class. Only captured labels are inventoried, unreviewed and non-voting.",
+       "sources": [
+         "https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/if_anomaly_detection/",
++        "tests/fixtures/antares/ztf/classifier_audit_425.json",
+         "tests/fixtures/antares/ztf/cone_search.json",
+         "tests/fixtures/antares/ztf/get_by_id.json",
+         "tests/fixtures/antares/ztf/get_by_ztf_object_id.json",
+         "tests/fixtures/antares/ztf/search.json"
+       ],
+       "vocabulary": [
+-        {"label": "Inlier", "codes": null, "scope": "candidate", "status": "unreviewed"}
++        {"label": "Inlier", "codes": null, "scope": "candidate", "status": "unreviewed"},
++        {"label": "Outlier", "codes": null, "scope": "candidate", "status": "unreviewed"}
+       ],
+       "sentinels": []
+     },
+@@ -118,5 +128,5 @@
+     }
+   ],
+   "note": "No default headline: Superphot+ presupposes a supernova. Its reviewed subtype vocabulary is retained for later explicit producer queries/voices. Delivery-survey membership does not establish classifier input-survey provenance; no provenance is fabricated.",
+-  "audit": {"listing": null, "probes": ["ZTF20aafqubg"]}
++  "audit": {"listing": null, "probes": ["ZTF20aafqubg", "ZTF25aadnurc"]}
+ }
+diff --git a/alertissimo/data_layer/providers/lasair/lsst/classifiers.yaml b/alertissimo/data_layer/providers/lasair/lsst/classifiers.yaml
+index 879dcd65385e4126117523be02823cf0c7327ac5..f417778e36c4cc2a6f21044663aab1f4a54cfd9a 100644
+--- a/alertissimo/data_layer/providers/lasair/lsst/classifiers.yaml
++++ b/alertissimo/data_layer/providers/lasair/lsst/classifiers.yaml
+@@ -100,7 +100,7 @@
+     {
+       "producer": "r0b_lvra",
+       "kind": "score_only",
+-      "description": "Native/mapped source name: r0b_lvra. The r0b Lasair Virtual Research Assistant annotation is a source-level real-or-bogus numeric score, serialized in the field named classification. It is not an object-level class label; no threshold or taxon is derived. LVRA is the framework, not an additional emitted classifier. Unreviewed physical contest domain: real/bogus has no reviewed physical taxon codes. Keep native score and restricted applicability; neither an all-root domain nor a new physical class is inferred.",
++      "description": "Native/mapped source name: r0b_lvra. The r0b Lasair Virtual Research Assistant annotation is a source-level real-or-bogus numeric score serialized in classification. It is separate from the LVRA annotation. Unreviewed physical contest domain: real/bogus has no reviewed physical taxon codes. The native score retains its restricted applicability.",
+       "sources": [
+         "https://lasairvras.github.io/lvra-doc/r0b.html",
+         "tests/fixtures/lasair/lsst/capture_20260813T140948Z/object_default.json",
+@@ -110,8 +110,20 @@
+         {"label": "real.bogus", "positive": null, "within": null, "scope": "candidate", "status": "unreviewed"}
+       ],
+       "sentinels": []
++    },
++    {
++      "producer": "lvra",
++      "kind": "score_only",
++      "description": "Native annotation topic LVRA. The numeric classification is the champion extragal score; champion, challenger and retired entries identify separate model outputs in its annotation metadata. Inventory the annotation for drift checks. It supplies no categorical labels or candidate taxon codes.",
++      "sources": [
++        "https://api.lasair.lsst.ac.uk/annotators/LVRA/",
++        "https://api.lasair.lsst.ac.uk/objects/170028512510476404/",
++        "tests/fixtures/lasair/lsst/classifier_audit_425.json"
++      ],
++      "vocabulary": [],
++      "sentinels": []
+     }
+   ],
+   "note": "Candidate contextual assessment only. Native reliability 1=synonym, 2=association, 3=annotation stays a score; it is never a probability or acceptance threshold. No crossmatch catalogue classification is eligible. Published native-label meaning is the reviewed version-independent contract; source version, when absent, remains absent. BS (near a bright star: likely artefact or stellar) and NT (nuclear position) are contextual unions, not classes.",
+-  "audit": {"listing": null, "probes": ["313761042336317573"]}
++  "audit": {"listing": null, "probes": ["313761042336317573", "170028512510476404"]}
+ }
+diff --git a/docs/classification_headline_policy.md b/docs/classification_headline_policy.md
+index ddc950f983ef798e0aad4a581a48cdec2dd7b109..bc127fd234554981b3b7c97f057f02c9a7aede78 100644
+--- a/docs/classification_headline_policy.md
++++ b/docs/classification_headline_policy.md
+@@ -260,7 +260,7 @@ Fink/LSST CATS uses the already-agreed 11/12/13/21/22 code meanings. The pinned
+ define the model category names (internal indices 0-4) and missing-output sentinel;
+ those internal indices are not substituted for the broker's emitted codes.
+ CATS `-1`, crossmatch `Fail`, and ANTARES/ZTF anomaly-mask `Fail` are sentinels.
+-`anomaly_type` is a filter verdict, so its `Inlier` row remains unreviewed.
++`anomaly_type` is a filter verdict. Its captured `Inlier` and `Outlier` rows remain unreviewed.
+ 
+ Intentionally unreviewed: ANTARES tags and anomaly-type verdicts, Lasair TNS `SN`,
+ and the empty DeSoto interfaces. The captured `lantern_xgboost_t2.0.7_c0.95` value
+@@ -302,16 +302,21 @@ the existing model-shaped mapping interface only; algorithm, training domain,
+ labels, independence and any relationship to Superphot+ are unverified. No label,
+ code, version rule or headline eligibility is invented. This remains evidence debt.
+ 
+-**r0b/LVRA:** the captured `r0b_lvra` topic supplies a numeric string in the field
++**Lasair LSST annotations:** the captured `r0b_lvra` topic supplies a numeric string in the field
+ named `classification`. The [author's documentation](https://lasairvras.github.io/lvra-doc/r0b.html)
+ identifies a source-level real-or-bogus score, with restricted applicability.
+-It is `score_only`, with no categorical vocabulary, threshold or derived taxon;
+-LVRA is the framework, not an additional emitted classifier.
++The separate `LVRA` topic (inventory slug `lvra`) reports the champion's
++`extragal` score in `classification`. Its annotation metadata distinguishes
++the champion, challenger and retired model outputs. Both topics are score-only.
++The audit probe `170028512510476404` shows both annotations on the same object.
++[Public Lasair annotation evidence](../tests/fixtures/lasair/lsst/classifier_audit_425.json)
+ 
+ **ANTARES anomaly outputs:** the [published isolation-forest filter](https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/if_anomaly_detection/)
+-describes anomalousness and mask decisions, not astrophysical classes. Only the
+-captured `Inlier` verdict remains unreviewed; `Fail` is a mask sentinel. The native score
+-is score-only. Tags likewise preserve membership strings without class codes.
++describes anomalousness and mask decisions. The existing probe `ZTF20aafqubg`
++emits `anomaly_type: Inlier`, and the audit probe `ZTF25aadnurc` emits
++`anomaly_type: Outlier` and `anomaly_mask: Pass`. The verdicts and the captured
++tags carry no class codes. The native score is score-only, and `Fail` is a mask sentinel.
++[ANTARES probe evidence](../tests/fixtures/antares/ztf/classifier_audit_425.json)
+ 
+ ## Dictionary and scope
+ 
+@@ -831,6 +836,10 @@ new audit output; it does not by itself grant a taxon or a headline slot. If a r
+ has no findings, it creates no GitHub update, so review any retained issue text
+ against the source revision and run link rather than treating it as a live view.
+ 
++For #425, the ANTARES/ZTF suffix fallback duplicated `anomaly_type` as `anomaly`.
++When a fresh probe supplies the original `anomaly_type: Inlier` verdict, the
++audit clears that exact saved duplicate from the carried evidence.
++
+ Review the issue and draft as follows:
+ 
+ 1. Investigate **urgent** missing/non-emitting headline methods first, including
+diff --git a/scripts/audit_classifiers.py b/scripts/audit_classifiers.py
+index 3ec377046dca70939d873de1be53625b2ed14e90..e2a4f08f0849f830e1b0ce0d96a696047c9541df 100644
+--- a/scripts/audit_classifiers.py
++++ b/scripts/audit_classifiers.py
+@@ -30,6 +30,12 @@ TITLE = "Classifier drift audit"
+ ELIGIBLE_KINDS = {"model", "contextual", "broker_composite"}
+ PENDING_START = "<!-- classifier-audit-unresolved\n"
+ PENDING_END = "\n-->"
++ANTARES_LABEL_PROPERTIES = {
++    "superphot_plus_class": "superphot_plus",
++    "desoto_transient_type": "desoto",
++    "anomaly_type": "anomaly_type",
++    "anomaly_mask": "anomaly_mask",
++}
+ 
+ 
+ def mapping_outputs(broker, origin, providers_root=PROVIDERS_ROOT):
+@@ -105,9 +111,7 @@ def native_outputs(broker, origin, value, mapped):
+                             numeric = False
+                         yield annotation["topic"], None if numeric else label
+         elif broker == "antares":
+-            for raw, producer in (("superphot_plus_class", "superphot_plus"),
+-                                  ("desoto_transient_type", "desoto"),
+-                                  ("anomaly_type", "anomaly_type"), ("anomaly_mask", "anomaly_mask")):
++            for raw, producer in ANTARES_LABEL_PROPERTIES.items():
+                 if value.get(raw) is not None:
+                     yield producer, value[raw]
+             if value.get("anomaly_score") is not None:
+@@ -176,8 +180,8 @@ def observe_probe(broker, origin, payload, mapped):
+                         for suffix in ("_class", "_classification", "_type"):
+                             if (raw.endswith(suffix) and "properties." + raw not in mapped
+                                 and output is not None and isinstance(output, (str, int, float))):
+-                                add(observed, raw[:-len(suffix)], output,
+-                                    properties.get(raw[:-len(suffix)] + "_version"))
++                                producer = ANTARES_LABEL_PROPERTIES.get(raw, raw.removesuffix(suffix))
++                                add(observed, producer, output, properties.get(producer + "_version"))
+                                 break
+             if broker == "fink":
+                 for raw, output in value.items():
+@@ -434,19 +438,26 @@ def collect(policy, *, executor=None, registry=None, graph=None, pending=None):
+             try:
+                 for plan in plan_step(step, graph):
+                     for call in bind_endpoint_calls(step, plan, registry):
+-                        key = (plan.endpoint, json.dumps(dict(call.params), sort_keys=True))
+-                        if key not in completed:
++                        call_key = (plan.endpoint, json.dumps(dict(call.params), sort_keys=True))
++                        if call_key not in completed:
+                             result = executor.execute(broker, origin, plan.endpoint, dict(call.params))
+                             catalogue_payloads.append(result.payload)
+-                            completed.add(key)
++                            completed.add(call_key)
+             except Exception:
+                 failures.append(f"{object_id}: Sherlock catalogue probe unavailable")
+     merge_observations(observed, probed)
+     covered = set(observed)
+     # The rolling issue retains unresolved observations even if this week's
+-    # samples no longer emit them. Inventory admission is the only resolution.
++    # samples no longer emit them.
+     inventory = {m["producer"] for m in policy["classifiers"]}
+     carried = {p: item for p, item in (pending or {}).items() if p not in inventory}
++    # The previous suffix fallback duplicated the ANTARES/ZTF Inlier verdict as
++    # an unknown producer in #425. Retire just that saved duplicate when the
++    # admitted anomaly_type source independently supplies the same verdict.
++    if ((broker, origin) == ("antares", "ztf") and "anomaly_type" in inventory
++        and key("Inlier") in probed.get("anomaly_type", {}).get("labels", {})
++        and carried.get("anomaly") == {"labels": {key("Inlier"): "Inlier"}, "versions": {}, "kind": None}):
++        del carried["anomaly"]
+     merge_observations(observed, carried)
+     baseline = fixture_observations(broker, origin, mapped)
+     reference = ROOT / "tests/fixtures/classifiers" / f"{broker}_{origin}_listing.json"
+diff --git a/tests/fixtures/antares/ztf/classifier_audit_425.json b/tests/fixtures/antares/ztf/classifier_audit_425.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..bfcd1ece119071fa138a13eb6dc0bbb15b2671c1
+--- /dev/null
++++ b/tests/fixtures/antares/ztf/classifier_audit_425.json
+@@ -0,0 +1,21 @@
++{
++  "captured_on": "2026-12-08",
++  "source": "https://api.antares.noirlab.edu/v1/loci/ANT2025m9a8qmtnwvvu",
++  "scope": "Classifier audit excerpt from the first locus returned by the ZTF object lookup.",
++  "payload": {
++    "locus_id": "ANT2025m9a8qmtnwvvu",
++    "properties": {
++      "ztf_object_id": "ZTF25aadnurc",
++      "anomaly_type": "Outlier",
++      "anomaly_mask": "Pass",
++      "anomaly_score": 0.5520178824057446
++    },
++    "tags": [
++      "lsst_scimma_quality_transient",
++      "in_LSSTDDF",
++      "lc_feature_extractor",
++      "iso_forest_anomaly_detection",
++      "dimmers"
++    ]
++  }
++}
+diff --git a/tests/fixtures/lasair/lsst/classifier_audit_425.json b/tests/fixtures/lasair/lsst/classifier_audit_425.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..a883dd31ff18c712916fe502f2f8db232eb1b519
+--- /dev/null
++++ b/tests/fixtures/lasair/lsst/classifier_audit_425.json
+@@ -0,0 +1,49 @@
++{
++  "captured_on": "2026-12-08",
++  "source": "https://api.lasair.lsst.ac.uk/objects/170028512510476404/",
++  "scope": "Public annotation rows and selected JSON metadata, adapted to the classifier audit input. Scores are the displayed strings.",
++  "payload": {
++    "diaObjectId": "170028512510476404",
++    "annotations": [
++      {
++        "topic": "LVRA",
++        "classification": "0.016871",
++        "classdict": {
++          "blame_diaSourceId": 171312766777819370,
++          "champion": {
++            "version": "0.2",
++            "extragal": 0.0168708,
++            "mover": 1.46457e-05,
++            "real": 0.00303738,
++            "bogus": 0.977827,
++            "agn": 0.00225042
++          },
++          "challenger": {
++            "version": "0.2-random",
++            "extragal": 0.0271163,
++            "mover": 2.03004e-05,
++            "real": 0.0329201,
++            "bogus": 0.939269,
++            "agn": 0.00067427
++          },
++          "retired": {
++            "version": "0.1",
++            "extragal": 0.412346,
++            "mover": 0.000215157,
++            "real": 0.020315,
++            "bogus": 0.554483,
++            "agn": 0.012641
++          }
++        }
++      },
++      {
++        "topic": "r0b_lvra",
++        "classification": "0.5462038128222569",
++        "classdict": {
++          "blame_diaSourceId": "171312766777819370",
++          "model_version": "a1"
++        }
++      }
++    ]
++  }
++}
+diff --git a/tests/test_audit_classifiers.py b/tests/test_audit_classifiers.py
+index 5f5986fc79847d32f6470163358bed821c551184..e76fb1807b5781278e700bcc1ab1af0d94a2392f 100644
+--- a/tests/test_audit_classifiers.py
++++ b/tests/test_audit_classifiers.py
+@@ -191,6 +191,12 @@ class FakeExecutor:
+         elif broker == "alerce" and origin == "ztf" and endpoint == "query_objects" and params.get("oid") == "ZTF20aaelulu":
+             selected = "lc" if params["classifier"] == "lc_classifier" else "stamp"
+             payload = json.loads((ROOT/"tests/fixtures/alerce/ztf/headlines"/(selected+".json")).read_text())["payload"]
++        elif ((broker, origin, endpoint) == ("antares", "ztf", "get_by_ztf_object_id")
++              and params.get("ztf_object_id") == "ZTF25aadnurc"
++              or (broker, origin, endpoint) == ("lasair", "lsst", "object")
++              and params.get("objectId") == "170028512510476404"):
++            path = ROOT / "tests/fixtures" / broker / origin / "classifier_audit_425.json"
++            payload = json.loads(path.read_text())["payload"]
+         else:
+             filenames = {("fink","ztf","objects"):"objects_core.json", ("lasair","ztf","objects"):"capture_20260813T110413Z/objects_plural.json", ("lasair","lsst","object"):"capture_20260813T140948Z/object_default.json"}
+             filenames.update({("lasair","ztf","sherlock_objects"):"capture_20260813T110413Z/sherlock_objects_full.json",
+@@ -331,6 +337,38 @@ def test_property_based_unknown_antares_classifier_is_reported_each_run():
+         assert unchanged==policy and unresolved==["new_general"]
+ 
+ 
++def test_antares_audit_retires_only_the_old_anomaly_type_duplicate():
++    policy = load_policy("antares", "ztf")
++    pending = observed("anomaly", ("Inlier",))
++    audit.merge_observations(pending, observed("new_general", ("SN",)))
++    executor = FakeExecutor("antares", "ztf")
++    result, updated = audit.collect(policy, executor=executor, pending=pending)
++    assert ("antares", "ztf", "get_by_ztf_object_id", {"ztf_object_id": "ZTF25aadnurc"}) in executor.calls
++    assert result["unresolved"] == {"new_general": pending["new_general"]}
++    assert not {"anomaly", "anomaly_type", "anomaly_mask", "anomaly_score", "tags"} & result["additions"].keys()
++    assert updated == policy
++
++    result, _ = audit.collect(policy, executor=FakeExecutor("antares", "ztf", fail=True), pending=pending)
++    assert result["unresolved"] == pending
++
++
++def test_lasair_audit_admits_lvra_and_r0b_as_separate_score_sources():
++    policy = load_policy("lasair", "lsst")
++    executor = FakeExecutor("lasair", "lsst")
++    result, updated = audit.collect(policy, executor=executor, pending=observed("lvra"))
++    probe = ("lasair", "lsst", "object", {"objectId": "170028512510476404"})
++    assert probe in executor.calls
++    payload = executor.execute(*probe).payload
++    mapped = audit.mapping_outputs("lasair", "lsst")
++    assert audit.observe_probe("lasair", "lsst", payload, mapped) == {
++        **observed("lvra"), **observed("r0b_lvra"),
++    }
++    assert not result["unresolved"] and updated == policy
++    method = next(item for item in updated["classifiers"] if item["producer"] == "lvra")
++    assert method["kind"] == "score_only" and method["vocabulary"] == []
++    assert updated["headline"] == ["sherlock"]
++
++
+ def test_aliased_vocabulary_changes_only_its_own_classifier():
+     policy=load_policy("alerce","ztf")
+     original=deepcopy(policy)
