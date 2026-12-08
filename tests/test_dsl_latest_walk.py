@@ -114,7 +114,7 @@ def test_alerce_walk_verifies_only_an_ordered_prefix_and_never_refills(graph, mo
     assert walk.status == "completed" and walk.cutoff is not None and walk.exhausted_plan_indexes == ()
     assert walk.cutoff.object_id == expected[-1]
     assert walk.cutoff.mjd == executor.recency[expected[-1]]
-    assert result.workflow.dsl_version == 31
+    assert result.workflow.dsl_version == 32
     assert WorkflowRun.model_validate_json(result.run.model_dump_json()) == result.run
     snapshot, calls = result.to_dict(), deepcopy(executor.calls)
     def forbidden(*args, **kwargs):

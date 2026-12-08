@@ -578,24 +578,25 @@ def evaluate_portfolio_predicate_truth(
             value = _lookup(record, path)
         return value
 
+    def domain_assertion(node, reference, element, collection):
+        key = _selector(reference)
+        if isinstance(element, SemanticRecord) and collection is not None and _selector(collection) == key:
+            return element
+        if node.quantifier == "any" and (isinstance(node.parameter, tuple)
+                                        or reference.producer is None and reference.channel is None):
+            return bound.get(key)
+        matches = matching(reference)
+        if len(matches) > 1:
+            ambiguous(reference, matches)
+            return None
+        return matches[0] if matches else None
+
     def output_domain(node, element, collection):
-        refs = tuple(iter_semantic_references(node.operand, collection))
+        refs = iter_semantic_references(node.operand, collection)
         reference = next((ref for ref in refs if "{output}" in ref.field_path), None)
         if reference is None:
             return None, None, None
-        key = _selector(reference)
-        if isinstance(element, SemanticRecord) and collection is not None and _selector(collection) == key:
-            record = element
-        elif reference.producer is None and reference.channel is None and node.quantifier == "any":
-            if key not in bound:
-                return None, None, None
-            record = bound[key]
-        else:
-            matches = matching(reference)
-            if len(matches) > 1:
-                ambiguous(reference, matches)
-                return None, None, None
-            record = matches[0] if matches else None
+        record = domain_assertion(node, reference, element, collection)
         if record is None:
             return None, None, None
         prefix = reference.field_path.partition("{output}")[0].rstrip(".")
@@ -614,7 +615,7 @@ def evaluate_portfolio_predicate_truth(
             if not set(node.values) <= set(domain):
                 return None, None, None
             domain = node.values
-        return domain, key, record
+        return domain, _selector(reference), record
 
     def quantify(node, negate, element, collection):
         contest = isinstance(node.parameter, tuple)
@@ -629,9 +630,10 @@ def evaluate_portfolio_predicate_truth(
                               if ".{positive}.{reference}" in ref.field_path), None)
             if reference is None:
                 return None
-            assertion = element if collection is not None else bound.get(_selector(reference))
+            key = _selector(reference)
+            record = domain_assertion(node, reference, element, collection)
             prefix = reference.field_path.split(".{positive}", 1)[0]
-            domain = _contest_pairs(assertion, prefix) if isinstance(assertion, SemanticRecord) else ()
+            domain = _contest_pairs(record, prefix) if record is not None else ()
         else:
             domain, key, record = output_domain(node, element, collection)
         if not domain:

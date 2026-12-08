@@ -533,7 +533,7 @@ No kind is guessed and no PR auto-merges. The classifier policy guide owns the
   completeness remain open. Required-component receipts independently prove explicit
   empty arrays; no persisted result fields are added.
   No Portfolio/result schema or runtime layer is added. WorkflowIR carries
-  `dsl_version`: new construction uses 22; unversioned serialized IR loads as 1,
+  `dsl_version`: new construction uses 32; unversioned serialized IR loads as 1,
   and newer versions are refused. Existing version-1/2/3/4 workflows retain their
   versions, except the refused pre-version-5 combination of confirm and latest;
   `get_measurement` requires 3 and cannot implicitly upgrade continuation.
@@ -683,14 +683,13 @@ The new container namespaces refuse affected pre-25 intent with the recompilatio
 remedy. These foundations do not move existing producer records, mappings or
 completed receipts.
 
-## Paired contest quantifier (version 31)
+## Paired contest quantifiers (versions 31 and 32)
 
-`for any {positive}, {reference}` binds a delivered pair on one assertion. It
-can test that pair's probability or score alongside the positive taxon, including
-in an element-relative count condition. Classification and matched-source
-selectors keep their existing evidence routes. The body is evaluated locally and
-an empty domain gives unknown. Existing assessment and band quantifiers keep their
-single-parameter representation. See [collection predicates](docs/dsl_collections.md).
+Paired `any` and `every` bind delivered contests on one assertion. The body is
+evaluated locally and can test the pair's probability or score alongside its
+positive taxon. Paired `every` requires a named producer and uses the same
+assertion ambiguity rule as `every {output}`. Both return unknown on an empty
+domain. See [collection predicates](docs/dsl_collections.md).
 
 ## ANTARES catalogue closeout (version 24)
 
@@ -704,8 +703,8 @@ pixel scale and an East-of-North shape orientation remain unestablished.
 2MASS `pts_key` and Gaia variability `solid` are bookkeeping, never source IDs.
 NED aliases remain unestablished pending a live capture. See the
 [closeout contract](docs/provider_field_coverage.md#antares-catalogue-closeout-version-24-6-december-2026).
-The subsequent classification remodel, including ANTARES light-curve features,
-follows its reviewed inventory and the implementation stages above.
+The classification remodel is covered above. ANTARES locus-level features are
+tracked in the separate non-catalogue pass.
 
 ## NED source context (version 23)
 

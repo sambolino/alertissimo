@@ -324,7 +324,7 @@ def test_literal_case_sensitive_alerce_output_matches_captured_probability(quali
                for record in portfolio.records_of_type('classification@lc_classifier:alerce'))
     assert result.workflow.steps[-1].predicate.left.field_path == 'assessment.SNIa.probability'
     assert result.workflow.steps[-1].predicate.left.qualified_record_type == 'classification@lc_classifier:alerce'
-    assert result.workflow.dsl_version == 31
+    assert result.workflow.dsl_version == 32
     from alertissimo.api import validate_dsl
     lower = f'filter classification@lc_classifier:alerce.assessment.snia.probability = {value}'
     validation = validate_dsl(lower, continue_from=result)

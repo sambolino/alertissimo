@@ -12,10 +12,10 @@ from alertissimo.orchestration.runtime.models import WorkflowRun
 
 def test_new_ir_defaults_to_current_and_round_trips_without_version_drift():
     workflow = WorkflowIR(steps=[])
-    assert workflow.dsl_version == CURRENT_DSL_VERSION == 31
+    assert workflow.dsl_version == CURRENT_DSL_VERSION == 32
     assert WorkflowIR.model_validate(workflow.model_dump()) == workflow
     assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
-    assert WorkflowIR.model_json_schema()["properties"]["dsl_version"]["default"] == 31
+    assert WorkflowIR.model_json_schema()["properties"]["dsl_version"]["default"] == 32
 
 
 def test_unversioned_ir_loads_as_legacy_without_mutating_the_input():
@@ -35,7 +35,7 @@ def test_nested_and_adapter_deserialization_also_use_the_legacy_version():
     assert adapter.validate_python([{"steps": []}])[0].dsl_version == 1
     assert adapter.validate_json('[{"steps": []}]')[0].dsl_version == 1
     workflow = WorkflowIR(steps=[])
-    assert WorkflowRun(workflow=workflow, steps=()).workflow.dsl_version == 31
+    assert WorkflowRun(workflow=workflow, steps=()).workflow.dsl_version == 32
 
 
 @pytest.mark.parametrize("version", [0, -1, True, False, 1.0, "1", None])
@@ -81,6 +81,25 @@ def test_paired_contest_quantifier_requires_v31_without_changing_single_paramete
     import alertissimo.orchestration.ir.models as models
     monkeypatch.setattr(models, 'CURRENT_DSL_VERSION', 30)
     with pytest.raises(ValidationError, match='DSL version 31 is newer than supported version 30'):
+        WorkflowIR.model_validate_json(workflow.model_dump_json())
+
+
+def test_contest_every_requires_v32_and_v31_any_still_loads(monkeypatch):
+    raw = {'dsl_version': 31, 'steps': [{'op': 'filter', 'predicate': {
+        'kind': 'quantifier', 'quantifier': 'every', 'parameter': ['positive', 'reference'],
+        'operand': {'kind': 'exists', 'reference': {'kind': 'reference', 'semantic_type': 'classification',
+                    'producer': 'snn', 'channel': 'fink', 'field_path': 'contest.{positive}.{reference}'}},
+    }}]}
+    with pytest.raises(ValidationError, match='for every over contests requires DSL version 32; recompile'):
+        WorkflowIR.model_validate_json(json.dumps(raw))
+    workflow = WorkflowIR.model_validate({**raw, 'dsl_version': 32})
+    assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
+    raw['steps'][0]['predicate']['quantifier'] = 'any'
+    assert WorkflowIR.model_validate(raw).dsl_version == 31
+
+    import alertissimo.orchestration.ir.models as models
+    monkeypatch.setattr(models, 'CURRENT_DSL_VERSION', 31)
+    with pytest.raises(ValidationError, match='DSL version 32 is newer than supported version 31'):
         WorkflowIR.model_validate_json(workflow.model_dump_json())
 
 

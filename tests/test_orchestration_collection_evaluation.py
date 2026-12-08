@@ -301,6 +301,7 @@ def test_contest_pairs_never_join_measures_from_different_assertions():
     p = candidate(('classification@snn:fink', {'contest.SNIa.nonIa.score': 0.95}),
                   ('classification@snn:fink', {'contest.SNIa.nonIa.probability': 0.95}))
     assert truth(p, ANY_CONTEST + f'({PAIR}.probability >= 0.8)') is True
+    assert truth(p, ANY_CONTEST + '(classification.contest.{positive}.{reference}.probability >= 0.8)') is True
     assert truth(p, ANY_CONTEST + f'({PAIR}.score >= 0.8 and {PAIR}.probability >= 0.8)') is None
     assert truth(p, ANY_CONTEST + f'(not (exists {PAIR}.probability))') is True
     condition = 'count(classification@snn:fink where ' + ANY_CONTEST + '(contest.{positive}.{reference}.score > 0.8))'
@@ -309,11 +310,35 @@ def test_contest_pairs_never_join_measures_from_different_assertions():
 
 @pytest.mark.parametrize('fields', [{}, {'contest.SNIa.taxon': (2222,), 'contest.SNIa.within': (2220,)},
                                     {'contest.SNIa.nonIa.probability': None}])
-def test_empty_or_unavailable_paired_measures_stay_unknown_under_negation(fields):
+@pytest.mark.parametrize('quantifier', ['any', 'every'])
+def test_empty_or_unavailable_paired_measures_stay_unknown_under_negation(fields, quantifier):
     p = candidate(('classification@snn:fink', fields))
-    expression = ANY_CONTEST + f'({PAIR}.probability > 0.5)'
+    expression = f'for {quantifier} {{positive}}, {{reference}}: ({PAIR}.probability > 0.5)'
     assert truth(p, expression) is None
     assert truth(p, f'not ({expression})') is None
+
+
+@pytest.mark.parametrize('scores,expected', [((0.8, 0.9), True), ((0.8, 0.4), False),
+                                             ((0.8, None), None), ((0.4, None), False)])
+def test_every_uses_only_the_named_producers_delivered_pairs(scores, expected):
+    p = candidate(('classification@snn:fink', {'contest.SNIa.nonIa.probability': scores[0],
+                                               'contest.supernova.all.probability': scores[1]}),
+                  ('classification@kilonova:fink', {'contest.kilonova.nonKilonova.probability': 0.01}))
+    condition = f'for every {{positive}}, {{reference}}: ({PAIR}.probability > 0.5)'
+    assert truth(p, condition) is expected
+    assert truth(p, f'not ({condition})') is (None if expected is None else not expected)
+    assert truth(p, ANY_CONTEST + f'({PAIR}.probability <= 0.5)') is (None if expected is None else not expected)
+
+
+def test_every_contest_keeps_assertion_ambiguity_and_count_element_scope():
+    p = candidate(('classification@snn:fink', {'contest.SNIa.nonIa.probability': 0.9}),
+                  ('classification@snn:fink', {'contest.SNIa.nonIa.probability': 0.4}))
+    messages = []
+    binder = 'for every {positive}, {reference}: '
+    assert truth(p, binder + f'({PAIR}.probability > 0.5)', diagnostics=messages) is None
+    assert len(messages) == 1 and 'matches=2' in messages[0]
+    condition = 'count(classification@snn:fink where ' + binder + '(contest.{positive}.{reference}.probability > 0.5))'
+    assert truth(p, condition + ' >= 1') is True
 
 
 def test_contest_taxon_stays_unknown_for_an_unreviewed_positive():

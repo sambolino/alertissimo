@@ -140,8 +140,8 @@ class QuantifierExpression(ExpressionModel):
 
     @model_validator(mode="after")
     def explicit_domain(self):
-        if isinstance(self.parameter, tuple) and (self.quantifier != "any" or self.values is not None):
-            raise ValueError("contest pairs require for any {positive}, {reference} without an explicit domain")
+        if isinstance(self.parameter, tuple) and self.values is not None:
+            raise ValueError("contest quantifiers use delivered pairs and do not take an explicit domain")
         if self.values is not None and (not self.values or len(set(self.values)) != len(self.values)):
             raise ValueError("quantifier values must be nonempty and duplicate-free")
         return self
@@ -251,8 +251,12 @@ class _ExpressionTransformer(Transformer):
 
     def quantifier(self, items):
         parameters = tuple(str(item)[1:-1] for item in items if isinstance(item, Token) and item.type == "PARAMETER")
+        if (len(parameters) > 1 or {"positive", "reference"}.intersection(parameters)) and parameters != ("positive", "reference"):
+            raise ValueError("contest quantifiers are written `for any|every {positive}, {reference}`")
         quantifier = next(item for item in items if type(item) is str)
         values = next((item for item in items if isinstance(item, tuple)), None)
+        if len(parameters) == 2 and values is not None:
+            raise ValueError("contest quantifiers use delivered pairs and do not take an explicit domain")
         operand = next(item for item in items if isinstance(item, ExpressionModel))
         return QuantifierExpression(quantifier=quantifier, parameter=parameters[0] if len(parameters) == 1 else parameters,
                                     values=values, operand=operand)

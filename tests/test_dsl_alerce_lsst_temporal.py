@@ -228,7 +228,7 @@ def test_version_fourteen_run_loads_and_continues_without_scale_fields(graph):
 def test_current_run_is_refused_by_version_fourteen_runtime(graph, monkeypatch):
     from alertissimo.orchestration.ir import models
     current = execute_dsl("objects from lsst via alerce\nlatest 1", graph=graph, executor=Executor(), continue_from=None)
-    assert current.workflow.dsl_version == 31
+    assert current.workflow.dsl_version == 32
     snapshot = current.run.model_dump_json()
     monkeypatch.setattr(models, "CURRENT_DSL_VERSION", 14)
     with pytest.raises(ValidationError, match="newer than supported version 14"):

@@ -189,8 +189,8 @@ class QuantifierPredicate(PredicateModel):
 
     @model_validator(mode="after")
     def explicit_domain(self):
-        if isinstance(self.parameter, tuple) and (self.quantifier != "any" or self.values is not None):
-            raise ValueError("contest pairs require for any {positive}, {reference} without an explicit domain")
+        if isinstance(self.parameter, tuple) and self.values is not None:
+            raise ValueError("contest quantifiers use delivered pairs and do not take an explicit domain")
         if self.values is not None and (not self.values or len(set(self.values)) != len(self.values)):
             raise ValueError("quantifier values must be nonempty and duplicate-free")
         return self
@@ -295,19 +295,28 @@ def contains_collection_predicate(predicate) -> bool:
     return False
 
 
-def iter_aggregate_operands(predicate):
+def _iter_collection_nodes(predicate):
     if isinstance(predicate, AggregateOperand):
         yield predicate
-        if predicate.condition is not None:
-            yield from iter_aggregate_operands(predicate.condition)
+        yield from _iter_collection_nodes(predicate.condition)
     elif isinstance(predicate, ComparisonPredicate):
-        yield from iter_aggregate_operands(predicate.left)
-        yield from iter_aggregate_operands(predicate.right)
+        yield from _iter_collection_nodes(predicate.left)
+        yield from _iter_collection_nodes(predicate.right)
     elif isinstance(predicate, (NotPredicate, QuantifierPredicate)):
-        yield from iter_aggregate_operands(predicate.operand)
+        if isinstance(predicate, QuantifierPredicate):
+            yield predicate
+        yield from _iter_collection_nodes(predicate.operand)
     elif isinstance(predicate, BooleanPredicate):
         for child in predicate.operands:
-            yield from iter_aggregate_operands(child)
+            yield from _iter_collection_nodes(child)
+
+
+def iter_aggregate_operands(predicate):
+    return (node for node in _iter_collection_nodes(predicate) if isinstance(node, AggregateOperand))
+
+
+def iter_quantifiers(predicate):
+    return (node for node in _iter_collection_nodes(predicate) if isinstance(node, QuantifierPredicate))
 
 
 def contains_container_reference(predicate) -> bool:
@@ -418,6 +427,8 @@ def validate_collection_predicate(predicate, *, semantic_paths=None, origins=(),
                 if not any(".{positive}.{reference}" in ref.field_path for ref in relevant):
                     raise ValueError("contest domain requires a path with both {positive} and {reference}")
                 selectors = {(ref.qualified_record_type, ref.field_path.split(".{positive}", 1)[0]) for ref in relevant}
+                if node.quantifier == "every" and (len(selectors) != 1 or any(ref.producer is None for ref in relevant)):
+                    raise ValueError("`for every` over contests needs a single producer, for example `classification@snn:fink.contest…`")
                 contest_paths = {"classification": "contest", "crossmatch": "classification.contest"}
                 if len(selectors) != 1 or any(
                     ref.semantic_type not in contest_paths or not re.fullmatch(
