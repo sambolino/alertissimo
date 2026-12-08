@@ -72,6 +72,8 @@ def test_catalog_probe_direct_rows_zero_unaccounted_and_no_edges():
  gaia=[dict(r.fields) for r in records(p,'crossmatch@gaia_dr3:antares')]
  expected={'color.BP-RP.diff':0.6110668,'color.BP-G.diff':0.053186417,'color.G-RP.diff':0.5578804,'classification.assessment.dsc_galaxy.probability':1.3322759e-08,'classification.assessment.dsc_quasar.probability':0.97776324,'classification.assessment.dsc_star.probability':0.022236746}
  assert any(all(row.get(key)==value for key,value in expected.items()) for row in gaia)
+ assert any(all(row.get(f'classification.assessment.dsc_{label}.taxon') == (code,)
+                for label, code in [('star', 1200), ('galaxy', 1300), ('quasar', 2332)]) for row in gaia)
  milliquas=records(p,'crossmatch@milliquas:antares')
  assert len(milliquas)==3
  assert [(r.get('photometry.B.mag'),r.get('photometry.R.mag'),r.get('redshift')) for r in milliquas]==[(18.68,17.9,0.1),(20.58,20.05,1.7),(21.7,21.09,None)]

@@ -22,7 +22,7 @@ def reviewed_classifier_voice(broker, origin, producer) -> bool:
     if origin is None or not (policy.PROVIDERS_ROOT / broker / origin / "classifiers.yaml").is_file():
         return False
     inventory = policy.load_policy(broker, origin)
-    return any(method["producer"] == producer and any(
+    return any(method["producer"] == producer and method["kind"] != "score_only" and any(
         row["status"] == "candidate" and bool(row.get("codes")) for row in method["vocabulary"]
     ) for method in inventory["classifiers"])
 

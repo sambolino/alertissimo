@@ -12,10 +12,10 @@ from alertissimo.orchestration.runtime.models import WorkflowRun
 
 def test_new_ir_defaults_to_current_and_round_trips_without_version_drift():
     workflow = WorkflowIR(steps=[])
-    assert workflow.dsl_version == CURRENT_DSL_VERSION == 26
+    assert workflow.dsl_version == CURRENT_DSL_VERSION == 27
     assert WorkflowIR.model_validate(workflow.model_dump()) == workflow
     assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
-    assert WorkflowIR.model_json_schema()["properties"]["dsl_version"]["default"] == 26
+    assert WorkflowIR.model_json_schema()["properties"]["dsl_version"]["default"] == 27
 
 
 def test_unversioned_ir_loads_as_legacy_without_mutating_the_input():
@@ -35,7 +35,7 @@ def test_nested_and_adapter_deserialization_also_use_the_legacy_version():
     assert adapter.validate_python([{"steps": []}])[0].dsl_version == 1
     assert adapter.validate_json('[{"steps": []}]')[0].dsl_version == 1
     workflow = WorkflowIR(steps=[])
-    assert WorkflowRun(workflow=workflow, steps=()).workflow.dsl_version == 26
+    assert WorkflowRun(workflow=workflow, steps=()).workflow.dsl_version == 27
 
 
 @pytest.mark.parametrize("version", [0, -1, True, False, 1.0, "1", None])
@@ -57,6 +57,21 @@ def test_newer_versions_are_refused_on_all_deserialization_paths():
     ):
         with pytest.raises(ValidationError, match="newer than supported"):
             load()
+
+
+@pytest.mark.parametrize("noun,path", [
+    ("classification", "assessment.SNIa.taxon"),
+    ("crossmatch", "classification.assessment.dsc_star.taxon"),
+])
+def test_old_assessment_taxon_references_require_recompilation(noun, path):
+    reference = {"kind": "reference", "semantic_type": noun, "field_path": path}
+    raw = {"dsl_version": 26, "steps": [
+        {"op": "filter", "predicate": {"kind": "exists", "reference": reference}},
+    ]}
+    with pytest.raises(ValidationError, match="version 27; recompile from its DSL text"):
+        WorkflowIR.model_validate_json(json.dumps(raw))
+    reference["field_path"] = path.removesuffix("taxon") + "probability"
+    assert WorkflowIR.model_validate(raw).dsl_version == 26
 
 
 @pytest.mark.parametrize("version", [None, 1, 2, 3, 4])

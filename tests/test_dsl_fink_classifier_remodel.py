@@ -18,6 +18,7 @@ from alertissimo.data_layer.runtime.record_builder import build_portfolios_from_
 from alertissimo.data_layer.presentation.portfolio_classification import classification_rows
 from alertissimo.dsl.predicate_lowering import lower_expression_predicate
 from alertissimo.orchestration.ir import WorkflowIR
+from alertissimo.orchestration.confirmation.capability import reviewed_classifier_voice
 from alertissimo.orchestration.normalization import normalize_workflow_execution
 from alertissimo.orchestration.normalization.predicate import evaluate_portfolio_predicate_truth
 from alertissimo.orchestration.runtime.models import WorkflowRun
@@ -76,6 +77,22 @@ def test_ztf_models_keep_each_native_number_and_payload_row(endpoint):
     assert all(edge.edge_type != '--derived_from-->' for p in portfolios for edge in p.edges)
 
 
+def test_one_sided_scores_get_target_taxa_without_becoming_voices():
+    first = {**fixture('ztf', 'objects')[0], 'd:mulens': 0.0, 'd:slsn_score': 0.01}
+    sentinel = {**first, 'd:mulens': -1, 'd:slsn_score': -1}
+    portfolio, = build('ztf', 'objects', [first, sentinel])
+    for producer, output, code, score in [
+        ('microlensing', 'microlensing', 2235, 0.0), ('superluminous', 'SLSN', 2242, 0.01),
+    ]:
+        record, = [r for r in portfolio.records if r.semantic_type == f'classification@{producer}:fink']
+        assert record.get(f'assessment.{output}.taxon') == (code,)
+        assert record.get(f'assessment.{output}.score') == score
+        assert not record.has('best.class') and not record.has('best.taxon')
+        assert not reviewed_classifier_voice('fink', 'ztf', producer)
+    assert all(not any(key.endswith('.taxon') for key in r.fields)
+               for r in portfolio.records if r.semantic_type == 'classification@snn:fink')
+
+
 def test_cats_keeps_only_the_delivered_class_and_native_maximum_probability():
     rows = fixture('lsst', 'sources')[:1]
     rows += [{**deepcopy(rows[0]), 'f:clf_cats_class': 21, 'f:clf_cats_score': 0.65}]
@@ -83,9 +100,10 @@ def test_cats_keeps_only_the_delivered_class_and_native_maximum_probability():
     portfolio, = build('lsst', 'sources', rows)
     cats = [record for record in portfolio.records if record.semantic_type == 'classification@cats:fink']
     assert len(cats) == 2
-    for record, row, output in zip(cats, rows, ['SN_like','Periodic']):
+    for record, row, output, taxon in zip(cats, rows, ['SN_like','Periodic'], [2220, 2320]):
         assert record.get(f'assessment.{output}.class') == row['f:clf_cats_class']
         assert record.get(f'assessment.{output}.probability') == row['f:clf_cats_score']
+        assert record.get(f'assessment.{output}.taxon') == (taxon,)
         assert record.get('best.class') == row['f:clf_cats_class']
         assert record.get('best.probability') == row['f:clf_cats_score']
         assert {key.split('.')[1] for key in record.fields if key.startswith('assessment.')} == {output}
@@ -137,6 +155,7 @@ class Executor:
 @pytest.mark.parametrize('origin,oid,producer,condition', [
     ('ztf','ZTF21abfmbix','snn','classification@snn:fink.contest.SNIa.nonIa.probability >= 0'),
     ('lsst','170587117485817955','cats','classification@cats:fink.assessment.SN_like.probability > 0.9'),
+    ('lsst','170587117485817955','cats','classification@cats:fink.assessment.SN_like.taxon = "supernova"'),
 ])
 def test_named_model_retrieval_continuation_and_receipt_replay(origin,oid,producer,condition):
     executor = Executor()
@@ -203,7 +222,7 @@ def test_unaffected_version_25_workflow_and_newer_runtime_boundary(monkeypatch):
         'left':{'kind':'reference','semantic_type':'classification','field_path':'best.class','producer':'fink','channel':'fink'},
         'right':{'kind':'literal','value':'SN candidate'}}}]}
     assert WorkflowIR.model_validate(raw).dsl_version == 25
-    current = WorkflowIR(steps=[]).model_dump()
+    current = WorkflowIR(steps=[], dsl_version=26).model_dump()
     monkeypatch.setattr(models,'CURRENT_DSL_VERSION',25)
     with pytest.raises(ValidationError,match='DSL version 26 is newer than supported version 25'):
         WorkflowIR.model_validate(current)
@@ -229,6 +248,7 @@ def test_unprocessed_cats_sentinel_keeps_raw_value_but_has_no_probability():
     assert record.get('best.probability') is None
     assert record.get('best.taxon') is None
     assert record.get('assessment.unknown.probability') is None
+    assert record.get('assessment.unknown.taxon') is None
     assert row['f:clf_cats_score'] == 0
 
 

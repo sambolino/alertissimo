@@ -62,6 +62,21 @@
         {"label": "young_rubin_transients", "codes": null, "scope": "candidate", "status": "unreviewed"}
       ],
       "sentinels": []
+    },
+    {
+      "producer": "gaia_dr3",
+      "kind": "score_only",
+      "description": "Gaia DR3 DSC-Combmod class probabilities describe the matched Gaia source. The reviewed codes name the probability targets without selecting a class or supplying a transient vote.",
+      "sources": [
+        "alertissimo/data_layer/providers/antares/lsst/mappings.yaml",
+        "https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html"
+      ],
+      "vocabulary": [
+        {"label": "dsc_galaxy", "codes": [1300], "scope": "candidate", "status": "candidate"},
+        {"label": "dsc_quasar", "codes": [2332], "scope": "candidate", "status": "candidate"},
+        {"label": "dsc_star", "codes": [1200], "scope": "candidate", "status": "candidate"}
+      ],
+      "sentinels": []
     }
   ],
   "note": "No default: classification input-survey provenance is unresolved. LSST locus membership does not establish an LSST classification.",

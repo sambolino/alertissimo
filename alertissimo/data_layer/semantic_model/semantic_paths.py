@@ -60,11 +60,24 @@ def retired_quantity_path(semantic_path: str) -> bool:
     return re.search(r"(?:^|\.)separation\.from_search_center(?:\.|$)", semantic_path) is not None
 
 
+def assessment_taxon_path(semantic_path: str) -> bool:
+    """Recognize an output's taxon on a classification or matched source."""
+    head, _, field = semantic_path.partition(".")
+    noun = head.split("@", 1)[0]
+    if noun == "crossmatch":
+        field = field.removeprefix("classification.") if field.startswith("classification.") else ""
+    elif noun != "classification":
+        return False
+    return re.fullmatch(r"assessment\.[^.]+\.taxon", field) is not None
+
+
 def quantity_namespace_version(semantic_path: str) -> int:
-    """Version reserving formerly generic scalar/parameter names as containers.
+    """Version that assigns meaning to a previously generic semantic path.
 
     This guards historical intent only; completed record fields are never moved.
     """
+    if assessment_taxon_path(semantic_path):
+        return 27
     head, dot, tail = semantic_path.partition(".")
     canonical = head.split("@", 1)[0] + dot + tail
     if (re.match(r"^summary\.(?:feature|photometry\.[^.]+\.feature)(?:\.|$)", canonical)

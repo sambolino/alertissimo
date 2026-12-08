@@ -210,5 +210,6 @@ def test_real_classifier_row_uses_classifier_as_producer_and_alerce_as_channel()
         "assessment.SNIa.class": "SNIa",
         "assessment.SNIa.probability": 0.0082,
         "assessment.SNIa.rank": 11,
+        "assessment.SNIa.taxon": (2222,),
     }
     assert portfolio.edges == ()

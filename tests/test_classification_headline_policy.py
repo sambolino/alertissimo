@@ -587,18 +587,26 @@ def test_full_inventory_covers_mappings_fixtures_and_each_classifiers_labels(bro
     mapped = {producer for assignments in _mapping_outputs(broker, origin).values()
               for producer, _ in assignments}
     seen = {producer for _, producer, _ in observed}
-    # Source-scoped contest inventories are owned by an actual embedded
-    # crossmatch mapping; the native alert-classifier audit excludes that scope.
+    # Source-scoped vocabulary is owned by embedded mappings, outside the
+    # native alert-classifier audit. Each reviewed target needs its own field.
     mappings = yaml.safe_load((ROOT / 'alertissimo/data_layer/providers' / broker / origin / 'mappings.yaml').read_text())['mappings']
     embedded = {path.split('@', 1)[1].split('.', 1)[0].split(':', 1)[0]
                 for path in mappings if path.startswith('crossmatch@') and '.classification.' in path}
     source_contests = {producer for producer, method in inventory.items() if method['vocabulary']
                        and all('positive' in row and row['scope'] == 'catalogue_association'
                                for row in method['vocabulary'])}
+    source_targets = {producer for producer in embedded if producer not in mapped | seen and
+                      inventory.get(producer, {}).get('kind') == 'score_only' and
+                      inventory[producer]['vocabulary'] and all(
+                          row.get('codes') and any(
+                              f'crossmatch@{producer}:{broker}.classification.assessment.{row["label"]}.{measure}' in mappings
+                              for measure in ('score', 'probability'))
+                          for row in inventory[producer]['vocabulary'])}
     assert source_contests <= embedded
-    assert not source_contests.intersection(policy['headline'])
+    assert not (source_contests | source_targets).intersection(policy['headline'])
     assert mapped | seen <= inventory.keys(), (broker, origin, (mapped | seen) - inventory.keys())
-    assert inventory.keys() <= mapped | seen | source_contests, (broker, origin, inventory.keys() - (mapped | seen | source_contests))
+    covered = mapped | seen | source_contests | source_targets
+    assert inventory.keys() <= covered, (broker, origin, inventory.keys() - covered)
     for path, producer, label in observed:
         if label is None:
             continue
@@ -734,7 +742,8 @@ def test_every_reviewed_candidate_mapping_is_exact(broker, origin):
             expected = mappings["antares"]  # Same reviewed subtype meanings; input scope remains required.
     policy = load_policy(broker, origin)
     rows = [row for method in policy["classifiers"]
-            if method["producer"] in policy["headline"] or broker == "antares"
+            if method["producer"] in policy["headline"]
+            or broker == "antares" and method["kind"] != "score_only"
             for row in method["vocabulary"]]
     assert {r["label"]: set(r["codes"]) for r in rows if r["status"] == "candidate"} == expected
     assert all(r["codes"] is None for r in rows if r["status"] == "catalogue_association")

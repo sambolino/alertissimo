@@ -70,6 +70,26 @@ def test_probability_version_is_provenance_and_class_is_assessment_namespace():
     assert not any("1.2.0" in field for field in record.fields)
 
 
+def test_per_output_taxon_keeps_rank_and_is_scoped_to_the_delivering_model():
+    rows = [
+        {"classifier_name": producer, "class_name": label, "classifier_version": "1.2.0",
+         "probability": probability, "ranking": rank}
+        for producer, label, probability, rank in [
+            ("lc_classifier", "AGN", 0.9, 1),
+            ("lc_classifier", "SNIa", 0.1, 2),
+            ("stamp_classifier", "SNIa", 0.8, 2),
+        ]
+    ]
+    competing, record, other = _build("query_probabilities", rows).records
+    assert competing.get("assessment.AGN.taxon") == (2332,)
+    assert record.get("assessment.SNIa.taxon") == (2222,)
+    assert record.get("assessment.SNIa.rank") == 2
+    assert record.get("assessment.SNIa.probability") == 0.1
+    assert other.get("assessment.SNIa.class") == "SNIa"
+    assert not other.has("assessment.SNIa.taxon")
+    assert not record.has("best.taxon")
+
+
 def test_filter_specific_calibration_paths_are_bound_from_fid():
     portfolio = _build(
         "query_forced_photometry",

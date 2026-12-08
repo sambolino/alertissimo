@@ -16,6 +16,7 @@ from alertissimo.orchestration.ir.predicates import (
     AggregateOperand, ElementReference, QuantifierPredicate, validate_collection_predicate,
 )
 from alertissimo.data_layer.runtime.classification_headline import native_classification_reference, resolve_taxon
+from alertissimo.data_layer.semantic_model.semantic_paths import assessment_taxon_path
 
 from .expression import (
     AggregateExpression,
@@ -82,30 +83,33 @@ def lower_expression_predicate(
         semantic_paths=semantic_paths,
     )
 
-    def operand(value, *, element=False):
+    def operand(value, *, collection=None):
         if isinstance(value, AggregateExpression):
-            if element:
+            if collection is not None:
                 raise PredicateLoweringError("nested aggregates are not part of the beta DSL")
-            return AggregateOperand(function=value.function, reference=_reference(value.reference),
-                                    condition=(lower(value.condition, element=True)
+            reference = _reference(value.reference)
+            return AggregateOperand(function=value.function, reference=reference,
+                                    condition=(lower(value.condition, collection=reference)
                                                if value.condition is not None else None))
-        if element and isinstance(value, ReferenceExpression):
+        if collection is not None and isinstance(value, ReferenceExpression):
             return ElementReference(field_path=".".join((value.root, *value.path)))
         return _operand(value)
 
-    def lower(node, *, element=False) -> Predicate:
+    def lower(node, *, collection=None) -> Predicate:
         if isinstance(node, QuantifierExpression):
             return QuantifierPredicate(quantifier=node.quantifier, parameter=node.parameter,
-                                       values=node.values, operand=lower(node.operand, element=element))
+                                       values=node.values, operand=lower(node.operand, collection=collection))
         if isinstance(node, ComparisonExpression):
-            left, right = operand(node.left, element=element), operand(node.right, element=element)
+            left = operand(node.left, collection=collection)
+            right = operand(node.right, collection=collection)
             for reference, literal in ((left, right), (right, left)):
-                if (isinstance(reference, SemanticReference)
-                        and reference.semantic_type == "classification"
-                        and reference.field_path == "best.taxon"):
+                path = (reference.ontology_path if isinstance(reference, SemanticReference) else
+                        collection.ontology_path + "." + reference.field_path
+                        if isinstance(reference, ElementReference) else "")
+                if path == "classification.best.taxon" and isinstance(reference, SemanticReference) or assessment_taxon_path(path):
                     if node.operator not in {"=", "!="} or not isinstance(literal, PredicateLiteral):
                         raise PredicateLoweringError(
-                            "classification.best.taxon requires = or != with an alias or code; "
+                            f"{path} requires = or != with an alias or code; "
                             f"got {node.operator} {getattr(literal, 'value', literal)!r}"
                         )
                     try:
@@ -121,12 +125,12 @@ def lower_expression_predicate(
         if isinstance(node, BooleanExpression):
             return BooleanPredicate(
                 operator=node.operator,
-                operands=tuple(lower(item, element=element) for item in node.operands),
+                operands=tuple(lower(item, collection=collection) for item in node.operands),
             )
         if isinstance(node, NotExpression):
-            return NotPredicate(operand=lower(node.operand, element=element))
+            return NotPredicate(operand=lower(node.operand, collection=collection))
         if isinstance(node, ExistsExpression):
-            return ExistsPredicate(reference=operand(node.operand, element=element))
+            return ExistsPredicate(reference=operand(node.operand, collection=collection))
         raise PredicateLoweringError(
             f"unsupported expression node {type(node).__name__}"
         )

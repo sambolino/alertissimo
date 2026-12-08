@@ -74,6 +74,9 @@ def test_frozen_catalogue_fields_keep_values_identity_and_source_rows():
     assert variability.get("identity.object_id") == variability_row["source"]
     for field, raw in PROBABILITIES.items():
         assert gaia.get(field) == gaia_row[raw]
+    for name, code in (("star", 1200), ("galaxy", 1300), ("quasar", 2332)):
+        assert gaia.get(f"classification.assessment.dsc_{name}.taxon") == (code,)
+    assert not any(path.startswith("classification.best.") for path in gaia.fields)
     assert variability.get("classification.assessment.catalogue.class") == variability_row["class"] == "RS"
     assert variability.get("classification.assessment.catalogue.method") == variability_row["classifier"] == "nTransits:5+"
     assert gaia.internal_source.payload_key == "locus_catalog_gaia"
@@ -129,6 +132,24 @@ def test_missing_catalogue_relationship_supplies_no_invented_evidence(graph):
     assert {summary_object_identity(p) for p in result.portfolios} == {("ztf", OID)}
     assert not any(r.semantic_type.startswith(("classification@", "crossmatch@"))
                    for p in result.portfolios for r in p.records)
+
+
+def test_catalogue_taxon_filter_uses_the_same_source_as_the_probability(graph):
+    executor = Executor()
+    source = f"object {OID} from ztf via antares\nwith crossmatch from gaia_dr3 via antares\n"
+    prefix = GAIA + ".classification.assessment.dsc_star."
+    condition = f'filter {prefix}taxon = "static" and {prefix}probability >= 0.99\n'
+    selected = execute_dsl(source + condition, graph=graph, executor=executor, continue_from=None)
+    assert {summary_object_identity(p) for p in selected.portfolios} == {("ztf", OID)}
+    assert len(executor.calls) == 1
+    assert all(plan.predicate_realization is None or plan.predicate_realization.pushdown is None
+               for step in selected.run.steps for plan in step.endpoint_plans)
+    rejected = execute_dsl(f'filter {prefix}taxon != 1200\n', graph=graph, executor=executor,
+                           continue_from=selected)
+    assert rejected.portfolios == () and len(executor.calls) == 1
+    missing = execute_dsl(source + f'filter not ({prefix}taxon = "star")\n', graph=graph,
+                          executor=Executor(rich=False), continue_from=None)
+    assert missing.portfolios == ()
 
 
 def test_candidate_get_does_not_promote_catalogue_classification_to_candidate_evidence(graph):

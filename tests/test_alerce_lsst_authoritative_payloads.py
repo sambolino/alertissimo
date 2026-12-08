@@ -248,8 +248,18 @@ def test_shared_rubin_detection_fields_converge_with_antares_semantic_paths():
 def test_probability_row_is_classifier_produced_assessment_not_computed_best():
     row=fixture("query_probabilities")[0]; r=build("query_probabilities",[row]).records[0]
     assert r.semantic_type=="classification@stamp_classifier_rubin_beta:alerce"
-    assert dict(r.fields)=={"provenance.producer.name":"stamp_classifier_rubin_beta","provenance.producer.version":201,"assessment.SN.class":"SN","assessment.SN.probability":0.1623767,"assessment.SN.rank":2}
+    assert dict(r.fields)=={"provenance.producer.name":"stamp_classifier_rubin_beta","provenance.producer.version":201,"assessment.SN.class":"SN","assessment.SN.probability":0.1623767,"assessment.SN.rank":2,"assessment.SN.taxon":(2220,2242,2246)}
     assert "best.class" not in r.fields
+
+
+def test_per_output_taxon_respects_the_pinned_rubin_classifier_version():
+    reviewed = next(row for row in fixture("query_probabilities")
+                    if row["classifier_version"] == 202 and row["class_name"] == "SN")
+    supported = build("query_probabilities", [reviewed]).records[0]
+    unsupported = build("query_probabilities", [{**reviewed, "classifier_version": "202"}]).records[0]
+    assert supported.get("assessment.SN.taxon") == (2220, 2242, 2246)
+    assert unsupported.get("assessment.SN.class") == "SN"
+    assert not unsupported.has("assessment.SN.taxon")
 
 def test_lightcurve_delegates_all_three_branches_without_edges():
     p=build("query_lightcurve",fixture("query_lightcurve"))
