@@ -23,6 +23,7 @@ from alertissimo.data_layer.paths import PROVIDERS_ROOT
 from alertissimo.data_layer.representations import (
     InternalEdgeId, InternalPortfolioId, InternalRecordId, Portfolio, SemanticRecord,
 )
+from alertissimo.data_layer.semantic_model.semantic_paths import assessment_taxon_path
 
 
 class HeadlinePolicyError(ValueError):
@@ -93,6 +94,8 @@ def classifier_label_is_exclusive(broker, origin, producer, label, other_produce
 
 def classification_material_available(reference, outputs) -> bool:
     """Prove derived native fields from that producer's mapped input material."""
+    if assessment_taxon_path(reference.ontology_path):
+        return any(assessment_taxon_input(reference, field) for field in outputs)
     if headline_material_available(reference, outputs):
         return True
     if not native_classification_reference(reference):
@@ -106,6 +109,37 @@ def classification_material_available(reference, outputs) -> bool:
         path = PROVIDERS_ROOT / field.broker / field.origin / "classifiers.yaml"
         if path.is_file() and any(method["producer"] == reference.producer
                                  for method in load_policy(field.broker, field.origin)["classifiers"]):
+            return True
+    return False
+
+
+def assessment_taxon_input(reference, field) -> bool:
+    """Match a queried taxon to the native output that supplies its label or target."""
+    noun, _, qualifiers = field.semantic_record_type.partition("@")
+    producer, _, channel = qualifiers.partition(":")
+    dynamic = producer.startswith("{") and producer.endswith("}")
+    if (noun != reference.semantic_type or reference.channel not in (None, channel or field.broker)
+        or reference.producer not in (None, producer) and not dynamic):
+        return False
+    declared, _, measure = field.relative_field_path.rpartition(".")
+    requested = reference.field_path.removesuffix(".taxon")
+    declared_parent, _, output = declared.rpartition(".")
+    requested_parent, _, wanted = requested.rpartition(".")
+    if (declared_parent != requested_parent or not output
+        or output != wanted and "{output}" not in (output, wanted)
+        or measure not in {"class", "probability", "score"}):
+        return False
+    path = PROVIDERS_ROOT / field.broker / field.origin / "classifiers.yaml"
+    if not path.is_file():
+        return False
+    for method in load_policy(field.broker, field.origin)["classifiers"]:
+        if method["producer"] not in (producer, reference.producer) and not (dynamic and reference.producer is None):
+            continue
+        if measure == "class" and method["kind"] != "score_only":
+            return True
+        if measure != "class" and method["kind"] == "score_only" and any(
+            row["label"] == output and row.get("codes") for row in method["vocabulary"]
+        ):
             return True
     return False
 
@@ -230,10 +264,45 @@ def _translate_label(result, method, label):
         result["best.subtype"] = row["subtype"]
     if row["scope"] != "candidate" or row["codes"] is None:
         return dict(result, **{"best.status": "recognized_no_proposition"})
-    result["best.taxon"] = (resolve_taxon_set(row["codes"]) if 0 in row["codes"]
-                            else tuple(sorted(row["codes"])))
+    result["best.taxon"] = _stored_taxon(row["codes"])
     result["best.status"] = "available"
     return result
+
+
+def _stored_taxon(codes):
+    return resolve_taxon_set(codes) if 0 in codes else tuple(sorted(codes))
+
+
+def derive_assessment_taxa(fields, *, prefix, method, origin):
+    """Recognize each delivered output independently of any selected classification."""
+    if method is None or not method["vocabulary"]:
+        return {}
+    if (field := method.get("input_survey_field")) and fields.get(field) != origin:
+        return {}
+    if method.get("version_rule") == "exact" and _key(fields.get("provenance.producer.version")) not in {
+        _key(version) for version in method["versions"]
+    }:
+        return {}
+    reviewed = {_key(row["label"]): row["codes"] for row in method["vocabulary"]
+                if row["status"] == "candidate" and row.get("codes")}
+    targets = method["kind"] == "score_only"
+    taxa = {}
+    for path, value in fields.items():
+        if not path.startswith(prefix + "."):
+            continue
+        output, _, measure = path[len(prefix) + 1:].partition(".")
+        if targets:
+            if measure not in {"score", "probability"} or type(value) not in (int, float) or not math.isfinite(value):
+                continue
+            label = output
+        elif measure == "class":
+            label = value
+        else:
+            continue
+        taxon_path = f"{prefix}.{output}.taxon"
+        if (codes := reviewed.get(_key(label))) and taxon_path not in fields:
+            taxa[taxon_path] = _stored_taxon(codes)
+    return taxa
 
 
 def derive_native_fields(record, *, broker, origin, policy=None):

@@ -72,6 +72,25 @@ def classification_records(portfolios):
             and not record.semantic_type.startswith("classification@headline:")]
 
 
+def test_assessment_taxon_quantifier_can_match_a_lower_ranked_output(monkeypatch):
+    calls, _ = recorded_client(monkeypatch, "ztf", probability_rows=[
+        {"classifier_name": "lc_classifier", "classifier_version": "fixture", "class_name": label,
+         "probability": probability, "ranking": rank}
+        for label, probability, rank in [("AGN", 0.7, 1), ("SNIa", 0.3, 2)]
+    ])
+    source = 'object ZTF21abfmbix from ztf via alerce\nwith classification via alerce\n'
+    first = execute_dsl(source, executor=RegistryEndpointExecutor(), continue_from=None)
+    before, calls_before = first.to_dict(), list(calls)
+    expression = ('filter for any {output}: (classification.assessment.{output}.taxon = "supernova" '
+                  'and classification.assessment.{output}.rank = 2)\n')
+    selected = execute_dsl(expression, executor=RegistryEndpointExecutor(), continue_from=first)
+    assert {summary_object_identity(p) for p in selected.portfolios} == {("ztf", "ZTF21abfmbix")}
+    rejected = execute_dsl(expression.replace("rank = 2", "rank = 1"),
+                           executor=RegistryEndpointExecutor(), continue_from=first)
+    assert rejected.portfolios == ()
+    assert first.to_dict() == before and calls == calls_before
+
+
 @pytest.mark.parametrize("origin,oid,classifier", [
     ("ztf", "ZTF21abfmbix", None),
     ("ztf", "ZTF21abfmbix", "lc_classifier"),

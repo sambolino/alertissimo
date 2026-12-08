@@ -859,7 +859,9 @@
         "objects#d:mulens",
         "sso#d:mulens"
       ],
-      "vocabulary": [],
+      "vocabulary": [
+        {"label": "microlensing", "codes": [2235], "scope": "candidate", "status": "candidate"}
+      ],
       "sentinels": []
     },
     {
@@ -899,7 +901,9 @@
         "objects#d:slsn_score",
         "sso#d:slsn_score"
       ],
-      "vocabulary": [],
+      "vocabulary": [
+        {"label": "SLSN", "codes": [2242], "scope": "candidate", "status": "candidate"}
+      ],
       "sentinels": []
     },
     {
