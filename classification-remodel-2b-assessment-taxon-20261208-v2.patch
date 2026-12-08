@@ -1,0 +1,11 @@
+diff --git a/tests/test_alerce_ztf_authoritative_payloads.py b/tests/test_alerce_ztf_authoritative_payloads.py
+index bd680894097edec9fcca16495d72f76899db21e3..96d24e6bc1405a5c148d995a6af45b9d498d7d90 100644
+--- a/tests/test_alerce_ztf_authoritative_payloads.py
++++ b/tests/test_alerce_ztf_authoritative_payloads.py
+@@ -210,5 +210,6 @@ def test_real_classifier_row_uses_classifier_as_producer_and_alerce_as_channel()
+         "assessment.SNIa.class": "SNIa",
+         "assessment.SNIa.probability": 0.0082,
+         "assessment.SNIa.rank": 11,
++        "assessment.SNIa.taxon": (2222,),
+     }
+     assert portfolio.edges == ()
