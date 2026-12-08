@@ -1861,7 +1861,229 @@ mappings:
   crossmatch@gsc:antares.astrometric_solution.proper_motion.dec.error:
   - locus_catalog_bright#decProperMotionErr
 
+  # Alert packet fields, scoped to the supplying row.
+  # description: properties.ztf_aimage. Windowed major-axis profile RMS in pixels. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
+  measurement@ztf:antares.image_metrics.aimage:
+  - locus_alerts#properties.ztf_aimage
+  # description: properties.ztf_bimage. Windowed minor-axis profile RMS in pixels. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
+  measurement@ztf:antares.image_metrics.bimage:
+  - locus_alerts#properties.ztf_bimage
+  # description: properties.ztf_fwhm. SExtractor source FWHM in pixels. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
+  measurement@ztf:antares.image_metrics.fwhm:
+  - locus_alerts#properties.ztf_fwhm
+  # description: properties.ztf_aimagerat. Major-axis profile RMS divided by FWHM. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
+  measurement@ztf:antares.image_metrics.aimage_ratio:
+  - locus_alerts#properties.ztf_aimagerat
+  # description: properties.ztf_bimagerat. Minor-axis profile RMS divided by FWHM. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
+  measurement@ztf:antares.image_metrics.bimage_ratio:
+  - locus_alerts#properties.ztf_bimagerat
+  # description: properties.ztf_elong. Ratio of major to minor profile RMS. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
+  measurement@ztf:antares.image_metrics.elongation:
+  - locus_alerts#properties.ztf_elong
+  # description: properties.ztf_nbad. Number of previously flagged bad pixels in the 5 by 5 stamp. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
+  measurement@ztf:antares.image_metrics.nbad_pixels:
+  - locus_alerts#properties.ztf_nbad
+  # description: properties.ztf_nneg. Number of negative pixels in the 5 by 5 stamp. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
+  measurement@ztf:antares.image_metrics.nneg_pixels:
+  - locus_alerts#properties.ztf_nneg
+  # description: properties.ztf_sumrat. Signed-sum to absolute-sum ratio in the median-filtered 5 by 5 stamp. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
+  measurement@ztf:antares.image_metrics.pixel_sum_ratio:
+  - locus_alerts#properties.ztf_sumrat
+  # description: properties.ztf_scorr. Peak matched-filter signal-to-noise. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
+  measurement@ztf:antares.image_metrics.scorr:
+  - locus_alerts#properties.ztf_scorr
+  # description: properties.ztf_ssnrms. PSF-convolved difference-image value divided by its standard deviation at the event. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
+  measurement@ztf:antares.image_metrics.ssnrms:
+  - locus_alerts#properties.ztf_ssnrms
+  # description: properties.ztf_dsnrms. Difference-image value divided by its standard deviation at the event. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
+  measurement@ztf:antares.image_metrics.dsnrms:
+  - locus_alerts#properties.ztf_dsnrms
+  # description: properties.ztf_dsdiff. Difference-image statistic minus the PSF-convolved image statistic. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
+  measurement@ztf:antares.image_metrics.dsdiff:
+  - locus_alerts#properties.ztf_dsdiff
+  # description: properties.ztf_seeratio. Ratio of difference-image seeing FWHM to candidate FWHM. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
+  measurement@ztf:antares.image_metrics.seeratio:
+  - locus_alerts#properties.ztf_seeratio
+  # description: properties.ztf_sky. Local sky background in native digital numbers. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
+  measurement@ztf:antares.image_metrics.sky_background:
+  - locus_alerts#properties.ztf_sky
+  # description: properties.ztf_xpos. Native image x coordinate in pixels. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
+  measurement@ztf:antares.position.image_x:
+  - locus_alerts#properties.ztf_xpos
+  # description: properties.ztf_ypos. Native image y coordinate in pixels. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
+  measurement@ztf:antares.position.image_y:
+  - locus_alerts#properties.ztf_ypos
+  # description: properties.ztf_mindtoedge. Distance to the nearest image edge in pixels. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
+  measurement@ztf:antares.position.distance_to_edge:
+  - locus_alerts#properties.ztf_mindtoedge
+  # description: properties.ztf_chipsf. Dimensionless reduced chi-square of the candidate PSF fit. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
+  measurement@ztf:antares.photometry.{filter}.psf.reduced_chi2:
+  - locus_alerts#properties.ztf_chipsf
+  # description: properties.ztf_magdiff. Aperture magnitude minus PSF-fit magnitude in mag. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
+  measurement@ztf:antares.photometry.{filter}.mag_minus_psf:
+  - locus_alerts#properties.ztf_magdiff
+  # description: properties.ztf_magfromlim. Difference-image limit minus aperture magnitude in mag. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
+  measurement@ztf:antares.photometry.{filter}.limit.mag_minus_aperture:
+  - locus_alerts#properties.ztf_magfromlim
+  # description: properties.ztf_jdstartref. JD of the earliest exposure used in the reference stack, expressed as MJD. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
+  measurement@ztf:antares.reference_image.time.first_mjd:
+  - locus_alerts#properties.ztf_jdstartref
+  # description: properties.ztf_jdendref. JD of the latest exposure used in the reference stack, expressed as MJD. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
+  measurement@ztf:antares.reference_image.time.last_mjd:
+  - locus_alerts#properties.ztf_jdendref
+  # description: properties.ztf_nframesref. Number of exposures used in the reference stack. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
+  measurement@ztf:antares.reference_image.nframes:
+  - locus_alerts#properties.ztf_nframesref
+  # description: properties.ztf_nmatches. Number of PS1 calibrators used for the science image. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
+  measurement@ztf:antares.calibration.nmatches:
+  - locus_alerts#properties.ztf_nmatches
+  # description: properties.ztf_clrmed. Median calibration colour in mag. ZTF uses PS1 g-r for g and r, and r-i for i. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
+  measurement@ztf:antares.calibration.color_median:
+  - locus_alerts#properties.ztf_clrmed
+  # description: properties.ztf_clrrms. RMS scatter of science-image calibrator colours in mag. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
+  measurement@ztf:antares.calibration.color_rms:
+  - locus_alerts#properties.ztf_clrrms
+  # description: properties.ztf_zpclrcov. Science-image zero-point and colour-coefficient covariance in mag squared. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
+  measurement@ztf:antares.calibration.{filter}.zero_point_covariance:
+  - locus_alerts#properties.ztf_zpclrcov
+  # description: properties.ztf_rcid. ZTF readout channel identifier, 0 through 63. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
+  measurement@ztf:antares.provenance.producer.rcid:
+  - locus_alerts#properties.ztf_rcid
+  # description: properties.ztf_tooflag. Target-of-opportunity exposure flag, native 0 or 1. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
+  measurement@ztf:antares.provenance.producer.too_flag:
+  - locus_alerts#properties.ztf_tooflag
+  # description: properties.ztf_ssdistnr. Separation to the nearest known Solar System object in arcsec. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
+  measurement@ztf:antares.solar_system.mpc_match.separation.total:
+  - locus_alerts#properties.ztf_ssdistnr
+  # description: properties.ztf_ssnamenr. Reported MPC name of the nearest known Solar System object. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
+  measurement@ztf:antares.solar_system.mpc_match.identity.object_id:
+  - locus_alerts#properties.ztf_ssnamenr
+  # description: properties.ztf_ssmagnr. Reported MPC magnitude for the nearest known object, usually V band. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
+  measurement@ztf:antares.solar_system.mpc_magnitude:
+  - locus_alerts#properties.ztf_ssmagnr
+  # description: properties.ztf_classtar. Candidate SExtractor morphology score on a star-versus-galaxy axis. Values closer to one favour star. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
+  classification@sextractor:antares.contest.star.galaxy.score:
+  - locus_alerts#properties.ztf_classtar
+  # description: properties.ztf_objectidps1. Identifier of the nearest PS1 source within 30 arcsec. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
+  crossmatch@panstarrs:antares.identity.object_id:
+  - locus_alerts#properties.ztf_objectidps1
+  # description: properties.ztf_distpsnr1. Separation to the rank-1 PS1 source in arcsec. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
+  crossmatch@panstarrs:antares.separation.total:
+  - locus_alerts#properties.ztf_distpsnr1
+  # description: properties.ztf_sgscore1. Rank-1 PS1 source morphology score. Values closer to one favour star. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
+  crossmatch@panstarrs:antares.classification.contest.star.galaxy.score:
+  - locus_alerts#properties.ztf_sgscore1
+  # description: properties.ztf_nmtchps. Total number of PS1 matches within 30 arcsec. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
+  crossmatch@panstarrs:antares.match_count:
+  - locus_alerts#properties.ztf_nmtchps
+  # description: properties.ztf_neargaia. Separation to the nearest Gaia DR1 source in arcsec, with no brightness cut. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
+  crossmatch@gaia_dr1:antares.separation.total:
+  - locus_alerts#properties.ztf_neargaia
+  # description: properties.ztf_maggaia. G magnitude of the nearest Gaia DR1 source, with no brightness cut. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
+  crossmatch@gaia_dr1:antares.photometry.G.mag:
+  - locus_alerts#properties.ztf_maggaia
+  # description: properties.ztf_sgmag1. Rank-1 PS1 source g-band PSF magnitude. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
+  crossmatch@panstarrs:antares.photometry.g.psf.mag:
+  - locus_alerts#properties.ztf_sgmag1
+  # description: properties.ztf_srmag1. Rank-1 PS1 source r-band PSF magnitude. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
+  crossmatch@panstarrs:antares.photometry.r.psf.mag:
+  - locus_alerts#properties.ztf_srmag1
+  # description: properties.ztf_simag1. Rank-1 PS1 source i-band PSF magnitude. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
+  crossmatch@panstarrs:antares.photometry.i.psf.mag:
+  - locus_alerts#properties.ztf_simag1
+  # description: properties.ztf_szmag1. Rank-1 PS1 source z-band PSF magnitude. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
+  crossmatch@panstarrs:antares.photometry.z.psf.mag:
+  - locus_alerts#properties.ztf_szmag1
+
 transforms:
+  measurement@ztf:antares.image_metrics.aimage:
+    locus_alerts#properties.ztf_aimage: {skip_null: true}
+  measurement@ztf:antares.image_metrics.bimage:
+    locus_alerts#properties.ztf_bimage: {skip_null: true}
+  measurement@ztf:antares.image_metrics.fwhm:
+    locus_alerts#properties.ztf_fwhm: {skip_null: true}
+  measurement@ztf:antares.image_metrics.aimage_ratio:
+    locus_alerts#properties.ztf_aimagerat: {skip_null: true}
+  measurement@ztf:antares.image_metrics.bimage_ratio:
+    locus_alerts#properties.ztf_bimagerat: {skip_null: true}
+  measurement@ztf:antares.image_metrics.elongation:
+    locus_alerts#properties.ztf_elong: {skip_null: true}
+  measurement@ztf:antares.image_metrics.nbad_pixels:
+    locus_alerts#properties.ztf_nbad: {skip_null: true}
+  measurement@ztf:antares.image_metrics.nneg_pixels:
+    locus_alerts#properties.ztf_nneg: {skip_null: true}
+  measurement@ztf:antares.image_metrics.pixel_sum_ratio:
+    locus_alerts#properties.ztf_sumrat: {skip_null: true}
+  measurement@ztf:antares.image_metrics.scorr:
+    locus_alerts#properties.ztf_scorr: {skip_null: true}
+  measurement@ztf:antares.image_metrics.ssnrms:
+    locus_alerts#properties.ztf_ssnrms: {skip_null: true}
+  measurement@ztf:antares.image_metrics.dsnrms:
+    locus_alerts#properties.ztf_dsnrms: {skip_null: true}
+  measurement@ztf:antares.image_metrics.dsdiff:
+    locus_alerts#properties.ztf_dsdiff: {skip_null: true}
+  measurement@ztf:antares.image_metrics.seeratio:
+    locus_alerts#properties.ztf_seeratio: {skip_null: true}
+  measurement@ztf:antares.image_metrics.sky_background:
+    locus_alerts#properties.ztf_sky: {skip_null: true}
+  measurement@ztf:antares.position.image_x:
+    locus_alerts#properties.ztf_xpos: {skip_null: true}
+  measurement@ztf:antares.position.image_y:
+    locus_alerts#properties.ztf_ypos: {skip_null: true}
+  measurement@ztf:antares.position.distance_to_edge:
+    locus_alerts#properties.ztf_mindtoedge: {skip_null: true}
+  measurement@ztf:antares.photometry.{filter}.psf.reduced_chi2:
+    locus_alerts#properties.ztf_chipsf: {skip_null: true}
+  measurement@ztf:antares.photometry.{filter}.mag_minus_psf:
+    locus_alerts#properties.ztf_magdiff: {skip_null: true}
+  measurement@ztf:antares.photometry.{filter}.limit.mag_minus_aperture:
+    locus_alerts#properties.ztf_magfromlim: {skip_null: true}
+  measurement@ztf:antares.reference_image.time.first_mjd:
+    locus_alerts#properties.ztf_jdstartref: {type: jd_to_mjd, skip_null: true}
+  measurement@ztf:antares.reference_image.time.last_mjd:
+    locus_alerts#properties.ztf_jdendref: {type: jd_to_mjd, skip_null: true}
+  measurement@ztf:antares.reference_image.nframes:
+    locus_alerts#properties.ztf_nframesref: {skip_null: true}
+  measurement@ztf:antares.calibration.nmatches:
+    locus_alerts#properties.ztf_nmatches: {skip_null: true}
+  measurement@ztf:antares.calibration.color_median:
+    locus_alerts#properties.ztf_clrmed: {skip_null: true}
+  measurement@ztf:antares.calibration.color_rms:
+    locus_alerts#properties.ztf_clrrms: {skip_null: true}
+  measurement@ztf:antares.calibration.{filter}.zero_point_covariance:
+    locus_alerts#properties.ztf_zpclrcov: {skip_null: true}
+  measurement@ztf:antares.provenance.producer.rcid:
+    locus_alerts#properties.ztf_rcid: {skip_null: true}
+  measurement@ztf:antares.provenance.producer.too_flag:
+    locus_alerts#properties.ztf_tooflag: {skip_null: true}
+  measurement@ztf:antares.solar_system.mpc_match.separation.total:
+    locus_alerts#properties.ztf_ssdistnr: {type: value_map, map: {-999: null}, skip_null: true}
+  measurement@ztf:antares.solar_system.mpc_match.identity.object_id:
+    locus_alerts#properties.ztf_ssnamenr: {type: value_map, map: {'': null, 'null': null, Unknown: null}, skip_null: true}
+  measurement@ztf:antares.solar_system.mpc_magnitude:
+    locus_alerts#properties.ztf_ssmagnr: {type: value_map, map: {-999: null}, skip_null: true}
+  classification@sextractor:antares.contest.star.galaxy.score:
+    locus_alerts#properties.ztf_classtar: {skip_null: true}
+  crossmatch@panstarrs:antares.identity.object_id:
+    locus_alerts#properties.ztf_objectidps1: &ztf_packet_catalogue_null {type: value_map, map: {'': null, Unknown: null, nan: null, None: null, -999: null, -1: null}, skip_null: true}
+  crossmatch@panstarrs:antares.separation.total:
+    locus_alerts#properties.ztf_distpsnr1: *ztf_packet_catalogue_null
+  crossmatch@panstarrs:antares.classification.contest.star.galaxy.score:
+    locus_alerts#properties.ztf_sgscore1: *ztf_packet_catalogue_null
+  crossmatch@panstarrs:antares.match_count:
+    locus_alerts#properties.ztf_nmtchps: *ztf_packet_catalogue_null
+  crossmatch@gaia_dr1:antares.separation.total:
+    locus_alerts#properties.ztf_neargaia: *ztf_packet_catalogue_null
+  crossmatch@gaia_dr1:antares.photometry.G.mag:
+    locus_alerts#properties.ztf_maggaia: *ztf_packet_catalogue_null
+  crossmatch@panstarrs:antares.photometry.g.psf.mag:
+    locus_alerts#properties.ztf_sgmag1: *ztf_packet_catalogue_null
+  crossmatch@panstarrs:antares.photometry.r.psf.mag:
+    locus_alerts#properties.ztf_srmag1: *ztf_packet_catalogue_null
+  crossmatch@panstarrs:antares.photometry.i.psf.mag:
+    locus_alerts#properties.ztf_simag1: *ztf_packet_catalogue_null
+  crossmatch@panstarrs:antares.photometry.z.psf.mag:
+    locus_alerts#properties.ztf_szmag1: *ztf_packet_catalogue_null
   summary@ztf:antares.detection_count:
     locus#properties.num_mag_values: &antares_locus_detection_count
       count_scope: snapshot

@@ -561,3 +561,9 @@ def test_antares_anomaly_score_is_observed_once_under_its_mapped_producer():
     assert outputs.count(("isolation_forest", None)) == 1
     assert ("anomaly_score", None) not in outputs
     assert ("anomaly_type", "Inlier") in outputs and ("anomaly_mask", "Fail") in outputs
+
+
+def test_antares_ztf_packet_score_is_observed_as_sextractor():
+    mapped = audit.mapping_outputs("antares", "ztf")
+    packet = {"properties": {"ztf_classtar": 0.85, "ztf_sgscore1": 0.97}}
+    assert list(audit.native_outputs("antares", "ztf", packet, mapped)) == [("sextractor", None)]

@@ -1880,7 +1880,54 @@ mappings:
   crossmatch@gsc:antares.astrometric_solution.proper_motion.dec.error:
   - locus_catalog_bright#decProperMotionErr
 
+  # Alert packet fields, scoped to the supplying row.
+  # description: properties.lsst_target_name. Native scheduler target string for the alert visit. https://rubin-scheduler.lsst.io/fbs-output-schema.html
+  measurement@lsst:antares.provenance.producer.program.target_name:
+  - locus_alerts#properties.lsst_target_name
+  # description: properties.lsst_diaObject_g_scienceFluxMean. DiaObject snapshot inverse-variance weighted forced science-image PSF flux in nJy. https://sdm-schemas.lsst.io/apdb.html#DiaObject
+  summary@lsst:antares.forced_photometry.g.psf.flux.mean:
+  - locus_alerts#properties.lsst_diaObject_g_scienceFluxMean
+  # description: properties.lsst_diaObject_g_scienceFluxMeanErr. Standard error of the same snapshot weighted forced science-image PSF mean in nJy. https://sdm-schemas.lsst.io/apdb.html#DiaObject
+  summary@lsst:antares.forced_photometry.g.psf.flux.mean.error:
+  - locus_alerts#properties.lsst_diaObject_g_scienceFluxMeanErr
+  # description: properties.lsst_diaObject_r_scienceFluxMean. DiaObject snapshot inverse-variance weighted forced science-image PSF flux in nJy. https://sdm-schemas.lsst.io/apdb.html#DiaObject
+  summary@lsst:antares.forced_photometry.r.psf.flux.mean:
+  - locus_alerts#properties.lsst_diaObject_r_scienceFluxMean
+  # description: properties.lsst_diaObject_r_scienceFluxMeanErr. Standard error of the same snapshot weighted forced science-image PSF mean in nJy. https://sdm-schemas.lsst.io/apdb.html#DiaObject
+  summary@lsst:antares.forced_photometry.r.psf.flux.mean.error:
+  - locus_alerts#properties.lsst_diaObject_r_scienceFluxMeanErr
+  # description: properties.lsst_diaObject_i_scienceFluxMean. DiaObject snapshot inverse-variance weighted forced science-image PSF flux in nJy. https://sdm-schemas.lsst.io/apdb.html#DiaObject
+  summary@lsst:antares.forced_photometry.i.psf.flux.mean:
+  - locus_alerts#properties.lsst_diaObject_i_scienceFluxMean
+  # description: properties.lsst_diaObject_i_scienceFluxMeanErr. Standard error of the same snapshot weighted forced science-image PSF mean in nJy. https://sdm-schemas.lsst.io/apdb.html#DiaObject
+  summary@lsst:antares.forced_photometry.i.psf.flux.mean.error:
+  - locus_alerts#properties.lsst_diaObject_i_scienceFluxMeanErr
+  # description: properties.lsst_diaObject_z_scienceFluxMean. DiaObject snapshot inverse-variance weighted forced science-image PSF flux in nJy. https://sdm-schemas.lsst.io/apdb.html#DiaObject
+  summary@lsst:antares.forced_photometry.z.psf.flux.mean:
+  - locus_alerts#properties.lsst_diaObject_z_scienceFluxMean
+  # description: properties.lsst_diaObject_z_scienceFluxMeanErr. Standard error of the same snapshot weighted forced science-image PSF mean in nJy. https://sdm-schemas.lsst.io/apdb.html#DiaObject
+  summary@lsst:antares.forced_photometry.z.psf.flux.mean.error:
+  - locus_alerts#properties.lsst_diaObject_z_scienceFluxMeanErr
+
 transforms:
+  measurement@lsst:antares.provenance.producer.program.target_name:
+    locus_alerts#properties.lsst_target_name: {skip_null: true, skip_empty: true}
+  summary@lsst:antares.forced_photometry.g.psf.flux.mean:
+    locus_alerts#properties.lsst_diaObject_g_scienceFluxMean: {skip_null: true}
+  summary@lsst:antares.forced_photometry.g.psf.flux.mean.error:
+    locus_alerts#properties.lsst_diaObject_g_scienceFluxMeanErr: {skip_null: true}
+  summary@lsst:antares.forced_photometry.r.psf.flux.mean:
+    locus_alerts#properties.lsst_diaObject_r_scienceFluxMean: {skip_null: true}
+  summary@lsst:antares.forced_photometry.r.psf.flux.mean.error:
+    locus_alerts#properties.lsst_diaObject_r_scienceFluxMeanErr: {skip_null: true}
+  summary@lsst:antares.forced_photometry.i.psf.flux.mean:
+    locus_alerts#properties.lsst_diaObject_i_scienceFluxMean: {skip_null: true}
+  summary@lsst:antares.forced_photometry.i.psf.flux.mean.error:
+    locus_alerts#properties.lsst_diaObject_i_scienceFluxMeanErr: {skip_null: true}
+  summary@lsst:antares.forced_photometry.z.psf.flux.mean:
+    locus_alerts#properties.lsst_diaObject_z_scienceFluxMean: {skip_null: true}
+  summary@lsst:antares.forced_photometry.z.psf.flux.mean.error:
+    locus_alerts#properties.lsst_diaObject_z_scienceFluxMeanErr: {skip_null: true}
   summary@lsst:antares.detection_count:
     locus#properties.num_mag_values: &antares_locus_detection_count
       count_scope: snapshot

@@ -84,7 +84,7 @@ def test_frozen_catalogue_fields_keep_values_identity_and_source_rows():
     assert gaia.internal_source.payload_index == variability.internal_source.payload_index == 0
     assert gaia.internal_source != variability.internal_source
     assert {r.semantic_type for r in portfolio.records if r.semantic_type.startswith("classification@")} == {
-        "classification@isolation_forest:antares",
+        "classification@isolation_forest:antares", "classification@sextractor:antares",
     }
     assert not any("classification" in field for r in portfolio.records
                    if r.semantic_type == "summary@ztf:antares" for field in r.fields)
@@ -167,6 +167,7 @@ def test_candidate_get_does_not_promote_catalogue_classification_to_candidate_ev
     assert {r.semantic_type for p in result.portfolios for r in p.records
             if r.semantic_type.startswith("classification@")} == {
         "classification@isolation_forest:antares", "classification@headline:antares",
+        "classification@sextractor:antares",
     }
     headline, = [r for p in result.portfolios for r in p.records
                  if r.semantic_type == "classification@headline:antares"]
@@ -258,3 +259,22 @@ def test_twomass_total_error_query_reuses_lookup_material_and_replays_without_ca
     assert len(continued.portfolios) == 1 and len(executor.calls) == 1
     unknown_band = source.replace('in [J, H, K]', 'in [W1]')
     assert not validate_dsl(unknown_band, graph=graph, continue_from=None).is_valid
+
+
+def test_packet_scores_and_rank_one_source_can_be_queried_on_reused_antares_material(graph):
+    executor = Executor()
+    query = (
+        f'objects {OID} from ztf via antares\n'
+        'with classification from sextractor via antares\n'
+        'with crossmatch from panstarrs via antares\n'
+        'filter classification@sextractor:antares.contest.star.galaxy.score > 0.5 '
+        'and crossmatch@panstarrs:antares.separation.total < 1'
+    )
+    result = execute_dsl(query, graph=graph, executor=executor, continue_from=None)
+    assert len(executor.calls) == 1
+    portfolio, = result.portfolios
+    assert portfolio.records_of_type('crossmatch@panstarrs:antares')
+    assert portfolio.records_of_type('classification@sextractor:antares')
+    assert len(portfolio.edges) == 70
+    headline, = portfolio.records_of_type('classification@headline:antares')
+    assert headline.get('best.taxon') is None

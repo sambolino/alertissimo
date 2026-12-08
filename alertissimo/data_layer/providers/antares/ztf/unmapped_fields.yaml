@@ -249,242 +249,110 @@ unmapped:
     reason: 'specialist detail: kept raw, mapped on request'
     candidate_meaning: Native locus roster. An index has no stable meaning across retrievals.
 - locus_alerts#processed_at:
-    reason: structural_metadata
-    candidate_meaning: Client processing timestamp; not an observation time.
+    reason: "bookkeeping"
+    candidate_meaning: ANTARES broker processing timestamp.
 - locus_alerts#properties.ant_input_msg_time:
-    reason: redundant_or_provider_native_field
-    candidate_meaning: ANTARES-normalized or processing field without an additional exact ontology meaning.
+    reason: "bookkeeping"
+    candidate_meaning: ANTARES ingest message timestamp.
 - locus_alerts#properties.ant_mjd:
-    reason: redundant_or_provider_native_field
-    candidate_meaning: ANTARES-normalized or processing field without an additional exact ontology meaning.
+    reason: "redundancy"
+    candidate_meaning: Matches the mapped locus_alerts observation mjd.
 - locus_alerts#properties.ant_time_received:
-    reason: redundant_or_provider_native_field
-    candidate_meaning: ANTARES-normalized or processing field without an additional exact ontology meaning.
-- locus_alerts#properties.ztf_aimage:
-    reason: unsupported_or_ambiguous_semantics
-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
-- locus_alerts#properties.ztf_aimagerat:
-    reason: unsupported_or_ambiguous_semantics
-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
-- locus_alerts#properties.ztf_bimage:
-    reason: unsupported_or_ambiguous_semantics
-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
-- locus_alerts#properties.ztf_bimagerat:
-    reason: unsupported_or_ambiguous_semantics
-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
-- locus_alerts#properties.ztf_chipsf:
-    reason: unsupported_or_ambiguous_semantics
-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
-- locus_alerts#properties.ztf_classtar:
-    reason: unsupported_or_ambiguous_semantics
-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
-- locus_alerts#properties.ztf_clrmed:
-    reason: unsupported_or_ambiguous_semantics
-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
-- locus_alerts#properties.ztf_clrrms:
-    reason: unsupported_or_ambiguous_semantics
-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
+    reason: "bookkeeping"
+    candidate_meaning: ANTARES receipt timestamp.
 - locus_alerts#properties.ztf_dec:
-    reason: redundant_raw_ztf_alias
-    candidate_meaning: redundant raw ZTF alias of emitted ANTARES normalized value
+    reason: "redundancy"
+    candidate_meaning: Matches the mapped ANTARES declination.
 - locus_alerts#properties.ztf_diffmaglim:
-    reason: redundant_raw_ztf_alias
-    candidate_meaning: redundant raw ZTF alias of emitted ANTARES normalized value
-- locus_alerts#properties.ztf_distpsnr1:
-    reason: unsupported_or_ambiguous_semantics
-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
+    reason: "redundancy"
+    candidate_meaning: Matches the mapped ANTARES limiting magnitude.
 - locus_alerts#properties.ztf_distpsnr2:
-    reason: unsupported_or_ambiguous_semantics
-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
+    reason: "specialist detail: kept raw, mapped on request"
+    candidate_meaning: Native PS1 rank-2 neighbour detail retained with the candidate packet.
 - locus_alerts#properties.ztf_distpsnr3:
-    reason: unsupported_or_ambiguous_semantics
-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
-- locus_alerts#properties.ztf_dsdiff:
-    reason: unsupported_or_ambiguous_semantics
-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
-- locus_alerts#properties.ztf_dsnrms:
-    reason: unsupported_or_ambiguous_semantics
-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
-- locus_alerts#properties.ztf_elong:
-    reason: unsupported_or_ambiguous_semantics
-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
+    reason: "specialist detail: kept raw, mapped on request"
+    candidate_meaning: Native PS1 rank-3 neighbour detail retained with the candidate packet.
 - locus_alerts#properties.ztf_fid:
-    reason: unsupported_or_ambiguous_semantics
-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
-- locus_alerts#properties.ztf_fwhm:
-    reason: unsupported_or_ambiguous_semantics
-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
+    reason: "redundancy"
+    candidate_meaning: Native filter code duplicates the mapped ANTARES passband.
 - locus_alerts#properties.ztf_jd:
-    reason: unsupported_or_ambiguous_semantics
-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
+    reason: "redundancy"
+    candidate_meaning: Native JD converted to the observation MJD already mapped on the alert.
 - locus_alerts#properties.ztf_jdendhist:
-    reason: unsupported_or_ambiguous_semantics
-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
-- locus_alerts#properties.ztf_jdendref:
-    reason: unsupported_or_ambiguous_semantics
-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
+    reason: "specialist detail: kept raw, mapped on request"
+    candidate_meaning: Last native epoch of the restricted candidate-local detection history.
 - locus_alerts#properties.ztf_jdstarthist:
-    reason: unsupported_or_ambiguous_semantics
-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
-- locus_alerts#properties.ztf_jdstartref:
-    reason: unsupported_or_ambiguous_semantics
-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
-- locus_alerts#properties.ztf_magdiff:
-    reason: unsupported_or_ambiguous_semantics
-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
-- locus_alerts#properties.ztf_magfromlim:
-    reason: unsupported_or_ambiguous_semantics
-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
-- locus_alerts#properties.ztf_maggaia:
-    reason: unsupported_or_ambiguous_semantics
-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
+    reason: "specialist detail: kept raw, mapped on request"
+    candidate_meaning: First native epoch of the restricted candidate-local detection history.
 - locus_alerts#properties.ztf_maggaiabright:
-    reason: unsupported_or_ambiguous_semantics
-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
+    reason: "specialist detail: kept raw, mapped on request"
+    candidate_meaning: Gaia DR1 G magnitude from the separate bright-neighbour search.
 - locus_alerts#properties.ztf_magpsf:
-    reason: redundant_raw_ztf_alias
-    candidate_meaning: redundant raw ZTF alias of emitted ANTARES normalized value
-- locus_alerts#properties.ztf_mindtoedge:
-    reason: unsupported_or_ambiguous_semantics
-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
-- locus_alerts#properties.ztf_nbad:
-    reason: unsupported_or_ambiguous_semantics
-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
+    reason: "redundancy"
+    candidate_meaning: Matches the mapped ANTARES PSF magnitude.
 - locus_alerts#properties.ztf_ncovhist:
-    reason: unsupported_or_ambiguous_semantics
-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
+    reason: "specialist detail: kept raw, mapped on request"
+    candidate_meaning: ZTF coverage count for this alert position across survey fields and readout channels.
 - locus_alerts#properties.ztf_ndethist:
-    reason: unsupported_or_ambiguous_semantics
-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
-- locus_alerts#properties.ztf_neargaia:
-    reason: unsupported_or_ambiguous_semantics
-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
+    reason: "specialist detail: kept raw, mapped on request"
+    candidate_meaning: ZTF detection count for the candidate field and readout channel, including lower-S/N detections.
 - locus_alerts#properties.ztf_neargaiabright:
-    reason: unsupported_or_ambiguous_semantics
-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
-- locus_alerts#properties.ztf_nframesref:
-    reason: unsupported_or_ambiguous_semantics
-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
-- locus_alerts#properties.ztf_nmatches:
-    reason: unsupported_or_ambiguous_semantics
-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
-- locus_alerts#properties.ztf_nmtchps:
-    reason: unsupported_or_ambiguous_semantics
-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
-- locus_alerts#properties.ztf_nneg:
-    reason: unsupported_or_ambiguous_semantics
-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
-- locus_alerts#properties.ztf_objectidps1:
-    reason: unsupported_or_ambiguous_semantics
-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
+    reason: "specialist detail: kept raw, mapped on request"
+    candidate_meaning: Gaia DR1 separation from the separate bright-neighbour search.
 - locus_alerts#properties.ztf_objectidps2:
-    reason: unsupported_or_ambiguous_semantics
-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
+    reason: "specialist detail: kept raw, mapped on request"
+    candidate_meaning: Native PS1 rank-2 neighbour detail retained with the candidate packet.
 - locus_alerts#properties.ztf_objectidps3:
-    reason: unsupported_or_ambiguous_semantics
-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
+    reason: "specialist detail: kept raw, mapped on request"
+    candidate_meaning: Native PS1 rank-3 neighbour detail retained with the candidate packet.
 - locus_alerts#properties.ztf_pdiffimfilename:
-    reason: unsupported_or_ambiguous_semantics
-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
+    reason: "bookkeeping"
+    candidate_meaning: Archive filename for the difference image.
 - locus_alerts#properties.ztf_programpi:
-    reason: unsupported_or_ambiguous_semantics
-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
+    reason: "bookkeeping"
+    candidate_meaning: Responsible PI for the observing program.
 - locus_alerts#properties.ztf_ra:
-    reason: redundant_raw_ztf_alias
-    candidate_meaning: redundant raw ZTF alias of emitted ANTARES normalized value
-- locus_alerts#properties.ztf_rcid:
-    reason: unsupported_or_ambiguous_semantics
-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
-- locus_alerts#properties.ztf_scorr:
-    reason: unsupported_or_ambiguous_semantics
-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
-- locus_alerts#properties.ztf_seeratio:
-    reason: unsupported_or_ambiguous_semantics
-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
-- locus_alerts#properties.ztf_sgmag1:
-    reason: unsupported_or_ambiguous_semantics
-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
+    reason: "redundancy"
+    candidate_meaning: Matches the mapped ANTARES right ascension.
 - locus_alerts#properties.ztf_sgmag2:
-    reason: unsupported_or_ambiguous_semantics
-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
+    reason: "specialist detail: kept raw, mapped on request"
+    candidate_meaning: Native PS1 rank-2 neighbour detail retained with the candidate packet.
 - locus_alerts#properties.ztf_sgmag3:
-    reason: unsupported_or_ambiguous_semantics
-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
-- locus_alerts#properties.ztf_sgscore1:
-    reason: unsupported_or_ambiguous_semantics
-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
+    reason: "specialist detail: kept raw, mapped on request"
+    candidate_meaning: Native PS1 rank-3 neighbour detail retained with the candidate packet.
 - locus_alerts#properties.ztf_sgscore2:
-    reason: unsupported_or_ambiguous_semantics
-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
+    reason: "specialist detail: kept raw, mapped on request"
+    candidate_meaning: Native PS1 rank-2 neighbour detail retained with the candidate packet.
 - locus_alerts#properties.ztf_sgscore3:
-    reason: unsupported_or_ambiguous_semantics
-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
+    reason: "specialist detail: kept raw, mapped on request"
+    candidate_meaning: Native PS1 rank-3 neighbour detail retained with the candidate packet.
 - locus_alerts#properties.ztf_sigmapsf:
-    reason: redundant_raw_ztf_alias
-    candidate_meaning: redundant raw ZTF alias of emitted ANTARES normalized value
-- locus_alerts#properties.ztf_simag1:
-    reason: unsupported_or_ambiguous_semantics
-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
+    reason: "redundancy"
+    candidate_meaning: Matches the mapped ANTARES PSF magnitude error.
 - locus_alerts#properties.ztf_simag2:
-    reason: unsupported_or_ambiguous_semantics
-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
+    reason: "specialist detail: kept raw, mapped on request"
+    candidate_meaning: Native PS1 rank-2 neighbour detail retained with the candidate packet.
 - locus_alerts#properties.ztf_simag3:
-    reason: unsupported_or_ambiguous_semantics
-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
-- locus_alerts#properties.ztf_sky:
-    reason: unsupported_or_ambiguous_semantics
-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
-- locus_alerts#properties.ztf_srmag1:
-    reason: unsupported_or_ambiguous_semantics
-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
+    reason: "specialist detail: kept raw, mapped on request"
+    candidate_meaning: Native PS1 rank-3 neighbour detail retained with the candidate packet.
 - locus_alerts#properties.ztf_srmag2:
-    reason: unsupported_or_ambiguous_semantics
-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
+    reason: "specialist detail: kept raw, mapped on request"
+    candidate_meaning: Native PS1 rank-2 neighbour detail retained with the candidate packet.
 - locus_alerts#properties.ztf_srmag3:
-    reason: unsupported_or_ambiguous_semantics
-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
-- locus_alerts#properties.ztf_ssdistnr:
-    reason: unsupported_or_ambiguous_semantics
-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
-- locus_alerts#properties.ztf_ssmagnr:
-    reason: unsupported_or_ambiguous_semantics
-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
-- locus_alerts#properties.ztf_ssnamenr:
-    reason: unsupported_or_ambiguous_semantics
-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
-- locus_alerts#properties.ztf_ssnrms:
-    reason: unsupported_or_ambiguous_semantics
-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
-- locus_alerts#properties.ztf_sumrat:
-    reason: unsupported_or_ambiguous_semantics
-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
-- locus_alerts#properties.ztf_szmag1:
-    reason: unsupported_or_ambiguous_semantics
-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
+    reason: "specialist detail: kept raw, mapped on request"
+    candidate_meaning: Native PS1 rank-3 neighbour detail retained with the candidate packet.
 - locus_alerts#properties.ztf_szmag2:
-    reason: unsupported_or_ambiguous_semantics
-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
+    reason: "specialist detail: kept raw, mapped on request"
+    candidate_meaning: Native PS1 rank-2 neighbour detail retained with the candidate packet.
 - locus_alerts#properties.ztf_szmag3:
-    reason: unsupported_or_ambiguous_semantics
-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
+    reason: "specialist detail: kept raw, mapped on request"
+    candidate_meaning: Native PS1 rank-3 neighbour detail retained with the candidate packet.
 - locus_alerts#properties.ztf_tblid:
-    reason: unsupported_or_ambiguous_semantics
-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
-- locus_alerts#properties.ztf_tooflag:
-    reason: unsupported_or_ambiguous_semantics
-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
-- locus_alerts#properties.ztf_xpos:
-    reason: unsupported_or_ambiguous_semantics
-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
-- locus_alerts#properties.ztf_ypos:
-    reason: unsupported_or_ambiguous_semantics
-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
-- locus_alerts#properties.ztf_zpclrcov:
-    reason: unsupported_or_ambiguous_semantics
-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
+    reason: "bookkeeping"
+    candidate_meaning: Internal pipeline extraction identifier.
 - locus_alerts#properties.ztf_zpmed:
-    reason: unsupported_or_ambiguous_semantics
-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
+    reason: "specialist detail: kept raw, mapped on request"
+    candidate_meaning: Median science-image calibration residual for this exposure. The across-filter zero point has a different scope.
 - locus_catalog_2mass#a:
     reason: 'specialist detail: kept raw, mapped on request'
     note: Outside the accepted new-structure subset; preserve the native specialist quantity without adding an ontology leaf. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html

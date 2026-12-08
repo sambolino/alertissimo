@@ -117,6 +117,9 @@ def native_outputs(broker, origin, value, mapped):
             if value.get("anomaly_score") is not None:
                 for producer, _ in mapped.get("properties.anomaly_score", (("anomaly_score", False),)):
                     yield producer, None
+            if value.get("ztf_classtar") is not None:
+                for producer, _ in mapped.get("properties.ztf_classtar", ()):
+                    yield producer, None
             if isinstance(value.get("tags"), list):
                 for tag in value["tags"]:
                     if isinstance(tag, str):

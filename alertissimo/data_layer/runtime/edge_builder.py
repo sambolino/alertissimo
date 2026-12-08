@@ -26,7 +26,9 @@ def build_classification_measurement_edges(
     blamed_dia_sources: Mapping[InternalRecordId, object],
 ) -> tuple[SemanticEdge, ...]:
     """Link native assertions within one execution and object partition."""
-    if broker != "fink" and not blamed_dia_sources:
+    antares_ztf = (broker, origin) == ("antares", "ztf")
+    same_row = broker == "fink" or antares_ztf
+    if not same_row and not blamed_dia_sources:
         return ()
 
     measurement_type = f"measurement@{origin}:{broker}"
@@ -36,7 +38,7 @@ def build_classification_measurement_edges(
         source = record.internal_source
         if record.semantic_type != measurement_type or source is None:
             continue
-        if broker == "fink":
+        if same_row:
             by_row[source] = record if source not in by_row else None
         elif source.payload_key == "diaSourcesList":
             source_id = _source_id(record.get("identity.source_id"))
@@ -49,10 +51,16 @@ def build_classification_measurement_edges(
         if noun != "classification" or record.internal_source is None:
             continue
         producer, _, channel = qualifier.partition(":")
-        if broker == "fink":
-            # The LSST composite label describes the object, including on cone rows.
-            if channel not in ("", "fink") or producer == "tns" or (origin == "lsst" and producer == "fink"):
-                continue
+        if same_row:
+            if antares_ztf:
+                # Locus-filter outputs have locus scope. Only the native
+                # SExtractor score describes the alert measurement itself.
+                if (producer, channel, record.internal_source.payload_key) != ("sextractor", "antares", "locus_alerts"):
+                    continue
+            else:
+                # The Fink LSST composite label describes the object, including on cone rows.
+                if channel not in ("", "fink") or producer == "tns" or (origin == "lsst" and producer == "fink"):
+                    continue
             measurement = by_row.get(record.internal_source)
         else:
             blamed = _source_id(blamed_dia_sources.get(record.internal_record_id))

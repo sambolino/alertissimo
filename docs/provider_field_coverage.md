@@ -67,6 +67,27 @@ features. For example, replace `summary@antares.photometry.i.mag.half_amplitude`
 with `summary@lsst:antares.photometry.i.feature.amplitude_magn`. Recompile
 affected older workflows from their DSL text.
 
+## ANTARES alert packets (8 December 2026)
+
+The reviewed `locus_alerts` entries add 44 ZTF and nine LSST fields. ZTF
+image diagnostics, reference-stack epochs and calibration values describe the
+supplying alert. Reference-stack epochs use MJD. Rubin science-image forced
+PSF means and standard errors stay in nJy on their DiaObject snapshots, and the
+Rubin target name stays on the alert measurement.
+
+ZTF's native SExtractor score uses
+`classification@sextractor:antares.contest.star.galaxy.score`. A
+`--derived_from-->` edge identifies the measurement from the same alert row.
+The PS1 rank-1 source and Gaia DR1 unrestricted nearest neighbour are separate
+alert-scoped crossmatch records, using `panstarrs` and `gaia_dr1` respectively.
+The Pan-STARRS release is unpinned. Its morphology score describes the matched
+source. MPC distance, name and magnitude stay on the ZTF measurement, with
+native `-999` and `"null"` sentinels treated as unknown.
+
+The remaining 35 ZTF and 11 LSST alert entries carry the reviewed ledger
+reasons. PS1 ranks 2 and 3, the bright Gaia neighbour and candidate-local
+detection history stay available in the raw alert.
+
 ## ANTARES catalogue closeout (version 24, 6 December 2026)
 
 Baseline: main `5c93bb4`, merged #422. This is the final ANTARES catalogue

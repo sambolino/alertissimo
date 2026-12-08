@@ -133,6 +133,32 @@
         {"label": "dsc_star", "codes": [1200], "scope": "candidate", "status": "candidate"}
       ],
       "sentinels": []
+    },
+    {
+      "producer": "sextractor",
+      "kind": "score_only",
+      "description": "ZTF candidate SExtractor star/galaxy score delivered on the ANTARES alert row. The native scale favours star near one. There is no probability calibration or selected class.",
+      "sources": [
+        "https://irsa.ipac.caltech.edu/data/ZTF/docs/ztf_pipelines_deliverables.pdf",
+        "tests/fixtures/antares/ztf/alerts.json"
+      ],
+      "vocabulary": [
+        {"label": "star.galaxy", "positive": [1200], "within": [1200, 1300], "scope": "candidate", "status": "candidate"}
+      ],
+      "sentinels": []
+    },
+    {
+      "producer": "panstarrs",
+      "kind": "score_only",
+      "description": "Native star/galaxy score of the nearest Pan-STARRS source in the ZTF alert packet. Source scope only. Catalogue release review is separate.",
+      "sources": [
+        "https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html",
+        "tests/fixtures/antares/ztf/alerts.json"
+      ],
+      "vocabulary": [
+        {"label": "star.galaxy", "positive": [1200], "within": [1200, 1300], "scope": "catalogue_association", "status": "catalogue_association"}
+      ],
+      "sentinels": []
     }
   ],
   "note": "No default headline: Superphot+ presupposes a supernova. Its reviewed subtype vocabulary is retained for later explicit producer queries/voices. Delivery-survey membership does not establish classifier input-survey provenance; no provenance is fabricated.",
