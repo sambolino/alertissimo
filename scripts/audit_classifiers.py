@@ -115,7 +115,8 @@ def native_outputs(broker, origin, value, mapped):
                 if value.get(raw) is not None:
                     yield producer, value[raw]
             if value.get("anomaly_score") is not None:
-                yield "anomaly_score", None
+                for producer, _ in mapped.get("properties.anomaly_score", (("anomaly_score", False),)):
+                    yield producer, None
             if isinstance(value.get("tags"), list):
                 for tag in value["tags"]:
                     if isinstance(tag, str):

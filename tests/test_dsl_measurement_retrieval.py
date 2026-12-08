@@ -130,7 +130,7 @@ def test_measurement_is_a_distinct_step_with_a_declared_bound_recipe(graph, brok
     result = validate_dsl(source, graph=graph, continue_from=None)
     assert result.is_valid and result.is_runnable, result.lowering_error
     workflow = result.compilation.workflow
-    assert workflow.dsl_version == 32
+    assert workflow.dsl_version == 33
     assert [step.op for step in workflow.steps] == ["lookup", "get_measurement"]
     assert isinstance(workflow.steps[-1], GetMeasurementStep)
     assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow

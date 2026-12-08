@@ -105,3 +105,17 @@ def test_nested_root_expansion_retains_corresponding_root_object():
     items = resolve_payload_items(payload, payload_key="candidates", payload_path="[].candidates[]")
     assert [item.root_value["objectId"] for item in items] == ["A", "B", "B"]
     assert [item.index_path for item in items] == [(0, 0), (1, 0), (1, 1)]
+
+
+def test_extract_raw_field_falls_back_to_the_exact_dotted_key():
+    native = "feature_bins_window1.0_offset0.0_eta_e_magn_g"
+    properties = {native: 0.375}
+    assert extract_raw_field({"properties": properties}, f"properties.{native}") == 0.375
+
+    properties["feature_bins_window1"] = {"0_offset0": {"0_eta_e_magn_g": 4.5}}
+    assert extract_raw_field({"properties": properties}, f"properties.{native}") == 4.5
+
+    properties["feature_bins_window1"]["0_offset0"].clear()
+    assert extract_raw_field({"properties": properties}, f"properties.{native}") == 0.375
+    with pytest.raises(RawFieldMissing):
+        extract_raw_field({"properties": properties}, f"properties.{native[:-1]}r")

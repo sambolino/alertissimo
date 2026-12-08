@@ -24,6 +24,49 @@ The same capture has 316 authoritative Alerts versus a 280-row secondary client
 lightcurve. Preserve the existing authoritative observation route instead of
 mapping duplicate representations as additional observations.
 
+## ANTARES locus statistics (version 33, 8 December 2026)
+
+Both pairs expose reviewed ANTARES light-curve features on object lookup, locus
+lookup, search and cone responses. There are 156 ZTF paths and 129 LSST paths,
+including 47 relocated LSST paths. A wire property such as
+`feature_bins_window1.0_offset0.0_eta_e_magn_g` maps to
+`summary@ztf:antares.photometry.g.feature.bins_window1_0_offset0_0_eta_e_magn`.
+The semantic name omits the wire prefix and band suffix, replaces punctuation
+with underscores, and preserves case. Each mapping records the exact wire key,
+definition and native units.
+
+Features and statistics describe one locus snapshot. Each record retains its
+execution and locus identity, including when the same object appears on several
+loci or two lookups deliver different feature values for one locus. Statistics
+requiring survey and object attribution stay raw on mixed or ambiguous loci.
+The feature extractor is `lc_feature_extractor`, with its deployed version
+unestablished. LSST's two native Stetson K flux fields stay raw pending a
+flux-error weighting check. The existing LSST flux χ² values keep their native
+scale under the new feature paths.
+
+`summary@<survey>:antares.alert_count` counts alerts in the snapshot.
+`detection_count` counts its magnitude-bearing detections. Separate LSST
+diaObject history rows still give each snapshot's native source count.
+`time.first_mjd` and `time.last_mjd` preserve the locus's reported MJD in its
+native clock, UTC for ZTF and TAI for LSST. Discovery `first`, `last` and
+`latest` continue to use their detection-history contracts. The brightest
+alert magnitude stays specialist detail in the raw receipt.
+
+ZTF supplies `classification@isolation_forest:antares.assessment.anomaly.score`
+on the native dimensionless scale, with larger scores indicating greater
+anomalousness. The summary carries the independent `flags.is_anomalous` and
+`flags.anomaly_mask_passed` when ANTARES supplies a recognized verdict or mask.
+A failed mask can accompany a native score.
+
+The four-reason review covered 745 ZTF and 404 LSST old-reason locus entries.
+After mapping, 81 ZTF and 48 LSST entries stay in the locus ledgers under the
+reviewed reasons. Alert-level ledger entries are outside this locus pass.
+
+DSL v33 retires the 21 bespoke photometry leaves behind the relocated LSST
+features. For example, replace `summary@antares.photometry.i.mag.half_amplitude`
+with `summary@lsst:antares.photometry.i.feature.amplitude_magn`. Recompile
+affected older workflows from their DSL text.
+
 ## ANTARES catalogue closeout (version 24, 6 December 2026)
 
 Baseline: main `5c93bb4`, merged #422. This is the final ANTARES catalogue

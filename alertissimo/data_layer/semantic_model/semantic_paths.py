@@ -73,7 +73,8 @@ def output_taxon_path(semantic_path: str) -> bool:
 
 def quantity_namespace_version(
     semantic_path: str, *, fink_possible: bool = True, lasair_lsst_possible: bool = True,
-    classification_membership: bool = False,
+    classification_membership: bool = False, antares_lsst_possible: bool = True,
+    antares_possible: bool = True, summary_membership: bool = False,
 ) -> int:
     """Version that assigns meaning to a previously generic semantic path.
 
@@ -85,6 +86,24 @@ def quantity_namespace_version(
         return 29
     noun, _, qualifiers = head.partition("@")
     producer, _, channel = qualifiers.partition(":")
+    if antares_lsst_possible:
+        rename = _output_rename(semantic_path)
+        if rename is not None and rename[1] == ANTARES_LOCUS_FEATURE_VERSION:
+            return ANTARES_LOCUS_FEATURE_VERSION
+        if noun == "summary" and (
+            producer == "antares" and channel in ("", "*", "antares")
+            and (not tail or tail == "photometry" or tail.startswith("photometry."))
+            or producer in ("", "*", "dsl") and channel in ("", "*", "antares")
+            and summary_membership and not tail
+        ):
+            return ANTARES_LOCUS_FEATURE_VERSION
+    if antares_possible and (
+        noun == "summary" and (channel == "antares" or channel in ("", "*") and producer in ("", "*", "dsl"))
+        and (tail in {"alert_count", "flags.is_anomalous", "flags.anomaly_mask_passed"}
+             or re.match(r"^photometry\.[^.]+\.feature(?:\.|$)", tail))
+        or noun == "classification" and producer == "isolation_forest" and channel in ("", "antares")
+    ):
+        return ANTARES_LOCUS_FEATURE_VERSION
     if (noun == "classification" and channel in ("", "*", "lasair") and lasair_lsst_possible
         and (producer == "r0b_lvra" or producer in ("", "*", "dsl")
              and (not tail and classification_membership
@@ -167,6 +186,33 @@ _CLASSIFICATION_RELOCATIONS = (
 )
 
 
+ANTARES_LOCUS_FEATURE_VERSION = 33
+# Retired shared photometry leaves had a single mapped source: ANTARES/LSST.
+_ANTARES_PHOTOMETRY_RENAMES = {
+    "flux.anderson_darling_normal": "anderson_darling_normal_flux",
+    "flux.chi2": "chi2_flux",
+    "flux.coefficient_of_variation": "mean_variance_flux",
+    "flux.cusum": "cusum_flux",
+    "flux.eta_e": "eta_e_flux",
+    "flux.excess_kurtosis": "kurtosis_flux",
+    "mag.anderson_darling_normal": "anderson_darling_normal_magn",
+    "mag.beyond_1_std": "beyond_1_std_magn",
+    "mag.beyond_2_std": "beyond_2_std_magn",
+    "mag.chi2": "chi2_magn",
+    "mag.cusum": "cusum_magn",
+    "mag.duration": "duration_magn",
+    "mag.eta_e": "eta_e_magn",
+    "mag.excess_kurtosis": "kurtosis_magn",
+    "mag.half_amplitude": "amplitude_magn",
+    "mag.linear_fit_reduced_chi2": "linear_fit_reduced_chi2_magn",
+    "mag.linear_fit_slope": "linear_fit_slope_magn",
+    "mag.maximum_deviation_from_median": "percent_amplitude_magn",
+    "mag.maximum_slope": "maximum_slope_magn",
+    "mag.mean": "mean_magn",
+    "mag.median_absolute_deviation": "median_absolute_deviation_magn",
+}
+
+
 def _output_rename(semantic_path: str, workflow_version: int | None = None):
     if workflow_version is None or workflow_version < 29:
         if replacement := _catalogue_label_rename(semantic_path):
@@ -176,6 +222,15 @@ def _output_rename(semantic_path: str, workflow_version: int | None = None):
     producer, colon, channel = qualifier.partition(":")
     producer = producer if at and producer not in {"dsl", "*"} else None
     channel = channel if colon else None
+    if (
+        noun == "summary" and channel in (None, "*", "antares")
+        and producer in (None, "antares", "lsst")
+        and (workflow_version is None or workflow_version < ANTARES_LOCUS_FEATURE_VERSION)
+    ):
+        container, _, suffix = tail.partition(".")
+        band, _, leaf = suffix.partition(".")
+        if container == "photometry" and band and (name := _ANTARES_PHOTOMETRY_RENAMES.get(leaf)):
+            return f"summary@lsst:antares.photometry.{band}.feature.{name}", ANTARES_LOCUS_FEATURE_VERSION
     if channel in (None, 'fink') and (workflow_version is None or workflow_version < 26):
         for family, owner, old, new in _CLASSIFICATION_RELOCATIONS:
             if noun == family and producer in (None, owner) and (tail == old or tail.startswith(old + '.')):

@@ -31,7 +31,7 @@ def test_authoritative_alert_semantics_and_aliases():
  assert all(a['properties']['ant_ra']==a['properties']['lsst_diaSource_ra'] and a['properties']['ant_dec']==a['properties']['lsst_diaSource_dec'] for a in alerts)
  assert all(a['properties']['ant_maglim']==a['properties']['ant_mag'] for a in alerts)
  p=build('get_by_lsst_dia_object_id',rich_locus());ds=records(p,'measurement@lsst:antares');assert len(ds)==16
- sf=dict(records(p,'summary@lsst:antares')[0].fields);assert sf['identity.object_id']==170587117485817955 and isinstance(sf['identity.object_id'],int) and sf['identity.antares_locus_id']=='ANT2026rq61krn5dipt';assert 'detection_count' not in sf and not any(k.startswith('time.') for k in sf)
+ sf=dict(records(p,'summary@lsst:antares')[0].fields);assert sf['identity.object_id']==170587117485817955 and isinstance(sf['identity.object_id'],int) and sf['identity.antares_locus_id']=='ANT2026rq61krn5dipt';assert sf['detection_count']==16 and sf['time.first_mjd']==61217.42118006405 and sf['time.last_mjd']==61235.41918367943
  assert all(dict(d.fields)['identity.object_id']==170587117485817955 and isinstance(dict(d.fields)['identity.object_id'],int) for d in ds)
  index=next(i for i,a in enumerate(alerts) if a['properties'].get('lsst_diaSource_reliabilityVersion') is not None and a['properties'].get('lsst_diaSource_trailAlgorithm') is not None)
  f=dict(ds[index].fields);assert {'identity.alert_id','identity.source_id','identity.object_id','identity.visit_id','identity.detector_id'}<=f.keys();assert f['quality.signal_to_noise']==alerts[index]['properties']['lsst_diaSource_snr'];assert isinstance(f['image_metrics.is_positive'],bool);assert p.edges==()
@@ -83,10 +83,10 @@ def test_search_cone_and_by_id_summaries():
 
 def test_promoted_antares_features_have_locus_surface_parity():
  expected=None
- paths={'photometry.i.mag.mean','photometry.i.mag.half_amplitude','photometry.i.flux.chi2'}
+ paths={'photometry.i.feature.mean_magn','photometry.i.feature.amplitude_magn','photometry.i.feature.chi2_flux'}
  debt=(MAPPINGS.parent/'unmapped_fields.yaml').read_text()
  for name,endpoint in [('get_by_lsst_dia_object_id.json','get_by_lsst_dia_object_id'),('get_by_id.json','get_by_id'),('search.json','search'),('cone_search.json','cone_search')]:
-  values=dict(records(build(endpoint,fixture(name)),'summary@antares')[0].fields)
+  values=dict(records(build(endpoint,fixture(name)),'summary@lsst:antares')[0].fields)
   current={path:values[path] for path in paths}
   expected=current if expected is None else expected
   assert current==expected
@@ -106,8 +106,8 @@ def test_historical_diaobject_snapshots_and_antares_feature_producer():
   for semantic,raw_name in [('position.ra','ra'),('position.dec','dec'),('position.ra.error','raErr'),('position.dec.error','decErr'),('position.ra_dec_covariance','ra_dec_Cov')]:assert snapshot[semantic]==props['lsst_diaObject_'+raw_name]
  assert [s['detection_count'] for s in snapshots]==[a['properties']['lsst_diaObject_nDiaSources'] for a in alerts]
  assert all(isinstance(s['identity.object_id'],int) for s in snapshots) and p.edges==()
- antares=dict(records(p,'summary@antares')[0].fields)
- assert {'photometry.i.mag.mean','photometry.i.mag.half_amplitude','photometry.r.mag.excess_kurtosis','photometry.i.flux.chi2'}<=antares.keys()
+ antares=dict(records(p,'summary@lsst:antares')[0].fields)
+ assert {'photometry.i.feature.mean_magn','photometry.i.feature.amplitude_magn','photometry.r.feature.kurtosis_magn','photometry.i.feature.chi2_flux'}<=antares.keys()
  assert not any('magnitude.' in k or '.flux.chi2' in k for s in snapshots for k in s)
 
 def test_diaobject_psf_aggregates_follow_frozen_alert_values():

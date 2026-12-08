@@ -761,43 +761,6 @@ levels:
             description: "Uncertainty of the corrected magnitude assuming a contribution from an extended component"
             unit: mag
       level: L0, L4
-      [mean]:
-        description: "Mean of the magnitude time series"
-        unit: mag
-      [half_amplitude]:
-        description: "Half the peak-to-peak magnitude range of the time series"
-        unit: mag
-      [maximum_deviation_from_median]:
-        description: "Maximum absolute deviation from the median of the magnitude time series"
-        unit: mag
-      [median_absolute_deviation]:
-        description: "Median absolute deviation of the magnitude time series"
-        unit: mag
-      [chi2]:
-        description: "Chi-square statistic of the magnitude time series"
-      [excess_kurtosis]:
-        description: "Excess kurtosis of the magnitude time series"
-      [eta_e]:
-        description: "Eta-e variability statistic of the magnitude time series"
-      [cusum]:
-        description: "Cumulative-sum variability statistic of the magnitude time series"
-      [anderson_darling_normal]:
-        description: "Anderson-Darling normality statistic of the magnitude time series"
-      [beyond_1_std]:
-        description: "Fraction of the magnitude time series beyond one standard deviation"
-      [beyond_2_std]:
-        description: "Fraction of the magnitude time series beyond two standard deviations"
-      [maximum_slope]:
-        description: "Maximum time-ordered slope of the magnitude time series"
-        unit: mag/day
-      [duration]:
-        description: "Duration of the magnitude time series"
-        unit: days
-      [linear_fit_slope]:
-        description: "Slope of a linear fit to the magnitude time series versus time"
-        unit: mag/day
-      [linear_fit_reduced_chi2]:
-        description: "Reduced chi-square of a linear fit to the magnitude time series versus time"
       [rate]:
         description: "Rate of change of magnitude"
         unit: mag/day
@@ -824,18 +787,6 @@ levels:
       [error]:
         description: "Uncertainty of the calibrated photometric flux quantity"
       level: L0, L4
-      [chi2]:
-        description: "Chi-square statistic of the flux time series"
-      [excess_kurtosis]:
-        description: "Excess kurtosis of the flux time series"
-      [eta_e]:
-        description: "Eta-e variability statistic of the flux time series"
-      [cusum]:
-        description: "Cumulative-sum variability statistic of the flux time series"
-      [anderson_darling_normal]:
-        description: "Anderson-Darling normality statistic of the flux time series"
-      [coefficient_of_variation]:
-        description: "Ratio of the flux time-series standard deviation to its mean"
     [mag_minus_psf]:
       description: "Standard-aperture magnitude minus PSF-fit magnitude"
       unit: mag
@@ -1880,6 +1831,12 @@ levels:
   [is_solar_system]:
     description: "Whether the object is identified or flagged as a Solar System object"
     type: boolean
+  [is_anomalous]:
+    description: "Whether the producer flagged the object as an outlier"
+    type: boolean
+  [anomaly_mask_passed]:
+    description: "Whether the object passed the masking cuts of the anomaly filter"
+    type: boolean
   [{field}]:
     description: "Additional object-level flag"
 
@@ -1907,6 +1864,9 @@ levels:
     --canonical_for--> <summary>@{producer}:{channel}
   [detection_count]:
     description: "Total number of detections for this object"
+    type: integer
+  [alert_count]:
+    description: "Producer-reported number of alerts represented in this summary"
     type: integer
   [coverage_count]:
     description: "Number of times position fell on a relevant field or detector"

@@ -51,7 +51,9 @@ from alertissimo.orchestration.ir import (
     and_predicates,
     iter_semantic_references,
 )
-from alertissimo.orchestration.ir.models import CONTEST_EVERY_VERSION, CONTEST_QUANTIFIER_VERSION
+from alertissimo.orchestration.ir.models import (
+    CONTEST_EVERY_VERSION, CONTEST_QUANTIFIER_VERSION, CURRENT_DSL_VERSION,
+)
 from alertissimo.orchestration.results import ResultOrderSpec, ResultViewSpec
 
 from .capability_validation import (
@@ -1544,7 +1546,7 @@ def _lower_fragment_intent(
     """Lower continuation intent using its actual canonical base."""
     # Validate the old prefix before a fresh clause can raise the run version.
     # Completed intent must not escape a recompilation guard through an upgrade.
-    if base_workflow.dsl_version < CONTEST_EVERY_VERSION:
+    if base_workflow.dsl_version < CURRENT_DSL_VERSION:
         try:
             WorkflowIR.model_validate(base_workflow.model_dump())
         except ValueError as error:
@@ -1672,8 +1674,11 @@ def _lower_fragment_intent(
         lasair_lsst_possible = not sources or any(
             source.broker in (None, "lasair") and source.origin in (None, "lsst") for source in sources
         )
+        antares_sources = [source for source in sources if source.broker in (None, "antares")]
         namespace_version = max((quantity_namespace_version(
             path, lasair_lsst_possible=lasair_lsst_possible, classification_membership=True,
+            antares_possible=not sources or bool(antares_sources),
+            antares_lsst_possible=not sources or any(source.origin in (None, "lsst") for source in antares_sources),
         ) for path in (
             *(ref.qualified_record_type + "." + ref.field_path for ref in new_references),
             *(key.expression for key in view.order_by or ()),

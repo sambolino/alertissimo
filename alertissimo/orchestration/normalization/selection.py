@@ -376,13 +376,15 @@ def validate_time_selection_payloads(step_run: StepRun, result, *, graph=None) -
                 # A singular complete history may carry an independently reported
                 # source count. Its own mapped count must agree before absence can
                 # be trusted; a short history is not an empty/complete search.
+                # A snapshot count is independent of the complete alert history.
                 if (graph is not None and proof.complete and proof.detection_identity is not None
                     and proof.response_identity is not None and proof.target_collection is None):
                     evidence = step_run.endpoint_plans[index]
                     fields = graph.fields_for_endpoint(evidence.broker, evidence.origin, evidence.endpoint)
                     count_fields = [item.raw_field for item in fields
                                     if item.semantic_record_type == f"summary@{evidence.origin}:{evidence.broker}"
-                                    and item.relative_field_path == "detection_count" and item.payload_path == "."]
+                                    and item.relative_field_path == "detection_count"
+                                    and item.payload_path == "." and item.count_scope != "snapshot"]
                     if count_fields:
                         counts = []
                         for field in count_fields:

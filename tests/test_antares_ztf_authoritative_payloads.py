@@ -39,8 +39,8 @@ def test_core_fixtures_have_zero_unaccounted(name,endpoint):
 
 def test_rich_composite_has_zero_unaccounted():
     report=audit_payload(rich_locus(),broker='antares',origin='ztf',endpoint='get_by_ztf_object_id')
-    assert 'Mapped leaves: 226' in report
-    assert 'Intentionally unmapped leaves: 676' in report
+    assert 'Mapped leaves: 392' in report
+    assert 'Intentionally unmapped leaves: 510' in report
     assert 'Delegated / structural leaves: 712' in report
     assert 'Unaccounted leaves: 0' in report
 
@@ -49,7 +49,12 @@ def test_locus_and_complete_alert_semantics():
     summary=records(portfolio,'summary@ztf:antares')[0]; sf=dict(summary.fields)
     assert sf['identity.object_id']=='ZTF20aafqubg'; assert sf['identity.antares_locus_id']=='ANT2020nb5h6'
     assert sf['position.ra']==50.84810593071894; assert sf['position.dec']==37.46783501531417
-    assert 'detection_count' not in sf and not any(r.semantic_type.startswith('classification@') for r in portfolio.records)
+    assert sf['alert_count'] == 280 and sf['detection_count'] == 56
+    assert sf['time.first_mjd'] == 58867.16378469998
+    assert sf['time.last_mjd'] == 61053.32165510021
+    assert [r.semantic_type for r in portfolio.records if r.semantic_type.startswith('classification@')] == [
+        'classification@isolation_forest:antares',
+    ]
     detections=records(portfolio,'measurement@ztf:antares'); assert len(detections)==316
     fields=[dict(r.fields) for r in detections]; assert all('identity.alert_id' in f for f in fields)
     assert sum(f.get('photometry.g.upper_limit') is False or f.get('photometry.r.upper_limit') is False for f in fields)==70

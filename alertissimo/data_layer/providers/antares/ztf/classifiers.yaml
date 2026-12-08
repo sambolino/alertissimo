@@ -87,9 +87,9 @@
       ]
     },
     {
-      "producer": "anomaly_score",
+      "producer": "isolation_forest",
       "kind": "score_only",
-      "description": "Native/mapped source name: anomaly_score. Native isolation-forest anomaly score. No class, acceptance threshold or probability calibration is inferred.",
+      "description": "Native field: anomaly_score. Mapped producer: isolation_forest. Native isolation-forest anomaly score. No class, acceptance threshold or probability calibration is inferred.",
       "sources": [
         "https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/if_anomaly_detection/",
         "tests/fixtures/antares/ztf/classifier_audit_425.json",

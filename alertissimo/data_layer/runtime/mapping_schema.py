@@ -32,7 +32,7 @@ PAYLOAD_KEYS = {"path", "endpoint", "description", "row_filter", "object_partiti
 OBJECT_PARTITION_KEYS = {"mode", "field"}
 TRANSFORM_KEYS = {
     "type", "map", "default", "factor", "skip_null", "skip_empty", "note", "object_key",
-    "requires", "index", "uncertainty_guard", "bit_test",
+    "requires", "index", "uncertainty_guard", "bit_test", "count_scope",
 }
 TRANSFORM_TYPES = {
     "boolean_not",
@@ -416,6 +416,14 @@ def _validate_mapping_file(path: Path, revision: tuple) -> None:
                 specification, TRANSFORM_KEYS,
                 f"{path}: transform {semantic_path!r} {raw_reference!r}",
             )
+            if "count_scope" in specification and (
+                not semantic_path.startswith("summary@")
+                or semantic_path.partition(".")[2] != "detection_count"
+                or specification["count_scope"] != "snapshot"
+            ):
+                raise MappingSchemaError(
+                    f"{path}: count_scope must be 'snapshot' on a summary detection_count mapping"
+                )
             if "bit_test" in specification:
                 where = f"{path}: transform {semantic_path!r} {raw_reference!r} bit_test"
                 bit_test = _mapping(specification["bit_test"], where)
