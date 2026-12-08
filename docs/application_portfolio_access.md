@@ -75,28 +75,30 @@ conflicts. It never assumes the first record is current, orders version strings,
 or substitutes retrieval time or Fink science-pipeline version for assertion time
 or classifier version.
 
-For alert-dependent classifications, an application can first select a measurement
-by its explicit observation-time policy, then request classifications from that
-same source row:
+For alert-dependent classifications, an application can select a measurement by
+its observation-time policy and follow incoming `--derived_from-->` edges:
 
 ```python
 # record_id comes from a chosen plotted point, after the application's time rule.
 measurement = candidate.get_record(record_id)
-if measurement is None or measurement.internal_source is None:
-    raise ValueError("chosen measurement has no source-row evidence")
-same_alert_assertions = classification_records(
-    candidate, semantic_type="classification@fink", source=measurement.internal_source,
-)
-execution = candidate.execution(measurement.internal_source.internal_execution_id)
+if measurement is None:
+    raise ValueError("chosen measurement is absent from the portfolio")
+assertions = [
+    candidate.get_record(edge.subject)
+    for edge in candidate.edges
+    if edge.edge_type == "--derived_from-->" and edge.target == measurement.internal_record_id
+]
+classifications = [record for record in assertions
+                   if record.semantic_type.startswith("classification@")]
 ```
 
-Source-row correlation compares the whole `InternalRecordSource`, including the
-execution, payload key/path and row index. Index zero alone proves no relationship
-across calls. It does not infer that an independently returned ALeRCE classifier
-assertion belongs to a particular measurement. Without a dated assertion or
-verified link to dated evidence, preserve the assertions and report that a newest
-choice is unavailable. Missing versions remain missing. All supplied source rows,
-including older assertions, remain available on the Portfolio.
+Fink creates the link from the whole `InternalRecordSource`, including the
+execution, payload key/path and index. Lasair/LSST uses the explicit blamed
+source identifier in the r0b annotation. For example, an ALeRCE per-object
+classifier can still be retrieved without a measurement edge. Without a dated
+assertion or verified link to dated evidence, preserve the assertions and report
+that a newest choice is unavailable. Missing versions remain missing. All supplied
+source rows, including older assertions, remain available on the Portfolio.
 
 The same source-row comparison can correlate a Fink measurement and its Pan-STARRS
 record before applying a consumer's combined cuts. Preserve separation units,

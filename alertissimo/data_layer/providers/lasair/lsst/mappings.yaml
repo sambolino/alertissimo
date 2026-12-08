@@ -29,6 +29,11 @@ payloads:
     path: diaForcedSourcesList[]
     object_partition:
       mode: single
+  annotations:
+    endpoint: object
+    path: lasairData.annotations[]
+    object_partition:
+      mode: single
   sherlock_object_classifications:
     endpoint: sherlock_object
     path: classifications{}
@@ -54,6 +59,11 @@ payloads:
 mappings:
   classification@tns:lasair.best.class:
   - object#lasairData.TNS.type
+  # The native annotation adapter admits only r0b_lvra rows with a numeric score.
+  classification@r0b_lvra:lasair.contest.real.bogus.score:
+  - annotations#classification
+  classification@r0b_lvra:lasair.provenance.producer.version:
+  - annotations#version
   summary@lsst:lasair.identity.object_id:
   - object#diaObjectId
   - object#diaObject.diaObjectId

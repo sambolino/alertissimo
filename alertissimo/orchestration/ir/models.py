@@ -19,7 +19,7 @@ from .predicates import Predicate, SemanticReference
 
 NonEmptyStr = Annotated[str, Field(min_length=1, pattern=r".*\S.*")]
 PositiveFloat = Annotated[float, Field(gt=0)]
-CURRENT_DSL_VERSION = 29
+CURRENT_DSL_VERSION = 30
 LIGHTCURVE_DERIVATION_METHOD = "photometry_v1"
 LIGHTCURVE_DERIVATION_ARRAYS = frozenset({"points", "forced_photometry_points", "magnitude_rate_points", "color_points"})
 
@@ -903,13 +903,21 @@ class WorkflowIR(IRModel):
         sources = [source for step in steps if isinstance(step, dict) for source in step.get("sources") or ()]
         fink_possible = not sources or any(not isinstance(source, dict) or source.get("broker") in (None, "fink")
                                            for source in sources)
+        lasair_lsst_possible = not sources or any(
+            not isinstance(source, dict) or (
+                source.get("broker") in (None, "lasair") and source.get("origin") in (None, "lsst")
+            ) for source in sources
+        )
 
-        def check(path):
+        def check(path, *, membership=False):
             if retired_quantity_path(path):
                 raise ValueError(
                     f"quantity path {path!r} was retired in version 24; recompile from its DSL text"
                 )
-            required = quantity_namespace_version(path, fink_possible=fink_possible)
+            required = quantity_namespace_version(
+                path, fink_possible=fink_possible, lasair_lsst_possible=lasair_lsst_possible,
+                classification_membership=membership,
+            )
             if type(version) is int and version < required:
                 raise ValueError(
                     f"quantity namespace {path!r} changed in version {required}; recompile from its DSL text"
@@ -944,7 +952,7 @@ class WorkflowIR(IRModel):
             path = path.strip().strip(".")
             return noun + ("." + path if path else "")
 
-        def reference(ref, collection=None):
+        def reference(ref, collection=None, *, membership=False):
             if isinstance(ref, BaseModel):
                 ref = ref.model_dump()
             if not isinstance(ref, dict):
@@ -956,7 +964,7 @@ class WorkflowIR(IRModel):
             else:
                 path = reference_path(ref)
                 if path is not None:
-                    check(path)
+                    check(path, membership=membership)
 
         def predicate(node, collection=None):
             if isinstance(node, BaseModel):
@@ -967,9 +975,12 @@ class WorkflowIR(IRModel):
                 raise ValueError("collection predicates require dsl_version 2")
             if node.get("kind") == "aggregate":
                 ref = node.get("reference", {})
-                reference(ref)
+                reference(ref, membership=node.get("function") == "count" and node.get("condition") is None)
                 collection = reference_path(ref) if isinstance(ref, dict) else None
                 predicate(node.get("condition"), collection)
+                return
+            if node.get("kind") == "exists":
+                reference(node.get("reference"), collection, membership=True)
                 return
             reference(node, collection)
             for name in ("reference", "left", "right", "operand"):
@@ -982,6 +993,8 @@ class WorkflowIR(IRModel):
         for step in steps:
             if not isinstance(step, dict):
                 continue
+            if step.get("op") == "get_classification" and step.get("classifier") == "r0b_lvra":
+                check("classification@r0b_lvra:lasair")
             predicate(step.get("predicate"))
             for component in step.get("required_components") or ():
                 reference(component)

@@ -1839,8 +1839,7 @@ Reported Fink science package and broker versions remain in their original
 measurement channel provenance, linked by the exact internal source row. No
 science package version is relabelled as a model checkpoint. Summary features
 retain the native extractor package version in channel.science_version. Versions and values in
-raw receipts are untouched. Same-row internal sources retain alert attribution;
-classification-to-measurement edges are the later lineage PR.
+raw receipts are untouched. Same-row internal sources retain alert attribution.
 
 Named retrieval (for example `with classification from cats via fink`) uses the
 existing classification recipe and all its required target-bound calls. An
@@ -1866,4 +1865,12 @@ The conditional domain `within` stays in the vocabulary. PR 3 (v29) moves
 Fink catalogue labels and the Gaia variability catalogue class to
 `classification.assessment.catalogue.class` on their crossmatch records. The
 other broker/survey mappings already use catalogue assessments for their
-embedded source labels. PR 6 remains the closeout.
+embedded source labels.
+
+PR 4 (v30) adds `--derived_from-->` from Fink alert classifications to the
+measurement from the same payload row. On Lasair/LSST, the `r0b_lvra` annotation
+supplies `contest.real.bogus.score` and its native version. Its explicit
+`blame_diaSourceId` links it to a unique entry in `diaSourcesList` in the same
+response. A missing, invalid or ambiguous source leaves the score unlinked.
+Source identifiers stay in measurements and raw receipts. Object-level labels
+such as Fink's Rubin composite, TNS and Sherlock carry no measurement edge.

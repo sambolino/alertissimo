@@ -32,6 +32,7 @@ from alertissimo.data_layer.semantic_model.validation import (
 
 from .capability_graph import split_semantic_path
 from .classification_headline import derive_output_taxa, load_policy
+from .edge_builder import build_classification_measurement_edges
 from .intrinsic_array_collector import (
     IntrinsicArrayCollectionError,
     collect_intrinsic_array_records,
@@ -434,6 +435,34 @@ def _complete_minimal_summary_identity(
         )
 
 
+def _lasair_r0b_annotation(row: Any) -> tuple[dict[str, Any], object] | None:
+    """Prepare the native r0b score and keep its blamed source out of record fields."""
+    if not isinstance(row, Mapping) or row.get("topic") != "r0b_lvra":
+        return None
+    value = row.get("classification")
+    if type(value) not in (int, float, str):
+        return None
+    try:
+        score = float(value)
+    except (ValueError, OverflowError):
+        return None
+    if not 0 <= score <= 1:
+        return None
+
+    version = row.get("version")
+    fields = {"classification": score}
+    if isinstance(version, str) and version.strip():
+        fields["version"] = version
+    metadata = row.get("classdict")
+    if isinstance(metadata, str):
+        try:
+            metadata = json.loads(metadata)
+        except (ValueError, RecursionError):
+            metadata = None
+    blame = metadata.get("blame_diaSourceId") if isinstance(metadata, Mapping) else None
+    return fields, blame
+
+
 def build_portfolios_from_execution(
     execution: ExecutionResult,
     *,
@@ -471,6 +500,7 @@ def build_portfolios_from_execution(
     transforms = document.get("transforms", {})
     mappings_by_payload = _prepare_mappings_by_payload(mappings, transforms)
     records_by_object: dict[Any, list[SemanticRecord]] = {}
+    blamed_dia_sources: dict[InternalRecordId, object] = {}
     make_record_id = record_id_factory or new_internal_record_id
     broker, origin = execution.execution_provenance.broker, execution.execution_provenance.origin
     inventory_path = root / broker / origin / "classifiers.yaml"
@@ -502,6 +532,13 @@ def build_portfolios_from_execution(
             payload_path=payload_path,
         )
         for item in items:
+            row = item.value
+            blame = None
+            if broker == "lasair" and origin == "lsst" and payload_key == "annotations":
+                annotation = _lasair_r0b_annotation(row)
+                if annotation is None:
+                    continue
+                row, blame = annotation
             mode = partition["mode"]
             if mode == "single":
                 partition_key: Any = ("single",)
@@ -545,13 +582,13 @@ def build_portfolios_from_execution(
                         # Guards inspect only this payload row, before value transforms.
                         # False, zero and empty values are present; null is not.
                         if any(
-                            extract_raw_field(item.value, required) is None
+                            extract_raw_field(row, required) is None
                             for required in (specification or {}).get("requires", ())
                         ):
                             continue
-                        if _uncertainty_is_unknown(item.value, specification):
+                        if _uncertainty_is_unknown(row, specification):
                             continue
-                        value = extract_raw_field(item.value, raw_field)
+                        value = extract_raw_field(row, raw_field)
                     except RawFieldMissing:
                         continue
                     # Skip explicit null/empty sentinels both before and after
@@ -602,9 +639,12 @@ def build_portfolios_from_execution(
                                               if inventory_path.is_file() else {})
                     fields.update(derive_output_taxa(fields, prefix=prefix, origin=origin,
                                                      method=classifier_methods.get(producer)))
+                record_id = make_record_id()
+                if semantic_type == "classification@r0b_lvra:lasair" and blame is not None:
+                    blamed_dia_sources[record_id] = blame
                 records_by_object.setdefault(partition_key, []).append(
                     SemanticRecord(
-                        internal_record_id=make_record_id(),
+                        internal_record_id=record_id,
                         semantic_type=semantic_type,
                         fields=fields,
                         internal_source=InternalRecordSource(
@@ -648,7 +688,9 @@ def build_portfolios_from_execution(
         Portfolio(
             internal_portfolio_id=internal_portfolio_id or new_internal_portfolio_id(),
             records=tuple(records),
-            edges=(),
+            edges=build_classification_measurement_edges(
+                records, broker=broker, origin=origin, blamed_dia_sources=blamed_dia_sources,
+            ),
             executions=(execution.execution_provenance,),
         )
         for records in records_by_object.values()
