@@ -1,0 +1,1094 @@
+diff --git a/alertissimo/data_layer/providers/antares/lsst/mappings.yaml b/alertissimo/data_layer/providers/antares/lsst/mappings.yaml
+index 4ec68c9..5498dcf 100644
+--- a/alertissimo/data_layer/providers/antares/lsst/mappings.yaml
++++ b/alertissimo/data_layer/providers/antares/lsst/mappings.yaml
+@@ -1880,7 +1880,54 @@ mappings:
+   crossmatch@gsc:antares.astrometric_solution.proper_motion.dec.error:
+   - locus_catalog_bright#decProperMotionErr
+ 
++  # Alert packet fields, scoped to the supplying row.
++  # description: properties.lsst_target_name. Native scheduler target string for the alert visit. https://rubin-scheduler.lsst.io/fbs-output-schema.html
++  measurement@lsst:antares.provenance.producer.program.target_name:
++  - locus_alerts#properties.lsst_target_name
++  # description: properties.lsst_diaObject_g_scienceFluxMean. DiaObject snapshot inverse-variance weighted forced science-image PSF flux in nJy. https://sdm-schemas.lsst.io/apdb.html#DiaObject
++  summary@lsst:antares.forced_photometry.g.psf.flux.mean:
++  - locus_alerts#properties.lsst_diaObject_g_scienceFluxMean
++  # description: properties.lsst_diaObject_g_scienceFluxMeanErr. Standard error of the same snapshot weighted forced science-image PSF mean in nJy. https://sdm-schemas.lsst.io/apdb.html#DiaObject
++  summary@lsst:antares.forced_photometry.g.psf.flux.mean.error:
++  - locus_alerts#properties.lsst_diaObject_g_scienceFluxMeanErr
++  # description: properties.lsst_diaObject_r_scienceFluxMean. DiaObject snapshot inverse-variance weighted forced science-image PSF flux in nJy. https://sdm-schemas.lsst.io/apdb.html#DiaObject
++  summary@lsst:antares.forced_photometry.r.psf.flux.mean:
++  - locus_alerts#properties.lsst_diaObject_r_scienceFluxMean
++  # description: properties.lsst_diaObject_r_scienceFluxMeanErr. Standard error of the same snapshot weighted forced science-image PSF mean in nJy. https://sdm-schemas.lsst.io/apdb.html#DiaObject
++  summary@lsst:antares.forced_photometry.r.psf.flux.mean.error:
++  - locus_alerts#properties.lsst_diaObject_r_scienceFluxMeanErr
++  # description: properties.lsst_diaObject_i_scienceFluxMean. DiaObject snapshot inverse-variance weighted forced science-image PSF flux in nJy. https://sdm-schemas.lsst.io/apdb.html#DiaObject
++  summary@lsst:antares.forced_photometry.i.psf.flux.mean:
++  - locus_alerts#properties.lsst_diaObject_i_scienceFluxMean
++  # description: properties.lsst_diaObject_i_scienceFluxMeanErr. Standard error of the same snapshot weighted forced science-image PSF mean in nJy. https://sdm-schemas.lsst.io/apdb.html#DiaObject
++  summary@lsst:antares.forced_photometry.i.psf.flux.mean.error:
++  - locus_alerts#properties.lsst_diaObject_i_scienceFluxMeanErr
++  # description: properties.lsst_diaObject_z_scienceFluxMean. DiaObject snapshot inverse-variance weighted forced science-image PSF flux in nJy. https://sdm-schemas.lsst.io/apdb.html#DiaObject
++  summary@lsst:antares.forced_photometry.z.psf.flux.mean:
++  - locus_alerts#properties.lsst_diaObject_z_scienceFluxMean
++  # description: properties.lsst_diaObject_z_scienceFluxMeanErr. Standard error of the same snapshot weighted forced science-image PSF mean in nJy. https://sdm-schemas.lsst.io/apdb.html#DiaObject
++  summary@lsst:antares.forced_photometry.z.psf.flux.mean.error:
++  - locus_alerts#properties.lsst_diaObject_z_scienceFluxMeanErr
++
+ transforms:
++  measurement@lsst:antares.provenance.producer.program.target_name:
++    locus_alerts#properties.lsst_target_name: {skip_null: true, skip_empty: true}
++  summary@lsst:antares.forced_photometry.g.psf.flux.mean:
++    locus_alerts#properties.lsst_diaObject_g_scienceFluxMean: {skip_null: true}
++  summary@lsst:antares.forced_photometry.g.psf.flux.mean.error:
++    locus_alerts#properties.lsst_diaObject_g_scienceFluxMeanErr: {skip_null: true}
++  summary@lsst:antares.forced_photometry.r.psf.flux.mean:
++    locus_alerts#properties.lsst_diaObject_r_scienceFluxMean: {skip_null: true}
++  summary@lsst:antares.forced_photometry.r.psf.flux.mean.error:
++    locus_alerts#properties.lsst_diaObject_r_scienceFluxMeanErr: {skip_null: true}
++  summary@lsst:antares.forced_photometry.i.psf.flux.mean:
++    locus_alerts#properties.lsst_diaObject_i_scienceFluxMean: {skip_null: true}
++  summary@lsst:antares.forced_photometry.i.psf.flux.mean.error:
++    locus_alerts#properties.lsst_diaObject_i_scienceFluxMeanErr: {skip_null: true}
++  summary@lsst:antares.forced_photometry.z.psf.flux.mean:
++    locus_alerts#properties.lsst_diaObject_z_scienceFluxMean: {skip_null: true}
++  summary@lsst:antares.forced_photometry.z.psf.flux.mean.error:
++    locus_alerts#properties.lsst_diaObject_z_scienceFluxMeanErr: {skip_null: true}
+   summary@lsst:antares.detection_count:
+     locus#properties.num_mag_values: &antares_locus_detection_count
+       count_scope: snapshot
+diff --git a/alertissimo/data_layer/providers/antares/lsst/unmapped_fields.yaml b/alertissimo/data_layer/providers/antares/lsst/unmapped_fields.yaml
+index dcf518e..f44b091 100644
+--- a/alertissimo/data_layer/providers/antares/lsst/unmapped_fields.yaml
++++ b/alertissimo/data_layer/providers/antares/lsst/unmapped_fields.yaml
+@@ -150,65 +150,38 @@ unmapped:
+     reason: 'specialist detail: kept raw, mapped on request'
+     candidate_meaning: Native locus roster. An index has no stable meaning across retrievals.
+ - locus_alerts#mjd:
+-    reason: redundant_raw_alias
+-    note: Exact duplicate of the mapped producer-native Rubin quantity across all 16 alerts.
++    reason: "redundancy"
++    candidate_meaning: Matches the mapped Rubin midpoint in TAI MJD.
+ - locus_alerts#processed_at:
+-    reason: processing_metadata
+-    note: Provider field lacks an exact existing semantic concept or is a redundant/schema-specific quantity.
++    reason: "bookkeeping"
++    candidate_meaning: ANTARES broker processing timestamp.
+ - locus_alerts#properties.ant_dec:
+-    reason: redundant_raw_alias
+-    note: ANTARES raw alias duplicates the mapped producer-native Rubin value.
++    reason: "redundancy"
++    candidate_meaning: Matches the mapped Rubin declination.
+ - locus_alerts#properties.ant_maglim:
+-    reason: unsupported_or_ambiguous_semantics
+-    note: Equals ant_mag in all 16 alerts; no independent evidence supports limiting-magnitude semantics.
++    reason: "unestablished meaning"
++    candidate_meaning: The captured value equals the detected magnitude. Rubin limiting-magnitude semantics are unverified.
+ - locus_alerts#properties.ant_mjd:
+-    reason: redundant_raw_alias
+-    note: ANTARES raw alias duplicates the mapped producer-native Rubin value.
++    reason: "redundancy"
++    candidate_meaning: Matches the mapped Rubin midpoint in TAI MJD.
+ - locus_alerts#properties.ant_passband:
+-    reason: processing_metadata
+-    note: Provider field lacks an exact existing semantic concept or is a redundant/schema-specific quantity.
++    reason: "redundancy"
++    candidate_meaning: Matches the mapped Rubin band.
+ - locus_alerts#properties.ant_ra:
+-    reason: redundant_raw_alias
+-    note: ANTARES raw alias duplicates the mapped producer-native Rubin value.
++    reason: "redundancy"
++    candidate_meaning: Matches the mapped Rubin right ascension.
+ - locus_alerts#properties.ant_survey:
+-    reason: provider_derived_feature
+-    note: Observed value 4 has no established LSST meaning.
++    reason: "unestablished meaning"
++    candidate_meaning: Only native code 4 is observed. A Rubin alert-state contract has not been established.
+ - locus_alerts#properties.ant_time_received:
+-    reason: processing_metadata
+-    note: Provider field lacks an exact existing semantic concept or is a redundant/schema-specific quantity.
+-- locus_alerts#properties.lsst_diaObject_g_scienceFluxMean:
+-    reason: diaobject_snapshot_quantity
+-    note: Rubin DiaObject snapshot quantity without an exact reusable ontology concept.
+-- locus_alerts#properties.lsst_diaObject_g_scienceFluxMeanErr:
+-    reason: diaobject_snapshot_quantity
+-    note: Rubin DiaObject snapshot quantity without an exact reusable ontology concept.
+-- locus_alerts#properties.lsst_diaObject_i_scienceFluxMean:
+-    reason: diaobject_snapshot_quantity
+-    note: Rubin DiaObject snapshot quantity without an exact reusable ontology concept.
+-- locus_alerts#properties.lsst_diaObject_i_scienceFluxMeanErr:
+-    reason: diaobject_snapshot_quantity
+-    note: Rubin DiaObject snapshot quantity without an exact reusable ontology concept.
+-- locus_alerts#properties.lsst_diaObject_r_scienceFluxMean:
+-    reason: diaobject_snapshot_quantity
+-    note: Rubin DiaObject snapshot quantity without an exact reusable ontology concept.
+-- locus_alerts#properties.lsst_diaObject_r_scienceFluxMeanErr:
+-    reason: diaobject_snapshot_quantity
+-    note: Rubin DiaObject snapshot quantity without an exact reusable ontology concept.
+-- locus_alerts#properties.lsst_diaObject_z_scienceFluxMean:
+-    reason: diaobject_snapshot_quantity
+-    note: Rubin DiaObject snapshot quantity without an exact reusable ontology concept.
+-- locus_alerts#properties.lsst_diaObject_z_scienceFluxMeanErr:
+-    reason: diaobject_snapshot_quantity
+-    note: Rubin DiaObject snapshot quantity without an exact reusable ontology concept.
++    reason: "bookkeeping"
++    candidate_meaning: ANTARES receipt timestamp.
+ - locus_alerts#properties.lsst_diaSource_parentDiaSourceId:
+-    reason: relationship_requires_edge
+-    note: Native Rubin identifier of the parent DiaSource from which this DiaSource was deblended. The authoritative transient capture contains zero/absence, and the semantic model represents such parent relationships on the edge plane rather than as intrinsic record identity. Promote when mapping-driven edge construction and non-sentinel authoritative evidence are available.
++    reason: "specialist detail: kept raw, mapped on request"
++    candidate_meaning: Deblending relationship to a parent detection. The captured native values are zero.
+ - locus_alerts#properties.lsst_observation_reason:
+-    reason: processing_metadata
+-    note: Provider field lacks an exact existing semantic concept or is a redundant/schema-specific quantity.
+-- locus_alerts#properties.lsst_target_name:
+-    reason: processing_metadata
+-    note: Provider field lacks an exact existing semantic concept or is a redundant/schema-specific quantity.
++    reason: "bookkeeping"
++    candidate_meaning: Rubin scheduler reason for the visit.
+ - locus_catalog_allwise#best_use_cntr:
+     reason: bookkeeping
+     note: Atlas extraction/tile/pixel/index or duplicate-resolution bookkeeping. best_use_cntr is not a source property or candidate association
+diff --git a/alertissimo/data_layer/providers/antares/ztf/classifiers.yaml b/alertissimo/data_layer/providers/antares/ztf/classifiers.yaml
+index e88aaf7..e83bcab 100644
+--- a/alertissimo/data_layer/providers/antares/ztf/classifiers.yaml
++++ b/alertissimo/data_layer/providers/antares/ztf/classifiers.yaml
+@@ -133,6 +133,32 @@
+         {"label": "dsc_star", "codes": [1200], "scope": "candidate", "status": "candidate"}
+       ],
+       "sentinels": []
++    },
++    {
++      "producer": "sextractor",
++      "kind": "score_only",
++      "description": "ZTF candidate SExtractor star/galaxy score delivered on the ANTARES alert row. The native scale favours star near one. There is no probability calibration or selected class.",
++      "sources": [
++        "https://irsa.ipac.caltech.edu/data/ZTF/docs/ztf_pipelines_deliverables.pdf",
++        "tests/fixtures/antares/ztf/alerts.json"
++      ],
++      "vocabulary": [
++        {"label": "star.galaxy", "positive": [1200], "within": [1200, 1300], "scope": "candidate", "status": "candidate"}
++      ],
++      "sentinels": []
++    },
++    {
++      "producer": "panstarrs",
++      "kind": "score_only",
++      "description": "Native star/galaxy score of the nearest Pan-STARRS source in the ZTF alert packet. Source scope only. Catalogue release review is separate.",
++      "sources": [
++        "https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html",
++        "tests/fixtures/antares/ztf/alerts.json"
++      ],
++      "vocabulary": [
++        {"label": "star.galaxy", "positive": [1200], "within": [1200, 1300], "scope": "catalogue_association", "status": "catalogue_association"}
++      ],
++      "sentinels": []
+     }
+   ],
+   "note": "No default headline: Superphot+ presupposes a supernova. Its reviewed subtype vocabulary is retained for later explicit producer queries/voices. Delivery-survey membership does not establish classifier input-survey provenance; no provenance is fabricated.",
+diff --git a/alertissimo/data_layer/providers/antares/ztf/mappings.yaml b/alertissimo/data_layer/providers/antares/ztf/mappings.yaml
+index 8df9da7..14a24fd 100644
+--- a/alertissimo/data_layer/providers/antares/ztf/mappings.yaml
++++ b/alertissimo/data_layer/providers/antares/ztf/mappings.yaml
+@@ -1861,7 +1861,229 @@ mappings:
+   crossmatch@gsc:antares.astrometric_solution.proper_motion.dec.error:
+   - locus_catalog_bright#decProperMotionErr
+ 
++  # Alert packet fields, scoped to the supplying row.
++  # description: properties.ztf_aimage. Windowed major-axis profile RMS in pixels. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
++  measurement@ztf:antares.image_metrics.aimage:
++  - locus_alerts#properties.ztf_aimage
++  # description: properties.ztf_bimage. Windowed minor-axis profile RMS in pixels. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
++  measurement@ztf:antares.image_metrics.bimage:
++  - locus_alerts#properties.ztf_bimage
++  # description: properties.ztf_fwhm. SExtractor source FWHM in pixels. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
++  measurement@ztf:antares.image_metrics.fwhm:
++  - locus_alerts#properties.ztf_fwhm
++  # description: properties.ztf_aimagerat. Major-axis profile RMS divided by FWHM. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
++  measurement@ztf:antares.image_metrics.aimage_ratio:
++  - locus_alerts#properties.ztf_aimagerat
++  # description: properties.ztf_bimagerat. Minor-axis profile RMS divided by FWHM. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
++  measurement@ztf:antares.image_metrics.bimage_ratio:
++  - locus_alerts#properties.ztf_bimagerat
++  # description: properties.ztf_elong. Ratio of major to minor profile RMS. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
++  measurement@ztf:antares.image_metrics.elongation:
++  - locus_alerts#properties.ztf_elong
++  # description: properties.ztf_nbad. Number of previously flagged bad pixels in the 5 by 5 stamp. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
++  measurement@ztf:antares.image_metrics.nbad_pixels:
++  - locus_alerts#properties.ztf_nbad
++  # description: properties.ztf_nneg. Number of negative pixels in the 5 by 5 stamp. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
++  measurement@ztf:antares.image_metrics.nneg_pixels:
++  - locus_alerts#properties.ztf_nneg
++  # description: properties.ztf_sumrat. Signed-sum to absolute-sum ratio in the median-filtered 5 by 5 stamp. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
++  measurement@ztf:antares.image_metrics.pixel_sum_ratio:
++  - locus_alerts#properties.ztf_sumrat
++  # description: properties.ztf_scorr. Peak matched-filter signal-to-noise. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
++  measurement@ztf:antares.image_metrics.scorr:
++  - locus_alerts#properties.ztf_scorr
++  # description: properties.ztf_ssnrms. PSF-convolved difference-image value divided by its standard deviation at the event. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
++  measurement@ztf:antares.image_metrics.ssnrms:
++  - locus_alerts#properties.ztf_ssnrms
++  # description: properties.ztf_dsnrms. Difference-image value divided by its standard deviation at the event. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
++  measurement@ztf:antares.image_metrics.dsnrms:
++  - locus_alerts#properties.ztf_dsnrms
++  # description: properties.ztf_dsdiff. Difference-image statistic minus the PSF-convolved image statistic. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
++  measurement@ztf:antares.image_metrics.dsdiff:
++  - locus_alerts#properties.ztf_dsdiff
++  # description: properties.ztf_seeratio. Ratio of difference-image seeing FWHM to candidate FWHM. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
++  measurement@ztf:antares.image_metrics.seeratio:
++  - locus_alerts#properties.ztf_seeratio
++  # description: properties.ztf_sky. Local sky background in native digital numbers. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
++  measurement@ztf:antares.image_metrics.sky_background:
++  - locus_alerts#properties.ztf_sky
++  # description: properties.ztf_xpos. Native image x coordinate in pixels. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
++  measurement@ztf:antares.position.image_x:
++  - locus_alerts#properties.ztf_xpos
++  # description: properties.ztf_ypos. Native image y coordinate in pixels. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
++  measurement@ztf:antares.position.image_y:
++  - locus_alerts#properties.ztf_ypos
++  # description: properties.ztf_mindtoedge. Distance to the nearest image edge in pixels. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
++  measurement@ztf:antares.position.distance_to_edge:
++  - locus_alerts#properties.ztf_mindtoedge
++  # description: properties.ztf_chipsf. Dimensionless reduced chi-square of the candidate PSF fit. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
++  measurement@ztf:antares.photometry.{filter}.psf.reduced_chi2:
++  - locus_alerts#properties.ztf_chipsf
++  # description: properties.ztf_magdiff. Aperture magnitude minus PSF-fit magnitude in mag. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
++  measurement@ztf:antares.photometry.{filter}.mag_minus_psf:
++  - locus_alerts#properties.ztf_magdiff
++  # description: properties.ztf_magfromlim. Difference-image limit minus aperture magnitude in mag. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
++  measurement@ztf:antares.photometry.{filter}.limit.mag_minus_aperture:
++  - locus_alerts#properties.ztf_magfromlim
++  # description: properties.ztf_jdstartref. JD of the earliest exposure used in the reference stack, expressed as MJD. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
++  measurement@ztf:antares.reference_image.time.first_mjd:
++  - locus_alerts#properties.ztf_jdstartref
++  # description: properties.ztf_jdendref. JD of the latest exposure used in the reference stack, expressed as MJD. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
++  measurement@ztf:antares.reference_image.time.last_mjd:
++  - locus_alerts#properties.ztf_jdendref
++  # description: properties.ztf_nframesref. Number of exposures used in the reference stack. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
++  measurement@ztf:antares.reference_image.nframes:
++  - locus_alerts#properties.ztf_nframesref
++  # description: properties.ztf_nmatches. Number of PS1 calibrators used for the science image. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
++  measurement@ztf:antares.calibration.nmatches:
++  - locus_alerts#properties.ztf_nmatches
++  # description: properties.ztf_clrmed. Median calibration colour in mag. ZTF uses PS1 g-r for g and r, and r-i for i. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
++  measurement@ztf:antares.calibration.color_median:
++  - locus_alerts#properties.ztf_clrmed
++  # description: properties.ztf_clrrms. RMS scatter of science-image calibrator colours in mag. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
++  measurement@ztf:antares.calibration.color_rms:
++  - locus_alerts#properties.ztf_clrrms
++  # description: properties.ztf_zpclrcov. Science-image zero-point and colour-coefficient covariance in mag squared. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
++  measurement@ztf:antares.calibration.{filter}.zero_point_covariance:
++  - locus_alerts#properties.ztf_zpclrcov
++  # description: properties.ztf_rcid. ZTF readout channel identifier, 0 through 63. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
++  measurement@ztf:antares.provenance.producer.rcid:
++  - locus_alerts#properties.ztf_rcid
++  # description: properties.ztf_tooflag. Target-of-opportunity exposure flag, native 0 or 1. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
++  measurement@ztf:antares.provenance.producer.too_flag:
++  - locus_alerts#properties.ztf_tooflag
++  # description: properties.ztf_ssdistnr. Separation to the nearest known Solar System object in arcsec. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
++  measurement@ztf:antares.solar_system.mpc_match.separation.total:
++  - locus_alerts#properties.ztf_ssdistnr
++  # description: properties.ztf_ssnamenr. Reported MPC name of the nearest known Solar System object. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
++  measurement@ztf:antares.solar_system.mpc_match.identity.object_id:
++  - locus_alerts#properties.ztf_ssnamenr
++  # description: properties.ztf_ssmagnr. Reported MPC magnitude for the nearest known object, usually V band. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
++  measurement@ztf:antares.solar_system.mpc_magnitude:
++  - locus_alerts#properties.ztf_ssmagnr
++  # description: properties.ztf_classtar. Candidate SExtractor morphology score on a star-versus-galaxy axis. Values closer to one favour star. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
++  classification@sextractor:antares.contest.star.galaxy.score:
++  - locus_alerts#properties.ztf_classtar
++  # description: properties.ztf_objectidps1. Identifier of the nearest PS1 source within 30 arcsec. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
++  crossmatch@panstarrs:antares.identity.object_id:
++  - locus_alerts#properties.ztf_objectidps1
++  # description: properties.ztf_distpsnr1. Separation to the rank-1 PS1 source in arcsec. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
++  crossmatch@panstarrs:antares.separation.total:
++  - locus_alerts#properties.ztf_distpsnr1
++  # description: properties.ztf_sgscore1. Rank-1 PS1 source morphology score. Values closer to one favour star. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
++  crossmatch@panstarrs:antares.classification.contest.star.galaxy.score:
++  - locus_alerts#properties.ztf_sgscore1
++  # description: properties.ztf_nmtchps. Total number of PS1 matches within 30 arcsec. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
++  crossmatch@panstarrs:antares.match_count:
++  - locus_alerts#properties.ztf_nmtchps
++  # description: properties.ztf_neargaia. Separation to the nearest Gaia DR1 source in arcsec, with no brightness cut. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
++  crossmatch@gaia_dr1:antares.separation.total:
++  - locus_alerts#properties.ztf_neargaia
++  # description: properties.ztf_maggaia. G magnitude of the nearest Gaia DR1 source, with no brightness cut. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
++  crossmatch@gaia_dr1:antares.photometry.G.mag:
++  - locus_alerts#properties.ztf_maggaia
++  # description: properties.ztf_sgmag1. Rank-1 PS1 source g-band PSF magnitude. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
++  crossmatch@panstarrs:antares.photometry.g.psf.mag:
++  - locus_alerts#properties.ztf_sgmag1
++  # description: properties.ztf_srmag1. Rank-1 PS1 source r-band PSF magnitude. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
++  crossmatch@panstarrs:antares.photometry.r.psf.mag:
++  - locus_alerts#properties.ztf_srmag1
++  # description: properties.ztf_simag1. Rank-1 PS1 source i-band PSF magnitude. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
++  crossmatch@panstarrs:antares.photometry.i.psf.mag:
++  - locus_alerts#properties.ztf_simag1
++  # description: properties.ztf_szmag1. Rank-1 PS1 source z-band PSF magnitude. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
++  crossmatch@panstarrs:antares.photometry.z.psf.mag:
++  - locus_alerts#properties.ztf_szmag1
++
+ transforms:
++  measurement@ztf:antares.image_metrics.aimage:
++    locus_alerts#properties.ztf_aimage: {skip_null: true}
++  measurement@ztf:antares.image_metrics.bimage:
++    locus_alerts#properties.ztf_bimage: {skip_null: true}
++  measurement@ztf:antares.image_metrics.fwhm:
++    locus_alerts#properties.ztf_fwhm: {skip_null: true}
++  measurement@ztf:antares.image_metrics.aimage_ratio:
++    locus_alerts#properties.ztf_aimagerat: {skip_null: true}
++  measurement@ztf:antares.image_metrics.bimage_ratio:
++    locus_alerts#properties.ztf_bimagerat: {skip_null: true}
++  measurement@ztf:antares.image_metrics.elongation:
++    locus_alerts#properties.ztf_elong: {skip_null: true}
++  measurement@ztf:antares.image_metrics.nbad_pixels:
++    locus_alerts#properties.ztf_nbad: {skip_null: true}
++  measurement@ztf:antares.image_metrics.nneg_pixels:
++    locus_alerts#properties.ztf_nneg: {skip_null: true}
++  measurement@ztf:antares.image_metrics.pixel_sum_ratio:
++    locus_alerts#properties.ztf_sumrat: {skip_null: true}
++  measurement@ztf:antares.image_metrics.scorr:
++    locus_alerts#properties.ztf_scorr: {skip_null: true}
++  measurement@ztf:antares.image_metrics.ssnrms:
++    locus_alerts#properties.ztf_ssnrms: {skip_null: true}
++  measurement@ztf:antares.image_metrics.dsnrms:
++    locus_alerts#properties.ztf_dsnrms: {skip_null: true}
++  measurement@ztf:antares.image_metrics.dsdiff:
++    locus_alerts#properties.ztf_dsdiff: {skip_null: true}
++  measurement@ztf:antares.image_metrics.seeratio:
++    locus_alerts#properties.ztf_seeratio: {skip_null: true}
++  measurement@ztf:antares.image_metrics.sky_background:
++    locus_alerts#properties.ztf_sky: {skip_null: true}
++  measurement@ztf:antares.position.image_x:
++    locus_alerts#properties.ztf_xpos: {skip_null: true}
++  measurement@ztf:antares.position.image_y:
++    locus_alerts#properties.ztf_ypos: {skip_null: true}
++  measurement@ztf:antares.position.distance_to_edge:
++    locus_alerts#properties.ztf_mindtoedge: {skip_null: true}
++  measurement@ztf:antares.photometry.{filter}.psf.reduced_chi2:
++    locus_alerts#properties.ztf_chipsf: {skip_null: true}
++  measurement@ztf:antares.photometry.{filter}.mag_minus_psf:
++    locus_alerts#properties.ztf_magdiff: {skip_null: true}
++  measurement@ztf:antares.photometry.{filter}.limit.mag_minus_aperture:
++    locus_alerts#properties.ztf_magfromlim: {skip_null: true}
++  measurement@ztf:antares.reference_image.time.first_mjd:
++    locus_alerts#properties.ztf_jdstartref: {type: jd_to_mjd, skip_null: true}
++  measurement@ztf:antares.reference_image.time.last_mjd:
++    locus_alerts#properties.ztf_jdendref: {type: jd_to_mjd, skip_null: true}
++  measurement@ztf:antares.reference_image.nframes:
++    locus_alerts#properties.ztf_nframesref: {skip_null: true}
++  measurement@ztf:antares.calibration.nmatches:
++    locus_alerts#properties.ztf_nmatches: {skip_null: true}
++  measurement@ztf:antares.calibration.color_median:
++    locus_alerts#properties.ztf_clrmed: {skip_null: true}
++  measurement@ztf:antares.calibration.color_rms:
++    locus_alerts#properties.ztf_clrrms: {skip_null: true}
++  measurement@ztf:antares.calibration.{filter}.zero_point_covariance:
++    locus_alerts#properties.ztf_zpclrcov: {skip_null: true}
++  measurement@ztf:antares.provenance.producer.rcid:
++    locus_alerts#properties.ztf_rcid: {skip_null: true}
++  measurement@ztf:antares.provenance.producer.too_flag:
++    locus_alerts#properties.ztf_tooflag: {skip_null: true}
++  measurement@ztf:antares.solar_system.mpc_match.separation.total:
++    locus_alerts#properties.ztf_ssdistnr: {type: value_map, map: {-999: null}, skip_null: true}
++  measurement@ztf:antares.solar_system.mpc_match.identity.object_id:
++    locus_alerts#properties.ztf_ssnamenr: {type: value_map, map: {'': null, 'null': null, Unknown: null}, skip_null: true}
++  measurement@ztf:antares.solar_system.mpc_magnitude:
++    locus_alerts#properties.ztf_ssmagnr: {type: value_map, map: {-999: null}, skip_null: true}
++  classification@sextractor:antares.contest.star.galaxy.score:
++    locus_alerts#properties.ztf_classtar: {skip_null: true}
++  crossmatch@panstarrs:antares.identity.object_id:
++    locus_alerts#properties.ztf_objectidps1: &ztf_packet_catalogue_null {type: value_map, map: {'': null, Unknown: null, nan: null, None: null, -999: null, -1: null}, skip_null: true}
++  crossmatch@panstarrs:antares.separation.total:
++    locus_alerts#properties.ztf_distpsnr1: *ztf_packet_catalogue_null
++  crossmatch@panstarrs:antares.classification.contest.star.galaxy.score:
++    locus_alerts#properties.ztf_sgscore1: *ztf_packet_catalogue_null
++  crossmatch@panstarrs:antares.match_count:
++    locus_alerts#properties.ztf_nmtchps: *ztf_packet_catalogue_null
++  crossmatch@gaia_dr1:antares.separation.total:
++    locus_alerts#properties.ztf_neargaia: *ztf_packet_catalogue_null
++  crossmatch@gaia_dr1:antares.photometry.G.mag:
++    locus_alerts#properties.ztf_maggaia: *ztf_packet_catalogue_null
++  crossmatch@panstarrs:antares.photometry.g.psf.mag:
++    locus_alerts#properties.ztf_sgmag1: *ztf_packet_catalogue_null
++  crossmatch@panstarrs:antares.photometry.r.psf.mag:
++    locus_alerts#properties.ztf_srmag1: *ztf_packet_catalogue_null
++  crossmatch@panstarrs:antares.photometry.i.psf.mag:
++    locus_alerts#properties.ztf_simag1: *ztf_packet_catalogue_null
++  crossmatch@panstarrs:antares.photometry.z.psf.mag:
++    locus_alerts#properties.ztf_szmag1: *ztf_packet_catalogue_null
+   summary@ztf:antares.detection_count:
+     locus#properties.num_mag_values: &antares_locus_detection_count
+       count_scope: snapshot
+diff --git a/alertissimo/data_layer/providers/antares/ztf/unmapped_fields.yaml b/alertissimo/data_layer/providers/antares/ztf/unmapped_fields.yaml
+index d5cb10b..0326382 100644
+--- a/alertissimo/data_layer/providers/antares/ztf/unmapped_fields.yaml
++++ b/alertissimo/data_layer/providers/antares/ztf/unmapped_fields.yaml
+@@ -249,242 +249,110 @@ unmapped:
+     reason: 'specialist detail: kept raw, mapped on request'
+     candidate_meaning: Native locus roster. An index has no stable meaning across retrievals.
+ - locus_alerts#processed_at:
+-    reason: structural_metadata
+-    candidate_meaning: Client processing timestamp; not an observation time.
++    reason: "bookkeeping"
++    candidate_meaning: ANTARES broker processing timestamp.
+ - locus_alerts#properties.ant_input_msg_time:
+-    reason: redundant_or_provider_native_field
+-    candidate_meaning: ANTARES-normalized or processing field without an additional exact ontology meaning.
++    reason: "bookkeeping"
++    candidate_meaning: ANTARES ingest message timestamp.
+ - locus_alerts#properties.ant_mjd:
+-    reason: redundant_or_provider_native_field
+-    candidate_meaning: ANTARES-normalized or processing field without an additional exact ontology meaning.
++    reason: "redundancy"
++    candidate_meaning: Matches the mapped locus_alerts observation mjd.
+ - locus_alerts#properties.ant_time_received:
+-    reason: redundant_or_provider_native_field
+-    candidate_meaning: ANTARES-normalized or processing field without an additional exact ontology meaning.
+-- locus_alerts#properties.ztf_aimage:
+-    reason: unsupported_or_ambiguous_semantics
+-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
+-- locus_alerts#properties.ztf_aimagerat:
+-    reason: unsupported_or_ambiguous_semantics
+-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
+-- locus_alerts#properties.ztf_bimage:
+-    reason: unsupported_or_ambiguous_semantics
+-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
+-- locus_alerts#properties.ztf_bimagerat:
+-    reason: unsupported_or_ambiguous_semantics
+-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
+-- locus_alerts#properties.ztf_chipsf:
+-    reason: unsupported_or_ambiguous_semantics
+-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
+-- locus_alerts#properties.ztf_classtar:
+-    reason: unsupported_or_ambiguous_semantics
+-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
+-- locus_alerts#properties.ztf_clrmed:
+-    reason: unsupported_or_ambiguous_semantics
+-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
+-- locus_alerts#properties.ztf_clrrms:
+-    reason: unsupported_or_ambiguous_semantics
+-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
++    reason: "bookkeeping"
++    candidate_meaning: ANTARES receipt timestamp.
+ - locus_alerts#properties.ztf_dec:
+-    reason: redundant_raw_ztf_alias
+-    candidate_meaning: redundant raw ZTF alias of emitted ANTARES normalized value
++    reason: "redundancy"
++    candidate_meaning: Matches the mapped ANTARES declination.
+ - locus_alerts#properties.ztf_diffmaglim:
+-    reason: redundant_raw_ztf_alias
+-    candidate_meaning: redundant raw ZTF alias of emitted ANTARES normalized value
+-- locus_alerts#properties.ztf_distpsnr1:
+-    reason: unsupported_or_ambiguous_semantics
+-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
++    reason: "redundancy"
++    candidate_meaning: Matches the mapped ANTARES limiting magnitude.
+ - locus_alerts#properties.ztf_distpsnr2:
+-    reason: unsupported_or_ambiguous_semantics
+-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
++    reason: "specialist detail: kept raw, mapped on request"
++    candidate_meaning: Native PS1 rank-2 neighbour detail retained with the candidate packet.
+ - locus_alerts#properties.ztf_distpsnr3:
+-    reason: unsupported_or_ambiguous_semantics
+-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
+-- locus_alerts#properties.ztf_dsdiff:
+-    reason: unsupported_or_ambiguous_semantics
+-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
+-- locus_alerts#properties.ztf_dsnrms:
+-    reason: unsupported_or_ambiguous_semantics
+-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
+-- locus_alerts#properties.ztf_elong:
+-    reason: unsupported_or_ambiguous_semantics
+-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
++    reason: "specialist detail: kept raw, mapped on request"
++    candidate_meaning: Native PS1 rank-3 neighbour detail retained with the candidate packet.
+ - locus_alerts#properties.ztf_fid:
+-    reason: unsupported_or_ambiguous_semantics
+-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
+-- locus_alerts#properties.ztf_fwhm:
+-    reason: unsupported_or_ambiguous_semantics
+-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
++    reason: "redundancy"
++    candidate_meaning: Native filter code duplicates the mapped ANTARES passband.
+ - locus_alerts#properties.ztf_jd:
+-    reason: unsupported_or_ambiguous_semantics
+-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
++    reason: "redundancy"
++    candidate_meaning: Native JD converted to the observation MJD already mapped on the alert.
+ - locus_alerts#properties.ztf_jdendhist:
+-    reason: unsupported_or_ambiguous_semantics
+-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
+-- locus_alerts#properties.ztf_jdendref:
+-    reason: unsupported_or_ambiguous_semantics
+-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
++    reason: "specialist detail: kept raw, mapped on request"
++    candidate_meaning: Last native epoch of the restricted candidate-local detection history.
+ - locus_alerts#properties.ztf_jdstarthist:
+-    reason: unsupported_or_ambiguous_semantics
+-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
+-- locus_alerts#properties.ztf_jdstartref:
+-    reason: unsupported_or_ambiguous_semantics
+-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
+-- locus_alerts#properties.ztf_magdiff:
+-    reason: unsupported_or_ambiguous_semantics
+-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
+-- locus_alerts#properties.ztf_magfromlim:
+-    reason: unsupported_or_ambiguous_semantics
+-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
+-- locus_alerts#properties.ztf_maggaia:
+-    reason: unsupported_or_ambiguous_semantics
+-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
++    reason: "specialist detail: kept raw, mapped on request"
++    candidate_meaning: First native epoch of the restricted candidate-local detection history.
+ - locus_alerts#properties.ztf_maggaiabright:
+-    reason: unsupported_or_ambiguous_semantics
+-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
++    reason: "specialist detail: kept raw, mapped on request"
++    candidate_meaning: Gaia DR1 G magnitude from the separate bright-neighbour search.
+ - locus_alerts#properties.ztf_magpsf:
+-    reason: redundant_raw_ztf_alias
+-    candidate_meaning: redundant raw ZTF alias of emitted ANTARES normalized value
+-- locus_alerts#properties.ztf_mindtoedge:
+-    reason: unsupported_or_ambiguous_semantics
+-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
+-- locus_alerts#properties.ztf_nbad:
+-    reason: unsupported_or_ambiguous_semantics
+-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
++    reason: "redundancy"
++    candidate_meaning: Matches the mapped ANTARES PSF magnitude.
+ - locus_alerts#properties.ztf_ncovhist:
+-    reason: unsupported_or_ambiguous_semantics
+-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
++    reason: "specialist detail: kept raw, mapped on request"
++    candidate_meaning: ZTF coverage count for this alert position across survey fields and readout channels.
+ - locus_alerts#properties.ztf_ndethist:
+-    reason: unsupported_or_ambiguous_semantics
+-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
+-- locus_alerts#properties.ztf_neargaia:
+-    reason: unsupported_or_ambiguous_semantics
+-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
++    reason: "specialist detail: kept raw, mapped on request"
++    candidate_meaning: ZTF detection count for the candidate field and readout channel, including lower-S/N detections.
+ - locus_alerts#properties.ztf_neargaiabright:
+-    reason: unsupported_or_ambiguous_semantics
+-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
+-- locus_alerts#properties.ztf_nframesref:
+-    reason: unsupported_or_ambiguous_semantics
+-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
+-- locus_alerts#properties.ztf_nmatches:
+-    reason: unsupported_or_ambiguous_semantics
+-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
+-- locus_alerts#properties.ztf_nmtchps:
+-    reason: unsupported_or_ambiguous_semantics
+-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
+-- locus_alerts#properties.ztf_nneg:
+-    reason: unsupported_or_ambiguous_semantics
+-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
+-- locus_alerts#properties.ztf_objectidps1:
+-    reason: unsupported_or_ambiguous_semantics
+-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
++    reason: "specialist detail: kept raw, mapped on request"
++    candidate_meaning: Gaia DR1 separation from the separate bright-neighbour search.
+ - locus_alerts#properties.ztf_objectidps2:
+-    reason: unsupported_or_ambiguous_semantics
+-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
++    reason: "specialist detail: kept raw, mapped on request"
++    candidate_meaning: Native PS1 rank-2 neighbour detail retained with the candidate packet.
+ - locus_alerts#properties.ztf_objectidps3:
+-    reason: unsupported_or_ambiguous_semantics
+-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
++    reason: "specialist detail: kept raw, mapped on request"
++    candidate_meaning: Native PS1 rank-3 neighbour detail retained with the candidate packet.
+ - locus_alerts#properties.ztf_pdiffimfilename:
+-    reason: unsupported_or_ambiguous_semantics
+-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
++    reason: "bookkeeping"
++    candidate_meaning: Archive filename for the difference image.
+ - locus_alerts#properties.ztf_programpi:
+-    reason: unsupported_or_ambiguous_semantics
+-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
++    reason: "bookkeeping"
++    candidate_meaning: Responsible PI for the observing program.
+ - locus_alerts#properties.ztf_ra:
+-    reason: redundant_raw_ztf_alias
+-    candidate_meaning: redundant raw ZTF alias of emitted ANTARES normalized value
+-- locus_alerts#properties.ztf_rcid:
+-    reason: unsupported_or_ambiguous_semantics
+-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
+-- locus_alerts#properties.ztf_scorr:
+-    reason: unsupported_or_ambiguous_semantics
+-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
+-- locus_alerts#properties.ztf_seeratio:
+-    reason: unsupported_or_ambiguous_semantics
+-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
+-- locus_alerts#properties.ztf_sgmag1:
+-    reason: unsupported_or_ambiguous_semantics
+-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
++    reason: "redundancy"
++    candidate_meaning: Matches the mapped ANTARES right ascension.
+ - locus_alerts#properties.ztf_sgmag2:
+-    reason: unsupported_or_ambiguous_semantics
+-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
++    reason: "specialist detail: kept raw, mapped on request"
++    candidate_meaning: Native PS1 rank-2 neighbour detail retained with the candidate packet.
+ - locus_alerts#properties.ztf_sgmag3:
+-    reason: unsupported_or_ambiguous_semantics
+-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
+-- locus_alerts#properties.ztf_sgscore1:
+-    reason: unsupported_or_ambiguous_semantics
+-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
++    reason: "specialist detail: kept raw, mapped on request"
++    candidate_meaning: Native PS1 rank-3 neighbour detail retained with the candidate packet.
+ - locus_alerts#properties.ztf_sgscore2:
+-    reason: unsupported_or_ambiguous_semantics
+-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
++    reason: "specialist detail: kept raw, mapped on request"
++    candidate_meaning: Native PS1 rank-2 neighbour detail retained with the candidate packet.
+ - locus_alerts#properties.ztf_sgscore3:
+-    reason: unsupported_or_ambiguous_semantics
+-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
++    reason: "specialist detail: kept raw, mapped on request"
++    candidate_meaning: Native PS1 rank-3 neighbour detail retained with the candidate packet.
+ - locus_alerts#properties.ztf_sigmapsf:
+-    reason: redundant_raw_ztf_alias
+-    candidate_meaning: redundant raw ZTF alias of emitted ANTARES normalized value
+-- locus_alerts#properties.ztf_simag1:
+-    reason: unsupported_or_ambiguous_semantics
+-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
++    reason: "redundancy"
++    candidate_meaning: Matches the mapped ANTARES PSF magnitude error.
+ - locus_alerts#properties.ztf_simag2:
+-    reason: unsupported_or_ambiguous_semantics
+-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
++    reason: "specialist detail: kept raw, mapped on request"
++    candidate_meaning: Native PS1 rank-2 neighbour detail retained with the candidate packet.
+ - locus_alerts#properties.ztf_simag3:
+-    reason: unsupported_or_ambiguous_semantics
+-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
+-- locus_alerts#properties.ztf_sky:
+-    reason: unsupported_or_ambiguous_semantics
+-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
+-- locus_alerts#properties.ztf_srmag1:
+-    reason: unsupported_or_ambiguous_semantics
+-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
++    reason: "specialist detail: kept raw, mapped on request"
++    candidate_meaning: Native PS1 rank-3 neighbour detail retained with the candidate packet.
+ - locus_alerts#properties.ztf_srmag2:
+-    reason: unsupported_or_ambiguous_semantics
+-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
++    reason: "specialist detail: kept raw, mapped on request"
++    candidate_meaning: Native PS1 rank-2 neighbour detail retained with the candidate packet.
+ - locus_alerts#properties.ztf_srmag3:
+-    reason: unsupported_or_ambiguous_semantics
+-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
+-- locus_alerts#properties.ztf_ssdistnr:
+-    reason: unsupported_or_ambiguous_semantics
+-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
+-- locus_alerts#properties.ztf_ssmagnr:
+-    reason: unsupported_or_ambiguous_semantics
+-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
+-- locus_alerts#properties.ztf_ssnamenr:
+-    reason: unsupported_or_ambiguous_semantics
+-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
+-- locus_alerts#properties.ztf_ssnrms:
+-    reason: unsupported_or_ambiguous_semantics
+-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
+-- locus_alerts#properties.ztf_sumrat:
+-    reason: unsupported_or_ambiguous_semantics
+-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
+-- locus_alerts#properties.ztf_szmag1:
+-    reason: unsupported_or_ambiguous_semantics
+-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
++    reason: "specialist detail: kept raw, mapped on request"
++    candidate_meaning: Native PS1 rank-3 neighbour detail retained with the candidate packet.
+ - locus_alerts#properties.ztf_szmag2:
+-    reason: unsupported_or_ambiguous_semantics
+-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
++    reason: "specialist detail: kept raw, mapped on request"
++    candidate_meaning: Native PS1 rank-2 neighbour detail retained with the candidate packet.
+ - locus_alerts#properties.ztf_szmag3:
+-    reason: unsupported_or_ambiguous_semantics
+-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
++    reason: "specialist detail: kept raw, mapped on request"
++    candidate_meaning: Native PS1 rank-3 neighbour detail retained with the candidate packet.
+ - locus_alerts#properties.ztf_tblid:
+-    reason: unsupported_or_ambiguous_semantics
+-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
+-- locus_alerts#properties.ztf_tooflag:
+-    reason: unsupported_or_ambiguous_semantics
+-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
+-- locus_alerts#properties.ztf_xpos:
+-    reason: unsupported_or_ambiguous_semantics
+-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
+-- locus_alerts#properties.ztf_ypos:
+-    reason: unsupported_or_ambiguous_semantics
+-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
+-- locus_alerts#properties.ztf_zpclrcov:
+-    reason: unsupported_or_ambiguous_semantics
+-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
++    reason: "bookkeeping"
++    candidate_meaning: Internal pipeline extraction identifier.
+ - locus_alerts#properties.ztf_zpmed:
+-    reason: unsupported_or_ambiguous_semantics
+-    candidate_meaning: Observed provider field intentionally retained as semantic debt; no exact same-meaning ontology mapping is established.
++    reason: "specialist detail: kept raw, mapped on request"
++    candidate_meaning: Median science-image calibration residual for this exposure. The across-filter zero point has a different scope.
+ - locus_catalog_2mass#a:
+     reason: 'specialist detail: kept raw, mapped on request'
+     note: Outside the accepted new-structure subset; preserve the native specialist quantity without adding an ontology leaf. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html
+diff --git a/alertissimo/data_layer/runtime/edge_builder.py b/alertissimo/data_layer/runtime/edge_builder.py
+index 0cfbbb9..998a5e9 100644
+--- a/alertissimo/data_layer/runtime/edge_builder.py
++++ b/alertissimo/data_layer/runtime/edge_builder.py
+@@ -26,7 +26,9 @@ def build_classification_measurement_edges(
+     blamed_dia_sources: Mapping[InternalRecordId, object],
+ ) -> tuple[SemanticEdge, ...]:
+     """Link native assertions within one execution and object partition."""
+-    if broker != "fink" and not blamed_dia_sources:
++    antares_ztf = (broker, origin) == ("antares", "ztf")
++    same_row = broker == "fink" or antares_ztf
++    if not same_row and not blamed_dia_sources:
+         return ()
+ 
+     measurement_type = f"measurement@{origin}:{broker}"
+@@ -36,7 +38,7 @@ def build_classification_measurement_edges(
+         source = record.internal_source
+         if record.semantic_type != measurement_type or source is None:
+             continue
+-        if broker == "fink":
++        if same_row:
+             by_row[source] = record if source not in by_row else None
+         elif source.payload_key == "diaSourcesList":
+             source_id = _source_id(record.get("identity.source_id"))
+@@ -49,10 +51,16 @@ def build_classification_measurement_edges(
+         if noun != "classification" or record.internal_source is None:
+             continue
+         producer, _, channel = qualifier.partition(":")
+-        if broker == "fink":
+-            # The LSST composite label describes the object, including on cone rows.
+-            if channel not in ("", "fink") or producer == "tns" or (origin == "lsst" and producer == "fink"):
+-                continue
++        if same_row:
++            if antares_ztf:
++                # Locus-filter outputs have locus scope. Only the native
++                # SExtractor score describes the alert measurement itself.
++                if (producer, channel, record.internal_source.payload_key) != ("sextractor", "antares", "locus_alerts"):
++                    continue
++            else:
++                # The Fink LSST composite label describes the object, including on cone rows.
++                if channel not in ("", "fink") or producer == "tns" or (origin == "lsst" and producer == "fink"):
++                    continue
+             measurement = by_row.get(record.internal_source)
+         else:
+             blamed = _source_id(blamed_dia_sources.get(record.internal_record_id))
+diff --git a/docs/provider_field_coverage.md b/docs/provider_field_coverage.md
+index 7c3d83b..25e257a 100644
+--- a/docs/provider_field_coverage.md
++++ b/docs/provider_field_coverage.md
+@@ -67,6 +67,27 @@ features. For example, replace `summary@antares.photometry.i.mag.half_amplitude`
+ with `summary@lsst:antares.photometry.i.feature.amplitude_magn`. Recompile
+ affected older workflows from their DSL text.
+ 
++## ANTARES alert packets (8 December 2026)
++
++The reviewed `locus_alerts` entries add 44 ZTF and nine LSST fields. ZTF
++image diagnostics, reference-stack epochs and calibration values describe the
++supplying alert. Reference-stack epochs use MJD. Rubin science-image forced
++PSF means and standard errors stay in nJy on their DiaObject snapshots, and the
++Rubin target name stays on the alert measurement.
++
++ZTF's native SExtractor score uses
++`classification@sextractor:antares.contest.star.galaxy.score`. A
++`--derived_from-->` edge identifies the measurement from the same alert row.
++The PS1 rank-1 source and Gaia DR1 unrestricted nearest neighbour are separate
++alert-scoped crossmatch records, using `panstarrs` and `gaia_dr1` respectively.
++The Pan-STARRS release is unpinned. Its morphology score describes the matched
++source. MPC distance, name and magnitude stay on the ZTF measurement, with
++native `-999` and `"null"` sentinels treated as unknown.
++
++The remaining 35 ZTF and 11 LSST alert entries carry the reviewed ledger
++reasons. PS1 ranks 2 and 3, the bright Gaia neighbour and candidate-local
++detection history stay available in the raw alert.
++
+ ## ANTARES catalogue closeout (version 24, 6 December 2026)
+ 
+ Baseline: main `5c93bb4`, merged #422. This is the final ANTARES catalogue
+diff --git a/scripts/audit_classifiers.py b/scripts/audit_classifiers.py
+index 07970f7..a293f13 100644
+--- a/scripts/audit_classifiers.py
++++ b/scripts/audit_classifiers.py
+@@ -117,6 +117,9 @@ def native_outputs(broker, origin, value, mapped):
+             if value.get("anomaly_score") is not None:
+                 for producer, _ in mapped.get("properties.anomaly_score", (("anomaly_score", False),)):
+                     yield producer, None
++            if value.get("ztf_classtar") is not None:
++                for producer, _ in mapped.get("properties.ztf_classtar", ()):
++                    yield producer, None
+             if isinstance(value.get("tags"), list):
+                 for tag in value["tags"]:
+                     if isinstance(tag, str):
+diff --git a/tests/test_antares_lsst_authoritative_payloads.py b/tests/test_antares_lsst_authoritative_payloads.py
+index 5aaa0f9..98588a0 100644
+--- a/tests/test_antares_lsst_authoritative_payloads.py
++++ b/tests/test_antares_lsst_authoritative_payloads.py
+@@ -118,3 +118,32 @@ def test_diaobject_psf_aggregates_follow_frozen_alert_values():
+    for band in 'ugrizy':
+     prefix=f'lsst_diaObject_{band}_'
+     if key.startswith(prefix) and key[len(prefix):] in suffix:assert snapshot[f'photometry.{band}.psf.{suffix[key[len(prefix):]]}']==value
++
++
++def test_diaobject_science_flux_means_preserve_njy_and_snapshot_membership():
++    from math import fsum, sqrt
++
++    alerts = fixture('alerts.json')
++    portfolio = build('get_by_lsst_dia_object_id', rich_locus())
++    snapshots = {
++        record.internal_source.payload_index: record
++        for record in records(portfolio, 'summary@lsst:antares')
++        if record.get('time.snapshot_mjd') is not None
++    }
++    measurements = records(portfolio, 'measurement@lsst:antares')
++    for index, raw in enumerate(alerts):
++        for band in 'griz':
++            mean = f'forced_photometry.{band}.psf.flux.mean'
++            key = f'lsst_diaObject_{band}_scienceFluxMean'
++            assert snapshots[index].get(mean) == raw['properties'].get(key)
++            assert snapshots[index].get(mean + '.error') == raw['properties'].get(key + 'Err')
++        assert measurements[index].get('provenance.producer.program.target_name') == raw['properties']['lsst_target_name']
++
++    final = max(snapshots.values(), key=lambda record: record.get('detection_count'))
++    for band in 'griz':
++        raw_rows = [item['properties'] for item in alerts if item['properties']['lsst_diaSource_band'] == band]
++        weights = [1 / raw['lsst_diaSource_scienceFluxErr'] ** 2 for raw in raw_rows]
++        weighted = fsum(raw['lsst_diaSource_scienceFlux'] * w for raw, w in zip(raw_rows, weights, strict=True))
++        mean = f'forced_photometry.{band}.psf.flux.mean'
++        assert final.get(mean) == pytest.approx(weighted / fsum(weights), rel=2e-7)
++        assert final.get(mean + '.error') == pytest.approx(sqrt(1 / fsum(weights)), rel=2e-7)
+diff --git a/tests/test_antares_ztf_authoritative_payloads.py b/tests/test_antares_ztf_authoritative_payloads.py
+index 1dffec7..633ddb6 100644
+--- a/tests/test_antares_ztf_authoritative_payloads.py
++++ b/tests/test_antares_ztf_authoritative_payloads.py
+@@ -39,8 +39,8 @@ def test_core_fixtures_have_zero_unaccounted(name,endpoint):
+ 
+ def test_rich_composite_has_zero_unaccounted():
+     report=audit_payload(rich_locus(),broker='antares',origin='ztf',endpoint='get_by_ztf_object_id')
+-    assert 'Mapped leaves: 392' in report
+-    assert 'Intentionally unmapped leaves: 510' in report
++    assert 'Mapped leaves: 436' in report
++    assert 'Intentionally unmapped leaves: 466' in report
+     assert 'Delegated / structural leaves: 712' in report
+     assert 'Unaccounted leaves: 0' in report
+ 
+@@ -52,9 +52,8 @@ def test_locus_and_complete_alert_semantics():
+     assert sf['alert_count'] == 280 and sf['detection_count'] == 56
+     assert sf['time.first_mjd'] == 58867.16378469998
+     assert sf['time.last_mjd'] == 61053.32165510021
+-    assert [r.semantic_type for r in portfolio.records if r.semantic_type.startswith('classification@')] == [
+-        'classification@isolation_forest:antares',
+-    ]
++    assert len(records(portfolio, 'classification@isolation_forest:antares')) == 1
++    assert len(records(portfolio, 'classification@sextractor:antares')) == 70
+     detections=records(portfolio,'measurement@ztf:antares'); assert len(detections)==316
+     fields=[dict(r.fields) for r in detections]; assert all('identity.alert_id' in f for f in fields)
+     assert sum(f.get('photometry.g.upper_limit') is False or f.get('photometry.r.upper_limit') is False for f in fields)==70
+@@ -66,7 +65,7 @@ def test_locus_and_complete_alert_semantics():
+     assert sum(any(k.endswith('.psf.mag') for k in f) for f in fields)==70
+     assert all(f['image_metrics.is_positive'] is False for f in fields if 'image_metrics.is_positive' in f)
+     assert not any(r.semantic_type.startswith(('non_detection','forced_photometry')) for r in portfolio.records)
+-    assert portfolio.edges==()
++    assert len(portfolio.edges) == 70
+ 
+ def test_strict_unknown_encodings_are_omitted():
+     alert=copy.deepcopy(next(x for x in fixture('alerts.json') if 'ztf_isdiffpos' in x['properties']))
+@@ -76,7 +75,9 @@ def test_strict_unknown_encodings_are_omitted():
+     assert 'image_metrics.is_positive' not in fields
+     assert not any(k.endswith('upper_limit') for k in fields)
+     assert not any('photometry.X' in k or '{filter}' in k for k in fields)
+-    assert not any(k.startswith(('photometry.', 'calibration.')) for k in fields)
++    assert not any(k.startswith('photometry.') for k in fields)
++    calibration = {k for k in fields if k.startswith('calibration.')}
++    assert calibration <= {'calibration.nmatches', 'calibration.color_median', 'calibration.color_rms'}
+ 
+ def test_alert_aliases_and_lightcurve_secondary_evidence():
+     alerts=fixture('alerts.json'); candidates=[a for a in alerts if a['alert_id'].startswith('ztf_candidate:')]
+@@ -116,10 +117,11 @@ def test_secondary_lightcurve_is_not_registered_as_a_runtime_payload():
+ def test_direct_catalog_rows_build_six_crossmatches():
+     portfolio=build('get_by_ztf_object_id',rich_locus())
+     expected={'crossmatch@twomass_psc:antares','crossmatch@allwise:antares','crossmatch@gsc:antares','crossmatch@gaia_dr3:antares','crossmatch@gaia_dr3_variability:antares','crossmatch@bailer_jones_edr3:antares'}
+-    found={r.semantic_type for r in portfolio.records if r.semantic_type.startswith('crossmatch@')}; assert found==expected
++    found = {r.semantic_type for r in portfolio.records if r.internal_source.payload_key.startswith('locus_catalog_')}
++    assert found == expected
+     gaia=dict(records(portfolio,'crossmatch@gaia_dr3:antares')[0].fields); assert gaia['identity.object_id']==234619155551528704; assert gaia['astrometric_solution.parallax']==0.4750640015400165
+     wise=dict(records(portfolio,'crossmatch@allwise:antares')[0].fields); assert wise['photometry.W1.psf.mag']==11.433
+-    assert portfolio.edges==()
++    assert all(e.internal_source.payload_key == 'locus_alerts' for e in portfolio.edges)
+ 
+ def test_search_cone_and_one_shot_iterator():
+     assert len(records(build('search',(x for x in fixture('search.json'))),'summary@ztf:antares'))==1
+@@ -128,3 +130,107 @@ def test_search_cone_and_one_shot_iterator():
+     assert len({p.internal_portfolio_id for p in cone})==4
+     assert all(p.executions[0].internal_execution_id==InternalExecutionId('execution:fixture') for p in cone)
+     assert not any('separation' in key for p in cone for r in p.records for key in r.fields)
++
++
++def test_frozen_ztf_diagnostics_keep_native_scales_and_observation_scope():
++    payload = rich_locus()
++    portfolio = build('get_by_ztf_object_id', payload)
++    measures = records(portfolio, 'measurement@ztf:antares')
++    checked = 0
++    for record in measures:
++        raw = payload['alerts'][record.internal_source.payload_index]['properties']
++        assert record.get('provenance.producer.rcid') == raw['ztf_rcid']
++        if 'ztf_classtar' not in raw:
++            assert record.get('image_metrics.aimage') is None
++            continue
++        checked += 1
++        band = raw['ant_passband'].lower()
++        assert record.get('position.image_x') == raw['ztf_xpos']
++        assert record.get('position.image_y') == raw['ztf_ypos']
++        assert record.get('position.distance_to_edge') == raw['ztf_mindtoedge']
++        assert record.get('image_metrics.aimage') == raw['ztf_aimage']
++        assert record.get('image_metrics.bimage') == raw['ztf_bimage']
++        assert record.get('image_metrics.fwhm') == raw['ztf_fwhm']
++        assert record.get('image_metrics.elongation') == raw['ztf_elong']
++        assert raw['ztf_elong'] == pytest.approx(raw['ztf_aimage'] / raw['ztf_bimage'], abs=6e-6)
++        assert 0 <= record.get('image_metrics.nbad_pixels') <= 25
++        assert 0 <= record.get('image_metrics.nneg_pixels') <= 25
++        assert -1 <= record.get('image_metrics.pixel_sum_ratio') <= 1
++        assert record.get(f'photometry.{band}.psf.reduced_chi2') == raw['ztf_chipsf']
++        assert record.get(f'photometry.{band}.mag_minus_psf') == pytest.approx(
++            raw['ztf_magap'] - raw['ztf_magpsf'], abs=5e-5,
++        )
++        assert record.get(f'photometry.{band}.limit.mag_minus_aperture') == pytest.approx(
++            raw['ztf_diffmaglim'] - raw['ztf_magap'], abs=5e-5,
++        )
++        if 'ztf_jdstartref' in raw:
++            assert record.get('reference_image.time.first_mjd') == raw['ztf_jdstartref'] - 2400000.5
++            assert record.get('reference_image.time.last_mjd') == raw['ztf_jdendref'] - 2400000.5
++            assert record.get('reference_image.nframes') == raw['ztf_nframesref']
++            assert record.get('calibration.nmatches') == raw['ztf_nmatches']
++            assert record.get(f'calibration.{band}.zero_point_covariance') == raw['ztf_zpclrcov']
++            assert record.get('image_metrics.dsdiff') == pytest.approx(
++                raw['ztf_dsnrms'] - raw['ztf_ssnrms'], abs=4e-6,
++            )
++    assert checked == 70
++
++
++def test_frozen_sextractor_edges_and_catalogue_matches_keep_the_supplying_alert():
++    payload = rich_locus()
++    portfolio = build('get_by_ztf_object_id', payload)
++    by_id = {record.internal_record_id: record for record in portfolio.records}
++    for edge in portfolio.edges:
++        assert edge.edge_type == '--derived_from-->'
++        score, measurement = by_id[edge.subject], by_id[edge.target]
++        assert score.semantic_type == 'classification@sextractor:antares'
++        assert measurement.semantic_type == 'measurement@ztf:antares'
++        assert score.internal_source == measurement.internal_source == edge.internal_source
++        packet = payload['alerts'][edge.internal_source.payload_index]
++        assert measurement.get('identity.alert_id') == packet['alert_id']
++        assert score.get('contest.star.galaxy.score') == packet['properties']['ztf_classtar']
++        assert 0 <= score.get('contest.star.galaxy.score') <= 1
++        assert score.get('contest.star.taxon') == (1200,)
++        assert score.get('best.class') is None and score.get('contest.star.galaxy.probability') is None
++    assert len(portfolio.edges) == len({edge.subject for edge in portfolio.edges}) == 70
++
++    ps1 = records(portfolio, 'crossmatch@panstarrs:antares')
++    gaia = records(portfolio, 'crossmatch@gaia_dr1:antares')
++    assert len(ps1) == len(gaia) == 39
++    for source in ps1:
++        raw = payload['alerts'][source.internal_source.payload_index]['properties']
++        assert type(source.get('identity.object_id')) is int
++        assert source.get('identity.object_id') == raw['ztf_objectidps1'] != raw['ztf_objectidps2']
++        assert source.get('separation.total') == raw['ztf_distpsnr1']
++        assert source.get('match_count') == raw['ztf_nmtchps'] == 5
++        assert source.get('classification.contest.star.galaxy.score') == raw['ztf_sgscore1']
++        assert source.get('classification.contest.star.taxon') == (1200,)
++        assert source.get('classification.best.class') is None
++        for band in 'griz':
++            assert source.get(f'photometry.{band}.psf.mag') == raw[f'ztf_s{band}mag1']
++    for source in gaia:
++        raw = payload['alerts'][source.internal_source.payload_index]['properties']
++        assert source.get('separation.total') == raw['ztf_neargaia']
++        assert source.get('photometry.G.mag') == raw['ztf_maggaia']
++        assert source.get('identity.object_id') is None
++    assert all(not any(path.startswith('solar_system.') for path in record.fields)
++               for record in records(portfolio, 'measurement@ztf:antares'))
++
++
++def test_ztf_packet_sentinels_are_unknown_and_valid_mpc_values_stay_on_the_alert():
++    alert = next(row for row in fixture('alerts.json') if 'ztf_ssdistnr' in row['properties'])
++    raw = alert['properties']
++    raw.update(
++        ztf_sgmag1=-999.0, ztf_sgscore1=0.0, ztf_neargaia=-999.0, ztf_maggaia=-999.0,
++        ztf_ssdistnr=0.0, ztf_ssmagnr=19.2, ztf_ssnamenr='(12345)',
++    )
++    payload = fixture('get_by_ztf_object_id.json')
++    payload['alerts'] = [alert]
++    portfolio = build('get_by_ztf_object_id', payload)
++    ps1, = records(portfolio, 'crossmatch@panstarrs:antares')
++    assert ps1.get('photometry.g.psf.mag') is None
++    assert ps1.get('classification.contest.star.galaxy.score') == 0.0
++    assert not records(portfolio, 'crossmatch@gaia_dr1:antares')
++    measurement, = records(portfolio, 'measurement@ztf:antares')
++    assert measurement.get('solar_system.mpc_match.separation.total') == 0.0
++    assert measurement.get('solar_system.mpc_match.identity.object_id') == '(12345)'
++    assert measurement.get('solar_system.mpc_magnitude') == 19.2
+diff --git a/tests/test_antares_ztf_classification_context.py b/tests/test_antares_ztf_classification_context.py
+index 4af64f4..8a17237 100644
+--- a/tests/test_antares_ztf_classification_context.py
++++ b/tests/test_antares_ztf_classification_context.py
+@@ -84,7 +84,7 @@ def test_frozen_catalogue_fields_keep_values_identity_and_source_rows():
+     assert gaia.internal_source.payload_index == variability.internal_source.payload_index == 0
+     assert gaia.internal_source != variability.internal_source
+     assert {r.semantic_type for r in portfolio.records if r.semantic_type.startswith("classification@")} == {
+-        "classification@isolation_forest:antares",
++        "classification@isolation_forest:antares", "classification@sextractor:antares",
+     }
+     assert not any("classification" in field for r in portfolio.records
+                    if r.semantic_type == "summary@ztf:antares" for field in r.fields)
+@@ -167,6 +167,7 @@ def test_candidate_get_does_not_promote_catalogue_classification_to_candidate_ev
+     assert {r.semantic_type for p in result.portfolios for r in p.records
+             if r.semantic_type.startswith("classification@")} == {
+         "classification@isolation_forest:antares", "classification@headline:antares",
++        "classification@sextractor:antares",
+     }
+     headline, = [r for p in result.portfolios for r in p.records
+                  if r.semantic_type == "classification@headline:antares"]
+@@ -258,3 +259,22 @@ def test_twomass_total_error_query_reuses_lookup_material_and_replays_without_ca
+     assert len(continued.portfolios) == 1 and len(executor.calls) == 1
+     unknown_band = source.replace('in [J, H, K]', 'in [W1]')
+     assert not validate_dsl(unknown_band, graph=graph, continue_from=None).is_valid
++
++
++def test_packet_scores_and_rank_one_source_can_be_queried_on_reused_antares_material(graph):
++    executor = Executor()
++    query = (
++        f'objects {OID} from ztf via antares\n'
++        'with classification from sextractor via antares\n'
++        'with crossmatch from panstarrs via antares\n'
++        'filter classification@sextractor:antares.contest.star.galaxy.score > 0.5 '
++        'and crossmatch@panstarrs:antares.separation.total < 1'
++    )
++    result = execute_dsl(query, graph=graph, executor=executor, continue_from=None)
++    assert len(executor.calls) == 1
++    portfolio, = result.portfolios
++    assert portfolio.records_of_type('crossmatch@panstarrs:antares')
++    assert portfolio.records_of_type('classification@sextractor:antares')
++    assert len(portfolio.edges) == 70
++    headline, = portfolio.records_of_type('classification@headline:antares')
++    assert headline.get('best.taxon') is None
+diff --git a/tests/test_audit_classifiers.py b/tests/test_audit_classifiers.py
+index 336b183..685a580 100644
+--- a/tests/test_audit_classifiers.py
++++ b/tests/test_audit_classifiers.py
+@@ -561,3 +561,9 @@ def test_antares_anomaly_score_is_observed_once_under_its_mapped_producer():
+     assert outputs.count(("isolation_forest", None)) == 1
+     assert ("anomaly_score", None) not in outputs
+     assert ("anomaly_type", "Inlier") in outputs and ("anomaly_mask", "Fail") in outputs
++
++
++def test_antares_ztf_packet_score_is_observed_as_sextractor():
++    mapped = audit.mapping_outputs("antares", "ztf")
++    packet = {"properties": {"ztf_classtar": 0.85, "ztf_sgscore1": 0.97}}
++    assert list(audit.native_outputs("antares", "ztf", packet, mapped)) == [("sextractor", None)]
