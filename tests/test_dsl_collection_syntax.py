@@ -97,6 +97,11 @@ def test_quoted_parentheses_and_comment_markers_do_not_change_group_depth():
     "count(lightcurve.points) > true",
     "for any {filter} in []: (count(lightcurve.points) > 1)",
     "for any {filter} in [g, g]: (count(lightcurve.points) > 1)",
+    "for any {positive}: (classification.contest.{positive}.taxon = 2222)",
+    "for any {reference}, {positive}: (exists classification.contest.{positive}.{reference})",
+    "for any {filter}, {output}: (exists classification.assessment.{output}.class)",
+    "for every {positive}, {reference}: (exists classification.contest.{positive}.{reference})",
+    "for any {positive}, {reference} in [SNIa]: (exists classification.contest.{positive}.{reference})",
 ])
 def test_unagreed_or_structurally_invalid_syntax_is_rejected(source):
     with pytest.raises(DSLParseError):
@@ -153,6 +158,19 @@ def test_comments_between_function_tokens_inside_an_open_body():
     result = validate_dsl(source, continue_from=None)
     assert result.is_valid
     assert not result.is_runnable
+
+
+@pytest.mark.parametrize("condition,reason", [
+    ("classification.contest.{positive}.taxon = 2222", "both {positive} and {reference}"),
+    ("classification.contest.SNIa.{reference}.probability > 0.8", "both {positive} and {reference}"),
+    ("classification@snn:fink.contest.{positive}.taxon = 2222 and "
+     "classification@kilonova:fink.contest.{positive}.{reference}.probability > 0.8", "one classification"),
+    ("for any {positive}, {reference}: (exists classification.contest.{positive}.{reference})", "shadows"),
+])
+def test_contest_pairs_require_a_joint_scope(paths, condition, reason):
+    source = f"for any {{positive}}, {{reference}}: ({condition})"
+    with pytest.raises(ValueError, match=reason):
+        lower_expression_predicate(source, paths.record_types, semantic_paths=paths)
 
 
 @pytest.mark.parametrize('condition', [

@@ -183,12 +183,14 @@ class BooleanPredicate(PredicateModel):
 class QuantifierPredicate(PredicateModel):
     kind: Literal["quantifier"] = "quantifier"
     quantifier: Literal["any", "every"]
-    parameter: Literal["filter", "output"]
+    parameter: Literal["filter", "output"] | tuple[Literal["positive"], Literal["reference"]]
     values: tuple[NonEmptyStr, ...] | None = None
     operand: "Predicate"
 
     @model_validator(mode="after")
     def explicit_domain(self):
+        if isinstance(self.parameter, tuple) and (self.quantifier != "any" or self.values is not None):
+            raise ValueError("contest pairs require for any {positive}, {reference} without an explicit domain")
         if self.values is not None and (not self.values or len(set(self.values)) != len(self.values)):
             raise ValueError("quantifier values must be nonempty and duplicate-free")
         return self
@@ -407,9 +409,26 @@ def validate_collection_predicate(predicate, *, semantic_paths=None, origins=(),
 
     def visit(node, bound=frozenset(), collection=None):
         if isinstance(node, QuantifierPredicate):
-            if node.parameter in bound:
-                raise ValueError(f"quantifier parameter {node.parameter!r} shadows an enclosing quantifier")
+            names = node.parameter if isinstance(node.parameter, tuple) else (node.parameter,)
+            if shadowed := bound.intersection(names):
+                raise ValueError(f"quantifier parameter {sorted(shadowed)[0]!r} shadows an enclosing quantifier")
             refs = tuple(iter_semantic_references(node.operand, collection))
+            if isinstance(node.parameter, tuple):
+                relevant = [ref for ref in refs if any("{" + name + "}" in ref.field_path for name in names)]
+                if not any(".{positive}.{reference}" in ref.field_path for ref in relevant):
+                    raise ValueError("contest domain requires a path with both {positive} and {reference}")
+                selectors = {(ref.qualified_record_type, ref.field_path.split(".{positive}", 1)[0]) for ref in relevant}
+                contest_paths = {"classification": "contest", "crossmatch": "classification.contest"}
+                if len(selectors) != 1 or any(
+                    ref.semantic_type not in contest_paths or not re.fullmatch(
+                        re.escape(contest_paths[ref.semantic_type])
+                        + r"\.\{positive\}\.(?:taxon|\{reference\}(?:\.(?:probability|score))?)",
+                        ref.field_path,
+                    ) for ref in relevant
+                ):
+                    raise ValueError("contest domain must bind one classification or matched-source contest selector")
+                visit(node.operand, bound.union(names), collection)
+                return
             relevant = tuple(ref for ref in refs if "{" + node.parameter + "}" in ref.field_path)
             if node.parameter == "output" and not relevant:
                 raise ValueError("output domain requires a bound classification assessment path")

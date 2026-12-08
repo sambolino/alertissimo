@@ -569,7 +569,7 @@ def predicate_material_gaps(
                              else len(declared) == len(requested))
             if lengths_match and all(
                 actual == wanted or _DYNAMIC_QUALIFIER.fullmatch(actual)
-                or collection_pattern and wanted in {"{filter}", "{output}"}
+                or collection_pattern and wanted in {"{filter}", "{output}", "{positive}", "{reference}"}
                 for actual, wanted in zip(declared, requested)
             ):
                 return True
