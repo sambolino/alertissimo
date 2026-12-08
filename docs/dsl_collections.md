@@ -399,7 +399,7 @@ placement rules below without changing these scientific decisions.
    `every` for all/none. Scalar, existence, Boolean, taxon and broker-local voting
    semantics stay unchanged; version 5 changes the ordering of latest and initial confirmation.
 10. **Language version.** No text marker is added. Newly constructed WorkflowIR
-    defaults to integer `dsl_version: 32`; serialized IR missing the field loads
+    defaults to integer `dsl_version: 33`; serialized IR missing the field loads
     as pre-collection version 1, including within a WorkflowRun. A runtime refuses
     a newer version. Scalar continuation preserves the existing version. Version
     2 remains sufficient for collection syntax; `get_measurement` and nonempty
@@ -414,6 +414,9 @@ placement rules below without changing these scientific decisions.
     in version 5; recompile from its DSL text". Other compatible older workflows
     keep their version and behavior; native-interpretation/digest guards are in the
     [classifier policy](classification_headline_policy.md#native-record-taxon-c3-dsl-version-6).
+    Version 33 retires the old ANTARES photometry leaves. Recompile affected
+    workflows from their DSL text using the
+    [ANTARES feature names](provider_field_coverage.md#antares-locus-statistics-version-33-8-december-2026).
     Version metadata alone never asserts runnability.
 
 ## Representation and validation

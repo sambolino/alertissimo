@@ -552,3 +552,12 @@ def test_audit_broad_code_sets_use_the_ordinary_zero_union():
     taxonomy = load_taxonomy()
     assert broad_codes([0], taxonomy) == {0, 1000, 2000, 2100, 2200, 2300, 9000}
     assert broad_codes([0], taxonomy) == broad_codes([n['code'] for n in taxonomy['nodes']], taxonomy)
+
+
+def test_antares_anomaly_score_is_observed_once_under_its_mapped_producer():
+    payload = {"properties": {"anomaly_score": 0.45, "anomaly_type": "Inlier", "anomaly_mask": "Fail"}}
+    mapped = audit.mapping_outputs("antares", "ztf")
+    outputs = list(audit.native_outputs("antares", "ztf", payload, mapped))
+    assert outputs.count(("isolation_forest", None)) == 1
+    assert ("anomaly_score", None) not in outputs
+    assert ("anomaly_type", "Inlier") in outputs and ("anomaly_mask", "Fail") in outputs

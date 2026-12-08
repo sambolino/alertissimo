@@ -71,6 +71,7 @@ class FieldMappingCapability:
     raw_ref: str
     endpoint: str
     payload_path: str
+    count_scope: str | None = None
 
 
 @lru_cache(maxsize=32)
@@ -528,10 +529,12 @@ def _build_capability_graph(root: Path, content_digest: bytes) -> CapabilityGrap
             ))
 
         mappings = _dict(mappings_doc.get("mappings"), f"{mapping_path}: mappings")
+        transforms = _dict(mappings_doc.get("transforms", {}), f"{mapping_path}: transforms")
         for semantic_path, refs in mappings.items():
             if not isinstance(semantic_path, str) or not isinstance(refs, list) or not refs:
                 raise CapabilityGraphError(f"{mapping_path}: invalid mapping {semantic_path!r}")
             record_type, relative_path = split_semantic_path(semantic_path)
+            specifications = _dict(transforms.get(semantic_path, {}), f"{mapping_path}: transform {semantic_path!r}")
             for raw_ref in refs:
                 if not isinstance(raw_ref, str) or raw_ref.count("#") != 1:
                     raise CapabilityGraphError(
@@ -547,12 +550,13 @@ def _build_capability_graph(root: Path, content_digest: bytes) -> CapabilityGrap
                         f"{mapping_path}: mapping ref {raw_ref!r} uses unknown payload"
                     )
                 endpoint, payload_path = payload_lookup[payload_key]
+                specification = _dict(specifications.get(raw_ref, {}), f"{mapping_path}: transform {raw_ref!r}")
                 field_items.append(FieldMappingCapability(
                     broker, origin, semantic_path, record_type, relative_path,
                     payload_key, raw_field, raw_ref, endpoint, payload_path,
+                    count_scope=specification.get("count_scope"),
                 ))
 
-        transforms = _dict(mappings_doc.get("transforms", {}), f"{mapping_path}: transforms")
         for semantic_path, raw_transforms in transforms.items():
             if semantic_path not in mappings:
                 raise CapabilityGraphError(

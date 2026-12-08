@@ -61,9 +61,9 @@ def test_invalid_record_qualifiers(semantic_path):
     [
         "measurement@lsst:test.photometry.g.mag",
         "measurement@lsst:test.photometry.g.mag.error",
-        "summary@antares.photometry.i.mag.mean",
-        "summary@antares.photometry.i.mag.half_amplitude",
-        "summary@antares.photometry.i.flux.chi2",
+        "summary@lsst:antares.photometry.i.feature.mean_magn",
+        "summary@lsst:antares.photometry.i.feature.amplitude_magn",
+        "summary@lsst:antares.photometry.i.feature.chi2_flux",
         "measurement@lsst:test.photometry.g.psf.flux",
         "measurement@lsst:test.photometry.g.psf.flux.error",
         "summary@lsst:test.photometry.g.psf.flux.mean",

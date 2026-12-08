@@ -59,6 +59,825 @@ payloads:
     object_partition:
       mode: single
 mappings:
+  # Locus snapshot summaries. The route and survey attribution are part of each record.
+  # description: properties.num_alerts. Alert count in this locus snapshot, including non-detections. https://antares.noirlab.edu/properties
+  summary@lsst:antares.alert_count:
+  - locus#properties.num_alerts
+  - locus_by_id#properties.num_alerts
+  - search_loci#properties.num_alerts
+  - cone_loci#properties.num_alerts
+  # description: properties.num_mag_values. Count of magnitude-bearing detections in this locus snapshot. Alert rows retain the diaObject snapshot count. https://antares.noirlab.edu/properties
+  summary@lsst:antares.detection_count:
+  - locus#properties.num_mag_values
+  - locus_by_id#properties.num_mag_values
+  - search_loci#properties.num_mag_values
+  - cone_loci#properties.num_mag_values
+  - locus_alerts#properties.lsst_diaObject_nDiaSources
+  # description: properties.oldest_alert_observation_time. Earliest magnitude-bearing detection in this locus snapshot, native TAI MJD. https://antares.noirlab.edu/properties
+  summary@lsst:antares.time.first_mjd:
+  - locus#properties.oldest_alert_observation_time
+  - locus_by_id#properties.oldest_alert_observation_time
+  - search_loci#properties.oldest_alert_observation_time
+  - cone_loci#properties.oldest_alert_observation_time
+  # description: properties.newest_alert_observation_time. Latest magnitude-bearing detection in this locus snapshot, native TAI MJD. https://antares.noirlab.edu/properties
+  summary@lsst:antares.time.last_mjd:
+  - locus#properties.newest_alert_observation_time
+  - locus_by_id#properties.newest_alert_observation_time
+  - search_loci#properties.newest_alert_observation_time
+  - cone_loci#properties.newest_alert_observation_time
+  # description: properties.brightest_alert_observation_time. Observation time of the locus-wide lowest-magnitude alert, native TAI MJD. https://antares.noirlab.edu/properties
+  summary@lsst:antares.brightest_alert_observation_time:
+  - locus#properties.brightest_alert_observation_time
+  - locus_by_id#properties.brightest_alert_observation_time
+  - search_loci#properties.brightest_alert_observation_time
+  - cone_loci#properties.brightest_alert_observation_time
+  # description: properties.oldest_alert_magnitude. Native magnitude of the earliest magnitude-bearing alert in the locus. The band is unspecified. https://antares.noirlab.edu/properties
+  summary@lsst:antares.oldest_alert_magnitude:
+  - locus#properties.oldest_alert_magnitude
+  - locus_by_id#properties.oldest_alert_magnitude
+  - search_loci#properties.oldest_alert_magnitude
+  - cone_loci#properties.oldest_alert_magnitude
+  # description: properties.newest_alert_magnitude. Native magnitude of the latest magnitude-bearing alert in the locus. The band is unspecified. https://antares.noirlab.edu/properties
+  summary@lsst:antares.newest_alert_magnitude:
+  - locus#properties.newest_alert_magnitude
+  - locus_by_id#properties.newest_alert_magnitude
+  - search_loci#properties.newest_alert_magnitude
+  - cone_loci#properties.newest_alert_magnitude
+  # Native per-band light-curve features. Each value comes from the current locus payload.
+  # description: properties.feature_amplitude_magn_i. Half the difference between the faintest and brightest sampled magnitudes (mag). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.i.feature.amplitude_magn:
+  - locus#properties.feature_amplitude_magn_i
+  - locus_by_id#properties.feature_amplitude_magn_i
+  - search_loci#properties.feature_amplitude_magn_i
+  - cone_loci#properties.feature_amplitude_magn_i
+  # description: properties.feature_anderson_darling_normal_flux_i. Finite-sample-adjusted Anderson–Darling normality statistic for flux (1). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.i.feature.anderson_darling_normal_flux:
+  - locus#properties.feature_anderson_darling_normal_flux_i
+  - locus_by_id#properties.feature_anderson_darling_normal_flux_i
+  - search_loci#properties.feature_anderson_darling_normal_flux_i
+  - cone_loci#properties.feature_anderson_darling_normal_flux_i
+  # description: properties.feature_anderson_darling_normal_magn_i. Finite-sample-adjusted Anderson–Darling normality statistic for magnitude (1). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.i.feature.anderson_darling_normal_magn:
+  - locus#properties.feature_anderson_darling_normal_magn_i
+  - locus_by_id#properties.feature_anderson_darling_normal_magn_i
+  - search_loci#properties.feature_anderson_darling_normal_magn_i
+  - cone_loci#properties.feature_anderson_darling_normal_magn_i
+  # description: properties.feature_beyond_1_std_magn_i. Fraction of magnitudes farther than 1 sample standard deviation(s) from the mean (1). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.i.feature.beyond_1_std_magn:
+  - locus#properties.feature_beyond_1_std_magn_i
+  - locus_by_id#properties.feature_beyond_1_std_magn_i
+  - search_loci#properties.feature_beyond_1_std_magn_i
+  - cone_loci#properties.feature_beyond_1_std_magn_i
+  # description: properties.feature_beyond_2_std_magn_i. Fraction of magnitudes farther than 2 sample standard deviation(s) from the mean (1). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.i.feature.beyond_2_std_magn:
+  - locus#properties.feature_beyond_2_std_magn_i
+  - locus_by_id#properties.feature_beyond_2_std_magn_i
+  - search_loci#properties.feature_beyond_2_std_magn_i
+  - cone_loci#properties.feature_beyond_2_std_magn_i
+  # description: properties.feature_bins_window1.0_offset0.0_eta_e_magn_i. Time-gap-adjusted von Neumann statistic for magnitude after binning in 1-day windows at offset 0 (1). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.i.feature.bins_window1_0_offset0_0_eta_e_magn:
+  - locus#properties.feature_bins_window1.0_offset0.0_eta_e_magn_i
+  - locus_by_id#properties.feature_bins_window1.0_offset0.0_eta_e_magn_i
+  - search_loci#properties.feature_bins_window1.0_offset0.0_eta_e_magn_i
+  - cone_loci#properties.feature_bins_window1.0_offset0.0_eta_e_magn_i
+  # description: properties.feature_bins_window1.0_offset0.0_linear_trend_magn_i. Unweighted straight-line slope after binning in 1-day windows at offset 0 (mag/d). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.i.feature.bins_window1_0_offset0_0_linear_trend_magn:
+  - locus#properties.feature_bins_window1.0_offset0.0_linear_trend_magn_i
+  - locus_by_id#properties.feature_bins_window1.0_offset0.0_linear_trend_magn_i
+  - search_loci#properties.feature_bins_window1.0_offset0.0_linear_trend_magn_i
+  - cone_loci#properties.feature_bins_window1.0_offset0.0_linear_trend_magn_i
+  # description: properties.feature_bins_window1.0_offset0.0_linear_trend_noise_magn_i. Residual scatter around the unweighted straight line after binning in 1-day windows at offset 0 (mag). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.i.feature.bins_window1_0_offset0_0_linear_trend_noise_magn:
+  - locus#properties.feature_bins_window1.0_offset0.0_linear_trend_noise_magn_i
+  - locus_by_id#properties.feature_bins_window1.0_offset0.0_linear_trend_noise_magn_i
+  - search_loci#properties.feature_bins_window1.0_offset0.0_linear_trend_noise_magn_i
+  - cone_loci#properties.feature_bins_window1.0_offset0.0_linear_trend_noise_magn_i
+  # description: properties.feature_bins_window1.0_offset0.0_linear_trend_sigma_magn_i. Uncertainty on the unweighted straight-line slope after binning in 1-day windows at offset 0 (mag/d). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.i.feature.bins_window1_0_offset0_0_linear_trend_sigma_magn:
+  - locus#properties.feature_bins_window1.0_offset0.0_linear_trend_sigma_magn_i
+  - locus_by_id#properties.feature_bins_window1.0_offset0.0_linear_trend_sigma_magn_i
+  - search_loci#properties.feature_bins_window1.0_offset0.0_linear_trend_sigma_magn_i
+  - cone_loci#properties.feature_bins_window1.0_offset0.0_linear_trend_sigma_magn_i
+  # description: properties.feature_bins_window1.0_offset0.0_maximum_slope_magn_i. Largest absolute magnitude change per day between successive points after binning in 1-day windows at offset 0 (mag/d). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.i.feature.bins_window1_0_offset0_0_maximum_slope_magn:
+  - locus#properties.feature_bins_window1.0_offset0.0_maximum_slope_magn_i
+  - locus_by_id#properties.feature_bins_window1.0_offset0.0_maximum_slope_magn_i
+  - search_loci#properties.feature_bins_window1.0_offset0.0_maximum_slope_magn_i
+  - cone_loci#properties.feature_bins_window1.0_offset0.0_maximum_slope_magn_i
+  # description: properties.feature_chi2_flux_i. Reduced χ² about the uncertainty-weighted mean for flux (1). Retained native value. The deployed LSST flux-error weighting is unpinned. https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.i.feature.chi2_flux:
+  - locus#properties.feature_chi2_flux_i
+  - locus_by_id#properties.feature_chi2_flux_i
+  - search_loci#properties.feature_chi2_flux_i
+  - cone_loci#properties.feature_chi2_flux_i
+  # description: properties.feature_chi2_magn_i. Reduced χ² about the uncertainty-weighted mean for magnitude (1). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.i.feature.chi2_magn:
+  - locus#properties.feature_chi2_magn_i
+  - locus_by_id#properties.feature_chi2_magn_i
+  - search_loci#properties.feature_chi2_magn_i
+  - cone_loci#properties.feature_chi2_magn_i
+  # description: properties.feature_cusum_flux_i. Range of normalized cumulative deviations from the mean for flux (1). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.i.feature.cusum_flux:
+  - locus#properties.feature_cusum_flux_i
+  - locus_by_id#properties.feature_cusum_flux_i
+  - search_loci#properties.feature_cusum_flux_i
+  - cone_loci#properties.feature_cusum_flux_i
+  # description: properties.feature_cusum_magn_i. Range of normalized cumulative deviations from the mean for magnitude (1). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.i.feature.cusum_magn:
+  - locus#properties.feature_cusum_magn_i
+  - locus_by_id#properties.feature_cusum_magn_i
+  - search_loci#properties.feature_cusum_magn_i
+  - cone_loci#properties.feature_cusum_magn_i
+  # description: properties.feature_duration_magn_i. Last minus first magnitude-detection epoch used by the extractor (d). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.i.feature.duration_magn:
+  - locus#properties.feature_duration_magn_i
+  - locus_by_id#properties.feature_duration_magn_i
+  - search_loci#properties.feature_duration_magn_i
+  - cone_loci#properties.feature_duration_magn_i
+  # description: properties.feature_eta_e_flux_i. Time-gap-adjusted von Neumann statistic for flux (1). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.i.feature.eta_e_flux:
+  - locus#properties.feature_eta_e_flux_i
+  - locus_by_id#properties.feature_eta_e_flux_i
+  - search_loci#properties.feature_eta_e_flux_i
+  - cone_loci#properties.feature_eta_e_flux_i
+  # description: properties.feature_eta_e_magn_i. Time-gap-adjusted von Neumann statistic for magnitude (1). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.i.feature.eta_e_magn:
+  - locus#properties.feature_eta_e_magn_i
+  - locus_by_id#properties.feature_eta_e_magn_i
+  - search_loci#properties.feature_eta_e_magn_i
+  - cone_loci#properties.feature_eta_e_magn_i
+  # description: properties.feature_inter_percentile_range_10_magn_i. 90th minus 10th magnitude percentile (mag). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.i.feature.inter_percentile_range_10_magn:
+  - locus#properties.feature_inter_percentile_range_10_magn_i
+  - locus_by_id#properties.feature_inter_percentile_range_10_magn_i
+  - search_loci#properties.feature_inter_percentile_range_10_magn_i
+  - cone_loci#properties.feature_inter_percentile_range_10_magn_i
+  # description: properties.feature_inter_percentile_range_25_magn_i. 75th minus 25th magnitude percentile (mag). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.i.feature.inter_percentile_range_25_magn:
+  - locus#properties.feature_inter_percentile_range_25_magn_i
+  - locus_by_id#properties.feature_inter_percentile_range_25_magn_i
+  - search_loci#properties.feature_inter_percentile_range_25_magn_i
+  - cone_loci#properties.feature_inter_percentile_range_25_magn_i
+  # description: properties.feature_inter_percentile_range_2_magn_i. 98th minus 2th magnitude percentile (mag). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.i.feature.inter_percentile_range_2_magn:
+  - locus#properties.feature_inter_percentile_range_2_magn_i
+  - locus_by_id#properties.feature_inter_percentile_range_2_magn_i
+  - search_loci#properties.feature_inter_percentile_range_2_magn_i
+  - cone_loci#properties.feature_inter_percentile_range_2_magn_i
+  # description: properties.feature_kurtosis_flux_i. Bias-corrected excess kurtosis for flux (1). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.i.feature.kurtosis_flux:
+  - locus#properties.feature_kurtosis_flux_i
+  - locus_by_id#properties.feature_kurtosis_flux_i
+  - search_loci#properties.feature_kurtosis_flux_i
+  - cone_loci#properties.feature_kurtosis_flux_i
+  # description: properties.feature_kurtosis_magn_i. Bias-corrected excess kurtosis for magnitude (1). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.i.feature.kurtosis_magn:
+  - locus#properties.feature_kurtosis_magn_i
+  - locus_by_id#properties.feature_kurtosis_magn_i
+  - search_loci#properties.feature_kurtosis_magn_i
+  - cone_loci#properties.feature_kurtosis_magn_i
+  # description: properties.feature_linear_fit_reduced_chi2_magn_i. Reduced χ² of the uncertainty-weighted straight line (1). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.i.feature.linear_fit_reduced_chi2_magn:
+  - locus#properties.feature_linear_fit_reduced_chi2_magn_i
+  - locus_by_id#properties.feature_linear_fit_reduced_chi2_magn_i
+  - search_loci#properties.feature_linear_fit_reduced_chi2_magn_i
+  - cone_loci#properties.feature_linear_fit_reduced_chi2_magn_i
+  # description: properties.feature_linear_fit_slope_magn_i. Slope of a straight line fitted with observation uncertainties (mag/d). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.i.feature.linear_fit_slope_magn:
+  - locus#properties.feature_linear_fit_slope_magn_i
+  - locus_by_id#properties.feature_linear_fit_slope_magn_i
+  - search_loci#properties.feature_linear_fit_slope_magn_i
+  - cone_loci#properties.feature_linear_fit_slope_magn_i
+  # description: properties.feature_linear_fit_slope_sigma_magn_i. Uncertainty on the weighted straight-line slope (mag/d). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.i.feature.linear_fit_slope_sigma_magn:
+  - locus#properties.feature_linear_fit_slope_sigma_magn_i
+  - locus_by_id#properties.feature_linear_fit_slope_sigma_magn_i
+  - search_loci#properties.feature_linear_fit_slope_sigma_magn_i
+  - cone_loci#properties.feature_linear_fit_slope_sigma_magn_i
+  # description: properties.feature_linear_trend_magn_i. Unweighted straight-line slope (mag/d). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.i.feature.linear_trend_magn:
+  - locus#properties.feature_linear_trend_magn_i
+  - locus_by_id#properties.feature_linear_trend_magn_i
+  - search_loci#properties.feature_linear_trend_magn_i
+  - cone_loci#properties.feature_linear_trend_magn_i
+  # description: properties.feature_linear_trend_noise_magn_i. Residual scatter around the unweighted straight line (mag). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.i.feature.linear_trend_noise_magn:
+  - locus#properties.feature_linear_trend_noise_magn_i
+  - locus_by_id#properties.feature_linear_trend_noise_magn_i
+  - search_loci#properties.feature_linear_trend_noise_magn_i
+  - cone_loci#properties.feature_linear_trend_noise_magn_i
+  # description: properties.feature_linear_trend_sigma_magn_i. Uncertainty on the unweighted straight-line slope (mag/d). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.i.feature.linear_trend_sigma_magn:
+  - locus#properties.feature_linear_trend_sigma_magn_i
+  - locus_by_id#properties.feature_linear_trend_sigma_magn_i
+  - search_loci#properties.feature_linear_trend_sigma_magn_i
+  - cone_loci#properties.feature_linear_trend_sigma_magn_i
+  # description: properties.feature_magnitude_percentage_ratio_20_5_magn_i. Ratio of the 20th–80th width to the 5th–95th width in magnitude (1). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.i.feature.magnitude_percentage_ratio_20_5_magn:
+  - locus#properties.feature_magnitude_percentage_ratio_20_5_magn_i
+  - locus_by_id#properties.feature_magnitude_percentage_ratio_20_5_magn_i
+  - search_loci#properties.feature_magnitude_percentage_ratio_20_5_magn_i
+  - cone_loci#properties.feature_magnitude_percentage_ratio_20_5_magn_i
+  # description: properties.feature_magnitude_percentage_ratio_40_5_magn_i. Ratio of the 40th–60th width to the 5th–95th width in magnitude (1). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.i.feature.magnitude_percentage_ratio_40_5_magn:
+  - locus#properties.feature_magnitude_percentage_ratio_40_5_magn_i
+  - locus_by_id#properties.feature_magnitude_percentage_ratio_40_5_magn_i
+  - search_loci#properties.feature_magnitude_percentage_ratio_40_5_magn_i
+  - cone_loci#properties.feature_magnitude_percentage_ratio_40_5_magn_i
+  # description: properties.feature_maximum_slope_magn_i. Largest absolute magnitude change per day between successive points (mag/d). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.i.feature.maximum_slope_magn:
+  - locus#properties.feature_maximum_slope_magn_i
+  - locus_by_id#properties.feature_maximum_slope_magn_i
+  - search_loci#properties.feature_maximum_slope_magn_i
+  - cone_loci#properties.feature_maximum_slope_magn_i
+  # description: properties.feature_mean_magn_i. Arithmetic mean of sampled magnitudes (mag). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.i.feature.mean_magn:
+  - locus#properties.feature_mean_magn_i
+  - locus_by_id#properties.feature_mean_magn_i
+  - search_loci#properties.feature_mean_magn_i
+  - cone_loci#properties.feature_mean_magn_i
+  # description: properties.feature_mean_variance_flux_i. Flux standard deviation divided by mean flux (1). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.i.feature.mean_variance_flux:
+  - locus#properties.feature_mean_variance_flux_i
+  - locus_by_id#properties.feature_mean_variance_flux_i
+  - search_loci#properties.feature_mean_variance_flux_i
+  - cone_loci#properties.feature_mean_variance_flux_i
+  # description: properties.feature_median_absolute_deviation_magn_i. Median absolute deviation from the median magnitude (mag). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.i.feature.median_absolute_deviation_magn:
+  - locus#properties.feature_median_absolute_deviation_magn_i
+  - locus_by_id#properties.feature_median_absolute_deviation_magn_i
+  - search_loci#properties.feature_median_absolute_deviation_magn_i
+  - cone_loci#properties.feature_median_absolute_deviation_magn_i
+  # description: properties.feature_median_buffer_range_percentage_10_magn_i. Fraction of magnitudes within 10% of half-amplitude on either side of the median (1). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.i.feature.median_buffer_range_percentage_10_magn:
+  - locus#properties.feature_median_buffer_range_percentage_10_magn_i
+  - locus_by_id#properties.feature_median_buffer_range_percentage_10_magn_i
+  - search_loci#properties.feature_median_buffer_range_percentage_10_magn_i
+  - cone_loci#properties.feature_median_buffer_range_percentage_10_magn_i
+  # description: properties.feature_median_buffer_range_percentage_20_magn_i. Fraction of magnitudes within 20% of half-amplitude on either side of the median (1). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.i.feature.median_buffer_range_percentage_20_magn:
+  - locus#properties.feature_median_buffer_range_percentage_20_magn_i
+  - locus_by_id#properties.feature_median_buffer_range_percentage_20_magn_i
+  - search_loci#properties.feature_median_buffer_range_percentage_20_magn_i
+  - cone_loci#properties.feature_median_buffer_range_percentage_20_magn_i
+  # description: properties.feature_otsu_lower_to_all_ratio_magn_i. Fraction of samples in the lower-valued Otsu group (1). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.i.feature.otsu_lower_to_all_ratio_magn:
+  - locus#properties.feature_otsu_lower_to_all_ratio_magn_i
+  - locus_by_id#properties.feature_otsu_lower_to_all_ratio_magn_i
+  - search_loci#properties.feature_otsu_lower_to_all_ratio_magn_i
+  - cone_loci#properties.feature_otsu_lower_to_all_ratio_magn_i
+  # description: properties.feature_otsu_mean_diff_magn_i. Difference between the mean magnitudes of the two Otsu groups (mag). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.i.feature.otsu_mean_diff_magn:
+  - locus#properties.feature_otsu_mean_diff_magn_i
+  - locus_by_id#properties.feature_otsu_mean_diff_magn_i
+  - search_loci#properties.feature_otsu_mean_diff_magn_i
+  - cone_loci#properties.feature_otsu_mean_diff_magn_i
+  # description: properties.feature_otsu_std_lower_magn_i. Magnitude standard deviation of the lower-valued Otsu group (mag). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.i.feature.otsu_std_lower_magn:
+  - locus#properties.feature_otsu_std_lower_magn_i
+  - locus_by_id#properties.feature_otsu_std_lower_magn_i
+  - search_loci#properties.feature_otsu_std_lower_magn_i
+  - cone_loci#properties.feature_otsu_std_lower_magn_i
+  # description: properties.feature_otsu_std_upper_magn_i. Magnitude standard deviation of the upper-valued Otsu group (mag). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.i.feature.otsu_std_upper_magn:
+  - locus#properties.feature_otsu_std_upper_magn_i
+  - locus_by_id#properties.feature_otsu_std_upper_magn_i
+  - search_loci#properties.feature_otsu_std_upper_magn_i
+  - cone_loci#properties.feature_otsu_std_upper_magn_i
+  # description: properties.feature_percent_amplitude_magn_i. Largest absolute magnitude departure from the median (mag). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.i.feature.percent_amplitude_magn:
+  - locus#properties.feature_percent_amplitude_magn_i
+  - locus_by_id#properties.feature_percent_amplitude_magn_i
+  - search_loci#properties.feature_percent_amplitude_magn_i
+  - cone_loci#properties.feature_percent_amplitude_magn_i
+  # description: properties.feature_percent_difference_magnitude_percentile_10_magn_i. 10th–90th magnitude width divided by median magnitude (1). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.i.feature.percent_difference_magnitude_percentile_10_magn:
+  - locus#properties.feature_percent_difference_magnitude_percentile_10_magn_i
+  - locus_by_id#properties.feature_percent_difference_magnitude_percentile_10_magn_i
+  - search_loci#properties.feature_percent_difference_magnitude_percentile_10_magn_i
+  - cone_loci#properties.feature_percent_difference_magnitude_percentile_10_magn_i
+  # description: properties.feature_percent_difference_magnitude_percentile_5_magn_i. 5th–95th magnitude width divided by median magnitude (1). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.i.feature.percent_difference_magnitude_percentile_5_magn:
+  - locus#properties.feature_percent_difference_magnitude_percentile_5_magn_i
+  - locus_by_id#properties.feature_percent_difference_magnitude_percentile_5_magn_i
+  - search_loci#properties.feature_percent_difference_magnitude_percentile_5_magn_i
+  - cone_loci#properties.feature_percent_difference_magnitude_percentile_5_magn_i
+  # description: properties.feature_period_0_magn_i. Period at Lomb–Scargle peak rank 1 by power (d). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.i.feature.period_0_magn:
+  - locus#properties.feature_period_0_magn_i
+  - locus_by_id#properties.feature_period_0_magn_i
+  - search_loci#properties.feature_period_0_magn_i
+  - cone_loci#properties.feature_period_0_magn_i
+  # description: properties.feature_period_1_magn_i. Period at Lomb–Scargle peak rank 2 by power (d). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.i.feature.period_1_magn:
+  - locus#properties.feature_period_1_magn_i
+  - locus_by_id#properties.feature_period_1_magn_i
+  - search_loci#properties.feature_period_1_magn_i
+  - cone_loci#properties.feature_period_1_magn_i
+  # description: properties.feature_period_2_magn_i. Period at Lomb–Scargle peak rank 3 by power (d). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.i.feature.period_2_magn:
+  - locus#properties.feature_period_2_magn_i
+  - locus_by_id#properties.feature_period_2_magn_i
+  - search_loci#properties.feature_period_2_magn_i
+  - cone_loci#properties.feature_period_2_magn_i
+  # description: properties.feature_period_3_magn_i. Period at Lomb–Scargle peak rank 4 by power (d). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.i.feature.period_3_magn:
+  - locus#properties.feature_period_3_magn_i
+  - locus_by_id#properties.feature_period_3_magn_i
+  - search_loci#properties.feature_period_3_magn_i
+  - cone_loci#properties.feature_period_3_magn_i
+  # description: properties.feature_period_4_magn_i. Period at Lomb–Scargle peak rank 5 by power (d). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.i.feature.period_4_magn:
+  - locus#properties.feature_period_4_magn_i
+  - locus_by_id#properties.feature_period_4_magn_i
+  - search_loci#properties.feature_period_4_magn_i
+  - cone_loci#properties.feature_period_4_magn_i
+  # description: properties.feature_period_s_to_n_0_magn_i. Standardized periodogram power at peak rank 1 (1). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.i.feature.period_s_to_n_0_magn:
+  - locus#properties.feature_period_s_to_n_0_magn_i
+  - locus_by_id#properties.feature_period_s_to_n_0_magn_i
+  - search_loci#properties.feature_period_s_to_n_0_magn_i
+  - cone_loci#properties.feature_period_s_to_n_0_magn_i
+  # description: properties.feature_period_s_to_n_1_magn_i. Standardized periodogram power at peak rank 2 (1). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.i.feature.period_s_to_n_1_magn:
+  - locus#properties.feature_period_s_to_n_1_magn_i
+  - locus_by_id#properties.feature_period_s_to_n_1_magn_i
+  - search_loci#properties.feature_period_s_to_n_1_magn_i
+  - cone_loci#properties.feature_period_s_to_n_1_magn_i
+  # description: properties.feature_period_s_to_n_2_magn_i. Standardized periodogram power at peak rank 3 (1). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.i.feature.period_s_to_n_2_magn:
+  - locus#properties.feature_period_s_to_n_2_magn_i
+  - locus_by_id#properties.feature_period_s_to_n_2_magn_i
+  - search_loci#properties.feature_period_s_to_n_2_magn_i
+  - cone_loci#properties.feature_period_s_to_n_2_magn_i
+  # description: properties.feature_period_s_to_n_3_magn_i. Standardized periodogram power at peak rank 4 (1). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.i.feature.period_s_to_n_3_magn:
+  - locus#properties.feature_period_s_to_n_3_magn_i
+  - locus_by_id#properties.feature_period_s_to_n_3_magn_i
+  - search_loci#properties.feature_period_s_to_n_3_magn_i
+  - cone_loci#properties.feature_period_s_to_n_3_magn_i
+  # description: properties.feature_period_s_to_n_4_magn_i. Standardized periodogram power at peak rank 5 (1). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.i.feature.period_s_to_n_4_magn:
+  - locus#properties.feature_period_s_to_n_4_magn_i
+  - locus_by_id#properties.feature_period_s_to_n_4_magn_i
+  - search_loci#properties.feature_period_s_to_n_4_magn_i
+  - cone_loci#properties.feature_period_s_to_n_4_magn_i
+  # description: properties.feature_periodogram_amplitude_magn_i. Half the range of sampled Lomb–Scargle powers (native power). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.i.feature.periodogram_amplitude_magn:
+  - locus#properties.feature_periodogram_amplitude_magn_i
+  - locus_by_id#properties.feature_periodogram_amplitude_magn_i
+  - search_loci#properties.feature_periodogram_amplitude_magn_i
+  - cone_loci#properties.feature_periodogram_amplitude_magn_i
+  # description: properties.feature_periodogram_beyond_2_std_magn_i. Fraction of periodogram powers farther than 2 sample standard deviations from mean power (1). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.i.feature.periodogram_beyond_2_std_magn:
+  - locus#properties.feature_periodogram_beyond_2_std_magn_i
+  - locus_by_id#properties.feature_periodogram_beyond_2_std_magn_i
+  - search_loci#properties.feature_periodogram_beyond_2_std_magn_i
+  - cone_loci#properties.feature_periodogram_beyond_2_std_magn_i
+  # description: properties.feature_periodogram_beyond_3_std_magn_i. Fraction of periodogram powers farther than 3 sample standard deviations from mean power (1). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.i.feature.periodogram_beyond_3_std_magn:
+  - locus#properties.feature_periodogram_beyond_3_std_magn_i
+  - locus_by_id#properties.feature_periodogram_beyond_3_std_magn_i
+  - search_loci#properties.feature_periodogram_beyond_3_std_magn_i
+  - cone_loci#properties.feature_periodogram_beyond_3_std_magn_i
+  # description: properties.feature_periodogram_standard_deviation_magn_i. Sample standard deviation of Lomb–Scargle powers (native power). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.i.feature.periodogram_standard_deviation_magn:
+  - locus#properties.feature_periodogram_standard_deviation_magn_i
+  - locus_by_id#properties.feature_periodogram_standard_deviation_magn_i
+  - search_loci#properties.feature_periodogram_standard_deviation_magn_i
+  - cone_loci#properties.feature_periodogram_standard_deviation_magn_i
+  # description: properties.feature_skew_magn_i. Sample skewness for magnitude (1). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.i.feature.skew_magn:
+  - locus#properties.feature_skew_magn_i
+  - locus_by_id#properties.feature_skew_magn_i
+  - search_loci#properties.feature_skew_magn_i
+  - cone_loci#properties.feature_skew_magn_i
+  # description: properties.feature_standard_deviation_magn_i. Sample standard deviation of magnitudes (mag). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.i.feature.standard_deviation_magn:
+  - locus#properties.feature_standard_deviation_magn_i
+  - locus_by_id#properties.feature_standard_deviation_magn_i
+  - search_loci#properties.feature_standard_deviation_magn_i
+  - cone_loci#properties.feature_standard_deviation_magn_i
+  # description: properties.feature_stetson_k_magn_i. Stetson K, a normalized shape statistic from weighted residuals for magnitude (1). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.i.feature.stetson_k_magn:
+  - locus#properties.feature_stetson_k_magn_i
+  - locus_by_id#properties.feature_stetson_k_magn_i
+  - search_loci#properties.feature_stetson_k_magn_i
+  - cone_loci#properties.feature_stetson_k_magn_i
+  # description: properties.feature_weighted_mean_magn_i. Magnitude mean weighted by inverse variance (mag). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.i.feature.weighted_mean_magn:
+  - locus#properties.feature_weighted_mean_magn_i
+  - locus_by_id#properties.feature_weighted_mean_magn_i
+  - search_loci#properties.feature_weighted_mean_magn_i
+  - cone_loci#properties.feature_weighted_mean_magn_i
+  # description: properties.feature_amplitude_magn_r. Half the difference between the faintest and brightest sampled magnitudes (mag). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.r.feature.amplitude_magn:
+  - locus#properties.feature_amplitude_magn_r
+  - locus_by_id#properties.feature_amplitude_magn_r
+  - search_loci#properties.feature_amplitude_magn_r
+  - cone_loci#properties.feature_amplitude_magn_r
+  # description: properties.feature_anderson_darling_normal_flux_r. Finite-sample-adjusted Anderson–Darling normality statistic for flux (1). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.r.feature.anderson_darling_normal_flux:
+  - locus#properties.feature_anderson_darling_normal_flux_r
+  - locus_by_id#properties.feature_anderson_darling_normal_flux_r
+  - search_loci#properties.feature_anderson_darling_normal_flux_r
+  - cone_loci#properties.feature_anderson_darling_normal_flux_r
+  # description: properties.feature_anderson_darling_normal_magn_r. Finite-sample-adjusted Anderson–Darling normality statistic for magnitude (1). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.r.feature.anderson_darling_normal_magn:
+  - locus#properties.feature_anderson_darling_normal_magn_r
+  - locus_by_id#properties.feature_anderson_darling_normal_magn_r
+  - search_loci#properties.feature_anderson_darling_normal_magn_r
+  - cone_loci#properties.feature_anderson_darling_normal_magn_r
+  # description: properties.feature_beyond_1_std_magn_r. Fraction of magnitudes farther than 1 sample standard deviation(s) from the mean (1). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.r.feature.beyond_1_std_magn:
+  - locus#properties.feature_beyond_1_std_magn_r
+  - locus_by_id#properties.feature_beyond_1_std_magn_r
+  - search_loci#properties.feature_beyond_1_std_magn_r
+  - cone_loci#properties.feature_beyond_1_std_magn_r
+  # description: properties.feature_beyond_2_std_magn_r. Fraction of magnitudes farther than 2 sample standard deviation(s) from the mean (1). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.r.feature.beyond_2_std_magn:
+  - locus#properties.feature_beyond_2_std_magn_r
+  - locus_by_id#properties.feature_beyond_2_std_magn_r
+  - search_loci#properties.feature_beyond_2_std_magn_r
+  - cone_loci#properties.feature_beyond_2_std_magn_r
+  # description: properties.feature_chi2_flux_r. Reduced χ² about the uncertainty-weighted mean for flux (1). Retained native value. The deployed LSST flux-error weighting is unpinned. https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.r.feature.chi2_flux:
+  - locus#properties.feature_chi2_flux_r
+  - locus_by_id#properties.feature_chi2_flux_r
+  - search_loci#properties.feature_chi2_flux_r
+  - cone_loci#properties.feature_chi2_flux_r
+  # description: properties.feature_chi2_magn_r. Reduced χ² about the uncertainty-weighted mean for magnitude (1). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.r.feature.chi2_magn:
+  - locus#properties.feature_chi2_magn_r
+  - locus_by_id#properties.feature_chi2_magn_r
+  - search_loci#properties.feature_chi2_magn_r
+  - cone_loci#properties.feature_chi2_magn_r
+  # description: properties.feature_cusum_flux_r. Range of normalized cumulative deviations from the mean for flux (1). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.r.feature.cusum_flux:
+  - locus#properties.feature_cusum_flux_r
+  - locus_by_id#properties.feature_cusum_flux_r
+  - search_loci#properties.feature_cusum_flux_r
+  - cone_loci#properties.feature_cusum_flux_r
+  # description: properties.feature_cusum_magn_r. Range of normalized cumulative deviations from the mean for magnitude (1). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.r.feature.cusum_magn:
+  - locus#properties.feature_cusum_magn_r
+  - locus_by_id#properties.feature_cusum_magn_r
+  - search_loci#properties.feature_cusum_magn_r
+  - cone_loci#properties.feature_cusum_magn_r
+  # description: properties.feature_duration_magn_r. Last minus first magnitude-detection epoch used by the extractor (d). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.r.feature.duration_magn:
+  - locus#properties.feature_duration_magn_r
+  - locus_by_id#properties.feature_duration_magn_r
+  - search_loci#properties.feature_duration_magn_r
+  - cone_loci#properties.feature_duration_magn_r
+  # description: properties.feature_eta_e_flux_r. Time-gap-adjusted von Neumann statistic for flux (1). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.r.feature.eta_e_flux:
+  - locus#properties.feature_eta_e_flux_r
+  - locus_by_id#properties.feature_eta_e_flux_r
+  - search_loci#properties.feature_eta_e_flux_r
+  - cone_loci#properties.feature_eta_e_flux_r
+  # description: properties.feature_eta_e_magn_r. Time-gap-adjusted von Neumann statistic for magnitude (1). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.r.feature.eta_e_magn:
+  - locus#properties.feature_eta_e_magn_r
+  - locus_by_id#properties.feature_eta_e_magn_r
+  - search_loci#properties.feature_eta_e_magn_r
+  - cone_loci#properties.feature_eta_e_magn_r
+  # description: properties.feature_inter_percentile_range_10_magn_r. 90th minus 10th magnitude percentile (mag). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.r.feature.inter_percentile_range_10_magn:
+  - locus#properties.feature_inter_percentile_range_10_magn_r
+  - locus_by_id#properties.feature_inter_percentile_range_10_magn_r
+  - search_loci#properties.feature_inter_percentile_range_10_magn_r
+  - cone_loci#properties.feature_inter_percentile_range_10_magn_r
+  # description: properties.feature_inter_percentile_range_25_magn_r. 75th minus 25th magnitude percentile (mag). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.r.feature.inter_percentile_range_25_magn:
+  - locus#properties.feature_inter_percentile_range_25_magn_r
+  - locus_by_id#properties.feature_inter_percentile_range_25_magn_r
+  - search_loci#properties.feature_inter_percentile_range_25_magn_r
+  - cone_loci#properties.feature_inter_percentile_range_25_magn_r
+  # description: properties.feature_inter_percentile_range_2_magn_r. 98th minus 2th magnitude percentile (mag). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.r.feature.inter_percentile_range_2_magn:
+  - locus#properties.feature_inter_percentile_range_2_magn_r
+  - locus_by_id#properties.feature_inter_percentile_range_2_magn_r
+  - search_loci#properties.feature_inter_percentile_range_2_magn_r
+  - cone_loci#properties.feature_inter_percentile_range_2_magn_r
+  # description: properties.feature_kurtosis_flux_r. Bias-corrected excess kurtosis for flux (1). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.r.feature.kurtosis_flux:
+  - locus#properties.feature_kurtosis_flux_r
+  - locus_by_id#properties.feature_kurtosis_flux_r
+  - search_loci#properties.feature_kurtosis_flux_r
+  - cone_loci#properties.feature_kurtosis_flux_r
+  # description: properties.feature_kurtosis_magn_r. Bias-corrected excess kurtosis for magnitude (1). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.r.feature.kurtosis_magn:
+  - locus#properties.feature_kurtosis_magn_r
+  - locus_by_id#properties.feature_kurtosis_magn_r
+  - search_loci#properties.feature_kurtosis_magn_r
+  - cone_loci#properties.feature_kurtosis_magn_r
+  # description: properties.feature_linear_fit_reduced_chi2_magn_r. Reduced χ² of the uncertainty-weighted straight line (1). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.r.feature.linear_fit_reduced_chi2_magn:
+  - locus#properties.feature_linear_fit_reduced_chi2_magn_r
+  - locus_by_id#properties.feature_linear_fit_reduced_chi2_magn_r
+  - search_loci#properties.feature_linear_fit_reduced_chi2_magn_r
+  - cone_loci#properties.feature_linear_fit_reduced_chi2_magn_r
+  # description: properties.feature_linear_fit_slope_magn_r. Slope of a straight line fitted with observation uncertainties (mag/d). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.r.feature.linear_fit_slope_magn:
+  - locus#properties.feature_linear_fit_slope_magn_r
+  - locus_by_id#properties.feature_linear_fit_slope_magn_r
+  - search_loci#properties.feature_linear_fit_slope_magn_r
+  - cone_loci#properties.feature_linear_fit_slope_magn_r
+  # description: properties.feature_linear_fit_slope_sigma_magn_r. Uncertainty on the weighted straight-line slope (mag/d). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.r.feature.linear_fit_slope_sigma_magn:
+  - locus#properties.feature_linear_fit_slope_sigma_magn_r
+  - locus_by_id#properties.feature_linear_fit_slope_sigma_magn_r
+  - search_loci#properties.feature_linear_fit_slope_sigma_magn_r
+  - cone_loci#properties.feature_linear_fit_slope_sigma_magn_r
+  # description: properties.feature_linear_trend_noise_magn_r. Residual scatter around the unweighted straight line (mag). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.r.feature.linear_trend_noise_magn:
+  - locus#properties.feature_linear_trend_noise_magn_r
+  - locus_by_id#properties.feature_linear_trend_noise_magn_r
+  - search_loci#properties.feature_linear_trend_noise_magn_r
+  - cone_loci#properties.feature_linear_trend_noise_magn_r
+  # description: properties.feature_linear_trend_sigma_magn_r. Uncertainty on the unweighted straight-line slope (mag/d). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.r.feature.linear_trend_sigma_magn:
+  - locus#properties.feature_linear_trend_sigma_magn_r
+  - locus_by_id#properties.feature_linear_trend_sigma_magn_r
+  - search_loci#properties.feature_linear_trend_sigma_magn_r
+  - cone_loci#properties.feature_linear_trend_sigma_magn_r
+  # description: properties.feature_magnitude_percentage_ratio_20_5_magn_r. Ratio of the 20th–80th width to the 5th–95th width in magnitude (1). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.r.feature.magnitude_percentage_ratio_20_5_magn:
+  - locus#properties.feature_magnitude_percentage_ratio_20_5_magn_r
+  - locus_by_id#properties.feature_magnitude_percentage_ratio_20_5_magn_r
+  - search_loci#properties.feature_magnitude_percentage_ratio_20_5_magn_r
+  - cone_loci#properties.feature_magnitude_percentage_ratio_20_5_magn_r
+  # description: properties.feature_magnitude_percentage_ratio_40_5_magn_r. Ratio of the 40th–60th width to the 5th–95th width in magnitude (1). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.r.feature.magnitude_percentage_ratio_40_5_magn:
+  - locus#properties.feature_magnitude_percentage_ratio_40_5_magn_r
+  - locus_by_id#properties.feature_magnitude_percentage_ratio_40_5_magn_r
+  - search_loci#properties.feature_magnitude_percentage_ratio_40_5_magn_r
+  - cone_loci#properties.feature_magnitude_percentage_ratio_40_5_magn_r
+  # description: properties.feature_maximum_slope_magn_r. Largest absolute magnitude change per day between successive points (mag/d). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.r.feature.maximum_slope_magn:
+  - locus#properties.feature_maximum_slope_magn_r
+  - locus_by_id#properties.feature_maximum_slope_magn_r
+  - search_loci#properties.feature_maximum_slope_magn_r
+  - cone_loci#properties.feature_maximum_slope_magn_r
+  # description: properties.feature_mean_magn_r. Arithmetic mean of sampled magnitudes (mag). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.r.feature.mean_magn:
+  - locus#properties.feature_mean_magn_r
+  - locus_by_id#properties.feature_mean_magn_r
+  - search_loci#properties.feature_mean_magn_r
+  - cone_loci#properties.feature_mean_magn_r
+  # description: properties.feature_mean_variance_flux_r. Flux standard deviation divided by mean flux (1). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.r.feature.mean_variance_flux:
+  - locus#properties.feature_mean_variance_flux_r
+  - locus_by_id#properties.feature_mean_variance_flux_r
+  - search_loci#properties.feature_mean_variance_flux_r
+  - cone_loci#properties.feature_mean_variance_flux_r
+  # description: properties.feature_median_absolute_deviation_magn_r. Median absolute deviation from the median magnitude (mag). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.r.feature.median_absolute_deviation_magn:
+  - locus#properties.feature_median_absolute_deviation_magn_r
+  - locus_by_id#properties.feature_median_absolute_deviation_magn_r
+  - search_loci#properties.feature_median_absolute_deviation_magn_r
+  - cone_loci#properties.feature_median_absolute_deviation_magn_r
+  # description: properties.feature_median_buffer_range_percentage_10_magn_r. Fraction of magnitudes within 10% of half-amplitude on either side of the median (1). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.r.feature.median_buffer_range_percentage_10_magn:
+  - locus#properties.feature_median_buffer_range_percentage_10_magn_r
+  - locus_by_id#properties.feature_median_buffer_range_percentage_10_magn_r
+  - search_loci#properties.feature_median_buffer_range_percentage_10_magn_r
+  - cone_loci#properties.feature_median_buffer_range_percentage_10_magn_r
+  # description: properties.feature_median_buffer_range_percentage_20_magn_r. Fraction of magnitudes within 20% of half-amplitude on either side of the median (1). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.r.feature.median_buffer_range_percentage_20_magn:
+  - locus#properties.feature_median_buffer_range_percentage_20_magn_r
+  - locus_by_id#properties.feature_median_buffer_range_percentage_20_magn_r
+  - search_loci#properties.feature_median_buffer_range_percentage_20_magn_r
+  - cone_loci#properties.feature_median_buffer_range_percentage_20_magn_r
+  # description: properties.feature_otsu_lower_to_all_ratio_magn_r. Fraction of samples in the lower-valued Otsu group (1). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.r.feature.otsu_lower_to_all_ratio_magn:
+  - locus#properties.feature_otsu_lower_to_all_ratio_magn_r
+  - locus_by_id#properties.feature_otsu_lower_to_all_ratio_magn_r
+  - search_loci#properties.feature_otsu_lower_to_all_ratio_magn_r
+  - cone_loci#properties.feature_otsu_lower_to_all_ratio_magn_r
+  # description: properties.feature_otsu_mean_diff_magn_r. Difference between the mean magnitudes of the two Otsu groups (mag). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.r.feature.otsu_mean_diff_magn:
+  - locus#properties.feature_otsu_mean_diff_magn_r
+  - locus_by_id#properties.feature_otsu_mean_diff_magn_r
+  - search_loci#properties.feature_otsu_mean_diff_magn_r
+  - cone_loci#properties.feature_otsu_mean_diff_magn_r
+  # description: properties.feature_otsu_std_lower_magn_r. Magnitude standard deviation of the lower-valued Otsu group (mag). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.r.feature.otsu_std_lower_magn:
+  - locus#properties.feature_otsu_std_lower_magn_r
+  - locus_by_id#properties.feature_otsu_std_lower_magn_r
+  - search_loci#properties.feature_otsu_std_lower_magn_r
+  - cone_loci#properties.feature_otsu_std_lower_magn_r
+  # description: properties.feature_otsu_std_upper_magn_r. Magnitude standard deviation of the upper-valued Otsu group (mag). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.r.feature.otsu_std_upper_magn:
+  - locus#properties.feature_otsu_std_upper_magn_r
+  - locus_by_id#properties.feature_otsu_std_upper_magn_r
+  - search_loci#properties.feature_otsu_std_upper_magn_r
+  - cone_loci#properties.feature_otsu_std_upper_magn_r
+  # description: properties.feature_percent_amplitude_magn_r. Largest absolute magnitude departure from the median (mag). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.r.feature.percent_amplitude_magn:
+  - locus#properties.feature_percent_amplitude_magn_r
+  - locus_by_id#properties.feature_percent_amplitude_magn_r
+  - search_loci#properties.feature_percent_amplitude_magn_r
+  - cone_loci#properties.feature_percent_amplitude_magn_r
+  # description: properties.feature_percent_difference_magnitude_percentile_10_magn_r. 10th–90th magnitude width divided by median magnitude (1). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.r.feature.percent_difference_magnitude_percentile_10_magn:
+  - locus#properties.feature_percent_difference_magnitude_percentile_10_magn_r
+  - locus_by_id#properties.feature_percent_difference_magnitude_percentile_10_magn_r
+  - search_loci#properties.feature_percent_difference_magnitude_percentile_10_magn_r
+  - cone_loci#properties.feature_percent_difference_magnitude_percentile_10_magn_r
+  # description: properties.feature_percent_difference_magnitude_percentile_5_magn_r. 5th–95th magnitude width divided by median magnitude (1). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.r.feature.percent_difference_magnitude_percentile_5_magn:
+  - locus#properties.feature_percent_difference_magnitude_percentile_5_magn_r
+  - locus_by_id#properties.feature_percent_difference_magnitude_percentile_5_magn_r
+  - search_loci#properties.feature_percent_difference_magnitude_percentile_5_magn_r
+  - cone_loci#properties.feature_percent_difference_magnitude_percentile_5_magn_r
+  # description: properties.feature_period_0_magn_r. Period at Lomb–Scargle peak rank 1 by power (d). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.r.feature.period_0_magn:
+  - locus#properties.feature_period_0_magn_r
+  - locus_by_id#properties.feature_period_0_magn_r
+  - search_loci#properties.feature_period_0_magn_r
+  - cone_loci#properties.feature_period_0_magn_r
+  # description: properties.feature_period_1_magn_r. Period at Lomb–Scargle peak rank 2 by power (d). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.r.feature.period_1_magn:
+  - locus#properties.feature_period_1_magn_r
+  - locus_by_id#properties.feature_period_1_magn_r
+  - search_loci#properties.feature_period_1_magn_r
+  - cone_loci#properties.feature_period_1_magn_r
+  # description: properties.feature_period_2_magn_r. Period at Lomb–Scargle peak rank 3 by power (d). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.r.feature.period_2_magn:
+  - locus#properties.feature_period_2_magn_r
+  - locus_by_id#properties.feature_period_2_magn_r
+  - search_loci#properties.feature_period_2_magn_r
+  - cone_loci#properties.feature_period_2_magn_r
+  # description: properties.feature_period_3_magn_r. Period at Lomb–Scargle peak rank 4 by power (d). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.r.feature.period_3_magn:
+  - locus#properties.feature_period_3_magn_r
+  - locus_by_id#properties.feature_period_3_magn_r
+  - search_loci#properties.feature_period_3_magn_r
+  - cone_loci#properties.feature_period_3_magn_r
+  # description: properties.feature_period_4_magn_r. Period at Lomb–Scargle peak rank 5 by power (d). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.r.feature.period_4_magn:
+  - locus#properties.feature_period_4_magn_r
+  - locus_by_id#properties.feature_period_4_magn_r
+  - search_loci#properties.feature_period_4_magn_r
+  - cone_loci#properties.feature_period_4_magn_r
+  # description: properties.feature_period_s_to_n_0_magn_r. Standardized periodogram power at peak rank 1 (1). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.r.feature.period_s_to_n_0_magn:
+  - locus#properties.feature_period_s_to_n_0_magn_r
+  - locus_by_id#properties.feature_period_s_to_n_0_magn_r
+  - search_loci#properties.feature_period_s_to_n_0_magn_r
+  - cone_loci#properties.feature_period_s_to_n_0_magn_r
+  # description: properties.feature_period_s_to_n_1_magn_r. Standardized periodogram power at peak rank 2 (1). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.r.feature.period_s_to_n_1_magn:
+  - locus#properties.feature_period_s_to_n_1_magn_r
+  - locus_by_id#properties.feature_period_s_to_n_1_magn_r
+  - search_loci#properties.feature_period_s_to_n_1_magn_r
+  - cone_loci#properties.feature_period_s_to_n_1_magn_r
+  # description: properties.feature_period_s_to_n_2_magn_r. Standardized periodogram power at peak rank 3 (1). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.r.feature.period_s_to_n_2_magn:
+  - locus#properties.feature_period_s_to_n_2_magn_r
+  - locus_by_id#properties.feature_period_s_to_n_2_magn_r
+  - search_loci#properties.feature_period_s_to_n_2_magn_r
+  - cone_loci#properties.feature_period_s_to_n_2_magn_r
+  # description: properties.feature_period_s_to_n_3_magn_r. Standardized periodogram power at peak rank 4 (1). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.r.feature.period_s_to_n_3_magn:
+  - locus#properties.feature_period_s_to_n_3_magn_r
+  - locus_by_id#properties.feature_period_s_to_n_3_magn_r
+  - search_loci#properties.feature_period_s_to_n_3_magn_r
+  - cone_loci#properties.feature_period_s_to_n_3_magn_r
+  # description: properties.feature_period_s_to_n_4_magn_r. Standardized periodogram power at peak rank 5 (1). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.r.feature.period_s_to_n_4_magn:
+  - locus#properties.feature_period_s_to_n_4_magn_r
+  - locus_by_id#properties.feature_period_s_to_n_4_magn_r
+  - search_loci#properties.feature_period_s_to_n_4_magn_r
+  - cone_loci#properties.feature_period_s_to_n_4_magn_r
+  # description: properties.feature_periodogram_amplitude_magn_r. Half the range of sampled Lomb–Scargle powers (native power). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.r.feature.periodogram_amplitude_magn:
+  - locus#properties.feature_periodogram_amplitude_magn_r
+  - locus_by_id#properties.feature_periodogram_amplitude_magn_r
+  - search_loci#properties.feature_periodogram_amplitude_magn_r
+  - cone_loci#properties.feature_periodogram_amplitude_magn_r
+  # description: properties.feature_periodogram_beyond_2_std_magn_r. Fraction of periodogram powers farther than 2 sample standard deviations from mean power (1). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.r.feature.periodogram_beyond_2_std_magn:
+  - locus#properties.feature_periodogram_beyond_2_std_magn_r
+  - locus_by_id#properties.feature_periodogram_beyond_2_std_magn_r
+  - search_loci#properties.feature_periodogram_beyond_2_std_magn_r
+  - cone_loci#properties.feature_periodogram_beyond_2_std_magn_r
+  # description: properties.feature_periodogram_beyond_3_std_magn_r. Fraction of periodogram powers farther than 3 sample standard deviations from mean power (1). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.r.feature.periodogram_beyond_3_std_magn:
+  - locus#properties.feature_periodogram_beyond_3_std_magn_r
+  - locus_by_id#properties.feature_periodogram_beyond_3_std_magn_r
+  - search_loci#properties.feature_periodogram_beyond_3_std_magn_r
+  - cone_loci#properties.feature_periodogram_beyond_3_std_magn_r
+  # description: properties.feature_periodogram_standard_deviation_magn_r. Sample standard deviation of Lomb–Scargle powers (native power). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.r.feature.periodogram_standard_deviation_magn:
+  - locus#properties.feature_periodogram_standard_deviation_magn_r
+  - locus_by_id#properties.feature_periodogram_standard_deviation_magn_r
+  - search_loci#properties.feature_periodogram_standard_deviation_magn_r
+  - cone_loci#properties.feature_periodogram_standard_deviation_magn_r
+  # description: properties.feature_skew_magn_r. Sample skewness for magnitude (1). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.r.feature.skew_magn:
+  - locus#properties.feature_skew_magn_r
+  - locus_by_id#properties.feature_skew_magn_r
+  - search_loci#properties.feature_skew_magn_r
+  - cone_loci#properties.feature_skew_magn_r
+  # description: properties.feature_standard_deviation_magn_r. Sample standard deviation of magnitudes (mag). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.r.feature.standard_deviation_magn:
+  - locus#properties.feature_standard_deviation_magn_r
+  - locus_by_id#properties.feature_standard_deviation_magn_r
+  - search_loci#properties.feature_standard_deviation_magn_r
+  - cone_loci#properties.feature_standard_deviation_magn_r
+  # description: properties.feature_stetson_k_magn_r. Stetson K, a normalized shape statistic from weighted residuals for magnitude (1). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.r.feature.stetson_k_magn:
+  - locus#properties.feature_stetson_k_magn_r
+  - locus_by_id#properties.feature_stetson_k_magn_r
+  - search_loci#properties.feature_stetson_k_magn_r
+  - cone_loci#properties.feature_stetson_k_magn_r
+  # description: properties.feature_weighted_mean_magn_r. Magnitude mean weighted by inverse variance (mag). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.r.feature.weighted_mean_magn:
+  - locus#properties.feature_weighted_mean_magn_r
+  - locus_by_id#properties.feature_weighted_mean_magn_r
+  - search_loci#properties.feature_weighted_mean_magn_r
+  - cone_loci#properties.feature_weighted_mean_magn_r
+  # description: properties.feature_amplitude_magn_z. Half the difference between the faintest and brightest sampled magnitudes (mag). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.z.feature.amplitude_magn:
+  - locus#properties.feature_amplitude_magn_z
+  - locus_by_id#properties.feature_amplitude_magn_z
+  - search_loci#properties.feature_amplitude_magn_z
+  - cone_loci#properties.feature_amplitude_magn_z
+  # description: properties.feature_duration_magn_z. Last minus first magnitude-detection epoch used by the extractor (d). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.z.feature.duration_magn:
+  - locus#properties.feature_duration_magn_z
+  - locus_by_id#properties.feature_duration_magn_z
+  - search_loci#properties.feature_duration_magn_z
+  - cone_loci#properties.feature_duration_magn_z
+  # description: properties.feature_inter_percentile_range_10_magn_z. 90th minus 10th magnitude percentile (mag). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.z.feature.inter_percentile_range_10_magn:
+  - locus#properties.feature_inter_percentile_range_10_magn_z
+  - locus_by_id#properties.feature_inter_percentile_range_10_magn_z
+  - search_loci#properties.feature_inter_percentile_range_10_magn_z
+  - cone_loci#properties.feature_inter_percentile_range_10_magn_z
+  # description: properties.feature_inter_percentile_range_25_magn_z. 75th minus 25th magnitude percentile (mag). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.z.feature.inter_percentile_range_25_magn:
+  - locus#properties.feature_inter_percentile_range_25_magn_z
+  - locus_by_id#properties.feature_inter_percentile_range_25_magn_z
+  - search_loci#properties.feature_inter_percentile_range_25_magn_z
+  - cone_loci#properties.feature_inter_percentile_range_25_magn_z
+  # description: properties.feature_inter_percentile_range_2_magn_z. 98th minus 2th magnitude percentile (mag). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.z.feature.inter_percentile_range_2_magn:
+  - locus#properties.feature_inter_percentile_range_2_magn_z
+  - locus_by_id#properties.feature_inter_percentile_range_2_magn_z
+  - search_loci#properties.feature_inter_percentile_range_2_magn_z
+  - cone_loci#properties.feature_inter_percentile_range_2_magn_z
+  # description: properties.feature_mean_magn_z. Arithmetic mean of sampled magnitudes (mag). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.z.feature.mean_magn:
+  - locus#properties.feature_mean_magn_z
+  - locus_by_id#properties.feature_mean_magn_z
+  - search_loci#properties.feature_mean_magn_z
+  - cone_loci#properties.feature_mean_magn_z
+  # description: properties.feature_median_absolute_deviation_magn_z. Median absolute deviation from the median magnitude (mag). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.z.feature.median_absolute_deviation_magn:
+  - locus#properties.feature_median_absolute_deviation_magn_z
+  - locus_by_id#properties.feature_median_absolute_deviation_magn_z
+  - search_loci#properties.feature_median_absolute_deviation_magn_z
+  - cone_loci#properties.feature_median_absolute_deviation_magn_z
+  # description: properties.feature_median_buffer_range_percentage_10_magn_z. Fraction of magnitudes within 10% of half-amplitude on either side of the median (1). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.z.feature.median_buffer_range_percentage_10_magn:
+  - locus#properties.feature_median_buffer_range_percentage_10_magn_z
+  - locus_by_id#properties.feature_median_buffer_range_percentage_10_magn_z
+  - search_loci#properties.feature_median_buffer_range_percentage_10_magn_z
+  - cone_loci#properties.feature_median_buffer_range_percentage_10_magn_z
+  # description: properties.feature_median_buffer_range_percentage_20_magn_z. Fraction of magnitudes within 20% of half-amplitude on either side of the median (1). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.z.feature.median_buffer_range_percentage_20_magn:
+  - locus#properties.feature_median_buffer_range_percentage_20_magn_z
+  - locus_by_id#properties.feature_median_buffer_range_percentage_20_magn_z
+  - search_loci#properties.feature_median_buffer_range_percentage_20_magn_z
+  - cone_loci#properties.feature_median_buffer_range_percentage_20_magn_z
+  # description: properties.feature_percent_amplitude_magn_z. Largest absolute magnitude departure from the median (mag). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.z.feature.percent_amplitude_magn:
+  - locus#properties.feature_percent_amplitude_magn_z
+  - locus_by_id#properties.feature_percent_amplitude_magn_z
+  - search_loci#properties.feature_percent_amplitude_magn_z
+  - cone_loci#properties.feature_percent_amplitude_magn_z
+  # description: properties.feature_percent_difference_magnitude_percentile_10_magn_z. 10th–90th magnitude width divided by median magnitude (1). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.z.feature.percent_difference_magnitude_percentile_10_magn:
+  - locus#properties.feature_percent_difference_magnitude_percentile_10_magn_z
+  - locus_by_id#properties.feature_percent_difference_magnitude_percentile_10_magn_z
+  - search_loci#properties.feature_percent_difference_magnitude_percentile_10_magn_z
+  - cone_loci#properties.feature_percent_difference_magnitude_percentile_10_magn_z
+  # description: properties.feature_percent_difference_magnitude_percentile_5_magn_z. 5th–95th magnitude width divided by median magnitude (1). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.z.feature.percent_difference_magnitude_percentile_5_magn:
+  - locus#properties.feature_percent_difference_magnitude_percentile_5_magn_z
+  - locus_by_id#properties.feature_percent_difference_magnitude_percentile_5_magn_z
+  - search_loci#properties.feature_percent_difference_magnitude_percentile_5_magn_z
+  - cone_loci#properties.feature_percent_difference_magnitude_percentile_5_magn_z
+  # description: properties.feature_weighted_mean_magn_z. Magnitude mean weighted by inverse variance (mag). https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/malanchev_features_v1/
+  summary@lsst:antares.photometry.z.feature.weighted_mean_magn:
+  - locus#properties.feature_weighted_mean_magn_z
+  - locus_by_id#properties.feature_weighted_mean_magn_z
+  - search_loci#properties.feature_weighted_mean_magn_z
+  - cone_loci#properties.feature_weighted_mean_magn_z
   classification@superphot_plus:antares.best.class:
   - locus#properties.superphot_plus_class
   classification@superphot_plus:antares.best.probability:
@@ -344,8 +1163,6 @@ mappings:
   - locus_alerts#properties.lsst_diaObject_decErr
   summary@lsst:antares.position.ra_dec_covariance:
   - locus_alerts#properties.lsst_diaObject_ra_dec_Cov
-  summary@lsst:antares.detection_count:
-  - locus_alerts#properties.lsst_diaObject_nDiaSources
   summary@lsst:antares.photometry.g.psf.flux.error.mean:
   - locus_alerts#properties.lsst_diaObject_g_psfFluxErrMean
   summary@lsst:antares.photometry.g.psf.flux.maximum:
@@ -410,241 +1227,6 @@ mappings:
   - locus_alerts#properties.lsst_diaObject_z_psfFluxMin
   summary@lsst:antares.photometry.z.psf.flux.measurement_count:
   - locus_alerts#properties.lsst_diaObject_z_psfFluxNdata
-  summary@antares.photometry.i.mag.half_amplitude:
-  - locus#properties.feature_amplitude_magn_i
-  - locus_by_id#properties.feature_amplitude_magn_i
-  - search_loci#properties.feature_amplitude_magn_i
-  - cone_loci#properties.feature_amplitude_magn_i
-  summary@antares.photometry.r.mag.half_amplitude:
-  - locus#properties.feature_amplitude_magn_r
-  - locus_by_id#properties.feature_amplitude_magn_r
-  - search_loci#properties.feature_amplitude_magn_r
-  - cone_loci#properties.feature_amplitude_magn_r
-  summary@antares.photometry.z.mag.half_amplitude:
-  - locus#properties.feature_amplitude_magn_z
-  - locus_by_id#properties.feature_amplitude_magn_z
-  - search_loci#properties.feature_amplitude_magn_z
-  - cone_loci#properties.feature_amplitude_magn_z
-  summary@antares.photometry.i.flux.anderson_darling_normal:
-  - locus#properties.feature_anderson_darling_normal_flux_i
-  - locus_by_id#properties.feature_anderson_darling_normal_flux_i
-  - search_loci#properties.feature_anderson_darling_normal_flux_i
-  - cone_loci#properties.feature_anderson_darling_normal_flux_i
-  summary@antares.photometry.r.flux.anderson_darling_normal:
-  - locus#properties.feature_anderson_darling_normal_flux_r
-  - locus_by_id#properties.feature_anderson_darling_normal_flux_r
-  - search_loci#properties.feature_anderson_darling_normal_flux_r
-  - cone_loci#properties.feature_anderson_darling_normal_flux_r
-  summary@antares.photometry.i.mag.anderson_darling_normal:
-  - locus#properties.feature_anderson_darling_normal_magn_i
-  - locus_by_id#properties.feature_anderson_darling_normal_magn_i
-  - search_loci#properties.feature_anderson_darling_normal_magn_i
-  - cone_loci#properties.feature_anderson_darling_normal_magn_i
-  summary@antares.photometry.r.mag.anderson_darling_normal:
-  - locus#properties.feature_anderson_darling_normal_magn_r
-  - locus_by_id#properties.feature_anderson_darling_normal_magn_r
-  - search_loci#properties.feature_anderson_darling_normal_magn_r
-  - cone_loci#properties.feature_anderson_darling_normal_magn_r
-  summary@antares.photometry.i.mag.beyond_1_std:
-  - locus#properties.feature_beyond_1_std_magn_i
-  - locus_by_id#properties.feature_beyond_1_std_magn_i
-  - search_loci#properties.feature_beyond_1_std_magn_i
-  - cone_loci#properties.feature_beyond_1_std_magn_i
-  summary@antares.photometry.r.mag.beyond_1_std:
-  - locus#properties.feature_beyond_1_std_magn_r
-  - locus_by_id#properties.feature_beyond_1_std_magn_r
-  - search_loci#properties.feature_beyond_1_std_magn_r
-  - cone_loci#properties.feature_beyond_1_std_magn_r
-  summary@antares.photometry.i.mag.beyond_2_std:
-  - locus#properties.feature_beyond_2_std_magn_i
-  - locus_by_id#properties.feature_beyond_2_std_magn_i
-  - search_loci#properties.feature_beyond_2_std_magn_i
-  - cone_loci#properties.feature_beyond_2_std_magn_i
-  summary@antares.photometry.r.mag.beyond_2_std:
-  - locus#properties.feature_beyond_2_std_magn_r
-  - locus_by_id#properties.feature_beyond_2_std_magn_r
-  - search_loci#properties.feature_beyond_2_std_magn_r
-  - cone_loci#properties.feature_beyond_2_std_magn_r
-  summary@antares.photometry.i.flux.chi2:
-  - locus#properties.feature_chi2_flux_i
-  - locus_by_id#properties.feature_chi2_flux_i
-  - search_loci#properties.feature_chi2_flux_i
-  - cone_loci#properties.feature_chi2_flux_i
-  summary@antares.photometry.r.flux.chi2:
-  - locus#properties.feature_chi2_flux_r
-  - locus_by_id#properties.feature_chi2_flux_r
-  - search_loci#properties.feature_chi2_flux_r
-  - cone_loci#properties.feature_chi2_flux_r
-  summary@antares.photometry.i.mag.chi2:
-  - locus#properties.feature_chi2_magn_i
-  - locus_by_id#properties.feature_chi2_magn_i
-  - search_loci#properties.feature_chi2_magn_i
-  - cone_loci#properties.feature_chi2_magn_i
-  summary@antares.photometry.r.mag.chi2:
-  - locus#properties.feature_chi2_magn_r
-  - locus_by_id#properties.feature_chi2_magn_r
-  - search_loci#properties.feature_chi2_magn_r
-  - cone_loci#properties.feature_chi2_magn_r
-  summary@antares.photometry.i.flux.cusum:
-  - locus#properties.feature_cusum_flux_i
-  - locus_by_id#properties.feature_cusum_flux_i
-  - search_loci#properties.feature_cusum_flux_i
-  - cone_loci#properties.feature_cusum_flux_i
-  summary@antares.photometry.r.flux.cusum:
-  - locus#properties.feature_cusum_flux_r
-  - locus_by_id#properties.feature_cusum_flux_r
-  - search_loci#properties.feature_cusum_flux_r
-  - cone_loci#properties.feature_cusum_flux_r
-  summary@antares.photometry.i.mag.cusum:
-  - locus#properties.feature_cusum_magn_i
-  - locus_by_id#properties.feature_cusum_magn_i
-  - search_loci#properties.feature_cusum_magn_i
-  - cone_loci#properties.feature_cusum_magn_i
-  summary@antares.photometry.r.mag.cusum:
-  - locus#properties.feature_cusum_magn_r
-  - locus_by_id#properties.feature_cusum_magn_r
-  - search_loci#properties.feature_cusum_magn_r
-  - cone_loci#properties.feature_cusum_magn_r
-  summary@antares.photometry.i.mag.duration:
-  - locus#properties.feature_duration_magn_i
-  - locus_by_id#properties.feature_duration_magn_i
-  - search_loci#properties.feature_duration_magn_i
-  - cone_loci#properties.feature_duration_magn_i
-  summary@antares.photometry.r.mag.duration:
-  - locus#properties.feature_duration_magn_r
-  - locus_by_id#properties.feature_duration_magn_r
-  - search_loci#properties.feature_duration_magn_r
-  - cone_loci#properties.feature_duration_magn_r
-  summary@antares.photometry.z.mag.duration:
-  - locus#properties.feature_duration_magn_z
-  - locus_by_id#properties.feature_duration_magn_z
-  - search_loci#properties.feature_duration_magn_z
-  - cone_loci#properties.feature_duration_magn_z
-  summary@antares.photometry.i.flux.eta_e:
-  - locus#properties.feature_eta_e_flux_i
-  - locus_by_id#properties.feature_eta_e_flux_i
-  - search_loci#properties.feature_eta_e_flux_i
-  - cone_loci#properties.feature_eta_e_flux_i
-  summary@antares.photometry.r.flux.eta_e:
-  - locus#properties.feature_eta_e_flux_r
-  - locus_by_id#properties.feature_eta_e_flux_r
-  - search_loci#properties.feature_eta_e_flux_r
-  - cone_loci#properties.feature_eta_e_flux_r
-  summary@antares.photometry.i.mag.eta_e:
-  - locus#properties.feature_eta_e_magn_i
-  - locus_by_id#properties.feature_eta_e_magn_i
-  - search_loci#properties.feature_eta_e_magn_i
-  - cone_loci#properties.feature_eta_e_magn_i
-  summary@antares.photometry.r.mag.eta_e:
-  - locus#properties.feature_eta_e_magn_r
-  - locus_by_id#properties.feature_eta_e_magn_r
-  - search_loci#properties.feature_eta_e_magn_r
-  - cone_loci#properties.feature_eta_e_magn_r
-  summary@antares.photometry.i.flux.excess_kurtosis:
-  - locus#properties.feature_kurtosis_flux_i
-  - locus_by_id#properties.feature_kurtosis_flux_i
-  - search_loci#properties.feature_kurtosis_flux_i
-  - cone_loci#properties.feature_kurtosis_flux_i
-  summary@antares.photometry.r.flux.excess_kurtosis:
-  - locus#properties.feature_kurtosis_flux_r
-  - locus_by_id#properties.feature_kurtosis_flux_r
-  - search_loci#properties.feature_kurtosis_flux_r
-  - cone_loci#properties.feature_kurtosis_flux_r
-  summary@antares.photometry.i.mag.excess_kurtosis:
-  - locus#properties.feature_kurtosis_magn_i
-  - locus_by_id#properties.feature_kurtosis_magn_i
-  - search_loci#properties.feature_kurtosis_magn_i
-  - cone_loci#properties.feature_kurtosis_magn_i
-  summary@antares.photometry.r.mag.excess_kurtosis:
-  - locus#properties.feature_kurtosis_magn_r
-  - locus_by_id#properties.feature_kurtosis_magn_r
-  - search_loci#properties.feature_kurtosis_magn_r
-  - cone_loci#properties.feature_kurtosis_magn_r
-  summary@antares.photometry.i.mag.linear_fit_reduced_chi2:
-  - locus#properties.feature_linear_fit_reduced_chi2_magn_i
-  - locus_by_id#properties.feature_linear_fit_reduced_chi2_magn_i
-  - search_loci#properties.feature_linear_fit_reduced_chi2_magn_i
-  - cone_loci#properties.feature_linear_fit_reduced_chi2_magn_i
-  summary@antares.photometry.r.mag.linear_fit_reduced_chi2:
-  - locus#properties.feature_linear_fit_reduced_chi2_magn_r
-  - locus_by_id#properties.feature_linear_fit_reduced_chi2_magn_r
-  - search_loci#properties.feature_linear_fit_reduced_chi2_magn_r
-  - cone_loci#properties.feature_linear_fit_reduced_chi2_magn_r
-  summary@antares.photometry.i.mag.linear_fit_slope:
-  - locus#properties.feature_linear_fit_slope_magn_i
-  - locus_by_id#properties.feature_linear_fit_slope_magn_i
-  - search_loci#properties.feature_linear_fit_slope_magn_i
-  - cone_loci#properties.feature_linear_fit_slope_magn_i
-  summary@antares.photometry.r.mag.linear_fit_slope:
-  - locus#properties.feature_linear_fit_slope_magn_r
-  - locus_by_id#properties.feature_linear_fit_slope_magn_r
-  - search_loci#properties.feature_linear_fit_slope_magn_r
-  - cone_loci#properties.feature_linear_fit_slope_magn_r
-  summary@antares.photometry.i.mag.maximum_slope:
-  - locus#properties.feature_maximum_slope_magn_i
-  - locus_by_id#properties.feature_maximum_slope_magn_i
-  - search_loci#properties.feature_maximum_slope_magn_i
-  - cone_loci#properties.feature_maximum_slope_magn_i
-  summary@antares.photometry.r.mag.maximum_slope:
-  - locus#properties.feature_maximum_slope_magn_r
-  - locus_by_id#properties.feature_maximum_slope_magn_r
-  - search_loci#properties.feature_maximum_slope_magn_r
-  - cone_loci#properties.feature_maximum_slope_magn_r
-  summary@antares.photometry.i.mag.mean:
-  - locus#properties.feature_mean_magn_i
-  - locus_by_id#properties.feature_mean_magn_i
-  - search_loci#properties.feature_mean_magn_i
-  - cone_loci#properties.feature_mean_magn_i
-  summary@antares.photometry.r.mag.mean:
-  - locus#properties.feature_mean_magn_r
-  - locus_by_id#properties.feature_mean_magn_r
-  - search_loci#properties.feature_mean_magn_r
-  - cone_loci#properties.feature_mean_magn_r
-  summary@antares.photometry.z.mag.mean:
-  - locus#properties.feature_mean_magn_z
-  - locus_by_id#properties.feature_mean_magn_z
-  - search_loci#properties.feature_mean_magn_z
-  - cone_loci#properties.feature_mean_magn_z
-  summary@antares.photometry.i.flux.coefficient_of_variation:
-  - locus#properties.feature_mean_variance_flux_i
-  - locus_by_id#properties.feature_mean_variance_flux_i
-  - search_loci#properties.feature_mean_variance_flux_i
-  - cone_loci#properties.feature_mean_variance_flux_i
-  summary@antares.photometry.r.flux.coefficient_of_variation:
-  - locus#properties.feature_mean_variance_flux_r
-  - locus_by_id#properties.feature_mean_variance_flux_r
-  - search_loci#properties.feature_mean_variance_flux_r
-  - cone_loci#properties.feature_mean_variance_flux_r
-  summary@antares.photometry.i.mag.median_absolute_deviation:
-  - locus#properties.feature_median_absolute_deviation_magn_i
-  - locus_by_id#properties.feature_median_absolute_deviation_magn_i
-  - search_loci#properties.feature_median_absolute_deviation_magn_i
-  - cone_loci#properties.feature_median_absolute_deviation_magn_i
-  summary@antares.photometry.r.mag.median_absolute_deviation:
-  - locus#properties.feature_median_absolute_deviation_magn_r
-  - locus_by_id#properties.feature_median_absolute_deviation_magn_r
-  - search_loci#properties.feature_median_absolute_deviation_magn_r
-  - cone_loci#properties.feature_median_absolute_deviation_magn_r
-  summary@antares.photometry.z.mag.median_absolute_deviation:
-  - locus#properties.feature_median_absolute_deviation_magn_z
-  - locus_by_id#properties.feature_median_absolute_deviation_magn_z
-  - search_loci#properties.feature_median_absolute_deviation_magn_z
-  - cone_loci#properties.feature_median_absolute_deviation_magn_z
-  summary@antares.photometry.i.mag.maximum_deviation_from_median:
-  - locus#properties.feature_percent_amplitude_magn_i
-  - locus_by_id#properties.feature_percent_amplitude_magn_i
-  - search_loci#properties.feature_percent_amplitude_magn_i
-  - cone_loci#properties.feature_percent_amplitude_magn_i
-  summary@antares.photometry.r.mag.maximum_deviation_from_median:
-  - locus#properties.feature_percent_amplitude_magn_r
-  - locus_by_id#properties.feature_percent_amplitude_magn_r
-  - search_loci#properties.feature_percent_amplitude_magn_r
-  - cone_loci#properties.feature_percent_amplitude_magn_r
-  summary@antares.photometry.z.mag.maximum_deviation_from_median:
-  - locus#properties.feature_percent_amplitude_magn_z
-  - locus_by_id#properties.feature_percent_amplitude_magn_z
-  - search_loci#properties.feature_percent_amplitude_magn_z
-  - cone_loci#properties.feature_percent_amplitude_magn_z
   # description: Published or estimated redshift, dimensionless. Preserve null; the number alone establishes neither a spectroscopic method nor an uncertainty. https://www.quasars.org/Milliquas-ReadMe.txt https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VII/283?format=html&tex=true
   crossmatch@milliquas:antares.redshift:
   - locus_catalog_milliquas#z
@@ -1299,6 +1881,12 @@ mappings:
   - locus_catalog_bright#decProperMotionErr
 
 transforms:
+  summary@lsst:antares.detection_count:
+    locus#properties.num_mag_values: &antares_locus_detection_count
+      count_scope: snapshot
+    locus_by_id#properties.num_mag_values: *antares_locus_detection_count
+    search_loci#properties.num_mag_values: *antares_locus_detection_count
+    cone_loci#properties.num_mag_values: *antares_locus_detection_count
   lightcurve@lsst:antares.points.photometry.{filter}:
     locus_alerts#properties.lsst_diaSource_band:
       type: value_map

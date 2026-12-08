@@ -144,9 +144,9 @@ def test_record_builder_rejects_ontology_invalid_mapping(tmp_path):
 def test_semantic_enrichment_paths_and_summary_canonical_declaration():
  from alertissimo.data_layer.semantic_model.semantic_paths import SemanticPathModel
  model=SemanticPathModel.from_ontology()
- for path in ('summary@lsst:antares.time.snapshot_mjd','summary@antares.photometry.i.mag.mean','summary@antares.photometry.i.mag.chi2','summary@antares.photometry.i.mag.half_amplitude','summary@antares.photometry.i.mag.maximum_deviation_from_median','summary@antares.photometry.i.mag.excess_kurtosis','summary@antares.photometry.i.flux.chi2','summary@antares.photometry.i.flux.excess_kurtosis','summary@antares.photometry.i.flux.coefficient_of_variation','measurement@lsst:antares.photometry.i.flux'):
+ for path in ('summary@lsst:antares.time.snapshot_mjd','summary@lsst:antares.photometry.i.feature.mean_magn','summary@lsst:antares.photometry.i.feature.chi2_magn','summary@lsst:antares.photometry.i.feature.amplitude_magn','summary@lsst:antares.photometry.i.feature.percent_amplitude_magn','summary@lsst:antares.photometry.i.feature.kurtosis_magn','summary@lsst:antares.photometry.i.feature.chi2_flux','summary@lsst:antares.photometry.i.feature.kurtosis_flux','summary@lsst:antares.photometry.i.feature.mean_variance_flux','measurement@lsst:antares.photometry.i.flux'):
   assert model.is_valid(path),path
- for path in ('summary@antares.photometry.i.mag.amplitude','summary@antares.photometry.i.mag.percent_amplitude','summary@antares.photometry.i.mag.kurtosis','summary@antares.photometry.i.flux.kurtosis','summary@antares.photometry.i.flux.mean_variance'):
+ for path in ('summary@lsst:antares.photometry.i.mag.amplitude','summary@lsst:antares.photometry.i.mag.percent_amplitude','summary@lsst:antares.photometry.i.mag.kurtosis','summary@lsst:antares.photometry.i.flux.kurtosis','summary@lsst:antares.photometry.i.flux.mean_variance'):
   assert not model.is_valid(path),path
  ontology=(Path(__file__).parents[1]/'alertissimo/data_layer/semantic_model/ontology.yaml').read_text()
  summary=ontology.split('<summary>:',1)[1].split('\n<reference_image>:',1)[0]

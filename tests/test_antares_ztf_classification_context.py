@@ -83,7 +83,9 @@ def test_frozen_catalogue_fields_keep_values_identity_and_source_rows():
     assert variability.internal_source.payload_key == "locus_catalog_gaia_variability"
     assert gaia.internal_source.payload_index == variability.internal_source.payload_index == 0
     assert gaia.internal_source != variability.internal_source
-    assert not any(r.semantic_type.startswith("classification@") for r in portfolio.records)
+    assert {r.semantic_type for r in portfolio.records if r.semantic_type.startswith("classification@")} == {
+        "classification@isolation_forest:antares",
+    }
     assert not any("classification" in field for r in portfolio.records
                    if r.semantic_type == "summary@ztf:antares" for field in r.fields)
     assert sum(r.semantic_type == "measurement@ztf:antares" for r in portfolio.records) == 316
@@ -99,10 +101,8 @@ def test_ztf_uses_existing_lsst_semantic_paths_and_removes_only_mapped_debt():
     debt = yaml.safe_load((PROVIDERS_ROOT / "antares/ztf/unmapped_fields.yaml").read_text())["unmapped"]
     remaining = {name for item in debt for name in item}
     assert not {raw for path in paths for raw in ztf[path]} & remaining
-    # Unverified anomaly outputs and filter-tag membership are not physical classes.
-    assert "locus#properties.anomaly_score" in remaining
-    assert "locus#properties.anomaly_mask" in remaining
-    assert "locus#properties.anomaly_type" in remaining
+    assert "locus#catalogs.0" in remaining
+    assert "locus#tags.0" in remaining
 
 
 def test_public_crossmatch_retrieval_and_continuation_use_catalogue_predicate(graph):
@@ -130,8 +130,12 @@ def test_missing_catalogue_relationship_supplies_no_invented_evidence(graph):
     result = execute_dsl(f"object {OID} from ztf via antares\nwith crossmatch from gaia_dr3 via antares\n",
                          graph=graph, executor=Executor(rich=False), continue_from=None)
     assert {summary_object_identity(p) for p in result.portfolios} == {("ztf", OID)}
-    assert not any(r.semantic_type.startswith(("classification@", "crossmatch@"))
-                   for p in result.portfolios for r in p.records)
+    assert {r.semantic_type for p in result.portfolios for r in p.records
+            if r.semantic_type.startswith(("classification@", "crossmatch@"))} == {
+        "classification@isolation_forest:antares", "classification@headline:antares",
+    }
+    headline, = result.portfolios[0].records_of_type("classification@headline:antares")
+    assert headline.get("best.taxon") is None
 
 
 def test_catalogue_taxon_filter_uses_the_same_source_as_the_probability(graph):
@@ -160,9 +164,10 @@ def test_candidate_get_does_not_promote_catalogue_classification_to_candidate_ev
     executor = Executor()
     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
     assert executor.calls == [("get_by_ztf_object_id", {"ztf_object_id": OID})]
-    assert not any(r.semantic_type.startswith("classification@")
-                   and r.semantic_type != "classification@headline:antares"
-                   for p in result.portfolios for r in p.records)
+    assert {r.semantic_type for p in result.portfolios for r in p.records
+            if r.semantic_type.startswith("classification@")} == {
+        "classification@isolation_forest:antares", "classification@headline:antares",
+    }
     headline, = [r for p in result.portfolios for r in p.records
                  if r.semantic_type == "classification@headline:antares"]
     assert headline.get("best.taxon") is None
@@ -219,7 +224,8 @@ def test_catalogue_variability_label_filters_without_becoming_a_candidate_headli
     record, = result.portfolios[0].records_of_type(VARIABILITY)
     assert record.get('classification.best.class') is None
     assert record.get('classification.assessment.catalogue.probability') is None
-    assert not result.portfolios[0].records_of_type('classification@headline:antares')
+    headline, = result.portfolios[0].records_of_type('classification@headline:antares')
+    assert headline.get('best.native_class') is None and headline.get('best.taxon') is None
 
 
 @pytest.mark.parametrize('producer', ['gaia_dr3_variability', 'bailer_jones_edr3'])

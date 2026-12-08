@@ -183,6 +183,12 @@ def test_latest_requires_complete_histories_before_ranking(graph, monkeypatch):
     assert [name for name, _ in client.calls] == ["search", "get_by_ztf_object_id", "get_by_ztf_object_id"]
     assert {value for _, value in client.calls[1:]} == set(IDS)
     assert result.run.steps[0].endpoint_plans[0].latest_selection.history.complete
+    # The synthetic history has one distinct detection. The frozen locus's
+    # own magnitude count describes a different snapshot and remains visible.
+    assert any(
+        record.get("detection_count") == 56
+        for record in result.portfolios[0].records_of_type("summary@ztf:antares")
+    )
 
 
 @pytest.mark.parametrize("identity", [None, "properties.missing", "properties.ztf_object_id;script"])

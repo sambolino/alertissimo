@@ -19,7 +19,7 @@ class _FakeSemanticPaths:
         # Structural field availability is independent of producer/channel.
         head, _, field = semantic_path.partition(".")
         return head.partition("@")[0] + "." + field in {
-            "summary.photometry.r.mag.mean",
+            "summary.photometry.r.psf.flux.mean",
             "classification.best.class",
             "classification.best.probability",
         }

@@ -136,7 +136,7 @@ def test_first_pass_preserves_selection_enrichment_and_view_clauses():
             where classification = "SN Ia"
             with lightcurve
             with crossmatch from gaia via fink
-            order by summary.photometry.r.mag.mean asc
+            order by summary.photometry.r.psf.flux.mean asc
             ranked by chance coincidence
         """
     )

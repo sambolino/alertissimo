@@ -29,6 +29,7 @@ from alertissimo.data_layer.semantic_model.index import (
 from alertissimo.data_layer.semantic_model.validation import (
     validate_portfolio_against_semantic_model,
 )
+from alertissimo.data_layer.transforms.antares import LOCUS_PAYLOADS, excluded_locus_fields
 
 from .capability_graph import split_semantic_path
 from .classification_headline import derive_output_taxa, load_policy
@@ -531,8 +532,10 @@ def build_portfolios_from_execution(
             payload_key=payload_key,
             payload_path=payload_path,
         )
+        antares_locus = broker == "antares" and payload_key in LOCUS_PAYLOADS
         for item in items:
             row = item.value
+            excluded_raw_fields = excluded_locus_fields(row, origin) if antares_locus else ()
             blame = None
             if broker == "lasair" and origin == "lsst" and payload_key == "annotations":
                 annotation = _lasair_r0b_annotation(row)
@@ -572,6 +575,8 @@ def build_portfolios_from_execution(
                 composed_entries: dict[str, Any] = {}
                 for prepared_reference in prepared_mapping.references:
                     raw_field = prepared_reference.raw_field
+                    if raw_field in excluded_raw_fields:
+                        continue
                     specification = prepared_reference.specification
                     object_key = prepared_reference.object_key
                     # Once an ordinary fallback succeeds, only composition
@@ -625,6 +630,10 @@ def build_portfolios_from_execution(
                     continue
                 semantic_type = _resolve_dynamic_semantic_type(semantic_type, fields)
                 fields = _resolve_dynamic_field_paths(fields)
+                if antares_locus and semantic_type.startswith("summary@") and any(
+                    path.startswith("photometry.") and ".feature." in path for path in fields
+                ):
+                    fields["provenance.feature_extractor"] = "lc_feature_extractor"
                 if not fields:
                     continue
                 noun, _, qualifiers = semantic_type.partition("@")

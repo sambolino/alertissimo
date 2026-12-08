@@ -21,9 +21,13 @@ class RawFieldMissing(LookupError):
     """Raised internally when a raw field is absent or cannot be traversed."""
 
 
-def _mapping_path(value: Any, path: str) -> Any:
+def _mapping_path(value: Any, path: str, *, allow_literal_suffix: bool = False) -> Any:
     current = value
-    for key in path.split("."):
+    parts = path.split(".")
+    mappings = []
+    for index, key in enumerate(parts):
+        if allow_literal_suffix and index < len(parts) - 1 and isinstance(current, Mapping):
+            mappings.append((index, current))
         if isinstance(current, Mapping) and key in current:
             current = current[key]
             continue
@@ -43,8 +47,12 @@ def _mapping_path(value: Any, path: str) -> Any:
                 if not callable(candidate):
                     current = candidate
                     continue
-        if not key:
-            raise RawFieldMissing(path)
+        # Prefer complete legacy traversal. Otherwise use the most specific
+        # mapping containing the remaining path as one exact native key.
+        for start, mapping in reversed(mappings):
+            suffix = ".".join(parts[start:])
+            if suffix in mapping:
+                return mapping[suffix]
         raise RawFieldMissing(path)
     return current
 
@@ -134,9 +142,9 @@ def resolve_payload_items(
 
 
 def extract_raw_field(value: Any, field_path: str) -> Any:
-    """Extract a dot-separated field, raising ``RawFieldMissing`` if absent."""
+    """Traverse a raw field path, with an exact dotted-key fallback in mappings."""
     if not isinstance(field_path, str) or not field_path or any(
         not part for part in field_path.split(".")
     ):
         raise ValueError(f"invalid raw field path: {field_path!r}")
-    return _mapping_path(value, field_path)
+    return _mapping_path(value, field_path, allow_literal_suffix=True)

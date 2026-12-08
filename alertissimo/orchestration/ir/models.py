@@ -14,6 +14,8 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator, model_serializer, model_validator
 
+from alertissimo.data_layer.semantic_model.semantic_paths import ANTARES_LOCUS_FEATURE_VERSION
+
 from .predicates import Predicate, SemanticReference
 
 
@@ -21,7 +23,7 @@ NonEmptyStr = Annotated[str, Field(min_length=1, pattern=r".*\S.*")]
 PositiveFloat = Annotated[float, Field(gt=0)]
 CONTEST_QUANTIFIER_VERSION = 31
 CONTEST_EVERY_VERSION = 32
-CURRENT_DSL_VERSION = CONTEST_EVERY_VERSION
+CURRENT_DSL_VERSION = ANTARES_LOCUS_FEATURE_VERSION
 LIGHTCURVE_DERIVATION_METHOD = "photometry_v1"
 LIGHTCURVE_DERIVATION_ARRAYS = frozenset({"points", "forced_photometry_points", "magnitude_rate_points", "color_points"})
 
@@ -911,6 +913,15 @@ class WorkflowIR(IRModel):
             ) for source in sources
         )
 
+        antares_sources = [
+            source for source in sources if not isinstance(source, dict) or source.get("broker") in (None, "antares")
+        ]
+        antares_possible = not sources or bool(antares_sources)
+        antares_lsst_possible = not sources or any(
+            not isinstance(source, dict) or source.get("origin") in (None, "lsst")
+            for source in antares_sources
+        )
+
         def check(path, *, membership=False):
             if retired_quantity_path(path):
                 raise ValueError(
@@ -918,7 +929,8 @@ class WorkflowIR(IRModel):
                 )
             required = quantity_namespace_version(
                 path, fink_possible=fink_possible, lasair_lsst_possible=lasair_lsst_possible,
-                classification_membership=membership,
+                classification_membership=membership, summary_membership=membership,
+                antares_possible=antares_possible, antares_lsst_possible=antares_lsst_possible,
             )
             if type(version) is int and version < required:
                 raise ValueError(
