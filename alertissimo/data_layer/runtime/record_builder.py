@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
 import json
 from math import inf, isfinite, sqrt
 import re
@@ -300,7 +301,45 @@ def _uncertainty_is_unknown(row: Any, specification: Mapping[str, Any] | None) -
     return code in guard["invalid_values"]
 
 
-def _apply_transform(value: Any, specification: Mapping[str, Any] | None) -> Any:
+_TNS_DISPLAY_DATE = re.compile(
+    r"(?P<day>[1-9]|[12][0-9]|3[01])(?P<ordinal>st|nd|rd|th) "
+    r"(?P<month>[A-Z][a-z]+) (?P<year>[0-9]{4}) at "
+    r"(?P<hour>[0-9]{2}):(?P<minute>[0-9]{2}):(?P<second>[0-9]{2})"
+)
+_ENGLISH_MONTHS = (
+    "January", "February", "March", "April", "May", "June",
+    "July", "August", "September", "October", "November", "December",
+)
+_MJD_EPOCH = datetime(1858, 11, 17, tzinfo=timezone.utc)
+
+
+def _tns_discovery_datetime(value: Any, reference_mjd: Any) -> str | None:
+    """Parse the TNS display date and verify its UTC epoch against the native MJD."""
+    if not isinstance(value, str) or type(reference_mjd) not in (int, float):
+        return None
+    match = _TNS_DISPLAY_DATE.fullmatch(value)
+    if match is None:
+        return None
+    day = int(match["day"])
+    suffix = "th" if 11 <= day <= 13 else {1: "st", 2: "nd", 3: "rd"}.get(day % 10, "th")
+    if match["ordinal"] != suffix:
+        return None
+    try:
+        timestamp = datetime(
+            int(match["year"]), _ENGLISH_MONTHS.index(match["month"]) + 1, day,
+            int(match["hour"]), int(match["minute"]), int(match["second"]), tzinfo=timezone.utc,
+        )
+        expected = _MJD_EPOCH + timedelta(days=reference_mjd)
+    except (ValueError, OverflowError):
+        return None
+    if abs(timestamp - expected) > timedelta(seconds=1):
+        return None
+    return timestamp.isoformat()
+
+
+def _apply_transform(
+    value: Any, specification: Mapping[str, Any] | None, *, row: Any = None,
+) -> Any:
     if not specification:
         return value
     if "bit_test" in specification:
@@ -323,6 +362,13 @@ def _apply_transform(value: Any, specification: Mapping[str, Any] | None) -> Any
     if transform_type == "value_map":
         fallback = specification.get("default", value)
         return specification["map"].get(value, fallback)
+    if transform_type == "tns_discovery_datetime":
+        mjd_field, = specification["requires"]
+        try:
+            reference_mjd = extract_raw_field(row, mjd_field)
+        except RawFieldMissing:
+            return None
+        return _tns_discovery_datetime(value, reference_mjd)
     if transform_type == "jd_to_mjd":
         return value - 2400000.5
     if value is None:
@@ -693,7 +739,7 @@ def build_portfolios_from_execution(
                     # a serialized value into an empty structured value.
                     if _should_skip_mapping_value(value, specification):
                         continue
-                    value = _apply_transform(value, specification)
+                    value = _apply_transform(value, specification, row=row)
                     if _should_skip_mapping_value(value, specification):
                         continue
                     if object_key is not None:

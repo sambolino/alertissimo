@@ -261,17 +261,63 @@ def test_sherlock_objects_classification_dictionary():
     assert portfolio.edges == ()
 
 
-def _build_endpoint_payload(payload, endpoint):
+def _build_endpoint_payload(payload, endpoint, *, origin="ztf"):
     provenance = InternalExecutionProvenance(
         internal_execution_id=InternalExecutionId(f"execution:test:{endpoint}"),
         broker="lasair",
-        origin="ztf",
+        origin=origin,
         endpoint=endpoint,
     )
     return build_portfolio_from_execution(
         ExecutionResult(payload=payload, execution_provenance=provenance),
         validate_semantic_model=True,
     )
+
+
+@pytest.mark.parametrize(("origin", "endpoint", "table", "producer"), [
+    ("ztf", "object", "NED D", "ned_d"),
+    ("ztf", "objects", "NED D", "ned_d"),
+    ("ztf", "sherlock_objects", "NED_D", "ned_d"),
+    ("ztf", "sherlock_objects", "PS1", "panstarrs_dr1"),
+    ("ztf", "sherlock_object", "PS1", "panstarrs_dr1"),
+    ("ztf", "sherlock_position", "NED_D", "ned_d"),
+    ("lsst", "object", "NED D", "ned_d"),
+    ("lsst", "sherlock_object", "NED_D", "ned_d"),
+    ("lsst", "sherlock_position", "PS1", "panstarrs_dr1"),
+])
+def test_sherlock_route_aliases_keep_unknown_filters_unbanded(origin, endpoint, table, producer):
+    oid = "ZTF23aaklqou" if origin == "ztf" else "170587117485817955"
+    row = {
+        "transient_object_id": oid,
+        "catalogue_table_name": table,
+        "catalogue_object_id": "MESSIER101" if producer == "ned_d" else "173172109125834198",
+        "MagFilter": "unk",
+        "Mag": 8.31,
+        "MagErr": 0.0,
+    }
+    if endpoint in {"object", "objects"}:
+        payload = ({"objectId": oid, "sherlock": row} if origin == "ztf" else
+                   {"diaObjectId": oid, "lasairData": {"sherlock": row}})
+        if endpoint == "objects":
+            payload = [payload]
+    else:
+        payload = {"crossmatches": [row]}
+    record, = (r for r in _build_endpoint_payload(payload, endpoint, origin=origin).records
+               if r.semantic_type.startswith("crossmatch@"))
+    assert record.semantic_type == f"crossmatch@{producer}:lasair"
+    assert record.get("provenance.producer.name") == table
+    assert record.get("provenance.producer.id") == producer
+    assert record.get("identity.object_id") == row["catalogue_object_id"]
+    assert record.get("photometry.unbanded.mag") == 8.31
+    assert record.get("photometry.unbanded.band_label") == "unk"
+    assert not any(key.startswith("photometry.unk.") for key in record.fields)
+    assert row["MagFilter"] == "unk"
+
+    row["MagFilter"] = "r"
+    record, = (r for r in _build_endpoint_payload(payload, endpoint, origin=origin).records
+               if r.semantic_type == f"crossmatch@{producer}:lasair")
+    assert record.get("photometry.r.mag") == 8.31
+    assert "photometry.unbanded.mag" not in record.fields
 
 
 def test_sherlock_crossmatch_observed_producers_normalize():

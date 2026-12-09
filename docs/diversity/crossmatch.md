@@ -100,6 +100,7 @@ The matrix below lists every catalogue producer that at least one pair can deliv
 | `milliquas` |  |  |  | L |  |  |  | IPMZL |
 | `milliquas_v8` |  |  |  |  | IPMZLH | IPMZLH |  |  |
 | `ned` | PZ | PZ |  |  |  |  |  | IPAMZL |
+| `ned_d` |  |  |  |  | IPMZLH | IPMZLH |  |  |
 | `nvss` | P | P |  |  |  |  |  |  |
 | `panstarrs_dr1` |  |  | IML |  | IPMZLH | IPMZLH | IML |  |
 | `rosat_fsc` | P | P |  |  |  |  |  |  |
@@ -155,7 +156,7 @@ Nobody is wrong, and nobody tells the whole story. ALeRCE sees what lies within 
 >
 > - **ALeRCE catsHTM:** `hsc_v2` ID 11065530 at 0.100″; `gaia_dr1` G = 20.444 ± 0.024 at 5.278″, astrometric excess noise 13.9 mas (significance 82); `gaia_dr2` G = 20.696 at 5.299″, epoch 2015.5; `unwise` W1 = 16.677 ± 0.005 (AB) at 7.778″; `first` at 7.746″. Search radius 10″ on every record.
 > - **Fink packet and modules (71 alert rows):** `panstarrs_dr1` ID 173172109125834198 at 4.01–4.22″, i = 21.512, z = 20.995, star/galaxy score 0.643, 38–39 PS1 sources within 30″; `gaia_dr1` G = 20.444 at 5.26–5.47″; `simbad` "Supernova" (65 rows); `tns` "SN II" (taxon 2224); `mangrove` host SDSSJ140339.83+541856.8 with D_L = 11.128 Mpc and D_A = 11.089 Mpc.
-> - **Lasair Sherlock:** rank 1 MESSIER101 from table `NED D`, 264.2″, projected 8.67 kpc, direct distance 6.77 Mpc (modulus 29.15, scale 0.0328 kpc/″), search radius 2073.6″, association SN; ranks 2–10 PS1 sources at 4.3–43.9″, associations SN or BS; TNS 2023ixf at 0.011″, z = 0.0008, discovery magnitude 14.9 (Clear).
+> - **Lasair Sherlock:** rank 1 MESSIER101 from table `NED D` (`ned_d`), 264.2″, projected 8.67 kpc, direct distance 6.77 Mpc (modulus 29.15, scale 0.0328 kpc/″), search radius 2073.6″, association SN; ranks 2–10 PS1 sources at 4.3–43.9″, associations SN or BS; TNS 2023ixf at 0.011″, z = 0.0008, discovery magnitude 14.9 (Clear).
 > - **ANTARES packet (26 alert rows):** `panstarrs_dr1` ID 173172109125834198 at 4.13–4.15″, score 0.643; `gaia_dr1` G = 20.444 at 5.26″.
 >
 > Separations vary between rows because packet neighbours are computed from each alert's position, while ALeRCE uses the object's summary position.
@@ -374,17 +375,27 @@ with crossmatch via alerce, fink, lasair, antares
 - **Twelve catsHTM catalogues** advertised by ALeRCE's service (AKARI, CRTS, COSMOS, IPHAS, Spitzer IRAC and SAGE, PTF, SWIRE, SDSS spectroscopy, VISTA VIKING, VST ATLAS and KiDS) had no row in any capture yet.
 - **Specialist detail** (non-standard apertures, scan geometry, correlation coefficients and the like) is kept raw and mapped on request.
 
+**Lasair normalization updates from these captures**
+
+- Sherlock's `NED D` and `NED_D` aliases resolve to `ned_d`, the
+  redshift-independent distance catalogue. `PS1` resolves to `panstarrs_dr1`.
+  The native table spelling remains in `provenance.producer.name`. M101's
+  unclassified filter `unk` is carried as `photometry.unbanded.band_label`, with
+  its 8.31 mag value at `photometry.unbanded.mag`.
+- The SN 2023ixf TNS discovery date normalizes to
+  `2023-05-19T17:27:15+00:00`. Lasair's native display date must agree with
+  its same-row MJD within one second. A missing, invalid or disagreeing value
+  leaves the normalized date unknown.
+
 **Known defects found while writing this document,** to be fixed in follow-up work:
 
-- **Lasair: M101 arrives as `crossmatch@unknown:lasair`.** Sherlock's table `NED D` (and `NED_D` on another route), and `PS1` on its per-object route, are missing from the table-name map, so those matches fall back to the `unknown` producer. The native table name is kept in `provenance.producer.name`, so nothing is lost, but the matches aren't reachable as `ned_d` or `panstarrs_dr1`. Its magnitude filter `unk` also became a band literally named `unk`.
-- **Lasair: TNS discovery date is a display string.** `time.discovery_date` holds "19th May 2023 at 17:27:15" rather than a machine-readable value; the same response carries the MJD (60083.727).
 - **Fink LSST: empty and failed lookups become records.** Catalogue modules that found nothing still produce crossmatch records with only null values, and SIMBAD's failure marker `Fail` is mapped as if it were a type.
 - **ALeRCE: the Hubble Source Catalog ID** arrives as a decimal number and is stored as `"11065530.0"`.
 - **Fink ZTF objects have no object-level position,** so Fink's cone results carry no separation from the search centre, and Fink/ZTF can't yet serve as a counterpart source for cross-survey matching.
 - **No catalogue matches from ANTARES** for either running example, although its mappings cover many catalogues; whether that is coverage or radius was not established by these captures.
 
 > **For astronomers**
-> Each ledger entry carries one of four reasons: pipeline bookkeeping, redundancy with a mapped field, meaning genuinely unestablished, or specialist detail. The ledgers are `alertissimo/data_layer/providers/<broker>/<survey>/unmapped_fields.yaml`. The defects above are reproducible from the evidence file: the Lasair records show `provenance.producer.name` = `NED D`, `NED_D` and `PS1` with `provenance.producer.id` = `unknown`.
+> Each ledger entry carries one of four reasons: pipeline bookkeeping, redundancy with a mapped field, meaning genuinely unestablished, or specialist detail. The ledgers are `alertissimo/data_layer/providers/<broker>/<survey>/unmapped_fields.yaml`. The original capture predates the Lasair fixes. It shows `provenance.producer.name` = `NED D`, `NED_D` and `PS1` with `provenance.producer.id` = `unknown`.
 
 ## 10. For astronomers: conventions reference
 

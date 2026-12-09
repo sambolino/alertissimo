@@ -228,4 +228,6 @@ def test_lsst_sherlock_photometry_uses_compact_fallback_and_keeps_named_precisio
     assert [record.get('morphology.type') for record in full_matches] == ['SER', 'EXP']
     compact['MagFilter'] = 'unknown'
     (record,) = [r for r in _build(endpoint, lite).records if r.semantic_type == 'crossmatch@desi:lasair']
-    assert not any(k.startswith('photometry.') for k in record.fields)
+    assert record.get('photometry.unbanded.mag') == compact['Mag']
+    assert record.get('photometry.unbanded.band_label') == 'unknown'
+    assert 'photometry.unknown.mag' not in record.fields

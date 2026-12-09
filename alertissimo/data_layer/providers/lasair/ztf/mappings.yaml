@@ -492,6 +492,18 @@ mappings:
   crossmatch@tns:lasair.photometry.{filter}.mag:
   - object#TNS.disc_mag
   - objects#TNS.disc_mag
+  crossmatch@{producer}:lasair.photometry.unbanded.mag:
+  - object#sherlock.Mag
+  - objects#sherlock.Mag
+  - sherlock_position_crossmatches#Mag
+  - sherlock_object_crossmatches#Mag
+  - sherlock_objects_crossmatches#Mag
+  crossmatch@{producer}:lasair.photometry.unbanded.band_label:
+  - object#sherlock.MagFilter
+  - objects#sherlock.MagFilter
+  - sherlock_position_crossmatches#MagFilter
+  - sherlock_object_crossmatches#MagFilter
+  - sherlock_objects_crossmatches#MagFilter
   crossmatch@{producer}:lasair.photometry.{filter}:
   - object#sherlock.MagFilter
   - objects#sherlock.MagFilter
@@ -680,6 +692,9 @@ transforms:
         SDSS/2MASS/PS1: sdss_2mass_ps1
         2MASS PSC: twomass_psc
         PanSTARRS DR1: panstarrs_dr1
+        PS1: panstarrs_dr1
+        NED D: ned_d
+        NED_D: ned_d
         SDSS DR12 PhotoObjAll Table: sdss_dr12
         SDSS/MILLIQUAS/GAIA/DESI/PS1: sdss_milliquas_gaia_desi_ps1
         Million Quasars (MILLIQUAS) Catalog v8.0: milliquas_v8
@@ -706,6 +721,9 @@ transforms:
         SDSS/2MASS/PS1: sdss_2mass_ps1
         2MASS PSC: twomass_psc
         PanSTARRS DR1: panstarrs_dr1
+        PS1: panstarrs_dr1
+        NED D: ned_d
+        NED_D: ned_d
         SDSS DR12 PhotoObjAll Table: sdss_dr12
         SDSS/MILLIQUAS/GAIA/DESI/PS1: sdss_milliquas_gaia_desi_ps1
         Million Quasars (MILLIQUAS) Catalog v8.0: milliquas_v8
@@ -1211,10 +1229,58 @@ transforms:
       skip_null: true
   crossmatch@tns:lasair.time.discovery_date:
     object#TNS.disc_date:
+      type: tns_discovery_datetime
+      requires: [TNS.disc_date_mjd]
       skip_null: true
-      skip_empty: true
-      note: Native TNS discovery date string; no time conversion. The frozen TNS branch supplies the matching disc_date_mjd independently.
     objects#TNS.disc_date:
+      type: tns_discovery_datetime
+      requires: [TNS.disc_date_mjd]
       skip_null: true
-      skip_empty: true
-      note: Native TNS discovery date string; no time conversion. The frozen TNS branch supplies the matching disc_date_mjd independently.
+  crossmatch@{producer}:lasair.photometry.{filter}:
+    object#sherlock.MagFilter:
+      requires_match: {field: sherlock.MagFilter, pattern: '(?i)(?!unk(?:nown)?$).+'}
+    objects#sherlock.MagFilter:
+      requires_match: {field: sherlock.MagFilter, pattern: '(?i)(?!unk(?:nown)?$).+'}
+    sherlock_position_crossmatches#MagFilter:
+      requires_match: {field: MagFilter, pattern: '(?i)(?!unk(?:nown)?$).+'}
+    sherlock_object_crossmatches#MagFilter:
+      requires_match: {field: MagFilter, pattern: '(?i)(?!unk(?:nown)?$).+'}
+    sherlock_objects_crossmatches#MagFilter:
+      requires_match: {field: MagFilter, pattern: '(?i)(?!unk(?:nown)?$).+'}
+  crossmatch@{producer}:lasair.photometry.unbanded.mag:
+    object#sherlock.Mag:
+      type: to_float
+      skip_null: true
+      requires_match: {field: sherlock.MagFilter, pattern: '(?i)unk(?:nown)?'}
+    objects#sherlock.Mag:
+      type: to_float
+      skip_null: true
+      requires_match: {field: sherlock.MagFilter, pattern: '(?i)unk(?:nown)?'}
+    sherlock_position_crossmatches#Mag:
+      type: to_float
+      skip_null: true
+      requires_match: {field: MagFilter, pattern: '(?i)unk(?:nown)?'}
+    sherlock_object_crossmatches#Mag:
+      type: to_float
+      skip_null: true
+      requires_match: {field: MagFilter, pattern: '(?i)unk(?:nown)?'}
+    sherlock_objects_crossmatches#Mag:
+      type: to_float
+      skip_null: true
+      requires_match: {field: MagFilter, pattern: '(?i)unk(?:nown)?'}
+  crossmatch@{producer}:lasair.photometry.unbanded.band_label:
+    object#sherlock.MagFilter:
+      requires: [sherlock.Mag]
+      requires_match: {field: sherlock.MagFilter, pattern: '(?i)unk(?:nown)?'}
+    objects#sherlock.MagFilter:
+      requires: [sherlock.Mag]
+      requires_match: {field: sherlock.MagFilter, pattern: '(?i)unk(?:nown)?'}
+    sherlock_position_crossmatches#MagFilter:
+      requires: [Mag]
+      requires_match: {field: MagFilter, pattern: '(?i)unk(?:nown)?'}
+    sherlock_object_crossmatches#MagFilter:
+      requires: [Mag]
+      requires_match: {field: MagFilter, pattern: '(?i)unk(?:nown)?'}
+    sherlock_objects_crossmatches#MagFilter:
+      requires: [Mag]
+      requires_match: {field: MagFilter, pattern: '(?i)unk(?:nown)?'}

@@ -48,6 +48,7 @@ TRANSFORM_TYPES = {
     "to_int",
     "scale",
     "inverse_variance_to_error",
+    "tns_discovery_datetime",
     "string_character",
 }
 UNMAPPED_KEYS = {"broker", "origin", "unmapped", "notes"}
@@ -582,6 +583,15 @@ def _validate_mapping_file(path: Path, revision: tuple) -> None:
                 )
             if transform_type == "value_map" and "map" not in specification:
                 raise MappingSchemaError(f"{path}: value_map transform requires 'map'")
+            if transform_type == "tns_discovery_datetime" and (
+                not semantic_path.endswith(".time.discovery_date")
+                or len(specification.get("requires", ())) != 1
+                or specification.get("skip_null") is not True
+            ):
+                raise MappingSchemaError(
+                    f"{path}: tns_discovery_datetime requires one same-row MJD field in "
+                    "'requires', skip_null: true, and a time.discovery_date target"
+                )
             if transform_type == "inverse_variance_to_error":
                 factor = specification.get("factor")
                 if type(factor) not in (int, float) or not 0 < factor < math.inf:

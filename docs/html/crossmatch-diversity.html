@@ -414,6 +414,17 @@ Alertissimo names catalogues as <strong>family plus release</strong> (<code>gaia
 <td>IPAMZL</td>
 </tr>
 <tr>
+<td><code>ned_d</code></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td>IPMZLH</td>
+<td>IPMZLH</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
 <td><code>nvss</code></td>
 <td>P</td>
 <td>P</td>
@@ -678,7 +689,7 @@ Values quoted from the evidence file (<code>sn2023ixf</code> programs):</p>
 <ul>
 <li><strong>ALeRCE catsHTM:</strong> <code>hsc_v2</code> ID 11065530 at 0.100″; <code>gaia_dr1</code> G = 20.444 ± 0.024 at 5.278″, astrometric excess noise 13.9 mas (significance 82); <code>gaia_dr2</code> G = 20.696 at 5.299″, epoch 2015.5; <code>unwise</code> W1 = 16.677 ± 0.005 (AB) at 7.778″; <code>first</code> at 7.746″. Search radius 10″ on every record.</li>
 <li><strong>Fink packet and modules (71 alert rows):</strong> <code>panstarrs_dr1</code> ID 173172109125834198 at 4.01–4.22″, i = 21.512, z = 20.995, star/galaxy score 0.643, 38–39 PS1 sources within 30″; <code>gaia_dr1</code> G = 20.444 at 5.26–5.47″; <code>simbad</code> "Supernova" (65 rows); <code>tns</code> "SN II" (taxon 2224); <code>mangrove</code> host SDSSJ140339.83+541856.8 with D_L = 11.128 Mpc and D_A = 11.089 Mpc.</li>
-<li><strong>Lasair Sherlock:</strong> rank 1 MESSIER101 from table <code>NED D</code>, 264.2″, projected 8.67 kpc, direct distance 6.77 Mpc (modulus 29.15, scale 0.0328 kpc/″), search radius 2073.6″, association SN; ranks 2–10 PS1 sources at 4.3–43.9″, associations SN or BS; TNS 2023ixf at 0.011″, z = 0.0008, discovery magnitude 14.9 (Clear).</li>
+<li><strong>Lasair Sherlock:</strong> rank 1 MESSIER101 from table <code>NED D</code> (<code>ned_d</code>), 264.2″, projected 8.67 kpc, direct distance 6.77 Mpc (modulus 29.15, scale 0.0328 kpc/″), search radius 2073.6″, association SN; ranks 2–10 PS1 sources at 4.3–43.9″, associations SN or BS; TNS 2023ixf at 0.011″, z = 0.0008, discovery magnitude 14.9 (Clear).</li>
 <li><strong>ANTARES packet (26 alert rows):</strong> <code>panstarrs_dr1</code> ID 173172109125834198 at 4.13–4.15″, score 0.643; <code>gaia_dr1</code> G = 20.444 at 5.26″.</li>
 </ul>
 <p>Separations vary between rows because packet neighbours are computed from each alert's position, while ALeRCE uses the object's summary position.</p>
@@ -854,17 +865,27 @@ The redshift implied by Mangrove's two distances, through D_L = (1 + z)² D_A, i
 <li><strong>Twelve catsHTM catalogues</strong> advertised by ALeRCE's service (AKARI, CRTS, COSMOS, IPHAS, Spitzer IRAC and SAGE, PTF, SWIRE, SDSS spectroscopy, VISTA VIKING, VST ATLAS and KiDS) had no row in any capture yet.</li>
 <li><strong>Specialist detail</strong> (non-standard apertures, scan geometry, correlation coefficients and the like) is kept raw and mapped on request.</li>
 </ul>
+<p><strong>Lasair normalization updates from these captures</strong></p>
+<ul>
+<li>Sherlock's <code>NED D</code> and <code>NED_D</code> aliases resolve to <code>ned_d</code>, the
+  redshift-independent distance catalogue. <code>PS1</code> resolves to <code>panstarrs_dr1</code>.
+  The native table spelling remains in <code>provenance.producer.name</code>. M101's
+  unclassified filter <code>unk</code> is carried as <code>photometry.unbanded.band_label</code>, with
+  its 8.31 mag value at <code>photometry.unbanded.mag</code>.</li>
+<li>The SN 2023ixf TNS discovery date normalizes to
+  <code>2023-05-19T17:27:15+00:00</code>. Lasair's native display date must agree with
+  its same-row MJD within one second. A missing, invalid or disagreeing value
+  leaves the normalized date unknown.</li>
+</ul>
 <p><strong>Known defects found while writing this document,</strong> to be fixed in follow-up work:</p>
 <ul>
-<li><strong>Lasair: M101 arrives as <code>crossmatch@unknown:lasair</code>.</strong> Sherlock's table <code>NED D</code> (and <code>NED_D</code> on another route), and <code>PS1</code> on its per-object route, are missing from the table-name map, so those matches fall back to the <code>unknown</code> producer. The native table name is kept in <code>provenance.producer.name</code>, so nothing is lost, but the matches aren't reachable as <code>ned_d</code> or <code>panstarrs_dr1</code>. Its magnitude filter <code>unk</code> also became a band literally named <code>unk</code>.</li>
-<li><strong>Lasair: TNS discovery date is a display string.</strong> <code>time.discovery_date</code> holds "19th May 2023 at 17:27:15" rather than a machine-readable value; the same response carries the MJD (60083.727).</li>
 <li><strong>Fink LSST: empty and failed lookups become records.</strong> Catalogue modules that found nothing still produce crossmatch records with only null values, and SIMBAD's failure marker <code>Fail</code> is mapped as if it were a type.</li>
 <li><strong>ALeRCE: the Hubble Source Catalog ID</strong> arrives as a decimal number and is stored as <code>"11065530.0"</code>.</li>
 <li><strong>Fink ZTF objects have no object-level position,</strong> so Fink's cone results carry no separation from the search centre, and Fink/ZTF can't yet serve as a counterpart source for cross-survey matching.</li>
 <li><strong>No catalogue matches from ANTARES</strong> for either running example, although its mappings cover many catalogues; whether that is coverage or radius was not established by these captures.</li>
 </ul>
 <details class="callout for-astronomers"><summary>For astronomers</summary><p>
-Each ledger entry carries one of four reasons: pipeline bookkeeping, redundancy with a mapped field, meaning genuinely unestablished, or specialist detail. The ledgers are <code>alertissimo/data_layer/providers/&lt;broker&gt;/&lt;survey&gt;/unmapped_fields.yaml</code>. The defects above are reproducible from the evidence file: the Lasair records show <code>provenance.producer.name</code> = <code>NED D</code>, <code>NED_D</code> and <code>PS1</code> with <code>provenance.producer.id</code> = <code>unknown</code>.</p>
+Each ledger entry carries one of four reasons: pipeline bookkeeping, redundancy with a mapped field, meaning genuinely unestablished, or specialist detail. The ledgers are <code>alertissimo/data_layer/providers/&lt;broker&gt;/&lt;survey&gt;/unmapped_fields.yaml</code>. The original capture predates the Lasair fixes. It shows <code>provenance.producer.name</code> = <code>NED D</code>, <code>NED_D</code> and <code>PS1</code> with <code>provenance.producer.id</code> = <code>unknown</code>.</p>
 </details><h2 id="10-for-astronomers-conventions-reference">10. For astronomers: conventions reference<a class="headerlink" href="#10-for-astronomers-conventions-reference" title="Link to this section">#</a></h2>
 <div class="table-wrap"><table>
 <thead>
