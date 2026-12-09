@@ -724,7 +724,7 @@ Values quoted from the evidence file (<code>sn2023ixf</code> programs):</p>
 </table>
 </div><p>Only Lasair found a plausible host. Notice how Sherlock gives a <em>different hypothesis for each match</em>: if the galaxy is the host, the transient is a supernova; if the star is the source, it is a variable star. The ranking says the galaxy is more likely. That is exactly why Alertissimo keeps the hypothesis on each match rather than as one verdict (see <a href="#5-what-the-source-is-and-what-the-transient-would-be">chapter 5</a>).</p>
 <details class="callout for-astronomers"><summary>For astronomers</summary><p>
-Lasair rank 1: <code>desi</code> ID <code>10000,83170,4789</code>, separation 0.749″ (N −0.43″, E +0.61″), search radius 20″, Tractor profile EXP, g = 22.91, r = 22.12, i = 21.87, z = 21.76; association SN, method <code>association</code>. Rank 2: <code>desi</code> ID <code>10000,83170,4758</code>, catalogued as a star, 1.376″, search radius 1.5″, r = 25.58; association VS. Fink LSST emitted records for all eleven modules on each of 16 sources, with null values except the TNS name and Gaia's variability flag (<code>"0"</code>); see <a href="#9-what-is-not-there-and-why">chapter 9</a> for the related defects.</p>
+Lasair rank 1: <code>desi</code> ID <code>10000,83170,4789</code>, separation 0.749″ (N −0.43″, E +0.61″), search radius 20″, Tractor profile EXP, g = 22.91, r = 22.12, i = 21.87, z = 21.76; association SN, method <code>association</code>. Rank 2: <code>desi</code> ID <code>10000,83170,4758</code>, catalogued as a star, 1.376″, search radius 1.5″, r = 25.58; association VS. The Fink LSST capture recorded empty and failed module results on these 16 sources. The current mappings retain 16 Gaia records with variability flag <code>"0"</code>, 12 Legacy Survey DR8 photometric-redshift records and 9 TNS name records. See <a href="#9-what-is-not-there-and-why">chapter 9</a>.</p>
 </details><h2 id="5-what-the-source-is-and-what-the-transient-would-be">5. What the source is, and what the transient would be<a class="headerlink" href="#5-what-the-source-is-and-what-the-transient-would-be" title="Link to this section">#</a></h2>
 <p>A crossmatch record describes a <strong>catalogue source</strong>, not the transient. Two kinds of label can appear in it, and Alertissimo keeps them apart:</p>
 <ul>
@@ -878,9 +878,9 @@ The redshift implied by Mangrove's two distances, through D_L = (1 + z)² D_A, i
   its same-row MJD within one second. A missing, invalid or disagreeing value
   leaves the normalized date unknown.</li>
 </ul>
-<p><strong>Known defects found while writing this document,</strong> to be fixed in follow-up work:</p>
+<p><strong>Fink LSST module results.</strong> On source and cone rows, a catalogue contributes a crossmatch record only when at least one mapped field has a value. SIMBAD's <code>Fail</code> marks a service failure and <code>nan</code> marks a missing type. Both leave the catalogue class unknown. Raw values remain in the receipt.</p>
+<p><strong>Known limitations found while writing this document</strong></p>
 <ul>
-<li><strong>Fink LSST: empty and failed lookups become records.</strong> Catalogue modules that found nothing still produce crossmatch records with only null values, and SIMBAD's failure marker <code>Fail</code> is mapped as if it were a type.</li>
 <li><strong>ALeRCE: the Hubble Source Catalog ID</strong> arrives as a decimal number and is stored as <code>"11065530.0"</code>.</li>
 <li><strong>Fink ZTF objects have no object-level position,</strong> so Fink's cone results carry no separation from the search centre, and Fink/ZTF can't yet serve as a counterpart source for cross-survey matching.</li>
 <li><strong>No catalogue matches from ANTARES</strong> for either running example, although its mappings cover many catalogues; whether that is coverage or radius was not established by these captures.</li>

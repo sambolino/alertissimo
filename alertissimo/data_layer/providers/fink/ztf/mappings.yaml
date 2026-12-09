@@ -2604,105 +2604,125 @@ transforms:
       type: value_map
       map:
         -1: null
+        0.0: null
       skip_null: true
     sso#d:rf_snia_vs_nonia:
       type: value_map
       map:
         -1: null
+        0.0: null
       skip_null: true
     latests#d:rf_snia_vs_nonia:
       type: value_map
       map:
         -1: null
+        0.0: null
       skip_null: true
     anomaly#d:rf_snia_vs_nonia:
       type: value_map
       map:
         -1: null
+        0.0: null
       skip_null: true
   classification@snn:fink.contest.supernova.all.probability:
     objects#d:snn_sn_vs_all:
       type: value_map
       map:
         -1: null
+        0.0: null
       skip_null: true
     sso#d:snn_sn_vs_all:
       type: value_map
       map:
         -1: null
+        0.0: null
       skip_null: true
     latests#d:snn_sn_vs_all:
       type: value_map
       map:
         -1: null
+        0.0: null
       skip_null: true
     anomaly#d:snn_sn_vs_all:
       type: value_map
       map:
         -1: null
+        0.0: null
       skip_null: true
   classification@snn:fink.contest.SNIa.nonIa.probability:
     objects#d:snn_snia_vs_nonia:
       type: value_map
       map:
         -1: null
+        0.0: null
       skip_null: true
     sso#d:snn_snia_vs_nonia:
       type: value_map
       map:
         -1: null
+        0.0: null
       skip_null: true
     latests#d:snn_snia_vs_nonia:
       type: value_map
       map:
         -1: null
+        0.0: null
       skip_null: true
     anomaly#d:snn_snia_vs_nonia:
       type: value_map
       map:
         -1: null
+        0.0: null
       skip_null: true
   classification@kilonova:fink.contest.kilonova.nonKilonova.probability:
     objects#d:rf_kn_vs_nonkn:
       type: value_map
       map:
         -1: null
+        0.0: null
       skip_null: true
     sso#d:rf_kn_vs_nonkn:
       type: value_map
       map:
         -1: null
+        0.0: null
       skip_null: true
     latests#d:rf_kn_vs_nonkn:
       type: value_map
       map:
         -1: null
+        0.0: null
       skip_null: true
     anomaly#d:rf_kn_vs_nonkn:
       type: value_map
       map:
         -1: null
+        0.0: null
       skip_null: true
   classification@microlensing:fink.assessment.microlensing.score:
     objects#d:mulens:
       type: value_map
       map:
         -1: null
+        0.0: null
       skip_null: true
     sso#d:mulens:
       type: value_map
       map:
         -1: null
+        0.0: null
       skip_null: true
     latests#d:mulens:
       type: value_map
       map:
         -1: null
+        0.0: null
       skip_null: true
     anomaly#d:mulens:
       type: value_map
       map:
         -1: null
+        0.0: null
       skip_null: true
   classification@superluminous:fink.assessment.SLSN.score:
     objects#d:slsn_score:

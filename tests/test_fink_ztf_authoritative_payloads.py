@@ -240,6 +240,26 @@ def test_object_and_cone_final_classification_converge():
     assert _records(_build("conesearch"), "classification@fink")[0].fields["best.class"] == "SN candidate"
 
 
+@pytest.mark.parametrize("endpoint", ["objects", "latests", "sso", "anomaly"])
+def test_unscored_science_modules_omit_exact_zero_on_every_route(endpoint):
+    score_paths = {
+        "d:rf_snia_vs_nonia": ("random_forest_snia", "contest.SNIa.nonIa.probability"),
+        "d:snn_sn_vs_all": ("snn", "contest.supernova.all.probability"),
+        "d:snn_snia_vs_nonia": ("snn", "contest.SNIa.nonIa.probability"),
+        "d:rf_kn_vs_nonkn": ("kilonova", "contest.kilonova.nonKilonova.probability"),
+        "d:mulens": ("microlensing", "assessment.microlensing.score"),
+    }
+    for score in (0.0, -1.0, 1e-8):
+        row = {"i:objectId": "ZTF-synthetic", "i:candid": 123, **dict.fromkeys(score_paths, score)}
+        if endpoint == "sso":
+            row["sso_number"] = "123"
+        portfolio = _build(endpoint, [row])
+        for producer, leaf in score_paths.values():
+            records = portfolio.records_of_type(f"classification@{producer}:fink")
+            values = [record.fields[leaf] for record in records if leaf in record.fields]
+            assert values == ([score] if score > 0 else [])
+
+
 @pytest.mark.parametrize("payload", ["objects", "sso", "latests", "anomaly"])
 def test_fast_transient_rate_has_its_own_product_without_replacing_query_time_rate(payload):
     row = {"i:objectId": "ZTF-synthetic", "i:fid": 1, "i:jd": 2460000.5,

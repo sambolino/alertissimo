@@ -828,7 +828,7 @@ def test_reviewed_cats_codes_and_failure_sentinels():
     assert {row["label"]: row["codes"] for row in cats["vocabulary"]} == {
         11: [2220], 12: [2230], 13: [2240], 21: [2320], 22: [2332],
     }
-    assert classifier(policy, "crossmatch")["sentinels"] == ["Fail"]
+    assert classifier(policy, "crossmatch")["sentinels"] == ["Fail", "nan"]
     anomaly = load_policy("antares", "ztf")
     assert classifier(anomaly, "anomaly_mask")["sentinels"] == ["Fail"]
     assert classifier(anomaly, "anomaly_type")["kind"] == "filter_tag"
