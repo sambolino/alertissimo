@@ -898,11 +898,13 @@ endpoints:
             rosat_fsc: ROSATfsc
             first: FIRST
             nvss: NVSS
-            wise: WISE
+            wise_allsky: WISE
             unwise: unWISE
-            decals: DECaLS
-            ukidss: UKIDSS
+            decals_dr5: DECaLS
+            ukidss_dr10: UKIDSS
             apass: APASS
+            galex_dr6plus7: GALEX
+            skymapper: SkyMapper
         response_key_from: catalog_name
     params:
       ra:
@@ -942,11 +944,13 @@ endpoints:
         - rosat_fsc
         - first
         - nvss
-        - wise
+        - wise_allsky
         - unwise
-        - decals
-        - ukidss
+        - decals_dr5
+        - ukidss_dr10
         - apass
+        - galex_dr6plus7
+        - skymapper
       format:
         type: string
         default: json

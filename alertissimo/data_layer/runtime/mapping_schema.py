@@ -6,6 +6,7 @@ import argparse
 from copy import deepcopy
 from functools import lru_cache
 import hashlib
+import math
 from pathlib import Path
 import re
 from typing import Any
@@ -45,6 +46,7 @@ TRANSFORM_TYPES = {
     "positive_float",
     "to_int",
     "scale",
+    "inverse_variance_to_error",
     "string_character",
 }
 UNMAPPED_KEYS = {"broker", "origin", "unmapped", "notes"}
@@ -496,6 +498,12 @@ def _validate_mapping_file(path: Path, revision: tuple) -> None:
                 )
             if transform_type == "value_map" and "map" not in specification:
                 raise MappingSchemaError(f"{path}: value_map transform requires 'map'")
+            if transform_type == "inverse_variance_to_error":
+                factor = specification.get("factor")
+                if type(factor) not in (int, float) or not 0 < factor < math.inf:
+                    raise MappingSchemaError(
+                        f"{path}: inverse_variance_to_error requires a finite positive 'factor'"
+                    )
             if transform_type == "scale" and "factor" not in specification:
                 raise MappingSchemaError(f"{path}: scale transform requires 'factor'")
             if transform_type == "string_character" and "index" not in specification:

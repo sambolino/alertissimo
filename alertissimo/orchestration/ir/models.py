@@ -14,7 +14,7 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator, model_serializer, model_validator
 
-from alertissimo.data_layer.semantic_model.semantic_paths import LASAIR_SHERLOCK_MATCH_VERSION
+from alertissimo.data_layer.semantic_model.semantic_paths import ALERCE_CATSHTM_CATALOGUE_VERSION
 
 from .predicates import Predicate, SemanticReference
 
@@ -23,7 +23,7 @@ NonEmptyStr = Annotated[str, Field(min_length=1, pattern=r".*\S.*")]
 PositiveFloat = Annotated[float, Field(gt=0)]
 CONTEST_QUANTIFIER_VERSION = 31
 CONTEST_EVERY_VERSION = 32
-CURRENT_DSL_VERSION = LASAIR_SHERLOCK_MATCH_VERSION
+CURRENT_DSL_VERSION = ALERCE_CATSHTM_CATALOGUE_VERSION
 LIGHTCURVE_DERIVATION_METHOD = "photometry_v1"
 LIGHTCURVE_DERIVATION_ARRAYS = frozenset({"points", "forced_photometry_points", "magnitude_rate_points", "color_points"})
 
@@ -895,7 +895,7 @@ class WorkflowIR(IRModel):
         # otherwise an obsolete element path would fail without the remedy.
         # Only semantic slots are inspected, never literals or provider params.
         from alertissimo.data_layer.semantic_model.semantic_paths import (
-            renamed_quantity_path, quantity_namespace_version, retired_quantity_path,
+            _output_rename, reject_renamed_output_path, renamed_quantity_path, quantity_namespace_version, retired_quantity_path,
         )
 
         if not isinstance(value, dict):
@@ -925,6 +925,10 @@ class WorkflowIR(IRModel):
         )
 
         def check(path, *, membership=False):
+            if type(version) is int and version < ALERCE_CATSHTM_CATALOGUE_VERSION:
+                rename = _output_rename(path, version)
+                if rename is not None and rename[1] == ALERCE_CATSHTM_CATALOGUE_VERSION:
+                    reject_renamed_output_path(path, workflow_version=version)
             if retired_quantity_path(path):
                 raise ValueError(
                     f"quantity path {path!r} was retired in version 24; recompile from its DSL text"

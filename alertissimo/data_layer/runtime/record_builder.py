@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import json
-from math import isfinite
+from math import inf, isfinite, sqrt
 import re
 from collections.abc import Iterator, Mapping
 from decimal import Decimal, InvalidOperation
@@ -334,6 +334,14 @@ def _apply_transform(value: Any, specification: Mapping[str, Any] | None) -> Any
         return value * specification["factor"]
     if transform_type == "to_string_strip":
         return str(value).strip()
+    if transform_type == "inverse_variance_to_error":
+        if type(value) not in (int, float) or not 0 < value < inf:
+            return None
+        try:
+            error = specification["factor"] / sqrt(value)
+        except OverflowError:
+            return None
+        return error if isfinite(error) else None
     if transform_type == "positive_float":
         if isinstance(value, bool):
             return None
@@ -663,6 +671,16 @@ def build_portfolios_from_execution(
                     continue
                 noun, _, qualifiers = semantic_type.partition("@")
                 producer, _, channel = qualifiers.partition(":")
+                if broker == "alerce" and payload_key == "catshtm_crossmatch" and noun == "crossmatch":
+                    radius = execution.execution_provenance.params.get("radius")
+                    if "separation.total" in fields and type(radius) in (int, float) and 0 < radius < inf:
+                        fields["search_radius"] = radius
+                    for path, probability in tuple(fields.items()):
+                        if path.startswith("classification.assessment.") and path.endswith(".probability"):
+                            if type(probability) not in (int, float) or not 0 <= probability <= 1:
+                                del fields[path]
+                    if not fields:
+                        continue
                 prefix = {"classification": "", "crossmatch": "classification."}.get(noun)
                 if prefix is not None and producer and channel in ("", broker):
                     scopes = []
