@@ -134,27 +134,26 @@ def test_sherlock_z_and_photoz_are_not_collapsed_into_one_redshift_measurement()
     )
     fields = dict(record.fields)
     assert fields["redshift"] == 0.03
+    assert fields["redshift.photometric"] == 0.12
+    assert fields["redshift.photometric.error"] == 0.01
     assert "redshift.error" not in fields
 
 
-def test_photoz_and_merged_rank_are_explicit_debt_not_semantic_fallbacks():
-    mappings = yaml.safe_load(MAPPINGS.read_text(encoding="utf-8"))
+def test_photoz_has_dedicated_paths_and_merged_rank_stays_raw():
+    mappings = yaml.safe_load(MAPPINGS.read_text(encoding="utf-8"))["mappings"]
     unmapped = yaml.safe_load(UNMAPPED.read_text(encoding="utf-8"))
-    mapped_refs = {ref for refs in mappings["mappings"].values() for ref in refs}
     debt_refs = {next(iter(entry)) for entry in unmapped["unmapped"]}
-
-    for ref in (
-        "object#sherlock.photoZ",
-        "object#sherlock.photoZErr",
-        "sherlock_position_crossmatches#photoZ",
-        "sherlock_position_crossmatches#photoZErr",
-        "sherlock_objects_crossmatches#photoZ",
-        "sherlock_objects_crossmatches#photoZErr",
-        "sherlock_position_crossmatches#merged_rank",
-        "sherlock_objects_crossmatches#merged_rank",
+    for key in (
+        "object#sherlock.", "objects#sherlock.", "sherlock_position_crossmatches#",
+        "sherlock_object_crossmatches#", "sherlock_objects_crossmatches#",
     ):
-        assert ref not in mapped_refs
+        for suffix, raw in (("", "photoZ"), (".error", "photoZErr")):
+            assert key + raw in mappings["crossmatch@{producer}:lasair.redshift.photometric" + suffix]
+            assert key + raw not in debt_refs
+    for owner in ("position", "object", "objects"):
+        ref = f"sherlock_{owner}_crossmatches#merged_rank"
         assert ref in debt_refs
+        assert not any(ref in refs for refs in mappings.values())
 
 
 def test_unknown_catalogue_names_use_explicit_unknown_producer_fallback():

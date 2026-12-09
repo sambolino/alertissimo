@@ -33,9 +33,6 @@ unmapped:
 - sherlock_object_crossmatches#catalogue_view_name:
     reason: provider_native_implementation_identifier
     candidate_meaning: Sherlock catalogue table/view implementation metadata is not scientific crossmatch identity.
-- sherlock_object_crossmatches#original_search_radius_arcsec:
-    reason: unsupported_semantic_concept
-    candidate_meaning: Sherlock search-radius configuration is query context rather than matched-source separation.
 - sherlock_object_crossmatches#sm_axis_arcsec:
     reason: unsupported_semantic_concept
     candidate_meaning: Catalogue-source apparent morphology has no same-meaning canonical crossmatch morphology path.
@@ -68,9 +65,6 @@ unmapped:
 - sherlock_position_crossmatches#catalogue_view_name:
     reason: provider_native_implementation_identifier
     candidate_meaning: Sherlock catalogue table/view implementation metadata is not scientific crossmatch identity.
-- sherlock_position_crossmatches#original_search_radius_arcsec:
-    reason: unsupported_semantic_concept
-    candidate_meaning: Sherlock search-radius configuration is query context rather than matched-source separation.
 - sherlock_position_crossmatches#sm_axis_arcsec:
     reason: unsupported_semantic_concept
     candidate_meaning: Catalogue-source apparent morphology has no same-meaning canonical crossmatch morphology path.
@@ -810,3 +804,15 @@ unmapped:
     reason: authoritative_field_deferred
     candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
       path was selected; no ontology extension is introduced here.
+- sherlock_position_crossmatches#classification:
+    reason: 'specialist detail: kept raw, mapped on request'
+    candidate_meaning: 'Legacy Sherlock classification fallback. The explicit association_type supplies the per-match hypothesis.'
+- sherlock_object_crossmatches#classification:
+    reason: 'specialist detail: kept raw, mapped on request'
+    candidate_meaning: 'Legacy Sherlock classification fallback. The explicit association_type supplies the per-match hypothesis.'
+- sherlock_position_crossmatches#search_name:
+    reason: 'specialist detail: kept raw, mapped on request'
+    candidate_meaning: 'Name of the Sherlock catalogue search rule. Kept in the raw row; classificationReliability supplies the transient hypothesis method.'
+- sherlock_object_crossmatches#search_name:
+    reason: 'specialist detail: kept raw, mapped on request'
+    candidate_meaning: 'Name of the Sherlock catalogue search rule. Kept in the raw row; classificationReliability supplies the transient hypothesis method.'

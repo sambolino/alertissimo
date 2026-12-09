@@ -130,3 +130,24 @@ def test_authoritative_lsst_object_sherlock_remains_one_portfolio(name):
  assert {row['transient_object_id'] for row in payload['crossmatches']}=={'313761042336317573'}
  assert {r.internal_source.payload_key.rsplit('_',1)[-1] for r in portfolio.records if r.internal_source is not None}>={'classifications','crossmatches'}
  assert 'sherlock_objects' not in yaml.safe_load(ENDPOINTS.read_text())['endpoints']
+
+
+@pytest.mark.parametrize('endpoint,name', [
+    ('object', 'object_with_context'), ('sherlock_object', 'sherlock_object_lite'),
+    ('sherlock_object', 'sherlock_object_full'), ('sherlock_position', 'sherlock_position_lite'),
+    ('sherlock_position', 'sherlock_position_full'),
+])
+def test_lsst_sherlock_hypothesis_is_separate_from_source_type(endpoint, name):
+    payload = _fixture(name)
+    portfolio = _build(endpoint, payload)
+    matches = [r for r in portfolio.records if r.semantic_type == 'crossmatch@desi:lasair']
+    native = [payload['lasairData']['sherlock']] if endpoint == 'object' else payload['crossmatches']
+    assert len(matches) == len(native)
+    for record, row in zip(matches, native, strict=True):
+        assert record.get('classification.assessment.catalogue.class') == 'galaxy'
+        assert record.get('transient.classification.best.class') == row.get('association_type') == 'SN'
+        assert record.get('transient.classification.best.taxon') == (2220, 2242, 2246)
+        assert record.get('transient.classification.best.method') == 'association'
+        assert record.get('search_radius') == row.get('original_search_radius_arcsec')
+        assert not any(k.startswith(('classification.best', 'classification.assessment.sherlock'))
+                       or k in {'transient.classification.best.score', 'redshift.photometric'} for k in record.fields)

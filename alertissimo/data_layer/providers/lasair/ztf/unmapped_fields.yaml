@@ -18,20 +18,6 @@ unmapped:
 - object#image_urls.cutout:
     reason: raw_url_ui_only_value
     candidate_meaning: Lasair UI cutout link rather than scientific payload data.
-- object#sherlock.photoZ: &id002
-    reason: structural_multiple_redshift_estimates
-    candidate_meaning: Sherlock photometric-redshift estimate. It must not be collapsed with the distinct z field into one
-      redshift.value; the current ontology has no multi-estimate redshift structure.
-- sherlock_position_crossmatches#photoZ: *id002
-- sherlock_objects_crossmatches#photoZ: *id002
-- sherlock_object_crossmatches#photoZ: *id002
-- object#sherlock.photoZErr: &id003
-    reason: structural_multiple_redshift_estimates
-    candidate_meaning: Uncertainty of Sherlock photoZ. It cannot safely populate redshift.error when redshift.value may come
-      from the distinct z field.
-- sherlock_position_crossmatches#photoZErr: *id003
-- sherlock_objects_crossmatches#photoZErr: *id003
-- sherlock_object_crossmatches#photoZErr: *id003
 - sherlock_position_classifications#_key: &id004
     reason: duplicate_execution_payload_context
     candidate_meaning: Native transient identifier used as the key of Sherlock's classification dictionary; portfolio context
@@ -64,11 +50,6 @@ unmapped:
     candidate_meaning: Sherlock's native transient identifier; it is not the identity of the matched catalogue object.
 - sherlock_objects_crossmatches#transient_object_id: *id009
 - sherlock_object_crossmatches#transient_object_id: *id009
-- sherlock_position_crossmatches#original_search_radius_arcsec: &id010
-    reason: unsupported_semantic_concept
-    candidate_meaning: Sherlock search configuration, not a measured crossmatch separation.
-- sherlock_objects_crossmatches#original_search_radius_arcsec: *id010
-- sherlock_object_crossmatches#original_search_radius_arcsec: *id010
 - sherlock_position_crossmatches#catalogue_object_subtype: &id011
     reason: unsupported_semantic_concept
     candidate_meaning: Provider-native catalogue subtype with no same-meaning crossmatch path.
@@ -276,12 +257,6 @@ unmapped:
 - objects#sherlock.distance:
     reason: authoritative_field_deferred
     candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
-- objects#sherlock.photoZ:
-    reason: authoritative_field_deferred
-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
-- objects#sherlock.photoZErr:
-    reason: authoritative_field_deferred
-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
 - object#sherlock.major_axis_arcsec:
     reason: authoritative_field_deferred
     candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
@@ -415,3 +390,27 @@ unmapped:
 - lightcurve_forcedphot#decnr:
     reason: unsupported_semantic_concept
     candidate_meaning: Declination of the nearest source in the reference-image PSF catalogue, J2000 degrees (ZTF fp_hists). Forced points have no reference-image branch; do not use as target coordinates.
+- sherlock_position_crossmatches#classification:
+    reason: 'specialist detail: kept raw, mapped on request'
+    candidate_meaning: 'Legacy Sherlock classification fallback. The explicit association_type supplies the per-match hypothesis.'
+- sherlock_objects_crossmatches#classification:
+    reason: 'specialist detail: kept raw, mapped on request'
+    candidate_meaning: 'Legacy Sherlock classification fallback. The explicit association_type supplies the per-match hypothesis.'
+- sherlock_object_crossmatches#classification:
+    reason: 'specialist detail: kept raw, mapped on request'
+    candidate_meaning: 'Legacy Sherlock classification fallback. The explicit association_type supplies the per-match hypothesis.'
+- object#sherlock.search_name:
+    reason: 'specialist detail: kept raw, mapped on request'
+    candidate_meaning: 'Name of the Sherlock catalogue search rule. Kept in the raw row; classificationReliability supplies the transient hypothesis method.'
+- sherlock_position_crossmatches#search_name:
+    reason: 'specialist detail: kept raw, mapped on request'
+    candidate_meaning: 'Name of the Sherlock catalogue search rule. Kept in the raw row; classificationReliability supplies the transient hypothesis method.'
+- sherlock_objects_crossmatches#search_name:
+    reason: 'specialist detail: kept raw, mapped on request'
+    candidate_meaning: 'Name of the Sherlock catalogue search rule. Kept in the raw row; classificationReliability supplies the transient hypothesis method.'
+- sherlock_object_crossmatches#search_name:
+    reason: 'specialist detail: kept raw, mapped on request'
+    candidate_meaning: 'Name of the Sherlock catalogue search rule. Kept in the raw row; classificationReliability supplies the transient hypothesis method.'
+- objects#sherlock.search_name:
+    reason: 'specialist detail: kept raw, mapped on request'
+    candidate_meaning: 'Name of the Sherlock catalogue search rule. Kept in the raw row; classificationReliability supplies the transient hypothesis method.'

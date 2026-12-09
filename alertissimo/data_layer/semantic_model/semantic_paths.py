@@ -65,6 +65,8 @@ def output_taxon_path(semantic_path: str) -> bool:
     head, _, field = semantic_path.partition(".")
     noun = head.split("@", 1)[0]
     if noun == "crossmatch":
+        if field == "transient.classification.best.taxon":
+            return True
         field = field.removeprefix("classification.") if field.startswith("classification.") else ""
     elif noun != "classification":
         return False
@@ -87,8 +89,10 @@ def quantity_namespace_version(
     noun, _, qualifiers = head.partition("@")
     producer, _, channel = qualifiers.partition(":")
     rename = _output_rename(semantic_path)
-    if rename is not None and rename[1] == PACKET_CATALOGUE_DISTANCE_VERSION:
-        return PACKET_CATALOGUE_DISTANCE_VERSION
+    if rename is not None and rename[1] in {PACKET_CATALOGUE_DISTANCE_VERSION, LASAIR_SHERLOCK_MATCH_VERSION}:
+        return rename[1]
+    if canonical == "crossmatch.transient.classification.best.taxon":
+        return LASAIR_SHERLOCK_MATCH_VERSION
     if noun == "crossmatch" and (
         producer == "panstarrs_dr1" and channel in {"fink", "antares"}
         or producer == "mangrove" and channel in {"", "*", "fink"}
@@ -196,6 +200,7 @@ _CLASSIFICATION_RELOCATIONS = (
 
 ANTARES_LOCUS_FEATURE_VERSION = 33
 PACKET_CATALOGUE_DISTANCE_VERSION = 34
+LASAIR_SHERLOCK_MATCH_VERSION = 35
 # Retired shared photometry leaves had a single mapped source: ANTARES/LSST.
 _ANTARES_PHOTOMETRY_RENAMES = {
     "flux.anderson_darling_normal": "anderson_darling_normal_flux",
@@ -231,6 +236,14 @@ def _output_rename(semantic_path: str, workflow_version: int | None = None):
     producer, colon, channel = qualifier.partition(":")
     producer = producer if at and producer not in {"dsl", "*"} else None
     channel = channel if colon else None
+    if (noun == "crossmatch" and channel in (None, "*", "lasair")
+        and (workflow_version is None or workflow_version < LASAIR_SHERLOCK_MATCH_VERSION)):
+        old = "classification.assessment.sherlock"
+        if tail == old or tail.startswith(old + "."):
+            suffix = tail[len(old):]
+            if suffix == ".score":
+                suffix = ".method"
+            return head + ".transient.classification.best" + suffix, LASAIR_SHERLOCK_MATCH_VERSION
     if noun == "crossmatch" and (workflow_version is None or workflow_version < PACKET_CATALOGUE_DISTANCE_VERSION):
         if producer == "panstarrs":
             replacement = "crossmatch@panstarrs_dr1" + (":" + channel if channel else "")
@@ -299,6 +312,11 @@ def reject_renamed_output_path(semantic_path: str, *, workflow_version: int | No
     renamed = _output_rename(semantic_path, workflow_version)
     if renamed is not None:
         replacement, version = renamed
+        if version == LASAIR_SHERLOCK_MATCH_VERSION and semantic_path.endswith(".sherlock.method"):
+            raise ValueError(
+                f"semantic output {semantic_path!r} was retired in version {version}; "
+                "the raw Sherlock search name has no DSL field; recompile from its DSL text"
+            )
         raise ValueError(f"semantic output {semantic_path!r} was renamed to {replacement!r} in version {version}; recompile from its DSL text")
 
 

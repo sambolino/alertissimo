@@ -672,6 +672,12 @@ levels:
   description: "Redshift measurement, adopted value, or redshift-related catalog/service value"
   [error]:
     description: "Redshift uncertainty"
+  [photometric]:
+    description: "Photometric redshift, independent of a separately delivered redshift"
+    type: float
+    [error]:
+      description: "Uncertainty of the photometric redshift"
+      type: float
   [type]:
     description: "Measurement type or technique"
     enum: [spec, photo, host, inferred, unknown]
@@ -1919,6 +1925,10 @@ levels:
   <transient>:
     description: "Hypothesis about the transient implied by associating it with this source"
     $ref: <classification>
+  [search_radius]:
+    description: "Angular radius of the search rule that produced this match"
+    unit: arcsec
+    type: float
   [rank]:
     description: "Rank of this match among multiple candidate matches from the same external source"
     type: integer

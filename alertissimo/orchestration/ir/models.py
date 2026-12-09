@@ -14,7 +14,7 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator, model_serializer, model_validator
 
-from alertissimo.data_layer.semantic_model.semantic_paths import PACKET_CATALOGUE_DISTANCE_VERSION
+from alertissimo.data_layer.semantic_model.semantic_paths import LASAIR_SHERLOCK_MATCH_VERSION
 
 from .predicates import Predicate, SemanticReference
 
@@ -23,7 +23,7 @@ NonEmptyStr = Annotated[str, Field(min_length=1, pattern=r".*\S.*")]
 PositiveFloat = Annotated[float, Field(gt=0)]
 CONTEST_QUANTIFIER_VERSION = 31
 CONTEST_EVERY_VERSION = 32
-CURRENT_DSL_VERSION = PACKET_CATALOGUE_DISTANCE_VERSION
+CURRENT_DSL_VERSION = LASAIR_SHERLOCK_MATCH_VERSION
 LIGHTCURVE_DERIVATION_METHOD = "photometry_v1"
 LIGHTCURVE_DERIVATION_ARRAYS = frozenset({"points", "forced_photometry_points", "magnitude_rate_points", "color_points"})
 

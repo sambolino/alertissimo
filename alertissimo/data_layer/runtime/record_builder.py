@@ -659,15 +659,19 @@ def build_portfolios_from_execution(
                 noun, _, qualifiers = semantic_type.partition("@")
                 producer, _, channel = qualifiers.partition(":")
                 prefix = {"classification": "", "crossmatch": "classification."}.get(noun)
-                if (prefix is not None and producer and channel in ("", broker) and any(
-                    path.startswith((prefix + "assessment.", prefix + "contest.")) for path in fields
-                )):
-                    if classifier_methods is None:
-                        classifier_methods = ({method["producer"]: method for method in
-                                               load_policy(broker, origin, providers_root=root)["classifiers"]}
-                                              if inventory_path.is_file() else {})
-                    fields.update(derive_output_taxa(fields, prefix=prefix, origin=origin,
-                                                     method=classifier_methods.get(producer)))
+                if prefix is not None and producer and channel in ("", broker):
+                    scopes = []
+                    if any(path.startswith((prefix + "assessment.", prefix + "contest.")) for path in fields):
+                        scopes.append((prefix, producer))
+                    if noun == "crossmatch" and broker == "lasair" and "transient.classification.best.class" in fields:
+                        scopes.append(("transient.classification.", "sherlock"))
+                    for output_prefix, vocabulary_owner in scopes:
+                        if classifier_methods is None:
+                            classifier_methods = ({method["producer"]: method for method in
+                                                   load_policy(broker, origin, providers_root=root)["classifiers"]}
+                                                  if inventory_path.is_file() else {})
+                        fields.update(derive_output_taxa(fields, prefix=output_prefix, origin=origin,
+                                                         method=classifier_methods.get(vocabulary_owner)))
                 record_id = make_record_id()
                 if semantic_type == "classification@r0b_lvra:lasair" and blame is not None:
                     blamed_dia_sources[record_id] = blame

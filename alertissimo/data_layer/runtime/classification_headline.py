@@ -138,7 +138,11 @@ def output_taxon_input(reference, field) -> bool:
     path = PROVIDERS_ROOT / field.broker / field.origin / "classifiers.yaml"
     if not path.is_file():
         return False
-    for method in load_policy(field.broker, field.origin)["classifiers"]:
+    methods = load_policy(field.broker, field.origin)["classifiers"]
+    if requested == "transient.classification.best":
+        return (field.broker == "lasair" and measure == "class"
+                and any(method["producer"] == "sherlock" for method in methods))
+    for method in methods:
         if method["producer"] not in (producer, reference.producer) and not (dynamic and reference.producer is None):
             continue
         if contest:
@@ -298,6 +302,10 @@ def derive_output_taxa(fields, *, prefix, method, origin):
         return {}
     reviewed = {_key(row["label"]): row["codes"] for row in method["vocabulary"]
                 if row["status"] == "candidate" and row.get("codes")}
+    if prefix == "transient.classification.":
+        path = prefix + "best.taxon"
+        codes = reviewed.get(_key(fields.get(prefix + "best.class")))
+        return {path: _stored_taxon(codes)} if codes and path not in fields else {}
     positives = {row["label"]: row["positive"] for row in method["vocabulary"] if "positive" in row}
     targets = method["kind"] == "score_only"
     taxa = {}
