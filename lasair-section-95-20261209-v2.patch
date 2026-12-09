@@ -1,0 +1,28 @@
+diff --git a/alertissimo/data_layer/runtime/record_builder.py b/alertissimo/data_layer/runtime/record_builder.py
+index f617fe2a5e81cd7db812794b0e31f25c5a9bb5c9..79a47110b9261ef8c53e7337d26d603f6c016baf 100644
+--- a/alertissimo/data_layer/runtime/record_builder.py
++++ b/alertissimo/data_layer/runtime/record_builder.py
+@@ -337,7 +337,9 @@ def _tns_discovery_datetime(value: Any, reference_mjd: Any) -> str | None:
+     return timestamp.isoformat()
+ 
+ 
+-def _apply_transform(value: Any, specification: Mapping[str, Any] | None, *, row: Any) -> Any:
++def _apply_transform(
++    value: Any, specification: Mapping[str, Any] | None, *, row: Any = None,
++) -> Any:
+     if not specification:
+         return value
+     if "bit_test" in specification:
+@@ -362,7 +364,11 @@ def _apply_transform(value: Any, specification: Mapping[str, Any] | None, *, row
+         return specification["map"].get(value, fallback)
+     if transform_type == "tns_discovery_datetime":
+         mjd_field, = specification["requires"]
+-        return _tns_discovery_datetime(value, extract_raw_field(row, mjd_field))
++        try:
++            reference_mjd = extract_raw_field(row, mjd_field)
++        except RawFieldMissing:
++            return None
++        return _tns_discovery_datetime(value, reference_mjd)
+     if transform_type == "jd_to_mjd":
+         return value - 2400000.5
+     if value is None:
