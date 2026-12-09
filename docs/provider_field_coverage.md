@@ -1518,12 +1518,13 @@ call or component requirement is added. `catshtm_conesearch` remains declared,
 but no recipe uses it: all nearby sources are not associations. The client raw-JSON
 adapter preserves the service response before its table/unit conversion.
 
-**Upstream issue to report to ALeRCE:** XMM coordinates are radians labelled as
-degrees in both diagnostic captures (4.4621 rad corresponds to 255.66 degrees).
-Even interpreted as radians, computed separations (16.0 and 1.87 arcsec) disagree
-with reported distances (0.403 and 0.033 arcsec). Nothing from XMM is mapped;
-Alertissimo never repairs its units or distance. This diagnosis is also in both
-unmapped ledgers. No upstream issue has been filed by this change.
+**XMM follow-up.** The earlier captures labelled radians as degrees and reported
+0.403″ and 0.033″ for matches that were 16.02″ and 1.87″ away. Both separations
+now agree with the degree coordinates in the repaired service responses.
+The `xmm_dr7` producer maps ICRS position and native separation when the labelled
+units and the original query geometry agree. Legacy rows with inconsistent
+coordinates are held. The live rows carry no source ID. The capture also shows
+WISE `ErrDec` now labelled `arcsec`. See the [two responses](../tests/fixtures/alerce/catshtm/xmm_repaired.json).
 
 `SDSSoffset` is captured but remains wholly unmapped: its meaning was not
 established in the reviewed [catsHTM catalogue documentation](https://webhome.weizmann.ac.il/home/eofek/matlab/doc/catsHTM_Content.html)

@@ -786,6 +786,7 @@ endpoints:
             ucac4: UCAC4
             hsc_v2: HSCv2
             rosat_fsc: ROSATfsc
+            xmm_dr7: XMM
             first: FIRST
             nvss: NVSS
             wise_allsky: WISE
@@ -832,6 +833,7 @@ endpoints:
         - ucac4
         - hsc_v2
         - rosat_fsc
+        - xmm_dr7
         - first
         - nvss
         - wise_allsky

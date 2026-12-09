@@ -43,6 +43,7 @@ TRANSFORM_TYPES = {
     "jd_to_mjd",
     "array_decode",
     "to_string_strip",
+    "catalogue_identifier",
     "to_float",
     "positive_float",
     "to_int",

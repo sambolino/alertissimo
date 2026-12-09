@@ -9,7 +9,7 @@ unmapped:
     reason: 'specialist detail: kept raw, mapped on request'
 - catshtm_crossmatch#WISE.ErrDec.unit:
     reason: bookkeeping
-    note: Service spells arcsec as arcse; the unit string is kept in the raw receipt.
+    note: Service now spells the unit arcsec. The mapping also accepts the earlier arcse spelling.
 - catshtm_crossmatch#WISE.ErrRA.unit: *id001
 - catshtm_crossmatch#WISE.ErrRA.value:
     reason: unestablished meaning
@@ -140,15 +140,10 @@ unmapped:
 - catshtm_crossmatch#GAIA/DR2.VarFlag.value: &id005
     reason: unestablished meaning
 - catshtm_crossmatch#GAIA/DR2.distance.unit: *id001
-- catshtm_crossmatch#XMM.DEC.unit: &id003
-    reason: unestablished meaning
-    note: 'XMM upstream defect: radians labelled degrees; even radians yield 16.0/1.87 arcsec, inconsistent with reported
-      0.403/0.033 arcsec. Map nothing; report to ALeRCE. Never correct units.'
-- catshtm_crossmatch#XMM.DEC.value: *id003
+- catshtm_crossmatch#XMM.DEC.unit: *id001
 - catshtm_crossmatch#XMM.EP_8_FLUX.unit: &id004
     reason: 'specialist detail: kept raw, mapped on request'
-    note: 'XMM upstream defect: radians labelled degrees; even radians yield 16.0/1.87 arcsec, inconsistent with reported
-      0.403/0.033 arcsec. Map nothing; report to ALeRCE. Never correct units.'
+    note: XMM measurement depth remains raw pending a shared X-ray representation.
 - catshtm_crossmatch#XMM.EP_8_FLUX.value: *id004
 - catshtm_crossmatch#XMM.EP_8_FLUX_ERR.unit: *id004
 - catshtm_crossmatch#XMM.EP_8_FLUX_ERR.value: *id004
@@ -170,12 +165,10 @@ unmapped:
 - catshtm_crossmatch#XMM.N_DETECTIONS.value: *id004
 - catshtm_crossmatch#XMM.POSERR.unit: *id004
 - catshtm_crossmatch#XMM.POSERR.value: *id004
-- catshtm_crossmatch#XMM.RA.unit: *id003
-- catshtm_crossmatch#XMM.RA.value: *id003
+- catshtm_crossmatch#XMM.RA.unit: *id001
 - catshtm_crossmatch#XMM.VAR_FLAG.unit: *id004
 - catshtm_crossmatch#XMM.VAR_FLAG.value: *id004
-- catshtm_crossmatch#XMM.distance.unit: *id003
-- catshtm_crossmatch#XMM.distance.value: *id003
+- catshtm_crossmatch#XMM.distance.unit: *id001
 - catshtm_crossmatch#FIRST.Dec.unit: *id001
 - catshtm_crossmatch#FIRST.Fint.unit: *id001
 - catshtm_crossmatch#FIRST.Fint.value: *id002

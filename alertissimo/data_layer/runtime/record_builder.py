@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 import json
-from math import inf, isfinite, sqrt
+from math import asin, cos, degrees, inf, isfinite, radians, sin, sqrt
 import re
 from collections.abc import Iterator, Mapping
 from decimal import Decimal, InvalidOperation
@@ -381,6 +381,14 @@ def _apply_transform(
         return value * specification["factor"]
     if transform_type == "to_string_strip":
         return str(value).strip()
+    if transform_type == "catalogue_identifier":
+        if isinstance(value, str):
+            return value.strip() or None
+        if type(value) is int:
+            return str(value)
+        if type(value) is float and value.is_integer() and abs(value) < 2**53:
+            return str(int(value))
+        return None
     if transform_type == "inverse_variance_to_error":
         if type(value) not in (int, float) or not 0 < value < inf:
             return None
@@ -413,6 +421,24 @@ def _apply_transform(
             raise ValueError(f"cannot convert non-integral value {value!r} to int")
         return int(converted)
     return value  # The mapping schema rejects unknown transform types.
+
+
+def _catshtm_xmm_geometry_agrees(fields: Mapping[str, Any], params: Mapping[str, Any]) -> bool:
+    centre_ra, centre_dec = params.get("ra"), params.get("dec")
+    source_ra, source_dec = fields.get("position.ra"), fields.get("position.dec")
+    separation = fields.get("separation.total")
+    coordinates = (centre_ra, centre_dec, source_ra, source_dec, separation)
+    if any(type(value) not in (int, float) for value in coordinates):
+        return False
+    if not (0 <= centre_ra <= 360 and 0 <= source_ra <= 360
+            and -90 <= centre_dec <= 90 and -90 <= source_dec <= 90
+            and 0 <= separation < inf):
+        return False
+    ra, dec, match_ra, match_dec = map(radians, coordinates[:4])
+    haversine = sin((match_dec - dec) / 2)**2 + cos(dec) * cos(match_dec) * sin((match_ra - ra) / 2)**2
+    measured = degrees(2 * asin(sqrt(min(1.0, haversine)))) * 3600
+    # Legacy XMM rows labelled radians as degrees. Allow for rounding of the query centre.
+    return abs(measured - separation) <= 0.01
 
 
 def _bound_target_ids(
@@ -777,7 +803,10 @@ def build_portfolios_from_execution(
                 noun, _, qualifiers = semantic_type.partition("@")
                 producer, _, channel = qualifiers.partition(":")
                 if broker == "alerce" and payload_key == "catshtm_crossmatch" and noun == "crossmatch":
-                    radius = execution.execution_provenance.params.get("radius")
+                    params = execution.execution_provenance.params
+                    if producer == "xmm_dr7" and not _catshtm_xmm_geometry_agrees(fields, params):
+                        continue
+                    radius = params.get("radius")
                     if "separation.total" in fields and type(radius) in (int, float) and 0 < radius < inf:
                         fields["search_radius"] = radius
                     for path, probability in tuple(fields.items()):

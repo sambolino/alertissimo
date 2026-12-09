@@ -6,7 +6,7 @@ payloads:
     endpoint: catshtm_crossmatch
     path: '[]'
     object_partition: {mode: single}
-    description: Candidate-centred nearest associations; native catalogue keys and unit/value pairs. XMM is deliberately unmapped.
+    description: Candidate-centred nearest associations; native catalogue keys and unit/value pairs.
   query_objects:
     path: '[]'
     object_partition:
@@ -137,6 +137,12 @@ mappings:
   - catshtm_crossmatch#HSCv2.MatchRA.value
   crossmatch@hsc_v2:alerce.position.dec:
   - catshtm_crossmatch#HSCv2.MatchDec.value
+  crossmatch@xmm_dr7:alerce.position.ra:
+  - catshtm_crossmatch#XMM.RA.value
+  crossmatch@xmm_dr7:alerce.position.dec:
+  - catshtm_crossmatch#XMM.DEC.value
+  crossmatch@xmm_dr7:alerce.separation.total:
+  - catshtm_crossmatch#XMM.distance.value
   crossmatch@rosat_fsc:alerce.position.ra:
   - catshtm_crossmatch#ROSATfsc.RA.value
   crossmatch@rosat_fsc:alerce.position.dec:
@@ -1129,460 +1135,569 @@ transforms:
   crossmatch@twomass_psc:alerce.position.ra:
     catshtm_crossmatch#2MASS.RA.value:
       type: to_float
+      requires_match: {field: 2MASS.RA.unit, pattern: 'deg'}
       skip_null: true
       note: Matched-source right ascension, ICRS degrees.
   crossmatch@twomass_psc:alerce.position.dec:
     catshtm_crossmatch#2MASS.Dec.value:
       type: to_float
+      requires_match: {field: 2MASS.Dec.unit, pattern: 'deg'}
       skip_null: true
       note: Matched-source declination, ICRS degrees.
   crossmatch@twomass_xsc:alerce.position.ra:
     catshtm_crossmatch#2MASSxsc.RA.value:
       type: to_float
+      requires_match: {field: 2MASSxsc.RA.unit, pattern: 'deg'}
       skip_null: true
       note: Matched-source right ascension, ICRS degrees.
   crossmatch@twomass_xsc:alerce.position.dec:
     catshtm_crossmatch#2MASSxsc.Dec.value:
       type: to_float
+      requires_match: {field: 2MASSxsc.Dec.unit, pattern: 'deg'}
       skip_null: true
       note: Matched-source declination, ICRS degrees.
   crossmatch@gaia_dr1:alerce.position.ra:
     catshtm_crossmatch#GAIA/DR1.RA.value:
       type: to_float
+      requires_match: {field: GAIA/DR1.RA.unit, pattern: 'deg'}
       skip_null: true
       note: Matched-source right ascension, ICRS degrees.
   crossmatch@gaia_dr1:alerce.position.dec:
     catshtm_crossmatch#GAIA/DR1.Dec.value:
       type: to_float
+      requires_match: {field: GAIA/DR1.Dec.unit, pattern: 'deg'}
       skip_null: true
       note: Matched-source declination, ICRS degrees.
   crossmatch@gaia_dr2:alerce.position.ra:
     catshtm_crossmatch#GAIA/DR2.RA.value:
       type: to_float
+      requires_match: {field: GAIA/DR2.RA.unit, pattern: 'deg'}
       skip_null: true
       note: Matched-source right ascension, ICRS degrees.
   crossmatch@gaia_dr2:alerce.position.dec:
     catshtm_crossmatch#GAIA/DR2.Dec.value:
       type: to_float
+      requires_match: {field: GAIA/DR2.Dec.unit, pattern: 'deg'}
       skip_null: true
       note: Matched-source declination, ICRS degrees.
   crossmatch@sdss_dr10:alerce.position.ra:
     catshtm_crossmatch#SDSS/DR10.RA.value:
       type: to_float
+      requires_match: {field: SDSS/DR10.RA.unit, pattern: 'deg'}
       skip_null: true
       note: Matched-source right ascension, ICRS degrees.
   crossmatch@sdss_dr10:alerce.position.dec:
     catshtm_crossmatch#SDSS/DR10.Dec.value:
       type: to_float
+      requires_match: {field: SDSS/DR10.Dec.unit, pattern: 'deg'}
       skip_null: true
       note: Matched-source declination, ICRS degrees.
   crossmatch@ned:alerce.position.ra:
     catshtm_crossmatch#NEDz.RA.value:
       type: to_float
+      requires_match: {field: NEDz.RA.unit, pattern: 'deg'}
       skip_null: true
       note: Matched-source right ascension, ICRS degrees.
   crossmatch@ned:alerce.position.dec:
     catshtm_crossmatch#NEDz.Dec.value:
       type: to_float
+      requires_match: {field: NEDz.Dec.unit, pattern: 'deg'}
       skip_null: true
       note: Matched-source declination, ICRS degrees.
   crossmatch@vsx:alerce.position.ra:
     catshtm_crossmatch#AAVSO_VSX.RA.value:
       type: to_float
+      requires_match: {field: AAVSO_VSX.RA.unit, pattern: 'deg'}
       skip_null: true
       note: Matched-source right ascension, ICRS degrees.
   crossmatch@vsx:alerce.position.dec:
     catshtm_crossmatch#AAVSO_VSX.Dec.value:
       type: to_float
+      requires_match: {field: AAVSO_VSX.Dec.unit, pattern: 'deg'}
       skip_null: true
       note: Matched-source declination, ICRS degrees.
   crossmatch@ucac4:alerce.position.ra:
     catshtm_crossmatch#UCAC4.RA.value:
       type: to_float
+      requires_match: {field: UCAC4.RA.unit, pattern: 'deg'}
       skip_null: true
       note: Matched-source right ascension, ICRS degrees.
   crossmatch@ucac4:alerce.position.dec:
     catshtm_crossmatch#UCAC4.Dec.value:
       type: to_float
+      requires_match: {field: UCAC4.Dec.unit, pattern: 'deg'}
       skip_null: true
       note: Matched-source declination, ICRS degrees.
   crossmatch@hsc_v2:alerce.position.ra:
     catshtm_crossmatch#HSCv2.MatchRA.value:
       type: to_float
+      requires_match: {field: HSCv2.MatchRA.unit, pattern: 'deg'}
       skip_null: true
       note: Matched-source right ascension, ICRS degrees.
   crossmatch@hsc_v2:alerce.position.dec:
     catshtm_crossmatch#HSCv2.MatchDec.value:
       type: to_float
+      requires_match: {field: HSCv2.MatchDec.unit, pattern: 'deg'}
       skip_null: true
       note: Matched-source declination, ICRS degrees.
+  crossmatch@xmm_dr7:alerce.position.ra:
+    catshtm_crossmatch#XMM.RA.value:
+      type: to_float
+      requires_match: {field: XMM.RA.unit, pattern: 'deg'}
+      skip_null: true
+      note: XMM 3XMM-DR7 matched-source geometry, verified against the request centre.
+  crossmatch@xmm_dr7:alerce.position.dec:
+    catshtm_crossmatch#XMM.DEC.value:
+      type: to_float
+      requires_match: {field: XMM.DEC.unit, pattern: 'deg'}
+      skip_null: true
+      note: XMM 3XMM-DR7 matched-source geometry, verified against the request centre.
+  crossmatch@xmm_dr7:alerce.separation.total:
+    catshtm_crossmatch#XMM.distance.value:
+      type: to_float
+      requires_match: {field: XMM.distance.unit, pattern: 'arcsec'}
+      skip_null: true
+      note: XMM 3XMM-DR7 matched-source geometry, verified against the request centre.
   crossmatch@rosat_fsc:alerce.position.ra:
     catshtm_crossmatch#ROSATfsc.RA.value:
       type: to_float
+      requires_match: {field: ROSATfsc.RA.unit, pattern: 'deg'}
       skip_null: true
       note: Matched-source right ascension, ICRS degrees.
   crossmatch@rosat_fsc:alerce.position.dec:
     catshtm_crossmatch#ROSATfsc.Dec.value:
       type: to_float
+      requires_match: {field: ROSATfsc.Dec.unit, pattern: 'deg'}
       skip_null: true
       note: Matched-source declination, ICRS degrees.
   crossmatch@first:alerce.position.ra:
     catshtm_crossmatch#FIRST.RA.value:
       type: to_float
+      requires_match: {field: FIRST.RA.unit, pattern: 'deg'}
       skip_null: true
       note: Matched-source right ascension, ICRS degrees.
   crossmatch@first:alerce.position.dec:
     catshtm_crossmatch#FIRST.Dec.value:
       type: to_float
+      requires_match: {field: FIRST.Dec.unit, pattern: 'deg'}
       skip_null: true
       note: Matched-source declination, ICRS degrees.
   crossmatch@nvss:alerce.position.ra:
     catshtm_crossmatch#NVSS.RA.value:
       type: to_float
+      requires_match: {field: NVSS.RA.unit, pattern: 'deg'}
       skip_null: true
       note: Matched-source right ascension, ICRS degrees.
   crossmatch@nvss:alerce.position.dec:
     catshtm_crossmatch#NVSS.Dec.value:
       type: to_float
+      requires_match: {field: NVSS.Dec.unit, pattern: 'deg'}
       skip_null: true
       note: Matched-source declination, ICRS degrees.
   crossmatch@wise_allsky:alerce.position.ra:
     catshtm_crossmatch#WISE.RA.value:
       type: to_float
+      requires_match: {field: WISE.RA.unit, pattern: 'deg'}
       skip_null: true
       note: Matched-source right ascension, ICRS degrees.
   crossmatch@wise_allsky:alerce.position.dec:
     catshtm_crossmatch#WISE.Dec.value:
       type: to_float
+      requires_match: {field: WISE.Dec.unit, pattern: 'deg'}
       skip_null: true
       note: Matched-source declination, ICRS degrees.
   crossmatch@unwise:alerce.position.ra:
     catshtm_crossmatch#unWISE.RA.value:
       type: to_float
+      requires_match: {field: unWISE.RA.unit, pattern: 'deg'}
       skip_null: true
       note: Matched-source right ascension, ICRS degrees.
   crossmatch@unwise:alerce.position.dec:
     catshtm_crossmatch#unWISE.Dec.value:
       type: to_float
+      requires_match: {field: unWISE.Dec.unit, pattern: 'deg'}
       skip_null: true
       note: Matched-source declination, ICRS degrees.
   crossmatch@decals_dr5:alerce.position.ra:
     catshtm_crossmatch#DECaLS.RA.value:
       type: to_float
+      requires_match: {field: DECaLS.RA.unit, pattern: 'deg'}
       skip_null: true
       note: Matched-source right ascension, ICRS degrees.
   crossmatch@decals_dr5:alerce.position.dec:
     catshtm_crossmatch#DECaLS.Dec.value:
       type: to_float
+      requires_match: {field: DECaLS.Dec.unit, pattern: 'deg'}
       skip_null: true
       note: Matched-source declination, ICRS degrees.
   crossmatch@ukidss_dr10:alerce.position.ra:
     catshtm_crossmatch#UKIDSS.RA.value:
       type: to_float
+      requires_match: {field: UKIDSS.RA.unit, pattern: 'deg'}
       skip_null: true
       note: Matched-source right ascension, ICRS degrees.
   crossmatch@ukidss_dr10:alerce.position.dec:
     catshtm_crossmatch#UKIDSS.Dec.value:
       type: to_float
+      requires_match: {field: UKIDSS.Dec.unit, pattern: 'deg'}
       skip_null: true
       note: Matched-source declination, ICRS degrees.
   crossmatch@apass:alerce.position.ra:
     catshtm_crossmatch#APASS.RA.value:
       type: to_float
+      requires_match: {field: APASS.RA.unit, pattern: 'deg'}
       skip_null: true
       note: Matched-source right ascension, ICRS degrees.
   crossmatch@apass:alerce.position.dec:
     catshtm_crossmatch#APASS.Dec.value:
       type: to_float
+      requires_match: {field: APASS.Dec.unit, pattern: 'deg'}
       skip_null: true
       note: Matched-source declination, ICRS degrees.
   crossmatch@galex_dr6plus7:alerce.position.ra:
     catshtm_crossmatch#GALEX.RA.value:
       type: to_float
+      requires_match: {field: GALEX.RA.unit, pattern: 'deg'}
       skip_null: true
       note: Matched-source right ascension, ICRS degrees.
   crossmatch@galex_dr6plus7:alerce.position.dec:
     catshtm_crossmatch#GALEX.Dec.value:
       type: to_float
+      requires_match: {field: GALEX.Dec.unit, pattern: 'deg'}
       skip_null: true
       note: Matched-source declination, ICRS degrees.
   crossmatch@skymapper:alerce.position.ra:
     catshtm_crossmatch#SkyMapper.RA.value:
       type: to_float
+      requires_match: {field: SkyMapper.RA.unit, pattern: 'deg'}
       skip_null: true
       note: Matched-source right ascension, ICRS degrees.
   crossmatch@skymapper:alerce.position.dec:
     catshtm_crossmatch#SkyMapper.Dec.value:
       type: to_float
+      requires_match: {field: SkyMapper.Dec.unit, pattern: 'deg'}
       skip_null: true
       note: Matched-source declination, ICRS degrees.
   crossmatch@galex_dr6plus7:alerce.separation.total:
     catshtm_crossmatch#GALEX.distance.value:
       type: to_float
+      requires_match: {field: GALEX.distance.unit, pattern: 'arcsec'}
       skip_null: true
       note: Native candidate-to-catalogue separation in arcsec.
   crossmatch@skymapper:alerce.separation.total:
     catshtm_crossmatch#SkyMapper.distance.value:
       type: to_float
+      requires_match: {field: SkyMapper.distance.unit, pattern: 'arcsec'}
       skip_null: true
       note: Native candidate-to-catalogue separation in arcsec.
   crossmatch@twomass_psc:alerce.photometry.J.psf.mag:
     catshtm_crossmatch#2MASS.Mag_J.value:
       type: to_float
+      requires_match: {field: 2MASS.Mag_J.unit, pattern: 'mag'}
       skip_null: true
       note: 2MASS PSC Vega PSF photometry; K is the Ks band.
   crossmatch@twomass_xsc:alerce.photometry.J.aperture.mag:
     catshtm_crossmatch#2MASSxsc.J_K20e.value:
       type: to_float
+      requires_match: {field: 2MASSxsc.J_K20e.unit, pattern: 'mag'}
       skip_null: true
       note: 2MASS XSC Vega photometry in the Ks 20 mag/arcsec² elliptical isophote.
   crossmatch@twomass_psc:alerce.photometry.J.psf.mag.error:
     catshtm_crossmatch#2MASS.MagErr_J.value:
       type: to_float
+      requires_match: {field: 2MASS.MagErr_J.unit, pattern: 'mag'}
       skip_null: true
       note: 2MASS PSC Vega PSF photometry; K is the Ks band.
   crossmatch@twomass_xsc:alerce.photometry.J.aperture.mag.error:
     catshtm_crossmatch#2MASSxsc.e_J_K20e.value:
       type: to_float
+      requires_match: {field: 2MASSxsc.e_J_K20e.unit, pattern: 'mag'}
       skip_null: true
       note: 2MASS XSC Vega photometry in the Ks 20 mag/arcsec² elliptical isophote.
   crossmatch@twomass_psc:alerce.photometry.H.psf.mag:
     catshtm_crossmatch#2MASS.Mag_H.value:
       type: to_float
+      requires_match: {field: 2MASS.Mag_H.unit, pattern: 'mag'}
       skip_null: true
       note: 2MASS PSC Vega PSF photometry; K is the Ks band.
   crossmatch@twomass_xsc:alerce.photometry.H.aperture.mag:
     catshtm_crossmatch#2MASSxsc.H_K20e.value:
       type: to_float
+      requires_match: {field: 2MASSxsc.H_K20e.unit, pattern: 'mag'}
       skip_null: true
       note: 2MASS XSC Vega photometry in the Ks 20 mag/arcsec² elliptical isophote.
   crossmatch@twomass_psc:alerce.photometry.H.psf.mag.error:
     catshtm_crossmatch#2MASS.MagErr_H.value:
       type: to_float
+      requires_match: {field: 2MASS.MagErr_H.unit, pattern: 'mag'}
       skip_null: true
       note: 2MASS PSC Vega PSF photometry; K is the Ks band.
   crossmatch@twomass_xsc:alerce.photometry.H.aperture.mag.error:
     catshtm_crossmatch#2MASSxsc.e_H_K20e.value:
       type: to_float
+      requires_match: {field: 2MASSxsc.e_H_K20e.unit, pattern: 'mag'}
       skip_null: true
       note: 2MASS XSC Vega photometry in the Ks 20 mag/arcsec² elliptical isophote.
   crossmatch@twomass_psc:alerce.photometry.K.psf.mag:
     catshtm_crossmatch#2MASS.Mag_K.value:
       type: to_float
+      requires_match: {field: 2MASS.Mag_K.unit, pattern: 'mag'}
       skip_null: true
       note: 2MASS PSC Vega PSF photometry; K is the Ks band.
   crossmatch@twomass_xsc:alerce.photometry.K.aperture.mag:
     catshtm_crossmatch#2MASSxsc.K_K20e.value:
       type: to_float
+      requires_match: {field: 2MASSxsc.K_K20e.unit, pattern: 'mag'}
       skip_null: true
       note: 2MASS XSC Vega photometry in the Ks 20 mag/arcsec² elliptical isophote.
   crossmatch@twomass_psc:alerce.photometry.K.psf.mag.error:
     catshtm_crossmatch#2MASS.MagErr_K.value:
       type: to_float
+      requires_match: {field: 2MASS.MagErr_K.unit, pattern: 'mag'}
       skip_null: true
       note: 2MASS PSC Vega PSF photometry; K is the Ks band.
   crossmatch@twomass_xsc:alerce.photometry.K.aperture.mag.error:
     catshtm_crossmatch#2MASSxsc.e_K_K20e.value:
       type: to_float
+      requires_match: {field: 2MASSxsc.e_K_K20e.unit, pattern: 'mag'}
       skip_null: true
       note: 2MASS XSC Vega photometry in the Ks 20 mag/arcsec² elliptical isophote.
   crossmatch@twomass_psc:alerce.astrometric_solution.error_ellipse.semi_major_axis:
     catshtm_crossmatch#2MASS.ErrMaj.value:
       type: to_float
+      requires_match: {field: 2MASS.ErrMaj.unit, pattern: 'arcsec'}
       skip_null: true
       note: Major axis of the PSC position uncertainty ellipse, arcsec.
   crossmatch@twomass_psc:alerce.astrometric_solution.epoch:
     catshtm_crossmatch#2MASS.Epoch.value:
       type: to_float
+      requires_match: {field: 2MASS.Epoch.unit, pattern: 'JD'}
       skip_null: true
       note: Native 2MASS PSC observation epoch in Julian Date.
   crossmatch@gaia_dr1:alerce.position.ra.error:
     catshtm_crossmatch#GAIA/DR1.ErrRA.value:
       type: scale
+      requires_match: {field: GAIA/DR1.ErrRA.unit, pattern: 'mas'}
       skip_null: true
       note: Gaia angular error, mas converted to degrees.
       factor: 2.7777777777777776e-07
   crossmatch@gaia_dr1:alerce.position.dec.error:
     catshtm_crossmatch#GAIA/DR1.ErrDec.value:
       type: scale
+      requires_match: {field: GAIA/DR1.ErrDec.unit, pattern: 'mas'}
       skip_null: true
       note: Gaia angular error, mas converted to degrees.
       factor: 2.7777777777777776e-07
   crossmatch@gaia_dr1:alerce.astrometric_solution.excess_noise:
     catshtm_crossmatch#GAIA/DR1.ExcessNoise.value:
       type: to_float
+      requires_match: {field: GAIA/DR1.ExcessNoise.unit, pattern: '[ ]'}
       skip_null: true
       note: Gaia astrometric excess noise in mas.
   crossmatch@gaia_dr1:alerce.astrometric_solution.excess_noise.significance:
     catshtm_crossmatch#GAIA/DR1.ExcessNoiseSig.value:
       type: to_float
+      requires_match: {field: GAIA/DR1.ExcessNoiseSig.unit, pattern: '[ ]'}
       skip_null: true
       note: Dimensionless Gaia astrometric excess-noise significance.
   crossmatch@gaia_dr2:alerce.position.ra.error:
     catshtm_crossmatch#GAIA/DR2.ErrRA.value:
       type: scale
+      requires_match: {field: GAIA/DR2.ErrRA.unit, pattern: 'mas'}
       skip_null: true
       note: Gaia angular error, mas converted to degrees.
       factor: 2.7777777777777776e-07
   crossmatch@gaia_dr2:alerce.position.dec.error:
     catshtm_crossmatch#GAIA/DR2.ErrDec.value:
       type: scale
+      requires_match: {field: GAIA/DR2.ErrDec.unit, pattern: 'mas'}
       skip_null: true
       note: Gaia angular error, mas converted to degrees.
       factor: 2.7777777777777776e-07
   crossmatch@gaia_dr2:alerce.astrometric_solution.excess_noise:
     catshtm_crossmatch#GAIA/DR2.ExcessNoise.value:
       type: to_float
+      requires_match: {field: GAIA/DR2.ExcessNoise.unit, pattern: 'mas'}
       skip_null: true
       note: Gaia astrometric excess noise in mas.
   crossmatch@gaia_dr2:alerce.astrometric_solution.excess_noise.significance:
     catshtm_crossmatch#GAIA/DR2.ExcessNoiseSig.value:
       type: to_float
+      requires_match: {field: GAIA/DR2.ExcessNoiseSig.unit, pattern: '[ ]'}
       skip_null: true
       note: Dimensionless Gaia astrometric excess-noise significance.
   crossmatch@gaia_dr1:alerce.photometry.G.mag:
     catshtm_crossmatch#GAIA/DR1.MagG.value:
       type: to_float
+      requires_match: {field: GAIA/DR1.MagG.unit, pattern: 'mag'}
       skip_null: true
       note: Gaia DR1 G-band magnitude.
   crossmatch@gaia_dr1:alerce.photometry.G.mag.error:
     catshtm_crossmatch#GAIA/DR1.ErrMagG.value:
       type: to_float
+      requires_match: {field: GAIA/DR1.ErrMagG.unit, pattern: 'mag'}
       skip_null: true
       note: Gaia DR1 G-band magnitude uncertainty.
   crossmatch@gaia_dr2:alerce.photometry.G.mag:
     catshtm_crossmatch#GAIA/DR2.Mag_G.value:
       type: to_float
+      requires_match: {field: GAIA/DR2.Mag_G.unit, pattern: 'mag'}
       skip_null: true
       note: Gaia DR2 catalogue mean magnitude.
   crossmatch@gaia_dr2:alerce.photometry.G.mag.error:
     catshtm_crossmatch#GAIA/DR2.MagErr_G.value:
       type: to_float
+      requires_match: {field: GAIA/DR2.MagErr_G.unit, pattern: 'mag'}
       skip_null: true
       note: Gaia DR2 mean magnitude uncertainty.
   crossmatch@gaia_dr2:alerce.photometry.BP.mag:
     catshtm_crossmatch#GAIA/DR2.Mag_BP.value:
       type: to_float
+      requires_match: {field: GAIA/DR2.Mag_BP.unit, pattern: 'mag'}
       skip_null: true
       note: Gaia DR2 catalogue mean magnitude.
   crossmatch@gaia_dr2:alerce.photometry.BP.mag.error:
     catshtm_crossmatch#GAIA/DR2.MagErr_BP.value:
       type: to_float
+      requires_match: {field: GAIA/DR2.MagErr_BP.unit, pattern: 'mag'}
       skip_null: true
       note: Gaia DR2 mean magnitude uncertainty.
   crossmatch@gaia_dr2:alerce.photometry.RP.mag:
     catshtm_crossmatch#GAIA/DR2.Mag_RP.value:
       type: to_float
+      requires_match: {field: GAIA/DR2.Mag_RP.unit, pattern: 'mag'}
       skip_null: true
       note: Gaia DR2 catalogue mean magnitude.
   crossmatch@gaia_dr2:alerce.photometry.RP.mag.error:
     catshtm_crossmatch#GAIA/DR2.MagErr_RP.value:
       type: to_float
+      requires_match: {field: GAIA/DR2.MagErr_RP.unit, pattern: 'mag'}
       skip_null: true
       note: Gaia DR2 mean magnitude uncertainty.
   crossmatch@gaia_dr2:alerce.photometry.G.extinction:
     catshtm_crossmatch#GAIA/DR2.A_G.value:
       type: to_float
+      requires_match: {field: GAIA/DR2.A_G.unit, pattern: 'mag'}
       skip_null: true
       note: Gaia DR2 G-band extinction, mag.
   crossmatch@gaia_dr2:alerce.astrometric_solution.epoch:
     catshtm_crossmatch#GAIA/DR2.Epoch.value:
       type: to_float
+      requires_match: {field: GAIA/DR2.Epoch.unit, pattern: 'JYear'}
       skip_null: true
       note: DR2 reference epoch, Julian year.
   crossmatch@gaia_dr2:alerce.astrometric_solution.parallax:
     catshtm_crossmatch#GAIA/DR2.Plx.value:
       type: to_float
+      requires_match: {field: GAIA/DR2.Plx.unit, pattern: 'mas'}
       skip_null: true
       note: DR2 signed parallax, mas.
   crossmatch@gaia_dr2:alerce.astrometric_solution.parallax.error:
     catshtm_crossmatch#GAIA/DR2.ErrPlx.value:
       type: to_float
+      requires_match: {field: GAIA/DR2.ErrPlx.unit, pattern: 'mas'}
       skip_null: true
       note: DR2 parallax uncertainty, mas.
   crossmatch@gaia_dr2:alerce.astrometric_solution.proper_motion.ra:
     catshtm_crossmatch#GAIA/DR2.PMRA.value:
       type: to_float
+      requires_match: {field: GAIA/DR2.PMRA.unit, pattern: 'mas/yr'}
       skip_null: true
       note: DR2 cos(Dec)-projected RA proper motion, mas/yr.
   crossmatch@gaia_dr2:alerce.astrometric_solution.proper_motion.ra.error:
     catshtm_crossmatch#GAIA/DR2.ErrPMRA.value:
       type: to_float
+      requires_match: {field: GAIA/DR2.ErrPMRA.unit, pattern: 'mas/yr'}
       skip_null: true
       note: DR2 projected RA proper motion uncertainty, mas/yr.
   crossmatch@gaia_dr2:alerce.astrometric_solution.proper_motion.dec:
     catshtm_crossmatch#GAIA/DR2.PMDec.value:
       type: to_float
+      requires_match: {field: GAIA/DR2.PMDec.unit, pattern: 'mas/yr'}
       skip_null: true
       note: DR2 Dec proper motion, mas/yr.
   crossmatch@gaia_dr2:alerce.astrometric_solution.proper_motion.dec.error:
     catshtm_crossmatch#GAIA/DR2.ErrPMDec.value:
       type: to_float
+      requires_match: {field: GAIA/DR2.ErrPMDec.unit, pattern: 'mas/yr'}
       skip_null: true
       note: DR2 Dec proper motion uncertainty, mas/yr.
   crossmatch@gaia_dr2:alerce.stellar_parameters.effective_temperature:
     catshtm_crossmatch#GAIA/DR2.Teff.value:
       type: to_float
+      requires_match: {field: GAIA/DR2.Teff.unit, pattern: 'K'}
       skip_null: true
       note: DR2 effective temperature, K.
   crossmatch@gaia_dr2:alerce.stellar_parameters.effective_temperature.lower:
     catshtm_crossmatch#GAIA/DR2.Teff_low.value:
       type: to_float
+      requires_match: {field: GAIA/DR2.Teff_low.unit, pattern: 'K'}
       skip_null: true
       note: DR2 effective temperature lower bound, K.
   crossmatch@gaia_dr2:alerce.stellar_parameters.effective_temperature.upper:
     catshtm_crossmatch#GAIA/DR2.Teff_high.value:
       type: to_float
+      requires_match: {field: GAIA/DR2.Teff_high.unit, pattern: 'K'}
       skip_null: true
       note: DR2 effective temperature upper bound, K.
   crossmatch@sdss_dr10:alerce.photometry.u.mag:
     catshtm_crossmatch#SDSS/DR10.modelMag_u.value:
       type: to_float
+      requires_match: {field: SDSS/DR10.modelMag_u.unit, pattern: 'mag'}
       skip_null: true
       note: Native DR10 SDSS model magnitude.
   crossmatch@sdss_dr10:alerce.photometry.u.mag.error:
     catshtm_crossmatch#SDSS/DR10.modelMagErr_u.value:
       type: to_float
+      requires_match: {field: SDSS/DR10.modelMagErr_u.unit, pattern: 'mag'}
       skip_null: true
       note: Native DR10 SDSS model magnitude uncertainty.
   crossmatch@sdss_dr10:alerce.photometry.g.mag:
     catshtm_crossmatch#SDSS/DR10.modelMag_g.value:
       type: to_float
+      requires_match: {field: SDSS/DR10.modelMag_g.unit, pattern: 'mag'}
       skip_null: true
       note: Native DR10 SDSS model magnitude.
   crossmatch@sdss_dr10:alerce.photometry.g.mag.error:
     catshtm_crossmatch#SDSS/DR10.modelMagErr_g.value:
       type: to_float
+      requires_match: {field: SDSS/DR10.modelMagErr_g.unit, pattern: 'mag'}
       skip_null: true
       note: Native DR10 SDSS model magnitude uncertainty.
   crossmatch@sdss_dr10:alerce.photometry.r.mag:
     catshtm_crossmatch#SDSS/DR10.modelMag_r.value:
       type: to_float
+      requires_match: {field: SDSS/DR10.modelMag_r.unit, pattern: 'mag'}
       skip_null: true
       note: Native DR10 SDSS model magnitude.
   crossmatch@sdss_dr10:alerce.photometry.r.mag.error:
     catshtm_crossmatch#SDSS/DR10.modelMagErr_r.value:
       type: to_float
+      requires_match: {field: SDSS/DR10.modelMagErr_r.unit, pattern: 'mag'}
       skip_null: true
       note: Native DR10 SDSS model magnitude uncertainty.
   crossmatch@sdss_dr10:alerce.photometry.i.mag:
     catshtm_crossmatch#SDSS/DR10.modelMag_i.value:
       type: to_float
+      requires_match: {field: SDSS/DR10.modelMag_i.unit, pattern: 'mag'}
       skip_null: true
       note: Native DR10 SDSS model magnitude.
   crossmatch@sdss_dr10:alerce.photometry.i.mag.error:
     catshtm_crossmatch#SDSS/DR10.modelMagErr_i.value:
       type: to_float
+      requires_match: {field: SDSS/DR10.modelMagErr_i.unit, pattern: 'mag'}
       skip_null: true
       note: Native DR10 SDSS model magnitude uncertainty.
   crossmatch@sdss_dr10:alerce.photometry.z.mag:
     catshtm_crossmatch#SDSS/DR10.modelMag_z.value:
       type: to_float
+      requires_match: {field: SDSS/DR10.modelMag_z.unit, pattern: 'mag'}
       skip_null: true
       note: Native DR10 SDSS model magnitude.
   crossmatch@sdss_dr10:alerce.photometry.z.mag.error:
     catshtm_crossmatch#SDSS/DR10.modelMagErr_z.value:
       type: to_float
+      requires_match: {field: SDSS/DR10.modelMagErr_z.unit, pattern: 'mag'}
       skip_null: true
       note: Native DR10 SDSS model magnitude uncertainty.
   crossmatch@sdss_dr10:alerce.classification.assessment.catalogue.class:
@@ -1597,117 +1712,140 @@ transforms:
   crossmatch@nvss:alerce.position.dec.error:
     catshtm_crossmatch#NVSS.errDec.value:
       type: to_float
+      requires_match: {field: NVSS.errDec.unit, pattern: 'deg'}
       skip_null: true
       note: NVSS declination uncertainty in degrees.
   crossmatch@wise_allsky:alerce.position.dec.error:
     catshtm_crossmatch#WISE.ErrDec.value:
       type: scale
+      requires_match: {field: WISE.ErrDec.unit, pattern: 'arcsec?'}
       skip_null: true
-      note: WISE All-Sky Dec uncertainty in arcsec, despite the native unit typo.
+      note: WISE All-Sky Dec uncertainty in arcsec. Older receipts spell the unit arcse.
       factor: 0.0002777777777777778
   crossmatch@wise_allsky:alerce.photometry.W1.psf.mag:
     catshtm_crossmatch#WISE.Mag_W1.value:
       type: to_float
+      requires_match: {field: WISE.Mag_W1.unit, pattern: 'mag'}
       skip_null: true
       note: WISE All-Sky Vega profile-fit magnitude.
   crossmatch@wise_allsky:alerce.photometry.W1.psf.mag.error:
     catshtm_crossmatch#WISE.MagErr_W1.value:
       type: to_float
+      requires_match: {field: WISE.MagErr_W1.unit, pattern: 'mag'}
       skip_null: true
       note: WISE All-Sky Vega profile-fit magnitude uncertainty.
   crossmatch@wise_allsky:alerce.photometry.W1.psf.snr:
     catshtm_crossmatch#WISE.SNR_W1.value:
       type: to_float
+      requires_match: {field: WISE.SNR_W1.unit, pattern: '[ ]'}
       skip_null: true
       note: WISE All-Sky profile-fit signal-to-noise ratio.
   crossmatch@wise_allsky:alerce.photometry.W1.psf.reduced_chi2:
     catshtm_crossmatch#WISE.RChi2_W1.value:
       type: to_float
+      requires_match: {field: WISE.RChi2_W1.unit, pattern: '[ ]'}
       skip_null: true
       note: WISE All-Sky profile-fit reduced chi-square.
   crossmatch@wise_allsky:alerce.photometry.W2.psf.mag:
     catshtm_crossmatch#WISE.Mag_W2.value:
       type: to_float
+      requires_match: {field: WISE.Mag_W2.unit, pattern: 'mag'}
       skip_null: true
       note: WISE All-Sky Vega profile-fit magnitude.
   crossmatch@wise_allsky:alerce.photometry.W2.psf.mag.error:
     catshtm_crossmatch#WISE.MagErr_W2.value:
       type: to_float
+      requires_match: {field: WISE.MagErr_W2.unit, pattern: 'mag'}
       skip_null: true
       note: WISE All-Sky Vega profile-fit magnitude uncertainty.
   crossmatch@wise_allsky:alerce.photometry.W2.psf.snr:
     catshtm_crossmatch#WISE.SNR_W2.value:
       type: to_float
+      requires_match: {field: WISE.SNR_W2.unit, pattern: '[ ]'}
       skip_null: true
       note: WISE All-Sky profile-fit signal-to-noise ratio.
   crossmatch@wise_allsky:alerce.photometry.W2.psf.reduced_chi2:
     catshtm_crossmatch#WISE.RChi2_W2.value:
       type: to_float
+      requires_match: {field: WISE.RChi2_W2.unit, pattern: '[ ]'}
       skip_null: true
       note: WISE All-Sky profile-fit reduced chi-square.
   crossmatch@wise_allsky:alerce.photometry.W3.psf.mag:
     catshtm_crossmatch#WISE.Mag_W3.value:
       type: to_float
+      requires_match: {field: WISE.Mag_W3.unit, pattern: 'mag'}
       skip_null: true
       note: WISE All-Sky Vega profile-fit magnitude.
   crossmatch@wise_allsky:alerce.photometry.W3.psf.mag.error:
     catshtm_crossmatch#WISE.MagErr_W3.value:
       type: to_float
+      requires_match: {field: WISE.MagErr_W3.unit, pattern: 'mag'}
       skip_null: true
       note: WISE All-Sky Vega profile-fit magnitude uncertainty.
   crossmatch@wise_allsky:alerce.photometry.W3.psf.snr:
     catshtm_crossmatch#WISE.SNR_W3.value:
       type: to_float
+      requires_match: {field: WISE.SNR_W3.unit, pattern: '[ ]'}
       skip_null: true
       note: WISE All-Sky profile-fit signal-to-noise ratio.
   crossmatch@wise_allsky:alerce.photometry.W3.psf.reduced_chi2:
     catshtm_crossmatch#WISE.RChi2_W3.value:
       type: to_float
+      requires_match: {field: WISE.RChi2_W3.unit, pattern: '[ ]'}
       skip_null: true
       note: WISE All-Sky profile-fit reduced chi-square.
   crossmatch@wise_allsky:alerce.photometry.W4.psf.mag:
     catshtm_crossmatch#WISE.Mag_W4.value:
       type: to_float
+      requires_match: {field: WISE.Mag_W4.unit, pattern: 'mag'}
       skip_null: true
       note: WISE All-Sky Vega profile-fit magnitude.
   crossmatch@wise_allsky:alerce.photometry.W4.psf.mag.error:
     catshtm_crossmatch#WISE.MagErr_W4.value:
       type: to_float
+      requires_match: {field: WISE.MagErr_W4.unit, pattern: 'mag'}
       skip_null: true
       note: WISE All-Sky Vega profile-fit magnitude uncertainty.
   crossmatch@wise_allsky:alerce.photometry.W4.psf.snr:
     catshtm_crossmatch#WISE.SNR_W4.value:
       type: to_float
+      requires_match: {field: WISE.SNR_W4.unit, pattern: '[ ]'}
       skip_null: true
       note: WISE All-Sky profile-fit signal-to-noise ratio.
   crossmatch@wise_allsky:alerce.photometry.W4.psf.reduced_chi2:
     catshtm_crossmatch#WISE.RChi2_W4.value:
       type: to_float
+      requires_match: {field: WISE.RChi2_W4.unit, pattern: '[ ]'}
       skip_null: true
       note: WISE All-Sky profile-fit reduced chi-square.
   crossmatch@unwise:alerce.photometry.W1.psf.mag:
     catshtm_crossmatch#unWISE.MagAB_w1.value:
       type: to_float
+      requires_match: {field: unWISE.MagAB_w1.unit, pattern: 'magAB'}
       skip_null: true
       note: unWISE coadd profile-fit magnitude on the AB system.
   crossmatch@unwise:alerce.photometry.W1.psf.mag.error:
     catshtm_crossmatch#unWISE.ErrMag_w1.value:
       type: to_float
+      requires_match: {field: unWISE.ErrMag_w1.unit, pattern: 'magAB'}
       skip_null: true
       note: unWISE AB profile-fit magnitude uncertainty.
   crossmatch@unwise:alerce.photometry.W2.psf.mag:
     catshtm_crossmatch#unWISE.MagAB_w2.value:
       type: to_float
+      requires_match: {field: unWISE.MagAB_w2.unit, pattern: 'magAB'}
       skip_null: true
       note: unWISE coadd profile-fit magnitude on the AB system.
   crossmatch@unwise:alerce.photometry.W2.psf.mag.error:
     catshtm_crossmatch#unWISE.ErrMag_w2.value:
       type: to_float
+      requires_match: {field: unWISE.ErrMag_w2.unit, pattern: 'magAB'}
       skip_null: true
       note: unWISE AB profile-fit magnitude uncertainty.
   crossmatch@decals_dr5:alerce.position.dec.error:
     catshtm_crossmatch#DECaLS.ErrDec.value:
       type: scale
+      requires_match: {field: DECaLS.ErrDec.unit, pattern: 'arcsec'}
       skip_null: true
       note: DR5 Dec uncertainty in arcsec, converted to degrees.
       factor: 0.0002777777777777778
@@ -1726,12 +1864,14 @@ transforms:
   crossmatch@decals_dr5:alerce.photometry.g.flux:
     catshtm_crossmatch#DECaLS.Flux_g.value:
       type: scale
+      requires_match: {field: DECaLS.Flux_g.unit, pattern: 'nanomaggies'}
       skip_null: true
       note: Signed DR5 Tractor model flux, AB nanomaggies converted to nJy.
       factor: 3631
   crossmatch@decals_dr5:alerce.photometry.g.flux.error:
     catshtm_crossmatch#DECaLS.FluxErr_g.value:
       type: inverse_variance_to_error
+      requires_match: {field: DECaLS.FluxErr_g.unit, pattern: 'nanomaggies'}
       skip_null: true
       note: Verified DR5 inverse variance in nanomaggy⁻²; report 1-sigma in nJy.
       factor: 3631
@@ -1740,12 +1880,14 @@ transforms:
   crossmatch@decals_dr5:alerce.photometry.r.flux:
     catshtm_crossmatch#DECaLS.Flux_r.value:
       type: scale
+      requires_match: {field: DECaLS.Flux_r.unit, pattern: 'nanomaggies'}
       skip_null: true
       note: Signed DR5 Tractor model flux, AB nanomaggies converted to nJy.
       factor: 3631
   crossmatch@decals_dr5:alerce.photometry.r.flux.error:
     catshtm_crossmatch#DECaLS.FluxErr_r.value:
       type: inverse_variance_to_error
+      requires_match: {field: DECaLS.FluxErr_r.unit, pattern: 'nanomaggies'}
       skip_null: true
       note: Verified DR5 inverse variance in nanomaggy⁻²; report 1-sigma in nJy.
       factor: 3631
@@ -1754,12 +1896,14 @@ transforms:
   crossmatch@decals_dr5:alerce.photometry.z.flux:
     catshtm_crossmatch#DECaLS.Flux_z.value:
       type: scale
+      requires_match: {field: DECaLS.Flux_z.unit, pattern: 'nanomaggies'}
       skip_null: true
       note: Signed DR5 Tractor model flux, AB nanomaggies converted to nJy.
       factor: 3631
   crossmatch@decals_dr5:alerce.photometry.z.flux.error:
     catshtm_crossmatch#DECaLS.FluxErr_z.value:
       type: inverse_variance_to_error
+      requires_match: {field: DECaLS.FluxErr_z.unit, pattern: 'nanomaggies'}
       skip_null: true
       note: Verified DR5 inverse variance in nanomaggy⁻²; report 1-sigma in nJy.
       factor: 3631
@@ -1768,12 +1912,14 @@ transforms:
   crossmatch@decals_dr5:alerce.photometry.W1.flux:
     catshtm_crossmatch#DECaLS.Flux_W1.value:
       type: scale
+      requires_match: {field: DECaLS.Flux_W1.unit, pattern: 'nanomaggies'}
       skip_null: true
       note: Signed DR5 Tractor model flux, AB nanomaggies converted to nJy.
       factor: 3631
   crossmatch@decals_dr5:alerce.photometry.W1.flux.error:
     catshtm_crossmatch#DECaLS.FluxErr_W1.value:
       type: inverse_variance_to_error
+      requires_match: {field: DECaLS.FluxErr_W1.unit, pattern: 'nanomaggies'}
       skip_null: true
       note: Verified DR5 inverse variance in nanomaggy⁻²; report 1-sigma in nJy.
       factor: 3631
@@ -1782,12 +1928,14 @@ transforms:
   crossmatch@decals_dr5:alerce.photometry.W2.flux:
     catshtm_crossmatch#DECaLS.Flux_W2.value:
       type: scale
+      requires_match: {field: DECaLS.Flux_W2.unit, pattern: 'nanomaggies'}
       skip_null: true
       note: Signed DR5 Tractor model flux, AB nanomaggies converted to nJy.
       factor: 3631
   crossmatch@decals_dr5:alerce.photometry.W2.flux.error:
     catshtm_crossmatch#DECaLS.FluxErr_W2.value:
       type: inverse_variance_to_error
+      requires_match: {field: DECaLS.FluxErr_W2.unit, pattern: 'nanomaggies'}
       skip_null: true
       note: Verified DR5 inverse variance in nanomaggy⁻²; report 1-sigma in nJy.
       factor: 3631
@@ -1796,12 +1944,14 @@ transforms:
   crossmatch@decals_dr5:alerce.photometry.W3.flux:
     catshtm_crossmatch#DECaLS.Flux_W3.value:
       type: scale
+      requires_match: {field: DECaLS.Flux_W3.unit, pattern: 'nanomaggies'}
       skip_null: true
       note: Signed DR5 Tractor model flux, AB nanomaggies converted to nJy.
       factor: 3631
   crossmatch@decals_dr5:alerce.photometry.W3.flux.error:
     catshtm_crossmatch#DECaLS.FluxErr_W3.value:
       type: inverse_variance_to_error
+      requires_match: {field: DECaLS.FluxErr_W3.unit, pattern: 'nanomaggies'}
       skip_null: true
       note: Verified DR5 inverse variance in nanomaggy⁻²; report 1-sigma in nJy.
       factor: 3631
@@ -1810,12 +1960,14 @@ transforms:
   crossmatch@decals_dr5:alerce.photometry.W4.flux:
     catshtm_crossmatch#DECaLS.Flux_W4.value:
       type: scale
+      requires_match: {field: DECaLS.Flux_W4.unit, pattern: 'nanomaggies'}
       skip_null: true
       note: Signed DR5 Tractor model flux, AB nanomaggies converted to nJy.
       factor: 3631
   crossmatch@decals_dr5:alerce.photometry.W4.flux.error:
     catshtm_crossmatch#DECaLS.FluxErr_W4.value:
       type: inverse_variance_to_error
+      requires_match: {field: DECaLS.FluxErr_W4.unit, pattern: 'nanomaggies'}
       skip_null: true
       note: Verified DR5 inverse variance in nanomaggy⁻²; report 1-sigma in nJy.
       factor: 3631
@@ -1836,66 +1988,79 @@ transforms:
   crossmatch@apass:alerce.photometry.B.mag:
     catshtm_crossmatch#APASS.B.value:
       type: to_float
+      requires_match: {field: APASS.B.unit, pattern: 'mag'}
       skip_null: true
       note: Native APASS Johnson B/V or Sloan-like gri magnitude.
   crossmatch@apass:alerce.photometry.B.mag.error:
     catshtm_crossmatch#APASS.Berr.value:
       type: to_float
+      requires_match: {field: APASS.Berr.unit, pattern: 'mag'}
       skip_null: true
       note: APASS native magnitude uncertainty.
   crossmatch@apass:alerce.photometry.V.mag:
     catshtm_crossmatch#APASS.V.value:
       type: to_float
+      requires_match: {field: APASS.V.unit, pattern: 'mag'}
       skip_null: true
       note: Native APASS Johnson B/V or Sloan-like gri magnitude.
   crossmatch@apass:alerce.photometry.V.mag.error:
     catshtm_crossmatch#APASS.Verr.value:
       type: to_float
+      requires_match: {field: APASS.Verr.unit, pattern: 'mag'}
       skip_null: true
       note: APASS native magnitude uncertainty.
   crossmatch@apass:alerce.photometry.g.mag:
     catshtm_crossmatch#APASS.g.value:
       type: to_float
+      requires_match: {field: APASS.g.unit, pattern: 'mag'}
       skip_null: true
       note: Native APASS Johnson B/V or Sloan-like gri magnitude.
   crossmatch@apass:alerce.photometry.g.mag.error:
     catshtm_crossmatch#APASS.gerr.value:
       type: to_float
+      requires_match: {field: APASS.gerr.unit, pattern: 'mag'}
       skip_null: true
       note: APASS native magnitude uncertainty.
   crossmatch@apass:alerce.photometry.r.mag:
     catshtm_crossmatch#APASS.r.value:
       type: to_float
+      requires_match: {field: APASS.r.unit, pattern: 'mag'}
       skip_null: true
       note: Native APASS Johnson B/V or Sloan-like gri magnitude.
   crossmatch@apass:alerce.photometry.r.mag.error:
     catshtm_crossmatch#APASS.rerr.value:
       type: to_float
+      requires_match: {field: APASS.rerr.unit, pattern: 'mag'}
       skip_null: true
       note: APASS native magnitude uncertainty.
   crossmatch@apass:alerce.photometry.i.mag:
     catshtm_crossmatch#APASS.i.value:
       type: to_float
+      requires_match: {field: APASS.i.unit, pattern: 'mag'}
       skip_null: true
       note: Native APASS Johnson B/V or Sloan-like gri magnitude.
   crossmatch@apass:alerce.photometry.i.mag.error:
     catshtm_crossmatch#APASS.ierr.value:
       type: to_float
+      requires_match: {field: APASS.ierr.unit, pattern: 'mag'}
       skip_null: true
       note: APASS native magnitude uncertainty.
   crossmatch@apass:alerce.color.B-V.diff:
     catshtm_crossmatch#APASS.BV.value:
       type: to_float
+      requires_match: {field: APASS.BV.unit, pattern: 'mag'}
       skip_null: true
       note: Directly reported APASS Johnson B−V colour in mag.
   crossmatch@apass:alerce.color.B-V.error:
     catshtm_crossmatch#APASS.BVerr.value:
       type: to_float
+      requires_match: {field: APASS.BVerr.unit, pattern: 'mag'}
       skip_null: true
       note: Directly reported APASS B−V colour uncertainty in mag.
   crossmatch@galex_dr6plus7:alerce.photometry.FUV.mag:
     catshtm_crossmatch#GALEX.fuv_mag.value:
       type: value_map
+      requires_match: {field: GALEX.fuv_mag.unit, pattern: 'mag'}
       skip_null: true
       note: GALEX archive AB magnitude; -999 records missing coverage.
       map:
@@ -1903,6 +2068,7 @@ transforms:
   crossmatch@galex_dr6plus7:alerce.photometry.FUV.mag.error:
     catshtm_crossmatch#GALEX.fuv_magerr.value:
       type: value_map
+      requires_match: {field: GALEX.fuv_magerr.unit, pattern: 'mag'}
       skip_null: true
       note: GALEX AB magnitude uncertainty; suppress when its own magnitude is a missing-value fill.
       map:
@@ -1916,6 +2082,7 @@ transforms:
   crossmatch@galex_dr6plus7:alerce.photometry.NUV.mag:
     catshtm_crossmatch#GALEX.nuv_mag.value:
       type: value_map
+      requires_match: {field: GALEX.nuv_mag.unit, pattern: 'mag'}
       skip_null: true
       note: GALEX archive AB magnitude; -999 records missing coverage.
       map:
@@ -1923,6 +2090,7 @@ transforms:
   crossmatch@galex_dr6plus7:alerce.photometry.NUV.mag.error:
     catshtm_crossmatch#GALEX.nuv_magerr.value:
       type: value_map
+      requires_match: {field: GALEX.nuv_magerr.unit, pattern: 'mag'}
       skip_null: true
       note: GALEX AB magnitude uncertainty; suppress when its own magnitude is a missing-value fill.
       map:
@@ -1936,107 +2104,125 @@ transforms:
   crossmatch@twomass_psc:alerce.separation.total:
     catshtm_crossmatch#2MASS.distance.value:
       type: to_float
+      requires_match: {field: 2MASS.distance.unit, pattern: 'arcsec'}
       skip_null: true
       note: Native 2MASS distance is arcsec; retained without recomputing separation.
   crossmatch@twomass_xsc:alerce.separation.total:
     catshtm_crossmatch#2MASSxsc.distance.value:
       type: to_float
+      requires_match: {field: 2MASSxsc.distance.unit, pattern: 'arcsec'}
       skip_null: true
       note: Native 2MASSxsc distance is arcsec; retained without recomputing separation.
   crossmatch@gaia_dr1:alerce.separation.total:
     catshtm_crossmatch#GAIA/DR1.distance.value:
       type: to_float
+      requires_match: {field: GAIA/DR1.distance.unit, pattern: 'arcsec'}
       skip_null: true
       note: Native GAIA/DR1 distance is arcsec; retained without recomputing separation.
   crossmatch@gaia_dr2:alerce.separation.total:
     catshtm_crossmatch#GAIA/DR2.distance.value:
       type: to_float
+      requires_match: {field: GAIA/DR2.distance.unit, pattern: 'arcsec'}
       skip_null: true
       note: Native GAIA/DR2 distance is arcsec; retained without recomputing separation.
   crossmatch@sdss_dr10:alerce.separation.total:
     catshtm_crossmatch#SDSS/DR10.distance.value:
       type: to_float
+      requires_match: {field: SDSS/DR10.distance.unit, pattern: 'arcsec'}
       skip_null: true
       note: Native SDSS/DR10 distance is arcsec; retained without recomputing separation.
   crossmatch@ned:alerce.separation.total:
     catshtm_crossmatch#NEDz.distance.value:
       type: to_float
+      requires_match: {field: NEDz.distance.unit, pattern: 'arcsec'}
       skip_null: true
       note: Native NEDz distance is arcsec; retained without recomputing separation.
   crossmatch@ned:alerce.redshift:
     catshtm_crossmatch#NEDz.z.value:
       type: to_float
+      requires_match: {field: NEDz.z.unit, pattern: '[ ]'}
       skip_null: true
       note: NEDz redshift z is dimensionless. Same crossmatch_all response; no separate
         helper call.
   crossmatch@vsx:alerce.separation.total:
     catshtm_crossmatch#AAVSO_VSX.distance.value:
       type: to_float
+      requires_match: {field: AAVSO_VSX.distance.unit, pattern: 'arcsec'}
       skip_null: true
       note: Native AAVSO_VSX distance is arcsec; retained without recomputing separation.
   crossmatch@ucac4:alerce.separation.total:
     catshtm_crossmatch#UCAC4.distance.value:
       type: to_float
+      requires_match: {field: UCAC4.distance.unit, pattern: 'arcsec'}
       skip_null: true
       note: Native UCAC4 distance is arcsec; retained without recomputing separation.
   crossmatch@ucac4:alerce.identity.object_id:
     catshtm_crossmatch#UCAC4.ID.value:
-      type: to_string_strip
+      type: catalogue_identifier
       skip_null: true
       note: Native UCAC4 ID, retained as supplied; no coordinate-derived identity.
   crossmatch@hsc_v2:alerce.separation.total:
     catshtm_crossmatch#HSCv2.distance.value:
       type: to_float
+      requires_match: {field: HSCv2.distance.unit, pattern: 'arcsec'}
       skip_null: true
       note: Native HSCv2 distance is arcsec; retained without recomputing separation.
   crossmatch@hsc_v2:alerce.identity.object_id:
     catshtm_crossmatch#HSCv2.MatchID.value:
-      type: to_string_strip
+      type: catalogue_identifier
       skip_null: true
       note: Native HSCv2 MatchID, retained as supplied; no coordinate-derived identity.
   crossmatch@rosat_fsc:alerce.separation.total:
     catshtm_crossmatch#ROSATfsc.distance.value:
       type: to_float
+      requires_match: {field: ROSATfsc.distance.unit, pattern: 'arcsec'}
       skip_null: true
       note: Native ROSATfsc distance is arcsec; retained without recomputing separation.
   crossmatch@first:alerce.separation.total:
     catshtm_crossmatch#FIRST.distance.value:
       type: to_float
+      requires_match: {field: FIRST.distance.unit, pattern: 'arcsec'}
       skip_null: true
       note: Native FIRST distance is arcsec; retained without recomputing separation.
   crossmatch@nvss:alerce.separation.total:
     catshtm_crossmatch#NVSS.distance.value:
       type: to_float
+      requires_match: {field: NVSS.distance.unit, pattern: 'arcsec'}
       skip_null: true
       note: Native NVSS distance is arcsec; retained without recomputing separation.
   crossmatch@wise_allsky:alerce.separation.total:
     catshtm_crossmatch#WISE.distance.value:
       type: to_float
+      requires_match: {field: WISE.distance.unit, pattern: 'arcsec'}
       skip_null: true
       note: Native WISE distance is arcsec; retained without recomputing separation.
   crossmatch@unwise:alerce.separation.total:
     catshtm_crossmatch#unWISE.distance.value:
       type: to_float
+      requires_match: {field: unWISE.distance.unit, pattern: 'arcsec'}
       skip_null: true
       note: Native unWISE distance is arcsec; retained without recomputing separation.
   crossmatch@decals_dr5:alerce.separation.total:
     catshtm_crossmatch#DECaLS.distance.value:
       type: to_float
+      requires_match: {field: DECaLS.distance.unit, pattern: 'arcsec'}
       skip_null: true
       note: Native DECaLS distance is arcsec; retained without recomputing separation.
   crossmatch@ukidss_dr10:alerce.separation.total:
     catshtm_crossmatch#UKIDSS.distance.value:
       type: to_float
+      requires_match: {field: UKIDSS.distance.unit, pattern: 'arcsec'}
       skip_null: true
       note: Native UKIDSS distance is arcsec; retained without recomputing separation.
   crossmatch@apass:alerce.separation.total:
     catshtm_crossmatch#APASS.distance.value:
       type: to_float
+      requires_match: {field: APASS.distance.unit, pattern: 'arcsec'}
       skip_null: true
       note: Native APASS distance is arcsec; retained without recomputing separation.
   crossmatch@apass:alerce.identity.object_id:
     catshtm_crossmatch#APASS.Name.value:
-      type: to_string_strip
+      type: catalogue_identifier
       skip_null: true
       note: Native APASS Name, retained as supplied; no coordinate-derived identity.
   measurement@lsst:alerce.solar_system.identity.object_id:

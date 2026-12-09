@@ -1,0 +1,196 @@
+{
+  "captured_on_utc": "2026-12-09",
+  "note": "Selected raw fields from two HTTP 200 catsHTM crossmatch_all responses. XMM rows are complete.",
+  "captures": [
+    {
+      "target": "rlyrae",
+      "url": "https://catshtm.alerce.online/crossmatch_all?catalog=all&ra=255.654048&dec=51.868080&radius=30.000000",
+      "request": {
+        "ra": 255.654048,
+        "dec": 51.86808,
+        "radius": 30
+      },
+      "rows": [
+        {
+          "WISE": {
+            "ErrDec": {
+              "unit": "arcsec",
+              "value": 0.6458
+            }
+          }
+        },
+        {
+          "XMM": {
+            "DEC": {
+              "unit": "deg",
+              "value": 51.870651550856
+            },
+            "EP_8_FLUX": {
+              "unit": "erg/cm^2/s",
+              "value": 2.4265500023277868e-14
+            },
+            "EP_8_FLUX_ERR": {
+              "unit": "erg/cm^2/s",
+              "value": 2.0154200303015152e-14
+            },
+            "EP_EXTENT": {
+              "unit": "arcsec",
+              "value": 0.0
+            },
+            "EP_HR1": {
+              "unit": " ",
+              "value": 0.15969300270080566
+            },
+            "EP_HR2": {
+              "unit": " ",
+              "value": -0.24821600317955017
+            },
+            "EP_HR3": {
+              "unit": " ",
+              "value": 0.5545300245285034
+            },
+            "EP_HR4": {
+              "unit": " ",
+              "value": -0.5606150031089783
+            },
+            "MJD_FIRST": {
+              "unit": "mjd",
+              "value": 55196.8151041667
+            },
+            "MJD_LAST": {
+              "unit": "mjd",
+              "value": 55199.0177546296
+            },
+            "N_DETECTIONS": {
+              "unit": " ",
+              "value": 2.0
+            },
+            "POSERR": {
+              "unit": "arcsec",
+              "value": 2.271929979324341
+            },
+            "RA": {
+              "unit": "deg",
+              "value": 255.65992978354
+            },
+            "VAR_FLAG": {
+              "unit": " ",
+              "value": 0.0
+            },
+            "distance": {
+              "unit": "arcsec",
+              "value": 16.019979994108546
+            }
+          }
+        }
+      ]
+    },
+    {
+      "target": "ngc4526",
+      "url": "https://catshtm.alerce.online/crossmatch_all?catalog=all&ra=188.512500&dec=7.699086&radius=30.000000",
+      "request": {
+        "ra": 188.5125,
+        "dec": 7.699086,
+        "radius": 30
+      },
+      "rows": [
+        {
+          "HSCv2": {
+            "MatchID": {
+              "unit": " ",
+              "value": 257111.0
+            }
+          }
+        },
+        {
+          "APASS": {
+            "Name": {
+              "unit": " ",
+              "value": 20150341.0
+            }
+          }
+        },
+        {
+          "UCAC4": {
+            "ID": {
+              "unit": " ",
+              "value": 111489645.0
+            }
+          }
+        },
+        {
+          "WISE": {
+            "ErrDec": {
+              "unit": "arcsec",
+              "value": 0.0275
+            }
+          }
+        },
+        {
+          "XMM": {
+            "DEC": {
+              "unit": "deg",
+              "value": 7.699477755289901
+            },
+            "EP_8_FLUX": {
+              "unit": "erg/cm^2/s",
+              "value": 4.1066599448282004e-13
+            },
+            "EP_8_FLUX_ERR": {
+              "unit": "erg/cm^2/s",
+              "value": 1.3224500094717422e-14
+            },
+            "EP_EXTENT": {
+              "unit": "arcsec",
+              "value": 7.48307991027832
+            },
+            "EP_HR1": {
+              "unit": " ",
+              "value": 0.30005601048469543
+            },
+            "EP_HR2": {
+              "unit": " ",
+              "value": -0.3396509885787964
+            },
+            "EP_HR3": {
+              "unit": " ",
+              "value": -0.3576729893684387
+            },
+            "EP_HR4": {
+              "unit": " ",
+              "value": -0.4642080068588257
+            },
+            "MJD_FIRST": {
+              "unit": "mjd",
+              "value": 53161.4945486111
+            },
+            "MJD_LAST": {
+              "unit": "mjd",
+              "value": 53161.7958912037
+            },
+            "N_DETECTIONS": {
+              "unit": " ",
+              "value": 1.0
+            },
+            "POSERR": {
+              "unit": "arcsec",
+              "value": 0.4665429890155792
+            },
+            "RA": {
+              "unit": "deg",
+              "value": 188.51284599162
+            },
+            "VAR_FLAG": {
+              "unit": " ",
+              "value": 0.0
+            },
+            "distance": {
+              "unit": "arcsec",
+              "value": 1.874192409102612
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
