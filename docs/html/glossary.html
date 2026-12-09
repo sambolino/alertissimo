@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Glossary · Alertissimo documentation</title>
+<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="assets/pygments.css">
+</head>
+<body>
+<header class="site-header">
+  <a class="site-title" href="index.html">Alertissimo documentation</a>
+</header>
+<div class="layout">
+  <nav class="sidebar" aria-label="Documentation">
+    <div class="sidebar-section">
+<p class="nav-home"><a href="index.html">All documents</a></p>
+<p class="nav-group">Broker diversity</p><ul>
+<li><a href="diversity.html">Broker diversity</a></li>
+<li><a href="crossmatch-diversity.html">Crossmatch diversity</a></li>
+<li><a href="glossary.html" aria-current="page">Glossary</a></li>
+</ul>
+<p class="nav-group">Introduction</p><ul>
+<li><a href="overview.html">Overview</a></li>
+<li><a href="architecture.html">Architecture and development contract</a></li>
+</ul>
+<p class="nav-group">Language</p><ul>
+<li><a href="dsl-collections.html">Collection expressions</a></li>
+<li><a href="discovery-integration.html">Discovery support</a></li>
+<li><a href="discovery-live-acceptance.html">Live discovery acceptance</a></li>
+</ul>
+<p class="nav-group">Data and semantics</p><ul>
+<li><a href="classification-policy.html">Classifier inventory and confirmation policy</a></li>
+<li><a href="provider-field-coverage.html">Provider field coverage</a></li>
+<li><a href="recipe-runtime.html">Recipe runtime</a></li>
+<li><a href="portfolio-access.html">Application access to results</a></li>
+</ul>
+<p class="nav-group">Interface</p><ul>
+<li><a href="classification-comparison-view.html">Classification comparison view</a></li>
+<li><a href="ui-state.html">UI state and remaining work</a></li>
+</ul>
+<p class="nav-group">Project</p><ul>
+<li><a href="next-functional-work.html">Next functional work</a></li>
+</ul>
+    </div>
+    <div class="sidebar-section toc">
+<p class="toc-title">On this page</p>
+<div class="toc">
+<ul>
+<li><a href="#sky-and-surveys">Sky and surveys</a></li>
+<li><a href="#brokers-and-alertissimo">Brokers and Alertissimo</a></li>
+<li><a href="#catalogues-and-crossmatching">Catalogues and crossmatching</a></li>
+<li><a href="#light-and-measurement">Light and measurement</a></li>
+<li><a href="#classification">Classification</a></li>
+<li><a href="#time">Time</a></li>
+</ul>
+</div>
+
+    </div>
+  </nav>
+  <main class="content">
+    <article>
+<h1 id="glossary">Glossary<a class="headerlink" href="#glossary" title="Link to this section">#</a></h1>
+<p>Terms used across the diversity documents. Each entry starts with a plain explanation; where it helps, a second sentence gives the precise meaning in Alertissimo.</p>
+<h2 id="sky-and-surveys">Sky and surveys<a class="headerlink" href="#sky-and-surveys" title="Link to this section">#</a></h2>
+<dl>
+<dt><strong>Alert</strong></dt>
+<dd>A message a survey sends when something at a position in the sky changed between a new image and an older reference image. One object usually produces many alerts over time.</dd>
+<dt><strong>Survey</strong></dt>
+<dd>A telescope programme that images large areas of sky repeatedly. Alertissimo handles two: ZTF (northern sky, since 2018) and Rubin's LSST (southern sky). Their names appear as <code>ztf</code> and <code>lsst</code> in programs.</dd>
+<dt><strong>Transient</strong></dt>
+<dd>Something that appears, brightens or fades on a human timescale: a supernova, a flaring star, a nova, a tidal disruption event. Loosely, anything that triggers alerts.</dd>
+<dt><strong>Position</strong> (right ascension and declination)</dt>
+<dd>Where an object is on the sky, given as two angles like longitude and latitude. Right ascension (RA) and declination (Dec) are in degrees in Alertissimo.</dd>
+<dt><strong>Arcsecond</strong> (″)</dt>
+<dd>A small angle: 1/3600 of a degree. The full Moon is about 1,800″ across; ZTF's images resolve about 2″; most crossmatches use radii of a few arcseconds.</dd>
+<dt><strong>Epoch</strong></dt>
+<dd>The moment a position or measurement refers to. Stars move slightly across the sky, so a catalogue position is only exact at its epoch.</dd>
+</dl>
+<h2 id="brokers-and-alertissimo">Brokers and Alertissimo<a class="headerlink" href="#brokers-and-alertissimo" title="Link to this section">#</a></h2>
+<dl>
+<dt><strong>Broker</strong></dt>
+<dd>A service that receives a survey's alerts, enriches them (catalogue matches, classifications, light curves) and makes them searchable. Alertissimo uses ALeRCE, Fink, Lasair and ANTARES.</dd>
+<dt><strong>Pair</strong></dt>
+<dd>One broker on one survey, such as Fink on ZTF (<code>fink/ztf</code>). Alertissimo treats the eight pairs separately, because a broker can offer different things on each survey.</dd>
+<dt><strong>Candidate</strong></dt>
+<dd>An object a program found and is still considering. Each candidate gets a portfolio.</dd>
+<dt><strong>Portfolio</strong></dt>
+<dd>Everything Alertissimo gathered about one candidate: a collection of records from every broker asked. Records from different brokers are kept side by side, never merged.</dd>
+<dt><strong>Record</strong></dt>
+<dd>One typed set of facts, such as one catalogue match or one classifier's output. Written <code>kind@producer:channel</code>, for example <code>crossmatch@gaia_dr3:antares</code>.</dd>
+<dt><strong>Producer</strong></dt>
+<dd>Who made the facts in a record: a catalogue (<code>gaia_dr3</code>), a classifier (<code>snn</code>) or a survey (<code>ztf</code>).</dd>
+<dt><strong>Channel</strong></dt>
+<dd>Who delivered the record to Alertissimo: one of the brokers (<code>antares</code>), or <code>alertissimo</code> for values it derives itself.</dd>
+<dt><strong>Path</strong></dt>
+<dd>The address of one fact inside a record, written with dots, for example <code>photometry.G.mag</code> (the magnitude in Gaia's G band).</dd>
+<dt><strong>Ledger</strong></dt>
+<dd>The list of fields a broker delivers that Alertissimo deliberately doesn't map yet, each with a reason: pipeline bookkeeping, redundancy, meaning not established, or specialist detail kept raw.</dd>
+<dt><strong>Receipt</strong></dt>
+<dd>The stored evidence of a broker request: what was asked, when, and what came back. Completed runs can be replayed from receipts without asking the broker again.</dd>
+<dt><strong>Unknown</strong></dt>
+<dd>Alertissimo's answer when the data doesn't settle a question. Unknown is never treated as false: a missing value never counts against a candidate.</dd>
+</dl>
+<h2 id="catalogues-and-crossmatching">Catalogues and crossmatching<a class="headerlink" href="#catalogues-and-crossmatching" title="Link to this section">#</a></h2>
+<dl>
+<dt><strong>Catalogue</strong></dt>
+<dd>A survey's inventory of sources it detected, with their positions and measurements, frozen into a numbered release such as Gaia DR3 (Data Release 3).</dd>
+<dt><strong>Crossmatch</strong></dt>
+<dd>Finding the catalogue sources near a transient's position. In Alertissimo, each match is a <code>crossmatch</code> record describing the catalogue source.</dd>
+<dt><strong>Separation</strong></dt>
+<dd>The angular distance between the transient and a matched source, in arcseconds. Some brokers also give the projected physical distance in kiloparsecs, using the host's distance.</dd>
+<dt><strong>Search radius</strong></dt>
+<dd>How far from the transient a broker looked for matches. A 2″ match means more within a 2″ search than within a 35″ one.</dd>
+<dt><strong>Host galaxy</strong></dt>
+<dd>The galaxy a transient happened in. Supernovae and other explosions have hosts; flaring stars in our own Galaxy don't.</dd>
+<dt><strong>Redshift</strong> (z)</dt>
+<dd>How much an object's light is stretched by the expansion of the Universe; larger means farther. A <em>photometric</em> redshift is estimated from colours rather than measured from a spectrum, and is less precise.</dd>
+<dt><strong>Parsec</strong> (pc), <strong>megaparsec</strong> (Mpc)</dt>
+<dd>Astronomical distance units. One parsec is about 3.26 light years; M101, SN 2023ixf's host, is about 7 Mpc away.</dd>
+</dl>
+<h2 id="light-and-measurement">Light and measurement<a class="headerlink" href="#light-and-measurement" title="Link to this section">#</a></h2>
+<dl>
+<dt><strong>Magnitude</strong></dt>
+<dd>A logarithmic brightness scale on which <em>smaller numbers are brighter</em>: each step of 5 magnitudes is a factor of 100 in brightness. The faintest stars visible to the eye are about magnitude 6; ZTF detects objects to about 20.5, Rubin to about 24.</dd>
+<dt><strong>Band</strong> (filter)</dt>
+<dd>A range of colours a measurement was taken in. Surveys and catalogues name their bands differently (ZTF's <code>g</code>, <code>r</code>, <code>i</code>; Gaia's <code>G</code>, <code>BP</code>, <code>RP</code>; WISE's <code>W1</code> to <code>W4</code>), and Alertissimo keeps each catalogue's own names.</dd>
+<dt><strong>Flux</strong></dt>
+<dd>Brightness on a linear scale. Rubin reports fluxes in nanojanskys (nJy); a source of magnitude 23.9 on the AB scale has a flux of about 1,000 nJy.</dd>
+<dt><strong>Photometry</strong></dt>
+<dd>Measuring brightness. A catalogue's photometry is its magnitudes or fluxes in each of its bands.</dd>
+<dt><strong>Upper limit</strong></dt>
+<dd>The faintest brightness a measurement could have detected. "Fainter than 21" means nothing was seen, down to magnitude 21.</dd>
+<dt><strong>Parallax</strong></dt>
+<dd>The tiny yearly wobble of a nearby star's position as the Earth orbits the Sun, measured in milliarcseconds (mas). A significant parallax means the source is a star in our Galaxy, not a distant galaxy.</dd>
+</dl>
+<h2 id="classification">Classification<a class="headerlink" href="#classification" title="Link to this section">#</a></h2>
+<dl>
+<dt><strong>Classifier</strong></dt>
+<dd>A method, often machine-learned, that assigns an object to classes such as "supernova" or "variable star", usually with a probability or a score.</dd>
+<dt><strong>Taxon</strong></dt>
+<dd>A class in Alertissimo's shared taxonomy (based on the ELAsTiCC challenge codes), used so different brokers' labels can be compared. Written as codes (<code>2222</code> for a type Ia supernova) or aliases (<code>"snia"</code>, <code>"supernova"</code>).</dd>
+<dt><strong>Headline</strong></dt>
+<dd>A broker's single selected classification of an object, chosen by a reviewed policy. A headline can also be <code>conflict</code> (the broker's own classifiers disagree) or unresolved.</dd>
+<dt><strong>Voice</strong></dt>
+<dd>One broker's headline counted in <code>confirm</code>, which keeps candidates on which enough independent brokers agree.</dd>
+<dt><strong>Hypothesis about the transient</strong></dt>
+<dd>What a broker infers the transient is, <em>given</em> a particular catalogue match. Lasair's Sherlock, for example, says "a supernova in this galaxy" for one match and "a variable star" for another. Stored in <code>crossmatch.transient.classification</code>.</dd>
+</dl>
+<h2 id="time">Time<a class="headerlink" href="#time" title="Link to this section">#</a></h2>
+<dl>
+<dt><strong>MJD</strong> (Modified Julian Date)</dt>
+<dd>A day count used in astronomy: MJD 60083.73 is 19 May 2023, 17:27 UTC. JD (Julian Date) is MJD + 2,400,000.5.</dd>
+<dt><strong>UTC and TAI</strong></dt>
+<dd>Two time scales. They differ by leap seconds (37 s since 2017). ZTF times are UTC; Rubin's are TAI. Alertissimo keeps each as delivered and converts only to compare.</dd>
+</dl>
+    </article>
+    <footer class="page-footer">Generated from <a href="https://github.com/sambolino/alertissimo/blob/main/docs/diversity/glossary.md"><code>docs/diversity/glossary.md</code></a> by <code>scripts/build_docs.py</code>. Edit the Markdown, not this page.</footer>
+  </main>
+</div>
+
+</body>
+</html>

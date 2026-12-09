@@ -201,6 +201,9 @@ pre.mermaid {
 table { border-collapse: collapse; font-size: 0.92rem; min-width: 50%; }
 th, td { padding: 0.45rem 0.7rem; border: 1px solid var(--border); text-align: left; vertical-align: top; }
 th { background: var(--bg-soft); font-weight: 650; }
+/* Wide reference tables (seven or more columns) use a compact layout. */
+table:has(th:nth-child(7)) { font-size: 0.8rem; }
+table:has(th:nth-child(7)) th, table:has(th:nth-child(7)) td { padding: 0.3rem 0.45rem; }
 
 /* Callouts */
 

@@ -1,0 +1,939 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Crossmatch diversity · Alertissimo documentation</title>
+<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="assets/pygments.css">
+</head>
+<body>
+<header class="site-header">
+  <a class="site-title" href="index.html">Alertissimo documentation</a>
+</header>
+<div class="layout">
+  <nav class="sidebar" aria-label="Documentation">
+    <div class="sidebar-section">
+<p class="nav-home"><a href="index.html">All documents</a></p>
+<p class="nav-group">Broker diversity</p><ul>
+<li><a href="diversity.html">Broker diversity</a></li>
+<li><a href="crossmatch-diversity.html" aria-current="page">Crossmatch diversity</a></li>
+<li><a href="glossary.html">Glossary</a></li>
+</ul>
+<p class="nav-group">Introduction</p><ul>
+<li><a href="overview.html">Overview</a></li>
+<li><a href="architecture.html">Architecture and development contract</a></li>
+</ul>
+<p class="nav-group">Language</p><ul>
+<li><a href="dsl-collections.html">Collection expressions</a></li>
+<li><a href="discovery-integration.html">Discovery support</a></li>
+<li><a href="discovery-live-acceptance.html">Live discovery acceptance</a></li>
+</ul>
+<p class="nav-group">Data and semantics</p><ul>
+<li><a href="classification-policy.html">Classifier inventory and confirmation policy</a></li>
+<li><a href="provider-field-coverage.html">Provider field coverage</a></li>
+<li><a href="recipe-runtime.html">Recipe runtime</a></li>
+<li><a href="portfolio-access.html">Application access to results</a></li>
+</ul>
+<p class="nav-group">Interface</p><ul>
+<li><a href="classification-comparison-view.html">Classification comparison view</a></li>
+<li><a href="ui-state.html">UI state and remaining work</a></li>
+</ul>
+<p class="nav-group">Project</p><ul>
+<li><a href="next-functional-work.html">Next functional work</a></li>
+</ul>
+    </div>
+    <div class="sidebar-section toc">
+<p class="toc-title">On this page</p>
+<div class="toc">
+<ul>
+<li><a href="#1-why-crossmatch-at-all">1. Why crossmatch at all</a></li>
+<li><a href="#2-how-a-crossmatch-is-made">2. How a crossmatch is made</a></li>
+<li><a href="#3-the-catalogues-by-what-they-tell-you">3. The catalogues, by what they tell you</a></li>
+<li><a href="#4-who-delivers-what-the-eight-pairs">4. Who delivers what: the eight pairs</a><ul>
+<li><a href="#41-one-supernova-four-brokers">4.1 One supernova, four brokers</a></li>
+<li><a href="#42-a-faint-rubin-transient">4.2 A faint Rubin transient</a></li>
+</ul>
+</li>
+<li><a href="#5-what-the-source-is-and-what-the-transient-would-be">5. What the source is, and what the transient would be</a></li>
+<li><a href="#6-what-alertissimo-adds">6. What Alertissimo adds</a></li>
+<li><a href="#7-why-several-brokers-are-better-than-one">7. Why several brokers are better than one</a></li>
+<li><a href="#8-worked-examples">8. Worked examples</a></li>
+<li><a href="#9-what-is-not-there-and-why">9. What is not there, and why</a></li>
+<li><a href="#10-for-astronomers-conventions-reference">10. For astronomers: conventions reference</a></li>
+</ul>
+</div>
+
+    </div>
+  </nav>
+  <main class="content">
+    <article>
+<h1 id="crossmatch-diversity">Crossmatch diversity<a class="headerlink" href="#crossmatch-diversity" title="Link to this section">#</a></h1>
+<p><em>What was already there? Catalogue crossmatches across brokers and surveys.</em></p>
+<p>When a survey reports a new point of light, the first and most useful question is what was at that position before. A galaxy suggests an explosion inside it. A catalogued star suggests the star itself flared. A known quasar suggests the black hole at its centre is restless. A previous report says somebody has already seen it. Answering that question means comparing the position with <strong>catalogues</strong>, and that comparison is a <strong>crossmatch</strong>.</p>
+<p>All four brokers crossmatch, but each against different catalogues, in different ways, reporting different details. This document shows what each broker/survey pair delivers, why the answers differ, and how Alertissimo lets you use all of them at once. It follows two real objects: the supernova SN 2023ixf in the galaxy M101, and the faint Rubin transient AT 2026qhm (see the <a href="diversity.html#running-examples">introduction</a>).</p>
+<h2 id="1-why-crossmatch-at-all">1. Why crossmatch at all<a class="headerlink" href="#1-why-crossmatch-at-all" title="Link to this section">#</a></h2>
+<p>For more than a century, astronomers have catalogued the sky: positions, brightnesses and colours of billions of stars and galaxies, measured by surveys such as Gaia, the Sloan Digital Sky Survey and Pan-STARRS. A catalogue is a snapshot of what the sky looked like when that survey observed it.</p>
+<p>A transient is a change against that snapshot. Placing the two side by side turns a bare position into a story:</p>
+<ul>
+<li><strong>A galaxy at or near the position:</strong> the transient is probably in that galaxy, and if the galaxy's distance is known, so is the transient's, and therefore its true power.</li>
+<li><strong>A star exactly at the position:</strong> the transient is probably that star varying, not a new object.</li>
+<li><strong>A quasar or active galaxy at the position:</strong> the variability probably comes from material falling onto a supermassive black hole.</li>
+<li><strong>An earlier report</strong> (in the Transient Name Server, TNS, where discoveries are registered): someone has seen it before, and may already know what it is.</li>
+</ul>
+<p>SN 2023ixf shows how much this matters. Its position falls inside M101, a spiral galaxy about 7 million parsecs (some 22 million light years) away. That one fact makes it, instantly, one of the nearest supernovae in years.</p>
+<h2 id="2-how-a-crossmatch-is-made">2. How a crossmatch is made<a class="headerlink" href="#2-how-a-crossmatch-is-made" title="Link to this section">#</a></h2>
+<p>A broker takes the transient's position, looks within some <strong>search radius</strong> around it, and reports the catalogue sources it finds there, usually with their <strong>separation</strong> from the transient.</p>
+<pre class="mermaid">flowchart TD
+  P[&quot;Transient position&lt;br/&gt;(RA, Dec, and its uncertainty)&quot;] --&gt; R{&quot;Search within a radius&lt;br/&gt;of each catalogue&quot;}
+  R --&gt; N[&quot;Nearest source only&lt;br/&gt;(one per catalogue)&quot;]
+  R --&gt; K[&quot;All sources, ranked&lt;br/&gt;by how plausible an association is&quot;]
+  N --&gt; S[&quot;Separation in arcseconds,&lt;br/&gt;source facts as catalogued&quot;]
+  K --&gt; H[&quot;Separation, physical distance,&lt;br/&gt;and a hypothesis about the transient&quot;]
+</pre>
+<p>Even for the same position, brokers can disagree, for reasons that are all legitimate:</p>
+<ul>
+<li><strong>Different catalogues.</strong> No broker searches them all.</li>
+<li><strong>Different radii.</strong> A 2″ radius finds only what is almost on top of the transient; a radius scaled to a large galaxy can reach minutes of arc.</li>
+<li><strong>Nearest or ranked.</strong> Some brokers report the single nearest source per catalogue; others rank every candidate and say which one is the most likely host.</li>
+<li><strong>Different positions.</strong> One broker matches each alert's position, another the object's average position. Their separations differ by fractions of an arcsecond.</li>
+<li><strong>Different epochs.</strong> Stars move; a catalogue position is exact only at its epoch.</li>
+</ul>
+<details class="callout for-astronomers"><summary>For astronomers</summary><p>
+The matching approach per pair, as declared in the provider recipes and mappings:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Pair</th>
+<th>What is matched</th>
+<th>Radius and rule</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ALeRCE (both)</td>
+<td>catsHTM catalogues at the candidate's own summary position</td>
+<td>nearest source per catalogue within 10″ (<code>crossmatch_all</code>, explicit <code>radius=10</code>)</td>
+</tr>
+<tr>
+<td>Fink ZTF</td>
+<td>per-alert module matches (SIMBAD via the CDS xMatch service, GCVS, VSX, SPICY, 3HSP, 4LAC, TNS, Gaia DR3, Mangrove), plus the ZTF packet's own PS1 and Gaia DR1 neighbours</td>
+<td>module-specific; packet neighbours as computed by the ZTF pipeline</td>
+</tr>
+<tr>
+<td>Fink LSST</td>
+<td>per-source module matches (adds MILLIQUAS and Legacy Survey DR8)</td>
+<td>module-specific</td>
+</tr>
+<tr>
+<td>Lasair (both)</td>
+<td>Sherlock contextual matches over its catalogue library, plus TNS</td>
+<td>per-catalogue radii, scaled by galaxy size where catalogued; ranked</td>
+</tr>
+<tr>
+<td>ANTARES ZTF</td>
+<td>locus catalogue matches (Gaia DR3, Gaia variability, Bailer-Jones, AllWISE, 2MASS PSC, GSC) plus the ZTF packet neighbours</td>
+<td>per-catalogue radii</td>
+</tr>
+<tr>
+<td>ANTARES LSST</td>
+<td>locus catalogue matches (NED, MILLIQUAS, Gaia DR3, Gaia variability, AllWISE, GSC)</td>
+<td>per-catalogue radii</td>
+</tr>
+</tbody>
+</table>
+</div></details><h2 id="3-the-catalogues-by-what-they-tell-you">3. The catalogues, by what they tell you<a class="headerlink" href="#3-the-catalogues-by-what-they-tell-you" title="Link to this section">#</a></h2>
+<p>Catalogues differ in what they measured. Grouped by the question they help answer:</p>
+<p><strong>Is it a star in our Galaxy?</strong> Astrometric catalogues measure positions so precisely that they detect the motion and parallax of stars. <em>Gaia</em> (releases DR1, DR2 and DR3) is the reference; <em>UCAC4</em> and the <em>Guide Star Catalog</em> (GSC) are older and shallower. A significant parallax means a nearby star, never a distant galaxy.</p>
+<p><strong>What does it look like, in visible light?</strong> Optical surveys measured brightness and colour, and often whether a source looks point-like (a star) or extended (a galaxy): <em>Pan-STARRS DR1</em>, <em>SDSS</em> (releases DR10 and DR12), <em>APASS</em>, <em>SkyMapper</em>, <em>DECaLS DR5</em>, <em>Legacy Survey DR8 and DR10</em>, and <em>DESI</em>'s targeting view of the Legacy Surveys.</p>
+<p><strong>What does it look like in infrared?</strong> <em>2MASS</em> (point sources, PSC, and extended sources, XSC), <em>WISE</em> (<em>All-Sky</em>, <em>AllWISE</em>, <em>unWISE</em>) and <em>UKIDSS DR10</em>. Dust-obscured galaxies, cool stars and active galactic nuclei stand out in the infrared.</p>
+<p><strong>How far away is it?</strong> <em>NED</em> collects redshifts and redshift-independent distances for galaxies; <em>MILLIQUAS</em> lists known quasars with redshifts; <em>Mangrove</em> lists host-galaxy candidates with distances; <em>Bailer-Jones</em> and Gaia's <em>GSP-Phot</em> give distances to stars.</p>
+<p><strong>Is it already known?</strong> <em>VSX</em> and <em>GCVS</em> list variable stars; <em>SIMBAD</em> is a general database of astronomical objects with a type for each; <em>TNS</em> registers transient discoveries and their spectroscopic classifications.</p>
+<p><strong>Does it shine at other wavelengths?</strong> <em>FIRST</em> and <em>NVSS</em> (radio), <em>ROSAT</em> (X-ray) and <em>GALEX</em> (ultraviolet). <em>XMM</em> (X-ray) is delivered by one broker but held back (see <a href="#9-what-is-not-there-and-why">chapter 9</a>).</p>
+<details class="callout for-astronomers"><summary>For astronomers</summary><p>
+Alertissimo names catalogues as <strong>family plus release</strong> (<code>gaia_dr3</code>, <code>panstarrs_dr1</code>, <code>wise_allsky</code>, <code>decals_dr5</code>), with bare names for living databases (<code>simbad</code>, <code>tns</code>, <code>ned</code>, <code>vsx</code>). Releases are pinned only with evidence, never from a broker's display label: Pan-STARRS was confirmed as DR1 because DR1 coordinates reproduce the ZTF packet's separations to 0.0000005″ while DR2 misses by 0.137″; ALeRCE's WISE rows were confirmed as All-Sky because they match IRSA's All-Sky source exactly, while AllWISE differs by 0.66″. Lasair's composite Sherlock views keep their composite names (<code>sdss_2mass_ps1</code>, <code>sdss_milliquas_gaia_desi_ps1</code>). Details: <a href="provider-field-coverage.html">provider field coverage</a>.</p>
+</details><h2 id="4-who-delivers-what-the-eight-pairs">4. Who delivers what: the eight pairs<a class="headerlink" href="#4-who-delivers-what-the-eight-pairs" title="Link to this section">#</a></h2>
+<p>The matrix below lists every catalogue producer that at least one pair can deliver, and what kind of information each pair maps for it. It is generated from the provider mappings, so it describes what Alertissimo <em>can</em> receive, not what a particular object returned.</p>
+<!-- generated:crossmatch-matrix -->
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Catalogue producer</th>
+<th>ALeRCE ZTF</th>
+<th>ALeRCE LSST</th>
+<th>Fink ZTF</th>
+<th>Fink LSST</th>
+<th>Lasair ZTF</th>
+<th>Lasair LSST</th>
+<th>ANTARES ZTF</th>
+<th>ANTARES LSST</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>3hsp</code></td>
+<td></td>
+<td></td>
+<td>I</td>
+<td>L</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>4lac</code></td>
+<td></td>
+<td></td>
+<td>I</td>
+<td>L</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>allwise</code></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td>IPML</td>
+<td>IPML</td>
+</tr>
+<tr>
+<td><code>apass</code></td>
+<td>IPM</td>
+<td>IPM</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>bailer_jones_edr3</code></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td>IPZ</td>
+<td></td>
+</tr>
+<tr>
+<td><code>decals_dr5</code></td>
+<td>PM</td>
+<td>PM</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>desi</code></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td>IPMZLH</td>
+<td>IPMZLH</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>first</code></td>
+<td>P</td>
+<td>P</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>gaia_dr1</code></td>
+<td>PAM</td>
+<td>PAM</td>
+<td>M</td>
+<td></td>
+<td></td>
+<td></td>
+<td>M</td>
+<td></td>
+</tr>
+<tr>
+<td><code>gaia_dr2</code></td>
+<td>PAM</td>
+<td>PAM</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>gaia_dr3</code></td>
+<td></td>
+<td></td>
+<td>IAL</td>
+<td>IAL</td>
+<td>IPMZLH</td>
+<td>IPMZLH</td>
+<td>IPAMZL</td>
+<td>IPAMZL</td>
+</tr>
+<tr>
+<td><code>gaia_dr3_variability</code></td>
+<td></td>
+<td></td>
+<td>L</td>
+<td></td>
+<td></td>
+<td></td>
+<td>IPL</td>
+<td>IPL</td>
+</tr>
+<tr>
+<td><code>galex_dr6plus7</code></td>
+<td>PM</td>
+<td>PM</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>gcvs</code></td>
+<td></td>
+<td></td>
+<td>L</td>
+<td>L</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>gsc</code></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td>IPAML</td>
+<td>IPAML</td>
+</tr>
+<tr>
+<td><code>hsc_v2</code></td>
+<td>IP</td>
+<td>IP</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>legacy_survey_dr10</code></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td>IPMZLH</td>
+<td>IPMZLH</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>legacy_survey_dr8</code></td>
+<td></td>
+<td></td>
+<td></td>
+<td>ZL</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>mangrove</code></td>
+<td></td>
+<td></td>
+<td>IZ</td>
+<td>IZ</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>milliquas</code></td>
+<td></td>
+<td></td>
+<td></td>
+<td>L</td>
+<td></td>
+<td></td>
+<td></td>
+<td>IPMZL</td>
+</tr>
+<tr>
+<td><code>milliquas_v8</code></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td>IPMZLH</td>
+<td>IPMZLH</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>ned</code></td>
+<td>PZ</td>
+<td>PZ</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td>IPAMZL</td>
+</tr>
+<tr>
+<td><code>nvss</code></td>
+<td>P</td>
+<td>P</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>panstarrs_dr1</code></td>
+<td></td>
+<td></td>
+<td>IML</td>
+<td></td>
+<td>IPMZLH</td>
+<td>IPMZLH</td>
+<td>IML</td>
+<td></td>
+</tr>
+<tr>
+<td><code>rosat_fsc</code></td>
+<td>P</td>
+<td>P</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>sdss</code></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td>IPMZLH</td>
+<td>IPMZLH</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>sdss_2mass_ps1</code></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td>IPMZLH</td>
+<td>IPMZLH</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>sdss_dr10</code></td>
+<td>PML</td>
+<td>PML</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>sdss_dr12</code></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td>IPMZLH</td>
+<td>IPMZLH</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>sdss_milliquas_gaia_desi_ps1</code></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td>IPMZLH</td>
+<td>IPMZLH</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>simbad</code></td>
+<td></td>
+<td></td>
+<td>L</td>
+<td>L</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>skymapper</code></td>
+<td>P</td>
+<td>P</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>spicy</code></td>
+<td></td>
+<td></td>
+<td>IL</td>
+<td>L</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>tns</code></td>
+<td></td>
+<td></td>
+<td>L</td>
+<td>IZL</td>
+<td>IPMZ</td>
+<td>IP</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>twomass_psc</code></td>
+<td>PAM</td>
+<td>PAM</td>
+<td></td>
+<td></td>
+<td>IPMZLH</td>
+<td>IPMZLH</td>
+<td>IPAML</td>
+<td></td>
+</tr>
+<tr>
+<td><code>twomass_xsc</code></td>
+<td>PM</td>
+<td>PM</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>ucac4</code></td>
+<td>IP</td>
+<td>IP</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>ukidss_dr10</code></td>
+<td>PL</td>
+<td>PL</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>unwise</code></td>
+<td>PM</td>
+<td>PM</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>vsx</code></td>
+<td>P</td>
+<td>P</td>
+<td>L</td>
+<td>L</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>wise_allsky</code></td>
+<td>PM</td>
+<td>PM</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+</div><p>Letters: <strong>I</strong> identity; <strong>P</strong> position; <strong>A</strong> astrometry and physical parameters; <strong>M</strong> photometry; <strong>Z</strong> redshift or distance; <strong>L</strong> the catalogue's own label or classifier output; <strong>H</strong> a broker hypothesis about the transient; <strong>·</strong> matched, with only separation or bookkeeping mapped.</p>
+<!-- /generated:crossmatch-matrix -->
+
+<p>Three patterns stand out:</p>
+<ul>
+<li><strong>ALeRCE has the widest catalogue list</strong> (19 producers, identical on both surveys), but reports only the nearest source per catalogue and few fields for some of them.</li>
+<li><strong>Lasair reports the richest record per match:</strong> identity, position, photometry, distance, the catalogue's own label and Sherlock's hypothesis about the transient. Sherlock's fields are shared across its catalogues, so its letters show what it can carry for whichever catalogue it matches.</li>
+<li><strong>Fink and ANTARES on ZTF repeat the ZTF packet's own neighbours</strong> (Pan-STARRS and Gaia DR1), while each adds its own catalogues: Fink mostly as labels, ANTARES with deep Gaia astrometry, AllWISE and 2MASS.</li>
+</ul>
+<details class="callout for-astronomers"><summary>For astronomers</summary><p>
+Regenerate with <code>python scripts/diversity_tables.py</code>; the documentation test fails if the matrix drifts from the mappings. A cell lists depth letters for any mapped semantic path under that producer and pair. Lasair's <code>{producer}</code> template is expanded to every producer in its table-name map. Producers without a map entry fall back to <code>unknown</code> (not listed; see <a href="#9-what-is-not-there-and-why">chapter 9</a>).</p>
+</details><h3 id="41-one-supernova-four-brokers">4.1 One supernova, four brokers<a class="headerlink" href="#41-one-supernova-four-brokers" title="Link to this section">#</a></h3>
+<p>Here is what each ZTF pair returned for SN 2023ixf, asked with the same kind of program:</p>
+<div class="code-block" data-lang="dsl"><div class="highlight"><pre><span></span><code><span class="k">objects</span><span class="w"> </span><span class="n">ZTF23aaklqou</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">ztf</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">alerce</span>
+<span class="k">with</span><span class="w"> </span><span class="n">crossmatch</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">alerce</span>
+</code></pre></div>
+</div>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Pair</th>
+<th>Records</th>
+<th>What they say</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ALeRCE ZTF</td>
+<td>5 catalogue matches</td>
+<td>a Hubble Source Catalog source 0.10″ away; Gaia DR1 and DR2 sources about 5.3″ away; unWISE and FIRST (radio) sources about 7.8″ away</td>
+</tr>
+<tr>
+<td>Fink ZTF</td>
+<td>5 producers, repeated for each of 71 alerts</td>
+<td>SIMBAD: "Supernova"; TNS: "SN II"; a Pan-STARRS DR1 neighbour at about 4.1″; a Gaia DR1 neighbour at about 5.3″; a Mangrove host candidate with distances</td>
+</tr>
+<tr>
+<td>Lasair ZTF</td>
+<td>10 ranked Sherlock matches, plus TNS</td>
+<td>rank 1: M101 itself, from NED's distance catalogue, 264″ from its core; ranks 2–10: Pan-STARRS sources in M101's disc; TNS: 2023ixf at 0.011″</td>
+</tr>
+<tr>
+<td>ANTARES ZTF</td>
+<td>2 producers, repeated for each of 26 alerts</td>
+<td>the same Pan-STARRS DR1 and Gaia DR1 neighbours as Fink, from the ZTF packet</td>
+</tr>
+</tbody>
+</table>
+</div><p>Nobody is wrong, and nobody tells the whole story. ALeRCE sees what lies within 10″; Lasair alone recognises the host galaxy and puts the supernova 8.7 kiloparsecs from its centre; Fink alone brings SIMBAD's and Mangrove's view; and the brokers that read the ZTF packet agree on its neighbours to the last digit.</p>
+<details class="callout for-astronomers"><summary>For astronomers</summary><p>
+Values quoted from the evidence file (<code>sn2023ixf</code> programs):</p>
+<ul>
+<li><strong>ALeRCE catsHTM:</strong> <code>hsc_v2</code> ID 11065530 at 0.100″; <code>gaia_dr1</code> G = 20.444 ± 0.024 at 5.278″, astrometric excess noise 13.9 mas (significance 82); <code>gaia_dr2</code> G = 20.696 at 5.299″, epoch 2015.5; <code>unwise</code> W1 = 16.677 ± 0.005 (AB) at 7.778″; <code>first</code> at 7.746″. Search radius 10″ on every record.</li>
+<li><strong>Fink packet and modules (71 alert rows):</strong> <code>panstarrs_dr1</code> ID 173172109125834198 at 4.01–4.22″, i = 21.512, z = 20.995, star/galaxy score 0.643, 38–39 PS1 sources within 30″; <code>gaia_dr1</code> G = 20.444 at 5.26–5.47″; <code>simbad</code> "Supernova" (65 rows); <code>tns</code> "SN II" (taxon 2224); <code>mangrove</code> host SDSSJ140339.83+541856.8 with D_L = 11.128 Mpc and D_A = 11.089 Mpc.</li>
+<li><strong>Lasair Sherlock:</strong> rank 1 MESSIER101 from table <code>NED D</code>, 264.2″, projected 8.67 kpc, direct distance 6.77 Mpc (modulus 29.15, scale 0.0328 kpc/″), search radius 2073.6″, association SN; ranks 2–10 PS1 sources at 4.3–43.9″, associations SN or BS; TNS 2023ixf at 0.011″, z = 0.0008, discovery magnitude 14.9 (Clear).</li>
+<li><strong>ANTARES packet (26 alert rows):</strong> <code>panstarrs_dr1</code> ID 173172109125834198 at 4.13–4.15″, score 0.643; <code>gaia_dr1</code> G = 20.444 at 5.26″.</li>
+</ul>
+<p>Separations vary between rows because packet neighbours are computed from each alert's position, while ALeRCE uses the object's summary position.</p>
+</details><h3 id="42-a-faint-rubin-transient">4.2 A faint Rubin transient<a class="headerlink" href="#42-a-faint-rubin-transient" title="Link to this section">#</a></h3>
+<p>AT 2026qhm is much fainter and much farther away, and the Rubin pairs differ even more:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Pair</th>
+<th>What came back</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ALeRCE LSST</td>
+<td>two nearest sources: a GALEX ultraviolet source (NUV 21.7 ± 0.5) 7.3″ away and an unWISE infrared source (W1 21.4) 4.4″ away</td>
+</tr>
+<tr>
+<td>Fink LSST</td>
+<td>its TNS designation, AT 2026qhm; every other catalogue module ran but found nothing</td>
+</tr>
+<tr>
+<td>Lasair LSST</td>
+<td>a DESI Legacy Survey galaxy 0.75″ away (rank 1, Sherlock: a supernova in this galaxy), and a faint star 1.38″ away (rank 2, Sherlock: a variable star)</td>
+</tr>
+<tr>
+<td>ANTARES LSST</td>
+<td>no catalogue matches</td>
+</tr>
+</tbody>
+</table>
+</div><p>Only Lasair found a plausible host. Notice how Sherlock gives a <em>different hypothesis for each match</em>: if the galaxy is the host, the transient is a supernova; if the star is the source, it is a variable star. The ranking says the galaxy is more likely. That is exactly why Alertissimo keeps the hypothesis on each match rather than as one verdict (see <a href="#5-what-the-source-is-and-what-the-transient-would-be">chapter 5</a>).</p>
+<details class="callout for-astronomers"><summary>For astronomers</summary><p>
+Lasair rank 1: <code>desi</code> ID <code>10000,83170,4789</code>, separation 0.749″ (N −0.43″, E +0.61″), search radius 20″, Tractor profile EXP, g = 22.91, r = 22.12, i = 21.87, z = 21.76; association SN, method <code>association</code>. Rank 2: <code>desi</code> ID <code>10000,83170,4758</code>, catalogued as a star, 1.376″, search radius 1.5″, r = 25.58; association VS. Fink LSST emitted records for all eleven modules on each of 16 sources, with null values except the TNS name and Gaia's variability flag (<code>"0"</code>); see <a href="#9-what-is-not-there-and-why">chapter 9</a> for the related defects.</p>
+</details><h2 id="5-what-the-source-is-and-what-the-transient-would-be">5. What the source is, and what the transient would be<a class="headerlink" href="#5-what-the-source-is-and-what-the-transient-would-be" title="Link to this section">#</a></h2>
+<p>A crossmatch record describes a <strong>catalogue source</strong>, not the transient. Two kinds of label can appear in it, and Alertissimo keeps them apart:</p>
+<ul>
+<li><strong>What the source is,</strong> according to its own catalogue: "galaxy", "star", "QSO". This is <code>classification.assessment.catalogue</code> in the record.</li>
+<li><strong>What the transient would be, if this match is the right one:</strong> a broker's hypothesis, such as Sherlock's "a supernova in this galaxy" or "this variable star flaring". This is <code>transient.classification</code> in the record, with a taxon so it can be compared with other brokers.</li>
+</ul>
+<pre class="mermaid">flowchart LR
+  subgraph rec[&quot;crossmatch@desi:lasair (one matched source)&quot;]
+    A[&quot;classification.assessment.catalogue.class&lt;br/&gt;= &amp;quot;galaxy&amp;quot;&lt;br/&gt;&lt;i&gt;what DESI says this source is&lt;/i&gt;&quot;]
+    B[&quot;transient.classification.best.class&lt;br/&gt;= &amp;quot;SN&amp;quot;&lt;br/&gt;&lt;i&gt;what Sherlock says the transient would be&lt;/i&gt;&quot;]
+    C[&quot;separation, rank,&lt;br/&gt;photometry, distance&quot;]
+    A ~~~ B ~~~ C
+  end
+</pre>
+<p>The distinction matters because the two can point in opposite directions. In SN 2023ixf's portfolio, one Pan-STARRS source 33″ away is catalogued as a "galaxy" (it is a bright knot of M101's disc), yet Lasair's object summary gives Sherlock's relation to it as "BS", a bright star, probably because its catalogued brightness (r = 12.3) looks like one; Lasair's ranked list gives the same source as "SN" instead. Kept apart, each statement remains true about what it describes, and the disagreement stays visible.</p>
+<div class="code-block" data-lang="dsl"><div class="highlight"><pre><span></span><code><span class="k">objects</span><span class="w"> </span><span class="m">170587117485817955</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">lsst</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">lasair</span>
+<span class="k">with</span><span class="w"> </span><span class="n">crossmatch</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">lasair</span>
+<span class="k">filter</span><span class="w"> </span><span class="nb">crossmatch</span><span class="nd">@desi:lasair</span>.<span class="n">transient.classification.best.taxon</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"supernova"</span>
+</code></pre></div>
+</div>
+<p>This keeps the candidate when Lasair's DESI match says "a supernova in this galaxy". The taxon comes from Lasair's reviewed Sherlock vocabulary, so <code>"supernova"</code> matches Sherlock's <code>SN</code>. For AT 2026qhm it holds, through the rank-1 galaxy.</p>
+<details class="callout for-astronomers"><summary>For astronomers</summary><p>
+Sherlock's <code>association_type</code> maps to <code>crossmatch@&lt;catalogue&gt;:lasair.transient.classification.best.class</code>; <code>classificationReliability</code> maps to <code>best.method</code> as the native labels <code>synonym</code>, <code>association</code> or <code>annotation</code> (not a score); <code>best.taxon</code> is derived from Lasair's reviewed Sherlock rows (<code>SN</code> → 2220, 2242, 2246; <code>BS</code> → 1000, 2233, 2320). The catalogue's own type maps to <code>classification.assessment.catalogue.class</code>, whose <code>best</code> stays empty because no selection rule exists for catalogue labels. Edges such as <code>--host_of--&gt;</code> are planned as mirrors of these record fields, not as a separate source of truth.</p>
+</details><h2 id="6-what-alertissimo-adds">6. What Alertissimo adds<a class="headerlink" href="#6-what-alertissimo-adds" title="Link to this section">#</a></h2>
+<p><strong>One shape for every catalogue.</strong> Whichever broker delivers it, a catalogue source's facts land at the same paths: <code>identity.object_id</code>, <code>position.ra</code>, <code>photometry.&lt;band&gt;.mag</code> and <code>.error</code>, <code>redshift</code>, <code>distance.estimate.&lt;method&gt;</code>, <code>separation.total</code>, <code>rank</code>, <code>search_radius</code>. A program written for one broker's crossmatches reads another's.</p>
+<p><strong>Native band names.</strong> Each catalogue keeps its own bands: Gaia's <code>G</code>, <code>BP</code>, <code>RP</code>; WISE's <code>W1</code> to <code>W4</code>; 2MASS's <code>J</code>, <code>H</code>, <code>K</code>. Alertissimo knows which bands each catalogue has, so "every band" means that catalogue's bands:</p>
+<div class="code-block" data-lang="dsl"><div class="highlight"><pre><span></span><code><span class="k">objects</span><span class="w"> </span><span class="n">ZTF23aaklqou</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">ztf</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">alerce</span>
+<span class="k">with</span><span class="w"> </span><span class="n">crossmatch</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">alerce</span>
+<span class="k">filter</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="k">every</span><span class="w"> </span><span class="nv">{filter}</span><span class="p">:</span><span class="w"> </span><span class="p">(</span><span class="nb">crossmatch</span><span class="nd">@unwise:alerce</span>.<span class="n">photometry.</span><span class="nv">{filter}</span>.<span class="n">psf.mag</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="m">18</span><span class="p">)</span>
+</code></pre></div>
+</div>
+<p>For SN 2023ixf this holds only if both unWISE bands are brighter than 18; the capture mapped W1 (16.7) but not W2, so the answer is <strong>unknown</strong>, never a guess. Without a catalogue, "every band" has no meaning, and the program is rejected:</p>
+<!-- dsl-check: expect-error "qualify catalogue crossmatches by producer" -->
+
+<div class="code-block" data-lang="dsl"><div class="highlight"><pre><span></span><code><span class="k">objects</span><span class="w"> </span><span class="n">ZTF23aaklqou</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">ztf</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">alerce</span>
+<span class="k">with</span><span class="w"> </span><span class="n">crossmatch</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">alerce</span>
+<span class="k">filter</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="k">every</span><span class="w"> </span><span class="nv">{filter}</span><span class="p">:</span><span class="w"> </span><span class="p">(</span><span class="n">crossmatch.photometry.</span><span class="nv">{filter}</span>.<span class="n">mag</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="m">18</span><span class="p">)</span>
+</code></pre></div>
+</div>
+<p><strong>Nothing fused.</strong> If three brokers report the same source, the portfolio holds three records. For SN 2023ixf, the same Gaia DR1 source (G = 20.444) arrives from ALeRCE's catalogue service and from Fink's and ANTARES's copies of the ZTF packet; the same Pan-STARRS source arrives from Fink, ANTARES and Lasair. Their separations differ slightly, because each broker measured from a different position, and you can see that.</p>
+<p><strong>Canonical, evidenced names.</strong> <code>panstarrs_dr1</code> means DR1 because the evidence says so (see <a href="#3-the-catalogues-by-what-they-tell-you">chapter 3</a>); a broker calling a table "PS1" or "PanSTARRS DR1" doesn't change what it is.</p>
+<p><strong>Honest absence.</strong> A catalogue that returned nothing is not evidence that nothing is there: brokers search different catalogues, radii and depths. Conditions on a missing match are unknown, and unknown never counts as false.</p>
+<details class="callout for-astronomers"><summary>For astronomers</summary><p>
+Band domains are declared per producer in the ontology (<code>producer_domains</code>), so <code>for every {filter}</code> ranges over the referenced record's producer's bands; a producer with an empty domain (<code>vsx</code>, <code>ucac4</code>, radio and X-ray catalogues) fails validation with "declares no photometric bands". Packet-based crossmatches produce one record per alert; use <code>for any</code>, <code>count(…)</code> or a producer-qualified path to reason over them. Units are fixed by the ontology: degrees for positions and positional errors (Gaia's mas are scaled), arcseconds for separations and radii, Mpc or pc for distances as declared per estimate.</p>
+</details><h2 id="7-why-several-brokers-are-better-than-one">7. Why several brokers are better than one<a class="headerlink" href="#7-why-several-brokers-are-better-than-one" title="Link to this section">#</a></h2>
+<p>This is not a slogan; the two running examples show it.</p>
+<p><strong>Coverage no single broker offers.</strong> For SN 2023ixf, only Lasair identified M101 as the host, with a redshift-independent distance. Only ALeRCE reported the Hubble source almost exactly at the supernova's position, and the radio source nearby. Only Fink reported SIMBAD's and TNS's types. For AT 2026qhm, only Lasair found a host galaxy at all. A program asking one broker would have missed most of this.</p>
+<p><strong>Agreement as confidence.</strong> When independent routes report the same source with the same values, you can trust it. Gaia DR1's G = 20.444 for the source 5.3″ from SN 2023ixf arrives identically through ALeRCE's catalogue service and through the ZTF packet copies in Fink and ANTARES.</p>
+<p><strong>Disagreement as information.</strong> Lasair's Sherlock places SN 2023ixf in M101 at 6.77 Mpc, from NED's redshift-independent distances. Fink's Mangrove host candidate is a smaller catalogue entry 18.5″ away, with a distance of 11.1 Mpc derived from its redshift. At such small distances, a galaxy's own motion distorts redshift-based distances badly, which is exactly why a redshift-independent distance is preferred for M101. You only notice this if you see both.</p>
+<p><strong>Recovering what one broker misses.</strong> In December 2026, live checks found Fink's Rubin cone searches silently missing objects in some fields, even though Fink knew those objects by name. Asking several brokers at once found them through the others, and Fink's own data then arrived through name lookups, which aren't affected (see <a href="discovery-integration.html">Discovery support</a>).</p>
+<div class="code-block" data-lang="dsl"><div class="highlight"><pre><span></span><code><span class="k">objects</span><span class="w"> </span><span class="n">ZTF23aaklqou</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">ztf</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">alerce</span><span class="p">,</span><span class="w"> </span><span class="n">fink</span>
+<span class="k">with</span><span class="w"> </span><span class="n">crossmatch</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">alerce</span>
+<span class="k">with</span><span class="w"> </span><span class="n">crossmatch</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">fink</span>
+<span class="k">filter</span><span class="w"> </span><span class="nb">crossmatch</span><span class="nd">@gaia_dr1:alerce</span>.<span class="n">photometry.G.mag</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="m">21</span><span class="w"> </span><span class="k">and</span><span class="w"> </span><span class="nb">crossmatch</span><span class="nd">@gaia_dr1:fink</span>.<span class="n">photometry.G.mag</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="m">21</span>
+</code></pre></div>
+</div>
+<p>This asks both routes about the same Gaia source and keeps the candidate only if both agree it is brighter than magnitude 21. For SN 2023ixf, both say 20.444.</p>
+<details class="callout for-astronomers"><summary>For astronomers</summary><p>
+The redshift implied by Mangrove's two distances, through D_L = (1 + z)² D_A, is z ≈ 0.0018 (D_L/D_A = 1.00357); TNS gives z = 0.0008 for SN 2023ixf, consistent with M101's systemic velocity. At these distances peculiar velocities of a few hundred km/s are comparable to the Hubble flow, so redshift distances are unreliable; NED-D collects Cepheid and other redshift-independent distances. The Mangrove entry's designation (RA 210.91596°, Dec +54.31578°) places it 18.5″ from the supernova, likely an HII region or knot catalogued as a separate object. The Fink/LSST evidence is recorded in <a href="provider-field-coverage.html">provider field coverage</a> (production cone comparisons, 3 December 2026).</p>
+</details><h2 id="8-worked-examples">8. Worked examples<a class="headerlink" href="#8-worked-examples" title="Link to this section">#</a></h2>
+<p>Each program below is checked against Alertissimo when the documentation is built. Results are from the 9 December 2026 captures.</p>
+<p><strong>Find the object first.</strong> A cone search around a position, through one broker:</p>
+<div class="code-block" data-lang="dsl"><div class="highlight"><pre><span></span><code><span class="k">objects</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">ztf</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">alerce</span>
+<span class="k">inside</span><span class="w"> </span><span class="p">(</span><span class="m">210.910674</span><span class="p">,</span><span class="w"> </span><span class="m">54.311650</span><span class="p">,</span><span class="w"> </span><span class="m">10arcsec</span><span class="p">)</span>
+</code></pre></div>
+</div>
+<p>For SN 2023ixf's position, ALeRCE returned two objects: <code>ZTF23aaklqou</code> (0.07″) and an older <code>ZTF18aaksqum</code> (8.2″).</p>
+<p><strong>Is there a galaxy right at the position?</strong> A compact extended source within 2″ of AT 2026qhm, in the DESI Legacy Survey, through Lasair:</p>
+<div class="code-block" data-lang="dsl"><div class="highlight"><pre><span></span><code><span class="k">objects</span><span class="w"> </span><span class="m">170587117485817955</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">lsst</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">lasair</span>
+<span class="k">with</span><span class="w"> </span><span class="n">crossmatch</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">lasair</span>
+<span class="k">filter</span><span class="w"> </span><span class="k">count</span><span class="p">(</span><span class="nb">crossmatch</span><span class="nd">@desi:lasair</span><span class="w"> </span><span class="k">where</span><span class="w"> </span><span class="n">separation.total</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="m">2</span><span class="w"> </span><span class="k">and</span><span class="w"> </span><span class="n">morphology.type</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"EXP"</span><span class="p">)</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="m">1</span>
+</code></pre></div>
+</div>
+<p>Holds: the rank-1 DESI galaxy is 0.75″ away with an exponential (EXP) profile.</p>
+<p><strong>Is the host close, physically?</strong> Keep candidates where some match is a plausible host within 20 kiloparsecs, according to Lasair:</p>
+<div class="code-block" data-lang="dsl"><div class="highlight"><pre><span></span><code><span class="k">objects</span><span class="w"> </span><span class="n">ZTF23aaklqou</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">ztf</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">lasair</span>
+<span class="k">with</span><span class="w"> </span><span class="n">crossmatch</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">lasair</span>
+<span class="k">filter</span><span class="w"> </span><span class="k">count</span><span class="p">(</span><span class="n">crossmatch</span><span class="w"> </span><span class="k">where</span><span class="w"> </span><span class="n">transient.classification.best.taxon</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"supernova"</span><span class="w"> </span><span class="k">and</span><span class="w"> </span><span class="n">separation.projected</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="m">20</span><span class="p">)</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="m">1</span>
+</code></pre></div>
+</div>
+<p>Holds for SN 2023ixf: M101's rank-1 match has a projected separation of 8.67 kpc.</p>
+<p><strong>Is it a nearby star?</strong> A significant Gaia parallax means a star in our Galaxy:</p>
+<div class="code-block" data-lang="dsl"><div class="highlight"><pre><span></span><code><span class="k">objects</span><span class="w"> </span><span class="n">ZTF23aaklqou</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">ztf</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">alerce</span>
+<span class="k">with</span><span class="w"> </span><span class="n">crossmatch</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">alerce</span>
+<span class="k">filter</span><span class="w"> </span><span class="nb">crossmatch</span><span class="nd">@gaia_dr2:alerce</span>.<span class="n">astrometric_solution.parallax</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="m">1</span><span class="w"> </span><span class="k">and</span><span class="w"> </span><span class="nb">crossmatch</span><span class="nd">@gaia_dr2:alerce</span>.<span class="n">astrometric_solution.parallax.error</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="m">0.2</span>
+</code></pre></div>
+</div>
+<p>Unknown for SN 2023ixf: the Gaia DR2 source 5.3″ away has no parallax in the capture. Gaia's astrometric excess noise is more telling here:</p>
+<div class="code-block" data-lang="dsl"><div class="highlight"><pre><span></span><code><span class="k">objects</span><span class="w"> </span><span class="n">ZTF23aaklqou</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">ztf</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">alerce</span>
+<span class="k">with</span><span class="w"> </span><span class="n">crossmatch</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">alerce</span>
+<span class="k">filter</span><span class="w"> </span><span class="nb">crossmatch</span><span class="nd">@gaia_dr2:alerce</span>.<span class="n">astrometric_solution.excess_noise.significance</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="m">2</span>
+</code></pre></div>
+</div>
+<p>Holds: a significance of 81 means the source is not a clean point, as expected for a knot in a galaxy.</p>
+<p><strong>Is it a known variable star?</strong></p>
+<div class="code-block" data-lang="dsl"><div class="highlight"><pre><span></span><code><span class="k">objects</span><span class="w"> </span><span class="n">ZTF23aaklqou</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">ztf</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">alerce</span>
+<span class="k">with</span><span class="w"> </span><span class="n">crossmatch</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">alerce</span>
+<span class="k">filter</span><span class="w"> </span><span class="k">exists</span><span class="w"> </span><span class="nb">crossmatch</span><span class="nd">@vsx:alerce</span>.<span class="n">position.ra</span>
+</code></pre></div>
+</div>
+<p>False for SN 2023ixf: <code>exists</code> asks whether a VSX match came back, and ALeRCE returned none within its 10″. Read that narrowly: it says this broker found no VSX star in this search, not that no variable star is there.</p>
+<p><strong>What did TNS say?</strong></p>
+<div class="code-block" data-lang="dsl"><div class="highlight"><pre><span></span><code><span class="k">objects</span><span class="w"> </span><span class="n">ZTF23aaklqou</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">ztf</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">fink</span>
+<span class="k">with</span><span class="w"> </span><span class="n">crossmatch</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">fink</span>
+<span class="k">filter</span><span class="w"> </span><span class="nb">crossmatch</span><span class="nd">@tns:fink</span>.<span class="n">classification.assessment.catalogue.taxon</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"supernova"</span>
+</code></pre></div>
+</div>
+<p>Holds: Fink reports TNS's type "SN II", taxon 2224, which lies under "supernova".</p>
+<p><strong>How far away is the host?</strong></p>
+<div class="code-block" data-lang="dsl"><div class="highlight"><pre><span></span><code><span class="k">objects</span><span class="w"> </span><span class="n">ZTF23aaklqou</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">ztf</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">fink</span>
+<span class="k">with</span><span class="w"> </span><span class="n">crossmatch</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">fink</span>
+<span class="k">filter</span><span class="w"> </span><span class="nb">crossmatch</span><span class="nd">@mangrove:fink</span>.<span class="n">distance.estimate.cosmological.luminosity</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="m">50</span>
+</code></pre></div>
+</div>
+<p>Holds: Mangrove's luminosity distance is 11.1 Mpc. Compare it with Lasair's redshift-independent 6.77 Mpc from <a href="#7-why-several-brokers-are-better-than-one">chapter 7</a>.</p>
+<p><strong>Packet neighbours on another broker.</strong> ANTARES reads the same ZTF packet as Fink:</p>
+<div class="code-block" data-lang="dsl"><div class="highlight"><pre><span></span><code><span class="k">objects</span><span class="w"> </span><span class="n">ZTF23aaklqou</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">ztf</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">antares</span>
+<span class="k">with</span><span class="w"> </span><span class="n">crossmatch</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">antares</span>
+<span class="k">filter</span><span class="w"> </span><span class="nb">crossmatch</span><span class="nd">@panstarrs_dr1:antares</span>.<span class="n">classification.contest.star.galaxy.score</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="m">0.5</span>
+</code></pre></div>
+</div>
+<p>False for SN 2023ixf: the score is 0.643, leaning towards a star, which for a knot in a nearby galaxy is a reminder that point-like is not the same as stellar.</p>
+<h2 id="9-what-is-not-there-and-why">9. What is not there, and why<a class="headerlink" href="#9-what-is-not-there-and-why" title="Link to this section">#</a></h2>
+<p>Honesty about limits is part of the case for multi-broker work. These are the gaps that affect crossmatches today.</p>
+<aside class="callout limitation"><p class="callout-title">Limitation</p><p>
+<strong>Several brokers can't be named in one crossmatch clause.</strong> <code>with crossmatch via alerce, fink, …</code> is rejected; write one <code>with crossmatch via …</code> per broker, as in <a href="#7-why-several-brokers-are-better-than-one">chapter 7</a>.</p>
+</aside><!-- dsl-check: expect-error "with broker lists currently require classification" -->
+
+<div class="code-block" data-lang="dsl"><div class="highlight"><pre><span></span><code><span class="k">objects</span><span class="w"> </span><span class="n">ZTF23aaklqou</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">ztf</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">alerce</span><span class="p">,</span><span class="w"> </span><span class="n">fink</span><span class="p">,</span><span class="w"> </span><span class="n">lasair</span><span class="p">,</span><span class="w"> </span><span class="n">antares</span>
+<span class="k">with</span><span class="w"> </span><span class="n">crossmatch</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">alerce</span><span class="p">,</span><span class="w"> </span><span class="n">fink</span><span class="p">,</span><span class="w"> </span><span class="n">lasair</span><span class="p">,</span><span class="w"> </span><span class="n">antares</span>
+</code></pre></div>
+</div>
+<aside class="callout limitation"><p class="callout-title">Limitation</p><p>
+<strong>A catalogue's own label can't be tested inside a same-record count.</strong> In <code>count(crossmatch where …)</code>, a path starting with <code>classification</code> is read as the top-level classification product, not the match's embedded label. Test the label with a producer-qualified path outside the count instead.</p>
+</aside><p><strong>Catalogues Alertissimo receives but doesn't map yet</strong>, each recorded in the pair's ledger with a reason:</p>
+<ul>
+<li><strong>XMM (ALeRCE):</strong> coordinates arrive with radian-sized values under a degree label, and still disagree with the reported separations; every field is held until the upstream defect is fixed.</li>
+<li><strong>Radio, X-ray and isophotal shapes</strong> (FIRST and NVSS fluxes, ROSAT count rates, 2MASS XSC shapes): positions are mapped, the measurements wait for a general shape for such quantities.</li>
+<li><strong>Twelve catsHTM catalogues</strong> advertised by ALeRCE's service (AKARI, CRTS, COSMOS, IPHAS, Spitzer IRAC and SAGE, PTF, SWIRE, SDSS spectroscopy, VISTA VIKING, VST ATLAS and KiDS) had no row in any capture yet.</li>
+<li><strong>Specialist detail</strong> (non-standard apertures, scan geometry, correlation coefficients and the like) is kept raw and mapped on request.</li>
+</ul>
+<p><strong>Known defects found while writing this document,</strong> to be fixed in follow-up work:</p>
+<ul>
+<li><strong>Lasair: M101 arrives as <code>crossmatch@unknown:lasair</code>.</strong> Sherlock's table <code>NED D</code> (and <code>NED_D</code> on another route), and <code>PS1</code> on its per-object route, are missing from the table-name map, so those matches fall back to the <code>unknown</code> producer. The native table name is kept in <code>provenance.producer.name</code>, so nothing is lost, but the matches aren't reachable as <code>ned_d</code> or <code>panstarrs_dr1</code>. Its magnitude filter <code>unk</code> also became a band literally named <code>unk</code>.</li>
+<li><strong>Lasair: TNS discovery date is a display string.</strong> <code>time.discovery_date</code> holds "19th May 2023 at 17:27:15" rather than a machine-readable value; the same response carries the MJD (60083.727).</li>
+<li><strong>Fink LSST: empty and failed lookups become records.</strong> Catalogue modules that found nothing still produce crossmatch records with only null values, and SIMBAD's failure marker <code>Fail</code> is mapped as if it were a type.</li>
+<li><strong>ALeRCE: the Hubble Source Catalog ID</strong> arrives as a decimal number and is stored as <code>"11065530.0"</code>.</li>
+<li><strong>Fink ZTF objects have no object-level position,</strong> so Fink's cone results carry no separation from the search centre, and Fink/ZTF can't yet serve as a counterpart source for cross-survey matching.</li>
+<li><strong>No catalogue matches from ANTARES</strong> for either running example, although its mappings cover many catalogues; whether that is coverage or radius was not established by these captures.</li>
+</ul>
+<details class="callout for-astronomers"><summary>For astronomers</summary><p>
+Each ledger entry carries one of four reasons: pipeline bookkeeping, redundancy with a mapped field, meaning genuinely unestablished, or specialist detail. The ledgers are <code>alertissimo/data_layer/providers/&lt;broker&gt;/&lt;survey&gt;/unmapped_fields.yaml</code>. The defects above are reproducible from the evidence file: the Lasair records show <code>provenance.producer.name</code> = <code>NED D</code>, <code>NED_D</code> and <code>PS1</code> with <code>provenance.producer.id</code> = <code>unknown</code>.</p>
+</details><h2 id="10-for-astronomers-conventions-reference">10. For astronomers: conventions reference<a class="headerlink" href="#10-for-astronomers-conventions-reference" title="Link to this section">#</a></h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Quantity</th>
+<th>Unit and convention in Alertissimo</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Position (<code>position.ra</code>, <code>.dec</code>)</td>
+<td>degrees, ICRS; epoch per <code>astrometric_solution.epoch</code> where given</td>
+</tr>
+<tr>
+<td>Positional error (<code>position.ra.error</code>, <code>.dec.error</code>)</td>
+<td>degrees; the RA error is σ(α cos δ)</td>
+</tr>
+<tr>
+<td>Separation (<code>separation.total</code>, <code>.north</code>, <code>.east</code>)</td>
+<td>arcseconds; <code>separation.projected</code> in kpc where the broker computes it</td>
+</tr>
+<tr>
+<td>Search radius (<code>search_radius</code>)</td>
+<td>arcseconds; unknown when the broker reports none or a composite marker</td>
+</tr>
+<tr>
+<td>Proper motion (<code>astrometric_solution.proper_motion.ra</code>, <code>.dec</code>)</td>
+<td>mas/yr; RA as μ_α* (μ_α cos δ)</td>
+</tr>
+<tr>
+<td>Parallax (<code>astrometric_solution.parallax</code>)</td>
+<td>mas; negative values are kept</td>
+</tr>
+<tr>
+<td>Magnitudes (<code>photometry.&lt;band&gt;.mag</code>)</td>
+<td>each catalogue's own system and band names (Vega for 2MASS and WISE profile fits, AB for unWISE, GALEX and DECaLS, native for SDSS model magnitudes)</td>
+</tr>
+<tr>
+<td>Native fluxes (<code>photometry.&lt;band&gt;.flux.native</code>)</td>
+<td>the catalogue's own unit (e⁻/s for Gaia, DN for WISE), stated in <code>.unit</code></td>
+</tr>
+<tr>
+<td>Calibrated fluxes (<code>photometry.&lt;band&gt;.flux</code>)</td>
+<td>nJy; DECaLS errors from inverse variances (σ = 3631 / √ivar)</td>
+</tr>
+<tr>
+<td>Upper limits</td>
+<td><code>photometry.&lt;band&gt;.upper_limit</code>, from quality flags (2MASS and AllWISE <code>ph_qual</code>, AllWISE aperture bit 32)</td>
+</tr>
+<tr>
+<td>Distances (<code>distance.estimate.&lt;method&gt;</code>)</td>
+<td>unit stated per estimate (pc for Gaia and Bailer-Jones, Mpc for Sherlock and Mangrove); <code>cosmological</code> holds luminosity, comoving and angular-diameter distances, related by D_L = (1 + z)² D_A</td>
+</tr>
+<tr>
+<td>Redshift</td>
+<td><code>redshift</code> (spectroscopic or unspecified) and <code>redshift.photometric</code>, with <code>.error</code></td>
+</tr>
+<tr>
+<td>Sentinels</td>
+<td>catalogue fill values (−999, null strings) become unknown, never zero</td>
+</tr>
+</tbody>
+</table>
+</div>
+    </article>
+    <footer class="page-footer">Generated from <a href="https://github.com/sambolino/alertissimo/blob/main/docs/diversity/crossmatch.md"><code>docs/diversity/crossmatch.md</code></a> by <code>scripts/build_docs.py</code>. Edit the Markdown, not this page.</footer>
+  </main>
+</div>
+<script src="vendor/mermaid-12.4.1.min.js"></script>
+<script>mermaid.initialize({startOnLoad: true, securityLevel: 'strict', theme: window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'default'});</script>
+</body>
+</html>

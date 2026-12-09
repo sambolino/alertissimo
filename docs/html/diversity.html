@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Broker diversity · Alertissimo documentation</title>
+<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="assets/pygments.css">
+</head>
+<body>
+<header class="site-header">
+  <a class="site-title" href="index.html">Alertissimo documentation</a>
+</header>
+<div class="layout">
+  <nav class="sidebar" aria-label="Documentation">
+    <div class="sidebar-section">
+<p class="nav-home"><a href="index.html">All documents</a></p>
+<p class="nav-group">Broker diversity</p><ul>
+<li><a href="diversity.html" aria-current="page">Broker diversity</a></li>
+<li><a href="crossmatch-diversity.html">Crossmatch diversity</a></li>
+<li><a href="glossary.html">Glossary</a></li>
+</ul>
+<p class="nav-group">Introduction</p><ul>
+<li><a href="overview.html">Overview</a></li>
+<li><a href="architecture.html">Architecture and development contract</a></li>
+</ul>
+<p class="nav-group">Language</p><ul>
+<li><a href="dsl-collections.html">Collection expressions</a></li>
+<li><a href="discovery-integration.html">Discovery support</a></li>
+<li><a href="discovery-live-acceptance.html">Live discovery acceptance</a></li>
+</ul>
+<p class="nav-group">Data and semantics</p><ul>
+<li><a href="classification-policy.html">Classifier inventory and confirmation policy</a></li>
+<li><a href="provider-field-coverage.html">Provider field coverage</a></li>
+<li><a href="recipe-runtime.html">Recipe runtime</a></li>
+<li><a href="portfolio-access.html">Application access to results</a></li>
+</ul>
+<p class="nav-group">Interface</p><ul>
+<li><a href="classification-comparison-view.html">Classification comparison view</a></li>
+<li><a href="ui-state.html">UI state and remaining work</a></li>
+</ul>
+<p class="nav-group">Project</p><ul>
+<li><a href="next-functional-work.html">Next functional work</a></li>
+</ul>
+    </div>
+    <div class="sidebar-section toc">
+<p class="toc-title">On this page</p>
+<div class="toc">
+<ul>
+<li><a href="#the-documents">The documents</a></li>
+<li><a href="#the-journey-of-an-alert">The journey of an alert</a></li>
+<li><a href="#four-brokers-two-surveys-eight-pairs">Four brokers, two surveys, eight pairs</a></li>
+<li><a href="#what-alertissimo-does-with-an-answer">What Alertissimo does with an answer</a></li>
+<li><a href="#running-examples">Running examples</a></li>
+<li><a href="#how-to-read-the-boxes">How to read the boxes</a></li>
+</ul>
+</div>
+
+    </div>
+  </nav>
+  <main class="content">
+    <article>
+<h1 id="broker-diversity-an-introduction">Broker diversity: an introduction<a class="headerlink" href="#broker-diversity-an-introduction" title="Link to this section">#</a></h1>
+<p>Every night, telescopes that survey the sky report thousands of things that changed: a star that brightened, a new point of light in a galaxy, an asteroid that moved. Four public <strong>alert brokers</strong> read those reports, add what they know, and pass them on. They don't add the same things. Alertissimo is built on the idea that this diversity is valuable: seeing what every broker says, side by side and without blending their answers into one, tells you more than any single broker can.</p>
+<p>This series explains that diversity concretely. It is written for two readers at once:</p>
+<ul>
+<li><strong>If you are new to astronomy,</strong> read the plain text of each chapter. It assumes school physics (light, brightness, colour, distance) and defines every other term the first time it appears, with a link to the <a href="glossary.html">glossary</a>.</li>
+<li><strong>If you are an astronomer,</strong> open the boxes titled <em>For astronomers</em>. They give exact field names, units, conventions, releases and sources, and they point to the evidence.</li>
+</ul>
+<p>Everyone can use the worked examples. They are real Alertissimo programs, checked against the code every time the documentation is built.</p>
+<h2 id="the-documents">The documents<a class="headerlink" href="#the-documents" title="Link to this section">#</a></h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Document</th>
+<th>Question it answers</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="crossmatch-diversity.html">Crossmatch diversity</a></td>
+<td>What was already known at this position in the sky, and who tells you?</td>
+<td>Available</td>
+</tr>
+<tr>
+<td>Classification diversity</td>
+<td>What do the brokers think this object is, and how do their opinions combine?</td>
+<td>Planned</td>
+</tr>
+<tr>
+<td>Other diversities</td>
+<td>How do brokers measure light, time and completeness differently?</td>
+<td>Planned</td>
+</tr>
+<tr>
+<td><a href="glossary.html">Glossary</a></td>
+<td>The vocabulary shared by all three</td>
+<td>Available</td>
+</tr>
+</tbody>
+</table>
+</div><h2 id="the-journey-of-an-alert">The journey of an alert<a class="headerlink" href="#the-journey-of-an-alert" title="Link to this section">#</a></h2>
+<p>A <strong>survey</strong> telescope photographs the same patches of sky again and again. Software subtracts an older reference image from each new one, so that only what changed remains, and sends an <strong>alert</strong> for every significant change. <strong>Brokers</strong> receive the alert stream, compare each alert with catalogues and with earlier alerts, run classifiers, and make the results searchable. Alertissimo asks the brokers on your behalf and keeps their answers separate, so you can compare them.</p>
+<pre class="mermaid">flowchart LR
+  T[&quot;Survey telescope&lt;br/&gt;(ZTF, Rubin)&quot;] --&gt; S[&quot;Alert stream&lt;br/&gt;(one alert per change)&quot;]
+  S --&gt; A1[&quot;ALeRCE&quot;]
+  S --&gt; A2[&quot;Fink&quot;]
+  S --&gt; A3[&quot;Lasair&quot;]
+  S --&gt; A4[&quot;ANTARES&quot;]
+  A1 --&gt; X[&quot;Alertissimo&lt;br/&gt;asks, keeps answers apart&quot;]
+  A2 --&gt; X
+  A3 --&gt; X
+  A4 --&gt; X
+  X --&gt; U[&quot;You&lt;br/&gt;one program, eight sources&quot;]
+</pre>
+<h2 id="four-brokers-two-surveys-eight-pairs">Four brokers, two surveys, eight pairs<a class="headerlink" href="#four-brokers-two-surveys-eight-pairs" title="Link to this section">#</a></h2>
+<p>The two surveys cover different skies with different instruments:</p>
+<ul>
+<li><strong>ZTF</strong>, the Zwicky Transient Facility, observes the northern sky from Palomar Observatory in California in three colour filters (g, r and i), and has issued public alerts since 2018.</li>
+<li><strong>Rubin</strong>, the Vera C. Rubin Observatory in Chile, observes the southern sky for its Legacy Survey of Space and Time (<strong>LSST</strong>) in six filters (u, g, r, i, z and y). It sees much fainter objects and produces far more alerts.</li>
+</ul>
+<p>Each of the four brokers handles both surveys, but separately: the same broker can offer different things for ZTF and for Rubin. Alertissimo therefore treats each <strong>broker/survey pair</strong> as its own source, eight in all.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Broker</th>
+<th>Home</th>
+<th>Character</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ALeRCE</td>
+<td>Chile</td>
+<td>machine-learned classifiers for every object; a broad catalogue service (catsHTM)</td>
+</tr>
+<tr>
+<td>Fink</td>
+<td>France</td>
+<td>many specialised science modules per alert; per-alert catalogue matches</td>
+</tr>
+<tr>
+<td>Lasair</td>
+<td>United Kingdom</td>
+<td>Sherlock, a contextual classifier that reasons from nearby catalogue sources</td>
+</tr>
+<tr>
+<td>ANTARES</td>
+<td>United States (NOIRLab)</td>
+<td>filters and tags; catalogue matches with per-catalogue radii</td>
+</tr>
+</tbody>
+</table>
+</div><details class="callout for-astronomers"><summary>For astronomers</summary><p>
+Pairs are written <code>broker/survey</code> (for example <code>fink/lsst</code>). Each pair has its own declarations under <code>alertissimo/data_layer/providers/&lt;broker&gt;/&lt;survey&gt;/</code>: endpoints, capabilities, mappings, an unmapped-field ledger and a classifier inventory. What a pair can answer is decided by those files, not by the broker's name. <a href="provider-field-coverage.html">Provider field coverage</a> records the evidence for every mapping.</p>
+</details><h2 id="what-alertissimo-does-with-an-answer">What Alertissimo does with an answer<a class="headerlink" href="#what-alertissimo-does-with-an-answer" title="Link to this section">#</a></h2>
+<p>Alertissimo turns each broker response into <strong>records</strong>: small, typed sets of facts with a fixed vocabulary, so that the same kind of fact is in the same place whichever broker delivered it. Every record says what it is, who produced it and who delivered it:</p>
+<pre class="mermaid">flowchart LR
+  N[&quot;crossmatch&quot;] --- Q[&quot;@sdss_dr12&quot;] --- C[&quot;:lasair&quot;] --- P[&quot;.transient.classification.best.taxon&quot;]
+  N -.- n1[&quot;kind of record:&lt;br/&gt;a catalogue source near the transient&quot;]
+  Q -.- q1[&quot;producer:&lt;br/&gt;who made the facts (SDSS DR12)&quot;]
+  C -.- c1[&quot;channel:&lt;br/&gt;who delivered them (Lasair)&quot;]
+  P -.- p1[&quot;path:&lt;br/&gt;which fact (Sherlock&#x27;s hypothesis, as a taxon)&quot;]
+</pre>
+<p>All records about one object form its <strong>portfolio</strong>. Records from different brokers are never merged into one averaged record: if three brokers report the same galaxy, the portfolio holds three records, and their differences stay visible. That is the design choice this whole series illustrates.</p>
+<p>A program then runs through a fixed pipeline:</p>
+<pre class="mermaid">flowchart LR
+  D[&quot;Discovery&lt;br/&gt;find candidates&quot;] --&gt; E[&quot;Evidence&lt;br/&gt;fetch what the question needs&quot;] --&gt; L[&quot;Local evaluation&lt;br/&gt;check every condition&quot;] --&gt; C[&quot;confirm&lt;br/&gt;count agreeing brokers&quot;] --&gt; R[&quot;latest&lt;br/&gt;rank the survivors&quot;]
+</pre>
+<h2 id="running-examples">Running examples<a class="headerlink" href="#running-examples" title="Link to this section">#</a></h2>
+<p>The same objects appear throughout the series, so you can follow one transient through every broker.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Object</th>
+<th>What it is</th>
+<th>Why it is useful</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>SN 2023ixf</strong> (<code>ZTF23aaklqou</code>)</td>
+<td>A supernova, the explosion of a massive star, in the nearby spiral galaxy M101 (the Pinwheel Galaxy), discovered in May 2023</td>
+<td>One of the brightest and closest supernovae in years, well studied, in a famous host galaxy, and covered by all four brokers on ZTF</td>
+</tr>
+<tr>
+<td><strong>AT 2026qhm</strong> (<code>170587117485817955</code>)</td>
+<td>A faint Rubin transient in a distant galaxy</td>
+<td>Shows the Rubin side: fainter objects, different catalogues, different broker coverage</td>
+</tr>
+</tbody>
+</table>
+</div><p>Its ZTF identifier wasn't assumed: each broker was asked for objects within 10 arcseconds of the supernova's reported position. All four returned <code>ZTF23aaklqou</code>; ALeRCE and ANTARES also returned an older, unrelated object about 8 arcseconds away. Fink returned the right object but no position for it, because Fink's ZTF objects carry no object-level position (only their individual alerts do).</p>
+<details class="callout for-astronomers"><summary>For astronomers</summary><p>
+The examples come from read-only captures made on 9 December 2026 at commit <code>4dc8eaa</code> (DSL version 37), with <code>scripts/capture_doc_examples.py</code>. The committed <a href="https://github.com/sambolino/alertissimo/blob/main/docs/diversity/evidence/2026-12-09-crossmatch.json">evidence file</a> holds every crossmatch record the documents quote, deduplicated, with the requests that produced them; the <a href="https://github.com/sambolino/alertissimo/blob/main/docs/diversity/evidence/2026-12-09-capture-summary.md">capture summary</a> lists every program and its outcome. Raw provider payloads (41 MB) are kept outside the repository and can be regenerated with the script.</p>
+<p>SN 2023ixf: TNS position RA 210.910674°, Dec +54.311651°. AT 2026qhm: RA 62.457625°, Dec −48.481490° (TNS position as delivered by Lasair).</p>
+</details><h2 id="how-to-read-the-boxes">How to read the boxes<a class="headerlink" href="#how-to-read-the-boxes" title="Link to this section">#</a></h2>
+<aside class="callout note"><p class="callout-title">Note</p><p>
+A <em>Note</em> adds something useful that isn't essential.</p>
+</aside><aside class="callout limitation"><p class="callout-title">Limitation</p><p>
+A <em>Limitation</em> says what a broker or Alertissimo cannot do yet, and why. Each document ends with a chapter that collects them.</p>
+</aside><details class="callout for-astronomers"><summary>For astronomers</summary><p>
+These boxes hold the precise detail. They are closed by default in the HTML pages; click to open.</p>
+</details>
+    </article>
+    <footer class="page-footer">Generated from <a href="https://github.com/sambolino/alertissimo/blob/main/docs/diversity/index.md"><code>docs/diversity/index.md</code></a> by <code>scripts/build_docs.py</code>. Edit the Markdown, not this page.</footer>
+  </main>
+</div>
+<script src="vendor/mermaid-12.4.1.min.js"></script>
+<script>mermaid.initialize({startOnLoad: true, securityLevel: 'strict', theme: window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'default'});</script>
+</body>
+</html>

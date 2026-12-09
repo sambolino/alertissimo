@@ -1,0 +1,77 @@
+"""Contracts for the diversity documentation (docs/diversity).
+
+Every fenced ``dsl`` block must validate and be runnable against the current code,
+unless the line before it marks an intended failure::
+
+    <!-- dsl-check: expect-error "fragment of the expected diagnostic" -->
+
+Generated tables must match the provider mappings, and the committed evidence
+extract must stay well formed.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import re
+import sys
+from pathlib import Path
+
+import pytest
+
+pytest.importorskip("lark")
+pytest.importorskip("pydantic")
+
+from alertissimo.api import validate_dsl  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[1]
+DOCS = ROOT / "docs" / "diversity"
+BLOCK = re.compile(r"(?:<!-- dsl-check: expect-error \"(?P<expect>[^\"]+)\" -->\n)?```dsl\n(?P<source>.*?)```", re.S)
+
+
+def dsl_blocks():
+    for path in sorted(DOCS.glob("*.md")):
+        text = path.read_text(encoding="utf-8")
+        for match in BLOCK.finditer(text):
+            line = text.count("\n", 0, match.start("source")) + 1
+            yield pytest.param(match["source"], match["expect"], id=f"{path.name}:{line}")
+
+
+def diagnostic(validation) -> str:
+    return str(validation.parse_error or validation.lowering_error or validation.semantic)
+
+
+@pytest.mark.parametrize("source, expect", list(dsl_blocks()))
+def test_documented_programs(source, expect):
+    validation = validate_dsl(source, continue_from=None)
+    if expect is None:
+        assert validation.is_runnable, diagnostic(validation)
+    else:
+        assert not validation.is_runnable, "expected a documented failure"
+        assert expect in diagnostic(validation)
+
+
+def test_crossmatch_document_keeps_its_worked_examples():
+    text = (DOCS / "crossmatch.md").read_text(encoding="utf-8")
+    assert len(BLOCK.findall(text)) >= 10
+
+
+def test_generated_tables_match_mappings():
+    spec = importlib.util.spec_from_file_location("diversity_tables", ROOT / "scripts" / "diversity_tables.py")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules["diversity_tables"] = module
+    spec.loader.exec_module(module)
+    assert module.main(["--check"]) == 0
+
+
+def test_evidence_extract_is_well_formed():
+    files = sorted((DOCS / "evidence").glob("*-crossmatch.json"))
+    assert files, "no crossmatch evidence extract"
+    for path in files:
+        evidence = json.loads(path.read_text(encoding="utf-8"))
+        assert evidence["captured_at"] and evidence["alertissimo_commit"]
+        for obj in evidence["objects"].values():
+            for name, program in obj["programs"].items():
+                assert program["dsl"] and program["status"] in {"ok", "not_runnable", "error", "skipped"}, name
+                for record in program["records"]:
+                    assert record["count"] >= 1 and record["semantic_type"]

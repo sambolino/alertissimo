@@ -9,6 +9,11 @@ on:
       - 'docs/html/**'
       - 'scripts/build_docs.py'
       - 'tests/test_build_docs.py'
+      - 'tests/test_diversity_docs.py'
+      - 'scripts/diversity_tables.py'
+      - 'alertissimo/dsl/**'
+      - 'alertissimo/data_layer/providers/**/*.yaml'
+      - 'alertissimo/data_layer/semantic_model/**'
       - '.github/workflows/docs.yml'
   workflow_dispatch:
 
@@ -25,8 +30,13 @@ jobs:
         with:
           python-version: '3.11'
       - name: Install documentation dependencies
-        run: python -m pip install --disable-pip-version-check pytest PyYAML 'Markdown==3.11.4' 'Pygments==2.21.0'
-      - name: Builder contracts
-        run: PYTHONPATH=. python -m pytest -q tests/test_build_docs.py
+        run: >-
+          python -m pip install --disable-pip-version-check pytest PyYAML
+          'Markdown==3.11.4' 'Pygments==2.21.0'
+          'pydantic==2.11.7' 'python-dotenv==1.1.1' 'lark==1.2.2'
+      - name: Builder and documentation contracts
+        run: PYTHONPATH=. python -m pytest -q tests/test_build_docs.py tests/test_diversity_docs.py
+      - name: Generated documentation tables match the mappings
+        run: python scripts/diversity_tables.py --check
       - name: Committed HTML matches its Markdown
         run: python scripts/build_docs.py --check
