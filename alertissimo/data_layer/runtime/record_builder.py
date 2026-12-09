@@ -228,12 +228,17 @@ def _is_empty_mapping_value(value: Any) -> bool:
     ) and len(value) == 0
 
 
+def _is_null_mapping_value(value: Any) -> bool:
+    # Packet databases can encode SQL nulls as nonfinite IEEE floats.
+    return value is None or isinstance(value, float) and not isfinite(value)
+
+
 def _should_skip_mapping_value(
     value: Any, specification: Mapping[str, Any] | None
 ) -> bool:
     if not specification:
         return False
-    if value is None and specification.get("skip_null", False):
+    if specification.get("skip_null", False) and _is_null_mapping_value(value):
         return True
     if specification.get("skip_empty", False) and _is_empty_mapping_value(value):
         return True
@@ -242,7 +247,7 @@ def _should_skip_mapping_value(
 
 def _row_field_is_missing(row: Any, field: str) -> bool:
     try:
-        return extract_raw_field(row, field) is None
+        return _is_null_mapping_value(extract_raw_field(row, field))
     except RawFieldMissing:
         return True
 
@@ -601,7 +606,7 @@ def build_portfolios_from_execution(
                         continue
                     try:
                         # Guards inspect only this payload row, before value transforms.
-                        # False, zero and empty values are present; null is not.
+                        # False, zero and empty values are present; null and nonfinite values are absent.
                         options = specification or {}
                         if (any(_row_field_is_missing(row, field) for field in options.get("requires", ()))
                             or any(not _row_field_is_missing(row, field) for field in options.get("requires_missing", ()))):

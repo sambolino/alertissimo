@@ -6,12 +6,6 @@ unmapped:
     reason: unsupported_semantic_concept
     candidate_meaning: Query-context angular separation is known in arcsec, but the summary record currently has no ontology-backed
       separation container/path for this value.
-- candidates#magpsf: &id001
-    reason: conditional_detection_presence_required
-    candidate_meaning: Lasair object candidates mix detections and upper-limit rows; current Lasair documentation shows an
-      upper-limit row with magpsf equal to diffmaglim and no candid, so magpsf cannot be treated as a measured PSF magnitude
-      without row-level detection gating.
-- candidates#sigmapsf: *id001
 - lightcurve_candidates#programid:
     reason: provider_native_implementation_identifier
     candidate_meaning: ZTF observing-program identifier, for which the ontology has no equivalent field.
@@ -77,12 +71,6 @@ unmapped:
 - sherlock_object_crossmatches#distance: *id014
 - sherlock_objects_crossmatches#distance_modulus: *id014
 - sherlock_object_crossmatches#distance_modulus: *id014
-- objects_candidates#magpsf:
-    reason: conditional_detection_presence_required
-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
-- objects_candidates#sigmapsf:
-    reason: conditional_detection_presence_required
-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
 - candidates#image_urls.Science:
     reason: authoritative_field_deferred
     candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
@@ -117,30 +105,6 @@ unmapped:
     reason: authoritative_field_deferred
     candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
 - objects_candidates#json:
-    reason: authoritative_field_deferred
-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
-- object#objectData.glonmean:
-    reason: authoritative_field_deferred
-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
-- objects#objectData.glonmean:
-    reason: authoritative_field_deferred
-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
-- object#objectData.glatmean:
-    reason: authoritative_field_deferred
-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
-- objects#objectData.glatmean:
-    reason: authoritative_field_deferred
-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
-- object#objectData.ec_lon:
-    reason: authoritative_field_deferred
-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
-- objects#objectData.ec_lon:
-    reason: authoritative_field_deferred
-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
-- object#objectData.ec_lat:
-    reason: authoritative_field_deferred
-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
-- objects#objectData.ec_lat:
     reason: authoritative_field_deferred
     candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
 - object#objectData.rasex:

@@ -151,3 +151,59 @@ def test_lsst_sherlock_hypothesis_is_separate_from_source_type(endpoint, name):
         assert record.get('search_radius') == row.get('original_search_radius_arcsec')
         assert not any(k.startswith(('classification.best', 'classification.assessment.sherlock'))
                        or k in {'transient.classification.best.score', 'redshift.photometric'} for k in record.fields)
+
+
+@pytest.mark.parametrize('variant, branch', [('object_default', 'lasairData'), ('object_raw', 'diaObject')])
+def test_lsst_non_crossmatch_aliases_keep_packet_units_and_unknowns(variant, branch):
+    payload = _fixture(variant)
+    row = payload[branch]
+    portfolio = _build('object', payload)
+    summary = next(record for record in portfolio.records if record.semantic_type == 'summary@lsst:lasair')
+    assert summary.get('detection_count') == 259
+    assert summary.get('time.snapshot_mjd') == pytest.approx(61235.42093666764)
+    assert summary.get('photometry.g.psf.flux.mean') == row['g_psfFluxMean']
+    assert summary.get('photometry.g.psf.flux.mean') < 0
+    assert summary.get('photometry.g.psf.flux.mean.error') == row['g_psfFluxMeanErr']
+    assert summary.get('photometry.g.psf.flux.maximum_slope') is None
+    assert summary.get('photometry.g.psf.flux.measurement_count') == row['g_psfFluxNdata']
+    for band in ('g', 'r'):
+        path = f'forced_photometry.{band}.psf.flux.mean'
+        assert summary.get(path) == row[f'{band}_scienceFluxMean']
+        assert summary.get(path + '.error') == row[f'{band}_scienceFluxMeanErr']
+    if branch == 'lasairData':
+        assert summary.get('position.galactic.latitude') == pytest.approx(-46.0374)
+        assert summary.get('position.ecliptic.longitude') == pytest.approx(37.6485665274)
+        assert summary.get('position.ecliptic.latitude') == pytest.approx(-67.8200571948)
+    first = next(r for r in portfolio.records if r.semantic_type == 'measurement@lsst:lasair'
+                 and r.internal_source.payload_key == 'diaSourcesList')
+    native_algorithm = payload['diaSourcesList'][0]['trailAlgorithm']
+    assert native_algorithm == (1 if branch == 'lasairData' else None)
+    assert first.get('image_metrics.trail.algorithm') == ('sdss_shape' if native_algorithm == 1 else None)
+    assert first.get('image_metrics.trail.fit_failed') is payload['diaSourcesList'][0]['trail_flag']
+
+
+def test_lsst_forced_means_do_not_mix_unit_compatible_but_distinct_input_families():
+    payload = _fixture('object_with_context')
+    context = payload['lasairData']
+    context['g_fpFluxMean'] = 0.0
+    context['g_fpFluxMeanErr'] = None
+    payload['diaObject']['i_scienceFluxMeanErr'] = 12.0
+    context['i_scienceFluxMean'] = -1.0
+    context['i_scienceFluxMeanErr'] = float('nan')
+    first, second = payload['diaSourcesList'][:2]
+    first.update(trailAlgorithm=2, trail_flag=True)
+    second.update(trailAlgorithm=99, trail_flag=None)
+    portfolio = _build('object', payload)
+    summary = next(record for record in portfolio.records if record.semantic_type == 'summary@lsst:lasair')
+    assert summary.get('forced_photometry.g.psf.flux.mean') == 0.0
+    assert summary.get('forced_photometry.g.psf.flux.mean.error') is None
+    assert summary.get('forced_photometry.i.psf.flux.mean') == -1.0
+    assert summary.get('forced_photometry.i.psf.flux.mean.error') is None
+    detections = {r.get('identity.source_id'): r for r in portfolio.records if
+                  r.semantic_type == 'measurement@lsst:lasair' and r.internal_source.payload_key == 'diaSourcesList'}
+    resolved = detections[first['diaSourceId']]
+    assert resolved.get('image_metrics.trail.algorithm') == 'hsm_shape'
+    assert resolved.get('image_metrics.trail.fit_failed') is True
+    unknown = detections[second['diaSourceId']]
+    assert unknown.get('image_metrics.trail.algorithm') is None
+    assert unknown.get('image_metrics.trail.fit_failed') is None

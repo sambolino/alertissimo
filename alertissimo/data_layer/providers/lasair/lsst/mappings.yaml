@@ -105,126 +105,209 @@ mappings:
   - object#lasairData.ra_dec_Cov
   summary@lsst:lasair.photometry.u.psf.flux.error.mean:
   - object#lasairData.u_psfFluxErrMean
+  - object#diaObject.u_psfFluxErrMean
   summary@lsst:lasair.photometry.u.psf.flux.maximum:
   - object#lasairData.u_psfFluxMax
+  - object#diaObject.u_psfFluxMax
   summary@lsst:lasair.photometry.u.psf.flux.maximum_slope:
   - object#lasairData.u_psfFluxMaxSlope
+  - object#diaObject.u_psfFluxMaxSlope
   summary@lsst:lasair.photometry.u.psf.flux.mean:
   - object#lasairData.u_psfFluxMean
+  - object#diaObject.u_psfFluxMean
   summary@lsst:lasair.photometry.u.psf.flux.mean.error:
   - object#lasairData.u_psfFluxMeanErr
+  - object#diaObject.u_psfFluxMeanErr
   summary@lsst:lasair.photometry.u.psf.flux.minimum:
   - object#lasairData.u_psfFluxMin
+  - object#diaObject.u_psfFluxMin
   summary@lsst:lasair.photometry.u.psf.flux.measurement_count:
   - object#lasairData.u_psfFluxNdata
+  - object#diaObject.u_psfFluxNdata
   summary@lsst:lasair.photometry.u.psf.flux.sigma:
   - object#lasairData.u_psfFluxSigma
+  - object#diaObject.u_psfFluxSigma
   summary@lsst:lasair.forced_photometry.u.psf.flux.mean:
   - object#lasairData.u_fpFluxMean
+  - object#lasairData.u_scienceFluxMean
+  - object#diaObject.u_scienceFluxMean
   summary@lsst:lasair.forced_photometry.u.psf.flux.mean.error:
   - object#lasairData.u_fpFluxMeanErr
+  - object#lasairData.u_scienceFluxMeanErr
+  - object#diaObject.u_scienceFluxMeanErr
   summary@lsst:lasair.photometry.g.psf.flux.error.mean:
   - object#lasairData.g_psfFluxErrMean
+  - object#diaObject.g_psfFluxErrMean
   summary@lsst:lasair.photometry.g.psf.flux.maximum:
   - object#lasairData.g_psfFluxMax
+  - object#diaObject.g_psfFluxMax
   summary@lsst:lasair.photometry.g.psf.flux.maximum_slope:
   - object#lasairData.g_psfFluxMaxSlope
+  - object#diaObject.g_psfFluxMaxSlope
   summary@lsst:lasair.photometry.g.psf.flux.mean:
   - object#lasairData.g_psfFluxMean
+  - object#diaObject.g_psfFluxMean
   summary@lsst:lasair.photometry.g.psf.flux.mean.error:
   - object#lasairData.g_psfFluxMeanErr
+  - object#diaObject.g_psfFluxMeanErr
   summary@lsst:lasair.photometry.g.psf.flux.minimum:
   - object#lasairData.g_psfFluxMin
+  - object#diaObject.g_psfFluxMin
   summary@lsst:lasair.photometry.g.psf.flux.measurement_count:
   - object#lasairData.g_psfFluxNdata
+  - object#diaObject.g_psfFluxNdata
   summary@lsst:lasair.photometry.g.psf.flux.sigma:
   - object#lasairData.g_psfFluxSigma
+  - object#diaObject.g_psfFluxSigma
   summary@lsst:lasair.forced_photometry.g.psf.flux.mean:
   - object#lasairData.g_fpFluxMean
+  - object#lasairData.g_scienceFluxMean
+  - object#diaObject.g_scienceFluxMean
   summary@lsst:lasair.forced_photometry.g.psf.flux.mean.error:
   - object#lasairData.g_fpFluxMeanErr
+  - object#lasairData.g_scienceFluxMeanErr
+  - object#diaObject.g_scienceFluxMeanErr
   summary@lsst:lasair.photometry.r.psf.flux.error.mean:
   - object#lasairData.r_psfFluxErrMean
+  - object#diaObject.r_psfFluxErrMean
   summary@lsst:lasair.photometry.r.psf.flux.maximum:
   - object#lasairData.r_psfFluxMax
+  - object#diaObject.r_psfFluxMax
   summary@lsst:lasair.photometry.r.psf.flux.maximum_slope:
   - object#lasairData.r_psfFluxMaxSlope
+  - object#diaObject.r_psfFluxMaxSlope
   summary@lsst:lasair.photometry.r.psf.flux.mean:
   - object#lasairData.r_psfFluxMean
+  - object#diaObject.r_psfFluxMean
   summary@lsst:lasair.photometry.r.psf.flux.mean.error:
   - object#lasairData.r_psfFluxMeanErr
+  - object#diaObject.r_psfFluxMeanErr
   summary@lsst:lasair.photometry.r.psf.flux.minimum:
   - object#lasairData.r_psfFluxMin
+  - object#diaObject.r_psfFluxMin
   summary@lsst:lasair.photometry.r.psf.flux.measurement_count:
   - object#lasairData.r_psfFluxNdata
+  - object#diaObject.r_psfFluxNdata
   summary@lsst:lasair.photometry.r.psf.flux.sigma:
   - object#lasairData.r_psfFluxSigma
+  - object#diaObject.r_psfFluxSigma
   summary@lsst:lasair.forced_photometry.r.psf.flux.mean:
   - object#lasairData.r_fpFluxMean
+  - object#lasairData.r_scienceFluxMean
+  - object#diaObject.r_scienceFluxMean
   summary@lsst:lasair.forced_photometry.r.psf.flux.mean.error:
   - object#lasairData.r_fpFluxMeanErr
+  - object#lasairData.r_scienceFluxMeanErr
+  - object#diaObject.r_scienceFluxMeanErr
   summary@lsst:lasair.photometry.i.psf.flux.error.mean:
   - object#lasairData.i_psfFluxErrMean
+  - object#diaObject.i_psfFluxErrMean
   summary@lsst:lasair.photometry.i.psf.flux.maximum:
   - object#lasairData.i_psfFluxMax
+  - object#diaObject.i_psfFluxMax
   summary@lsst:lasair.photometry.i.psf.flux.maximum_slope:
   - object#lasairData.i_psfFluxMaxSlope
+  - object#diaObject.i_psfFluxMaxSlope
   summary@lsst:lasair.photometry.i.psf.flux.mean:
   - object#lasairData.i_psfFluxMean
+  - object#diaObject.i_psfFluxMean
   summary@lsst:lasair.photometry.i.psf.flux.mean.error:
   - object#lasairData.i_psfFluxMeanErr
+  - object#diaObject.i_psfFluxMeanErr
   summary@lsst:lasair.photometry.i.psf.flux.minimum:
   - object#lasairData.i_psfFluxMin
+  - object#diaObject.i_psfFluxMin
   summary@lsst:lasair.photometry.i.psf.flux.measurement_count:
   - object#lasairData.i_psfFluxNdata
+  - object#diaObject.i_psfFluxNdata
   summary@lsst:lasair.photometry.i.psf.flux.sigma:
   - object#lasairData.i_psfFluxSigma
+  - object#diaObject.i_psfFluxSigma
   summary@lsst:lasair.forced_photometry.i.psf.flux.mean:
   - object#lasairData.i_fpFluxMean
+  - object#lasairData.i_scienceFluxMean
+  - object#diaObject.i_scienceFluxMean
   summary@lsst:lasair.forced_photometry.i.psf.flux.mean.error:
   - object#lasairData.i_fpFluxMeanErr
+  - object#lasairData.i_scienceFluxMeanErr
+  - object#diaObject.i_scienceFluxMeanErr
   summary@lsst:lasair.photometry.z.psf.flux.error.mean:
   - object#lasairData.z_psfFluxErrMean
+  - object#diaObject.z_psfFluxErrMean
   summary@lsst:lasair.photometry.z.psf.flux.maximum:
   - object#lasairData.z_psfFluxMax
+  - object#diaObject.z_psfFluxMax
   summary@lsst:lasair.photometry.z.psf.flux.maximum_slope:
   - object#lasairData.z_psfFluxMaxSlope
+  - object#diaObject.z_psfFluxMaxSlope
   summary@lsst:lasair.photometry.z.psf.flux.mean:
   - object#lasairData.z_psfFluxMean
+  - object#diaObject.z_psfFluxMean
   summary@lsst:lasair.photometry.z.psf.flux.mean.error:
   - object#lasairData.z_psfFluxMeanErr
+  - object#diaObject.z_psfFluxMeanErr
   summary@lsst:lasair.photometry.z.psf.flux.minimum:
   - object#lasairData.z_psfFluxMin
+  - object#diaObject.z_psfFluxMin
   summary@lsst:lasair.photometry.z.psf.flux.measurement_count:
   - object#lasairData.z_psfFluxNdata
+  - object#diaObject.z_psfFluxNdata
   summary@lsst:lasair.photometry.z.psf.flux.sigma:
   - object#lasairData.z_psfFluxSigma
+  - object#diaObject.z_psfFluxSigma
   summary@lsst:lasair.forced_photometry.z.psf.flux.mean:
   - object#lasairData.z_fpFluxMean
+  - object#lasairData.z_scienceFluxMean
+  - object#diaObject.z_scienceFluxMean
   summary@lsst:lasair.forced_photometry.z.psf.flux.mean.error:
   - object#lasairData.z_fpFluxMeanErr
+  - object#lasairData.z_scienceFluxMeanErr
+  - object#diaObject.z_scienceFluxMeanErr
   summary@lsst:lasair.photometry.y.psf.flux.error.mean:
   - object#lasairData.y_psfFluxErrMean
+  - object#diaObject.y_psfFluxErrMean
   summary@lsst:lasair.photometry.y.psf.flux.maximum:
   - object#lasairData.y_psfFluxMax
+  - object#diaObject.y_psfFluxMax
   summary@lsst:lasair.photometry.y.psf.flux.maximum_slope:
   - object#lasairData.y_psfFluxMaxSlope
+  - object#diaObject.y_psfFluxMaxSlope
   summary@lsst:lasair.photometry.y.psf.flux.mean:
   - object#lasairData.y_psfFluxMean
+  - object#diaObject.y_psfFluxMean
   summary@lsst:lasair.photometry.y.psf.flux.mean.error:
   - object#lasairData.y_psfFluxMeanErr
+  - object#diaObject.y_psfFluxMeanErr
   summary@lsst:lasair.photometry.y.psf.flux.minimum:
   - object#lasairData.y_psfFluxMin
+  - object#diaObject.y_psfFluxMin
   summary@lsst:lasair.photometry.y.psf.flux.measurement_count:
   - object#lasairData.y_psfFluxNdata
+  - object#diaObject.y_psfFluxNdata
   summary@lsst:lasair.photometry.y.psf.flux.sigma:
   - object#lasairData.y_psfFluxSigma
+  - object#diaObject.y_psfFluxSigma
   summary@lsst:lasair.forced_photometry.y.psf.flux.mean:
   - object#lasairData.y_fpFluxMean
+  - object#lasairData.y_scienceFluxMean
+  - object#diaObject.y_scienceFluxMean
   summary@lsst:lasair.forced_photometry.y.psf.flux.mean.error:
   - object#lasairData.y_fpFluxMeanErr
+  - object#lasairData.y_scienceFluxMeanErr
+  - object#diaObject.y_scienceFluxMeanErr
   summary@lsst:lasair.time.snapshot_mjd:
   - object#lasairData.validityStartMjdTai
+  - object#diaObject.validityStartMjdTai
+  summary@lsst:lasair.position.galactic.latitude:
+  - object#lasairData.glat
+  summary@lsst:lasair.position.ecliptic.longitude:
+  - object#lasairData.ec_lon
+  summary@lsst:lasair.position.ecliptic.latitude:
+  - object#lasairData.ec_lat
+  measurement@lsst:lasair.image_metrics.trail.algorithm:
+  - diaSourcesList#trailAlgorithm
+  measurement@lsst:lasair.image_metrics.trail.fit_failed:
+  - diaSourcesList#trail_flag
   measurement@lsst:lasair.identity.visit_id:
   - diaSourcesList#visit
   - diaForcedSourcesList#visit
@@ -1028,3 +1111,377 @@ transforms:
       type: value_map
       map: {}
       default: false
+  summary@lsst:lasair.position.galactic.latitude:
+    object#lasairData.glat:
+      type: to_float
+      skip_null: true
+  summary@lsst:lasair.position.ecliptic.longitude:
+    object#lasairData.ec_lon:
+      type: to_float
+      skip_null: true
+  summary@lsst:lasair.position.ecliptic.latitude:
+    object#lasairData.ec_lat:
+      type: to_float
+      skip_null: true
+  measurement@lsst:lasair.image_metrics.trail.algorithm:
+    diaSourcesList#trailAlgorithm:
+      type: value_map
+      map: {1: sdss_shape, 2: hsm_shape}
+      default: null
+      skip_null: true
+  measurement@lsst:lasair.image_metrics.trail.fit_failed:
+    diaSourcesList#trail_flag:
+      skip_null: true
+  summary@lsst:lasair.photometry.u.psf.flux.error.mean:
+    object#lasairData.u_psfFluxErrMean:
+      skip_null: true
+    object#diaObject.u_psfFluxErrMean:
+      skip_null: true
+  summary@lsst:lasair.photometry.u.psf.flux.maximum:
+    object#lasairData.u_psfFluxMax:
+      skip_null: true
+    object#diaObject.u_psfFluxMax:
+      skip_null: true
+  summary@lsst:lasair.photometry.u.psf.flux.maximum_slope:
+    object#lasairData.u_psfFluxMaxSlope:
+      skip_null: true
+    object#diaObject.u_psfFluxMaxSlope:
+      skip_null: true
+  summary@lsst:lasair.photometry.u.psf.flux.mean:
+    object#lasairData.u_psfFluxMean:
+      skip_null: true
+    object#diaObject.u_psfFluxMean:
+      skip_null: true
+  summary@lsst:lasair.photometry.u.psf.flux.mean.error:
+    object#lasairData.u_psfFluxMeanErr:
+      skip_null: true
+    object#diaObject.u_psfFluxMeanErr:
+      skip_null: true
+  summary@lsst:lasair.photometry.u.psf.flux.minimum:
+    object#lasairData.u_psfFluxMin:
+      skip_null: true
+    object#diaObject.u_psfFluxMin:
+      skip_null: true
+  summary@lsst:lasair.photometry.u.psf.flux.measurement_count:
+    object#lasairData.u_psfFluxNdata:
+      skip_null: true
+    object#diaObject.u_psfFluxNdata:
+      skip_null: true
+  summary@lsst:lasair.photometry.u.psf.flux.sigma:
+    object#lasairData.u_psfFluxSigma:
+      skip_null: true
+    object#diaObject.u_psfFluxSigma:
+      skip_null: true
+  summary@lsst:lasair.photometry.g.psf.flux.error.mean:
+    object#lasairData.g_psfFluxErrMean:
+      skip_null: true
+    object#diaObject.g_psfFluxErrMean:
+      skip_null: true
+  summary@lsst:lasair.photometry.g.psf.flux.maximum:
+    object#lasairData.g_psfFluxMax:
+      skip_null: true
+    object#diaObject.g_psfFluxMax:
+      skip_null: true
+  summary@lsst:lasair.photometry.g.psf.flux.maximum_slope:
+    object#lasairData.g_psfFluxMaxSlope:
+      skip_null: true
+    object#diaObject.g_psfFluxMaxSlope:
+      skip_null: true
+  summary@lsst:lasair.photometry.g.psf.flux.mean:
+    object#lasairData.g_psfFluxMean:
+      skip_null: true
+    object#diaObject.g_psfFluxMean:
+      skip_null: true
+  summary@lsst:lasair.photometry.g.psf.flux.mean.error:
+    object#lasairData.g_psfFluxMeanErr:
+      skip_null: true
+    object#diaObject.g_psfFluxMeanErr:
+      skip_null: true
+  summary@lsst:lasair.photometry.g.psf.flux.minimum:
+    object#lasairData.g_psfFluxMin:
+      skip_null: true
+    object#diaObject.g_psfFluxMin:
+      skip_null: true
+  summary@lsst:lasair.photometry.g.psf.flux.measurement_count:
+    object#lasairData.g_psfFluxNdata:
+      skip_null: true
+    object#diaObject.g_psfFluxNdata:
+      skip_null: true
+  summary@lsst:lasair.photometry.g.psf.flux.sigma:
+    object#lasairData.g_psfFluxSigma:
+      skip_null: true
+    object#diaObject.g_psfFluxSigma:
+      skip_null: true
+  summary@lsst:lasair.photometry.r.psf.flux.error.mean:
+    object#lasairData.r_psfFluxErrMean:
+      skip_null: true
+    object#diaObject.r_psfFluxErrMean:
+      skip_null: true
+  summary@lsst:lasair.photometry.r.psf.flux.maximum:
+    object#lasairData.r_psfFluxMax:
+      skip_null: true
+    object#diaObject.r_psfFluxMax:
+      skip_null: true
+  summary@lsst:lasair.photometry.r.psf.flux.maximum_slope:
+    object#lasairData.r_psfFluxMaxSlope:
+      skip_null: true
+    object#diaObject.r_psfFluxMaxSlope:
+      skip_null: true
+  summary@lsst:lasair.photometry.r.psf.flux.mean:
+    object#lasairData.r_psfFluxMean:
+      skip_null: true
+    object#diaObject.r_psfFluxMean:
+      skip_null: true
+  summary@lsst:lasair.photometry.r.psf.flux.mean.error:
+    object#lasairData.r_psfFluxMeanErr:
+      skip_null: true
+    object#diaObject.r_psfFluxMeanErr:
+      skip_null: true
+  summary@lsst:lasair.photometry.r.psf.flux.minimum:
+    object#lasairData.r_psfFluxMin:
+      skip_null: true
+    object#diaObject.r_psfFluxMin:
+      skip_null: true
+  summary@lsst:lasair.photometry.r.psf.flux.measurement_count:
+    object#lasairData.r_psfFluxNdata:
+      skip_null: true
+    object#diaObject.r_psfFluxNdata:
+      skip_null: true
+  summary@lsst:lasair.photometry.r.psf.flux.sigma:
+    object#lasairData.r_psfFluxSigma:
+      skip_null: true
+    object#diaObject.r_psfFluxSigma:
+      skip_null: true
+  summary@lsst:lasair.photometry.i.psf.flux.error.mean:
+    object#lasairData.i_psfFluxErrMean:
+      skip_null: true
+    object#diaObject.i_psfFluxErrMean:
+      skip_null: true
+  summary@lsst:lasair.photometry.i.psf.flux.maximum:
+    object#lasairData.i_psfFluxMax:
+      skip_null: true
+    object#diaObject.i_psfFluxMax:
+      skip_null: true
+  summary@lsst:lasair.photometry.i.psf.flux.maximum_slope:
+    object#lasairData.i_psfFluxMaxSlope:
+      skip_null: true
+    object#diaObject.i_psfFluxMaxSlope:
+      skip_null: true
+  summary@lsst:lasair.photometry.i.psf.flux.mean:
+    object#lasairData.i_psfFluxMean:
+      skip_null: true
+    object#diaObject.i_psfFluxMean:
+      skip_null: true
+  summary@lsst:lasair.photometry.i.psf.flux.mean.error:
+    object#lasairData.i_psfFluxMeanErr:
+      skip_null: true
+    object#diaObject.i_psfFluxMeanErr:
+      skip_null: true
+  summary@lsst:lasair.photometry.i.psf.flux.minimum:
+    object#lasairData.i_psfFluxMin:
+      skip_null: true
+    object#diaObject.i_psfFluxMin:
+      skip_null: true
+  summary@lsst:lasair.photometry.i.psf.flux.measurement_count:
+    object#lasairData.i_psfFluxNdata:
+      skip_null: true
+    object#diaObject.i_psfFluxNdata:
+      skip_null: true
+  summary@lsst:lasair.photometry.i.psf.flux.sigma:
+    object#lasairData.i_psfFluxSigma:
+      skip_null: true
+    object#diaObject.i_psfFluxSigma:
+      skip_null: true
+  summary@lsst:lasair.photometry.z.psf.flux.error.mean:
+    object#lasairData.z_psfFluxErrMean:
+      skip_null: true
+    object#diaObject.z_psfFluxErrMean:
+      skip_null: true
+  summary@lsst:lasair.photometry.z.psf.flux.maximum:
+    object#lasairData.z_psfFluxMax:
+      skip_null: true
+    object#diaObject.z_psfFluxMax:
+      skip_null: true
+  summary@lsst:lasair.photometry.z.psf.flux.maximum_slope:
+    object#lasairData.z_psfFluxMaxSlope:
+      skip_null: true
+    object#diaObject.z_psfFluxMaxSlope:
+      skip_null: true
+  summary@lsst:lasair.photometry.z.psf.flux.mean:
+    object#lasairData.z_psfFluxMean:
+      skip_null: true
+    object#diaObject.z_psfFluxMean:
+      skip_null: true
+  summary@lsst:lasair.photometry.z.psf.flux.mean.error:
+    object#lasairData.z_psfFluxMeanErr:
+      skip_null: true
+    object#diaObject.z_psfFluxMeanErr:
+      skip_null: true
+  summary@lsst:lasair.photometry.z.psf.flux.minimum:
+    object#lasairData.z_psfFluxMin:
+      skip_null: true
+    object#diaObject.z_psfFluxMin:
+      skip_null: true
+  summary@lsst:lasair.photometry.z.psf.flux.measurement_count:
+    object#lasairData.z_psfFluxNdata:
+      skip_null: true
+    object#diaObject.z_psfFluxNdata:
+      skip_null: true
+  summary@lsst:lasair.photometry.z.psf.flux.sigma:
+    object#lasairData.z_psfFluxSigma:
+      skip_null: true
+    object#diaObject.z_psfFluxSigma:
+      skip_null: true
+  summary@lsst:lasair.photometry.y.psf.flux.error.mean:
+    object#lasairData.y_psfFluxErrMean:
+      skip_null: true
+    object#diaObject.y_psfFluxErrMean:
+      skip_null: true
+  summary@lsst:lasair.photometry.y.psf.flux.maximum:
+    object#lasairData.y_psfFluxMax:
+      skip_null: true
+    object#diaObject.y_psfFluxMax:
+      skip_null: true
+  summary@lsst:lasair.photometry.y.psf.flux.maximum_slope:
+    object#lasairData.y_psfFluxMaxSlope:
+      skip_null: true
+    object#diaObject.y_psfFluxMaxSlope:
+      skip_null: true
+  summary@lsst:lasair.photometry.y.psf.flux.mean:
+    object#lasairData.y_psfFluxMean:
+      skip_null: true
+    object#diaObject.y_psfFluxMean:
+      skip_null: true
+  summary@lsst:lasair.photometry.y.psf.flux.mean.error:
+    object#lasairData.y_psfFluxMeanErr:
+      skip_null: true
+    object#diaObject.y_psfFluxMeanErr:
+      skip_null: true
+  summary@lsst:lasair.photometry.y.psf.flux.minimum:
+    object#lasairData.y_psfFluxMin:
+      skip_null: true
+    object#diaObject.y_psfFluxMin:
+      skip_null: true
+  summary@lsst:lasair.photometry.y.psf.flux.measurement_count:
+    object#lasairData.y_psfFluxNdata:
+      skip_null: true
+    object#diaObject.y_psfFluxNdata:
+      skip_null: true
+  summary@lsst:lasair.photometry.y.psf.flux.sigma:
+    object#lasairData.y_psfFluxSigma:
+      skip_null: true
+    object#diaObject.y_psfFluxSigma:
+      skip_null: true
+  summary@lsst:lasair.forced_photometry.u.psf.flux.mean:
+    object#lasairData.u_fpFluxMean:
+      skip_null: true
+    object#lasairData.u_scienceFluxMean:
+      requires_missing: [lasairData.u_fpFluxMean, lasairData.u_fpFluxMeanErr]
+      skip_null: true
+    object#diaObject.u_scienceFluxMean:
+      requires_missing: [lasairData.u_fpFluxMean, lasairData.u_fpFluxMeanErr, lasairData.u_scienceFluxMean, lasairData.u_scienceFluxMeanErr]
+      skip_null: true
+  summary@lsst:lasair.forced_photometry.u.psf.flux.mean.error:
+    object#lasairData.u_fpFluxMeanErr:
+      skip_null: true
+    object#lasairData.u_scienceFluxMeanErr:
+      requires_missing: [lasairData.u_fpFluxMean, lasairData.u_fpFluxMeanErr]
+      skip_null: true
+    object#diaObject.u_scienceFluxMeanErr:
+      requires_missing: [lasairData.u_fpFluxMean, lasairData.u_fpFluxMeanErr, lasairData.u_scienceFluxMean, lasairData.u_scienceFluxMeanErr]
+      skip_null: true
+  summary@lsst:lasair.forced_photometry.g.psf.flux.mean:
+    object#lasairData.g_fpFluxMean:
+      skip_null: true
+    object#lasairData.g_scienceFluxMean:
+      requires_missing: [lasairData.g_fpFluxMean, lasairData.g_fpFluxMeanErr]
+      skip_null: true
+    object#diaObject.g_scienceFluxMean:
+      requires_missing: [lasairData.g_fpFluxMean, lasairData.g_fpFluxMeanErr, lasairData.g_scienceFluxMean, lasairData.g_scienceFluxMeanErr]
+      skip_null: true
+  summary@lsst:lasair.forced_photometry.g.psf.flux.mean.error:
+    object#lasairData.g_fpFluxMeanErr:
+      skip_null: true
+    object#lasairData.g_scienceFluxMeanErr:
+      requires_missing: [lasairData.g_fpFluxMean, lasairData.g_fpFluxMeanErr]
+      skip_null: true
+    object#diaObject.g_scienceFluxMeanErr:
+      requires_missing: [lasairData.g_fpFluxMean, lasairData.g_fpFluxMeanErr, lasairData.g_scienceFluxMean, lasairData.g_scienceFluxMeanErr]
+      skip_null: true
+  summary@lsst:lasair.forced_photometry.r.psf.flux.mean:
+    object#lasairData.r_fpFluxMean:
+      skip_null: true
+    object#lasairData.r_scienceFluxMean:
+      requires_missing: [lasairData.r_fpFluxMean, lasairData.r_fpFluxMeanErr]
+      skip_null: true
+    object#diaObject.r_scienceFluxMean:
+      requires_missing: [lasairData.r_fpFluxMean, lasairData.r_fpFluxMeanErr, lasairData.r_scienceFluxMean, lasairData.r_scienceFluxMeanErr]
+      skip_null: true
+  summary@lsst:lasair.forced_photometry.r.psf.flux.mean.error:
+    object#lasairData.r_fpFluxMeanErr:
+      skip_null: true
+    object#lasairData.r_scienceFluxMeanErr:
+      requires_missing: [lasairData.r_fpFluxMean, lasairData.r_fpFluxMeanErr]
+      skip_null: true
+    object#diaObject.r_scienceFluxMeanErr:
+      requires_missing: [lasairData.r_fpFluxMean, lasairData.r_fpFluxMeanErr, lasairData.r_scienceFluxMean, lasairData.r_scienceFluxMeanErr]
+      skip_null: true
+  summary@lsst:lasair.forced_photometry.i.psf.flux.mean:
+    object#lasairData.i_fpFluxMean:
+      skip_null: true
+    object#lasairData.i_scienceFluxMean:
+      requires_missing: [lasairData.i_fpFluxMean, lasairData.i_fpFluxMeanErr]
+      skip_null: true
+    object#diaObject.i_scienceFluxMean:
+      requires_missing: [lasairData.i_fpFluxMean, lasairData.i_fpFluxMeanErr, lasairData.i_scienceFluxMean, lasairData.i_scienceFluxMeanErr]
+      skip_null: true
+  summary@lsst:lasair.forced_photometry.i.psf.flux.mean.error:
+    object#lasairData.i_fpFluxMeanErr:
+      skip_null: true
+    object#lasairData.i_scienceFluxMeanErr:
+      requires_missing: [lasairData.i_fpFluxMean, lasairData.i_fpFluxMeanErr]
+      skip_null: true
+    object#diaObject.i_scienceFluxMeanErr:
+      requires_missing: [lasairData.i_fpFluxMean, lasairData.i_fpFluxMeanErr, lasairData.i_scienceFluxMean, lasairData.i_scienceFluxMeanErr]
+      skip_null: true
+  summary@lsst:lasair.forced_photometry.z.psf.flux.mean:
+    object#lasairData.z_fpFluxMean:
+      skip_null: true
+    object#lasairData.z_scienceFluxMean:
+      requires_missing: [lasairData.z_fpFluxMean, lasairData.z_fpFluxMeanErr]
+      skip_null: true
+    object#diaObject.z_scienceFluxMean:
+      requires_missing: [lasairData.z_fpFluxMean, lasairData.z_fpFluxMeanErr, lasairData.z_scienceFluxMean, lasairData.z_scienceFluxMeanErr]
+      skip_null: true
+  summary@lsst:lasair.forced_photometry.z.psf.flux.mean.error:
+    object#lasairData.z_fpFluxMeanErr:
+      skip_null: true
+    object#lasairData.z_scienceFluxMeanErr:
+      requires_missing: [lasairData.z_fpFluxMean, lasairData.z_fpFluxMeanErr]
+      skip_null: true
+    object#diaObject.z_scienceFluxMeanErr:
+      requires_missing: [lasairData.z_fpFluxMean, lasairData.z_fpFluxMeanErr, lasairData.z_scienceFluxMean, lasairData.z_scienceFluxMeanErr]
+      skip_null: true
+  summary@lsst:lasair.forced_photometry.y.psf.flux.mean:
+    object#lasairData.y_fpFluxMean:
+      skip_null: true
+    object#lasairData.y_scienceFluxMean:
+      requires_missing: [lasairData.y_fpFluxMean, lasairData.y_fpFluxMeanErr]
+      skip_null: true
+    object#diaObject.y_scienceFluxMean:
+      requires_missing: [lasairData.y_fpFluxMean, lasairData.y_fpFluxMeanErr, lasairData.y_scienceFluxMean, lasairData.y_scienceFluxMeanErr]
+      skip_null: true
+  summary@lsst:lasair.forced_photometry.y.psf.flux.mean.error:
+    object#lasairData.y_fpFluxMeanErr:
+      skip_null: true
+    object#lasairData.y_scienceFluxMeanErr:
+      requires_missing: [lasairData.y_fpFluxMean, lasairData.y_fpFluxMeanErr]
+      skip_null: true
+    object#diaObject.y_scienceFluxMeanErr:
+      requires_missing: [lasairData.y_fpFluxMean, lasairData.y_fpFluxMeanErr, lasairData.y_scienceFluxMean, lasairData.y_scienceFluxMeanErr]
+      skip_null: true
+  summary@lsst:lasair.time.snapshot_mjd:
+    object#lasairData.validityStartMjdTai:
+      skip_null: true
+    object#diaObject.validityStartMjdTai:
+      skip_null: true

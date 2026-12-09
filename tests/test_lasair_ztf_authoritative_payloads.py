@@ -6,6 +6,7 @@ from itertools import count
 import json
 from pathlib import Path
 
+import pytest
 import yaml
 
 from alertissimo.data_layer.execution import ExecutionResult
@@ -206,12 +207,24 @@ def test_lightcurve_surface_keeps_measured_difference_photometry():
     assert fields["photometry.g.upper_limit"] is False
 
 
-def test_object_candidate_magpsf_is_conditional_debt():
-    mappings = yaml.safe_load(MAPPINGS.read_text(encoding="utf-8"))
-    unmapped = yaml.safe_load(UNMAPPED.read_text(encoding="utf-8"))
-    mapped_refs = {ref for refs in mappings["mappings"].values() for ref in refs}
-    debt_refs = {next(iter(entry)) for entry in unmapped["unmapped"]}
-    assert "candidates#magpsf" not in mapped_refs
-    assert "candidates#sigmapsf" not in mapped_refs
-    assert "candidates#magpsf" in debt_refs
-    assert "candidates#sigmapsf" in debt_refs
+@pytest.mark.parametrize("endpoint", ["object", "objects"])
+def test_object_routes_keep_detection_photometry_and_never_promote_limit_mag(endpoint):
+    native = json.loads((FIXTURES / "capture_20260813T110413Z/object_default.json").read_text())
+    portfolio = _build(endpoint, native if endpoint == "object" else [native])
+    records = [r for r in portfolio.records if r.semantic_type == "measurement@ztf:lasair"]
+    assert len(records) == len(native["candidates"])
+    for raw, record in zip(native["candidates"], records, strict=True):
+        band = {1: "g", 2: "r", 3: "i"}[raw["fid"]]
+        path = f"photometry.{band}.psf.mag"
+        if raw.get("candid") is not None:
+            assert record.get("identity.source_id") == raw["candid"]
+            assert record.get(path) == raw["magpsf"]
+            assert record.get(path + ".error") == raw["sigmapsf"]
+        else:
+            assert path not in record.fields and path + ".error" not in record.fields
+            assert record.get(f"photometry.{band}.limit.mag") == raw["diffmaglim"]
+    summary = next(r for r in portfolio.records if r.semantic_type == "summary@ztf:lasair")
+    assert summary.get("position.galactic.longitude") == pytest.approx(228.87490058)
+    assert summary.get("position.galactic.latitude") == pytest.approx(16.50053694)
+    assert summary.get("position.ecliptic.longitude") == pytest.approx(128.82136807)
+    assert summary.get("position.ecliptic.latitude") == pytest.approx(-24.88175076)
