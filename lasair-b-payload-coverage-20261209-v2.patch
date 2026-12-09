@@ -1,0 +1,14 @@
+diff --git a/tests/test_capability_graph.py b/tests/test_capability_graph.py
+index 09ac378..008e0fc 100644
+--- a/tests/test_capability_graph.py
++++ b/tests/test_capability_graph.py
+@@ -278,7 +278,9 @@ def test_lasair_ztf_payload_and_raw_references():
+         and item.semantic_path == "measurement@ztf:lasair.photometry.{filter}.psf.mag"
+     }
+     assert mappings == {
++        "candidates#magpsf": "object",
+         "lightcurve_candidates#magpsf": "lightcurves",
++        "objects_candidates#magpsf": "objects",
+     }
+ 
+ 
