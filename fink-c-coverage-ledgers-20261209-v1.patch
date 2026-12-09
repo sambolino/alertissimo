@@ -1,0 +1,1255 @@
+diff --git a/ARCHITECTURE.md b/ARCHITECTURE.md
+index 8e3a26eed160c701d6e084e58b910e0b7bb64a42..ec23b5ba4b0b5455a164968df5a5c3b251095eba 100644
+--- a/ARCHITECTURE.md
++++ b/ARCHITECTURE.md
+@@ -161,6 +161,11 @@ a value using a same-row field, optional character index, and exactly one of
+ payloads; missing guard data is unknown. The mapping loader checks option types,
+ uncertainty scope and same-payload field ownership. Per-source mappings document
+ the native codes; the shared builder applies them without provider branches.
++`requires_missing` accepts only absent or null same-row fields and lets native
++fallbacks keep a value and its error on the same source pair.
++`requires_match` requires a string field from the same row to fully match a
++validated pattern. It supports scientific checks such as Gaia source designation
++without treating a raw failure token as a delivered identity.
+ `bit_test: {mask: ...}` is a standalone Boolean transform with a positive integer
+ mask. Any set masked bit gives true; zero gives false; missing, negative or
+ non-integer flags give unknown without coercion. It does not form a pipeline
+diff --git a/alertissimo/data_layer/providers/fink/lsst/mappings.yaml b/alertissimo/data_layer/providers/fink/lsst/mappings.yaml
+index 9a3a96616cbddfbf3a3662d348d32e792eb0e705..9bced62a69ec516657fffe97a89aee05c52356ad 100644
+--- a/alertissimo/data_layer/providers/fink/lsst/mappings.yaml
++++ b/alertissimo/data_layer/providers/fink/lsst/mappings.yaml
+@@ -127,9 +127,13 @@ mappings:
+   summary@lsst:fink.forced_photometry.u.psf.flux.mean:
+   - objects#r:u_fpFluxMean
+   - conesearch#r:u_fpFluxMean
++  - objects#r:u_scienceFluxMean
++  - conesearch#r:u_scienceFluxMean
+   summary@lsst:fink.forced_photometry.u.psf.flux.mean.error:
+   - objects#r:u_fpFluxMeanErr
+   - conesearch#r:u_fpFluxMeanErr
++  - objects#r:u_scienceFluxMeanErr
++  - conesearch#r:u_scienceFluxMeanErr
+   summary@lsst:fink.photometry.g.psf.flux.error.mean:
+   - objects#r:g_psfFluxErrMean
+   - conesearch#r:g_psfFluxErrMean
+@@ -157,9 +161,13 @@ mappings:
+   summary@lsst:fink.forced_photometry.g.psf.flux.mean:
+   - objects#r:g_fpFluxMean
+   - conesearch#r:g_fpFluxMean
++  - objects#r:g_scienceFluxMean
++  - conesearch#r:g_scienceFluxMean
+   summary@lsst:fink.forced_photometry.g.psf.flux.mean.error:
+   - objects#r:g_fpFluxMeanErr
+   - conesearch#r:g_fpFluxMeanErr
++  - objects#r:g_scienceFluxMeanErr
++  - conesearch#r:g_scienceFluxMeanErr
+   summary@lsst:fink.photometry.r.psf.flux.error.mean:
+   - objects#r:r_psfFluxErrMean
+   - conesearch#r:r_psfFluxErrMean
+@@ -187,9 +195,13 @@ mappings:
+   summary@lsst:fink.forced_photometry.r.psf.flux.mean:
+   - objects#r:r_fpFluxMean
+   - conesearch#r:r_fpFluxMean
++  - objects#r:r_scienceFluxMean
++  - conesearch#r:r_scienceFluxMean
+   summary@lsst:fink.forced_photometry.r.psf.flux.mean.error:
+   - objects#r:r_fpFluxMeanErr
+   - conesearch#r:r_fpFluxMeanErr
++  - objects#r:r_scienceFluxMeanErr
++  - conesearch#r:r_scienceFluxMeanErr
+   summary@lsst:fink.photometry.i.psf.flux.error.mean:
+   - objects#r:i_psfFluxErrMean
+   - conesearch#r:i_psfFluxErrMean
+@@ -217,9 +229,13 @@ mappings:
+   summary@lsst:fink.forced_photometry.i.psf.flux.mean:
+   - objects#r:i_fpFluxMean
+   - conesearch#r:i_fpFluxMean
++  - objects#r:i_scienceFluxMean
++  - conesearch#r:i_scienceFluxMean
+   summary@lsst:fink.forced_photometry.i.psf.flux.mean.error:
+   - objects#r:i_fpFluxMeanErr
+   - conesearch#r:i_fpFluxMeanErr
++  - objects#r:i_scienceFluxMeanErr
++  - conesearch#r:i_scienceFluxMeanErr
+   summary@lsst:fink.photometry.z.psf.flux.error.mean:
+   - objects#r:z_psfFluxErrMean
+   - conesearch#r:z_psfFluxErrMean
+@@ -247,9 +263,13 @@ mappings:
+   summary@lsst:fink.forced_photometry.z.psf.flux.mean:
+   - objects#r:z_fpFluxMean
+   - conesearch#r:z_fpFluxMean
++  - objects#r:z_scienceFluxMean
++  - conesearch#r:z_scienceFluxMean
+   summary@lsst:fink.forced_photometry.z.psf.flux.mean.error:
+   - objects#r:z_fpFluxMeanErr
+   - conesearch#r:z_fpFluxMeanErr
++  - objects#r:z_scienceFluxMeanErr
++  - conesearch#r:z_scienceFluxMeanErr
+   summary@lsst:fink.photometry.y.psf.flux.error.mean:
+   - objects#r:y_psfFluxErrMean
+   - conesearch#r:y_psfFluxErrMean
+@@ -277,9 +297,13 @@ mappings:
+   summary@lsst:fink.forced_photometry.y.psf.flux.mean:
+   - objects#r:y_fpFluxMean
+   - conesearch#r:y_fpFluxMean
++  - objects#r:y_scienceFluxMean
++  - conesearch#r:y_scienceFluxMean
+   summary@lsst:fink.forced_photometry.y.psf.flux.mean.error:
+   - objects#r:y_fpFluxMeanErr
+   - conesearch#r:y_fpFluxMeanErr
++  - objects#r:y_scienceFluxMeanErr
++  - conesearch#r:y_scienceFluxMeanErr
+   measurement@lsst:fink.identity.source_id:
+   - sources#r:diaSourceId
+   - conesearch#r:diaSourceId
+@@ -1037,7 +1061,115 @@ mappings:
+   summary@lsst:fink.provenance.channel.version:
+   - sources#f:fink_broker_version
+   - conesearch#f:fink_broker_version
++  measurement@lsst:fink.reference_image.time.first_mjd:
++  - sources#r:templateMjdMin
++  - conesearch#r:templateMjdMin
++  measurement@lsst:fink.reference_image.time.last_mjd:
++  - sources#r:templateMjdMax
++  - conesearch#r:templateMjdMax
+ transforms:
++  measurement@lsst:fink.reference_image.time.first_mjd:
++    sources#r:templateMjdMin: &template_first_mjd
++      skip_null: true
++      note: Earliest input mid-exposure time covering the DiaSource centroid, in TAI MJD.
++    conesearch#r:templateMjdMin: *template_first_mjd
++  measurement@lsst:fink.reference_image.time.last_mjd:
++    sources#r:templateMjdMax: &template_last_mjd
++      skip_null: true
++      note: Latest input mid-exposure time covering the DiaSource centroid, in TAI MJD.
++    conesearch#r:templateMjdMax: *template_last_mjd
++  summary@lsst:fink.forced_photometry.u.psf.flux.mean:
++    objects#r:u_fpFluxMean: {skip_null: true}
++    conesearch#r:u_fpFluxMean: {skip_null: true}
++    objects#r:u_scienceFluxMean: &u_science_flux_mean
++      requires_missing: [r:u_fpFluxMean, r:u_fpFluxMeanErr]
++      skip_null: true
++      note: DiaObject aggregate of science-image forced PSF flux, in nJy.
++    conesearch#r:u_scienceFluxMean: *u_science_flux_mean
++  summary@lsst:fink.forced_photometry.u.psf.flux.mean.error:
++    objects#r:u_fpFluxMeanErr: {skip_null: true}
++    conesearch#r:u_fpFluxMeanErr: {skip_null: true}
++    objects#r:u_scienceFluxMeanErr: &u_science_flux_mean_error
++      requires_missing: [r:u_fpFluxMean, r:u_fpFluxMeanErr]
++      skip_null: true
++      type: positive_float
++      note: Standard error on the DiaObject science-image forced PSF mean, in nJy.
++    conesearch#r:u_scienceFluxMeanErr: *u_science_flux_mean_error
++  summary@lsst:fink.forced_photometry.g.psf.flux.mean:
++    objects#r:g_fpFluxMean: {skip_null: true}
++    conesearch#r:g_fpFluxMean: {skip_null: true}
++    objects#r:g_scienceFluxMean: &g_science_flux_mean
++      requires_missing: [r:g_fpFluxMean, r:g_fpFluxMeanErr]
++      skip_null: true
++    conesearch#r:g_scienceFluxMean: *g_science_flux_mean
++  summary@lsst:fink.forced_photometry.g.psf.flux.mean.error:
++    objects#r:g_fpFluxMeanErr: {skip_null: true}
++    conesearch#r:g_fpFluxMeanErr: {skip_null: true}
++    objects#r:g_scienceFluxMeanErr: &g_science_flux_mean_error
++      requires_missing: [r:g_fpFluxMean, r:g_fpFluxMeanErr]
++      skip_null: true
++      type: positive_float
++    conesearch#r:g_scienceFluxMeanErr: *g_science_flux_mean_error
++  summary@lsst:fink.forced_photometry.r.psf.flux.mean:
++    objects#r:r_fpFluxMean: {skip_null: true}
++    conesearch#r:r_fpFluxMean: {skip_null: true}
++    objects#r:r_scienceFluxMean: &r_science_flux_mean
++      requires_missing: [r:r_fpFluxMean, r:r_fpFluxMeanErr]
++      skip_null: true
++    conesearch#r:r_scienceFluxMean: *r_science_flux_mean
++  summary@lsst:fink.forced_photometry.r.psf.flux.mean.error:
++    objects#r:r_fpFluxMeanErr: {skip_null: true}
++    conesearch#r:r_fpFluxMeanErr: {skip_null: true}
++    objects#r:r_scienceFluxMeanErr: &r_science_flux_mean_error
++      requires_missing: [r:r_fpFluxMean, r:r_fpFluxMeanErr]
++      skip_null: true
++      type: positive_float
++    conesearch#r:r_scienceFluxMeanErr: *r_science_flux_mean_error
++  summary@lsst:fink.forced_photometry.i.psf.flux.mean:
++    objects#r:i_fpFluxMean: {skip_null: true}
++    conesearch#r:i_fpFluxMean: {skip_null: true}
++    objects#r:i_scienceFluxMean: &i_science_flux_mean
++      requires_missing: [r:i_fpFluxMean, r:i_fpFluxMeanErr]
++      skip_null: true
++    conesearch#r:i_scienceFluxMean: *i_science_flux_mean
++  summary@lsst:fink.forced_photometry.i.psf.flux.mean.error:
++    objects#r:i_fpFluxMeanErr: {skip_null: true}
++    conesearch#r:i_fpFluxMeanErr: {skip_null: true}
++    objects#r:i_scienceFluxMeanErr: &i_science_flux_mean_error
++      requires_missing: [r:i_fpFluxMean, r:i_fpFluxMeanErr]
++      skip_null: true
++      type: positive_float
++    conesearch#r:i_scienceFluxMeanErr: *i_science_flux_mean_error
++  summary@lsst:fink.forced_photometry.z.psf.flux.mean:
++    objects#r:z_fpFluxMean: {skip_null: true}
++    conesearch#r:z_fpFluxMean: {skip_null: true}
++    objects#r:z_scienceFluxMean: &z_science_flux_mean
++      requires_missing: [r:z_fpFluxMean, r:z_fpFluxMeanErr]
++      skip_null: true
++    conesearch#r:z_scienceFluxMean: *z_science_flux_mean
++  summary@lsst:fink.forced_photometry.z.psf.flux.mean.error:
++    objects#r:z_fpFluxMeanErr: {skip_null: true}
++    conesearch#r:z_fpFluxMeanErr: {skip_null: true}
++    objects#r:z_scienceFluxMeanErr: &z_science_flux_mean_error
++      requires_missing: [r:z_fpFluxMean, r:z_fpFluxMeanErr]
++      skip_null: true
++      type: positive_float
++    conesearch#r:z_scienceFluxMeanErr: *z_science_flux_mean_error
++  summary@lsst:fink.forced_photometry.y.psf.flux.mean:
++    objects#r:y_fpFluxMean: {skip_null: true}
++    conesearch#r:y_fpFluxMean: {skip_null: true}
++    objects#r:y_scienceFluxMean: &y_science_flux_mean
++      requires_missing: [r:y_fpFluxMean, r:y_fpFluxMeanErr]
++      skip_null: true
++    conesearch#r:y_scienceFluxMean: *y_science_flux_mean
++  summary@lsst:fink.forced_photometry.y.psf.flux.mean.error:
++    objects#r:y_fpFluxMeanErr: {skip_null: true}
++    conesearch#r:y_fpFluxMeanErr: {skip_null: true}
++    objects#r:y_scienceFluxMeanErr: &y_science_flux_mean_error
++      requires_missing: [r:y_fpFluxMean, r:y_fpFluxMeanErr]
++      skip_null: true
++      type: positive_float
++    conesearch#r:y_scienceFluxMeanErr: *y_science_flux_mean_error
+   crossmatch@mangrove:fink.distance.estimate.cosmological.luminosity:
+     sources#f:xm_mangrove_lum_dist: &mangrove_positive_distance
+       type: positive_float
+diff --git a/alertissimo/data_layer/providers/fink/lsst/unmapped_fields.yaml b/alertissimo/data_layer/providers/fink/lsst/unmapped_fields.yaml
+index cf1e055c8bb2c53998302c5cda40bcb971d5a6a6..4efbc1dc9addde54db55fc98a5e86310a28f7e4c 100644
+--- a/alertissimo/data_layer/providers/fink/lsst/unmapped_fields.yaml
++++ b/alertissimo/data_layer/providers/fink/lsst/unmapped_fields.yaml
+@@ -1,201 +1,56 @@
+ ---
+ broker: fink
+ origin: lsst
+-notes: Only audited fields without a stable semantic feature catalog path are retained
+-  here.
++notes: Reviewed raw fields that remain outside the semantic mappings.
+ unmapped:
+ - schema#schema:
+-    reason: service_metadata
++    reason: bookkeeping
+     note: Service/data schema reconstructed from Rubin alert schemas and Fink-added
+       field definitions; it is endpoint metadata rather than an astronomical semantic
+       record.
+ - objects#r:salt:
+-    reason: storage_partition_key
++    reason: bookkeeping
+     note: Fink-internal HBase salting value added at ingestion for row-key/storage
+       distribution; not part of the Rubin science payload and intentionally not exposed
+       in the semantic portfolio.
+ - sources#r:parentDiaSourceId:
+-    reason: relationship_requires_edge
++    reason: 'specialist detail: kept raw, mapped on request'
+     note: Native Rubin identifier of the parent DiaSource from which this DiaSource
+       was deblended. The authoritative transient capture contains zero/absence, and
+       the semantic model represents such parent relationships on the edge plane rather
+       than as intrinsic record identity. Promote when mapping-driven edge construction
+       and non-sentinel authoritative evidence are available.
+ - conesearch#r:parentDiaSourceId:
+-    reason: relationship_requires_edge
++    reason: 'specialist detail: kept raw, mapped on request'
+     note: Native Rubin identifier of the parent DiaSource from which this DiaSource
+       was deblended. The authoritative transient capture contains zero/absence, and
+       the semantic model represents such parent relationships on the edge plane rather
+       than as intrinsic record identity. Promote when mapping-driven edge construction
+       and non-sentinel authoritative evidence are available.
+ - fp#r:scienceFlux:
+-    reason: unresolved_measurement_semantics
++    reason: 'specialist detail: kept raw, mapped on request'
+     note: DiaForcedSource contains both psfFlux and scienceFlux as distinct Rubin-defined
+       measurements. psfFlux is already canonically represented as the forced-source
+       PSF measurement across brokers; scienceFlux is separately defined as forced
+       photometry on the visit image. The current ontology/convergence model needs
+       a dedicated decision before both can coexist without semantic collision.
+ - fp#r:scienceFluxErr:
+-    reason: unresolved_measurement_semantics
++    reason: 'specialist detail: kept raw, mapped on request'
+     note: DiaForcedSource contains both psfFlux and scienceFlux as distinct Rubin-defined
+       measurements. psfFlux is already canonically represented as the forced-source
+       PSF measurement across brokers; scienceFlux is separately defined as forced
+       photometry on the visit image. The current ontology/convergence model needs
+       a dedicated decision before both can coexist without semantic collision.
+ - sources#r:salt:
+-    reason: storage_partition_key
++    reason: bookkeeping
+     note: Fink-internal HBase salting value added at ingestion for row-key/storage
+       distribution; not part of the Rubin science payload and intentionally not exposed
+       in the semantic portfolio.
+ - fp#r:salt:
+-    reason: storage_partition_key
++    reason: bookkeeping
+     note: Fink-internal HBase salting value added at ingestion for row-key/storage
+       distribution; not part of the Rubin science payload and intentionally not exposed
+       in the semantic portfolio.
+-- objects#r:u_scienceFluxMean:
+-    reason: structural_measurement_semantics
+-    note: Rubin DiaObject scienceFlux aggregate is distinct from the existing forced-photometry
+-      aggregate and cannot be placed under a fabricated science subcontainer. Keep
+-      explicit debt until the image-plane/aggregate measurement structure is modeled
+-      without semantic collision.
+-- conesearch#r:u_scienceFluxMean:
+-    reason: structural_measurement_semantics
+-    note: Rubin DiaObject scienceFlux aggregate is distinct from the existing forced-photometry
+-      aggregate and cannot be placed under a fabricated science subcontainer. Keep
+-      explicit debt until the image-plane/aggregate measurement structure is modeled
+-      without semantic collision.
+-- objects#r:u_scienceFluxMeanErr:
+-    reason: structural_measurement_semantics
+-    note: Rubin DiaObject scienceFlux aggregate is distinct from the existing forced-photometry
+-      aggregate and cannot be placed under a fabricated science subcontainer. Keep
+-      explicit debt until the image-plane/aggregate measurement structure is modeled
+-      without semantic collision.
+-- conesearch#r:u_scienceFluxMeanErr:
+-    reason: structural_measurement_semantics
+-    note: Rubin DiaObject scienceFlux aggregate is distinct from the existing forced-photometry
+-      aggregate and cannot be placed under a fabricated science subcontainer. Keep
+-      explicit debt until the image-plane/aggregate measurement structure is modeled
+-      without semantic collision.
+-- objects#r:g_scienceFluxMean:
+-    reason: structural_measurement_semantics
+-    note: Rubin DiaObject scienceFlux aggregate is distinct from the existing forced-photometry
+-      aggregate and cannot be placed under a fabricated science subcontainer. Keep
+-      explicit debt until the image-plane/aggregate measurement structure is modeled
+-      without semantic collision.
+-- conesearch#r:g_scienceFluxMean:
+-    reason: structural_measurement_semantics
+-    note: Rubin DiaObject scienceFlux aggregate is distinct from the existing forced-photometry
+-      aggregate and cannot be placed under a fabricated science subcontainer. Keep
+-      explicit debt until the image-plane/aggregate measurement structure is modeled
+-      without semantic collision.
+-- objects#r:g_scienceFluxMeanErr:
+-    reason: structural_measurement_semantics
+-    note: Rubin DiaObject scienceFlux aggregate is distinct from the existing forced-photometry
+-      aggregate and cannot be placed under a fabricated science subcontainer. Keep
+-      explicit debt until the image-plane/aggregate measurement structure is modeled
+-      without semantic collision.
+-- conesearch#r:g_scienceFluxMeanErr:
+-    reason: structural_measurement_semantics
+-    note: Rubin DiaObject scienceFlux aggregate is distinct from the existing forced-photometry
+-      aggregate and cannot be placed under a fabricated science subcontainer. Keep
+-      explicit debt until the image-plane/aggregate measurement structure is modeled
+-      without semantic collision.
+-- objects#r:r_scienceFluxMean:
+-    reason: structural_measurement_semantics
+-    note: Rubin DiaObject scienceFlux aggregate is distinct from the existing forced-photometry
+-      aggregate and cannot be placed under a fabricated science subcontainer. Keep
+-      explicit debt until the image-plane/aggregate measurement structure is modeled
+-      without semantic collision.
+-- conesearch#r:r_scienceFluxMean:
+-    reason: structural_measurement_semantics
+-    note: Rubin DiaObject scienceFlux aggregate is distinct from the existing forced-photometry
+-      aggregate and cannot be placed under a fabricated science subcontainer. Keep
+-      explicit debt until the image-plane/aggregate measurement structure is modeled
+-      without semantic collision.
+-- objects#r:r_scienceFluxMeanErr:
+-    reason: structural_measurement_semantics
+-    note: Rubin DiaObject scienceFlux aggregate is distinct from the existing forced-photometry
+-      aggregate and cannot be placed under a fabricated science subcontainer. Keep
+-      explicit debt until the image-plane/aggregate measurement structure is modeled
+-      without semantic collision.
+-- conesearch#r:r_scienceFluxMeanErr:
+-    reason: structural_measurement_semantics
+-    note: Rubin DiaObject scienceFlux aggregate is distinct from the existing forced-photometry
+-      aggregate and cannot be placed under a fabricated science subcontainer. Keep
+-      explicit debt until the image-plane/aggregate measurement structure is modeled
+-      without semantic collision.
+-- objects#r:i_scienceFluxMean:
+-    reason: structural_measurement_semantics
+-    note: Rubin DiaObject scienceFlux aggregate is distinct from the existing forced-photometry
+-      aggregate and cannot be placed under a fabricated science subcontainer. Keep
+-      explicit debt until the image-plane/aggregate measurement structure is modeled
+-      without semantic collision.
+-- conesearch#r:i_scienceFluxMean:
+-    reason: structural_measurement_semantics
+-    note: Rubin DiaObject scienceFlux aggregate is distinct from the existing forced-photometry
+-      aggregate and cannot be placed under a fabricated science subcontainer. Keep
+-      explicit debt until the image-plane/aggregate measurement structure is modeled
+-      without semantic collision.
+-- objects#r:i_scienceFluxMeanErr:
+-    reason: structural_measurement_semantics
+-    note: Rubin DiaObject scienceFlux aggregate is distinct from the existing forced-photometry
+-      aggregate and cannot be placed under a fabricated science subcontainer. Keep
+-      explicit debt until the image-plane/aggregate measurement structure is modeled
+-      without semantic collision.
+-- conesearch#r:i_scienceFluxMeanErr:
+-    reason: structural_measurement_semantics
+-    note: Rubin DiaObject scienceFlux aggregate is distinct from the existing forced-photometry
+-      aggregate and cannot be placed under a fabricated science subcontainer. Keep
+-      explicit debt until the image-plane/aggregate measurement structure is modeled
+-      without semantic collision.
+-- objects#r:z_scienceFluxMean:
+-    reason: structural_measurement_semantics
+-    note: Rubin DiaObject scienceFlux aggregate is distinct from the existing forced-photometry
+-      aggregate and cannot be placed under a fabricated science subcontainer. Keep
+-      explicit debt until the image-plane/aggregate measurement structure is modeled
+-      without semantic collision.
+-- conesearch#r:z_scienceFluxMean:
+-    reason: structural_measurement_semantics
+-    note: Rubin DiaObject scienceFlux aggregate is distinct from the existing forced-photometry
+-      aggregate and cannot be placed under a fabricated science subcontainer. Keep
+-      explicit debt until the image-plane/aggregate measurement structure is modeled
+-      without semantic collision.
+-- objects#r:z_scienceFluxMeanErr:
+-    reason: structural_measurement_semantics
+-    note: Rubin DiaObject scienceFlux aggregate is distinct from the existing forced-photometry
+-      aggregate and cannot be placed under a fabricated science subcontainer. Keep
+-      explicit debt until the image-plane/aggregate measurement structure is modeled
+-      without semantic collision.
+-- conesearch#r:z_scienceFluxMeanErr:
+-    reason: structural_measurement_semantics
+-    note: Rubin DiaObject scienceFlux aggregate is distinct from the existing forced-photometry
+-      aggregate and cannot be placed under a fabricated science subcontainer. Keep
+-      explicit debt until the image-plane/aggregate measurement structure is modeled
+-      without semantic collision.
+-- objects#r:y_scienceFluxMean:
+-    reason: structural_measurement_semantics
+-    note: Rubin DiaObject scienceFlux aggregate is distinct from the existing forced-photometry
+-      aggregate and cannot be placed under a fabricated science subcontainer. Keep
+-      explicit debt until the image-plane/aggregate measurement structure is modeled
+-      without semantic collision.
+-- conesearch#r:y_scienceFluxMean:
+-    reason: structural_measurement_semantics
+-    note: Rubin DiaObject scienceFlux aggregate is distinct from the existing forced-photometry
+-      aggregate and cannot be placed under a fabricated science subcontainer. Keep
+-      explicit debt until the image-plane/aggregate measurement structure is modeled
+-      without semantic collision.
+-- objects#r:y_scienceFluxMeanErr:
+-    reason: structural_measurement_semantics
+-    note: Rubin DiaObject scienceFlux aggregate is distinct from the existing forced-photometry
+-      aggregate and cannot be placed under a fabricated science subcontainer. Keep
+-      explicit debt until the image-plane/aggregate measurement structure is modeled
+-      without semantic collision.
+-- conesearch#r:y_scienceFluxMeanErr:
+-    reason: structural_measurement_semantics
+-    note: Rubin DiaObject scienceFlux aggregate is distinct from the existing forced-photometry
+-      aggregate and cannot be placed under a fabricated science subcontainer. Keep
+-      explicit debt until the image-plane/aggregate measurement structure is modeled
+-      without semantic collision.
+ - conesearch#v:separation_degree:
+     reason: 'specialist detail: kept raw, mapped on request'
+     note: Cone query-centre offset in degrees; it is not an assertion-relative transient association separation. Retained in raw
+diff --git a/alertissimo/data_layer/providers/fink/ztf/mappings.yaml b/alertissimo/data_layer/providers/fink/ztf/mappings.yaml
+index 4c94292331f567be2adde46743a98977dc2ea84f..14f09bf42bad77236500df196fd849b136941004 100644
+--- a/alertissimo/data_layer/providers/fink/ztf/mappings.yaml
++++ b/alertissimo/data_layer/providers/fink/ztf/mappings.yaml
+@@ -635,6 +635,14 @@ mappings:
+   - sso#i:neargaia
+   - latests#i:neargaia
+   - anomaly#i:neargaia
++  crossmatch@gaia_dr3:fink.astrometric_solution.parallax:
++  - sso#d:Plx
++  - latests#d:Plx
++  - anomaly#d:Plx
++  crossmatch@gaia_dr3:fink.astrometric_solution.parallax.error:
++  - sso#d:e_Plx
++  - latests#d:e_Plx
++  - anomaly#d:e_Plx
+   crossmatch@gaia_dr3:fink.identity.object_id:
+   - sso#d:DR3Name
+   - latests#d:DR3Name
+@@ -3387,12 +3395,13 @@ transforms:
+         : null
+         Unknown: null
+       skip_null: true
+-    sso#d:tns:
++    sso#d:tns: &ztf_sso_tns_label
+       type: value_map
+       map:
+         ? ''
+         : null
+         Unknown: null
++        nan: null
+       skip_null: true
+     latests#d:tns:
+       type: value_map
+@@ -3416,13 +3425,7 @@ transforms:
+         : null
+         Unknown: null
+       skip_null: true
+-    sso#d:tns:
+-      type: value_map
+-      map:
+-        ? ''
+-        : null
+-        Unknown: null
+-      skip_null: true
++    sso#d:tns: *ztf_sso_tns_label
+     latests#d:tns:
+       type: value_map
+       map:
+@@ -3546,6 +3549,23 @@ transforms:
+         -999: null
+         -1: null
+       skip_null: true
++  crossmatch@gaia_dr3:fink.astrometric_solution.parallax:
++    sso#d:Plx: &gaia_dr3_parallax
++      requires_match: &gaia_dr3_designation
++        field: d:DR3Name
++        pattern: 'Gaia DR3 [1-9][0-9]{0,18}'
++      skip_null: true
++      note: Signed Gaia DR3 parallax in mas. A valid same-row designation is required because Fink can archive a default zero without a match.
++    latests#d:Plx: *gaia_dr3_parallax
++    anomaly#d:Plx: *gaia_dr3_parallax
++  crossmatch@gaia_dr3:fink.astrometric_solution.parallax.error:
++    sso#d:e_Plx: &gaia_dr3_parallax_error
++      requires_match: *gaia_dr3_designation
++      type: positive_float
++      skip_null: true
++      note: Positive Gaia DR3 parallax standard error in mas. Missing or default zero uncertainty stays unknown.
++    latests#d:e_Plx: *gaia_dr3_parallax_error
++    anomaly#d:e_Plx: *gaia_dr3_parallax_error
+   crossmatch@gaia_dr3:fink.identity.object_id:
+     sso#d:DR3Name:
+       type: value_map
+diff --git a/alertissimo/data_layer/providers/fink/ztf/unmapped_fields.yaml b/alertissimo/data_layer/providers/fink/ztf/unmapped_fields.yaml
+index 753d1c899e0b17b6ac300172ee4e6c2040a8bb36..dd16e8ddee8bf670d8b9b13d74beeaf41b5b217d 100644
+--- a/alertissimo/data_layer/providers/fink/ztf/unmapped_fields.yaml
++++ b/alertissimo/data_layer/providers/fink/ztf/unmapped_fields.yaml
+@@ -3,321 +3,297 @@ origin: ztf
+ notes: Explicit debt after the corrective semantic pass; mapped and debt references are disjoint.
+ unmapped:
+ - anomaly#d:blazar_stats_m0:
+-    reason: upstream_legacy_semantics
++    reason: unestablished meaning
+     note: Legacy Fink Science field, documented by the current object API as pre-8.42.0 and related to low-state robustness. Current primary documentation does not define the exact formula/scale sufficiently for lossless normalization.
+ - anomaly#d:blazar_stats_m1:
+-    reason: upstream_legacy_semantics
++    reason: unestablished meaning
+     note: Legacy Fink Science field, documented by the current object API as pre-8.42.0 and related to low-state robustness. Current primary documentation does not define the exact formula/scale sufficiently for lossless normalization.
+ - anomaly#d:blazar_stats_m2:
+-    reason: upstream_legacy_semantics
++    reason: unestablished meaning
+     note: Legacy Fink Science field, documented by the current object API as pre-8.42.0 and related to low-state duration. Current primary documentation does not define the exact formula/scale sufficiently for lossless normalization.
+ - anomaly#i:distpsnr2:
+-    reason: structural_multiplicity
++    reason: 'specialist detail: kept raw, mapped on request'
+     note: The flat-row record builder cannot emit repeated same-producer Pan-STARRS records
+       with separate ranked identities; rank 1 is mapped and ranks 2/3 require structural support.
+ - anomaly#i:distpsnr3:
+-    reason: structural_multiplicity
++    reason: 'specialist detail: kept raw, mapped on request'
+     note: The flat-row record builder cannot emit repeated same-producer Pan-STARRS records
+       with separate ranked identities; rank 1 is mapped and ranks 2/3 require structural support.
+ - anomaly#i:objectidps2:
+-    reason: structural_multiplicity
++    reason: 'specialist detail: kept raw, mapped on request'
+     note: The flat-row record builder cannot emit repeated same-producer Pan-STARRS records
+       with separate ranked identities; rank 1 is mapped and ranks 2/3 require structural support.
+ - anomaly#i:objectidps3:
+-    reason: structural_multiplicity
++    reason: 'specialist detail: kept raw, mapped on request'
+     note: The flat-row record builder cannot emit repeated same-producer Pan-STARRS records
+       with separate ranked identities; rank 1 is mapped and ranks 2/3 require structural support.
+ - anomaly#i:sgmag2:
+-    reason: structural_multiplicity
++    reason: 'specialist detail: kept raw, mapped on request'
+     note: The flat-row record builder cannot emit repeated same-producer Pan-STARRS records
+       with separate ranked identities; rank 1 is mapped and ranks 2/3 require structural support.
+ - anomaly#i:sgmag3:
+-    reason: structural_multiplicity
++    reason: 'specialist detail: kept raw, mapped on request'
+     note: The flat-row record builder cannot emit repeated same-producer Pan-STARRS records
+       with separate ranked identities; rank 1 is mapped and ranks 2/3 require structural support.
+ - anomaly#i:sgscore2:
+-    reason: structural_multiplicity
++    reason: 'specialist detail: kept raw, mapped on request'
+     note: The flat-row record builder cannot emit repeated same-producer Pan-STARRS records
+       with separate ranked identities; rank 1 is mapped and ranks 2/3 require structural support.
+ - anomaly#i:sgscore3:
+-    reason: structural_multiplicity
++    reason: 'specialist detail: kept raw, mapped on request'
+     note: The flat-row record builder cannot emit repeated same-producer Pan-STARRS records
+       with separate ranked identities; rank 1 is mapped and ranks 2/3 require structural support.
+ - anomaly#i:simag2:
+-    reason: structural_multiplicity
++    reason: 'specialist detail: kept raw, mapped on request'
+     note: The flat-row record builder cannot emit repeated same-producer Pan-STARRS records
+       with separate ranked identities; rank 1 is mapped and ranks 2/3 require structural support.
+ - anomaly#i:simag3:
+-    reason: structural_multiplicity
++    reason: 'specialist detail: kept raw, mapped on request'
+     note: The flat-row record builder cannot emit repeated same-producer Pan-STARRS records
+       with separate ranked identities; rank 1 is mapped and ranks 2/3 require structural support.
+ - anomaly#i:srmag2:
+-    reason: structural_multiplicity
++    reason: 'specialist detail: kept raw, mapped on request'
+     note: The flat-row record builder cannot emit repeated same-producer Pan-STARRS records
+       with separate ranked identities; rank 1 is mapped and ranks 2/3 require structural support.
+ - anomaly#i:srmag3:
+-    reason: structural_multiplicity
++    reason: 'specialist detail: kept raw, mapped on request'
+     note: The flat-row record builder cannot emit repeated same-producer Pan-STARRS records
+       with separate ranked identities; rank 1 is mapped and ranks 2/3 require structural support.
+ - anomaly#i:szmag2:
+-    reason: structural_multiplicity
++    reason: 'specialist detail: kept raw, mapped on request'
+     note: The flat-row record builder cannot emit repeated same-producer Pan-STARRS records
+       with separate ranked identities; rank 1 is mapped and ranks 2/3 require structural support.
+ - anomaly#i:szmag3:
+-    reason: structural_multiplicity
++    reason: 'specialist detail: kept raw, mapped on request'
+     note: The flat-row record builder cannot emit repeated same-producer Pan-STARRS records
+       with separate ranked identities; rank 1 is mapped and ranks 2/3 require structural support.
+ - anomaly#i:tblid:
+-    reason: provider_internal
++    reason: bookkeeping
+     note: ZTF internal pipeline/table extraction identifier is a storage implementation detail.
+ - conesearch#i:tblid:
+-    reason: provider_internal
++    reason: bookkeeping
+     note: ZTF internal pipeline/table extraction identifier is a storage implementation detail.
+ - latests#d:blazar_stats_m0:
+-    reason: upstream_legacy_semantics
++    reason: unestablished meaning
+     note: Legacy Fink Science field, documented by the current object API as pre-8.42.0 and related to low-state robustness. Current primary documentation does not define the exact formula/scale sufficiently for lossless normalization.
+ - latests#d:blazar_stats_m1:
+-    reason: upstream_legacy_semantics
++    reason: unestablished meaning
+     note: Legacy Fink Science field, documented by the current object API as pre-8.42.0 and related to low-state robustness. Current primary documentation does not define the exact formula/scale sufficiently for lossless normalization.
+ - latests#d:blazar_stats_m2:
+-    reason: upstream_legacy_semantics
++    reason: unestablished meaning
+     note: Legacy Fink Science field, documented by the current object API as pre-8.42.0 and related to low-state duration. Current primary documentation does not define the exact formula/scale sufficiently for lossless normalization.
+ - latests#i:tblid:
+-    reason: provider_internal
++    reason: bookkeeping
+     note: ZTF internal pipeline/table extraction identifier is a storage implementation detail.
+ - objects#d:blazar_stats_m0:
+-    reason: upstream_legacy_semantics
++    reason: unestablished meaning
+     note: Legacy Fink Science field, documented by the current object API as pre-8.42.0 and related to low-state robustness. Current primary documentation does not define the exact formula/scale sufficiently for lossless normalization.
+ - objects#d:blazar_stats_m1:
+-    reason: upstream_legacy_semantics
++    reason: unestablished meaning
+     note: Legacy Fink Science field, documented by the current object API as pre-8.42.0 and related to low-state robustness. Current primary documentation does not define the exact formula/scale sufficiently for lossless normalization.
+ - objects#d:blazar_stats_m2:
+-    reason: upstream_legacy_semantics
++    reason: unestablished meaning
+     note: Legacy Fink Science field, documented by the current object API as pre-8.42.0 and related to low-state duration. Current primary documentation does not define the exact formula/scale sufficiently for lossless normalization.
+ - objects#i:distpsnr2:
+-    reason: structural_multiplicity
++    reason: 'specialist detail: kept raw, mapped on request'
+     note: The flat-row record builder cannot emit repeated same-producer Pan-STARRS records
+       with separate ranked identities; rank 1 is mapped and ranks 2/3 require structural support.
+ - objects#i:distpsnr3:
+-    reason: structural_multiplicity
++    reason: 'specialist detail: kept raw, mapped on request'
+     note: The flat-row record builder cannot emit repeated same-producer Pan-STARRS records
+       with separate ranked identities; rank 1 is mapped and ranks 2/3 require structural support.
+ - objects#i:objectidps2:
+-    reason: structural_multiplicity
++    reason: 'specialist detail: kept raw, mapped on request'
+     note: The flat-row record builder cannot emit repeated same-producer Pan-STARRS records
+       with separate ranked identities; rank 1 is mapped and ranks 2/3 require structural support.
+ - objects#i:objectidps3:
+-    reason: structural_multiplicity
++    reason: 'specialist detail: kept raw, mapped on request'
+     note: The flat-row record builder cannot emit repeated same-producer Pan-STARRS records
+       with separate ranked identities; rank 1 is mapped and ranks 2/3 require structural support.
+ - objects#i:sgmag2:
+-    reason: structural_multiplicity
++    reason: 'specialist detail: kept raw, mapped on request'
+     note: The flat-row record builder cannot emit repeated same-producer Pan-STARRS records
+       with separate ranked identities; rank 1 is mapped and ranks 2/3 require structural support.
+ - objects#i:sgmag3:
+-    reason: structural_multiplicity
++    reason: 'specialist detail: kept raw, mapped on request'
+     note: The flat-row record builder cannot emit repeated same-producer Pan-STARRS records
+       with separate ranked identities; rank 1 is mapped and ranks 2/3 require structural support.
+ - objects#i:sgscore2:
+-    reason: structural_multiplicity
++    reason: 'specialist detail: kept raw, mapped on request'
+     note: The flat-row record builder cannot emit repeated same-producer Pan-STARRS records
+       with separate ranked identities; rank 1 is mapped and ranks 2/3 require structural support.
+ - objects#i:sgscore3:
+-    reason: structural_multiplicity
++    reason: 'specialist detail: kept raw, mapped on request'
+     note: The flat-row record builder cannot emit repeated same-producer Pan-STARRS records
+       with separate ranked identities; rank 1 is mapped and ranks 2/3 require structural support.
+ - objects#i:simag2:
+-    reason: structural_multiplicity
++    reason: 'specialist detail: kept raw, mapped on request'
+     note: The flat-row record builder cannot emit repeated same-producer Pan-STARRS records
+       with separate ranked identities; rank 1 is mapped and ranks 2/3 require structural support.
+ - objects#i:simag3:
+-    reason: structural_multiplicity
++    reason: 'specialist detail: kept raw, mapped on request'
+     note: The flat-row record builder cannot emit repeated same-producer Pan-STARRS records
+       with separate ranked identities; rank 1 is mapped and ranks 2/3 require structural support.
+ - objects#i:srmag2:
+-    reason: structural_multiplicity
++    reason: 'specialist detail: kept raw, mapped on request'
+     note: The flat-row record builder cannot emit repeated same-producer Pan-STARRS records
+       with separate ranked identities; rank 1 is mapped and ranks 2/3 require structural support.
+ - objects#i:srmag3:
+-    reason: structural_multiplicity
++    reason: 'specialist detail: kept raw, mapped on request'
+     note: The flat-row record builder cannot emit repeated same-producer Pan-STARRS records
+       with separate ranked identities; rank 1 is mapped and ranks 2/3 require structural support.
+ - objects#i:szmag2:
+-    reason: structural_multiplicity
++    reason: 'specialist detail: kept raw, mapped on request'
+     note: The flat-row record builder cannot emit repeated same-producer Pan-STARRS records
+       with separate ranked identities; rank 1 is mapped and ranks 2/3 require structural support.
+ - objects#i:szmag3:
+-    reason: structural_multiplicity
++    reason: 'specialist detail: kept raw, mapped on request'
+     note: The flat-row record builder cannot emit repeated same-producer Pan-STARRS records
+       with separate ranked identities; rank 1 is mapped and ranks 2/3 require structural support.
+ - objects#i:tblid:
+-    reason: provider_internal
++    reason: bookkeeping
+     note: ZTF internal pipeline/table extraction identifier is a storage implementation detail.
+ - resolver#MType:
+-    reason: structural_ontology_gap
++    reason: 'specialist detail: kept raw, mapped on request'
+     note: Resolver vocabulary exists, but resolver is not a first-level portfolio record;
+       mapping as detection or crossmatch would change semantics.
+ - resolver#d:declination:
+-    reason: structural_ontology_gap
++    reason: 'specialist detail: kept raw, mapped on request'
+     note: Resolver vocabulary exists, but resolver is not a first-level portfolio record;
+       mapping as detection or crossmatch would change semantics.
+ - resolver#d:discoverydate:
+-    reason: structural_ontology_gap
++    reason: 'specialist detail: kept raw, mapped on request'
+     note: Resolver vocabulary exists, but resolver is not a first-level portfolio record;
+       mapping as detection or crossmatch would change semantics.
+ - resolver#d:fullname:
+-    reason: structural_ontology_gap
++    reason: 'specialist detail: kept raw, mapped on request'
+     note: Resolver vocabulary exists, but resolver is not a first-level portfolio record;
+       mapping as detection or crossmatch would change semantics.
+ - resolver#d:internalname:
+-    reason: structural_ontology_gap
++    reason: 'specialist detail: kept raw, mapped on request'
+     note: Resolver vocabulary exists, but resolver is not a first-level portfolio record;
+       mapping as detection or crossmatch would change semantics.
+ - resolver#d:ra:
+-    reason: structural_ontology_gap
++    reason: 'specialist detail: kept raw, mapped on request'
+     note: Resolver vocabulary exists, but resolver is not a first-level portfolio record;
+       mapping as detection or crossmatch would change semantics.
+ - resolver#d:redshift:
+-    reason: structural_ontology_gap
++    reason: 'specialist detail: kept raw, mapped on request'
+     note: Resolver vocabulary exists, but resolver is not a first-level portfolio record;
+       mapping as detection or crossmatch would change semantics.
+ - resolver#d:type:
+-    reason: structural_ontology_gap
++    reason: 'specialist detail: kept raw, mapped on request'
+     note: Resolver vocabulary exists, but resolver is not a first-level portfolio record;
+       mapping as detection or crossmatch would change semantics.
+ - resolver#i:name:
+-    reason: structural_ontology_gap
++    reason: 'specialist detail: kept raw, mapped on request'
+     note: Resolver vocabulary exists, but resolver is not a first-level portfolio record;
+       mapping as detection or crossmatch would change semantics.
+ - resolver#i:number:
+-    reason: structural_ontology_gap
++    reason: 'specialist detail: kept raw, mapped on request'
+     note: Resolver vocabulary exists, but resolver is not a first-level portfolio record;
+       mapping as detection or crossmatch would change semantics.
+ - resolver#i:ssnamenr:
+-    reason: structural_ontology_gap
++    reason: 'specialist detail: kept raw, mapped on request'
+     note: Resolver vocabulary exists, but resolver is not a first-level portfolio record;
+       mapping as detection or crossmatch would change semantics.
+ - resolver#jdedeg:
+-    reason: structural_ontology_gap
++    reason: 'specialist detail: kept raw, mapped on request'
+     note: Resolver vocabulary exists, but resolver is not a first-level portfolio record;
+       mapping as detection or crossmatch would change semantics.
+ - resolver#jpos:
+-    reason: structural_ontology_gap
++    reason: 'specialist detail: kept raw, mapped on request'
+     note: Resolver vocabulary exists, but resolver is not a first-level portfolio record;
+       mapping as detection or crossmatch would change semantics.
+ - resolver#jradeg:
+-    reason: structural_ontology_gap
++    reason: 'specialist detail: kept raw, mapped on request'
+     note: Resolver vocabulary exists, but resolver is not a first-level portfolio record;
+       mapping as detection or crossmatch would change semantics.
+ - resolver#name:
+-    reason: structural_ontology_gap
++    reason: 'specialist detail: kept raw, mapped on request'
+     note: Resolver vocabulary exists, but resolver is not a first-level portfolio record;
+       mapping as detection or crossmatch would change semantics.
+ - resolver#nrefs:
+-    reason: structural_ontology_gap
++    reason: 'specialist detail: kept raw, mapped on request'
+     note: Resolver vocabulary exists, but resolver is not a first-level portfolio record;
+       mapping as detection or crossmatch would change semantics.
+ - resolver#oid:
+-    reason: structural_ontology_gap
++    reason: 'specialist detail: kept raw, mapped on request'
+     note: Resolver vocabulary exists, but resolver is not a first-level portfolio record;
+       mapping as detection or crossmatch would change semantics.
+ - resolver#oname:
+-    reason: structural_ontology_gap
++    reason: 'specialist detail: kept raw, mapped on request'
+     note: Resolver vocabulary exists, but resolver is not a first-level portfolio record;
+       mapping as detection or crossmatch would change semantics.
+ - resolver#otype:
+-    reason: structural_ontology_gap
++    reason: 'specialist detail: kept raw, mapped on request'
+     note: Resolver vocabulary exists, but resolver is not a first-level portfolio record;
+       mapping as detection or crossmatch would change semantics.
+ - resolver#refPos:
+-    reason: structural_ontology_gap
++    reason: 'specialist detail: kept raw, mapped on request'
+     note: Resolver vocabulary exists, but resolver is not a first-level portfolio record;
+       mapping as detection or crossmatch would change semantics.
+ - resolver#z:
+-    reason: structural_ontology_gap
++    reason: 'specialist detail: kept raw, mapped on request'
+     note: Resolver vocabulary exists, but resolver is not a first-level portfolio record;
+       mapping as detection or crossmatch would change semantics.
+ - sso#d:blazar_stats_m0:
+-    reason: upstream_legacy_semantics
++    reason: unestablished meaning
+     note: The frozen field is a scalar diagnostic, but primary evidence available to this
+       registry does not establish a stable target/range/sentinel contract.
+ - sso#d:blazar_stats_m1:
+-    reason: upstream_legacy_semantics
++    reason: unestablished meaning
+     note: The frozen field is a scalar diagnostic, but primary evidence available to this
+       registry does not establish a stable target/range/sentinel contract.
+ - sso#d:blazar_stats_m2:
+-    reason: upstream_legacy_semantics
++    reason: unestablished meaning
+     note: The frozen field is a scalar diagnostic, but primary evidence available to this
+       registry does not establish a stable target/range/sentinel contract.
+ - sso#d:jd_first_real_det:
+-    reason: ontology_gap
++    reason: 'specialist detail: kept raw, mapped on request'
+     note: Captured field has no exact, lossless current semantic leaf or established representation
+       contract.
+ - sso#d:jdstarthist_dt:
+-    reason: ontology_gap
++    reason: 'specialist detail: kept raw, mapped on request'
+     note: Captured field has no exact, lossless current semantic leaf or established representation
+       contract.
+ - sso#i:tblid:
+-    reason: provider_internal
++    reason: bookkeeping
+     note: ZTF internal pipeline/table extraction identifier is a storage implementation detail.
+-- sso#d:Plx:
+-    reason: conditional_presence_required
+-    note: Fink HBase compatibility defaults use 0.0 when Gaia DR3 columns are absent; zero
+-      is physically possible and requires valid companion-identity gating.
+-- latests#d:Plx:
+-    reason: conditional_presence_required
+-    note: Fink HBase compatibility defaults use 0.0 when Gaia DR3 columns are absent; zero
+-      is physically possible and requires valid companion-identity gating.
+-- anomaly#d:Plx:
+-    reason: conditional_presence_required
+-    note: Fink HBase compatibility defaults use 0.0 when Gaia DR3 columns are absent; zero
+-      is physically possible and requires valid companion-identity gating.
+-- sso#d:e_Plx:
+-    reason: conditional_presence_required
+-    note: Fink HBase compatibility defaults use 0.0 when Gaia DR3 columns are absent; zero
+-      is physically possible and requires valid companion-identity gating.
+-- latests#d:e_Plx:
+-    reason: conditional_presence_required
+-    note: Fink HBase compatibility defaults use 0.0 when Gaia DR3 columns are absent; zero
+-      is physically possible and requires valid companion-identity gating.
+-- anomaly#d:e_Plx:
+-    reason: conditional_presence_required
+-    note: Fink HBase compatibility defaults use 0.0 when Gaia DR3 columns are absent; zero
+-      is physically possible and requires valid companion-identity gating.
+ - statistics#key:time:
+-    reason: provider_internal
++    reason: bookkeeping
+     note: HBase cell/row storage timing exposed by the API; not the observing-night semantic
+       snapshot datetime.
+ - objects#i:neargaiabright:
+-    reason: structural_selection_multiplicity
++    reason: 'specialist detail: kept raw, mapped on request'
+     note: This is a second Gaia DR1 counterpart selected by brightness. The flat-row builder
+       cannot emit an independent same-producer match, and "bright" is not a producer.
+ - anomaly#i:neargaiabright:
+-    reason: structural_selection_multiplicity
++    reason: 'specialist detail: kept raw, mapped on request'
+     note: This is a second Gaia DR1 counterpart selected by brightness. The flat-row builder
+       cannot emit an independent same-producer match, and "bright" is not a producer.
+ - objects#i:maggaiabright:
+-    reason: structural_selection_multiplicity
++    reason: 'specialist detail: kept raw, mapped on request'
+     note: This is a second Gaia DR1 counterpart selected by brightness. The flat-row builder
+       cannot emit an independent same-producer match, and "bright" is not a producer.
+ - anomaly#i:maggaiabright:
+-    reason: structural_selection_multiplicity
++    reason: 'specialist detail: kept raw, mapped on request'
+     note: This is a second Gaia DR1 counterpart selected by brightness. The flat-row builder
+       cannot emit an independent same-producer match, and "bright" is not a producer.
+ - objects#d:nalerthist:
+-    reason: semantic_scope_mismatch
++    reason: 'specialist detail: kept raw, mapped on request'
+     note: Per-alert cumulative detection count (current+history), not a whole-lightcurve detection count.
+ - conesearch#d:nalerthist:
+-    reason: semantic_scope_mismatch
++    reason: 'specialist detail: kept raw, mapped on request'
+     note: Per-alert cumulative detection count (current+history), not a whole-lightcurve detection count.
+ - latests#d:nalerthist:
+-    reason: semantic_scope_mismatch
++    reason: 'specialist detail: kept raw, mapped on request'
+     note: Per-alert cumulative detection count (current+history), not a whole-lightcurve detection count.
+ - anomaly#d:nalerthist:
+-    reason: semantic_scope_mismatch
++    reason: 'specialist detail: kept raw, mapped on request'
+     note: Per-alert cumulative detection count (current+history), not a whole-lightcurve detection count.
+ - sso#d:nalerthist:
+-    reason: semantic_scope_mismatch
++    reason: 'specialist detail: kept raw, mapped on request'
+     note: Per-alert cumulative detection count (current+history), not a whole-lightcurve detection count.
+ - conesearch#v:separation_degree:
+     reason: 'specialist detail: kept raw, mapped on request'
+diff --git a/alertissimo/data_layer/runtime/mapping_schema.py b/alertissimo/data_layer/runtime/mapping_schema.py
+index 7dae291e00d02b8e70325482491b4d1743a6ba72..8f7e694a6a5dad0847cebad33c846a3e08053e70 100644
+--- a/alertissimo/data_layer/runtime/mapping_schema.py
++++ b/alertissimo/data_layer/runtime/mapping_schema.py
+@@ -7,6 +7,7 @@ from copy import deepcopy
+ from functools import lru_cache
+ import hashlib
+ from pathlib import Path
++import re
+ from typing import Any
+ 
+ import yaml
+@@ -32,7 +33,7 @@ PAYLOAD_KEYS = {"path", "endpoint", "description", "row_filter", "object_partiti
+ OBJECT_PARTITION_KEYS = {"mode", "field"}
+ TRANSFORM_KEYS = {
+     "type", "map", "default", "factor", "skip_null", "skip_empty", "note", "object_key",
+-    "requires", "index", "uncertainty_guard", "bit_test", "count_scope",
++    "requires", "requires_missing", "requires_match", "index", "uncertainty_guard", "bit_test", "count_scope",
+ }
+ TRANSFORM_TYPES = {
+     "boolean_not",
+@@ -456,8 +457,23 @@ def _validate_mapping_file(path: Path, revision: tuple) -> None:
+                         or any(code is None or not isinstance(code, (str, int, float, bool)) for code in codes)
+                         or len(set(codes)) != len(codes)):
+                         raise MappingSchemaError(f"{where} invalid_values must be a non-empty list of distinct scalar codes")
+-            if "requires" in specification:
+-                required = specification["requires"]
++            if "requires_match" in specification:
++                where = f"{path}: transform {semantic_path!r} {raw_reference!r} requires_match"
++                guard = _mapping(specification["requires_match"], where)
++                _allowed_keys(guard, {"field", "pattern"}, where)
++                field = _nonempty_string(guard.get("field"), f"{where} field")
++                if field != field.strip() or "#" in field:
++                    raise MappingSchemaError(f"{where} field must be row-relative, without a payload qualifier")
++                pattern = _nonempty_string(guard.get("pattern"), f"{where} pattern")
++                try:
++                    re.compile(pattern)
++                except re.error as error:
++                    raise MappingSchemaError(f"{where} pattern must compile: {error}") from error
++                required_row_fields.append((raw_reference, field))
++            for key in ("requires", "requires_missing"):
++                if key not in specification:
++                    continue
++                required = specification[key]
+                 if (
+                     not isinstance(required, list)
+                     or not required
+@@ -469,7 +485,7 @@ def _validate_mapping_file(path: Path, revision: tuple) -> None:
+                     or len(set(required)) != len(required)
+                 ):
+                     raise MappingSchemaError(
+-                        f"{path}: transform requires must be a non-empty list of unique "
++                        f"{path}: transform {key} must be a non-empty list of unique "
+                         "row-relative raw field names (no payload qualifier)"
+                     )
+                 required_row_fields.extend((raw_reference, field) for field in required)
+diff --git a/alertissimo/data_layer/runtime/record_builder.py b/alertissimo/data_layer/runtime/record_builder.py
+index 12722782885acbca7e3ece528de8a48efc8b5d06..8e20b670b429db0e8a9501014dd6c2bf9e0522f2 100644
+--- a/alertissimo/data_layer/runtime/record_builder.py
++++ b/alertissimo/data_layer/runtime/record_builder.py
+@@ -240,6 +240,13 @@ def _should_skip_mapping_value(
+     return False
+ 
+ 
++def _row_field_is_missing(row: Any, field: str) -> bool:
++    try:
++        return extract_raw_field(row, field) is None
++    except RawFieldMissing:
++        return True
++
++
+ def _decode_serialized_array(value: Any) -> list[Any]:
+     """Decode JSON- or brace-delimited array text into a structured list.
+ 
+@@ -595,11 +602,15 @@ def build_portfolios_from_execution(
+                     try:
+                         # Guards inspect only this payload row, before value transforms.
+                         # False, zero and empty values are present; null is not.
+-                        if any(
+-                            extract_raw_field(row, required) is None
+-                            for required in (specification or {}).get("requires", ())
+-                        ):
++                        options = specification or {}
++                        if (any(_row_field_is_missing(row, field) for field in options.get("requires", ()))
++                            or any(not _row_field_is_missing(row, field) for field in options.get("requires_missing", ()))):
+                             continue
++                        guard = options.get("requires_match")
++                        if guard is not None:
++                            evidence = extract_raw_field(row, guard["field"])
++                            if not isinstance(evidence, str) or re.fullmatch(guard["pattern"], evidence) is None:
++                                continue
+                         if _uncertainty_is_unknown(row, specification):
+                             continue
+                         value = extract_raw_field(row, raw_field)
+diff --git a/docs/provider_field_coverage.md b/docs/provider_field_coverage.md
+index 9b644a989bbce819b80240fc9f972c5f65e6ade0..9ddc88df632243bf70df0a164e251982ac86bc54 100644
+--- a/docs/provider_field_coverage.md
++++ b/docs/provider_field_coverage.md
+@@ -27,6 +27,32 @@ source classifications, photometry and context. Map every scientifically
+ established field possible and correct existing mappings, without manufacturing
+ candidate-classifier parity.
+ 
++## Fink coverage closeout
++
++On ZTF `latests`, `anomaly`, and `sso`, Gaia DR3 parallax and standard error
++are in mas and require a valid DR3 designation from the same alert row.
++The `latests` RRLyr capture preserves a signed parallax of −0.1754 mas and
++error of 0.1018 mas. A true zero parallax with a designation is retained,
++and a default zero error stays unknown. The ZTF SSO route omits TNS records
++derived only from the wire string `"nan"`.
++
++On Rubin `objects` and `conesearch`, `scienceFluxMean` and
++`scienceFluxMeanErr` represent the DiaObject weighted mean of science-image
++forced PSF photometry and its standard error in nJy. They fill the existing
++forced-photometry summary paths when the legacy pair for that band is absent.
++The difference-image statistics remain under `photometry`. On `sources` and
++`conesearch`, `templateMjdMin` and `templateMjdMax` carry the earliest and
++latest times of coadd input exposures covering that DiaSource centroid. They
++map to `measurement@lsst:fink.reference_image.time.first_mjd` and `.last_mjd`
++in the delivered TAI MJD. See the [Rubin weighted-flux calculation](https://pipelines.lsst.io/api/lsst.meas.base.WeightedMeanDiaTotFlux.html)
++and [Rubin v11.2 DiaSource schema](https://github.com/lsst/alert_packet/blob/eb8d19e65416c3fb378f00d350f388fe8cb2df42/python/lsst/alert/packet/schema/11/2/lsst.v11_2.diaSource.avsc).
++
++Both ledgers use the reviewed reasons. There are 79 retained ZTF entries and
++9 retained Rubin entries, including one cone-centre offset per survey.
++REGALADE, MILLIQUAS redshift and the Rubin diffraction-spike flag await
++positive captures. Fink/ZTF counterpart positioning remains deferred.
++This coverage uses DSL v34.
++
+ ## Existing owners and accounting
+ 
+ All eight provider/survey directories already have `mappings.yaml` and
+diff --git a/tests/fixtures/fink/lsst/coverage_depth.json b/tests/fixtures/fink/lsst/coverage_depth.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..65857bda57aa4e1cd2b2e5cc1a205de47caa0cc4
+--- /dev/null
++++ b/tests/fixtures/fink/lsst/coverage_depth.json
+@@ -0,0 +1,48 @@
++{
++  "template_sources": {
++    "source": "Projected Fink/LSST GET /api/v1/sources row from the SN 2025mbp probe for #430",
++    "payload": [
++      {
++        "r:diaObjectId": 170028510695916335,
++        "r:diaSourceId": 171312775577993404,
++        "r:midpointMjdTai": 61382.3418504758,
++        "r:band": "u",
++        "r:templateMjdMin": 60816.0494829095,
++        "r:templateMjdMax": 60819.0234335955
++      }
++    ]
++  },
++  "template_cone": {
++    "source": "Fink/LSST GET /api/v1/conesearch, ra=151.5925839419, dec=1.1583418809, radius=1 arcsec, n=100",
++    "captured_on": "2026-12-09",
++    "payload": [
++      {
++        "r:band": "g",
++        "r:dec": 1.158331034,
++        "r:diaObjectId": 170028510695916335,
++        "r:diaSourceId": 171317162613932436,
++        "r:midpointMjdTai": 61383.3311341837,
++        "r:ra": 151.5925804792,
++        "r:templateMjdMax": 60819.0427391915,
++        "r:templateMjdMin": 60819.0280630225,
++        "v:separation_degree": 1.1386e-05
++      }
++    ]
++  },
++  "science_flux_cone": {
++    "source": "Projected Fink/LSST GET /api/v1/conesearch for the authoritative LSST object fixture",
++    "payload": [
++      {
++        "r:dec": -48.4815147209,
++        "r:diaObjectId": 170587117485817955,
++        "r:diaSourceId": 170666304474710039,
++        "r:midpointMjdTai": 61235.4191836794,
++        "r:nDiaSources": 16,
++        "r:ra": 62.4576771038,
++        "r:g_scienceFluxMean": 4003.887,
++        "r:g_scienceFluxMeanErr": 68.35306,
++        "v:separation_degree": 3.75137e-05
++      }
++    ]
++  }
++}
+diff --git a/tests/fixtures/fink/ztf/gaia_dr3_latests.json b/tests/fixtures/fink/ztf/gaia_dr3_latests.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..3d3f93648d46ae5be8de2c9731ad49caeb001653
+--- /dev/null
++++ b/tests/fixtures/fink/ztf/gaia_dr3_latests.json
+@@ -0,0 +1,14 @@
++{
++  "source": "Fink/ZTF GET /api/v1/latests, class=RRLyr, n=40, projected columns",
++  "captured_on": "2026-12-09",
++  "payload": [
++    {
++      "d:DR3Name": "Gaia DR3 696661017016324736",
++      "d:Plx": -0.1754,
++      "d:e_Plx": 0.1018,
++      "i:candid": 2810523645315015035,
++      "i:jd": 2460565.0236458,
++      "i:objectId": "ZTF17aaajalz"
++    }
++  ]
++}
+diff --git a/tests/test_fink_lsst_authoritative_payloads.py b/tests/test_fink_lsst_authoritative_payloads.py
+index d4650074eb242879909ec664996cdbc5ef10940f..18ad63005287f76707acc53a091f9c3c0dc694bc 100644
+--- a/tests/test_fink_lsst_authoritative_payloads.py
++++ b/tests/test_fink_lsst_authoritative_payloads.py
+@@ -350,3 +350,52 @@ def test_mangrove_distances_preserve_mpc_and_the_captured_distance_relation():
+     redshift = payload[0]["f:xm_tns_redshift"]
+     assert luminosity == pytest.approx((1 + redshift) ** 2 * angular, rel=0.001)
+     assert "separation.total" not in record.fields
++
++
++def test_science_image_forced_means_preserve_the_native_object_values():
++    def summary_at(endpoint, rows):
++        execution = ExecutionResult(rows, InternalExecutionProvenance(
++            InternalExecutionId("execution:science-depth"), "fink", "lsst", endpoint,
++        ))
++        portfolio, = build_portfolios_from_execution(execution, validate_semantic_model=True)
++        summary, = portfolio.records_of_type("summary@lsst:fink")
++        return summary
++
++    rows = fixture("objects")
++    summary = summary_at("objects", rows)
++    for band in "ugrizy":
++        leaf = f"forced_photometry.{band}.psf.flux.mean"
++        assert summary.get(leaf) == rows[0][f"r:{band}_scienceFluxMean"]
++        assert summary.get(leaf + ".error") == rows[0][f"r:{band}_scienceFluxMeanErr"]
++
++    g_mean = "forced_photometry.g.psf.flux.mean"
++    cone = summary_at("conesearch", fixture("coverage_depth")["science_flux_cone"]["payload"])
++    assert cone.get(g_mean) == summary.get(g_mean) == 4003.887
++    assert cone.get(g_mean + ".error") == summary.get(g_mean + ".error") == 68.35306
++    assert "photometry.g.psf.flux.mean" not in cone.fields
++
++    # The newer error must not be attached to the legacy mean.
++    legacy = summary_at("objects", [{**rows[0], "r:g_fpFluxMean": -10.0}])
++    assert legacy.get(g_mean) == -10.0
++    assert legacy.get(g_mean + ".error") is None
++    paired = summary_at("objects", [{**rows[0], "r:g_fpFluxMean": -10.0, "r:g_fpFluxMeanErr": 2.0}])
++    assert paired.get(g_mean) == -10.0
++    assert paired.get(g_mean + ".error") == 2.0
++
++
++@pytest.mark.parametrize(("route", "capture", "expected"), [
++    ("sources", "template_sources", (60816.0494829095, 60819.0234335955)),
++    ("conesearch", "template_cone", (60819.0280630225, 60819.0427391915)),
++])
++def test_reference_image_time_bounds_keep_same_source_tai_epochs(route, capture, expected):
++    rows = fixture("coverage_depth")[capture]["payload"]
++    execution = ExecutionResult(rows, InternalExecutionProvenance(
++        InternalExecutionId("execution:reference-bounds"), "fink", "lsst", route,
++    ))
++    portfolio, = build_portfolios_from_execution(execution, validate_semantic_model=True)
++    record, = portfolio.records_of_type("measurement@lsst:fink")
++    first = record.get("reference_image.time.first_mjd")
++    last = record.get("reference_image.time.last_mjd")
++    assert (first, last) == expected
++    assert first <= last < record.get("time.mjd")
++    assert record.get("identity.source_id") == rows[0]["r:diaSourceId"]
+diff --git a/tests/test_fink_ztf_authoritative_payloads.py b/tests/test_fink_ztf_authoritative_payloads.py
+index 6d00045a709788ebbd355e18dd19a9e88e758281..76a245a05769ce74f09bb88f8d8075ee84e704a8 100644
+--- a/tests/test_fink_ztf_authoritative_payloads.py
++++ b/tests/test_fink_ztf_authoritative_payloads.py
+@@ -172,7 +172,9 @@ def test_anomaly_splits_gaia_dr1_and_dr3_and_rejects_default_astrometry():
+     assert dr3.fields["identity.object_id"].startswith("Gaia DR3")
+     assert "identity.object_id" not in dr1.fields
+     assert "separation.total" not in dr3.fields
+-    assert not any("astrometric_solution.parallax" in record.fields for record in portfolio.records)
++    native = next(row for row in _payload("anomaly") if row.get("d:DR3Name") == dr3.get("identity.object_id"))
++    assert dr3.get("astrometric_solution.parallax") == native["d:Plx"]
++    assert dr3.get("astrometric_solution.parallax.error") == native["d:e_Plx"]
+     default = _build("anomaly", [{"i:objectId": "ZTF-synthetic", "d:DR3Name": "Unknown", "d:Plx": 0.0, "d:e_Plx": 0.0}])
+     assert not _records(default, "crossmatch@gaia_dr3:fink")
+ 
+@@ -425,3 +427,43 @@ def test_anomaly_scores_only_omit_documented_missing_values(endpoint, score, exp
+     (record,) = records
+     assert record.get("assessment.anomaly.score") == expected
+     assert record.get("assessment.anomaly.flag") is (True if endpoint == "anomaly" else None)
++
++
++@pytest.mark.parametrize("endpoint", ["latests", "anomaly", "sso"])
++def test_gaia_parallax_requires_valid_designation_on_the_same_row(endpoint):
++    if endpoint == "latests":
++        row, = json.loads((FIXTURES / "gaia_dr3_latests.json").read_text())["payload"]
++        assert (row["d:Plx"], row["d:e_Plx"]) == (-0.1754, 0.1018)
++    else:
++        row = next(input_row for input_row in _payload(endpoint)
++                   if str(input_row.get("d:DR3Name")).startswith("Gaia DR3 ")
++                   and input_row.get("d:Plx") is not None and input_row.get("d:e_Plx"))
++    parallax = "astrometric_solution.parallax"
++    candidates = [
++        row,
++        {**row, "d:DR3Name": "Gaia DR3 123 trailing text", "d:Plx": 51.0},
++        {**row, "d:DR3Name": "Fail 500", "d:Plx": 0.0, "d:e_Plx": 0.0},
++        {**row, "d:DR3Name": None, "d:Plx": 21.0},
++        {**row, "d:Plx": 0.0, "d:e_Plx": 0.0},
++    ]
++    records = _records(_build(endpoint, candidates), "crossmatch@gaia_dr3:fink")
++    with_parallax = {record.internal_source.payload_index: record for record in records
++                     if record.get(parallax) is not None or record.get(parallax + ".error") is not None}
++    assert set(with_parallax) == {0, 4}
++    assert with_parallax[0].get(parallax) == row["d:Plx"]
++    assert with_parallax[0].get(parallax + ".error") == row["d:e_Plx"]
++    assert with_parallax[4].get(parallax) == 0
++    assert with_parallax[4].get(parallax + ".error") is None
++
++
++def test_sso_nan_tns_labels_are_unknown_without_losing_native_labels():
++    rows = _payload("sso")
++    assert sum(row.get("d:tns") == "nan" for row in rows) == 187
++    portfolio = _build("sso", rows)
++    assert not _records(portfolio, "classification@tns:fink")
++    assert not _records(portfolio, "crossmatch@tns:fink")
++    labelled = _build("sso", [{**rows[0], "d:tns": "SN Ia"}])
++    candidate, = _records(labelled, "classification@tns:fink")
++    match, = _records(labelled, "crossmatch@tns:fink")
++    assert candidate.get("best.class") == "SN Ia"
++    assert match.get("classification.assessment.catalogue.class") == "SN Ia"
+diff --git a/tests/test_mapping_schema.py b/tests/test_mapping_schema.py
+index 6b5494cbd3fe0314729b8f2faa88437bf12390f8..1c50e43bfe172c3863ebd463095a3129f44e74b3 100644
+--- a/tests/test_mapping_schema.py
++++ b/tests/test_mapping_schema.py
+@@ -748,3 +748,17 @@ def test_bit_test_accepts_skip_null_but_not_a_transform_pipeline(tmp_path, valid
+     spec['type'] = 'to_int'
+     with pytest.raises(MappingSchemaError, match='standalone transform'):
+         validate_mapping_file(write_yaml(path, valid_mapping))
++
++
++@pytest.mark.parametrize(("guard", "message"), [
++    ({"requires_match": {"field": "oid", "pattern": "["}}, "pattern must compile"),
++    ({"requires_match": {"field": "other#oid", "pattern": ".+"}}, "row-relative"),
++    ({"requires_match": {"field": "missing", "pattern": ".+"}}, "requires unknown raw field"),
++    ({"requires_missing": ["other#oid"]}, "requires_missing must be"),
++    ({"requires_missing": ["missing"]}, "requires unknown raw field"),
++])
++def test_mapping_guards_reject_bad_patterns_and_unowned_fields(tmp_path, valid_mapping, guard, message):
++    semantic = "measurement@ztf:example.identity.source_id"
++    valid_mapping["transforms"] = {semantic: {"objects#oid": guard}}
++    with pytest.raises(MappingSchemaError, match=message):
++        validate_mapping_file(write_yaml(tmp_path / "mappings.yaml", valid_mapping))
