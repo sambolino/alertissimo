@@ -1,0 +1,3996 @@
+{
+ "captured_at": "2026-12-09T15:45:53+00:00",
+ "alertissimo_commit": "4dc8eaa32c06c25973a41c0da67dc5528bafe567",
+ "dsl_version": 37,
+ "note": "Extracted from the 2026-12-09 documentation capture (capture_doc_examples.py). Crossmatch records are deduplicated on their non-null fields; 'count' is how many times each appeared (packet-based crossmatches repeat once per alert). Raw provider payloads are not included; 'calls' lists every request made.",
+ "objects": {
+  "sn2023ixf": {
+   "label": "SN 2023ixf (ZTF23aaklqou)",
+   "programs": {
+    "alerce_crossmatch": {
+     "dsl": "objects ZTF23aaklqou from ztf via alerce\nwith crossmatch via alerce",
+     "status": "ok",
+     "reason": null,
+     "warnings": [],
+     "summaries": [
+      {
+       "identity.object_id": "ZTF23aaklqou",
+       "position.ra": 210.91068550823377,
+       "position.dec": 54.31166731170613
+      }
+     ],
+     "records": [
+      {
+       "semantic_type": "crossmatch@first:alerce",
+       "fields": {
+        "position.ra": 210.91140943852704,
+        "position.dec": 54.3137769780627,
+        "separation.total": 7.746371175683088,
+        "search_radius": 10.0
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:alerce",
+       "fields": {
+        "position.ra": 210.90911384699058,
+        "position.dec": 54.3128109463547,
+        "position.ra.error": 9.189312360455535e-07,
+        "position.dec.error": 1.3011320653105958e-06,
+        "astrometric_solution.excess_noise": 13.858254949866527,
+        "astrometric_solution.excess_noise.significance": 82.45149240696448,
+        "photometry.G.mag": 20.4441374941274,
+        "photometry.G.mag.error": 0.02382928529748752,
+        "separation.total": 5.278347880310547,
+        "search_radius": 10.0
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr2:alerce",
+       "fields": {
+        "position.ra": 210.90910492734022,
+        "position.dec": 54.31281409817756,
+        "position.ra.error": 5.854443990923727e-07,
+        "position.dec.error": 5.64606589193283e-07,
+        "astrometric_solution.excess_noise": 13.946750728779552,
+        "astrometric_solution.excess_noise.significance": 80.53397425404803,
+        "photometry.G.mag": 20.696424,
+        "photometry.G.mag.error": 0.020083870687834845,
+        "astrometric_solution.epoch": 2015.5,
+        "separation.total": 5.298923292637288,
+        "search_radius": 10.0
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@hsc_v2:alerce",
+       "fields": {
+        "position.ra": 210.910726578759,
+        "position.dec": 54.3116523802888,
+        "separation.total": 0.10016357708345844,
+        "identity.object_id": "11065530.0",
+        "search_radius": 10.0
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@unwise:alerce",
+       "fields": {
+        "position.ra": 210.91105908453133,
+        "position.dec": 54.31381667455407,
+        "photometry.W1.psf.mag": 16.676906458759447,
+        "photometry.W1.psf.mag.error": 0.004991753566094487,
+        "separation.total": 7.778390535696141,
+        "search_radius": 10.0
+       },
+       "count": 1
+      }
+     ],
+     "calls": [
+      {
+       "broker": "alerce",
+       "origin": "ztf",
+       "endpoint": "query_object",
+       "url": null,
+       "response_status_code": null,
+       "started_at": "2026-12-09T15:45:53.914877+00:00"
+      },
+      {
+       "broker": "alerce",
+       "origin": "ztf",
+       "endpoint": "catshtm_crossmatch",
+       "url": null,
+       "response_status_code": null,
+       "started_at": "2026-12-09T15:45:54.913387+00:00"
+      }
+     ]
+    },
+    "fink_crossmatch": {
+     "dsl": "objects ZTF23aaklqou from ztf via fink\nwith crossmatch via fink",
+     "status": "ok",
+     "reason": null,
+     "warnings": [],
+     "summaries": [
+      {
+       "identity.object_id": "ZTF23aaklqou"
+      }
+     ],
+     "records": [
+      {
+       "semantic_type": "crossmatch@simbad:fink",
+       "fields": {
+        "classification.assessment.catalogue.class": "Supernova"
+       },
+       "count": 19
+      },
+      {
+       "semantic_type": "crossmatch@mangrove:fink",
+       "fields": {
+        "identity.hyperleda_id": "SDSSJ140339.83+541856.8",
+        "distance.estimate.cosmological.angular_diameter": 11.088575872362684,
+        "distance.estimate.cosmological.luminosity": 11.1281134596,
+        "distance.estimate.cosmological.unit": "Mpc"
+       },
+       "count": 71
+      },
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:fink",
+       "fields": {
+        "match_count": 38,
+        "identity.object_id": 173172109125834198,
+        "separation.total": 4.2165623,
+        "photometry.i.psf.mag": 21.5124,
+        "photometry.z.psf.mag": 20.9954,
+        "classification.contest.star.galaxy.score": 0.642881,
+        "classification.contest.star.taxon": [
+         1200
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@tns:fink",
+       "fields": {
+        "classification.assessment.catalogue.class": "SN II",
+        "classification.assessment.catalogue.taxon": [
+         2224
+        ]
+       },
+       "count": 19
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:fink",
+       "fields": {
+        "separation.total": 5.2567706,
+        "photometry.G.mag": 20.444138
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:fink",
+       "fields": {
+        "match_count": 39,
+        "identity.object_id": 173172109125834198,
+        "separation.total": 4.009957,
+        "photometry.i.psf.mag": 21.5124,
+        "photometry.z.psf.mag": 20.9954,
+        "classification.contest.star.galaxy.score": 0.642881,
+        "classification.contest.star.taxon": [
+         1200
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:fink",
+       "fields": {
+        "separation.total": 5.46923,
+        "photometry.G.mag": 20.444138
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:fink",
+       "fields": {
+        "match_count": 38,
+        "identity.object_id": 173172109125834198,
+        "separation.total": 4.07453,
+        "photometry.i.psf.mag": 21.5124,
+        "photometry.z.psf.mag": 20.9954,
+        "classification.contest.star.galaxy.score": 0.642881,
+        "classification.contest.star.taxon": [
+         1200
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:fink",
+       "fields": {
+        "separation.total": 5.3034763,
+        "photometry.G.mag": 20.444138
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:fink",
+       "fields": {
+        "match_count": 38,
+        "identity.object_id": 173172109125834198,
+        "separation.total": 4.169646,
+        "photometry.i.psf.mag": 21.5124,
+        "photometry.z.psf.mag": 20.9954,
+        "classification.contest.star.galaxy.score": 0.642881,
+        "classification.contest.star.taxon": [
+         1200
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:fink",
+       "fields": {
+        "separation.total": 5.227049,
+        "photometry.G.mag": 20.444138
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:fink",
+       "fields": {
+        "match_count": 38,
+        "identity.object_id": 173172109125834198,
+        "separation.total": 4.0941477,
+        "photometry.i.psf.mag": 21.5124,
+        "photometry.z.psf.mag": 20.9954,
+        "classification.contest.star.galaxy.score": 0.642881,
+        "classification.contest.star.taxon": [
+         1200
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:fink",
+       "fields": {
+        "separation.total": 5.316563,
+        "photometry.G.mag": 20.444138
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:fink",
+       "fields": {
+        "match_count": 38,
+        "identity.object_id": 173172109125834198,
+        "separation.total": 4.2550716,
+        "photometry.i.psf.mag": 21.5124,
+        "photometry.z.psf.mag": 20.9954,
+        "classification.contest.star.galaxy.score": 0.642881,
+        "classification.contest.star.taxon": [
+         1200
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:fink",
+       "fields": {
+        "separation.total": 5.194546,
+        "photometry.G.mag": 20.444138
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:fink",
+       "fields": {
+        "match_count": 38,
+        "identity.object_id": 173172109125834198,
+        "separation.total": 3.9686363,
+        "photometry.i.psf.mag": 21.5124,
+        "photometry.z.psf.mag": 20.9954,
+        "classification.contest.star.galaxy.score": 0.642881,
+        "classification.contest.star.taxon": [
+         1200
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:fink",
+       "fields": {
+        "separation.total": 5.4450135,
+        "photometry.G.mag": 20.444138
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:fink",
+       "fields": {
+        "match_count": 38,
+        "identity.object_id": 173172109125834198,
+        "separation.total": 4.1844196,
+        "photometry.i.psf.mag": 21.5124,
+        "photometry.z.psf.mag": 20.9954,
+        "classification.contest.star.galaxy.score": 0.642881,
+        "classification.contest.star.taxon": [
+         1200
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:fink",
+       "fields": {
+        "separation.total": 5.2471237,
+        "photometry.G.mag": 20.444138
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:fink",
+       "fields": {
+        "match_count": 38,
+        "identity.object_id": 173172109125834198,
+        "separation.total": 4.008091,
+        "photometry.i.psf.mag": 21.5124,
+        "photometry.z.psf.mag": 20.9954,
+        "classification.contest.star.galaxy.score": 0.642881,
+        "classification.contest.star.taxon": [
+         1200
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:fink",
+       "fields": {
+        "separation.total": 5.3775883,
+        "photometry.G.mag": 20.444138
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:fink",
+       "fields": {
+        "match_count": 39,
+        "identity.object_id": 173172109125834198,
+        "separation.total": 3.8330584,
+        "photometry.i.psf.mag": 21.5124,
+        "photometry.z.psf.mag": 20.9954,
+        "classification.contest.star.galaxy.score": 0.642881,
+        "classification.contest.star.taxon": [
+         1200
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:fink",
+       "fields": {
+        "separation.total": 5.580244,
+        "photometry.G.mag": 20.444138
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:fink",
+       "fields": {
+        "match_count": 38,
+        "identity.object_id": 173172109125834198,
+        "separation.total": 3.986119,
+        "photometry.i.psf.mag": 21.5124,
+        "photometry.z.psf.mag": 20.9954,
+        "classification.contest.star.galaxy.score": 0.642881,
+        "classification.contest.star.taxon": [
+         1200
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:fink",
+       "fields": {
+        "separation.total": 5.408437,
+        "photometry.G.mag": 20.444138
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:fink",
+       "fields": {
+        "match_count": 38,
+        "identity.object_id": 173172109125834198,
+        "separation.total": 4.0837574,
+        "photometry.i.psf.mag": 21.5124,
+        "photometry.z.psf.mag": 20.9954,
+        "classification.contest.star.galaxy.score": 0.642881,
+        "classification.contest.star.taxon": [
+         1200
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:fink",
+       "fields": {
+        "separation.total": 5.2799826,
+        "photometry.G.mag": 20.444138
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:fink",
+       "fields": {
+        "match_count": 38,
+        "identity.object_id": 173172109125834198,
+        "separation.total": 4.097486,
+        "photometry.i.psf.mag": 21.5124,
+        "photometry.z.psf.mag": 20.9954,
+        "classification.contest.star.galaxy.score": 0.642881,
+        "classification.contest.star.taxon": [
+         1200
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:fink",
+       "fields": {
+        "separation.total": 5.3336363,
+        "photometry.G.mag": 20.444138
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:fink",
+       "fields": {
+        "match_count": 38,
+        "identity.object_id": 173172109125834198,
+        "separation.total": 4.1459274,
+        "photometry.i.psf.mag": 21.5124,
+        "photometry.z.psf.mag": 20.9954,
+        "classification.contest.star.galaxy.score": 0.642881,
+        "classification.contest.star.taxon": [
+         1200
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:fink",
+       "fields": {
+        "separation.total": 5.195169,
+        "photometry.G.mag": 20.444138
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:fink",
+       "fields": {
+        "match_count": 38,
+        "identity.object_id": 173172109125834198,
+        "separation.total": 4.0266995,
+        "photometry.i.psf.mag": 21.5124,
+        "photometry.z.psf.mag": 20.9954,
+        "classification.contest.star.galaxy.score": 0.642881,
+        "classification.contest.star.taxon": [
+         1200
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:fink",
+       "fields": {
+        "separation.total": 5.3060102,
+        "photometry.G.mag": 20.444138
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:fink",
+       "fields": {
+        "match_count": 38,
+        "identity.object_id": 173172109125834198,
+        "separation.total": 4.0253263,
+        "photometry.i.psf.mag": 21.5124,
+        "photometry.z.psf.mag": 20.9954,
+        "classification.contest.star.galaxy.score": 0.642881,
+        "classification.contest.star.taxon": [
+         1200
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:fink",
+       "fields": {
+        "separation.total": 5.371517,
+        "photometry.G.mag": 20.444138
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:fink",
+       "fields": {
+        "match_count": 38,
+        "identity.object_id": 173172109125834198,
+        "separation.total": 4.019305,
+        "photometry.i.psf.mag": 21.5124,
+        "photometry.z.psf.mag": 20.9954,
+        "classification.contest.star.galaxy.score": 0.642881,
+        "classification.contest.star.taxon": [
+         1200
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:fink",
+       "fields": {
+        "separation.total": 5.3278594,
+        "photometry.G.mag": 20.444138
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:fink",
+       "fields": {
+        "match_count": 38,
+        "identity.object_id": 173172109125834198,
+        "separation.total": 4.0240865,
+        "photometry.i.psf.mag": 21.5124,
+        "photometry.z.psf.mag": 20.9954,
+        "classification.contest.star.galaxy.score": 0.642881,
+        "classification.contest.star.taxon": [
+         1200
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:fink",
+       "fields": {
+        "separation.total": 5.2310705,
+        "photometry.G.mag": 20.444138
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:fink",
+       "fields": {
+        "match_count": 38,
+        "identity.object_id": 173172109125834198,
+        "separation.total": 4.07117,
+        "photometry.i.psf.mag": 21.5124,
+        "photometry.z.psf.mag": 20.9954,
+        "classification.contest.star.galaxy.score": 0.642881,
+        "classification.contest.star.taxon": [
+         1200
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:fink",
+       "fields": {
+        "separation.total": 5.1830544,
+        "photometry.G.mag": 20.444138
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@simbad:fink",
+       "fields": {
+        "classification.assessment.catalogue.class": "SN"
+       },
+       "count": 45
+      },
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:fink",
+       "fields": {
+        "match_count": 38,
+        "identity.object_id": 173172109125834198,
+        "separation.total": 4.093082,
+        "photometry.i.psf.mag": 21.5124,
+        "photometry.z.psf.mag": 20.9954,
+        "classification.contest.star.galaxy.score": 0.642881,
+        "classification.contest.star.taxon": [
+         1200
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@tns:fink",
+       "fields": {
+        "classification.assessment.catalogue.class": "nan"
+       },
+       "count": 52
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:fink",
+       "fields": {
+        "separation.total": 5.2683277,
+        "photometry.G.mag": 20.444138
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:fink",
+       "fields": {
+        "match_count": 38,
+        "identity.object_id": 173172109125834198,
+        "separation.total": 4.0365434,
+        "photometry.i.psf.mag": 21.5124,
+        "photometry.z.psf.mag": 20.9954,
+        "classification.contest.star.galaxy.score": 0.642881,
+        "classification.contest.star.taxon": [
+         1200
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:fink",
+       "fields": {
+        "separation.total": 5.3754067,
+        "photometry.G.mag": 20.444138
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:fink",
+       "fields": {
+        "match_count": 38,
+        "identity.object_id": 173172109125834198,
+        "separation.total": 4.1355615,
+        "photometry.i.psf.mag": 21.5124,
+        "photometry.z.psf.mag": 20.9954,
+        "classification.contest.star.galaxy.score": 0.642881,
+        "classification.contest.star.taxon": [
+         1200
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:fink",
+       "fields": {
+        "separation.total": 5.2484436,
+        "photometry.G.mag": 20.444138
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:fink",
+       "fields": {
+        "match_count": 38,
+        "identity.object_id": 173172109125834198,
+        "separation.total": 4.101063,
+        "photometry.i.psf.mag": 21.5124,
+        "photometry.z.psf.mag": 20.9954,
+        "classification.contest.star.galaxy.score": 0.642881,
+        "classification.contest.star.taxon": [
+         1200
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:fink",
+       "fields": {
+        "separation.total": 5.255338,
+        "photometry.G.mag": 20.444138
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:fink",
+       "fields": {
+        "match_count": 38,
+        "identity.object_id": 173172109125834198,
+        "separation.total": 4.1255293,
+        "photometry.i.psf.mag": 21.5124,
+        "photometry.z.psf.mag": 20.9954,
+        "classification.contest.star.galaxy.score": 0.642881,
+        "classification.contest.star.taxon": [
+         1200
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:fink",
+       "fields": {
+        "separation.total": 5.1832895,
+        "photometry.G.mag": 20.444138
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:fink",
+       "fields": {
+        "match_count": 38,
+        "identity.object_id": 173172109125834198,
+        "separation.total": 4.181115,
+        "photometry.i.psf.mag": 21.5124,
+        "photometry.z.psf.mag": 20.9954,
+        "classification.contest.star.galaxy.score": 0.642881,
+        "classification.contest.star.taxon": [
+         1200
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:fink",
+       "fields": {
+        "separation.total": 5.2322216,
+        "photometry.G.mag": 20.444138
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:fink",
+       "fields": {
+        "match_count": 38,
+        "identity.object_id": 173172109125834198,
+        "separation.total": 4.1603584,
+        "photometry.i.psf.mag": 21.5124,
+        "photometry.z.psf.mag": 20.9954,
+        "classification.contest.star.galaxy.score": 0.642881,
+        "classification.contest.star.taxon": [
+         1200
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:fink",
+       "fields": {
+        "separation.total": 5.21454,
+        "photometry.G.mag": 20.444138
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:fink",
+       "fields": {
+        "match_count": 38,
+        "identity.object_id": 173172109125834198,
+        "separation.total": 4.0821967,
+        "photometry.i.psf.mag": 21.5124,
+        "photometry.z.psf.mag": 20.9954,
+        "classification.contest.star.galaxy.score": 0.642881,
+        "classification.contest.star.taxon": [
+         1200
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:fink",
+       "fields": {
+        "separation.total": 5.273681,
+        "photometry.G.mag": 20.444138
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:fink",
+       "fields": {
+        "match_count": 38,
+        "identity.object_id": 173172109125834198,
+        "separation.total": 4.0312614,
+        "photometry.i.psf.mag": 21.5124,
+        "photometry.z.psf.mag": 20.9954,
+        "classification.contest.star.galaxy.score": 0.642881,
+        "classification.contest.star.taxon": [
+         1200
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:fink",
+       "fields": {
+        "separation.total": 5.3303533,
+        "photometry.G.mag": 20.444138
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:fink",
+       "fields": {
+        "match_count": 38,
+        "identity.object_id": 173172109125834198,
+        "separation.total": 4.0801845,
+        "photometry.i.psf.mag": 21.5124,
+        "photometry.z.psf.mag": 20.9954,
+        "classification.contest.star.galaxy.score": 0.642881,
+        "classification.contest.star.taxon": [
+         1200
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:fink",
+       "fields": {
+        "separation.total": 5.2973413,
+        "photometry.G.mag": 20.444138
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:fink",
+       "fields": {
+        "match_count": 38,
+        "identity.object_id": 173172109125834198,
+        "separation.total": 4.0818834,
+        "photometry.i.psf.mag": 21.5124,
+        "photometry.z.psf.mag": 20.9954,
+        "classification.contest.star.galaxy.score": 0.642881,
+        "classification.contest.star.taxon": [
+         1200
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:fink",
+       "fields": {
+        "separation.total": 5.296002,
+        "photometry.G.mag": 20.444138
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:fink",
+       "fields": {
+        "match_count": 38,
+        "identity.object_id": 173172109125834198,
+        "separation.total": 4.143635,
+        "photometry.i.psf.mag": 21.5124,
+        "photometry.z.psf.mag": 20.9954,
+        "classification.contest.star.galaxy.score": 0.642881,
+        "classification.contest.star.taxon": [
+         1200
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:fink",
+       "fields": {
+        "separation.total": 5.199883,
+        "photometry.G.mag": 20.444138
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:fink",
+       "fields": {
+        "match_count": 38,
+        "identity.object_id": 173172109125834198,
+        "separation.total": 4.0912223,
+        "photometry.i.psf.mag": 21.5124,
+        "photometry.z.psf.mag": 20.9954,
+        "classification.contest.star.galaxy.score": 0.642881,
+        "classification.contest.star.taxon": [
+         1200
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:fink",
+       "fields": {
+        "separation.total": 5.2783437,
+        "photometry.G.mag": 20.444138
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:fink",
+       "fields": {
+        "match_count": 38,
+        "identity.object_id": 173172109125834198,
+        "separation.total": 4.127183,
+        "photometry.i.psf.mag": 21.5124,
+        "photometry.z.psf.mag": 20.9954,
+        "classification.contest.star.galaxy.score": 0.642881,
+        "classification.contest.star.taxon": [
+         1200
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:fink",
+       "fields": {
+        "separation.total": 5.2691426,
+        "photometry.G.mag": 20.444138
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:fink",
+       "fields": {
+        "match_count": 38,
+        "identity.object_id": 173172109125834198,
+        "separation.total": 4.083132,
+        "photometry.i.psf.mag": 21.5124,
+        "photometry.z.psf.mag": 20.9954,
+        "classification.contest.star.galaxy.score": 0.642881,
+        "classification.contest.star.taxon": [
+         1200
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:fink",
+       "fields": {
+        "separation.total": 5.2853594,
+        "photometry.G.mag": 20.444138
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:fink",
+       "fields": {
+        "match_count": 38,
+        "identity.object_id": 173172109125834198,
+        "separation.total": 4.150501,
+        "photometry.i.psf.mag": 21.5124,
+        "photometry.z.psf.mag": 20.9954,
+        "classification.contest.star.galaxy.score": 0.642881,
+        "classification.contest.star.taxon": [
+         1200
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:fink",
+       "fields": {
+        "separation.total": 5.2306423,
+        "photometry.G.mag": 20.444138
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:fink",
+       "fields": {
+        "match_count": 38,
+        "identity.object_id": 173172109125834198,
+        "separation.total": 4.0978413,
+        "photometry.i.psf.mag": 21.5124,
+        "photometry.z.psf.mag": 20.9954,
+        "classification.contest.star.galaxy.score": 0.642881,
+        "classification.contest.star.taxon": [
+         1200
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:fink",
+       "fields": {
+        "separation.total": 5.284282,
+        "photometry.G.mag": 20.444138
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:fink",
+       "fields": {
+        "match_count": 38,
+        "identity.object_id": 173172109125834198,
+        "separation.total": 4.072084,
+        "photometry.i.psf.mag": 21.5124,
+        "photometry.z.psf.mag": 20.9954,
+        "classification.contest.star.galaxy.score": 0.642881,
+        "classification.contest.star.taxon": [
+         1200
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:fink",
+       "fields": {
+        "separation.total": 5.2915325,
+        "photometry.G.mag": 20.444138
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:fink",
+       "fields": {
+        "match_count": 38,
+        "identity.object_id": 173172109125834198,
+        "separation.total": 4.1196394,
+        "photometry.i.psf.mag": 21.5124,
+        "photometry.z.psf.mag": 20.9954,
+        "classification.contest.star.galaxy.score": 0.642881,
+        "classification.contest.star.taxon": [
+         1200
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:fink",
+       "fields": {
+        "separation.total": 5.2657485,
+        "photometry.G.mag": 20.444138
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:fink",
+       "fields": {
+        "match_count": 38,
+        "identity.object_id": 173172109125834198,
+        "separation.total": 4.13299,
+        "photometry.i.psf.mag": 21.5124,
+        "photometry.z.psf.mag": 20.9954,
+        "classification.contest.star.galaxy.score": 0.642881,
+        "classification.contest.star.taxon": [
+         1200
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:fink",
+       "fields": {
+        "separation.total": 5.2528963,
+        "photometry.G.mag": 20.444138
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:fink",
+       "fields": {
+        "match_count": 38,
+        "identity.object_id": 173172109125834198,
+        "separation.total": 4.119422,
+        "photometry.i.psf.mag": 21.5124,
+        "photometry.z.psf.mag": 20.9954,
+        "classification.contest.star.galaxy.score": 0.642881,
+        "classification.contest.star.taxon": [
+         1200
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:fink",
+       "fields": {
+        "separation.total": 5.2608414,
+        "photometry.G.mag": 20.444138
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:fink",
+       "fields": {
+        "match_count": 38,
+        "identity.object_id": 173172109125834198,
+        "separation.total": 4.155024,
+        "photometry.i.psf.mag": 21.5124,
+        "photometry.z.psf.mag": 20.9954,
+        "classification.contest.star.galaxy.score": 0.642881,
+        "classification.contest.star.taxon": [
+         1200
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:fink",
+       "fields": {
+        "separation.total": 5.2393465,
+        "photometry.G.mag": 20.444138
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:fink",
+       "fields": {
+        "match_count": 38,
+        "identity.object_id": 173172109125834198,
+        "separation.total": 4.056116,
+        "photometry.i.psf.mag": 21.5124,
+        "photometry.z.psf.mag": 20.9954,
+        "classification.contest.star.galaxy.score": 0.642881,
+        "classification.contest.star.taxon": [
+         1200
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:fink",
+       "fields": {
+        "separation.total": 5.3082905,
+        "photometry.G.mag": 20.444138
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:fink",
+       "fields": {
+        "match_count": 38,
+        "identity.object_id": 173172109125834198,
+        "separation.total": 4.1425657,
+        "photometry.i.psf.mag": 21.5124,
+        "photometry.z.psf.mag": 20.9954,
+        "classification.contest.star.galaxy.score": 0.642881,
+        "classification.contest.star.taxon": [
+         1200
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:fink",
+       "fields": {
+        "separation.total": 5.250214,
+        "photometry.G.mag": 20.444138
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:fink",
+       "fields": {
+        "match_count": 38,
+        "identity.object_id": 173172109125834198,
+        "separation.total": 4.101293,
+        "photometry.i.psf.mag": 21.5124,
+        "photometry.z.psf.mag": 20.9954,
+        "classification.contest.star.galaxy.score": 0.642881,
+        "classification.contest.star.taxon": [
+         1200
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:fink",
+       "fields": {
+        "separation.total": 5.308223,
+        "photometry.G.mag": 20.444138
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:fink",
+       "fields": {
+        "match_count": 38,
+        "identity.object_id": 173172109125834198,
+        "separation.total": 4.100091,
+        "photometry.i.psf.mag": 21.5124,
+        "photometry.z.psf.mag": 20.9954,
+        "classification.contest.star.galaxy.score": 0.642881,
+        "classification.contest.star.taxon": [
+         1200
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:fink",
+       "fields": {
+        "separation.total": 5.2868614,
+        "photometry.G.mag": 20.444138
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:fink",
+       "fields": {
+        "match_count": 38,
+        "identity.object_id": 173172109125834198,
+        "separation.total": 4.072276,
+        "photometry.i.psf.mag": 21.5124,
+        "photometry.z.psf.mag": 20.9954,
+        "classification.contest.star.galaxy.score": 0.642881,
+        "classification.contest.star.taxon": [
+         1200
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:fink",
+       "fields": {
+        "separation.total": 5.353643,
+        "photometry.G.mag": 20.444138
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:fink",
+       "fields": {
+        "match_count": 38,
+        "identity.object_id": 173172109125834198,
+        "separation.total": 4.0041437,
+        "photometry.i.psf.mag": 21.5124,
+        "photometry.z.psf.mag": 20.9954,
+        "classification.contest.star.galaxy.score": 0.642881,
+        "classification.contest.star.taxon": [
+         1200
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:fink",
+       "fields": {
+        "separation.total": 5.423562,
+        "photometry.G.mag": 20.444138
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:fink",
+       "fields": {
+        "match_count": 38,
+        "identity.object_id": 173172109125834198,
+        "separation.total": 4.076808,
+        "photometry.i.psf.mag": 21.5124,
+        "photometry.z.psf.mag": 20.9954,
+        "classification.contest.star.galaxy.score": 0.642881,
+        "classification.contest.star.taxon": [
+         1200
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:fink",
+       "fields": {
+        "separation.total": 5.3011656,
+        "photometry.G.mag": 20.444138
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:fink",
+       "fields": {
+        "match_count": 38,
+        "identity.object_id": 173172109125834198,
+        "separation.total": 4.1277966,
+        "photometry.i.psf.mag": 21.5124,
+        "photometry.z.psf.mag": 20.9954,
+        "classification.contest.star.galaxy.score": 0.642881,
+        "classification.contest.star.taxon": [
+         1200
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:fink",
+       "fields": {
+        "separation.total": 5.2929564,
+        "photometry.G.mag": 20.444138
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:fink",
+       "fields": {
+        "match_count": 38,
+        "identity.object_id": 173172109125834198,
+        "separation.total": 4.127057,
+        "photometry.i.psf.mag": 21.5124,
+        "photometry.z.psf.mag": 20.9954,
+        "classification.contest.star.galaxy.score": 0.642881,
+        "classification.contest.star.taxon": [
+         1200
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:fink",
+       "fields": {
+        "separation.total": 5.269425,
+        "photometry.G.mag": 20.444138
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:fink",
+       "fields": {
+        "match_count": 38,
+        "identity.object_id": 173172109125834198,
+        "separation.total": 4.130726,
+        "photometry.i.psf.mag": 21.5124,
+        "photometry.z.psf.mag": 20.9954,
+        "classification.contest.star.galaxy.score": 0.642881,
+        "classification.contest.star.taxon": [
+         1200
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:fink",
+       "fields": {
+        "separation.total": 5.2667823,
+        "photometry.G.mag": 20.444138
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:fink",
+       "fields": {
+        "match_count": 38,
+        "identity.object_id": 173172109125834198,
+        "separation.total": 4.15176,
+        "photometry.i.psf.mag": 21.5124,
+        "photometry.z.psf.mag": 20.9954,
+        "classification.contest.star.galaxy.score": 0.642881,
+        "classification.contest.star.taxon": [
+         1200
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:fink",
+       "fields": {
+        "separation.total": 5.231156,
+        "photometry.G.mag": 20.444138
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:fink",
+       "fields": {
+        "match_count": 38,
+        "identity.object_id": 173172109125834198,
+        "separation.total": 4.180833,
+        "photometry.i.psf.mag": 21.5124,
+        "photometry.z.psf.mag": 20.9954,
+        "classification.contest.star.galaxy.score": 0.642881,
+        "classification.contest.star.taxon": [
+         1200
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:fink",
+       "fields": {
+        "separation.total": 5.240288,
+        "photometry.G.mag": 20.444138
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:fink",
+       "fields": {
+        "match_count": 38,
+        "identity.object_id": 173172109125834198,
+        "separation.total": 4.0956087,
+        "photometry.i.psf.mag": 21.5124,
+        "photometry.z.psf.mag": 20.9954,
+        "classification.contest.star.galaxy.score": 0.642881,
+        "classification.contest.star.taxon": [
+         1200
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:fink",
+       "fields": {
+        "separation.total": 5.3046207,
+        "photometry.G.mag": 20.444138
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:fink",
+       "fields": {
+        "match_count": 38,
+        "identity.object_id": 173172109125834198,
+        "separation.total": 4.1530557,
+        "photometry.i.psf.mag": 21.5124,
+        "photometry.z.psf.mag": 20.9954,
+        "classification.contest.star.galaxy.score": 0.642881,
+        "classification.contest.star.taxon": [
+         1200
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:fink",
+       "fields": {
+        "separation.total": 5.3037863,
+        "photometry.G.mag": 20.444138
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:fink",
+       "fields": {
+        "match_count": 38,
+        "identity.object_id": 173172109125834198,
+        "separation.total": 4.109697,
+        "photometry.i.psf.mag": 21.5124,
+        "photometry.z.psf.mag": 20.9954,
+        "classification.contest.star.galaxy.score": 0.642881,
+        "classification.contest.star.taxon": [
+         1200
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:fink",
+       "fields": {
+        "separation.total": 5.288502,
+        "photometry.G.mag": 20.444138
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:fink",
+       "fields": {
+        "match_count": 38,
+        "identity.object_id": 173172109125834198,
+        "separation.total": 4.087323,
+        "photometry.i.psf.mag": 21.5124,
+        "photometry.z.psf.mag": 20.9954,
+        "classification.contest.star.galaxy.score": 0.642881,
+        "classification.contest.star.taxon": [
+         1200
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:fink",
+       "fields": {
+        "separation.total": 5.2987485,
+        "photometry.G.mag": 20.444138
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:fink",
+       "fields": {
+        "match_count": 38,
+        "identity.object_id": 173172109125834198,
+        "separation.total": 4.1041102,
+        "photometry.i.psf.mag": 21.5124,
+        "photometry.z.psf.mag": 20.9954,
+        "classification.contest.star.galaxy.score": 0.642881,
+        "classification.contest.star.taxon": [
+         1200
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:fink",
+       "fields": {
+        "separation.total": 5.292028,
+        "photometry.G.mag": 20.444138
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:fink",
+       "fields": {
+        "match_count": 38,
+        "identity.object_id": 173172109125834198,
+        "separation.total": 4.110626,
+        "photometry.i.psf.mag": 21.5124,
+        "photometry.z.psf.mag": 20.9954,
+        "classification.contest.star.galaxy.score": 0.642881,
+        "classification.contest.star.taxon": [
+         1200
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:fink",
+       "fields": {
+        "separation.total": 5.303257,
+        "photometry.G.mag": 20.444138
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:fink",
+       "fields": {
+        "match_count": 38,
+        "identity.object_id": 173172109125834198,
+        "separation.total": 4.0510716,
+        "photometry.i.psf.mag": 21.5124,
+        "photometry.z.psf.mag": 20.9954,
+        "classification.contest.star.galaxy.score": 0.642881,
+        "classification.contest.star.taxon": [
+         1200
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:fink",
+       "fields": {
+        "separation.total": 5.3418655,
+        "photometry.G.mag": 20.444138
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:fink",
+       "fields": {
+        "match_count": 38,
+        "identity.object_id": 173172109125834198,
+        "separation.total": 4.1051273,
+        "photometry.i.psf.mag": 21.5124,
+        "photometry.z.psf.mag": 20.9954,
+        "classification.contest.star.galaxy.score": 0.642881,
+        "classification.contest.star.taxon": [
+         1200
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:fink",
+       "fields": {
+        "separation.total": 5.2672048,
+        "photometry.G.mag": 20.444138
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:fink",
+       "fields": {
+        "match_count": 38,
+        "identity.object_id": 173172109125834198,
+        "separation.total": 4.070174,
+        "photometry.i.psf.mag": 21.5124,
+        "photometry.z.psf.mag": 20.9954,
+        "classification.contest.star.galaxy.score": 0.642881,
+        "classification.contest.star.taxon": [
+         1200
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:fink",
+       "fields": {
+        "separation.total": 5.3495393,
+        "photometry.G.mag": 20.444138
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@simbad:fink",
+       "fields": {
+        "classification.assessment.catalogue.class": "Fail 400"
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:fink",
+       "fields": {
+        "match_count": 38,
+        "identity.object_id": 173172109125834198,
+        "separation.total": 4.1498084,
+        "photometry.i.psf.mag": 21.5124,
+        "photometry.z.psf.mag": 20.9954,
+        "classification.contest.star.galaxy.score": 0.642881,
+        "classification.contest.star.taxon": [
+         1200
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:fink",
+       "fields": {
+        "separation.total": 5.261103,
+        "photometry.G.mag": 20.444138
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:fink",
+       "fields": {
+        "match_count": 38,
+        "identity.object_id": 173172109125834198,
+        "separation.total": 4.1700883,
+        "photometry.i.psf.mag": 21.5124,
+        "photometry.z.psf.mag": 20.9954,
+        "classification.contest.star.galaxy.score": 0.642881,
+        "classification.contest.star.taxon": [
+         1200
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:fink",
+       "fields": {
+        "separation.total": 5.26942,
+        "photometry.G.mag": 20.444138
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:fink",
+       "fields": {
+        "match_count": 38,
+        "identity.object_id": 173172109125834198,
+        "separation.total": 4.158854,
+        "photometry.i.psf.mag": 21.5124,
+        "photometry.z.psf.mag": 20.9954,
+        "classification.contest.star.galaxy.score": 0.642881,
+        "classification.contest.star.taxon": [
+         1200
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:fink",
+       "fields": {
+        "separation.total": 5.275285,
+        "photometry.G.mag": 20.444138
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:fink",
+       "fields": {
+        "match_count": 38,
+        "identity.object_id": 173172109125834198,
+        "separation.total": 4.1726947,
+        "photometry.i.psf.mag": 21.5124,
+        "photometry.z.psf.mag": 20.9954,
+        "classification.contest.star.galaxy.score": 0.642881,
+        "classification.contest.star.taxon": [
+         1200
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:fink",
+       "fields": {
+        "separation.total": 5.247653,
+        "photometry.G.mag": 20.444138
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:fink",
+       "fields": {
+        "match_count": 38,
+        "identity.object_id": 173172109125834198,
+        "separation.total": 4.099857,
+        "photometry.i.psf.mag": 21.5124,
+        "photometry.z.psf.mag": 20.9954,
+        "classification.contest.star.galaxy.score": 0.642881,
+        "classification.contest.star.taxon": [
+         1200
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:fink",
+       "fields": {
+        "separation.total": 5.3216763,
+        "photometry.G.mag": 20.444138
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:fink",
+       "fields": {
+        "match_count": 38,
+        "identity.object_id": 173172109125834198,
+        "separation.total": 4.140751,
+        "photometry.i.psf.mag": 21.5124,
+        "photometry.z.psf.mag": 20.9954,
+        "classification.contest.star.galaxy.score": 0.642881,
+        "classification.contest.star.taxon": [
+         1200
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:fink",
+       "fields": {
+        "separation.total": 5.282622,
+        "photometry.G.mag": 20.444138
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:fink",
+       "fields": {
+        "match_count": 38,
+        "identity.object_id": 173172109125834198,
+        "separation.total": 4.1397347,
+        "photometry.i.psf.mag": 21.5124,
+        "photometry.z.psf.mag": 20.9954,
+        "classification.contest.star.galaxy.score": 0.642881,
+        "classification.contest.star.taxon": [
+         1200
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:fink",
+       "fields": {
+        "separation.total": 5.314893,
+        "photometry.G.mag": 20.444138
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:fink",
+       "fields": {
+        "match_count": 38,
+        "identity.object_id": 173172109125834198,
+        "separation.total": 4.1411357,
+        "photometry.i.psf.mag": 21.5124,
+        "photometry.z.psf.mag": 20.9954,
+        "classification.contest.star.galaxy.score": 0.642881,
+        "classification.contest.star.taxon": [
+         1200
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:fink",
+       "fields": {
+        "separation.total": 5.296506,
+        "photometry.G.mag": 20.444138
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:fink",
+       "fields": {
+        "match_count": 38,
+        "identity.object_id": 173172109125834198,
+        "separation.total": 4.1271186,
+        "photometry.i.psf.mag": 21.5124,
+        "photometry.z.psf.mag": 20.9954,
+        "classification.contest.star.galaxy.score": 0.642881,
+        "classification.contest.star.taxon": [
+         1200
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:fink",
+       "fields": {
+        "separation.total": 5.2613244,
+        "photometry.G.mag": 20.444138
+       },
+       "count": 1
+      }
+     ],
+     "calls": [
+      {
+       "broker": "fink",
+       "origin": "ztf",
+       "endpoint": "objects",
+       "url": "https://api.ztf.fink-portal.org/api/v1/objects?objectId=ZTF23aaklqou&output-format=json",
+       "response_status_code": 200,
+       "started_at": "2026-12-09T15:46:14.611463+00:00"
+      },
+      {
+       "broker": "fink",
+       "origin": "ztf",
+       "endpoint": "objects",
+       "url": "https://api.ztf.fink-portal.org/api/v1/objects?objectId=ZTF23aaklqou&output-format=json",
+       "response_status_code": 200,
+       "started_at": "2026-12-09T15:46:14.611463+00:00"
+      }
+     ]
+    },
+    "lasair_crossmatch": {
+     "dsl": "objects ZTF23aaklqou from ztf via lasair\nwith crossmatch via lasair",
+     "status": "ok",
+     "reason": null,
+     "warnings": [],
+     "summaries": [
+      {
+       "identity.object_id": "ZTF23aaklqou",
+       "position.ra": 210.91067121538464,
+       "position.dec": 54.31164906153846
+      },
+      {
+       "identity.object_id": "ZTF23aaklqou"
+      }
+     ],
+     "records": [
+      {
+       "semantic_type": "crossmatch@unknown:lasair",
+       "fields": {
+        "identity.object_id": "MESSIER101",
+        "provenance.producer.name": "NED D",
+        "provenance.producer.id": "unknown",
+        "position.ra": 210.80225,
+        "position.dec": 54.34894,
+        "separation.total": 264.158,
+        "separation.north": 134.3,
+        "separation.east": -227.5,
+        "separation.projected": 8.67,
+        "redshift": 0.0,
+        "distance.estimate.direct": 6.77,
+        "transient.classification.best.class": "SN",
+        "transient.classification.best.method": "association",
+        "redshift.photometric": 0.0,
+        "classification.assessment.catalogue.class": "galaxy",
+        "photometry.unk.mag": 8.31,
+        "photometry.unk.mag.error": 0.0,
+        "transient.classification.best.taxon": [
+         2220,
+         2242,
+         2246
+        ]
+       },
+       "count": 2
+      },
+      {
+       "semantic_type": "crossmatch@tns:lasair",
+       "fields": {
+        "identity.object_id": "2023ixf",
+        "position.ra": 210.910674637,
+        "position.dec": 54.3116510708,
+        "time.discovery_date": "19th May 2023 at 17:27:15",
+        "redshift": 0.0008,
+        "separation.total": 0.011,
+        "photometry.Clear.mag": 14.9
+       },
+       "count": 2
+      },
+      {
+       "semantic_type": "crossmatch@unknown:lasair",
+       "fields": {
+        "identity.object_id": "MESSIER101",
+        "provenance.producer.name": "NED_D",
+        "provenance.producer.id": "unknown",
+        "position.ra": 210.80225,
+        "position.dec": 54.34894,
+        "separation.total": 264.24082744585104,
+        "separation.north": 134.2,
+        "separation.east": -227.6,
+        "separation.projected": 8.67288238114849,
+        "distance.estimate.direct": 6.77,
+        "distance.estimate.direct.modulus": 29.15294334342572,
+        "distance.estimate.direct.scale": 0.03282188625043479,
+        "rank": 1,
+        "transient.classification.best.class": "SN",
+        "transient.classification.best.method": "association",
+        "search_radius": 2073.6,
+        "classification.assessment.catalogue.class": "galaxy",
+        "transient.classification.best.taxon": [
+         2220,
+         2242,
+         2246
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@unknown:lasair",
+       "fields": {
+        "identity.object_id": "173182109224072167",
+        "provenance.producer.name": "PS1",
+        "provenance.producer.id": "unknown",
+        "position.ra": 210.922434724,
+        "position.dec": 54.317900184,
+        "separation.total": 33.41683708802488,
+        "separation.north": 22.5040409,
+        "separation.east": 24.7033025,
+        "rank": 2,
+        "transient.classification.best.class": "SN",
+        "transient.classification.best.method": "association",
+        "classification.assessment.catalogue.class": "galaxy",
+        "photometry.g.mag.error": 6.399999983841553e-05,
+        "photometry.r.mag": 12.268799781799316,
+        "photometry.r.mag.error": 9.100000170292333e-05,
+        "photometry.i.mag": 15.476499557495117,
+        "photometry.i.mag.error": 0.00033599999733269215,
+        "photometry.z.mag": 15.546099662780762,
+        "photometry.z.mag.error": 0.00044299999717622995,
+        "photometry.y.mag": 14.705400466918945,
+        "photometry.y.mag.error": 0.0002770000137388706,
+        "transient.classification.best.taxon": [
+         2220,
+         2242,
+         2246
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:lasair",
+       "fields": {
+        "identity.object_id": "173182109224072167",
+        "provenance.producer.name": "PanSTARRS DR1",
+        "provenance.producer.id": "panstarrs_dr1",
+        "position.ra": 210.922434724,
+        "position.dec": 54.317900184,
+        "separation.total": 33.41683708802488,
+        "separation.north": 22.5040409,
+        "separation.east": 24.7033025,
+        "transient.classification.best.class": "BS",
+        "transient.classification.best.method": "association",
+        "search_radius": 70.0,
+        "classification.assessment.catalogue.class": "galaxy",
+        "photometry.g.mag.error": 6.399999983841553e-05,
+        "photometry.r.mag": 12.268799781799316,
+        "photometry.r.mag.error": 9.100000170292333e-05,
+        "photometry.i.mag": 15.476499557495117,
+        "photometry.i.mag.error": 0.00033599999733269215,
+        "photometry.z.mag": 15.546099662780762,
+        "photometry.z.mag.error": 0.00044299999717622995,
+        "photometry.y.mag": 14.705400466918945,
+        "photometry.y.mag.error": 0.0002770000137388706,
+        "transient.classification.best.taxon": [
+         1000,
+         2233,
+         2320
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@unknown:lasair",
+       "fields": {
+        "identity.object_id": "173172109125834198",
+        "provenance.producer.name": "PS1",
+        "provenance.producer.id": "unknown",
+        "position.ra": 210.91262899999998,
+        "position.dec": 54.311273166,
+        "separation.total": 4.328628264210353,
+        "separation.north": -1.3532239385,
+        "separation.east": 4.1116678268,
+        "rank": 3,
+        "transient.classification.best.class": "SN",
+        "transient.classification.best.method": "association",
+        "search_radius": 6.0,
+        "classification.assessment.catalogue.class": "galaxy",
+        "photometry.g.mag.error": 0.0009560000034980476,
+        "photometry.r.mag.error": 0.00027200000477023423,
+        "photometry.i.mag": 21.071199417114258,
+        "photometry.i.mag.error": 0.004422999918460846,
+        "photometry.z.mag.error": 0.0033539999276399612,
+        "photometry.y.mag": 21.097299575805664,
+        "photometry.y.mag.error": 0.005251999944448471,
+        "transient.classification.best.taxon": [
+         2220,
+         2242,
+         2246
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@unknown:lasair",
+       "fields": {
+        "identity.object_id": "173172109088976117",
+        "provenance.producer.name": "PS1",
+        "provenance.producer.id": "unknown",
+        "position.ra": 210.909004778,
+        "position.dec": 54.312799884,
+        "separation.total": 5.423302416168847,
+        "separation.north": 4.1429609,
+        "separation.east": -3.4997261,
+        "rank": 4,
+        "transient.classification.best.class": "SN",
+        "transient.classification.best.method": "association",
+        "search_radius": 35.0,
+        "classification.assessment.catalogue.class": "galaxy",
+        "photometry.g.mag": 17.892099380493164,
+        "photometry.g.mag.error": 0.0023270000237971544,
+        "photometry.r.mag.error": 0.0003769999893847853,
+        "photometry.i.mag": 19.24169921875,
+        "photometry.i.mag.error": 0.0019049999536946416,
+        "photometry.z.mag": 21.86210060119629,
+        "photometry.z.mag.error": 0.008128000423312187,
+        "photometry.y.mag": 19.32659912109375,
+        "photometry.y.mag.error": 0.0023240000009536743,
+        "transient.classification.best.taxon": [
+         2220,
+         2242,
+         2246
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@unknown:lasair",
+       "fields": {
+        "identity.object_id": "173172109126936835",
+        "provenance.producer.name": "PS1",
+        "provenance.producer.id": "unknown",
+        "position.ra": 210.91275985800002,
+        "position.dec": 54.313521626,
+        "separation.total": 8.04266494817119,
+        "separation.north": 6.7412321,
+        "separation.east": 4.3863712,
+        "rank": 5,
+        "transient.classification.best.class": "SN",
+        "transient.classification.best.method": "association",
+        "search_radius": 35.0,
+        "classification.assessment.catalogue.class": "galaxy",
+        "photometry.g.mag.error": 0.00010399999882793054,
+        "photometry.r.mag.error": 0.00029299999005161226,
+        "photometry.i.mag": 19.133899688720703,
+        "photometry.i.mag.error": 0.0018119999440386891,
+        "photometry.z.mag.error": 0.0011239999439567327,
+        "photometry.y.mag.error": 0.0011370000429451466,
+        "transient.classification.best.taxon": [
+         2220,
+         2242,
+         2246
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@unknown:lasair",
+       "fields": {
+        "identity.object_id": "173172109119017707",
+        "provenance.producer.name": "PS1",
+        "provenance.producer.id": "unknown",
+        "position.ra": 210.911929828,
+        "position.dec": 54.314094538,
+        "separation.total": 9.191948797838142,
+        "separation.north": 8.8037153,
+        "separation.east": 2.6432017,
+        "rank": 6,
+        "transient.classification.best.class": "SN",
+        "transient.classification.best.method": "association",
+        "search_radius": 35.0,
+        "classification.assessment.catalogue.class": "galaxy",
+        "photometry.g.mag.error": 0.00028700000257231295,
+        "photometry.r.mag.error": 0.00032500000088475645,
+        "photometry.i.mag": 19.158599853515625,
+        "photometry.i.mag.error": 0.001832999987527728,
+        "photometry.z.mag.error": 0.0011030000168830156,
+        "photometry.y.mag.error": 0.0014900000533089042,
+        "transient.classification.best.taxon": [
+         2220,
+         2242,
+         2246
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@unknown:lasair",
+       "fields": {
+        "identity.object_id": "173182109188600619",
+        "provenance.producer.name": "PS1",
+        "provenance.producer.id": "unknown",
+        "position.ra": 210.91895092000001,
+        "position.dec": 54.316543836,
+        "separation.total": 24.75551669325394,
+        "separation.north": 17.621188,
+        "separation.east": 17.38762,
+        "rank": 7,
+        "transient.classification.best.class": "SN",
+        "transient.classification.best.method": "association",
+        "search_radius": 35.0,
+        "classification.assessment.catalogue.class": "galaxy",
+        "photometry.g.mag.error": 3.7999998312443495e-05,
+        "photometry.r.mag.error": 3.300000025774352e-05,
+        "photometry.i.mag": 16.550800323486328,
+        "photometry.i.mag.error": 0.0005520000122487545,
+        "photometry.z.mag.error": 0.0005210000090301037,
+        "photometry.y.mag": 16.830900192260742,
+        "photometry.y.mag.error": 0.0007360000163316727,
+        "transient.classification.best.taxon": [
+         2220,
+         2242,
+         2246
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@unknown:lasair",
+       "fields": {
+        "identity.object_id": "173182109173901831",
+        "provenance.producer.name": "PS1",
+        "provenance.producer.id": "unknown",
+        "position.ra": 210.91718586,
+        "position.dec": 54.317605596,
+        "separation.total": 25.435960650664644,
+        "separation.north": 21.443524,
+        "separation.east": 13.680766,
+        "rank": 8,
+        "transient.classification.best.class": "SN",
+        "transient.classification.best.method": "association",
+        "search_radius": 35.0,
+        "classification.assessment.catalogue.class": "galaxy",
+        "photometry.g.mag.error": 4.199999966658652e-05,
+        "photometry.r.mag.error": 3.7000001611886546e-05,
+        "photometry.i.mag": 15.625900268554688,
+        "photometry.i.mag.error": 0.0003600000054575503,
+        "photometry.z.mag.error": 0.00046499999007210135,
+        "photometry.y.mag": 15.698100090026855,
+        "photometry.y.mag.error": 0.00043700000969693065,
+        "transient.classification.best.taxon": [
+         2220,
+         2242,
+         2246
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@unknown:lasair",
+       "fields": {
+        "identity.object_id": "173182109230903760",
+        "provenance.producer.name": "PS1",
+        "provenance.producer.id": "unknown",
+        "position.ra": 210.923177808,
+        "position.dec": 54.319087266,
+        "separation.total": 37.50736448317765,
+        "separation.north": 26.7775361,
+        "separation.east": 26.2633959,
+        "rank": 9,
+        "transient.classification.best.class": "BS",
+        "transient.classification.best.method": "association",
+        "search_radius": 70.0,
+        "classification.assessment.catalogue.class": "galaxy",
+        "photometry.g.mag.error": 4.70000013592653e-05,
+        "photometry.r.mag": 10.312299728393555,
+        "photometry.r.mag.error": 3.7000001611886546e-05,
+        "photometry.i.mag": 17.841100692749023,
+        "photometry.i.mag.error": 0.000999000039882958,
+        "photometry.z.mag.error": 0.001610000035725534,
+        "photometry.y.mag": 15.40369987487793,
+        "photometry.y.mag.error": 0.0003819999983534217,
+        "transient.classification.best.taxon": [
+         1000,
+         2233,
+         2320
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@unknown:lasair",
+       "fields": {
+        "identity.object_id": "173172109314866311",
+        "provenance.producer.name": "PS1",
+        "provenance.producer.id": "unknown",
+        "position.ra": 210.931432866,
+        "position.dec": 54.313030016,
+        "separation.total": 43.884433681823744,
+        "separation.north": 4.9714361,
+        "separation.east": 43.6019305,
+        "rank": 10,
+        "transient.classification.best.class": "BS",
+        "transient.classification.best.method": "association",
+        "search_radius": 70.0,
+        "classification.assessment.catalogue.class": "galaxy",
+        "photometry.g.mag": 9.23943042755127,
+        "photometry.g.mag.error": 4.3000000005122274e-05,
+        "photometry.r.mag": 12.875900268554688,
+        "photometry.r.mag.error": 0.00011999999696854502,
+        "photometry.i.mag": 18.61590003967285,
+        "photometry.i.mag.error": 0.0014280000468716025,
+        "photometry.z.mag": 20.090099334716797,
+        "photometry.z.mag.error": 0.003593999892473221,
+        "photometry.y.mag": 16.763200759887695,
+        "photometry.y.mag.error": 0.0007140000234358013,
+        "transient.classification.best.taxon": [
+         1000,
+         2233,
+         2320
+        ]
+       },
+       "count": 1
+      }
+     ],
+     "calls": [
+      {
+       "broker": "lasair",
+       "origin": "ztf",
+       "endpoint": "object",
+       "url": "https://lasair-ztf.lsst.ac.uk/api/object/",
+       "response_status_code": 200,
+       "started_at": "2026-12-09T15:46:23.671685+00:00"
+      },
+      {
+       "broker": "lasair",
+       "origin": "ztf",
+       "endpoint": "objects",
+       "url": "https://lasair-ztf.lsst.ac.uk/api/objects/",
+       "response_status_code": 200,
+       "started_at": "2026-12-09T15:46:25.654004+00:00"
+      },
+      {
+       "broker": "lasair",
+       "origin": "ztf",
+       "endpoint": "sherlock_objects",
+       "url": "https://lasair-ztf.lsst.ac.uk/api/sherlock/objects/",
+       "response_status_code": 200,
+       "started_at": "2026-12-09T15:46:26.932265+00:00"
+      }
+     ]
+    },
+    "antares_crossmatch": {
+     "dsl": "objects ZTF23aaklqou from ztf via antares\nwith crossmatch via antares",
+     "status": "ok",
+     "reason": null,
+     "warnings": [],
+     "summaries": [
+      {
+       "identity.object_id": "ZTF23aaklqou",
+       "position.ra": 210.91068843158513,
+       "position.dec": 54.3116646536715
+      }
+     ],
+     "records": [
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:antares",
+       "fields": {
+        "identity.object_id": 173172109125834198,
+        "separation.total": 4.1271185874938965,
+        "classification.contest.star.galaxy.score": 0.6428809762001038,
+        "match_count": 38,
+        "photometry.i.psf.mag": 21.512399673461914,
+        "photometry.z.psf.mag": 20.995399475097656,
+        "classification.contest.star.taxon": [
+         1200
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:antares",
+       "fields": {
+        "separation.total": 5.261324405670166,
+        "photometry.G.mag": 20.444137573242188
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:antares",
+       "fields": {
+        "identity.object_id": 173172109125834198,
+        "separation.total": 4.149808406829834,
+        "classification.contest.star.galaxy.score": 0.6428809762001038,
+        "match_count": 38,
+        "photometry.i.psf.mag": 21.512399673461914,
+        "photometry.z.psf.mag": 20.995399475097656,
+        "classification.contest.star.taxon": [
+         1200
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:antares",
+       "fields": {
+        "separation.total": 5.26110315322876,
+        "photometry.G.mag": 20.444137573242188
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:antares",
+       "fields": {
+        "identity.object_id": 173172109125834198,
+        "separation.total": 4.031261444091797,
+        "classification.contest.star.galaxy.score": 0.6428809762001038,
+        "match_count": 38,
+        "photometry.i.psf.mag": 21.512399673461914,
+        "photometry.z.psf.mag": 20.995399475097656,
+        "classification.contest.star.taxon": [
+         1200
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:antares",
+       "fields": {
+        "separation.total": 5.330353260040283,
+        "photometry.G.mag": 20.444137573242188
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:antares",
+       "fields": {
+        "identity.object_id": 173172109125834198,
+        "separation.total": 4.093081951141357,
+        "classification.contest.star.galaxy.score": 0.6428809762001038,
+        "match_count": 38,
+        "photometry.i.psf.mag": 21.512399673461914,
+        "photometry.z.psf.mag": 20.995399475097656,
+        "classification.contest.star.taxon": [
+         1200
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:antares",
+       "fields": {
+        "separation.total": 5.268327713012695,
+        "photometry.G.mag": 20.444137573242188
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:antares",
+       "fields": {
+        "identity.object_id": 173172109125834198,
+        "separation.total": 4.071169853210449,
+        "classification.contest.star.galaxy.score": 0.6428809762001038,
+        "match_count": 38,
+        "photometry.i.psf.mag": 21.512399673461914,
+        "photometry.z.psf.mag": 20.995399475097656,
+        "classification.contest.star.taxon": [
+         1200
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:antares",
+       "fields": {
+        "separation.total": 5.183054447174072,
+        "photometry.G.mag": 20.444137573242188
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:antares",
+       "fields": {
+        "identity.object_id": 173172109125834198,
+        "separation.total": 4.0240864753723145,
+        "classification.contest.star.galaxy.score": 0.6428809762001038,
+        "match_count": 38,
+        "photometry.i.psf.mag": 21.512399673461914,
+        "photometry.z.psf.mag": 20.995399475097656,
+        "classification.contest.star.taxon": [
+         1200
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:antares",
+       "fields": {
+        "separation.total": 5.231070518493652,
+        "photometry.G.mag": 20.444137573242188
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:antares",
+       "fields": {
+        "identity.object_id": 173172109125834198,
+        "separation.total": 4.019305229187012,
+        "classification.contest.star.galaxy.score": 0.6428809762001038,
+        "match_count": 38,
+        "photometry.i.psf.mag": 21.512399673461914,
+        "photometry.z.psf.mag": 20.995399475097656,
+        "classification.contest.star.taxon": [
+         1200
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:antares",
+       "fields": {
+        "separation.total": 5.327859401702881,
+        "photometry.G.mag": 20.444137573242188
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:antares",
+       "fields": {
+        "identity.object_id": 173172109125834198,
+        "separation.total": 4.112861633300781,
+        "classification.contest.star.galaxy.score": 0.6428809762001038,
+        "match_count": 38,
+        "photometry.i.psf.mag": 21.512399673461914,
+        "photometry.z.psf.mag": 20.995399475097656,
+        "classification.contest.star.taxon": [
+         1200
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:antares",
+       "fields": {
+        "separation.total": 5.343780994415283,
+        "photometry.G.mag": 20.444137573242188
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:antares",
+       "fields": {
+        "identity.object_id": 173172109125834198,
+        "separation.total": 4.025326251983643,
+        "classification.contest.star.galaxy.score": 0.6428809762001038,
+        "match_count": 38,
+        "photometry.i.psf.mag": 21.512399673461914,
+        "photometry.z.psf.mag": 20.995399475097656,
+        "classification.contest.star.taxon": [
+         1200
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:antares",
+       "fields": {
+        "separation.total": 5.371517181396484,
+        "photometry.G.mag": 20.444137573242188
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:antares",
+       "fields": {
+        "identity.object_id": 173172109125834198,
+        "separation.total": 4.026699542999268,
+        "classification.contest.star.galaxy.score": 0.6428809762001038,
+        "match_count": 38,
+        "photometry.i.psf.mag": 21.512399673461914,
+        "photometry.z.psf.mag": 20.995399475097656,
+        "classification.contest.star.taxon": [
+         1200
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:antares",
+       "fields": {
+        "separation.total": 5.3060102462768555,
+        "photometry.G.mag": 20.444137573242188
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:antares",
+       "fields": {
+        "identity.object_id": 173172109125834198,
+        "separation.total": 4.145927429199219,
+        "classification.contest.star.galaxy.score": 0.6428809762001038,
+        "match_count": 38,
+        "photometry.i.psf.mag": 21.512399673461914,
+        "photometry.z.psf.mag": 20.995399475097656,
+        "classification.contest.star.taxon": [
+         1200
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:antares",
+       "fields": {
+        "separation.total": 5.195168972015381,
+        "photometry.G.mag": 20.444137573242188
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:antares",
+       "fields": {
+        "identity.object_id": 173172109125834198,
+        "separation.total": 4.0974860191345215,
+        "classification.contest.star.galaxy.score": 0.6428809762001038,
+        "match_count": 38,
+        "photometry.i.psf.mag": 21.512399673461914,
+        "photometry.z.psf.mag": 20.995399475097656,
+        "classification.contest.star.taxon": [
+         1200
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:antares",
+       "fields": {
+        "separation.total": 5.333636283874512,
+        "photometry.G.mag": 20.444137573242188
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:antares",
+       "fields": {
+        "identity.object_id": 173172109125834198,
+        "separation.total": 4.083757400512695,
+        "classification.contest.star.galaxy.score": 0.6428809762001038,
+        "match_count": 38,
+        "photometry.i.psf.mag": 21.512399673461914,
+        "photometry.z.psf.mag": 20.995399475097656,
+        "classification.contest.star.taxon": [
+         1200
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:antares",
+       "fields": {
+        "separation.total": 5.279982566833496,
+        "photometry.G.mag": 20.444137573242188
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:antares",
+       "fields": {
+        "identity.object_id": 173172109125834198,
+        "separation.total": 3.986119031906128,
+        "classification.contest.star.galaxy.score": 0.6428809762001038,
+        "match_count": 38,
+        "photometry.i.psf.mag": 21.512399673461914,
+        "photometry.z.psf.mag": 20.995399475097656,
+        "classification.contest.star.taxon": [
+         1200
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:antares",
+       "fields": {
+        "separation.total": 5.4084367752075195,
+        "photometry.G.mag": 20.444137573242188
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:antares",
+       "fields": {
+        "identity.object_id": 173172109125834198,
+        "separation.total": 3.8330583572387695,
+        "classification.contest.star.galaxy.score": 0.6428809762001038,
+        "match_count": 39,
+        "photometry.i.psf.mag": 21.512399673461914,
+        "photometry.z.psf.mag": 20.995399475097656,
+        "classification.contest.star.taxon": [
+         1200
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:antares",
+       "fields": {
+        "separation.total": 5.580244064331055,
+        "photometry.G.mag": 20.444137573242188
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:antares",
+       "fields": {
+        "identity.object_id": 173172109125834198,
+        "separation.total": 4.008090972900391,
+        "classification.contest.star.galaxy.score": 0.6428809762001038,
+        "match_count": 38,
+        "photometry.i.psf.mag": 21.512399673461914,
+        "photometry.z.psf.mag": 20.995399475097656,
+        "classification.contest.star.taxon": [
+         1200
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:antares",
+       "fields": {
+        "separation.total": 5.377588272094727,
+        "photometry.G.mag": 20.444137573242188
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:antares",
+       "fields": {
+        "identity.object_id": 173172109125834198,
+        "separation.total": 4.184260368347168,
+        "classification.contest.star.galaxy.score": 0.6428809762001038,
+        "match_count": 38,
+        "photometry.i.psf.mag": 21.512399673461914,
+        "photometry.z.psf.mag": 20.995399475097656,
+        "classification.contest.star.taxon": [
+         1200
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:antares",
+       "fields": {
+        "separation.total": 5.221926212310791,
+        "photometry.G.mag": 20.444137573242188
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:antares",
+       "fields": {
+        "identity.object_id": 173172109125834198,
+        "separation.total": 4.184419631958008,
+        "classification.contest.star.galaxy.score": 0.6428809762001038,
+        "match_count": 38,
+        "photometry.i.psf.mag": 21.512399673461914,
+        "photometry.z.psf.mag": 20.995399475097656,
+        "classification.contest.star.taxon": [
+         1200
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:antares",
+       "fields": {
+        "separation.total": 5.247123718261719,
+        "photometry.G.mag": 20.444137573242188
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:antares",
+       "fields": {
+        "identity.object_id": 173172109125834198,
+        "separation.total": 3.9686362743377686,
+        "classification.contest.star.galaxy.score": 0.6428809762001038,
+        "match_count": 38,
+        "photometry.i.psf.mag": 21.512399673461914,
+        "photometry.z.psf.mag": 20.995399475097656,
+        "classification.contest.star.taxon": [
+         1200
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:antares",
+       "fields": {
+        "separation.total": 5.445013523101807,
+        "photometry.G.mag": 20.444137573242188
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:antares",
+       "fields": {
+        "identity.object_id": 173172109125834198,
+        "separation.total": 4.255071640014648,
+        "classification.contest.star.galaxy.score": 0.6428809762001038,
+        "match_count": 38,
+        "photometry.i.psf.mag": 21.512399673461914,
+        "photometry.z.psf.mag": 20.995399475097656,
+        "classification.contest.star.taxon": [
+         1200
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:antares",
+       "fields": {
+        "separation.total": 5.194546222686768,
+        "photometry.G.mag": 20.444137573242188
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:antares",
+       "fields": {
+        "identity.object_id": 173172109125834198,
+        "separation.total": 4.094147682189941,
+        "classification.contest.star.galaxy.score": 0.6428809762001038,
+        "match_count": 38,
+        "photometry.i.psf.mag": 21.512399673461914,
+        "photometry.z.psf.mag": 20.995399475097656,
+        "classification.contest.star.taxon": [
+         1200
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:antares",
+       "fields": {
+        "separation.total": 5.316563129425049,
+        "photometry.G.mag": 20.444137573242188
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:antares",
+       "fields": {
+        "identity.object_id": 173172109125834198,
+        "separation.total": 4.1696457862854,
+        "classification.contest.star.galaxy.score": 0.6428809762001038,
+        "match_count": 38,
+        "photometry.i.psf.mag": 21.512399673461914,
+        "photometry.z.psf.mag": 20.995399475097656,
+        "classification.contest.star.taxon": [
+         1200
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:antares",
+       "fields": {
+        "separation.total": 5.227048873901367,
+        "photometry.G.mag": 20.444137573242188
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:antares",
+       "fields": {
+        "identity.object_id": 173172109125834198,
+        "separation.total": 4.074530124664307,
+        "classification.contest.star.galaxy.score": 0.6428809762001038,
+        "match_count": 38,
+        "photometry.i.psf.mag": 21.512399673461914,
+        "photometry.z.psf.mag": 20.995399475097656,
+        "classification.contest.star.taxon": [
+         1200
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:antares",
+       "fields": {
+        "separation.total": 5.303476333618164,
+        "photometry.G.mag": 20.444137573242188
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:antares",
+       "fields": {
+        "identity.object_id": 173172109125834198,
+        "separation.total": 4.351015567779541,
+        "classification.contest.star.galaxy.score": 0.6428809762001038,
+        "match_count": 38,
+        "photometry.i.psf.mag": 21.512399673461914,
+        "photometry.z.psf.mag": 20.995399475097656,
+        "classification.contest.star.taxon": [
+         1200
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:antares",
+       "fields": {
+        "separation.total": 5.1298956871032715,
+        "photometry.G.mag": 20.444137573242188
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:antares",
+       "fields": {
+        "identity.object_id": 173172109125834198,
+        "separation.total": 4.0099568367004395,
+        "classification.contest.star.galaxy.score": 0.6428809762001038,
+        "match_count": 39,
+        "photometry.i.psf.mag": 21.512399673461914,
+        "photometry.z.psf.mag": 20.995399475097656,
+        "classification.contest.star.taxon": [
+         1200
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:antares",
+       "fields": {
+        "separation.total": 5.4692301750183105,
+        "photometry.G.mag": 20.444137573242188
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@panstarrs_dr1:antares",
+       "fields": {
+        "identity.object_id": 173172109125834198,
+        "separation.total": 4.216562271118164,
+        "classification.contest.star.galaxy.score": 0.6428809762001038,
+        "match_count": 38,
+        "photometry.i.psf.mag": 21.512399673461914,
+        "photometry.z.psf.mag": 20.995399475097656,
+        "classification.contest.star.taxon": [
+         1200
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr1:antares",
+       "fields": {
+        "separation.total": 5.256770610809326,
+        "photometry.G.mag": 20.444137573242188
+       },
+       "count": 1
+      }
+     ],
+     "calls": [
+      {
+       "broker": "antares",
+       "origin": "ztf",
+       "endpoint": "get_by_ztf_object_id",
+       "url": null,
+       "response_status_code": null,
+       "started_at": "2026-12-09T15:46:36.231330+00:00"
+      },
+      {
+       "broker": "antares",
+       "origin": "ztf",
+       "endpoint": "get_by_ztf_object_id",
+       "url": null,
+       "response_status_code": null,
+       "started_at": "2026-12-09T15:46:36.231330+00:00"
+      }
+     ]
+    },
+    "multi_crossmatch": {
+     "dsl": "objects ZTF23aaklqou from ztf via alerce, fink, lasair, antares\nwith crossmatch via alerce, fink, lasair, antares",
+     "status": "not_runnable",
+     "reason": "1 validation error for RequirementClause\n  Value error, with broker lists currently require classification [type=value_error, input_value={'product': 'crossmatch',...tares'), 'method': None}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.11/v/value_error",
+     "warnings": [],
+     "summaries": [],
+     "records": [],
+     "calls": []
+    },
+    "cone_alerce": {
+     "dsl": "objects from ztf via alerce\ninside (210.910674, 54.31165, 10arcsec)",
+     "status": "ok",
+     "reason": null,
+     "warnings": [],
+     "summaries": [
+      {
+       "identity.object_id": "ZTF18aaksqum",
+       "position.ra": 210.90910745000002,
+       "position.dec": 54.31372465
+      },
+      {
+       "identity.object_id": "ZTF23aaklqou",
+       "position.ra": 210.91068550823377,
+       "position.dec": 54.31166731170613
+      }
+     ],
+     "records": [
+      {
+       "semantic_type": "summary@ztf:alerce",
+       "fields": {
+        "identity.object_id": "ZTF18aaksqum",
+        "position.ra": 210.90910745000002,
+        "position.dec": 54.31372465,
+        "time.first_mjd": 58242.24517360004,
+        "time.last_mjd": 58272.23708330002,
+        "position.ra.error": 0.00017995867581985957,
+        "position.dec.error": 7.283199845920593e-06,
+        "time.timespan_days": 29.99190969998017,
+        "detection_count": 2,
+        "coverage_count": 298
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "summary@ztf:alerce",
+       "fields": {
+        "identity.object_id": "ZTF23aaklqou",
+        "position.ra": 210.91068550823377,
+        "position.dec": 54.31166731170613,
+        "time.first_mjd": 60083.32299769996,
+        "time.last_mjd": 61076.495208300184,
+        "position.ra.error": 0.011084850896742354,
+        "position.dec.error": 0.006466633918772627,
+        "time.timespan_days": 993.1722106002271,
+        "detection_count": 111,
+        "coverage_count": 3792
+       },
+       "count": 1
+      }
+     ],
+     "calls": [
+      {
+       "broker": "alerce",
+       "origin": "ztf",
+       "endpoint": "query_objects",
+       "url": null,
+       "response_status_code": null,
+       "started_at": "2026-12-09T15:45:47.239454+00:00"
+      }
+     ]
+    },
+    "cone_fink": {
+     "dsl": "objects from ztf via fink\ninside (210.910674, 54.31165, 10arcsec)",
+     "status": "ok",
+     "reason": null,
+     "warnings": [
+      "provider_truncation_possible: fink/ztf/conesearch; Fink limits cone-scan alert rows per HEALPix pixel (n=10000 sent) before grouping and spatial filtering, without an overflow flag; the result may be incomplete."
+     ],
+     "summaries": [
+      {
+       "identity.object_id": "ZTF23aaklqou"
+      }
+     ],
+     "records": [
+      {
+       "semantic_type": "summary@ztf:fink",
+       "fields": {
+        "identity.object_id": "ZTF23aaklqou",
+        "time.first_mjd": 60083.32299769996
+       },
+       "count": 1
+      }
+     ],
+     "calls": [
+      {
+       "broker": "fink",
+       "origin": "ztf",
+       "endpoint": "conesearch",
+       "url": "https://api.ztf.fink-portal.org/api/v1/conesearch?n=10000&ra=210.910674&dec=54.31165&radius=10.0&startdate=2019-11-01+00%3A00%3A00&output-format=json",
+       "response_status_code": 200,
+       "started_at": "2026-12-09T15:45:51.444360+00:00"
+      }
+     ]
+    },
+    "cone_lasair": {
+     "dsl": "objects from ztf via lasair\ninside (210.910674, 54.31165, 10arcsec)",
+     "status": "ok",
+     "reason": null,
+     "warnings": [],
+     "summaries": [
+      {
+       "identity.object_id": "ZTF23aaklqou"
+      },
+      {
+       "identity.object_id": "ZTF23aaklqou",
+       "position.ra": 210.91067121538464,
+       "position.dec": 54.31164906153846
+      }
+     ],
+     "records": [
+      {
+       "semantic_type": "summary@ztf:lasair",
+       "fields": {
+        "identity.object_id": "ZTF23aaklqou"
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "summary@ztf:lasair",
+       "fields": {
+        "identity.object_id": "ZTF23aaklqou",
+        "detection_count": 13,
+        "time.first_mjd": 61049.492708299775,
+        "time.last_mjd": 61076.495208300184,
+        "position.ra": 210.91067121538464,
+        "position.dec": 54.31164906153846
+       },
+       "count": 1
+      }
+     ],
+     "calls": [
+      {
+       "broker": "lasair",
+       "origin": "ztf",
+       "endpoint": "cone",
+       "url": "https://lasair-ztf.lsst.ac.uk/api/cone/",
+       "response_status_code": 200,
+       "started_at": "2026-12-09T15:45:52.296708+00:00"
+      },
+      {
+       "broker": "lasair",
+       "origin": "ztf",
+       "endpoint": "query",
+       "url": "https://lasair-ztf.lsst.ac.uk/api/query/",
+       "response_status_code": 200,
+       "started_at": "2026-12-09T15:45:52.829055+00:00"
+      }
+     ]
+    },
+    "cone_antares": {
+     "dsl": "objects from ztf via antares\ninside (210.910674, 54.31165, 10arcsec)",
+     "status": "ok",
+     "reason": null,
+     "warnings": [],
+     "summaries": [
+      {
+       "identity.object_id": "ZTF23aaklqou",
+       "position.ra": 210.91068843158513,
+       "position.dec": 54.3116646536715
+      },
+      {
+       "identity.object_id": "ZTF18aaksqum",
+       "position.ra": 210.9089802,
+       "position.dec": 54.3137195
+      }
+     ],
+     "records": [
+      {
+       "semantic_type": "summary@ztf:antares",
+       "fields": {
+        "alert_count": 294,
+        "detection_count": 111,
+        "time.first_mjd": 60083.32299769996,
+        "time.last_mjd": 61076.495208300184,
+        "brightest_alert_observation_time": 60118.25777779985,
+        "oldest_alert_magnitude": 15.904906272888184,
+        "newest_alert_magnitude": 19.607648849487305,
+        "flags.is_anomalous": true,
+        "flags.anomaly_mask_passed": false,
+        "photometry.g.feature.amplitude_magn": 4.3100996017456055,
+        "photometry.g.feature.anderson_darling_normal_flux": 24.463337604111224,
+        "photometry.g.feature.anderson_darling_normal_magn": 2.933687076033457,
+        "photometry.g.feature.bazin_fit_amplitude": 0.0002948505605253852,
+        "photometry.g.feature.bazin_fit_baseline": 3.0618385273423025e-05,
+        "photometry.g.feature.bazin_fit_fall_time": 59.12731432913771,
+        "photometry.g.feature.bazin_fit_reduced_chi2": 242.37750185661142,
+        "photometry.g.feature.bazin_fit_reference_time": 60461.685269207825,
+        "photometry.g.feature.bazin_fit_rise_time": 61.66198123005715,
+        "photometry.g.feature.beyond_1_std_magn": 0.3488372093023256,
+        "photometry.g.feature.beyond_2_std_magn": 0.08139534883720931,
+        "photometry.g.feature.bins_window1_0_offset0_0_eta_e_magn": 0.05264203868143394,
+        "photometry.g.feature.bins_window1_0_offset0_0_linear_trend_magn": 0.008167686072989172,
+        "photometry.g.feature.bins_window1_0_offset0_0_linear_trend_noise_magn": 0.9897229032055812,
+        "photometry.g.feature.bins_window1_0_offset0_0_linear_trend_sigma_magn": 0.0004601187303816614,
+        "photometry.g.feature.bins_window1_0_offset0_0_maximum_slope_magn": 0.1540999412536621,
+        "photometry.g.feature.chi2_flux": 532.3272718635411,
+        "photometry.g.feature.chi2_magn": 3157.718221484509,
+        "photometry.g.feature.cusum_flux": 0.27075639716958755,
+        "photometry.g.feature.cusum_magn": 0.3585306333451489,
+        "photometry.g.feature.duration_magn": 982.2121875002049,
+        "photometry.g.feature.eta_e_flux": 0.22659208612308976,
+        "photometry.g.feature.eta_e_magn": 0.053145442419376646,
+        "photometry.g.feature.excess_variance_flux": 8.569960334433231,
+        "photometry.g.feature.inter_percentile_range_10_magn": 6.41217994852741,
+        "photometry.g.feature.inter_percentile_range_25_magn": 1.700399398803711,
+        "photometry.g.feature.inter_percentile_range_2_magn": 8.409264134977889,
+        "photometry.g.feature.kurtosis_flux": 12.597711864755489,
+        "photometry.g.feature.kurtosis_magn": 0.7435638970120872,
+        "photometry.g.feature.linear_fit_reduced_chi2_magn": 441.9432148577142,
+        "photometry.g.feature.linear_fit_slope_magn": 0.015166150574758142,
+        "photometry.g.feature.linear_fit_slope_sigma_magn": 3.15357872926457e-05,
+        "photometry.g.feature.linear_trend_magn": 0.008165995743578137,
+        "photometry.g.feature.linear_trend_noise_magn": 0.9898567804744266,
+        "photometry.g.feature.linear_trend_sigma_magn": 0.0004601023257704659,
+        "photometry.g.feature.magnitude_percentage_ratio_20_5_magn": 0.42910664919596736,
+        "photometry.g.feature.magnitude_percentage_ratio_40_5_magn": 0.058004277071208796,
+        "photometry.g.feature.maximum_slope_magn": 0.1573368238854141,
+        "photometry.g.feature.mean_magn": 17.64811541313349,
+        "photometry.g.feature.mean_variance_flux": 2.92800341438421,
+        "photometry.g.feature.median_absolute_deviation_magn": 0.8347501754760742,
+        "photometry.g.feature.median_buffer_range_percentage_10_magn": 0.3372093023255814,
+        "photometry.g.feature.median_buffer_range_percentage_20_magn": 0.5116279069767442,
+        "photometry.g.feature.otsu_lower_to_all_ratio_magn": 0.1511627906976744,
+        "photometry.g.feature.otsu_mean_diff_magn": 4.81619804249674,
+        "photometry.g.feature.otsu_std_lower_magn": 1.2901844916085032,
+        "photometry.g.feature.otsu_std_upper_magn": 1.26385930678446,
+        "photometry.g.feature.percent_amplitude_magn": 5.87714958190918,
+        "photometry.g.feature.percent_difference_magnitude_percentile_10_magn": 0.35830741556656737,
+        "photometry.g.feature.percent_difference_magnitude_percentile_5_magn": 0.43512227991760705,
+        "photometry.g.feature.period_0_magn": 1656.2793750003455,
+        "photometry.g.feature.period_1_magn": 202.8097193877974,
+        "photometry.g.feature.period_2_magn": 261.51779605268615,
+        "photometry.g.feature.period_3_magn": 162.91272540987006,
+        "photometry.g.feature.period_4_magn": 12.740610576925734,
+        "photometry.g.feature.period_s_to_n_0_magn": 22.642781161212795,
+        "photometry.g.feature.period_s_to_n_1_magn": 11.894924033115508,
+        "photometry.g.feature.period_s_to_n_2_magn": 8.416045852640917,
+        "photometry.g.feature.period_s_to_n_3_magn": 5.890220243543198,
+        "photometry.g.feature.period_s_to_n_4_magn": 4.875522238680588,
+        "photometry.g.feature.periodogram_amplitude_magn": 13.740912174287104,
+        "photometry.g.feature.periodogram_beyond_2_std_magn": 0.01806640625,
+        "photometry.g.feature.periodogram_beyond_3_std_magn": 0.0086669921875,
+        "photometry.g.feature.periodogram_standard_deviation_magn": 1.1867306337555275,
+        "photometry.g.feature.skew_flux": 3.5668490112987015,
+        "photometry.g.feature.skew_magn": -0.948941135380311,
+        "photometry.g.feature.standard_deviation_magn": 2.1446128712803816,
+        "photometry.g.feature.stetson_k_flux": 0.7778581364861584,
+        "photometry.g.feature.stetson_k_magn": 0.8287356859972463,
+        "photometry.g.feature.villar_fit_amplitude": 0.013809031227436817,
+        "photometry.g.feature.villar_fit_baseline": -0.0009416181389348931,
+        "photometry.g.feature.villar_fit_fall_time": 651.8544725176134,
+        "photometry.g.feature.villar_fit_plateau_duration": 0.02710075654224901,
+        "photometry.g.feature.villar_fit_plateau_rel_amplitude": 0.0,
+        "photometry.g.feature.villar_fit_reduced_chi2": 55993.54008862138,
+        "photometry.g.feature.villar_fit_reference_time": 60205.06021782118,
+        "photometry.g.feature.villar_fit_rise_time": 1717.4463920544185,
+        "photometry.g.feature.weighted_mean_magn": 15.139869177985805,
+        "photometry.r.feature.amplitude_magn": 2.535071849822998,
+        "photometry.r.feature.anderson_darling_normal_flux": 6.771916189442231,
+        "photometry.r.feature.anderson_darling_normal_magn": 5.715745832670986,
+        "photometry.r.feature.bazin_fit_amplitude": 0.00014320669363213494,
+        "photometry.r.feature.bazin_fit_baseline": 5.820212756810465e-05,
+        "photometry.r.feature.bazin_fit_fall_time": 0.5112125698330376,
+        "photometry.r.feature.bazin_fit_reduced_chi2": 21.971587723552183,
+        "photometry.r.feature.bazin_fit_reference_time": 60418.19858329877,
+        "photometry.r.feature.bazin_fit_rise_time": 0.23434572602186732,
+        "photometry.r.feature.beyond_1_std_magn": 0.13636363636363635,
+        "photometry.r.feature.beyond_2_std_magn": 0.09090909090909091,
+        "photometry.r.feature.bins_window1_0_offset0_0_eta_e_magn": 1.924868390538834,
+        "photometry.r.feature.bins_window1_0_offset0_0_linear_trend_magn": 0.0052825874071467365,
+        "photometry.r.feature.bins_window1_0_offset0_0_linear_trend_noise_magn": 0.5676331107867394,
+        "photometry.r.feature.bins_window1_0_offset0_0_linear_trend_sigma_magn": 0.0005141332894162523,
+        "photometry.r.feature.bins_window1_0_offset0_0_maximum_slope_magn": 0.10029029846191406,
+        "photometry.r.feature.chi2_flux": 134.57623255267274,
+        "photometry.r.feature.chi2_magn": 436.39255337687115,
+        "photometry.r.feature.cusum_flux": 0.27471425170879826,
+        "photometry.r.feature.cusum_magn": 0.32833458177043723,
+        "photometry.r.feature.duration_magn": 787.0161921000108,
+        "photometry.r.feature.eta_e_flux": 1.5298681029656334,
+        "photometry.r.feature.eta_e_magn": 227.00896067449378,
+        "photometry.r.feature.excess_variance_flux": 7.121737595787149,
+        "photometry.r.feature.inter_percentile_range_10_magn": 3.4942243234249872,
+        "photometry.r.feature.inter_percentile_range_25_magn": 0.1710052490234375,
+        "photometry.r.feature.inter_percentile_range_2_magn": 5.070143699645996,
+        "photometry.r.feature.kurtosis_flux": 15.170816594975383,
+        "photometry.r.feature.kurtosis_magn": 4.594801119803739,
+        "photometry.r.feature.linear_fit_reduced_chi2_magn": 28.816540999527867,
+        "photometry.r.feature.linear_fit_slope_magn": 0.006020663126210632,
+        "photometry.r.feature.linear_fit_slope_sigma_magn": 6.496815218349827e-05,
+        "photometry.r.feature.linear_trend_magn": 0.005258188379553989,
+        "photometry.r.feature.linear_trend_noise_magn": 0.572857576422694,
+        "photometry.r.feature.linear_trend_sigma_magn": 0.0005184176849221389,
+        "photometry.r.feature.magnitude_percentage_ratio_20_5_magn": 0.048234977762912315,
+        "photometry.r.feature.magnitude_percentage_ratio_40_5_magn": 0.009827750717135517,
+        "photometry.r.feature.maximum_slope_magn": 2.543524106673818,
+        "photometry.r.feature.mean_magn": 19.232976003126666,
+        "photometry.r.feature.mean_variance_flux": 2.670888607189459,
+        "photometry.r.feature.median_absolute_deviation_magn": 0.11411476135253906,
+        "photometry.r.feature.median_buffer_range_percentage_10_magn": 0.8181818181818182,
+        "photometry.r.feature.median_buffer_range_percentage_20_magn": 0.8636363636363636,
+        "photometry.r.feature.otsu_lower_to_all_ratio_magn": 0.13636363636363635,
+        "photometry.r.feature.otsu_mean_diff_magn": 3.863288059569241,
+        "photometry.r.feature.otsu_std_lower_magn": 0.8199278425875076,
+        "photometry.r.feature.otsu_std_upper_magn": 0.13117512094654182,
+        "photometry.r.feature.percent_amplitude_magn": 4.739250183105469,
+        "photometry.r.feature.percent_difference_magnitude_percentile_10_magn": 0.177066639701709,
+        "photometry.r.feature.percent_difference_magnitude_percentile_5_magn": 0.21992791544190013,
+        "photometry.r.feature.period_0_magn": 2061.2328840714567,
+        "photometry.r.feature.period_1_magn": 1030.6164420357284,
+        "photometry.r.feature.period_2_magn": 36.004067844042915,
+        "photometry.r.feature.period_3_magn": 305.36783467725286,
+        "photometry.r.feature.period_4_magn": 37.820786863696455,
+        "photometry.r.feature.period_s_to_n_0_magn": 8.480458893742673,
+        "photometry.r.feature.period_s_to_n_1_magn": 8.37190770123402,
+        "photometry.r.feature.period_s_to_n_2_magn": 6.061278638500135,
+        "photometry.r.feature.period_s_to_n_3_magn": 5.337364820605726,
+        "photometry.r.feature.period_s_to_n_4_magn": 4.904477668383822,
+        "photometry.r.feature.periodogram_amplitude_magn": 2.94075622449807,
+        "photometry.r.feature.periodogram_beyond_2_std_magn": 0.041259765625,
+        "photometry.r.feature.periodogram_beyond_3_std_magn": 0.01123046875,
+        "photometry.r.feature.periodogram_standard_deviation_magn": 0.6079342919842899,
+        "photometry.r.feature.skew_flux": 3.780003131511471,
+        "photometry.r.feature.skew_magn": -2.4011259548581534,
+        "photometry.r.feature.standard_deviation_magn": 1.3857023666592954,
+        "photometry.r.feature.stetson_k_flux": 0.42758346987143664,
+        "photometry.r.feature.stetson_k_magn": 0.9423871118845936,
+        "photometry.r.feature.villar_fit_amplitude": 0.0015667124903724758,
+        "photometry.r.feature.villar_fit_baseline": -0.0002023506871091388,
+        "photometry.r.feature.villar_fit_fall_time": 701.9693360498144,
+        "photometry.r.feature.villar_fit_plateau_duration": 9.954286609333619e-05,
+        "photometry.r.feature.villar_fit_plateau_rel_amplitude": 0.0,
+        "photometry.r.feature.villar_fit_reduced_chi2": 173.10920588801685,
+        "photometry.r.feature.villar_fit_reference_time": 60328.70599331988,
+        "photometry.r.feature.villar_fit_rise_time": 1102.9291341158316,
+        "photometry.r.feature.weighted_mean_magn": 16.90299165425125,
+        "identity.object_id": "ZTF23aaklqou",
+        "identity.antares_locus_id": "ANT2023l4lgj6bhp4rt",
+        "position.ra": 210.91068843158513,
+        "position.dec": 54.3116646536715,
+        "provenance.feature_extractor": "lc_feature_extractor"
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "summary@ztf:antares",
+       "fields": {
+        "alert_count": 24,
+        "detection_count": 2,
+        "time.first_mjd": 58242.24517360004,
+        "time.last_mjd": 58272.23708330002,
+        "brightest_alert_observation_time": 58272.23708330002,
+        "oldest_alert_magnitude": 20.803600311279297,
+        "newest_alert_magnitude": 20.28252410888672,
+        "identity.object_id": "ZTF18aaksqum",
+        "identity.antares_locus_id": "ANT2018aegr4",
+        "position.ra": 210.9089802,
+        "position.dec": 54.3137195
+       },
+       "count": 1
+      }
+     ],
+     "calls": [
+      {
+       "broker": "antares",
+       "origin": "ztf",
+       "endpoint": "cone_search",
+       "url": null,
+       "response_status_code": null,
+       "started_at": "2026-12-09T15:45:53.200915+00:00"
+      }
+     ]
+    },
+    "multi_confirm_supernova": {
+     "dsl": "objects ZTF23aaklqou from ztf via alerce, fink, lasair, antares\nwhere classification.best.taxon = \"supernova\"\nconfirm by 2",
+     "status": "ok",
+     "reason": null,
+     "warnings": [],
+     "summaries": [],
+     "records": [],
+     "calls": [
+      {
+       "broker": "alerce",
+       "origin": "ztf",
+       "endpoint": "query_object",
+       "url": null,
+       "response_status_code": null,
+       "started_at": "2026-12-09T15:47:30.062342+00:00"
+      },
+      {
+       "broker": "fink",
+       "origin": "ztf",
+       "endpoint": "objects",
+       "url": "https://api.ztf.fink-portal.org/api/v1/objects?objectId=ZTF23aaklqou&output-format=json",
+       "response_status_code": 200,
+       "started_at": "2026-12-09T15:47:31.045054+00:00"
+      },
+      {
+       "broker": "lasair",
+       "origin": "ztf",
+       "endpoint": "object",
+       "url": "https://lasair-ztf.lsst.ac.uk/api/object/",
+       "response_status_code": 200,
+       "started_at": "2026-12-09T15:47:31.986350+00:00"
+      },
+      {
+       "broker": "antares",
+       "origin": "ztf",
+       "endpoint": "get_by_ztf_object_id",
+       "url": null,
+       "response_status_code": null,
+       "started_at": "2026-12-09T15:47:32.627186+00:00"
+      },
+      {
+       "broker": "alerce",
+       "origin": "ztf",
+       "endpoint": "query_probabilities",
+       "url": null,
+       "response_status_code": null,
+       "started_at": "2026-12-09T15:47:35.288518+00:00"
+      },
+      {
+       "broker": "alerce",
+       "origin": "ztf",
+       "endpoint": "query_objects",
+       "url": null,
+       "response_status_code": null,
+       "started_at": "2026-12-09T15:47:37.017084+00:00"
+      },
+      {
+       "broker": "alerce",
+       "origin": "ztf",
+       "endpoint": "query_objects",
+       "url": null,
+       "response_status_code": null,
+       "started_at": "2026-12-09T15:47:38.110775+00:00"
+      },
+      {
+       "broker": "fink",
+       "origin": "ztf",
+       "endpoint": "objects",
+       "url": "https://api.ztf.fink-portal.org/api/v1/objects?objectId=ZTF23aaklqou&output-format=json",
+       "response_status_code": 200,
+       "started_at": "2026-12-09T15:47:39.225680+00:00"
+      },
+      {
+       "broker": "lasair",
+       "origin": "ztf",
+       "endpoint": "objects",
+       "url": "https://lasair-ztf.lsst.ac.uk/api/objects/",
+       "response_status_code": 200,
+       "started_at": "2026-12-09T15:47:40.319007+00:00"
+      },
+      {
+       "broker": "antares",
+       "origin": "ztf",
+       "endpoint": "get_by_ztf_object_id",
+       "url": null,
+       "response_status_code": null,
+       "started_at": "2026-12-09T15:47:40.958897+00:00"
+      }
+     ]
+    },
+    "multi_classification_headlines": {
+     "dsl": "objects ZTF23aaklqou from ztf via alerce, fink, lasair, antares\nwith classification via alerce, fink, lasair, antares",
+     "status": "ok",
+     "reason": null,
+     "warnings": [],
+     "summaries": [
+      {
+       "identity.object_id": "ZTF23aaklqou",
+       "position.ra": 210.91068550823377,
+       "position.dec": 54.31166731170613
+      },
+      {
+       "identity.object_id": "ZTF23aaklqou"
+      },
+      {
+       "identity.object_id": "ZTF23aaklqou",
+       "position.ra": 210.91067121538464,
+       "position.dec": 54.31164906153846
+      },
+      {
+       "identity.object_id": "ZTF23aaklqou",
+       "position.ra": 210.91068843158513,
+       "position.dec": 54.3116646536715
+      }
+     ],
+     "records": [
+      {
+       "semantic_type": "classification@headline:alerce",
+       "fields": {
+        "best.policy": "alerce-ztf-headline-v2",
+        "best.mapping_version": "elasticc-v1",
+        "best.status": "conflict",
+        "best.broker": "alerce",
+        "best.survey": "ztf",
+        "best.object_id": "ZTF23aaklqou",
+        "best.source_method": "lc_classifier",
+        "best.basis": "model"
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "classification@headline:antares",
+       "fields": {
+        "best.policy": "antares-ztf-headline-v2",
+        "best.mapping_version": "elasticc-v1",
+        "best.status": "headline_unresolved",
+        "best.broker": "antares",
+        "best.survey": "ztf"
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "classification@headline:fink",
+       "fields": {
+        "best.policy": "fink-ztf-headline-v2",
+        "best.mapping_version": "elasticc-v1",
+        "best.status": "recognized_no_proposition",
+        "best.broker": "fink",
+        "best.survey": "ztf",
+        "best.object_id": "ZTF23aaklqou",
+        "best.source_method": "fink",
+        "best.basis": "broker_composite",
+        "best.observation_mjd": 61076.495208300184,
+        "best.native_class": "Supernova",
+        "best.source_output": "best",
+        "best.scope": "catalogue_association",
+        "best.candidate_status": "reported"
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "classification@headline:lasair",
+       "fields": {
+        "best.policy": "lasair-ztf-headline-v2",
+        "best.mapping_version": "elasticc-v1",
+        "best.status": "available",
+        "best.broker": "lasair",
+        "best.survey": "ztf",
+        "best.object_id": "ZTF23aaklqou",
+        "best.source_method": "sherlock",
+        "best.basis": "contextual",
+        "best.native_class": "SN",
+        "best.source_output": "best",
+        "best.scope": "candidate",
+        "best.candidate_status": "candidate",
+        "best.taxon": [
+         2220,
+         2242,
+         2246
+        ]
+       },
+       "count": 1
+      }
+     ],
+     "calls": [
+      {
+       "broker": "alerce",
+       "origin": "ztf",
+       "endpoint": "query_object",
+       "url": null,
+       "response_status_code": null,
+       "started_at": "2026-12-09T15:46:52.536858+00:00"
+      },
+      {
+       "broker": "fink",
+       "origin": "ztf",
+       "endpoint": "objects",
+       "url": "https://api.ztf.fink-portal.org/api/v1/objects?objectId=ZTF23aaklqou&output-format=json",
+       "response_status_code": 200,
+       "started_at": "2026-12-09T15:46:53.588754+00:00"
+      },
+      {
+       "broker": "lasair",
+       "origin": "ztf",
+       "endpoint": "object",
+       "url": "https://lasair-ztf.lsst.ac.uk/api/object/",
+       "response_status_code": 200,
+       "started_at": "2026-12-09T15:46:54.903167+00:00"
+      },
+      {
+       "broker": "antares",
+       "origin": "ztf",
+       "endpoint": "get_by_ztf_object_id",
+       "url": null,
+       "response_status_code": null,
+       "started_at": "2026-12-09T15:46:55.799804+00:00"
+      },
+      {
+       "broker": "alerce",
+       "origin": "ztf",
+       "endpoint": "query_probabilities",
+       "url": null,
+       "response_status_code": null,
+       "started_at": "2026-12-09T15:46:58.151948+00:00"
+      },
+      {
+       "broker": "alerce",
+       "origin": "ztf",
+       "endpoint": "query_objects",
+       "url": null,
+       "response_status_code": null,
+       "started_at": "2026-12-09T15:46:59.868959+00:00"
+      },
+      {
+       "broker": "alerce",
+       "origin": "ztf",
+       "endpoint": "query_objects",
+       "url": null,
+       "response_status_code": null,
+       "started_at": "2026-12-09T15:47:01.016528+00:00"
+      },
+      {
+       "broker": "fink",
+       "origin": "ztf",
+       "endpoint": "objects",
+       "url": "https://api.ztf.fink-portal.org/api/v1/objects?objectId=ZTF23aaklqou&output-format=json",
+       "response_status_code": 200,
+       "started_at": "2026-12-09T15:47:03.030819+00:00"
+      },
+      {
+       "broker": "lasair",
+       "origin": "ztf",
+       "endpoint": "objects",
+       "url": "https://lasair-ztf.lsst.ac.uk/api/objects/",
+       "response_status_code": 200,
+       "started_at": "2026-12-09T15:47:06.320780+00:00"
+      },
+      {
+       "broker": "antares",
+       "origin": "ztf",
+       "endpoint": "get_by_ztf_object_id",
+       "url": null,
+       "response_status_code": null,
+       "started_at": "2026-12-09T15:47:09.672117+00:00"
+      }
+     ]
+    }
+   }
+  },
+  "lsst_170587117485817955": {
+   "label": "LSST 170587117485817955 (AT 2026qhm)",
+   "programs": {
+    "alerce_crossmatch": {
+     "dsl": "objects 170587117485817955 from lsst via alerce\nwith crossmatch via alerce",
+     "status": "ok",
+     "reason": null,
+     "warnings": [],
+     "summaries": [
+      {
+       "identity.object_id": 170587117485817955,
+       "position.ra": 62.45763123249455,
+       "position.dec": -48.481492749718534
+      }
+     ],
+     "records": [
+      {
+       "semantic_type": "crossmatch@galex_dr6plus7:alerce",
+       "fields": {
+        "position.ra": 62.46066218584999,
+        "position.dec": -48.4812329081181,
+        "separation.total": 7.2936968690654655,
+        "photometry.NUV.mag": 21.73535,
+        "photometry.NUV.mag.error": 0.5309044,
+        "search_radius": 10.0
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@unwise:alerce",
+       "fields": {
+        "position.ra": 62.458741666159916,
+        "position.dec": -48.48052179517622,
+        "photometry.W1.psf.mag": 21.36145636380406,
+        "photometry.W1.psf.mag.error": 0.14756162881422083,
+        "separation.total": 4.387374511994419,
+        "search_radius": 10.0
+       },
+       "count": 1
+      }
+     ],
+     "calls": [
+      {
+       "broker": "alerce",
+       "origin": "lsst",
+       "endpoint": "query_object",
+       "url": null,
+       "response_status_code": null,
+       "started_at": "2026-12-09T15:47:46.885641+00:00"
+      },
+      {
+       "broker": "alerce",
+       "origin": "lsst",
+       "endpoint": "catshtm_crossmatch",
+       "url": null,
+       "response_status_code": null,
+       "started_at": "2026-12-09T15:47:47.696145+00:00"
+      }
+     ]
+    },
+    "fink_crossmatch": {
+     "dsl": "objects 170587117485817955 from lsst via fink\nwith crossmatch via fink",
+     "status": "ok",
+     "reason": null,
+     "warnings": [],
+     "summaries": [
+      {
+       "identity.object_id": 170587117485817955,
+       "position.ra": 62.4576309407,
+       "position.dec": -48.4814920556
+      },
+      {
+       "identity.object_id": 170587117485817955
+      }
+     ],
+     "records": [
+      {
+       "semantic_type": "crossmatch@milliquas:fink",
+       "fields": {},
+       "count": 16
+      },
+      {
+       "semantic_type": "crossmatch@gaia_dr3:fink",
+       "fields": {
+        "classification.assessment.variability.flag": "0"
+       },
+       "count": 16
+      },
+      {
+       "semantic_type": "crossmatch@gcvs:fink",
+       "fields": {},
+       "count": 16
+      },
+      {
+       "semantic_type": "crossmatch@vsx:fink",
+       "fields": {},
+       "count": 16
+      },
+      {
+       "semantic_type": "crossmatch@simbad:fink",
+       "fields": {
+        "classification.assessment.catalogue.class": "Fail"
+       },
+       "count": 4
+      },
+      {
+       "semantic_type": "crossmatch@spicy:fink",
+       "fields": {},
+       "count": 16
+      },
+      {
+       "semantic_type": "crossmatch@3hsp:fink",
+       "fields": {},
+       "count": 16
+      },
+      {
+       "semantic_type": "crossmatch@4lac:fink",
+       "fields": {},
+       "count": 16
+      },
+      {
+       "semantic_type": "crossmatch@tns:fink",
+       "fields": {
+        "identity.object_id": "AT 2026qhm"
+       },
+       "count": 9
+      },
+      {
+       "semantic_type": "crossmatch@legacy_survey_dr8:fink",
+       "fields": {},
+       "count": 4
+      },
+      {
+       "semantic_type": "crossmatch@mangrove:fink",
+       "fields": {},
+       "count": 16
+      },
+      {
+       "semantic_type": "crossmatch@simbad:fink",
+       "fields": {
+        "classification.assessment.catalogue.class": "nan"
+       },
+       "count": 12
+      },
+      {
+       "semantic_type": "crossmatch@legacy_survey_dr8:fink",
+       "fields": {
+        "redshift": 0.508,
+        "redshift.error": 0.093,
+        "quality.photoz_flag": 1,
+        "classification.assessment.star.probability": 0.002
+       },
+       "count": 12
+      },
+      {
+       "semantic_type": "crossmatch@tns:fink",
+       "fields": {},
+       "count": 7
+      }
+     ],
+     "calls": [
+      {
+       "broker": "fink",
+       "origin": "lsst",
+       "endpoint": "objects",
+       "url": "https://api.lsst.fink-portal.org/api/v1/objects?diaObjectId=170587117485817955&output-format=json",
+       "response_status_code": 200,
+       "started_at": "2026-12-09T15:47:58.041503+00:00"
+      },
+      {
+       "broker": "fink",
+       "origin": "lsst",
+       "endpoint": "sources",
+       "url": "https://api.lsst.fink-portal.org/api/v1/sources?diaObjectId=170587117485817955&output-format=json",
+       "response_status_code": 200,
+       "started_at": "2026-12-09T15:47:59.327047+00:00"
+      }
+     ]
+    },
+    "lasair_crossmatch": {
+     "dsl": "objects 170587117485817955 from lsst via lasair\nwith crossmatch via lasair",
+     "status": "ok",
+     "reason": null,
+     "warnings": [],
+     "summaries": [
+      {
+       "identity.object_id": "170587117485817955",
+       "position.ra": 62.45763094067335,
+       "position.dec": -48.48149205558391
+      },
+      {
+       "identity.object_id": "170587117485817955"
+      }
+     ],
+     "records": [
+      {
+       "semantic_type": "crossmatch@tns:lasair",
+       "fields": {
+        "identity.object_id": "2026qhm",
+        "position.ra": 62.457625464218,
+        "position.dec": -48.481490315475
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@desi:lasair",
+       "fields": {
+        "identity.object_id": "10000,83170,4789",
+        "provenance.producer.name": "DESI",
+        "provenance.producer.id": "desi",
+        "position.ra": 62.45788812049254,
+        "position.dec": -48.481611195670794,
+        "separation.total": 0.768,
+        "separation.north": -0.438188,
+        "separation.east": 0.63075,
+        "transient.classification.best.class": "SN",
+        "transient.classification.best.method": "association",
+        "classification.assessment.catalogue.class": "galaxy",
+        "photometry.r.mag": 22.125,
+        "photometry.r.mag.error": 0.008,
+        "transient.classification.best.taxon": [
+         2220,
+         2242,
+         2246
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@desi:lasair",
+       "fields": {
+        "identity.object_id": "10000,83170,4789",
+        "provenance.producer.name": "DESI",
+        "provenance.producer.id": "desi",
+        "position.ra": 62.45788812049254,
+        "position.dec": -48.481611195670794,
+        "separation.total": 0.7487318978076155,
+        "separation.north": -0.4289043128,
+        "separation.east": 0.61370825362,
+        "distance.estimate.redshift.source": "DESI Legacy Survey DR10",
+        "distance.estimate.photometric_redshift.source": "DESI Legacy Survey DR10",
+        "distance.estimate.direct.source": "DESI Legacy Survey DR10",
+        "rank": 1,
+        "transient.classification.best.class": "SN",
+        "transient.classification.best.method": "association",
+        "search_radius": 20.0,
+        "classification.assessment.catalogue.class": "galaxy",
+        "morphology.type": "EXP",
+        "photometry.g.mag": 22.9139,
+        "photometry.g.mag.error": 0.0182642,
+        "photometry.r.mag": 22.1246,
+        "photometry.r.mag.error": 0.00811904,
+        "photometry.i.mag": 21.8704,
+        "photometry.i.mag.error": 0.0191266,
+        "photometry.z.mag": 21.7611,
+        "photometry.z.mag.error": 0.0250107,
+        "photometry.W1.mag": 22.3267,
+        "photometry.W1.mag.error": 8.6556,
+        "photometry.W2.mag": 25.0241,
+        "photometry.W2.mag.error": 8.6556,
+        "photometry.W3.mag": 18.5518,
+        "photometry.W3.mag.error": 0.370946,
+        "transient.classification.best.taxon": [
+         2220,
+         2242,
+         2246
+        ]
+       },
+       "count": 1
+      },
+      {
+       "semantic_type": "crossmatch@desi:lasair",
+       "fields": {
+        "identity.object_id": "10000,83170,4758",
+        "provenance.producer.name": "DESI",
+        "provenance.producer.id": "desi",
+        "position.ra": 62.45716616299256,
+        "position.dec": -48.481265693848606,
+        "separation.total": 1.3762901936823255,
+        "separation.north": 0.8149022471,
+        "separation.east": -1.1091028492,
+        "distance.estimate.redshift.source": "DESI Legacy Survey DR10",
+        "distance.estimate.photometric_redshift.source": "DESI Legacy Survey DR10",
+        "distance.estimate.direct.source": "DESI Legacy Survey DR10",
+        "rank": 2,
+        "transient.classification.best.class": "VS",
+        "transient.classification.best.method": "association",
+        "search_radius": 1.5,
+        "classification.assessment.catalogue.class": "star",
+        "photometry.g.mag": 25.2763,
+        "photometry.g.mag.error": 0.122617,
+        "photometry.r.mag": 25.5779,
+        "photometry.r.mag.error": 0.141857,
+        "photometry.i.mag": 25.1364,
+        "photometry.i.mag.error": 0.275861,
+        "photometry.z.mag": 25.5299,
+        "photometry.z.mag.error": 0.580601,
+        "photometry.W1.mag": 23.7496,
+        "photometry.W1.mag.error": 2.44497,
+        "photometry.W2.mag": 23.6649,
+        "photometry.W2.mag.error": 2.44497,
+        "photometry.W4.mag": 14.5928,
+        "photometry.W4.mag.error": 0.175613,
+        "transient.classification.best.taxon": [
+         2233,
+         2234,
+         2320,
+         2331
+        ]
+       },
+       "count": 1
+      }
+     ],
+     "calls": [
+      {
+       "broker": "lasair",
+       "origin": "lsst",
+       "endpoint": "object",
+       "url": "https://api.lasair.lsst.ac.uk/api/object/",
+       "response_status_code": 200,
+       "started_at": "2026-12-09T15:48:03.380539+00:00"
+      },
+      {
+       "broker": "lasair",
+       "origin": "lsst",
+       "endpoint": "object",
+       "url": "https://api.lasair.lsst.ac.uk/api/object/",
+       "response_status_code": 200,
+       "started_at": "2026-12-09T15:48:03.380539+00:00"
+      },
+      {
+       "broker": "lasair",
+       "origin": "lsst",
+       "endpoint": "sherlock_object",
+       "url": "https://api.lasair.lsst.ac.uk/api/sherlock/object/",
+       "response_status_code": 200,
+       "started_at": "2026-12-09T15:48:04.160642+00:00"
+      }
+     ]
+    },
+    "antares_crossmatch": {
+     "dsl": "objects 170587117485817955 from lsst via antares\nwith crossmatch via antares",
+     "status": "ok",
+     "reason": null,
+     "warnings": [],
+     "summaries": [
+      {
+       "identity.object_id": 170587117485817955,
+       "position.ra": 62.457633838393754,
+       "position.dec": -48.4814921664055
+      },
+      {
+       "identity.object_id": 170587117485817955,
+       "position.ra": 62.45761131986637,
+       "position.dec": -48.48149141631282
+      },
+      {
+       "identity.object_id": 170587117485817955,
+       "position.ra": 62.457615906913695,
+       "position.dec": -48.48148524730916
+      },
+      {
+       "identity.object_id": 170587117485817955,
+       "position.ra": 62.45762812914096,
+       "position.dec": -48.481493363633504
+      },
+      {
+       "identity.object_id": 170587117485817955,
+       "position.ra": 62.45763644393914,
+       "position.dec": -48.48149152449487
+      },
+      {
+       "identity.object_id": 170587117485817955,
+       "position.ra": 62.45762379927807,
+       "position.dec": -48.481489476686036
+      },
+      {
+       "identity.object_id": 170587117485817955,
+       "position.ra": 62.45762450130107,
+       "position.dec": -48.4814904527103
+      },
+      {
+       "identity.object_id": 170587117485817955,
+       "position.ra": 62.457625312517266,
+       "position.dec": -48.48148978980723
+      },
+      {
+       "identity.object_id": 170587117485817955,
+       "position.ra": 62.457626401600606,
+       "position.dec": -48.481489584335414
+      },
+      {
+       "identity.object_id": 170587117485817955,
+       "position.ra": 62.457625729295344,
+       "position.dec": -48.48149176725101
+      },
+      {
+       "identity.object_id": 170587117485817955,
+       "position.ra": 62.4576251737018,
+       "position.dec": -48.48149172239423
+      },
+      {
+       "identity.object_id": 170587117485817955,
+       "position.ra": 62.457624261796916,
+       "position.dec": -48.48148971455258
+      },
+      {
+       "identity.object_id": 170587117485817955,
+       "position.ra": 62.45762534098197,
+       "position.dec": -48.48149181227364
+      },
+      {
+       "identity.object_id": 170587117485817955,
+       "position.ra": 62.457629075682426,
+       "position.dec": -48.48149235616083
+      },
+      {
+       "identity.object_id": 170587117485817955,
+       "position.ra": 62.45762978163173,
+       "position.dec": -48.481492222036785
+      },
+      {
+       "identity.object_id": 170587117485817955,
+       "position.ra": 62.45762927613294,
+       "position.dec": -48.48149259463998
+      },
+      {
+       "identity.object_id": 170587117485817955,
+       "position.ra": 62.45763094067335,
+       "position.dec": -48.48149205558391
+      }
+     ],
+     "records": [],
+     "calls": [
+      {
+       "broker": "antares",
+       "origin": "lsst",
+       "endpoint": "get_by_lsst_dia_object_id",
+       "url": null,
+       "response_status_code": null,
+       "started_at": "2026-12-09T15:48:06.849734+00:00"
+      },
+      {
+       "broker": "antares",
+       "origin": "lsst",
+       "endpoint": "get_by_lsst_dia_object_id",
+       "url": null,
+       "response_status_code": null,
+       "started_at": "2026-12-09T15:48:06.849734+00:00"
+      }
+     ]
+    },
+    "multi_crossmatch": {
+     "dsl": "objects 170587117485817955 from lsst via alerce, fink, lasair, antares\nwith crossmatch via alerce, fink, lasair, antares",
+     "status": "not_runnable",
+     "reason": "1 validation error for RequirementClause\n  Value error, with broker lists currently require classification [type=value_error, input_value={'product': 'crossmatch',...tares'), 'method': None}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.11/v/value_error",
+     "warnings": [],
+     "summaries": [],
+     "records": [],
+     "calls": []
+    }
+   }
+  }
+ }
+}

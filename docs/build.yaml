@@ -13,6 +13,22 @@ mermaid:
   sha256: 9b5293fd4b93ee841010d1089147c585d2a29a7f9605070d2a0d8d3c32f90820
 
 documents:
+  - source: docs/diversity/index.md
+    output: diversity.html
+    title: Broker diversity
+    group: Broker diversity
+    summary: Why several brokers say different things about the same sky, and how to read this series.
+  - source: docs/diversity/crossmatch.md
+    output: crossmatch-diversity.html
+    title: Crossmatch diversity
+    group: Broker diversity
+    summary: What was already known at a transient's position, across the eight broker and survey pairs.
+  - source: docs/diversity/glossary.md
+    output: glossary.html
+    title: Glossary
+    group: Broker diversity
+    summary: The vocabulary of alerts, catalogues, photometry and classification used across the series.
+
   - source: README.md
     output: overview.html
     title: Overview

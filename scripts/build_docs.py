@@ -342,7 +342,7 @@ def render_markdown(text: str, config: Config, document: Document | None) -> tup
     md = markdown.Markdown(
         extensions=[
             DocsExtension(state, link_rewriter(config, document)),
-            "tables", "sane_lists", "attr_list",
+            "tables", "sane_lists", "attr_list", "def_list",
             "toc",
         ],
         extension_configs={"toc": {"slugify": slugify_unicode, "toc_depth": "2-3", "permalink": "#",
