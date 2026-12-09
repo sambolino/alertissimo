@@ -704,6 +704,22 @@ mappings:
   - object#lasairData.sherlock.catalogue_object_type
   - sherlock_position_crossmatches#catalogue_object_type
   - sherlock_object_crossmatches#catalogue_object_type
+  # Resolve compact fallback first; full, named same-band magnitudes take precedence.
+  crossmatch@{producer}:lasair.photometry.{filter}:
+  - object#lasairData.sherlock.MagFilter
+  - sherlock_position_crossmatches#MagFilter
+  - sherlock_object_crossmatches#MagFilter
+  crossmatch@{producer}:lasair.photometry.{filter}.mag:
+  - object#lasairData.sherlock.Mag
+  - sherlock_position_crossmatches#Mag
+  - sherlock_object_crossmatches#Mag
+  crossmatch@{producer}:lasair.photometry.{filter}.mag.error:
+  - object#lasairData.sherlock.MagErr
+  - sherlock_position_crossmatches#MagErr
+  - sherlock_object_crossmatches#MagErr
+  crossmatch@{producer}:lasair.morphology.type:
+  - sherlock_position_crossmatches#catalogue_object_subtype
+  - sherlock_object_crossmatches#catalogue_object_subtype
   crossmatch@{producer}:lasair.photometry.g.mag:
   - sherlock_position_crossmatches#_g
   - sherlock_object_crossmatches#_g
@@ -728,12 +744,6 @@ mappings:
   crossmatch@{producer}:lasair.photometry.z.mag.error:
   - sherlock_position_crossmatches#_zErr
   - sherlock_object_crossmatches#_zErr
-  crossmatch@{producer}:lasair.photometry.{filter}:
-  - object#lasairData.sherlock.MagFilter
-  crossmatch@{producer}:lasair.photometry.{filter}.mag:
-  - object#lasairData.sherlock.Mag
-  crossmatch@{producer}:lasair.photometry.{filter}.mag.error:
-  - object#lasairData.sherlock.MagErr
   crossmatch@{producer}:lasair.photometry.W1.mag:
   - sherlock_object_crossmatches#W1
   - sherlock_position_crossmatches#W1
@@ -1485,3 +1495,110 @@ transforms:
       skip_null: true
     object#diaObject.validityStartMjdTai:
       skip_null: true
+  crossmatch@{producer}:lasair.photometry.{filter}:
+    sherlock_position_crossmatches#MagFilter:
+      type: value_map
+      map: {g: g, r: r, i: i, z: z, J: J, H: H, K: K, W1: W1, W2: W2, W3: W3, W4: W4}
+      default: null
+      skip_null: true
+    sherlock_object_crossmatches#MagFilter:
+      type: value_map
+      map: {g: g, r: r, i: i, z: z, J: J, H: H, K: K, W1: W1, W2: W2, W3: W3, W4: W4}
+      default: null
+      skip_null: true
+  crossmatch@{producer}:lasair.photometry.{filter}.mag:
+    sherlock_position_crossmatches#Mag:
+      type: to_float
+      skip_null: true
+    sherlock_object_crossmatches#Mag:
+      type: to_float
+      skip_null: true
+  crossmatch@{producer}:lasair.photometry.{filter}.mag.error:
+    sherlock_position_crossmatches#MagErr:
+      requires: [Mag]
+      type: to_float
+      skip_null: true
+    sherlock_object_crossmatches#MagErr:
+      requires: [Mag]
+      type: to_float
+      skip_null: true
+  crossmatch@{producer}:lasair.morphology.type:
+    sherlock_position_crossmatches#catalogue_object_subtype:
+      requires_match: {field: catalogue_table_name, pattern: DESI}
+      type: value_map
+      map: {SER: SER, EXP: EXP}
+      default: null
+      skip_null: true
+      note: Observed Legacy Surveys DR10 profile model codes, emitted by the DESI table. https://www.legacysurvey.org/dr10/catalogs/
+    sherlock_object_crossmatches#catalogue_object_subtype:
+      requires_match: {field: catalogue_table_name, pattern: DESI}
+      type: value_map
+      map: {SER: SER, EXP: EXP}
+      default: null
+      skip_null: true
+      note: Observed Legacy Surveys DR10 profile model codes, emitted by the DESI table. https://www.legacysurvey.org/dr10/catalogs/
+  crossmatch@{producer}:lasair.photometry.g.mag:
+    sherlock_position_crossmatches#_g: {skip_null: true}
+    sherlock_object_crossmatches#_g: {skip_null: true}
+  crossmatch@{producer}:lasair.photometry.g.mag.error:
+    sherlock_position_crossmatches#_gErr: {skip_null: true}
+    sherlock_object_crossmatches#_gErr: {skip_null: true}
+  crossmatch@{producer}:lasair.photometry.r.mag:
+    sherlock_position_crossmatches#_r: {skip_null: true}
+    sherlock_object_crossmatches#_r: {skip_null: true}
+  crossmatch@{producer}:lasair.photometry.r.mag.error:
+    sherlock_position_crossmatches#_rErr: {skip_null: true}
+    sherlock_object_crossmatches#_rErr: {skip_null: true}
+  crossmatch@{producer}:lasair.photometry.i.mag:
+    sherlock_position_crossmatches#_i: {skip_null: true}
+    sherlock_object_crossmatches#_i: {skip_null: true}
+  crossmatch@{producer}:lasair.photometry.i.mag.error:
+    sherlock_position_crossmatches#_iErr: {skip_null: true}
+    sherlock_object_crossmatches#_iErr: {skip_null: true}
+  crossmatch@{producer}:lasair.photometry.z.mag:
+    sherlock_position_crossmatches#_z: {skip_null: true}
+    sherlock_object_crossmatches#_z: {skip_null: true}
+  crossmatch@{producer}:lasair.photometry.z.mag.error:
+    sherlock_position_crossmatches#_zErr: {skip_null: true}
+    sherlock_object_crossmatches#_zErr: {skip_null: true}
+  crossmatch@{producer}:lasair.photometry.W1.mag:
+    sherlock_object_crossmatches#W1: {skip_null: true}
+    sherlock_position_crossmatches#W1: {skip_null: true}
+  crossmatch@{producer}:lasair.photometry.W1.mag.error:
+    sherlock_object_crossmatches#W1Err: {skip_null: true}
+    sherlock_position_crossmatches#W1Err: {skip_null: true}
+  crossmatch@{producer}:lasair.photometry.W2.mag:
+    sherlock_object_crossmatches#W2: {skip_null: true}
+    sherlock_position_crossmatches#W2: {skip_null: true}
+  crossmatch@{producer}:lasair.photometry.W2.mag.error:
+    sherlock_object_crossmatches#W2Err: {skip_null: true}
+    sherlock_position_crossmatches#W2Err: {skip_null: true}
+  crossmatch@{producer}:lasair.photometry.W3.mag:
+    sherlock_object_crossmatches#W3: {skip_null: true}
+    sherlock_position_crossmatches#W3: {skip_null: true}
+  crossmatch@{producer}:lasair.photometry.W3.mag.error:
+    sherlock_object_crossmatches#W3Err: {skip_null: true}
+    sherlock_position_crossmatches#W3Err: {skip_null: true}
+  crossmatch@{producer}:lasair.photometry.W4.mag:
+    sherlock_object_crossmatches#W4: {skip_null: true}
+    sherlock_position_crossmatches#W4: {skip_null: true}
+  crossmatch@{producer}:lasair.photometry.W4.mag.error:
+    sherlock_object_crossmatches#W4Err: {skip_null: true}
+    sherlock_position_crossmatches#W4Err: {skip_null: true}
+  crossmatch@{producer}:lasair.photometry.J.mag:
+    sherlock_object_crossmatches#J: {skip_null: true}
+    sherlock_position_crossmatches#J: {skip_null: true}
+  crossmatch@{producer}:lasair.photometry.J.mag.error:
+    sherlock_object_crossmatches#JErr: {skip_null: true}
+    sherlock_position_crossmatches#JErr: {skip_null: true}
+  crossmatch@{producer}:lasair.photometry.H.mag:
+    sherlock_object_crossmatches#H: {skip_null: true}
+    sherlock_position_crossmatches#H: {skip_null: true}
+  crossmatch@{producer}:lasair.photometry.H.mag.error:
+    sherlock_object_crossmatches#HErr: {skip_null: true}
+    sherlock_position_crossmatches#HErr: {skip_null: true}
+  crossmatch@{producer}:lasair.photometry.K.mag:
+    sherlock_object_crossmatches#K: {skip_null: true}
+    sherlock_position_crossmatches#K: {skip_null: true}
+  crossmatch@{producer}:lasair.photometry.K.mag.error:
+    sherlock_object_crossmatches#KErr: {skip_null: true}

@@ -1916,6 +1916,10 @@ levels:
   $ref: <photometry>
   $ref: <color>
   $ref: <classification>
+  <time>:
+    [discovery_date]:
+      description: "Discovery date reported by the matched catalogue or service"
+      unit: datetime
   $ref: <quality>(L6)
   $ref: <provenance>
   $ref: <astrometric_solution>

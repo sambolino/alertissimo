@@ -207,3 +207,25 @@ def test_lsst_forced_means_do_not_mix_unit_compatible_but_distinct_input_familie
     unknown = detections[second['diaSourceId']]
     assert unknown.get('image_metrics.trail.algorithm') is None
     assert unknown.get('image_metrics.trail.fit_failed') is None
+
+
+@pytest.mark.parametrize('endpoint', ('sherlock_object', 'sherlock_position'))
+def test_lsst_sherlock_photometry_uses_compact_fallback_and_keeps_named_precision(endpoint):
+    lite = _fixture(endpoint + '_lite')
+    full = _fixture(endpoint + '_full')
+    compact, = lite['crossmatches']
+    first = full['crossmatches'][0]
+    expected = full['crossmatches']
+    assert compact['catalogue_object_id'] == first['catalogue_object_id']
+    lite_matches = [r for r in _build(endpoint, lite).records if r.semantic_type == 'crossmatch@desi:lasair']
+    assert lite_matches[0].get('photometry.r.mag') == compact['Mag'] == 20.472
+    assert lite_matches[0].get('photometry.r.mag.error') == compact['MagErr'] == 0.002
+    # Guard precedence if a broker response carries both detailed and display aliases.
+    first.update({k: compact[k] for k in ('Mag', 'MagErr', 'MagFilter')})
+    full_matches = [r for r in _build(endpoint, full).records if r.semantic_type == 'crossmatch@desi:lasair']
+    assert full_matches[0].get('photometry.r.mag') == expected[0]['_r'] == 20.4716
+    assert full_matches[0].get('photometry.r.mag.error') == expected[0]['_rErr'] == 0.00174344
+    assert [record.get('morphology.type') for record in full_matches] == ['SER', 'EXP']
+    compact['MagFilter'] = 'unknown'
+    (record,) = [r for r in _build(endpoint, lite).records if r.semantic_type == 'crossmatch@desi:lasair']
+    assert not any(k.startswith('photometry.') for k in record.fields)
