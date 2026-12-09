@@ -1,15 +1,19 @@
 """Collection syntax, scope and admission remain separate contracts."""
 
 import pytest
-from pydantic import TypeAdapter
+from pydantic import TypeAdapter, ValidationError
 
 from alertissimo.api import validate_dsl
 from alertissimo.data_layer.semantic_model import SemanticPathModel
-from alertissimo.dsl import DSLParseError, parse_expression, parse_surface_script, validate_surface_semantics
+from alertissimo.dsl import (
+    DSLParseError, compile_surface_fragment, parse_expression, parse_surface_fragment,
+    parse_surface_script, validate_surface_semantics,
+)
 from alertissimo.dsl.expression import (
     AggregateExpression, Expression, QuantifierExpression, iter_references, map_references,
 )
 from alertissimo.dsl.predicate_lowering import lower_expression_predicate
+from alertissimo.orchestration.ir import WorkflowIR
 from alertissimo.orchestration.ir.predicates import (
     AggregateOperand, ElementReference, iter_semantic_references,
 )
@@ -21,6 +25,61 @@ PREFIX = "objects from ztf via fink\n"
 @pytest.fixture(scope="module")
 def paths():
     return SemanticPathModel.from_ontology()
+
+
+def test_crossmatch_count_resolves_an_embedded_record_noun(paths):
+    text = 'count(crossmatch@desi:lasair where classification.assessment.catalogue.class = "galaxy") >= 1'
+    condition = lower_expression_predicate(text, paths.record_types)
+    assert condition.left.condition.left == ElementReference(field_path="classification.assessment.catalogue.class")
+    assert [(ref.qualified_record_type, ref.field_path) for ref in iter_semantic_references(condition)] == [
+        ("crossmatch@desi:lasair", ""),
+        ("crossmatch@desi:lasair", "classification.assessment.catalogue.class"),
+    ]
+    for field in ("classification@tns:lasair.best.class", "summary.detection_count"):
+        with pytest.raises(ValueError, match="paths relative to the current element"):
+            lower_expression_predicate(f'count(crossmatch where {field} = "galaxy") >= 1', paths.record_types)
+
+
+@pytest.mark.parametrize("tail,op,codes", [
+    ('best.taxon = "snii"', "=", (2224,)),
+    ('"snii" != best.taxon', "!=", (2224,)),
+    ('best.taxon = 2224', "=", (2224,)),
+])
+def test_count_best_taxon_lowers_known_aliases_and_codes(paths, tail, op, codes):
+    text = f'count(classification@tns:lasair where {tail}) >= 1'
+    result = lower_expression_predicate(text, paths.record_types)
+    comparison = result.left.condition
+    assert comparison.operator == op
+    assert next(operand.value for operand in (comparison.left, comparison.right) if operand.kind == "literal") == codes
+
+
+@pytest.mark.parametrize("condition,message", [
+    ('best.taxon > "snii"', "requires = or !="),
+    ('best.taxon = best.class', "requires = or !="),
+    ('best.taxon = "made-up-alias"', "Unknown classification taxon"),
+])
+def test_count_best_taxon_rejects_unsupported_comparisons(paths, condition, message):
+    with pytest.raises(ValueError, match=message):
+        lower_expression_predicate(f"count(classification@tns:lasair where {condition}) > 0", paths.record_types)
+
+
+@pytest.mark.parametrize("requirement,condition", [
+    ("with crossmatch from desi via lasair",
+     'count(crossmatch@desi:lasair where classification.assessment.catalogue.class = "galaxy") >= 1'),
+    ("with classification via lasair",
+     'count(classification@tns:lasair where best.taxon = "snii") >= 1'),
+])
+def test_extended_counts_upgrade_only_the_new_continuation(requirement, condition):
+    source = "object 170587117485817955 from lsst via lasair\n" + requirement
+    initial = validate_dsl(source, continue_from=None).compilation.workflow
+    old = WorkflowIR.model_validate({**initial.model_dump(), "dsl_version": 37})
+    compiled = compile_surface_fragment(parse_surface_fragment("filter " + condition), old).workflow
+    assert compiled.dsl_version == 38
+    assert compiled.steps[:-1] == old.steps
+    assert old.dsl_version == 37
+    assert WorkflowIR.model_validate_json(compiled.model_dump_json()) == compiled
+    with pytest.raises(ValidationError, match="count condition requires version 38"):
+        WorkflowIR.model_validate({**compiled.model_dump(), "dsl_version": 37})
 
 
 @pytest.mark.parametrize("source", [

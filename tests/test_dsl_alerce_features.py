@@ -86,7 +86,7 @@ def test_feature_retrieval_uses_exact_version_and_replays_original_receipts(
         "with summary.color.g-r.feature via alerce",
         executor=executor, continue_from=None,
     )
-    assert result.workflow.dsl_version == 37
+    assert result.workflow.dsl_version == 38
     assert executor.calls == [
         (origin, "query_object", {"oid": oid}),
         (origin, "query_features", {"oid": oid, **({"version": "27.9.0"} if origin == "lsst" else {})}),

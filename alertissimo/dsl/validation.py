@@ -165,7 +165,7 @@ def resolve_expression_references(
     ) -> ReferenceExpression:
         root = _normalize_noun(reference.root)
         if element:
-            if root in record_types or reference.producer is not None or reference.channel is not None:
+            if reference.producer is not None or reference.channel is not None:
                 raise ValueError("count conditions require paths relative to the current element")
             parts = canonical(element.record_type or element.root,
                               (*element.path, reference.root, *reference.path))[len(element.path):]

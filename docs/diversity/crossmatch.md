@@ -357,17 +357,20 @@ False for SN 2023ixf: the score is 0.643, leaning towards a star, which for a kn
 
 Honesty about limits is part of the case for multi-broker work. These are the gaps that affect crossmatches today.
 
-> **Limitation**
-> **Several brokers can't be named in one crossmatch clause.** `with crossmatch via alerce, fink, …` is rejected; write one `with crossmatch via …` per broker, as in [chapter 7](#7-why-several-brokers-are-better-than-one).
+One `with` clause can request the same product from several of the candidate's brokers. Each broker's records retain their own channel and evidence.
 
-<!-- dsl-check: expect-error "with broker lists currently require classification" -->
 ```dsl
 objects ZTF23aaklqou from ztf via alerce, fink, lasair, antares
 with crossmatch via alerce, fink, lasair, antares
 ```
 
-> **Limitation**
-> **A catalogue's own label can't be tested inside a same-record count.** In `count(crossmatch where …)`, a path starting with `classification` is read as the top-level classification product, not the match's embedded label. Test the label with a producer-qualified path outside the count instead.
+Inside a `count` condition, paths are relative to each counted record. This query keeps AT 2026qhm because a Lasair DESI match within 2″ carries a galaxy label on the same record.
+
+```dsl
+objects 170587117485817955 from lsst via lasair
+with crossmatch from desi via lasair
+filter count(crossmatch@desi:lasair where separation.total < 2 and classification.assessment.catalogue.class = "galaxy") >= 1
+```
 
 **Catalogue fields still held**, each recorded in the pair's ledger with a reason.
 

@@ -354,7 +354,8 @@ def test_catshtm_capture_leaves_are_accounted(origin, filename):
     assert "Unaccounted leaves: 0" in report, report
 
 
-def test_positional_and_id_enrichments_share_a_multi_broker_step(graph):
+@pytest.mark.parametrize("broker_list", [False, True])
+def test_positional_and_id_enrichments_keep_each_brokers_records(graph, broker_list):
     class Mixed(Executor):
         def execute(self, broker, origin, endpoint, params=None, headers=None):
             if broker == "alerce":
@@ -368,10 +369,15 @@ def test_positional_and_id_enrichments_share_a_multi_broker_step(graph):
     executor = Mixed("ztf")
     from alertissimo.orchestration.planner import plan_workflow
     from alertissimo.orchestration.pipeline import execute_staged_workflow_run
-    base = validate_dsl('objects from ztf via alerce\ninside (10, 20, 5arcsec)',
-                        graph=graph, continue_from=None).compilation.workflow
-    workflow = WorkflowIR(steps=[*base.steps, GetCrossmatchStep(sources=[
-        Source(broker="alerce", origin="ztf"), Source(broker="fink", origin="ztf")])])
+    if broker_list:
+        source = f'objects {", ".join(executor.ids)} from ztf via alerce, fink\nwith crossmatch via alerce, fink'
+        workflow = validate_dsl(source, graph=graph, continue_from=None).compilation.workflow
+        assert [step.sources[0].broker for step in workflow.steps[1:]] == ["alerce", "fink"]
+    else:
+        base = validate_dsl('objects from ztf via alerce\ninside (10, 20, 5arcsec)',
+                            graph=graph, continue_from=None).compilation.workflow
+        workflow = WorkflowIR(steps=[*base.steps, GetCrossmatchStep(sources=[
+            Source(broker="alerce", origin="ztf"), Source(broker="fink", origin="ztf")])])
     staged = execute_staged_workflow_run(plan_workflow(workflow, graph), EndpointRegistry(), executor, graph=graph)
     normalized = finalize_local_semantics(normalize_workflow_execution(staged.execution))
     portfolios = normalized.steps[-1].portfolios
@@ -539,7 +545,7 @@ def test_v36_catshtm_rename_at_dsl_and_stored_intent(graph, old, new):
                              graph=graph, continue_from=None)
     assert execution.is_runnable
     raw = execution.compilation.workflow.model_dump(mode="json")
-    assert raw["dsl_version"] == 37
+    assert raw["dsl_version"] == 38
     raw["dsl_version"] = 35
     raw["steps"][-1]["catalog"] = old
     with pytest.raises(ValidationError, match=rf"renamed to .*{new}.*version 36; recompile"):

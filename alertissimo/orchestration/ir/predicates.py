@@ -149,7 +149,10 @@ class ComparisonPredicate(PredicateModel):
                             output_taxon_path(noun + "." + reference.field_path)
                             for noun in ("classification", "crossmatch")))
             if isinstance(literal, PredicateLiteral):
-                if isinstance(literal.value, tuple) and not (is_taxon and self.operator in {"=", "!="}):
+                # Older saved counts used a scalar for best.taxon. Keep their shape
+                # readable. Contextual validation checks the collection for tuples.
+                element_best_taxon = isinstance(reference, ElementReference) and reference.field_path == "best.taxon"
+                if isinstance(literal.value, tuple) and not ((is_taxon or element_best_taxon) and self.operator in {"=", "!="}):
                     raise ValueError("code tuples are only legal for taxon comparisons using = or !=")
                 if is_taxon and (self.operator not in {"=", "!="} or not isinstance(literal.value, tuple)):
                     raise ValueError("taxon comparisons require = or != and resolved code tuples")
@@ -300,8 +303,13 @@ def _iter_collection_nodes(predicate):
         yield predicate
         yield from _iter_collection_nodes(predicate.condition)
     elif isinstance(predicate, ComparisonPredicate):
+        yield predicate
         yield from _iter_collection_nodes(predicate.left)
         yield from _iter_collection_nodes(predicate.right)
+    elif isinstance(predicate, ExistsPredicate):
+        yield from _iter_collection_nodes(predicate.reference)
+    elif isinstance(predicate, ElementReference):
+        yield predicate
     elif isinstance(predicate, (NotPredicate, QuantifierPredicate)):
         if isinstance(predicate, QuantifierPredicate):
             yield predicate
@@ -317,6 +325,21 @@ def iter_aggregate_operands(predicate):
 
 def iter_quantifiers(predicate):
     return (node for node in _iter_collection_nodes(predicate) if isinstance(node, QuantifierPredicate))
+
+
+def uses_extended_count_scope(predicate) -> bool:
+    """Identify counts whose element paths or resolved taxa need the newer DSL."""
+    for aggregate in iter_aggregate_operands(predicate):
+        for node in _iter_collection_nodes(aggregate.condition):
+            if isinstance(node, ElementReference) and node.field_path.split(".", 1)[0] in _collection_paths().record_types:
+                return True
+            if isinstance(node, ComparisonPredicate) and any(
+                isinstance(ref, ElementReference) and ref.field_path == "best.taxon"
+                and isinstance(literal, PredicateLiteral) and isinstance(literal.value, tuple)
+                for ref, literal in ((node.left, node.right), (node.right, node.left))
+            ):
+                return True
+    return False
 
 
 def contains_container_reference(predicate) -> bool:
@@ -505,7 +528,7 @@ def validate_collection_predicate(predicate, *, semantic_paths=None, origins=(),
             head = collection.qualified_record_type
             valid = (model.is_valid_element_path(qualified_collection, node.field_path)
                      if collection.field_path else model.is_valid((head if "@" in head else head + "@dsl") + "." + node.field_path))
-            if not valid or node.field_path.split(".", 1)[0] in model.record_types:
+            if not valid:
                 raise ValueError("count conditions require paths relative to the current element")
         elif isinstance(node, SemanticReference):
             from alertissimo.data_layer.semantic_model.semantic_paths import reject_renamed_output_path
@@ -514,6 +537,11 @@ def validate_collection_predicate(predicate, *, semantic_paths=None, origins=(),
                 raise ValueError("count conditions require element-relative references")
             parameters(path(node), bound)
         elif isinstance(node, ComparisonPredicate):
+            for ref, literal in ((node.left, node.right), (node.right, node.left)):
+                if (isinstance(ref, ElementReference) and ref.field_path == "best.taxon"
+                        and isinstance(literal, PredicateLiteral) and isinstance(literal.value, tuple)
+                        and (collection is None or collection.ontology_path != "classification")):
+                    raise ValueError("best.taxon code tuples require a classification record collection")
             visit(node.left, bound, collection)
             visit(node.right, bound, collection)
         elif isinstance(node, ExistsPredicate):

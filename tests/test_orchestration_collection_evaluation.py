@@ -80,6 +80,37 @@ def truth(p, text, evidence=None, diagnostics=None, *, origin='ztf'):
     )
 
 
+def test_count_crossmatch_cannot_join_distance_and_label_from_different_records():
+    expression = ('count(crossmatch@desi:lasair where separation.total < 2 '
+                  'and classification.assessment.catalogue.class = "galaxy") >= 1')
+    kind = 'crossmatch@desi:lasair'
+    close_star = (kind, {'separation.total': 1.0, 'classification.assessment.catalogue.class': 'star'})
+    far_galaxy = (kind, {'separation.total': 4.0, 'classification.assessment.catalogue.class': 'galaxy'})
+    close_galaxy = (kind, {**far_galaxy[1], 'separation.total': 1.5})
+    assert truth(candidate(close_star, far_galaxy), expression) is None
+    assert truth(candidate(close_star, far_galaxy, close_galaxy), expression) is True
+
+
+def test_count_best_taxon_keeps_unknown_status_and_legacy_ir():
+    from alertissimo.orchestration.ir import WorkflowIR
+
+    expression = 'count(classification@tns:lasair where best.taxon = "snii") >= 1'
+    fields = {'best.taxon': (2224,), 'best.scope': 'candidate', 'best.status': 'available'}
+    kind = 'classification@tns:lasair'
+    available = candidate((kind, fields))
+    assert truth(available, expression) is True
+    for change in ({'best.status': 'missing'}, {'best.scope': 'catalogue'}):
+        missing = candidate((kind, {**fields, **change}))
+        assert truth(missing, expression) is None
+        assert truth(missing, expression.replace(' = ', ' != ')) is None
+
+    saved = predicate(expression).model_dump()
+    saved['left']['condition']['right']['value'] = 'snii'
+    for version in (37, 38):
+        legacy = WorkflowIR.model_validate({'dsl_version': version, 'steps': [{'op': 'filter', 'predicate': saved}]})
+        assert evaluate_portfolio_predicate_truth(available, legacy.steps[0].predicate) is None
+
+
 def test_default_six_band_domain_short_band_is_unknown_until_complete():
     points = [point(band) for band, n in zip('ugrizy', (5, 5, 5, 5, 5, 4)) for _ in range(n)]
     p = candidate(curve(points, kind='lightcurve@lsst:fink'), origin='lsst')

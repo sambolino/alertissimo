@@ -539,8 +539,7 @@ These are the gaps that affect classifications today.
 
 **SIMBAD lookup failures.** Fink/Rubin copies the SIMBAD type into its embedded crossmatch assessment. Alertissimo treats `Fail` (lookup failure) and `nan` (missing type) as unknown in both places. The original AT 2026qhm capture preserves those values. See the [crossmatch document](crossmatch.md#9-what-is-not-there-and-why).
 
-> **Limitation**
-> **A taxon inside a count of classification records is always unknown.** In `count(classification@… where best.taxon = "…")`, the class name isn't translated into codes, so the comparison can never be true or false. The program is accepted, which makes this easy to miss. Taxa on contest and assessment outputs inside a count, as in the ALeRCE example above, work.
+**Count classifications by taxon.** Inside a classification count, `best.taxon` accepts an alias or code with `=` or `!=`.
 
 ```dsl
 objects ZTF23aaklqou from ztf via lasair
@@ -548,9 +547,9 @@ with classification via lasair
 filter count(classification@tns:lasair where best.taxon = "snii") >= 1
 ```
 
-Today this is unknown for SN 2023ixf, although both of Lasair's TNS records say "SN II". Until it is fixed, compare `best.class` with the broker's own spelling inside a count, or use a producer-qualified path outside it.
+This holds for SN 2023ixf. The alias `snii` resolves to code `2224`, supplied by both of Lasair's captured TNS classification records.
 
 **The weekly audit.** A scheduled check compares every pair's live classifier outputs with its inventory and reports new labels, new producers, new versions and labels that disappeared, so that unreviewed vocabulary doesn't go unnoticed. It reports in a rolling issue and may open a draft pull request for safe additions; nothing is merged without a maintainer's review.
 
 > **For astronomers**
-> Fink-science 7.4.0 selection cuts (`apply_selection_cuts_ztf` and friends): SuperNNova needs at least 2 valid magnitudes and at most 90 days of history; the random forest at least 4 and `ndethist` ≤ 20; kilonova `ndethist` ≤ 20 and under 20 days; microlensing `ndethist` < 100 and at least 20 points. Fink delivers 0.0 for unscored alerts, and Alertissimo treats it as unknown. The count defect is in predicate lowering: element-relative `best.taxon` under a classification collection is not recognised as a taxon path, so its literal stays a string. The audit is described in [Drift checks, weekly audit and review](../classification_headline_policy.md#drift-checks-weekly-audit-and-review).
+> Fink-science 7.4.0 selection cuts (`apply_selection_cuts_ztf` and friends): SuperNNova needs at least 2 valid magnitudes and at most 90 days of history; the random forest at least 4 and `ndethist` ≤ 20; kilonova `ndethist` ≤ 20 and under 20 days; microlensing `ndethist` < 100 and at least 20 points. Fink delivers 0.0 for unscored alerts, and Alertissimo treats it as unknown. The audit is described in [Drift checks, weekly audit and review](../classification_headline_policy.md#drift-checks-weekly-audit-and-review).
