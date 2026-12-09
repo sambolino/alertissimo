@@ -164,6 +164,22 @@ class _CandidateEvidence:
     recipes: tuple[RecipeCapability, ...] = ()
 
 
+def intrinsic_discovery_selectors(predicate: Predicate | None, graph: CapabilityGraph) -> set[str]:
+    """Find referenced fields whose population is provided by one qualified endpoint."""
+    if predicate is None:
+        return set()
+    references = tuple(iter_semantic_references(predicate))
+    return {
+        binding.semantic_path for binding in graph.request_constraint_capabilities
+        if binding.parameter is None and any(
+            ref.ontology_path == canonical_semantic_path(binding.semantic_path)
+            and ref.producer in (None, _semantic_record_producer(binding.semantic_path.partition(".")[0]))
+            and ref.channel in (None, binding.broker)
+            for ref in references
+        )
+    }
+
+
 def _search_recipe_evidence(
     step: ConeSearchStep | SemanticSearchStep | SqlQueryStep, graph: CapabilityGraph, source: Source | None,
 ) -> _CandidateEvidence | None:
@@ -173,6 +189,18 @@ def _search_recipe_evidence(
         origin=source.origin if source else None,
         op=step.op,
     )
+    intrinsic = intrinsic_discovery_selectors(step.predicate, graph) if isinstance(step, SemanticSearchStep) else set()
+    if intrinsic:
+        # A route-specific assertion needs that route for initial discovery,
+        # even if the question also has ordinary physical selectors.
+        declared = tuple(recipe for recipe in declared
+                         if intrinsic <= {binding.semantic_path for binding in recipe.calls[0].predicate_bindings
+                                          if binding.parameter is None})
+        if not declared:
+            return _CandidateEvidence(
+                raw=(), compatible=(),
+                empty_reason=f"no discovery route for {', '.join(sorted(intrinsic))}",
+            )
     if not declared:
         return None
     if getattr(step, "predicate", None) is not None and any(
@@ -292,19 +320,21 @@ def _search_recipe_evidence(
         required_predicates = tuple(
             name for name in endpoint.required_params if name in predicate_parameters
         )
-        if required_predicates:
+        if required_predicates or None in predicate_parameters:
             # Use the planner's existing pure realization rules. Declaring a
             # possible binding does not prove that this request supplies it.
             # Import lazily to keep validation/planner initialization acyclic.
             from .planner.predicate_realization import realize_predicate
 
-            params = (
-                realize_predicate(
-                    step.predicate, endpoint=endpoint, graph=graph,
-                    constraints=call.predicate_bindings,
-                    sql_join=call.sql_join,
-                ).params if step.predicate is not None else {}
-            )
+            realization = (realize_predicate(
+                step.predicate, endpoint=endpoint, graph=graph,
+                constraints=call.predicate_bindings, sql_join=call.sql_join,
+            ) if step.predicate is not None else None)
+            if None in predicate_parameters and (realization is None or realization.pushdown is None):
+                selector, = call.predicate_bindings
+                reasons.append(f"intrinsic discovery requires {selector.semantic_path} = true")
+                continue
+            params = realization.params if realization is not None else {}
             time_parameters = {
                 item.parameter for item in call.params
                 if context is not None and isinstance(item.source, StepValueSource)
@@ -547,7 +577,9 @@ def predicate_material_gaps(
     def mapped(reference: SemanticReference) -> bool:
         if classification_material_available(reference, outputs):
             return True
-        container = bool(reference.field_path) and not _collection_paths().is_scalar_path(reference.ontology_path)
+        container = bool(reference.field_path) and not _collection_paths().is_scalar_path(
+            reference.qualified_record_type + "." + reference.field_path
+        )
         for field in outputs:
             record = field.semantic_record_type
             if not semantic_record_noun_matches(record, reference.semantic_type):

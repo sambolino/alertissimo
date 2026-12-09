@@ -320,8 +320,9 @@ def iter_quantifiers(predicate):
 
 
 def contains_container_reference(predicate) -> bool:
-    return any(reference.field_path and not _collection_paths().is_scalar_path(reference.ontology_path)
-               for reference in iter_semantic_references(predicate))
+    return any(reference.field_path and not _collection_paths().is_scalar_path(
+        reference.qualified_record_type + "." + reference.field_path
+    ) for reference in iter_semantic_references(predicate))
 
 
 def validate_collection_selectors(predicate, material):

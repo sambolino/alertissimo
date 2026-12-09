@@ -416,14 +416,6 @@ def _predicate_bindings(
             binding = _mapping(raw_binding, location)
             _keys(binding, {"path", "operator", "parameter", "values", "exact", "sql", "elasticsearch", "params"}, {"path", "operator", "parameter"}, location)
             parameter, path, operator = binding["parameter"], binding["path"], binding["operator"]
-            if not isinstance(parameter, str) or parameter not in parameters:
-                raise RecipeRegistryError(f"{location}: parameter must name a declared parameter")
-            if parameter not in filters:
-                raise RecipeRegistryError(f"{location}: parameter must be a server filter")
-            declaration = _mapping(parameters[parameter], location)
-            roles, adapter = _encoder(declaration, location)
-            if "semantic_predicate" in roles and roles != ("semantic_predicate",):
-                raise RecipeRegistryError(f"{location}: semantic_predicate must be the only encoder operand")
             if not isinstance(path, str) or not (
                 qualified(path) in paths or any(matches_path(item.semantic_path, path) for item in fields)
             ):
@@ -434,6 +426,30 @@ def _predicate_bindings(
                                   and ("@" not in path or matches_path(item.semantic_path, path)))
             if not isinstance(operator, str) or operator not in operators:
                 raise RecipeRegistryError(f"{location}: operator must be an IR comparison operator")
+            if parameter is None:
+                # A positively tagged population can choose an endpoint without
+                # inventing a physical flag parameter. The delivered flag still
+                # participates in the local assertion check.
+                values = binding.get("values")
+                if (len(bindings) != 1 or "@" not in path or operator != "="
+                    or values != [True] or values[0] is not True or binding.get("exact") is not False
+                    or {"sql", "elasticsearch", "params"} & binding.keys()):
+                    raise RecipeRegistryError(
+                        f"{location}: an intrinsic endpoint selector requires one qualified true equality "
+                        "with a residual recheck and no physical parameter assignments"
+                    )
+                compiled.append(RequestConstraintCapability(
+                    broker, origin, endpoint, None, path, operator, values=(True,), exact=False,
+                ))
+                continue
+            if not isinstance(parameter, str) or parameter not in parameters:
+                raise RecipeRegistryError(f"{location}: parameter must name a declared parameter")
+            if parameter not in filters:
+                raise RecipeRegistryError(f"{location}: parameter must be a server filter")
+            declaration = _mapping(parameters[parameter], location)
+            roles, adapter = _encoder(declaration, location)
+            if "semantic_predicate" in roles and roles != ("semantic_predicate",):
+                raise RecipeRegistryError(f"{location}: semantic_predicate must be the only encoder operand")
             if adapter == "alertissimo.data_layer.transforms.request:numeric_lower_bound" and (
                 operator != ">=" or declaration.get("type") != "array"
                 or roles != ("semantic_predicate",)
@@ -1058,7 +1074,7 @@ def load_provider_capabilities(
                                 try:
                                     bounds.update(time_binding_bounds(declarations[assignment.parameter], mode=proof_mode))
                                     options = time_context_declaration(declarations[assignment.parameter]).get("binding", {}).get("adapter_options", {})
-                                    padded = padded or bool(options.get("padding_seconds", 0))
+                                    padded = padded or bool(options.get("padding_seconds", 0)) or options.get("encoding") == "utc_date"
                                 except ValueError as exc:
                                     raise RecipeRegistryError(f"{call_where}: {exc}") from exc
                         if padded and not raw_temporal:
@@ -1166,6 +1182,18 @@ def load_provider_capabilities(
                         # addition cannot invent material absent from SELECT.
                         projected = {column.strip().split(".")[-1] for column in selected.split(",")}
                         outputs = tuple(item for item in outputs if item.raw_field in projected)
+                    if None in predicate_parameters:
+                        projection = spec.get("projection") or {}
+                        selected = next((item.source for item in assignments
+                                         if item.parameter == projection.get("param")), None)
+                        if selected is not None:
+                            if not isinstance(selected, ConstantValueSource) or not isinstance(selected.value, str):
+                                raise RecipeRegistryError(f"{call_where}: intrinsic discovery needs a constant projection")
+                            columns = {column.strip() for column in selected.value.split(",")}
+                            outputs = tuple(item for item in outputs if item.raw_field in columns)
+                        constraint, = call_bindings
+                        if not any(item.semantic_path == constraint.semantic_path for item in outputs):
+                            raise RecipeRegistryError(f"{call_where}: intrinsic discovery projection must emit its selector")
                     calls.append(RecipeCall(
                         endpoint, required, tuple(assignments), outputs,
                         call_bindings,

@@ -6,6 +6,12 @@ origin: ztf
 # A later non-class alert can make an object newer than its class-index row;
 # sorting class alerts or capped histories cannot prove global object latest.
 predicate_bindings:
+  anomaly:
+    - path: classification@anomaly_detection:fink.assessment.anomaly.flag
+      operator: "="
+      parameter: null  # The endpoint itself selects the tagged population.
+      values: [true]
+      exact: false
   latests:
     - path: classification@fink:fink.best.class
       operator: "="
@@ -41,6 +47,21 @@ recipes:
         payload: latests
         complete: true
         time_scale: utc
+    - calls:
+        - endpoint: anomaly
+          params:
+            n: {value: 1000}
+            columns: {value: "i:objectId,i:candid,i:jd,i:fid,i:magpsf,d:anomaly_score"}
+            start_date: {from: step.time_context}
+            stop_date: {from: step.time_context}
+      time_selection:
+        mode: detection
+        method: native
+        call: 0
+        payload: anomaly
+        complete: true
+        time_scale: utc
+        detection_identity: measurement.identity.source_id
   confirm:
     - calls:
         - endpoint: objects

@@ -65,7 +65,7 @@ request can fail explicitly when execution cannot establish the required evidenc
 | --- | --- | --- | --- | --- |
 | ALeRCE / ZTF | Admitted object discovery; mapped first/last MJD minima and existing classification conditions; residual rechecking | Admitted | All three admitted on semantic and cone routes; default requires full ordinary-detection history | Admitted with complete pagination and declared object recency, after residual/time selection |
 | ALeRCE / LSST | Existing class/model/probability discovery and raw first/last MJD minima | Admitted | Admitted with TAI bounds: complete ordinary-detection history for default within; native extrema for first/last, including cones | Admitted with UTC comparison keys; unwindowed/native first/last can walk, composite detection membership evaluates before ranking |
-| Fink / ZTF | Admitted discovery for the eight ordinary class-index labels; eligible literal class equality required | Admitted with `n=10000` mitigation and a fixed possible-truncation caveat | Default admitted for the eligible class/time route only; remaining modes blocked upstream | Blocked upstream: historical class-alert order and capped histories do not prove current object recency |
+| Fink / ZTF | Eight ordinary class-index labels and the bounded anomaly-tag route | Admitted with `n=10000` mitigation and a fixed possible-truncation caveat | Default `within` on class and anomaly-tag routes | Held because historical class or tag recency and capped histories cannot establish current object recency |
 | Fink / LSST | Deferred: mandatory physical search inputs have no generic semantic recipe translation | Admitted with a fixed possible-truncation caveat | Reviewed upstream block: per-pixel cap plus unexplained omissions of known objects below that cap | Blocked by the incomplete discovery population; ID-bounded queries unchanged |
 | Lasair / ZTF | Admitted finite numeric summary conjunctions and native Sherlock label equality; no bare unconstrained scan | Admitted; compact summary supplement retained | All three admitted through declared SQL/summary/history evidence | Admitted for SQL discovery and unpredicated cones; cone summary coverage is required |
 | Lasair / LSST | Admitted finite numeric summary conjunctions or declared time windows; no bare unconstrained scan | Admitted | First/last use TAI extrema; default requires identified histories agreeing with their reported source count | Admitted SQL walk and complete cone-summary ranking, with explicit TAI comparison keys |
@@ -136,6 +136,22 @@ Important provider limits:
   Class-alert recency is not authoritative overall object recency. The audited
   `objects` scan has a deployment-configured cap without an exhaustible paging
   contract; cone scans cap per pixel before grouping/geometric pruning.
+- Fink/ZTF anomaly discovery selects the tagged-alert population through
+  `/api/v1/anomaly`. The flag is true for rows returned by that endpoint and
+  unknown on other routes. Lower native anomaly scores indicate greater
+  anomaly. The API receives inclusive UTC calendar dates and Alertissimo
+  rechecks the original closed interval against the tagged alert observation
+  times. A response reaching `n=1000` fails before duplicate collapse or time
+  filtering. A shorter array completes the tagged population for the request,
+  including an empty array. Global `latest` stays held because tag order does
+  not establish object recency. This route is unsupported on Fink/LSST.
+
+  ```text
+  objects from ztf via fink
+  within 3d
+  where classification@anomaly_detection:fink.assessment.anomaly.flag = true
+  ```
+
 - ANTARES semantic coordinates are numeric summary RA/Dec conditions, not arbitrary
   Elasticsearch input. Complete iteration and required histories underpin temporal
   and latest selection. Conflicting loci sharing one ZTF ID cannot silently be
