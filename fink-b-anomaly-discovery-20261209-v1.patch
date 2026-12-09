@@ -1,0 +1,723 @@
+diff --git a/alertissimo/data_layer/execution/executor.py b/alertissimo/data_layer/execution/executor.py
+index 1625a1151ef6b1bbc6c321af5e7fadea634901af..1386c13123f0d6bd90c664d66573a253f5245116 100644
+--- a/alertissimo/data_layer/execution/executor.py
++++ b/alertissimo/data_layer/execution/executor.py
+@@ -312,7 +312,8 @@ class RegistryEndpointExecutor:
+             raise EndpointPaginationError(
+                 f"incomplete result from {context}: returned {len(result.payload)} rows "
+                 f"at the physical ceiling {name}={ceiling}; completeness cannot be "
+-                "established. Narrow the time window or query; no successful "
++                "established. Please narrow your search by shortening the time window "
++                "or tightening the query. No successful "
+                 "partial result is returned."
+             )
+ 
+diff --git a/alertissimo/data_layer/providers/fink/ztf/capabilities.yaml b/alertissimo/data_layer/providers/fink/ztf/capabilities.yaml
+index 0b8eda292279df3e378c1cc9d71040a9cc2fd62c..017781ae6c6fc38e751644d2e0b78f14649aa870 100644
+--- a/alertissimo/data_layer/providers/fink/ztf/capabilities.yaml
++++ b/alertissimo/data_layer/providers/fink/ztf/capabilities.yaml
+@@ -6,6 +6,12 @@ origin: ztf
+ # A later non-class alert can make an object newer than its class-index row;
+ # sorting class alerts or capped histories cannot prove global object latest.
+ predicate_bindings:
++  anomaly:
++    - path: classification@anomaly_detection:fink.assessment.anomaly.flag
++      operator: "="
++      parameter: null  # The endpoint itself selects the tagged population.
++      values: [true]
++      exact: false
+   latests:
+     - path: classification@fink:fink.best.class
+       operator: "="
+@@ -41,6 +47,21 @@ recipes:
+         payload: latests
+         complete: true
+         time_scale: utc
++    - calls:
++        - endpoint: anomaly
++          params:
++            n: {value: 1000}
++            columns: {value: "i:objectId,i:candid,i:jd,i:fid,i:magpsf,d:anomaly_score"}
++            start_date: {from: step.time_context}
++            stop_date: {from: step.time_context}
++      time_selection:
++        mode: detection
++        method: native
++        call: 0
++        payload: anomaly
++        complete: true
++        time_scale: utc
++        detection_identity: measurement.identity.source_id
+   confirm:
+     - calls:
+         - endpoint: objects
+diff --git a/alertissimo/data_layer/providers/fink/ztf/classifiers.yaml b/alertissimo/data_layer/providers/fink/ztf/classifiers.yaml
+index 66b90571dcf6eddbbeab3e57223c05f01705999b..38ce336133d7ededdd3cbc82b1de05565c9696f4 100644
+--- a/alertissimo/data_layer/providers/fink/ztf/classifiers.yaml
++++ b/alertissimo/data_layer/providers/fink/ztf/classifiers.yaml
+@@ -813,7 +813,7 @@
+     {
+       "producer": "anomaly_detection",
+       "kind": "score_only",
+-      "description": "Fink science anomaly_detection module, native one-sided anomaly score. Preserve its native scale and direction; there is no physical target taxon or default vote.",
++      "description": "Fink science anomaly_detection module. Lower native scores are more anomalous. The flag records membership in Fink’s tagged-alert stream. No physical target taxon or default vote is assigned.",
+       "sources": [
+         "alertissimo/data_layer/providers/fink/ztf/mappings.yaml",
+         "anomaly#d:anomaly_score",
+diff --git a/alertissimo/data_layer/providers/fink/ztf/endpoints.yaml b/alertissimo/data_layer/providers/fink/ztf/endpoints.yaml
+index b07a334e560d3db84c7681dc8f154fa4c82866d8..1d3d6d873d1602917f2d22ed8c458724897e69c5 100644
+--- a/alertissimo/data_layer/providers/fink/ztf/endpoints.yaml
++++ b/alertissimo/data_layer/providers/fink/ztf/endpoints.yaml
+@@ -230,16 +230,25 @@ endpoints:
+         required: false
+         type: integer
+         default: 10
++        role: result_limit
+         description: Last N alerts to transfer between stop and start date (going from most recent to older alerts).
+       start_date:
+         required: false
+         type: string
+         default: '2019-11-01'
+-        description: '[Optional] Start date in UTC YYYY-MM-DD.'
++        description: First included UTC calendar day (YYYY-MM-DD).
++        bind: time_context
++        binding:
++          adapter: alertissimo.data_layer.transforms.temporal:time_bound
++          adapter_options: {bound: start, encoding: utc_date}
+       stop_date:
+         required: false
+         type: string
+-        description: '[Optional] Stop date in UTC YYYY-MM-DD. If omitted, Fink uses the current date.'
++        description: Last included UTC calendar day (YYYY-MM-DD).
++        bind: time_context
++        binding:
++          adapter: alertissimo.data_layer.transforms.temporal:time_bound
++          adapter_options: {bound: end, encoding: utc_date}
+       columns:
+         required: false
+         type: string
+@@ -255,6 +264,7 @@ endpoints:
+         - votable
+         default: json
+         description: Output format
++        role: output_format
+     output:
+       type: array
+       item: alert_row
+diff --git a/alertissimo/data_layer/providers/fink/ztf/mappings.yaml b/alertissimo/data_layer/providers/fink/ztf/mappings.yaml
+index 79116d65938eb91780a47e4269f65620abcbdb74..642868a0cc542d03be1cdfb920de01969036f6ea 100644
+--- a/alertissimo/data_layer/providers/fink/ztf/mappings.yaml
++++ b/alertissimo/data_layer/providers/fink/ztf/mappings.yaml
+@@ -403,6 +403,8 @@ mappings:
+   - sso#d:slsn_score
+   - latests#d:slsn_score
+   - anomaly#d:slsn_score
++  classification@anomaly_detection:fink.assessment.anomaly.flag:
++  - anomaly#i:objectId
+   classification@anomaly_detection:fink.assessment.anomaly.score:
+   - sso#d:anomaly_score
+   - latests#d:anomaly_score
+@@ -925,6 +927,14 @@ mappings:
+   - objects#i:fink_broker_version
+   - anomaly#i:fink_broker_version
+ transforms:
++  classification@anomaly_detection:fink.assessment.anomaly.flag:
++    anomaly#i:objectId:
++      type: value_map
++      map: {}
++      default: true
++      skip_null: true
++      skip_empty: true
++      note: Membership in the anomaly endpoint's tagged-alert stream. Other routes leave the flag unknown.
+   crossmatch@mangrove:fink.distance.estimate.cosmological.luminosity:
+     objects#d:mangrove_lum_dist: &mangrove_positive_distance
+       type: positive_float
+@@ -2708,21 +2718,14 @@ transforms:
+         -1: null
+       skip_null: true
+   classification@anomaly_detection:fink.assessment.anomaly.score:
+-    sso#d:anomaly_score:
+-      type: value_map
+-      map:
+-        -1: null
+-      skip_null: true
+-    latests#d:anomaly_score:
+-      type: value_map
+-      map:
+-        -1: null
+-      skip_null: true
+-    anomaly#d:anomaly_score:
++    sso#d:anomaly_score: &fink_anomaly_score
+       type: value_map
+       map:
+         -1: null
+       skip_null: true
++      note: Native signed anomaly score. Lower (more negative) scores are more anomalous.
++    latests#d:anomaly_score: *fink_anomaly_score
++    anomaly#d:anomaly_score: *fink_anomaly_score
+   summary@ztf:fink.feature.is_transient:
+     sso#d:is_transient:
+       type: value_map
+diff --git a/alertissimo/data_layer/runtime/capability_graph.py b/alertissimo/data_layer/runtime/capability_graph.py
+index 01c5b0a2a9c59365b078a9dd4ca2f0d8583d2d18..ff277edb3f70fb79f7bd3bc9a783eee083d24693 100644
+--- a/alertissimo/data_layer/runtime/capability_graph.py
++++ b/alertissimo/data_layer/runtime/capability_graph.py
+@@ -125,12 +125,12 @@ class SemanticRecordCapability:
+ 
+ @dataclass(frozen=True)
+ class RequestConstraintCapability:
+-    """One server filter's ontology meaning and admitted literal domain."""
++    """Ontology meaning of a server parameter or an intrinsic endpoint selector."""
+ 
+     broker: str
+     origin: str
+     endpoint: str
+-    parameter: str
++    parameter: str | None
+     semantic_path: str
+     operator: str
+     values: tuple[Any, ...] | None = None
+diff --git a/alertissimo/data_layer/runtime/recipes.py b/alertissimo/data_layer/runtime/recipes.py
+index c045c7dcb13c8a37aacb7843f825f1577e9214cd..91a93af194c0ac8c787c80f9002da2c5ee8a3670 100644
+--- a/alertissimo/data_layer/runtime/recipes.py
++++ b/alertissimo/data_layer/runtime/recipes.py
+@@ -416,14 +416,6 @@ def _predicate_bindings(
+             binding = _mapping(raw_binding, location)
+             _keys(binding, {"path", "operator", "parameter", "values", "exact", "sql", "elasticsearch", "params"}, {"path", "operator", "parameter"}, location)
+             parameter, path, operator = binding["parameter"], binding["path"], binding["operator"]
+-            if not isinstance(parameter, str) or parameter not in parameters:
+-                raise RecipeRegistryError(f"{location}: parameter must name a declared parameter")
+-            if parameter not in filters:
+-                raise RecipeRegistryError(f"{location}: parameter must be a server filter")
+-            declaration = _mapping(parameters[parameter], location)
+-            roles, adapter = _encoder(declaration, location)
+-            if "semantic_predicate" in roles and roles != ("semantic_predicate",):
+-                raise RecipeRegistryError(f"{location}: semantic_predicate must be the only encoder operand")
+             if not isinstance(path, str) or not (
+                 qualified(path) in paths or any(matches_path(item.semantic_path, path) for item in fields)
+             ):
+@@ -434,6 +426,30 @@ def _predicate_bindings(
+                                   and ("@" not in path or matches_path(item.semantic_path, path)))
+             if not isinstance(operator, str) or operator not in operators:
+                 raise RecipeRegistryError(f"{location}: operator must be an IR comparison operator")
++            if parameter is None:
++                # A positively tagged population can choose an endpoint without
++                # inventing a physical flag parameter. The delivered flag still
++                # participates in the local assertion check.
++                values = binding.get("values")
++                if (len(bindings) != 1 or "@" not in path or operator != "="
++                    or values != [True] or values[0] is not True or binding.get("exact") is not False
++                    or {"sql", "elasticsearch", "params"} & binding.keys()):
++                    raise RecipeRegistryError(
++                        f"{location}: an intrinsic endpoint selector requires one qualified true equality "
++                        "with a residual recheck and no physical parameter assignments"
++                    )
++                compiled.append(RequestConstraintCapability(
++                    broker, origin, endpoint, None, path, operator, values=(True,), exact=False,
++                ))
++                continue
++            if not isinstance(parameter, str) or parameter not in parameters:
++                raise RecipeRegistryError(f"{location}: parameter must name a declared parameter")
++            if parameter not in filters:
++                raise RecipeRegistryError(f"{location}: parameter must be a server filter")
++            declaration = _mapping(parameters[parameter], location)
++            roles, adapter = _encoder(declaration, location)
++            if "semantic_predicate" in roles and roles != ("semantic_predicate",):
++                raise RecipeRegistryError(f"{location}: semantic_predicate must be the only encoder operand")
+             if adapter == "alertissimo.data_layer.transforms.request:numeric_lower_bound" and (
+                 operator != ">=" or declaration.get("type") != "array"
+                 or roles != ("semantic_predicate",)
+@@ -1058,7 +1074,7 @@ def load_provider_capabilities(
+                                 try:
+                                     bounds.update(time_binding_bounds(declarations[assignment.parameter], mode=proof_mode))
+                                     options = time_context_declaration(declarations[assignment.parameter]).get("binding", {}).get("adapter_options", {})
+-                                    padded = padded or bool(options.get("padding_seconds", 0))
++                                    padded = padded or bool(options.get("padding_seconds", 0)) or options.get("encoding") == "utc_date"
+                                 except ValueError as exc:
+                                     raise RecipeRegistryError(f"{call_where}: {exc}") from exc
+                         if padded and not raw_temporal:
+@@ -1166,6 +1182,18 @@ def load_provider_capabilities(
+                         # addition cannot invent material absent from SELECT.
+                         projected = {column.strip().split(".")[-1] for column in selected.split(",")}
+                         outputs = tuple(item for item in outputs if item.raw_field in projected)
++                    if None in predicate_parameters:
++                        projection = spec.get("projection") or {}
++                        selected = next((item.source for item in assignments
++                                         if item.parameter == projection.get("param")), None)
++                        if selected is not None:
++                            if not isinstance(selected, ConstantValueSource) or not isinstance(selected.value, str):
++                                raise RecipeRegistryError(f"{call_where}: intrinsic discovery needs a constant projection")
++                            columns = {column.strip() for column in selected.value.split(",")}
++                            outputs = tuple(item for item in outputs if item.raw_field in columns)
++                        constraint, = call_bindings
++                        if not any(item.semantic_path == constraint.semantic_path for item in outputs):
++                            raise RecipeRegistryError(f"{call_where}: intrinsic discovery projection must emit its selector")
+                     calls.append(RecipeCall(
+                         endpoint, required, tuple(assignments), outputs,
+                         call_bindings,
+diff --git a/alertissimo/data_layer/transforms/temporal.py b/alertissimo/data_layer/transforms/temporal.py
+index 334fc8ea99528d3b9c106be88608de301ef4e621..b4e67a20e89063ae6547c0f046895de358f41836 100644
+--- a/alertissimo/data_layer/transforms/temporal.py
++++ b/alertissimo/data_layer/transforms/temporal.py
+@@ -130,14 +130,14 @@ def resolve_time_context(context: Mapping, reference_time: datetime | None) -> d
+ 
+ def validate_time_encoding(bound: str, encoding: str, mode: str = "detection", *, padding_seconds: float = 0, time_scale: str = "utc") -> None:
+     validate_time_scale(time_scale)
+-    if encoding == "utc_iso" and time_scale != "utc":
+-        raise ValueError("utc_iso requires time_scale utc")
++    if encoding in ("utc_iso", "utc_date") and time_scale != "utc":
++        raise ValueError(f"{encoding} requires time_scale utc")
+     if not isinstance(mode, str) or mode not in {"detection", "first", "last"}:
+         raise ValueError("time encoding mode must be detection, first, or last")
+     if not isinstance(bound, str) or bound not in {"start", "end", "range"}:
+         raise ValueError("time bound must be start, end, or range")
+-    if not isinstance(encoding, str) or encoding not in {"utc_iso", "mjd", "jd"}:
+-        raise ValueError("time encoding must be utc_iso, mjd, or jd")
++    if not isinstance(encoding, str) or encoding not in {"utc_iso", "utc_date", "mjd", "jd"}:
++        raise ValueError("time encoding must be utc_iso, utc_date, mjd, or jd")
+     if type(padding_seconds) not in (int, float) or not math.isfinite(padding_seconds) or padding_seconds < 0:
+         raise ValueError("time padding_seconds must be a finite nonnegative number")
+     try:
+@@ -160,6 +160,8 @@ def time_bound(*, time_context: Mapping, bound: str, encoding: str, mode: str =
+ 
+     def encode(value):
+         value = utc_instant(value)
++        if encoding == "utc_date":
++            return value.date().isoformat()
+         if encoding == "utc_iso":
+             return value.isoformat(timespec="microseconds").replace("+00:00", "Z")
+         mjd = (_tai_mjd(value) if time_scale == "tai" else
+diff --git a/alertissimo/dsl/capability_validation.py b/alertissimo/dsl/capability_validation.py
+index ed680ee4d09394711109a3a7932b739dc7376050..62853a0f5b7c5943ccfdbf2bb9b83c2c51380a99 100644
+--- a/alertissimo/dsl/capability_validation.py
++++ b/alertissimo/dsl/capability_validation.py
+@@ -945,12 +945,12 @@ def _validate_surface_capabilities(
+                     semantic_paths=semantic_model,
+                 ))
+         elif isinstance(clause, WhereClause):
+-            from .lowering import _semantic_predicate
++            from .lowering import _intrinsic_where_owns, _intrinsic_where_records, _semantic_predicate
+             from alertissimo.orchestration.ir.predicates import contains_container_reference
++            predicate = _semantic_predicate(clause.condition, record_types=semantic_model.record_types,
++                                             clause_index=index)
+             if (contains_collection_expression(parse_expression(clause.condition))
+-                or contains_container_reference(_semantic_predicate(
+-                    clause.condition, record_types=semantic_model.record_types, clause_index=index,
+-                ))):
++                or contains_container_reference(predicate)):
+                 # Validate the same requests lowering will emit. Collection
+                 # material availability was already proved for the whole IR.
+                 from .lowering import _implicit_requirements_from_where
+@@ -959,11 +959,13 @@ def _validate_surface_capabilities(
+                     graph=capability_graph,
+                 )
+             else:
++                intrinsic_records = _intrinsic_where_records(surface, predicate, capability_graph,
++                                                             semantic_model.record_types)
+                 requirements = tuple(RequirementClause(
+                     product=ref.noun, source=ref.producer, via=ref.channel,
+                 ) for ref in extract_semantic_record_references(
+                     clause.condition, semantic_model.record_types,
+-                ))
++                ) if not _intrinsic_where_owns(ref, intrinsic_records))
+             for requirement in requirements:
+                 signature = (
+                     requirement.product, requirement.source,
+diff --git a/alertissimo/dsl/lowering.py b/alertissimo/dsl/lowering.py
+index b2cf41bc13bdc8788504651cb2c96b4538c0c8ef..3d05d554b9becfe29a467054f491c6be051a81fc 100644
+--- a/alertissimo/dsl/lowering.py
++++ b/alertissimo/dsl/lowering.py
+@@ -316,6 +316,10 @@ def _initial_evidence_predicate(surface, *, record_types, graph=None):
+     predicate = and_predicates(conditions)
+     if predicate is None:
+         return None
++    if graph is not None and _intrinsic_where_records(surface, predicate, graph, record_types):
++        # The tagged population and its residual belong to discovery. A Get
++        # against ordinary history cannot supply or replace the endpoint tag.
++        return None
+     if len(sources) > 1:
+         return predicate if any(_initial_evidence_predicate(
+             _candidate_pair_surface(surface, source), record_types=record_types, graph=graph,
+@@ -1081,6 +1085,30 @@ def _requirement_signature(
+     return _signature(noun, clause.source, clause.via or surface.candidates.broker)
+ 
+ 
++def _intrinsic_where_records(surface, predicate, graph, record_types):
++    from alertissimo.orchestration.validation import intrinsic_discovery_selectors
++    selectors = intrinsic_discovery_selectors(predicate, graph)
++    if not selectors:
++        return ()
++    try:
++        step, _ = _candidate_operation(surface, record_types=record_types)
++    except SurfaceLoweringError:
++        return ()
++    if not isinstance(step, SemanticSearchStep):
++        return ()
++    return tuple(path.partition(".")[0] for path in sorted(selectors))
++
++
++def _intrinsic_where_owns(reference, records):
++    for record in records:
++        noun, _, qualifier = record.partition("@")
++        producer, _, channel = qualifier.partition(":")
++        if (reference.noun == noun and reference.producer in (None, producer)
++            and reference.channel in (None, channel)):
++            return True
++    return False
++
++
+ def _implicit_requirements_from_where(
+     surface: SurfaceScript,
+     clause: WhereClause,
+@@ -1095,7 +1123,10 @@ def _implicit_requirements_from_where(
+                   or contains_container_reference(predicate))
+     requirements: list[RequirementClause] = []
+     references = tuple(iter_semantic_references(predicate))
++    intrinsic_records = _intrinsic_where_records(surface, predicate, graph, record_types) if graph is not None else ()
+     for ref in extract_semantic_record_references(clause.condition, record_types):
++        if _intrinsic_where_owns(ref, intrinsic_records):
++            continue
+         if ref.noun == "lightcurve" and ref.producer == "alertissimo":
+             continue  # Local products cannot induce provider retrievals.
+         if ref.noun == "measurement":
+diff --git a/alertissimo/orchestration/ir/predicates.py b/alertissimo/orchestration/ir/predicates.py
+index b8ae542d3106ad24ff40f255d240c8377eaefa98..681fb97073ef1bc72bc3b1c3eebddc42cc8b0829 100644
+--- a/alertissimo/orchestration/ir/predicates.py
++++ b/alertissimo/orchestration/ir/predicates.py
+@@ -320,8 +320,9 @@ def iter_quantifiers(predicate):
+ 
+ 
+ def contains_container_reference(predicate) -> bool:
+-    return any(reference.field_path and not _collection_paths().is_scalar_path(reference.ontology_path)
+-               for reference in iter_semantic_references(predicate))
++    return any(reference.field_path and not _collection_paths().is_scalar_path(
++        reference.qualified_record_type + "." + reference.field_path
++    ) for reference in iter_semantic_references(predicate))
+ 
+ 
+ def validate_collection_selectors(predicate, material):
+diff --git a/alertissimo/orchestration/planner/predicate_realization.py b/alertissimo/orchestration/planner/predicate_realization.py
+index 03ea088e58ed0c83251f1da346158c8cfb1c36a3..c57d0cc0f702bae94087c4e980e14d05d6caa494 100644
+--- a/alertissimo/orchestration/planner/predicate_realization.py
++++ b/alertissimo/orchestration/planner/predicate_realization.py
+@@ -186,6 +186,9 @@ def _atomic_pushdown(
+     ):
+         return PredicateRealization(residual=predicate)
+ 
++    if field_constraint.parameter is None:
++        return PredicateRealization(pushdown=predicate, residual=predicate)
++
+     params: dict[str, Any] = {field_constraint.parameter: value}
+ 
+     # A qualified producer is part of the semantic reference. Pushdown is safe
+@@ -208,7 +211,7 @@ def _atomic_pushdown(
+                 for record in record_types
+             ):
+                 return PredicateRealization(residual=predicate)
+-        elif producer_constraint is not None:
++        elif producer_constraint is not None and producer_constraint.parameter is not None:
+             existing = params.get(producer_constraint.parameter)
+             if existing is not None and existing != producer:
+                 return PredicateRealization(residual=predicate)
+diff --git a/alertissimo/orchestration/validation.py b/alertissimo/orchestration/validation.py
+index 92e2239a525bf81c37e46f83baa8d24cbaf130d5..4a7ea6cc95a572790de01592ff0aadfeee58e07c 100644
+--- a/alertissimo/orchestration/validation.py
++++ b/alertissimo/orchestration/validation.py
+@@ -164,6 +164,22 @@ class _CandidateEvidence:
+     recipes: tuple[RecipeCapability, ...] = ()
+ 
+ 
++def intrinsic_discovery_selectors(predicate: Predicate | None, graph: CapabilityGraph) -> set[str]:
++    """Find referenced fields whose population is provided by one qualified endpoint."""
++    if predicate is None:
++        return set()
++    references = tuple(iter_semantic_references(predicate))
++    return {
++        binding.semantic_path for binding in graph.request_constraint_capabilities
++        if binding.parameter is None and any(
++            ref.ontology_path == canonical_semantic_path(binding.semantic_path)
++            and ref.producer in (None, _semantic_record_producer(binding.semantic_path.partition(".")[0]))
++            and ref.channel in (None, binding.broker)
++            for ref in references
++        )
++    }
++
++
+ def _search_recipe_evidence(
+     step: ConeSearchStep | SemanticSearchStep | SqlQueryStep, graph: CapabilityGraph, source: Source | None,
+ ) -> _CandidateEvidence | None:
+@@ -173,6 +189,18 @@ def _search_recipe_evidence(
+         origin=source.origin if source else None,
+         op=step.op,
+     )
++    intrinsic = intrinsic_discovery_selectors(step.predicate, graph) if isinstance(step, SemanticSearchStep) else set()
++    if intrinsic:
++        # A route-specific assertion needs that route for initial discovery,
++        # even if the question also has ordinary physical selectors.
++        declared = tuple(recipe for recipe in declared
++                         if intrinsic <= {binding.semantic_path for binding in recipe.calls[0].predicate_bindings
++                                          if binding.parameter is None})
++        if not declared:
++            return _CandidateEvidence(
++                raw=(), compatible=(),
++                empty_reason=f"no discovery route for {', '.join(sorted(intrinsic))}",
++            )
+     if not declared:
+         return None
+     if getattr(step, "predicate", None) is not None and any(
+@@ -292,19 +320,21 @@ def _search_recipe_evidence(
+         required_predicates = tuple(
+             name for name in endpoint.required_params if name in predicate_parameters
+         )
+-        if required_predicates:
++        if required_predicates or None in predicate_parameters:
+             # Use the planner's existing pure realization rules. Declaring a
+             # possible binding does not prove that this request supplies it.
+             # Import lazily to keep validation/planner initialization acyclic.
+             from .planner.predicate_realization import realize_predicate
+ 
+-            params = (
+-                realize_predicate(
+-                    step.predicate, endpoint=endpoint, graph=graph,
+-                    constraints=call.predicate_bindings,
+-                    sql_join=call.sql_join,
+-                ).params if step.predicate is not None else {}
+-            )
++            realization = (realize_predicate(
++                step.predicate, endpoint=endpoint, graph=graph,
++                constraints=call.predicate_bindings, sql_join=call.sql_join,
++            ) if step.predicate is not None else None)
++            if None in predicate_parameters and (realization is None or realization.pushdown is None):
++                selector, = call.predicate_bindings
++                reasons.append(f"intrinsic discovery requires {selector.semantic_path} = true")
++                continue
++            params = realization.params if realization is not None else {}
+             time_parameters = {
+                 item.parameter for item in call.params
+                 if context is not None and isinstance(item.source, StepValueSource)
+@@ -547,7 +577,9 @@ def predicate_material_gaps(
+     def mapped(reference: SemanticReference) -> bool:
+         if classification_material_available(reference, outputs):
+             return True
+-        container = bool(reference.field_path) and not _collection_paths().is_scalar_path(reference.ontology_path)
++        container = bool(reference.field_path) and not _collection_paths().is_scalar_path(
++            reference.qualified_record_type + "." + reference.field_path
++        )
+         for field in outputs:
+             record = field.semantic_record_type
+             if not semantic_record_noun_matches(record, reference.semantic_type):
+diff --git a/docs/discovery_integration.md b/docs/discovery_integration.md
+index 3f4594722ad5e6febedf90522b549595d8cb220d..ff4e49c74edffb21c3de1b59f0f8ea8e5c2cee9a 100644
+--- a/docs/discovery_integration.md
++++ b/docs/discovery_integration.md
+@@ -65,7 +65,7 @@ request can fail explicitly when execution cannot establish the required evidenc
+ | --- | --- | --- | --- | --- |
+ | ALeRCE / ZTF | Admitted object discovery; mapped first/last MJD minima and existing classification conditions; residual rechecking | Admitted | All three admitted on semantic and cone routes; default requires full ordinary-detection history | Admitted with complete pagination and declared object recency, after residual/time selection |
+ | ALeRCE / LSST | Existing class/model/probability discovery and raw first/last MJD minima | Admitted | Admitted with TAI bounds: complete ordinary-detection history for default within; native extrema for first/last, including cones | Admitted with UTC comparison keys; unwindowed/native first/last can walk, composite detection membership evaluates before ranking |
+-| Fink / ZTF | Admitted discovery for the eight ordinary class-index labels; eligible literal class equality required | Admitted with `n=10000` mitigation and a fixed possible-truncation caveat | Default admitted for the eligible class/time route only; remaining modes blocked upstream | Blocked upstream: historical class-alert order and capped histories do not prove current object recency |
++| Fink / ZTF | Eight ordinary class-index labels and the bounded anomaly-tag route | Admitted with `n=10000` mitigation and a fixed possible-truncation caveat | Default `within` on class and anomaly-tag routes | Held because historical class or tag recency and capped histories cannot establish current object recency |
+ | Fink / LSST | Deferred: mandatory physical search inputs have no generic semantic recipe translation | Admitted with a fixed possible-truncation caveat | Reviewed upstream block: per-pixel cap plus unexplained omissions of known objects below that cap | Blocked by the incomplete discovery population; ID-bounded queries unchanged |
+ | Lasair / ZTF | Admitted finite numeric summary conjunctions and native Sherlock label equality; no bare unconstrained scan | Admitted; compact summary supplement retained | All three admitted through declared SQL/summary/history evidence | Admitted for SQL discovery and unpredicated cones; cone summary coverage is required |
+ | Lasair / LSST | Admitted finite numeric summary conjunctions or declared time windows; no bare unconstrained scan | Admitted | First/last use TAI extrema; default requires identified histories agreeing with their reported source count | Admitted SQL walk and complete cone-summary ranking, with explicit TAI comparison keys |
+@@ -136,6 +136,22 @@ Important provider limits:
+   Class-alert recency is not authoritative overall object recency. The audited
+   `objects` scan has a deployment-configured cap without an exhaustible paging
+   contract; cone scans cap per pixel before grouping/geometric pruning.
++- Fink/ZTF anomaly discovery selects the tagged-alert population through
++  `/api/v1/anomaly`. The flag is true for rows returned by that endpoint and
++  unknown on other routes. Lower native anomaly scores indicate greater
++  anomaly. The API receives inclusive UTC calendar dates and Alertissimo
++  rechecks the original closed interval against the tagged alert observation
++  times. A response reaching `n=1000` fails before duplicate collapse or time
++  filtering. A shorter array completes the tagged population for the request,
++  including an empty array. Global `latest` stays held because tag order does
++  not establish object recency. This route is unsupported on Fink/LSST.
++
++  ```text
++  objects from ztf via fink
++  within 3d
++  where classification@anomaly_detection:fink.assessment.anomaly.flag = true
++  ```
++
+ - ANTARES semantic coordinates are numeric summary RA/Dec conditions, not arbitrary
+   Elasticsearch input. Complete iteration and required histories underpin temporal
+   and latest selection. Conflicting loci sharing one ZTF ID cannot silently be
+diff --git a/tests/test_dsl_fink_classifier_remodel.py b/tests/test_dsl_fink_classifier_remodel.py
+index 100610a62800a4edbaf79c2729efd3bfa985e3ce..c73df023bc21e6e3a52dec5af83919dd9eb353c5 100644
+--- a/tests/test_dsl_fink_classifier_remodel.py
++++ b/tests/test_dsl_fink_classifier_remodel.py
+@@ -71,6 +71,11 @@ def test_ztf_models_keep_each_native_number_and_payload_row(endpoint):
+                 if producer != 'sextractor' and row.get('i:fink_science_version') is not None and endpoint in {'objects','anomaly'}:
+                     assert by_row[('measurement@ztf:fink', index)].get('provenance.channel.science_version') == row['i:fink_science_version']
+                     assert record.get('provenance.producer.version') is None
++        anomaly = by_row.get(('classification@anomaly_detection:fink', index))
++        if endpoint == 'anomaly':
++            assert anomaly.get('assessment.anomaly.flag') is True
++        elif anomaly is not None:
++            assert 'assessment.anomaly.flag' not in anomaly.fields
+         composite = by_row.get(('classification@fink', index))
+         if composite is not None:
+             assert not any(key.startswith('assessment.') for key in composite.fields)
+@@ -171,7 +176,9 @@ def test_feature_relocations_keep_false_zero_null_and_source_versions():
+         if key.startswith('d:blazar_stats'):
+             assert summary.get('feature.' + key[2:]) == value
+     assert summary.get('provenance.channel.science_version') == 'native-version'
+-    assert not any(record.semantic_type.startswith('classification@') for record in portfolio.records)
++    anomaly, = [record for record in portfolio.records if record.semantic_type.startswith('classification@')]
++    assert anomaly.semantic_type == 'classification@anomaly_detection:fink'
++    assert dict(anomaly.fields) == {'assessment.anomaly.flag': True}
+     source = fixture('lsst', 'sources')[0]
+     for values in [(0.2, 0.4), (None, None)]:
+         row = {**deepcopy(source), 'f:clf_elephant_kstest_science': values[0],
+diff --git a/tests/test_fink_lsst_authoritative_payloads.py b/tests/test_fink_lsst_authoritative_payloads.py
+index f182427e242f7bcf4e9d5d3176514d93c0c60b0f..d4650074eb242879909ec664996cdbc5ef10940f 100644
+--- a/tests/test_fink_lsst_authoritative_payloads.py
++++ b/tests/test_fink_lsst_authoritative_payloads.py
+@@ -343,6 +343,8 @@ def test_mangrove_distances_preserve_mpc_and_the_captured_distance_relation():
+     assert record.fields["identity.hyperleda_id"] == "1186323"
+     assert luminosity == 204.03029
+     assert angular == 186.54881
++    assert luminosity >= angular
++    assert 0 < math.sqrt(luminosity / angular) - 1 < 1
+     # The distance ratio is consistent with the independently delivered TNS
+     # redshift at the 0.1% level, allowing for the distinct galaxy estimate.
+     redshift = payload[0]["f:xm_tns_redshift"]
+diff --git a/tests/test_orchestration_discovery_eligibility.py b/tests/test_orchestration_discovery_eligibility.py
+index 14ae85ff8a02075bfa66d50042628fa99fc53eb3..37a76e4c135a68fe9255168beb74619d7f8b5a00 100644
+--- a/tests/test_orchestration_discovery_eligibility.py
++++ b/tests/test_orchestration_discovery_eligibility.py
+@@ -53,7 +53,7 @@ def test_owned_fink_discovery_requires_an_eligible_class_before_planning(graph,
+     context = TimeContext(window=timedelta(days=7), relative_to="now") if windowed else None
+     step = search("fink", "ztf", time_context=context)
+     recipes = graph.query_recipes(broker="fink", origin="ztf", op="semantic_search")
+-    assert recipes and all(recipe.calls[0].endpoint == "latests" for recipe in recipes)
++    assert {recipe.calls[0].endpoint for recipe in recipes} == {"latests", "anomaly"}
+     evidence = validate_step_capabilities(step, graph)
+     assert evidence.status == "deferred"
+     assert "required physical parameters ('class',)" in evidence.source_results[0].reason
+diff --git a/tests/test_orchestration_endpoint_pagination.py b/tests/test_orchestration_endpoint_pagination.py
+index abc84007ad2dba3531905fe1993ac13ea7263c0d..0a92383761a15058831f86a3f7bb73c43342522c 100644
+--- a/tests/test_orchestration_endpoint_pagination.py
++++ b/tests/test_orchestration_endpoint_pagination.py
+@@ -249,7 +249,9 @@ def test_unmarked_physical_limits_keep_their_existing_bounded_behavior():
+     payload = [{"i:objectId": "A"}, {"i:objectId": "B"}]
+     executor, _ = _capped_executor(payload)
+ 
+-    result = executor.execute("fink", "ztf", "anomaly", {"n": 1})
++    result = executor.execute("fink", "ztf", "conesearch", {
++        "ra": 39.5, "dec": 12.3, "radius": 5.0, "n": 1,
++    })
+ 
+     assert result.payload is payload
+ 
+diff --git a/tests/test_orchestration_fink_time.py b/tests/test_orchestration_fink_time.py
+index 584a03ab478cc1927395f64f867edda0bb5ccbc5..d49a49d10466148155ac2f5c3876507bcb139c27 100644
+--- a/tests/test_orchestration_fink_time.py
++++ b/tests/test_orchestration_fink_time.py
+@@ -1,4 +1,4 @@
+-"""Fink's class-index window through real declarations and an offline transport.
++"""Fink's class and anomaly windows through declarations and offline transports.
+ 
+ The synthetic scan models the audited decimal-JD prefix bounds, not an HTTP
+ capture or a claim about the deployed Java client's version.
+@@ -272,3 +272,100 @@ def test_padded_discovery_without_exact_selection_evidence_is_rejected(tmp_path)
+     path.write_text(yaml.safe_dump(doc, sort_keys=False))
+     with pytest.raises(CapabilityGraphError, match="padded discovery bounds require time_selection evidence"):
+         build_capability_graph(root)
++
++
++ANOMALY_PRODUCER = "classification@anomaly_detection:fink"
++ANOMALY_FLAG = ANOMALY_PRODUCER + ".assessment.anomaly.flag"
++ANOMALY_COLUMNS = ("i:objectId", "i:candid", "i:jd", "i:fid", "i:magpsf", "d:anomaly_score")
++ANOMALIES = json.loads((Path(__file__).parent / "fixtures/fink/ztf/anomaly.json").read_text())
++ANOMALY_WINDOW = '["2023-01-25T14:00:00+02:00", "2023-01-26T08:00:00+02:00"]'
++
++
++def anomaly_program(origin="ztf", window=None, condition=None):
++    window = f"within {ANOMALY_WINDOW}" if window is None else window
++    condition = condition or f"{ANOMALY_FLAG} = true"
++    return f"objects from {origin} via fink\n{window}\nwhere {condition}"
++
++
++class AnomalyReplay:
++    name = "fixture"
++
++    def __init__(self, rows):
++        self.rows = rows
++        self.calls = []
++
++    def execute(self, spec, params, headers=None):
++        self.calls.append((spec.endpoint, dict(params)))
++        assert (spec.broker, spec.origin, spec.endpoint, spec.method) == ("fink", "ztf", "anomaly", "GET")
++        assert tuple(params["columns"].split(",")) == ANOMALY_COLUMNS
++        assert (params["start_date"], params["stop_date"]) == ("2023-01-25", "2023-01-26")
++        assert set(params) == {"n", "columns", "start_date", "stop_date", "output-format"}
++        assert params["output-format"] == "json"
++        return TransportResult(
++            [{key: row[key] for key in ANOMALY_COLUMNS if key in row} for row in self.rows],
++            method="GET", status_code=200, content_type="application/json",
++        )
++
++
++def test_anomaly_tag_replays_raw_alerts_and_rechecks_the_exact_utc_window(graph):
++    def at(oid, time, candid):
++        return {**ANOMALIES[0], "i:objectId": oid, "i:jd": jd(time), "i:candid": candid}
++
++    first = at(IDS[0], "2023-01-25T12:00:00Z", 101)
++    last = at(IDS[1], "2023-01-26T06:00:00Z", 102)
++    del last["d:anomaly_score"]  # Membership comes from the route even without a score.
++    after = at(IDS[2], "2023-01-26T06:00:01Z", 103)
++    transport = AnomalyReplay([after, last, ANOMALIES[0], first, *ANOMALIES[1:]])
++    result = execute(anomaly_program(), graph, transport)
++    assert result.workflow.dsl_version == 34
++    assert [step.op for step in result.workflow.steps] == ["semantic_search"]
++    assert identities(result.portfolios) == {ANOMALIES[0]["i:objectId"], IDS[0], IDS[1]}
++    assert len(transport.calls) == 1
++    last_portfolio = next(p for p in result.portfolios if summary_object_identity(p)[1] == IDS[1])
++    record, = last_portfolio.records_of_type(ANOMALY_PRODUCER)
++    assert record.get("assessment.anomaly.flag") is True
++    assert record.get("assessment.anomaly.score") is None
++
++    plan, = plan_step(result.workflow.steps[0], graph)
++    assert plan.predicate_realization.params == {}
++    assert plan.predicate_realization.residual == result.workflow.steps[0].predicate
++    replay = normalize_workflow_execution(result.staged.execution)
++    assert identities(replay.steps[-1].portfolios) == identities(result.portfolios)
++    assert len(transport.calls) == 1
++
++
++def test_anomaly_score_is_a_separate_residual_on_the_tagged_route(graph):
++    transport = AnomalyReplay(ANOMALIES)
++    condition = f"{ANOMALY_FLAG} = true and {ANOMALY_PRODUCER}.assessment.anomaly.score < -0.67"
++    result = execute(anomaly_program(condition=condition), graph, transport)
++    assert identities(result.portfolios) == {ANOMALIES[0]["i:objectId"]}
++    assert len(transport.calls) == 1
++
++
++@pytest.mark.parametrize("count", [1000, 1001])
++def test_anomaly_response_cap_counts_raw_rows_before_time_checks_and_grouping(graph, count):
++    row = {**ANOMALIES[0], "i:jd": jd("2023-01-25T11:59:59Z")}
++    transport = AnomalyReplay([row] * count)
++    with pytest.raises(WorkflowExecutionError, match=rf"returned {count} rows.*n=1000.*narrow your search"):
++        execute(anomaly_program(), graph, transport)
++    assert transport.calls[0][1]["n"] == 1000
++
++
++def test_anomaly_empty_array_is_a_complete_empty_population(graph):
++    result = execute(anomaly_program(), graph, AnomalyReplay([]))
++    assert result.portfolios == ()
++
++
++@pytest.mark.parametrize("source,reason", [
++    (anomaly_program() + "\nlatest 1", "latest requires a declared recency ordering"),
++    (anomaly_program(origin="lsst"), "fink/lsst: no discovery route for " + ANOMALY_FLAG),
++    (anomaly_program(window=""), "time_context"),
++    (anomaly_program(window="first within 2d"), "first within"),
++    (anomaly_program(window="last within 2d"), "last within"),
++    (anomaly_program(condition=ANOMALY_FLAG + " = false"), "requires " + ANOMALY_FLAG + " = true"),
++    (anomaly_program(condition="not (" + ANOMALY_FLAG + " = true)"), "requires " + ANOMALY_FLAG + " = true"),
++])
++def test_anomaly_route_blocks_unproven_populations_and_recency(graph, source, reason):
++    result = validate_dsl(source, graph=graph, continue_from=None)
++    assert not result.is_runnable
++    assert any(reason in issue.reason for issue in result.capabilities.checks)
