@@ -231,7 +231,7 @@ def test_object_routes_keep_detection_photometry_and_never_promote_limit_mag(end
 
 
 @pytest.mark.parametrize("endpoint", ["object", "objects"])
-def test_tns_discovery_date_is_native_and_distinct_from_broker_detection(endpoint):
+def test_tns_discovery_date_is_utc_and_distinct_from_broker_detection(endpoint):
     import re
     from datetime import datetime, timedelta, timezone
 
@@ -249,6 +249,30 @@ def test_tns_discovery_date_is_native_and_distinct_from_broker_detection(endpoin
     portfolio = _build(endpoint, payload if endpoint == "object" else [payload])
     (tns,) = [r for r in portfolio.records if r.semantic_type == "crossmatch@tns:lasair"]
     summary = next(r for r in portfolio.records if r.semantic_type == "summary@ztf:lasair")
-    assert tns.get("time.discovery_date") == text
+    assert tns.get("time.discovery_date") == "2020-11-12T10:27:04+00:00"
+    assert upstream["disc_date"] == text
     assert summary.get("time.first_mjd") == payload["objectData"]["jdmin"] - 2400000.5
     assert "time.discovery_date" not in summary.fields and "time.first_mjd" not in tns.fields
+
+@pytest.mark.parametrize(("display", "mjd", "expected"), [
+    ("19th May 2023 at 17:27:15", 60083.72725694445, "2023-05-19T17:27:15+00:00"),
+    ("21st May 2023 at 17:27:15", 60085.72725694445, "2023-05-21T17:27:15+00:00"),
+    ("2nd May 2023 at 17:27:15", 60066.72725694445, "2023-05-02T17:27:15+00:00"),
+    ("3rd May 2023 at 17:27:15", 60067.72725694445, "2023-05-03T17:27:15+00:00"),
+    ("19th May 2023 at 17:27:15", 60083.72725694445 + 0.75 / 86400, "2023-05-19T17:27:15+00:00"),
+    ("19th May 2023 at 17:27:15", 60083.72725694445 + 1.25 / 86400, None),
+    ("19st May 2023 at 17:27:15", 60083.72725694445, None),
+    ("19 May 2023 17:27:15", 60083.72725694445, None),
+    ("31st April 2023 at 17:27:15", 60083.72725694445, None),
+    ("19th May 2023 at 17:27:15", None, None),
+])
+def test_tns_discovery_date_requires_valid_format_and_same_row_mjd(display, mjd, expected):
+    tns = {"name": "2023ixf", "disc_date": display}
+    if mjd is not None:
+        tns["disc_date_mjd"] = mjd
+    payload = {"objectId": "ZTF23aaklqou", "TNS": tns}
+    record, = (r for r in _build("object", payload).records if r.semantic_type == "crossmatch@tns:lasair")
+    assert record.get("time.discovery_date") == expected
+    if expected is None:
+        assert "time.discovery_date" not in record.fields
+    assert tns["disc_date"] == display
