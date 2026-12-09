@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Application access to results · Alertissimo documentation</title>
+<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="assets/pygments.css">
+</head>
+<body>
+<header class="site-header">
+  <a class="site-title" href="index.html">Alertissimo documentation</a>
+</header>
+<div class="layout">
+  <nav class="sidebar" aria-label="Documentation">
+    <div class="sidebar-section">
+<p class="nav-home"><a href="index.html">All documents</a></p>
+<p class="nav-group">Introduction</p><ul>
+<li><a href="overview.html">Overview</a></li>
+<li><a href="architecture.html">Architecture and development contract</a></li>
+</ul>
+<p class="nav-group">Language</p><ul>
+<li><a href="dsl-collections.html">Collection expressions</a></li>
+<li><a href="discovery-integration.html">Discovery support</a></li>
+<li><a href="discovery-live-acceptance.html">Live discovery acceptance</a></li>
+</ul>
+<p class="nav-group">Data and semantics</p><ul>
+<li><a href="classification-policy.html">Classifier inventory and confirmation policy</a></li>
+<li><a href="provider-field-coverage.html">Provider field coverage</a></li>
+<li><a href="recipe-runtime.html">Recipe runtime</a></li>
+<li><a href="portfolio-access.html" aria-current="page">Application access to results</a></li>
+</ul>
+<p class="nav-group">Interface</p><ul>
+<li><a href="classification-comparison-view.html">Classification comparison view</a></li>
+<li><a href="ui-state.html">UI state and remaining work</a></li>
+</ul>
+<p class="nav-group">Project</p><ul>
+<li><a href="next-functional-work.html">Next functional work</a></li>
+</ul>
+    </div>
+    <div class="sidebar-section toc">
+<p class="toc-title">On this page</p>
+<div class="toc">
+<ul>
+<li><a href="#one-candidate-and-several-candidates">One candidate and several candidates</a></li>
+<li><a href="#records-assertions-and-provenance">Records, assertions and provenance</a></li>
+<li><a href="#photometry-limits-and-counts">Photometry, limits and counts</a></li>
+<li><a href="#serialization-and-runnable-checkout-example">Serialization and runnable checkout example</a></li>
+<li><a href="#regression-evidence">Regression evidence</a></li>
+</ul>
+</div>
+
+    </div>
+  </nav>
+  <main class="content">
+    <article>
+<h1 id="application-access-to-scientific-results">Application access to scientific results<a class="headerlink" href="#application-access-to-scientific-results" title="Link to this section">#</a></h1>
+<p>Applications enter through <code>alertissimo.api.execute_dsl</code> and read
+<code>DSLExecutionResult.portfolios</code>. This is the final material view of the current
+workflow, including its candidate filters. Historical Step snapshots are execution
+evidence; concatenating them can reintroduce rejected candidates and duplicates.
+<code>validate_dsl</code> checks syntax, semantics and planning; it does not retrieve results.</p>
+<p>The existing Portfolio, SemanticRecord, serialization and photometry helpers
+already expose the required information. The checkout consumer example uses those
+owners without another domain model. Helpers in
+<code>examples/application_portfolio_access.py</code> illustrate
+consumer choices; they are not a new installed Alertissimo API.</p>
+<h2 id="one-candidate-and-several-candidates">One candidate and several candidates<a class="headerlink" href="#one-candidate-and-several-candidates" title="Link to this section">#</a></h2>
+<div class="code-block" data-lang="python"><div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">alertissimo.api</span><span class="w"> </span><span class="kn">import</span> <span class="n">execute_dsl</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">examples.application_portfolio_access</span><span class="w"> </span><span class="kn">import</span> <span class="n">candidate_identity</span><span class="p">,</span> <span class="n">select_candidate</span>
+
+<span class="n">result</span> <span class="o">=</span> <span class="n">execute_dsl</span><span class="p">(</span>
+    <span class="s2">"objects ZTF21abfmbix, ZTF20acpwljl from ztf via fink</span><span class="se">\n</span><span class="s2">"</span>
+    <span class="s2">"with lightcurve via fink</span><span class="se">\n</span><span class="s2">"</span><span class="p">,</span>
+    <span class="n">continue_from</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="k">for</span> <span class="n">candidate</span> <span class="ow">in</span> <span class="n">result</span><span class="o">.</span><span class="n">portfolios</span><span class="p">:</span>
+    <span class="n">origin</span><span class="p">,</span> <span class="n">object_id</span> <span class="o">=</span> <span class="n">candidate_identity</span><span class="p">(</span><span class="n">candidate</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="n">origin</span><span class="p">,</span> <span class="n">object_id</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">candidate</span><span class="o">.</span><span class="n">records</span><span class="p">))</span>
+
+<span class="c1"># Selection happens before any extraction. The returned object is the original</span>
+<span class="c1"># Portfolio, with all its records and execution provenance.</span>
+<span class="n">candidate</span> <span class="o">=</span> <span class="n">select_candidate</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">portfolios</span><span class="p">,</span> <span class="n">origin</span><span class="o">=</span><span class="s2">"ztf"</span><span class="p">,</span> <span class="n">object_id</span><span class="o">=</span><span class="s2">"ZTF21abfmbix"</span><span class="p">)</span>
+</code></pre></div>
+</div>
+<p>The same route works for a lookup with one ID or the surviving candidates from a
+discovery workflow. The identity is <code>(survey, object ID)</code>, not a bare ID or the
+Portfolio's internal identifier. Summary records establish ownership; a crossmatch
+ID can identify an associated catalogue source instead. Several provider summaries
+can establish the same candidate. Missing, mixed, or ambiguous summary identities
+and missing/duplicate requested matches fail explicitly in this example.</p>
+<p>An explicit ID selects a Portfolio; it must never become a label attached to the
+union of several candidates. Survey identity and exact qualified semantic types
+remain intact. A classification's producer is not automatically a survey: for
+example <code>classification@lc_classifier:alerce</code> and <code>classification@fink</code>.</p>
+<h2 id="records-assertions-and-provenance">Records, assertions and provenance<a class="headerlink" href="#records-assertions-and-provenance" title="Link to this section">#</a></h2>
+<div class="code-block" data-lang="python"><div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">examples.application_portfolio_access</span><span class="w"> </span><span class="kn">import</span> <span class="n">record_frame</span><span class="p">,</span> <span class="n">classification_records</span>
+
+<span class="n">summaries</span> <span class="o">=</span> <span class="n">record_frame</span><span class="p">(</span><span class="n">candidate</span><span class="p">,</span> <span class="s2">"summary"</span><span class="p">)</span>
+<span class="n">classifications</span> <span class="o">=</span> <span class="n">record_frame</span><span class="p">(</span><span class="n">candidate</span><span class="p">,</span> <span class="s2">"classification"</span><span class="p">)</span>
+<span class="n">crossmatches</span> <span class="o">=</span> <span class="n">record_frame</span><span class="p">(</span><span class="n">candidate</span><span class="p">,</span> <span class="s2">"crossmatch"</span><span class="p">)</span>
+<span class="n">measurements</span> <span class="o">=</span> <span class="n">record_frame</span><span class="p">(</span><span class="n">candidate</span><span class="p">,</span> <span class="s2">"measurement"</span><span class="p">)</span>
+
+<span class="c1"># A version is an exact identity, not a sortable recency value. This can be empty</span>
+<span class="c1"># if this candidate has no such ALeRCE material; it does not trigger retrieval.</span>
+<span class="n">assertions</span> <span class="o">=</span> <span class="n">classification_records</span><span class="p">(</span>
+    <span class="n">candidate</span><span class="p">,</span> <span class="n">semantic_type</span><span class="o">=</span><span class="s2">"classification@lc_classifier:alerce"</span><span class="p">,</span> <span class="n">version</span><span class="o">=</span><span class="s2">"v1"</span><span class="p">,</span>
+<span class="p">)</span>
+</code></pre></div>
+</div>
+<p><code>record_frame</code> is a Pandas view over canonical serialized records. Each row keeps
+<code>internal_record_id</code>, the full <code>semantic_type</code>, all fields under <code>fields.…</code>, and
+the execution/payload/path/index under <code>source.…</code>. Object dtype preserves large
+integer source IDs when other records lack that field. A table can represent
+missing cells as NaN; use <code>record.has(path)</code> and <code>record.get(path)</code> or canonical
+JSON when absent and explicit null must remain distinct. Empty views have no rows
+and may have no columns. No semantic fields are manufactured to fill an empty view.</p>
+<p>Classification selection uses the exact producer/channel-qualified type and,
+when requested, the producer's version. It returns <strong>all</strong> matches, including
+conflicts. It never assumes the first record is current, orders version strings,
+or substitutes retrieval time or Fink science-pipeline version for assertion time
+or classifier version.</p>
+<p>For alert-dependent classifications, an application can select a measurement by
+its observation-time policy and follow incoming <code>--derived_from--&gt;</code> edges:</p>
+<div class="code-block" data-lang="python"><div class="highlight"><pre><span></span><code><span class="c1"># record_id comes from a chosen plotted point, after the application's time rule.</span>
+<span class="n">measurement</span> <span class="o">=</span> <span class="n">candidate</span><span class="o">.</span><span class="n">get_record</span><span class="p">(</span><span class="n">record_id</span><span class="p">)</span>
+<span class="k">if</span> <span class="n">measurement</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"chosen measurement is absent from the portfolio"</span><span class="p">)</span>
+<span class="n">assertions</span> <span class="o">=</span> <span class="p">[</span>
+    <span class="n">candidate</span><span class="o">.</span><span class="n">get_record</span><span class="p">(</span><span class="n">edge</span><span class="o">.</span><span class="n">subject</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">edge</span> <span class="ow">in</span> <span class="n">candidate</span><span class="o">.</span><span class="n">edges</span>
+    <span class="k">if</span> <span class="n">edge</span><span class="o">.</span><span class="n">edge_type</span> <span class="o">==</span> <span class="s2">"--derived_from--&gt;"</span> <span class="ow">and</span> <span class="n">edge</span><span class="o">.</span><span class="n">target</span> <span class="o">==</span> <span class="n">measurement</span><span class="o">.</span><span class="n">internal_record_id</span>
+<span class="p">]</span>
+<span class="n">classifications</span> <span class="o">=</span> <span class="p">[</span><span class="n">record</span> <span class="k">for</span> <span class="n">record</span> <span class="ow">in</span> <span class="n">assertions</span>
+                   <span class="k">if</span> <span class="n">record</span><span class="o">.</span><span class="n">semantic_type</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"classification@"</span><span class="p">)]</span>
+</code></pre></div>
+</div>
+<p>Fink creates the link from the whole <code>InternalRecordSource</code>, including the
+execution, payload key/path and index. Lasair/LSST uses the explicit blamed
+source identifier in the r0b annotation. For example, an ALeRCE per-object
+classifier can still be retrieved without a measurement edge. Without a dated
+assertion or verified link to dated evidence, preserve the assertions and report
+that a newest choice is unavailable. Missing versions remain missing. All supplied
+source rows, including older assertions, remain available on the Portfolio.</p>
+<p>The same source-row comparison can correlate a Fink measurement and its Pan-STARRS
+record before applying a consumer's combined cuts. Preserve separation units,
+star/galaxy missingness, and negative sentinels; a sentinel is not a close match.
+A candidate filter spanning several record families is not automatically a
+same-alert cut: correlate the complete physical source reference explicitly.</p>
+<h2 id="photometry-limits-and-counts">Photometry, limits and counts<a class="headerlink" href="#photometry-limits-and-counts" title="Link to this section">#</a></h2>
+<div class="code-block" data-lang="python"><div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">alertissimo.data_layer.presentation</span><span class="w"> </span><span class="kn">import</span> <span class="n">portfolio_lightcurve_dataframe</span>
+
+<span class="n">points</span> <span class="o">=</span> <span class="n">portfolio_lightcurve_dataframe</span><span class="p">(</span><span class="n">candidate</span><span class="p">)</span>
+<span class="c1"># Neutral plotting columns include record_id, semantic_type, mjd, band,</span>
+<span class="c1"># measurement_kind (ordinary/forced), quantity (mag/flux), value and error.</span>
+<span class="k">if</span> <span class="ow">not</span> <span class="n">points</span><span class="o">.</span><span class="n">empty</span><span class="p">:</span>
+    <span class="n">points_with_source</span> <span class="o">=</span> <span class="n">points</span><span class="o">.</span><span class="n">merge</span><span class="p">(</span>
+        <span class="n">measurements</span><span class="p">,</span> <span class="n">left_on</span><span class="o">=</span><span class="s2">"record_id"</span><span class="p">,</span> <span class="n">right_on</span><span class="o">=</span><span class="s2">"internal_record_id"</span><span class="p">,</span>
+        <span class="n">validate</span><span class="o">=</span><span class="s2">"many_to_one"</span><span class="p">,</span>
+    <span class="p">)</span>
+</code></pre></div>
+</div>
+<p>This reuses the existing semantic-path projection, without parsing broker payload
+keys. It keeps ordinary and forced values distinct, including negative forced
+flux. Non-detections remain <code>measurement</code> records with limit fields such as
+<code>photometry.g.limit.mag</code>; the current plotting helper does not turn limits into
+ordinary magnitudes or classify them as detections. All their fields and source
+metadata are available in <code>measurements</code>. Native <code>lightcurve</code> records and nested
+points also remain in the Portfolio/JSON; do not concatenate native points and
+atomic measurements as if they were independent observations.</p>
+<p>Reported counts are summary evidence, not <code>len(points)</code> or the number of loaded
+measurement records. Inspect <code>fields.detection_count</code> with its qualified summary,
+<code>fields.time.last_mjd</code>, and source row. Several rows can be historical snapshots;
+this example retains them all. It does not sum them, replace them with loaded
+counts, or infer newest from payload order or largest count. A plotting table can
+have several quantities per measurement, so even its length is not an observation
+count. Candidate selection retains every measurement of each survivor.</p>
+<p><code>with enrichment</code> uses the current abstract family and expands to admitted concrete
+Gets. It is not a guarantee that every conceivable supplement runs. In particular,
+the inherited-target ALeRCE lightcurve Get omits optional singular forced photometry
+under the existing cardinality policy; an explicitly targeted singleton IR Get can
+admit it. See the <a href="https://github.com/sambolino/alertissimo/blob/main/tests/test_alerce_reference_distance_units.py">unit regression</a>.
+No new forced-photometry surface noun or measurement subtype is added here.</p>
+<p>Reference-source distances are endpoint-specific. Fink/ZTF candidate <code>distnr</code> and
+ALeRCE/ZTF detection/lightcurve <code>distnr</code> use
+<code>reference_image.nearest_source.pixel_distance</code> (pixels); ALeRCE forced-photometry
+<code>distnr</code> uses <code>reference_image.nearest_source.separation.total</code> (arcseconds).
+Preserve zero/negative values and missingness without rescaling; a negative
+sentinel is not a close association. The
+<a href="https://github.com/alercebroker/alerce_client/tree/44294b14e7c14e17a4fa4692b0d4dbe4b1838813/docs/source/models">ALeRCE 2.3.1 response definitions</a>
+and <a href="https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html">ZTF schemas</a>
+establish these units. ALeRCE TAP's different metadata does not establish
+TAP-to-client numeric equivalence or authorize a pixel-to-angle conversion.</p>
+<h2 id="serialization-and-runnable-checkout-example">Serialization and runnable checkout example<a class="headerlink" href="#serialization-and-runnable-checkout-example" title="Link to this section">#</a></h2>
+<div class="code-block" data-lang="python"><div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">alertissimo.data_layer.runtime.serialization</span><span class="w"> </span><span class="kn">import</span> <span class="n">portfolio_to_dict</span><span class="p">,</span> <span class="n">portfolio_to_json</span>
+
+<span class="n">whole_turn</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">to_json</span><span class="p">()</span>           <span class="c1"># Final candidates plus workflow/run metadata.</span>
+<span class="n">one_candidate</span> <span class="o">=</span> <span class="n">portfolio_to_json</span><span class="p">(</span><span class="n">candidate</span><span class="p">)</span>
+<span class="n">wire_candidate</span> <span class="o">=</span> <span class="n">portfolio_to_dict</span><span class="p">(</span><span class="n">candidate</span><span class="p">)</span>
+</code></pre></div>
+</div>
+<p>Canonical serialization retains all semantic records, edges, qualifiers and
+execution/source audit, including exact integer IDs and missing/null distinctions.
+It does not export raw upstream payloads. CSV/DataFrames are presentation views,
+not substitutes for that serialized scientific evidence.</p>
+<p>With dependencies and local credentials configured, save a complete workflow in
+<code>/tmp/application-workflow.dsl</code> and run:</p>
+<div class="code-block" data-lang="bash"><div class="highlight"><pre><span></span><code><span class="nv">PYTHONPATH</span><span class="o">=</span>.<span class="w"> </span>python<span class="w"> </span>examples/application_portfolio_access.py<span class="w"> </span>/tmp/application-workflow.dsl<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--origin<span class="w"> </span>ztf<span class="w"> </span>--object-id<span class="w"> </span>ZTF21abfmbix<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>&gt;<span class="w"> </span>/tmp/alertissimo-selected-candidate.jsonl
+</code></pre></div>
+</div>
+<p>Without the paired selection options it exports all final candidates, one canonical
+Portfolio JSON document per line; a valid empty result emits no documents. Explicit
+selection from an empty result is an error. Running the example executes the
+workflow's provider calls. Importing its helpers does not execute anything.</p>
+<p>Nucleuswatch's external bridge should adopt per-candidate selection and explicit
+classification policy before translating into its own models. The example does
+not modify Bibin's repository or introduce <code>BrokerResult</code> into Alertissimo.</p>
+<h2 id="regression-evidence">Regression evidence<a class="headerlink" href="#regression-evidence" title="Link to this section">#</a></h2>
+<p><a href="https://github.com/sambolino/alertissimo/blob/main/tests/test_application_portfolio_access.py"><code>test_application_portfolio_access.py</code></a>
+covers per-candidate/multi-survey ownership, assertion/source selection, exact
+integer IDs, counts and serialization. Public execution cases use recorded row
+structures with deliberately modified identities/values through fake transports;
+they prove consumer isolation, not fresh captures or live completeness.</p>
+    </article>
+    <footer class="page-footer">Generated from <a href="https://github.com/sambolino/alertissimo/blob/main/docs/application_portfolio_access.md"><code>docs/application_portfolio_access.md</code></a> by <code>scripts/build_docs.py</code>. Edit the Markdown, not this page.</footer>
+  </main>
+</div>
+
+</body>
+</html>

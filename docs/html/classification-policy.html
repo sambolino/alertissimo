@@ -1,0 +1,1280 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Classifier inventory and confirmation policy · Alertissimo documentation</title>
+<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="assets/pygments.css">
+</head>
+<body>
+<header class="site-header">
+  <a class="site-title" href="index.html">Alertissimo documentation</a>
+</header>
+<div class="layout">
+  <nav class="sidebar" aria-label="Documentation">
+    <div class="sidebar-section">
+<p class="nav-home"><a href="index.html">All documents</a></p>
+<p class="nav-group">Introduction</p><ul>
+<li><a href="overview.html">Overview</a></li>
+<li><a href="architecture.html">Architecture and development contract</a></li>
+</ul>
+<p class="nav-group">Language</p><ul>
+<li><a href="dsl-collections.html">Collection expressions</a></li>
+<li><a href="discovery-integration.html">Discovery support</a></li>
+<li><a href="discovery-live-acceptance.html">Live discovery acceptance</a></li>
+</ul>
+<p class="nav-group">Data and semantics</p><ul>
+<li><a href="classification-policy.html" aria-current="page">Classifier inventory and confirmation policy</a></li>
+<li><a href="provider-field-coverage.html">Provider field coverage</a></li>
+<li><a href="recipe-runtime.html">Recipe runtime</a></li>
+<li><a href="portfolio-access.html">Application access to results</a></li>
+</ul>
+<p class="nav-group">Interface</p><ul>
+<li><a href="classification-comparison-view.html">Classification comparison view</a></li>
+<li><a href="ui-state.html">UI state and remaining work</a></li>
+</ul>
+<p class="nav-group">Project</p><ul>
+<li><a href="next-functional-work.html">Next functional work</a></li>
+</ul>
+    </div>
+    <div class="sidebar-section toc">
+<p class="toc-title">On this page</p>
+<div class="toc">
+<ul>
+<li><a href="#classifier-inventory">Classifier inventory</a></li>
+<li><a href="#native-record-taxon-c3-dsl-version-6">Native-record taxon (C3, DSL version 6)</a><ul>
+<li><a href="#reported-tns-classifications-phase-2-item-9">Reported TNS classifications (phase 2, item 9)</a></li>
+<li><a href="#c2-inventory-and-evidence-limits">C2 inventory and evidence limits</a></li>
+<li><a href="#classifier-meaning-review-batch-1-before-c3">Classifier meaning review, batch 1 (before C3)</a></li>
+</ul>
+</li>
+<li><a href="#dictionary-and-scope">Dictionary and scope</a><ul>
+<li><a href="#remodel-vocabulary-foundations">Remodel vocabulary foundations</a></li>
+</ul>
+</li>
+<li><a href="#selection-and-attribution">Selection and attribution</a></li>
+<li><a href="#provider-mappings-and-reviewed-notes">Provider mappings and reviewed notes</a></li>
+<li><a href="#stored-fields-and-comparison">Stored fields and comparison</a></li>
+<li><a href="#approved-amendment-to-part-e-step-3">Approved amendment to Part E, step 3</a></li>
+<li><a href="#materialization-presentation-and-examples">Materialization, presentation and examples</a></li>
+<li><a href="#audited-headline-taxon-discovery-4a-chunk-3">Audited headline-taxon discovery (4a chunk 3)</a><ul>
+<li><a href="#named-model-taxon-discovery-alerceztf-phase-2-item-7">Named-model taxon discovery: ALeRCE/ZTF (phase 2 item 7)</a></li>
+</ul>
+</li>
+<li><a href="#drift-checks-weekly-audit-and-review">Drift checks, weekly audit and review</a><ul>
+<li><a href="#offline-test-ci">Offline test CI</a></li>
+<li><a href="#schedule-listings-and-probe-coverage">Schedule, listings and probe coverage</a></li>
+<li><a href="#credentials-and-a-local-report">Credentials and a local report</a></li>
+<li><a href="#issue-suggestions-and-draft-review">Issue, suggestions and draft review</a></li>
+</ul>
+</li>
+<li><a href="#open-decisions-not-implemented">Open decisions (not implemented)</a></li>
+<li><a href="#sources-and-captured-evidence">Sources and captured evidence</a></li>
+<li><a href="#explicit-classifier-voices-in-confirmation-version-7">Explicit classifier voices in confirmation (version 7)</a></li>
+</ul>
+</div>
+
+    </div>
+  </nav>
+  <main class="content">
+    <article>
+<h1 id="classifier-inventory-taxon-and-confirmation-policy">Classifier inventory, taxon and confirmation policy<a class="headerlink" href="#classifier-inventory-taxon-and-confirmation-policy" title="Link to this section">#</a></h1>
+<p>Current contract after C1–C6 and item 4a, checked on 1 December 2026; stable work
+items <strong>1 and 2</strong>. The dictionary is
+<code>alertissimo/data_layer/semantic_model/classification_taxonomy.yaml</code>. All eight
+provider inventories use <code>mapping_version: elasticc-v1</code> and policy IDs ending in
+<code>-v2</code>. Native taxon took DSL version 6, explicit producer voices took version 7,
+and the operational audit does not change workflow meaning. Item-4a chunk 3 now
+admits reviewed headline-taxon discovery for ALeRCE/ZTF below. Item 4a also
+implements source lists, exact absence/selective top-ups and declared newest-first
+walks; the classification remodel foundations below use version 25. The <a href="next-functional-work.html#4-semantic-discovery">closeout</a>
+records the remaining route-specific limits.</p>
+<h2 id="classifier-inventory">Classifier inventory<a class="headerlink" href="#classifier-inventory" title="Link to this section">#</a></h2>
+<p>Each pair now loads <code>providers/&lt;broker&gt;/&lt;survey&gt;/classifiers.yaml</code>, schema version
+2, through the existing loader. ALeRCE/ZTF uses YAML anchors for shared reviewed
+rows; other files may retain the JSON-subset format. <code>classifiers</code>
+contains named entries with a kind, description, selection rules, vocabulary and
+sentinels. Its list order has no scientific meaning; <code>headline</code> alone declares
+ordered precedence, and <code>[]</code> means no default headline. Conditional models, filter
+tags, score-only and reported entries cannot be headlines.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Kind</th>
+<th>Meaning and default-headline eligibility</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>model</code></td>
+<td>Model assessment; eligible only with reviewed candidate rows and an explicit headline entry</td>
+</tr>
+<tr>
+<td><code>contextual</code></td>
+<td>Object-context assessment; the same explicit eligibility rule applies</td>
+</tr>
+<tr>
+<td><code>broker_composite</code></td>
+<td>Broker-computed assessment; the same explicit eligibility rule applies</td>
+</tr>
+<tr>
+<td><code>conditional_model</code></td>
+<td>Presupposes a class or input scope; never a default headline</td>
+</tr>
+<tr>
+<td><code>filter_tag</code></td>
+<td>Filter membership or verdict; never a default headline</td>
+</tr>
+<tr>
+<td><code>score_only</code></td>
+<td>Supplied score without an established categorical label; never a default headline</td>
+</tr>
+<tr>
+<td><code>reported</code></td>
+<td>Externally reported transient classification (TNS), usually spectroscopic; never a default headline</td>
+</tr>
+</tbody>
+</table>
+</div><p>Conditional models may supply explicit native taxon/voices only under their own
+reviewed label, version and input-scope requirements. A kind alone grants no vote.
+The loader rejects duplicate producers, invalid row statuses, absent headline
+entries, forbidden headline kinds and headlines without reviewed candidate rows.</p>
+<p>Vocabulary belongs to each classifier. A row's <code>status</code> is <code>candidate</code> (reviewed
+codes), <code>catalogue_association</code> (null codes), or <code>unreviewed</code> (null codes, always
+abstains). These inventory statuses are distinct from stored outcome fields:
+catalogue rows still give <code>best.status: recognized_no_proposition</code> and
+<code>best.candidate_status: reported</code>; unreviewed labels give <code>best.status: unreviewed</code>.
+Known unreviewed outputs do not trigger fallback, and unknown labels remain explicit
+<code>unmapped_label</code> errors.</p>
+<p>C2 extends this to every classifier/label source named by current mappings or
+captured fixtures. Offline tests compare both directions (emitted source to
+inventory, inventory to evidence), check each source's label domain, and detect
+new dynamic producers and annotation topics. Version 26 separates Fink's model
+producers and moves their old embedded paths to native contests/assessments;
+the composite <code>classification@fink</code> best and headline precedence stay unchanged.
+The <a href="provider-field-coverage.html#fink-classification-producer-split-version-26">split crosswalk</a>
+records the renamed paths, evidence and recompilation boundary.
+Native-record taxon and explicit producer voices are described below. The weekly
+audit and its human review procedure are implemented by C5 and documented here.</p>
+<h2 id="native-record-taxon-c3-dsl-version-6">Native-record taxon (C3, DSL version 6)<a class="headerlink" href="#native-record-taxon-c3-dsl-version-6" title="Link to this section">#</a></h2>
+<p>Each actual <code>classification@&lt;producer&gt;:&lt;broker&gt;</code> record receives its own stored
+interpretation from that classifier's vocabulary. Producer names are semantic
+slugs. Native interpretation references require both producer and broker; no survey
+segment or alternative nested-classifier spelling is introduced. The reference form is:</p>
+<div class="code-block" data-lang="text"><div class="highlight"><pre><span></span><code>object ZTF20aaaaaaa from ztf via alerce
+where classification@lc_classifier_bhrf_forced_phot:alerce.best.taxon = "tde"
+</code></pre></div>
+</div>
+<p>A bounded initial condition schedules missing classification material using the
+existing evidence mechanism; a later <code>filter</code> uses preceding material. Native
+taxon/status fields are local derived evidence, never physical provider parameters.
+No new acquisition route or native taxon discovery is admitted by C3.
+Unqualified <code>classification.best.taxon</code> and <code>classification@headline:&lt;broker&gt;</code>
+continue to select the headline alone. Inventory-only embedded outputs do not
+acquire invented records or alternate reference syntax.</p>
+<p>Selection is assertion-local: supplied <code>best.class</code> wins, otherwise an explicit
+rank-1 assessment is used unless <code>allow_rank_one</code> is false. No rank means missing
+selection, not a probability maximum. Conflicting selected labels in one record
+remain a conflict. Separate ALeRCE version records are translated separately;
+a selected summary or another version never supplies their labels. Exact version
+rules and <code>input_survey_field</code> requirements also apply to native interpretation.</p>
+<p>Reviewed candidate labels get <code>best.taxon</code>, scope, basis, candidate status and any
+reviewed subtype. The record also stores outcome/error, native label/metric,
+source method/version/output and policy attribution. Unreviewed, catalogue,
+sentinel, score-only and unmapped outputs retain explicit abstention/error
+statuses and no taxon. Missing taxon remains unknown under NOT. Conditional
+classifiers stay conditional: Superphot+ can support its subtype query only when
+its classifier input survey is explicitly established. Current ANTARES captures
+lack that proof; synthetic tests cover it. Neither ANTARES pair has a headline.</p>
+<p>For example, BHRF <code>TDE</code> gives <code>[2243]</code>; <code>Transient</code> gives <code>[2220, 2242]</code> in
+<code>lc_classifier_top</code>, and <code>[2220, 2242, 2243]</code> in
+<code>lc_classifier_bhrf_forced_phot_top</code>. Shared spellings do not erase those domains.</p>
+<p><strong>Digest scope:</strong> a headline <code>best.policy_digest</code> hashes only its ordered
+<code>headline</code> list, those classifiers' full entries and the taxonomy nodes/ancestry
+used by their codes. A native digest hashes only its own classifier entry and
+its used taxonomy nodes/ancestry. Unrelated classifiers, unrelated taxonomy nodes,
+aliases and inventory-level narrative/version labels do not affect these hashes.
+Stored interpretations remain pinned; neither presentation nor deserialization
+reloads policy. Adding derived fields creates a new immutable record ID and view,
+remapping incident edges while retaining supplied fields and source provenance.
+Saved pre-C3 headline views remain unchanged until new evidence is added.</p>
+<p><strong>Version-6 refusals:</strong> workflows saved through version 5 that reference native
+derived fields (including relative collection conditions), producer-qualified
+<code>best</code> containers, or classification interpretation digests must recompile from
+DSL. Their field/hash meanings changed. The error is
+<code>this workflow's meaning changed in version 6; recompile from its DSL text</code>.
+Ordinary headline/scalar/collection and raw native class/probability workflows
+still load and retain their version. The version-5 confirm/latest refusal remains.
+An older continuation cannot implicitly acquire version-6 meaning. A version-5
+runtime refuses a version-6 workflow. Producer voices are separately versioned
+at 7, as described below.</p>
+<h3 id="reported-tns-classifications-phase-2-item-9">Reported TNS classifications (phase 2, item 9)<a class="headerlink" href="#reported-tns-classifications-phase-2-item-9" title="Link to this section">#</a></h3>
+<p>All four Fink/Lasair survey pairs inventory <code>tns</code> as <code>kind: reported</code>. The
+existing native-record interpretation and explicit voice mechanism apply:</p>
+<div class="code-block" data-lang="text"><div class="highlight"><pre><span></span><code>object ZTF20acpwljl from ztf via fink
+where classification.best.taxon = "supernova"
+confirm by 2 via alerce, tns:lasair
+</code></pre></div>
+</div>
+<p>A qualified condition such as <code>classification@tns:fink.best.taxon = "snia"</code>
+queries the reported type. It is evaluated locally over retrieved material;
+it does not introduce unbounded native taxon discovery. The candidate's survey
+still selects the inventory. TNS never enters a headline or a default broker
+voice, even when no other classification is available. Fink/ZTF <code>(TNS) ...</code>
+labels in <code>v:classification</code> remain catalogue associations with null codes:
+<code>confirm by 2 via fink, tns:lasair</code> cannot count the same report twice through
+the default Fink voice. Explicit <code>tns:fink</code> and <code>tns:lasair</code> are separate authored
+voices; no independent scientific origin is inferred from the transport broker.</p>
+<p>Native TNS records retain their own <code>best.class</code>. The headline exclusion does
+not remove native reported labels. Fink's physical class-index binding now names
+<code>classification@fink:fink.best.class</code>: the loader checks that the producer,
+channel and leaf are actually mapped by that endpoint. Both <code>@fink</code> and
+<code>@fink:fink</code> predicates use that binding directly; <code>@tns:fink</code> never uses it.
+An unqualified <code>classification.best.class = &lt;literal&gt;</code> may use the qualified
+binding only if no other producer of that path anywhere in the pair can emit
+the literal according to <code>classifiers.yaml</code>. All vocabulary rows and sentinels
+count, including catalogue associations and unreviewed labels; headline
+eligibility is irrelevant to raw labels. Unknown producers or missing/empty
+vocabularies cannot prove exclusivity. This proof is independent of returned
+data and checks other endpoints too. Fink's composite candidate labels qualify;
+<code>SN Ia</code>, also a TNS type, does not. Overlapping literals stay local when bounded
+material is available, or defer when the required discovery filter cannot be
+bound. Unqualified inequalities cannot borrow a producer-specific binding across
+multiple producers on the strength of literal exclusivity.</p>
+<p>The added native mappings supplement existing crossmatch assertions:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Pair</th>
+<th>Reported label and existing retrieval route</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Fink/ZTF</td>
+<td><code>d:tns</code>, <code>objects</code> (also mapped on <code>sso</code>, <code>latests</code>, <code>anomaly</code>)</td>
+</tr>
+<tr>
+<td>Fink/LSST</td>
+<td><code>f:xm_tns_type</code>, <code>sources</code> (also <code>conesearch</code>); the classification recipe already composes <code>objects</code> and <code>sources</code></td>
+</tr>
+<tr>
+<td>Lasair/ZTF</td>
+<td><code>TNS.type</code>, context-bearing <code>objects</code> (also <code>object</code>)</td>
+</tr>
+<tr>
+<td>Lasair/LSST</td>
+<td><code>lasairData.TNS.type</code>, context-bearing <code>object</code></td>
+</tr>
+</tbody>
+</table>
+</div><p>The 43 published TNS spellings are inventoried in each pair, with 33 reviewed
+translations. Generic <code>SN</code> retains the established union <code>[2220, 2242, 2246]</code>;
+<code>SN Ia</code> is <code>[2222]</code>, <code>TDE</code> <code>[2243]</code>, and <code>Kilonova</code> <code>[2232]</code>. Ten labels
+remain explicitly unreviewed rather than receiving a guessed dictionary meaning:
+Afterglow, FRB, Galaxy, ILRT, Impostor-SN, LBV, Light-Echo, LRN, Other and SN Ib-Ca-rich.
+Missing types, sentinels, unreviewed labels and unseen labels never supply a
+positive or negative taxon vote. No model probability, assessment basis or synthetic source version is added.</p>
+<p>TNS vocabulary review (2 December 2026): <code>SN IIb</code> → <code>[2224]</code>, subtype <code>IIb</code> (ALeRCE SNIIb, batch 1 spectroscopic definition); <code>CV</code> → <code>[2234, 2231]</code> (Sherlock CV / ALeRCE CV/Nova); <code>Nova</code> → <code>[2231]</code> (classical novae); <code>Varstar</code> → <code>[2320, 2233, 2234, 2331]</code> (Sherlock / ALeRCE VS); <code>M dwarf</code> → <code>[2233]</code> (M-dwarf flare); <code>SN I</code> → <code>[2222, 2223]</code> (Ia or Ib/c).</p>
+<p>This is an inventory/mapping update under the existing native interpretation
+contract: no IR shape or operation changes. Previously stored interpretations
+remain pinned, including earlier unreviewed TNS receipts; replay and continuation
+do not reinterpret them using a newly reviewed policy. New material uses its own
+stored interpretation/digest. The weekly audit reports new TNS type labels and
+proposes only unreviewed rows; <code>reported</code> is never a headline suggestion.</p>
+<p>Offline regressions substitute controlled types into existing frozen response
+shapes. Current LSST captures contain no classified TNS example, so these tests
+prove contracts rather than nonempty live acceptance. Lasair's upstream
+<a href="https://github.com/lsst-uk/lasair-lsst/blob/e2bdd3f039dafe726b265c731be3e2a6ffbb0549/common/schema/11_2/crossmatch_tns.py"><code>crossmatch_tns</code> schema</a>
+defines <code>type</code> as the transient type. The official <a href="https://lasair-lsst.readthedocs.io/en/develop/core_functions/client.html#object">object API contract</a>
+places TNS in <code>lasairData</code>. Fink's <a href="https://github.com/astrolabsoftware/fink-science/blob/master/fink_science/ztf/xmatch/processor.py">ZTF</a>
+and <a href="https://github.com/astrolabsoftware/fink-science/blob/master/fink_science/rubin/xmatch/processor.py">Rubin</a>
+implementations return the TNS type, with missing/unmatched results unavailable.</p>
+<h3 id="c2-inventory-and-evidence-limits">C2 inventory and evidence limits<a class="headerlink" href="#c2-inventory-and-evidence-limits" title="Link to this section">#</a></h3>
+<p>Counts below are scoped to current mappings/captures, not a claim about every
+classifier a broker may ever run. C/K/U means candidate/catalogue/unreviewed rows.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Pair</th>
+<th>Entries and kinds</th>
+<th>C / K / U</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ALeRCE/ZTF</td>
+<td>8 models and 6 conditional branch models</td>
+<td>133 / 0 / 0</td>
+</tr>
+<tr>
+<td>ALeRCE/LSST</td>
+<td>2 stamp models</td>
+<td>10 / 0 / 0</td>
+</tr>
+<tr>
+<td>Fink/ZTF</td>
+<td>Composite, 13 score-only sources, a transient filter flag and reported TNS</td>
+<td>43 / 711 / 10</td>
+</tr>
+<tr>
+<td>Fink/LSST</td>
+<td>Composite, CATS model, crossmatch context, 3 score-only sources and reported TNS</td>
+<td>43 / 0 / 10</td>
+</tr>
+<tr>
+<td>Lasair/ZTF</td>
+<td>Sherlock and reported TNS</td>
+<td>39 / 0 / 10</td>
+</tr>
+<tr>
+<td>Lasair/LSST</td>
+<td>Sherlock, reported TNS and r0b score</td>
+<td>39 / 0 / 10</td>
+</tr>
+<tr>
+<td>ANTARES/ZTF</td>
+<td>Conditional model, unverified DeSoto interface, 3 filter-tag sources and a score</td>
+<td>5 / 0 / 3</td>
+</tr>
+<tr>
+<td>ANTARES/LSST</td>
+<td>Superphot+, unverified DeSoto interface and tags</td>
+<td>5 / 0 / 6</td>
+</tr>
+</tbody>
+</table>
+</div><h3 id="classifier-meaning-review-batch-1-before-c3">Classifier meaning review, batch 1 (before C3)<a class="headerlink" href="#classifier-meaning-review-batch-1-before-c3" title="Link to this section">#</a></h3>
+<p><code>producer</code> and <code>headline</code> now contain semantic slugs from the record builder's
+<code>_semantic_identifier</code>: lowercase, collapse each run of non-ASCII-alphanumeric
+characters to <code>_</code>, trim, and use <code>unknown</code> only for an empty result. Raw native
+names remain in descriptions; native request parameters are unchanged. The audit
+normalizes listing names with this same function before comparing them.</p>
+<p>From version 22, output identifiers preserve case while keeping the same
+punctuation-to-underscore sanitization. ALeRCE <code>SNIa</code> is therefore
+<code>classification@lc_classifier:alerce.assessment.SNIa.probability</code>; a native
+<code>SN Ia</code> output becomes <code>SN_Ia</code>. Producer/channel slugs and Fink's already-lowercase
+output names are unchanged. New DSL text must use the exact output spelling;
+where the producer's vocabulary gives one unambiguous case-only alternative,
+validation warns "did you mean …?" without aliasing the name. Historical literal
+output references require recompilation; completed receipts retain their original
+paths and values.</p>
+<p>ALeRCE uses shared reviewed label meanings across its classifiers. YAML anchors
+share identical rows, while each classifier retains its own vocabulary. The six
+Periodic/Stochastic/Transient child classifiers are <code>conditional_model</code>, with
+their branch presupposition stated explicitly. Both <code>_top</code> classifiers stay
+<code>model</code>. None is added to the headline list.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Newly reviewed label</th>
+<th>Codes</th>
+<th>Subtype</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>TDE</td>
+<td>2243</td>
+<td></td>
+</tr>
+<tr>
+<td>Microlensing</td>
+<td>2235</td>
+<td></td>
+</tr>
+<tr>
+<td>SNIIn</td>
+<td>2224</td>
+<td>IIn</td>
+</tr>
+<tr>
+<td>SNIIb</td>
+<td>2224</td>
+<td>IIb</td>
+</tr>
+<tr>
+<td>SESN</td>
+<td>2223, 2224</td>
+<td>SESN</td>
+</tr>
+<tr>
+<td>EA</td>
+<td>2325</td>
+<td>EA</td>
+</tr>
+<tr>
+<td>EB/EW</td>
+<td>2325</td>
+<td>EB/EW</td>
+</tr>
+<tr>
+<td>RRLab</td>
+<td>2323</td>
+<td>RRab</td>
+</tr>
+<tr>
+<td>RRLc</td>
+<td>2323</td>
+<td>RRc</td>
+</tr>
+<tr>
+<td>RSCVn</td>
+<td>2321</td>
+<td>RS CVn</td>
+</tr>
+<tr>
+<td>satellite</td>
+<td>9300</td>
+<td></td>
+</tr>
+<tr>
+<td>Periodic</td>
+<td>2320</td>
+<td></td>
+</tr>
+<tr>
+<td>Transient</td>
+<td>LC top: 2220, 2242; BHRF top: 2220, 2242, 2243</td>
+<td></td>
+</tr>
+<tr>
+<td>Stochastic</td>
+<td>LC top: 2330, 2234, 2231; BHRF top: 2330, 2234, 2231, 2235</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+</div><p>A parent label maps to the union of its own model's child meanings, compacted by
+explicit taxonomy ancestry. Codes describe the object, not the placement in
+ALeRCE's tree: microlensing is under ALeRCE Stochastic but ELAsTiCC Fast. SN IIb
+uses the spectroscopic type-II meaning; SESN retains both stripped-envelope
+readings. Code 2321's used-for description includes Periodic-Other and RS CVn
+without introducing a second <code>/Other</code> meaning. All previously reviewed common
+labels retain their codes. The non-headline Rubin stamp classifier (native 201)
+uses the five reviewed stamp meanings without changing the pinned headline.</p>
+<p>Fink/LSST CATS uses the already-agreed 11/12/13/21/22 code meanings. The pinned
+<a href="https://github.com/astrolabsoftware/fink-science/blob/cfb7ced/fink_science/rubin/cats/utilities.py">CATS utilities</a>
+define the model category names (internal indices 0-4) and missing-output sentinel;
+those internal indices are not substituted for the broker's emitted codes.
+CATS <code>-1</code>, crossmatch <code>Fail</code>, and ANTARES/ZTF anomaly-mask <code>Fail</code> are sentinels.
+<code>anomaly_type</code> is a filter verdict. Its captured <code>Inlier</code> and <code>Outlier</code> rows remain unreviewed.</p>
+<p>Intentionally unreviewed: ANTARES tags and anomaly-type verdicts, Lasair TNS <code>SN</code>,
+and the empty DeSoto interfaces. The captured <code>lantern_xgboost_t2.0.7_c0.95</code> value
+is a tag only. The public <a href="https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/">ANTARES filter index</a>
+inspected for this review has no matching entry; no model, confidence threshold,
+or astronomical type is inferred from the spelling.</p>
+<p>The saved BHRF <code>2.1.0</code> probability payload contains SESN, but neither SNIbc nor
+SNIIb. C5's <a href="https://github.com/sambolino/alertissimo/blob/main/tests/fixtures/classifiers/alerce_ztf_listing.json">recorded ALeRCE/ZTF listing</a>,
+captured on 1 December 2026, supplies the advertised classifier versions and label
+sets used as an audit baseline. It does not establish a historical replacement,
+the label of every object, or live service completeness. Captured labels remain
+accounted for by per-classifier rows or sentinels.</p>
+<p><strong>Coverage boundary:</strong> actual classification record qualifiers are checked against
+inventory slugs, and every inventory entry has mapped or captured source evidence.
+These are not equal materialized-record sets: e.g. Fink/ZTF has 15 inventory
+sources but only <code>fink</code> and <code>sextractor</code> record owners; Lasair/LSST annotations
+and ANTARES tags are likewise not separate records. Strict reverse materialization
+would require mapping/runtime work, outside this content-only batch. The source
+coverage assertion is retained; no records are fabricated to obtain equality.</p>
+<p>The frozen pre-review headline-policy fixture and captured material protect the
+reviewed scientific headline outcomes. Native interpretation and digest scoping
+are the version-6 contract above; producer voices use the version-7 contract below.</p>
+<p><strong>Superphot+ input survey:</strong> the ANTARES/ZTF audit probe for the confirmed SN
+2023swf (<code>ZTF23aberpzw</code>) delivers a Superphot+ <code>SN II</code> assessment. Delivery
+survey, locus membership and classifier version cannot establish the model's
+input survey. The <code>input_survey_field: provenance.input_survey</code> requirement
+applies to native interpretations and explicit voices. Missing proof gives
+<code>input_scope_unresolved</code>. <a href="https://github.com/sambolino/alertissimo/blob/main/tests/fixtures/antares/ztf/classifier_audit_superphot_plus.json">Superphot+ probe evidence</a></p>
+<p><strong>DeSoto:</strong> the repository maps <code>properties.desoto_transient_type</code> and
+<code>properties.desoto_transient_prob</code>, but captures contain neither. Inspection of
+the public ANTARES filter documentation and exact-name source searches did not
+establish a separate upstream model definition. Its <code>model</code> inventory kind records
+the existing model-shaped mapping interface only; algorithm, training domain,
+labels, independence and any relationship to Superphot+ are unverified. No label,
+code, version rule or headline eligibility is invented. This remains evidence debt.</p>
+<p><strong>Lasair LSST annotations:</strong> the captured <code>r0b_lvra</code> topic supplies a numeric string in the field
+named <code>classification</code>. The <a href="https://lasairvras.github.io/lvra-doc/r0b.html">author's documentation</a>
+identifies a source-level real-or-bogus score, with restricted applicability.
+The separate <code>LVRA</code> topic (inventory slug <code>lvra</code>) reports the champion's
+<code>extragal</code> score in <code>classification</code>. Its annotation metadata distinguishes
+the champion, challenger and retired model outputs. Both topics are score-only.
+The audit probe <code>170028512510476404</code> shows both annotations on the same object.
+<a href="https://github.com/sambolino/alertissimo/blob/main/tests/fixtures/lasair/lsst/classifier_audit_425.json">Public Lasair annotation evidence</a></p>
+<p><strong>ANTARES anomaly outputs:</strong> the <a href="https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/if_anomaly_detection/">published isolation-forest filter</a>
+describes anomalousness and mask decisions. The existing probe <code>ZTF20aafqubg</code>
+emits <code>anomaly_type: Inlier</code>, and the audit probe <code>ZTF25aadnurc</code> emits
+<code>anomaly_type: Outlier</code> and <code>anomaly_mask: Pass</code>. The verdicts and the captured
+tags carry no class codes. The native score is score-only, and <code>Fail</code> is a mask sentinel.
+<a href="https://github.com/sambolino/alertissimo/blob/main/tests/fixtures/antares/ztf/classifier_audit_425.json">ANTARES probe evidence</a></p>
+<h2 id="dictionary-and-scope">Dictionary and scope<a class="headerlink" href="#dictionary-and-scope" title="Link to this section">#</a></h2>
+<p>The original ELAsTiCC nodes through 2332 retain their numbering and parent links from Alex Malz and Rob Knop,
+<a href="https://github.com/LSSTDESC/elasticc/blob/818ae71e78d20b6f41810d7d6d9108ba4c17bcb1/taxonomy/taxonomy.ipynb">LSSTDESC/elasticc commit 818ae71</a>.
+Ancestry follows explicit <code>parent</code> links, including Meta codes 0, 100, 200 and 300.
+It never follows digit arithmetic. Local Static children <strong>1200 Star</strong> (non-variable
+stellar source) and <strong>1300 Galaxy</strong> are Alertissimo extensions, not ELAsTiCC codes.
+The six nodes 9000, 9100, 9200, 9210, 9220 and
+9300 are reviewed Alertissimo-local extensions for moving, Solar System and
+artificial sources; they are not ELAsTiCC classes. No comet node is introduced.</p>
+<p><strong>Code 0's ordinary taxon-set meaning (version 25):</strong> wherever it occurs in a set,
+resolve it to the union of every taxonomy root and all descendants, including
+future roots. This includes Meta and its children, Static, Variable and Moving.
+The dictionary itself documents this rule; it is not restricted to contests.
+No node is renumbered or reparented. Older workflows using code 0 require
+“recompile from its DSL text”; unaffected workflows and completed receipts stay
+unchanged. <code>star</code>/<code>1200</code> and <code>galaxy</code>/<code>1300</code> are ordinary aliases for the new nodes.</p>
+<h3 id="remodel-vocabulary-foundations">Remodel vocabulary foundations<a class="headerlink" href="#remodel-vocabulary-foundations" title="Link to this section">#</a></h3>
+<p>Ordinary label rows retain <code>codes</code>. A contest row instead has a <code>positive.reference</code>
+label plus <code>positive</code> and <code>within</code> code sets. Resolve the reference as within minus
+positive, never a copied reference code list. The probability is P(positive | within);
+a native score is not recalibrated. A documented versus-everything question uses
+<code>within: [0]</code> through ordinary taxonomy resolution. Known sides of unresolved
+domains may be recorded, but the row stays <code>unreviewed</code> with the unresolved side
+null. A reviewed row needs both nonempty valid sets, positive contained in within,
+and a nonempty reference. Contest labels are questions, not native categorical
+labels; they cannot supply categorical discovery pushdown, headlines or voices.</p>
+<p>DSL v28 exposes the reviewed positive target of a delivered contest at
+<code>contest.&lt;positive&gt;.taxon</code>. A known positive can be exposed while its <code>within</code>
+domain is unresolved. The <code>within</code> set lives in the vocabulary, and the third
+component of a path such as <code>contest.SNIa.within</code> occupies the reference slot.
+Conflicting positive sets for the same target on one record leave its taxon unknown.</p>
+<p>The foundation records the reviewed SNN and star/galaxy domains under the existing
+inventory owners. It keeps RF checkpoint breadth, KN's exact background, Rubin
+SNN/EarlySNIa and LVRA physical taxonomy unresolved as approved. Splitting model
+producers and moving their mappings is the next PR, with its own compatibility
+boundary; this step does not create those records or alter current headlines.</p>
+<p>The cached dictionary validates unique integer codes, existing parents, acyclicity,
+unique trimmed/case-folded aliases and valid referenced codes. Every <code>/Other</code>
+node has a meaning or <code>used_for: unused</code>. Only these meanings may be used by
+provider mappings: 2321 other periodic variable stars (including Periodic-Other
+and RS CVn), 2331 young stellar objects,
+2231 classical novae. <code>/Other</code> codes behave as ordinary leaves in comparison.
+A policy referencing an unused <code>/Other</code> node is a maintainer error.</p>
+<p>Every node has decimal-code and lower-snake-case name aliases. Matching uses exact
+case-folded, trimmed text; no fuzzy or regex resolution. Unknown aliases report
+up to five <code>difflib</code> suggestions without accepting a guessed meaning. The dictionary
+also contains readable aliases such as <code>snia</code>, <code>kilonova</code>, <code>microlensing</code>, <code>lpv</code>,
+<code>yso</code>, <code>classical_nova</code>, <code>solar_system</code>, <code>satellite</code> and <code>moving</code>.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Union alias</th>
+<th>Codes</th>
+<th>Reason</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>supernova</code></td>
+<td>2220, 2242, 2246</td>
+<td>ELAsTiCC places SLSN and PISN under Long</td>
+</tr>
+<tr>
+<td><code>cataclysmic_variable</code></td>
+<td>2231, 2234</td>
+<td>Classical novae plus dwarf novae</td>
+</tr>
+<tr>
+<td><code>variable_star</code></td>
+<td>2233, 2234, 2320, 2331</td>
+<td>Reviewed provisional grouping; membership remains an open decision</td>
+</tr>
+</tbody>
+</table>
+</div><p>There is no <code>nova</code> alias. Aliases are unique; a union is one unambiguous alias
+whose meaning is a code set, not several competing alias definitions.</p>
+<h2 id="selection-and-attribution">Selection and attribution<a class="headerlink" href="#selection-and-attribution" title="Link to this section">#</a></h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Pair</th>
+<th>Selected source</th>
+<th>Compatibility / fallback</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ALeRCE/ZTF</td>
+<td><code>lc_classifier</code>, then <code>stamp_classifier</code></td>
+<td><code>label_contract</code>; fallback only when LC has no selected/rank-1 output</td>
+</tr>
+<tr>
+<td>ALeRCE/LSST</td>
+<td><code>stamp_classifier_rubin_beta_20260421</code></td>
+<td>Exact version <code>2.0.2</code> or integer <code>202</code>; no conversion between spellings</td>
+</tr>
+<tr>
+<td>Fink/ZTF</td>
+<td>Native <code>v:classification</code></td>
+<td>Label contract; latest exactly row-linked observation; missing order or contradictory latest ties abstain</td>
+</tr>
+<tr>
+<td>Fink/LSST</td>
+<td>Native <code>f:main_label_classifier</code></td>
+<td>Numeric label contract; source CATS and crossmatch assessments remain alternatives</td>
+</tr>
+<tr>
+<td>Lasair/ZTF and LSST</td>
+<td>Sherlock</td>
+<td>Contextual label contract; no reliability threshold</td>
+</tr>
+<tr>
+<td>ANTARES/ZTF</td>
+<td>No default</td>
+<td><code>headline: []</code>; conditional Superphot+ is retained outside the headline</td>
+</tr>
+<tr>
+<td>ANTARES/LSST</td>
+<td>No default</td>
+<td><code>headline_unresolved</code></td>
+</tr>
+</tbody>
+</table>
+</div><p>ALeRCE defaults are Alertissimo choices, not upstream endorsements.
+Within a selected method, native selected summaries precede rank-1 probability
+outputs. A boolean is not a numeric rank. Scores, probability magnitudes, version
+ordering and retrieval times never choose a winner. Exact-version signatures
+still include label and version; unsupported versions abstain.</p>
+<p>For <code>label_contract</code>, the conflict signature is now the label alone. Identical
+labels from different versions agree; different labels remain <code>conflict</code>.
+One reported version remains scalar, including null. Several distinct versions
+are retained as a sorted tuple of <code>_key</code> string forms (a missing version in a
+mixed set is represented as <code>"null"</code>). Selected record IDs retain every witness;
+differing metrics do not collapse into one metric. This fixes agreeing ALeRCE
+LC versions without choosing the newest model.</p>
+<p>Fresh ALeRCE/ZTF retrieval still obtains probability rows plus selected LC and
+stamp summaries for the exact candidate ID. Both summary calls are required;
+transport failure is not missing evidence. Explicit classifier selection, proven
+discovery reuse, all other retrieval recipes and provider completeness guards
+are unchanged. No extra calls are introduced by taxonomy comparison.</p>
+<h2 id="provider-mappings-and-reviewed-notes">Provider mappings and reviewed notes<a class="headerlink" href="#provider-mappings-and-reviewed-notes" title="Link to this section">#</a></h2>
+<p>The eight inventory files own each classifier's reviewed native-label rows.
+Candidate rows require nonempty dictionary code lists; catalogue-association and
+unreviewed rows require null codes. Reviewed codes, scope and subtype remain intact.
+ALeRCE/ZTF separates the 15 LC labels from the five stamp labels; AGN appears in
+both with the same reviewed meaning. C2's additional sources are listed above.</p>
+<ul>
+<li><strong>ALeRCE/ZTF:</strong> SNIa 2222; SNIbc 2223; SNII 2224; SLSN 2242; SN uses the
+  supernova union. QSO/AGN/Blazar map to 2332; CV/Nova to 2234+2231; YSO 2331;
+  LPV 2326; E 2325; DSCT 2324; RRL 2323; CEP 2322; Periodic-Other 2321;
+  VS uses variable_star; asteroid 9220; bogus 1000. These 19 distinct labels are
+  the default LC/stamp domain, not the domain of every ALeRCE classifier. The
+  additional models use their own batch-1 reviewed vocabularies and conditional
+  branch rules above.</li>
+<li><strong>ALeRCE/LSST:</strong> AGN 2332, SN supernova union, VS variable_star union,
+  asteroid 9220, bogus 1000. All five labels occur in declared-method fixtures.</li>
+<li><strong>Fink/LSST:</strong> 11→2220, 12→2230, 13→2240, 21→2320, 22→2332; −1 stays a
+  sentinel. The last mapping follows Fink's <code>CATS_CLASS_DICT</code> label
+  <code>non-Periodic (AGN)</code> at <a href="https://github.com/astrolabsoftware/fink-science/blob/cfb7ced/fink_science/rubin/cats/utilities.py">fink-science cfb7ced</a>.</li>
+<li><strong>Fink/ZTF:</strong> SN candidate uses the supernova union; Early SN Ia candidate
+  2222, SLSN candidate 2242, Kilonova candidate 2232, Microlensing candidate
+  2235, Solar System candidate/MPC 9200, CTA Blazar high/low state 2332.
+  Tracklet maps only to Moving 9000: satellite-glint versus fast-moving-object
+  semantics are unverified, so narrower queries remain unresolved. Every SIMBAD
+  and TNS prefixed row is retained and gains a bare catalogue row. The five shared
+  labels <strong>AGN, Galaxy, Nova, QSO, SN</strong> each have one merged bare row. There are
+  no collisions with Fink-own labels or sentinels. The 368 original rows plus
+  353 unique bare rows give 721 vocabulary rows; Unknown/Ambiguous remain sentinels.
+  Catalogue labels carry <code>recognized_no_proposition</code> and never vote.</li>
+<li><strong>Lasair/ZTF and LSST:</strong> SN uses the supernova union; AGN 2332; VS the
+  variable_star union; CV 2234+2231; BS 1000+2320+2233; NT 2332+2243+2220.
+  BS (near a bright star: likely artefact or stellar) and NT (nuclear position)
+  are contextual unions, not classes. Sherlock reliability remains a native
+  score (1 synonym, 2 association, 3 annotation), not a probability. LVRA is not
+  selected as a categorical label.</li>
+<li><strong>ANTARES/ZTF:</strong> SN Ia 2222; SN II/SN IIn 2224; SN Ibc 2223; SLSN-I 2242.
+  Existing subtypes remain under <code>kind: conditional_model</code>. Superphot+ presupposes
+  a supernova and is never a default headline. Both ANTARES headline lists are
+  empty, returning <code>headline_unresolved</code>. C2 found no input-survey proof in the
+  captured payloads; explicit producer queries/voices retain that
+  input-scope requirement. DeSoto and other methods remain alternatives.</li>
+<li><strong>ANTARES/LSST:</strong> empty headline list; C2 inventories its mapped Superphot+/DeSoto
+  interfaces and observed tags without inventing classifier input survey.</li>
+</ul>
+<h2 id="stored-fields-and-comparison">Stored fields and comparison<a class="headerlink" href="#stored-fields-and-comparison" title="Link to this section">#</a></h2>
+<p>Each broker retains its separate <code>classification@headline:&lt;broker&gt;</code> record.
+Native <code>best.class</code> and other native fields are unchanged. <code>best.native_class</code>
+retains the selected native label. <code>best.taxon</code> replaces the old coarse/context
+fields: it is a sorted tuple of integer codes, set only for candidate scope with
+status <code>available</code>. Catalogue context never gets a candidate code set.</p>
+<p>Scope, basis, candidate status, subtype, method/version/output, metrics, policy
+ID/version/digest and input/considered/eligible/selected record IDs are retained.
+Unavailable outcomes remain explicit: missing, sentinel, conflict,
+unsupported_version, input_scope_unresolved, identity_unresolved,
+observation_order_unresolved, headline_unresolved, recognized_no_proposition and
+error/unmapped_label. Candidate assessments never become physical confirmation.</p>
+<p>For record set R and query set Q, <code>classification.best.taxon = &lt;literal&gt;</code> gives:</p>
+<ol>
+<li><strong>True:</strong> every r is a descendant-or-self of some q.</li>
+<li><strong>False:</strong> no r/q pair overlaps by ancestry in either direction.</li>
+<li><strong>Unknown:</strong> all remaining cases, including a broader record against a narrower query.</li>
+</ol>
+<p><code>!=</code> inverts True/False and preserves unknown. NOT preserves unknown. Only True
+selects or votes; Confirm retains broker-local evidence and counts each explicit
+voice at most once. A bare broker is its headline voice for unqualified taxon;
+explicit same-broker classifiers can be distinct voices, as described below. Any other taxon comparison operator is a validation error.
+SNIa supports snia and supernova but opposes snii. CATS 11 supports supernova but
+is unknown against snia. Sherlock SN supports supernova; NT is unknown against
+tde and opposes solar_system.</p>
+<p>Unmapped native labels remain visible errors in the stored record/UI, contribute
+unknown in predicates and no vote in Confirm, and no longer raise at evaluation.
+Malformed policy/dictionary data still raise <code>HeadlinePolicyError</code> as maintainer
+errors. Fixture drift regressions check declared-method labels instead of making
+data drift crash a runtime filter.</p>
+<h2 id="approved-amendment-to-part-e-step-3">Approved amendment to Part E, step 3<a class="headerlink" href="#approved-amendment-to-part-e-step-3" title="Link to this section">#</a></h2>
+<p>The maintainer approved extending the existing <code>PredicateLiteral.value</code> with
+<code>tuple[StrictInt, ...]</code>. The tuple must be nonempty, sorted and duplicate-free;
+booleans and numeric strings are rejected as tuple elements. Equal code sets
+therefore have equal immutable representations and hashes. The existing
+<code>ComparisonPredicate</code> validator permits tuples only opposite a <code>classification</code>
+reference at <code>best.taxon</code>, under <code>=</code> or <code>!=</code>; all other placements are rejected.</p>
+<p>The existing DSL predicate-lowering function resolves aliases and integer/string
+codes before constructing the comparison. The surface script retains the alias
+exactly as typed, including case and spaces within the quoted literal. Existing
+surface-based UI and diagnostics keep the user's words; no reverse alias is
+invented from the code tuple. Unknown-alias errors quote the original literal.
+The lowered IR holds only codes. Serialized JSON lists validate back into equal,
+frozen tuples, so continuation does not reinterpret saved aliases if alias
+membership later changes. ELAsTiCC ancestry remains immutable by contract.</p>
+<p>Provider predicate realization explicitly refuses tuple literals in either
+operand position, regardless of future provider bindings. No tuple reaches a
+physical provider parameter. Regression cases cover this guard, strictness,
+placement, JSON round trips, saved workflows and unchanged surface text.
+No further schema, grammar, endpoint, capability or recipe extension is needed.</p>
+<h2 id="materialization-presentation-and-examples">Materialization, presentation and examples<a class="headerlink" href="#materialization-presentation-and-examples" title="Link to this section">#</a></h2>
+<p>The native-evidence fingerprint and immutable materialization rules are unchanged.
+Unchanged evidence reuses stored interpretations; new evidence creates a new view.
+Earlier results and native alternatives remain intact. Loading or displaying a
+serialized Portfolio never derives new scientific fields or reruns provider policy.
+The presentation reads stored codes and looks up dictionary names solely for
+formatting, e.g. <code>2222 Ia</code> and <code>9220 Asteroid (Alertissimo ext.)</code>.</p>
+<div class="code-block" data-lang="text"><div class="highlight"><pre><span></span><code>objects ZTF20aaaaaaa from ztf via alerce
+where classification.best.taxon = "supernova"
+confirm by 2 via alerce, fink, lasair
+</code></pre></div>
+</div>
+<div class="code-block" data-lang="text"><div class="highlight"><pre><span></span><code>objects from ztf via alerce
+inside (10, 20, 5arcsec)
+where classification.best.taxon = "snia"
+latest 1
+</code></pre></div>
+</div>
+<div class="code-block" data-lang="text"><div class="highlight"><pre><span></span><code>filter classification.best.taxon != 2222
+</code></pre></div>
+</div>
+<p>The final <code>filter</code> example is a continuation fragment and requires preceding
+classification material. A broader SN result remains unknown in that example.
+The object IDs above are illustrative; parse/plan admission is not live acceptance.
+Normalized discovery
+still acquires the required material before filtering and before global latest;
+a normalized condition alone never authorizes an unbounded archive scan.
+Headline metrics use <code>best.native_probability</code>/<code>best.native_score</code> on the same
+assertion. Heterogeneous metrics are never compared to select a headline.</p>
+<h2 id="audited-headline-taxon-discovery-4a-chunk-3">Audited headline-taxon discovery (4a chunk 3)<a class="headerlink" href="#audited-headline-taxon-discovery-4a-chunk-3" title="Link to this section">#</a></h2>
+<p>A positive headline equality can now define an ALeRCE/ZTF candidate population:</p>
+<div class="code-block" data-lang="text"><div class="highlight"><pre><span></span><code>objects from ztf via alerce
+inside (10, 20, 300arcsec)
+where classification.best.taxon = "supernova"
+</code></pre></div>
+</div>
+<p>For each classifier in that pair's ordered <code>headline</code> list, the existing policy
+interpreter takes only reviewed <code>candidate</code> rows whose entire code sets fall
+inside the query's code set. It produces an explicitly qualified native class
+union using existing Boolean IR nodes; the planner expands that union into
+requests through the existing <code>exact: false</code> class/producer bindings. No code
+tuple is sent upstream and no <code>values_by_producer</code> structure is added. With the
+current inventory this query searches LC SNIa/SNIbc/SNII/SLSN and stamp SN, one
+request per classifier/label combination. Inventory-only BHRF or unreviewed rows
+are never silently added to headline discovery.</p>
+<p>The existing candidate view merges duplicate results by <strong>survey and object ID</strong>,
+retaining separate native assertions and execution provenance. The shared
+classification Get recipe then supplies authoritative selected summaries and
+probability alternatives, and an ordinary Filter evaluates the <strong>whole original
+condition</strong> against recomputed headlines. A stamp-only SN is retained when LC
+has no selected/rank-1 output. An LC=AGN/stamp=SN object is discovered by the stamp
+stream and rejected locally. Neither an unsupported label stream nor a page-cap
+failure can be dropped to manufacture successful partial results.</p>
+<p><code>latest</code> remains global after verification and confirmation, never a per-label
+limit. When every discovery stream explicitly declares newest-first order, the
+version-10 walk merges the label streams and examines candidates until N pass.
+Unclaimed/composite routes evaluate the complete population before ranking.
+Broad searches still reach page/evidence caps when no walk applies or insufficient
+candidates pass; use a cone or a supported window such as <code>within 7d</code>. Hitting a
+cap fails with a request to narrow the search, never truncated success. ALeRCE
+buffers complete equal-MJD groups before sorting object IDs, so ties also need
+budget. Order violations retain discarded audit receipts, use bounded fallback
+and report <code>recency_order_violation:</code>. Early-stopped streams cannot settle absence;
+only exact, exhausted searches with the declared time proof may do so. Other
+misses require top-up evidence or remain unknown with a bounded budget warning. ID lookups are already bounded and name one survey; they do not
+take cone or temporal clauses. Raw native <code>best.class</code> equality keeps its existing
+meaning and residual rules, and now explicitly sends <code>ranking=1</code>.
+The same lowering supports an explicit <code>classification@headline:alerce</code> equality
+and a literal on the left. Negative/NOT-only and unaudited queries still need another admitted
+bounded/natively narrowed population. Named-model discovery has a separate audit below.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Route</th>
+<th>Headline taxon discovery</th>
+<th>Audit boundary</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ALeRCE/ZTF</td>
+<td>Enabled for positive headline equality</td>
+<td>Reviewed LC/stamp label-contract policy; non-exact native class and producer bindings; explicit <code>ranking=1</code></td>
+</tr>
+<tr>
+<td>Fink/ZTF</td>
+<td>Deferred</td>
+<td>Class index searches historical alerts while the headline selects the latest supplied observation; no proof that every supporter is found</td>
+</tr>
+<tr>
+<td>ALeRCE/LSST</td>
+<td>Deferred</td>
+<td>Native search has not been aligned with the exact reviewed headline classifier versions</td>
+</tr>
+<tr>
+<td>Fink/LSST</td>
+<td>Deferred</td>
+<td>No reviewed compatible native class/producer search realization</td>
+</tr>
+<tr>
+<td>Lasair/ZTF</td>
+<td>Deferred</td>
+<td>Raw Sherlock equality has a separate SQL contract; no reviewed headline-taxon realization</td>
+</tr>
+<tr>
+<td>Lasair/LSST</td>
+<td>Deferred</td>
+<td>No reviewed compatible native class/producer search realization</td>
+</tr>
+<tr>
+<td>ANTARES/ZTF</td>
+<td>No headline classifiers</td>
+<td>Bounded headline conditions are always unknown with a plan warning; no native headline-taxon search</td>
+</tr>
+<tr>
+<td>ANTARES/LSST</td>
+<td>No headline classifiers</td>
+<td>Same headline abstention; no candidate scope or search contract is inferred</td>
+</tr>
+</tbody>
+</table>
+</div><p>The <a href="https://github.com/sambolino/alertissimo/blob/main/tests/fixtures/alerce/ztf/headlines/taxon_search_contract.json">recorded contract audit</a>
+retains the API's rank-1 description and a source excerpt. The class binding now
+declares <code>params: {ranking: {value: 1}}</code>, applied whenever that binding is realized,
+for ordinary class queries and taxon-derived queries alike. The pinned
+<a href="https://github.com/alercebroker/ztf_api/blob/a5fc62292190894276f084049f3b400e3fe6e7cf/astroobject/core/infrastructure/astroobject_sql_repository.py">ALeRCE SQL repository</a>
+filters classifier/class on that same native probability query. Requests explicitly
+send rank one and no longer rely on the API default. The existing LC/stamp headline captures record returned
+selected labels. Offline controlled populations cover the stamp fallback,
+contradictory LC, rank-2 alternatives, duplicate IDs, full local probability
+conditions, pagination failure, continuation, confirmation and latest.
+These are contract inspection and offline regressions, not new nonempty live
+object acceptance. A future route or headline selection-rule change needs its own
+supporter-completeness audit; a generic class parameter does not establish one.</p>
+<p>The taxon realization uses existing Search/Get/Filter operations: native intent
+is explicit in the IR and the original code-set condition remains its local
+Filter. It adds no operation. Source lists use version 8,
+discovery-evidence plan references use 9, and walk receipts use 10. Compatible
+older runs load without a new refusal or implicit upgrade. Discovery supports
+broker/origin lists with initial evidence planned independently for each pair. Default confirmation uses those discovery brokers;
+explicit classifier taxon discovery uses the same owner under the audit below. A headline taxon
+condition on a pair with no headline classifiers emits a plan warning: it is
+always unknown for that pair.</p>
+<h3 id="named-model-taxon-discovery-alerceztf-phase-2-item-7">Named-model taxon discovery: ALeRCE/ZTF (phase 2 item 7)<a class="headerlink" href="#named-model-taxon-discovery-alerceztf-phase-2-item-7" title="Link to this section">#</a></h3>
+<p>A positive equality may narrow by <strong>one named non-conditional model</strong> with a
+reviewed rank-one label contract. The existing label-union realization uses only
+that model's reviewed <code>candidate</code> rows whose code sets make the requested
+comparison true. It never borrows the headline's labels or precedence. Full
+classification retrieval and the <strong>whole original local condition</strong> remain
+mandatory; an overlapping/unknown code comparison supplies no discovery label.</p>
+<div class="code-block" data-lang="text"><div class="highlight"><pre><span></span><code>objects from ztf via alerce
+where classification@lc_classifier_bhrf_forced_phot:alerce.best.taxon = "tde"
+latest 10
+</code></pre></div>
+</div>
+<p>The 2026-12-02 <a href="https://github.com/sambolino/alertissimo/blob/main/tests/fixtures/alerce/ztf/headlines/taxon_search_contract.json">native audit</a>
+checks the pinned probability-query source, the classifier listing and captured
+probability rows. The API compares classifier/class names exactly and restricts
+ranking to one, without imposing a classifier version unless requested. A
+producer-qualified class binding supplies the case-sensitive physical name
+<code>lc_classifier_BHRF_forced_phot</code> and explicit <code>ranking=1</code>. Its already established
+native interpretation is recorded explicitly as <code>label_contract</code> with rank one
+allowed. These are existing binding/constant forms, not a new search operation.
+A specific qualified binding takes precedence over its generic fallback; its
+constants own the physical selector. Conflicting recipe/selection constants
+remain planning errors. Dynamic <code>{producer}</code> mappings admit fixed qualifiers
+only at their declared channel and mapped leaf.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>ALeRCE/ZTF model</th>
+<th>Discovery audit outcome</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>lc_classifier_bhrf_forced_phot</code></td>
+<td>Enabled: reviewed rank-one label contract; exact native spelling supplied by the qualified binding</td>
+</tr>
+<tr>
+<td><code>lc_classifier</code>, <code>stamp_classifier</code></td>
+<td>Enabled individually under the existing rank-one label-contract audit; no headline fallback/precedence applied</td>
+</tr>
+<tr>
+<td>Other inventory-only models</td>
+<td>Not admitted: no reviewed rank-one label-contract search audit</td>
+</tr>
+<tr>
+<td>Conditional children</td>
+<td>Not admitted: a conditional branch cannot supply an unconditional candidate population</td>
+</tr>
+</tbody>
+</table>
+</div><h4 id="remaining-pair-audit-outcomes-2026-12-02-main-889e3bb">Remaining pair audit outcomes (2026-12-02, main <code>889e3bb</code>)<a class="headerlink" href="#remaining-pair-audit-outcomes-2026-12-02-main-889e3bb" title="Link to this section">#</a></h4>
+<p>The remaining pairs were checked against their existing reviewed inventories,
+endpoint mappings, predicate bindings, classification recipes and recorded
+payloads. This closes the per-pair audit for item 7 under its <strong>rank-one,
+non-conditional model</strong> rule. It does not claim new live acceptance or that an
+upstream service can never offer another search contract. No admission or
+scientific interpretation changes in this audit closeout.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Pair</th>
+<th>Current native discovery outcome and evidence boundary</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ALeRCE/LSST</td>
+<td>Held. <code>stamp_classifier_rubin_beta_20260421</code> is explicitly <code>exact</code>, with endpoint-local versions <code>2.0.2</code> and <code>202</code>; it is not the ZTF label contract. The unversioned alias has no reviewed rank-one search contract. Keep the version distinctions; do not promote either entry to <code>label_contract</code>. See the <a href="https://github.com/sambolino/alertissimo/blob/main/alertissimo/data_layer/providers/alerce/lsst/classifiers.yaml">inventory</a> and <a href="https://github.com/sambolino/alertissimo/blob/main/tests/fixtures/alerce/lsst/query_probabilities.json">probability capture</a>.</td>
+</tr>
+<tr>
+<td>Fink/ZTF</td>
+<td>Held. <code>fink</code> is a broker-composite selected label, not a reviewed rank-one model search contract. The declared <code>latests</code> binding covers only a finite class domain; embedded score outputs supply no reviewed categorical thresholds. Historical-index membership and latest-observation headline selection remain different questions. See the <a href="https://github.com/sambolino/alertissimo/blob/main/alertissimo/data_layer/providers/fink/ztf/classifiers.yaml">inventory</a> and <a href="https://github.com/sambolino/alertissimo/blob/main/alertissimo/data_layer/providers/fink/ztf/capabilities.yaml">bindings</a>.</td>
+</tr>
+<tr>
+<td>Fink/LSST</td>
+<td>Held for discovery. The main <code>fink</code> output remains broker-composite. Version 26 maps CATS's delivered argmax and maximum probability into its own record; bounded ID retrieval can select that producer. There is still no audited native class predicate binding/rank-one discovery contract. See the <a href="https://github.com/sambolino/alertissimo/blob/main/alertissimo/data_layer/providers/fink/lsst/classifiers.yaml">inventory</a>, <a href="https://github.com/sambolino/alertissimo/blob/main/alertissimo/data_layer/providers/fink/lsst/mappings.yaml">mappings</a> and <a href="https://github.com/sambolino/alertissimo/blob/main/alertissimo/data_layer/providers/fink/lsst/capabilities.yaml">recipes</a>.</td>
+</tr>
+<tr>
+<td>Lasair/ZTF</td>
+<td>Held under this item's rank-one model rule. Sherlock is a contextual selected label; its reliability values describe synonym/association/annotation, not class rank or probability. The existing SQL equality binding is a raw-class contract, not a reviewed rank-one model contract. See the <a href="https://github.com/sambolino/alertissimo/blob/main/alertissimo/data_layer/providers/lasair/ztf/classifiers.yaml">inventory</a> and <a href="https://github.com/sambolino/alertissimo/blob/main/alertissimo/data_layer/providers/lasair/ztf/capabilities.yaml">bindings</a>.</td>
+</tr>
+<tr>
+<td>Lasair/LSST</td>
+<td>Held. The same contextual Sherlock distinction applies, and this pair has no native class predicate binding. LVRA is a score, not a selected categorical label. See the <a href="https://github.com/sambolino/alertissimo/blob/main/alertissimo/data_layer/providers/lasair/lsst/classifiers.yaml">inventory</a> and <a href="https://github.com/sambolino/alertissimo/blob/main/alertissimo/data_layer/providers/lasair/lsst/capabilities.yaml">recipes</a>.</td>
+</tr>
+<tr>
+<td>ANTARES/ZTF</td>
+<td>Held. Superphot+ is conditional on a supernova and needs classifier-input survey proof; DeSoto, tags and anomaly outputs retain the instruction's abstention decision. No unconditional reviewed rank-one model population can be obtained from those declarations. See the <a href="https://github.com/sambolino/alertissimo/blob/main/alertissimo/data_layer/providers/antares/ztf/classifiers.yaml">inventory</a>.</td>
+</tr>
+<tr>
+<td>ANTARES/LSST</td>
+<td>Held independently for the same conditional/input-scope and DeSoto/tag boundaries. A lookup recipe does not establish population search completeness. See this pair's <a href="https://github.com/sambolino/alertissimo/blob/main/alertissimo/data_layer/providers/antares/lsst/classifiers.yaml">inventory</a> and <a href="https://github.com/sambolino/alertissimo/blob/main/alertissimo/data_layer/providers/antares/lsst/capabilities.yaml">recipes</a>.</td>
+</tr>
+</tbody>
+</table>
+</div><p>Reviewed TNS rows on the four Fink/Lasair pairs remain <code>reported</code>; vocabulary
+review does not establish a rank-one model search contract. Fink/LSST's existing
+classification recipe also does not acquire the <code>tns</code> producer from its catalogue
+mapping; a mapped record alone is not an acquisition route. Bounded native
+questions, raw class requests, headlines and default confirmation retain their
+existing admission and meanings. Selected-label-only or exact-version discovery would need a
+separate reviewed search contract; none is inferred by this closeout. The public
+facade regressions in <a href="https://github.com/sambolino/alertissimo/blob/main/tests/test_dsl_taxon_discovery.py">the discovery tests</a>
+guard both the unbounded boundary and unchanged bounded admission for every pair.</p>
+<p>In particular, a raw class parameter alone proves no taxon search contract. The same caps, global latest walk, local evidence budgets and
+receipt-only replay apply. Broad searches can still hit a cap; add a cone or a
+supported time window when needed. This is source inspection and controlled
+offline execution, <strong>not nonempty live acceptance</strong>. Existing bounded/native
+interpretation and headline selection are unchanged, so there is no version bump
+or new refusal of older workflows/runs.</p>
+<h2 id="drift-checks-weekly-audit-and-review">Drift checks, weekly audit and review<a class="headerlink" href="#drift-checks-weekly-audit-and-review" title="Link to this section">#</a></h2>
+<h3 id="offline-test-ci">Offline test CI<a class="headerlink" href="#offline-test-ci" title="Link to this section">#</a></h3>
+<p><code>tests/test_classification_headline_policy.py</code> checks that each fixture-emitted
+label is a row or sentinel of its own classifier, that headline entries are
+eligible, and that mappings/fixtures and inventory sources cover each other.
+<code>tests/test_audit_classifiers.py</code> feeds frozen listing/probe responses and fake
+GitHub operations into the same audit code. It covers urgent missing headlines,
+new ANTARES classifiers, unknown-kind suggestions and carry-forward, safe draft
+additions, failure handling and no-drift behavior. These tests never call brokers
+or publish GitHub artifacts. The live audit is not a step in any test workflow.</p>
+<h3 id="schedule-listings-and-probe-coverage">Schedule, listings and probe coverage<a class="headerlink" href="#schedule-listings-and-probe-coverage" title="Link to this section">#</a></h3>
+<p><a href="https://github.com/sambolino/alertissimo/blob/main/.github/workflows/classifier-audit.yml"><code>classifier-audit.yml</code></a> runs on Mondays
+at <strong>06:23 UTC</strong>, or from Actions → Classifier drift audit → Run workflow with
+<code>main</code> selected. Its main-only job invokes
+<a href="https://github.com/sambolino/alertissimo/blob/main/scripts/audit_classifiers.py"><code>scripts/audit_classifiers.py</code></a> with <code>--publish</code>.
+It reads each pair's <code>audit</code> block and uses the existing classification recipe
+for its probe object IDs; it adds no scientific retrieval route.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Pair</th>
+<th>Listing</th>
+<th>Probe IDs from existing fixtures</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ALeRCE/ZTF</td>
+<td><code>query_classifiers</code></td>
+<td><code>ZTF18abbuksn</code>, <code>ZTF20aaelulu</code></td>
+</tr>
+<tr>
+<td>ALeRCE/LSST</td>
+<td>None; declared listing is disabled</td>
+<td><code>170587117485817955</code></td>
+</tr>
+<tr>
+<td>Fink/ZTF</td>
+<td><code>/api/v1/classes</code></td>
+<td><code>ZTF21abfmbix</code></td>
+</tr>
+<tr>
+<td>Fink/LSST</td>
+<td>None confirmed</td>
+<td><code>170587117485817955</code></td>
+</tr>
+<tr>
+<td>Lasair/ZTF</td>
+<td>None confirmed</td>
+<td><code>ZTF20acpwljl</code></td>
+</tr>
+<tr>
+<td>Lasair/LSST</td>
+<td>None confirmed</td>
+<td><code>313761042336317573</code></td>
+</tr>
+<tr>
+<td>ANTARES/ZTF</td>
+<td>None confirmed</td>
+<td><code>ZTF20aafqubg</code></td>
+</tr>
+<tr>
+<td>ANTARES/LSST</td>
+<td>None confirmed</td>
+<td><code>170587117485817955</code></td>
+</tr>
+</tbody>
+</table>
+</div><p>The ALeRCE listing describes classifiers and their label/version sets. Fink's
+listing describes the composite label domain, not all of its models. The
+<a href="https://github.com/sambolino/alertissimo/blob/main/tests/fixtures/classifiers/fink_ztf_listing.json">recorded Fink listing</a> and
+ALeRCE listing retain their source URL and capture date. All other pairs are
+probe-only. Missing classifier coverage is printed per pair; the current ANTARES
+captures do not exercise DeSoto or establish Superphot+ input survey. A successful
+probe is a finite observation, not proof of every classifier's output domain.</p>
+<p>The Fink/LSST TNS probe <code>170028510695916335</code> delivers <code>SN 2025mbp</code> with type
+<code>SN Ia</code> on the <code>sources</code> route. The candidate report is a <code>classification@tns:fink</code>
+record. Its catalogue entry carries the source label at
+<code>crossmatch@tns:fink.classification.assessment.catalogue.class</code>.
+<a href="https://github.com/sambolino/alertissimo/blob/main/tests/fixtures/fink/lsst/classifier_audit_tns.json">Fink TNS probe evidence</a></p>
+<p>Only a successful complete listing can establish a removed classifier or an
+absent advertised label. Probe absence never does. Advertised-label removals
+compare against the captured listing where available, so Fink's intentionally
+accepted bare catalogue aliases do not become false removal findings. Newly
+observed version strings compare against exact reviewed versions and recorded
+responses; they are reported, never automatically admitted to an exact rule.
+A headline missing from the listing or emitting no labels in the probes is
+<strong>urgent</strong>. A listing failure, failed probe or empty classifier response is
+reported explicitly, with credentials and transport exception text omitted.</p>
+<p>To add coverage, capture a real object response under the existing pair's fixture
+directory, verify that its classifier output is exercised by the classification
+recipe, then add that object's ID to the pair's existing <code>audit.probes</code> list.
+Keep the list small and unique. For example, ALeRCE/ZTF currently declares:</p>
+<div class="code-block" data-lang="yaml"><div class="highlight"><pre><span></span><code><span class="nt">audit</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">listing</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">query_classifiers</span>
+<span class="w">  </span><span class="nt">probes</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">ZTF18abbuksn</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">ZTF20aaelulu</span><span class="p p-Indicator">]</span>
+</code></pre></div>
+</div>
+<p>Use <code>audit.listing: null</code> until a listing and its response contract are confirmed.
+The current decoders support the two listings above; naming an arbitrary new
+endpoint does not add a decoder. Add its evidence and tests in a separate reviewed
+change. Audit metadata has no part in native or headline interpretation digests.</p>
+<h3 id="credentials-and-a-local-report">Credentials and a local report<a class="headerlink" href="#credentials-and-a-local-report" title="Link to this section">#</a></h3>
+<p>A maintainer sets repository Actions secrets <code>LASAIR_ZTF_TOKEN</code> and
+<code>LASAIR_LSST_TOKEN</code> with the raw tokens, without the <code>Token</code> prefix. Use repository
+Settings → Secrets and variables → Actions → Secrets → New repository secret;
+the <a href="https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-secrets">GitHub secret instructions</a>
+also describe the interactive <code>gh secret set</code> alternative. The executor adds
+the declared authorization prefix. Missing credentials are reported as failed
+Lasair probes; neither token is printed.</p>
+<p>For a read-only local report, with the normal project dependencies installed and
+any Lasair tokens exported in the environment, run:</p>
+<div class="code-block" data-lang="bash"><div class="highlight"><pre><span></span><code><span class="nv">PYTHONPATH</span><span class="o">=</span>.<span class="w"> </span>python<span class="w"> </span>scripts/audit_classifiers.py<span class="w"> </span>--dry-run
+</code></pre></div>
+</div>
+<p>This contacts the configured brokers and prints Markdown; it makes no GitHub
+writes. It reports current observations. Published runs additionally read the
+rolling GitHub issue and carry its unresolved observations forward. <code>--publish</code>
+is the scheduled job's write mode and needs GitHub CLI authentication plus
+<code>GITHUB_REPOSITORY</code> and a pinned <code>GITHUB_SHA</code>; ordinary tests use neither mode to
+contact the network.</p>
+<p>The workflow supplies <code>GH_TOKEN</code> from the repository's <code>GITHUB_TOKEN</code> and grants
+only its audit job <code>contents</code>, <code>issues</code> and <code>pull-requests</code> write permissions.
+Draft creation also depends on the repository policy allowing Actions to create
+pull requests; see <a href="https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-github-actions-settings-for-a-repository">GitHub's workflow permission settings</a>.
+The script never changes settings, approves or merges a PR. For automation-created
+PRs, follow any <strong>Approve workflows to run</strong> banner before assessing CI, as
+<a href="https://docs.github.com/en/actions/concepts/security/github_token">documented for GITHUB_TOKEN</a>.
+An absent or approval-pending run is not a passing check.</p>
+<h3 id="issue-suggestions-and-draft-review">Issue, suggestions and draft review<a class="headerlink" href="#issue-suggestions-and-draft-review" title="Link to this section">#</a></h3>
+<p>Drift updates the rolling issue titled <strong>Classifier drift audit</strong>, reopening it
+if needed. It reports each pair's coverage, new labels/classifiers/versions,
+removals, urgent headline gaps, failures and headline suggestions. No findings
+means no new issue or PR. Safe additions produce a draft PR on a dated,
+content-addressed <code>audit/classifiers-…</code> branch; retries of the same source/content
+reuse it. Removed labels/classifiers and version rules are never edited
+implicitly, and reviewed rows, sentinels and headline precedence are preserved.
+The audit never auto-merges.</p>
+<p>For a pair with an empty or missing/non-emitting headline, the issue suggests
+classifiers of kind <code>model</code>, <code>contextual</code> or <code>broker_composite</code> whose reviewed
+codes span at least two broad taxonomy branches (for example 2200/2300 or
+2000/9000), or that have no reviewed candidate codes and emit at least three
+distinct labels.
+Conditional models, filter tags and score-only sources are not suggested.
+A new classifier with <strong>unknown kind</strong> and at least three distinct labels is
+still suggested, marked <strong>kind unknown, needs review</strong>. It is omitted from the
+draft inventory until its kind is established; no name-based kind is guessed.
+Its observations are carried in the issue across runs, even if later samples
+stop emitting it, until a maintainer adds it to the inventory with a reviewed
+kind. Preserve the issue's machine-readable unresolved-evidence comment when
+editing the report. Adding a reviewed kind removes the pending-kind warning from
+new audit output; it does not by itself grant a taxon or a headline slot. If a run
+has no findings, it creates no GitHub update, so review any retained issue text
+against the source revision and run link rather than treating it as a live view.</p>
+<p>For #425, the ANTARES/ZTF suffix fallback duplicated <code>anomaly_type</code> as <code>anomaly</code>.
+When a fresh probe supplies the original <code>anomaly_type: Inlier</code> verdict, the
+audit clears that exact saved duplicate from the carried evidence.</p>
+<p>Review the issue and draft as follows:</p>
+<ol>
+<li>Investigate <strong>urgent</strong> missing/non-emitting headline methods first, including
+   endpoint/probe failures. Fix the reviewed contract in a separate PR where
+   needed; never silently promote an alternative or infer a global retirement
+   from a few empty probes.</li>
+<li>For each new label, establish reviewed codes or an explicit sentinel from
+   source evidence. Catalogue associations retain their catalogue scope and null
+   codes. Leave unresolved rows <code>unreviewed</code> with null codes; they cannot vote.</li>
+<li>For each new classifier, review its kind, source identity, scope, presupposition
+   and version/selection rules. Keep unknown kinds in the issue. Even an entry
+   with an established kind stays non-voting until its vocabulary is reviewed;
+   no classifier is automatically appended to <code>headline</code>.</li>
+<li>Verify that the draft contains only safe unreviewed additions, that shared
+   YAML vocabularies did not add labels to unrelated models, and that existing
+   reviewed rows, sentinels, conditional input scope and precedence are intact.
+   Review advertised removals and new versions separately; update captured
+   baselines only with evidence, never merely to suppress a report.</li>
+<li>Run the offline inventory/audit, native-taxon and confirmation regressions,
+   mapping validation and package check before merging. Resolve approval-pending
+   CI and require all checks to pass. Retain unresolved findings until reviewed.</li>
+</ol>
+<h2 id="open-decisions-not-implemented">Open decisions (not implemented)<a class="headerlink" href="#open-decisions-not-implemented" title="Link to this section">#</a></h2>
+<ol>
+<li>Whether ALeRCE/ZTF should prefer <code>lc_classifier_bhrf_forced_phot</code>, which has TDE.</li>
+<li>Verification of Fink Tracklet semantics.</li>
+<li>Review of <code>variable_star</code> union membership.</li>
+<li>Whether Confirm should later restrict support by <code>best.basis</code>.</li>
+</ol>
+<h2 id="sources-and-captured-evidence">Sources and captured evidence<a class="headerlink" href="#sources-and-captured-evidence" title="Link to this section">#</a></h2>
+<p>These pinned audits establish provider meanings; they do not prove the current
+service's availability or completeness for every response.</p>
+<ul>
+<li><strong>ALeRCE:</strong> inspected client 2.3.1 signature and wheel digest are retained in
+  <a href="https://github.com/sambolino/alertissimo/blob/main/tests/fixtures/alerce/probabilities_contract.json"><code>probabilities_contract.json</code></a>.
+  <code>query_probabilities</code> accepts <code>oid</code>, <code>format</code>, <code>survey</code>, <code>index</code>, <code>sort</code>, without
+  a classifier keyword. Native labels, version types, probabilities and ranks are
+  preserved. The <a href="https://github.com/sambolino/alertissimo/blob/main/tests/fixtures/alerce/ztf/headlines/contract.json">ZTF headline captures</a>
+  record selected LC/stamp summaries; rank-one probability rows are alternatives,
+  not proof of the broker's selected current version.</li>
+<li><strong>Fink/ZTF:</strong> official object API
+  <a href="https://github.com/astrolabsoftware/fink-object-api/tree/a10923b0626aa7b73ef41e684e198c96713f2dd3"><code>a10923b0626aa7b73ef41e684e198c96713f2dd3</code></a>:
+  <code>assets/fink_types.csv</code> and <code>apps/routes/v1/ztf/classes/api.py</code> supply native labels;
+  <code>apps/routes/v1/ztf/latests/utils.py</code> distinguishes ordinary class-index routes
+  from rewritten SIMBAD/TNS aliases and grouped SLSN/CTA tables;
+  <code>apps/utils/decoding.py</code> computes returned <code>v:classification</code>. The
+  <a href="https://doc.ztf.fink-broker.org/broker/classification/">classification guide</a>
+  distinguishes provider tags from catalogue-derived classes. Physical acceptance
+  of a label does not establish semantic discovery support. The
+  <a href="https://github.com/astrolabsoftware/fink-broker/blob/d368cb1526c89fcd3c62bf7c4a9627e3f117f845/bin/ztf/archive_index.py">broker index source</a>
+  indexes observation JD, class and object identity; this is alert-dependent evidence.</li>
+<li><strong>Fink/LSST:</strong> the <a href="https://github.com/astrolabsoftware/fink-science/blob/cfb7ced/fink_science/rubin/cats/utilities.py">CATS definitions</a>
+  establish the numeric label meanings above. Required <code>objects</code> and <code>sources</code>
+  calls are complementary: object main labels, source CATS outputs and crossmatch
+  assessments remain separate, attributable outputs. The existing capture has one
+  object row and 16 source rows; it does not establish historical completeness.</li>
+<li><strong>Lasair:</strong> official
+  <a href="https://github.com/lsst-uk/lasair4/tree/29379e154e6d46fc5099c0056e21f388e96623e3"><code>29379e154e6d46fc5099c0056e21f388e96623e3</code></a>
+  <code>common/schema/sherlock_classifications.{sql,py}</code> defines object-key uniqueness,
+  context labels and integer reliability. <code>webserver/lasair/query_builder.py</code>
+  joins Sherlock to <code>objects</code> on object ID; a joined search is eligible only when
+  the whole predicate translates and positively uses joined material. Summary-only
+  searches must not acquire that inner join. The <a href="https://lasair.readthedocs.io/en/main/core_functions/sherlock.html">Sherlock guide</a>
+  explains host/context associations, including SN. ZTF <code>objects</code> and LSST <code>object</code>
+  captures retain reliability where the dedicated Sherlock response does not.
+  A TNS registration without a type supplies no TNS classification.</li>
+<li><strong>ANTARES:</strong> <a href="https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html">Gaia DR3 source definitions</a>,
+  <a href="https://gea.esac.esa.int/archive/documentation/GDR3/Data_analysis/chap_cu8par/sec_cu8par_apsis/ssec_cu8par_apsis_dsc.html">DSC outputs</a>
+  and <a href="https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_variability_tables/ssec_dm_vari_classifier_result.html">variability definitions</a>
+  establish matched-source scope. Captured Combmod galaxy/quasar/star probabilities
+  are three exposed fields of a five-class model, not a distribution to renormalize.
+  Captured variability class <code>RS</code> and method <code>nTransits:5+</code> remain verbatim on the
+  crossmatch. The <a href="https://antares.noirlab.edu/faq">ANTARES FAQ</a> describes tags as
+  filter membership. The confirmed-SN ZTF audit probe supplies a native
+  Superphot+ label and probability, with the input-scope guard described above.</li>
+</ul>
+<h2 id="explicit-classifier-voices-in-confirmation-version-7">Explicit classifier voices in confirmation (version 7)<a class="headerlink" href="#explicit-classifier-voices-in-confirmation-version-7" title="Link to this section">#</a></h2>
+<p>A confirmation entry is a broker name, such as <code>alerce</code>, or a classifier producer
+and broker, such as <code>lc_classifier_bhrf_forced_phot:alerce</code>. The latter is always
+the metamodel's classifier producer and broker channel; it never selects or
+overrides the candidate survey. For example:</p>
+<div class="code-block" data-lang="text"><div class="highlight"><pre><span></span><code>object ZTF20aaaaaaa from ztf via fink
+where classification.best.taxon = "supernova"
+confirm by 2 via alerce, lc_classifier_bhrf_forced_phot:alerce
+</code></pre></div>
+</div>
+<p>A conditional voice can be named explicitly as well:</p>
+<div class="code-block" data-lang="text"><div class="highlight"><pre><span></span><code>object ZTF20aaaaaaa from ztf via fink
+where classification.best.taxon = "supernova"
+confirm by 2 via alerce, superphot_plus:antares
+</code></pre></div>
+</div>
+<p>This is admitted syntax, not evidence of an ANTARES vote: the current captures
+lack Superphot+ input-survey proof, so its explicit voice abstains there.</p>
+<p>The initial condition retains its discovery meaning. During confirmation, an
+explicit classifier evaluates that condition on its own translated assessment.
+Its available status and condition must share one native assertion witness.
+Unreviewed labels, catalogue-only assessments, missing evidence and unresolved
+conditional-model input scope cannot supply support. An explicit foreign
+qualifier cannot borrow another classifier's records.</p>
+<p>A producer must have reviewed candidate rows in at least one candidate survey.
+If another candidate survey lacks that classifier, the voice abstains there:
+unknown, never support. In particular, the ZTF BHRF classifier cannot support an
+LSST candidate. <code>ztf:alerce</code> means a classifier named <code>ztf</code> and is rejected;
+there is no producer-versus-origin precedence rule.</p>
+<p>Several explicitly named classifiers from one broker can count separately, and
+their classification recipe is acquired once for that broker/survey. They are
+<strong>not independent opinions</strong>. Rows, model versions and duplicate executions never
+multiply a voice. Bare broker entries retain their existing existence/raw
+proposition behavior and headline binding for unqualified taxon conditions;
+default broker lists never expand into every classifier. After multi-broker
+discovery, omitting <code>via</code> uses the discovery brokers. Single-broker discovery
+still requires an explicit confirmation broker list.</p>
+<p>The canonical source adds optional <code>producer</code> only for Confirm; unset values are
+omitted from serialization. Version 7 preserves compatible older broker-only
+workflows and refuses older workflows carrying producer voices with a recompile
+message. A version-6 runtime refuses a version-7 workflow. No provider declaration,
+taxonomy code or new conditional-model provenance mapping is introduced here.</p>
+    </article>
+    <footer class="page-footer">Generated from <a href="https://github.com/sambolino/alertissimo/blob/main/docs/classification_headline_policy.md"><code>docs/classification_headline_policy.md</code></a> by <code>scripts/build_docs.py</code>. Edit the Markdown, not this page.</footer>
+  </main>
+</div>
+
+</body>
+</html>

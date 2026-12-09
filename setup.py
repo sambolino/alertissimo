@@ -43,4 +43,8 @@ setup(
         "alerce>=2.3.0",
         "numpy>=2.0.0,<2.1.0",  # Allow NumPy 2.0.x but not 2.1+
     ],
+    extras_require={
+        # scripts/build_docs.py; exact pins keep the committed HTML reproducible.
+        "docs": ["Markdown==3.11.4", "Pygments==2.21.0"],
+    },
 )

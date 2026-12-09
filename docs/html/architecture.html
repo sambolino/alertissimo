@@ -1,0 +1,888 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Architecture and development contract · Alertissimo documentation</title>
+<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="assets/pygments.css">
+</head>
+<body>
+<header class="site-header">
+  <a class="site-title" href="index.html">Alertissimo documentation</a>
+</header>
+<div class="layout">
+  <nav class="sidebar" aria-label="Documentation">
+    <div class="sidebar-section">
+<p class="nav-home"><a href="index.html">All documents</a></p>
+<p class="nav-group">Introduction</p><ul>
+<li><a href="overview.html">Overview</a></li>
+<li><a href="architecture.html" aria-current="page">Architecture and development contract</a></li>
+</ul>
+<p class="nav-group">Language</p><ul>
+<li><a href="dsl-collections.html">Collection expressions</a></li>
+<li><a href="discovery-integration.html">Discovery support</a></li>
+<li><a href="discovery-live-acceptance.html">Live discovery acceptance</a></li>
+</ul>
+<p class="nav-group">Data and semantics</p><ul>
+<li><a href="classification-policy.html">Classifier inventory and confirmation policy</a></li>
+<li><a href="provider-field-coverage.html">Provider field coverage</a></li>
+<li><a href="recipe-runtime.html">Recipe runtime</a></li>
+<li><a href="portfolio-access.html">Application access to results</a></li>
+</ul>
+<p class="nav-group">Interface</p><ul>
+<li><a href="classification-comparison-view.html">Classification comparison view</a></li>
+<li><a href="ui-state.html">UI state and remaining work</a></li>
+</ul>
+<p class="nav-group">Project</p><ul>
+<li><a href="next-functional-work.html">Next functional work</a></li>
+</ul>
+    </div>
+    <div class="sidebar-section toc">
+<p class="toc-title">On this page</p>
+<div class="toc">
+<ul>
+<li><a href="#product-and-deployment">Product and deployment</a></li>
+<li><a href="#canonical-execution">Canonical execution</a><ul>
+<li><a href="#declarations-are-complementary">Declarations are complementary</a></li>
+</ul>
+</li>
+<li><a href="#scientific-invariants">Scientific invariants</a><ul>
+<li><a href="#predicate-and-confirmation-scope">Predicate and confirmation scope</a></li>
+</ul>
+</li>
+<li><a href="#shared-photometry">Shared photometry</a></li>
+<li><a href="#retired-code-and-compatibility">Retired code and compatibility</a></li>
+<li><a href="#functional-priorities">Functional priorities</a></li>
+<li><a href="#catalogue-producer-domains-and-gaia-source-depth-version-17">Catalogue producer domains and Gaia source depth (version 17)</a></li>
+<li><a href="#fink-classification-producer-split-version-26">Fink classification producer split (version 26)</a></li>
+<li><a href="#matched-source-catalogue-labels-version-29">Matched-source catalogue labels (version 29)</a></li>
+<li><a href="#classification-remodel-foundations-version-25">Classification remodel foundations (version 25)</a></li>
+<li><a href="#paired-contest-quantifiers-versions-31-and-32">Paired contest quantifiers (versions 31 and 32)</a></li>
+<li><a href="#antares-catalogue-closeout-version-24">ANTARES catalogue closeout (version 24)</a></li>
+<li><a href="#ned-source-context-version-23">NED source context (version 23)</a></li>
+<li><a href="#literal-parameter-spelling-version-22">Literal parameter spelling (version 22)</a></li>
+<li><a href="#quantity-paths-version-16">Quantity paths (version 16)</a></li>
+<li><a href="#temporal-comparison-scales-version-15">Temporal comparison scales (version 15)</a></li>
+<li><a href="#verification">Verification</a></li>
+</ul>
+</div>
+
+    </div>
+  </nav>
+  <main class="content">
+    <article>
+<h1 id="alertissimo-architecture-and-development-contract">Alertissimo architecture and development contract<a class="headerlink" href="#alertissimo-architecture-and-development-contract" title="Link to this section">#</a></h1>
+<p>This is the current ownership guide, read with <code>AGENTS.md</code>. Superseded milestone
+notes are available in Git history; current user instructions take precedence.</p>
+<h2 id="product-and-deployment">Product and deployment<a class="headerlink" href="#product-and-deployment" title="Link to this section">#</a></h2>
+<p>Alertissimo orchestrates heterogeneous astronomical providers into attributable,
+object-centric semantic Portfolios. The current deployment target is <strong>deploy
+yourself</strong>, with a UI and deterministic DSL. Future NLP may use the project's LLM
+server and must emit the same validated DSL/IR, rather than directly call brokers.</p>
+<p>Maximize scientifically meaningful broker diversity; do not manufacture candidate
+classifiers or interchangeable products to fill a parity table. Shared temporal
+operators/global latest still require identical scientific meanings across brokers.
+Consult before adding any architecture layer.</p>
+<p>Do not create a hosted session/database/service project. Explicit continuation
+is already owned by the caller. The implicit single-client compatibility context
+and its lock remain known constraints, outside the present cleanup scope.</p>
+<h2 id="canonical-execution">Canonical execution<a class="headerlink" href="#canonical-execution" title="Link to this section">#</a></h2>
+<p>UI/Python clients use <code>alertissimo.api</code>. Parsing and validation lower DSL into
+<code>orchestration.ir</code>. Capability resolution and planning select admitted physical
+realizations; binding resolves declared inputs. Staged execution obtains runtime
+IDs and calls registry transports. Normalization and local semantics produce
+immutable occurrence-aligned Portfolio views. Canonical serialization feeds UI
+presentation. <code>WorkflowIR</code> owns scientific intent; <code>ResultViewSpec</code> owns display
+intent. Neither stores UI session state, raw responses or provider-native SQL.
+Version 11 normalizes multi-key result ordering to a list with explicit directions;
+legacy single-key views remain readable. <code>orchestration.results.apply_result_view</code>
+is a pure presentation helper used by UI and JSON export. Execution preserves
+its scientific result order. An <code>order by</code> clause never selects candidates or
+refills latest slots.</p>
+<p>Beta ranking composes <code>with &lt;product&gt; using &lt;method&gt;</code> (registered local derivation
+into a separate <code>@alertissimo</code> product) and ordinary <code>order by</code> on one produced
+attribute. <code>ranked by</code> remains in grammar/code as retained, unscoped future custom
+ranking intent, but validation rejects it as outside the beta DSL and NLP generation
+must never emit it. Top-N selection by score is post-beta.</p>
+<p>The beta DSL also excludes named element bindings, general expression arithmetic,
+nested aggregates, temporal matching and multi-messenger matching. Quantifiers
+may nest with distinct ontology parameters; sibling aggregates and existing
+field-versus-field comparisons remain admitted. Nested aggregate representation
+is retained, but DSL validation/lowering rejects it before execution. This is an
+admission boundary: it adds no IR-model load refusal, persisted shape or alternate
+execution path. <code>latest N</code> selects by recency before presentation ordering; it is
+not a top-N-by-score clause.</p>
+<p>Version 12 admits ZTF↔LSST external <code>MatchStep</code> acquisition. Its existing source
+and geometry select declared cone recipes; each unique candidate summary position
+is bound through those recipes, with calls and receipts owned by the Match step.
+The shared evidence budget includes these calls. Exact survey identities stay
+separate, and the existing positional matcher emits symmetric adjacency, retaining
+only participants. Local-only Match remains execution-free. Failed acquisition is
+unknown with a bounded warning; systemic failures and page/budget limits fail.
+Replay uses stored receipts and continuation never retries a completed Match.</p>
+<p>The initial population follows discovery, required per-candidate evidence,
+local evaluation of the whole <code>where</code>, initial confirmation, then global <code>latest</code>.
+Native temporal membership is rechecked locally before evidence acquisition or a
+walk candidate filling a latest slot. A rejected candidate cannot stop the walk.
+Clause order does not move latest ahead of initial confirmation.
+<code>SearchSelection.after_step</code> may name the final initial Confirm; ranking still
+uses the frozen discovery recency. A later explicit Filter/Match ends this initial
+stage and never refills it. Workflows saved through version 4 that contain both
+<code>confirm</code> and <code>latest</code> are refused on load with
+"this workflow's meaning changed in version 5; recompile from its DSL text".
+Other older workflows retain their execution and continuation behavior except
+the version-6 native-interpretation/digest refusals described below;
+there is no legacy confirmation/selection execution path. Confirmation costs and
+budgets bound evidence acquisition before ranking. Routes with an explicit
+newest-first claim may examine a proven ordered prefix; other routes evaluate
+the complete initial population before applying the same global ranking.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Owner</th>
+<th>Responsibility</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>data_layer/semantic_model</code></td>
+<td>Ontology, semantic paths and semantic validation</td>
+</tr>
+<tr>
+<td><code>data_layer/providers/&lt;broker&gt;/&lt;survey&gt;</code></td>
+<td>Physical endpoints, field mappings and audited realization contracts</td>
+</tr>
+<tr>
+<td><code>data_layer/runtime</code></td>
+<td>Declaration interpretation, capability index and normalization/serialization support</td>
+</tr>
+<tr>
+<td><code>data_layer/execution</code></td>
+<td>Request validation, credentials, transport, pagination and physical provenance</td>
+</tr>
+<tr>
+<td><code>data_layer/transforms</code></td>
+<td>Declared pure value/request encodings</td>
+</tr>
+<tr>
+<td><code>orchestration/ir</code></td>
+<td>Canonical scientific operations and predicates</td>
+</tr>
+<tr>
+<td>Orchestration validation/planner/binding</td>
+<td>Eligibility, realizations, dependencies and physical input resolution</td>
+</tr>
+<tr>
+<td>Orchestration pipeline/runtime/incremental/local semantics</td>
+<td>Staging, lifecycle, reuse, material lineage and continuation</td>
+</tr>
+<tr>
+<td><code>data_layer/presentation</code></td>
+<td>Shared scientific extraction from normalized records</td>
+</tr>
+<tr>
+<td><code>ui_portfolios</code>, <code>app_plot</code>, <code>app_search</code>, <code>ui/</code></td>
+<td>Transient layout, controls, charts and evidence inspection</td>
+</tr>
+<tr>
+<td><code>api.py</code></td>
+<td>Public composition of these owners</td>
+</tr>
+</tbody>
+</table>
+</div><p>Root UI modules remain supported; moving files merely for directory appearance
+is unnecessary. <code>app.py</code> launches <code>app_search.main</code>. UI controls may generate DSL
+but may not invent their own executor or provider compatibility matrix.</p>
+<p>Version 14 gives catalogue qualifiers their established releases. Older workflows
+referencing renamed qualifiers require recompilation; unaffected saved workflows
+keep their version and behavior. The catalogue contracts and bounded evidence
+are recorded in <code>docs/provider_field_coverage.md</code>.</p>
+<p>ALeRCE crossmatch recipes bind <code>candidate.summary.position.ra/dec</code> through the
+existing positional match owner, separately for each candidate. These direct
+recipe sources are limited to GetCrossmatch and matching coordinate parameters.
+The declared 10 arcsec radius requests nearest associations, never a cone-centre
+substitute. Missing position remains unknown without a call. Normalization aligns
+all stored receipts, including empty ones, to the same stable candidate order;
+raw receipts retain their physical content, and replay makes no calls. NEDz
+redshift comes from the same response. XMM is entirely unmapped pending an upstream
+coordinate/distance fix. No redshift-helper or conesearch recipe is used.
+Version 36 qualifies the WISE All-Sky, DECaLS DR5 and UKIDSS DR10
+producers. Affected saved selectors require recompilation. Matched-source
+classification and photometry stay on the crossmatch record.</p>
+<p>Version 37 adds <code>get_summary</code> to the existing Get operations. A plain
+<code>with summary</code> selects an object-summary recipe. An explicit feature component
+or a feature condition on an available summary retrieval selects the feature
+recipe. Object lookup retains its original route. ALeRCE ZTF projects the exact
+<code>27.5.7a32.dev1</code> rows from its legacy feature history. Rubin requests <code>27.9.0</code>
+through the versioned feature REST endpoint, then checks the same version on the
+returned rows. The builder binds the name and band from each row and assembles
+one summary per requested candidate and declared version. Receipts preserve the
+entire response. Conflicting values make that leaf unknown, with a bounded
+diagnostic. Replay and continuation preserve the candidate's other features.
+The provider spelling hints are generated from captured responses and never
+rewrite authored paths.</p>
+<h3 id="declarations-are-complementary">Declarations are complementary<a class="headerlink" href="#declarations-are-complementary" title="Link to this section">#</a></h3>
+<p><code>endpoints.yaml</code> describes physical calls; <code>mappings.yaml</code> gives returned fields
+meaning and transformations; per-provider <code>capabilities.yaml</code> declares which
+requests finite recipes satisfy, with required material and completeness claims.
+<code>CapabilityGraph</code> is their derived index, not another scientific authority.
+Recipe failure must not fall back to unrelated legacy endpoint evidence.</p>
+<p>Predicate bindings may include physical constant <code>params</code>, using the same
+<code>{value: ...}</code> form as latest-selection bindings. Each name must be a declared
+endpoint parameter distinct from that binding's primary parameter; the existing
+constant validator checks types, enums and finite JSON values. Constants are sent
+whenever their binding is realized, including implied producer selectors. Different
+values from realized bindings, recipes or selection bindings fail planning. The
+ALeRCE/ZTF <code>best.class</code> binding explicitly sends <code>ranking=1</code> for both raw class
+and taxon-derived queries, preserving the previous top-class meaning.</p>
+<p>A predicate-binding <code>path</code> may name its producer/channel, checked against that
+endpoint's mappings. Qualified predicates use only compatible bindings. An
+unqualified raw-class equality may borrow a qualified binding only when the
+other producers of that path across the whole pair cannot emit that literal,
+according to their complete declared vocabularies (all statuses and sentinels).
+Unknown producers/vocabularies cannot establish exclusivity. Native TNS labels
+remain intact; headline/default-confirm exclusion never removes <code>best.class</code>.</p>
+<p>Graph construction reuses a bounded process-local cache keyed by provider root
+and a digest of every provider YAML's path and bytes, plus the ontology used to
+validate recipe delivery domains. Edits, additions and deletions invalidate the
+cache independently of timestamps. Cached graphs are deeply immutable, including
+nested transform maps; callers can use dataclass replacement for isolated variants.
+Execution and classifier policies remain outside graph construction.</p>
+<p>Runtime YAML parsing shares the safe LibYAML loader when available, with the
+Python safe loader as fallback; the shared helper rejects duplicate mapping keys
+with source file and line, including cached byte loads. Ordered ontology directives
+retain their separate reader and meaningful repetition.
+Classifier inventories, taxonomy, normalization mappings and endpoint declarations
+cache parsed content under resolved paths and byte digests, returning defensive
+copies so callers retain ordinary dict/list behavior without sharing mutable state.
+Mapping validation also keys on optional endpoint/unmapped siblings and ontology;
+inventory validation keys on taxonomy content. File edits and sibling lifecycle
+changes invalidate cached validation without relying on timestamps. Canonical IR
+collection-path validation likewise caches by resolved ontology path and content
+digest, parsing that exact snapshot so edits are visible within one process.</p>
+<p>Mapping <code>string_character</code> extracts one zero-based character and optionally uses
+the existing scalar map/default lookup; missing, non-string and short input is
+unknown. <code>uncertainty_guard</code> is restricted to <code>.error</code> leaves and only suppresses
+a value using a same-row field, optional character index, and exactly one of
+<code>invalid_values</code> or <code>invalid_bits</code>. It never substitutes a value or mutates raw
+payloads; missing guard data is unknown. The mapping loader checks option types,
+uncertainty scope and same-payload field ownership. Per-source mappings document
+the native codes; the shared builder applies them without provider branches.
+<code>requires_missing</code> accepts only absent or null same-row fields and lets native
+fallbacks keep a value and its error on the same source pair.
+<code>requires_match</code> requires a string field from the same row to fully match a
+validated pattern. It supports scientific checks such as Gaia source designation
+without treating a raw failure token as a delivered identity.
+<code>bit_test: {mask: ...}</code> is a standalone Boolean transform with a positive integer
+mask. Any set masked bit gives true; zero gives false; missing, negative or
+non-integer flags give unknown without coercion. It does not form a pipeline
+with another value transform.</p>
+<p><strong>Execution budgets.</strong> Tune <code>data_layer/execution/policy.yaml</code>, not provider declarations or Python
+constants. Pagination retains its per-discovery-execution page cap. The run-wide
+<code>evidence_soft_calls</code> warns in planning; <code>evidence_max_calls</code> fails before an
+additional evidence invocation would exceed the limit, asking for a narrower
+search. Counts cover <code>get_*</code>, <code>confirm</code> and candidate-dependent discovery follow-up
+calls across every origin/broker. A bound ID-list batch counts once; physical
+reuse and replay consume no new calls. Transport pagination remains independently
+capped. Failed evidence attempts consume budget, and policy limits are fatal even
+for supplementary calls. The approved discovery-evidence top-up case is explicit:
+unacquired evidence stays unknown with <code>evidence_topup_budget:</code>; it never becomes
+support or exact absence. Other evidence-limit failures remain fatal. No limit
+silently truncates a successful result.</p>
+<p><code>validate_dsl(...).plan</code> and planned runs expose per-pair <code>expected_calls</code> and
+<code>plan_warnings</code>, separately from acquisition warnings. Bounds use declared batching
+and known lookup populations; unbounded populations report unknown and warn rather
+than borrow a page size as a completeness proof. Estimates do not reserve calls or
+reject a plan: actual execution enforces the hard budget. Cost metadata is omitted
+from serialization. Existing positional pagination-policy construction takes the
+new defaults from the packaged YAML; authored policy files declare all three
+positive integer evidence keys. <code>evidence_latest_walk_max_calls</code> bounds the
+declared newest-first walk, including its discovery page requests and fallback
+attempts. It fails with "narrow your search" before another call exceeds the
+bound; ordinary evidence and pagination
+limits remain independently enforced. A route without <code>order: newest_first</code> in
+<code>selection_bindings.latest</code> retains complete evaluation followed by local ranking.
+The loader accepts only that value, only on a latest binding with a recency path.
+Every discovery stream must carry the claim; composite summary/history plans keep
+evaluate-then-rank. Current simple walk routes are ALeRCE/ZTF and ALeRCE/LSST
+<code>query_objects</code>, and Lasair/ZTF and Lasair/LSST <code>query</code>, including ALeRCE's audited
+taxon label streams. LSST routes declare their audited TAI comparison scale.
+Ordering is never inferred from physical parameter names. Lasair's walk compiles
+<code>ORDER BY objects.jdmax DESC, objects.objectId</code> only after all identity-ordered SQL
+fragments are conjoined; its existing identity-ordered scan remains the complete
+non-walk/fallback path. ALeRCE's API accepts one sort column, so the walk reads an
+entire equal-MJD group before sorting survey/object IDs locally. Repeated IDs
+across pages or non-monotone received pages cause fallback, not trusted partial
+selection; a tie group exceeding a limit fails rather than being cut short.</p>
+<p>Version 10 adds optional <code>StepRun.latest_walk</code>, omitted when unset. <code>completed</code>
+records <code>exhausted_plan_indexes</code> and the last examined <code>cutoff</code> (MJD, survey,
+object ID). "Examined" means one candidate's discovery residual and, if eligible,
+whole initial condition and every initial confirmation were assessed, including
+permitted unknown outcomes. Fetching/lookahead and duplicate membership do not
+advance the cutoff. A null cutoff requires all walked discovery plans exhausted.
+Later work consumes the selected view and never refills beyond that frontier.
+Chunk-5 exact absence can use a walked plan only if its index is explicitly
+exhausted. A <code>fell_back</code> receipt requires completed fallback results; the step's
+own <code>discarded_execution_ids</code> remain raw audit receipts but are excluded from all
+views, temporal proofs, absence decisions, reuse and replay. Temporal validation
+and recency-history alignment use only active execution IDs. Owning evidence
+steps also retain their own discarded attempt receipts. A bounded
+<code>recency_order_violation:</code> warning names the route. Fallback and new acquisitions share the original call budgets.
+Compatible older runs load without a new refusal or implicit version upgrade;
+their completed prefix remains immutable. This is the completed item-4a contract;
+future route admission still needs its own ordering and completeness proof.</p>
+<p><code>with</code> requirements use Portfolio record nouns and admitted abstract families.
+Ontology components and enum values do not become standalone request nouns. The
+<code>measurement</code> record, explicit <code>lightcurve</code> series product, <code>data_product</code> artifact
+and transient display projection remain distinct. Existing <code>GetLightcurveStep</code>
+retrieval remains separate from opt-in local <code>LightcurveStep</code> derivation.
+Version 13 admits <code>with lightcurve using photometry_v1</code> using that existing
+operation. Its registered name is defined once as <code>LIGHTCURVE_DERIVATION_METHOD</code>
+in <code>orchestration/ir/models.py</code>; no method field, registry or new operation is
+introduced. It requires earlier broker lightcurve material, makes no physical
+calls, and produces separate <code>lightcurve@alertissimo:&lt;broker&gt;</code> records with
+<code>--derived_from--&gt;</code> edges carrying the method. Sources and historical views remain
+immutable. Staging and receipt replay derive before downstream Filters; continuation
+retains completed views. Completeness is inherited through those provenance edges
+using existing transient collection proofs, never fabricated persisted fields.</p>
+<p>Array selectors now use mapping declarations, including the originating payload
+when known. Missing arrays remain candidates if declared; rate-only products do
+not compete for <code>points</code>. Declaration-dependent ambiguity belongs to orchestration
+validation, while canonical IR retains provider-independent expression validation.
+Both validation and runtime use the same declared-product index. The version bump
+also covers formerly ambiguous selectors that now resolve: <code>lightcurve.points</code>
+and <code>lightcurve.forced_photometry_points</code> ignore Fink's rate/colour/feature-only
+products; qualified array selectors likewise ignore sibling payloads whose mappings
+cannot produce their array. <code>lightcurve.magnitude_rate_points</code> still needs a
+producer qualifier when both native rate methods are available. Native and derived
+products both declaring the selected array remain ambiguous. Older workflows/runs
+load unchanged, without a new refusal.</p>
+<p><code>with measurement</code> uses <code>GetMeasurementStep</code> and provider-local <code>get_measurement</code>
+recipes for the broker's existing per-epoch observations, including supplied limits.
+It shares the existing retrieval, binding and material-lineage owners. Optional
+forced calls follow the lightcurve policy. No recipe means unsupported acquisition;
+incidental measurement predicates retain their existing scheduling. Measurement
+record counts remain open; the audited detection-count rules below apply only to
+eligible lightcurve populations. ALeRCE/LSST retains forced-only measurement epochs
+and own-epoch forced values on detections without merging them with the forced
+series product. LSST precovery arrives through alerts after discovery and depends
+on retrieval time; missing magnitude/flux is never an ordinary limit flag.</p>
+<p>An ontology-valid <code>with &lt;product&gt;.&lt;component&gt;</code> records qualified semantic references
+in the Get's <code>required_components</code>. The existing resolver promotes every producing
+call within that product's own recipe, without changing declarations or importing
+another operation's calls. References strengthen matching unexecuted Gets; completed
+continuation prefixes stay immutable. Required empty successes keep the object;
+existing receipts can prove an empty requested array transiently, without adding
+Portfolio fields or fabricated records. Missing/malformed arrays and normalization
+loss are not empty evidence. Scalar values keep their existing existence semantics;
+container existence asks for supplied content. Sibling arrays are distinct, while
+multiple records carrying the requested array remain ambiguous. Unrestricted
+nonempty histories remain open; only the audited detection subsets can close count
+bounds. Empty component metadata is omitted from serialization;
+nonempty metadata requires version 3, preserving older workflow wire formats.</p>
+<p>Initial measurement, product and classification conditions may
+schedule missing evidence through existing Get recipes before a whole-condition
+Filter and latest. Multi-source discovery proves each origin/broker pair through
+the same population and material checks as single-source discovery. The existing
+Search/Get/Filter IR retains each pair's native superset plus the full question;
+the planner verifies that correspondence before realizing source-specific calls.
+Only
+automatic Gets carry optional <code>evidence_for</code>, a later initial Filter index; explicit
+requirements win without duplicate acquisition and retain strict failures. One
+candidate's unavailable automatic evidence is excluded with a bounded route warning;
+failure for every requested candidate and execution limits remain fatal. Get and
+Confirm acquisition share the same execution owner; Confirm behavior is unchanged.
+Existing bound-call receipts reconstruct exclusions on replay without new result
+fields. Marker indices survive continuation; unset markers are omitted. This field
+requires version 4, and every subsequent stored-shape change gets a new version.
+Automatic classification uses the existing classification recipe: every
+required call must succeed for the candidate, even when another method returned a
+supporting label. Successful empty material stays unknown. Existing producer/channel
+and method-selection guards remain; native scalar discovery retains its residual
+boundary when it already supplies the condition. A search previously
+unable to evaluate its initial material may schedule these Gets before the initial
+Filter and attached Confirm. Confirmation capability checks still validate each
+voter's own recipe, and confirmation acquisition stays strict. Already-admitted
+search and lookup confirmation retain their existing proposition behavior; lookup
+questions do not acquire an additional source-broker condition. Collection voting
+and unbounded, unaudited taxon discovery remain outside admission.</p>
+<p>An abstract-family request expands deterministically into supported concrete Gets
+using the supplied capability graph and candidate origins. Identical explicit or
+continued requests are deduplicated. Deferred members are not activated, an empty
+expansion fails, and admitted required-call failures are not silently skipped.
+Family-level producer/method restrictions and predicates are rejected rather than
+distributed across heterogeneous children. <code>$is</code> expresses transitive family
+membership without copying fields; abstract containers cannot be instantiated.</p>
+<p>The recipe interpreter currently inspects IR field/operator contracts through
+lazy imports in <code>data_layer/runtime/recipes.py</code>. This is an explicit, bounded
+schema bridge, not another workflow implementation. The dependency graph is not
+strictly acyclic. Relocating that compiler requires preserving one implementation
+and graph behavior; do not duplicate IR schemas or add a coordinator to hide it.</p>
+<h2 id="scientific-invariants">Scientific invariants<a class="headerlink" href="#scientific-invariants" title="Link to this section">#</a></h2>
+<ul>
+<li>Preserve semantic IDs, upstream assertions and original evidence. Keep ontology
+  levels as declared by the ontology, including the survey container's L7. The
+  old L0-L3 directory sketch is historical rather than the package map.</li>
+<li>Candidate identity is survey plus object ID. Catalogue context does not become
+  candidate classification just because it contains a class label.</li>
+<li>Required evidence precedes whole initial-condition evaluation; admitted global
+  <code>latest</code> follows initial selection. A later <code>filter</code> does not refill a population.</li>
+<li>Candidate filters select objects; measurement display controls select plotted
+  values. Neither deletes evidence from a surviving object.</li>
+<li>Compare label/metric on the same assertion. Missing evidence is unknown, not a
+  positive NOT result or a quorum vote. Confirm counts explicit voices, not proven independent methods.</li>
+<li>Stage selected IDs for downstream requests and finalize immutable material views
+  afterward. Execution reuse does not erase scientific Step occurrences.</li>
+<li>Fresh and reused targetless enrichment extend only the source candidate
+  population; complete physical responses remain available as execution evidence.</li>
+<li>Keep exact time bounds and resolved clocks. Pagination caps fail explicitly;
+  there is no DSL 24-hour cap or permission to silently truncate.</li>
+<li>Probability, raw score, rank and observation/production/retrieval times are
+  distinct. Scaling a score does not calibrate its scientific meaning.</li>
+</ul>
+<h3 id="predicate-and-confirmation-scope">Predicate and confirmation scope<a class="headerlink" href="#predicate-and-confirmation-scope" title="Link to this section">#</a></h3>
+<p>Each exact <code>(record noun, producer, channel)</code> selector has one assertion witness
+across the whole Boolean expression, including mixed summary/classification
+conditions. Different explicit selectors can have different witnesses. If native
+pushdown consumes one condition but leaves another on the same selector local,
+retain the original predicate as residual: server object selection does not
+identify its assertion witness. Required projected material must prove that
+residual can be evaluated before execution.</p>
+<p>For ordinary scalar comparisons, missing/null/nonfinite values, incompatible types
+and nonscalar operands are unknown. Numeric strings are not coerced and booleans
+are not scores. Only established True selects or votes. NOT preserves unknown.
+Explicit NOT EXISTS checks all matching records in the current material view; a partial record cannot
+prove absence if another supplies the field. This is not evidence of absence at
+an unqueried provider or proof of retrieval completeness.</p>
+<p>Version 8 admits discovery origin/broker lists and lookup broker lists. A lookup
+names exactly one survey; stored canonical source lists retain their meaning.
+Lowering writes the explicit Cartesian product into existing Step.sources; every listed pair must
+plan, and failures name that pair. The existing normalization owner merges only
+matching survey/object IDs, retaining all broker assertions and execution evidence.
+Version 9 adds optional <code>EndpointPlan.discovery_evidence_from</code>, omitted when empty.
+These earlier same-survey/broker discovery-plan references qualify a candidate
+input; they are not a fourth dependency mode. The existing exclusive dependency
+check remains, with an additional rejection of discovery evidence plus whole-call
+execution reuse. Earlier runs load and continue without adding these references.
+Exact, exhausted searches may settle misses only with complete native temporal
+membership on the declared mode; supersets require shared evidence top-ups.
+Discovery hits retain whole-headline verification. Completed classification
+receipts are shared with confirmation; unacquired budget-limited evidence remains
+unknown with bounded diagnostics. Replay resolves the same decisions from stored
+receipts and never calls providers. Cross-pair <code>latest</code> remains one global ranking
+of confirmed survivors, using the original discovery recency and each pair's
+existing admission rules; this does not grant LSST routes a new temporal contract.</p>
+<p><code>result.found_by(portfolio)</code> reads the discovery occurrence's own root executions.
+Later enrichment, confirmation and evidence calls never add discovery credit.
+An individual discovery stream cannot be reused as evidence for a same-survey
+union containing objects found only by another stream. With multiple explicit discovery brokers,
+omitted confirm via lowers exactly like their explicit broker list, with no
+producer voices; bare confirmation keeps its existence meaning, and unqualified
+classification conditions use headlines. A single discovery broker still requires
+via. Compatible older explicit-source workflows retain their version; default
+confirm in an older continuation requires recompilation. A headline-taxon condition
+targeting an empty headline inventory is admitted with an always-unknown plan
+warning; it never becomes support, including under NOT.
+On continuation, prior headline warnings remain pinned with the completed prefix;
+only new acquisitions or assessments consult the current classifier inventory.
+Local filters over prior material do not reload policy. Exact-search absence and selective top-ups share discovery receipts; cross-pair
+latest ranks the resulting candidates globally. The declared newest-first walk
+and its version-10 receipt are described above. No IR operations or runtime
+layers are added; optional predicate-binding <code>params</code> is the approved declaration
+extension described above.</p>
+<p>One authored confirmation condition survives intervening material requests,
+initial selectors and view ordering. Filter, Match or an earlier Confirm ends
+attachment; a new API fragment does not inherit a prior call's proposition.
+Different canonical conditions in one confirmation stage are ambiguous and rejected;
+repeated identical conditions are not. A bare Confirm asks about existence.
+Each voter must prove the whole proposition from its own occurrence-local evidence.</p>
+<h2 id="shared-photometry">Shared photometry<a class="headerlink" href="#shared-photometry" title="Link to this section">#</a></h2>
+<p><code>data_layer/presentation/portfolio_lightcurve.py</code> is the single row extractor for
+typed and serialized Portfolios. The upload viewers and investigation adapter
+consume it. It expands supported bands/quantities and distinguishes ordinary,
+forced and upper-limit evidence, preserving unknown errors and negative fluxes.
+An exposure's limiting depth alongside a measured value is retained as record
+metadata, not plotted as a fabricated additional non-detection.
+Adapters may attach record-local provenance and formatting, not re-parse field
+names. Do not mix flux with magnitude on an axis, treat limits as measured
+brightest/latest magnitudes, discard valid zero coordinates, or manufacture
+records. Keep original evidence accessible through the inspector.</p>
+<h2 id="retired-code-and-compatibility">Retired code and compatibility<a class="headerlink" href="#retired-code-and-compatibility" title="Link to this section">#</a></h2>
+<p>The old executable <code>core.schema</code>/<code>core.orchestrator</code>, SMBBH pipeline, broker adapter
+implementations and global capability-string loader are retired. They maintained
+a competing IR/API route disconnected from the public facade. Source is retained
+in Git history. Clients of those prototype classes must use <code>alertissimo.api</code>
+or the canonical data-layer interfaces.</p>
+<p>Old import paths under <code>core/portfolio</code>, <code>core/brokers/execution</code> and the remaining
+registry shims still alias the exact canonical objects. They are compatibility
+imports, not engines. Do not reconstruct the removed broker factory behind them.</p>
+<h2 id="functional-priorities">Functional priorities<a class="headerlink" href="#functional-priorities" title="Link to this section">#</a></h2>
+<p><a href="next-functional-work.html">Next functional work</a> owns the implementation IDs,
+current/target states and completion criteria. The reviewed headline selection and
+finite vocabulary policy is recorded in <a href="classification-policy.html">classification headline policy</a>.
+It is integrated as stored <code>classification@headline:&lt;broker&gt;</code> records. Shared
+presentation reads the stored result; it never derives scientific fields. Normalized
+Confirm composes its own classification recipe evidence per broker before voting.
+Continuation preserves finalized prior material and its pinned policy interpretation. Fresh ALeRCE/ZTF classification retrieval
+now supplies broker-selected LC and stamp summaries alongside all probability
+versions through its existing declarative recipe.</p>
+<p>Provider-local <code>classifiers.yaml</code> files (schema 2) own per-classifier vocabularies,
+kinds and selection rules. The separate ordered <code>headline</code> list owns precedence;
+inventory order does not. Reviewed candidate rows can support a taxon; catalogue
+and unreviewed rows cannot. Conditional models, filter tags and score-only entries
+cannot be headlines. Both ANTARES pairs have empty headline lists. C2 covers all
+sources named by current mappings/captures, including embedded Fink assessments
+without changing their record ownership. Score annotations and tag membership
+do not become categorical candidate evidence. DeSoto's existing mapping interface
+remains unverified, and ANTARES captures do not establish Superphot+ input survey.
+Inventory producer identifiers use the existing record-builder semantic slug
+normalizer; raw names stay in descriptions, and C5 normalizes listings identically.
+Shared reviewed YAML rows retain model-specific vocabularies and parent meanings.
+Six ALeRCE branch classifiers are conditional; anomaly verdicts remain filter tags.
+Version 6 materializes each native classification record's own reviewed taxon and
+status. Supplied best wins over explicit rank 1; selection never crosses records,
+versions or producers. Qualified native taxon uses semantic slugs; unqualified
+taxon remains headline-only. Conditional input-survey proof remains mandatory.
+Native and headline policy digests cover only their owning classifier entries
+(and the headline list for headlines) plus used taxonomy nodes and ancestry.
+Raw values, immutable record/view history, edges and execution attribution are
+preserved; stored interpretations are not reloaded by presentation/continuation.
+Older workflows referencing native derived fields, producer-qualified best
+containers or classification interpretation digests must recompile with version 6.
+Version 7 adds optional Source.producer only on Confirm sources, omitted on
+the wire when unset. Explicit classifier voices use their own reviewed native
+assessment and keep the candidate survey. A classifier absent in that survey
+abstains, even if another candidate survey admits it. Voices from one broker share
+classification acquisition and are not independent opinions. Compatible older
+broker-only workflows keep their meaning; producer voices in older workflows
+require recompilation. Reviewed positive headline equality can narrow ALeRCE/ZTF discovery:
+classifier-local reviewed labels form a native class union through existing
+non-exact bindings, merged by survey/object ID. Shared classification retrieval
+and the whole original local condition verify every survivor before confirm/latest.
+Fink/ZTF remains deferred for historical-index/latest-headline misalignment;
+ALeRCE/LSST remains deferred for native/headline-version alignment. The classifier
+policy guide records the per-route audit and native rank-1 contract. This uses
+existing Boolean IR and Search/Get/Filter operations without a version bump.
+The same owner admits named ALeRCE/ZTF LC/stamp and BHRF forced-photometry model
+taxon discovery under their reviewed rank-one label contracts. Labels belong to
+the named model, without headline precedence. BHRF's qualified binding supplies
+its case-sensitive native classifier name through existing constant params; the
+generic class binding remains the fallback for other producers. Conditional and
+unaudited models stay bounded. See the policy guide's dated native route audit.</p>
+<p>The weekly/manual classifier audit is an operational tool, separate from offline
+test CI. It reuses existing classification recipes, compares confirmed listings
+and finite probes, and reports drift in one rolling issue. Only complete listings
+establish removals. Safe additions go to draft PRs as unreviewed rows; reviewed
+meaning, versions and headline precedence are never changed automatically.
+Unknown-kind classifiers remain issue-only, with three-label headline suggestions
+marked for kind review and carried forward even when later probes omit them.
+No kind is guessed and no PR auto-merges. The classifier policy guide owns the
+<a href="classification-policy.html#drift-checks-weekly-audit-and-review">credentials, probe coverage and review procedure</a>.</p>
+<ul>
+<li>Headline normalization maps selected native labels to ELAsTiCC code sets plus a
+  reviewed local extension. Explicit ancestry gives support/opposition/unknown;
+  aliases resolve once into strict frozen IR tuples that never reach pushdown. <code>best</code> does not choose a scientifically strongest cross-broker result.
+  Prefer the broker-designated headline; use the reviewed Alertissimo method
+  default where designated. Keep native outputs, scope, conflicts and alternatives.
+  No cross-method score comparison or additional probability threshold is used.
+  Confirm retains broker-local evidence and counts each explicit voice at most once.</li>
+<li>Catalogue coverage is a major workstream. Extend existing debt/audit machinery,
+  mapping every scientifically established field possible and correcting existing
+  meanings. Preserve catalogue-source scope and producer/channel attribution.</li>
+<li>Complete semantic discovery and uniform within/first/last/latest behaviour.
+  Native and complete local realizations may differ; population and meaning may
+  not. A missing recipe is an implementation gap, not provider impossibility.</li>
+<li><a href="dsl-collections.html">Collection predicates</a> use ontology path parameters,
+  relative element paths, filtered aggregates and parenthesized quantifier bodies.
+  Extend existing semantic-model/expression/IR owners rather than add an engine.
+  The ordered ontology reader retains array items and scoped parameter domains;
+  syntax/IR adds scoped aggregates and quantifiers. Local evaluation extends the
+  existing normalization predicate owner with ranges and Kleene quantifiers.
+  The existing capability validator/planner admit filters from guaranteed preceding
+  required-call outputs and projections, preserving origin and classifier scope.
+  Static product ambiguity uses occurrence-local/inherited material. Initial
+  collections can use scheduled Gets per candidate origin/broker pair before latest;
+  unsupported populations or unproven material still fail admission after item
+  4a's closeout. Collection confirm is rejected. Scalar continuation retains its
+  version; collections require 2. Ambiguity uses existing StepRun warnings,
+  surviving rejected candidates, serialization and immutable continuation.
+  Recorded initial-evidence abstentions, budget-unknown top-ups and receipt-backed
+  recency fallback warnings are retained; other acquisition warnings still block
+  continuation. Physical audit projection follows the
+  material decision rather than re-evaluating collection fragments. Synthetic
+  transient evidence exercises complete bounds. Existing ZTF material detection
+  proofs plus raw-row/normalized-point accounting can close detection-only counts
+  for ALeRCE, Lasair and ANTARES. Batch parents and global source indices stay
+  identity-bound; unknown/lost rows withhold closure. Delivery is separate immutable
+  RecipeCall metadata: g/r for ALeRCE/ANTARES, g/r/i for Lasair. Empty histories can
+  supply scoped zero-count receipts without fabricated records. Proof inspection
+  never invokes lazy getters. Mixed nonempty totals, extrema, measurement and LSST
+  completeness remain open. Required-component receipts independently prove explicit
+  empty arrays; no persisted result fields are added.
+  No Portfolio/result schema or runtime layer is added. WorkflowIR carries
+  <code>dsl_version</code>: new construction uses 34; unversioned serialized IR loads as 1,
+  and newer versions are refused. Existing version-1/2/3/4 workflows retain their
+  versions, except the refused pre-version-5 combination of confirm and latest;
+  <code>get_measurement</code> requires 3 and cannot implicitly upgrade continuation.
+  Route delivery and collection completeness are
+  separate evidence; observed bands establish neither the full domain nor completeness.</li>
+<li>Preserve measurement/product/display boundaries. Non-detections are measurements;
+  missing flux alone does not establish one, and limiting depth alongside a value
+  is not another observation.</li>
+<li>Cutouts follow the higher-priority scientific work. Optional <code>as p</code> bindings and
+  on-demand FP computation remain deferred. The component rule retains Portfolio
+  nouns and preserves automatic supplementation when no component is required.</li>
+</ul>
+<p>The <a href="provider-field-coverage.html">field coverage contract</a> owns the audit
+checklist and dated targeted-catalogue snapshot. The existing
+<a href="discovery-integration.html">discovery guide</a> remains the implementation support
+baseline. Neither a mapping nor an admitted plan is live acceptance.</p>
+<h2 id="catalogue-producer-domains-and-gaia-source-depth-version-17">Catalogue producer domains and Gaia source depth (version 17)<a class="headerlink" href="#catalogue-producer-domains-and-gaia-source-depth-version-17" title="Link to this section">#</a></h2>
+<p>The existing ordered ontology/domain owner reads <code>producer_domains</code> beside the
+survey <code>domains</code> on the photometry filter parameter. Crossmatch quantifiers use
+the referenced catalogue producer; native products retain their survey domain.
+The shared IR/domain helper serves validation and normalized evaluation, with
+no band inference from delivered values and no union of incompatible producer
+domains. Missing declarations are explicit; empty declarations never fall back
+to survey bands. Gaia DR3 declares G/BP/RP/Grvs on both ANTARES pairs.</p>
+<p>ANTARES Gaia source mappings use the reviewed source-only quantities, native
+instrumental flux units and corrected mas-to-deg angular uncertainties. Ontology
+descriptions stay generic; per-field mappings own catalogue definitions,
+algorithms and percentile conventions. Source DSC outputs have short <code>dsc_*</code>
+prefixes and never populate source <code>best</code> or candidate headlines. Version 17
+requires recompilation only for affected historical Gaia references or catalogue
+filter quantifiers; other old workflows preserve their version. Receipts are
+never migrated. The <a href="provider-field-coverage.html#antares-gaia-dr3-source-depth-version-17-5-december-2026">Gaia source contract</a>
+records coverage, renames, units and fixture evidence. Later catalogue changes
+remain separate PRs.</p>
+<p>Version 18 names ANTARES's Gaia variability source output <code>catalogue</code>, with its
+native class and method and no source-best selection. Bailer-Jones geometric and
+photogeometric posterior distances remain separate estimates in pc; unverified
+upper-bound aliases were initially kept in the ledger. Version 19 maps the accepted
+case-disambiguated CDS upper bounds in pc, guarded by frozen quantile-order tests.
+The frozen distance payload is ZTF-only.
+The shared semantic-path owner lists retired output spellings with their
+producer/channel scope, replacement and introduction version. Compilation,
+component checks, collection validation and result ordering use that owner, so
+retired names cannot fall through an ontology wildcard. Historical workflows
+touching the renamed output require recompilation; unrelated workflows retain
+their version and completed receipts are never migrated. See the
+<a href="provider-field-coverage.html#antares-gaia-variability-and-bailer-jones-distances-version-18-5-december-2026">variability and distance contract</a>.</p>
+<p>Version 19 reviews AllWISE on both ANTARES pairs: profile-fit magnitudes are
+<code>psf.mag</code>, instrumental flux is <code>flux.native</code> in DN, standard apertures remain
+separate, and native flags retain their documented interpretation. AllWISE bands
+are W1/W2/W3/W4, independently of candidate survey and observed values. Old
+AllWISE generic-magnitude references require recompilation; unrelated historical
+workflows retain their version and receipts. New DSL filter quantifiers reject
+an explicit empty producer domain with the producer's name. Historical empty-domain
+predicates still load and replay to unknown. See the <a href="provider-field-coverage.html#antares-allwise-depth-version-19-5-december-2026">AllWISE contract</a>.</p>
+<p>Version 20 reviews 2MASS PSC on ANTARES/ZTF; no reviewed LSST payload is declared.
+Primary magnitude errors now map native combined total <code>*_msigcom</code> values, with
+F/U/X flags suppressing invalid uncertainties. Only affected older ZTF uncertainty
+references require recompilation; other historical intent and receipts retain
+their values and version. Source bands are J/H/K, and the position error ellipse
+keeps arcsec axes and degrees East of North. AllWISE standard-aperture limits use
+bit 32 independently of the band's primary limit flag; <code>sigra</code> stays ledgered
+because the on-sky projection convention is not explicit in the checked source.
+See the <a href="provider-field-coverage.html#antares-2mass-psc-depth-version-20-6-december-2026">2MASS and AllWISE delta contract</a>.</p>
+<p>Version 21 reviews GSC source context on both ANTARES pairs. The source identity
+uses the public <code>hstID</code>, after a collision check across all six frozen rows;
+there is no fallback to the internal <code>gscID2</code>. Historical intent referencing an
+affected crossmatch identity requires recompilation; unrelated version-20 intent
+still loads, and completed receipts retain their original IDs. GSC declares
+U/B/V/R/I/J/H/K/Jpg/Fpg/Npg bands independent of candidate survey and delivered
+values; null J/H/K placeholders remain unknown. Native morphology and flags
+describe the source, with no source <code>best</code> or transient vote. The unverified
+position-angle convention stays ledgered. See the
+<a href="provider-field-coverage.html#antares-gsc-depth-version-21-6-december-2026">GSC coverage contract</a>.</p>
+<h2 id="fink-classification-producer-split-version-26">Fink classification producer split (version 26)<a class="headerlink" href="#fink-classification-producer-split-version-26" title="Link to this section">#</a></h2>
+<p>Fink science module names now own the native model records: random_forest_snia,
+snn (both questions share one producer), kilonova, microlensing, superluminous,
+anomaly_detection and cats. The broker composite retains <code>classification@fink</code>
+best. Embedded catalogue labels use the matched-source assessment. Producer
+qualifiers distinguish assertions: two questions in one SNN record share one
+witness, while explicitly different producers are independent witnesses.</p>
+<p>Blazar diagnostics, is_transient and ELEPHANT image tests are native-name summary
+features, without fabricated class labels or a new feature product. Native
+Fink science package and broker versions stay in provenance; a software package
+version is not a claimed training checkpoint. CATS's captured 8.52.0 science /
+5.0rc0 broker contract explicitly supplies a class argmax and maximum probability;
+normalization preserves those numbers and does not reconstruct other classes.
+Other scores keep their measure and unresolved contest metadata.</p>
+<p>Classification recipes retain every required targeted material call. Named
+producer support is proved by the required output union, allowing complementary
+calls to return different static producers. Every call still needs classification
+outputs and direct target proof; an unproved dynamic producer cannot supply a
+named classifier. No provider-specific planner branch or recipe shape is added.
+Changed historical paths and affected broad assertion/summary counts require
+recompilation; unrelated older workflows and completed receipts remain intact.
+Shared classification presentation handles contests and continues to display
+historical assessment spellings from stored material.</p>
+<p>PR 2b (v27) materializes assessment taxa from reviewed producer vocabularies.
+Its v28 follow-up uses the same normalization owner to materialize
+<code>contest.&lt;positive&gt;.taxon</code> for delivered contests with known positives.
+The qualifier <code>within</code> stays in the inventory. These taxa describe the output
+targets and do not select a class or establish membership.</p>
+<h2 id="matched-source-catalogue-labels-version-29">Matched-source catalogue labels (version 29)<a class="headerlink" href="#matched-source-catalogue-labels-version-29" title="Link to this section">#</a></h2>
+<p>Matched-source labels use <code>crossmatch.classification.assessment.catalogue.class</code>.
+The Fink Gaia DR3 variability catalogue's class uses the same output. The
+catalogue producer and delivering broker remain on the crossmatch qualifier.
+TNS reports about the candidate keep their separate <code>classification@tns</code> record.
+Stored workflows with affected selectors require recompilation. Persisted
+material keeps the field names recorded at acquisition.</p>
+<h2 id="classification-remodel-foundations-version-25">Classification remodel foundations (version 25)<a class="headerlink" href="#classification-remodel-foundations-version-25" title="Link to this section">#</a></h2>
+<p>The classification core owns <code>taxon</code>, preserving <code>best.taxon</code> and allowing each
+assessment's reviewed target. The new <code>contest.&lt;positive&gt;.&lt;reference&gt;</code> container
+holds native probability/score measures. Contest vocabulary rows use a
+<code>positive.reference</code> label and <code>positive</code>/<code>within</code> taxon sets instead of <code>codes</code>;
+reference means within minus positive, and probability means P(positive | within).
+No taxon codes are copied onto the reference node. Unresolved task/checkpoint
+domains remain unreviewed, and score-only contest metadata cannot become a
+categorical headline, discovery label or default confirmation voice.</p>
+<p>Taxonomy code 0 resolves, everywhere, to the union of every dictionary root and
+its descendants, including future roots. Meta's stored numbering and children
+are unchanged. Local Star (1200, non-variable stellar source) and Galaxy (1300)
+are Static children, explicitly marked as Alertissimo extensions. Older intent
+using code 0 requires recompilation; unrelated older workflows still load.</p>
+<p>Summary features have native-name leaves at <code>feature.&lt;name&gt;</code> (multi-band) and
+<code>photometry.&lt;band&gt;.feature.&lt;name&gt;</code> (band-specific), with extractor/version in
+provenance and units in mapping descriptions. <code>crossmatch.transient.classification</code>
+reserves the association hypothesis separately from source classification.
+The new container namespaces refuse affected pre-25 intent with the recompilation
+remedy. These foundations do not move existing producer records, mappings or
+completed receipts.</p>
+<h2 id="paired-contest-quantifiers-versions-31-and-32">Paired contest quantifiers (versions 31 and 32)<a class="headerlink" href="#paired-contest-quantifiers-versions-31-and-32" title="Link to this section">#</a></h2>
+<p>Paired <code>any</code> and <code>every</code> bind delivered contests on one assertion. The body is
+evaluated locally and can test the pair's probability or score alongside its
+positive taxon. Paired <code>every</code> requires a named producer and uses the same
+assertion ambiguity rule as <code>every {output}</code>. Both return unknown on an empty
+domain. See <a href="dsl-collections.html">collection predicates</a>.</p>
+<h2 id="antares-catalogue-closeout-version-24">ANTARES catalogue closeout (version 24)<a class="headerlink" href="#antares-catalogue-closeout-version-24" title="Link to this section">#</a></h2>
+<p>The query-context leaf <code>separation.from_search_center</code> is retired. NED
+<code>Distance_arcmin</code> and Fink cone <code>v:separation_degree</code> remain raw specialist detail;
+none becomes <code>separation.total</code> or a transient association separation. Affected
+intent requires recompilation; unaffected older workflows and completed receipts
+retain their versions and fields. GSC Dec proper motion/error map in mas/yr on
+both ANTARES pairs after the 2.4 metadata check; RA's cosine convention, the
+pixel scale and an East-of-North shape orientation remain unestablished.
+2MASS <code>pts_key</code> and Gaia variability <code>solid</code> are bookkeeping, never source IDs.
+NED aliases remain unestablished pending a live capture. See the
+<a href="provider-field-coverage.html#antares-catalogue-closeout-version-24-6-december-2026">closeout contract</a>.
+The classification remodel is covered above. ANTARES locus-level features are
+tracked in the separate non-catalogue pass.</p>
+<h2 id="ned-source-context-version-23">NED source context (version 23)<a class="headerlink" href="#ned-source-context-version-23" title="Link to this section">#</a></h2>
+<p>ANTARES/LSST maps the reviewed NED subset in the existing crossmatch record:
+foreground extinction/reddening, unbanded magnitude, native morphology,
+heliocentric radial velocity, CMB Hubble-flow distance and cosmological distance
+kinds. Null values remain unknown; distance/scale units require their own known
+input. The original search-centre offset stays raw and ledgered after the closeout.
+No source best, transient hypothesis or cosmology is inferred. See the
+<a href="provider-field-coverage.html#antares-ned-depth-version-23-6-december-2026">NED field contract</a>.</p>
+<p>Fixed <code>photometry.unbanded</code> is outside all filter domains. Fixed ontology
+children take precedence over dynamic children consistently in path validation,
+canonicalization and parameter scope resolution. Version 23 refuses historical
+intent in the newly reserved unbanded/cosmological/kinematics/morphology
+namespaces; unaffected older intent loads unchanged. Completed receipts remain
+untouched. ANTARES catalogue depth stops here pending maintainer review.</p>
+<h2 id="literal-parameter-spelling-version-22">Literal parameter spelling (version 22)<a class="headerlink" href="#literal-parameter-spelling-version-22" title="Link to this section">#</a></h2>
+<p>ANTARES/LSST's reviewed MILLIQUAS subset adds native B/R magnitude channels and
+the <code>[B, R]</code> producer domain. The release remains unpinned; <code>qpct</code> remains raw
+ledger debt, and native source labels never supply candidate headlines or a
+selected source <code>best</code>. This additive data slice keeps version 22 and the existing
+lookup recipe. See the <a href="provider-field-coverage.html#antares-milliquas-depth-6-december-2026">MILLIQUAS field contract</a>.</p>
+<p>Version 22 preserves literal ontology-parameter spelling in expressions, including
+bands, outputs and other dynamic names. Parsing keeps the input; scope resolution
+canonicalizes only fixed ontology keys, including within collection elements.
+Producer/channel qualifiers canonicalize to lowercase slugs when parsing DSL;
+literal path parameters retain their native case. Normalization
+preserves <code>{output}</code> case while retaining punctuation-to-underscore sanitization;
+producer slug normalization remains unchanged. Thus ALeRCE's vector uses
+<code>assessment.SNIa</code>, while Fink's declared lowercase outputs retain their names.
+Result-view ordering uses the same reference resolution, without execution sorting.
+Historical workflows with literal band/output components, or possibly folded
+other parameter values, require recompilation from DSL text. Fixed paths and
+unfolded parameter placeholders keep their version; completed receipts are never
+rewritten. A vocabulary-backed spelling hint is a warning, never a case-insensitive
+alias or a change in admission. The showcase includes literal Gaia/AllWISE bands.</p>
+<h2 id="quantity-paths-version-16">Quantity paths (version 16)<a class="headerlink" href="#quantity-paths-version-16" title="Link to this section">#</a></h2>
+<p>A scalar bracket leaf may carry metadata children: <code>redshift</code> and
+<code>redshift.error</code>, <code>distance.estimate.geometric</code> and its <code>.modulus</code>, or
+<code>position.ra</code> and <code>.error</code>. Reusable scalar roots participate in <code>$ref</code> composition
+through the existing SemanticPathModel. Quantities have no <code>.value</code> wrapper;
+<code>_classification_core.value</code> is a measure kind and remains unchanged. Qualifiers
+are children rather than <code>_error</code>/<code>_unit</code> suffixes. Mean error and error of the
+mean remain separate quantities, at <code>.error.mean</code> and <code>.mean.error</code>.</p>
+<p>WorkflowIR checks retired references before validating collections/components,
+with an explicit recompilation remedy; the semantic-path owner prevents wildcard
+fallback from accepting retired names. Only workflows touching changed paths or
+the collapsed containers' former presence semantics require recompilation.
+Other older workflows keep their version and load unchanged. Result-view
+ordering stays outside execution and rejects retired expressions too. Historical
+records and completed receipts are never rewritten. The full per-pair rename and
+fixture-equivalence report is in the <a href="provider-field-coverage.html#quantity-naming-consistency-version-16-5-december-2026">field coverage contract</a>.</p>
+<h2 id="temporal-comparison-scales-version-15">Temporal comparison scales (version 15)<a class="headerlink" href="#temporal-comparison-scales-version-15" title="Link to this section">#</a></h2>
+<p>Request time-encoder options and <code>selection_bindings.latest</code> declare <code>time_scale</code>
+(<code>utc</code> by default; <code>tai</code> only where the route audit establishes it). The existing
+TimeSelectionRealization retains that scale. EndpointPlan stores
+<code>recency_time_scale</code> only for TAI, so replay, latest walks, cutoffs and global
+ranking across surveys use the original source clock. Older compatible runs keep
+loading with UTC defaults; newer runs are refused by older runtimes.</p>
+<p>The shared temporal transform converts bounds and comparison keys only. Delivered
+MJD fields, numeric predicates and presentation values stay raw. TAI conversion
+uses Astropy's explicitly opened bundled leap-second table, with IERS downloads
+and leap-second URLs disabled. A locked conversion replaces external ERFA leap
+rows with bundled rows, then restores ERFA/config state. Coverage is checked
+against the represented instant and bundled expiry, never today's date. Beyond
+coverage, fail explicitly and require an astropy-iers-data update; never silently
+extrapolate. Historical replay therefore does not expire with wall-clock time.
+No provider switch, new clock service or parallel temporal evaluator is added.</p>
+<p>Lasair/LSST uses paged SQL object extrema for first/last and latest. Default
+within acquires singular identified histories, and checks their independently
+reported source count before accepting a completeness claim. Latest cone coverage
+resolves the existing mapped identity collection inside the native object wrapper;
+the required SQL summary's declared scale owns recency. Execution and replay use
+the same graph-backed checks without new persisted fields. Fink/LSST temporal and
+latest admission is reviewed as blocked by its hidden per-pixel cone cap; existing
+ID-bounded queries remain available. Fink/ZTF's remaining temporal/latest route
+has the reviewed pixel-scan and configured object-history limits too. Plain cones
+remain admitted with fixed caveats. ZTF declares <code>n=10000</code> as the production-tested
+mitigation, never as proof of completeness. LSST uses its permitted default of
+100; the previous 1000 was rejected upstream. The dated inventories record the audits.</p>
+<p>Both ANTARES surveys reuse complete native iterators plus singular identified
+source histories for coordinate-scoped discovery and temporal/latest cones.
+LSST Elasticsearch identity scoping uses the indexed array field corresponding
+to the mapping's existing first member; a numeric array index is never an
+Elasticsearch field.
+Complete mixed-survey cone recipes add a local mapped-object identity guard.
+The same-locus history supplies detection membership, first/last reductions
+and recency on its declared clock: ZTF UTC, LSST TAI. Mixed-survey index update
+order is not a walk claim. No persisted fields or scientific thresholds are added; the dated route inventory pins the
+client artifact, raw capture and execution policy.</p>
+<p>Endpoint <code>output.warnings</code> holds fixed, single-line caveats, validated both by the
+endpoint registry and graph loader. The known-prefix catalog and validator live
+in <code>data_layer/execution/models.py</code>. Bound calls carry immutable warning strings;
+successful execution, including an empty response, records each distinct caveat
+once per route and step in existing <code>StepRun.warnings</code>. No payload conditions,
+templating, provider branches, persisted fields or version bump are introduced.
+Only the two Fink cone endpoints declare caveats. They do not affect results,
+admission or errors; continuation preserves the returned population and its
+caveat without rediscovery. Other acquisition warnings retain their existing gate.</p>
+<h2 id="verification">Verification<a class="headerlink" href="#verification" title="Link to this section">#</a></h2>
+<p>Choose tests by changed owners. Presentation changes need both UI paths, scientific
+edge cases and frozen-fixture checks; provider changes need declaration validation
+and native/local population equivalence; orchestration changes need predicate,
+lineage, reuse and continuation regressions. Run package checks when packaged
+modules/resources change. Final CI must correspond to the implementation merged.</p>
+<p>AppTest does not execute editor JavaScript in a browser. Planning is not provider
+acceptance. Keep empty, unavailable, policy failure and nonempty PASS separate,
+with the tested SHA and actual scope. The user performs pushes/PRs/merges; provide
+copyable commands and reviewable bundles rather than mutating GitHub through tools.</p>
+    </article>
+    <footer class="page-footer">Generated from <a href="https://github.com/sambolino/alertissimo/blob/main/ARCHITECTURE.md"><code>ARCHITECTURE.md</code></a> by <code>scripts/build_docs.py</code>. Edit the Markdown, not this page.</footer>
+  </main>
+</div>
+
+</body>
+</html>

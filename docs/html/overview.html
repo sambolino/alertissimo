@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Overview · Alertissimo documentation</title>
+<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="assets/pygments.css">
+</head>
+<body>
+<header class="site-header">
+  <a class="site-title" href="index.html">Alertissimo documentation</a>
+</header>
+<div class="layout">
+  <nav class="sidebar" aria-label="Documentation">
+    <div class="sidebar-section">
+<p class="nav-home"><a href="index.html">All documents</a></p>
+<p class="nav-group">Introduction</p><ul>
+<li><a href="overview.html" aria-current="page">Overview</a></li>
+<li><a href="architecture.html">Architecture and development contract</a></li>
+</ul>
+<p class="nav-group">Language</p><ul>
+<li><a href="dsl-collections.html">Collection expressions</a></li>
+<li><a href="discovery-integration.html">Discovery support</a></li>
+<li><a href="discovery-live-acceptance.html">Live discovery acceptance</a></li>
+</ul>
+<p class="nav-group">Data and semantics</p><ul>
+<li><a href="classification-policy.html">Classifier inventory and confirmation policy</a></li>
+<li><a href="provider-field-coverage.html">Provider field coverage</a></li>
+<li><a href="recipe-runtime.html">Recipe runtime</a></li>
+<li><a href="portfolio-access.html">Application access to results</a></li>
+</ul>
+<p class="nav-group">Interface</p><ul>
+<li><a href="classification-comparison-view.html">Classification comparison view</a></li>
+<li><a href="ui-state.html">UI state and remaining work</a></li>
+</ul>
+<p class="nav-group">Project</p><ul>
+<li><a href="next-functional-work.html">Next functional work</a></li>
+</ul>
+    </div>
+    <div class="sidebar-section toc">
+<p class="toc-title">On this page</p>
+<div class="toc">
+<ul>
+<li><a href="#install">Install</a></li>
+<li><a href="#public-python-api">Public Python API</a></li>
+<li><a href="#declarative-runtime">Declarative runtime</a></li>
+<li><a href="#dsl-examples">DSL examples</a></li>
+<li><a href="#ui-prototypes">UI prototypes</a></li>
+<li><a href="#release-package-check">Release package check</a></li>
+<li><a href="#documentation-pages">Documentation pages</a></li>
+<li><a href="#orchestration-smoke-scenarios">Orchestration smoke scenarios</a></li>
+<li><a href="#citation">Citation</a></li>
+</ul>
+</div>
+
+    </div>
+  </nav>
+  <main class="content">
+    <article>
+<h1 id="alertissimo">Alertissimo<a class="headerlink" href="#alertissimo" title="Link to this section">#</a></h1>
+<p><em>An über broker for transient alert orchestration</em></p>
+<p>Alertissimo is a provider-neutral orchestration backend for astronomical transient-alert brokers. It separates scientific intent from physical provider APIs, plans broker calls from declarative capabilities, normalizes heterogeneous responses into semantic Portfolios, and preserves workflow/provenance structure across multi-provider execution.</p>
+<p>The <strong>0.1.0</strong> release is a dissertation research prototype. Its public interfaces may change during further development. The packaged provider registry currently covers ALeRCE, ANTARES, Fink, and Lasair. The public user-facing language in this release is the Alertissimo DSL; natural-language and visual-block front ends can target the same canonical workflow layer later without changing provider execution semantics.</p>
+<p>For current ownership and contributor procedures, read <a href="architecture.html">ARCHITECTURE.md</a>
+and <a href="https://github.com/sambolino/alertissimo/blob/main/AGENTS.md">AGENTS.md</a>. Deployment is currently deploy-yourself. The retired
+executable-model/broker prototype is replaced by the public facade; retained old
+data-layer import paths are aliases, not another execution engine. The
+<a href="next-functional-work.html">next functional work</a> records the numbered beta work,
+including ELAsTiCC headline comparison, native <code>best</code> selection and the planned collection DSL.
+The <a href="dsl-collections.html">collection contract</a> and
+<a href="provider-field-coverage.html">field-coverage contract</a> retain the agreed scientific
+requirements and explicit remaining decisions.</p>
+<h2 id="install">Install<a class="headerlink" href="#install" title="Link to this section">#</a></h2>
+<p>From a source checkout:</p>
+<div class="code-block" data-lang="bash"><div class="highlight"><pre><span></span><code>python<span class="w"> </span>-m<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>.
+</code></pre></div>
+</div>
+<p>For development:</p>
+<div class="code-block" data-lang="bash"><div class="highlight"><pre><span></span><code>python<span class="w"> </span>-m<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>-r<span class="w"> </span>requirements.txt
+</code></pre></div>
+</div>
+<p>Alertissimo requires Python 3.10 or newer.</p>
+<h2 id="public-python-api">Public Python API<a class="headerlink" href="#public-python-api" title="Link to this section">#</a></h2>
+<p>External clients should use the high-level facade rather than assembling parser, planner, execution, and normalization layers themselves:</p>
+<div class="code-block" data-lang="python"><div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">alertissimo.api</span><span class="w"> </span><span class="kn">import</span> <span class="n">validate_dsl</span><span class="p">,</span> <span class="n">execute_dsl</span>
+
+<span class="n">source</span> <span class="o">=</span> <span class="s2">"""objects from ztf via alerce</span>
+<span class="s2">inside (124.87996115142856, -6.0205001, 1arcsec)</span>
+<span class="s2">latest 1</span>
+<span class="s2">with lightcurve via fink</span>
+<span class="s2">"""</span>
+
+<span class="n">validation</span> <span class="o">=</span> <span class="n">validate_dsl</span><span class="p">(</span><span class="n">source</span><span class="p">)</span>   <span class="c1"># no provider API calls</span>
+<span class="k">if</span> <span class="n">validation</span><span class="o">.</span><span class="n">is_runnable</span><span class="p">:</span>
+    <span class="n">result</span> <span class="o">=</span> <span class="n">execute_dsl</span><span class="p">(</span><span class="n">source</span><span class="p">)</span>    <span class="c1"># real provider execution</span>
+</code></pre></div>
+</div>
+<p><code>execute_dsl()</code> returns the finalized semantic workflow result and browser-safe serialization helpers while keeping raw provider payloads behind the execution boundary.</p>
+<p>Interactive clients should make continuation context explicit:</p>
+<div class="code-block" data-lang="python"><div class="highlight"><pre><span></span><code><span class="n">validation</span> <span class="o">=</span> <span class="n">validate_dsl</span><span class="p">(</span><span class="n">source</span><span class="p">,</span> <span class="n">continue_from</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
+<span class="k">if</span> <span class="n">validation</span><span class="o">.</span><span class="n">is_runnable</span><span class="p">:</span>
+    <span class="n">first</span> <span class="o">=</span> <span class="n">execute_dsl</span><span class="p">(</span><span class="n">source</span><span class="p">,</span> <span class="n">continue_from</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
+    <span class="n">fragment</span> <span class="o">=</span> <span class="s2">"filter measurement@ztf:fink.quality.real_bogus &gt;= 0.8"</span>
+    <span class="n">continuation</span> <span class="o">=</span> <span class="n">validate_dsl</span><span class="p">(</span><span class="n">fragment</span><span class="p">,</span> <span class="n">continue_from</span><span class="o">=</span><span class="n">first</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">continuation</span><span class="o">.</span><span class="n">is_runnable</span><span class="p">:</span>
+        <span class="n">second</span> <span class="o">=</span> <span class="n">execute_dsl</span><span class="p">(</span><span class="n">fragment</span><span class="p">,</span> <span class="n">continue_from</span><span class="o">=</span><span class="n">first</span><span class="p">)</span>
+</code></pre></div>
+</div>
+<p>Store the returned result in the client session. Explicit <code>None</code> starts fresh;
+a supplied result owns continuation without reading or replacing process-wide
+active state. Omitting <code>continue_from</code> retains implicit continuation for existing
+single-client scripts. Planning, credentials, and provider execution can still
+fail after validation; the previous result remains available.</p>
+<p>Read final candidates through <code>result.portfolios</code>. The
+<a href="portfolio-access.html">application access guide</a> shows per-object
+selection, classification and crossmatch evidence, photometry views, reported
+counts, and serialization with provenance. Its checkout example preserves each
+candidate's survey identity and qualified records.
+The <a href="discovery-integration.html">discovery integration guide</a> records the
+eight-provider/survey support matrix, original reference-workflow regressions,
+and explicit temporal/completeness limits.
+The <a href="provider-field-coverage.html">catalogue guide</a> records release-qualified
+crossmatch names, retrieval routes and captured association limits.</p>
+<h2 id="declarative-runtime">Declarative runtime<a class="headerlink" href="#declarative-runtime" title="Link to this section">#</a></h2>
+<p>Provider recipes and predicate/selection bindings, physical endpoint contracts,
+semantic mappings, the ontology, DSL grammars, and execution safety policy are
+package resources. The <a href="recipe-runtime.html">recipe runtime guide</a> describes
+their ownership and the validation/planning boundary. Automatic provider
+pagination is bounded by:</p>
+<div class="code-block" data-lang="text"><div class="highlight"><pre><span></span><code>alertissimo/data_layer/execution/policy.yaml
+</code></pre></div>
+</div>
+<p>Reaching that physical safety limit raises an explicit error; Alertissimo does not silently truncate scientific results.</p>
+<h2 id="dsl-examples">DSL examples<a class="headerlink" href="#dsl-examples" title="Link to this section">#</a></h2>
+<p>The <a href="https://github.com/sambolino/alertissimo/blob/main/tests/test_dsl_showcase.py">offline DSL showcase</a> contains 26 curated programs,
+from object lookup to multi-broker taxon quorum, collections, literal catalogue
+bands, local photometry and cross-survey counterparts. Every runnable entry
+executes against existing recorded or synthetic fixtures and checks the resulting
+identities; deferred entries name their current reason and make no provider calls.
+The limit-predecessor example explicitly checks unknown evidence. Its complete DSL strings also seed the phase-6
+NLP handoff; offline success does not establish live route coverage.</p>
+<p>For live end-to-end DSL acceptance examples, use:</p>
+<div class="code-block" data-lang="text"><div class="highlight"><pre><span></span><code>scripts/live_dsl_facade_acceptance.py
+</code></pre></div>
+</div>
+<p>The formal grammar is in:</p>
+<div class="code-block" data-lang="text"><div class="highlight"><pre><span></span><code>alertissimo/dsl/grammar.lark
+</code></pre></div>
+</div>
+<h2 id="ui-prototypes">UI prototypes<a class="headerlink" href="#ui-prototypes" title="Link to this section">#</a></h2>
+<p>Start the investigation UI with local object-ID/cone demonstrations, a live DSL
+editor, result cards, and normalized object Portfolios:</p>
+<div class="code-block" data-lang="bash"><div class="highlight"><pre><span></span><code><span class="nv">PYTHONPATH</span><span class="o">=</span>.<span class="w"> </span>python<span class="w"> </span>-m<span class="w"> </span>streamlit<span class="w"> </span>run<span class="w"> </span>alertissimo/app_search.py
+</code></pre></div>
+</div>
+<p>Object-ID and basic cone controls use frozen broker evidence. Submitting a DSL
+workflow makes live provider requests; credentials are loaded from the repository
+<code>.env</code> without overriding environment variables.</p>
+<p>For validation and an execution-plan preview without broker calls:</p>
+<div class="code-block" data-lang="bash"><div class="highlight"><pre><span></span><code><span class="nv">PYTHONPATH</span><span class="o">=</span>.<span class="w"> </span>python<span class="w"> </span>-m<span class="w"> </span>streamlit<span class="w"> </span>run<span class="w"> </span>alertissimo/app_dsl.py
+</code></pre></div>
+</div>
+<p>The single-object Portfolio demonstration is available through
+<code>alertissimo/app_plot.py</code>; <code>alertissimo/ui/app.py</code> accepts serialized Portfolio
+uploads for light-curve viewing. These are separate prototypes, not yet one
+integrated application. The <a href="ui-state.html">UI overhaul plan</a> tracks the
+next small branches.</p>
+<p>The UI is not exposed as a console command in the 0.1.0 package; the supported
+integration boundary is <code>alertissimo.api</code>.</p>
+<h2 id="release-package-check">Release package check<a class="headerlink" href="#release-package-check" title="Link to this section">#</a></h2>
+<p>Before tagging a release, build and inspect the wheel, compare its declarative
+resources with the checkout, and validate/plan cone recipes for all eight
+broker/survey pairs from the installed wheel copy:</p>
+<div class="code-block" data-lang="bash"><div class="highlight"><pre><span></span><code><span class="nv">PYTHONPATH</span><span class="o">=</span>.<span class="w"> </span>python<span class="w"> </span>scripts/check_release_package.py
+</code></pre></div>
+</div>
+<p>The check is offline with respect to astronomical broker APIs.</p>
+<h2 id="documentation-pages">Documentation pages<a class="headerlink" href="#documentation-pages" title="Link to this section">#</a></h2>
+<p>The Markdown documentation is also published as static HTML in <a href="https://github.com/sambolino/alertissimo/blob/main/docs/html/index.html"><code>docs/html</code></a>, generated by <code>scripts/build_docs.py</code> from the documents listed in <a href="https://github.com/sambolino/alertissimo/blob/main/docs/build.yaml"><code>docs/build.yaml</code></a>. Edit the Markdown, then rebuild and commit the pages:</p>
+<div class="code-block" data-lang="bash"><div class="highlight"><pre><span></span><code>python<span class="w"> </span>-m<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span><span class="s1">'Markdown==3.11.4'</span><span class="w"> </span><span class="s1">'Pygments==2.21.0'</span>
+python<span class="w"> </span>scripts/build_docs.py<span class="w">          </span><span class="c1"># write docs/html</span>
+python<span class="w"> </span>scripts/build_docs.py<span class="w"> </span>--check<span class="w">  </span><span class="c1"># what CI runs: fail if the pages are stale</span>
+</code></pre></div>
+</div>
+<h2 id="orchestration-smoke-scenarios">Orchestration smoke scenarios<a class="headerlink" href="#orchestration-smoke-scenarios" title="Link to this section">#</a></h2>
+<p>Offline multi-provider, batch, and expected-failure acceptance commands are documented in <a href="https://github.com/sambolino/alertissimo/blob/main/scripts/smoke/README.md"><code>scripts/smoke/README.md</code></a>.</p>
+<h2 id="citation">Citation<a class="headerlink" href="#citation" title="Link to this section">#</a></h2>
+<p>If you use Alertissimo in research, please cite the archived version corresponding to the code you used. Citation metadata is provided in <a href="https://github.com/sambolino/alertissimo/blob/main/CITATION.cff"><code>CITATION.cff</code></a>, and GitHub exposes it through the <strong>Cite this repository</strong> action. The source repository is available at <a href="https://github.com/sambolino/alertissimo">https://github.com/sambolino/alertissimo</a>.</p>
+<p>The version-specific Zenodo DOI for the dissertation snapshot will be added after the <code>v0.1.0</code> release has been published and archived.</p>
+    </article>
+    <footer class="page-footer">Generated from <a href="https://github.com/sambolino/alertissimo/blob/main/README.md"><code>README.md</code></a> by <code>scripts/build_docs.py</code>. Edit the Markdown, not this page.</footer>
+  </main>
+</div>
+
+</body>
+</html>
