@@ -468,6 +468,9 @@ mappings:
   crossmatch@tns:lasair.position.dec:
   - object#TNS.decl
   - objects#TNS.decl
+  crossmatch@tns:lasair.time.discovery_date:
+  - object#TNS.disc_date
+  - objects#TNS.disc_date
   crossmatch@tns:lasair.redshift:
   - object#TNS.z
   - objects#TNS.z
@@ -1206,3 +1209,12 @@ transforms:
     objects#objectData.ec_lat:
       type: to_float
       skip_null: true
+  crossmatch@tns:lasair.time.discovery_date:
+    object#TNS.disc_date:
+      skip_null: true
+      skip_empty: true
+      note: Native TNS discovery date string; no time conversion. The frozen TNS branch supplies the matching disc_date_mjd independently.
+    objects#TNS.disc_date:
+      skip_null: true
+      skip_empty: true
+      note: Native TNS discovery date string; no time conversion. The frozen TNS branch supplies the matching disc_date_mjd independently.

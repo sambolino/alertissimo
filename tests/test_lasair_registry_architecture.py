@@ -274,3 +274,13 @@ def test_ztf_context_collection_mappings_and_transforms() -> None:
         producer_transforms[raw_ref]["default"] == "unknown"
         for raw_ref in mappings["crossmatch@{producer}:lasair.provenance.producer.id"]
     )
+
+
+def test_lasair_raw_field_ledgers_use_the_reviewed_reasons():
+    reasons = {
+        'bookkeeping', 'redundancy', 'unestablished meaning',
+        'specialist detail: kept raw, mapped on request',
+    }
+    for origin in ('ztf', 'lsst'):
+        ledger = load(origin, 'unmapped_fields.yaml')
+        assert {entry['reason'] for row in ledger['unmapped'] for entry in row.values()} == reasons

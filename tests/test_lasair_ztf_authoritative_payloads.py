@@ -228,3 +228,27 @@ def test_object_routes_keep_detection_photometry_and_never_promote_limit_mag(end
     assert summary.get("position.galactic.latitude") == pytest.approx(16.50053694)
     assert summary.get("position.ecliptic.longitude") == pytest.approx(128.82136807)
     assert summary.get("position.ecliptic.latitude") == pytest.approx(-24.88175076)
+
+
+@pytest.mark.parametrize("endpoint", ["object", "objects"])
+def test_tns_discovery_date_is_native_and_distinct_from_broker_detection(endpoint):
+    import re
+    from datetime import datetime, timedelta, timezone
+
+    payload = json.loads((FIXTURES / "capture_20260813T110413Z/object_default.json").read_text())
+    upstream = payload["TNS"]
+    text = upstream["disc_date"]
+    timestamp = datetime.strptime(
+        re.sub(r"^(\d+)(?:st|nd|rd|th) ", r"\1 ", text), "%d %B %Y at %H:%M:%S"
+    ).replace(tzinfo=timezone.utc)
+    mjd = datetime(1858, 11, 17, tzinfo=timezone.utc) + timedelta(days=upstream["disc_date_mjd"])
+    assert abs((timestamp - mjd).total_seconds()) < 0.5
+    assert text == "12th November 2020 at 10:27:04"
+    # Change the broker epoch independently to verify ownership of each leaf.
+    payload["objectData"]["jdmin"] += 1.0
+    portfolio = _build(endpoint, payload if endpoint == "object" else [payload])
+    (tns,) = [r for r in portfolio.records if r.semantic_type == "crossmatch@tns:lasair"]
+    summary = next(r for r in portfolio.records if r.semantic_type == "summary@ztf:lasair")
+    assert tns.get("time.discovery_date") == text
+    assert summary.get("time.first_mjd") == payload["objectData"]["jdmin"] - 2400000.5
+    assert "time.discovery_date" not in summary.fields and "time.first_mjd" not in tns.fields

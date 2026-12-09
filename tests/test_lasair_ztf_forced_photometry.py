@@ -98,7 +98,8 @@ def test_captured_forced_fields_are_mapped_or_explicit_reference_coordinate_debt
         for raw in ("ranr", "decnr"):
             ref = f"{key}#{raw}"
             assert ref not in mapped
-            assert "nearest source in the reference-image" in unmapped[ref]["candidate_meaning"]
+            assert unmapped[ref]["reason"] == "specialist detail: kept raw, mapped on request"
+            assert "Reference-catalogue nearest source" in unmapped[ref]["note"]
 
 
 class Executor:
