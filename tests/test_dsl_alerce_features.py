@@ -23,7 +23,7 @@ from alertissimo.dsl import compile_surface_fragment, parse_surface_fragment
 from alertissimo.orchestration.ir import WorkflowIR
 from alertissimo.orchestration.normalization import normalize_workflow_execution
 from tools.audit_payload_mapping_coverage import audit_payload
-from tools.generate_feature_name_hints import generate_hints
+from scripts.generate_feature_name_hints import generate_hints
 
 
 ZTFOID = "ZTF18abbuksn"
@@ -188,7 +188,7 @@ def test_summary_recipe_scope_and_spelling_hints():
         assert f"did you mean {hint!r}?" in warning.message
         assert validation.compilation.workflow.steps[-1].predicate.left.field_path == path
     syntax = validate_dsl(source + "filter summary.feature.Power_rate_1/2 > 0", continue_from=None)
-    assert "did you mean 'Power_rate_1_2'?" in syntax.parse_error.message
+    assert "feature name 'Power_rate_1/2' has native punctuation; did you mean 'Power_rate_1_2'?" in syntax.parse_error.message
     assert syntax.parse_error.line == 2
     other = validate_dsl(source + "filter summary@lsst:fink.feature.Power_rate_1/2 > 0", continue_from=None)
     assert "did you mean" not in other.parse_error.message
