@@ -19,6 +19,7 @@
 <p class="nav-group">Broker diversity</p><ul>
 <li><a href="diversity.html">Broker diversity</a></li>
 <li><a href="crossmatch-diversity.html">Crossmatch diversity</a></li>
+<li><a href="classification-diversity.html">Classification diversity</a></li>
 <li><a href="glossary.html" aria-current="page">Glossary</a></li>
 </ul>
 <p class="nav-group">Introduction</p><ul>
@@ -139,12 +140,26 @@
 <dl>
 <dt><strong>Classifier</strong></dt>
 <dd>A method, often machine-learned, that assigns an object to classes such as "supernova" or "variable star", usually with a probability or a score.</dd>
+<dt><strong>Class vector</strong></dt>
+<dd>A classifier output that gives a probability for every class on a fixed list, such as ALeRCE's fifteen light-curve classes.</dd>
+<dt><strong>Contest</strong></dt>
+<dd>A classifier output that weighs one class against the others <em>within a stated group</em>: SuperNNova's "Type Ia among supernovae". Its probability is conditional on the group. Stored as <code>contest.&lt;positive&gt;.&lt;reference&gt;</code>.</dd>
+<dt><strong>Score</strong></dt>
+<dd>A number that measures resemblance to one class, or how unusual an object is, without a list of alternatives. Scores are on each method's own scale and are never compared across methods.</dd>
+<dt><strong>Conditional classifier</strong></dt>
+<dd>A classifier that presupposes a class, such as Superphot+, which assigns a supernova subtype assuming the object is a supernova. It is never a broker's headline.</dd>
+<dt><strong>Reported classification</strong></dt>
+<dd>A class reported by someone else, usually from a spectrum, such as a TNS classification.</dd>
 <dt><strong>Taxon</strong></dt>
 <dd>A class in Alertissimo's shared taxonomy (based on the ELAsTiCC challenge codes), used so different brokers' labels can be compared. Written as codes (<code>2222</code> for a type Ia supernova) or aliases (<code>"snia"</code>, <code>"supernova"</code>).</dd>
 <dt><strong>Headline</strong></dt>
-<dd>A broker's single selected classification of an object, chosen by a reviewed policy. A headline can also be <code>conflict</code> (the broker's own classifiers disagree) or unresolved.</dd>
+<dd>A broker's single selected classification of an object, chosen by a reviewed policy. A headline can also be an explicit reason for no answer: <code>conflict</code> (the broker's own classifiers disagree), <code>recognized_no_proposition</code> (the broker repeated a catalogue's type), or unresolved.</dd>
 <dt><strong>Voice</strong></dt>
-<dd>One broker's headline counted in <code>confirm</code>, which keeps candidates on which enough independent brokers agree.</dd>
+<dd>One broker's headline, or one named classifier, counted in <code>confirm</code>, which keeps candidates on which enough voices agree. Classifiers from the same broker are not independent voices.</dd>
+<dt><strong>Anomaly score</strong></dt>
+<dd>A score from a method that looks for objects unlike anything it was trained on. Its scale and direction belong to that method (lower is more anomalous in Fink's), so anomaly scores never vote together.</dd>
+<dt><strong>Lineage</strong></dt>
+<dd>The link from a classification to the alert it was made from, when a broker classifies each alert. Object-level classifications have no such link.</dd>
 <dt><strong>Hypothesis about the transient</strong></dt>
 <dd>What a broker infers the transient is, <em>given</em> a particular catalogue match. Lasair's Sherlock, for example, says "a supernova in this galaxy" for one match and "a variable star" for another. Stored in <code>crossmatch.transient.classification</code>.</dd>
 </dl>

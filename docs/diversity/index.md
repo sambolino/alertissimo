@@ -14,7 +14,7 @@ Everyone can use the worked examples. They are real Alertissimo programs, checke
 | Document | Question it answers | Status |
 |---|---|---|
 | [Crossmatch diversity](crossmatch.md) | What was already known at this position in the sky, and who tells you? | Available |
-| Classification diversity | What do the brokers think this object is, and how do their opinions combine? | Planned |
+| [Classification diversity](classification.md) | What do the brokers think this object is, and how do their opinions combine? | Available |
 | Other diversities | How do brokers measure light, time and completeness differently? | Planned |
 | [Glossary](glossary.md) | The vocabulary shared by all three | Available |
 

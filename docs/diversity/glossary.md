@@ -105,14 +105,35 @@ Terms used across the diversity documents. Each entry starts with a plain explan
 **Classifier**
 : A method, often machine-learned, that assigns an object to classes such as "supernova" or "variable star", usually with a probability or a score.
 
+**Class vector**
+: A classifier output that gives a probability for every class on a fixed list, such as ALeRCE's fifteen light-curve classes.
+
+**Contest**
+: A classifier output that weighs one class against the others *within a stated group*: SuperNNova's "Type Ia among supernovae". Its probability is conditional on the group. Stored as `contest.<positive>.<reference>`.
+
+**Score**
+: A number that measures resemblance to one class, or how unusual an object is, without a list of alternatives. Scores are on each method's own scale and are never compared across methods.
+
+**Conditional classifier**
+: A classifier that presupposes a class, such as Superphot+, which assigns a supernova subtype assuming the object is a supernova. It is never a broker's headline.
+
+**Reported classification**
+: A class reported by someone else, usually from a spectrum, such as a TNS classification.
+
 **Taxon**
 : A class in Alertissimo's shared taxonomy (based on the ELAsTiCC challenge codes), used so different brokers' labels can be compared. Written as codes (`2222` for a type Ia supernova) or aliases (`"snia"`, `"supernova"`).
 
 **Headline**
-: A broker's single selected classification of an object, chosen by a reviewed policy. A headline can also be `conflict` (the broker's own classifiers disagree) or unresolved.
+: A broker's single selected classification of an object, chosen by a reviewed policy. A headline can also be an explicit reason for no answer: `conflict` (the broker's own classifiers disagree), `recognized_no_proposition` (the broker repeated a catalogue's type), or unresolved.
 
 **Voice**
-: One broker's headline counted in `confirm`, which keeps candidates on which enough independent brokers agree.
+: One broker's headline, or one named classifier, counted in `confirm`, which keeps candidates on which enough voices agree. Classifiers from the same broker are not independent voices.
+
+**Anomaly score**
+: A score from a method that looks for objects unlike anything it was trained on. Its scale and direction belong to that method (lower is more anomalous in Fink's), so anomaly scores never vote together.
+
+**Lineage**
+: The link from a classification to the alert it was made from, when a broker classifies each alert. Object-level classifications have no such link.
 
 **Hypothesis about the transient**
 : What a broker infers the transient is, *given* a particular catalogue match. Lasair's Sherlock, for example, says "a supernova in this galaxy" for one match and "a variable star" for another. Stored in `crossmatch.transient.classification`.
