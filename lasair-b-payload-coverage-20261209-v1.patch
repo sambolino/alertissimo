@@ -1,0 +1,1311 @@
+diff --git a/alertissimo/data_layer/providers/lasair/lsst/mappings.yaml b/alertissimo/data_layer/providers/lasair/lsst/mappings.yaml
+index b8d7092..0ef7e98 100644
+--- a/alertissimo/data_layer/providers/lasair/lsst/mappings.yaml
++++ b/alertissimo/data_layer/providers/lasair/lsst/mappings.yaml
+@@ -105,126 +105,209 @@ mappings:
+   - object#lasairData.ra_dec_Cov
+   summary@lsst:lasair.photometry.u.psf.flux.error.mean:
+   - object#lasairData.u_psfFluxErrMean
++  - object#diaObject.u_psfFluxErrMean
+   summary@lsst:lasair.photometry.u.psf.flux.maximum:
+   - object#lasairData.u_psfFluxMax
++  - object#diaObject.u_psfFluxMax
+   summary@lsst:lasair.photometry.u.psf.flux.maximum_slope:
+   - object#lasairData.u_psfFluxMaxSlope
++  - object#diaObject.u_psfFluxMaxSlope
+   summary@lsst:lasair.photometry.u.psf.flux.mean:
+   - object#lasairData.u_psfFluxMean
++  - object#diaObject.u_psfFluxMean
+   summary@lsst:lasair.photometry.u.psf.flux.mean.error:
+   - object#lasairData.u_psfFluxMeanErr
++  - object#diaObject.u_psfFluxMeanErr
+   summary@lsst:lasair.photometry.u.psf.flux.minimum:
+   - object#lasairData.u_psfFluxMin
++  - object#diaObject.u_psfFluxMin
+   summary@lsst:lasair.photometry.u.psf.flux.measurement_count:
+   - object#lasairData.u_psfFluxNdata
++  - object#diaObject.u_psfFluxNdata
+   summary@lsst:lasair.photometry.u.psf.flux.sigma:
+   - object#lasairData.u_psfFluxSigma
++  - object#diaObject.u_psfFluxSigma
+   summary@lsst:lasair.forced_photometry.u.psf.flux.mean:
+   - object#lasairData.u_fpFluxMean
++  - object#lasairData.u_scienceFluxMean
++  - object#diaObject.u_scienceFluxMean
+   summary@lsst:lasair.forced_photometry.u.psf.flux.mean.error:
+   - object#lasairData.u_fpFluxMeanErr
++  - object#lasairData.u_scienceFluxMeanErr
++  - object#diaObject.u_scienceFluxMeanErr
+   summary@lsst:lasair.photometry.g.psf.flux.error.mean:
+   - object#lasairData.g_psfFluxErrMean
++  - object#diaObject.g_psfFluxErrMean
+   summary@lsst:lasair.photometry.g.psf.flux.maximum:
+   - object#lasairData.g_psfFluxMax
++  - object#diaObject.g_psfFluxMax
+   summary@lsst:lasair.photometry.g.psf.flux.maximum_slope:
+   - object#lasairData.g_psfFluxMaxSlope
++  - object#diaObject.g_psfFluxMaxSlope
+   summary@lsst:lasair.photometry.g.psf.flux.mean:
+   - object#lasairData.g_psfFluxMean
++  - object#diaObject.g_psfFluxMean
+   summary@lsst:lasair.photometry.g.psf.flux.mean.error:
+   - object#lasairData.g_psfFluxMeanErr
++  - object#diaObject.g_psfFluxMeanErr
+   summary@lsst:lasair.photometry.g.psf.flux.minimum:
+   - object#lasairData.g_psfFluxMin
++  - object#diaObject.g_psfFluxMin
+   summary@lsst:lasair.photometry.g.psf.flux.measurement_count:
+   - object#lasairData.g_psfFluxNdata
++  - object#diaObject.g_psfFluxNdata
+   summary@lsst:lasair.photometry.g.psf.flux.sigma:
+   - object#lasairData.g_psfFluxSigma
++  - object#diaObject.g_psfFluxSigma
+   summary@lsst:lasair.forced_photometry.g.psf.flux.mean:
+   - object#lasairData.g_fpFluxMean
++  - object#lasairData.g_scienceFluxMean
++  - object#diaObject.g_scienceFluxMean
+   summary@lsst:lasair.forced_photometry.g.psf.flux.mean.error:
+   - object#lasairData.g_fpFluxMeanErr
++  - object#lasairData.g_scienceFluxMeanErr
++  - object#diaObject.g_scienceFluxMeanErr
+   summary@lsst:lasair.photometry.r.psf.flux.error.mean:
+   - object#lasairData.r_psfFluxErrMean
++  - object#diaObject.r_psfFluxErrMean
+   summary@lsst:lasair.photometry.r.psf.flux.maximum:
+   - object#lasairData.r_psfFluxMax
++  - object#diaObject.r_psfFluxMax
+   summary@lsst:lasair.photometry.r.psf.flux.maximum_slope:
+   - object#lasairData.r_psfFluxMaxSlope
++  - object#diaObject.r_psfFluxMaxSlope
+   summary@lsst:lasair.photometry.r.psf.flux.mean:
+   - object#lasairData.r_psfFluxMean
++  - object#diaObject.r_psfFluxMean
+   summary@lsst:lasair.photometry.r.psf.flux.mean.error:
+   - object#lasairData.r_psfFluxMeanErr
++  - object#diaObject.r_psfFluxMeanErr
+   summary@lsst:lasair.photometry.r.psf.flux.minimum:
+   - object#lasairData.r_psfFluxMin
++  - object#diaObject.r_psfFluxMin
+   summary@lsst:lasair.photometry.r.psf.flux.measurement_count:
+   - object#lasairData.r_psfFluxNdata
++  - object#diaObject.r_psfFluxNdata
+   summary@lsst:lasair.photometry.r.psf.flux.sigma:
+   - object#lasairData.r_psfFluxSigma
++  - object#diaObject.r_psfFluxSigma
+   summary@lsst:lasair.forced_photometry.r.psf.flux.mean:
+   - object#lasairData.r_fpFluxMean
++  - object#lasairData.r_scienceFluxMean
++  - object#diaObject.r_scienceFluxMean
+   summary@lsst:lasair.forced_photometry.r.psf.flux.mean.error:
+   - object#lasairData.r_fpFluxMeanErr
++  - object#lasairData.r_scienceFluxMeanErr
++  - object#diaObject.r_scienceFluxMeanErr
+   summary@lsst:lasair.photometry.i.psf.flux.error.mean:
+   - object#lasairData.i_psfFluxErrMean
++  - object#diaObject.i_psfFluxErrMean
+   summary@lsst:lasair.photometry.i.psf.flux.maximum:
+   - object#lasairData.i_psfFluxMax
++  - object#diaObject.i_psfFluxMax
+   summary@lsst:lasair.photometry.i.psf.flux.maximum_slope:
+   - object#lasairData.i_psfFluxMaxSlope
++  - object#diaObject.i_psfFluxMaxSlope
+   summary@lsst:lasair.photometry.i.psf.flux.mean:
+   - object#lasairData.i_psfFluxMean
++  - object#diaObject.i_psfFluxMean
+   summary@lsst:lasair.photometry.i.psf.flux.mean.error:
+   - object#lasairData.i_psfFluxMeanErr
++  - object#diaObject.i_psfFluxMeanErr
+   summary@lsst:lasair.photometry.i.psf.flux.minimum:
+   - object#lasairData.i_psfFluxMin
++  - object#diaObject.i_psfFluxMin
+   summary@lsst:lasair.photometry.i.psf.flux.measurement_count:
+   - object#lasairData.i_psfFluxNdata
++  - object#diaObject.i_psfFluxNdata
+   summary@lsst:lasair.photometry.i.psf.flux.sigma:
+   - object#lasairData.i_psfFluxSigma
++  - object#diaObject.i_psfFluxSigma
+   summary@lsst:lasair.forced_photometry.i.psf.flux.mean:
+   - object#lasairData.i_fpFluxMean
++  - object#lasairData.i_scienceFluxMean
++  - object#diaObject.i_scienceFluxMean
+   summary@lsst:lasair.forced_photometry.i.psf.flux.mean.error:
+   - object#lasairData.i_fpFluxMeanErr
++  - object#lasairData.i_scienceFluxMeanErr
++  - object#diaObject.i_scienceFluxMeanErr
+   summary@lsst:lasair.photometry.z.psf.flux.error.mean:
+   - object#lasairData.z_psfFluxErrMean
++  - object#diaObject.z_psfFluxErrMean
+   summary@lsst:lasair.photometry.z.psf.flux.maximum:
+   - object#lasairData.z_psfFluxMax
++  - object#diaObject.z_psfFluxMax
+   summary@lsst:lasair.photometry.z.psf.flux.maximum_slope:
+   - object#lasairData.z_psfFluxMaxSlope
++  - object#diaObject.z_psfFluxMaxSlope
+   summary@lsst:lasair.photometry.z.psf.flux.mean:
+   - object#lasairData.z_psfFluxMean
++  - object#diaObject.z_psfFluxMean
+   summary@lsst:lasair.photometry.z.psf.flux.mean.error:
+   - object#lasairData.z_psfFluxMeanErr
++  - object#diaObject.z_psfFluxMeanErr
+   summary@lsst:lasair.photometry.z.psf.flux.minimum:
+   - object#lasairData.z_psfFluxMin
++  - object#diaObject.z_psfFluxMin
+   summary@lsst:lasair.photometry.z.psf.flux.measurement_count:
+   - object#lasairData.z_psfFluxNdata
++  - object#diaObject.z_psfFluxNdata
+   summary@lsst:lasair.photometry.z.psf.flux.sigma:
+   - object#lasairData.z_psfFluxSigma
++  - object#diaObject.z_psfFluxSigma
+   summary@lsst:lasair.forced_photometry.z.psf.flux.mean:
+   - object#lasairData.z_fpFluxMean
++  - object#lasairData.z_scienceFluxMean
++  - object#diaObject.z_scienceFluxMean
+   summary@lsst:lasair.forced_photometry.z.psf.flux.mean.error:
+   - object#lasairData.z_fpFluxMeanErr
++  - object#lasairData.z_scienceFluxMeanErr
++  - object#diaObject.z_scienceFluxMeanErr
+   summary@lsst:lasair.photometry.y.psf.flux.error.mean:
+   - object#lasairData.y_psfFluxErrMean
++  - object#diaObject.y_psfFluxErrMean
+   summary@lsst:lasair.photometry.y.psf.flux.maximum:
+   - object#lasairData.y_psfFluxMax
++  - object#diaObject.y_psfFluxMax
+   summary@lsst:lasair.photometry.y.psf.flux.maximum_slope:
+   - object#lasairData.y_psfFluxMaxSlope
++  - object#diaObject.y_psfFluxMaxSlope
+   summary@lsst:lasair.photometry.y.psf.flux.mean:
+   - object#lasairData.y_psfFluxMean
++  - object#diaObject.y_psfFluxMean
+   summary@lsst:lasair.photometry.y.psf.flux.mean.error:
+   - object#lasairData.y_psfFluxMeanErr
++  - object#diaObject.y_psfFluxMeanErr
+   summary@lsst:lasair.photometry.y.psf.flux.minimum:
+   - object#lasairData.y_psfFluxMin
++  - object#diaObject.y_psfFluxMin
+   summary@lsst:lasair.photometry.y.psf.flux.measurement_count:
+   - object#lasairData.y_psfFluxNdata
++  - object#diaObject.y_psfFluxNdata
+   summary@lsst:lasair.photometry.y.psf.flux.sigma:
+   - object#lasairData.y_psfFluxSigma
++  - object#diaObject.y_psfFluxSigma
+   summary@lsst:lasair.forced_photometry.y.psf.flux.mean:
+   - object#lasairData.y_fpFluxMean
++  - object#lasairData.y_scienceFluxMean
++  - object#diaObject.y_scienceFluxMean
+   summary@lsst:lasair.forced_photometry.y.psf.flux.mean.error:
+   - object#lasairData.y_fpFluxMeanErr
++  - object#lasairData.y_scienceFluxMeanErr
++  - object#diaObject.y_scienceFluxMeanErr
+   summary@lsst:lasair.time.snapshot_mjd:
+   - object#lasairData.validityStartMjdTai
++  - object#diaObject.validityStartMjdTai
++  summary@lsst:lasair.position.galactic.latitude:
++  - object#lasairData.glat
++  summary@lsst:lasair.position.ecliptic.longitude:
++  - object#lasairData.ec_lon
++  summary@lsst:lasair.position.ecliptic.latitude:
++  - object#lasairData.ec_lat
++  measurement@lsst:lasair.image_metrics.trail.algorithm:
++  - diaSourcesList#trailAlgorithm
++  measurement@lsst:lasair.image_metrics.trail.fit_failed:
++  - diaSourcesList#trail_flag
+   measurement@lsst:lasair.identity.visit_id:
+   - diaSourcesList#visit
+   - diaForcedSourcesList#visit
+@@ -1028,3 +1111,377 @@ transforms:
+       type: value_map
+       map: {}
+       default: false
++  summary@lsst:lasair.position.galactic.latitude:
++    object#lasairData.glat:
++      type: to_float
++      skip_null: true
++  summary@lsst:lasair.position.ecliptic.longitude:
++    object#lasairData.ec_lon:
++      type: to_float
++      skip_null: true
++  summary@lsst:lasair.position.ecliptic.latitude:
++    object#lasairData.ec_lat:
++      type: to_float
++      skip_null: true
++  measurement@lsst:lasair.image_metrics.trail.algorithm:
++    diaSourcesList#trailAlgorithm:
++      type: value_map
++      map: {1: sdss_shape, 2: hsm_shape}
++      default: null
++      skip_null: true
++  measurement@lsst:lasair.image_metrics.trail.fit_failed:
++    diaSourcesList#trail_flag:
++      skip_null: true
++  summary@lsst:lasair.photometry.u.psf.flux.error.mean:
++    object#lasairData.u_psfFluxErrMean:
++      skip_null: true
++    object#diaObject.u_psfFluxErrMean:
++      skip_null: true
++  summary@lsst:lasair.photometry.u.psf.flux.maximum:
++    object#lasairData.u_psfFluxMax:
++      skip_null: true
++    object#diaObject.u_psfFluxMax:
++      skip_null: true
++  summary@lsst:lasair.photometry.u.psf.flux.maximum_slope:
++    object#lasairData.u_psfFluxMaxSlope:
++      skip_null: true
++    object#diaObject.u_psfFluxMaxSlope:
++      skip_null: true
++  summary@lsst:lasair.photometry.u.psf.flux.mean:
++    object#lasairData.u_psfFluxMean:
++      skip_null: true
++    object#diaObject.u_psfFluxMean:
++      skip_null: true
++  summary@lsst:lasair.photometry.u.psf.flux.mean.error:
++    object#lasairData.u_psfFluxMeanErr:
++      skip_null: true
++    object#diaObject.u_psfFluxMeanErr:
++      skip_null: true
++  summary@lsst:lasair.photometry.u.psf.flux.minimum:
++    object#lasairData.u_psfFluxMin:
++      skip_null: true
++    object#diaObject.u_psfFluxMin:
++      skip_null: true
++  summary@lsst:lasair.photometry.u.psf.flux.measurement_count:
++    object#lasairData.u_psfFluxNdata:
++      skip_null: true
++    object#diaObject.u_psfFluxNdata:
++      skip_null: true
++  summary@lsst:lasair.photometry.u.psf.flux.sigma:
++    object#lasairData.u_psfFluxSigma:
++      skip_null: true
++    object#diaObject.u_psfFluxSigma:
++      skip_null: true
++  summary@lsst:lasair.photometry.g.psf.flux.error.mean:
++    object#lasairData.g_psfFluxErrMean:
++      skip_null: true
++    object#diaObject.g_psfFluxErrMean:
++      skip_null: true
++  summary@lsst:lasair.photometry.g.psf.flux.maximum:
++    object#lasairData.g_psfFluxMax:
++      skip_null: true
++    object#diaObject.g_psfFluxMax:
++      skip_null: true
++  summary@lsst:lasair.photometry.g.psf.flux.maximum_slope:
++    object#lasairData.g_psfFluxMaxSlope:
++      skip_null: true
++    object#diaObject.g_psfFluxMaxSlope:
++      skip_null: true
++  summary@lsst:lasair.photometry.g.psf.flux.mean:
++    object#lasairData.g_psfFluxMean:
++      skip_null: true
++    object#diaObject.g_psfFluxMean:
++      skip_null: true
++  summary@lsst:lasair.photometry.g.psf.flux.mean.error:
++    object#lasairData.g_psfFluxMeanErr:
++      skip_null: true
++    object#diaObject.g_psfFluxMeanErr:
++      skip_null: true
++  summary@lsst:lasair.photometry.g.psf.flux.minimum:
++    object#lasairData.g_psfFluxMin:
++      skip_null: true
++    object#diaObject.g_psfFluxMin:
++      skip_null: true
++  summary@lsst:lasair.photometry.g.psf.flux.measurement_count:
++    object#lasairData.g_psfFluxNdata:
++      skip_null: true
++    object#diaObject.g_psfFluxNdata:
++      skip_null: true
++  summary@lsst:lasair.photometry.g.psf.flux.sigma:
++    object#lasairData.g_psfFluxSigma:
++      skip_null: true
++    object#diaObject.g_psfFluxSigma:
++      skip_null: true
++  summary@lsst:lasair.photometry.r.psf.flux.error.mean:
++    object#lasairData.r_psfFluxErrMean:
++      skip_null: true
++    object#diaObject.r_psfFluxErrMean:
++      skip_null: true
++  summary@lsst:lasair.photometry.r.psf.flux.maximum:
++    object#lasairData.r_psfFluxMax:
++      skip_null: true
++    object#diaObject.r_psfFluxMax:
++      skip_null: true
++  summary@lsst:lasair.photometry.r.psf.flux.maximum_slope:
++    object#lasairData.r_psfFluxMaxSlope:
++      skip_null: true
++    object#diaObject.r_psfFluxMaxSlope:
++      skip_null: true
++  summary@lsst:lasair.photometry.r.psf.flux.mean:
++    object#lasairData.r_psfFluxMean:
++      skip_null: true
++    object#diaObject.r_psfFluxMean:
++      skip_null: true
++  summary@lsst:lasair.photometry.r.psf.flux.mean.error:
++    object#lasairData.r_psfFluxMeanErr:
++      skip_null: true
++    object#diaObject.r_psfFluxMeanErr:
++      skip_null: true
++  summary@lsst:lasair.photometry.r.psf.flux.minimum:
++    object#lasairData.r_psfFluxMin:
++      skip_null: true
++    object#diaObject.r_psfFluxMin:
++      skip_null: true
++  summary@lsst:lasair.photometry.r.psf.flux.measurement_count:
++    object#lasairData.r_psfFluxNdata:
++      skip_null: true
++    object#diaObject.r_psfFluxNdata:
++      skip_null: true
++  summary@lsst:lasair.photometry.r.psf.flux.sigma:
++    object#lasairData.r_psfFluxSigma:
++      skip_null: true
++    object#diaObject.r_psfFluxSigma:
++      skip_null: true
++  summary@lsst:lasair.photometry.i.psf.flux.error.mean:
++    object#lasairData.i_psfFluxErrMean:
++      skip_null: true
++    object#diaObject.i_psfFluxErrMean:
++      skip_null: true
++  summary@lsst:lasair.photometry.i.psf.flux.maximum:
++    object#lasairData.i_psfFluxMax:
++      skip_null: true
++    object#diaObject.i_psfFluxMax:
++      skip_null: true
++  summary@lsst:lasair.photometry.i.psf.flux.maximum_slope:
++    object#lasairData.i_psfFluxMaxSlope:
++      skip_null: true
++    object#diaObject.i_psfFluxMaxSlope:
++      skip_null: true
++  summary@lsst:lasair.photometry.i.psf.flux.mean:
++    object#lasairData.i_psfFluxMean:
++      skip_null: true
++    object#diaObject.i_psfFluxMean:
++      skip_null: true
++  summary@lsst:lasair.photometry.i.psf.flux.mean.error:
++    object#lasairData.i_psfFluxMeanErr:
++      skip_null: true
++    object#diaObject.i_psfFluxMeanErr:
++      skip_null: true
++  summary@lsst:lasair.photometry.i.psf.flux.minimum:
++    object#lasairData.i_psfFluxMin:
++      skip_null: true
++    object#diaObject.i_psfFluxMin:
++      skip_null: true
++  summary@lsst:lasair.photometry.i.psf.flux.measurement_count:
++    object#lasairData.i_psfFluxNdata:
++      skip_null: true
++    object#diaObject.i_psfFluxNdata:
++      skip_null: true
++  summary@lsst:lasair.photometry.i.psf.flux.sigma:
++    object#lasairData.i_psfFluxSigma:
++      skip_null: true
++    object#diaObject.i_psfFluxSigma:
++      skip_null: true
++  summary@lsst:lasair.photometry.z.psf.flux.error.mean:
++    object#lasairData.z_psfFluxErrMean:
++      skip_null: true
++    object#diaObject.z_psfFluxErrMean:
++      skip_null: true
++  summary@lsst:lasair.photometry.z.psf.flux.maximum:
++    object#lasairData.z_psfFluxMax:
++      skip_null: true
++    object#diaObject.z_psfFluxMax:
++      skip_null: true
++  summary@lsst:lasair.photometry.z.psf.flux.maximum_slope:
++    object#lasairData.z_psfFluxMaxSlope:
++      skip_null: true
++    object#diaObject.z_psfFluxMaxSlope:
++      skip_null: true
++  summary@lsst:lasair.photometry.z.psf.flux.mean:
++    object#lasairData.z_psfFluxMean:
++      skip_null: true
++    object#diaObject.z_psfFluxMean:
++      skip_null: true
++  summary@lsst:lasair.photometry.z.psf.flux.mean.error:
++    object#lasairData.z_psfFluxMeanErr:
++      skip_null: true
++    object#diaObject.z_psfFluxMeanErr:
++      skip_null: true
++  summary@lsst:lasair.photometry.z.psf.flux.minimum:
++    object#lasairData.z_psfFluxMin:
++      skip_null: true
++    object#diaObject.z_psfFluxMin:
++      skip_null: true
++  summary@lsst:lasair.photometry.z.psf.flux.measurement_count:
++    object#lasairData.z_psfFluxNdata:
++      skip_null: true
++    object#diaObject.z_psfFluxNdata:
++      skip_null: true
++  summary@lsst:lasair.photometry.z.psf.flux.sigma:
++    object#lasairData.z_psfFluxSigma:
++      skip_null: true
++    object#diaObject.z_psfFluxSigma:
++      skip_null: true
++  summary@lsst:lasair.photometry.y.psf.flux.error.mean:
++    object#lasairData.y_psfFluxErrMean:
++      skip_null: true
++    object#diaObject.y_psfFluxErrMean:
++      skip_null: true
++  summary@lsst:lasair.photometry.y.psf.flux.maximum:
++    object#lasairData.y_psfFluxMax:
++      skip_null: true
++    object#diaObject.y_psfFluxMax:
++      skip_null: true
++  summary@lsst:lasair.photometry.y.psf.flux.maximum_slope:
++    object#lasairData.y_psfFluxMaxSlope:
++      skip_null: true
++    object#diaObject.y_psfFluxMaxSlope:
++      skip_null: true
++  summary@lsst:lasair.photometry.y.psf.flux.mean:
++    object#lasairData.y_psfFluxMean:
++      skip_null: true
++    object#diaObject.y_psfFluxMean:
++      skip_null: true
++  summary@lsst:lasair.photometry.y.psf.flux.mean.error:
++    object#lasairData.y_psfFluxMeanErr:
++      skip_null: true
++    object#diaObject.y_psfFluxMeanErr:
++      skip_null: true
++  summary@lsst:lasair.photometry.y.psf.flux.minimum:
++    object#lasairData.y_psfFluxMin:
++      skip_null: true
++    object#diaObject.y_psfFluxMin:
++      skip_null: true
++  summary@lsst:lasair.photometry.y.psf.flux.measurement_count:
++    object#lasairData.y_psfFluxNdata:
++      skip_null: true
++    object#diaObject.y_psfFluxNdata:
++      skip_null: true
++  summary@lsst:lasair.photometry.y.psf.flux.sigma:
++    object#lasairData.y_psfFluxSigma:
++      skip_null: true
++    object#diaObject.y_psfFluxSigma:
++      skip_null: true
++  summary@lsst:lasair.forced_photometry.u.psf.flux.mean:
++    object#lasairData.u_fpFluxMean:
++      skip_null: true
++    object#lasairData.u_scienceFluxMean:
++      requires_missing: [lasairData.u_fpFluxMean, lasairData.u_fpFluxMeanErr]
++      skip_null: true
++    object#diaObject.u_scienceFluxMean:
++      requires_missing: [lasairData.u_fpFluxMean, lasairData.u_fpFluxMeanErr, lasairData.u_scienceFluxMean, lasairData.u_scienceFluxMeanErr]
++      skip_null: true
++  summary@lsst:lasair.forced_photometry.u.psf.flux.mean.error:
++    object#lasairData.u_fpFluxMeanErr:
++      skip_null: true
++    object#lasairData.u_scienceFluxMeanErr:
++      requires_missing: [lasairData.u_fpFluxMean, lasairData.u_fpFluxMeanErr]
++      skip_null: true
++    object#diaObject.u_scienceFluxMeanErr:
++      requires_missing: [lasairData.u_fpFluxMean, lasairData.u_fpFluxMeanErr, lasairData.u_scienceFluxMean, lasairData.u_scienceFluxMeanErr]
++      skip_null: true
++  summary@lsst:lasair.forced_photometry.g.psf.flux.mean:
++    object#lasairData.g_fpFluxMean:
++      skip_null: true
++    object#lasairData.g_scienceFluxMean:
++      requires_missing: [lasairData.g_fpFluxMean, lasairData.g_fpFluxMeanErr]
++      skip_null: true
++    object#diaObject.g_scienceFluxMean:
++      requires_missing: [lasairData.g_fpFluxMean, lasairData.g_fpFluxMeanErr, lasairData.g_scienceFluxMean, lasairData.g_scienceFluxMeanErr]
++      skip_null: true
++  summary@lsst:lasair.forced_photometry.g.psf.flux.mean.error:
++    object#lasairData.g_fpFluxMeanErr:
++      skip_null: true
++    object#lasairData.g_scienceFluxMeanErr:
++      requires_missing: [lasairData.g_fpFluxMean, lasairData.g_fpFluxMeanErr]
++      skip_null: true
++    object#diaObject.g_scienceFluxMeanErr:
++      requires_missing: [lasairData.g_fpFluxMean, lasairData.g_fpFluxMeanErr, lasairData.g_scienceFluxMean, lasairData.g_scienceFluxMeanErr]
++      skip_null: true
++  summary@lsst:lasair.forced_photometry.r.psf.flux.mean:
++    object#lasairData.r_fpFluxMean:
++      skip_null: true
++    object#lasairData.r_scienceFluxMean:
++      requires_missing: [lasairData.r_fpFluxMean, lasairData.r_fpFluxMeanErr]
++      skip_null: true
++    object#diaObject.r_scienceFluxMean:
++      requires_missing: [lasairData.r_fpFluxMean, lasairData.r_fpFluxMeanErr, lasairData.r_scienceFluxMean, lasairData.r_scienceFluxMeanErr]
++      skip_null: true
++  summary@lsst:lasair.forced_photometry.r.psf.flux.mean.error:
++    object#lasairData.r_fpFluxMeanErr:
++      skip_null: true
++    object#lasairData.r_scienceFluxMeanErr:
++      requires_missing: [lasairData.r_fpFluxMean, lasairData.r_fpFluxMeanErr]
++      skip_null: true
++    object#diaObject.r_scienceFluxMeanErr:
++      requires_missing: [lasairData.r_fpFluxMean, lasairData.r_fpFluxMeanErr, lasairData.r_scienceFluxMean, lasairData.r_scienceFluxMeanErr]
++      skip_null: true
++  summary@lsst:lasair.forced_photometry.i.psf.flux.mean:
++    object#lasairData.i_fpFluxMean:
++      skip_null: true
++    object#lasairData.i_scienceFluxMean:
++      requires_missing: [lasairData.i_fpFluxMean, lasairData.i_fpFluxMeanErr]
++      skip_null: true
++    object#diaObject.i_scienceFluxMean:
++      requires_missing: [lasairData.i_fpFluxMean, lasairData.i_fpFluxMeanErr, lasairData.i_scienceFluxMean, lasairData.i_scienceFluxMeanErr]
++      skip_null: true
++  summary@lsst:lasair.forced_photometry.i.psf.flux.mean.error:
++    object#lasairData.i_fpFluxMeanErr:
++      skip_null: true
++    object#lasairData.i_scienceFluxMeanErr:
++      requires_missing: [lasairData.i_fpFluxMean, lasairData.i_fpFluxMeanErr]
++      skip_null: true
++    object#diaObject.i_scienceFluxMeanErr:
++      requires_missing: [lasairData.i_fpFluxMean, lasairData.i_fpFluxMeanErr, lasairData.i_scienceFluxMean, lasairData.i_scienceFluxMeanErr]
++      skip_null: true
++  summary@lsst:lasair.forced_photometry.z.psf.flux.mean:
++    object#lasairData.z_fpFluxMean:
++      skip_null: true
++    object#lasairData.z_scienceFluxMean:
++      requires_missing: [lasairData.z_fpFluxMean, lasairData.z_fpFluxMeanErr]
++      skip_null: true
++    object#diaObject.z_scienceFluxMean:
++      requires_missing: [lasairData.z_fpFluxMean, lasairData.z_fpFluxMeanErr, lasairData.z_scienceFluxMean, lasairData.z_scienceFluxMeanErr]
++      skip_null: true
++  summary@lsst:lasair.forced_photometry.z.psf.flux.mean.error:
++    object#lasairData.z_fpFluxMeanErr:
++      skip_null: true
++    object#lasairData.z_scienceFluxMeanErr:
++      requires_missing: [lasairData.z_fpFluxMean, lasairData.z_fpFluxMeanErr]
++      skip_null: true
++    object#diaObject.z_scienceFluxMeanErr:
++      requires_missing: [lasairData.z_fpFluxMean, lasairData.z_fpFluxMeanErr, lasairData.z_scienceFluxMean, lasairData.z_scienceFluxMeanErr]
++      skip_null: true
++  summary@lsst:lasair.forced_photometry.y.psf.flux.mean:
++    object#lasairData.y_fpFluxMean:
++      skip_null: true
++    object#lasairData.y_scienceFluxMean:
++      requires_missing: [lasairData.y_fpFluxMean, lasairData.y_fpFluxMeanErr]
++      skip_null: true
++    object#diaObject.y_scienceFluxMean:
++      requires_missing: [lasairData.y_fpFluxMean, lasairData.y_fpFluxMeanErr, lasairData.y_scienceFluxMean, lasairData.y_scienceFluxMeanErr]
++      skip_null: true
++  summary@lsst:lasair.forced_photometry.y.psf.flux.mean.error:
++    object#lasairData.y_fpFluxMeanErr:
++      skip_null: true
++    object#lasairData.y_scienceFluxMeanErr:
++      requires_missing: [lasairData.y_fpFluxMean, lasairData.y_fpFluxMeanErr]
++      skip_null: true
++    object#diaObject.y_scienceFluxMeanErr:
++      requires_missing: [lasairData.y_fpFluxMean, lasairData.y_fpFluxMeanErr, lasairData.y_scienceFluxMean, lasairData.y_scienceFluxMeanErr]
++      skip_null: true
++  summary@lsst:lasair.time.snapshot_mjd:
++    object#lasairData.validityStartMjdTai:
++      skip_null: true
++    object#diaObject.validityStartMjdTai:
++      skip_null: true
+diff --git a/alertissimo/data_layer/providers/lasair/lsst/unmapped_fields.yaml b/alertissimo/data_layer/providers/lasair/lsst/unmapped_fields.yaml
+index 6586f6b..ff2bdcf 100644
+--- a/alertissimo/data_layer/providers/lasair/lsst/unmapped_fields.yaml
++++ b/alertissimo/data_layer/providers/lasair/lsst/unmapped_fields.yaml
+@@ -102,114 +102,10 @@ unmapped:
+     reason: duplicate_execution_payload_context
+     candidate_meaning: Sherlock classification dictionary key identifies the queried transient; execution/portfolio context
+       already carries that identity.
+-- object#diaObject.u_scienceFluxMean:
+-    reason: structural_measurement_semantics
+-    candidate_meaning: Rubin DiaObject scienceFlux aggregate is distinct from the existing forced-photometry aggregate; retain
+-      debt until aggregate image-plane structure is modeled without collision.
+-- object#diaObject.u_scienceFluxMeanErr:
+-    reason: structural_measurement_semantics
+-    candidate_meaning: Rubin DiaObject scienceFlux aggregate is distinct from the existing forced-photometry aggregate; retain
+-      debt until aggregate image-plane structure is modeled without collision.
+-- object#diaObject.g_scienceFluxMean:
+-    reason: structural_measurement_semantics
+-    candidate_meaning: Rubin DiaObject scienceFlux aggregate is distinct from the existing forced-photometry aggregate; retain
+-      debt until aggregate image-plane structure is modeled without collision.
+-- object#diaObject.g_scienceFluxMeanErr:
+-    reason: structural_measurement_semantics
+-    candidate_meaning: Rubin DiaObject scienceFlux aggregate is distinct from the existing forced-photometry aggregate; retain
+-      debt until aggregate image-plane structure is modeled without collision.
+-- object#diaObject.r_scienceFluxMean:
+-    reason: structural_measurement_semantics
+-    candidate_meaning: Rubin DiaObject scienceFlux aggregate is distinct from the existing forced-photometry aggregate; retain
+-      debt until aggregate image-plane structure is modeled without collision.
+-- object#diaObject.r_scienceFluxMeanErr:
+-    reason: structural_measurement_semantics
+-    candidate_meaning: Rubin DiaObject scienceFlux aggregate is distinct from the existing forced-photometry aggregate; retain
+-      debt until aggregate image-plane structure is modeled without collision.
+-- object#diaObject.i_scienceFluxMean:
+-    reason: structural_measurement_semantics
+-    candidate_meaning: Rubin DiaObject scienceFlux aggregate is distinct from the existing forced-photometry aggregate; retain
+-      debt until aggregate image-plane structure is modeled without collision.
+-- object#diaObject.i_scienceFluxMeanErr:
+-    reason: structural_measurement_semantics
+-    candidate_meaning: Rubin DiaObject scienceFlux aggregate is distinct from the existing forced-photometry aggregate; retain
+-      debt until aggregate image-plane structure is modeled without collision.
+-- object#diaObject.z_scienceFluxMean:
+-    reason: structural_measurement_semantics
+-    candidate_meaning: Rubin DiaObject scienceFlux aggregate is distinct from the existing forced-photometry aggregate; retain
+-      debt until aggregate image-plane structure is modeled without collision.
+-- object#diaObject.z_scienceFluxMeanErr:
+-    reason: structural_measurement_semantics
+-    candidate_meaning: Rubin DiaObject scienceFlux aggregate is distinct from the existing forced-photometry aggregate; retain
+-      debt until aggregate image-plane structure is modeled without collision.
+-- object#diaObject.y_scienceFluxMean:
+-    reason: structural_measurement_semantics
+-    candidate_meaning: Rubin DiaObject scienceFlux aggregate is distinct from the existing forced-photometry aggregate; retain
+-      debt until aggregate image-plane structure is modeled without collision.
+-- object#diaObject.y_scienceFluxMeanErr:
+-    reason: structural_measurement_semantics
+-    candidate_meaning: Rubin DiaObject scienceFlux aggregate is distinct from the existing forced-photometry aggregate; retain
+-      debt until aggregate image-plane structure is modeled without collision.
+-- object#lasairData.u_scienceFluxMean:
+-    reason: structural_measurement_semantics
+-    candidate_meaning: Rubin DiaObject scienceFlux aggregate is distinct from the existing forced-photometry aggregate; retain
+-      debt until aggregate image-plane structure is modeled without collision.
+-- object#lasairData.u_scienceFluxMeanErr:
+-    reason: structural_measurement_semantics
+-    candidate_meaning: Rubin DiaObject scienceFlux aggregate is distinct from the existing forced-photometry aggregate; retain
+-      debt until aggregate image-plane structure is modeled without collision.
+-- object#lasairData.g_scienceFluxMean:
+-    reason: structural_measurement_semantics
+-    candidate_meaning: Rubin DiaObject scienceFlux aggregate is distinct from the existing forced-photometry aggregate; retain
+-      debt until aggregate image-plane structure is modeled without collision.
+-- object#lasairData.g_scienceFluxMeanErr:
+-    reason: structural_measurement_semantics
+-    candidate_meaning: Rubin DiaObject scienceFlux aggregate is distinct from the existing forced-photometry aggregate; retain
+-      debt until aggregate image-plane structure is modeled without collision.
+-- object#lasairData.r_scienceFluxMean:
+-    reason: structural_measurement_semantics
+-    candidate_meaning: Rubin DiaObject scienceFlux aggregate is distinct from the existing forced-photometry aggregate; retain
+-      debt until aggregate image-plane structure is modeled without collision.
+-- object#lasairData.r_scienceFluxMeanErr:
+-    reason: structural_measurement_semantics
+-    candidate_meaning: Rubin DiaObject scienceFlux aggregate is distinct from the existing forced-photometry aggregate; retain
+-      debt until aggregate image-plane structure is modeled without collision.
+-- object#lasairData.i_scienceFluxMean:
+-    reason: structural_measurement_semantics
+-    candidate_meaning: Rubin DiaObject scienceFlux aggregate is distinct from the existing forced-photometry aggregate; retain
+-      debt until aggregate image-plane structure is modeled without collision.
+-- object#lasairData.i_scienceFluxMeanErr:
+-    reason: structural_measurement_semantics
+-    candidate_meaning: Rubin DiaObject scienceFlux aggregate is distinct from the existing forced-photometry aggregate; retain
+-      debt until aggregate image-plane structure is modeled without collision.
+-- object#lasairData.z_scienceFluxMean:
+-    reason: structural_measurement_semantics
+-    candidate_meaning: Rubin DiaObject scienceFlux aggregate is distinct from the existing forced-photometry aggregate; retain
+-      debt until aggregate image-plane structure is modeled without collision.
+-- object#lasairData.z_scienceFluxMeanErr:
+-    reason: structural_measurement_semantics
+-    candidate_meaning: Rubin DiaObject scienceFlux aggregate is distinct from the existing forced-photometry aggregate; retain
+-      debt until aggregate image-plane structure is modeled without collision.
+-- object#lasairData.y_scienceFluxMean:
+-    reason: structural_measurement_semantics
+-    candidate_meaning: Rubin DiaObject scienceFlux aggregate is distinct from the existing forced-photometry aggregate; retain
+-      debt until aggregate image-plane structure is modeled without collision.
+-- object#lasairData.y_scienceFluxMeanErr:
+-    reason: structural_measurement_semantics
+-    candidate_meaning: Rubin DiaObject scienceFlux aggregate is distinct from the existing forced-photometry aggregate; retain
+-      debt until aggregate image-plane structure is modeled without collision.
+ - diaSourcesList#parentDiaSourceId:
+     reason: relationship_requires_edge
+     candidate_meaning: Rubin parent DiaSource identity is a relationship and belongs on the edge plane rather than intrinsic
+       detection identity.
+-- diaSourcesList#trailAlgorithm:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
+-- diaSourcesList#trail_flag:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
+ - object#lasairData.BBBFallRate:
+     reason: authoritative_field_deferred
+     candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+@@ -280,14 +176,6 @@ unmapped:
+     reason: authoritative_field_deferred
+     candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+       path was selected; no ontology extension is introduced here.
+-- object#lasairData.ec_lat:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
+-- object#lasairData.ec_lon:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
+ - object#lasairData.g_lat:
+     reason: authoritative_field_deferred
+     candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+@@ -304,10 +192,6 @@ unmapped:
+     reason: authoritative_field_deferred
+     candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+       path was selected; no ontology extension is introduced here.
+-- object#lasairData.glat:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
+ - object#lasairData.htm16:
+     reason: authoritative_field_deferred
+     candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+@@ -544,38 +428,6 @@ unmapped:
+     reason: authoritative_field_deferred
+     candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+       path was selected; no ontology extension is introduced here.
+-- object#diaObject.g_psfFluxErrMean:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
+-- object#diaObject.g_psfFluxMax:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
+-- object#diaObject.g_psfFluxMaxSlope:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
+-- object#diaObject.g_psfFluxMean:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
+-- object#diaObject.g_psfFluxMeanErr:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
+-- object#diaObject.g_psfFluxMin:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
+-- object#diaObject.g_psfFluxNdata:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
+-- object#diaObject.g_psfFluxSigma:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
+ - object#diaObject.i_fpFluxMean:
+     reason: authoritative_field_deferred
+     candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+@@ -584,38 +436,6 @@ unmapped:
+     reason: authoritative_field_deferred
+     candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+       path was selected; no ontology extension is introduced here.
+-- object#diaObject.i_psfFluxErrMean:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
+-- object#diaObject.i_psfFluxMax:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
+-- object#diaObject.i_psfFluxMaxSlope:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
+-- object#diaObject.i_psfFluxMean:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
+-- object#diaObject.i_psfFluxMeanErr:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
+-- object#diaObject.i_psfFluxMin:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
+-- object#diaObject.i_psfFluxNdata:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
+-- object#diaObject.i_psfFluxSigma:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
+ - object#diaObject.r_fpFluxMean:
+     reason: authoritative_field_deferred
+     candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+@@ -624,38 +444,6 @@ unmapped:
+     reason: authoritative_field_deferred
+     candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+       path was selected; no ontology extension is introduced here.
+-- object#diaObject.r_psfFluxErrMean:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
+-- object#diaObject.r_psfFluxMax:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
+-- object#diaObject.r_psfFluxMaxSlope:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
+-- object#diaObject.r_psfFluxMean:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
+-- object#diaObject.r_psfFluxMeanErr:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
+-- object#diaObject.r_psfFluxMin:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
+-- object#diaObject.r_psfFluxNdata:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
+-- object#diaObject.r_psfFluxSigma:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
+ - object#diaObject.u_fpFluxMean:
+     reason: authoritative_field_deferred
+     candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+@@ -664,42 +452,6 @@ unmapped:
+     reason: authoritative_field_deferred
+     candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+       path was selected; no ontology extension is introduced here.
+-- object#diaObject.u_psfFluxErrMean:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
+-- object#diaObject.u_psfFluxMax:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
+-- object#diaObject.u_psfFluxMaxSlope:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
+-- object#diaObject.u_psfFluxMean:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
+-- object#diaObject.u_psfFluxMeanErr:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
+-- object#diaObject.u_psfFluxMin:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
+-- object#diaObject.u_psfFluxNdata:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
+-- object#diaObject.u_psfFluxSigma:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
+-- object#diaObject.validityStartMjdTai:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
+ - object#diaObject.y_fpFluxMean:
+     reason: authoritative_field_deferred
+     candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+@@ -708,38 +460,6 @@ unmapped:
+     reason: authoritative_field_deferred
+     candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+       path was selected; no ontology extension is introduced here.
+-- object#diaObject.y_psfFluxErrMean:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
+-- object#diaObject.y_psfFluxMax:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
+-- object#diaObject.y_psfFluxMaxSlope:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
+-- object#diaObject.y_psfFluxMean:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
+-- object#diaObject.y_psfFluxMeanErr:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
+-- object#diaObject.y_psfFluxMin:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
+-- object#diaObject.y_psfFluxNdata:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
+-- object#diaObject.y_psfFluxSigma:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
+ - object#diaObject.z_fpFluxMean:
+     reason: authoritative_field_deferred
+     candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+@@ -748,38 +468,6 @@ unmapped:
+     reason: authoritative_field_deferred
+     candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+       path was selected; no ontology extension is introduced here.
+-- object#diaObject.z_psfFluxErrMean:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
+-- object#diaObject.z_psfFluxMax:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
+-- object#diaObject.z_psfFluxMaxSlope:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
+-- object#diaObject.z_psfFluxMean:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
+-- object#diaObject.z_psfFluxMeanErr:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
+-- object#diaObject.z_psfFluxMin:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
+-- object#diaObject.z_psfFluxNdata:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
+-- object#diaObject.z_psfFluxSigma:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
+ - sherlock_object_crossmatches#Mag:
+     reason: authoritative_field_deferred
+     candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+diff --git a/alertissimo/data_layer/providers/lasair/ztf/mappings.yaml b/alertissimo/data_layer/providers/lasair/ztf/mappings.yaml
+index 3e3ded9..ac0302b 100644
+--- a/alertissimo/data_layer/providers/lasair/ztf/mappings.yaml
++++ b/alertissimo/data_layer/providers/lasair/ztf/mappings.yaml
+@@ -119,6 +119,18 @@ mappings:
+   - object#objectData.decmean
+   - objects#objectData.decmean
+   - query#decmean
++  summary@ztf:lasair.position.galactic.longitude:
++  - object#objectData.glonmean
++  - objects#objectData.glonmean
++  summary@ztf:lasair.position.galactic.latitude:
++  - object#objectData.glatmean
++  - objects#objectData.glatmean
++  summary@ztf:lasair.position.ecliptic.longitude:
++  - object#objectData.ec_lon
++  - objects#objectData.ec_lon
++  summary@ztf:lasair.position.ecliptic.latitude:
++  - object#objectData.ec_lat
++  - objects#objectData.ec_lat
+   measurement@ztf:lasair.identity.source_id:
+   - candidates#candid
+   - lightcurve_candidates#candid
+@@ -153,9 +165,13 @@ mappings:
+   - objects_candidates#candid
+   - objects_candidates#diffmaglim
+   measurement@ztf:lasair.photometry.{filter}.psf.mag:
++  - candidates#magpsf
+   - lightcurve_candidates#magpsf
++  - objects_candidates#magpsf
+   measurement@ztf:lasair.photometry.{filter}.psf.mag.error:
++  - candidates#sigmapsf
+   - lightcurve_candidates#sigmapsf
++  - objects_candidates#sigmapsf
+   measurement@ztf:lasair.photometry.{filter}.limit.mag:
+   - candidates#diffmaglim
+   - lightcurve_candidates#diffmaglim
+@@ -561,18 +577,24 @@ transforms:
+         1: g
+         2: r
+         3: i
++      default: null
++      skip_null: true
+     lightcurve_candidates#fid:
+       type: value_map
+       map:
+         1: g
+         2: r
+         3: i
++      default: null
++      skip_null: true
+     objects_candidates#fid:
+       type: value_map
+       map:
+         1: g
+         2: r
+         3: i
++      default: null
++      skip_null: true
+   measurement@ztf:lasair.image_metrics.is_positive:
+     candidates#isdiffpos:
+       type: value_map
+@@ -1070,13 +1092,25 @@ transforms:
+       requires:
+       - candid
+   measurement@ztf:lasair.photometry.{filter}.psf.mag:
++    candidates#magpsf:
++      requires: [candid]
++      skip_null: true
+     lightcurve_candidates#magpsf:
+-      requires:
+-      - candid
++      requires: [candid]
++      skip_null: true
++    objects_candidates#magpsf:
++      requires: [candid]
++      skip_null: true
+   measurement@ztf:lasair.photometry.{filter}.psf.mag.error:
++    candidates#sigmapsf:
++      requires: [candid]
++      skip_null: true
+     lightcurve_candidates#sigmapsf:
+-      requires:
+-      - candid
++      requires: [candid]
++      skip_null: true
++    objects_candidates#sigmapsf:
++      requires: [candid]
++      skip_null: true
+   measurement@ztf:lasair.quality.real_bogus:
+     candidates#drb:
+       requires:
+@@ -1144,3 +1178,31 @@ transforms:
+       skip_null: true
+     lightcurve_forcedphot#magzpsci:
+       skip_null: true
++  summary@ztf:lasair.position.galactic.longitude:
++    object#objectData.glonmean:
++      type: to_float
++      skip_null: true
++    objects#objectData.glonmean:
++      type: to_float
++      skip_null: true
++  summary@ztf:lasair.position.galactic.latitude:
++    object#objectData.glatmean:
++      type: to_float
++      skip_null: true
++    objects#objectData.glatmean:
++      type: to_float
++      skip_null: true
++  summary@ztf:lasair.position.ecliptic.longitude:
++    object#objectData.ec_lon:
++      type: to_float
++      skip_null: true
++    objects#objectData.ec_lon:
++      type: to_float
++      skip_null: true
++  summary@ztf:lasair.position.ecliptic.latitude:
++    object#objectData.ec_lat:
++      type: to_float
++      skip_null: true
++    objects#objectData.ec_lat:
++      type: to_float
++      skip_null: true
+diff --git a/alertissimo/data_layer/providers/lasair/ztf/unmapped_fields.yaml b/alertissimo/data_layer/providers/lasair/ztf/unmapped_fields.yaml
+index 2d83f93..558714a 100644
+--- a/alertissimo/data_layer/providers/lasair/ztf/unmapped_fields.yaml
++++ b/alertissimo/data_layer/providers/lasair/ztf/unmapped_fields.yaml
+@@ -6,12 +6,6 @@ unmapped:
+     reason: unsupported_semantic_concept
+     candidate_meaning: Query-context angular separation is known in arcsec, but the summary record currently has no ontology-backed
+       separation container/path for this value.
+-- candidates#magpsf: &id001
+-    reason: conditional_detection_presence_required
+-    candidate_meaning: Lasair object candidates mix detections and upper-limit rows; current Lasair documentation shows an
+-      upper-limit row with magpsf equal to diffmaglim and no candid, so magpsf cannot be treated as a measured PSF magnitude
+-      without row-level detection gating.
+-- candidates#sigmapsf: *id001
+ - lightcurve_candidates#programid:
+     reason: provider_native_implementation_identifier
+     candidate_meaning: ZTF observing-program identifier, for which the ontology has no equivalent field.
+@@ -77,12 +71,6 @@ unmapped:
+ - sherlock_object_crossmatches#distance: *id014
+ - sherlock_objects_crossmatches#distance_modulus: *id014
+ - sherlock_object_crossmatches#distance_modulus: *id014
+-- objects_candidates#magpsf:
+-    reason: conditional_detection_presence_required
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
+-- objects_candidates#sigmapsf:
+-    reason: conditional_detection_presence_required
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
+ - candidates#image_urls.Science:
+     reason: authoritative_field_deferred
+     candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
+@@ -119,30 +107,6 @@ unmapped:
+ - objects_candidates#json:
+     reason: authoritative_field_deferred
+     candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
+-- object#objectData.glonmean:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
+-- objects#objectData.glonmean:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
+-- object#objectData.glatmean:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
+-- objects#objectData.glatmean:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
+-- object#objectData.ec_lon:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
+-- objects#objectData.ec_lon:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
+-- object#objectData.ec_lat:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
+-- objects#objectData.ec_lat:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
+ - object#objectData.rasex:
+     reason: authoritative_field_deferred
+     candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
+diff --git a/alertissimo/data_layer/runtime/record_builder.py b/alertissimo/data_layer/runtime/record_builder.py
+index 66e6bdc..10e94a7 100644
+--- a/alertissimo/data_layer/runtime/record_builder.py
++++ b/alertissimo/data_layer/runtime/record_builder.py
+@@ -228,12 +228,17 @@ def _is_empty_mapping_value(value: Any) -> bool:
+     ) and len(value) == 0
+ 
+ 
++def _is_null_mapping_value(value: Any) -> bool:
++    # Packet databases can encode SQL nulls as nonfinite IEEE floats.
++    return value is None or isinstance(value, float) and not isfinite(value)
++
++
+ def _should_skip_mapping_value(
+     value: Any, specification: Mapping[str, Any] | None
+ ) -> bool:
+     if not specification:
+         return False
+-    if value is None and specification.get("skip_null", False):
++    if specification.get("skip_null", False) and _is_null_mapping_value(value):
+         return True
+     if specification.get("skip_empty", False) and _is_empty_mapping_value(value):
+         return True
+@@ -242,7 +247,7 @@ def _should_skip_mapping_value(
+ 
+ def _row_field_is_missing(row: Any, field: str) -> bool:
+     try:
+-        return extract_raw_field(row, field) is None
++        return _is_null_mapping_value(extract_raw_field(row, field))
+     except RawFieldMissing:
+         return True
+ 
+@@ -601,7 +606,7 @@ def build_portfolios_from_execution(
+                         continue
+                     try:
+                         # Guards inspect only this payload row, before value transforms.
+-                        # False, zero and empty values are present; null is not.
++                        # False, zero and empty values are present; null and nonfinite values are absent.
+                         options = specification or {}
+                         if (any(_row_field_is_missing(row, field) for field in options.get("requires", ()))
+                             or any(not _row_field_is_missing(row, field) for field in options.get("requires_missing", ()))):
+diff --git a/tests/test_lasair_lsst_live_capture.py b/tests/test_lasair_lsst_live_capture.py
+index ea2303e..1b6c5d7 100644
+--- a/tests/test_lasair_lsst_live_capture.py
++++ b/tests/test_lasair_lsst_live_capture.py
+@@ -151,3 +151,59 @@ def test_lsst_sherlock_hypothesis_is_separate_from_source_type(endpoint, name):
+         assert record.get('search_radius') == row.get('original_search_radius_arcsec')
+         assert not any(k.startswith(('classification.best', 'classification.assessment.sherlock'))
+                        or k in {'transient.classification.best.score', 'redshift.photometric'} for k in record.fields)
++
++
++@pytest.mark.parametrize('variant, branch', [('object_default', 'lasairData'), ('object_raw', 'diaObject')])
++def test_lsst_non_crossmatch_aliases_keep_packet_units_and_unknowns(variant, branch):
++    payload = _fixture(variant)
++    row = payload[branch]
++    portfolio = _build('object', payload)
++    summary = next(record for record in portfolio.records if record.semantic_type == 'summary@lsst:lasair')
++    assert summary.get('detection_count') == 259
++    assert summary.get('time.snapshot_mjd') == pytest.approx(61235.42093666764)
++    assert summary.get('photometry.g.psf.flux.mean') == row['g_psfFluxMean']
++    assert summary.get('photometry.g.psf.flux.mean') < 0
++    assert summary.get('photometry.g.psf.flux.mean.error') == row['g_psfFluxMeanErr']
++    assert summary.get('photometry.g.psf.flux.maximum_slope') is None
++    assert summary.get('photometry.g.psf.flux.measurement_count') == row['g_psfFluxNdata']
++    for band in ('g', 'r'):
++        path = f'forced_photometry.{band}.psf.flux.mean'
++        assert summary.get(path) == row[f'{band}_scienceFluxMean']
++        assert summary.get(path + '.error') == row[f'{band}_scienceFluxMeanErr']
++    if branch == 'lasairData':
++        assert summary.get('position.galactic.latitude') == pytest.approx(-46.0374)
++        assert summary.get('position.ecliptic.longitude') == pytest.approx(37.6485665274)
++        assert summary.get('position.ecliptic.latitude') == pytest.approx(-67.8200571948)
++    first = next(r for r in portfolio.records if r.semantic_type == 'measurement@lsst:lasair'
++                 and r.internal_source.payload_key == 'diaSourcesList')
++    native_algorithm = payload['diaSourcesList'][0]['trailAlgorithm']
++    assert native_algorithm == (1 if branch == 'lasairData' else None)
++    assert first.get('image_metrics.trail.algorithm') == ('sdss_shape' if native_algorithm == 1 else None)
++    assert first.get('image_metrics.trail.fit_failed') is payload['diaSourcesList'][0]['trail_flag']
++
++
++def test_lsst_forced_means_do_not_mix_unit_compatible_but_distinct_input_families():
++    payload = _fixture('object_with_context')
++    context = payload['lasairData']
++    context['g_fpFluxMean'] = 0.0
++    context['g_fpFluxMeanErr'] = None
++    payload['diaObject']['i_scienceFluxMeanErr'] = 12.0
++    context['i_scienceFluxMean'] = -1.0
++    context['i_scienceFluxMeanErr'] = float('nan')
++    first, second = payload['diaSourcesList'][:2]
++    first.update(trailAlgorithm=2, trail_flag=True)
++    second.update(trailAlgorithm=99, trail_flag=None)
++    portfolio = _build('object', payload)
++    summary = next(record for record in portfolio.records if record.semantic_type == 'summary@lsst:lasair')
++    assert summary.get('forced_photometry.g.psf.flux.mean') == 0.0
++    assert summary.get('forced_photometry.g.psf.flux.mean.error') is None
++    assert summary.get('forced_photometry.i.psf.flux.mean') == -1.0
++    assert summary.get('forced_photometry.i.psf.flux.mean.error') is None
++    detections = {r.get('identity.source_id'): r for r in portfolio.records if
++                  r.semantic_type == 'measurement@lsst:lasair' and r.internal_source.payload_key == 'diaSourcesList'}
++    resolved = detections[first['diaSourceId']]
++    assert resolved.get('image_metrics.trail.algorithm') == 'hsm_shape'
++    assert resolved.get('image_metrics.trail.fit_failed') is True
++    unknown = detections[second['diaSourceId']]
++    assert unknown.get('image_metrics.trail.algorithm') is None
++    assert unknown.get('image_metrics.trail.fit_failed') is None
+diff --git a/tests/test_lasair_ztf_authoritative_payloads.py b/tests/test_lasair_ztf_authoritative_payloads.py
+index 2781535..9fe67f4 100644
+--- a/tests/test_lasair_ztf_authoritative_payloads.py
++++ b/tests/test_lasair_ztf_authoritative_payloads.py
+@@ -6,6 +6,7 @@ from itertools import count
+ import json
+ from pathlib import Path
+ 
++import pytest
+ import yaml
+ 
+ from alertissimo.data_layer.execution import ExecutionResult
+@@ -206,12 +207,24 @@ def test_lightcurve_surface_keeps_measured_difference_photometry():
+     assert fields["photometry.g.upper_limit"] is False
+ 
+ 
+-def test_object_candidate_magpsf_is_conditional_debt():
+-    mappings = yaml.safe_load(MAPPINGS.read_text(encoding="utf-8"))
+-    unmapped = yaml.safe_load(UNMAPPED.read_text(encoding="utf-8"))
+-    mapped_refs = {ref for refs in mappings["mappings"].values() for ref in refs}
+-    debt_refs = {next(iter(entry)) for entry in unmapped["unmapped"]}
+-    assert "candidates#magpsf" not in mapped_refs
+-    assert "candidates#sigmapsf" not in mapped_refs
+-    assert "candidates#magpsf" in debt_refs
+-    assert "candidates#sigmapsf" in debt_refs
++@pytest.mark.parametrize("endpoint", ["object", "objects"])
++def test_object_routes_keep_detection_photometry_and_never_promote_limit_mag(endpoint):
++    native = json.loads((FIXTURES / "capture_20260813T110413Z/object_default.json").read_text())
++    portfolio = _build(endpoint, native if endpoint == "object" else [native])
++    records = [r for r in portfolio.records if r.semantic_type == "measurement@ztf:lasair"]
++    assert len(records) == len(native["candidates"])
++    for raw, record in zip(native["candidates"], records, strict=True):
++        band = {1: "g", 2: "r", 3: "i"}[raw["fid"]]
++        path = f"photometry.{band}.psf.mag"
++        if raw.get("candid") is not None:
++            assert record.get("identity.source_id") == raw["candid"]
++            assert record.get(path) == raw["magpsf"]
++            assert record.get(path + ".error") == raw["sigmapsf"]
++        else:
++            assert path not in record.fields and path + ".error" not in record.fields
++            assert record.get(f"photometry.{band}.limit.mag") == raw["diffmaglim"]
++    summary = next(r for r in portfolio.records if r.semantic_type == "summary@ztf:lasair")
++    assert summary.get("position.galactic.longitude") == pytest.approx(228.87490058)
++    assert summary.get("position.galactic.latitude") == pytest.approx(16.50053694)
++    assert summary.get("position.ecliptic.longitude") == pytest.approx(128.82136807)
++    assert summary.get("position.ecliptic.latitude") == pytest.approx(-24.88175076)
