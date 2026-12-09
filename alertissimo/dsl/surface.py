@@ -421,12 +421,12 @@ def parse_surface_script(script: str) -> SurfaceScript:
     return parse(script)
 
 
-def parse_surface_fragment(fragment: str) -> SurfaceFragment:
+def parse_surface_fragment(fragment: str, *, candidate_sources=()) -> SurfaceFragment:
     """Compatibility entry point for a continuation-only DSL fragment."""
 
     from .parser import parse_surface_fragment as parse
 
-    return parse(fragment)
+    return parse(fragment, candidate_sources=candidate_sources)
 
 
 __all__ = [

@@ -84,7 +84,7 @@ def test_reused_physical_execution_is_normalized_once_and_shares_portfolio(monke
     )
     calls = 0
 
-    def normalize_once(execution, *, validate_semantic_model=True):
+    def normalize_once(execution, *, validate_semantic_model=True, diagnostics=None):
         nonlocal calls
         calls += 1
         assert execution is shared_execution
@@ -125,7 +125,7 @@ def _fanout_result(consumer_order):
 def test_fanout_reuse_normalizes_each_owner_execution_once(monkeypatch):
     result = _fanout_result((0, 1, 2))
     calls = []
-    def normalize_once(execution, *, validate_semantic_model=True):
+    def normalize_once(execution, *, validate_semantic_model=True, diagnostics=None):
         calls.append(execution.internal_execution_id.value)
         return (Portfolio(internal_portfolio_id=InternalPortfolioId("portfolio:" + execution.internal_execution_id.value)),)
     monkeypatch.setattr("alertissimo.orchestration.normalization.normalize.normalize_execution", normalize_once)

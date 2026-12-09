@@ -56,6 +56,7 @@ from .ir.models import (
     GetForcedPhotometryStep,
     GetLightcurveStep,
     GetMeasurementStep,
+    GetSummaryStep,
     GetSpectrumStep,
     GetStep,
     LookupStep,
@@ -443,8 +444,8 @@ def _lookup_recipe_evidence(
     )
 
 
-def _photometry_recipe_evidence(
-    step: GetLightcurveStep | GetForcedPhotometryStep | GetMeasurementStep,
+def _targeted_material_recipe_evidence(
+    step: GetLightcurveStep | GetForcedPhotometryStep | GetMeasurementStep | GetSummaryStep,
     graph: CapabilityGraph, source: Source | None,
 ) -> _CandidateEvidence | None:
     """Select declared retrievals; supplementary calls remain best effort."""
@@ -452,16 +453,17 @@ def _photometry_recipe_evidence(
         broker=source.broker if source else None,
         origin=source.origin if source else None, op=step.op,
     )
+    recipe_only = isinstance(step, (GetMeasurementStep, GetSummaryStep))
     if not declared:
-        if isinstance(step, GetMeasurementStep):
+        if recipe_only:
             return _CandidateEvidence(
                 raw=(), compatible=(), empty_status="unsupported",
-                empty_reason=(f"no get_measurement recipe for "
+                empty_reason=(f"no {step.op} recipe for "
                               f"{source.broker if source else '*'}/{source.origin if source else '*'}"),
             )
         return None
     migrated = {(recipe.broker, recipe.origin) for recipe in declared}
-    legacy = () if isinstance(step, GetMeasurementStep) else tuple(
+    legacy = () if recipe_only else tuple(
         endpoint for endpoint in _raw_candidates_for_source(step, graph, source)
         if (endpoint.broker, endpoint.origin) not in migrated
     )
@@ -476,7 +478,9 @@ def _photometry_recipe_evidence(
         first = recipe.calls[0]
         # Forced measurements are mapped as detection/lightcurve material in the
         # current ontology. Their retrieval intent is the authored IR operation.
-        noun = "measurement" if isinstance(step, GetMeasurementStep) else "lightcurve"
+        noun = step.op.removeprefix("get_") if recipe_only else "lightcurve"
+        if isinstance(step, GetSummaryStep) and recipe.target_kind != (step.target.kind if step.target else "object"):
+            continue
         if not first.required or not any(
             semantic_record_noun_matches(output.semantic_record_type, noun)
             for output in first.outputs
@@ -516,6 +520,21 @@ def _photometry_recipe_evidence(
             calls.append(call)
         else:
             feasible.append(replace(recipe, calls=tuple(calls)))
+    if isinstance(step, GetSummaryStep):
+        from alertissimo.data_layer.semantic_model.semantic_paths import is_summary_feature_path
+        requested_features = any(is_summary_feature_path(c.field_path) for c in step.required_components)
+        # Prefer the first declared alternative that supplies the requested
+        # components. Feature calls require a feature component.
+        preferred = {}
+        for recipe in feasible:
+            if not requested_features and any(
+                semantic_record_noun_matches(field.semantic_record_type, "summary")
+                and is_summary_feature_path(field.relative_field_path)
+                for call in recipe.calls for field in call.outputs
+            ):
+                continue
+            preferred.setdefault((recipe.broker, recipe.origin), recipe)
+        feasible = list(preferred.values())
     return _CandidateEvidence(
         raw=tuple(raw), recipes=tuple(feasible),
         compatible=legacy + tuple(
@@ -524,7 +543,7 @@ def _photometry_recipe_evidence(
         ),
         empty_status="deferred" if reasons else "unsupported",
         empty_reason="; ".join(dict.fromkeys(reasons)) or (
-            "no measurement recipe maps measurement material" if isinstance(step, GetMeasurementStep)
+            f"no {step.op} recipe maps requested material" if recipe_only
             else "no photometry recipe maps lightcurve material"
         ),
     )
@@ -1326,8 +1345,8 @@ def _operation_candidate_evidence_for_source(
         recipes = _search_recipe_evidence(step, graph, source)
         if recipes is not None:
             return recipes
-    if isinstance(step, (GetLightcurveStep, GetForcedPhotometryStep, GetMeasurementStep)):
-        recipes = _photometry_recipe_evidence(step, graph, source)
+    if isinstance(step, (GetLightcurveStep, GetForcedPhotometryStep, GetMeasurementStep, GetSummaryStep)):
+        recipes = _targeted_material_recipe_evidence(step, graph, source)
         if recipes is not None:
             return recipes
     return _legacy_candidate_evidence_for_source(step, graph, source)
@@ -1364,7 +1383,7 @@ def _component_recipe_evidence(step: GetStep, graph: CapabilityGraph, source: So
     for recipe in declared:
         components = tuple(c for c in step.required_components
                            if c.channel in (None, recipe.broker)
-                           and (c.semantic_type not in {"lightcurve", "measurement"}
+                           and (c.semantic_type not in {"lightcurve", "measurement", "summary"}
                                 or c.producer not in origins or c.producer == recipe.origin))
         def outputs(call):
             endpoint = next(e for e in graph.endpoint_capabilities

@@ -1,0 +1,15 @@
+[
+  {"name": "Coordinate_x", "value": 0.7038798874154227, "band": 0, "version": "27.9.0"},
+  {"name": "Coordinate_y", "value": 0.10557084762566847, "band": 0, "version": "27.9.0"},
+  {"name": "Coordinate_z", "value": -0.7024299966713051, "band": 0, "version": "27.9.0"},
+  {"name": "positive_fraction", "value": 1.0, "band": 4, "version": "27.9.0"},
+  {"name": "SPM_A", "value": 0.004891891824097133, "band": 4, "version": "27.9.0"},
+  {"name": "SPM_beta", "value": 0.5339788604657161, "band": 4, "version": "27.9.0"},
+  {"name": "SPM_gamma", "value": 19.21381405301247, "band": 4, "version": "27.9.0"},
+  {"name": "SPM_t0", "value": 0.1570962256138575, "band": 4, "version": "27.9.0"},
+  {"name": "SPM_tau_fall", "value": 22.28429759503706, "band": 4, "version": "27.9.0"},
+  {"name": "SPM_tau_rise", "value": 1.049113635047334, "band": 4, "version": "27.9.0"},
+  {"name": "TDE_decay", "value": 5.032467207954171, "band": 4, "version": "27.9.0"},
+  {"name": "TDE_mag0", "value": 1.1516092310351618, "band": 4, "version": "27.9.0"},
+  {"name": "Timespan", "value": 21.95946802508115, "band": 0, "version": "27.9.0"}
+]

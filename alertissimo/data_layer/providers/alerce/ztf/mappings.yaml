@@ -52,11 +52,32 @@ payloads:
     description: query_probabilities response payload.
     endpoint: query_probabilities
   query_features:
-    path: '[]'
-    object_partition:
-      mode: single
-    description: query_features response payload.
+    path: "[]"
     endpoint: query_features
+    object_partition: {mode: single}
+    description: Features declared by ALeRCE feature-step version 27.5.7a32.dev1.
+    row_filter: {version: "27.5.7a32.dev1"}
+    assembly:
+      record: summary@ztf:alerce
+      request_identity: oid
+      version_field: version
+      extractor: feature-step
+    terminal_values:
+      - path: feature.{name}
+        row_filter: {fid: 0}
+        value: value
+        bindings:
+          name: {field: name, identifier: preserve_case}
+      - path: photometry.{filter}.feature.{name}
+        value: value
+        bindings:
+          filter: {field: fid, map: {1: g, 2: r, 3: i}}
+          name: {field: name, identifier: preserve_case}
+      - path: color.{filter1-filter2}.feature.{name}
+        value: value
+        bindings:
+          filter1-filter2: {field: fid, map: {12: g-r}}
+          name: {field: name, identifier: preserve_case}
   query_feature:
     path: .
     object_partition:

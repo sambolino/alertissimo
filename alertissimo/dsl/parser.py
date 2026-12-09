@@ -127,9 +127,17 @@ def _with_predicates(
 class _SurfaceTransformer(Transformer):
     """Transform formal syntax directly into the provider-independent surface AST."""
 
-    def __init__(self, source: str):
+    def __init__(self, source: str, *, candidate_sources=()):
         super().__init__()
         self.source = source
+        self.origins = tuple(dict.fromkeys(source.origin for source in candidate_sources if source.origin))
+        self.brokers = tuple(dict.fromkeys(source.broker for source in candidate_sources if source.broker))
+        self.requirement_scope = None
+
+    def _remember_candidates(self, candidates):
+        self.origins = candidates.origins
+        self.brokers = candidates.effective_brokers
+        return candidates
 
     @v_args(meta=True)
     def predicate_text(self, meta, _items):
@@ -144,7 +152,22 @@ class _SurfaceTransformer(Transformer):
             base_column = len(prefix.rsplit("\n", 1)[-1]) + 1
             relative_line = error.line or 1
             column = error.column or 1
-            raise DSLParseError(error.message, line=base_line + relative_line - 1,
+            message = error.message
+            if "/" in value and self.origins:
+                from .validation import _semantic_path_model, _slash_feature_hint, resolve_record_type
+                model = _semantic_path_model()
+                requirement = self.requirement_scope
+                hint = _slash_feature_hint(
+                    value, model, offset=sum(map(len, value.splitlines(keepends=True)[:relative_line - 1])) + column - 1,
+                    origins=self.origins,
+                    brokers=(requirement.brokers or self.brokers) if requirement else self.brokers,
+                    scoped_noun=resolve_record_type(requirement.product, model.record_types) if requirement else None,
+                    scoped_producer=requirement.source if requirement else None,
+                    scoped_channel=requirement.via if requirement else None,
+                )
+                if hint:
+                    message += f" ({hint})"
+            raise DSLParseError(message, line=base_line + relative_line - 1,
                                 column=column + (base_column - 1 if relative_line == 1 else 0)) from error
         return value
 
@@ -189,7 +212,7 @@ class _SurfaceTransformer(Transformer):
     def search_statement(self, items):
         origins = items[0]
         qualifiers = items[1] if len(items) > 1 else {}
-        return CandidateSet(origins=origins, **qualifiers)
+        return self._remember_candidates(CandidateSet(origins=origins, **qualifiers))
 
     def lookup_id_list(self, items):
         return tuple(str(item) for item in items)
@@ -198,13 +221,13 @@ class _SurfaceTransformer(Transformer):
         ids = items[0]
         origins = items[1]
         qualifiers = items[2] if len(items) > 2 else {}
-        return LookupCandidateSet(
+        return self._remember_candidates(LookupCandidateSet(
             target_kind=target_kind,
             ids=ids,
             origins=origins,
             singular=singular,
             **qualifiers,
-        )
+        ))
 
     def object_lookup_statement(self, items):
         return self._lookup_candidates(items, target_kind="object", singular=True)
@@ -263,7 +286,7 @@ class _SurfaceTransformer(Transformer):
     def requirement(self, items):
         product = str(items[0]).strip()
         qualifiers = {item[0]: item[1] for item in items[1:]}
-        return RequirementClause(
+        self.requirement_scope = RequirementClause(
             product=product,
             source=qualifiers.get("from"),
             via=qualifiers.get("via"),
@@ -271,10 +294,13 @@ class _SurfaceTransformer(Transformer):
             method=qualifiers.get("using"),
         )
 
+        return self.requirement_scope
+
     def scoped_where(self, items):
         return str(items[0]).strip()
 
     def with_clause(self, items):
+        self.requirement_scope = None
         requirement = items[0]
         if len(items) == 1:
             return requirement
@@ -463,7 +489,7 @@ def parse_surface_script(script: str) -> SurfaceScript:
     return result
 
 
-def parse_surface_fragment(fragment: str) -> SurfaceFragment:
+def parse_surface_fragment(fragment: str, *, candidate_sources=()) -> SurfaceFragment:
     """Parse clauses that extend an already-existing workflow."""
 
     if not fragment or not fragment.strip():
@@ -472,7 +498,7 @@ def parse_surface_fragment(fragment: str) -> SurfaceFragment:
     _preflight_fragment(normalized)
 
     try:
-        result = _SurfaceTransformer(normalized).transform(
+        result = _SurfaceTransformer(normalized, candidate_sources=candidate_sources).transform(
             _lark_parser().parse(normalized, start="fragment")
         )
     except VisitError as exc:

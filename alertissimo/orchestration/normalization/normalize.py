@@ -261,6 +261,7 @@ def normalize_execution(
     execution: ExecutionResult,
     *,
     validate_semantic_model: bool = True,
+    diagnostics: list[str] | None = None,
 ) -> tuple[Portfolio, ...]:
     """Normalize exactly one physical result using the authoritative builder.
 
@@ -270,7 +271,7 @@ def normalize_execution(
     """
 
     return build_portfolios_from_execution(
-        execution, validate_semantic_model=validate_semantic_model
+        execution, validate_semantic_model=validate_semantic_model, diagnostics=diagnostics,
     )
 
 
@@ -394,7 +395,7 @@ def _normalize_planned_execution(
     if portfolios is None:
         portfolios = normalize_execution(
             execution,
-            validate_semantic_model=validate_semantic_model,
+            validate_semantic_model=validate_semantic_model, diagnostics=diagnostics,
         )
         normalized_by_execution_id[execution_id] = portfolios
     if residual is not None:

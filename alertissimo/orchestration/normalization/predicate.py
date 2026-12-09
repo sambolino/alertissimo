@@ -107,6 +107,13 @@ def _existing_component(record, reference, portfolio, *, value=_MISSING):
     return _available(value)
 
 
+def _unknown_feature(record, reference):
+    from alertissimo.data_layer.semantic_model.semantic_paths import SUMMARY_FEATURE_CONTAINER
+    return (reference.semantic_type == "summary"
+            and SUMMARY_FEATURE_CONTAINER.fullmatch(reference.field_path.rpartition(".")[0])
+            and record.get(reference.field_path, _MISSING) is None)
+
+
 def _compare(left: Any, operator_name: str, right: Any) -> bool | None:
     """None is unavailable evidence, and must remain unavailable under NOT."""
     if not _available(left) or not _available(right):
@@ -681,8 +688,10 @@ def evaluate_portfolio_predicate_truth(
                 record = bound.get(_selector(node.reference))
                 return not (record is not None and _existing_component(
                     record, reference, portfolio, value=operand_value(node.reference, element)))
-            return not any(_existing_component(record, reference, portfolio)
-                           for record in records[_selector(node.reference)])
+            candidates = records[_selector(node.reference)]
+            if any(_existing_component(record, reference, portfolio) for record in candidates):
+                return False
+            return None if any(_unknown_feature(record, reference) for record in candidates) else True
         if isinstance(node, ComparisonPredicate):
             left_aggregate = isinstance(node.left, AggregateOperand)
             right_aggregate = isinstance(node.right, AggregateOperand)
@@ -711,9 +720,11 @@ def evaluate_portfolio_predicate_truth(
             if isinstance(node.reference, SemanticReference):
                 record = bound.get(_selector(node.reference))
                 path = substitute(node.reference.field_path)
-                value = (record is not None and path is not None and _existing_component(
-                    record, node.reference.model_copy(update={"field_path": path}), portfolio,
-                    value=operand_value(node.reference, element)))
+                reference = node.reference.model_copy(update={"field_path": path}) if path is not None else None
+                if record is not None and reference is not None and _unknown_feature(record, reference):
+                    return None
+                value = (record is not None and reference is not None and _existing_component(
+                    record, reference, portfolio, value=operand_value(node.reference, element)))
             else:
                 value = _available(operand_value(node.reference, element))
         elif isinstance(node, BooleanPredicate):

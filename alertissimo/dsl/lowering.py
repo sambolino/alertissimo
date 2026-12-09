@@ -34,6 +34,7 @@ from alertissimo.orchestration.ir import (
     GetForcedPhotometryStep,
     GetLightcurveStep,
     GetMeasurementStep,
+    GetSummaryStep,
     GetSpectrumStep,
     GetStep,
     LookupStep,
@@ -52,7 +53,7 @@ from alertissimo.orchestration.ir import (
     iter_semantic_references,
 )
 from alertissimo.orchestration.ir.models import (
-    CONTEST_EVERY_VERSION, CONTEST_QUANTIFIER_VERSION, CURRENT_DSL_VERSION,
+    CONTEST_EVERY_VERSION, CONTEST_QUANTIFIER_VERSION, CURRENT_DSL_VERSION, SUMMARY_RETRIEVAL_VERSION,
 )
 from alertissimo.orchestration.results import ResultOrderSpec, ResultViewSpec
 
@@ -804,6 +805,10 @@ def _lower_requirement(
         )
 
     product = _normalized_product(clause.product)
+    if noun == "summary" and "." in clause.product:
+        # Component identifiers retain the ontology's colour-pair spelling and
+        # the extractor's case independently of the folded product noun.
+        product = noun + "." + clause.product.partition(".")[2]
     if product.startswith(noun + "."):
         plain = clause.model_copy(update={"product": noun})
         step = _lower_requirement(surface, plain, clause_index=clause_index, record_types=record_types)
@@ -844,6 +849,12 @@ def _lower_requirement(
             sources=sources,
             classifier=clause.source,
         )
+
+    if noun == "summary":
+        _require_plain_product(clause, noun, clause_index=clause_index)
+        _reject_method(clause, clause_index=clause_index)
+        _reject_producer(clause, clause_index=clause_index)
+        return GetSummaryStep(sources=sources)
 
     if noun == "measurement":
         _require_plain_product(clause, noun, clause_index=clause_index)
@@ -1129,9 +1140,9 @@ def _implicit_requirements_from_where(
             continue
         if ref.noun == "lightcurve" and ref.producer == "alertissimo":
             continue  # Local products cannot induce provider retrievals.
-        if ref.noun == "measurement":
-            # Existing predicates use incidental observation material. A new
-            # explicit Get must not silently add history calls to old programs.
+        if ref.noun in {"measurement", "summary"}:
+            # Existing predicates use discovery or already-requested material.
+            # Explicit Gets must not silently change the underlying calls.
             continue
         if graph is not None:
             from alertissimo.orchestration.validation import component_output_matches
@@ -1210,7 +1221,7 @@ def _require_referenced_components(workflow: WorkflowIR, graph: CapabilityGraph,
             if (not reference.field_path or classification_derived_reference(reference)
                 or reference.semantic_type == "lightcurve" and reference.producer == "alertissimo"):
                 continue
-            component = (reference if output_taxon_path(reference.ontology_path) else
+            component = (reference if reference.semantic_type == "summary" or output_taxon_path(reference.ontology_path) else
                          reference.model_copy(update={"field_path": reference.field_path.split(".")[0]}))
             for owner_index in range(index - 1, population_start - 1, -1):
                 owner = steps[owner_index]
@@ -1740,6 +1751,7 @@ def _lower_fragment_intent(
             name=name if name is not None else base_workflow.name,
             description=base_workflow.description,
             dsl_version=max(base_workflow.dsl_version, namespace_version, spelling_version, contest_version,
+                            SUMMARY_RETRIEVAL_VERSION if any(isinstance(step, GetSummaryStep) for step in new_steps) else 1,
                             11 if view.order_by else 1,
                             13 if any(isinstance(step, LightcurveStep) for step in steps[len(base_workflow.steps):]) else 1,
                             14 if any(isinstance(step, GetCrossmatchStep) or any(

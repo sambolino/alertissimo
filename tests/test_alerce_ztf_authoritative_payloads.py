@@ -72,6 +72,7 @@ def test_every_authoritative_fixture_has_zero_unaccounted_leaves(endpoint):
         origin="ztf",
         endpoint=endpoint,
         payload_file=str(path),
+        request_params={"oid": "ZTF18abbuksn"} if endpoint == "query_features" else None,
     )
     assert "Unaccounted leaves:\n  (none)" in report
     assert "Unaccounted leaves: 0" in report

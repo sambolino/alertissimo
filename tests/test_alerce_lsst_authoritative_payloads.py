@@ -274,4 +274,4 @@ def test_lightcurve_delegates_all_three_branches_without_edges():
     assert p.edges==()
 
 def test_unsupported_methods_have_no_active_payload_definitions():
-    text=MAPPINGS.read_text(); assert "query_magstats:" not in text and "query_features:" not in text
+    text=MAPPINGS.read_text(); assert "query_magstats:" not in text

@@ -19,6 +19,7 @@ import yaml
 from ..paths import PROVIDERS_ROOT
 from ..execution.models import validate_output_warnings
 from . import safe_load_yaml
+from .terminal_values import prepare_terminal_values
 from .recipes import (
     LatestSelectionCapability, RecipeCapability, RecipeParameter, RecipeRegistryError, load_provider_capabilities,
 )
@@ -415,6 +416,10 @@ def _build_capability_graph(root: Path, content_digest: bytes) -> CapabilityGrap
     if not mapping_paths:
         raise CapabilityGraphError(f"{root}: no normalized mappings.yaml files found")
 
+    from .mapping_schema import MappingSchemaError, validate_terminal_payload
+    from alertissimo.data_layer.semantic_model import SemanticPathModel
+
+    semantic_model = None
     for mapping_path in mapping_paths:
         endpoint_path = mapping_path.with_name("endpoints.yaml")
         unmapped_path = mapping_path.with_name("unmapped_fields.yaml")
@@ -527,6 +532,29 @@ def _build_capability_graph(root: Path, content_digest: bytes) -> CapabilityGrap
                 broker, origin, payload_key, endpoint, payload_path,
                 partition.get("mode"), partition.get("field"),
             ))
+
+            if {"assembly", "terminal_values", "row_filter"} & spec.keys():
+                if semantic_model is None:
+                    semantic_model = SemanticPathModel.from_ontology()
+                try:
+                    validate_terminal_payload(spec, semantic_model, f"{mapping_path}: payload {payload_key!r}",
+                                              endpoint_defs[endpoint])
+                except MappingSchemaError as exc:
+                    raise CapabilityGraphError(str(exc)) from exc
+            if "assembly" in spec:
+                assembly = spec["assembly"]
+                record = assembly["record"]
+                outputs = {
+                    "identity.object_id": assembly["request_identity"],
+                    "provenance.channel.science_version": assembly["version_field"],
+                }
+                for terminal in prepare_terminal_values(spec):
+                    outputs.update(dict.fromkeys(terminal.paths(), terminal.value_field))
+                for relative, raw_field in outputs.items():
+                    field_items.append(FieldMappingCapability(
+                        broker, origin, f"{record}.{relative}", record, relative,
+                        payload_key, raw_field, f"{payload_key}#{raw_field}", endpoint, payload_path,
+                    ))
 
         mappings = _dict(mappings_doc.get("mappings"), f"{mapping_path}: mappings")
         transforms = _dict(mappings_doc.get("transforms", {}), f"{mapping_path}: transforms")

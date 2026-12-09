@@ -17,6 +17,7 @@ from alertissimo.data_layer.semantic_model import SemanticPathModel
 from alertissimo.data_layer.semantic_model import semantic_paths
 
 from . import safe_load_yaml
+from .terminal_values import prepare_terminal_values, terminal_inputs
 
 
 class MappingSchemaError(ValueError):
@@ -30,7 +31,7 @@ class InvalidSemanticPathError(MappingSchemaError):
 MAPPING_KEYS = {
     "broker", "origin", "payloads", "mappings", "transforms", "description", "notes",
 }
-PAYLOAD_KEYS = {"path", "endpoint", "description", "row_filter", "object_partition"}
+PAYLOAD_KEYS = {"path", "endpoint", "description", "row_filter", "object_partition", "assembly", "terminal_values"}
 OBJECT_PARTITION_KEYS = {"mode", "field"}
 TRANSFORM_KEYS = {
     "type", "map", "default", "factor", "skip_null", "skip_empty", "note", "object_key",
@@ -300,6 +301,87 @@ def _validate_unmapped(path: Path, broker: str, origin: str, payloads: set[str])
     return references
 
 
+def _validate_row_filter(value: Any, where: str) -> None:
+    for field, expected in _mapping(value, where).items():
+        _nonempty_string(field, f"{where} key")
+        if type(expected) not in (type(None), str, int, float, bool):
+            raise MappingSchemaError(f"{where} values must be scalar")
+        if type(expected) is float and not math.isfinite(expected):
+            raise MappingSchemaError(f"{where} values must be finite")
+
+
+def validate_terminal_payload(definition, semantic_model, where, endpoint=None):
+    """Validate the opt-in assembly and same-row terminal mappings."""
+    _validate_row_filter(definition.get("row_filter", {}), f"{where} row_filter")
+    assembly_keys = {"record", "request_identity", "version_field", "extractor"}
+    if not {"assembly", "terminal_values"} & definition.keys():
+        return
+    assembly = _mapping(definition.get("assembly"), f"{where} assembly")
+    _allowed_keys(assembly, assembly_keys, f"{where} assembly")
+    for key in sorted(assembly_keys):
+        _nonempty_string(assembly.get(key), f"{where} assembly {key}")
+    if definition.get("object_partition") != {"mode": "single"}:
+        raise MappingSchemaError(f"{where} assembly requires a single object partition")
+    record = assembly["record"]
+    if "." in record or not all(semantic_model.is_valid(f"{record}.{path}") for path in (
+        "identity.object_id", "provenance.channel.method", "provenance.channel.science_version",
+    )):
+        raise MappingSchemaError(f"{where} invalid assembly record {record!r}")
+    version = definition.get("row_filter", {}).get(assembly["version_field"])
+    _nonempty_string(version, f"{where} assembly requires an exact version row_filter")
+    if endpoint is not None:
+        parameters = _mapping(endpoint.get("params", {}), f"{where} endpoint params")
+        parameter = _mapping(parameters.get(assembly["request_identity"], {}), f"{where} request_identity parameter")
+        binding = _mapping(parameter.get("binding") or {}, f"{where} request_identity binding")
+        if (parameter.get("bind") != "target_id" or binding.get("collection")
+                or parameter.get("required") is not True):
+            raise MappingSchemaError(f"{where} assembly request_identity must be a required singular target_id")
+
+    items = definition.get("terminal_values")
+    if not isinstance(items, list) or not items:
+        raise MappingSchemaError(f"{where} terminal_values must be a non-empty list")
+    paths = set()
+    for item in items:
+        item = _mapping(item, f"{where} terminal value")
+        _allowed_keys(item, {"path", "value", "bindings", "row_filter"}, f"{where} terminal value")
+        path = _nonempty_string(item.get("path"), f"{where} terminal path")
+        _nonempty_string(item.get("value"), f"{where} terminal value field")
+        if not re.fullmatch(r"(?:[A-Za-z0-9_+-]+|\{[A-Za-z0-9_-]+\})(?:\.(?:[A-Za-z0-9_+-]+|\{[A-Za-z0-9_-]+\}))*", path):
+            raise MappingSchemaError(f"{where} invalid terminal path {path!r}")
+        if path in paths or path in {"identity.object_id", "provenance.channel.method", "provenance.channel.science_version"}:
+            raise MappingSchemaError(f"{where} conflicting terminal path {path!r}")
+        paths.add(path)
+        bindings = _mapping(item.get("bindings"), f"{where} terminal bindings")
+        if set(re.findall(r"\{([^{}]+)\}", path)) != set(bindings):
+            raise MappingSchemaError(f"{where} terminal path placeholders require exactly matching bindings")
+        for binding in bindings.values():
+            binding = _mapping(binding, f"{where} terminal binding")
+            _allowed_keys(binding, {"field", "map", "identifier"}, f"{where} terminal binding")
+            _nonempty_string(binding.get("field"), f"{where} terminal binding field")
+            if ("map" in binding) == ("identifier" in binding):
+                raise MappingSchemaError(f"{where} terminal binding requires one of map or identifier")
+            if "map" in binding:
+                values = _mapping(binding["map"], f"{where} terminal binder map")
+                if not values or any(
+                    type(key) not in (int, str) or not isinstance(value, str)
+                    or not re.fullmatch(r"[A-Za-z0-9_+-]+", value)
+                    for key, value in values.items()
+                ):
+                    raise MappingSchemaError(f"{where} invalid terminal binder map")
+            elif binding["identifier"] != "preserve_case":
+                raise MappingSchemaError(f"{where} terminal identifier must use preserve_case")
+        _validate_row_filter(item.get("row_filter", {}), f"{where} terminal row_filter")
+
+    concrete = set()
+    for item in prepare_terminal_values(definition):
+        for path in item.paths():
+            if path in concrete:
+                raise MappingSchemaError(f"{where} conflicting terminal path {path!r}")
+            if not semantic_model.is_scalar_path(f"{record}.{path}"):
+                raise InvalidSemanticPathError(f"{where} ontology-invalid terminal path {record}.{path}")
+            concrete.add(path)
+
+
 def validate_mapping_file(path: str | Path) -> None:
     """Validate one mappings.yaml and its sibling registry files, if present."""
     path = Path(path).resolve()
@@ -330,6 +412,13 @@ def _validate_mapping_file(path: Path, revision: tuple) -> None:
     payload_definitions = _mapping(document["payloads"], f"{path}: payloads")
     if not payload_definitions:
         raise MappingSchemaError(f"{path}: payloads must not be empty")
+    semantic_model = SemanticPathModel.from_ontology()
+    endpoint_file = path.with_name("endpoints.yaml")
+    endpoint_defs = {}
+    if endpoint_file.is_file() and any(isinstance(definition, dict) and "assembly" in definition
+                                       for definition in payload_definitions.values()):
+        endpoint_doc = _mapping(_load_yaml(endpoint_file), str(endpoint_file))
+        endpoint_defs = _mapping(endpoint_doc.get("endpoints"), f"{endpoint_file}: endpoints")
     endpoints_used: list[tuple[str, str]] = []
     payloads: set[str] = set()
     for raw_key, raw_definition in payload_definitions.items():
@@ -356,22 +445,14 @@ def _validate_mapping_file(path: Path, revision: tuple) -> None:
         _nonempty_string(endpoint, f"{path}: payload {key!r} endpoint")
         if "description" in definition and not isinstance(definition["description"], str):
             raise MappingSchemaError(f"{path}: payload {key!r} description must be a string")
-        if "row_filter" in definition:
-            row_filter = _mapping(
-                definition["row_filter"], f"{path}: payload {key!r} row_filter"
-            )
-            for filter_key, filter_value in row_filter.items():
-                _nonempty_string(filter_key, f"{path}: payload {key!r} row_filter key")
-                if not (filter_value is None or isinstance(filter_value, (str, int, float, bool))):
-                    raise MappingSchemaError(
-                        f"{path}: payload {key!r} row_filter values must be scalar"
-                    )
+        validate_terminal_payload(definition, semantic_model, f"{path}: payload {key!r}",
+                                  endpoint_defs.get(endpoint))
         endpoints_used.append((key, endpoint))
 
     mappings = _mapping(document["mappings"], f"{path}: mappings")
-    mapped_references: set[str] = set()
+    mapped_references = {f"{key}#{field}" for key, definition in payload_definitions.items()
+                         for field in terminal_inputs(definition)}
     invalid_semantic_paths: list[str] = []
-    semantic_model = SemanticPathModel.from_ontology()
     for semantic_path, references in mappings.items():
         semantic_path = _nonempty_string(semantic_path, f"{path}: semantic path")
         if ("@" not in semantic_path or any(c.isspace() for c in semantic_path)
@@ -383,6 +464,9 @@ def _validate_mapping_file(path: Path, revision: tuple) -> None:
             raise MappingSchemaError(f"{path}: mapping {semantic_path!r} must be a non-empty list")
         for index, reference in enumerate(references):
             _validate_raw_reference(reference, payloads, f"{path}: {semantic_path}[{index}]")
+            payload_key = reference.split("#", 1)[0]
+            if "assembly" in payload_definitions[payload_key]:
+                raise MappingSchemaError(f"{path}: an assembled payload cannot also use ordinary mappings")
             mapped_references.add(reference)
 
     if invalid_semantic_paths:

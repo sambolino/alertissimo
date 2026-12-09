@@ -85,7 +85,7 @@ def test_batching_is_one_evidence_call_and_costs_are_transient(graph):
     assert "expected_calls" not in result.plan.model_dump()
     assert "plan_warnings" not in result.plan.model_dump()
     assert WorkflowRun.model_validate_json(result.plan.model_dump_json()) == result.plan
-    assert result.compilation.workflow.dsl_version == 36
+    assert result.compilation.workflow.dsl_version == 37
 
 
 def test_soft_limit_is_global_and_changes_only_the_plan_warning(graph):

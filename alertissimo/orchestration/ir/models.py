@@ -23,7 +23,8 @@ NonEmptyStr = Annotated[str, Field(min_length=1, pattern=r".*\S.*")]
 PositiveFloat = Annotated[float, Field(gt=0)]
 CONTEST_QUANTIFIER_VERSION = 31
 CONTEST_EVERY_VERSION = 32
-CURRENT_DSL_VERSION = ALERCE_CATSHTM_CATALOGUE_VERSION
+SUMMARY_RETRIEVAL_VERSION = 37
+CURRENT_DSL_VERSION = SUMMARY_RETRIEVAL_VERSION
 LIGHTCURVE_DERIVATION_METHOD = "photometry_v1"
 LIGHTCURVE_DERIVATION_ARRAYS = frozenset({"points", "forced_photometry_points", "magnitude_rate_points", "color_points"})
 
@@ -263,6 +264,12 @@ class GetStep(Step):
         if self.evidence_for is None:
             data.pop("evidence_for", None)
         return data
+
+
+class GetSummaryStep(GetStep):
+    """Retrieve broker summary material for the selected objects."""
+
+    op: Literal["get_summary"] = "get_summary"
 
 
 class GetMeasurementStep(GetStep):
@@ -583,7 +590,7 @@ class ExportStep(ActionStep):
 
 StepUnion = Annotated[
     LookupStep | SemanticSearchStep | ConeSearchStep | SqlQueryStep | FilterStep
-    | GetMeasurementStep | GetLightcurveStep | GetCrossmatchStep | GetCutoutStep
+    | GetSummaryStep | GetMeasurementStep | GetLightcurveStep | GetCrossmatchStep | GetCutoutStep
     | GetForcedPhotometryStep | GetClassificationStep | GetSpectrumStep
     | GetDataProductStep | LightcurveStep | ColorMagnitudeStep | ColorColorStep
     | MatchStep | MethodAnalysisStep | ClassifyStep | AggregateStep | CompareStep
@@ -628,6 +635,8 @@ class WorkflowIR(IRModel):
         origins = tuple(dict.fromkeys(source.origin for step in self.steps[:1]
                                       for source in step.sources if source.origin))
         for step in self.steps:
+            if isinstance(step, GetSummaryStep) and self.dsl_version < SUMMARY_RETRIEVAL_VERSION:
+                raise ValueError("summary retrieval requires version 37; recompile from its DSL text")
             if isinstance(step, GetMeasurementStep) and self.dsl_version < 3:
                 raise ValueError("measurement retrieval requires dsl_version 3")
             if isinstance(step, GetStep) and step.required_components and self.dsl_version < 3:
@@ -1139,7 +1148,7 @@ __all__ = [
     "ColorMagnitudeStep", "CompareStep", "ConeSearchStep", "ConfirmStep",
     "DeriveStep", "ExportStep", "FilterStep", "FollowupRequestStep",
     "GetClassificationStep", "GetCrossmatchStep", "GetCutoutStep",
-    "GetDataProductStep", "GetForcedPhotometryStep", "GetLightcurveStep", "GetMeasurementStep",
+    "GetDataProductStep", "GetForcedPhotometryStep", "GetLightcurveStep", "GetMeasurementStep", "GetSummaryStep",
     "GetSpectrumStep", "GetStep", "LightcurveStep", "LookupStep", "MatchStep",
     "MethodAnalysisStep", "MonitorStep", "NotifyStep", "SearchSelection",
     "SearchStep", "SemanticSearchStep", "Source", "SqlQueryStep", "Step",
