@@ -86,8 +86,16 @@ def quantity_namespace_version(
         return 29
     noun, _, qualifiers = head.partition("@")
     producer, _, channel = qualifiers.partition(":")
+    rename = _output_rename(semantic_path)
+    if rename is not None and rename[1] == PACKET_CATALOGUE_DISTANCE_VERSION:
+        return PACKET_CATALOGUE_DISTANCE_VERSION
+    if noun == "crossmatch" and (
+        producer == "panstarrs_dr1" and channel in {"fink", "antares"}
+        or producer == "mangrove" and channel in {"", "*", "fink"}
+        and tail.startswith("distance.estimate.cosmological.")
+    ):
+        return PACKET_CATALOGUE_DISTANCE_VERSION
     if antares_lsst_possible:
-        rename = _output_rename(semantic_path)
         if rename is not None and rename[1] == ANTARES_LOCUS_FEATURE_VERSION:
             return ANTARES_LOCUS_FEATURE_VERSION
         if noun == "summary" and (
@@ -176,7 +184,7 @@ _CLASSIFICATION_RELOCATIONS = (
     ('classification', 'fink', 'assessment.cats.score', 'classification@cats:fink.assessment.{output}.probability'),
     ('classification', 'fink', 'assessment.cats', 'classification@cats:fink.assessment.{output}'),
     ('classification', 'sextractor', 'assessment.star_galaxy', 'classification@sextractor:fink.contest.star.galaxy'),
-    ('crossmatch', 'panstarrs', 'classification.assessment.star_galaxy', 'crossmatch@panstarrs:fink.classification.contest.star.galaxy'),
+    ('crossmatch', 'panstarrs', 'classification.assessment.star_galaxy', 'crossmatch@panstarrs_dr1:fink.classification.contest.star.galaxy'),
     ('classification', 'fink', 'assessment.transient.value', 'summary@ztf:fink.feature.is_transient'),
     ('classification', 'fink', 'assessment.elephant.hostless_science_score', 'summary@lsst:fink.feature.clf_elephant_kstest_science'),
     ('classification', 'fink', 'assessment.elephant.hostless_template_score', 'summary@lsst:fink.feature.clf_elephant_kstest_template'),
@@ -187,6 +195,7 @@ _CLASSIFICATION_RELOCATIONS = (
 
 
 ANTARES_LOCUS_FEATURE_VERSION = 33
+PACKET_CATALOGUE_DISTANCE_VERSION = 34
 # Retired shared photometry leaves had a single mapped source: ANTARES/LSST.
 _ANTARES_PHOTOMETRY_RENAMES = {
     "flux.anderson_darling_normal": "anderson_darling_normal_flux",
@@ -222,6 +231,20 @@ def _output_rename(semantic_path: str, workflow_version: int | None = None):
     producer, colon, channel = qualifier.partition(":")
     producer = producer if at and producer not in {"dsl", "*"} else None
     channel = channel if colon else None
+    if noun == "crossmatch" and (workflow_version is None or workflow_version < PACKET_CATALOGUE_DISTANCE_VERSION):
+        if producer == "panstarrs":
+            replacement = "crossmatch@panstarrs_dr1" + (":" + channel if channel else "")
+            old = "classification.assessment.star_galaxy"
+            if tail == old or tail.startswith(old + "."):
+                tail = "classification.contest.star.galaxy" + tail[len(old):]
+            return replacement + ("." + tail if tail else ""), PACKET_CATALOGUE_DISTANCE_VERSION
+        if producer in (None, "mangrove") and channel in (None, "*", "fink"):
+            replacement = {
+                "luminosity_distance": "luminosity",
+                "separation.total": "angular_diameter" if producer == "mangrove" else None,
+            }.get(tail)
+            if replacement:
+                return "crossmatch@mangrove:fink.distance.estimate.cosmological." + replacement, PACKET_CATALOGUE_DISTANCE_VERSION
     if (
         noun == "summary" and channel in (None, "*", "antares")
         and producer in (None, "antares", "lsst")

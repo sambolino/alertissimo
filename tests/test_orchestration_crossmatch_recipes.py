@@ -28,7 +28,7 @@ def graph():
     return build_capability_graph()
 
 
-def crossmatch(broker="fink", origin="ztf", catalog="panstarrs", ids=("1", "2"), radius=None):
+def crossmatch(broker="fink", origin="ztf", catalog="panstarrs_dr1", ids=("1", "2"), radius=None):
     return GetCrossmatchStep(
         target=TargetSelector(ids=list(ids), kind="object") if ids is not None else None,
         catalog=catalog, radius=radius, sources=[Source(broker=broker, origin=origin)],
@@ -51,7 +51,7 @@ def edit_yaml(path, update):
 @pytest.mark.parametrize("broker,origin,catalog,endpoint,physical,values", [
     ("antares", "ztf", "gaia_dr3", "get_by_ztf_object_id", "ztf_object_id", ["1", "2"]),
     ("antares", "lsst", "gaia_dr3", "get_by_lsst_dia_object_id", "lsst_object_id", ["1", "2"]),
-    ("fink", "ztf", "PANSTARRS", "objects", "objectId", ["1,2"]),
+    ("fink", "ztf", "PANSTARRS_DR1", "objects", "objectId", ["1,2"]),
     ("fink", "lsst", "gaia_dr3", "sources", "diaObjectId", ["1,2"]),
     ("lasair", "ztf", "tns", "objects", "objectIds", ["1,2"]),
     ("lasair", "lsst", "tns", "object", "objectId", ["1", "2"]),

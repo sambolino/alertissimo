@@ -148,7 +148,7 @@
       "sentinels": []
     },
     {
-      "producer": "panstarrs",
+      "producer": "panstarrs_dr1",
       "kind": "score_only",
       "description": "Native star/galaxy score of the nearest Pan-STARRS source in the ZTF alert packet. Source scope only. Catalogue release review is separate.",
       "sources": [

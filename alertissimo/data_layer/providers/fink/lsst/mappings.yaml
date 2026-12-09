@@ -826,12 +826,17 @@ mappings:
   crossmatch@mangrove:fink.identity.hyperleda_id:
   - sources#f:xm_mangrove_HyperLEDA_name
   - conesearch#f:xm_mangrove_HyperLEDA_name
-  crossmatch@mangrove:fink.separation.total:
+  crossmatch@mangrove:fink.distance.estimate.cosmological.angular_diameter:
   - sources#f:xm_mangrove_ang_dist
   - conesearch#f:xm_mangrove_ang_dist
-  crossmatch@mangrove:fink.luminosity_distance:
+  crossmatch@mangrove:fink.distance.estimate.cosmological.luminosity:
   - sources#f:xm_mangrove_lum_dist
   - conesearch#f:xm_mangrove_lum_dist
+  crossmatch@mangrove:fink.distance.estimate.cosmological.unit:
+  - sources#f:xm_mangrove_lum_dist
+  - conesearch#f:xm_mangrove_lum_dist
+  - sources#f:xm_mangrove_ang_dist
+  - conesearch#f:xm_mangrove_ang_dist
   survey@lsst:fink.time.night:
   - statistics#f:night
   survey@lsst:fink.alert_count:
@@ -1033,6 +1038,26 @@ mappings:
   - sources#f:fink_broker_version
   - conesearch#f:fink_broker_version
 transforms:
+  crossmatch@mangrove:fink.distance.estimate.cosmological.luminosity:
+    sources#f:xm_mangrove_lum_dist: &mangrove_positive_distance
+      type: positive_float
+      skip_null: true
+      note: Luminosity distance of the matched Mangrove galaxy, in Mpc.
+    conesearch#f:xm_mangrove_lum_dist: *mangrove_positive_distance
+  crossmatch@mangrove:fink.distance.estimate.cosmological.angular_diameter:
+    sources#f:xm_mangrove_ang_dist:
+      type: positive_float
+      skip_null: true
+      note: Angular-diameter distance of the matched Mangrove galaxy, in Mpc. This is a cosmological distance.
+    conesearch#f:xm_mangrove_ang_dist: *mangrove_positive_distance
+  crossmatch@mangrove:fink.distance.estimate.cosmological.unit:
+    sources#f:xm_mangrove_lum_dist: &mangrove_distance_unit
+      type: positive_float
+      default: Mpc
+      skip_null: true
+    conesearch#f:xm_mangrove_lum_dist: *mangrove_distance_unit
+    sources#f:xm_mangrove_ang_dist: *mangrove_distance_unit
+    conesearch#f:xm_mangrove_ang_dist: *mangrove_distance_unit
   crossmatch@gaia_dr3:fink.identity.object_id:
     sources#f:xm_gaiadr3_DR3Name: &valid_crossmatch_identity
       type: value_map

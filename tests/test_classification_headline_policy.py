@@ -919,7 +919,7 @@ def test_contest_domains_are_conditioned_and_never_native_categorical_votes():
     assert not ({'codes', 'reference'} & row.keys())
     assert next(r for r in classifier(policy, 'snn')['vocabulary'] if r['label']=='supernova.all')['within'] == [0]
     assert classifier(policy, 'sextractor')['vocabulary'][0]['positive'] == [1200]
-    assert classifier(policy, 'panstarrs')['vocabulary'][0]['scope'] == 'catalogue_association'
+    assert classifier(policy, 'panstarrs_dr1')['vocabulary'][0]['scope'] == 'catalogue_association'
     assert not reviewed_classifier_voice('fink', 'ztf', 'sextractor')
     result = derive_headline_fields(portfolio('fink', rows=[('fink', {'best.class': 'SN candidate'})]),
                                     broker='fink', origin='ztf')

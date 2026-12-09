@@ -131,7 +131,7 @@ def test_distnr_pixels_are_not_emitted_as_angular_reference_separation():
 def test_gaia_and_panstarrs_rank_one_crossmatches_are_exact():
     portfolio = _build("objects")
     gaia = _records(portfolio, "crossmatch@gaia_dr1:fink")[0]
-    ps1 = _records(portfolio, "crossmatch@panstarrs:fink")[0]
+    ps1 = _records(portfolio, "crossmatch@panstarrs_dr1:fink")[0]
     assert gaia.fields["separation.total"] == 10.74585
     assert gaia.fields["photometry.G.mag"] == 15.864706
     assert ps1.fields["identity.object_id"] == 111471938187377161
@@ -396,3 +396,19 @@ def test_existing_fink_lowercase_assessments_keep_their_native_fields():
                 for row in _payload('objects')
                 if row.get('i:classtar') is not None]
     assert [dict(record.fields) for record in records] == expected
+
+
+@pytest.mark.parametrize("endpoint", ["objects", "anomaly", "latests", "sso"])
+def test_mangrove_distance_numeric_strings_and_missing_values(endpoint):
+    row = {"i:objectId": "ZTF-synthetic", "d:mangrove_lum_dist": "204.03029",
+           "d:mangrove_ang_dist": "186.54881"}
+    if endpoint == "sso":
+        row["sso_number"] = 8467
+    record, = _records(_build(endpoint, [row]), "crossmatch@mangrove:fink")
+    assert dict(record.fields) == {
+        "distance.estimate.cosmological.luminosity": 204.03029,
+        "distance.estimate.cosmological.angular_diameter": 186.54881,
+        "distance.estimate.cosmological.unit": "Mpc",
+    }
+    row.update({"d:mangrove_lum_dist": "None", "d:mangrove_ang_dist": "NaN"})
+    assert not _records(_build(endpoint, [row]), "crossmatch@mangrove:fink")

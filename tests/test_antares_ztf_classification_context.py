@@ -266,14 +266,14 @@ def test_packet_scores_and_rank_one_source_can_be_queried_on_reused_antares_mate
     query = (
         f'objects {OID} from ztf via antares\n'
         'with classification from sextractor via antares\n'
-        'with crossmatch from panstarrs via antares\n'
+        'with crossmatch from panstarrs_dr1 via antares\n'
         'filter classification@sextractor:antares.contest.star.galaxy.score > 0.5 '
-        'and crossmatch@panstarrs:antares.separation.total < 1'
+        'and crossmatch@panstarrs_dr1:antares.separation.total < 1'
     )
     result = execute_dsl(query, graph=graph, executor=executor, continue_from=None)
     assert len(executor.calls) == 1
     portfolio, = result.portfolios
-    assert portfolio.records_of_type('crossmatch@panstarrs:antares')
+    assert portfolio.records_of_type('crossmatch@panstarrs_dr1:antares')
     assert portfolio.records_of_type('classification@sextractor:antares')
     assert len(portfolio.edges) == 70
     headline, = portfolio.records_of_type('classification@headline:antares')

@@ -327,3 +327,24 @@ def test_milliquas_native_type_is_matched_source_context(tmp_path, endpoint):
     record, = portfolio.records
     assert record.semantic_type == "crossmatch@milliquas:fink"
     assert dict(record.fields) == {"classification.assessment.catalogue.class": "Q"}
+
+
+def test_mangrove_distances_preserve_mpc_and_the_captured_distance_relation():
+    payload = fixture("mangrove_distance")["payload"]
+    execution = ExecutionResult(payload, InternalExecutionProvenance(
+        InternalExecutionId("execution:mangrove"), "fink", "lsst", "sources",
+    ))
+    portfolio, = build_portfolios_from_execution(execution, validate_semantic_model=True)
+    record, = portfolio.records_of_type("crossmatch@mangrove:fink")
+    base = "distance.estimate.cosmological."
+    luminosity = record.fields[base + "luminosity"]
+    angular = record.fields[base + "angular_diameter"]
+    assert record.fields[base + "unit"] == "Mpc"
+    assert record.fields["identity.hyperleda_id"] == "1186323"
+    assert luminosity == 204.03029
+    assert angular == 186.54881
+    # The distance ratio is consistent with the independently delivered TNS
+    # redshift at the 0.1% level, allowing for the distinct galaxy estimate.
+    redshift = payload[0]["f:xm_tns_redshift"]
+    assert luminosity == pytest.approx((1 + redshift) ** 2 * angular, rel=0.001)
+    assert "separation.total" not in record.fields

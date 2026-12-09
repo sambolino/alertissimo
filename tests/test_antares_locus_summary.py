@@ -261,7 +261,7 @@ def test_discovery_predicate_and_continuation_use_the_relocated_feature():
     snapshot = first.to_dict()
     child = execute_dsl(f"filter {NEW} > 0.1", executor=executor, continue_from=first)
     assert len(child.portfolios) == 1
-    assert child.workflow.dsl_version == 33
+    assert child.workflow.dsl_version == 34
     assert calls == [("antares", "lsst", "cone_search")]
     assert first.to_dict() == snapshot
     assert not validate_dsl(f"filter {OLD} > 0.1", continue_from=first).is_valid

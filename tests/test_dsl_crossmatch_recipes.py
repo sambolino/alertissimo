@@ -55,7 +55,7 @@ def test_fink_lsst_uses_real_catalog_names_without_x_aliases(graph, catalog):
 @pytest.mark.parametrize("broker, origin, catalog, status", [
     ("antares", "ztf", "gaia_dr3", "supported"),
     ("antares", "lsst", "gaia_dr3", "supported"),
-    ("fink", "ztf", "PANSTARRS", "supported"),
+    ("fink", "ztf", "PANSTARRS_DR1", "supported"),
     ("fink", "lsst", "gaia_dr3", "supported"),
     ("fink", "ztf", "gaia_dr3", "unsupported"),
     ("lasair", "ztf", "gaia_dr3", "supported"),
