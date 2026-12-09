@@ -1,0 +1,3286 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Provider field coverage · Alertissimo documentation</title>
+<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="assets/pygments.css">
+</head>
+<body>
+<header class="site-header">
+  <a class="site-title" href="index.html">Alertissimo documentation</a>
+</header>
+<div class="layout">
+  <nav class="sidebar" aria-label="Documentation">
+    <div class="sidebar-section">
+<p class="nav-home"><a href="index.html">All documents</a></p>
+<p class="nav-group">Introduction</p><ul>
+<li><a href="overview.html">Overview</a></li>
+<li><a href="architecture.html">Architecture and development contract</a></li>
+</ul>
+<p class="nav-group">Language</p><ul>
+<li><a href="dsl-collections.html">Collection expressions</a></li>
+<li><a href="discovery-integration.html">Discovery support</a></li>
+<li><a href="discovery-live-acceptance.html">Live discovery acceptance</a></li>
+</ul>
+<p class="nav-group">Data and semantics</p><ul>
+<li><a href="classification-policy.html">Classifier inventory and confirmation policy</a></li>
+<li><a href="provider-field-coverage.html" aria-current="page">Provider field coverage</a></li>
+<li><a href="recipe-runtime.html">Recipe runtime</a></li>
+<li><a href="portfolio-access.html">Application access to results</a></li>
+</ul>
+<p class="nav-group">Interface</p><ul>
+<li><a href="classification-comparison-view.html">Classification comparison view</a></li>
+<li><a href="ui-state.html">UI state and remaining work</a></li>
+</ul>
+<p class="nav-group">Project</p><ul>
+<li><a href="next-functional-work.html">Next functional work</a></li>
+</ul>
+    </div>
+    <div class="sidebar-section toc">
+<p class="toc-title">On this page</p>
+<div class="toc">
+<ul>
+<li><a href="#ztf-packet-ps1-and-fink-mangrove-distances-version-34">ZTF packet PS1 and Fink Mangrove distances (version 34)</a></li>
+<li><a href="#fink-coverage-closeout">Fink coverage closeout</a></li>
+<li><a href="#existing-owners-and-accounting">Existing owners and accounting</a></li>
+<li><a href="#antares-locus-statistics-version-33-8-december-2026">ANTARES locus statistics (version 33, 8 December 2026)</a></li>
+<li><a href="#antares-alert-packets-8-december-2026">ANTARES alert packets (8 December 2026)</a></li>
+<li><a href="#antares-catalogue-closeout-version-24-6-december-2026">ANTARES catalogue closeout (version 24, 6 December 2026)</a><ul>
+<li><a href="#gsc-24-convention-check">GSC 2.4 convention check</a></li>
+</ul>
+</li>
+<li><a href="#antares-ned-depth-version-23-6-december-2026">ANTARES NED depth (version 23, 6 December 2026)</a></li>
+<li><a href="#antares-milliquas-depth-6-december-2026">ANTARES MILLIQUAS depth (6 December 2026)</a></li>
+<li><a href="#literal-parameter-spelling-version-22-6-december-2026">Literal parameter spelling (version 22, 6 December 2026)</a><ul>
+<li><a href="#focused-verification">Focused verification</a></li>
+</ul>
+</li>
+<li><a href="#antares-gsc-depth-version-21-6-december-2026">ANTARES GSC depth (version 21, 6 December 2026)</a><ul>
+<li><a href="#public-identity-check-completed-before-adoption">Public identity check, completed before adoption</a></li>
+<li><a href="#reviewed-fields-and-source-conventions">Reviewed fields and source conventions</a></li>
+<li><a href="#ledger-and-compatibility">Ledger and compatibility</a></li>
+</ul>
+</li>
+<li><a href="#antares-2mass-psc-depth-version-20-6-december-2026">ANTARES 2MASS PSC depth (version 20, 6 December 2026)</a><ul>
+<li><a href="#reviewed-source-quantities">Reviewed source quantities</a></li>
+<li><a href="#allwise-aperture-upper-limits-and-sigra-review">AllWISE aperture upper limits and sigra review</a></li>
+<li><a href="#compatibility-and-verification">Compatibility and verification</a></li>
+</ul>
+</li>
+<li><a href="#antares-allwise-depth-version-19-5-december-2026">ANTARES AllWISE depth (version 19, 5 December 2026)</a><ul>
+<li><a href="#reviewed-values-and-units">Reviewed values and units</a></li>
+<li><a href="#character-transform-and-uncertainty-guard">Character transform and uncertainty guard</a></li>
+<li><a href="#bailer-jones-upper-bounds-and-bands">Bailer-Jones upper bounds and bands</a></li>
+<li><a href="#renames-and-compatibility">Renames and compatibility</a></li>
+<li><a href="#focused-verification_1">Focused verification</a></li>
+</ul>
+</li>
+<li><a href="#antares-gaia-variability-and-bailer-jones-distances-version-18-5-december-2026">ANTARES Gaia variability and Bailer-Jones distances (version 18, 5 December 2026)</a><ul>
+<li><a href="#field-contract-and-evidence">Field contract and evidence</a></li>
+<li><a href="#names-domains-and-compatibility">Names, domains and compatibility</a></li>
+<li><a href="#focused-verification_2">Focused verification</a></li>
+</ul>
+</li>
+<li><a href="#antares-gaia-dr3-source-depth-version-17-5-december-2026">ANTARES Gaia DR3 source depth (version 17, 5 December 2026)</a><ul>
+<li><a href="#units-and-source-only-interpretation">Units and source-only interpretation</a></li>
+<li><a href="#producer-bands-and-version-compatibility">Producer bands and version compatibility</a></li>
+<li><a href="#offline-evidence">Offline evidence</a></li>
+</ul>
+</li>
+<li><a href="#quantity-naming-consistency-version-16-5-december-2026">Quantity naming consistency (version 16, 5 December 2026)</a><ul>
+<li><a href="#compatibility-and-receipts">Compatibility and receipts</a></li>
+<li><a href="#counts-and-offline-value-equivalence">Counts and offline value equivalence</a></li>
+<li><a href="#focused-sandbox-verification">Focused sandbox verification</a></li>
+<li><a href="#complete-mapping-key-moves-by-pair">Complete mapping-key moves by pair</a></li>
+</ul>
+</li>
+<li><a href="#per-field-transform-options">Per-field transform options</a></li>
+<li><a href="#required-audit-trail">Required audit trail</a></li>
+<li><a href="#phase-2-item-10-names-assertion-coverage-and-routes">Phase 2 item 10: names, assertion coverage and routes</a><ul>
+<li><a href="#alerce-catshtm-associations">ALeRCE catsHTM associations</a></li>
+</ul>
+</li>
+<li><a href="#native-producer-names-d5">Native producer names (D5)</a></li>
+<li><a href="#phase-3-alercelsst-temporal-route-2026-12-03">Phase 3 ALeRCE/LSST temporal route (2026-12-03)</a></li>
+<li><a href="#phase-3-finklsst-temporal-audit-2026-12-03">Phase 3 Fink/LSST temporal audit (2026-12-03)</a></li>
+<li><a href="#phase-3-lasairlsst-temporal-route-2026-12-03">Phase 3 Lasair/LSST temporal route (2026-12-03)</a></li>
+<li><a href="#phase-3-antareslsst-temporal-route-2026-12-03">Phase 3 ANTARES/LSST temporal route (2026-12-03)</a></li>
+<li><a href="#phase-3-antaresztf-temporal-cone-route-2026-12-03">Phase 3 ANTARES/ZTF temporal cone route (2026-12-03)</a></li>
+<li><a href="#phase-3-finkztf-audit-and-cone-mitigation-2026-12-03">Phase 3 Fink/ZTF audit and cone mitigation (2026-12-03)</a><ul>
+<li><a href="#production-cone-comparisons-3-december-2026">Production cone comparisons (3 December 2026)</a></li>
+</ul>
+</li>
+<li><a href="#completion-and-maintenance">Completion and maintenance</a></li>
+<li><a href="#fink-classification-producer-split-version-26">Fink classification producer split (version 26)</a></li>
+</ul>
+</div>
+
+    </div>
+  </nav>
+  <main class="content">
+    <article>
+<h1 id="provider-field-coverage">Provider field coverage<a class="headerlink" href="#provider-field-coverage" title="Link to this section">#</a></h1>
+<h2 id="ztf-packet-ps1-and-fink-mangrove-distances-version-34">ZTF packet PS1 and Fink Mangrove distances (version 34)<a class="headerlink" href="#ztf-packet-ps1-and-fink-mangrove-distances-version-34" title="Link to this section">#</a></h2>
+<p>The ZTF pipeline uses Pan-STARRS DR1 for the ranked alert packet source fields.
+Fink/ZTF and ANTARES/ZTF now emit <code>crossmatch@panstarrs_dr1</code> on their respective
+channels. For PS1 source 111471938187377161, the DR1 position reproduces fourteen
+packet separations within 0.00000052 arcsec. The DR2 position differs by
+0.136–0.138 arcsec. See the <a href="https://irsa.ipac.caltech.edu/data/ZTF/docs/ztf_pipelines_deliverables.pdf">ZTF pipeline specification</a>
+and <a href="https://catalogs.mast.stsci.edu/docs/panstarrs.html">MAST Pan-STARRS API</a>.</p>
+<p>On both Fink surveys, Mangrove <code>lum_dist</code> and <code>ang_dist</code> are the matched
+galaxy's luminosity and angular-diameter distances. Both use Mpc and map under
+<code>crossmatch@mangrove:fink.distance.estimate.cosmological</code>. The projected Rubin
+fixture gives 204.03029 and 186.54881 Mpc, consistent with distance duality at
+the independently reported transient redshift of 0.04616. Native missing and
+invalid values stay unknown. The former <code>separation.total</code> path on this
+producer is retired. The mapped value belongs to the matched galaxy and
+carries no event-to-galaxy offset.</p>
+<p>Fresh DSL diagnostics name the replacement paths. Stored workflows using the
+old paths or qualifiers require recompilation from their DSL text.</p>
+<p>Contract for <a href="next-functional-work.html#3-catalogue-crossmatches-and-field-coverage">implementation item 3</a>.
+Maximize broker diversity: catalogues, associations, distances, redshifts, matched-
+source classifications, photometry and context. Map every scientifically
+established field possible and correct existing mappings, without manufacturing
+candidate-classifier parity.</p>
+<h2 id="fink-coverage-closeout">Fink coverage closeout<a class="headerlink" href="#fink-coverage-closeout" title="Link to this section">#</a></h2>
+<p>On ZTF <code>latests</code>, <code>anomaly</code>, and <code>sso</code>, Gaia DR3 parallax and standard error
+are in mas and require a valid DR3 designation from the same alert row.
+The <code>latests</code> RRLyr capture preserves a signed parallax of −0.1754 mas and
+error of 0.1018 mas. A true zero parallax with a designation is retained,
+and a default zero error stays unknown. The ZTF SSO route omits TNS records
+derived only from the wire string <code>"nan"</code>.</p>
+<p>On Rubin <code>objects</code> and <code>conesearch</code>, <code>scienceFluxMean</code> and
+<code>scienceFluxMeanErr</code> represent the DiaObject weighted mean of science-image
+forced PSF photometry and its standard error in nJy. They fill the existing
+forced-photometry summary paths when the legacy pair for that band is absent.
+The difference-image statistics remain under <code>photometry</code>. On <code>sources</code> and
+<code>conesearch</code>, <code>templateMjdMin</code> and <code>templateMjdMax</code> carry the earliest and
+latest times of coadd input exposures covering that DiaSource centroid. They
+map to <code>measurement@lsst:fink.reference_image.time.first_mjd</code> and <code>.last_mjd</code>
+in the delivered TAI MJD. See the <a href="https://pipelines.lsst.io/api/lsst.meas.base.WeightedMeanDiaTotFlux.html">Rubin weighted-flux calculation</a>
+and <a href="https://github.com/lsst/alert_packet/blob/eb8d19e65416c3fb378f00d350f388fe8cb2df42/python/lsst/alert/packet/schema/11/2/lsst.v11_2.diaSource.avsc">Rubin v11.2 DiaSource schema</a>.</p>
+<p>Both ledgers use the reviewed reasons. There are 79 retained ZTF entries and
+9 retained Rubin entries, including one cone-centre offset per survey.
+REGALADE, MILLIQUAS redshift and the Rubin diffraction-spike flag await
+positive captures. Fink/ZTF counterpart positioning remains deferred.
+This coverage uses DSL v34.</p>
+<h2 id="existing-owners-and-accounting">Existing owners and accounting<a class="headerlink" href="#existing-owners-and-accounting" title="Link to this section">#</a></h2>
+<p>All eight provider/survey directories already have <code>mappings.yaml</code> and
+<code>unmapped_fields.yaml</code>. Use
+<a href="https://github.com/sambolino/alertissimo/blob/main/tools/audit_payload_mapping_coverage.py"><code>tools/audit_payload_mapping_coverage.py</code></a>,
+captures, fixture reports and authoritative-payload regressions. Extend these
+rather than add an audit system or runtime registry.</p>
+<p>Zero unaccounted leaves is not zero mapping debt. The rich ANTARES/ZTF composite
+checked at main <code>b7f9905</code> (7 November 2026) has 90 mapped, 812 intentionally unmapped,
+712 delegated/structural and zero unaccounted leaf references. These are
+fixture-specific accounting categories, not observation counts or all-service
+coverage. Revisit intentional debt for the new scientific-coverage objective.</p>
+<p>The same capture has 316 authoritative Alerts versus a 280-row secondary client
+lightcurve. Preserve the existing authoritative observation route instead of
+mapping duplicate representations as additional observations.</p>
+<h2 id="antares-locus-statistics-version-33-8-december-2026">ANTARES locus statistics (version 33, 8 December 2026)<a class="headerlink" href="#antares-locus-statistics-version-33-8-december-2026" title="Link to this section">#</a></h2>
+<p>Both pairs expose reviewed ANTARES light-curve features on object lookup, locus
+lookup, search and cone responses. There are 156 ZTF paths and 129 LSST paths,
+including 47 relocated LSST paths. A wire property such as
+<code>feature_bins_window1.0_offset0.0_eta_e_magn_g</code> maps to
+<code>summary@ztf:antares.photometry.g.feature.bins_window1_0_offset0_0_eta_e_magn</code>.
+The semantic name omits the wire prefix and band suffix, replaces punctuation
+with underscores, and preserves case. Each mapping records the exact wire key,
+definition and native units.</p>
+<p>Features and statistics describe one locus snapshot. Each record retains its
+execution and locus identity, including when the same object appears on several
+loci or two lookups deliver different feature values for one locus. Statistics
+requiring survey and object attribution stay raw on mixed or ambiguous loci.
+The feature extractor is <code>lc_feature_extractor</code>, with its deployed version
+unestablished. LSST's two native Stetson K flux fields stay raw pending a
+flux-error weighting check. The existing LSST flux χ² values keep their native
+scale under the new feature paths.</p>
+<p><code>summary@&lt;survey&gt;:antares.alert_count</code> counts alerts in the snapshot.
+<code>detection_count</code> counts its magnitude-bearing detections. Separate LSST
+diaObject history rows still give each snapshot's native source count.
+<code>time.first_mjd</code> and <code>time.last_mjd</code> preserve the locus's reported MJD in its
+native clock, UTC for ZTF and TAI for LSST. Discovery <code>first</code>, <code>last</code> and
+<code>latest</code> continue to use their detection-history contracts. The brightest
+alert magnitude stays specialist detail in the raw receipt.</p>
+<p>ZTF supplies <code>classification@isolation_forest:antares.assessment.anomaly.score</code>
+on the native dimensionless scale, with larger scores indicating greater
+anomalousness. The summary carries the independent <code>flags.is_anomalous</code> and
+<code>flags.anomaly_mask_passed</code> when ANTARES supplies a recognized verdict or mask.
+A failed mask can accompany a native score.</p>
+<p>The four-reason review covered 745 ZTF and 404 LSST old-reason locus entries.
+After mapping, 81 ZTF and 48 LSST entries stay in the locus ledgers under the
+reviewed reasons. Alert-level ledger entries are outside this locus pass.</p>
+<p>DSL v33 retires the 21 bespoke photometry leaves behind the relocated LSST
+features. For example, replace <code>summary@antares.photometry.i.mag.half_amplitude</code>
+with <code>summary@lsst:antares.photometry.i.feature.amplitude_magn</code>. Recompile
+affected older workflows from their DSL text.</p>
+<h2 id="antares-alert-packets-8-december-2026">ANTARES alert packets (8 December 2026)<a class="headerlink" href="#antares-alert-packets-8-december-2026" title="Link to this section">#</a></h2>
+<p>The reviewed <code>locus_alerts</code> entries add 44 ZTF and nine LSST fields. ZTF
+image diagnostics, reference-stack epochs and calibration values describe the
+supplying alert. Reference-stack epochs use MJD. Rubin science-image forced
+PSF means and standard errors stay in nJy on their DiaObject snapshots, and the
+Rubin target name stays on the alert measurement.</p>
+<p>ZTF's native SExtractor score uses
+<code>classification@sextractor:antares.contest.star.galaxy.score</code>. A
+<code>--derived_from--&gt;</code> edge identifies the measurement from the same alert row.
+The PS1 rank-1 source and Gaia DR1 unrestricted nearest neighbour are separate
+alert-scoped crossmatch records, using <code>panstarrs_dr1</code> and <code>gaia_dr1</code> respectively.
+The Pan-STARRS release is unpinned. Its morphology score describes the matched
+source. MPC distance, name and magnitude stay on the ZTF measurement, with
+native <code>-999</code> and <code>"null"</code> sentinels treated as unknown.</p>
+<p>The remaining 35 ZTF and 11 LSST alert entries carry the reviewed ledger
+reasons. PS1 ranks 2 and 3, the bright Gaia neighbour and candidate-local
+detection history stay available in the raw alert.</p>
+<h2 id="antares-catalogue-closeout-version-24-6-december-2026">ANTARES catalogue closeout (version 24, 6 December 2026)<a class="headerlink" href="#antares-catalogue-closeout-version-24-6-december-2026" title="Link to this section">#</a></h2>
+<p>Baseline: main <code>5c93bb4</code>, merged #422. This is the final ANTARES catalogue
+closeout; no classification remodel, feature interpretation or new pair starts.</p>
+<ul>
+<li>Retire <code>separation.from_search_center</code> from the ontology. NED <code>Distance_arcmin</code>
+  is a search-context quantity, not a transient association offset; retain it as
+  specialist detail in the raw receipt. The same retired leaf had Fink/ZTF and
+  Fink/LSST cone mappings from <code>v:separation_degree</code>; these query-centre offsets
+  move to their existing ledgers too. Nothing is redirected to <code>separation.total</code>.</li>
+<li>Reclassify 2MASS <code>pts_key</code> and Gaia variability <code>solid</code> as bookkeeping. Public
+  source identities and raw values remain unchanged; no integer precision is
+  reconstructed for the floating solution identifier.</li>
+<li>Map GSC <code>decProperMotion</code> and <code>decProperMotionErr</code> unchanged, in mas/yr, to
+  <code>astrometric_solution.proper_motion.dec</code> and <code>.dec.error</code> on both ANTARES pairs.
+  Signed motions, zero values and unknowns are preserved. No positions are
+  propagated to another epoch.</li>
+<li>Leave all NED alias columns unestablished pending a live known-galaxy capture;
+  <code>Redshift_1</code> remains the sole mapped redshift input, without a second-alias or
+  uncertainty fallback.</li>
+</ul>
+<h3 id="gsc-24-convention-check">GSC 2.4 convention check<a class="headerlink" href="#gsc-24-convention-check" title="Link to this section">#</a></h3>
+<p>The catalogue owner's <a href="https://gsss.stsci.edu/webservices/vo/CatalogSearch.aspx?CATALOG=GSC240&amp;RA=120&amp;DEC=-6&amp;SR=0&amp;FORMAT=VOTABLE">GSC 2.4.0 VOTable field metadata</a>
+was read with a zero-radius request on 6 December 2026. This is schema evidence,
+not a new scientific sample or live nonempty acceptance run. Its identifiers
+<code>decpm</code>/<code>decpmErr</code> name the Dec proper motion/error and specify <code>mas/yr</code>,
+consistent with the <a href="https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm">legacy export fields</a>
+<code>DecProperMotion</code>/<code>DecProperMotionErr</code> captured by ANTARES.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Imported field(s)</th>
+<th>GSC 2.4 metadata wording and units</th>
+<th>Closeout disposition</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>decProperMotion</code>, <code>decProperMotionErr</code></td>
+<td><code>DEC proper motion</code>, <code>DEC pm error</code>; mas/yr</td>
+<td>Map to the existing Dec motion and error leaves</td>
+</tr>
+<tr>
+<td><code>raProperMotion</code>, <code>raProperMotionErr</code></td>
+<td><code>RA proper motion</code>, <code>RA pm error</code>; mas/yr</td>
+<td>Unestablished meaning: the cosine convention is not stated; do not assume μ_α* or apply a cosine</td>
+</tr>
+<tr>
+<td><code>semiMajorAxis</code></td>
+<td><code>GSC2 obj size</code>; pixel</td>
+<td>Unestablished angular scale; keep raw, with no guessed pixel-to-angle conversion</td>
+</tr>
+<tr>
+<td><code>positionangle</code></td>
+<td><code>GSC2 obj positionangle</code>; deg</td>
+<td>Unestablished zero direction/orientation; degrees alone do not establish East of North</td>
+</tr>
+<tr>
+<td><code>eccentricity</code></td>
+<td><code>GSC2 obj eccentricity</code></td>
+<td>Specialist detail; no defining axis formula or new eccentricity leaf is adopted</td>
+</tr>
+</tbody>
+</table>
+</div><p>These GSC decisions add two raw fields per pair: <strong>31 mapped and 30 ledgered</strong>
+of 61; all six captured sources keep their other fields and identities. NED now
+has <strong>28 mapped raw fields, 32 semantic keys and 108 ledger entries</strong> of 136.
+All removed fields remain in raw payloads. Fixtures are unchanged.</p>
+<p>Version 24 refuses intent naming the retired leaf, across predicates, required
+components, aggregate elements and retained analysis operands, with
+<strong>recompile from its DSL text</strong>. Fresh DSL cannot use it either. Unaffected
+version-23 workflows load and continue at version 23; completed historical
+receipts keep their original fields without migration.</p>
+<h2 id="antares-ned-depth-version-23-6-december-2026">ANTARES NED depth (version 23, 6 December 2026)<a class="headerlink" href="#antares-ned-depth-version-23-6-december-2026" title="Link to this section">#</a></h2>
+<p>Baseline: main <code>0a71644</code>, after merged #421. This completes the approved ANTARES
+catalogue sequence with pass 1c's NED subset, tightened by the version-24 closeout above. The fixtures contain one LSST NED
+row and no ZTF NED row; no ZTF payload or route is invented. Existing retrieval,
+assertion identity, source type and <code>Redshift_1</code> ownership are unchanged.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Pair</th>
+<th style="text-align: right;">Mapped raw fields</th>
+<th style="text-align: right;">Semantic keys</th>
+<th style="text-align: right;">Ledger fields</th>
+<th style="text-align: right;">Unaccounted</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ANTARES/LSST</td>
+<td style="text-align: right;">5 → 28</td>
+<td style="text-align: right;">5 → 32</td>
+<td style="text-align: right;">131 → 108</td>
+<td style="text-align: right;">0</td>
+</tr>
+</tbody>
+</table>
+</div><p>Each mapping description cites NED's own <a href="https://ned.ipac.caltech.edu/help/objresult_help.html">search-result guide</a>
+and <a href="https://ned.ipac.caltech.edu/byname">named-object page</a>. The latter declares
+Mpc distances, pc/arcsec angular scales, mag distance moduli and km/s velocities.
+The reviewed destinations below are relative to <code>crossmatch@ned:antares</code>.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Raw field(s)</th>
+<th>Destination(s)</th>
+<th>Units and realization</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Object_Name</code>, <code>RA_deg</code>, <code>DEC_deg</code></td>
+<td><code>identity.object_id</code>, <code>position.ra</code>, <code>position.dec</code></td>
+<td>Exact source name; degrees, unchanged</td>
+</tr>
+<tr>
+<td><code>Redshift_1</code></td>
+<td><code>redshift</code></td>
+<td>Existing dimensionless mapping retained; no alias fallback</td>
+</tr>
+<tr>
+<td><code>Type</code></td>
+<td><code>classification.assessment.catalogue.class</code></td>
+<td>Native source code; no source <code>best</code>, taxon or transient vote</td>
+</tr>
+<tr>
+<td><code>Distance_arcmin</code></td>
+<td>ledger</td>
+<td>Search-centre offset in arcmin; specialist detail, not a transient association separation</td>
+</tr>
+<tr>
+<td><code>angular_size_distance</code>, <code>co_moving_radial_distance</code>, <code>co_moving_tangential_distance</code>, <code>luminosity_distance</code></td>
+<td><code>distance.estimate.cosmological.{angular_diameter,comoving_radial,comoving_transverse,luminosity}</code></td>
+<td>Mpc, unchanged; shared <code>.unit</code> only when a distance is known</td>
+</tr>
+<tr>
+<td><code>cosmology_corrected_scale_pc_arcsec</code></td>
+<td><code>distance.estimate.cosmological.scale</code></td>
+<td>pc/arcsec; conditional <code>.scale.unit = pc_per_arcsec</code></td>
+</tr>
+<tr>
+<td><code>hubble_flow_distance_3k_cmb</code></td>
+<td><code>distance.estimate.hubble_flow</code></td>
+<td>CMB frame, Mpc; conditional <code>.unit</code></td>
+</tr>
+<tr>
+<td><code>hubble_flow_distance_scale_3k_cmb_pc_arcsec</code></td>
+<td><code>distance.estimate.hubble_flow.scale</code></td>
+<td>CMB frame, pc/arcsec; conditional <code>.scale.unit</code></td>
+</tr>
+<tr>
+<td><code>distance_moduli_3k_cmb</code>, <code>unc_distance_moduli_3k_cmb</code></td>
+<td><code>distance.estimate.hubble_flow.modulus</code>, <code>.modulus.error</code></td>
+<td>CMB frame, mag</td>
+</tr>
+<tr>
+<td><code>heliocentric_velocity</code>, <code>unc_heliocentric_velocity</code></td>
+<td><code>kinematics.radial_velocity</code>, <code>.error</code></td>
+<td>Heliocentric km/s, unchanged; not derived from redshift</td>
+</tr>
+<tr>
+<td><code>gal_extinc_U/B/V/R/I/J/H/K/L</code></td>
+<td><code>photometry.{U,B,V,R,I,J,H,K,L}.extinction</code></td>
+<td>Foreground Galactic extinction, mag; no correction applied to other values</td>
+</tr>
+<tr>
+<td><code>gal_extinc_E_B_minus_V</code></td>
+<td><code>color.B-V.reddening</code></td>
+<td>Foreground Galactic reddening, mag</td>
+</tr>
+<tr>
+<td><code>magnitude</code></td>
+<td><code>photometry.unbanded.mag</code></td>
+<td>Existing <code>to_float</code>, skipping null/empty; no band or magnitude system guessed</td>
+</tr>
+<tr>
+<td><code>morph_type</code></td>
+<td><code>morphology.type</code></td>
+<td>Native text/code</td>
+</tr>
+</tbody>
+</table>
+</div><p>The captured source <code>APMUKS(BJ) B041005.43-463005.8</code> has RA/Dec
+<code>62.90301/-46.37392</code> degrees, raw search-centre distance zero (ledgered), native type <code>G</code>,
+and unbanded magnitude <code>"19.27"</code> → <code>19.27</code>. Extinctions U/B/V/R/I/J/H/K/L are
+<code>0.071/0.056/0.043/0.035/0.025/0.012/0.008/0.005/0.002</code> mag, and E(B−V) is
+<code>0.013</code> mag. Delivered redshift, velocities, distances, scales and morphology
+are null. Tests preserve these unknowns and never attach a distance unit to a
+null distance. Non-null unit/frame checks use explicitly synthetic routing
+probes; they are not live nonempty distance or velocity evidence. No cosmology,
+velocity, distance or uncertainty is calculated. The ontology's nested
+<code>cosmology</code> parameters have generic definitions and no assumed/mapped constants.</p>
+<p>The NED producer domain is <code>[U, B, V, R, I, J, H, K, L]</code>, independent of the
+candidate survey and row contents. <code>photometry.unbanded</code> is a fixed container,
+never a filter value or a member of any producer domain. Thus a quantifier over
+NED magnitudes remains unknown even though the unbanded magnitude is known.</p>
+<p>The 108 ledger entries each carry one reviewed reason: 75 specialist details,
+4 bookkeeping fields, 16 unestablished meanings and 13 redundant fields. Other
+velocity/Hubble-flow frames, ages, lookback time, volume and surface-brightness
+dimming stay raw. <code>diam_maj/min</code> stay unestablished because the imported table's
+angular units are unresolved. <code>redshift_2</code>, <code>redshift_unc</code> and numbered aliases
+are not paired by spelling. <code>Redshift_1</code> stays mapped pending a known-galaxy
+capture that identifies the imported aliases and their uncertainty ownership.</p>
+<p>Version 23 reserves <code>photometry.unbanded</code>, <code>distance.estimate.cosmological</code>,
+<code>crossmatch.kinematics</code> and <code>crossmatch.morphology</code> as fixed containers where
+older ontology wildcards could denote scalars or parameters. Fixed children
+win over wildcard children in validation as in canonicalization. Historical
+workflows referencing these namespaces require <strong>recompile from its DSL text</strong>;
+unaffected version-22 intent loads/continues unchanged. New continuation clauses
+using these namespaces upgrade a safe prefix to 23. Completed receipts are never
+rewritten. This is additive field depth, not a new selection rule, recipe or
+edge design. <strong>ANTARES catalogue implementation ends here; stop for review before
+the classification remodel or another pair's inventory.</strong></p>
+<h2 id="antares-milliquas-depth-6-december-2026">ANTARES MILLIQUAS depth (6 December 2026)<a class="headerlink" href="#antares-milliquas-depth-6-december-2026" title="Link to this section">#</a></h2>
+<p>Baseline: main <code>ab9c736</code>, after merged #420. This implements pass 1c's seven
+accepted MILLIQUAS fields on ANTARES/LSST: the existing source name, coordinates,
+native type and redshift, plus blue/red optical magnitudes. The fixtures contain
+three LSST rows and no ZTF rows; no ZTF payload or retrieval route is invented.
+The ANTARES release remains unpinned, so its producer stays <code>milliquas</code>.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Pair</th>
+<th style="text-align: right;">Mapped raw fields / semantic keys</th>
+<th style="text-align: right;">Ledger fields</th>
+<th style="text-align: right;">Unaccounted fields</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ANTARES/LSST</td>
+<td style="text-align: right;">5 → 7</td>
+<td style="text-align: right;">13 → 11</td>
+<td style="text-align: right;">0</td>
+</tr>
+</tbody>
+</table>
+</div><p>Each mapping description cites the <a href="https://www.quasars.org/Milliquas-ReadMe.txt">author's ReadMe</a>
+and the <a href="https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VII/283?format=html&amp;tex=true">historical author ReadMe at CDS</a>.
+The current v8 documentation is a source for field definitions, not evidence that
+the ANTARES capture is v8. <code>bmag</code> and <code>rmag</code> map without conversion to
+<code>crossmatch@milliquas:antares.photometry.B.mag</code> and <code>.R.mag</code>. B/R mean native
+blue/red channels, not universal Johnson B/Cousins R. The raw <code>comment</code> value
+<code>jG</code> records SERC J/Bj and R photometry with Gaia astrometry. No magnitude system,
+uncertainty, limit flag or colour is inferred. The producer's declared domain is
+<code>[B, R]</code>, independent of the candidate survey and supplied values.</p>
+<p>The captured B/R pairs are <code>(18.68, 17.9)</code>, <code>(20.58, 20.05)</code> and <code>(21.7, 21.09)</code> mag.
+The existing <code>z</code> values remain <code>0.1</code>, <code>1.7</code> and null, with no spectroscopic method
+inferred. Source names and J2000 coordinates remain exact. Native type strings
+<code>q</code> and <code>X</code> stay in <code>classification.assessment.catalogue.class</code>; source <code>best</code>
+stays empty, with no taxon, headline or default-confirm vote.</p>
+<p>All 18 raw fields have one reviewed disposition. <code>b</code>, <code>cite</code>, <code>comment</code>, <code>lobe1</code>,
+<code>lobe2</code>, <code>r</code>, <code>rname</code>, <code>xname</code> and <code>zcite</code> are specialist details kept raw and mapped
+on request. <code>sid</code> is bookkeeping. <code>qpct</code> remains unestablished meaning: historical
+versions use different targets for candidate and already-classified objects, and
+the fixture release is unpinned. It is never divided by 100 into a generic
+classification probability. Raw codes, annotations and association names remain
+available in the captured receipts.</p>
+<p>This is additive field depth: no path rename, changed unit, workflow shape or
+operation is introduced, and <code>dsl_version</code> stays 22. Existing mappings and
+transforms retain their values; only the two magnitude paths and the reviewed
+producer-domain entry are added. Offline regressions check all three rows, exact
+field accounting, plausible units/ranges, null/zero handling and three-valued
+quantifiers. Literal-band and quantified DSL queries use a recorded locus with
+its own captured catalogue rows, make one ID lookup, preserve candidate identity,
+and replay/continue from the same receipt without calls. This is offline evidence,
+not a live acceptance or completeness claim.</p>
+<h2 id="literal-parameter-spelling-version-22-6-december-2026">Literal parameter spelling (version 22, 6 December 2026)<a class="headerlink" href="#literal-parameter-spelling-version-22-6-december-2026" title="Link to this section">#</a></h2>
+<p>Baseline: main <code>ef593bf</code>, after merged #418. Expressions preserve literal band,
+output and other <code>{...}</code> values. Fixed keys canonicalize to their ontology spelling,
+including scoped and collection-element references. Producer/channel qualifiers
+canonicalize to lowercase slugs; their record identities stay unchanged.
+Thus <code>crossmatch@gaia_dr3:antares.photometry.G.mag</code> and
+<code>crossmatch@allwise:antares.photometry.W1.psf.mag</code> match their native fields without
+a quantifier workaround. Explicit band restrictions still select a subset; Gaia
+<code>in [G, BP, RP]</code> deliberately excludes the bright-star-only Grvs band.</p>
+<p>The same PR corrects the approved second source of case folding: normalization
+now preserves <code>{output}</code> case, retaining punctuation sanitization. ALeRCE's captured
+SNIa row becomes <code>assessment.SNIa.{class,probability,rank}</code>, and SN Ia becomes
+<code>SN_Ia</code>; Fink's already-lowercase outputs keep their fields and values. A producer's
+vocabulary can supply a unique "did you mean …?" warning for case-only mistakes.
+This never aliases the name: a new query with lowercase <code>snia</code> remains unknown.
+No native values, producer/channel slugs, YAML declarations or receipt fields change.</p>
+<p>Version 22 refuses historical workflows with literal band/output path components,
+or possibly folded lowercase values of other path parameters, with "recompile from
+its DSL text". Fixed-key intent and unfolded placeholders retain their version;
+completed historical record receipts are not rewritten. A fresh continuation that
+adds a literal parameter uses version 22 while retaining its completed prefix.
+The old prefix is checked before any version upgrade, so a stale in-memory workflow
+cannot use a new clause to bypass recompilation. Result-view references share the
+same canonicalization; execution does not sort. The 26th showcase program executes
+Gaia G and AllWISE W1 literals against an explicitly offline fixture composition.</p>
+<h3 id="focused-verification">Focused verification<a class="headerlink" href="#focused-verification" title="Link to this section">#</a></h3>
+<p>The sandbox used its virtualenv Python with the following exact selections and
+flags. Counts are per batch and overlap; no full CI or release-package check was
+run here. Live provider coverage is not inferred from these offline checks.</p>
+<div class="code-block" data-lang="bash"><div class="highlight"><pre><span></span><code><span class="nv">PYTHONPATH</span><span class="o">=</span>.<span class="w"> </span><span class="nv">PYTHONDONTWRITEBYTECODE</span><span class="o">=</span><span class="m">1</span><span class="w"> </span>python<span class="w"> </span>-m<span class="w"> </span>pytest<span class="w"> </span>-q<span class="w"> </span>-x<span class="w"> </span>--tb<span class="o">=</span>short<span class="w"> </span>-p<span class="w"> </span>no:warnings<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>tests/test_dsl_expressions.py<span class="w"> </span>tests/test_dsl_showcase.py<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>tests/test_antares_registry_architecture.py<span class="w"> </span>tests/test_workflow_language_version.py<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>tests/test_semantic_paths.py<span class="w"> </span>tests/test_alerce_classification_mappings.py<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>tests/test_alerce_ztf_authoritative_payloads.py<span class="w"> </span>tests/test_alerce_lsst_authoritative_payloads.py<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>tests/test_fink_ztf_authoritative_payloads.py<span class="w"> </span>tests/test_portfolio_serialization.py
+<span class="c1"># 610 passed in 31.31s</span>
+</code></pre></div>
+</div>
+<div class="code-block" data-lang="bash"><div class="highlight"><pre><span></span><code><span class="nv">PYTHONPATH</span><span class="o">=</span>.<span class="w"> </span><span class="nv">PYTHONDONTWRITEBYTECODE</span><span class="o">=</span><span class="m">1</span><span class="w"> </span>python<span class="w"> </span>-m<span class="w"> </span>pytest<span class="w"> </span>-q<span class="w"> </span>-x<span class="w"> </span>--tb<span class="o">=</span>short<span class="w"> </span>-p<span class="w"> </span>no:warnings<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>tests/test_dsl_lowering.py<span class="w"> </span>tests/test_dsl_formal_grammar.py<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>tests/test_dsl_predicate_preservation.py<span class="w"> </span>tests/test_dsl_collection_syntax.py<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>tests/test_dsl_required_components.py<span class="w"> </span>tests/test_dsl_result_ordering.py<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>tests/test_orchestration_collection_predicates.py<span class="w"> </span>tests/test_orchestration_collection_evaluation.py<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>tests/test_dsl_fragments.py<span class="w"> </span>tests/test_api_continuation.py<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>tests/test_dsl_alerce_classification.py<span class="w"> </span>tests/test_dsl_multi_broker_classification.py<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>tests/test_fink_lsst_authoritative_payloads.py
+<span class="c1"># 382 passed in 23.55s</span>
+</code></pre></div>
+</div>
+<div class="code-block" data-lang="bash"><div class="highlight"><pre><span></span><code><span class="nv">PYTHONPATH</span><span class="o">=</span>.<span class="w"> </span><span class="nv">PYTHONDONTWRITEBYTECODE</span><span class="o">=</span><span class="m">1</span><span class="w"> </span>python<span class="w"> </span>-m<span class="w"> </span>pytest<span class="w"> </span>-q<span class="w"> </span>-x<span class="w"> </span>--tb<span class="o">=</span>short<span class="w"> </span>-p<span class="w"> </span>no:warnings<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>tests/test_workflow_language_version.py<span class="w"> </span>tests/test_dsl_fragments.py<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>tests/test_dsl_expressions.py<span class="w"> </span>tests/test_semantic_paths.py<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>tests/test_dsl_result_ordering.py
+<span class="c1"># 371 passed in 4.80s</span>
+</code></pre></div>
+</div>
+<div class="code-block" data-lang="bash"><div class="highlight"><pre><span></span><code><span class="nv">PYTHONPATH</span><span class="o">=</span>.<span class="w"> </span><span class="nv">PYTHONDONTWRITEBYTECODE</span><span class="o">=</span><span class="m">1</span><span class="w"> </span>python<span class="w"> </span>-m<span class="w"> </span>pytest<span class="w"> </span>-q<span class="w"> </span>-x<span class="w"> </span>--tb<span class="o">=</span>short<span class="w"> </span>-p<span class="w"> </span>no:warnings<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>tests/test_classification_native_taxon.py<span class="w"> </span>tests/test_classification_headline_policy.py<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>tests/test_classification_headline_integration.py<span class="w"> </span>tests/test_semantic_record_builder.py<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>tests/test_dsl_alerce_lsst_temporal.py<span class="w"> </span>tests/test_dsl_confirm.py<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>tests/test_dsl_confirm_latest.py<span class="w"> </span>tests/test_dsl_counterpart_match.py<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>tests/test_dsl_initial_classification_evidence.py<span class="w"> </span>tests/test_dsl_multi_broker_cone_evidence.py<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>tests/test_dsl_initial_evidence.py
+<span class="c1"># 479 passed in 36.71s</span>
+</code></pre></div>
+</div>
+<div class="code-block" data-lang="bash"><div class="highlight"><pre><span></span><code><span class="nv">PYTHONPATH</span><span class="o">=</span>.<span class="w"> </span><span class="nv">PYTHONDONTWRITEBYTECODE</span><span class="o">=</span><span class="m">1</span><span class="w"> </span>python<span class="w"> </span>-m<span class="w"> </span>pytest<span class="w"> </span>-q<span class="w"> </span>-x<span class="w"> </span>--tb<span class="o">=</span>short<span class="w"> </span>-p<span class="w"> </span>no:warnings<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>tests/test_dsl_latest_walk.py<span class="w"> </span>tests/test_dsl_measurement_retrieval.py<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>tests/test_dsl_photometry.py<span class="w"> </span>tests/test_dsl_source_lists.py<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>tests/test_orchestration_evidence_budget.py<span class="w"> </span>tests/test_orchestration_ir_models.py
+<span class="c1"># 229 passed in 28.68s</span>
+</code></pre></div>
+</div>
+<h2 id="antares-gsc-depth-version-21-6-december-2026">ANTARES GSC depth (version 21, 6 December 2026)<a class="headerlink" href="#antares-gsc-depth-version-21-6-december-2026" title="Link to this section">#</a></h2>
+<p>Baseline: main <code>31efd0f</code>, after merged #417. This fifth reviewed catalogue PR
+implements GSC source context on both ANTARES pairs, following pass 1c and the
+maintainer's position-angle and identity adjustments. It changes no endpoint,
+recipe, candidate identity, headline rule or association edge. The native
+<code>bright_guide_star_cat</code> catalogue retains producer <code>gsc</code>; the exact ANTARES release
+has not been independently identified, so no release-qualified name is invented.</p>
+<h3 id="public-identity-check-completed-before-adoption">Public identity check, completed before adoption<a class="headerlink" href="#public-identity-check-completed-before-adoption" title="Link to this section">#</a></h3>
+<p>The recursive check of every frozen ANTARES JSON file finds six catalogue rows,
+with six distinct, nonblank <code>hstID</code> strings and no collisions:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Pair</th>
+<th>Public <code>hstID</code></th>
+<th style="text-align: right;">Former internal <code>gscID2</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ZTF</td>
+<td>NCMN000020</td>
+<td style="text-align: right;">20</td>
+</tr>
+<tr>
+<td>LSST</td>
+<td>S2JD003906</td>
+<td style="text-align: right;">3906</td>
+</tr>
+<tr>
+<td>LSST</td>
+<td>S2JC006941</td>
+<td style="text-align: right;">6941</td>
+</tr>
+<tr>
+<td>LSST</td>
+<td>S2JD000920</td>
+<td style="text-align: right;">920</td>
+</tr>
+<tr>
+<td>LSST</td>
+<td>S2HI010122</td>
+<td style="text-align: right;">10122</td>
+</tr>
+<tr>
+<td>LSST</td>
+<td>S2HJ012647</td>
+<td style="text-align: right;">12647</td>
+</tr>
+</tbody>
+</table>
+</div><p>This establishes fixture safety, not catalogue-wide uniqueness. <code>hstID</code> is the
+public HST-operations name in the catalogue export. It is preserved exactly,
+without reconstruction or fallback to <code>gscID2</code> when missing or null. The internal
+key becomes bookkeeping debt, not an additional semantic identity.</p>
+<h3 id="reviewed-fields-and-source-conventions">Reviewed fields and source conventions<a class="headerlink" href="#reviewed-fields-and-source-conventions" title="Link to this section">#</a></h3>
+<p>Each mapping description cites the primary
+<a href="https://gsss.stsci.edu/catalogs/gsc/gsc2/gsc23/gsc23_release_notes.htm">STScI GSC export notes</a>
+and <a href="https://doi.org/10.1088/0004-6256/136/2/735">catalogue authors' paper</a>.
+The paths below are relative to <code>crossmatch@gsc:antares</code>, on both pairs.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Raw fields</th>
+<th>Semantic paths</th>
+<th>Unit / transform</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>hstID</code></td>
+<td><code>identity.object_id</code></td>
+<td>native string; identity</td>
+</tr>
+<tr>
+<td><code>RightAsc_deg</code>, <code>Declination_deg</code></td>
+<td><code>position.ra</code>, <code>position.dec</code></td>
+<td>degrees; preserve ANTARES import helpers</td>
+</tr>
+<tr>
+<td><code>PositionEpoch</code></td>
+<td><code>astrometric_solution.epoch</code></td>
+<td>native year; identity, no inferred time scale</td>
+</tr>
+<tr>
+<td><code>decProperMotion</code>, <code>decProperMotionErr</code></td>
+<td><code>astrometric_solution.proper_motion.dec</code>, <code>.dec.error</code></td>
+<td>mas/yr; identity, added by the version-24 closeout</td>
+</tr>
+<tr>
+<td><code>BMag</code>, <code>FpgMag</code>, <code>HMag</code>, <code>IMag</code>, <code>JMag</code>, <code>JpgMag</code>, <code>KMag</code>, <code>NpgMag</code>, <code>RMag</code>, <code>UMag</code>, <code>VMag</code></td>
+<td><code>photometry.&lt;native band&gt;.mag</code></td>
+<td>mag; identity</td>
+</tr>
+<tr>
+<td>Corresponding eleven <code>*MagErr</code> fields</td>
+<td><code>photometry.&lt;native band&gt;.mag.error</code></td>
+<td>mag; identity</td>
+</tr>
+<tr>
+<td><code>classification</code></td>
+<td><code>classification.assessment.catalogue.class</code></td>
+<td>native integer code; identity</td>
+</tr>
+<tr>
+<td><code>multipleFlag</code>, <code>variableFlag</code></td>
+<td><code>classification.assessment.multiple.flag</code>, <code>.variable.flag</code></td>
+<td>native flags; identity</td>
+</tr>
+</tbody>
+</table>
+</div><p>The imported degree helpers agree with conversion of native <code>RightAsc</code> and
+<code>Declination</code> radians within 1e-9 degree on all six rows (maximum discrepancy
+6.08e-11 degree). Their existing values are retained, without a second conversion.
+The natural plate bands Fpg/Jpg/Npg are preserved, without an AB/Johnson conversion.
+The declared producer domain is <code>[U, B, V, R, I, J, H, K, Jpg, Fpg, Npg]</code>, independent
+of candidate survey and delivered values. J/H/K are unfilled placeholders in the
+checked export documentation and null in every reviewed row; they stay unknown.
+An unrestricted numerical <code>for every {filter}</code> and its negation both remain
+unknown on these rows. Explicit <code>[Fpg, Jpg]</code> examples use the existing quantifier
+form; version 22 also preserves literal band spelling such as <code>photometry.Fpg.mag</code>.</p>
+<p>Native morphology codes include zero (star) on ZTF and three (non-star) on LSST.
+Zero stays an integer, and native flags stay flags, not probabilities or counts.
+These describe the catalogue source: <code>classification.best</code> remains empty, with
+no taxon derivation, transient headline or default-confirmation vote.</p>
+<h3 id="ledger-and-compatibility">Ledger and compatibility<a class="headerlink" href="#ledger-and-compatibility" title="Link to this section">#</a></h3>
+<p>Each pair now maps 31 of the 61 raw fields to 31 semantic keys, up from three fields.
+The remaining 30 fields have one reason each: 17 specialist details, five
+redundancies, four unestablished meanings and four bookkeeping fields. The shape
+angle from pass 1c's proposal, <code>positionangle</code>, stays ledgered
+because the checked STScI field 50 gives degrees but does not establish East of
+North. No conversion is guessed. Pixel-valued size lacks an established scale;
+position errors and the RA proper-motion convention retain their reviewed ledger
+dispositions. The Dec motion/error are mapped after the 2.4 metadata check above.
+The rich ZTF composite is now 226 mapped, 676 ledgered, 712
+structural and zero unaccounted leaves. Capture bytes are unchanged.</p>
+<p>Version 21 marks the GSC identity change from internal numeric <code>gscID2</code> to public
+string <code>hstID</code>. A historical workflow referencing an affected crossmatch identity
+(including an unqualified producer/channel that could select GSC) is refused with
+"recompile from its DSL text". Predicate, component, aggregate-element and retained
+analysis operands are checked by the existing load validator. Unrelated version-20
+intent still loads without upgrading. A version-20 runtime refuses version 21.
+Completed record receipts keep their original fields and numeric IDs; no migration
+or rewrite is performed. No ontology leaves, persisted fields or IR operations
+are added; only the existing producer-domain declaration is extended.</p>
+<p>Fixture regressions compare all 31 native values on all six rows, positions and
+units/ranges, missing IDs, zero codes, placeholder unknowns and complete field
+accounting. Public offline queries on both surveys make one ID lookup and reuse
+the stored catalogue material for replay and continuation, preserving candidate
+survey/object identity. Those query fixtures explicitly combine a frozen lookup
+with a frozen GSC row; they are not new live captures or completeness claims.
+Verification used the sandbox virtualenv's Python with <code>PYTHONPATH=.</code> and
+<code>PYTHONDONTWRITEBYTECODE=1</code>. These focused selections passed (counts are per
+batch, with the version file deliberately rechecked after extending its tests):</p>
+<div class="code-block" data-lang="bash"><div class="highlight"><pre><span></span><code>python<span class="w"> </span>-m<span class="w"> </span>pytest<span class="w"> </span>-q<span class="w"> </span>-x<span class="w"> </span>--tb<span class="o">=</span>short<span class="w"> </span>-p<span class="w"> </span>no:warnings<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>tests/test_antares_registry_architecture.py<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>tests/test_antares_ztf_authoritative_payloads.py<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>tests/test_antares_lsst_authoritative_payloads.py<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>tests/test_antares_ztf_classification_context.py<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>tests/test_mapping_schema.py<span class="w"> </span>tests/test_workflow_language_version.py<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>tests/test_app_classification_comparison.py<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>tests/test_orchestration_collection_evaluation.py<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>tests/test_portfolio_serialization.py
+<span class="c1"># 698 passed</span>
+
+python<span class="w"> </span>-m<span class="w"> </span>pytest<span class="w"> </span>-q<span class="w"> </span>-x<span class="w"> </span>--tb<span class="o">=</span>short<span class="w"> </span>-p<span class="w"> </span>no:warnings<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>tests/test_classification_native_taxon.py<span class="w"> </span>tests/test_dsl_alerce_lsst_temporal.py<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>tests/test_dsl_confirm.py<span class="w"> </span>tests/test_dsl_confirm_latest.py<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>tests/test_dsl_counterpart_match.py<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>tests/test_dsl_initial_classification_evidence.py<span class="w"> </span>tests/test_dsl_initial_evidence.py<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>tests/test_dsl_latest_walk.py<span class="w"> </span>tests/test_dsl_measurement_retrieval.py<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>tests/test_dsl_photometry.py<span class="w"> </span>tests/test_dsl_source_lists.py<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>tests/test_orchestration_evidence_budget.py<span class="w"> </span>tests/test_orchestration_ir_models.py
+<span class="c1"># 428 passed</span>
+
+python<span class="w"> </span>-m<span class="w"> </span>pytest<span class="w"> </span>-q<span class="w"> </span>-x<span class="w"> </span>--tb<span class="o">=</span>short<span class="w"> </span>-p<span class="w"> </span>no:warnings<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>tests/test_dsl_lowering.py<span class="w"> </span>tests/test_dsl_formal_grammar.py<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>tests/test_dsl_fragments.py<span class="w"> </span>tests/test_dsl_predicate_preservation.py<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>tests/test_dsl_result_ordering.py<span class="w"> </span>tests/test_dsl_collection_syntax.py<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>tests/test_orchestration_collection_predicates.py<span class="w"> </span>tests/test_semantic_paths.py<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>tests/test_dsl_crossmatch_catalogues.py<span class="w"> </span>tests/test_dsl_crossmatch_recipes.py<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>tests/test_api_continuation.py<span class="w"> </span>tests/test_workflow_language_version.py
+<span class="c1"># 550 passed</span>
+</code></pre></div>
+</div>
+<p><code>PYTHONPATH=. python -m alertissimo.data_layer.runtime.mapping_schema --all</code>
+also passed for all eight pairs. Parsed before/after comparisons preserve every
+unrelated mapping, transform, payload declaration and ledger entry. Full CI and
+the release-package check were not run in the sandbox; both remain local/CI checks.</p>
+<h2 id="antares-2mass-psc-depth-version-20-6-december-2026">ANTARES 2MASS PSC depth (version 20, 6 December 2026)<a class="headerlink" href="#antares-2mass-psc-depth-version-20-6-december-2026" title="Link to this section">#</a></h2>
+<p>Baseline: main <code>dac612d</code>, after merged #416. This fourth approved catalogue PR
+implements pass 1c's 2MASS PSC subset on ANTARES/ZTF. The reviewed captures contain
+one ZTF row and no LSST row; LSST has no declared 2MASS payload, and this PR adds
+none. AllWISE receives the separately approved aperture-limit flag on both pairs.
+Endpoints, recipes, candidate identity, headline selection and association edges
+are unchanged.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Catalogue / pair</th>
+<th style="text-align: right;">Previously mapped raw fields</th>
+<th style="text-align: right;">Reviewed mapped raw fields</th>
+<th style="text-align: right;">Semantic keys</th>
+<th style="text-align: right;">Ledger fields</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>2MASS PSC / ZTF</td>
+<td style="text-align: right;">9</td>
+<td style="text-align: right;">28</td>
+<td style="text-align: right;">30</td>
+<td style="text-align: right;">39</td>
+</tr>
+<tr>
+<td>AllWISE / ZTF</td>
+<td style="text-align: right;">44</td>
+<td style="text-align: right;">48</td>
+<td style="text-align: right;">62</td>
+<td style="text-align: right;">251</td>
+</tr>
+<tr>
+<td>AllWISE / LSST</td>
+<td style="text-align: right;">44</td>
+<td style="text-align: right;">48</td>
+<td style="text-align: right;">62</td>
+<td style="text-align: right;">251</td>
+</tr>
+</tbody>
+</table>
+</div><p>All 67 observed 2MASS fields have one disposition. The 39 ledgered fields have
+the reviewed reason each, after the closeout: 22 specialist details, eleven bookkeeping
+and six redundancies. Component <code>*_cmsig</code> uncertainties
+are ledgered as redundant with the chosen combined total <code>*_msigcom</code>; their raw
+values are retained. The rich ZTF composite now has 198 mapped, 704 ledgered,
+712 structural and zero unaccounted leaves. No capture JSON is edited.</p>
+<h3 id="reviewed-source-quantities">Reviewed source quantities<a class="headerlink" href="#reviewed-source-quantities" title="Link to this section">#</a></h3>
+<p>Each 2MASS mapping cites the catalogue's own
+<a href="https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_2a.html">All-Sky PSC column descriptions</a>
+and states its source-specific convention immediately above the key. The reviewed
+inventory remains pass 1c; no additional specialist fields are promoted.</p>
+<ul>
+<li>Native designation, ICRS equatorial and galactic coordinates remain exact.
+  The designation's trailing padding is preserved; no identity is reconstructed
+  from positions. Imported <code>decl</code> is the catalogue <code>dec</code> alias.</li>
+<li>J/H/K primary/default magnitudes remain generic <code>.mag</code>; K denotes the native
+  K_s passband under the approved domain token. Standard curve-of-growth-corrected
+  4-arcsec aperture magnitudes and errors use the separate <code>.aperture.mag</code> paths.
+  Read_2 profile-fit reduced goodness-of-fit values use <code>.psf.reduced_chi2</code>.</li>
+<li>Primary <code>.mag.error</code> now uses <code>*_msigcom</code>, the combined total uncertainty,
+  rather than the component measurement uncertainty. The frozen J, H and K
+  component values are approximately 0.020, 0.019 and 0.018 mag; their totals are
+  approximately 0.023, 0.021 and 0.020 mag. Tests compare the full native numbers.</li>
+<li>The existing same-row uncertainty guard uses <code>ph_qual</code>: F means the numeric
+  error is a flag, U a brightness limit, and X no valid brightness estimate.
+  Those errors become unknown without changing either magnitude or raw value.
+  A/B/C/D/E errors are preserved, with no quality threshold invented. Missing
+  guard data is unknown. There is no new error-flag leaf or numeric clipping rule.</li>
+<li><code>string_character</code> maps primary U to <code>upper_limit: true</code>, A/B/C/D/E/F to false,
+  and X, missing or unrecognized codes to unknown. U includes inconsistent
+  deblends where flux was detected; it is not a claim that no flux exists.</li>
+<li>The new generic <code>astrometric_solution.error_ellipse</code> contains arcsec
+  <code>semi_major_axis</code> and <code>semi_minor_axis</code>, and <code>position_angle</code> in degrees East
+  of North. Mapping descriptions identify the native one-sigma ellipse.</li>
+<li>Native source JD is converted to <code>provenance.time.mjd</code> by subtracting
+  2400000.5. The documented epoch accuracy is about 30 seconds; no time-scale
+  conversion or candidate discovery-time interpretation is inferred.</li>
+<li>Duplicate-source, extended-source-contamination and minor-planet-association
+  codes remain native flags in their named assessment outputs. Source <code>best</code>
+  stays empty; none supplies a transient headline or default confirmation vote.</li>
+</ul>
+<p>The producer domain is <code>[J, H, K]</code>, independent of candidate survey and observed
+data. Public offline queries use <code>{filter}</code> with that explicit restriction,
+deliberately selecting those bands. Version 22 also admits exact-case literals.
+They execute
+one ID lookup, reuse its catalogue material and replay/continue without calls.</p>
+<h3 id="allwise-aperture-upper-limits-and-sigra-review">AllWISE aperture upper limits and sigra review<a class="headerlink" href="#allwise-aperture-upper-limits-and-sigra-review" title="Link to this section">#</a></h3>
+<p><code>photometry.{filter}.upper_limit</code> is clarified to describe the band's primary
+measurement. The new generic <code>photometry.{filter}.aperture.upper_limit</code> describes
+the aperture measurement independently. On both ANTARES pairs, AllWISE maps it
+from <code>w?flg</code> bit 32, documented as the standard-aperture 95% brightness upper-limit
+flag in the <a href="https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html">AllWISE supplement</a>.
+Bit 8 alone does not assert this new flag. The existing uncertainty guard still
+suppresses aperture errors for bits 8 or 32. Primary and aperture magnitudes
+remain available, and tests explicitly cover disagreeing limit states.</p>
+<p>The minimal declaration is <code>bit_test: {mask: 32}</code> on a transform specification,
+optionally with <code>skip_null</code>. A positive integer mask tests whether any masked
+bit is set. Zero input is false; missing, negative, Boolean, string and fractional
+inputs remain unknown without coercion. The loader rejects malformed masks and
+combination with another value-transform type; this is not a transform pipeline.</p>
+<p>AllWISE <code>sigra</code> remains ledgered on both pairs. II.1.a gives arcsec and a
+coordinate-uncertainty description; its exact wording and link are recorded in
+each ledger entry. The checked II.1.e, II.5 and V.3.b.ii sections do not explicitly
+settle the required on-sky/great-circle σ(α cos δ) convention. No projection or
+<code>position.ra.error</code> value is guessed. Existing <code>sigdec</code> scaling is unchanged.</p>
+<h3 id="compatibility-and-verification">Compatibility and verification<a class="headerlink" href="#compatibility-and-verification" title="Link to this section">#</a></h3>
+<p>There are no renamed 2MASS mapping keys. Instead, the meaning correction on
+<code>photometry.J/H/K.mag.error</code> changes its source from component to total
+uncertainty. Version 20 refuses affected older ANTARES/ZTF workflow references
+with <strong>recompile from its DSL text</strong>, including predicates, components, count
+conditions and retained analysis operands. Other producers and unaffected older
+fields retain their version. LSST-only material does not acquire a ZTF-specific
+refusal. Completed historical record fields and their old numeric errors are
+serialized unchanged. A version-19 runtime refuses a version-20 run.</p>
+<p>New leaves are the three generic error-ellipse quantities and the independent
+aperture upper-limit Boolean. The new bit test and existing character transform
+and uncertainty guard stay in their current shared mapping owners.</p>
+<p>Sandbox batches used <code>PYTHONPATH=. PYTHONDONTWRITEBYTECODE=1 python -m pytest -q -x --tb=short -p no:warnings</code>:</p>
+<ul>
+<li><strong>644 passed:</strong> <code>tests/test_antares_registry_architecture.py</code>,
+  <code>tests/test_antares_ztf_authoritative_payloads.py</code>, <code>tests/test_antares_lsst_authoritative_payloads.py</code>,
+  <code>tests/test_mapping_schema.py</code>, <code>tests/test_semantic_record_builder.py</code>,
+  <code>tests/test_workflow_language_version.py</code>, <code>tests/test_antares_ztf_classification_context.py</code>.</li>
+<li>After refining the historical ZTF scope, <strong>482 passed:</strong> <code>tests/test_workflow_language_version.py</code>,
+  <code>tests/test_dsl_lowering.py</code>, <code>tests/test_dsl_formal_grammar.py</code>, <code>tests/test_dsl_fragments.py</code>,
+  <code>tests/test_dsl_predicate_preservation.py</code>, <code>tests/test_dsl_result_ordering.py</code>,
+  <code>tests/test_dsl_collection_syntax.py</code>, <code>tests/test_orchestration_collection_predicates.py</code>,
+  <code>tests/test_orchestration_collection_evaluation.py</code>, <code>tests/test_semantic_paths.py</code>,
+  <code>tests/test_portfolio_serialization.py</code>.</li>
+<li><strong>531 passed:</strong> <code>tests/test_classification_native_taxon.py</code>, <code>tests/test_dsl_alerce_lsst_temporal.py</code>,
+  <code>tests/test_dsl_confirm.py</code>, <code>tests/test_dsl_confirm_latest.py</code>, <code>tests/test_dsl_counterpart_match.py</code>,
+  <code>tests/test_dsl_initial_classification_evidence.py</code>, <code>tests/test_dsl_initial_evidence.py</code>,
+  <code>tests/test_dsl_latest_walk.py</code>, <code>tests/test_dsl_measurement_retrieval.py</code>, <code>tests/test_dsl_photometry.py</code>,
+  <code>tests/test_dsl_source_lists.py</code>, <code>tests/test_orchestration_evidence_budget.py</code>,
+  <code>tests/test_orchestration_ir_models.py</code>, <code>tests/test_dsl_crossmatch_catalogues.py</code>,
+  <code>tests/test_dsl_crossmatch_recipes.py</code>, <code>tests/test_api_continuation.py</code>.</li>
+</ul>
+<p>The final historical-number assertion passed <code>tests/test_portfolio_serialization.py</code>
+again (<strong>5 tests</strong>). These batches overlap. The mapping validator
+<code>PYTHONPATH=. PYTHONDONTWRITEBYTECODE=1 python -m alertissimo.data_layer.runtime.mapping_schema --all</code>
+passed all eight pairs. A parsed scope comparison confirms unchanged unrelated
+mappings, transforms, payload declarations and ledger entries. No live acceptance,
+full CI or release-package run is claimed here; those checks remain in the local
+handoff. GSC follows separately, with its required identity-collision check.</p>
+<h2 id="antares-allwise-depth-version-19-5-december-2026">ANTARES AllWISE depth (version 19, 5 December 2026)<a class="headerlink" href="#antares-allwise-depth-version-19-5-december-2026" title="Link to this section">#</a></h2>
+<p>Baseline: main <code>3a461fe</code>, after merged #415. This third approved catalogue PR
+implements pass 1c's AllWISE subset on both ANTARES pairs. It also includes the
+maintainer's two deltas: accepted Bailer-Jones upper bounds and a named validation
+error for a new DSL quantifier over an explicitly empty producer band domain.
+No endpoint, recipe, association edge or source-best selection is added.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Catalogue / pair</th>
+<th style="text-align: right;">Previous mapped raw fields</th>
+<th style="text-align: right;">Reviewed mapped raw fields</th>
+<th style="text-align: right;">Semantic keys</th>
+<th style="text-align: right;">Ledger fields</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>AllWISE / ZTF</td>
+<td style="text-align: right;">11</td>
+<td style="text-align: right;">44</td>
+<td style="text-align: right;">58</td>
+<td style="text-align: right;">255</td>
+</tr>
+<tr>
+<td>AllWISE / LSST</td>
+<td style="text-align: right;">11</td>
+<td style="text-align: right;">44</td>
+<td style="text-align: right;">58</td>
+<td style="text-align: right;">255</td>
+</tr>
+<tr>
+<td>Bailer-Jones / ZTF</td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">10</td>
+<td style="text-align: right;">12</td>
+<td style="text-align: right;">0</td>
+</tr>
+</tbody>
+</table>
+</div><p>All 299 observed AllWISE fields have one disposition. The 255 ledgered fields
+retain pass 1c's single reason: 241 specialist details, nine bookkeeping fields,
+five redundancies. Non-standard/elliptical apertures, apparent-motion diagnostics,
+coverage, background, repeatability and secondary associations remain raw. The
+rich ZTF composite now has 175 mapped, 727 ledgered, 712 structural and zero
+unaccounted leaves. Capture JSON bytes are unchanged.</p>
+<h3 id="reviewed-values-and-units">Reviewed values and units<a class="headerlink" href="#reviewed-values-and-units" title="Link to this section">#</a></h3>
+<p>Every mapping has a field description and the
+<a href="https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html">AllWISE Explanatory Supplement II.1.a</a>
+immediately above its key; transform notes cite the source-specific conventions.
+The pass-1c report remains the field-by-field accepted subset.</p>
+<ul>
+<li>Source ID, equatorial/galactic/ecliptic coordinates and native extended-source
+  and active-deblending flags stay on the matched source record. Imported <code>decl</code>
+  is the catalogue <code>dec</code> alias. <code>sigdec</code> converts arcsec to deg with the existing
+  scale transform; unestablished tangent-plane interpretation of <code>sigra</code> stays
+  ledgered rather than acquiring a guessed RA correction.</li>
+<li>W1/W2/W3/W4 <code>w*mpro</code> and <code>w*sigmpro</code> use <code>psf.mag</code> and <code>.error</code>.
+  The native profile-fit magnitude, including a reported brightness upper limit,
+  is preserved. Reduced fit χ² uses the new generic <code>psf.reduced_chi2</code> leaf.
+  Native SNR remains <code>psf.snr</code>.</li>
+<li>The standard curve-of-growth-corrected aperture uses existing <code>aperture.mag</code>
+  and <code>.error</code>. Its documented radius is 8.25 arcsec in W1–W3 and 16.5 arcsec
+  in W4; no new radius leaf is introduced.</li>
+<li>Instrumental <code>w*flux</code>/<code>w*sigflux</code> use <code>flux.native[.error]</code>, with unit <code>dn</code>
+  and method <code>profile_fit</code>. Signed fluxes remain signed; no calibration to nJy
+  is inferred. Both constants use <code>skip_null</code>, so null or absent flux does not
+  assert unit/method metadata. Zero remains a value.</li>
+<li>Native <code>var_flg</code> characters use the new generic per-band <code>variability.flag</code>.
+  They remain flags, never probabilities or a selected source classification.
+  <code>ph_qual</code> supplies per-band <code>upper_limit</code>; the source's <code>classification.best</code>
+  stays empty and none of this supplies a transient headline.</li>
+</ul>
+<p>Only two new ontology leaves are needed: <code>photometry.{filter}.psf.reduced_chi2</code>
+(dimensionless reduced fit χ²) and <code>photometry.{filter}.variability.flag</code> (a native
+per-band variability flag). Their descriptions define generic concepts. Native
+instrumental flux, ecliptic coordinates, aperture magnitudes and their metadata
+already have approved homes.</p>
+<h3 id="character-transform-and-uncertainty-guard">Character transform and uncertainty guard<a class="headerlink" href="#character-transform-and-uncertainty-guard" title="Link to this section">#</a></h3>
+<p><code>string_character</code> has a zero-based non-negative integer <code>index</code>; Boolean,
+negative or fractional indexes are rejected. It returns the native character,
+optionally applying the existing scalar <code>map</code>/<code>default</code>. Missing, non-string and
+short input is unknown even if a non-null default exists. No transform pipeline
+is introduced. For AllWISE <code>ph_qual</code>, U maps to true; A/B/C/Z map to false;
+X and unrecognized/missing characters remain unknown. Z is a measured flux whose
+uncertainty could not be measured, so it never becomes an upper-limit vote.</p>
+<p>The approved <code>uncertainty_guard</code> belongs on transform specifications only for
+semantic paths ending in <code>.error</code>. It reads a <code>field</code> from the same payload row,
+optionally extracts character <code>index</code>, and declares exactly one of
+<code>invalid_values</code> or <code>invalid_bits</code>. The loader checks that the guard field is
+mapped or ledgered in that same payload. Missing guard data suppresses the error.
+It only suppresses: neither the error value nor any other scientific value is
+substituted or derived, and the raw payload is unchanged.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Guarded uncertainty</th>
+<th>Source flag</th>
+<th>Suppress for</th>
+<th>Source meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>psf.mag.error</code></td>
+<td>Band character of <code>ph_qual</code></td>
+<td>U, X, Z</td>
+<td>Brightness limit; no profile-fit measurement; unmeasurable flux uncertainty</td>
+</tr>
+<tr>
+<td><code>flux.native.error</code></td>
+<td>Band character of <code>ph_qual</code></td>
+<td>X, Z</td>
+<td>No profile-fit measurement; unmeasurable flux uncertainty</td>
+</tr>
+<tr>
+<td><code>aperture.mag.error</code></td>
+<td><code>w*flg</code></td>
+<td>Bits 8 or 32 (<code>40</code>)</td>
+<td>All pixels unusable or negative aperture flux; 95% brightness upper limit</td>
+</tr>
+</tbody>
+</table>
+</div><p>Both aperture bits are confirmed in the supplement. Contamination/saturation
+bits alone do not suppress an error. The frozen U rows' imported error of zero
+becomes unknown, while their magnitudes and upper-limit flags remain available.
+An unflagged zero is preserved; the guard is not an invented numeric threshold.</p>
+<h3 id="bailer-jones-upper-bounds-and-bands">Bailer-Jones upper bounds and bands<a class="headerlink" href="#bailer-jones-upper-bounds-and-bands" title="Link to this section">#</a></h3>
+<p>The maintainer accepted <code>b_rgeo2</code> and <code>b_rpgeo2</code> as <code>.geometric.upper</code> and
+<code>.photogeometric.upper</code>, based on the <a href="https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/I/352?format=html&amp;tex=true">CDS I/352 ReadMe</a>:
+<code>b_rgeo</code>/<code>B_rgeo</code> and <code>b_rpgeo</code>/<code>B_rpgeo</code> differ only by case and describe
+16th/84th posterior percentiles. The frozen row satisfies lower &lt; median &lt; upper
+for both estimates: 1852.37036 &lt; 1937.23474 &lt; 2055.1958 pc and
+1809.71582 &lt; 1897.83618 &lt; 1987.95471 pc. Tests guard both orderings. Bounds stay
+asymmetric; no symmetric sigma or inverse-parallax estimate is derived. A known
+bound still declares pc if its median is missing. LSST receives no new distance
+payload or route.</p>
+<p>AllWISE declares <code>[W1, W2, W3, W4]</code> independently of candidate survey and delivered
+values. New DSL quantifiers over <code>gaia_dr3_variability: []</code> or
+<code>bailer_jones_edr3: []</code> fail validation with <strong><code>&lt;producer&gt; declares no photometric bands</code></strong>,
+including explicit restrictions. Older saved predicates still load and replay to
+unknown; they never acquire survey-band fallback or vacuous truth.</p>
+<p>Version 22 preserves literal band spelling: <code>photometry.W1.psf.mag</code> and
+<code>photometry.G.mag</code> address the native fields. Explicit restrictions remain useful
+when deliberately selecting several bands:</p>
+<div class="code-block" data-lang="text"><div class="highlight"><pre><span></span><code>with crossmatch from allwise via antares
+filter for every {filter} in [W1, W2]: (
+    crossmatch@allwise:antares.photometry.{filter}.psf.mag exists
+)
+</code></pre></div>
+</div>
+<p>The former concrete-band lowercasing limitation is resolved by the separate
+version-22 compiler correction; no quantifier workaround is required.</p>
+<h3 id="renames-and-compatibility">Renames and compatibility<a class="headerlink" href="#renames-and-compatibility" title="Link to this section">#</a></h3>
+<p>On each ANTARES pair, exactly eight existing keys move; source values are
+unchanged except for the explicitly guarded unavailable uncertainties:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Old relative path</th>
+<th>New relative path</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>photometry.W1.mag[.error]</code></td>
+<td><code>photometry.W1.psf.mag[.error]</code></td>
+</tr>
+<tr>
+<td><code>photometry.W2.mag[.error]</code></td>
+<td><code>photometry.W2.psf.mag[.error]</code></td>
+</tr>
+<tr>
+<td><code>photometry.W3.mag[.error]</code></td>
+<td><code>photometry.W3.psf.mag[.error]</code></td>
+</tr>
+<tr>
+<td><code>photometry.W4.mag[.error]</code></td>
+<td><code>photometry.W4.psf.mag[.error]</code></td>
+</tr>
+</tbody>
+</table>
+</div><p>Version 19 explains the retired AllWISE paths with <strong>renamed to …</strong> and requires
+<strong>recompile from its DSL text</strong> for affected historical references. Other
+producers' generic magnitudes remain valid. Unrelated version-18 workflows load
+and continue with their original version. Historical record fields and completed
+receipts are never renamed. Version-19 runs are refused by a version-18 runtime.</p>
+<h3 id="focused-verification_1">Focused verification<a class="headerlink" href="#focused-verification_1" title="Link to this section">#</a></h3>
+<p>The sandbox used <code>PYTHONPATH=. PYTHONDONTWRITEBYTECODE=1 python -m pytest -q -x --tb=short -p no:warnings</code>:</p>
+<ul>
+<li><strong>631 passed:</strong> <code>tests/test_antares_registry_architecture.py</code>,
+  <code>tests/test_antares_ztf_classification_context.py</code>, <code>tests/test_workflow_language_version.py</code>,
+  <code>tests/test_orchestration_collection_evaluation.py</code>, <code>tests/test_antares_ztf_authoritative_payloads.py</code>,
+  <code>tests/test_antares_lsst_authoritative_payloads.py</code>, <code>tests/test_mapping_schema.py</code>,
+  <code>tests/test_semantic_record_builder.py</code>.</li>
+<li><strong>278 passed:</strong> <code>tests/test_dsl_lowering.py</code>, <code>tests/test_dsl_formal_grammar.py</code>,
+  <code>tests/test_dsl_fragments.py</code>, <code>tests/test_dsl_predicate_preservation.py</code>,
+  <code>tests/test_dsl_result_ordering.py</code>, <code>tests/test_dsl_collection_syntax.py</code>,
+  <code>tests/test_orchestration_collection_predicates.py</code>, <code>tests/test_semantic_paths.py</code>,
+  <code>tests/test_portfolio_serialization.py</code>.</li>
+<li><strong>531 passed:</strong> <code>tests/test_classification_native_taxon.py</code>, <code>tests/test_dsl_alerce_lsst_temporal.py</code>,
+  <code>tests/test_dsl_confirm.py</code>, <code>tests/test_dsl_confirm_latest.py</code>, <code>tests/test_dsl_counterpart_match.py</code>,
+  <code>tests/test_dsl_initial_classification_evidence.py</code>, <code>tests/test_dsl_initial_evidence.py</code>,
+  <code>tests/test_dsl_latest_walk.py</code>, <code>tests/test_dsl_measurement_retrieval.py</code>, <code>tests/test_dsl_photometry.py</code>,
+  <code>tests/test_dsl_source_lists.py</code>, <code>tests/test_orchestration_evidence_budget.py</code>,
+  <code>tests/test_orchestration_ir_models.py</code>, <code>tests/test_dsl_crossmatch_catalogues.py</code>,
+  <code>tests/test_dsl_crossmatch_recipes.py</code>, <code>tests/test_api_continuation.py</code>.</li>
+</ul>
+<p>After adding explicit foreign-producer/retired-path cases and the historical
+AllWISE receipt assertion, the same invocation with <code>tests/test_semantic_paths.py</code>
+and <code>tests/test_portfolio_serialization.py</code> passed <strong>88 tests</strong> (overlapping the
+preceding batches). <code>PYTHONPATH=. PYTHONDONTWRITEBYTECODE=1 python -m alertissimo.data_layer.runtime.mapping_schema --all</code>
+passed for all eight pairs. A parsed before/after scope check confirmed that
+unrelated mappings, transforms, payload declarations and ledger entries are unchanged.</p>
+<p>The fixture tests cover all five AllWISE rows (one ZTF, four LSST), units and
+plausible magnitude ranges, signed/null flux, guard codes, same-row ownership,
+both distance orderings, one-call public queries, receipt-only replay and
+continuation. Full CI and the release-package check are left to the local
+handoff. No live association acceptance is claimed. 2MASS PSC follows separately.</p>
+<h2 id="antares-gaia-variability-and-bailer-jones-distances-version-18-5-december-2026">ANTARES Gaia variability and Bailer-Jones distances (version 18, 5 December 2026)<a class="headerlink" href="#antares-gaia-variability-and-bailer-jones-distances-version-18-5-december-2026" title="Link to this section">#</a></h2>
+<p>Baseline: main <code>a4322a0</code>, after merged #414. This is the second approved
+ANTARES catalogue slice from pass 1c. Gaia DR3 variability is reviewed on both
+pairs; Bailer-Jones EDR3 distances use the existing ZTF payload only. LSST has no
+reviewed distance fixture or declared payload, so no LSST distance route is added.
+No endpoint, recipe, source-best policy or association edge changes.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Catalogue / pair</th>
+<th style="text-align: right;">Previously mapped raw fields</th>
+<th style="text-align: right;">Reviewed mapped raw fields</th>
+<th style="text-align: right;">Semantic keys</th>
+<th style="text-align: right;">Ledger fields</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Gaia DR3 variability / ZTF</td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">1</td>
+</tr>
+<tr>
+<td>Gaia DR3 variability / LSST</td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">1</td>
+</tr>
+<tr>
+<td>Bailer-Jones EDR3 distances / ZTF</td>
+<td style="text-align: right;">3</td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">10</td>
+<td style="text-align: right;">2</td>
+</tr>
+</tbody>
+</table>
+</div><h3 id="field-contract-and-evidence">Field contract and evidence<a class="headerlink" href="#field-contract-and-evidence" title="Link to this section">#</a></h3>
+<p>Every reviewed mapping has its catalogue documentation and source-specific
+description immediately above the key. Gaia variability uses the
+<a href="https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_variability_tables/ssec_dm_vari_classifier_result.html">ESA classifier-result data model</a>
+and <a href="https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html">Gaia source coordinates</a>.
+Bailer-Jones uses the <a href="https://bailer-jones.www3.mpia.de/gedr3_distances.html">author's catalogue description</a>
+and <a href="https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/I/352?format=html&amp;tex=true">author-distributed CDS ReadMe</a>.
+The pass-1c samples and field definitions remain the reviewed inventory; this
+slice does not reinterpret the unresolved aliases.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Producer</th>
+<th>Native field</th>
+<th>Relative semantic path</th>
+<th>Unit / transform</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>gaia_dr3_variability</code></td>
+<td><code>source</code></td>
+<td><code>identity.object_id</code></td>
+<td>Exact native integer</td>
+</tr>
+<tr>
+<td><code>gaia_dr3_variability</code></td>
+<td><code>ra_icrs</code>, <code>de_icrs</code></td>
+<td><code>position.ra</code>, <code>position.dec</code></td>
+<td>deg, unchanged</td>
+</tr>
+<tr>
+<td><code>gaia_dr3_variability</code></td>
+<td><code>class</code></td>
+<td><code>classification.assessment.catalogue.class</code></td>
+<td>Native label, unchanged</td>
+</tr>
+<tr>
+<td><code>gaia_dr3_variability</code></td>
+<td><code>classifier</code></td>
+<td><code>classification.assessment.catalogue.method</code></td>
+<td>Native string, unchanged</td>
+</tr>
+<tr>
+<td><code>bailer_jones_edr3</code></td>
+<td><code>source</code></td>
+<td><code>identity.object_id</code></td>
+<td>Exact native integer</td>
+</tr>
+<tr>
+<td><code>bailer_jones_edr3</code></td>
+<td><code>ra_icrs</code>, <code>de_icrs</code></td>
+<td><code>position.ra</code>, <code>position.dec</code></td>
+<td>deg, unchanged</td>
+</tr>
+<tr>
+<td><code>bailer_jones_edr3</code></td>
+<td><code>flag</code></td>
+<td><code>distance.flag</code></td>
+<td>Full ABBCC string, including leading zeros</td>
+</tr>
+<tr>
+<td><code>bailer_jones_edr3</code></td>
+<td><code>rgeo</code>, <code>b_rgeo</code></td>
+<td><code>distance.estimate.geometric</code>, <code>.geometric.lower</code></td>
+<td>pc, unchanged</td>
+</tr>
+<tr>
+<td><code>bailer_jones_edr3</code></td>
+<td><code>rpgeo</code>, <code>b_rpgeo</code></td>
+<td><code>distance.estimate.photogeometric</code>, <code>.photogeometric.lower</code></td>
+<td>pc, unchanged</td>
+</tr>
+<tr>
+<td><code>bailer_jones_edr3</code></td>
+<td><code>rgeo</code>, <code>rpgeo</code></td>
+<td>Per-estimate <code>.unit</code></td>
+<td>Constant <code>pc</code>, <code>skip_null: true</code></td>
+</tr>
+</tbody>
+</table>
+</div><p>The three frozen variability rows retain RS/AGN and the exact native classifier
+string <code>nTransits:5+</code>. No probability is delivered or manufactured. Embedded
+<code>classification.best</code> stays empty and these labels never become transient
+headlines. <code>solid</code> is ledgered as <strong>bookkeeping</strong> after the closeout: its floating
+representation is not a verified recoverable integer identifier.</p>
+<p>The Bailer-Jones fixture retains geometric median 1937.23474 pc and lower bound
+1852.37036 pc, and photogeometric median 1897.83618 pc and lower bound
+1809.71582 pc. Lower bounds are the 16th posterior percentiles, not symmetric
+errors. Version 18 kept <code>b_rgeo2</code> and <code>b_rpgeo2</code> as <strong>unestablished meaning</strong> pending
+review of the author's case-only upper-bound names; the maintainer's accepted
+version-19 assignment and ordering evidence are recorded above. At version 18 no upper bound,
+selected distance or inverse-parallax estimate is inferred. The rich ZTF
+composite now accounts for 140 mapped, 762 ledgered, 712 structural and zero
+unaccounted leaves. Frozen capture bytes are unchanged.</p>
+<h3 id="names-domains-and-compatibility">Names, domains and compatibility<a class="headerlink" href="#names-domains-and-compatibility" title="Link to this section">#</a></h3>
+<p>On both ANTARES pairs, these are the only existing mapping-key renames:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Old relative path</th>
+<th>New relative path</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>classification.assessment.gaia_variability.class</code></td>
+<td><code>classification.assessment.catalogue.class</code></td>
+</tr>
+<tr>
+<td><code>classification.assessment.gaia_variability.method</code></td>
+<td><code>classification.assessment.catalogue.method</code></td>
+</tr>
+</tbody>
+</table>
+</div><p>Values, integer identities and source provenance remain unchanged. Version 18
+requires <strong>recompile from its DSL text</strong> only for affected older workflow
+references. Unrelated version-17 workflows load and continue without a version
+upgrade; completed historical receipts are never rewritten. A version-17 runtime
+refuses version-18 runs.</p>
+<p>The existing semantic-path owner now explains retired output names with
+<strong>renamed to …</strong>, before ontology wildcard matching: Gaia source <code>gaia_dsc_*</code>
+becomes <code>dsc_*</code>, and Gaia variability <code>gaia_variability</code> becomes <code>catalogue</code>.
+Rules are producer/channel scoped; the same words in literal values or other
+producers' output names are unaffected. Later output renames extend this owner
+rather than adding compiler-specific cases.</p>
+<p>Both reviewed producers declare an empty photometric band domain. They never
+inherit candidate-survey bands. Gaia source remains <code>[G, BP, RP, Grvs]</code>; ordinary
+all-band photometry conditions should explicitly use <strong><code>in [G, BP, RP]</code></strong>, because
+<strong>Grvs exists only for bright stars</strong>. See the <a href="dsl-collections.html#scope-and-domains">quantifier example</a>.</p>
+<p>All six Gaia native-flux unit constants already had <code>skip_null: true</code> on #414.
+The added tests check null, missing and zero fluxes on every G/BP/RP band on both
+pairs: null/missing fluxes assert neither unit nor method, while zero is a valid
+value with its metadata. No transform change was needed for this guard.</p>
+<p>Offline tests cover exact normalized fixture values, ledger accounting, public
+queries with stored material, replay, continuation and selective recompilation.
+No live catalogue or association acceptance is claimed. The separate version-19
+AllWISE follow-up, including its transforms and uncertainty guard, is recorded above.</p>
+<h3 id="focused-verification_2">Focused verification<a class="headerlink" href="#focused-verification_2" title="Link to this section">#</a></h3>
+<p>Against baseline <code>a4322a0</code>, the sandbox ran the following three batches with
+<code>PYTHONPATH=. PYTHONDONTWRITEBYTECODE=1 python -m pytest -q -x --tb=short -p no:warnings</code>:</p>
+<ul>
+<li><strong>309 passed:</strong> <code>tests/test_antares_ztf_classification_context.py</code>,
+  <code>tests/test_semantic_paths.py</code>, <code>tests/test_workflow_language_version.py</code>,
+  <code>tests/test_dsl_result_ordering.py</code>, <code>tests/test_dsl_predicate_preservation.py</code>,
+  <code>tests/test_dsl_collection_syntax.py</code>.</li>
+<li><strong>314 passed:</strong> <code>tests/test_antares_registry_architecture.py</code>,
+  <code>tests/test_antares_ztf_authoritative_payloads.py</code>,
+  <code>tests/test_antares_lsst_authoritative_payloads.py</code>, <code>tests/test_mapping_schema.py</code>,
+  <code>tests/test_portfolio_serialization.py</code>, <code>tests/test_app_classification_comparison.py</code>.</li>
+<li><strong>495 passed:</strong> <code>tests/test_classification_native_taxon.py</code>,
+  <code>tests/test_dsl_alerce_lsst_temporal.py</code>, <code>tests/test_dsl_confirm.py</code>,
+  <code>tests/test_dsl_confirm_latest.py</code>, <code>tests/test_dsl_counterpart_match.py</code>,
+  <code>tests/test_dsl_initial_classification_evidence.py</code>, <code>tests/test_dsl_initial_evidence.py</code>,
+  <code>tests/test_dsl_latest_walk.py</code>, <code>tests/test_dsl_measurement_retrieval.py</code>,
+  <code>tests/test_dsl_photometry.py</code>, <code>tests/test_dsl_source_lists.py</code>,
+  <code>tests/test_orchestration_evidence_budget.py</code>, <code>tests/test_orchestration_ir_models.py</code>,
+  <code>tests/test_dsl_fragments.py</code>, <code>tests/test_dsl_multi_broker_classification.py</code>,
+  <code>tests/test_orchestration_collection_predicates.py</code>, <code>tests/test_api_continuation.py</code>.</li>
+</ul>
+<p>After extending the historical-receipt and explicit-empty-domain assertions,
+the same invocation with <code>tests/test_portfolio_serialization.py</code> and
+<code>tests/test_semantic_paths.py::test_gaia_domains_use_declared_native_bands_and_generic_new_quantity_descriptions</code>
+passed <strong>6 tests</strong>. This follow-up overlaps the preceding batches.
+<code>PYTHONPATH=. PYTHONDONTWRITEBYTECODE=1 python -m alertissimo.data_layer.runtime.mapping_schema --all</code>
+also passed all eight pairs. Full CI and the release-package check were not run
+in the sandbox; the local handoff includes them.</p>
+<h2 id="antares-gaia-dr3-source-depth-version-17-5-december-2026">ANTARES Gaia DR3 source depth (version 17, 5 December 2026)<a class="headerlink" href="#antares-gaia-dr3-source-depth-version-17-5-december-2026" title="Link to this section">#</a></h2>
+<p>Baseline: main <code>b3ad995</code> after #413. This is the first approved catalogue PR:
+Gaia DR3 source on both ANTARES pairs, using pass 1c with the maintainer's
+photometric-excess-factor adjustment and the version-16 quantity naming rule.
+Gaia variability, Bailer-Jones and all other catalogues keep their declarations.
+No endpoint, recipe, retrieval, source-selection policy or association edge is added.
+The underlying source contract is the <a href="https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html">ESA Gaia DR3 gaia_source data model</a>.
+Each Gaia mapping has its field-specific source URL and description immediately
+above the key; transforms retain source-specific notes. Ontology descriptions are
+concept definitions, with no catalogue algorithms or posterior percentiles.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Pair</th>
+<th style="text-align: right;">Previous mapped raw fields</th>
+<th style="text-align: right;">Reviewed mapped raw fields</th>
+<th style="text-align: right;">Semantic keys</th>
+<th style="text-align: right;">Remaining Gaia ledger fields</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ANTARES/ZTF</td>
+<td style="text-align: right;">17</td>
+<td style="text-align: right;">62</td>
+<td style="text-align: right;">74</td>
+<td style="text-align: right;">90</td>
+</tr>
+<tr>
+<td>ANTARES/LSST</td>
+<td style="text-align: right;">28</td>
+<td style="text-align: right;">62</td>
+<td style="text-align: right;">74</td>
+<td style="text-align: right;">90</td>
+</tr>
+</tbody>
+</table>
+</div><p>The 152 observed Gaia fields have one disposition each. The extra approved
+<code>phot_bp_rp_excess_factor</code> maps to <code>quality.flux_excess_factor</code>, a dimensionless
+photometric consistency ratio; its mapping documents the native (BP+RP)/G
+interpretation. All other ledger reasons come from pass 1c. Unrelated catalogue
+ledger entries and mappings are unchanged. The rich ZTF composite now has 135
+mapped, 767 intentionally unmapped, 712 delegated/structural and zero
+unaccounted leaves; the earlier dated audit above remains historical evidence.</p>
+<h3 id="units-and-source-only-interpretation">Units and source-only interpretation<a class="headerlink" href="#units-and-source-only-interpretation" title="Link to this section">#</a></h3>
+<ul>
+<li>Both <code>position.ra.error</code> and <code>position.dec.error</code> use the existing <code>scale</code>
+  transform with factor <code>1/3600000</code>, converting mas to deg. The RA quantity is
+  σ(α cos δ); no second cosine correction is applied. Parallaxes and proper
+  motions retain mas and mas/yr, including negative parallaxes. Epoch remains
+  the native Julian year in TCB.</li>
+<li>G/BP/RP fluxes and their uncertainties live at
+  <code>photometry.&lt;band&gt;.flux.native[.error]</code>, with declared unit
+  <code>electron_per_second</code> and method <code>catalogue_mean</code>. No calibration is inferred.
+  Grvs magnitudes and their published uncertainty retain the native band name.</li>
+<li>GSP-Phot effective temperature, logarithmic surface gravity, metallicity,
+  extinction and reddening use quantity leaves with lower/upper/method children.
+  Source descriptions record Aeneas best-library BP/RP estimates and the
+  16th/84th posterior bounds. They are not symmetric errors.
+  <code>distance.estimate.gspphot</code> and its bounds carry per-estimate unit <code>pc</code>.
+  Missing native values do not create a unit or method assertion.</li>
+<li>DSC-Combmod output prefixes are <code>dsc_galaxy</code>, <code>dsc_quasar</code>, <code>dsc_star</code>.
+  Raw probabilities and source identity remain exact; embedded source
+  <code>classification.best</code> stays empty. Neither these outputs nor quality flags
+  supply the transient's headline, taxon, or default confirmation vote.</li>
+<li>Astrometric quality and ecliptic position use the accepted general leaves.
+  Gaia's barycentric radial velocities, scan/correlation diagnostics and other
+  specialist quantities remain raw with their single reviewed ledger reason.</li>
+</ul>
+<h3 id="producer-bands-and-version-compatibility">Producer bands and version compatibility<a class="headerlink" href="#producer-bands-and-version-compatibility" title="Link to this section">#</a></h3>
+<p>The existing ontology filter declaration now accepts the approved
+<code>producer_domains</code> map alongside survey <code>domains</code>. Only <code>gaia_dr3</code> is declared
+in this PR, with <code>[G, BP, RP, Grvs]</code>, including pass 1b's reviewed Grvs extension.
+Catalogue filter quantifiers use the referenced crossmatch producer in both
+validation and evaluation, independently of populated data and candidate survey.
+Missing producers/declarations require explicit qualification or a later declared
+domain; mixed incompatible domains cannot be unioned. Explicit empty lists never
+fall back to survey bands and retain unknown quantified results. Native products
+keep their candidate-survey domains. An explicit <code>[G, BP, RP]</code> restriction is
+needed for an all-band magnitude condition when Grvs is unavailable.</p>
+<p>New workflows use version 17. Older workflows referencing the renamed ANTARES
+Gaia DSC outputs or generic G/BP/RP fluxes, the corrected Gaia angular errors,
+or catalogue filter quantifiers fail with <strong>recompile from its DSL text</strong>.
+Unrelated older workflows retain their version and continuation behavior.
+Historical completed receipts and fixture capture bytes are never rewritten.
+Only these existing ANTARES Gaia paths move in this PR:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Old relative path</th>
+<th>New relative path</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>classification.assessment.gaia_dsc_galaxy.probability</code></td>
+<td><code>classification.assessment.dsc_galaxy.probability</code></td>
+</tr>
+<tr>
+<td><code>classification.assessment.gaia_dsc_quasar.probability</code></td>
+<td><code>classification.assessment.dsc_quasar.probability</code></td>
+</tr>
+<tr>
+<td><code>classification.assessment.gaia_dsc_star.probability</code></td>
+<td><code>classification.assessment.dsc_star.probability</code></td>
+</tr>
+<tr>
+<td><code>photometry.G.flux</code></td>
+<td><code>photometry.G.flux.native</code></td>
+</tr>
+<tr>
+<td><code>photometry.G.flux.error</code></td>
+<td><code>photometry.G.flux.native.error</code></td>
+</tr>
+<tr>
+<td><code>photometry.BP.flux</code></td>
+<td><code>photometry.BP.flux.native</code></td>
+</tr>
+<tr>
+<td><code>photometry.BP.flux.error</code></td>
+<td><code>photometry.BP.flux.native.error</code></td>
+</tr>
+<tr>
+<td><code>photometry.RP.flux</code></td>
+<td><code>photometry.RP.flux.native</code></td>
+</tr>
+<tr>
+<td><code>photometry.RP.flux.error</code></td>
+<td><code>photometry.RP.flux.native.error</code></td>
+</tr>
+</tbody>
+</table>
+</div><p>The flux keys previously existed on LSST; ZTF receives the same correct native
+shape as additions. Gaia-variability <code>catalogue</code> naming is reserved for the next PR.</p>
+<h3 id="offline-evidence">Offline evidence<a class="headerlink" href="#offline-evidence" title="Link to this section">#</a></h3>
+<p>Six frozen Gaia rows (one ZTF, five LSST) exercise exact integer identity, angular
+errors, signed parallaxes, native fluxes, magnitudes, astrometric diagnostics and
+available posterior values/bounds. LSST-null astrophysical parameters remain
+unknown. Synthetic boundary cases check percent-to-fraction scaling, missing
+flux metadata and unknown flag codes; they are not live science measurements.
+Public offline queries for each survey perform one ID lookup, reuse its Gaia
+material, replay without calls and continue without additional calls. A missing
+Grvs value remains a declared-domain member and gives unknown to an unrestricted
+all-band condition. No live association or acceptance claim is made.</p>
+<p>Focused sandbox commands used <code>PYTHONPATH=.</code> with
+<code>s1-venv/bin/python -m pytest -q -x --tb=short -p no:warnings</code>:</p>
+<ul>
+<li>Source/schema/compatibility (586 passed): <code>tests/test_antares_registry_architecture.py</code>,
+  <code>tests/test_antares_ztf_authoritative_payloads.py</code>, <code>tests/test_antares_lsst_authoritative_payloads.py</code>,
+  <code>tests/test_antares_ztf_classification_context.py</code>, <code>tests/test_semantic_paths.py</code>,
+  <code>tests/test_workflow_language_version.py</code>, <code>tests/test_orchestration_collection_evaluation.py</code>,
+  <code>tests/test_dsl_collection_syntax.py</code>, <code>tests/test_collection_metadata.py</code>,
+  <code>tests/test_mapping_schema.py</code>, <code>tests/test_portfolio_serialization.py</code>.</li>
+<li>Adjacent execution (572 passed): <code>tests/test_dsl_source_lists.py</code>, <code>tests/test_dsl_confirm.py</code>,
+  <code>tests/test_dsl_confirm_latest.py</code>, <code>tests/test_dsl_initial_evidence.py</code>,
+  <code>tests/test_dsl_initial_classification_evidence.py</code>, <code>tests/test_dsl_latest_walk.py</code>,
+  <code>tests/test_dsl_alerce_lsst_temporal.py</code>, <code>tests/test_dsl_counterpart_match.py</code>,
+  <code>tests/test_dsl_measurement_retrieval.py</code>, <code>tests/test_dsl_photometry.py</code>,
+  <code>tests/test_classification_native_taxon.py</code>, <code>tests/test_orchestration_evidence_budget.py</code>,
+  <code>tests/test_orchestration_ir_models.py</code>, <code>tests/test_dsl_showcase.py</code>,
+  <code>tests/test_dsl_crossmatch_catalogues.py</code>, <code>tests/test_orchestration_collection_admission.py</code>.</li>
+<li>Collection/unit follow-up (112 passed): the six
+  <code>tests/test_antares_registry_architecture.py::test_frozen_gaia_quantities_keep_their_scientific_units_and_source_scope</code>
+  cases, <code>tests/test_orchestration_collection_predicates.py</code>,
+  <code>tests/test_collection_detection_completeness.py</code>, <code>tests/test_collection_mixed_detection_completeness.py</code>.
+  After the final guard adjustment, <code>tests/test_workflow_language_version.py</code> and
+  <code>tests/test_orchestration_ir_models.py</code> passed again (163 tests).</li>
+</ul>
+<p>These batches overlap; the counts are not a unique-test total. In addition,
+<code>PYTHONPATH=. python -m alertissimo.data_layer.runtime.mapping_schema --all</code>
+passed for all eight pairs. Full CI and the release-package check were not run
+in the sandbox; they remain in the local handoff commands.</p>
+<p>The version-18 variability/distance follow-up is recorded above.</p>
+<h2 id="quantity-naming-consistency-version-16-5-december-2026">Quantity naming consistency (version 16, 5 December 2026)<a class="headerlink" href="#quantity-naming-consistency-version-16-5-december-2026" title="Link to this section">#</a></h2>
+<p>This phase-4 prerequisite changes names only, before the reviewed ANTARES
+catalogue additions. A quantity is a scalar leaf with metadata children; its own
+value has no <code>.value</code> wrapper. Errors and units are children, not suffixes.
+<code>_classification_core.value</code> remains a distinct measure kind beside class,
+score and probability. Mean uncertainty (<code>flux.error.mean</code>) and uncertainty of
+the mean (<code>flux.mean.error</code>) remain distinct statistics.</p>
+<p>The ontology also moves the unused radio/high-energy, image/trail, spectral and
+survey-selection error/unit/value declarations under their quantities, so the
+rule holds for the entire ontology. This adds no provider data or scientific
+interpretation. Existing descriptions and units move with their declarations;
+ICRS/epoch, σ(α cos δ) and μ_α* descriptions are clarified, and the stray
+magnitude-unit backtick is removed. The Gaia mas-to-degree correction is reserved
+for the Gaia catalogue PR: this prerequisite intentionally preserves every
+existing number and transform, including that known defect.</p>
+<h3 id="compatibility-and-receipts">Compatibility and receipts<a class="headerlink" href="#compatibility-and-receipts" title="Link to this section">#</a></h3>
+<p>New workflows use version 16. Serialized predicates (including element-relative
+collection paths), required components and named analysis operands that use a
+retired path fail with <strong>recompile from its DSL text</strong>. Retired spellings cannot
+fall through an ontology <code>{field}</code> wildcard. Older workflows that do not touch
+these paths retain their original version and load unchanged. Old presence tests
+on the collapsed containers also require recompilation: for example,
+<code>exists crossmatch.redshift</code> formerly accepted a record with only
+<code>redshift.error</code>, whereas the new scalar path tests the redshift value itself.
+Unchanged metadata references such as <code>redshift.error</code> and <code>distance.unit</code> do not
+require recompilation. Classification measure-kind <code>.value</code> references remain
+valid, including outputs named <code>distance</code> or <code>redshift</code>.</p>
+<p>Result-view ordering remains presentation intent, outside WorkflowIR; a saved
+view using a retired path gets the same recompilation remedy. Historical
+normalized records, completed execution receipts and frozen captures are not
+rewritten or migrated. Rename the source DSL and recompile for new execution.</p>
+<h3 id="counts-and-offline-value-equivalence">Counts and offline value equivalence<a class="headerlink" href="#counts-and-offline-value-equivalence" title="Link to this section">#</a></h3>
+<p>Baseline: main <code>9f2efe1d0fee1dea1f6ff78e25afff5c4a1fe053</code> (after #412).
+A before/after offline comparison normalized the same 27 frozen payload cases,
+covering all eight pairs and 6,088 records. It compared every field and nested
+array-point value after replacing only the declared semantic keys, ignoring
+random internal record IDs. Record types, counts and all values were identical
+(including zeros, nulls, vectors and non-finite-value representations).
+ANTARES catalogue/alert material was composed from the recorded fixtures as in
+its authoritative tests; the NGC 4526 capture supplies catsHTM redshift evidence.
+This is fixture evidence, not a live upstream claim.</p>
+<p>The entire parsed mapping documents are also identical after renaming keys in
+<code>mappings</code> and <code>transforms</code>: no raw reference, transform specification, payload
+selection, endpoint or source changes. The totals below count unique mapping keys;
+17 associated transform keys move too and are not additional scientific fields.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Pair</th>
+<th style="text-align: right;">Mapping keys moved</th>
+<th style="text-align: right;">Transform keys moved</th>
+<th style="text-align: right;">Payload cases</th>
+<th style="text-align: right;">Records compared</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>alerce/lsst</td>
+<td style="text-align: right;">14</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">61</td>
+</tr>
+<tr>
+<td>alerce/ztf</td>
+<td style="text-align: right;">9</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">6</td>
+<td style="text-align: right;">2,721</td>
+</tr>
+<tr>
+<td>antares/lsst</td>
+<td style="text-align: right;">26</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">55</td>
+</tr>
+<tr>
+<td>antares/ztf</td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">324</td>
+</tr>
+<tr>
+<td>fink/lsst</td>
+<td style="text-align: right;">34</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">3</td>
+<td style="text-align: right;">213</td>
+</tr>
+<tr>
+<td>fink/ztf</td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">2,685</td>
+</tr>
+<tr>
+<td>lasair/lsst</td>
+<td style="text-align: right;">36</td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">3</td>
+<td style="text-align: right;">13</td>
+</tr>
+<tr>
+<td>lasair/ztf</td>
+<td style="text-align: right;">6</td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">16</td>
+</tr>
+<tr>
+<td><strong>Total</strong></td>
+<td style="text-align: right;"><strong>135</strong></td>
+<td style="text-align: right;"><strong>17</strong></td>
+<td style="text-align: right;"><strong>27</strong></td>
+<td style="text-align: right;"><strong>6,088</strong></td>
+</tr>
+</tbody>
+</table>
+</div><p>Python audit: the one scientific producer containing a renamed literal was
+<code>orchestration/derivation/derive.py</code>, which now emits
+<code>photometry.&lt;band&gt;.mag.rate.error</code> with the same computed uncertainty. The
+semantic-path owner and WorkflowIR/result-view validators contain the explicit
+historical-name rejection logic. No other Python scientific path consumer needed
+a rename. Existing showcase programs contain none of these retired paths.</p>
+<h3 id="focused-sandbox-verification">Focused sandbox verification<a class="headerlink" href="#focused-sandbox-verification" title="Link to this section">#</a></h3>
+<p>Tests were run in owner-sized batches with <code>PYTHONPATH=.</code> and the existing
+<code>s1-venv/bin/python -m pytest -q -x --tb=short -p no:warnings</code> interpreter.
+Every file listed below passed; these are focused selections, not a full CI run.
+An obsolete feature-vector assertion found during the provider run was corrected
+and rechecked. The final provider batch passed 154 tests, the affected DSL/IR
+batch 482, and the showcase/registry batch 60. Compatibility, result-view,
+serialization and derivation checks were rechecked after the final guard changes
+(166 tests), with an additional version-15 continuation case. Full CI and the
+release-package check were deliberately not run in the sandbox.</p>
+<ul>
+<li>Ontology/mapping owners: <code>test_semantic_paths.py</code>, <code>test_semantic_record_builder.py</code>,
+  <code>test_workflow_language_version.py</code>, <code>test_mapping_schema.py</code>,
+  <code>test_semantic_model_validation.py</code>, <code>test_photometry_mapping_migration.py</code>.</li>
+<li>Frozen providers: <code>test_alerce_lsst_authoritative_payloads.py</code>,
+  <code>test_alerce_ztf_authoritative_payloads.py</code>, <code>test_antares_lsst_authoritative_payloads.py</code>,
+  <code>test_antares_ztf_authoritative_payloads.py</code>, <code>test_fink_lsst_authoritative_payloads.py</code>,
+  <code>test_fink_ztf_authoritative_payloads.py</code>, <code>test_lasair_lsst_live_capture.py</code>,
+  <code>test_lasair_ztf_authoritative_payloads.py</code>, <code>test_lasair_payload_example.py</code>.</li>
+<li>Material/view owners: <code>test_intrinsic_array_collector.py</code>,
+  <code>test_portfolio_serialization.py</code>, <code>test_dsl_result_ordering.py</code>,
+  <code>test_dsl_photometry.py</code>, <code>test_orchestration_derivation.py</code>.</li>
+<li>Affected DSL/IR: <code>test_dsl_crossmatch_catalogues.py</code>, <code>test_dsl_source_lists.py</code>,
+  <code>test_dsl_latest_walk.py</code>, <code>test_dsl_alerce_lsst_temporal.py</code>,
+  <code>test_dsl_counterpart_match.py</code>, <code>test_dsl_measurement_retrieval.py</code>,
+  <code>test_classification_native_taxon.py</code>, <code>test_dsl_initial_evidence.py</code>,
+  <code>test_dsl_initial_classification_evidence.py</code>, <code>test_dsl_confirm.py</code>,
+  <code>test_dsl_confirm_latest.py</code>, <code>test_orchestration_evidence_budget.py</code>,
+  <code>test_orchestration_ir_models.py</code>.</li>
+<li>Showcase/registry guards: <code>test_dsl_showcase.py</code>, <code>test_alerce_registry_architecture.py</code>,
+  <code>test_antares_registry_architecture.py</code>, <code>test_fink_registry_architecture.py</code>,
+  <code>test_lasair_registry_architecture.py</code>.</li>
+</ul>
+<p>All filenames are under <code>tests/</code>. In addition,
+<code>PYTHONPATH=. python -m alertissimo.data_layer.runtime.mapping_schema --all</code>
+passed for all eight declarations. The before/after proof above is an independent
+normalization comparison, separate from pytest assertions.</p>
+<h3 id="complete-mapping-key-moves-by-pair">Complete mapping-key moves by pair<a class="headerlink" href="#complete-mapping-key-moves-by-pair" title="Link to this section">#</a></h3>
+<p>Each row is the full old and new key in that pair's existing <code>mappings.yaml</code>.
+Raw provider field names such as <code>ra_error</code> remain unchanged on the right-hand
+side of mappings. Native catalogue renames from the reviewed inventory are
+reserved for their individual catalogue PRs.</p>
+<h4 id="alercelsst-14-keys">alerce/lsst — 14 keys<a class="headerlink" href="#alercelsst-14-keys" title="Link to this section">#</a></h4>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Old key</th>
+<th>New key</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>crossmatch@ned:alerce.redshift.value</code></td>
+<td><code>crossmatch@ned:alerce.redshift</code></td>
+</tr>
+<tr>
+<td><code>summary@lsst:alerce.position.ra_error</code></td>
+<td><code>summary@lsst:alerce.position.ra.error</code></td>
+</tr>
+<tr>
+<td><code>summary@lsst:alerce.position.dec_error</code></td>
+<td><code>summary@lsst:alerce.position.dec.error</code></td>
+</tr>
+<tr>
+<td><code>measurement@lsst:alerce.position.ra_error</code></td>
+<td><code>measurement@lsst:alerce.position.ra.error</code></td>
+</tr>
+<tr>
+<td><code>measurement@lsst:alerce.position.dec_error</code></td>
+<td><code>measurement@lsst:alerce.position.dec.error</code></td>
+</tr>
+<tr>
+<td><code>measurement@lsst:alerce.position.image_x_error</code></td>
+<td><code>measurement@lsst:alerce.position.image_x.error</code></td>
+</tr>
+<tr>
+<td><code>measurement@lsst:alerce.position.image_y_error</code></td>
+<td><code>measurement@lsst:alerce.position.image_y.error</code></td>
+</tr>
+<tr>
+<td><code>measurement@lsst:alerce.image_metrics.dipole.flux_difference_error</code></td>
+<td><code>measurement@lsst:alerce.image_metrics.dipole.flux_difference.error</code></td>
+</tr>
+<tr>
+<td><code>measurement@lsst:alerce.image_metrics.dipole.mean_flux_error</code></td>
+<td><code>measurement@lsst:alerce.image_metrics.dipole.mean_flux.error</code></td>
+</tr>
+<tr>
+<td><code>measurement@lsst:alerce.image_metrics.trail.angle_error</code></td>
+<td><code>measurement@lsst:alerce.image_metrics.trail.angle.error</code></td>
+</tr>
+<tr>
+<td><code>measurement@lsst:alerce.image_metrics.trail.length_error</code></td>
+<td><code>measurement@lsst:alerce.image_metrics.trail.length.error</code></td>
+</tr>
+<tr>
+<td><code>measurement@lsst:alerce.image_metrics.trail.flux_error</code></td>
+<td><code>measurement@lsst:alerce.image_metrics.trail.flux.error</code></td>
+</tr>
+<tr>
+<td><code>measurement@lsst:alerce.image_metrics.trail.ra_error</code></td>
+<td><code>measurement@lsst:alerce.image_metrics.trail.ra.error</code></td>
+</tr>
+<tr>
+<td><code>measurement@lsst:alerce.image_metrics.trail.dec_error</code></td>
+<td><code>measurement@lsst:alerce.image_metrics.trail.dec.error</code></td>
+</tr>
+</tbody>
+</table>
+</div><h4 id="alerceztf-9-keys">alerce/ztf — 9 keys<a class="headerlink" href="#alerceztf-9-keys" title="Link to this section">#</a></h4>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Old key</th>
+<th>New key</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>crossmatch@ned:alerce.redshift.value</code></td>
+<td><code>crossmatch@ned:alerce.redshift</code></td>
+</tr>
+<tr>
+<td><code>measurement@ztf:alerce.photometry.{filter}.psf.mag.corrected.extended_component_error</code></td>
+<td><code>measurement@ztf:alerce.photometry.{filter}.psf.mag.corrected.extended_component.error</code></td>
+</tr>
+<tr>
+<td><code>measurement@ztf:alerce.forced_photometry.{filter}.mag.corrected.extended_component_error</code></td>
+<td><code>measurement@ztf:alerce.forced_photometry.{filter}.mag.corrected.extended_component.error</code></td>
+</tr>
+<tr>
+<td><code>summary@ztf:alerce.position.ra_error</code></td>
+<td><code>summary@ztf:alerce.position.ra.error</code></td>
+</tr>
+<tr>
+<td><code>summary@ztf:alerce.position.dec_error</code></td>
+<td><code>summary@ztf:alerce.position.dec.error</code></td>
+</tr>
+<tr>
+<td><code>measurement@ztf:alerce.position.ra_error</code></td>
+<td><code>measurement@ztf:alerce.position.ra.error</code></td>
+</tr>
+<tr>
+<td><code>measurement@ztf:alerce.position.dec_error</code></td>
+<td><code>measurement@ztf:alerce.position.dec.error</code></td>
+</tr>
+<tr>
+<td><code>lightcurve@ztf:alerce.points.photometry.{filter}.psf.mag.corrected.extended_component_error</code></td>
+<td><code>lightcurve@ztf:alerce.points.photometry.{filter}.psf.mag.corrected.extended_component.error</code></td>
+</tr>
+<tr>
+<td><code>lightcurve@ztf:alerce.forced_photometry_points.forced_photometry.{filter}.mag.corrected.extended_component_error</code></td>
+<td><code>lightcurve@ztf:alerce.forced_photometry_points.forced_photometry.{filter}.mag.corrected.extended_component.error</code></td>
+</tr>
+</tbody>
+</table>
+</div><h4 id="antareslsst-26-keys">antares/lsst — 26 keys<a class="headerlink" href="#antareslsst-26-keys" title="Link to this section">#</a></h4>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Old key</th>
+<th>New key</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>measurement@lsst:antares.position.ra_error</code></td>
+<td><code>measurement@lsst:antares.position.ra.error</code></td>
+</tr>
+<tr>
+<td><code>measurement@lsst:antares.position.dec_error</code></td>
+<td><code>measurement@lsst:antares.position.dec.error</code></td>
+</tr>
+<tr>
+<td><code>measurement@lsst:antares.position.image_x_error</code></td>
+<td><code>measurement@lsst:antares.position.image_x.error</code></td>
+</tr>
+<tr>
+<td><code>measurement@lsst:antares.position.image_y_error</code></td>
+<td><code>measurement@lsst:antares.position.image_y.error</code></td>
+</tr>
+<tr>
+<td><code>measurement@lsst:antares.image_metrics.trail.angle_error</code></td>
+<td><code>measurement@lsst:antares.image_metrics.trail.angle.error</code></td>
+</tr>
+<tr>
+<td><code>measurement@lsst:antares.image_metrics.trail.length_error</code></td>
+<td><code>measurement@lsst:antares.image_metrics.trail.length.error</code></td>
+</tr>
+<tr>
+<td><code>measurement@lsst:antares.image_metrics.trail.flux_error</code></td>
+<td><code>measurement@lsst:antares.image_metrics.trail.flux.error</code></td>
+</tr>
+<tr>
+<td><code>crossmatch@gaia_dr3:antares.astrometric_solution.parallax_error</code></td>
+<td><code>crossmatch@gaia_dr3:antares.astrometric_solution.parallax.error</code></td>
+</tr>
+<tr>
+<td><code>crossmatch@gaia_dr3:antares.astrometric_solution.proper_motion_ra</code></td>
+<td><code>crossmatch@gaia_dr3:antares.astrometric_solution.proper_motion.ra</code></td>
+</tr>
+<tr>
+<td><code>crossmatch@gaia_dr3:antares.astrometric_solution.proper_motion_dec</code></td>
+<td><code>crossmatch@gaia_dr3:antares.astrometric_solution.proper_motion.dec</code></td>
+</tr>
+<tr>
+<td><code>crossmatch@gaia_dr3:antares.astrometric_solution.proper_motion_ra_error</code></td>
+<td><code>crossmatch@gaia_dr3:antares.astrometric_solution.proper_motion.ra.error</code></td>
+</tr>
+<tr>
+<td><code>crossmatch@gaia_dr3:antares.astrometric_solution.proper_motion_dec_error</code></td>
+<td><code>crossmatch@gaia_dr3:antares.astrometric_solution.proper_motion.dec.error</code></td>
+</tr>
+<tr>
+<td><code>summary@lsst:antares.position.ra_error</code></td>
+<td><code>summary@lsst:antares.position.ra.error</code></td>
+</tr>
+<tr>
+<td><code>summary@lsst:antares.position.dec_error</code></td>
+<td><code>summary@lsst:antares.position.dec.error</code></td>
+</tr>
+<tr>
+<td><code>summary@lsst:antares.photometry.g.psf.flux.error_mean</code></td>
+<td><code>summary@lsst:antares.photometry.g.psf.flux.error.mean</code></td>
+</tr>
+<tr>
+<td><code>summary@lsst:antares.photometry.g.psf.flux.mean_error</code></td>
+<td><code>summary@lsst:antares.photometry.g.psf.flux.mean.error</code></td>
+</tr>
+<tr>
+<td><code>summary@lsst:antares.photometry.i.psf.flux.error_mean</code></td>
+<td><code>summary@lsst:antares.photometry.i.psf.flux.error.mean</code></td>
+</tr>
+<tr>
+<td><code>summary@lsst:antares.photometry.i.psf.flux.mean_error</code></td>
+<td><code>summary@lsst:antares.photometry.i.psf.flux.mean.error</code></td>
+</tr>
+<tr>
+<td><code>summary@lsst:antares.photometry.r.psf.flux.error_mean</code></td>
+<td><code>summary@lsst:antares.photometry.r.psf.flux.error.mean</code></td>
+</tr>
+<tr>
+<td><code>summary@lsst:antares.photometry.r.psf.flux.mean_error</code></td>
+<td><code>summary@lsst:antares.photometry.r.psf.flux.mean.error</code></td>
+</tr>
+<tr>
+<td><code>summary@lsst:antares.photometry.z.psf.flux.error_mean</code></td>
+<td><code>summary@lsst:antares.photometry.z.psf.flux.error.mean</code></td>
+</tr>
+<tr>
+<td><code>summary@lsst:antares.photometry.z.psf.flux.mean_error</code></td>
+<td><code>summary@lsst:antares.photometry.z.psf.flux.mean.error</code></td>
+</tr>
+<tr>
+<td><code>crossmatch@gaia_dr3:antares.position.ra_error</code></td>
+<td><code>crossmatch@gaia_dr3:antares.position.ra.error</code></td>
+</tr>
+<tr>
+<td><code>crossmatch@gaia_dr3:antares.position.dec_error</code></td>
+<td><code>crossmatch@gaia_dr3:antares.position.dec.error</code></td>
+</tr>
+<tr>
+<td><code>crossmatch@milliquas:antares.redshift.value</code></td>
+<td><code>crossmatch@milliquas:antares.redshift</code></td>
+</tr>
+<tr>
+<td><code>crossmatch@ned:antares.redshift.value</code></td>
+<td><code>crossmatch@ned:antares.redshift</code></td>
+</tr>
+</tbody>
+</table>
+</div><h4 id="antaresztf-5-keys">antares/ztf — 5 keys<a class="headerlink" href="#antaresztf-5-keys" title="Link to this section">#</a></h4>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Old key</th>
+<th>New key</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>crossmatch@gaia_dr3:antares.astrometric_solution.parallax_error</code></td>
+<td><code>crossmatch@gaia_dr3:antares.astrometric_solution.parallax.error</code></td>
+</tr>
+<tr>
+<td><code>crossmatch@gaia_dr3:antares.astrometric_solution.proper_motion_ra</code></td>
+<td><code>crossmatch@gaia_dr3:antares.astrometric_solution.proper_motion.ra</code></td>
+</tr>
+<tr>
+<td><code>crossmatch@gaia_dr3:antares.astrometric_solution.proper_motion_dec</code></td>
+<td><code>crossmatch@gaia_dr3:antares.astrometric_solution.proper_motion.dec</code></td>
+</tr>
+<tr>
+<td><code>crossmatch@gaia_dr3:antares.astrometric_solution.proper_motion_ra_error</code></td>
+<td><code>crossmatch@gaia_dr3:antares.astrometric_solution.proper_motion.ra.error</code></td>
+</tr>
+<tr>
+<td><code>crossmatch@gaia_dr3:antares.astrometric_solution.proper_motion_dec_error</code></td>
+<td><code>crossmatch@gaia_dr3:antares.astrometric_solution.proper_motion.dec.error</code></td>
+</tr>
+</tbody>
+</table>
+</div><h4 id="finklsst-34-keys">fink/lsst — 34 keys<a class="headerlink" href="#finklsst-34-keys" title="Link to this section">#</a></h4>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Old key</th>
+<th>New key</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>summary@lsst:fink.position.ra_error</code></td>
+<td><code>summary@lsst:fink.position.ra.error</code></td>
+</tr>
+<tr>
+<td><code>summary@lsst:fink.position.dec_error</code></td>
+<td><code>summary@lsst:fink.position.dec.error</code></td>
+</tr>
+<tr>
+<td><code>summary@lsst:fink.photometry.u.psf.flux.error_mean</code></td>
+<td><code>summary@lsst:fink.photometry.u.psf.flux.error.mean</code></td>
+</tr>
+<tr>
+<td><code>summary@lsst:fink.photometry.u.psf.flux.mean_error</code></td>
+<td><code>summary@lsst:fink.photometry.u.psf.flux.mean.error</code></td>
+</tr>
+<tr>
+<td><code>summary@lsst:fink.forced_photometry.u.psf.flux.mean_error</code></td>
+<td><code>summary@lsst:fink.forced_photometry.u.psf.flux.mean.error</code></td>
+</tr>
+<tr>
+<td><code>summary@lsst:fink.photometry.g.psf.flux.error_mean</code></td>
+<td><code>summary@lsst:fink.photometry.g.psf.flux.error.mean</code></td>
+</tr>
+<tr>
+<td><code>summary@lsst:fink.photometry.g.psf.flux.mean_error</code></td>
+<td><code>summary@lsst:fink.photometry.g.psf.flux.mean.error</code></td>
+</tr>
+<tr>
+<td><code>summary@lsst:fink.forced_photometry.g.psf.flux.mean_error</code></td>
+<td><code>summary@lsst:fink.forced_photometry.g.psf.flux.mean.error</code></td>
+</tr>
+<tr>
+<td><code>summary@lsst:fink.photometry.r.psf.flux.error_mean</code></td>
+<td><code>summary@lsst:fink.photometry.r.psf.flux.error.mean</code></td>
+</tr>
+<tr>
+<td><code>summary@lsst:fink.photometry.r.psf.flux.mean_error</code></td>
+<td><code>summary@lsst:fink.photometry.r.psf.flux.mean.error</code></td>
+</tr>
+<tr>
+<td><code>summary@lsst:fink.forced_photometry.r.psf.flux.mean_error</code></td>
+<td><code>summary@lsst:fink.forced_photometry.r.psf.flux.mean.error</code></td>
+</tr>
+<tr>
+<td><code>summary@lsst:fink.photometry.i.psf.flux.error_mean</code></td>
+<td><code>summary@lsst:fink.photometry.i.psf.flux.error.mean</code></td>
+</tr>
+<tr>
+<td><code>summary@lsst:fink.photometry.i.psf.flux.mean_error</code></td>
+<td><code>summary@lsst:fink.photometry.i.psf.flux.mean.error</code></td>
+</tr>
+<tr>
+<td><code>summary@lsst:fink.forced_photometry.i.psf.flux.mean_error</code></td>
+<td><code>summary@lsst:fink.forced_photometry.i.psf.flux.mean.error</code></td>
+</tr>
+<tr>
+<td><code>summary@lsst:fink.photometry.z.psf.flux.error_mean</code></td>
+<td><code>summary@lsst:fink.photometry.z.psf.flux.error.mean</code></td>
+</tr>
+<tr>
+<td><code>summary@lsst:fink.photometry.z.psf.flux.mean_error</code></td>
+<td><code>summary@lsst:fink.photometry.z.psf.flux.mean.error</code></td>
+</tr>
+<tr>
+<td><code>summary@lsst:fink.forced_photometry.z.psf.flux.mean_error</code></td>
+<td><code>summary@lsst:fink.forced_photometry.z.psf.flux.mean.error</code></td>
+</tr>
+<tr>
+<td><code>summary@lsst:fink.photometry.y.psf.flux.error_mean</code></td>
+<td><code>summary@lsst:fink.photometry.y.psf.flux.error.mean</code></td>
+</tr>
+<tr>
+<td><code>summary@lsst:fink.photometry.y.psf.flux.mean_error</code></td>
+<td><code>summary@lsst:fink.photometry.y.psf.flux.mean.error</code></td>
+</tr>
+<tr>
+<td><code>summary@lsst:fink.forced_photometry.y.psf.flux.mean_error</code></td>
+<td><code>summary@lsst:fink.forced_photometry.y.psf.flux.mean.error</code></td>
+</tr>
+<tr>
+<td><code>measurement@lsst:fink.position.ra_error</code></td>
+<td><code>measurement@lsst:fink.position.ra.error</code></td>
+</tr>
+<tr>
+<td><code>measurement@lsst:fink.position.dec_error</code></td>
+<td><code>measurement@lsst:fink.position.dec.error</code></td>
+</tr>
+<tr>
+<td><code>measurement@lsst:fink.image_metrics.dipole.flux_difference_error</code></td>
+<td><code>measurement@lsst:fink.image_metrics.dipole.flux_difference.error</code></td>
+</tr>
+<tr>
+<td><code>measurement@lsst:fink.image_metrics.dipole.mean_flux_error</code></td>
+<td><code>measurement@lsst:fink.image_metrics.dipole.mean_flux.error</code></td>
+</tr>
+<tr>
+<td><code>measurement@lsst:fink.image_metrics.trail.angle_error</code></td>
+<td><code>measurement@lsst:fink.image_metrics.trail.angle.error</code></td>
+</tr>
+<tr>
+<td><code>measurement@lsst:fink.image_metrics.trail.dec_error</code></td>
+<td><code>measurement@lsst:fink.image_metrics.trail.dec.error</code></td>
+</tr>
+<tr>
+<td><code>measurement@lsst:fink.image_metrics.trail.flux_error</code></td>
+<td><code>measurement@lsst:fink.image_metrics.trail.flux.error</code></td>
+</tr>
+<tr>
+<td><code>measurement@lsst:fink.image_metrics.trail.length_error</code></td>
+<td><code>measurement@lsst:fink.image_metrics.trail.length.error</code></td>
+</tr>
+<tr>
+<td><code>measurement@lsst:fink.image_metrics.trail.ra_error</code></td>
+<td><code>measurement@lsst:fink.image_metrics.trail.ra.error</code></td>
+</tr>
+<tr>
+<td><code>crossmatch@gaia_dr3:fink.astrometric_solution.parallax_error</code></td>
+<td><code>crossmatch@gaia_dr3:fink.astrometric_solution.parallax.error</code></td>
+</tr>
+<tr>
+<td><code>crossmatch@tns:fink.redshift.value</code></td>
+<td><code>crossmatch@tns:fink.redshift</code></td>
+</tr>
+<tr>
+<td><code>crossmatch@legacy_survey_dr8:fink.redshift.value</code></td>
+<td><code>crossmatch@legacy_survey_dr8:fink.redshift</code></td>
+</tr>
+<tr>
+<td><code>measurement@lsst:fink.position.image_x_error</code></td>
+<td><code>measurement@lsst:fink.position.image_x.error</code></td>
+</tr>
+<tr>
+<td><code>measurement@lsst:fink.position.image_y_error</code></td>
+<td><code>measurement@lsst:fink.position.image_y.error</code></td>
+</tr>
+</tbody>
+</table>
+</div><h4 id="finkztf-5-keys">fink/ztf — 5 keys<a class="headerlink" href="#finkztf-5-keys" title="Link to this section">#</a></h4>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Old key</th>
+<th>New key</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>lightcurve@fink.magnitude_rate_points.photometry.{filter}.mag.rate_error</code></td>
+<td><code>lightcurve@fink.magnitude_rate_points.photometry.{filter}.mag.rate.error</code></td>
+</tr>
+<tr>
+<td><code>lightcurve@fink.feature_vector_points.g.value</code></td>
+<td><code>lightcurve@fink.feature_vector_points.g</code></td>
+</tr>
+<tr>
+<td><code>lightcurve@fink.feature_vector_points.r.value</code></td>
+<td><code>lightcurve@fink.feature_vector_points.r</code></td>
+</tr>
+<tr>
+<td><code>lightcurve@fink.color_points.color.g-r.rate_error</code></td>
+<td><code>lightcurve@fink.color_points.color.g-r.rate.error</code></td>
+</tr>
+<tr>
+<td><code>lightcurve@fast_transient_rate:fink.magnitude_rate_points.photometry.{filter}.mag.rate_error</code></td>
+<td><code>lightcurve@fast_transient_rate:fink.magnitude_rate_points.photometry.{filter}.mag.rate.error</code></td>
+</tr>
+</tbody>
+</table>
+</div><h4 id="lasairlsst-36-keys">lasair/lsst — 36 keys<a class="headerlink" href="#lasairlsst-36-keys" title="Link to this section">#</a></h4>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Old key</th>
+<th>New key</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>summary@lsst:lasair.position.ra_error</code></td>
+<td><code>summary@lsst:lasair.position.ra.error</code></td>
+</tr>
+<tr>
+<td><code>summary@lsst:lasair.position.dec_error</code></td>
+<td><code>summary@lsst:lasair.position.dec.error</code></td>
+</tr>
+<tr>
+<td><code>summary@lsst:lasair.photometry.u.psf.flux.error_mean</code></td>
+<td><code>summary@lsst:lasair.photometry.u.psf.flux.error.mean</code></td>
+</tr>
+<tr>
+<td><code>summary@lsst:lasair.photometry.u.psf.flux.mean_error</code></td>
+<td><code>summary@lsst:lasair.photometry.u.psf.flux.mean.error</code></td>
+</tr>
+<tr>
+<td><code>summary@lsst:lasair.forced_photometry.u.psf.flux.mean_error</code></td>
+<td><code>summary@lsst:lasair.forced_photometry.u.psf.flux.mean.error</code></td>
+</tr>
+<tr>
+<td><code>summary@lsst:lasair.photometry.g.psf.flux.error_mean</code></td>
+<td><code>summary@lsst:lasair.photometry.g.psf.flux.error.mean</code></td>
+</tr>
+<tr>
+<td><code>summary@lsst:lasair.photometry.g.psf.flux.mean_error</code></td>
+<td><code>summary@lsst:lasair.photometry.g.psf.flux.mean.error</code></td>
+</tr>
+<tr>
+<td><code>summary@lsst:lasair.forced_photometry.g.psf.flux.mean_error</code></td>
+<td><code>summary@lsst:lasair.forced_photometry.g.psf.flux.mean.error</code></td>
+</tr>
+<tr>
+<td><code>summary@lsst:lasair.photometry.r.psf.flux.error_mean</code></td>
+<td><code>summary@lsst:lasair.photometry.r.psf.flux.error.mean</code></td>
+</tr>
+<tr>
+<td><code>summary@lsst:lasair.photometry.r.psf.flux.mean_error</code></td>
+<td><code>summary@lsst:lasair.photometry.r.psf.flux.mean.error</code></td>
+</tr>
+<tr>
+<td><code>summary@lsst:lasair.forced_photometry.r.psf.flux.mean_error</code></td>
+<td><code>summary@lsst:lasair.forced_photometry.r.psf.flux.mean.error</code></td>
+</tr>
+<tr>
+<td><code>summary@lsst:lasair.photometry.i.psf.flux.error_mean</code></td>
+<td><code>summary@lsst:lasair.photometry.i.psf.flux.error.mean</code></td>
+</tr>
+<tr>
+<td><code>summary@lsst:lasair.photometry.i.psf.flux.mean_error</code></td>
+<td><code>summary@lsst:lasair.photometry.i.psf.flux.mean.error</code></td>
+</tr>
+<tr>
+<td><code>summary@lsst:lasair.forced_photometry.i.psf.flux.mean_error</code></td>
+<td><code>summary@lsst:lasair.forced_photometry.i.psf.flux.mean.error</code></td>
+</tr>
+<tr>
+<td><code>summary@lsst:lasair.photometry.z.psf.flux.error_mean</code></td>
+<td><code>summary@lsst:lasair.photometry.z.psf.flux.error.mean</code></td>
+</tr>
+<tr>
+<td><code>summary@lsst:lasair.photometry.z.psf.flux.mean_error</code></td>
+<td><code>summary@lsst:lasair.photometry.z.psf.flux.mean.error</code></td>
+</tr>
+<tr>
+<td><code>summary@lsst:lasair.forced_photometry.z.psf.flux.mean_error</code></td>
+<td><code>summary@lsst:lasair.forced_photometry.z.psf.flux.mean.error</code></td>
+</tr>
+<tr>
+<td><code>summary@lsst:lasair.photometry.y.psf.flux.error_mean</code></td>
+<td><code>summary@lsst:lasair.photometry.y.psf.flux.error.mean</code></td>
+</tr>
+<tr>
+<td><code>summary@lsst:lasair.photometry.y.psf.flux.mean_error</code></td>
+<td><code>summary@lsst:lasair.photometry.y.psf.flux.mean.error</code></td>
+</tr>
+<tr>
+<td><code>summary@lsst:lasair.forced_photometry.y.psf.flux.mean_error</code></td>
+<td><code>summary@lsst:lasair.forced_photometry.y.psf.flux.mean.error</code></td>
+</tr>
+<tr>
+<td><code>measurement@lsst:lasair.position.ra_error</code></td>
+<td><code>measurement@lsst:lasair.position.ra.error</code></td>
+</tr>
+<tr>
+<td><code>measurement@lsst:lasair.position.dec_error</code></td>
+<td><code>measurement@lsst:lasair.position.dec.error</code></td>
+</tr>
+<tr>
+<td><code>measurement@lsst:lasair.position.image_x_error</code></td>
+<td><code>measurement@lsst:lasair.position.image_x.error</code></td>
+</tr>
+<tr>
+<td><code>measurement@lsst:lasair.position.image_y_error</code></td>
+<td><code>measurement@lsst:lasair.position.image_y.error</code></td>
+</tr>
+<tr>
+<td><code>measurement@lsst:lasair.image_metrics.dipole.flux_difference_error</code></td>
+<td><code>measurement@lsst:lasair.image_metrics.dipole.flux_difference.error</code></td>
+</tr>
+<tr>
+<td><code>measurement@lsst:lasair.image_metrics.dipole.mean_flux_error</code></td>
+<td><code>measurement@lsst:lasair.image_metrics.dipole.mean_flux.error</code></td>
+</tr>
+<tr>
+<td><code>measurement@lsst:lasair.image_metrics.trail.angle_error</code></td>
+<td><code>measurement@lsst:lasair.image_metrics.trail.angle.error</code></td>
+</tr>
+<tr>
+<td><code>measurement@lsst:lasair.image_metrics.trail.length_error</code></td>
+<td><code>measurement@lsst:lasair.image_metrics.trail.length.error</code></td>
+</tr>
+<tr>
+<td><code>measurement@lsst:lasair.image_metrics.trail.flux_error</code></td>
+<td><code>measurement@lsst:lasair.image_metrics.trail.flux.error</code></td>
+</tr>
+<tr>
+<td><code>measurement@lsst:lasair.image_metrics.trail.ra_error</code></td>
+<td><code>measurement@lsst:lasair.image_metrics.trail.ra.error</code></td>
+</tr>
+<tr>
+<td><code>measurement@lsst:lasair.image_metrics.trail.dec_error</code></td>
+<td><code>measurement@lsst:lasair.image_metrics.trail.dec.error</code></td>
+</tr>
+<tr>
+<td><code>crossmatch@{producer}:lasair.redshift.value</code></td>
+<td><code>crossmatch@{producer}:lasair.redshift</code></td>
+</tr>
+<tr>
+<td><code>crossmatch@{producer}:lasair.distance.estimate.best.value</code></td>
+<td><code>crossmatch@{producer}:lasair.distance.estimate.best</code></td>
+</tr>
+<tr>
+<td><code>crossmatch@{producer}:lasair.distance.estimate.redshift.value</code></td>
+<td><code>crossmatch@{producer}:lasair.distance.estimate.redshift</code></td>
+</tr>
+<tr>
+<td><code>crossmatch@{producer}:lasair.distance.estimate.photometric_redshift.value</code></td>
+<td><code>crossmatch@{producer}:lasair.distance.estimate.photometric_redshift</code></td>
+</tr>
+<tr>
+<td><code>crossmatch@{producer}:lasair.distance.estimate.direct.value</code></td>
+<td><code>crossmatch@{producer}:lasair.distance.estimate.direct</code></td>
+</tr>
+</tbody>
+</table>
+</div><h4 id="lasairztf-6-keys">lasair/ztf — 6 keys<a class="headerlink" href="#lasairztf-6-keys" title="Link to this section">#</a></h4>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Old key</th>
+<th>New key</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>crossmatch@{producer}:lasair.redshift.value</code></td>
+<td><code>crossmatch@{producer}:lasair.redshift</code></td>
+</tr>
+<tr>
+<td><code>crossmatch@{producer}:lasair.distance.estimate.best.value</code></td>
+<td><code>crossmatch@{producer}:lasair.distance.estimate.best</code></td>
+</tr>
+<tr>
+<td><code>crossmatch@{producer}:lasair.distance.estimate.redshift.value</code></td>
+<td><code>crossmatch@{producer}:lasair.distance.estimate.redshift</code></td>
+</tr>
+<tr>
+<td><code>crossmatch@{producer}:lasair.distance.estimate.photometric_redshift.value</code></td>
+<td><code>crossmatch@{producer}:lasair.distance.estimate.photometric_redshift</code></td>
+</tr>
+<tr>
+<td><code>crossmatch@{producer}:lasair.distance.estimate.direct.value</code></td>
+<td><code>crossmatch@{producer}:lasair.distance.estimate.direct</code></td>
+</tr>
+<tr>
+<td><code>crossmatch@tns:lasair.redshift.value</code></td>
+<td><code>crossmatch@tns:lasair.redshift</code></td>
+</tr>
+</tbody>
+</table>
+</div><h2 id="per-field-transform-options">Per-field transform options<a class="headerlink" href="#per-field-transform-options" title="Link to this section">#</a></h2>
+<p><code>mappings.yaml</code> attaches transform options to an exact semantic-path/raw-reference
+pair. Existing options are <code>type</code>, <code>map</code>, <code>default</code>, <code>factor</code>, <code>skip_null</code>,
+<code>skip_empty</code>, <code>object_key</code> and <code>note</code>. <code>requires: [candid]</code> additionally maps that
+field only when every listed raw field is present and non-null in the <strong>same
+payload row</strong>, before applying the value transform. False, zero and empty strings
+are present values. This option never drops the row or other mapped fields.</p>
+<p>The list must be non-empty and duplicate-free. Names are row-relative raw paths,
+inventoried under that payload in mappings or <code>unmapped_fields.yaml</code>; nested raw
+paths use the existing dot notation. Payload-qualified names, unknown fields,
+values, comparisons, negation and Boolean expressions are rejected. Unknown
+option names remain errors. In item 7 this guard is used only for Lasair/ZTF's
+detection-only fields, including copied PSF magnitudes on rich-format limit rows.</p>
+<h2 id="required-audit-trail">Required audit trail<a class="headerlink" href="#required-audit-trail" title="Link to this section">#</a></h2>
+<p>For every audited field, retain:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Information</th>
+<th>Required content</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Native source</td>
+<td>Broker/survey, endpoint, branch and exact field reference</td>
+</tr>
+<tr>
+<td>Ownership</td>
+<td>Candidate, observation, matched source, host or processing metadata; relevant identities</td>
+</tr>
+<tr>
+<td>Meaning</td>
+<td>Definition, units, time/coordinate convention, null/sentinel behaviour</td>
+</tr>
+<tr>
+<td>Existing mapping</td>
+<td>Destination/transform or absence</td>
+</tr>
+<tr>
+<td>Disposition</td>
+<td>Preserve, correct, add, resolve uncertain meaning, provenance or justified exclusion</td>
+</tr>
+<tr>
+<td>Evidence</td>
+<td>Capture/schema/primary definition and regression/example</td>
+</tr>
+</tbody>
+</table>
+</div><p>Account for every audited field. Do not claim all native catalogues from a single
+capture, or count a generic debt reason as completion. Discuss genuinely missing
+scientific concepts instead of forcing them into misleading fields or a blind
+extra-field dump. Keep processing/transport metadata in appropriate provenance.</p>
+<p>Preserve catalogue/source identity, match multiplicity/rank, scope and uncertainty.
+Do not promote catalogue classifications to transient classifications. Distinguish
+angular separation, pixel distance and physical distance; preserve the existing
+Fink/ZTF pixel-distance correction. A cone radius is not an implicit association
+radius. Similar timestamps/positions do not prove duplicate record identity.</p>
+<h2 id="phase-2-item-10-names-assertion-coverage-and-routes">Phase 2 item 10: names, assertion coverage and routes<a class="headerlink" href="#phase-2-item-10-names-assertion-coverage-and-routes" title="Link to this section">#</a></h2>
+<p>The agreed census against <code>7642542</code> (#401) is the input; these are the item-10
+changes against <code>b1b460a</code> (#402), dated 2 December 2026. Offline captures and
+controlled execution tests establish binding, normalization and replay, not new
+live acceptance or exhaustive catalogue coverage.</p>
+<p>Catalogue qualifiers include the release when established. Living databases
+retain bare family names; composite Sherlock catalogue names remain composite.
+Native labels remain in mapping descriptions/value maps. No compatibility aliases
+hide a rename. DSL version 14 refuses older workflows that reference a changed
+qualifier with "recompile from its DSL text"; unaffected older workflows load.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Old qualifier</th>
+<th>Canonical qualifier</th>
+<th>Pairs</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>gaia</code></td>
+<td><code>gaia_dr3</code></td>
+<td>ANTARES both, Fink/LSST, Lasair both</td>
+</tr>
+<tr>
+<td><code>gaia_variability</code></td>
+<td><code>gaia_dr3_variability</code></td>
+<td>ANTARES both, Fink/ZTF</td>
+</tr>
+<tr>
+<td><code>bailer_jones</code></td>
+<td><code>bailer_jones_edr3</code></td>
+<td>ANTARES/ZTF</td>
+</tr>
+<tr>
+<td><code>panstarrs</code></td>
+<td><code>panstarrs_dr1</code></td>
+<td>Lasair both</td>
+</tr>
+<tr>
+<td><code>twomass</code></td>
+<td><code>twomass_psc</code></td>
+<td>ANTARES/ZTF, Lasair both</td>
+</tr>
+<tr>
+<td><code>legacydr8</code></td>
+<td><code>legacy_survey_dr8</code></td>
+<td>Fink/LSST</td>
+</tr>
+<tr>
+<td><code>desi_legacy_survey</code></td>
+<td><code>legacy_survey_dr10</code> / <code>desi</code></td>
+<td>Lasair both: native DR10 / bare DESI labels</td>
+</tr>
+<tr>
+<td><code>sdss</code></td>
+<td><code>sdss_dr12</code> / <code>sdss</code></td>
+<td>Lasair both: native DR12 / bare SDSS labels; old combined scope requires recompilation</td>
+</tr>
+<tr>
+<td><code>milliquas</code></td>
+<td><code>milliquas_v8</code></td>
+<td>Lasair both; ANTARES/LSST remains <code>milliquas</code></td>
+</tr>
+</tbody>
+</table>
+</div><p>Fink's <a href="https://doc.ztf.fink-broker.org/broker/science_modules/">science-module documentation</a>
+identifies <code>gaiaClass</code> as Gaia DR3 variability classes. Fink/ZTF <code>gaia_dr1</code> and
+<code>gaia_dr3</code> remain distinct. The reviewed <a href="https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html">ZTF alert schema</a>
+and Fink documentation call the alert fields PS1. Version 34 establishes the
+ZTF packet release as DR1 on Fink and ANTARES. AllWISE remains <code>allwise</code>, and
+ANTARES/LSST's MILLIQUAS release remains unestablished.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Pair</th>
+<th>Admitted targeted route and assertion-level changes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ALeRCE/ZTF</td>
+<td><code>catshtm_crossmatch</code> at each candidate's own summary position; 19 mapped catalogues below.</td>
+</tr>
+<tr>
+<td>ALeRCE/LSST</td>
+<td>The same survey-independent positional service, with separate candidate/survey ownership.</td>
+</tr>
+<tr>
+<td>Fink/ZTF</td>
+<td>Existing <code>objects</code> ID lookup, now also mapping <code>d:x3hsp</code> / <code>d:x4lac</code>. Other endpoint-only mappings are not automatically promised by this recipe.</td>
+</tr>
+<tr>
+<td>Fink/LSST</td>
+<td>Existing <code>sources</code> lookup; <code>f:xm_milliquas_type</code> now maps to <code>crossmatch@milliquas:fink.classification.assessment.catalogue.class</code>.</td>
+</tr>
+<tr>
+<td>Lasair/ZTF</td>
+<td>One composed recipe: batched <code>objects</code> for TNS context and <code>sherlock_objects(lite=false)</code> for full Sherlock assertions.</td>
+</tr>
+<tr>
+<td>Lasair/LSST</td>
+<td>One composed recipe: <code>object</code> fans out per ID, while <code>sherlock_object(lite=false)</code> uses its declared CSV binding. No plural LSST Sherlock endpoint is invented.</td>
+</tr>
+<tr>
+<td>ANTARES/ZTF</td>
+<td>Existing <code>get_by_ztf_object_id</code>; canonical releases above, assertion scope retained.</td>
+</tr>
+<tr>
+<td>ANTARES/LSST</td>
+<td>Existing <code>get_by_lsst_dia_object_id</code>; canonical releases above, survey-specific material retained.</td>
+</tr>
+</tbody>
+</table>
+</div><p>Lasair's full-versus-lite and object captures under <code>tests/fixtures/lasair/*/capture_*</code>
+establish that object context and the full Sherlock association list complement
+one another. The explicit recipe removes route ambiguity while preserving TNS.
+A declared finite native-label value map proves catalogue eligibility; an unknown
+dynamic producer still cannot prove a requested catalogue. The weekly classifier
+audit also probes full Sherlock material and reports new <code>catalogue_table_name</code>
+labels for mapping review, separately from classifier additions.</p>
+<p>Fink's upstream <a href="https://github.com/astrolabsoftware/fink-object-api/blob/1bd5c161497f515b0d0b343a42c10f2bc8f3fd2c/apps/routes/v1/ztf/objects/api.py"><code>objects</code> API</a>,
+<a href="https://github.com/astrolabsoftware/fink-object-api/blob/1bd5c161497f515b0d0b343a42c10f2bc8f3fd2c/apps/routes/v1/ztf/objects/utils.py"><code>extract_object_data</code></a>
+and <a href="https://github.com/astrolabsoftware/fink-object-api/blob/1bd5c161497f515b0d0b343a42c10f2bc8f3fd2c/apps/utils/decoding.py">decoder</a>
+show an ID-targeted main-table scan with all columns by default. The decoder does
+not remove <code>d:x3hsp</code> or <code>d:x4lac</code>. They use the existing matched-identifier mappings
+and sentinel policy. A fixture's missing column did not establish an upstream
+limitation. Controlled tests cover populated and sentinel values; no new nonempty
+live match is claimed.</p>
+<h3 id="alerce-catshtm-associations">ALeRCE catsHTM associations<a class="headerlink" href="#alerce-catshtm-associations" title="Link to this section">#</a></h3>
+<p><code>with crossmatch via alerce</code> uses one <code>catshtm_crossmatch</code> call <strong>per candidate</strong>
+at <code>candidate.summary.position.ra/dec</code>, through the position owner also used by
+external counterpart matching. The recipe radius is <strong>10 arcsec</strong>. This requests
+the nearest source per catalogue within that radius; users filter the recorded
+<code>separation.total</code>. It establishes no unrelated scientific threshold. Cone and
+ID discovery follow the same rule; the discovery cone centre is never substituted.
+Missing summary position produces no call and an explicit unknown warning.
+Stored receipt order preserves ownership even for equal positions and empty
+responses. Replay uses receipts only; continuation never retries completed calls.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Native catsHTM name</th>
+<th>Semantic catalogue</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>2MASS</code>, <code>2MASSxsc</code></td>
+<td><code>twomass_psc</code>, <code>twomass_xsc</code></td>
+</tr>
+<tr>
+<td><code>GAIA/DR1</code>, <code>GAIA/DR2</code></td>
+<td><code>gaia_dr1</code>, <code>gaia_dr2</code></td>
+</tr>
+<tr>
+<td><code>SDSS/DR10</code></td>
+<td><code>sdss_dr10</code></td>
+</tr>
+<tr>
+<td><code>NEDz</code>, <code>AAVSO_VSX</code></td>
+<td><code>ned</code>, <code>vsx</code></td>
+</tr>
+<tr>
+<td><code>UCAC4</code>, <code>HSCv2</code>, <code>ROSATfsc</code></td>
+<td><code>ucac4</code>, <code>hsc_v2</code>, <code>rosat_fsc</code></td>
+</tr>
+<tr>
+<td><code>FIRST</code>, <code>NVSS</code></td>
+<td><code>first</code>, <code>nvss</code></td>
+</tr>
+<tr>
+<td><code>WISE</code>, <code>unWISE</code>, <code>DECaLS</code>, <code>UKIDSS</code>, <code>APASS</code></td>
+<td><code>wise_allsky</code>, <code>unwise</code>, <code>decals_dr5</code>, <code>ukidss_dr10</code>, <code>apass</code></td>
+</tr>
+<tr>
+<td><code>GALEX</code>, <code>SkyMapper</code></td>
+<td><code>galex_dr6plus7</code>, <code>skymapper</code></td>
+</tr>
+</tbody>
+</table>
+</div><p>The three captures in <code>tests/fixtures/alerce/catshtm</code> retain the maintainer's raw
+service responses. The first used 10 arcsec; the redshift diagnostics used 30
+arcsec, so those captures do not assert that every row lies within the recipe's
+10 arcsec. Tests never present the controlled routing fixtures as new live calls.
+Each mapped catalogue keeps its reported <code>distance</code> as separation in arcsec.
+Only reported IDs are mapped: no object ID is manufactured for WISE, Gaia or
+other catalogues without one. Units are declared in the mapping/ontology, not
+copied from arbitrary broker strings; WISE's <code>ErrDec</code> unit typo <code>arcse</code> is recorded.
+Version 36 adds matched-source positions and reviewed photometry, astrometry,
+and catalogue classification outputs on both surveys. The three old producer names
+<code>wise</code>, <code>decals</code> and <code>ukidss</code> require recompilation. Named requests translate
+the new producer names to the same upstream catalogue tokens. A match retains
+<code>search_radius</code> only when the receipt establishes the effective radius.</p>
+<p>The WISE All-Sky release matches the catsHTM NGC 4526 position, W1–W4 magnitudes
+and W1 epoch. In the <a href="https://portal.nersc.gov/cfs/cosmo/data/legacysurvey/dr5/tractor/188/tractor-1884p077.fits">exact DR5 Tractor brick</a>,
+release 5000, brick ID 375657, object 743, the seven catsHTM <code>FluxErr_*</code> values
+match inverse variances. The normalized one-sigma error in nJy is
+<code>3631/sqrt(ivar)</code>. Flux stays signed and the three DR5 placeholder bands stay
+raw. SDSS types 3 and 6 describe galaxy and star on the matched source. The
+UKIDSS merged star and galaxy probabilities carry source taxa while merged
+noise has no taxon. Neither catalogue supplies a transient hypothesis. The
+southern diagnostic fixture records the raw GALEX and SkyMapper rows from a
+10 arcsec query at (62.451846°, −48.48862°). Field meanings and units still
+held in raw data are tracked in the per-survey ledgers.</p>
+<p>NGC 4526 supplies native <strong>NEDz</strong> <code>z=0.002058</code> at <strong>2.0225138365 arcsec</strong>. It maps
+to <code>crossmatch@ned:alerce.redshift</code> from that same response. The client's
+<code>catshtm_redshift</code> scans <code>crossmatch_all</code> for a <code>z</code> column; no extra call, optional
+call or component requirement is added. <code>catshtm_conesearch</code> remains declared,
+but no recipe uses it: all nearby sources are not associations. The client raw-JSON
+adapter preserves the service response before its table/unit conversion.</p>
+<p><strong>Upstream issue to report to ALeRCE:</strong> XMM coordinates are radians labelled as
+degrees in both diagnostic captures (4.4621 rad corresponds to 255.66 degrees).
+Even interpreted as radians, computed separations (16.0 and 1.87 arcsec) disagree
+with reported distances (0.403 and 0.033 arcsec). Nothing from XMM is mapped;
+Alertissimo never repairs its units or distance. This diagnosis is also in both
+unmapped ledgers. No upstream issue has been filed by this change.</p>
+<p><code>SDSSoffset</code> is captured but remains wholly unmapped: its meaning was not
+established in the reviewed <a href="https://webhome.weizmann.ac.il/home/eofek/matlab/doc/catsHTM_Content.html">catsHTM catalogue documentation</a>
+or <a href="https://github.com/maayane/catsHTM">upstream repository</a>. The approved
+<code>sdss_offset</code> qualifier is gated on that confirmation; no interpretation is guessed.</p>
+<p>An existing catalogue-scoped example:</p>
+<div class="code-block" data-lang="text"><div class="highlight"><pre><span></span><code>object ZTF20aafqubg from ztf via antares
+with crossmatch from gaia_dr3 via antares
+filter crossmatch@gaia_dr3:antares.classification.assessment.dsc_star.probability &gt;= 0.99
+</code></pre></div>
+</div>
+<p>This is a matched-source condition, not the candidate's class. No new live result
+for this object is claimed here.</p>
+<h2 id="native-producer-names-d5">Native producer names (D5)<a class="headerlink" href="#native-producer-names-d5" title="Link to this section">#</a></h2>
+<p>Producer names use <code>[A-Za-z0-9][A-Za-z0-9_-]*</code> and must contain at least one ASCII
+letter. This applies to a requirement's <code>from</code> and the first qualifier after <code>@</code>,
+including <code>crossmatch@3hsp:fink</code> and <code>crossmatch@2mass_psc</code>. It does not rename
+normalized records or establish retrieval support. Origins, brokers, channels,
+methods, parameters and numeric literals keep their existing rules. <code>match from</code>
+names a counterpart origin (<code>MatchClause.counterpart_origin</code>), so it is unchanged.
+Purely numeric producer names remain invalid, including before a letter-bearing
+channel or field path. The saved ALeRCE classifier and Lasair catalogue labels
+contain no digit-only producer slug under the current normalization rule.</p>
+<p>Fink uses the semantic catalogue names <code>3hsp</code>/<code>4lac</code> on both surveys:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Catalogue</th>
+<th>ZTF mapping and native response fields</th>
+<th>LSST mapping and native response fields</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>3HSP</td>
+<td><code>crossmatch@3hsp:fink.identity.object_id</code> from <code>objects</code>/<code>sso</code>/<code>latests</code>/<code>anomaly</code> field <code>d:x3hsp</code></td>
+<td><code>crossmatch@3hsp:fink.classification.assessment.catalogue.class</code> from <code>sources</code>/<code>conesearch</code> field <code>f:xm_x3hsp_type</code></td>
+</tr>
+<tr>
+<td>4LAC</td>
+<td><code>crossmatch@4lac:fink.identity.object_id</code> from <code>objects</code>/<code>sso</code>/<code>latests</code>/<code>anomaly</code> field <code>d:x4lac</code></td>
+<td><code>crossmatch@4lac:fink.classification.assessment.catalogue.class</code> from <code>sources</code>/<code>conesearch</code> field <code>f:xm_x4lac_type</code></td>
+</tr>
+</tbody>
+</table>
+</div><p>The leading <code>x</code> is native Fink column spelling, not part of the semantic catalogue
+name. Native response keys and endpoint parameter values remain unchanged; these
+endpoint declarations contain no <code>3hsp</code>/<code>4lac</code> catalogue enum. ZTF's matched
+identifier and LSST's matched-source type label retain their different paths and
+meanings. The LSST qualifier rename is clean, with no compatibility aliases.
+The existing ZTF ID-targeted recipe now serves these mapped columns too.</p>
+<h2 id="phase-3-alercelsst-temporal-route-2026-12-03">Phase 3 ALeRCE/LSST temporal route (2026-12-03)<a class="headerlink" href="#phase-3-alercelsst-temporal-route-2026-12-03" title="Link to this section">#</a></h2>
+<p>Base <code>16fade3</code> (#406). This inventory audits temporal selection and object
+recency only; it does not claim new photometric/crossmatch field depth. Existing
+<a href="https://github.com/sambolino/alertissimo/blob/main/tests/fixtures/alerce/lsst/README.md">authoritative client captures</a> retain
+all delivered values. The following source/meaning checks admit this route:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Native field / endpoint</th>
+<th>Meaning and owner</th>
+<th>Disposition / evidence</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>query_objects#oid</code>, <code>query_object#oid</code></td>
+<td>LSST object identity; multiple selected-classifier rows can share one OID</td>
+<td>Existing summary identity mapping; merge candidates by survey/OID, preserve assertions</td>
+</tr>
+<tr>
+<td><code>query_objects#firstmjd</code>, <code>query_object#firstmjd</code></td>
+<td>Object's earliest ordinary-detection MJD, TAI</td>
+<td>Existing <code>summary.time.first_mjd</code> stays raw; convert UTC first-window request bounds to TAI and recheck returned extrema</td>
+</tr>
+<tr>
+<td><code>query_objects#lastmjd</code>, <code>query_object#lastmjd</code></td>
+<td>Object's latest ordinary-detection MJD, TAI</td>
+<td>Existing <code>summary.time.last_mjd</code> stays raw; last-window bounds convert to TAI, latest/walk keys convert to UTC</td>
+</tr>
+<tr>
+<td><code>query_objects#n_det</code>, <code>query_object#n_det</code></td>
+<td>Number of ordinary detections</td>
+<td>Captured count 16 agrees with the 16 returned detection rows; not used to fabricate history</td>
+</tr>
+<tr>
+<td><code>query_lightcurve.detections#measurement_id</code>, <code>query_detections#measurement_id</code></td>
+<td>Native detection identity, distinct from object identity</td>
+<td>Existing measurement mappings; retain each supplied detection</td>
+</tr>
+<tr>
+<td><code>query_lightcurve.detections#mjd</code>, <code>query_detections#mjd</code></td>
+<td>Ordinary-detection instant copied from <code>midpointMjdTai</code></td>
+<td>Existing measurement/lightcurve MJD remains raw TAI; required complete detection branch owns default within's witness</td>
+</tr>
+<tr>
+<td><code>query_lightcurve.detections#psfFlux</code> and <code>#band</code></td>
+<td>Existing ordinary photometry and band, used to identify actual detection evidence</td>
+<td>Existing scientific mappings; no SNR, probability or sign threshold added</td>
+</tr>
+<tr>
+<td><code>query_lightcurve.forced_photometry#mjd</code></td>
+<td>Forced-measurement time; not a detection witness</td>
+<td>Retained unchanged. Captured 10 returned rows versus <code>n_forced=23</code> proves no forced-history completeness; not used for temporal admission</td>
+</tr>
+<tr>
+<td><code>query_lightcurve.non_detections</code></td>
+<td>Non-detection branch</td>
+<td>Captured empty for this object only; never a positive detection witness</td>
+</tr>
+</tbody>
+</table>
+</div><p>Clock source: ALeRCE <a href="https://github.com/alercebroker/pipeline/blob/30ca8b15e0e7c6efbc63e09edd4e970c745cd0c4/ingestion_step/ingestion_step/lsst/transforms.py">ingestion transforms at <code>30ca8b1</code></a>
+copy <code>midpointMjdTai</code> directly into source/forced <code>mjd</code> and object <code>firstmjd</code> /
+<code>lastmjd</code>. No UTC conversion occurs there. Declare <code>tai</code> only for this audited
+pair; Fink, Lasair and ANTARES LSST require independent phase-3 reviews.</p>
+<p>Completeness/source inspection, web-services <code>544e4c3</code>:
+<a href="https://github.com/alercebroker/web-services/blob/544e4c3edab719037f6e28c5a614b67013cec19d/multisurveys-apis/src/object_api/services/statements_sql.py">object filters and inclusive bounds</a>,
+<a href="https://github.com/alercebroker/web-services/blob/544e4c3edab719037f6e28c5a614b67013cec19d/multisurveys-apis/src/core/repository/queries/objects.py">stable object paging</a>,
+and <a href="https://github.com/alercebroker/web-services/blob/544e4c3edab719037f6e28c5a614b67013cec19d/multisurveys-apis/src/core/repository/queries/detections.py">unfiltered complete detection query</a>.
+The last-date minimum is a candidate superset; full detection evidence still
+rejects a history straddling the interval without a detection inside. First/last
+native requests include both closed bounds. <code>lastmjd DESC</code> paging has a native
+OID tie-break; the walk buffers equal-MJD groups and orders IDs deterministically.
+Missing/malformed histories and pagination saturation fail, never truncate.</p>
+<p>Acceptance policy is the existing <a href="https://github.com/sambolino/alertissimo/blob/main/alertissimo/data_layer/execution/policy.yaml">execution policy</a>,
+SHA-256 <code>bee7a9e31ca308944f012f635fda69824fae6171ab926d1304e795f0dff0ba53</code>: page size 1000, maximum 3 auto pages, evidence soft/hard
+200/1000 and walk maximum 1000 calls. Controlled offline tests pin page size 2, maximum 20 pages, soft/hard evidence
+200/1000 and walk maximum 1000 (the cap counterexample sets maximum pages to 1)
+to exercise paging and limits without changing production policy. The route
+regressions use copied capture shapes with explicitly synthetic identities/dates;
+this is not nonempty live acceptance. D6's full-suite/release gate is handed to
+the maintainer; only focused tests run in the sandbox. Verification: 288 focused
+tests passed, followed by four strengthened execution/replay download guards.
+The checked environment used Astropy 8.0.3, astropy-iers-data
+0.2026.11.30.0.36.9 (bundle expires 2027-06-28), and PyERFA 2.0.1.5. UTC/TAI
+conversion never uses a downloaded or system leap table. Bundle changes require
+a process restart; covered historical replay does not depend on today's date.</p>
+<h2 id="phase-3-finklsst-temporal-audit-2026-12-03">Phase 3 Fink/LSST temporal audit (2026-12-03)<a class="headerlink" href="#phase-3-finklsst-temporal-audit-2026-12-03" title="Link to this section">#</a></h2>
+<p><strong>Reviewed disposition: temporal and latest admission is blocked upstream.</strong>
+Existing ID-bounded object, source, forced-photometry and classification queries
+are unchanged. This is a discovery-completeness limitation, not a rejection of
+Fink material or a reinterpretation of its reported MJD values.</p>
+<p>The audit pins <code>astrolabsoftware/fink-object-api</code> at
+<a href="https://github.com/astrolabsoftware/fink-object-api/tree/1bd5c161497f515b0d0b343a42c10f2bc8f3fd2c"><code>1bd5c161497f515b0d0b343a42c10f2bc8f3fd2c</code></a>.
+Its <a href="https://github.com/astrolabsoftware/fink-object-api/blob/1bd5c161497f515b0d0b343a42c10f2bc8f3fd2c/apps/routes/v1/lsst/conesearch/utils.py">cone implementation</a>
+sets an HBase limit of at most 100 rows for each intersecting HEALPix pixel.
+The <a href="https://github.com/astrolabsoftware/fink-object-api/blob/1bd5c161497f515b0d0b343a42c10f2bc8f3fd2c/apps/utils/decoding.py">decoder</a>
+then groups by object; date and exact-radius filters run afterward. There is no
+cursor or overflow flag. Fewer than 100 returned objects, even an empty response,
+therefore cannot establish exhaustion. Subdividing a cone does not remove the
+cap on the same underlying pixel. Supplying dates does not move their filters
+ahead of that cap; distance sorting is not a recency-ordering contract.</p>
+<p>Offline reproduction executed the pinned <code>run_conesearch</code> and decoder functions
+with fake HBase/HEALPix boundaries, no provider calls: one synthetic intersecting
+pixel contained 101 distinct objects, its first 100 outside the exact 1-arcsec
+circle and its last object at the centre. With <code>n=100</code>, the function returned zero
+objects; the uncapped control returned the last object. The fake scan models the
+published limit; grouping and exact-radius filtering are the actual upstream code.</p>
+<p>Alternatives checked: <code>objects</code>/<code>sources</code> require known IDs and cannot recover
+undiscovered candidates; their shared client also uses a configured server limit.
+<code>tags</code> requires a particular science-filter population and exposes no exhaustive
+all-object contract. <code>explore</code> serves capped catalogue samples, not the full
+population. The existing <a href="https://github.com/sambolino/alertissimo/blob/main/tests/fixtures/fink/lsst/README.md">captures</a> establish
+TAI field values and a 16-source object history, not complete cone discovery.
+No temporal/latest binding is added on this pair. Acceptance needs upstream
+exhaustion/paging evidence before this reviewed limitation can be lifted.</p>
+<h2 id="phase-3-lasairlsst-temporal-route-2026-12-03">Phase 3 Lasair/LSST temporal route (2026-12-03)<a class="headerlink" href="#phase-3-lasairlsst-temporal-route-2026-12-03" title="Link to this section">#</a></h2>
+<p>Source pin: <code>lsst-uk/lasair-lsst</code> at
+<a href="https://github.com/lsst-uk/lasair-lsst/tree/8cc2e33de7bad664829152d782c1947b68783467"><code>8cc2e33de7bad664829152d782c1947b68783467</code></a>.
+The <a href="https://github.com/lsst-uk/lasair-lsst/blob/8cc2e33de7bad664829152d782c1947b68783467/common/schema/object_features.py">object-feature schema</a>
+explicitly defines first/last source times as MJD TAI. The
+<a href="https://github.com/lsst-uk/lasair-lsst/blob/8cc2e33de7bad664829152d782c1947b68783467/webserver/lasairapi/serializers.py">API serializers</a>
+compile requested SQL with <code>LIMIT</code>/<code>OFFSET</code> and return all cone matches within the
+declared 1000-arcsec maximum. The
+<a href="https://github.com/lsst-uk/lasair-lsst/blob/8cc2e33de7bad664829152d782c1947b68783467/webserver/lasair/lightcurves.py">history reader</a>
+iterates Cassandra source results without a per-object top-N clause.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Native field or surface</th>
+<th>Meaning and disposition</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>query#diaObjectId</code></td>
+<td>Existing survey/object identity; stable SQL secondary order</td>
+</tr>
+<tr>
+<td><code>query#ra</code>, <code>query#decl</code>, <code>query#nDiaSources</code></td>
+<td>Existing summary position/count paths; identity-scoped projection</td>
+</tr>
+<tr>
+<td><code>query#firstDiaSourceMjdTai</code>, <code>query#lastDiaSourceMjdTai</code></td>
+<td>Earliest/latest ordinary-source times, TAI; existing summary time paths, unchanged numeric values</td>
+</tr>
+<tr>
+<td><code>object#diaObjectId</code></td>
+<td>Singular response identity, checked against the requested ID even when nested summary copies exist</td>
+</tr>
+<tr>
+<td><code>diaSourcesList#diaSourceId</code>, <code>diaSourcesList#midpointMjdTai</code>, ordinary flux</td>
+<td>Identified detection evidence; retained at its raw time, compared in UTC</td>
+</tr>
+<tr>
+<td><code>object#diaObject.nDiaSources</code></td>
+<td>Independent reported count checked against distinct returned source IDs before trusting a complete history</td>
+</tr>
+<tr>
+<td><code>diaForcedSourcesList</code></td>
+<td>Retained in material; never a detection-window witness</td>
+</tr>
+<tr>
+<td>Cone <code>objects[].object</code></td>
+<td>Complete finite cone identity collection; no fabricated array response or cone-centre substitution</td>
+</tr>
+</tbody>
+</table>
+</div><p>First/last windows compile closed TAI bounds on native extrema and recheck them
+locally. Default within uses a summary-overlap superset followed by required
+ordinary-source history at each candidate ID (<code>lasair_added=false</code>); it does not
+trim the returned history. Missing branches, mismatched IDs, duplicate sources
+or disagreement with the reported count fail visibly. The unchanged captured
+sample has 245 sources versus <code>nDiaSources=259</code>: it <strong>does not</strong> prove a complete
+history and the temporal guard rejects it. Matching counts are a consistency
+guard on the audited iterator, not a rule inferred from an arbitrary short page.</p>
+<p>The SQL latest binding declares <code>newest_first</code> and TAI. Its walk uses
+<code>ORDER BY objects.lastDiaSourceMjdTai DESC, objects.diaObjectId</code>; identity-only
+paging remains the complete non-walk/fallback path. Default within's composite
+recipe evaluates histories before ranking. Cones require complete, identity-
+aligned summary coverage before ranking, using the summary binding's TAI scale.
+Malformed/missing cone collections cannot become empty results. Replay rebuilds
+the same coverage checks from receipts and makes no calls; continuation does not
+refill past a latest cutoff. No new persisted fields, IR operations or version
+bump are needed beyond the existing version-15 scale representation.</p>
+<p>Acceptance policy remains SHA-256
+<code>bee7a9e31ca308944f012f635fda69824fae6171ab926d1304e795f0dff0ba53</code>:
+page size 1000, maximum 3 auto pages, evidence soft/hard 200/1000, walk 1000.
+Offline route tests use page size 2 and maximum 20 pages to exercise boundaries,
+ties, fallback, history coverage and caps. Synthetic identities/dates use existing
+capture shapes. This is not live acceptance. D6's full-suite/release gate remains
+in the maintainer's local commands.</p>
+<h2 id="phase-3-antareslsst-temporal-route-2026-12-03">Phase 3 ANTARES/LSST temporal route (2026-12-03)<a class="headerlink" href="#phase-3-antareslsst-temporal-route-2026-12-03" title="Link to this section">#</a></h2>
+<p>The audited client is the project's pinned <code>antares-client==1.14.0</code>, not the
+now-published 2.0 documentation. Reproducible source artifact:
+<a href="https://pypi.org/project/antares-client/1.14.0/"><code>antares_client-1.14.0-py3-none-any.whl</code></a>,
+SHA-256 <code>717055d29f7da9c69a4982dfc853c8c149dd01d69d60b52fdc9aa3e18f077407</code>.
+Its <code>search.py:search</code> uses <code>_api/api.py:_list_all_resources</code>, following every
+<code>links.next</code>; <code>cone_search</code> delegates a sky-distance query to that iterator.
+<code>models.py:Locus.alerts</code> loads the locus's associated alerts and caches the list.
+The selected <code>Locus.lightcurve</code> representation is never substituted for that
+history. These are the same pinned transport owners as the audited ZTF route.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Native field/surface</th>
+<th>Meaning and route disposition</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>properties.survey.lsst.dia_object_id[0]</code></td>
+<td>Existing mapped LSST object identity; no expansion to additional array members</td>
+</tr>
+<tr>
+<td>Elasticsearch <code>properties.survey.lsst.dia_object_id</code></td>
+<td>The actual indexed array field used by the pinned LSST lookup; <code>exists</code> scopes numeric-coordinate searches without inventing a <code>.0</code> index name</td>
+</tr>
+<tr>
+<td><code>locus_id</code></td>
+<td>Discovery/history partition identity; a different returned locus cannot supply the requested object's recency</td>
+</tr>
+<tr>
+<td><code>ra</code>, <code>dec</code></td>
+<td>Existing centroid mappings; numeric coordinate predicates remain the authored search scope</td>
+</tr>
+<tr>
+<td><code>alerts[].properties.lsst_diaSource_diaObjectId</code></td>
+<td>Existing per-source survey/object attribution; unrelated portfolios cannot enter the discovery population</td>
+</tr>
+<tr>
+<td><code>alerts[].properties.lsst_diaSource_diaSourceId</code></td>
+<td>Required ordinary-detection identity</td>
+</tr>
+<tr>
+<td><code>alerts[].properties.lsst_diaSource_midpointMjdTai</code></td>
+<td>Raw exposure midpoint, MJD TAI, at existing measurement/lightcurve time paths</td>
+</tr>
+<tr>
+<td><code>alerts[].properties.ant_mag</code>, LSST band</td>
+<td>Existing ordinary photometry used with the identified LSST source; no thresholds or label rules added</td>
+</tr>
+<tr>
+<td>Generic locus update time, selected lightcurve, forced-only material</td>
+<td>Not substituted for LSST ordinary-source extrema or detection membership</td>
+</tr>
+</tbody>
+</table>
+</div><p>The unchanged <a href="https://github.com/sambolino/alertissimo/blob/main/tests/fixtures/antares/lsst/alerts.json">captured alerts</a> contain
+16 identified LSST detections and preserve equality of the native midpoint,
+<code>ant_mjd</code> and alert MJD aliases. The native
+<a href="https://sdm-schemas.lsst.io/lsstcam.html">Rubin field definition</a> explicitly gives
+<code>midpointMjdTai</code> in International Atomic Time. Only temporal comparisons convert;
+delivered values and plain numeric predicates remain raw.</p>
+<p>All three temporal modes and latest are admitted on coordinate-scoped search
+and native cone routes. Required singular LSST lookups consume the discovery
+IDs, verify the mapped response identity and (for latest) the same locus partition.
+Default within needs an identified ordinary detection in the closed UTC window;
+first/last reduce the same complete source history. Latest ranks temporal and
+initial-condition survivors by the maximum LSST source time. Missing/invalid
+history is unknown and fails visibly, never a proven negative. History calls use
+the existing run-wide evidence budget and fail with "narrow your search" at its cap.
+Conflicting object identities in a returned history retain the existing explicit
+ambiguity error; the route never merges them or infers a winning object.</p>
+<p>The native mixed-survey update order is <strong>not</strong> an LSST recency contract, so the
+route evaluates completely before ranking; it makes no newest-first claim.
+Cones retain the existing physical coordinate binding. Only their new temporal/
+latest recipes add a local mapped-survey identity guard before requesting history.
+Both execution and replay use stored source receipts; continuation never refills
+a selected population. Explicit later retrievals retain the existing candidate
+barrier and target only survivors. Plain unscoped semantic search still needs an
+authored native query; no all-sky predicate is fabricated.</p>
+<p>Acceptance policy remains SHA-256
+<code>bee7a9e31ca308944f012f635fda69824fae6171ab926d1304e795f0dff0ba53</code>:
+page size 1000, maximum 3 executor-auto pages, evidence soft/hard 200/1000 and walk
+1000 calls. The client owns native iterator paging; evidence-budget tests lower
+only the hard call count. Offline controls cover 20-second TAI boundaries,
+historical extrema, mixed UTC/TAI latest, foreign discovery rows, partition/ID
+mismatches, replay and no-refill continuation. The 16-alert capture is also tested
+unchanged. This is not a new live acceptance claim. D6's full-suite/release gate
+is in the maintainer's local commands; no version or persisted-shape change.</p>
+<h2 id="phase-3-antaresztf-temporal-cone-route-2026-12-03">Phase 3 ANTARES/ZTF temporal cone route (2026-12-03)<a class="headerlink" href="#phase-3-antaresztf-temporal-cone-route-2026-12-03" title="Link to this section">#</a></h2>
+<p>Base <code>334c22e</code> (#409). This closes the remaining ZTF native-cone gap using the
+same pinned <code>antares-client==1.14.0</code> artifact and complete-history owners described
+in the <a href="#phase-3-antareslsst-temporal-route-2026-12-03">LSST audit</a>. In that source,
+<code>search.py:cone_search</code> compiles a sky-distance query and delegates to <code>search</code>;
+<code>_api/api.py:_list_all_resources</code> follows <code>links.next</code> to exhaustion. The native
+order is mixed-survey locus update time, not ZTF ordinary-detection recency.
+No newest-first claim is made: every eligible history is evaluated before ranking.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Native field/surface</th>
+<th>Meaning and route disposition</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ra</code>, <code>dec</code>; native <code>center</code>, <code>radius</code></td>
+<td>Existing shared-sky cone geometry and Astropy encoders; plain cone binding unchanged</td>
+</tr>
+<tr>
+<td><code>properties.ztf_object_id</code></td>
+<td>Existing ZTF identity; foreign-only loci are removed by the mapped-survey guard before any history call</td>
+</tr>
+<tr>
+<td><code>locus_id</code></td>
+<td>Discovery/history partition; ambiguous or mismatched loci cannot establish latest</td>
+</tr>
+<tr>
+<td><code>alerts[].properties.ztf_object_id</code>, <code>ztf_candid</code></td>
+<td>Same-object attribution and required ordinary-detection identity</td>
+</tr>
+<tr>
+<td><code>alerts[].mjd</code></td>
+<td>Existing ZTF UTC measurement/lightcurve clock, used unchanged for bounds and recency</td>
+</tr>
+<tr>
+<td><code>alerts[].properties.ant_survey</code>, <code>ant_mag</code>, <code>ant_passband</code></td>
+<td>Existing ordinary-detection/limit and photometry rules; upper limits never witness detection membership or set recency</td>
+</tr>
+<tr>
+<td>Selected client lightcurve, generic update time</td>
+<td>Not substituted for complete identified ordinary-source history</td>
+</tr>
+</tbody>
+</table>
+</div><p>The existing <code>get_by_ztf_object_id</code> material supplies <code>locus_alerts</code> to the new
+cone alternatives. Default within asks for an ordinary detection in the closed
+window; first/last reduce the full detection history; latest ranks the initial
+survivors by overall maximum detection time, including detections outside the
+window. Histories and delivered UTC MJD values are retained intact. Missing,
+malformed or wrongly attributed evidence fails visibly; it never proves absence.
+No all-sky semantic query, scientific threshold or new default is introduced.</p>
+<p>The unchanged <a href="https://github.com/sambolino/alertissimo/blob/main/tests/fixtures/antares/ztf/alerts.json">316-alert capture</a> executes
+through the cone route: 70 identified detections plus 246 limits remain in the
+result. Synthetic controls test closed and 20-second UTC boundaries, gap objects,
+unsorted extrema, tied recency, foreign-survey roots, partition/identity failures,
+empty discovery/history, required-call failure and evidence-budget exhaustion.
+Replay uses stored receipts only; continuation never rediscovers or refills.
+Explicit later Gets retain the existing selection barrier and target survivors.
+This is offline evidence, not a new live-provider acceptance claim.</p>
+<p>Acceptance keeps the execution policy unchanged, SHA-256
+<code>bee7a9e31ca308944f012f635fda69824fae6171ab926d1304e795f0dff0ba53</code>:
+page size 1000, maximum 3 executor-auto pages, evidence soft/hard 200/1000 and walk
+1000 calls. The native client owns iterator paging; required per-object history
+calls share the evidence budget. D6's full-suite/release gate remains in the
+maintainer's local commands. No runtime, persisted shape or version change.</p>
+<h2 id="phase-3-finkztf-audit-and-cone-mitigation-2026-12-03">Phase 3 Fink/ZTF audit and cone mitigation (2026-12-03)<a class="headerlink" href="#phase-3-finkztf-audit-and-cone-mitigation-2026-12-03" title="Link to this section">#</a></h2>
+<p>Base <code>b8a4e9a</code> (#410). The maintainer reviewed and accepted the remaining Fink/ZTF
+upstream limitations, alongside the separately reviewed Fink/LSST cone limit.
+The pinned API source is
+<a href="https://github.com/astrolabsoftware/fink-object-api/tree/1bd5c161497f515b0d0b343a42c10f2bc8f3fd2c"><code>1bd5c161497f515b0d0b343a42c10f2bc8f3fd2c</code></a>.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Field or route</th>
+<th>Audited meaning and disposition</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ZTF cone <code>ra</code>, <code>dec</code>, <code>radius</code></td>
+<td>Existing native geometry; plain discovery remains admitted</td>
+</tr>
+<tr>
+<td>ZTF cone <code>n</code></td>
+<td>Alert-row limit per HEALPix scan, before grouping and exact-radius filtering; declare <code>n: {value: 10000}</code> as the production-tested mitigation</td>
+</tr>
+<tr>
+<td>ZTF cone <code>startdate</code>/<code>stopdate</code></td>
+<td>First-detection index range, not the default detection-window proposition; no temporal/latest proof added</td>
+</tr>
+<tr>
+<td>ZTF <code>i:jdstarthist</code>, <code>i:jdendhist</code>, class-alert <code>i:jd</code></td>
+<td>Existing UTC snapshot/index values stay mapped; historical class-alert order cannot prove current object recency</td>
+</tr>
+<tr>
+<td>ZTF <code>objects</code> history</td>
+<td>Uses configured server <code>NLIMIT</code> (10000 in the pinned config), with no response-declared ceiling, date slicing or cursor; ID-bounded acquisition remains admitted, completeness is not inferred</td>
+</tr>
+<tr>
+<td>LSST cone</td>
+<td>Declare the permitted default <code>n=100</code>, correcting the old <code>1000</code> that the pinned handler rejects with HTTP 400; no temporal/latest proof follows</td>
+</tr>
+</tbody>
+</table>
+</div><p>The <a href="https://github.com/astrolabsoftware/fink-object-api/blob/1bd5c161497f515b0d0b343a42c10f2bc8f3fd2c/apps/routes/v1/ztf/conesearch/utils.py">ZTF cone handler</a>
+converts <code>n</code> to an integer and declares no maximum. The
+<a href="https://github.com/astrolabsoftware/fink-object-api/blob/1bd5c161497f515b0d0b343a42c10f2bc8f3fd2c/apps/utils/decoding.py">decoder</a>
+groups after the scan; spatial filtering follows. Raising <code>n</code> reduces practical
+loss but cannot prove exhaustion. The
+<a href="https://github.com/astrolabsoftware/fink-object-api/blob/1bd5c161497f515b0d0b343a42c10f2bc8f3fd2c/apps/routes/v1/ztf/objects/utils.py">object handler</a>
+inherits the configured limit from the shared client. Alternatives reviewed:
+larger <code>n</code>, spatial/date subdivision and skymap reuse the capped pixel population;
+ID lookups cannot recover undiscovered IDs; class-alert dates and historical
+snapshot extrema do not establish complete current object histories.</p>
+<p>Offline controls executed the pinned cone/decoder with synthetic HBase inputs:
+a 1000-row scan hid a real match behind an empty result; grouping hid a full scan
+behind one returned object. A separate 10001-alert object history lost its latest
+source at the configured 10000-row boundary. These controls are not live captures.</p>
+<p>The <a href="https://github.com/astrolabsoftware/fink-object-api/blob/1bd5c161497f515b0d0b343a42c10f2bc8f3fd2c/apps/routes/v1/lsst/conesearch/utils.py">LSST handler</a>
+defaults to 100 and rejects requests above 100. The LSST endpoint declaration now
+uses that permitted default, as separately approved by the maintainer; it does
+not increase the upstream limit.</p>
+<h3 id="production-cone-comparisons-3-december-2026">Production cone comparisons (3 December 2026)<a class="headerlink" href="#production-cone-comparisons-3-december-2026" title="Link to this section">#</a></h3>
+<p>The following are maintainer production runs, not new sandbox live acceptance.
+All cones used radius 600 arcsec. The three attached XMM-LSS captures are copied
+unchanged as ID-list comparisons; they are not full endpoint payloads and contain
+neither query coordinates nor ID-lookup receipts. Coordinates and ID recoverability
+below come from the maintainer's accompanying report.</p>
+<ul>
+<li><strong>ZTF, RA 270.0, Dec -28.0:</strong> <code>n=100</code> returned 23 objects; <code>n=1000</code> and
+  <code>n=10000</code> returned 50. All 27 missing objects lie inside the radius, including
+  the nearest at 225 arcsec. This supports the production-tested mitigation
+  value, not an upstream maximum or a completeness proof.</li>
+<li><strong>LSST, ECDFS, RA 53.13, Dec -28.10:</strong> <code>n=10</code> returned 274 objects, <code>n=30</code>
+  returned 817, and <code>n=100</code> returned 1301, identical to ALeRCE's complete paginated
+  cone. The per-pixel cap was active, and 100 sufficed for this field and run.
+  It does not establish completeness in other fields or future runs. One repeat
+  returned HTTP 502, a transient upstream error, not an empty or complete result.</li>
+</ul>
+<p><strong>LSST, XMM-LSS:</strong> the captured Fink object sets were identical at <code>n=30</code> and
+<code>n=100</code>. The reported checks found no full pixel, yet objects returned by ALeRCE
+were missing from Fink's cone. Every missing object checked is known to Fink by ID;
+the maintainer reports all misses recoverable through complete-broker discovery
+followed by Fink ID lookups.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Centre (RA, Dec)</th>
+<th style="text-align: right;">Fink <code>n=10</code></th>
+<th style="text-align: right;">Fink <code>n=30</code></th>
+<th style="text-align: right;">Fink <code>n=100</code></th>
+<th style="text-align: right;">ALeRCE</th>
+<th style="text-align: right;">Missing from Fink</th>
+<th>Supplied ID lists</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>34.40, -4.40</td>
+<td style="text-align: right;">123</td>
+<td style="text-align: right;">129</td>
+<td style="text-align: right;">129</td>
+<td style="text-align: right;">132</td>
+<td style="text-align: right;">3</td>
+<td><a href="https://github.com/sambolino/alertissimo/blob/main/tests/fixtures/fink/lsst/cone_comparison/dense_1.json">dense_1.json</a></td>
+</tr>
+<tr>
+<td>35.80, -6.40</td>
+<td style="text-align: right;">134</td>
+<td style="text-align: right;">134</td>
+<td style="text-align: right;">134</td>
+<td style="text-align: right;">146</td>
+<td style="text-align: right;">12</td>
+<td><a href="https://github.com/sambolino/alertissimo/blob/main/tests/fixtures/fink/lsst/cone_comparison/dense_2.json">dense_2.json</a></td>
+</tr>
+<tr>
+<td>35.80, -5.80</td>
+<td style="text-align: right;">98</td>
+<td style="text-align: right;">105</td>
+<td style="text-align: right;">105</td>
+<td style="text-align: right;">118</td>
+<td style="text-align: right;">13</td>
+<td><a href="https://github.com/sambolino/alertissimo/blob/main/tests/fixtures/fink/lsst/cone_comparison/dense_3.json">dense_3.json</a></td>
+</tr>
+</tbody>
+</table>
+</div><p>These XMM-LSS deficits are <strong>observed, unexplained omissions</strong>, not attributed to
+the <code>n</code> cap. Candidate explanations are radius-edge position definitions,
+pixel-index lag behind the sources table, and a default time filter. None is
+established by these captures. Equality at two scan limits cannot itself diagnose
+the cause or turn a short response into proof of completeness.</p>
+<p>Both pinned cone handlers scan fixed HEALPix pixels: ZTF at <code>nside=128</code>, LSST at
+<code>nside=1024</code>. ZTF's declared 10000 is a limit per pixel scan, not one total budget
+for the whole cone; LSST cannot request more than 100 per pixel. Sub-cones that
+intersect the same pixel still face that pixel's limit: splitting a requested cone
+does not subdivide the underlying pixels or establish completeness. Accumulating
+survey rows increase the risk of hitting those limits. ID lookups bypass cone
+limits but retain their own configured history cap.</p>
+<p>Only the two cone endpoint declarations carry fixed <code>output.warnings</code> caveats,
+with <code>provider_truncation_possible:</code> and their route names. The result may be
+incomplete even when empty or shorter than the requested limit. One deduplicated
+entry per route and step is retained in <code>StepRun.warnings</code>, replay and
+continuation. No scientific result, admission rule or error is changed by the
+caveat. Objects/ID lookups carry none. Temporal/latest on Fink cones remains
+blocked; the existing ZTF class-plus-within and ID-bounded queries stay admitted.</p>
+<p>Acceptance retains execution-policy SHA-256
+<code>bee7a9e31ca308944f012f635fda69824fae6171ab926d1304e795f0dff0ba53</code>.
+Phase 3 is complete: six pairs admit temporal/latest selection; both Fink pairs
+retain their reviewed upstream blocks, now supported by the production evidence
+above and the fixed caveats. D6's full-suite/release gate remains in the local
+handoff. Phase 4 still requires the maintainer's go.</p>
+<h2 id="completion-and-maintenance">Completion and maintenance<a class="headerlink" href="#completion-and-maintenance" title="Link to this section">#</a></h2>
+<p>Require reviewed dispositions, faithful normalized examples, unit/ownership/
+multiplicity regressions and executable admitted requests. Update this snapshot
+when code/evidence changes; keep unsupported versus dynamically unproven versus
+planning ambiguity distinct. Do not assume native population or time/latest proof
+from catalogue support; see <a href="discovery-integration.html">discovery integration</a>.</p>
+<p>Useful current regressions:
+<a href="https://github.com/sambolino/alertissimo/blob/main/tests/test_dsl_crossmatch_catalogues.py"><code>test_dsl_crossmatch_catalogues.py</code></a>,
+<a href="https://github.com/sambolino/alertissimo/blob/main/tests/test_dsl_crossmatch_recipes.py"><code>test_dsl_crossmatch_recipes.py</code></a>,
+<a href="https://github.com/sambolino/alertissimo/blob/main/tests/test_orchestration_crossmatch_recipes.py"><code>test_orchestration_crossmatch_recipes.py</code></a>,
+and the provider authoritative-payload tests. Historical fixture reports may retain
+old counts alongside follow-ups; calculate current counts with the audit tool.</p>
+<h2 id="fink-classification-producer-split-version-26">Fink classification producer split (version 26)<a class="headerlink" href="#fink-classification-producer-split-version-26" title="Link to this section">#</a></h2>
+<p>The reviewed remodel now gives each Fink science module its own classification
+record. <code>classification@fink</code> keeps the broker composite best. The following
+crosswalk moves existing mapped values; it does not introduce a threshold,
+renormalize numbers, merge versions, or fabricate an additional class vector.
+Both surveys use the same module slug when the model is available there.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Previous relative path under classification@fink</th>
+<th>New record and relative path</th>
+<th>Survey</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>assessment.rf_snia_vs_nonia.probability</td>
+<td>classification@random_forest_snia:fink.contest.SNIa.nonIa.probability</td>
+<td>ZTF</td>
+</tr>
+<tr>
+<td>assessment.sn_vs_all.probability</td>
+<td>classification@snn:fink.contest.supernova.all.probability</td>
+<td>ZTF</td>
+</tr>
+<tr>
+<td>assessment.snn_snia_vs_nonia.probability</td>
+<td>classification@snn:fink.contest.SNIa.nonIa.probability</td>
+<td>ZTF</td>
+</tr>
+<tr>
+<td>assessment.kn_vs_nonkn.probability</td>
+<td>classification@kilonova:fink.contest.kilonova.nonKilonova.probability</td>
+<td>ZTF</td>
+</tr>
+<tr>
+<td>assessment.microlensing.score</td>
+<td>classification@microlensing:fink.assessment.microlensing.score</td>
+<td>ZTF</td>
+</tr>
+<tr>
+<td>assessment.slsn.score</td>
+<td>classification@superluminous:fink.assessment.SLSN.score</td>
+<td>ZTF</td>
+</tr>
+<tr>
+<td>assessment.anomaly.score</td>
+<td>classification@anomaly_detection:fink.assessment.anomaly.score</td>
+<td>ZTF</td>
+</tr>
+<tr>
+<td>assessment.early_snia.score</td>
+<td>classification@random_forest_snia:fink.contest.SNIa.nonIa.score</td>
+<td>LSST</td>
+</tr>
+<tr>
+<td>assessment.snn_sn_vs_others.score</td>
+<td>classification@snn:fink.contest.supernova.others.score</td>
+<td>LSST</td>
+</tr>
+<tr>
+<td>assessment.cats.class / description / score</td>
+<td>classification@cats:fink.assessment.<reported class>.class / description / probability</td>
+<td>LSST</td>
+</tr>
+<tr>
+<td>assessment.transient.value</td>
+<td>summary@ztf:fink.feature.is_transient</td>
+<td>ZTF</td>
+</tr>
+<tr>
+<td>assessment.blazar_extreme_state_<statistic>.value</td>
+<td>summary@ztf:fink.feature.blazar_stats_<statistic></td>
+<td>ZTF</td>
+</tr>
+<tr>
+<td>assessment.elephant.hostless_science_score</td>
+<td>summary@lsst:fink.feature.clf_elephant_kstest_science</td>
+<td>LSST</td>
+</tr>
+<tr>
+<td>assessment.elephant.hostless_template_score</td>
+<td>summary@lsst:fink.feature.clf_elephant_kstest_template</td>
+<td>LSST</td>
+</tr>
+</tbody>
+</table>
+</div><p><code>classification@sextractor:fink.assessment.star_galaxy.score</code> and the embedded
+Pan-STARRS counterpart move to their own <code>contest.star.galaxy.score</code> paths.
+Version 34 subsequently qualifies the packet producer as <code>panstarrs_dr1</code>.
+Blazar statistics retain the five native names cdf_quantile, instantness_low,
+robustness_low, instantness_high and robustness_high. Legacy m0/m1/m2 remain raw
+and ledgered; they are not aliases for the newer statistics. is_transient keeps
+Boolean false, blazar sentinels stay unknown, and ELEPHANT preserves both tests
+and nulls. The Fink native fast-transient rate product is unchanged.</p>
+<p>CATS's captured source rows report science <strong>8.52.0</strong> and broker <strong>5.0rc0</strong>.
+The matching <a href="https://github.com/astrolabsoftware/fink-broker/blob/312430be17c91e035dee7de3f1d133a8ab307d14/fink_broker/rubin/science.py#L324-L352">broker tag, science.py lines 324–352</a>
+selects argmax and array_max from the probability vector returned by the
+<a href="https://github.com/astrolabsoftware/fink-science/blob/ec01ab7c03bad16c46b3cb383b711dae5ad9badd/fink_science/rubin/cats/processor.py">matching science processor</a>.
+Its class-index translation is 0–4 to wire 11/12/13/21/22. Output names are
+SN_like, Fast, Long, Periodic and AGN, respectively; only the delivered selected
+output is created. The native selection also supplies best.class/probability.
+Unknown wire classes keep their raw class under an unknown-named output; no
+class or taxon is guessed. A nonpositive CATS maximum is an unprocessed sentinel
+in the pinned broker code, so its probability stays unknown; the raw value remains
+in the receipt. RF and Rubin SNN retain their score quantities and
+unreviewed task/domain rows.</p>
+<p>Reported Fink science package and broker versions remain in their original
+measurement channel provenance, linked by the exact internal source row. No
+science package version is relabelled as a model checkpoint. Summary features
+retain the native extractor package version in channel.science_version. Versions and values in
+raw receipts are untouched. Same-row internal sources retain alert attribution.</p>
+<p>Named retrieval (for example <code>with classification from cats via fink</code>) uses the
+existing classification recipe and all its required target-bound calls. An
+explicit producer must occur in that required output union; unknown names and
+unproved dynamic producers are rejected. Generic retrieval keeps complementary
+object and source evidence. A conjunction within one producer still needs one
+assertion witness. Different qualified producers may use different assertions;
+old queries relying on the former fused Fink record must be recompiled.</p>
+<p>Version 26 rejects changed path/owner references, including affected broad
+classification selectors (including unqualified native Rubin best.class and
+best.probability) and source-summary counts, with the recompilation
+remedy. Unqualified derived headline fields, including best.taxon and best.status,
+retain their headline-only meaning and load unchanged. Fresh retired spellings name
+their replacements. Unrelated older workflows, source captures and completed
+historical receipt fields are not rewritten; shared presentation still reads historical assessment spellings.</p>
+<p>PR 2b implements per-output assessment taxon
+from reviewed vocabularies for ALeRCE vectors on both surveys, Gaia DSC, Fink's
+microlensing/superluminous targets and CATS. The v28 follow-up materializes
+<code>contest.&lt;positive&gt;.taxon</code> for delivered contests with a reviewed positive.
+The conditional domain <code>within</code> stays in the vocabulary. PR 3 (v29) moves
+Fink catalogue labels and the Gaia variability catalogue class to
+<code>classification.assessment.catalogue.class</code> on their crossmatch records. The
+other broker/survey mappings already use catalogue assessments for their
+embedded source labels.</p>
+<p>PR 4 (v30) adds <code>--derived_from--&gt;</code> from Fink alert classifications to the
+measurement from the same payload row. On Lasair/LSST, the <code>r0b_lvra</code> annotation
+supplies <code>contest.real.bogus.score</code> and its native version. Its explicit
+<code>blame_diaSourceId</code> links it to a unique entry in <code>diaSourcesList</code> in the same
+response. A missing, invalid or ambiguous source leaves the score unlinked.
+Source identifiers stay in measurements and raw receipts. Object-level labels
+such as Fink's Rubin composite, TNS and Sherlock carry no measurement edge.</p>
+    </article>
+    <footer class="page-footer">Generated from <a href="https://github.com/sambolino/alertissimo/blob/main/docs/provider_field_coverage.md"><code>docs/provider_field_coverage.md</code></a> by <code>scripts/build_docs.py</code>. Edit the Markdown, not this page.</footer>
+  </main>
+</div>
+
+</body>
+</html>

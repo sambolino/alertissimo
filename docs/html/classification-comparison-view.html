@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Classification comparison view · Alertissimo documentation</title>
+<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="assets/pygments.css">
+</head>
+<body>
+<header class="site-header">
+  <a class="site-title" href="index.html">Alertissimo documentation</a>
+</header>
+<div class="layout">
+  <nav class="sidebar" aria-label="Documentation">
+    <div class="sidebar-section">
+<p class="nav-home"><a href="index.html">All documents</a></p>
+<p class="nav-group">Introduction</p><ul>
+<li><a href="overview.html">Overview</a></li>
+<li><a href="architecture.html">Architecture and development contract</a></li>
+</ul>
+<p class="nav-group">Language</p><ul>
+<li><a href="dsl-collections.html">Collection expressions</a></li>
+<li><a href="discovery-integration.html">Discovery support</a></li>
+<li><a href="discovery-live-acceptance.html">Live discovery acceptance</a></li>
+</ul>
+<p class="nav-group">Data and semantics</p><ul>
+<li><a href="classification-policy.html">Classifier inventory and confirmation policy</a></li>
+<li><a href="provider-field-coverage.html">Provider field coverage</a></li>
+<li><a href="recipe-runtime.html">Recipe runtime</a></li>
+<li><a href="portfolio-access.html">Application access to results</a></li>
+</ul>
+<p class="nav-group">Interface</p><ul>
+<li><a href="classification-comparison-view.html" aria-current="page">Classification comparison view</a></li>
+<li><a href="ui-state.html">UI state and remaining work</a></li>
+</ul>
+<p class="nav-group">Project</p><ul>
+<li><a href="next-functional-work.html">Next functional work</a></li>
+</ul>
+    </div>
+    <div class="sidebar-section toc">
+<p class="toc-title">On this page</p>
+<div class="toc">
+<ul>
+<li><a href="#stored-taxonomy-headlines">Stored taxonomy headlines</a></li>
+<li><a href="#scientific-presentation">Scientific presentation</a></li>
+<li><a href="#timing-and-scope">Timing and scope</a></li>
+<li><a href="#regression-evidence">Regression evidence</a></li>
+</ul>
+</div>
+
+    </div>
+  </nav>
+  <main class="content">
+    <article>
+<h1 id="classification-comparison-view">Classification comparison view<a class="headerlink" href="#classification-comparison-view" title="Link to this section">#</a></h1>
+<h2 id="stored-taxonomy-headlines">Stored taxonomy headlines<a class="headerlink" href="#stored-taxonomy-headlines" title="Link to this section">#</a></h2>
+<p>Headline rows show stored <code>best.taxon</code> codes with dictionary names and a local
+extension marker, such as <code>9220 Asteroid (Alertissimo ext.)</code>. Native labels,
+versions (including agreeing-version tuples), alternatives, scope, basis, status,
+policy digests and unmapped-label errors remain visible. The shared presentation
+extractor owns formatting for typed and serialized Portfolios; it never selects
+or remaps evidence. The surface script retains the user's query alias, while the
+IR stores resolved integer code sets. Comparisons and Confirm use three-valued
+ancestry semantics described in <a href="classification-policy.html">headline policy</a>.</p>
+<h2 id="scientific-presentation">Scientific presentation<a class="headerlink" href="#scientific-presentation" title="Link to this section">#</a></h2>
+<p>The object Portfolio's Classifications tab now shows every reported <code>best</code> and
+named <code>assessment</code> output as a separate presentation row. A label is paired only
+with probability/score/rank fields from its own output and original source
+record. A scalar named output without a label remains a scalar output; the view
+does not infer its class from a nearby label or its name.</p>
+<p>The table presents the actual delivery broker, semantic producer, available
+producer/model name and version, output path, label, probability, score and rank.
+Mapped method, target, description, generic values and other named outputs remain
+available. Repeated records, competing versions and conflicting assertions are
+retained. Numeric classifier labels remain numeric codes in the source record;
+the presentation invents no taxonomy or model-version precedence.</p>
+<p>Probability and score have distinct columns. In particular, Sherlock reliability
+2 remains score 2, and Fink CATS scores are not relabelled as probabilities.</p>
+<p>Each row retains its original record identity. The record inspector shows all
+normalized fields and that record's linked execution provenance. This is a
+transient table view over existing records, not another scientific record model.
+Canonical Portfolio records, executions and edges are not modified.</p>
+<h2 id="timing-and-scope">Timing and scope<a class="headerlink" href="#timing-and-scope" title="Link to this section">#</a></h2>
+<p>Associated observation MJD/source IDs come only from measurement records with
+the exact same complete physical source reference. No object summary epoch or
+other row from the execution is substituted. If that source has several mapped
+epochs, the view retains them instead of selecting one as latest.</p>
+<p>Mapped assertion MJD/datetime and production MJD are shown separately from the
+execution's retrieval completion time. Missing values remain missing; request
+start time, adapter version, observation epoch and version-name ordering never
+invent classification issue times or model versions.</p>
+<p>The Classifications tab is also available without loaded photometry.</p>
+<p>Result cards now summarize distinct reported label text without choosing the
+first record as an overall leading class. They show a probability badge only
+for a single labeled output with an explicit finite probability in [0, 1]. A
+score or one probability selected from multiple assertions never becomes a
+card-wide confidence estimate.</p>
+<p>Catalogue classifications remain in their crossmatch context. The presentation
+reads the stored reviewed headline; it does not derive one, calibrate scores,
+average probabilities or introduce a consensus policy.</p>
+<p>Generated demo fixtures and Streamlit projection caches use the deterministic
+revision of the generator, normalization, declarations and frozen inputs. Stale
+or unversioned files rebuild from captures; fresh files are reused.</p>
+<h2 id="regression-evidence">Regression evidence<a class="headerlink" href="#regression-evidence" title="Link to this section">#</a></h2>
+<p><a href="https://github.com/sambolino/alertissimo/blob/main/tests/test_app_classification_comparison.py"><code>test_app_classification_comparison.py</code></a>
+checks output-local metrics, versions, conflicts, source-linked timing, unchanged
+records, stored headlines, card summaries and independent classification-only
+views. AppTest coverage does not establish browser JavaScript behavior.</p>
+    </article>
+    <footer class="page-footer">Generated from <a href="https://github.com/sambolino/alertissimo/blob/main/docs/classification_comparison_view.md"><code>docs/classification_comparison_view.md</code></a> by <code>scripts/build_docs.py</code>. Edit the Markdown, not this page.</footer>
+  </main>
+</div>
+
+</body>
+</html>

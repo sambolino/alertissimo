@@ -1,0 +1,4 @@
+# Generated documentation pages (scripts/build_docs.py): collapsed in GitHub diffs.
+docs/html/** linguist-generated=true
+# Vendored minified bundle: no text diffs, no whitespace checks.
+docs/html/vendor/*.js -diff -whitespace linguist-vendored=true

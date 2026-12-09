@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>{{ title }} · {{ site_title }}</title>
+<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="assets/pygments.css">
+</head>
+<body>
+<header class="site-header">
+  <a class="site-title" href="index.html">{{ site_title }}</a>
+</header>
+<div class="layout">
+  <nav class="sidebar" aria-label="Documentation">
+    <div class="sidebar-section">
+{{ nav }}
+    </div>
+    <div class="sidebar-section toc">
+{{ toc }}
+    </div>
+  </nav>
+  <main class="content">
+    <article>
+{{ content }}
+    </article>
+    <footer class="page-footer">{{ footer }}</footer>
+  </main>
+</div>
+{{ scripts }}
+</body>
+</html>

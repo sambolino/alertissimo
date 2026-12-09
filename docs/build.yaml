@@ -1,0 +1,79 @@
+# Documentation build configuration for scripts/build_docs.py.
+# Each document is rendered from its Markdown source into docs/html/<output>.
+# Add a document by adding one entry; groups appear in the order they first occur.
+
+site_title: Alertissimo documentation
+repository_url: https://github.com/sambolino/alertissimo/blob/main/
+output: docs/html
+theme: docs/_theme
+
+# Vendored browser bundle, loaded only on pages that contain ```mermaid blocks.
+mermaid:
+  file: vendor/mermaid-12.4.1.min.js
+  sha256: 9b5293fd4b93ee841010d1089147c585d2a29a7f9605070d2a0d8d3c32f90820
+
+documents:
+  - source: README.md
+    output: overview.html
+    title: Overview
+    group: Introduction
+    summary: What Alertissimo is, how to install it and how to run a first query.
+  - source: ARCHITECTURE.md
+    output: architecture.html
+    title: Architecture and development contract
+    group: Introduction
+    summary: Layers, data flow, invariants and the rules every change follows.
+
+  - source: docs/dsl_collections.md
+    output: dsl-collections.html
+    title: Collection expressions
+    group: Language
+    summary: Quantifiers, counts and aggregates over records, with their three-valued semantics.
+  - source: docs/discovery_integration.md
+    output: discovery-integration.html
+    title: Discovery support
+    group: Language
+    summary: Which broker and survey pairs support which discovery and temporal forms.
+  - source: docs/discovery_live_acceptance.md
+    output: discovery-live-acceptance.html
+    title: Live discovery acceptance
+    group: Language
+    summary: How discovery behaviour is verified against live brokers.
+
+  - source: docs/classification_headline_policy.md
+    output: classification-policy.html
+    title: Classifier inventory and confirmation policy
+    group: Data and semantics
+    summary: Classifiers per pair, the taxonomy, headlines, voices and confirmation.
+  - source: docs/provider_field_coverage.md
+    output: provider-field-coverage.html
+    title: Provider field coverage
+    group: Data and semantics
+    summary: Per-pair evidence for what each broker delivers and how it is mapped.
+  - source: docs/recipe_runtime.md
+    output: recipe-runtime.html
+    title: Recipe runtime
+    group: Data and semantics
+    summary: How provider recipes are planned, executed and replayed.
+  - source: docs/application_portfolio_access.md
+    output: portfolio-access.html
+    title: Application access to results
+    group: Data and semantics
+    summary: How applications read portfolios and records from completed runs.
+
+  - source: docs/classification_comparison_view.md
+    output: classification-comparison-view.html
+    title: Classification comparison view
+    group: Interface
+    summary: The UI view that compares broker classifications side by side.
+  - source: docs/ui_overhaul.md
+    output: ui-state.html
+    title: UI state and remaining work
+    group: Interface
+    summary: Current state of the user interface and its open work.
+
+  - source: docs/next_functional_work.md
+    output: next-functional-work.html
+    title: Next functional work
+    group: Project
+    summary: The working log of completed and upcoming functional changes.

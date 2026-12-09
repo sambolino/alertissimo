@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Live discovery acceptance · Alertissimo documentation</title>
+<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="assets/pygments.css">
+</head>
+<body>
+<header class="site-header">
+  <a class="site-title" href="index.html">Alertissimo documentation</a>
+</header>
+<div class="layout">
+  <nav class="sidebar" aria-label="Documentation">
+    <div class="sidebar-section">
+<p class="nav-home"><a href="index.html">All documents</a></p>
+<p class="nav-group">Introduction</p><ul>
+<li><a href="overview.html">Overview</a></li>
+<li><a href="architecture.html">Architecture and development contract</a></li>
+</ul>
+<p class="nav-group">Language</p><ul>
+<li><a href="dsl-collections.html">Collection expressions</a></li>
+<li><a href="discovery-integration.html">Discovery support</a></li>
+<li><a href="discovery-live-acceptance.html" aria-current="page">Live discovery acceptance</a></li>
+</ul>
+<p class="nav-group">Data and semantics</p><ul>
+<li><a href="classification-policy.html">Classifier inventory and confirmation policy</a></li>
+<li><a href="provider-field-coverage.html">Provider field coverage</a></li>
+<li><a href="recipe-runtime.html">Recipe runtime</a></li>
+<li><a href="portfolio-access.html">Application access to results</a></li>
+</ul>
+<p class="nav-group">Interface</p><ul>
+<li><a href="classification-comparison-view.html">Classification comparison view</a></li>
+<li><a href="ui-state.html">UI state and remaining work</a></li>
+</ul>
+<p class="nav-group">Project</p><ul>
+<li><a href="next-functional-work.html">Next functional work</a></li>
+</ul>
+    </div>
+    <div class="sidebar-section toc">
+<p class="toc-title">On this page</p>
+<div class="toc">
+<ul>
+<li><a href="#interface-and-scenarios">Interface and scenarios</a></li>
+<li><a href="#evidence-and-outcomes">Evidence and outcomes</a></li>
+<li><a href="#running-acceptance">Running acceptance</a></li>
+<li><a href="#broader-offline-and-final-merge-gate">Broader offline and final merge gate</a></li>
+</ul>
+</div>
+
+    </div>
+  </nav>
+  <main class="content">
+    <article>
+<h1 id="live-discovery-acceptance-and-verification">Live discovery acceptance and verification<a class="headerlink" href="#live-discovery-acceptance-and-verification" title="Link to this section">#</a></h1>
+<p><code>scripts/live_dsl_discovery.py</code> calls the public <code>validate_dsl</code> and <code>execute_dsl</code>
+facade. It does not construct an IR, plan or bound provider request itself.
+Existing finalized Portfolio identities and retained execution provenance are
+read for acceptance checks and reporting. Offline tests substitute fixture transports.</p>
+<h2 id="interface-and-scenarios">Interface and scenarios<a class="headerlink" href="#interface-and-scenarios" title="Link to this section">#</a></h2>
+<div class="code-block" data-lang="bash"><div class="highlight"><pre><span></span><code><span class="nv">PYTHONPATH</span><span class="o">=</span>.<span class="w"> </span>python<span class="w"> </span>scripts/live_dsl_discovery.py<span class="w"> </span>--list
+<span class="nv">PYTHONPATH</span><span class="o">=</span>.<span class="w"> </span>python<span class="w"> </span>scripts/live_dsl_discovery.py<span class="w"> </span>--validate-only
+</code></pre></div>
+</div>
+<p>Both commands are offline. <code>--validate-only</code> writes input DSL and planning outcomes
+and identifies its phase as validation; a PASS here is not live evidence.
+Running without either option executes the selected scenarios, or all nine if
+no <code>--scenario</code> is given. Repeat <code>--scenario NAME</code> to select several.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Scenario</th>
+<th>Live workflow and limits</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>alerce-classification</code></td>
+<td>Original explicit ZTF lookup, once unconstrained and once <code>from lc_classifier</code>; no invented classifier keyword, ordering or winner</td>
+</tr>
+<tr>
+<td><code>fink-class-time</code></td>
+<td>Original SN-candidate <code>within 7d</code>, with histories/classification; the existing <code>n=100</code> alert-row saturation guard remains active</td>
+</tr>
+<tr>
+<td><code>discovery-filter-retrieve</code></td>
+<td>Default one-hour Fink SN stream, <code>quality.real_bogus &gt;= 0.9</code> candidate filter, then survivor lightcurves/classification</td>
+</tr>
+<tr>
+<td><code>multi-object-consumer</code></td>
+<td>Explicit <code>ZTF21abfmbix</code> and <code>ZTF20acpwljl</code>, with Fink lightcurves; separate summaries, identified measurements and disjoint detection IDs</td>
+</tr>
+<tr>
+<td><code>alerce-ztf-time</code></td>
+<td>Five-arcsecond default cone, one-hour temporal selection, <code>latest 3</code>, then available survivor history</td>
+</tr>
+<tr>
+<td><code>lasair-ztf-time</code></td>
+<td>Same spatial/temporal intent through required Lasair summary/history contracts; requires <code>LASAIR_ZTF_TOKEN</code></td>
+</tr>
+<tr>
+<td><code>antares-ztf-time</code></td>
+<td>Small numeric RA/Dec box with ZTF identity scope, temporal history proof, <code>latest 3</code>, then survivor lightcurves</td>
+</tr>
+<tr>
+<td><code>lasair-ztf-sherlock</code></td>
+<td>Native Sherlock AGN join with a last-detection window, global latest and retained histories</td>
+</tr>
+<tr>
+<td><code>fink-cutouts</code></td>
+<td>Explicit object lookup, fixed JSON <code>data_product</code> retrieval, three named science/template/difference stamp arrays</td>
+</tr>
+</tbody>
+</table>
+</div><p>The default sky field is RA <code>124.87996115142856</code>, Dec <code>-6.0205001</code>, half-width/radius
+<code>5</code> arcsec. These are known example coordinates, not a promise of recent activity.
+A short current window can legitimately return no candidates there. Use
+<code>--ra</code>, <code>--dec</code>, <code>--radius-arcsec</code> for a field containing relevant objects or paired
+historical bounds to exercise its available history. The ANTARES field is an
+RA/Dec rectangle, with the numeric half-width on each coordinate; it is not an
+exact spherical cone. This runner rejects fields crossing coordinate boundaries.</p>
+<p><code>--window-hours N</code> changes the short windows, not the original seven-day Fink
+regression. <code>--latest N</code> changes candidate selection on the three <code>*-ztf-time</code>
+scenarios and native Sherlock. The backend may stop a declared newest-first walk
+after N candidates pass temporal checks, the whole initial condition and
+confirmation. Other routes retain complete evaluation. This never overrides
+physical row limits or turns an early stop into exhausted-search absence.
+<code>--time-mode first</code> or <code>--time-mode last</code> applies only to those three scenarios.
+Fink remains on its admitted default detection-window semantics. Histories retain
+all measurements of survivors, including times outside the membership interval.
+The script's measurements and counts are evidence views, not new scientific
+selection operations.</p>
+<p>Existing pagination safety boundaries remain unchanged: normally 1,000 rows per
+automatic page and at most three pages, subject to each endpoint declaration.
+Reaching a safety boundary fails explicitly. Individual histories and ANTARES
+lazy relationships may involve more HTTP requests than the visible native-call
+count. <code>latest 3</code> is not a guarantee of three cheap provider calls.</p>
+<p>Live execution uses a POSIX per-workflow deadline, default 180 seconds; change
+with <code>--timeout-seconds</code>. It does not change backend request contracts. Validation
+and listing also work without POSIX timers. The two classification workflows have
+separate deadlines, and successful earlier results are retained if a later one
+fails.</p>
+<h2 id="evidence-and-outcomes">Evidence and outcomes<a class="headerlink" href="#evidence-and-outcomes" title="Link to this section">#</a></h2>
+<p>Each invocation samples one UTC reference instant and passes it explicitly to
+every public execution. Relative windows therefore share a recorded reference;
+no later scenario silently uses a new now. Absolute windows record their actual
+UTC bounds. <code>--start ISO_DATETIME</code> and <code>--stop ISO_DATETIME</code> must be paired,
+timezone-aware, and ordered. They affect windowed scenarios only. A fixed override
+is marked in metadata; a one-day override is not reported as the original
+seven-day regression.</p>
+<p>The script reads the checkout <code>.env</code> with existing variable names and preserves
+already-set environment values. It does not introduce <code>LASAIR_TOKEN</code> as an alias.
+Output defaults to a fresh temporary directory. <code>--output-dir PATH</code> must be new
+or empty so earlier evidence cannot be overwritten.</p>
+<p>Artifacts include:</p>
+<ul>
+<li><code>run.json</code>: revision, distribution versions, reference UTC, invocation options
+  and incremental scenario summaries.</li>
+<li><code>SCENARIO/00.dsl</code> (and <code>01.dsl</code> for the second classification query): exact input.</li>
+<li><code>SCENARIO/00.result.json</code>: the canonical final semantic result, saved before
+  invariant checks. It retains Portfolio records, qualifiers and execution audit,
+  including product arrays where returned; raw upstream payloads are not exported.</li>
+<li><code>SCENARIO/summary.json</code>: phase, bounds, candidate identities, record/Step counts,
+  physical execution IDs, request parameters and response metadata. Execution
+  provenance is retained even when the final candidate result is empty. Shared
+  executions can appear in several semantic occurrences; the unique count uses
+  execution IDs and is not an HTTP-request count.</li>
+<li><code>SCENARIO/error.log</code>: failure traceback, when present. Known Lasair credential
+  values are redacted; request headers and environment contents are not exported.</li>
+</ul>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Status</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>PASS</td>
+<td>Offline planning passed in validation mode, or a nonempty live workflow satisfied the named checks in live mode</td>
+</tr>
+<tr>
+<td>FAIL</td>
+<td>Planning, binding, malformed/incomplete evidence or invariant failure; saturation remains a failed request, not a successful sample</td>
+</tr>
+<tr>
+<td>UNAVAILABLE</td>
+<td>Observable provider/network timeout, connection failure, HTTP 408/429/5xx or per-workflow deadline</td>
+</tr>
+<tr>
+<td>SKIP</td>
+<td>Missing credentials/access, valid empty population, missing requested live material, or incomplete optional supplements; no successful nonempty acceptance is claimed</td>
+</tr>
+</tbody>
+</table>
+</div><p>ANTARES's pinned native client raises <code>AntaresException(response.json())</code> rather
+than attaching an HTTP response. Its JSON:API <code>errors[].status</code> entries are now
+read from the chained native exception: integer/string 5xx, 408 or 429 classify
+as UNAVAILABLE; 401/403 as SKIP. Malformed entries, other 4xx and mixed server/
+bad-request bodies remain FAIL. The classifier does not infer an outage from an
+arbitrary exception dictionary or the text of a scientific validation error.
+This follows read-only inspection of client v1.14.0, commit
+<code>944197ad2bdae5b46641ddf5f76711e1e327e6f0</code>, <code>antares_client/_api/api.py</code> and
+<code>antares_client/exceptions.py</code>; no provider request was made for the fix.</p>
+<p>By default the diagnostic sweep returns 1 for FAIL, otherwise 0, while still
+reporting every unavailable/skipped scenario. <code>--require-all-pass</code> also returns 2
+when any scenario is SKIP or UNAVAILABLE. Review phase and statuses, not just a
+zero exit code. A valid empty discovery is correct backend behavior but cannot
+exercise a downstream nonempty acceptance case. The recorded suite tests the
+empty and incomplete branches deterministically.</p>
+<h2 id="running-acceptance">Running acceptance<a class="headerlink" href="#running-acceptance" title="Link to this section">#</a></h2>
+<p>Use a fresh evidence root. Keep logs outside each script-owned subdirectory so
+<code>tee</code> does not make that output directory nonempty in advance.</p>
+<div class="code-block" data-lang="bash"><div class="highlight"><pre><span></span><code><span class="nv">acceptance_dir</span><span class="o">=</span><span class="k">$(</span>mktemp<span class="w"> </span>-d<span class="w"> </span>/tmp/alertissimo-discovery-final.XXXXXX<span class="k">)</span>
+<span class="nb">set</span><span class="w"> </span>-o<span class="w"> </span>pipefail
+
+<span class="nv">PYTHONPATH</span><span class="o">=</span>.<span class="w"> </span>python<span class="w"> </span>scripts/live_dsl_discovery.py<span class="w"> </span>--list
+<span class="nv">PYTHONPATH</span><span class="o">=</span>.<span class="w"> </span>python<span class="w"> </span>scripts/live_dsl_discovery.py<span class="w"> </span>--validate-only<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--output-dir<span class="w"> </span><span class="s2">"</span><span class="nv">$acceptance_dir</span><span class="s2">/validation"</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span><span class="m">2</span>&gt;<span class="p">&amp;</span><span class="m">1</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>tee<span class="w"> </span><span class="s2">"</span><span class="nv">$acceptance_dir</span><span class="s2">/validation.log"</span>
+
+<span class="nv">PYTHONPATH</span><span class="o">=</span>.<span class="w"> </span>python<span class="w"> </span>scripts/live_dsl_discovery.py<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--scenario<span class="w"> </span>alerce-classification<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--scenario<span class="w"> </span>fink-class-time<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--scenario<span class="w"> </span>discovery-filter-retrieve<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--scenario<span class="w"> </span>multi-object-consumer<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--scenario<span class="w"> </span>fink-cutouts<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--output-dir<span class="w"> </span><span class="s2">"</span><span class="nv">$acceptance_dir</span><span class="s2">/reference-live"</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span><span class="m">2</span>&gt;<span class="p">&amp;</span><span class="m">1</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>tee<span class="w"> </span><span class="s2">"</span><span class="nv">$acceptance_dir</span><span class="s2">/reference-live.log"</span>
+</code></pre></div>
+</div>
+<p>If the seven-day Fink population saturates, keep that failed request's evidence.
+A separate shorter fixed-window run can exercise the admitted acquisition path;
+it does not replace the original seven-day outcome. For an actual one-hour current
+comparison, these paired bounds are generated once and preserved by the script:</p>
+<div class="code-block" data-lang="bash"><div class="highlight"><pre><span></span><code><span class="nv">discovery_stop</span><span class="o">=</span><span class="k">$(</span>date<span class="w"> </span>-u<span class="w"> </span>+%Y-%m-%dT%H:%M:%SZ<span class="k">)</span>
+<span class="nv">discovery_start</span><span class="o">=</span><span class="k">$(</span>date<span class="w"> </span>-u<span class="w"> </span>-d<span class="w"> </span><span class="s2">"</span><span class="nv">$discovery_stop</span><span class="s2"> - 1 hour"</span><span class="w"> </span>+%Y-%m-%dT%H:%M:%SZ<span class="k">)</span>
+<span class="nv">PYTHONPATH</span><span class="o">=</span>.<span class="w"> </span>python<span class="w"> </span>scripts/live_dsl_discovery.py<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--scenario<span class="w"> </span>fink-class-time<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--start<span class="w"> </span><span class="s2">"</span><span class="nv">$discovery_start</span><span class="s2">"</span><span class="w"> </span>--stop<span class="w"> </span><span class="s2">"</span><span class="nv">$discovery_stop</span><span class="s2">"</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--output-dir<span class="w"> </span><span class="s2">"</span><span class="nv">$acceptance_dir</span><span class="s2">/fink-fixed-hour"</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span><span class="m">2</span>&gt;<span class="p">&amp;</span><span class="m">1</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>tee<span class="w"> </span><span class="s2">"</span><span class="nv">$acceptance_dir</span><span class="s2">/fink-fixed-hour.log"</span>
+</code></pre></div>
+</div>
+<p>Choose dates/field containing real history to exercise default, first and last
+membership and global latest on the three audited ZTF routes. The following
+commands are valid as written with default current one-hour windows; SKIP is
+possible when the example field has no matching observations. Add paired historical
+bounds and a chosen field when needed; do not claim those skipped branches passed.</p>
+<div class="code-block" data-lang="bash"><div class="highlight"><pre><span></span><code><span class="k">for</span><span class="w"> </span>discovery_mode<span class="w"> </span><span class="k">in</span><span class="w"> </span>detection<span class="w"> </span>first<span class="w"> </span>last<span class="p">;</span><span class="w"> </span><span class="k">do</span>
+<span class="w">  </span><span class="nv">PYTHONPATH</span><span class="o">=</span>.<span class="w"> </span>python<span class="w"> </span>scripts/live_dsl_discovery.py<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--scenario<span class="w"> </span>alerce-ztf-time<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--scenario<span class="w"> </span>lasair-ztf-time<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--scenario<span class="w"> </span>antares-ztf-time<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--time-mode<span class="w"> </span><span class="s2">"</span><span class="nv">$discovery_mode</span><span class="s2">"</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--output-dir<span class="w"> </span><span class="s2">"</span><span class="nv">$acceptance_dir</span><span class="s2">/time-</span><span class="nv">$discovery_mode</span><span class="s2">"</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span><span class="m">2</span>&gt;<span class="p">&amp;</span><span class="m">1</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>tee<span class="w"> </span><span class="s2">"</span><span class="nv">$acceptance_dir</span><span class="s2">/time-</span><span class="nv">$discovery_mode</span><span class="s2">.log"</span>
+<span class="k">done</span>
+</code></pre></div>
+</div>
+<p>The loop records each outcome; inspect every summary, because a later successful
+command does not erase an earlier failure.</p>
+<h2 id="broader-offline-and-final-merge-gate">Broader offline and final merge gate<a class="headerlink" href="#broader-offline-and-final-merge-gate" title="Link to this section">#</a></h2>
+<p>Source inspection found pytest modules under <code>tests/</code>, with no pytest configuration
+or collection hook enabling live calls. Provider-execution tests use fake REST
+transports/native clients; the smoke runner defaults to <code>live=False</code>, and its
+live-option tests intercept planning/execution or reject invalid requests. The
+existing <code>test_dsl_live_*</code> names describe offline tests of live-script behavior.
+This is a source audit, not an executed test result. Run the explicit test tree
+and installed-wheel resource check locally:</p>
+<div class="code-block" data-lang="bash"><div class="highlight"><pre><span></span><code><span class="nv">PYTHONPATH</span><span class="o">=</span>.<span class="w"> </span>python<span class="w"> </span>-m<span class="w"> </span>pytest<span class="w"> </span>-q<span class="w"> </span>tests<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span><span class="m">2</span>&gt;<span class="p">&amp;</span><span class="m">1</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>tee<span class="w"> </span><span class="s2">"</span><span class="nv">$acceptance_dir</span><span class="s2">/offline-full.log"</span>
+<span class="nv">PYTHONPATH</span><span class="o">=</span>.<span class="w"> </span>python<span class="w"> </span>scripts/check_release_package.py<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span><span class="m">2</span>&gt;<span class="p">&amp;</span><span class="m">1</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>tee<span class="w"> </span><span class="s2">"</span><span class="nv">$acceptance_dir</span><span class="s2">/package.log"</span>
+<span class="nv">PYTHONPATH</span><span class="o">=</span>.<span class="w"> </span>python<span class="w"> </span>scripts/live_dsl_facade_acceptance.py<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span><span class="m">2</span>&gt;<span class="p">&amp;</span><span class="m">1</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>tee<span class="w"> </span><span class="s2">"</span><span class="nv">$acceptance_dir</span><span class="s2">/facade-live.log"</span>
+</code></pre></div>
+</div>
+<p>The final command is explicitly live; the preceding two do not call brokers.
+Report exact revision, offline/package outcomes, and live FAIL/UNAVAILABLE/SKIP
+separately. Do not install additional clients merely to turn a recorded replay
+into a live test.</p>
+<p>Require applicable CI on the actual proposed implementation revision. Record
+unavailable/skipped providers separately; offline planning, diagnostic pages and
+valid empty responses do not establish nonempty downstream live acceptance.</p>
+    </article>
+    <footer class="page-footer">Generated from <a href="https://github.com/sambolino/alertissimo/blob/main/docs/discovery_live_acceptance.md"><code>docs/discovery_live_acceptance.md</code></a> by <code>scripts/build_docs.py</code>. Edit the Markdown, not this page.</footer>
+  </main>
+</div>
+
+</body>
+</html>
