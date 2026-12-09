@@ -541,10 +541,18 @@ def validate_surface_semantics(
                     )
                 )
             else:
+                from alertissimo.data_layer.semantic_model.semantic_paths import renamed_output_path
+                if noun == "crossmatch" and clause.source and "." not in clause.product:
+                    replacement = renamed_output_path(f"crossmatch@{clause.source.lower()}")
+                    if replacement:
+                        issues.append(SurfaceValidationIssue(
+                            severity=ValidationSeverity.ERROR, code="renamed_output",
+                            message=f"crossmatch producer {clause.source!r} was renamed to {replacement.partition('@')[2]!r}",
+                            clause_index=index,
+                        ))
                 if "." in clause.product:
                     normalized = _normalize_noun(clause.product.split(".", 1)[0])
                     component = clause.product.split(".", 1)[1]
-                    from alertissimo.data_layer.semantic_model.semantic_paths import renamed_output_path
                     broker = clause.via or (surface.candidates.effective_brokers[0]
                                              if len(surface.candidates.effective_brokers) == 1 else None)
                     head = noun

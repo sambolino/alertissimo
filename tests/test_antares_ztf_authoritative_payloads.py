@@ -193,7 +193,7 @@ def test_frozen_sextractor_edges_and_catalogue_matches_keep_the_supplying_alert(
         assert score.get('best.class') is None and score.get('contest.star.galaxy.probability') is None
     assert len(portfolio.edges) == len({edge.subject for edge in portfolio.edges}) == 70
 
-    ps1 = records(portfolio, 'crossmatch@panstarrs:antares')
+    ps1 = records(portfolio, 'crossmatch@panstarrs_dr1:antares')
     gaia = records(portfolio, 'crossmatch@gaia_dr1:antares')
     assert len(ps1) == len(gaia) == 39
     for source in ps1:
@@ -226,7 +226,7 @@ def test_ztf_packet_sentinels_are_unknown_and_valid_mpc_values_stay_on_the_alert
     payload = fixture('get_by_ztf_object_id.json')
     payload['alerts'] = [alert]
     portfolio = build('get_by_ztf_object_id', payload)
-    ps1, = records(portfolio, 'crossmatch@panstarrs:antares')
+    ps1, = records(portfolio, 'crossmatch@panstarrs_dr1:antares')
     assert ps1.get('photometry.g.psf.mag') is None
     assert ps1.get('classification.contest.star.galaxy.score') == 0.0
     assert not records(portfolio, 'crossmatch@gaia_dr1:antares')

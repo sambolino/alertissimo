@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import json
+from math import isfinite
 import re
 from collections.abc import Iterator, Mapping
 from decimal import Decimal, InvalidOperation
@@ -321,6 +322,14 @@ def _apply_transform(value: Any, specification: Mapping[str, Any] | None) -> Any
         return value * specification["factor"]
     if transform_type == "to_string_strip":
         return str(value).strip()
+    if transform_type == "positive_float":
+        if isinstance(value, bool):
+            return None
+        try:
+            numeric = float(value)
+        except (OverflowError, TypeError, ValueError):
+            return None
+        return specification.get("default", numeric) if isfinite(numeric) and numeric > 0 else None
     if transform_type == "to_float":
         try:
             return float(value)

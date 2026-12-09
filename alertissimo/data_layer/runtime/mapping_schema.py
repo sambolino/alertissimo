@@ -41,6 +41,7 @@ TRANSFORM_TYPES = {
     "array_decode",
     "to_string_strip",
     "to_float",
+    "positive_float",
     "to_int",
     "scale",
     "string_character",

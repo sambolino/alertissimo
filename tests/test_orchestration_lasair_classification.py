@@ -123,7 +123,7 @@ def test_r0b_retrieval_keeps_its_edge_through_execution_and_selection(graph):
     executor = Executor("lsst")
     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
     assert executor.calls == ["object"]
-    assert result.workflow.dsl_version == 33
+    assert result.workflow.dsl_version == 34
     with pytest.raises(ValidationError, match="version 30; recompile"):
         WorkflowIR.model_validate({**result.workflow.model_dump(), "dsl_version": 29})
     legacy_lookup = WorkflowIR(steps=result.workflow.steps[:1], dsl_version=29)

@@ -71,7 +71,7 @@ def candidate(oid, *, origin="ztf", magnitude=19.0):
             "provenance.producer.name": "lc_classifier", "provenance.producer.version": "v2",
             "assessment.SN.class": "SN", "assessment.SN.probability": 0.9,
         }, class_v2),
-        record("ps1", "crossmatch@panstarrs:fink", {
+        record("ps1", "crossmatch@panstarrs_dr1:fink", {
             "separation.total": 0.3, "classification.assessment.star_galaxy.score": 0.2,
         }),
     ), executions=(
@@ -138,7 +138,7 @@ def test_views_keep_limits_counts_exact_identifiers_and_auditable_crossmatches()
     assert isinstance(ordinary["fields.identity.source_id"], int)
     assert ordinary["fields.quality.real_bogus"] == 0.97
     assert ordinary["source.payload_index"] == 0
-    ps1, = p.records_of_type("crossmatch@panstarrs:fink")
+    ps1, = p.records_of_type("crossmatch@panstarrs_dr1:fink")
     assert ps1.internal_source == p.get_record(ordinary["internal_record_id"]).internal_source
     assert p.execution(ps1.internal_source.internal_execution_id).broker == "fink"
     assert record_frame(p, "crossmatch").iloc[0]["fields.separation.total"] == 0.3
@@ -191,6 +191,6 @@ def test_public_dsl_result_exposes_separate_candidates_and_serializes_the_same_e
         assert set(ordinary["value"]) == {19.0 - index}
         assert {r.get("best.class") for r in classification_records(p, semantic_type="classification@fink")} == {f"class-{index}"}
         assert set(record_frame(p, "measurement")["fields.identity.source_id"]) == {LARGE_ID + index}
-        assert {r.get("separation.total") for r in p.records_of_type("crossmatch@panstarrs:fink")} == {0.2 + index}
+        assert {r.get("separation.total") for r in p.records_of_type("crossmatch@panstarrs_dr1:fink")} == {0.2 + index}
         assert set(record_frame(p, "summary")["fields.detection_count"]) == {17 + index}
         assert all(e.origin == "ztf" and e.broker == "fink" for e in p.executions)

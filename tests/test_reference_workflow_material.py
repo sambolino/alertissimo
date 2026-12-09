@@ -58,7 +58,7 @@ def test_reference_inputs_keep_their_capture_row_and_reported_count():
     portfolios = build("objects", payload)
     detections = records(portfolios, "measurement@ztf:fink")
     detection = next(r for r in detections if r.internal_source.payload_index == 0)
-    ps1 = next(r for r in records(portfolios, "crossmatch@panstarrs:fink")
+    ps1 = next(r for r in records(portfolios, "crossmatch@panstarrs_dr1:fink")
                if r.internal_source.payload_index == 0)
     row = payload[0]
     assert detection.internal_source == ps1.internal_source

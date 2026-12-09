@@ -14,7 +14,7 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator, model_serializer, model_validator
 
-from alertissimo.data_layer.semantic_model.semantic_paths import ANTARES_LOCUS_FEATURE_VERSION
+from alertissimo.data_layer.semantic_model.semantic_paths import PACKET_CATALOGUE_DISTANCE_VERSION
 
 from .predicates import Predicate, SemanticReference
 
@@ -23,7 +23,7 @@ NonEmptyStr = Annotated[str, Field(min_length=1, pattern=r".*\S.*")]
 PositiveFloat = Annotated[float, Field(gt=0)]
 CONTEST_QUANTIFIER_VERSION = 31
 CONTEST_EVERY_VERSION = 32
-CURRENT_DSL_VERSION = ANTARES_LOCUS_FEATURE_VERSION
+CURRENT_DSL_VERSION = PACKET_CATALOGUE_DISTANCE_VERSION
 LIGHTCURVE_DERIVATION_METHOD = "photometry_v1"
 LIGHTCURVE_DERIVATION_ARRAYS = frozenset({"points", "forced_photometry_points", "magnitude_rate_points", "color_points"})
 
@@ -894,7 +894,9 @@ class WorkflowIR(IRModel):
         # Inspect serialized references before collection/component validation:
         # otherwise an obsolete element path would fail without the remedy.
         # Only semantic slots are inspected, never literals or provider params.
-        from alertissimo.data_layer.semantic_model.semantic_paths import renamed_quantity_path, quantity_namespace_version, retired_quantity_path
+        from alertissimo.data_layer.semantic_model.semantic_paths import (
+            renamed_quantity_path, quantity_namespace_version, retired_quantity_path,
+        )
 
         if not isinstance(value, dict):
             return value
@@ -1013,6 +1015,13 @@ class WorkflowIR(IRModel):
         for step in steps:
             if not isinstance(step, dict):
                 continue
+            if step.get("op") == "get_crossmatch" and isinstance(step.get("catalog"), str):
+                catalog = step["catalog"].lower()
+                check(f"crossmatch@{catalog}")
+                for source in step.get("sources") or ():
+                    broker = source.get("broker") if isinstance(source, dict) else getattr(source, "broker", None)
+                    if broker:
+                        check(f"crossmatch@{catalog}:{broker}")
             if step.get("op") == "get_classification" and step.get("classifier") == "r0b_lvra":
                 check("classification@r0b_lvra:lasair")
             predicate(step.get("predicate"))

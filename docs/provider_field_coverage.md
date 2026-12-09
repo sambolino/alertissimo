@@ -1,4 +1,25 @@
-# Provider field coverage and catalogue retrieval
+# Provider field coverage
+
+## ZTF packet PS1 and Fink Mangrove distances (version 34)
+
+The ZTF pipeline uses Pan-STARRS DR1 for the ranked alert packet source fields.
+Fink/ZTF and ANTARES/ZTF now emit `crossmatch@panstarrs_dr1` on their respective
+channels. For PS1 source 111471938187377161, the DR1 position reproduces fourteen
+packet separations within 0.00000052 arcsec. The DR2 position differs by
+0.136–0.138 arcsec. See the [ZTF pipeline specification](https://irsa.ipac.caltech.edu/data/ZTF/docs/ztf_pipelines_deliverables.pdf)
+and [MAST Pan-STARRS API](https://catalogs.mast.stsci.edu/docs/panstarrs.html).
+
+On both Fink surveys, Mangrove `lum_dist` and `ang_dist` are the matched
+galaxy's luminosity and angular-diameter distances. Both use Mpc and map under
+`crossmatch@mangrove:fink.distance.estimate.cosmological`. The projected Rubin
+fixture gives 204.03029 and 186.54881 Mpc, consistent with distance duality at
+the independently reported transient redshift of 0.04616. Native missing and
+invalid values stay unknown. The former `separation.total` path on this
+producer is retired. The mapped value belongs to the matched galaxy and
+carries no event-to-galaxy offset.
+
+Fresh DSL diagnostics name the replacement paths. Stored workflows using the
+old paths or qualifiers require recompilation from their DSL text.
 
 Contract for [implementation item 3](next_functional_work.md#3-catalogue-crossmatches-and-field-coverage).
 Maximize broker diversity: catalogues, associations, distances, redshifts, matched-
@@ -79,7 +100,7 @@ ZTF's native SExtractor score uses
 `classification@sextractor:antares.contest.star.galaxy.score`. A
 `--derived_from-->` edge identifies the measurement from the same alert row.
 The PS1 rank-1 source and Gaia DR1 unrestricted nearest neighbour are separate
-alert-scoped crossmatch records, using `panstarrs` and `gaia_dr1` respectively.
+alert-scoped crossmatch records, using `panstarrs_dr1` and `gaia_dr1` respectively.
 The Pan-STARRS release is unpinned. Its morphology score describes the matched
 source. MPC distance, name and magnitude stay on the ZTF measurement, with
 native `-999` and `"null"` sentinels treated as unknown.
@@ -1383,9 +1404,9 @@ qualifier with "recompile from its DSL text"; unaffected older workflows load.
 Fink's [science-module documentation](https://doc.ztf.fink-broker.org/broker/science_modules/)
 identifies `gaiaClass` as Gaia DR3 variability classes. Fink/ZTF `gaia_dr1` and
 `gaia_dr3` remain distinct. The reviewed [ZTF alert schema](https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html)
-and Fink documentation call the alert fields PS1 without establishing their
-release; Fink/ZTF therefore keeps `panstarrs` pending verification. AllWISE remains
-`allwise`, and ANTARES/LSST's MILLIQUAS release remains unestablished.
+and Fink documentation call the alert fields PS1. Version 34 establishes the
+ZTF packet release as DR1 on Fink and ANTARES. AllWISE remains `allwise`, and
+ANTARES/LSST's MILLIQUAS release remains unestablished.
 
 | Pair | Admitted targeted route and assertion-level changes |
 |---|---|
@@ -1879,7 +1900,7 @@ Both surveys use the same module slug when the model is available there.
 
 `classification@sextractor:fink.assessment.star_galaxy.score` and the embedded
 Pan-STARRS counterpart move to their own `contest.star.galaxy.score` paths.
-Pan-STARRS's release review remains separate; its producer is still panstarrs.
+Version 34 subsequently qualifies the packet producer as `panstarrs_dr1`.
 Blazar statistics retain the five native names cdf_quantile, instantness_low,
 robustness_low, instantness_high and robustness_high. Legacy m0/m1/m2 remain raw
 and ledgered; they are not aliases for the newer statistics. is_transient keeps

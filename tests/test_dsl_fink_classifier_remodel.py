@@ -247,13 +247,13 @@ def test_paired_contest_quantifier_uses_existing_offline_material(placement):
     if placement == 'count':
         condition = 'count(classification@snn:fink where ' + condition.replace('classification@snn:fink.', '') + ') >= 1'
     elif placement == 'crossmatch':
-        retrieval = 'with crossmatch from panstarrs via fink\n'
-        condition = names + '(crossmatch@panstarrs:fink.classification.contest.{positive}.{reference}.score >= 0)'
+        retrieval = 'with crossmatch from panstarrs_dr1 via fink\n'
+        condition = names + '(crossmatch@panstarrs_dr1:fink.classification.contest.{positive}.{reference}.score >= 0)'
     source = start + ('where ' if placement == 'where' else retrieval + 'filter ') + condition
     executor = Executor()
     result = execute_dsl(source, executor=executor, continue_from=None)
     assert len(result.portfolios) == 1 and executor.calls == [('ztf', 'objects')]
-    assert result.workflow.dsl_version == 33
+    assert result.workflow.dsl_version == 34
     assert WorkflowRun.model_validate_json(result.run.model_dump_json()).workflow == result.workflow
     assert len(normalize_workflow_execution(result.staged.execution).steps[-1].portfolios) == 1
 
@@ -263,9 +263,13 @@ def test_paired_contest_quantifier_uses_existing_offline_material(placement):
     assert result.to_dict() == snapshot
 
     prefix = result.workflow.steps[:-1]
+    if placement == 'crossmatch':
+        # An older workflow can have all crossmatches without the new DR1 selector.
+        prefix = validate_dsl(start + 'with crossmatch via fink', continue_from=None).compilation.workflow.steps
     old = WorkflowIR(steps=prefix, dsl_version=30)
     continued = compile_surface_fragment(parse_surface_fragment('filter ' + condition), old)
-    assert continued.workflow.dsl_version == 31 and continued.workflow.steps[:len(prefix)] == prefix
+    assert continued.workflow.dsl_version == (34 if placement == 'crossmatch' else 31)
+    assert continued.workflow.steps[:len(prefix)] == prefix
     assert old.dsl_version == 30
 
 
@@ -289,7 +293,7 @@ def test_every_contest_executes_and_upgrades_a_v31_continuation(threshold, expec
     ('classification@fink:fink.assessment.sn_vs_all.probability','classification@snn:fink.contest.supernova.all.probability'),
     ('classification@fink:fink.assessment.cats.score','classification@cats:fink.assessment.{output}.probability'),
     ('classification@sextractor:fink.assessment.star_galaxy.score','classification@sextractor:fink.contest.star.galaxy.score'),
-    ('crossmatch@panstarrs:fink.classification.assessment.star_galaxy.score','crossmatch@panstarrs:fink.classification.contest.star.galaxy.score'),
+    ('crossmatch@panstarrs:fink.classification.assessment.star_galaxy.score','crossmatch@panstarrs_dr1:fink.classification.contest.star.galaxy.score'),
     ('classification@fink:fink.assessment.transient.value','summary@ztf:fink.feature.is_transient'),
     ('classification@fink:fink.assessment.elephant.hostless_science_score','summary@lsst:fink.feature.clf_elephant_kstest_science'),
 ])
@@ -307,7 +311,8 @@ def test_retired_paths_explain_recompile_in_both_new_dsl_and_stored_ir(path,new)
         'right':{'kind':'literal','value':0}}}]}
     snapshot = deepcopy(raw)
     for load in (lambda: WorkflowIR.model_validate(raw),lambda: WorkflowRun.model_validate({'workflow':raw,'steps':[]})):
-        with pytest.raises(ValidationError,match='version 26; recompile from its DSL text'):
+        version = 34 if path.startswith('crossmatch@panstarrs:') else 26
+        with pytest.raises(ValidationError, match=f'version {version}; recompile from its DSL text'):
             load()
     assert raw == snapshot
 

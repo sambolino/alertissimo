@@ -474,17 +474,26 @@ mappings:
   - sso#d:mangrove_HyperLEDA_name
   - latests#d:mangrove_HyperLEDA_name
   - anomaly#d:mangrove_HyperLEDA_name
-  crossmatch@mangrove:fink.separation.total:
+  crossmatch@mangrove:fink.distance.estimate.cosmological.angular_diameter:
   - objects#d:mangrove_ang_dist
   - sso#d:mangrove_ang_dist
   - latests#d:mangrove_ang_dist
   - anomaly#d:mangrove_ang_dist
-  crossmatch@mangrove:fink.luminosity_distance:
+  crossmatch@mangrove:fink.distance.estimate.cosmological.luminosity:
   - objects#d:mangrove_lum_dist
   - sso#d:mangrove_lum_dist
   - latests#d:mangrove_lum_dist
   - anomaly#d:mangrove_lum_dist
-  crossmatch@panstarrs:fink.match_count:
+  crossmatch@mangrove:fink.distance.estimate.cosmological.unit:
+  - objects#d:mangrove_lum_dist
+  - sso#d:mangrove_lum_dist
+  - latests#d:mangrove_lum_dist
+  - anomaly#d:mangrove_lum_dist
+  - objects#d:mangrove_ang_dist
+  - sso#d:mangrove_ang_dist
+  - latests#d:mangrove_ang_dist
+  - anomaly#d:mangrove_ang_dist
+  crossmatch@panstarrs_dr1:fink.match_count:
   - objects#i:nmtchps
   - sso#i:nmtchps
   - latests#i:nmtchps
@@ -562,37 +571,37 @@ mappings:
   - statistics#basic:sci
   survey@fink.snapshot_key:
   - statistics#key:key
-  crossmatch@panstarrs:fink.identity.object_id:
+  crossmatch@panstarrs_dr1:fink.identity.object_id:
   - objects#i:objectidps1
   - sso#i:objectidps1
   - latests#i:objectidps1
   - anomaly#i:objectidps1
-  crossmatch@panstarrs:fink.separation.total:
+  crossmatch@panstarrs_dr1:fink.separation.total:
   - objects#i:distpsnr1
   - sso#i:distpsnr1
   - latests#i:distpsnr1
   - anomaly#i:distpsnr1
-  crossmatch@panstarrs:fink.photometry.g.psf.mag:
+  crossmatch@panstarrs_dr1:fink.photometry.g.psf.mag:
   - objects#i:sgmag1
   - sso#i:sgmag1
   - latests#i:sgmag1
   - anomaly#i:sgmag1
-  crossmatch@panstarrs:fink.photometry.r.psf.mag:
+  crossmatch@panstarrs_dr1:fink.photometry.r.psf.mag:
   - objects#i:srmag1
   - sso#i:srmag1
   - latests#i:srmag1
   - anomaly#i:srmag1
-  crossmatch@panstarrs:fink.photometry.i.psf.mag:
+  crossmatch@panstarrs_dr1:fink.photometry.i.psf.mag:
   - objects#i:simag1
   - sso#i:simag1
   - latests#i:simag1
   - anomaly#i:simag1
-  crossmatch@panstarrs:fink.photometry.z.psf.mag:
+  crossmatch@panstarrs_dr1:fink.photometry.z.psf.mag:
   - objects#i:szmag1
   - sso#i:szmag1
   - latests#i:szmag1
   - anomaly#i:szmag1
-  crossmatch@panstarrs:fink.classification.contest.star.galaxy.score:
+  crossmatch@panstarrs_dr1:fink.classification.contest.star.galaxy.score:
   - objects#i:sgscore1
   - sso#i:sgscore1
   - latests#i:sgscore1
@@ -916,6 +925,34 @@ mappings:
   - objects#i:fink_broker_version
   - anomaly#i:fink_broker_version
 transforms:
+  crossmatch@mangrove:fink.distance.estimate.cosmological.luminosity:
+    objects#d:mangrove_lum_dist: &mangrove_positive_distance
+      type: positive_float
+      skip_null: true
+      note: Luminosity distance of the matched Mangrove galaxy, in Mpc.
+    sso#d:mangrove_lum_dist: *mangrove_positive_distance
+    latests#d:mangrove_lum_dist: *mangrove_positive_distance
+    anomaly#d:mangrove_lum_dist: *mangrove_positive_distance
+  crossmatch@mangrove:fink.distance.estimate.cosmological.angular_diameter:
+    objects#d:mangrove_ang_dist:
+      type: positive_float
+      skip_null: true
+      note: Angular-diameter distance of the matched Mangrove galaxy, in Mpc. This is a cosmological distance.
+    sso#d:mangrove_ang_dist: *mangrove_positive_distance
+    latests#d:mangrove_ang_dist: *mangrove_positive_distance
+    anomaly#d:mangrove_ang_dist: *mangrove_positive_distance
+  crossmatch@mangrove:fink.distance.estimate.cosmological.unit:
+    objects#d:mangrove_lum_dist: &mangrove_distance_unit
+      type: positive_float
+      default: Mpc
+      skip_null: true
+    sso#d:mangrove_lum_dist: *mangrove_distance_unit
+    latests#d:mangrove_lum_dist: *mangrove_distance_unit
+    anomaly#d:mangrove_lum_dist: *mangrove_distance_unit
+    objects#d:mangrove_ang_dist: *mangrove_distance_unit
+    sso#d:mangrove_ang_dist: *mangrove_distance_unit
+    latests#d:mangrove_ang_dist: *mangrove_distance_unit
+    anomaly#d:mangrove_ang_dist: *mangrove_distance_unit
   data_product@ztf:fink.payload:
     cutouts#b:cutoutScience_stampData: {object_key: science}
     cutouts#b:cutoutTemplate_stampData: {object_key: template}
@@ -2184,97 +2221,7 @@ transforms:
         -999: null
         -1: null
       skip_null: true
-  crossmatch@mangrove:fink.separation.total:
-    objects#d:mangrove_ang_dist:
-      type: value_map
-      map:
-        ? ''
-        : null
-        Unknown: null
-        nan: null
-        None: null
-        -999: null
-        -1: null
-      skip_null: true
-    sso#d:mangrove_ang_dist:
-      type: value_map
-      map:
-        ? ''
-        : null
-        Unknown: null
-        nan: null
-        None: null
-        -999: null
-        -1: null
-      skip_null: true
-    latests#d:mangrove_ang_dist:
-      type: value_map
-      map:
-        ? ''
-        : null
-        Unknown: null
-        nan: null
-        None: null
-        -999: null
-        -1: null
-      skip_null: true
-    anomaly#d:mangrove_ang_dist:
-      type: value_map
-      map:
-        ? ''
-        : null
-        Unknown: null
-        nan: null
-        None: null
-        -999: null
-        -1: null
-      skip_null: true
-  crossmatch@mangrove:fink.luminosity_distance:
-    objects#d:mangrove_lum_dist:
-      type: value_map
-      map:
-        ? ''
-        : null
-        Unknown: null
-        nan: null
-        None: null
-        -999: null
-        -1: null
-      skip_null: true
-    sso#d:mangrove_lum_dist:
-      type: value_map
-      map:
-        ? ''
-        : null
-        Unknown: null
-        nan: null
-        None: null
-        -999: null
-        -1: null
-      skip_null: true
-    latests#d:mangrove_lum_dist:
-      type: value_map
-      map:
-        ? ''
-        : null
-        Unknown: null
-        nan: null
-        None: null
-        -999: null
-        -1: null
-      skip_null: true
-    anomaly#d:mangrove_lum_dist:
-      type: value_map
-      map:
-        ? ''
-        : null
-        Unknown: null
-        nan: null
-        None: null
-        -999: null
-        -1: null
-      skip_null: true
-  crossmatch@panstarrs:fink.match_count:
+  crossmatch@panstarrs_dr1:fink.match_count:
     objects#i:nmtchps:
       type: value_map
       map:
@@ -2319,7 +2266,7 @@ transforms:
         -999: null
         -1: null
       skip_null: true
-  crossmatch@panstarrs:fink.identity.object_id:
+  crossmatch@panstarrs_dr1:fink.identity.object_id:
     objects#i:objectidps1:
       type: value_map
       map:
@@ -2364,7 +2311,7 @@ transforms:
         -999: null
         -1: null
       skip_null: true
-  crossmatch@panstarrs:fink.separation.total:
+  crossmatch@panstarrs_dr1:fink.separation.total:
     objects#i:distpsnr1:
       type: value_map
       map:
@@ -2409,7 +2356,7 @@ transforms:
         -999: null
         -1: null
       skip_null: true
-  crossmatch@panstarrs:fink.photometry.g.psf.mag:
+  crossmatch@panstarrs_dr1:fink.photometry.g.psf.mag:
     objects#i:sgmag1:
       type: value_map
       map:
@@ -2454,7 +2401,7 @@ transforms:
         -999: null
         -1: null
       skip_null: true
-  crossmatch@panstarrs:fink.photometry.r.psf.mag:
+  crossmatch@panstarrs_dr1:fink.photometry.r.psf.mag:
     objects#i:srmag1:
       type: value_map
       map:
@@ -2499,7 +2446,7 @@ transforms:
         -999: null
         -1: null
       skip_null: true
-  crossmatch@panstarrs:fink.photometry.i.psf.mag:
+  crossmatch@panstarrs_dr1:fink.photometry.i.psf.mag:
     objects#i:simag1:
       type: value_map
       map:
@@ -2544,7 +2491,7 @@ transforms:
         -999: null
         -1: null
       skip_null: true
-  crossmatch@panstarrs:fink.photometry.z.psf.mag:
+  crossmatch@panstarrs_dr1:fink.photometry.z.psf.mag:
     objects#i:szmag1:
       type: value_map
       map:
@@ -2589,7 +2536,7 @@ transforms:
         -999: null
         -1: null
       skip_null: true
-  crossmatch@panstarrs:fink.classification.contest.star.galaxy.score:
+  crossmatch@panstarrs_dr1:fink.classification.contest.star.galaxy.score:
     objects#i:sgscore1:
       type: value_map
       map:

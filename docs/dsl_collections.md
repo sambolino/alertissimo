@@ -399,7 +399,7 @@ placement rules below without changing these scientific decisions.
    `every` for all/none. Scalar, existence, Boolean, taxon and broker-local voting
    semantics stay unchanged; version 5 changes the ordering of latest and initial confirmation.
 10. **Language version.** No text marker is added. Newly constructed WorkflowIR
-    defaults to integer `dsl_version: 33`; serialized IR missing the field loads
+    defaults to integer `dsl_version: 34`; serialized IR missing the field loads
     as pre-collection version 1, including within a WorkflowRun. A runtime refuses
     a newer version. Scalar continuation preserves the existing version. Version
     2 remains sufficient for collection syntax; `get_measurement` and nonempty

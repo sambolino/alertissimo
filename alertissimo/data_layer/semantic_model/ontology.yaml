@@ -246,7 +246,7 @@
 #   are formats or encodings, not record classes.
 #
 #   Do not fake producers to encode rank or array position. Multiple Pan-STARRS
-#   candidates are repeated crossmatch@panstarrs:fink records with rank or
+#   candidates are repeated crossmatch@panstarrs_dr1:fink records with rank or
 #   internal instance identifiers, not crossmatch@panstarrs_2:fink unless a
 #   source truly is a distinct producer.
 #
@@ -1925,9 +1925,6 @@ levels:
   [match_count]:
     description: "Number of candidate matches or matched records reported by the source"
     type: integer
-  [luminosity_distance]:
-    description: "Legacy shortcut for catalog-provided luminosity distance associated with the matched object; prefer distance or distance.estimate.* for new mappings"
-    unit: Mpc
   [{field}]:
     description: "Catalog-specific additional fields"
 

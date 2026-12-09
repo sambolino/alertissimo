@@ -815,6 +815,13 @@ def _lower_requirement(
     sources = _candidate_sources(surface, broker=effective_broker)
 
     if noun == "crossmatch":
+        if clause.source:
+            from alertissimo.data_layer.semantic_model.semantic_paths import renamed_output_path
+            if replacement := renamed_output_path(f"crossmatch@{clause.source.lower()}"):
+                raise SurfaceLoweringError(
+                    f"crossmatch producer {clause.source!r} was renamed to {replacement.partition('@')[2]!r}",
+                    code="renamed_output", clause_index=clause_index,
+                )
         _require_plain_product(clause, noun, clause_index=clause_index)
         _reject_method(clause, clause_index=clause_index)
         return GetCrossmatchStep(sources=sources, catalog=clause.source)
@@ -1682,6 +1689,9 @@ def _lower_fragment_intent(
         ) for path in (
             *(ref.qualified_record_type + "." + ref.field_path for ref in new_references),
             *(key.expression for key in view.order_by or ()),
+            *(f"crossmatch@{step.catalog.lower()}:{source.broker}" for step in new_steps
+              if isinstance(step, GetCrossmatchStep) and step.catalog
+              for source in step.sources if source.broker),
             *("classification@r0b_lvra:lasair" for step in new_steps if
               isinstance(step, GetClassificationStep) and step.classifier == "r0b_lvra"),
         )), default=1)

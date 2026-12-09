@@ -1965,16 +1965,16 @@ mappings:
   classification@sextractor:antares.contest.star.galaxy.score:
   - locus_alerts#properties.ztf_classtar
   # description: properties.ztf_objectidps1. Identifier of the nearest PS1 source within 30 arcsec. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
-  crossmatch@panstarrs:antares.identity.object_id:
+  crossmatch@panstarrs_dr1:antares.identity.object_id:
   - locus_alerts#properties.ztf_objectidps1
   # description: properties.ztf_distpsnr1. Separation to the rank-1 PS1 source in arcsec. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
-  crossmatch@panstarrs:antares.separation.total:
+  crossmatch@panstarrs_dr1:antares.separation.total:
   - locus_alerts#properties.ztf_distpsnr1
   # description: properties.ztf_sgscore1. Rank-1 PS1 source morphology score. Values closer to one favour star. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
-  crossmatch@panstarrs:antares.classification.contest.star.galaxy.score:
+  crossmatch@panstarrs_dr1:antares.classification.contest.star.galaxy.score:
   - locus_alerts#properties.ztf_sgscore1
   # description: properties.ztf_nmtchps. Total number of PS1 matches within 30 arcsec. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
-  crossmatch@panstarrs:antares.match_count:
+  crossmatch@panstarrs_dr1:antares.match_count:
   - locus_alerts#properties.ztf_nmtchps
   # description: properties.ztf_neargaia. Separation to the nearest Gaia DR1 source in arcsec, with no brightness cut. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
   crossmatch@gaia_dr1:antares.separation.total:
@@ -1983,16 +1983,16 @@ mappings:
   crossmatch@gaia_dr1:antares.photometry.G.mag:
   - locus_alerts#properties.ztf_maggaia
   # description: properties.ztf_sgmag1. Rank-1 PS1 source g-band PSF magnitude. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
-  crossmatch@panstarrs:antares.photometry.g.psf.mag:
+  crossmatch@panstarrs_dr1:antares.photometry.g.psf.mag:
   - locus_alerts#properties.ztf_sgmag1
   # description: properties.ztf_srmag1. Rank-1 PS1 source r-band PSF magnitude. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
-  crossmatch@panstarrs:antares.photometry.r.psf.mag:
+  crossmatch@panstarrs_dr1:antares.photometry.r.psf.mag:
   - locus_alerts#properties.ztf_srmag1
   # description: properties.ztf_simag1. Rank-1 PS1 source i-band PSF magnitude. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
-  crossmatch@panstarrs:antares.photometry.i.psf.mag:
+  crossmatch@panstarrs_dr1:antares.photometry.i.psf.mag:
   - locus_alerts#properties.ztf_simag1
   # description: properties.ztf_szmag1. Rank-1 PS1 source z-band PSF magnitude. https://zwickytransientfacility.github.io/ztf-avro-alert/schema.html
-  crossmatch@panstarrs:antares.photometry.z.psf.mag:
+  crossmatch@panstarrs_dr1:antares.photometry.z.psf.mag:
   - locus_alerts#properties.ztf_szmag1
 
 transforms:
@@ -2064,25 +2064,25 @@ transforms:
     locus_alerts#properties.ztf_ssmagnr: {type: value_map, map: {-999: null}, skip_null: true}
   classification@sextractor:antares.contest.star.galaxy.score:
     locus_alerts#properties.ztf_classtar: {skip_null: true}
-  crossmatch@panstarrs:antares.identity.object_id:
+  crossmatch@panstarrs_dr1:antares.identity.object_id:
     locus_alerts#properties.ztf_objectidps1: &ztf_packet_catalogue_null {type: value_map, map: {'': null, Unknown: null, nan: null, None: null, -999: null, -1: null}, skip_null: true}
-  crossmatch@panstarrs:antares.separation.total:
+  crossmatch@panstarrs_dr1:antares.separation.total:
     locus_alerts#properties.ztf_distpsnr1: *ztf_packet_catalogue_null
-  crossmatch@panstarrs:antares.classification.contest.star.galaxy.score:
+  crossmatch@panstarrs_dr1:antares.classification.contest.star.galaxy.score:
     locus_alerts#properties.ztf_sgscore1: *ztf_packet_catalogue_null
-  crossmatch@panstarrs:antares.match_count:
+  crossmatch@panstarrs_dr1:antares.match_count:
     locus_alerts#properties.ztf_nmtchps: *ztf_packet_catalogue_null
   crossmatch@gaia_dr1:antares.separation.total:
     locus_alerts#properties.ztf_neargaia: *ztf_packet_catalogue_null
   crossmatch@gaia_dr1:antares.photometry.G.mag:
     locus_alerts#properties.ztf_maggaia: *ztf_packet_catalogue_null
-  crossmatch@panstarrs:antares.photometry.g.psf.mag:
+  crossmatch@panstarrs_dr1:antares.photometry.g.psf.mag:
     locus_alerts#properties.ztf_sgmag1: *ztf_packet_catalogue_null
-  crossmatch@panstarrs:antares.photometry.r.psf.mag:
+  crossmatch@panstarrs_dr1:antares.photometry.r.psf.mag:
     locus_alerts#properties.ztf_srmag1: *ztf_packet_catalogue_null
-  crossmatch@panstarrs:antares.photometry.i.psf.mag:
+  crossmatch@panstarrs_dr1:antares.photometry.i.psf.mag:
     locus_alerts#properties.ztf_simag1: *ztf_packet_catalogue_null
-  crossmatch@panstarrs:antares.photometry.z.psf.mag:
+  crossmatch@panstarrs_dr1:antares.photometry.z.psf.mag:
     locus_alerts#properties.ztf_szmag1: *ztf_packet_catalogue_null
   summary@ztf:antares.detection_count:
     locus#properties.num_mag_values: &antares_locus_detection_count

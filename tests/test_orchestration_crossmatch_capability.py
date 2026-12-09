@@ -26,7 +26,7 @@ def test_fink_ztf_catalog_qualified_target_selects_object_lookup():
     graph = build_capability_graph()
     step = GetCrossmatchStep(
         target=_target("ZTF18abbuksn"),
-        catalog="panstarrs",
+        catalog="panstarrs_dr1",
         sources=[Source(broker="fink", origin="ztf")],
     )
 

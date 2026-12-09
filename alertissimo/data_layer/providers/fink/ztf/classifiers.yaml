@@ -976,7 +976,7 @@
       "sentinels": []
     },
     {
-      "producer": "panstarrs",
+      "producer": "panstarrs_dr1",
       "kind": "score_only",
       "description": "Pan-STARRS source native star/galaxy axis in embedded classification.contest.star.galaxy.score. Source scope only; no categorical source best or candidate vote is inferred. Release review is separate.",
       "sources": [
