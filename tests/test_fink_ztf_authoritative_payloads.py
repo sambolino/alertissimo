@@ -172,7 +172,9 @@ def test_anomaly_splits_gaia_dr1_and_dr3_and_rejects_default_astrometry():
     assert dr3.fields["identity.object_id"].startswith("Gaia DR3")
     assert "identity.object_id" not in dr1.fields
     assert "separation.total" not in dr3.fields
-    assert not any("astrometric_solution.parallax" in record.fields for record in portfolio.records)
+    native = next(row for row in _payload("anomaly") if row.get("d:DR3Name") == dr3.get("identity.object_id"))
+    assert dr3.get("astrometric_solution.parallax") == native["d:Plx"]
+    assert dr3.get("astrometric_solution.parallax.error") == native["d:e_Plx"]
     default = _build("anomaly", [{"i:objectId": "ZTF-synthetic", "d:DR3Name": "Unknown", "d:Plx": 0.0, "d:e_Plx": 0.0}])
     assert not _records(default, "crossmatch@gaia_dr3:fink")
 
@@ -425,3 +427,43 @@ def test_anomaly_scores_only_omit_documented_missing_values(endpoint, score, exp
     (record,) = records
     assert record.get("assessment.anomaly.score") == expected
     assert record.get("assessment.anomaly.flag") is (True if endpoint == "anomaly" else None)
+
+
+@pytest.mark.parametrize("endpoint", ["latests", "anomaly", "sso"])
+def test_gaia_parallax_requires_valid_designation_on_the_same_row(endpoint):
+    if endpoint == "latests":
+        row, = json.loads((FIXTURES / "gaia_dr3_latests.json").read_text())["payload"]
+        assert (row["d:Plx"], row["d:e_Plx"]) == (-0.1754, 0.1018)
+    else:
+        row = next(input_row for input_row in _payload(endpoint)
+                   if str(input_row.get("d:DR3Name")).startswith("Gaia DR3 ")
+                   and input_row.get("d:Plx") is not None and input_row.get("d:e_Plx"))
+    parallax = "astrometric_solution.parallax"
+    candidates = [
+        row,
+        {**row, "d:DR3Name": "Gaia DR3 123 trailing text", "d:Plx": 51.0},
+        {**row, "d:DR3Name": "Fail 500", "d:Plx": 0.0, "d:e_Plx": 0.0},
+        {**row, "d:DR3Name": None, "d:Plx": 21.0},
+        {**row, "d:Plx": 0.0, "d:e_Plx": 0.0},
+    ]
+    records = _records(_build(endpoint, candidates), "crossmatch@gaia_dr3:fink")
+    with_parallax = {record.internal_source.payload_index: record for record in records
+                     if record.get(parallax) is not None or record.get(parallax + ".error") is not None}
+    assert set(with_parallax) == {0, 4}
+    assert with_parallax[0].get(parallax) == row["d:Plx"]
+    assert with_parallax[0].get(parallax + ".error") == row["d:e_Plx"]
+    assert with_parallax[4].get(parallax) == 0
+    assert with_parallax[4].get(parallax + ".error") is None
+
+
+def test_sso_nan_tns_labels_are_unknown_without_losing_native_labels():
+    rows = _payload("sso")
+    assert sum(row.get("d:tns") == "nan" for row in rows) == 187
+    portfolio = _build("sso", rows)
+    assert not _records(portfolio, "classification@tns:fink")
+    assert not _records(portfolio, "crossmatch@tns:fink")
+    labelled = _build("sso", [{**rows[0], "d:tns": "SN Ia"}])
+    candidate, = _records(labelled, "classification@tns:fink")
+    match, = _records(labelled, "crossmatch@tns:fink")
+    assert candidate.get("best.class") == "SN Ia"
+    assert match.get("classification.assessment.catalogue.class") == "SN Ia"

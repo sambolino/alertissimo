@@ -7,6 +7,7 @@ from copy import deepcopy
 from functools import lru_cache
 import hashlib
 from pathlib import Path
+import re
 from typing import Any
 
 import yaml
@@ -32,7 +33,7 @@ PAYLOAD_KEYS = {"path", "endpoint", "description", "row_filter", "object_partiti
 OBJECT_PARTITION_KEYS = {"mode", "field"}
 TRANSFORM_KEYS = {
     "type", "map", "default", "factor", "skip_null", "skip_empty", "note", "object_key",
-    "requires", "index", "uncertainty_guard", "bit_test", "count_scope",
+    "requires", "requires_missing", "requires_match", "index", "uncertainty_guard", "bit_test", "count_scope",
 }
 TRANSFORM_TYPES = {
     "boolean_not",
@@ -456,8 +457,23 @@ def _validate_mapping_file(path: Path, revision: tuple) -> None:
                         or any(code is None or not isinstance(code, (str, int, float, bool)) for code in codes)
                         or len(set(codes)) != len(codes)):
                         raise MappingSchemaError(f"{where} invalid_values must be a non-empty list of distinct scalar codes")
-            if "requires" in specification:
-                required = specification["requires"]
+            if "requires_match" in specification:
+                where = f"{path}: transform {semantic_path!r} {raw_reference!r} requires_match"
+                guard = _mapping(specification["requires_match"], where)
+                _allowed_keys(guard, {"field", "pattern"}, where)
+                field = _nonempty_string(guard.get("field"), f"{where} field")
+                if field != field.strip() or "#" in field:
+                    raise MappingSchemaError(f"{where} field must be row-relative, without a payload qualifier")
+                pattern = _nonempty_string(guard.get("pattern"), f"{where} pattern")
+                try:
+                    re.compile(pattern)
+                except re.error as error:
+                    raise MappingSchemaError(f"{where} pattern must compile: {error}") from error
+                required_row_fields.append((raw_reference, field))
+            for key in ("requires", "requires_missing"):
+                if key not in specification:
+                    continue
+                required = specification[key]
                 if (
                     not isinstance(required, list)
                     or not required
@@ -469,7 +485,7 @@ def _validate_mapping_file(path: Path, revision: tuple) -> None:
                     or len(set(required)) != len(required)
                 ):
                     raise MappingSchemaError(
-                        f"{path}: transform requires must be a non-empty list of unique "
+                        f"{path}: transform {key} must be a non-empty list of unique "
                         "row-relative raw field names (no payload qualifier)"
                     )
                 required_row_fields.extend((raw_reference, field) for field in required)

@@ -748,3 +748,17 @@ def test_bit_test_accepts_skip_null_but_not_a_transform_pipeline(tmp_path, valid
     spec['type'] = 'to_int'
     with pytest.raises(MappingSchemaError, match='standalone transform'):
         validate_mapping_file(write_yaml(path, valid_mapping))
+
+
+@pytest.mark.parametrize(("guard", "message"), [
+    ({"requires_match": {"field": "oid", "pattern": "["}}, "pattern must compile"),
+    ({"requires_match": {"field": "other#oid", "pattern": ".+"}}, "row-relative"),
+    ({"requires_match": {"field": "missing", "pattern": ".+"}}, "requires unknown raw field"),
+    ({"requires_missing": ["other#oid"]}, "requires_missing must be"),
+    ({"requires_missing": ["missing"]}, "requires unknown raw field"),
+])
+def test_mapping_guards_reject_bad_patterns_and_unowned_fields(tmp_path, valid_mapping, guard, message):
+    semantic = "measurement@ztf:example.identity.source_id"
+    valid_mapping["transforms"] = {semantic: {"objects#oid": guard}}
+    with pytest.raises(MappingSchemaError, match=message):
+        validate_mapping_file(write_yaml(tmp_path / "mappings.yaml", valid_mapping))

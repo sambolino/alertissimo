@@ -240,6 +240,13 @@ def _should_skip_mapping_value(
     return False
 
 
+def _row_field_is_missing(row: Any, field: str) -> bool:
+    try:
+        return extract_raw_field(row, field) is None
+    except RawFieldMissing:
+        return True
+
+
 def _decode_serialized_array(value: Any) -> list[Any]:
     """Decode JSON- or brace-delimited array text into a structured list.
 
@@ -595,11 +602,15 @@ def build_portfolios_from_execution(
                     try:
                         # Guards inspect only this payload row, before value transforms.
                         # False, zero and empty values are present; null is not.
-                        if any(
-                            extract_raw_field(row, required) is None
-                            for required in (specification or {}).get("requires", ())
-                        ):
+                        options = specification or {}
+                        if (any(_row_field_is_missing(row, field) for field in options.get("requires", ()))
+                            or any(not _row_field_is_missing(row, field) for field in options.get("requires_missing", ()))):
                             continue
+                        guard = options.get("requires_match")
+                        if guard is not None:
+                            evidence = extract_raw_field(row, guard["field"])
+                            if not isinstance(evidence, str) or re.fullmatch(guard["pattern"], evidence) is None:
+                                continue
                         if _uncertainty_is_unknown(row, specification):
                             continue
                         value = extract_raw_field(row, raw_field)

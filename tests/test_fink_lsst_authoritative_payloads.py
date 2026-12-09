@@ -350,3 +350,52 @@ def test_mangrove_distances_preserve_mpc_and_the_captured_distance_relation():
     redshift = payload[0]["f:xm_tns_redshift"]
     assert luminosity == pytest.approx((1 + redshift) ** 2 * angular, rel=0.001)
     assert "separation.total" not in record.fields
+
+
+def test_science_image_forced_means_preserve_the_native_object_values():
+    def summary_at(endpoint, rows):
+        execution = ExecutionResult(rows, InternalExecutionProvenance(
+            InternalExecutionId("execution:science-depth"), "fink", "lsst", endpoint,
+        ))
+        portfolio, = build_portfolios_from_execution(execution, validate_semantic_model=True)
+        summary, = portfolio.records_of_type("summary@lsst:fink")
+        return summary
+
+    rows = fixture("objects")
+    summary = summary_at("objects", rows)
+    for band in "ugrizy":
+        leaf = f"forced_photometry.{band}.psf.flux.mean"
+        assert summary.get(leaf) == rows[0][f"r:{band}_scienceFluxMean"]
+        assert summary.get(leaf + ".error") == rows[0][f"r:{band}_scienceFluxMeanErr"]
+
+    g_mean = "forced_photometry.g.psf.flux.mean"
+    cone = summary_at("conesearch", fixture("coverage_depth")["science_flux_cone"]["payload"])
+    assert cone.get(g_mean) == summary.get(g_mean) == 4003.887
+    assert cone.get(g_mean + ".error") == summary.get(g_mean + ".error") == 68.35306
+    assert "photometry.g.psf.flux.mean" not in cone.fields
+
+    # The newer error must not be attached to the legacy mean.
+    legacy = summary_at("objects", [{**rows[0], "r:g_fpFluxMean": -10.0}])
+    assert legacy.get(g_mean) == -10.0
+    assert legacy.get(g_mean + ".error") is None
+    paired = summary_at("objects", [{**rows[0], "r:g_fpFluxMean": -10.0, "r:g_fpFluxMeanErr": 2.0}])
+    assert paired.get(g_mean) == -10.0
+    assert paired.get(g_mean + ".error") == 2.0
+
+
+@pytest.mark.parametrize(("route", "capture", "expected"), [
+    ("sources", "template_sources", (60816.0494829095, 60819.0234335955)),
+    ("conesearch", "template_cone", (60819.0280630225, 60819.0427391915)),
+])
+def test_reference_image_time_bounds_keep_same_source_tai_epochs(route, capture, expected):
+    rows = fixture("coverage_depth")[capture]["payload"]
+    execution = ExecutionResult(rows, InternalExecutionProvenance(
+        InternalExecutionId("execution:reference-bounds"), "fink", "lsst", route,
+    ))
+    portfolio, = build_portfolios_from_execution(execution, validate_semantic_model=True)
+    record, = portfolio.records_of_type("measurement@lsst:fink")
+    first = record.get("reference_image.time.first_mjd")
+    last = record.get("reference_image.time.last_mjd")
+    assert (first, last) == expected
+    assert first <= last < record.get("time.mjd")
+    assert record.get("identity.source_id") == rows[0]["r:diaSourceId"]

@@ -27,6 +27,32 @@ source classifications, photometry and context. Map every scientifically
 established field possible and correct existing mappings, without manufacturing
 candidate-classifier parity.
 
+## Fink coverage closeout
+
+On ZTF `latests`, `anomaly`, and `sso`, Gaia DR3 parallax and standard error
+are in mas and require a valid DR3 designation from the same alert row.
+The `latests` RRLyr capture preserves a signed parallax of −0.1754 mas and
+error of 0.1018 mas. A true zero parallax with a designation is retained,
+and a default zero error stays unknown. The ZTF SSO route omits TNS records
+derived only from the wire string `"nan"`.
+
+On Rubin `objects` and `conesearch`, `scienceFluxMean` and
+`scienceFluxMeanErr` represent the DiaObject weighted mean of science-image
+forced PSF photometry and its standard error in nJy. They fill the existing
+forced-photometry summary paths when the legacy pair for that band is absent.
+The difference-image statistics remain under `photometry`. On `sources` and
+`conesearch`, `templateMjdMin` and `templateMjdMax` carry the earliest and
+latest times of coadd input exposures covering that DiaSource centroid. They
+map to `measurement@lsst:fink.reference_image.time.first_mjd` and `.last_mjd`
+in the delivered TAI MJD. See the [Rubin weighted-flux calculation](https://pipelines.lsst.io/api/lsst.meas.base.WeightedMeanDiaTotFlux.html)
+and [Rubin v11.2 DiaSource schema](https://github.com/lsst/alert_packet/blob/eb8d19e65416c3fb378f00d350f388fe8cb2df42/python/lsst/alert/packet/schema/11/2/lsst.v11_2.diaSource.avsc).
+
+Both ledgers use the reviewed reasons. There are 79 retained ZTF entries and
+9 retained Rubin entries, including one cone-centre offset per survey.
+REGALADE, MILLIQUAS redshift and the Rubin diffraction-spike flag await
+positive captures. Fink/ZTF counterpart positioning remains deferred.
+This coverage uses DSL v34.
+
 ## Existing owners and accounting
 
 All eight provider/survey directories already have `mappings.yaml` and
