@@ -85,6 +85,9 @@ def test_compact_object_sherlock_binds_crossmatch_producer():
     assert crossmatches[0].semantic_type == "crossmatch@gaia_dr3:lasair"
     assert dict(crossmatches[0].fields)["provenance.producer.id"] == "gaia_dr3"
     assert dict(crossmatches[0].fields)["provenance.producer.name"] == "Gaia DR3"
+    assert "transient.classification.best.class" not in crossmatches[0].fields
+    winner = next(r for r in portfolio.records if r.semantic_type == "classification@sherlock:lasair")
+    assert winner.get("best.class") == "AGN"
 
 
 def test_payload_script_reads_file_and_reports_summary(tmp_path):
@@ -195,9 +198,13 @@ def test_observed_ztf_sherlock_position_preserves_scientific_roles():
     records = {r.semantic_type: dict(r.fields) for r in crossmatches}
     combined = records["crossmatch@sdss_2mass_ps1:lasair"]
     assert combined["classification.assessment.catalogue.class"] == "galaxy"
-    assert combined["classification.assessment.sherlock.class"] == "SN"
-    assert combined["classification.assessment.sherlock.score"] == 2.0
-    assert combined["classification.assessment.sherlock.method"] == "multiple"
+    assert combined["transient.classification.best.class"] == "SN"
+    assert combined["transient.classification.best.taxon"] == (2220, 2242, 2246)
+    assert combined["transient.classification.best.method"] == "association"
+    assert combined["redshift.photometric"] == 0.129075
+    assert combined["redshift.photometric.error"] == 0.03112
+    assert "search_radius" not in combined
+    assert "classification.best.class" not in combined
     assert "redshift" not in combined
     assert "redshift.error" not in combined
     assert combined["separation.north"] == -1.15164
@@ -206,11 +213,12 @@ def test_observed_ztf_sherlock_position_preserves_scientific_roles():
     twomass = records["crossmatch@twomass_psc:lasair"]
     assert twomass["identity.object_id"] == "08193126-0601149"
     assert twomass["classification.assessment.catalogue.class"] == "star"
-    assert twomass["classification.assessment.sherlock.class"] == "VS"
-    assert twomass["classification.assessment.sherlock.score"] == 2.0
-    assert twomass["classification.assessment.sherlock.method"] == "2mass star angular"
-    assert records["crossmatch@panstarrs_dr1:lasair"]["classification.assessment.sherlock.method"] == "ps1 galaxy r angular"
-    assert records["crossmatch@sdss_dr12:lasair"]["classification.assessment.sherlock.method"] == "sdss phot galaxy angular"
+    assert twomass["transient.classification.best.class"] == "VS"
+    assert twomass["transient.classification.best.taxon"] == (2233, 2234, 2320, 2331)
+    assert twomass["transient.classification.best.method"] == "association"
+    assert twomass["search_radius"] == 2.5
+    assert records["crossmatch@panstarrs_dr1:lasair"]["search_radius"] == 35.0
+    assert records["crossmatch@sdss_dr12:lasair"]["search_radius"] == 35.0
     assert portfolio.edges == ()
 
 
@@ -430,8 +438,8 @@ def test_sherlock_crossmatch_maps_observed_core_science_fields():
     assert "redshift.native_z" not in fields
     assert fields["rank"] == 1
     assert fields["classification.assessment.catalogue.class"] == "galaxy"
-    assert fields["classification.assessment.sherlock.class"] == "SN"
-    assert fields["classification.assessment.sherlock.score"] == 2.0
+    assert fields["transient.classification.best.class"] == "SN"
+    assert fields["transient.classification.best.method"] == "association"
     assert portfolio.edges == ()
 
 
@@ -543,8 +551,9 @@ def test_sherlock_objects_crossmatch_maps_core_science_fields():
     fields = dict(record.fields)
     assert fields["position.ra"] == 1.2
     assert fields["position.dec"] == 3.4
-    assert fields["classification.assessment.sherlock.class"] == "AGN"
-    assert fields["classification.assessment.sherlock.score"] == 0.9
+    assert fields["transient.classification.best.class"] == "AGN"
+    assert fields["transient.classification.best.taxon"] == (2332,)
+    assert "transient.classification.best.method" not in fields
 
 
 def test_sherlock_crossmatch_does_not_map_photometry_or_native_audit_fields():
@@ -605,8 +614,8 @@ def test_rich_sherlock_fixture_keeps_final_and_row_assessments_distinct():
     assert dict(final[0].fields)["best.class"] == "SN"
     rows = {dict(r.fields)["classification.assessment.catalogue.class"]: dict(r.fields)
             for r in portfolio.records if r.semantic_type.startswith("crossmatch@")}
-    assert rows["star"]["classification.assessment.sherlock.class"] == "VS"
-    assert rows["galaxy"]["classification.assessment.sherlock.class"] == "SN"
-    assert rows["star"]["classification.assessment.sherlock.method"] == "2mass star angular"
-    assert rows["galaxy"]["classification.assessment.sherlock.method"] == "sdss phot galaxy angular"
+    assert rows["star"]["transient.classification.best.class"] == "VS"
+    assert rows["galaxy"]["transient.classification.best.class"] == "SN"
+    assert rows["star"]["transient.classification.best.method"] == "association"
+    assert rows["galaxy"]["transient.classification.best.method"] == "association"
     assert portfolio.edges == ()

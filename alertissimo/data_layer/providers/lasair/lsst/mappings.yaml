@@ -606,24 +606,21 @@ mappings:
   crossmatch@{producer}:lasair.rank:
   - sherlock_position_crossmatches#rank
   - sherlock_object_crossmatches#rank
+  crossmatch@{producer}:lasair.transient.classification.best.class:
+  - object#lasairData.sherlock.association_type
+  - sherlock_position_crossmatches#association_type
+  - sherlock_object_crossmatches#association_type
+  crossmatch@{producer}:lasair.transient.classification.best.method:
+  - object#lasairData.sherlock.classificationReliability
+  - sherlock_position_crossmatches#classificationReliability
+  - sherlock_object_crossmatches#classificationReliability
+  crossmatch@{producer}:lasair.search_radius:
+  - sherlock_position_crossmatches#original_search_radius_arcsec
+  - sherlock_object_crossmatches#original_search_radius_arcsec
   crossmatch@{producer}:lasair.classification.assessment.catalogue.class:
   - object#lasairData.sherlock.catalogue_object_type
   - sherlock_position_crossmatches#catalogue_object_type
   - sherlock_object_crossmatches#catalogue_object_type
-  crossmatch@{producer}:lasair.classification.assessment.sherlock.class:
-  - object#lasairData.sherlock.association_type
-  - object#lasairData.sherlock.classification
-  - sherlock_position_crossmatches#association_type
-  - sherlock_position_crossmatches#classification
-  - sherlock_object_crossmatches#association_type
-  - sherlock_object_crossmatches#classification
-  crossmatch@{producer}:lasair.classification.assessment.sherlock.score:
-  - object#lasairData.sherlock.classificationReliability
-  - sherlock_position_crossmatches#classificationReliability
-  - sherlock_object_crossmatches#classificationReliability
-  crossmatch@{producer}:lasair.classification.assessment.sherlock.method:
-  - sherlock_position_crossmatches#search_name
-  - sherlock_object_crossmatches#search_name
   crossmatch@{producer}:lasair.photometry.g.mag:
   - sherlock_position_crossmatches#_g
   - sherlock_object_crossmatches#_g
@@ -975,35 +972,51 @@ transforms:
     sherlock_object_crossmatches#direct_distance_scale:
       type: to_float
       skip_null: true
+  crossmatch@{producer}:lasair.transient.classification.best.class:
+    object#lasairData.sherlock.association_type:
+      requires: [lasairData.sherlock.catalogue_object_id, lasairData.sherlock.catalogue_table_name]
+      skip_null: true
+      skip_empty: true
+    sherlock_position_crossmatches#association_type:
+      requires: [catalogue_object_id, catalogue_table_name]
+      skip_null: true
+      skip_empty: true
+    sherlock_object_crossmatches#association_type:
+      requires: [catalogue_object_id, catalogue_table_name]
+      skip_null: true
+      skip_empty: true
+  crossmatch@{producer}:lasair.transient.classification.best.method:
+    object#lasairData.sherlock.classificationReliability:
+      requires: [lasairData.sherlock.catalogue_object_id, lasairData.sherlock.catalogue_table_name, lasairData.sherlock.association_type]
+      type: value_map
+      map: &sherlock_method_labels {1: synonym, 2: association, 3: annotation, "1": synonym, "2": association, "3": annotation}
+      default: null
+      skip_null: true
+    sherlock_position_crossmatches#classificationReliability:
+      requires: [catalogue_object_id, catalogue_table_name, association_type]
+      type: value_map
+      map: *sherlock_method_labels
+      default: null
+      skip_null: true
+    sherlock_object_crossmatches#classificationReliability:
+      requires: [catalogue_object_id, catalogue_table_name, association_type]
+      type: value_map
+      map: *sherlock_method_labels
+      default: null
+      skip_null: true
+  crossmatch@{producer}:lasair.search_radius:
+    sherlock_position_crossmatches#original_search_radius_arcsec:
+      type: positive_float
+      skip_null: true
+    sherlock_object_crossmatches#original_search_radius_arcsec:
+      type: positive_float
+      skip_null: true
   crossmatch@{producer}:lasair.rank:
     sherlock_position_crossmatches#rank:
       type: to_int
       skip_null: true
     sherlock_object_crossmatches#rank:
       type: to_int
-      skip_null: true
-  crossmatch@{producer}:lasair.classification.assessment.sherlock.score:
-    object#lasairData.sherlock.classificationReliability:
-      type: to_float
-      skip_null: true
-    sherlock_position_crossmatches#classificationReliability:
-      type: to_float
-      skip_null: true
-    sherlock_object_crossmatches#classificationReliability:
-      type: to_float
-      skip_null: true
-  crossmatch@{producer}:lasair.classification.assessment.sherlock.class:
-    object#lasairData.sherlock.association_type:
-      skip_null: true
-    object#lasairData.sherlock.classification:
-      skip_null: true
-    sherlock_position_crossmatches#association_type:
-      skip_null: true
-    sherlock_position_crossmatches#classification:
-      skip_null: true
-    sherlock_object_crossmatches#association_type:
-      skip_null: true
-    sherlock_object_crossmatches#classification:
       skip_null: true
   measurement@lsst:lasair.photometry.{filter}.upper_limit:
     diaSourcesList#band:

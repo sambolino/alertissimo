@@ -162,15 +162,12 @@ def test_lsst_context_and_collection_mappings() -> None:
     ]
     assert "lightcurve@lsst:lasair.{filter}.points" not in mappings
     sherlock_classes = mappings[
-        "crossmatch@{producer}:lasair.classification.assessment.sherlock.class"
+        "crossmatch@{producer}:lasair.transient.classification.best.class"
     ]
     assert sherlock_classes == [
         "object#lasairData.sherlock.association_type",
-        "object#lasairData.sherlock.classification",
         "sherlock_position_crossmatches#association_type",
-        "sherlock_position_crossmatches#classification",
         "sherlock_object_crossmatches#association_type",
-        "sherlock_object_crossmatches#classification",
     ]
     for band in ("J", "H", "K"):
         for suffix, raw_suffix in (("mag", ""), ("mag.error", "Err")):
