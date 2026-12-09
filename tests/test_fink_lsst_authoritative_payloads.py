@@ -6,6 +6,7 @@ import hashlib
 import json
 import math
 import statistics
+from collections import Counter
 from itertools import count
 from pathlib import Path
 
@@ -309,6 +310,54 @@ def test_crossmatch_identity_service_sentinels_are_suppressed():
     }
     assert not {"Fail", "nan"} & external_ids
     assert "AT 2026qhm" in external_ids
+    assert Counter(record.semantic_type for record in portfolio.records if record.semantic_type.startswith("crossmatch@")) == {
+        "crossmatch@gaia_dr3:fink": 16,
+        "crossmatch@legacy_survey_dr8:fink": 12,
+        "crossmatch@tns:fink": 9,
+    }
+
+
+@pytest.mark.parametrize("endpoint", ["sources", "conesearch"])
+def test_empty_crossmatch_modules_create_no_records(endpoint):
+    null_fields = {
+        field: None
+        for path, refs in registry()["mappings"].items()
+        if path.startswith("crossmatch@")
+        for route, field in (ref.split("#", 1) for ref in refs)
+        if route == endpoint
+    }
+    assert null_fields
+    row = {"r:diaObjectId": 1, "r:diaSourceId": 2, **null_fields}
+    matched_row = {**row, "r:diaSourceId": 3, "f:xm_gaiadr3_Plx": 0.0}
+    execution = ExecutionResult([row, matched_row], InternalExecutionProvenance(
+        InternalExecutionId("execution:crossmatch"), "fink", "lsst", endpoint,
+    ))
+    portfolio, = build_portfolios_from_execution(execution, validate_semantic_model=True)
+    record, = [record for record in portfolio.records if record.semantic_type.startswith("crossmatch@")]
+    assert record.semantic_type == "crossmatch@gaia_dr3:fink"
+    assert dict(record.fields) == {"astrometric_solution.parallax": 0.0}
+
+
+@pytest.mark.parametrize(("endpoint", "raw_field", "semantic_type", "leaf"), [
+    ("sources", "f:xm_simbad_otype", "crossmatch@simbad:fink", "classification.assessment.catalogue.class"),
+    ("conesearch", "f:xm_simbad_otype", "crossmatch@simbad:fink", "classification.assessment.catalogue.class"),
+    ("objects", "f:main_label_crossmatch", "classification@fink", "assessment.crossmatch.class"),
+    ("conesearch", "f:main_label_crossmatch", "classification@fink", "assessment.crossmatch.class"),
+])
+def test_crossmatch_failure_is_unknown_but_native_labels_survive(endpoint, raw_field, semantic_type, leaf):
+    rows = [
+        {"r:diaObjectId": object_id, "r:diaSourceId": object_id, raw_field: value}
+        for object_id, value in [(1, "Fail"), (2, "nan"), (3, "QSO")]
+    ]
+    execution = ExecutionResult(rows, InternalExecutionProvenance(
+        InternalExecutionId("execution:crossmatch"), "fink", "lsst", endpoint,
+    ))
+    portfolios = build_portfolios_from_execution(execution, validate_semantic_model=True)
+    records = [record for portfolio in portfolios for record in portfolio.records_of_type(semantic_type)]
+    assert [record.fields[leaf] for record in records if leaf in record.fields] == ["QSO"]
+    if semantic_type == "crossmatch@simbad:fink":
+        assert len(records) == 1
+    assert execution.payload[0][raw_field] == "Fail"
 
 
 def test_rubin_native_destinations_converge_with_alerce_and_antares():

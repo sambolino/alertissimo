@@ -156,15 +156,18 @@
     {
       "producer": "crossmatch",
       "kind": "contextual",
-      "description": "Native/mapped source name: crossmatch. Embedded Fink assessment crossmatch, retained at classification@fink.assessment.crossmatch; this inventory entry does not create a separate native record. It emits a label, whose meaning is unreviewed and non-voting.",
+      "description": "Native/mapped source name: crossmatch. The embedded Fink crossmatch assessment is unreviewed and non-voting. Its main label inherits the SIMBAD catalogue type, including Fail for a failed lookup and nan for a missing type.",
       "sources": [
         "alertissimo/data_layer/providers/fink/lsst/mappings.yaml",
         "conesearch#f:main_label_crossmatch",
-        "objects#f:main_label_crossmatch"
+        "objects#f:main_label_crossmatch",
+        "conesearch#f:xm_simbad_otype",
+        "sources#f:xm_simbad_otype"
       ],
       "vocabulary": [],
       "sentinels": [
-        "Fail"
+        "Fail",
+        "nan"
       ]
     },
     {

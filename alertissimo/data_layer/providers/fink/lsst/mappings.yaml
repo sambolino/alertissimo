@@ -1170,6 +1170,66 @@ transforms:
       skip_null: true
       type: positive_float
     conesearch#r:y_scienceFluxMeanErr: *y_science_flux_mean_error
+  classification@fink.assessment.crossmatch.class:
+    objects#f:main_label_crossmatch: &skip_crossmatch_failure
+      type: value_map
+      map: {Fail: null, "nan": null}
+      skip_null: true
+    conesearch#f:main_label_crossmatch: *skip_crossmatch_failure
+  crossmatch@milliquas:fink.classification.assessment.catalogue.class:
+    sources#f:xm_milliquas_type: {skip_null: true}
+    conesearch#f:xm_milliquas_type: {skip_null: true}
+  crossmatch@gaia_dr3:fink.astrometric_solution.parallax:
+    sources#f:xm_gaiadr3_Plx: {skip_null: true}
+    conesearch#f:xm_gaiadr3_Plx: {skip_null: true}
+  crossmatch@gaia_dr3:fink.astrometric_solution.parallax.error:
+    sources#f:xm_gaiadr3_e_Plx: {skip_null: true}
+    conesearch#f:xm_gaiadr3_e_Plx: {skip_null: true}
+  crossmatch@gaia_dr3:fink.classification.assessment.variability.flag:
+    sources#f:xm_gaiadr3_VarFlag: {skip_null: true}
+    conesearch#f:xm_gaiadr3_VarFlag: {skip_null: true}
+  crossmatch@gcvs:fink.classification.assessment.catalogue.class:
+    sources#f:xm_gcvs_type: {skip_null: true}
+    conesearch#f:xm_gcvs_type: {skip_null: true}
+  crossmatch@vsx:fink.classification.assessment.catalogue.class:
+    sources#f:xm_vsx_Type: {skip_null: true}
+    conesearch#f:xm_vsx_Type: {skip_null: true}
+  crossmatch@simbad:fink.classification.assessment.catalogue.class:
+    sources#f:xm_simbad_otype: *skip_crossmatch_failure
+    conesearch#f:xm_simbad_otype: *skip_crossmatch_failure
+  crossmatch@spicy:fink.classification.assessment.catalogue.class:
+    sources#f:xm_spicy_class: {skip_null: true}
+    conesearch#f:xm_spicy_class: {skip_null: true}
+  crossmatch@3hsp:fink.classification.assessment.catalogue.class:
+    sources#f:xm_x3hsp_type: {skip_null: true}
+    conesearch#f:xm_x3hsp_type: {skip_null: true}
+  crossmatch@4lac:fink.classification.assessment.catalogue.class:
+    sources#f:xm_x4lac_type: {skip_null: true}
+    conesearch#f:xm_x4lac_type: {skip_null: true}
+  crossmatch@tns:fink.classification.assessment.catalogue.class:
+    sources#f:xm_tns_type: {skip_null: true}
+    conesearch#f:xm_tns_type: {skip_null: true}
+  crossmatch@tns:fink.redshift:
+    sources#f:xm_tns_redshift: {skip_null: true}
+    conesearch#f:xm_tns_redshift: {skip_null: true}
+  crossmatch@legacy_survey_dr8:fink.redshift:
+    sources#f:xm_legacydr8_zphot: {skip_null: true}
+    conesearch#f:xm_legacydr8_zphot: {skip_null: true}
+  crossmatch@legacy_survey_dr8:fink.redshift.error:
+    sources#f:xm_legacydr8_e_zphot: {skip_null: true}
+    conesearch#f:xm_legacydr8_e_zphot: {skip_null: true}
+  crossmatch@legacy_survey_dr8:fink.quality.photoz_flag:
+    sources#f:xm_legacydr8_fqual: {skip_null: true}
+    conesearch#f:xm_legacydr8_fqual: {skip_null: true}
+  crossmatch@legacy_survey_dr8:fink.classification.assessment.star.probability:
+    sources#f:xm_legacydr8_pstar: {skip_null: true}
+    conesearch#f:xm_legacydr8_pstar: {skip_null: true}
+  crossmatch@mangrove:fink.identity.twomass_id:
+    sources#f:xm_mangrove_2MASS_name: {skip_null: true}
+    conesearch#f:xm_mangrove_2MASS_name: {skip_null: true}
+  crossmatch@mangrove:fink.identity.hyperleda_id:
+    sources#f:xm_mangrove_HyperLEDA_name: {skip_null: true}
+    conesearch#f:xm_mangrove_HyperLEDA_name: {skip_null: true}
   crossmatch@mangrove:fink.distance.estimate.cosmological.luminosity:
     sources#f:xm_mangrove_lum_dist: &mangrove_positive_distance
       type: positive_float

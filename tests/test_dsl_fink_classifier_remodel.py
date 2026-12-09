@@ -62,8 +62,14 @@ def test_ztf_models_keep_each_native_number_and_payload_row(endpoint):
         for producer, path, raw in expected:
             record = by_row.get((f'classification@{producer}:fink', index))
             value = row.get(raw)
-            sentinel = 0.0 if raw == 'd:anomaly_score' else -1
-            if value is None or value == sentinel:
+            sentinels = {
+                'anomaly_detection': (0.0,),
+                'random_forest_snia': (-1, 0.0),
+                'snn': (-1, 0.0),
+                'kilonova': (-1, 0.0),
+                'microlensing': (-1, 0.0),
+            }.get(producer, (-1,))
+            if value is None or value in sentinels:
                 assert record is None or record.get(path) is None
             else:
                 assert record is not None, (endpoint, index, producer)
@@ -97,11 +103,11 @@ def test_ztf_models_keep_each_native_number_and_payload_row(endpoint):
 
 
 def test_one_sided_scores_get_target_taxa_without_becoming_voices():
-    first = {**fixture('ztf', 'objects')[0], 'd:mulens': 0.0, 'd:slsn_score': 0.01}
+    first = {**fixture('ztf', 'objects')[0], 'd:mulens': 0.1, 'd:slsn_score': 0.01}
     sentinel = {**first, 'd:mulens': -1, 'd:slsn_score': -1}
     portfolio, = build('ztf', 'objects', [first, sentinel])
     for producer, output, code, score in [
-        ('microlensing', 'microlensing', 2235, 0.0), ('superluminous', 'SLSN', 2242, 0.01),
+        ('microlensing', 'microlensing', 2235, 0.1), ('superluminous', 'SLSN', 2242, 0.01),
     ]:
         record, = [r for r in portfolio.records if r.semantic_type == f'classification@{producer}:fink']
         assert record.get(f'assessment.{output}.taxon') == (code,)
@@ -111,12 +117,12 @@ def test_one_sided_scores_get_target_taxa_without_becoming_voices():
 
 
 def test_contest_uses_the_delivered_question_and_its_reviewed_positive():
-    row = {**fixture('ztf', 'objects')[0], 'd:snn_snia_vs_nonia': 0.0,
+    row = {**fixture('ztf', 'objects')[0], 'd:snn_snia_vs_nonia': 0.2,
            'd:snn_sn_vs_all': -1, 'd:rf_snia_vs_nonia': 0.6, 'd:rf_kn_vs_nonkn': 0.07}
     portfolio, = build('ztf', 'objects', [row])
     records = {r.semantic_type: r for r in portfolio.records}
     snn = records['classification@snn:fink']
-    assert dict(snn.fields) == {'contest.SNIa.nonIa.probability': 0.0, 'contest.SNIa.taxon': (2222,)}
+    assert dict(snn.fields) == {'contest.SNIa.nonIa.probability': 0.2, 'contest.SNIa.taxon': (2222,)}
     assert not snn.has('contest.SNIa.within')
     assert not records['classification@random_forest_snia:fink'].has('contest.SNIa.taxon')
     kn = records['classification@kilonova:fink']

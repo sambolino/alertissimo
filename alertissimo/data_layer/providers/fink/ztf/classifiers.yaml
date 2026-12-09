@@ -846,7 +846,7 @@
           "status": "unreviewed"
         }
       ],
-      "sentinels": []
+      "sentinels": [0.0, -1]
     },
     {
       "producer": "microlensing",
@@ -862,7 +862,7 @@
       "vocabulary": [
         {"label": "microlensing", "codes": [2235], "scope": "candidate", "status": "candidate"}
       ],
-      "sentinels": []
+      "sentinels": [0.0, -1]
     },
     {
       "producer": "random_forest_snia",
@@ -888,7 +888,7 @@
           "status": "unreviewed"
         }
       ],
-      "sentinels": []
+      "sentinels": [0.0, -1]
     },
     {
       "producer": "superluminous",
@@ -948,7 +948,7 @@
           "status": "candidate"
         }
       ],
-      "sentinels": []
+      "sentinels": [0.0, -1]
     },
     {
       "producer": "sextractor",

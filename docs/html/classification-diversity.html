@@ -124,7 +124,7 @@
 <tr>
 <td>19 May and 23 June 2023</td>
 <td>none</td>
-<td>0.0 (not scored)</td>
+<td>unknown</td>
 </tr>
 <tr>
 <td>27 June 2023</td>
@@ -144,23 +144,23 @@
 <tr>
 <td>1 September 2023</td>
 <td>none</td>
-<td>0.0 (not scored)</td>
+<td>unknown</td>
 </tr>
 <tr>
 <td>11 December 2023 to 4 August 2024</td>
 <td>SN</td>
-<td>0.0 (not scored)</td>
+<td>unknown</td>
 </tr>
 <tr>
 <td>6 December 2024 to 5 February 2026</td>
 <td>Supernova</td>
-<td>0.0 (not scored)</td>
+<td>unknown</td>
 </tr>
 </tbody>
 </table>
 </div><p>Two lessons are already visible. A confident number is a model's opinion, not a fact: SuperNNova leaned towards a Type Ia, and the spectrum says Type II. And a label can change meaning over time: Fink's early "SN candidate" is its own judgement, while the later "SN" and "Supernova" are catalogue types it repeats. Alertissimo keeps track of that difference (chapter 6).</p>
 <details class="callout for-astronomers"><summary>For astronomers</summary><p>
-The timeline joins each Fink classification record to its alert through the record's <code>--derived_from--&gt;</code> edge to the alert's measurement (chapter 9). SuperNNova's "not scored" rows are 0.0 in Fink's API: fink-science (7.4.0, <code>fink_science/ztf/snn/processor.py</code>) scores only alerts passing <code>apply_selection_cuts_ztf</code> (at least two valid magnitudes, at most 90 days since the first detection, not a known solar-system object, and a SIMBAD type on its host list) and writes 0.0 for the rest. The six scored alerts lie between days 39 and 80 after the first detection; the next alert, on day 105, is 0.0. Alertissimo currently stores these zeros as probabilities; see <a href="#11-what-is-not-there-and-why">chapter 11</a>. ALeRCE's values are <code>lc_classifier</code> versions <code>hierarchical_rf_1.1.0</code> (LPV 0.2232) and <code>lc_classifier_1.1.13</code> (SNII 0.21216), <code>stamp_classifier_2025_beta</code> 2.0.0, 2.1.0 and 2.1.1 (SN 0.99998, 0.99623, 0.98635) and <code>stamp_classifier</code> 1.0.4 (bogus 0.42688). Evidence: <a href="https://github.com/sambolino/alertissimo/blob/main/docs/diversity/evidence/2026-12-09-classification.json"><code>2026-12-09-classification.json</code></a>.</p>
+The timeline joins each Fink classification record to its alert through the record's <code>--derived_from--&gt;</code> edge to the alert's measurement (chapter 9). In fink-science 7.4.0, SuperNNova scores alerts passing <code>apply_selection_cuts_ztf</code> (at least two valid magnitudes, at most 90 days since the first detection, no known solar-system object, and a SIMBAD type on its host list). The six scored alerts lie between days 39 and 80 after the first detection. Fink's API returned <code>0.0</code> for the unscored alert on day 105, which Alertissimo now treats as unknown. The original capture records the raw fill value. ALeRCE's values are <code>lc_classifier</code> versions <code>hierarchical_rf_1.1.0</code> (LPV 0.2232) and <code>lc_classifier_1.1.13</code> (SNII 0.21216), <code>stamp_classifier_2025_beta</code> 2.0.0, 2.1.0 and 2.1.1 (SN 0.99998, 0.99623, 0.98635) and <code>stamp_classifier</code> 1.0.4 (bogus 0.42688). See <a href="#11-what-is-not-there-and-why">chapter 11</a> and the <a href="https://github.com/sambolino/alertissimo/blob/main/docs/diversity/evidence/2026-12-09-classification.json">9 December capture</a>.</p>
 </details><h2 id="2-kinds-of-classifier-output">2. Kinds of classifier output<a class="headerlink" href="#2-kinds-of-classifier-output" title="Link to this section">#</a></h2>
 <p>"A classification" covers several quite different things. Alertissimo keeps them apart, because they answer different questions and can't be compared directly.</p>
 <pre class="mermaid">%%{init: {&quot;flowchart&quot;: {&quot;wrappingWidth&quot;: 420}}}%%
@@ -1046,10 +1046,10 @@ Lineage is a <code>--derived_from--&gt;</code> edge from the classification reco
 <p><strong>Abstentions are explicit.</strong> When a broker gives no usable answer, the record says why: <code>missing</code>, <code>sentinel</code>, <code>conflict</code>, <code>unsupported_version</code>, <code>input_scope_unresolved</code>, <code>headline_unresolved</code>, <code>recognized_no_proposition</code> or <code>unmapped_label</code>. Fink's Rubin TNS records for AT 2026qhm are <code>missing</code>: the object is registered at TNS, but has no spectroscopic class yet.</p>
 <p><strong>Held models.</strong> ANTARES's DeSoto interface is mapped, but no capture has shown an output, and its labels have no established definition. Superphot+ counts only with proof of which survey's data it classified, and the current captures lack that proof.</p>
 <p><strong>Open decisions,</strong> recorded in <a href="classification-policy.html#open-decisions-not-implemented">the policy</a>: whether ALeRCE/ZTF should prefer its forced-photometry classifier (which has a tidal-disruption class), Fink's "Tracklet" semantics, the membership of the <code>variable_star</code> union, and whether <code>confirm</code> should restrict support by basis (model, context or report).</p>
-<p><strong>Known defects found while writing this document,</strong> to be fixed in follow-up work:</p>
+<p><strong>Fink/ZTF score availability.</strong> SuperNNova (both contests), the random-forest Ia model, the kilonova model and the microlensing model use <code>0.0</code> for alerts they do not score. Alertissimo treats exact zero as unknown, including a genuine zero score, because the native output cannot distinguish the two. The raw values stay in receipts. This follows the same rule as the anomaly score.</p>
+<p><strong>Fink/Rubin scores.</strong> In fink-science 8.52.0, the SuperNNova binary processor can return zero for a batch whose formatted light curves are empty. The early-Ia random forest returns <code>-1</code> when it cannot fit the features. CATS fills unscored probability vectors with zeros, and Alertissimo already treats the resulting zero maximum as unknown. The score changes above apply to ZTF. See <a href="https://github.com/astrolabsoftware/fink-science/blob/8.52.0/fink_science/rubin/snn/processor.py">SuperNNova</a>, <a href="https://github.com/astrolabsoftware/fink-science/blob/8.52.0/fink_science/rubin/random_forest_snia/processor.py">early Ia</a> and <a href="https://github.com/astrolabsoftware/fink-science/blob/8.52.0/fink_science/rubin/cats/processor.py">CATS</a>.</p>
+<p><strong>SIMBAD lookup failures.</strong> Fink/Rubin copies the SIMBAD type into its embedded crossmatch assessment. Alertissimo treats <code>Fail</code> (lookup failure) and <code>nan</code> (missing type) as unknown in both places. The original AT 2026qhm capture preserves those values. See the <a href="crossmatch-diversity.html#9-what-is-not-there-and-why">crossmatch document</a>.</p>
 <aside class="callout limitation"><p class="callout-title">Limitation</p><p>
-<strong>Fink's 0.0 "not scored" values are stored as probabilities.</strong> Fink/ZTF's SuperNNova, random-forest Ia, kilonova and microlensing modules write 0.0 for every alert they don't score. Alertissimo keeps those zeros as real values. So "probability below 0.1" is wrongly <em>true</em> for SN 2023ixf's late alerts, which were never scored. The same rule was already fixed for Fink's anomaly score.</p>
-</aside><aside class="callout limitation"><p class="callout-title">Limitation</p><p>
 <strong>A taxon inside a count of classification records is always unknown.</strong> In <code>count(classification@… where best.taxon = "…")</code>, the class name isn't translated into codes, so the comparison can never be true or false. The program is accepted, which makes this easy to miss. Taxa on contest and assessment outputs inside a count, as in the ALeRCE example above, work.</p>
 </aside><div class="code-block" data-lang="dsl"><div class="highlight"><pre><span></span><code><span class="k">objects</span><span class="w"> </span><span class="n">ZTF23aaklqou</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">ztf</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">lasair</span>
 <span class="k">with</span><span class="w"> </span><span class="n">classification</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">lasair</span>
@@ -1057,11 +1057,9 @@ Lineage is a <code>--derived_from--&gt;</code> edge from the classification reco
 </code></pre></div>
 </div>
 <p>Today this is unknown for SN 2023ixf, although both of Lasair's TNS records say "SN II". Until it is fixed, compare <code>best.class</code> with the broker's own spelling inside a count, or use a producer-qualified path outside it.</p>
-<aside class="callout limitation"><p class="callout-title">Limitation</p><p>
-<strong>SIMBAD's failure marker becomes a label.</strong> On Fink/Rubin, SIMBAD's <code>Fail</code> (the lookup failed) is mapped as a catalogue type. It appears on AT 2026qhm's Fink classification as <code>assessment.crossmatch.class = "Fail"</code>, and on its SIMBAD match (see the <a href="crossmatch-diversity.html#9-what-is-not-there-and-why">crossmatch document</a>).</p>
-</aside><p><strong>The weekly audit.</strong> A scheduled check compares every pair's live classifier outputs with its inventory and reports new labels, new producers, new versions and labels that disappeared, so that unreviewed vocabulary doesn't go unnoticed. It reports in a rolling issue and may open a draft pull request for safe additions; nothing is merged without a maintainer's review.</p>
+<p><strong>The weekly audit.</strong> A scheduled check compares every pair's live classifier outputs with its inventory and reports new labels, new producers, new versions and labels that disappeared, so that unreviewed vocabulary doesn't go unnoticed. It reports in a rolling issue and may open a draft pull request for safe additions; nothing is merged without a maintainer's review.</p>
 <details class="callout for-astronomers"><summary>For astronomers</summary><p>
-Fink-science 7.4.0 selection cuts (<code>apply_selection_cuts_ztf</code> and friends): SuperNNova needs at least 2 valid magnitudes and at most 90 days of history; the random forest at least 4 and <code>ndethist</code> ≤ 20; kilonova <code>ndethist</code> ≤ 20 and under 20 days; microlensing <code>ndethist</code> &lt; 100 and at least 20 points. Unscored alerts are 0.0. The mappings currently map only −1 to unknown for these fields. The count defect is in predicate lowering: element-relative <code>best.taxon</code> under a classification collection is not recognised as a taxon path, so its literal stays a string. The audit is described in <a href="classification-policy.html#drift-checks-weekly-audit-and-review">Drift checks, weekly audit and review</a>.</p>
+Fink-science 7.4.0 selection cuts (<code>apply_selection_cuts_ztf</code> and friends): SuperNNova needs at least 2 valid magnitudes and at most 90 days of history; the random forest at least 4 and <code>ndethist</code> ≤ 20; kilonova <code>ndethist</code> ≤ 20 and under 20 days; microlensing <code>ndethist</code> &lt; 100 and at least 20 points. Fink delivers 0.0 for unscored alerts, and Alertissimo treats it as unknown. The count defect is in predicate lowering: element-relative <code>best.taxon</code> under a classification collection is not recognised as a taxon path, so its literal stays a string. The audit is described in <a href="classification-policy.html#drift-checks-weekly-audit-and-review">Drift checks, weekly audit and review</a>.</p>
 </details>
     </article>
     <footer class="page-footer">Generated from <a href="https://github.com/sambolino/alertissimo/blob/main/docs/diversity/classification.md"><code>docs/diversity/classification.md</code></a> by <code>scripts/build_docs.py</code>. Edit the Markdown, not this page.</footer>

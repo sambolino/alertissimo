@@ -31,18 +31,18 @@ Fink's classifications are made per alert, so they can be put on a timeline:
 
 | Alerts (UTC) | Fink's label | SuperNNova: Ia among supernovae |
 |---|---|---|
-| 19 May and 23 June 2023 | none | 0.0 (not scored) |
+| 19 May and 23 June 2023 | none | unknown |
 | 27 June 2023 | none | 0.74 |
 | 8 to 16 July 2023 | SN candidate | 0.78 to 0.82 |
 | 5 and 7 August 2023 | SN | 0.83 |
-| 1 September 2023 | none | 0.0 (not scored) |
-| 11 December 2023 to 4 August 2024 | SN | 0.0 (not scored) |
-| 6 December 2024 to 5 February 2026 | Supernova | 0.0 (not scored) |
+| 1 September 2023 | none | unknown |
+| 11 December 2023 to 4 August 2024 | SN | unknown |
+| 6 December 2024 to 5 February 2026 | Supernova | unknown |
 
 Two lessons are already visible. A confident number is a model's opinion, not a fact: SuperNNova leaned towards a Type Ia, and the spectrum says Type II. And a label can change meaning over time: Fink's early "SN candidate" is its own judgement, while the later "SN" and "Supernova" are catalogue types it repeats. Alertissimo keeps track of that difference (chapter 6).
 
 > **For astronomers**
-> The timeline joins each Fink classification record to its alert through the record's `--derived_from-->` edge to the alert's measurement (chapter 9). SuperNNova's "not scored" rows are 0.0 in Fink's API: fink-science (7.4.0, `fink_science/ztf/snn/processor.py`) scores only alerts passing `apply_selection_cuts_ztf` (at least two valid magnitudes, at most 90 days since the first detection, not a known solar-system object, and a SIMBAD type on its host list) and writes 0.0 for the rest. The six scored alerts lie between days 39 and 80 after the first detection; the next alert, on day 105, is 0.0. Alertissimo currently stores these zeros as probabilities; see [chapter 11](#11-what-is-not-there-and-why). ALeRCE's values are `lc_classifier` versions `hierarchical_rf_1.1.0` (LPV 0.2232) and `lc_classifier_1.1.13` (SNII 0.21216), `stamp_classifier_2025_beta` 2.0.0, 2.1.0 and 2.1.1 (SN 0.99998, 0.99623, 0.98635) and `stamp_classifier` 1.0.4 (bogus 0.42688). Evidence: [`2026-12-09-classification.json`](evidence/2026-12-09-classification.json).
+> The timeline joins each Fink classification record to its alert through the record's `--derived_from-->` edge to the alert's measurement (chapter 9). In fink-science 7.4.0, SuperNNova scores alerts passing `apply_selection_cuts_ztf` (at least two valid magnitudes, at most 90 days since the first detection, no known solar-system object, and a SIMBAD type on its host list). The six scored alerts lie between days 39 and 80 after the first detection. Fink's API returned `0.0` for the unscored alert on day 105, which Alertissimo now treats as unknown. The original capture records the raw fill value. ALeRCE's values are `lc_classifier` versions `hierarchical_rf_1.1.0` (LPV 0.2232) and `lc_classifier_1.1.13` (SNII 0.21216), `stamp_classifier_2025_beta` 2.0.0, 2.1.0 and 2.1.1 (SN 0.99998, 0.99623, 0.98635) and `stamp_classifier` 1.0.4 (bogus 0.42688). See [chapter 11](#11-what-is-not-there-and-why) and the [9 December capture](evidence/2026-12-09-classification.json).
 
 ## 2. Kinds of classifier output
 
@@ -533,10 +533,11 @@ These are the gaps that affect classifications today.
 
 **Open decisions,** recorded in [the policy](../classification_headline_policy.md#open-decisions-not-implemented): whether ALeRCE/ZTF should prefer its forced-photometry classifier (which has a tidal-disruption class), Fink's "Tracklet" semantics, the membership of the `variable_star` union, and whether `confirm` should restrict support by basis (model, context or report).
 
-**Known defects found while writing this document,** to be fixed in follow-up work:
+**Fink/ZTF score availability.** SuperNNova (both contests), the random-forest Ia model, the kilonova model and the microlensing model use `0.0` for alerts they do not score. Alertissimo treats exact zero as unknown, including a genuine zero score, because the native output cannot distinguish the two. The raw values stay in receipts. This follows the same rule as the anomaly score.
 
-> **Limitation**
-> **Fink's 0.0 "not scored" values are stored as probabilities.** Fink/ZTF's SuperNNova, random-forest Ia, kilonova and microlensing modules write 0.0 for every alert they don't score. Alertissimo keeps those zeros as real values. So "probability below 0.1" is wrongly *true* for SN 2023ixf's late alerts, which were never scored. The same rule was already fixed for Fink's anomaly score.
+**Fink/Rubin scores.** In fink-science 8.52.0, the SuperNNova binary processor can return zero for a batch whose formatted light curves are empty. The early-Ia random forest returns `-1` when it cannot fit the features. CATS fills unscored probability vectors with zeros, and Alertissimo already treats the resulting zero maximum as unknown. The score changes above apply to ZTF. See [SuperNNova](https://github.com/astrolabsoftware/fink-science/blob/8.52.0/fink_science/rubin/snn/processor.py), [early Ia](https://github.com/astrolabsoftware/fink-science/blob/8.52.0/fink_science/rubin/random_forest_snia/processor.py) and [CATS](https://github.com/astrolabsoftware/fink-science/blob/8.52.0/fink_science/rubin/cats/processor.py).
+
+**SIMBAD lookup failures.** Fink/Rubin copies the SIMBAD type into its embedded crossmatch assessment. Alertissimo treats `Fail` (lookup failure) and `nan` (missing type) as unknown in both places. The original AT 2026qhm capture preserves those values. See the [crossmatch document](crossmatch.md#9-what-is-not-there-and-why).
 
 > **Limitation**
 > **A taxon inside a count of classification records is always unknown.** In `count(classification@… where best.taxon = "…")`, the class name isn't translated into codes, so the comparison can never be true or false. The program is accepted, which makes this easy to miss. Taxa on contest and assessment outputs inside a count, as in the ALeRCE example above, work.
@@ -549,10 +550,7 @@ filter count(classification@tns:lasair where best.taxon = "snii") >= 1
 
 Today this is unknown for SN 2023ixf, although both of Lasair's TNS records say "SN II". Until it is fixed, compare `best.class` with the broker's own spelling inside a count, or use a producer-qualified path outside it.
 
-> **Limitation**
-> **SIMBAD's failure marker becomes a label.** On Fink/Rubin, SIMBAD's `Fail` (the lookup failed) is mapped as a catalogue type. It appears on AT 2026qhm's Fink classification as `assessment.crossmatch.class = "Fail"`, and on its SIMBAD match (see the [crossmatch document](crossmatch.md#9-what-is-not-there-and-why)).
-
 **The weekly audit.** A scheduled check compares every pair's live classifier outputs with its inventory and reports new labels, new producers, new versions and labels that disappeared, so that unreviewed vocabulary doesn't go unnoticed. It reports in a rolling issue and may open a draft pull request for safe additions; nothing is merged without a maintainer's review.
 
 > **For astronomers**
-> Fink-science 7.4.0 selection cuts (`apply_selection_cuts_ztf` and friends): SuperNNova needs at least 2 valid magnitudes and at most 90 days of history; the random forest at least 4 and `ndethist` ≤ 20; kilonova `ndethist` ≤ 20 and under 20 days; microlensing `ndethist` < 100 and at least 20 points. Unscored alerts are 0.0. The mappings currently map only −1 to unknown for these fields. The count defect is in predicate lowering: element-relative `best.taxon` under a classification collection is not recognised as a taxon path, so its literal stays a string. The audit is described in [Drift checks, weekly audit and review](../classification_headline_policy.md#drift-checks-weekly-audit-and-review).
+> Fink-science 7.4.0 selection cuts (`apply_selection_cuts_ztf` and friends): SuperNNova needs at least 2 valid magnitudes and at most 90 days of history; the random forest at least 4 and `ndethist` ≤ 20; kilonova `ndethist` ≤ 20 and under 20 days; microlensing `ndethist` < 100 and at least 20 points. Fink delivers 0.0 for unscored alerts, and Alertissimo treats it as unknown. The count defect is in predicate lowering: element-relative `best.taxon` under a classification collection is not recognised as a taxon path, so its literal stays a string. The audit is described in [Drift checks, weekly audit and review](../classification_headline_policy.md#drift-checks-weekly-audit-and-review).
