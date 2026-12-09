@@ -14,6 +14,11 @@ payloads:
       field: oid
     endpoint: query_objects
     description: Classification-bearing object-search rows; each row emits object identity and position alongside its independent classifier result.
+  query_magstats:
+    path: "[]"
+    object_partition: {mode: field, field: oid}
+    endpoint: query_magstats
+    description: Rubin DiaObject snapshot with TAI validity MJD, difference-image PSF flux in nJy, signed slope in nJy/day and separate science-image forced means.
   query_features:
     path: "[]"
     endpoint: query_features
@@ -439,6 +444,7 @@ mappings:
   summary@lsst:alerce.identity.object_id:
   - query_objects#oid
   - query_object#oid
+  - query_magstats#oid
   summary@lsst:alerce.position.ra:
   - query_objects#meanra
   - query_object#meanra
@@ -459,6 +465,128 @@ mappings:
   - query_object#deltamjd
   summary@lsst:alerce.detection_count:
   - query_object#n_det
+  summary@lsst:alerce.time.snapshot_mjd:
+  - query_magstats#validityStartMjdTai
+  summary@lsst:alerce.photometry.u.psf.flux.mean:
+  - query_magstats#u_psfFluxMean
+  summary@lsst:alerce.photometry.u.psf.flux.mean.error:
+  - query_magstats#u_psfFluxMeanErr
+  summary@lsst:alerce.photometry.u.psf.flux.sigma:
+  - query_magstats#u_psfFluxSigma
+  summary@lsst:alerce.photometry.u.psf.flux.measurement_count:
+  - query_magstats#u_psfFluxNdata
+  summary@lsst:alerce.photometry.u.psf.flux.minimum:
+  - query_magstats#u_psfFluxMin
+  summary@lsst:alerce.photometry.u.psf.flux.maximum:
+  - query_magstats#u_psfFluxMax
+  summary@lsst:alerce.photometry.u.psf.flux.maximum_slope:
+  - query_magstats#u_psfFluxMaxSlope
+  summary@lsst:alerce.photometry.u.psf.flux.error.mean:
+  - query_magstats#u_psfFluxErrMean
+  summary@lsst:alerce.forced_photometry.u.psf.flux.mean:
+  - query_magstats#u_scienceFluxMean
+  summary@lsst:alerce.forced_photometry.u.psf.flux.mean.error:
+  - query_magstats#u_scienceFluxMeanErr
+  summary@lsst:alerce.photometry.g.psf.flux.mean:
+  - query_magstats#g_psfFluxMean
+  summary@lsst:alerce.photometry.g.psf.flux.mean.error:
+  - query_magstats#g_psfFluxMeanErr
+  summary@lsst:alerce.photometry.g.psf.flux.sigma:
+  - query_magstats#g_psfFluxSigma
+  summary@lsst:alerce.photometry.g.psf.flux.measurement_count:
+  - query_magstats#g_psfFluxNdata
+  summary@lsst:alerce.photometry.g.psf.flux.minimum:
+  - query_magstats#g_psfFluxMin
+  summary@lsst:alerce.photometry.g.psf.flux.maximum:
+  - query_magstats#g_psfFluxMax
+  summary@lsst:alerce.photometry.g.psf.flux.maximum_slope:
+  - query_magstats#g_psfFluxMaxSlope
+  summary@lsst:alerce.photometry.g.psf.flux.error.mean:
+  - query_magstats#g_psfFluxErrMean
+  summary@lsst:alerce.forced_photometry.g.psf.flux.mean:
+  - query_magstats#g_scienceFluxMean
+  summary@lsst:alerce.forced_photometry.g.psf.flux.mean.error:
+  - query_magstats#g_scienceFluxMeanErr
+  summary@lsst:alerce.photometry.r.psf.flux.mean:
+  - query_magstats#r_psfFluxMean
+  summary@lsst:alerce.photometry.r.psf.flux.mean.error:
+  - query_magstats#r_psfFluxMeanErr
+  summary@lsst:alerce.photometry.r.psf.flux.sigma:
+  - query_magstats#r_psfFluxSigma
+  summary@lsst:alerce.photometry.r.psf.flux.measurement_count:
+  - query_magstats#r_psfFluxNdata
+  summary@lsst:alerce.photometry.r.psf.flux.minimum:
+  - query_magstats#r_psfFluxMin
+  summary@lsst:alerce.photometry.r.psf.flux.maximum:
+  - query_magstats#r_psfFluxMax
+  summary@lsst:alerce.photometry.r.psf.flux.maximum_slope:
+  - query_magstats#r_psfFluxMaxSlope
+  summary@lsst:alerce.photometry.r.psf.flux.error.mean:
+  - query_magstats#r_psfFluxErrMean
+  summary@lsst:alerce.forced_photometry.r.psf.flux.mean:
+  - query_magstats#r_scienceFluxMean
+  summary@lsst:alerce.forced_photometry.r.psf.flux.mean.error:
+  - query_magstats#r_scienceFluxMeanErr
+  summary@lsst:alerce.photometry.i.psf.flux.mean:
+  - query_magstats#i_psfFluxMean
+  summary@lsst:alerce.photometry.i.psf.flux.mean.error:
+  - query_magstats#i_psfFluxMeanErr
+  summary@lsst:alerce.photometry.i.psf.flux.sigma:
+  - query_magstats#i_psfFluxSigma
+  summary@lsst:alerce.photometry.i.psf.flux.measurement_count:
+  - query_magstats#i_psfFluxNdata
+  summary@lsst:alerce.photometry.i.psf.flux.minimum:
+  - query_magstats#i_psfFluxMin
+  summary@lsst:alerce.photometry.i.psf.flux.maximum:
+  - query_magstats#i_psfFluxMax
+  summary@lsst:alerce.photometry.i.psf.flux.maximum_slope:
+  - query_magstats#i_psfFluxMaxSlope
+  summary@lsst:alerce.photometry.i.psf.flux.error.mean:
+  - query_magstats#i_psfFluxErrMean
+  summary@lsst:alerce.forced_photometry.i.psf.flux.mean:
+  - query_magstats#i_scienceFluxMean
+  summary@lsst:alerce.forced_photometry.i.psf.flux.mean.error:
+  - query_magstats#i_scienceFluxMeanErr
+  summary@lsst:alerce.photometry.z.psf.flux.mean:
+  - query_magstats#z_psfFluxMean
+  summary@lsst:alerce.photometry.z.psf.flux.mean.error:
+  - query_magstats#z_psfFluxMeanErr
+  summary@lsst:alerce.photometry.z.psf.flux.sigma:
+  - query_magstats#z_psfFluxSigma
+  summary@lsst:alerce.photometry.z.psf.flux.measurement_count:
+  - query_magstats#z_psfFluxNdata
+  summary@lsst:alerce.photometry.z.psf.flux.minimum:
+  - query_magstats#z_psfFluxMin
+  summary@lsst:alerce.photometry.z.psf.flux.maximum:
+  - query_magstats#z_psfFluxMax
+  summary@lsst:alerce.photometry.z.psf.flux.maximum_slope:
+  - query_magstats#z_psfFluxMaxSlope
+  summary@lsst:alerce.photometry.z.psf.flux.error.mean:
+  - query_magstats#z_psfFluxErrMean
+  summary@lsst:alerce.forced_photometry.z.psf.flux.mean:
+  - query_magstats#z_scienceFluxMean
+  summary@lsst:alerce.forced_photometry.z.psf.flux.mean.error:
+  - query_magstats#z_scienceFluxMeanErr
+  summary@lsst:alerce.photometry.y.psf.flux.mean:
+  - query_magstats#y_psfFluxMean
+  summary@lsst:alerce.photometry.y.psf.flux.mean.error:
+  - query_magstats#y_psfFluxMeanErr
+  summary@lsst:alerce.photometry.y.psf.flux.sigma:
+  - query_magstats#y_psfFluxSigma
+  summary@lsst:alerce.photometry.y.psf.flux.measurement_count:
+  - query_magstats#y_psfFluxNdata
+  summary@lsst:alerce.photometry.y.psf.flux.minimum:
+  - query_magstats#y_psfFluxMin
+  summary@lsst:alerce.photometry.y.psf.flux.maximum:
+  - query_magstats#y_psfFluxMax
+  summary@lsst:alerce.photometry.y.psf.flux.maximum_slope:
+  - query_magstats#y_psfFluxMaxSlope
+  summary@lsst:alerce.photometry.y.psf.flux.error.mean:
+  - query_magstats#y_psfFluxErrMean
+  summary@lsst:alerce.forced_photometry.y.psf.flux.mean:
+  - query_magstats#y_scienceFluxMean
+  summary@lsst:alerce.forced_photometry.y.psf.flux.mean.error:
+  - query_magstats#y_scienceFluxMeanErr
   classification@{producer}:alerce.provenance.producer.name:
   - query_objects#classifier_name
   - query_probabilities#classifier_name
@@ -467,6 +595,8 @@ mappings:
   - query_probabilities#classifier_version
   classification@{producer}:alerce.best.class:
   - query_objects#class_name
+  classification@{producer}:alerce.best.rank:
+  - query_objects#ranking
   classification@{producer}:alerce.best.probability:
   - query_objects#probability
   classification@{producer}:alerce.assessment.{output}:
@@ -870,6 +1000,132 @@ mappings:
   - query_forced_photometry#psfFluxErr
   - query_lightcurve.forced_photometry#psfFluxErr
 transforms:
+  classification@{producer}:alerce.best.rank:
+    query_objects#ranking:
+      skip_null: true
+      requires: [class_name, classifier_name]
+  summary@lsst:alerce.time.snapshot_mjd:
+    query_magstats#validityStartMjdTai: {skip_null: true}
+  summary@lsst:alerce.photometry.u.psf.flux.mean:
+    query_magstats#u_psfFluxMean: {skip_null: true}
+  summary@lsst:alerce.photometry.u.psf.flux.mean.error:
+    query_magstats#u_psfFluxMeanErr: {skip_null: true}
+  summary@lsst:alerce.photometry.u.psf.flux.sigma:
+    query_magstats#u_psfFluxSigma: {skip_null: true}
+  summary@lsst:alerce.photometry.u.psf.flux.measurement_count:
+    query_magstats#u_psfFluxNdata: {skip_null: true}
+  summary@lsst:alerce.photometry.u.psf.flux.minimum:
+    query_magstats#u_psfFluxMin: {skip_null: true}
+  summary@lsst:alerce.photometry.u.psf.flux.maximum:
+    query_magstats#u_psfFluxMax: {skip_null: true}
+  summary@lsst:alerce.photometry.u.psf.flux.maximum_slope:
+    query_magstats#u_psfFluxMaxSlope: {skip_null: true}
+  summary@lsst:alerce.photometry.u.psf.flux.error.mean:
+    query_magstats#u_psfFluxErrMean: {skip_null: true}
+  summary@lsst:alerce.forced_photometry.u.psf.flux.mean:
+    query_magstats#u_scienceFluxMean: {skip_null: true}
+  summary@lsst:alerce.forced_photometry.u.psf.flux.mean.error:
+    query_magstats#u_scienceFluxMeanErr: {skip_null: true}
+  summary@lsst:alerce.photometry.g.psf.flux.mean:
+    query_magstats#g_psfFluxMean: {skip_null: true}
+  summary@lsst:alerce.photometry.g.psf.flux.mean.error:
+    query_magstats#g_psfFluxMeanErr: {skip_null: true}
+  summary@lsst:alerce.photometry.g.psf.flux.sigma:
+    query_magstats#g_psfFluxSigma: {skip_null: true}
+  summary@lsst:alerce.photometry.g.psf.flux.measurement_count:
+    query_magstats#g_psfFluxNdata: {skip_null: true}
+  summary@lsst:alerce.photometry.g.psf.flux.minimum:
+    query_magstats#g_psfFluxMin: {skip_null: true}
+  summary@lsst:alerce.photometry.g.psf.flux.maximum:
+    query_magstats#g_psfFluxMax: {skip_null: true}
+  summary@lsst:alerce.photometry.g.psf.flux.maximum_slope:
+    query_magstats#g_psfFluxMaxSlope: {skip_null: true}
+  summary@lsst:alerce.photometry.g.psf.flux.error.mean:
+    query_magstats#g_psfFluxErrMean: {skip_null: true}
+  summary@lsst:alerce.forced_photometry.g.psf.flux.mean:
+    query_magstats#g_scienceFluxMean: {skip_null: true}
+  summary@lsst:alerce.forced_photometry.g.psf.flux.mean.error:
+    query_magstats#g_scienceFluxMeanErr: {skip_null: true}
+  summary@lsst:alerce.photometry.r.psf.flux.mean:
+    query_magstats#r_psfFluxMean: {skip_null: true}
+  summary@lsst:alerce.photometry.r.psf.flux.mean.error:
+    query_magstats#r_psfFluxMeanErr: {skip_null: true}
+  summary@lsst:alerce.photometry.r.psf.flux.sigma:
+    query_magstats#r_psfFluxSigma: {skip_null: true}
+  summary@lsst:alerce.photometry.r.psf.flux.measurement_count:
+    query_magstats#r_psfFluxNdata: {skip_null: true}
+  summary@lsst:alerce.photometry.r.psf.flux.minimum:
+    query_magstats#r_psfFluxMin: {skip_null: true}
+  summary@lsst:alerce.photometry.r.psf.flux.maximum:
+    query_magstats#r_psfFluxMax: {skip_null: true}
+  summary@lsst:alerce.photometry.r.psf.flux.maximum_slope:
+    query_magstats#r_psfFluxMaxSlope: {skip_null: true}
+  summary@lsst:alerce.photometry.r.psf.flux.error.mean:
+    query_magstats#r_psfFluxErrMean: {skip_null: true}
+  summary@lsst:alerce.forced_photometry.r.psf.flux.mean:
+    query_magstats#r_scienceFluxMean: {skip_null: true}
+  summary@lsst:alerce.forced_photometry.r.psf.flux.mean.error:
+    query_magstats#r_scienceFluxMeanErr: {skip_null: true}
+  summary@lsst:alerce.photometry.i.psf.flux.mean:
+    query_magstats#i_psfFluxMean: {skip_null: true}
+  summary@lsst:alerce.photometry.i.psf.flux.mean.error:
+    query_magstats#i_psfFluxMeanErr: {skip_null: true}
+  summary@lsst:alerce.photometry.i.psf.flux.sigma:
+    query_magstats#i_psfFluxSigma: {skip_null: true}
+  summary@lsst:alerce.photometry.i.psf.flux.measurement_count:
+    query_magstats#i_psfFluxNdata: {skip_null: true}
+  summary@lsst:alerce.photometry.i.psf.flux.minimum:
+    query_magstats#i_psfFluxMin: {skip_null: true}
+  summary@lsst:alerce.photometry.i.psf.flux.maximum:
+    query_magstats#i_psfFluxMax: {skip_null: true}
+  summary@lsst:alerce.photometry.i.psf.flux.maximum_slope:
+    query_magstats#i_psfFluxMaxSlope: {skip_null: true}
+  summary@lsst:alerce.photometry.i.psf.flux.error.mean:
+    query_magstats#i_psfFluxErrMean: {skip_null: true}
+  summary@lsst:alerce.forced_photometry.i.psf.flux.mean:
+    query_magstats#i_scienceFluxMean: {skip_null: true}
+  summary@lsst:alerce.forced_photometry.i.psf.flux.mean.error:
+    query_magstats#i_scienceFluxMeanErr: {skip_null: true}
+  summary@lsst:alerce.photometry.z.psf.flux.mean:
+    query_magstats#z_psfFluxMean: {skip_null: true}
+  summary@lsst:alerce.photometry.z.psf.flux.mean.error:
+    query_magstats#z_psfFluxMeanErr: {skip_null: true}
+  summary@lsst:alerce.photometry.z.psf.flux.sigma:
+    query_magstats#z_psfFluxSigma: {skip_null: true}
+  summary@lsst:alerce.photometry.z.psf.flux.measurement_count:
+    query_magstats#z_psfFluxNdata: {skip_null: true}
+  summary@lsst:alerce.photometry.z.psf.flux.minimum:
+    query_magstats#z_psfFluxMin: {skip_null: true}
+  summary@lsst:alerce.photometry.z.psf.flux.maximum:
+    query_magstats#z_psfFluxMax: {skip_null: true}
+  summary@lsst:alerce.photometry.z.psf.flux.maximum_slope:
+    query_magstats#z_psfFluxMaxSlope: {skip_null: true}
+  summary@lsst:alerce.photometry.z.psf.flux.error.mean:
+    query_magstats#z_psfFluxErrMean: {skip_null: true}
+  summary@lsst:alerce.forced_photometry.z.psf.flux.mean:
+    query_magstats#z_scienceFluxMean: {skip_null: true}
+  summary@lsst:alerce.forced_photometry.z.psf.flux.mean.error:
+    query_magstats#z_scienceFluxMeanErr: {skip_null: true}
+  summary@lsst:alerce.photometry.y.psf.flux.mean:
+    query_magstats#y_psfFluxMean: {skip_null: true}
+  summary@lsst:alerce.photometry.y.psf.flux.mean.error:
+    query_magstats#y_psfFluxMeanErr: {skip_null: true}
+  summary@lsst:alerce.photometry.y.psf.flux.sigma:
+    query_magstats#y_psfFluxSigma: {skip_null: true}
+  summary@lsst:alerce.photometry.y.psf.flux.measurement_count:
+    query_magstats#y_psfFluxNdata: {skip_null: true}
+  summary@lsst:alerce.photometry.y.psf.flux.minimum:
+    query_magstats#y_psfFluxMin: {skip_null: true}
+  summary@lsst:alerce.photometry.y.psf.flux.maximum:
+    query_magstats#y_psfFluxMax: {skip_null: true}
+  summary@lsst:alerce.photometry.y.psf.flux.maximum_slope:
+    query_magstats#y_psfFluxMaxSlope: {skip_null: true}
+  summary@lsst:alerce.photometry.y.psf.flux.error.mean:
+    query_magstats#y_psfFluxErrMean: {skip_null: true}
+  summary@lsst:alerce.forced_photometry.y.psf.flux.mean:
+    query_magstats#y_scienceFluxMean: {skip_null: true}
+  summary@lsst:alerce.forced_photometry.y.psf.flux.mean.error:
+    query_magstats#y_scienceFluxMeanErr: {skip_null: true}
   crossmatch@twomass_psc:alerce.position.ra:
     catshtm_crossmatch#2MASS.RA.value:
       type: to_float

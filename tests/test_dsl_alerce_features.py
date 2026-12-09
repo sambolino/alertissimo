@@ -196,7 +196,7 @@ def test_summary_recipe_scope_and_spelling_hints():
                             continue_from=None)
     assert not bad_pair.is_runnable
     broad = validate_dsl(source + "with summary.photometry", continue_from=None)
-    assert not broad.is_runnable
+    assert [p.endpoint for p in broad.plan.steps[1].endpoint_plans] == ["query_magstats"]
     where = validate_dsl(source + "with summary.feature\nwhere summary.feature.Coordinate_x > 0",
                          continue_from=None)
     assert [p.endpoint for p in where.plan.steps[1].endpoint_plans] == ["query_features"]

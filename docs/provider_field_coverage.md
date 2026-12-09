@@ -1541,6 +1541,39 @@ filter crossmatch@gaia_dr3:antares.classification.assessment.dsc_star.probabilit
 This is a matched-source condition, not the candidate's class. No new live result
 for this object is claimed here.
 
+## ALeRCE photometric statistics
+
+Request these statistics through the existing summary recipes, for example
+`with summary.photometry.g.psf.mag` on ZTF or
+`with summary.photometry.g.psf.flux` on Rubin. The endpoint is bound to each
+candidate. Ordinary object lookups keep their existing route. A request for
+both statistics and features acquires both receipts.
+
+- **ZTF.** Each legacy magstats row supplies one band's PSF difference-magnitude
+  statistics in mag, its own contributing detection count, and first and last
+  epochs in MJD UTC. The captured g and r means are 16.074663 and 13.769836 mag
+  for 677 and 367 measurements, respectively. They match the differences
+  recorded as `magpsf`. The reported scatter uses population standard deviation.
+  The `corrected`, `ndubious`, and `stellar` fields stay raw as correction
+  diagnostics. The correction-step ID stays raw as pipeline provenance.
+- **Rubin.** The statistics REST response supplies a DiaObject validity
+  snapshot in MJD TAI, with difference-image PSF weighted means, aggregate
+  errors, counts, scatter and extrema per band. The flux unit is nJy and the
+  maximum signed time-ordered slope is in nJy/day. Adjacent observations in the
+  same capture reproduce the large g and r slopes over roughly 46 and 37 seconds.
+  Science-image weighted means and their uncertainties map to
+  `forced_photometry.<band>.psf.flux.mean` and its `.error` leaf. Legacy
+  `fpFluxMean` fields, rounded astrometry, unverified first and last epochs,
+  and the rolling 12-month DiaSource count stay raw.
+- **Other reviewed fields.** ZTF forced-photometry readout channel `rcid`
+  maps on measurements and the corresponding lightcurve forced points. Rubin
+  discovery rows preserve their native rank on the same selected classifier
+  record.
+
+The ledgers use four dispositions for held fields. The original inventory
+contributes 685 ZTF and 667 Rubin entries. Later catsHTM captures add 72 entries
+per survey, and the Rubin statistics capture adds 20 held fields.
+
 ## Native producer names (D5)
 
 Producer names use `[A-Za-z0-9][A-Za-z0-9_-]*` and must contain at least one ASCII

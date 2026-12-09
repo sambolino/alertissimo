@@ -38,7 +38,7 @@ Counts are distinct observed scalar leaf paths after homogeneous list rows are c
 
 The audit covers the captured core object, detection, forced-photometry, light-curve, and classification payloads. `query_objects` is classification-bearing: one OID can occur in multiple rows because separate classifiers contribute selected results. Each captured rank-1 result remains an independent `classification@{producer}:alerce` record, with the classifier/model as producer and ALeRCE as channel. The row `oid` is also emitted as a minimal `summary@lsst:alerce` so the classifier result retains its object association through the shared internal payload key/index. Repeated same-OID rows can therefore produce duplicate minimal summaries; generic summary deduplication is intentionally outside this corrective patch. The remaining repeated object-statistic columns stay intentionally unmapped rather than duplicating the full summary for every classifier row. Full probability rows remain assessments rather than synthesized winners.
 
-No authoritative active payload is claimed for unsupported Python-client `query_magstats`, for a non-empty non-detection row, or for uncaptured `query_feature`, classifier/class vocabulary, stamp, AVRO, or catsHTM methods.
+The Python-client capture supplies no nonempty non-detection row or results for uncaptured `query_feature`, classifier/class vocabulary, stamp, AVRO, or catsHTM methods.
 
 
 ## December REST feature captures
@@ -65,3 +65,14 @@ PYTHONPATH=. python scripts/generate_feature_name_hints.py \
 
 For ZTF, use the `ztf` paths in the same command. Names are scoped to observed
 feature containers and provide spelling hints for future requests.
+
+
+## December REST magstats capture
+
+`query_magstats.json` contains the 82-field DiaObject statistics row for
+`170587117485817955`, captured from the Rubin REST endpoint
+`/magstat_api/magstats?survey_id=lsst&oid=170587117485817955`. The August
+Python-client outcome above remains part of the capture record. The REST
+snapshot preserves the original nulls and rounded values. The normalization
+tests also use the August detection rows to recompute the reported maximum
+signed slopes in nJy/day for g, r and i.

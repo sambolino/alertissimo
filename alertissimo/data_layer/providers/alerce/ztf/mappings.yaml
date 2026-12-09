@@ -43,7 +43,7 @@ payloads:
     path: '[]'
     object_partition:
       mode: single
-    description: query_magstats response payload.
+    description: Per-band legacy ZTF PSF difference-magnitude statistics with UTC MJDs and the native population sigma.
     endpoint: query_magstats
   query_probabilities:
     path: '[]'
@@ -579,6 +579,8 @@ mappings:
   measurement@ztf:alerce.provenance.producer.program.field:
   - query_lightcurve.detections#field
   - query_forced_photometry#field
+  measurement@ztf:alerce.provenance.producer.rcid:
+  - query_forced_photometry#rcid
   measurement@ztf:alerce.provenance.producer.program.id:
   - query_lightcurve.detections#programid
   - query_forced_photometry#programid
@@ -600,6 +602,26 @@ mappings:
   - query_forced_photometry#e_mag_corr_ext
   summary@ztf:alerce.photometry.{filter}:
   - query_magstats#fid
+  summary@ztf:alerce.photometry.{filter}.psf.mag.mean:
+  - query_magstats#magmean
+  summary@ztf:alerce.photometry.{filter}.psf.mag.median:
+  - query_magstats#magmedian
+  summary@ztf:alerce.photometry.{filter}.psf.mag.minimum:
+  - query_magstats#magmin
+  summary@ztf:alerce.photometry.{filter}.psf.mag.maximum:
+  - query_magstats#magmax
+  summary@ztf:alerce.photometry.{filter}.psf.mag.sigma:
+  - query_magstats#magsigma
+  summary@ztf:alerce.photometry.{filter}.psf.mag.first:
+  - query_magstats#magfirst
+  summary@ztf:alerce.photometry.{filter}.psf.mag.first.mjd:
+  - query_magstats#firstmjd
+  summary@ztf:alerce.photometry.{filter}.psf.mag.last:
+  - query_magstats#maglast
+  summary@ztf:alerce.photometry.{filter}.psf.mag.last.mjd:
+  - query_magstats#lastmjd
+  summary@ztf:alerce.photometry.{filter}.psf.mag.measurement_count:
+  - query_magstats#ndet
   summary@ztf:alerce.position.ra.error:
   - query_object#sigmara
   - query_objects#sigmara
@@ -771,6 +793,8 @@ mappings:
   - query_forced_photometry#dubious
   lightcurve@ztf:alerce.forced_photometry_points.provenance.producer.program.field:
   - query_forced_photometry#field
+  lightcurve@ztf:alerce.forced_photometry_points.provenance.producer.rcid:
+  - query_forced_photometry#rcid
   lightcurve@ztf:alerce.forced_photometry_points.provenance.producer.program.id:
   - query_forced_photometry#programid
   lightcurve@ztf:alerce.forced_photometry_points.forced_photometry.{filter}:
@@ -792,6 +816,10 @@ mappings:
   lightcurve@ztf:alerce.forced_photometry_points.time.exposure:
   - query_forced_photometry#exptime
 transforms:
+  lightcurve@ztf:alerce.forced_photometry_points.provenance.producer.rcid:
+    query_forced_photometry#rcid: {skip_null: true}
+  measurement@ztf:alerce.provenance.producer.rcid:
+    query_forced_photometry#rcid: {skip_null: true}
   crossmatch@twomass_psc:alerce.position.ra:
     catshtm_crossmatch#2MASS.RA.value:
       type: to_float
@@ -1767,7 +1795,28 @@ transforms:
         '2': r
         3: i
         '3': i
-      default: unknown
+      default: null
+      skip_null: true
+  summary@ztf:alerce.photometry.{filter}.psf.mag.mean:
+    query_magstats#magmean: {skip_null: true}
+  summary@ztf:alerce.photometry.{filter}.psf.mag.median:
+    query_magstats#magmedian: {skip_null: true}
+  summary@ztf:alerce.photometry.{filter}.psf.mag.minimum:
+    query_magstats#magmin: {skip_null: true}
+  summary@ztf:alerce.photometry.{filter}.psf.mag.maximum:
+    query_magstats#magmax: {skip_null: true}
+  summary@ztf:alerce.photometry.{filter}.psf.mag.sigma:
+    query_magstats#magsigma: {skip_null: true}
+  summary@ztf:alerce.photometry.{filter}.psf.mag.first:
+    query_magstats#magfirst: {skip_null: true}
+  summary@ztf:alerce.photometry.{filter}.psf.mag.first.mjd:
+    query_magstats#firstmjd: {skip_null: true}
+  summary@ztf:alerce.photometry.{filter}.psf.mag.last:
+    query_magstats#maglast: {skip_null: true}
+  summary@ztf:alerce.photometry.{filter}.psf.mag.last.mjd:
+    query_magstats#lastmjd: {skip_null: true}
+  summary@ztf:alerce.photometry.{filter}.psf.mag.measurement_count:
+    query_magstats#ndet: {skip_null: true}
   measurement@ztf:alerce.image_metrics.is_positive:
     query_detections#isdiffpos:
       type: value_map

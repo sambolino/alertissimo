@@ -937,6 +937,37 @@ levels:
             [error]:
               description: "Uncertainty of the corrected magnitude assuming a contribution from an extended component"
               unit: mag
+        level: L0
+        [mean]:
+          description: "Mean PSF-fit magnitude in this band"
+          unit: mag
+        [median]:
+          description: "Median PSF-fit magnitude in this band"
+          unit: mag
+        [minimum]:
+          description: "Numerically smallest PSF-fit magnitude in this band"
+          unit: mag
+        [maximum]:
+          description: "Numerically largest PSF-fit magnitude in this band"
+          unit: mag
+        [sigma]:
+          description: "Standard deviation of PSF-fit magnitudes in this band under the producer's convention"
+          unit: mag
+        [first]:
+          description: "First PSF-fit magnitude in time in this band"
+          unit: mag
+          [mjd]:
+            description: "Epoch of the band's first PSF-fit magnitude, in the survey time scale"
+            unit: mjd
+        [last]:
+          description: "Last PSF-fit magnitude in time in this band"
+          unit: mag
+          [mjd]:
+            description: "Epoch of the band's last PSF-fit magnitude, in the survey time scale"
+            unit: mjd
+        [measurement_count]:
+          description: "Number of PSF-fit magnitudes contributing to these statistics in this band"
+          type: integer
       [fit_chi2]:
         description: "Chi-square statistic of the PSF fit"
       [reduced_chi2]:

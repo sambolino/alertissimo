@@ -12,7 +12,7 @@ from tools.audit_payload_mapping_coverage import audit_payload
 
 FIXTURES = Path(__file__).parent / "fixtures" / "alerce" / "lsst"
 MAPPINGS = Path(__file__).parents[1] / "alertissimo/data_layer/providers/alerce/lsst/mappings.yaml"
-ENDPOINTS = ("query_objects", "query_object", "query_detections", "query_non_detections", "query_forced_photometry", "query_lightcurve", "query_probabilities")
+ENDPOINTS = ("query_objects", "query_object", "query_detections", "query_non_detections", "query_forced_photometry", "query_lightcurve", "query_probabilities", "query_magstats")
 
 def fixture(endpoint): return json.loads((FIXTURES / f"{endpoint}.json").read_text())
 def build(endpoint, payload):
@@ -60,6 +60,8 @@ def test_query_objects_same_oid_preserves_object_position_classifier_records_and
         "classification@stamp_classifier_rubin_beta:alerce",
     }
     assert {record.fields["best.class"] for record in classifications} == {"SN", "AGN"}
+    assert all(record.fields["best.rank"] == rows[record.internal_source.payload_index]["ranking"]
+               for record in classifications)
     assert len(summaries) == 2
     assert all(
         dict(record.fields) == {
@@ -273,5 +275,26 @@ def test_lightcurve_delegates_all_three_branches_without_edges():
     assert len(lightcurves[0].fields["forced_photometry_points"])==10
     assert p.edges==()
 
-def test_unsupported_methods_have_no_active_payload_definitions():
-    text=MAPPINGS.read_text(); assert "query_magstats:" not in text
+def test_legacy_forced_flux_and_rounded_astrometry_stay_out_of_rubin_magstats_summary():
+    row, = fixture("query_magstats")
+    fields = build("query_magstats", [dict(row, g_fpFluxMean=123.0, g_fpFluxMeanErr=7.0)]).records[0].fields
+    assert fields["identity.object_id"] == row["oid"]
+    assert fields["time.snapshot_mjd"] == row["validityStartMjdTai"]
+    assert fields["photometry.g.psf.flux.measurement_count"] == 5
+    assert fields["photometry.u.psf.flux.measurement_count"] == 0
+    assert "photometry.u.psf.flux.mean" not in fields
+    assert "photometry.z.psf.flux.maximum_slope" not in fields
+    assert fields["forced_photometry.g.psf.flux.mean"] == row["g_scienceFluxMean"]
+    assert fields["forced_photometry.g.psf.flux.mean.error"] == row["g_scienceFluxMeanErr"]
+    assert not any(key.startswith("position.") for key in fields)
+    assert {"time.first_mjd", "time.last_mjd", "detection_count"}.isdisjoint(fields)
+
+    # The large positive native slopes are consistent with close observations
+    # in the matching detection capture. The i-band slope is signed.
+    detections = fixture("query_detections")
+    for band in "gri":
+        ordered = sorted((entry["mjd"], entry["psfFlux"])
+                         for entry in detections if entry["band_name"] == band)
+        maximum = max((bflux - aflux) / (btime - atime)
+                      for (atime, aflux), (btime, bflux) in zip(ordered, ordered[1:]))
+        assert fields[f"photometry.{band}.psf.flux.maximum_slope"] == pytest.approx(maximum, rel=1e-5)
