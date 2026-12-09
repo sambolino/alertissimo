@@ -635,6 +635,14 @@ mappings:
   - sso#i:neargaia
   - latests#i:neargaia
   - anomaly#i:neargaia
+  crossmatch@gaia_dr3:fink.astrometric_solution.parallax:
+  - sso#d:Plx
+  - latests#d:Plx
+  - anomaly#d:Plx
+  crossmatch@gaia_dr3:fink.astrometric_solution.parallax.error:
+  - sso#d:e_Plx
+  - latests#d:e_Plx
+  - anomaly#d:e_Plx
   crossmatch@gaia_dr3:fink.identity.object_id:
   - sso#d:DR3Name
   - latests#d:DR3Name
@@ -3387,12 +3395,13 @@ transforms:
         : null
         Unknown: null
       skip_null: true
-    sso#d:tns:
+    sso#d:tns: &ztf_sso_tns_label
       type: value_map
       map:
         ? ''
         : null
         Unknown: null
+        nan: null
       skip_null: true
     latests#d:tns:
       type: value_map
@@ -3416,13 +3425,7 @@ transforms:
         : null
         Unknown: null
       skip_null: true
-    sso#d:tns:
-      type: value_map
-      map:
-        ? ''
-        : null
-        Unknown: null
-      skip_null: true
+    sso#d:tns: *ztf_sso_tns_label
     latests#d:tns:
       type: value_map
       map:
@@ -3546,6 +3549,23 @@ transforms:
         -999: null
         -1: null
       skip_null: true
+  crossmatch@gaia_dr3:fink.astrometric_solution.parallax:
+    sso#d:Plx: &gaia_dr3_parallax
+      requires_match: &gaia_dr3_designation
+        field: d:DR3Name
+        pattern: 'Gaia DR3 [1-9][0-9]{0,18}'
+      skip_null: true
+      note: Signed Gaia DR3 parallax in mas. A valid same-row designation is required because Fink can archive a default zero without a match.
+    latests#d:Plx: *gaia_dr3_parallax
+    anomaly#d:Plx: *gaia_dr3_parallax
+  crossmatch@gaia_dr3:fink.astrometric_solution.parallax.error:
+    sso#d:e_Plx: &gaia_dr3_parallax_error
+      requires_match: *gaia_dr3_designation
+      type: positive_float
+      skip_null: true
+      note: Positive Gaia DR3 parallax standard error in mas. Missing or default zero uncertainty stays unknown.
+    latests#d:e_Plx: *gaia_dr3_parallax_error
+    anomaly#d:e_Plx: *gaia_dr3_parallax_error
   crossmatch@gaia_dr3:fink.identity.object_id:
     sso#d:DR3Name:
       type: value_map

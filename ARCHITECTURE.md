@@ -161,6 +161,11 @@ a value using a same-row field, optional character index, and exactly one of
 payloads; missing guard data is unknown. The mapping loader checks option types,
 uncertainty scope and same-payload field ownership. Per-source mappings document
 the native codes; the shared builder applies them without provider branches.
+`requires_missing` accepts only absent or null same-row fields and lets native
+fallbacks keep a value and its error on the same source pair.
+`requires_match` requires a string field from the same row to fully match a
+validated pattern. It supports scientific checks such as Gaia source designation
+without treating a raw failure token as a delivered identity.
 `bit_test: {mask: ...}` is a standalone Boolean transform with a positive integer
 mask. Any set masked bit gives true; zero gives false; missing, negative or
 non-integer flags give unknown without coercion. It does not form a pipeline
