@@ -51,8 +51,9 @@ def test_documented_programs(source, expect):
         assert expect in diagnostic(validation)
 
 
-def test_crossmatch_document_keeps_its_worked_examples():
-    text = (DOCS / "crossmatch.md").read_text(encoding="utf-8")
+@pytest.mark.parametrize("name", ["crossmatch.md", "classification.md"])
+def test_documents_keep_their_worked_examples(name):
+    text = (DOCS / name).read_text(encoding="utf-8")
     assert len(BLOCK.findall(text)) >= 10
 
 
@@ -65,8 +66,8 @@ def test_generated_tables_match_mappings():
 
 
 def test_evidence_extract_is_well_formed():
-    files = sorted((DOCS / "evidence").glob("*-crossmatch.json"))
-    assert files, "no crossmatch evidence extract"
+    files = sorted((DOCS / "evidence").glob("*.json"))
+    assert {path.stem.rsplit("-", 1)[-1] for path in files} >= {"crossmatch", "classification"}
     for path in files:
         evidence = json.loads(path.read_text(encoding="utf-8"))
         assert evidence["captured_at"] and evidence["alertissimo_commit"]

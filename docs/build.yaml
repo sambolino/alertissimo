@@ -23,6 +23,11 @@ documents:
     title: Crossmatch diversity
     group: Broker diversity
     summary: What was already known at a transient's position, across the eight broker and survey pairs.
+  - source: docs/diversity/classification.md
+    output: classification-diversity.html
+    title: Classification diversity
+    group: Broker diversity
+    summary: What the brokers think an object is, in one vocabulary, and how their answers combine.
   - source: docs/diversity/glossary.md
     output: glossary.html
     title: Glossary

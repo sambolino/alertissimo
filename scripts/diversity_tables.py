@@ -1,4 +1,4 @@
-"""Generate the reference tables of the diversity documentation from provider mappings.
+"""Generate the reference tables of the diversity documentation from provider declarations.
 
 Tables live in the Markdown between marker comments::
 
@@ -11,8 +11,9 @@ Usage::
     python scripts/diversity_tables.py           # rewrite the generated blocks
     python scripts/diversity_tables.py --check   # exit 1 if a block is out of date
 
-The tables describe what the mappings *can* deliver, not what a particular object
-returned; the documents' worked examples cover the latter.
+The tables describe what the declarations *can* deliver (mappings, classifier
+inventories, the taxonomy), not what a particular object returned; the documents'
+worked examples cover the latter.
 """
 
 from __future__ import annotations
@@ -27,9 +28,13 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 PROVIDERS = ROOT / "alertissimo" / "data_layer" / "providers"
+TAXONOMY = ROOT / "alertissimo" / "data_layer" / "semantic_model" / "classification_taxonomy.yaml"
 BROKERS = ("alerce", "fink", "lasair", "antares")
 SURVEYS = ("ztf", "lsst")
-DOCUMENTS = (ROOT / "docs" / "diversity" / "crossmatch.md",)
+DOCUMENTS = (
+    ROOT / "docs" / "diversity" / "crossmatch.md",
+    ROOT / "docs" / "diversity" / "classification.md",
+)
 
 # Depth letters, in display order: what kind of information a catalogue record can carry.
 CATEGORIES = (
@@ -91,13 +96,20 @@ def coverage() -> dict[str, dict[str, set[str]]]:
     return table
 
 
+PAIRS = [f"{broker}/{survey}" for broker in BROKERS for survey in SURVEYS]
+
+
+def pair_title(pair: str) -> str:
+    broker, survey = pair.split("/")
+    name = {"alerce": "ALeRCE", "antares": "ANTARES"}.get(broker, broker.capitalize())
+    return f"{name} {survey.upper()}"
+
+
 def crossmatch_matrix() -> str:
     table = coverage()
-    pairs = [f"{broker}/{survey}" for broker in BROKERS for survey in SURVEYS]
+    pairs = PAIRS
     order = "".join(letter for letter, _label, _prefixes in CATEGORIES)
-    header = "| Catalogue producer | " + " | ".join(
-        f"{broker.capitalize() if broker != 'alerce' else 'ALeRCE'} {survey.upper()}"
-        .replace("Antares", "ANTARES") for broker, survey in (p.split("/") for p in pairs)) + " |"
+    header = "| Catalogue producer | " + " | ".join(pair_title(pair) for pair in pairs) + " |"
     lines = [header, "|---|" + "---|" * len(pairs)]
     for producer in sorted(table, key=lambda name: (name == "unknown", name)):
         cells = []
@@ -112,7 +124,83 @@ def crossmatch_matrix() -> str:
     return "\n".join(lines) + f"\n\nLetters: {legend}; **·** matched, with only separation or bookkeeping mapped."
 
 
-GENERATORS = {"crossmatch-matrix": crossmatch_matrix}
+# Classifier kinds as declared in each pair's classifiers.yaml, in display order.
+KINDS = (
+    ("M", "model", "model"),
+    ("C", "conditional_model", "conditional model (presupposes a class)"),
+    ("X", "contextual", "contextual (reasons from the surroundings)"),
+    ("B", "broker_composite", "broker composite"),
+    ("S", "score_only", "score only (no categorical label)"),
+    ("R", "reported", "reported (an external report, such as TNS)"),
+    ("F", "filter_tag", "filter tag (membership, not a class)"),
+)
+
+
+def classifier_inventories() -> dict[str, dict]:
+    return {pair: yaml.safe_load((PROVIDERS / pair / "classifiers.yaml").read_text(encoding="utf-8"))
+            for pair in PAIRS}
+
+
+def classifier_matrix() -> str:
+    letters = {kind: letter for letter, kind, _label in KINDS}
+    table: dict[str, dict[str, str]] = defaultdict(dict)
+    for pair, inventory in classifier_inventories().items():
+        headline = list(inventory.get("headline") or [])
+        for entry in inventory["classifiers"]:
+            producer = entry["producer"]
+            cell = letters[entry["kind"]]
+            if producer in headline:
+                cell += f"★{headline.index(producer) + 1}"
+            table[producer][pair] = cell
+    lines = ["| Classifier producer | " + " | ".join(pair_title(pair) for pair in PAIRS) + " |",
+             "|---|" + "---|" * len(PAIRS)]
+    for producer in sorted(table):
+        lines.append(f"| `{producer}` | " + " | ".join(table[producer].get(pair, "") for pair in PAIRS) + " |")
+    legend = "; ".join(f"**{letter}** {label}" for letter, _kind, label in KINDS)
+    return "\n".join(lines) + (f"\n\nKinds: {legend}. **★n** marks a headline source and its place in the "
+                               "pair's headline order; a pair whose column has no ★ has no headline.")
+
+
+def taxonomy_nodes() -> list[dict]:
+    return yaml.safe_load(TAXONOMY.read_text(encoding="utf-8"))["nodes"]
+
+
+def taxonomy_tree() -> str:
+    nodes = [node for node in taxonomy_nodes() if node.get("used_for") != "unused"]
+    shown = {node["code"] for node in nodes}
+    lines = ["```mermaid", "flowchart LR"]
+    for node in nodes:
+        label = f'{node["code"]} {node["name"]}'.replace('"', "'")
+        lines.append(f'  n{node["code"]}["{label}"]')
+    for node in nodes:
+        if node["parent"] is not None and node["parent"] in shown:
+            lines.append(f'  n{node["parent"]} --> n{node["code"]}')
+    local = " ".join(f'n{node["code"]}' for node in nodes if node.get("origin") != "elasticc")
+    lines.append("  classDef local stroke-dasharray: 5 3")
+    lines.append(f"  class {local.replace(' ', ',')} local")
+    lines.append("```")
+    omitted = sorted(node["code"] for node in taxonomy_nodes() if node.get("used_for") == "unused")
+    return "\n".join(lines) + ("\n\nDashed boxes are Alertissimo's local extensions; the rest are ELAsTiCC codes. "
+                               f"Unused `/Other` nodes ({', '.join(map(str, omitted))}) are not drawn.")
+
+
+def taxonomy_unions() -> str:
+    names = {node["code"]: node["name"] for node in taxonomy_nodes()}
+    document = yaml.safe_load(TAXONOMY.read_text(encoding="utf-8"))
+    lines = ["| Alias | Codes |", "|---|---|"]
+    for alias in document["aliases"]:
+        if len(alias["codes"]) > 1:
+            codes = ", ".join(f"{code} {names[code]}" for code in sorted(alias["codes"]))
+            lines.append(f'| `"{alias["alias"]}"` | {codes} |')
+    return "\n".join(lines)
+
+
+GENERATORS = {
+    "crossmatch-matrix": crossmatch_matrix,
+    "classifier-matrix": classifier_matrix,
+    "taxonomy-tree": taxonomy_tree,
+    "taxonomy-unions": taxonomy_unions,
+}
 BLOCK = re.compile(r"(<!-- generated:(?P<name>[a-z-]+) -->\n)(?P<body>.*?)(\n<!-- /generated:(?P=name) -->)", re.S)
 
 
