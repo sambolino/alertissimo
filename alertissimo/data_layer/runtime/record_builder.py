@@ -337,7 +337,9 @@ def _tns_discovery_datetime(value: Any, reference_mjd: Any) -> str | None:
     return timestamp.isoformat()
 
 
-def _apply_transform(value: Any, specification: Mapping[str, Any] | None, *, row: Any) -> Any:
+def _apply_transform(
+    value: Any, specification: Mapping[str, Any] | None, *, row: Any = None,
+) -> Any:
     if not specification:
         return value
     if "bit_test" in specification:
@@ -362,7 +364,11 @@ def _apply_transform(value: Any, specification: Mapping[str, Any] | None, *, row
         return specification["map"].get(value, fallback)
     if transform_type == "tns_discovery_datetime":
         mjd_field, = specification["requires"]
-        return _tns_discovery_datetime(value, extract_raw_field(row, mjd_field))
+        try:
+            reference_mjd = extract_raw_field(row, mjd_field)
+        except RawFieldMissing:
+            return None
+        return _tns_discovery_datetime(value, reference_mjd)
     if transform_type == "jd_to_mjd":
         return value - 2400000.5
     if value is None:
