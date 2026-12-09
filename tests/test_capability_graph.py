@@ -278,7 +278,9 @@ def test_lasair_ztf_payload_and_raw_references():
         and item.semantic_path == "measurement@ztf:lasair.photometry.{filter}.psf.mag"
     }
     assert mappings == {
+        "candidates#magpsf": "object",
         "lightcurve_candidates#magpsf": "lightcurves",
+        "objects_candidates#magpsf": "objects",
     }
 
 

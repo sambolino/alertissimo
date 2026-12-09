@@ -102,114 +102,10 @@ unmapped:
     reason: duplicate_execution_payload_context
     candidate_meaning: Sherlock classification dictionary key identifies the queried transient; execution/portfolio context
       already carries that identity.
-- object#diaObject.u_scienceFluxMean:
-    reason: structural_measurement_semantics
-    candidate_meaning: Rubin DiaObject scienceFlux aggregate is distinct from the existing forced-photometry aggregate; retain
-      debt until aggregate image-plane structure is modeled without collision.
-- object#diaObject.u_scienceFluxMeanErr:
-    reason: structural_measurement_semantics
-    candidate_meaning: Rubin DiaObject scienceFlux aggregate is distinct from the existing forced-photometry aggregate; retain
-      debt until aggregate image-plane structure is modeled without collision.
-- object#diaObject.g_scienceFluxMean:
-    reason: structural_measurement_semantics
-    candidate_meaning: Rubin DiaObject scienceFlux aggregate is distinct from the existing forced-photometry aggregate; retain
-      debt until aggregate image-plane structure is modeled without collision.
-- object#diaObject.g_scienceFluxMeanErr:
-    reason: structural_measurement_semantics
-    candidate_meaning: Rubin DiaObject scienceFlux aggregate is distinct from the existing forced-photometry aggregate; retain
-      debt until aggregate image-plane structure is modeled without collision.
-- object#diaObject.r_scienceFluxMean:
-    reason: structural_measurement_semantics
-    candidate_meaning: Rubin DiaObject scienceFlux aggregate is distinct from the existing forced-photometry aggregate; retain
-      debt until aggregate image-plane structure is modeled without collision.
-- object#diaObject.r_scienceFluxMeanErr:
-    reason: structural_measurement_semantics
-    candidate_meaning: Rubin DiaObject scienceFlux aggregate is distinct from the existing forced-photometry aggregate; retain
-      debt until aggregate image-plane structure is modeled without collision.
-- object#diaObject.i_scienceFluxMean:
-    reason: structural_measurement_semantics
-    candidate_meaning: Rubin DiaObject scienceFlux aggregate is distinct from the existing forced-photometry aggregate; retain
-      debt until aggregate image-plane structure is modeled without collision.
-- object#diaObject.i_scienceFluxMeanErr:
-    reason: structural_measurement_semantics
-    candidate_meaning: Rubin DiaObject scienceFlux aggregate is distinct from the existing forced-photometry aggregate; retain
-      debt until aggregate image-plane structure is modeled without collision.
-- object#diaObject.z_scienceFluxMean:
-    reason: structural_measurement_semantics
-    candidate_meaning: Rubin DiaObject scienceFlux aggregate is distinct from the existing forced-photometry aggregate; retain
-      debt until aggregate image-plane structure is modeled without collision.
-- object#diaObject.z_scienceFluxMeanErr:
-    reason: structural_measurement_semantics
-    candidate_meaning: Rubin DiaObject scienceFlux aggregate is distinct from the existing forced-photometry aggregate; retain
-      debt until aggregate image-plane structure is modeled without collision.
-- object#diaObject.y_scienceFluxMean:
-    reason: structural_measurement_semantics
-    candidate_meaning: Rubin DiaObject scienceFlux aggregate is distinct from the existing forced-photometry aggregate; retain
-      debt until aggregate image-plane structure is modeled without collision.
-- object#diaObject.y_scienceFluxMeanErr:
-    reason: structural_measurement_semantics
-    candidate_meaning: Rubin DiaObject scienceFlux aggregate is distinct from the existing forced-photometry aggregate; retain
-      debt until aggregate image-plane structure is modeled without collision.
-- object#lasairData.u_scienceFluxMean:
-    reason: structural_measurement_semantics
-    candidate_meaning: Rubin DiaObject scienceFlux aggregate is distinct from the existing forced-photometry aggregate; retain
-      debt until aggregate image-plane structure is modeled without collision.
-- object#lasairData.u_scienceFluxMeanErr:
-    reason: structural_measurement_semantics
-    candidate_meaning: Rubin DiaObject scienceFlux aggregate is distinct from the existing forced-photometry aggregate; retain
-      debt until aggregate image-plane structure is modeled without collision.
-- object#lasairData.g_scienceFluxMean:
-    reason: structural_measurement_semantics
-    candidate_meaning: Rubin DiaObject scienceFlux aggregate is distinct from the existing forced-photometry aggregate; retain
-      debt until aggregate image-plane structure is modeled without collision.
-- object#lasairData.g_scienceFluxMeanErr:
-    reason: structural_measurement_semantics
-    candidate_meaning: Rubin DiaObject scienceFlux aggregate is distinct from the existing forced-photometry aggregate; retain
-      debt until aggregate image-plane structure is modeled without collision.
-- object#lasairData.r_scienceFluxMean:
-    reason: structural_measurement_semantics
-    candidate_meaning: Rubin DiaObject scienceFlux aggregate is distinct from the existing forced-photometry aggregate; retain
-      debt until aggregate image-plane structure is modeled without collision.
-- object#lasairData.r_scienceFluxMeanErr:
-    reason: structural_measurement_semantics
-    candidate_meaning: Rubin DiaObject scienceFlux aggregate is distinct from the existing forced-photometry aggregate; retain
-      debt until aggregate image-plane structure is modeled without collision.
-- object#lasairData.i_scienceFluxMean:
-    reason: structural_measurement_semantics
-    candidate_meaning: Rubin DiaObject scienceFlux aggregate is distinct from the existing forced-photometry aggregate; retain
-      debt until aggregate image-plane structure is modeled without collision.
-- object#lasairData.i_scienceFluxMeanErr:
-    reason: structural_measurement_semantics
-    candidate_meaning: Rubin DiaObject scienceFlux aggregate is distinct from the existing forced-photometry aggregate; retain
-      debt until aggregate image-plane structure is modeled without collision.
-- object#lasairData.z_scienceFluxMean:
-    reason: structural_measurement_semantics
-    candidate_meaning: Rubin DiaObject scienceFlux aggregate is distinct from the existing forced-photometry aggregate; retain
-      debt until aggregate image-plane structure is modeled without collision.
-- object#lasairData.z_scienceFluxMeanErr:
-    reason: structural_measurement_semantics
-    candidate_meaning: Rubin DiaObject scienceFlux aggregate is distinct from the existing forced-photometry aggregate; retain
-      debt until aggregate image-plane structure is modeled without collision.
-- object#lasairData.y_scienceFluxMean:
-    reason: structural_measurement_semantics
-    candidate_meaning: Rubin DiaObject scienceFlux aggregate is distinct from the existing forced-photometry aggregate; retain
-      debt until aggregate image-plane structure is modeled without collision.
-- object#lasairData.y_scienceFluxMeanErr:
-    reason: structural_measurement_semantics
-    candidate_meaning: Rubin DiaObject scienceFlux aggregate is distinct from the existing forced-photometry aggregate; retain
-      debt until aggregate image-plane structure is modeled without collision.
 - diaSourcesList#parentDiaSourceId:
     reason: relationship_requires_edge
     candidate_meaning: Rubin parent DiaSource identity is a relationship and belongs on the edge plane rather than intrinsic
       detection identity.
-- diaSourcesList#trailAlgorithm:
-    reason: authoritative_field_deferred
-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
-      path was selected; no ontology extension is introduced here.
-- diaSourcesList#trail_flag:
-    reason: authoritative_field_deferred
-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
-      path was selected; no ontology extension is introduced here.
 - object#lasairData.BBBFallRate:
     reason: authoritative_field_deferred
     candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
@@ -280,14 +176,6 @@ unmapped:
     reason: authoritative_field_deferred
     candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
       path was selected; no ontology extension is introduced here.
-- object#lasairData.ec_lat:
-    reason: authoritative_field_deferred
-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
-      path was selected; no ontology extension is introduced here.
-- object#lasairData.ec_lon:
-    reason: authoritative_field_deferred
-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
-      path was selected; no ontology extension is introduced here.
 - object#lasairData.g_lat:
     reason: authoritative_field_deferred
     candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
@@ -301,10 +189,6 @@ unmapped:
     candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
       path was selected; no ontology extension is introduced here.
 - object#lasairData.g_psfFlux:
-    reason: authoritative_field_deferred
-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
-      path was selected; no ontology extension is introduced here.
-- object#lasairData.glat:
     reason: authoritative_field_deferred
     candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
       path was selected; no ontology extension is introduced here.
@@ -544,75 +428,11 @@ unmapped:
     reason: authoritative_field_deferred
     candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
       path was selected; no ontology extension is introduced here.
-- object#diaObject.g_psfFluxErrMean:
-    reason: authoritative_field_deferred
-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
-      path was selected; no ontology extension is introduced here.
-- object#diaObject.g_psfFluxMax:
-    reason: authoritative_field_deferred
-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
-      path was selected; no ontology extension is introduced here.
-- object#diaObject.g_psfFluxMaxSlope:
-    reason: authoritative_field_deferred
-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
-      path was selected; no ontology extension is introduced here.
-- object#diaObject.g_psfFluxMean:
-    reason: authoritative_field_deferred
-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
-      path was selected; no ontology extension is introduced here.
-- object#diaObject.g_psfFluxMeanErr:
-    reason: authoritative_field_deferred
-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
-      path was selected; no ontology extension is introduced here.
-- object#diaObject.g_psfFluxMin:
-    reason: authoritative_field_deferred
-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
-      path was selected; no ontology extension is introduced here.
-- object#diaObject.g_psfFluxNdata:
-    reason: authoritative_field_deferred
-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
-      path was selected; no ontology extension is introduced here.
-- object#diaObject.g_psfFluxSigma:
-    reason: authoritative_field_deferred
-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
-      path was selected; no ontology extension is introduced here.
 - object#diaObject.i_fpFluxMean:
     reason: authoritative_field_deferred
     candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
       path was selected; no ontology extension is introduced here.
 - object#diaObject.i_fpFluxMeanErr:
-    reason: authoritative_field_deferred
-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
-      path was selected; no ontology extension is introduced here.
-- object#diaObject.i_psfFluxErrMean:
-    reason: authoritative_field_deferred
-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
-      path was selected; no ontology extension is introduced here.
-- object#diaObject.i_psfFluxMax:
-    reason: authoritative_field_deferred
-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
-      path was selected; no ontology extension is introduced here.
-- object#diaObject.i_psfFluxMaxSlope:
-    reason: authoritative_field_deferred
-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
-      path was selected; no ontology extension is introduced here.
-- object#diaObject.i_psfFluxMean:
-    reason: authoritative_field_deferred
-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
-      path was selected; no ontology extension is introduced here.
-- object#diaObject.i_psfFluxMeanErr:
-    reason: authoritative_field_deferred
-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
-      path was selected; no ontology extension is introduced here.
-- object#diaObject.i_psfFluxMin:
-    reason: authoritative_field_deferred
-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
-      path was selected; no ontology extension is introduced here.
-- object#diaObject.i_psfFluxNdata:
-    reason: authoritative_field_deferred
-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
-      path was selected; no ontology extension is introduced here.
-- object#diaObject.i_psfFluxSigma:
     reason: authoritative_field_deferred
     candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
       path was selected; no ontology extension is introduced here.
@@ -624,79 +444,11 @@ unmapped:
     reason: authoritative_field_deferred
     candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
       path was selected; no ontology extension is introduced here.
-- object#diaObject.r_psfFluxErrMean:
-    reason: authoritative_field_deferred
-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
-      path was selected; no ontology extension is introduced here.
-- object#diaObject.r_psfFluxMax:
-    reason: authoritative_field_deferred
-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
-      path was selected; no ontology extension is introduced here.
-- object#diaObject.r_psfFluxMaxSlope:
-    reason: authoritative_field_deferred
-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
-      path was selected; no ontology extension is introduced here.
-- object#diaObject.r_psfFluxMean:
-    reason: authoritative_field_deferred
-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
-      path was selected; no ontology extension is introduced here.
-- object#diaObject.r_psfFluxMeanErr:
-    reason: authoritative_field_deferred
-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
-      path was selected; no ontology extension is introduced here.
-- object#diaObject.r_psfFluxMin:
-    reason: authoritative_field_deferred
-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
-      path was selected; no ontology extension is introduced here.
-- object#diaObject.r_psfFluxNdata:
-    reason: authoritative_field_deferred
-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
-      path was selected; no ontology extension is introduced here.
-- object#diaObject.r_psfFluxSigma:
-    reason: authoritative_field_deferred
-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
-      path was selected; no ontology extension is introduced here.
 - object#diaObject.u_fpFluxMean:
     reason: authoritative_field_deferred
     candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
       path was selected; no ontology extension is introduced here.
 - object#diaObject.u_fpFluxMeanErr:
-    reason: authoritative_field_deferred
-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
-      path was selected; no ontology extension is introduced here.
-- object#diaObject.u_psfFluxErrMean:
-    reason: authoritative_field_deferred
-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
-      path was selected; no ontology extension is introduced here.
-- object#diaObject.u_psfFluxMax:
-    reason: authoritative_field_deferred
-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
-      path was selected; no ontology extension is introduced here.
-- object#diaObject.u_psfFluxMaxSlope:
-    reason: authoritative_field_deferred
-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
-      path was selected; no ontology extension is introduced here.
-- object#diaObject.u_psfFluxMean:
-    reason: authoritative_field_deferred
-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
-      path was selected; no ontology extension is introduced here.
-- object#diaObject.u_psfFluxMeanErr:
-    reason: authoritative_field_deferred
-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
-      path was selected; no ontology extension is introduced here.
-- object#diaObject.u_psfFluxMin:
-    reason: authoritative_field_deferred
-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
-      path was selected; no ontology extension is introduced here.
-- object#diaObject.u_psfFluxNdata:
-    reason: authoritative_field_deferred
-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
-      path was selected; no ontology extension is introduced here.
-- object#diaObject.u_psfFluxSigma:
-    reason: authoritative_field_deferred
-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
-      path was selected; no ontology extension is introduced here.
-- object#diaObject.validityStartMjdTai:
     reason: authoritative_field_deferred
     candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
       path was selected; no ontology extension is introduced here.
@@ -708,75 +460,11 @@ unmapped:
     reason: authoritative_field_deferred
     candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
       path was selected; no ontology extension is introduced here.
-- object#diaObject.y_psfFluxErrMean:
-    reason: authoritative_field_deferred
-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
-      path was selected; no ontology extension is introduced here.
-- object#diaObject.y_psfFluxMax:
-    reason: authoritative_field_deferred
-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
-      path was selected; no ontology extension is introduced here.
-- object#diaObject.y_psfFluxMaxSlope:
-    reason: authoritative_field_deferred
-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
-      path was selected; no ontology extension is introduced here.
-- object#diaObject.y_psfFluxMean:
-    reason: authoritative_field_deferred
-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
-      path was selected; no ontology extension is introduced here.
-- object#diaObject.y_psfFluxMeanErr:
-    reason: authoritative_field_deferred
-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
-      path was selected; no ontology extension is introduced here.
-- object#diaObject.y_psfFluxMin:
-    reason: authoritative_field_deferred
-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
-      path was selected; no ontology extension is introduced here.
-- object#diaObject.y_psfFluxNdata:
-    reason: authoritative_field_deferred
-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
-      path was selected; no ontology extension is introduced here.
-- object#diaObject.y_psfFluxSigma:
-    reason: authoritative_field_deferred
-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
-      path was selected; no ontology extension is introduced here.
 - object#diaObject.z_fpFluxMean:
     reason: authoritative_field_deferred
     candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
       path was selected; no ontology extension is introduced here.
 - object#diaObject.z_fpFluxMeanErr:
-    reason: authoritative_field_deferred
-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
-      path was selected; no ontology extension is introduced here.
-- object#diaObject.z_psfFluxErrMean:
-    reason: authoritative_field_deferred
-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
-      path was selected; no ontology extension is introduced here.
-- object#diaObject.z_psfFluxMax:
-    reason: authoritative_field_deferred
-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
-      path was selected; no ontology extension is introduced here.
-- object#diaObject.z_psfFluxMaxSlope:
-    reason: authoritative_field_deferred
-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
-      path was selected; no ontology extension is introduced here.
-- object#diaObject.z_psfFluxMean:
-    reason: authoritative_field_deferred
-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
-      path was selected; no ontology extension is introduced here.
-- object#diaObject.z_psfFluxMeanErr:
-    reason: authoritative_field_deferred
-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
-      path was selected; no ontology extension is introduced here.
-- object#diaObject.z_psfFluxMin:
-    reason: authoritative_field_deferred
-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
-      path was selected; no ontology extension is introduced here.
-- object#diaObject.z_psfFluxNdata:
-    reason: authoritative_field_deferred
-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
-      path was selected; no ontology extension is introduced here.
-- object#diaObject.z_psfFluxSigma:
     reason: authoritative_field_deferred
     candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
       path was selected; no ontology extension is introduced here.

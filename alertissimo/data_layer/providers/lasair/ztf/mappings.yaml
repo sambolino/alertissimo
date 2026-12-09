@@ -119,6 +119,18 @@ mappings:
   - object#objectData.decmean
   - objects#objectData.decmean
   - query#decmean
+  summary@ztf:lasair.position.galactic.longitude:
+  - object#objectData.glonmean
+  - objects#objectData.glonmean
+  summary@ztf:lasair.position.galactic.latitude:
+  - object#objectData.glatmean
+  - objects#objectData.glatmean
+  summary@ztf:lasair.position.ecliptic.longitude:
+  - object#objectData.ec_lon
+  - objects#objectData.ec_lon
+  summary@ztf:lasair.position.ecliptic.latitude:
+  - object#objectData.ec_lat
+  - objects#objectData.ec_lat
   measurement@ztf:lasair.identity.source_id:
   - candidates#candid
   - lightcurve_candidates#candid
@@ -153,9 +165,13 @@ mappings:
   - objects_candidates#candid
   - objects_candidates#diffmaglim
   measurement@ztf:lasair.photometry.{filter}.psf.mag:
+  - candidates#magpsf
   - lightcurve_candidates#magpsf
+  - objects_candidates#magpsf
   measurement@ztf:lasair.photometry.{filter}.psf.mag.error:
+  - candidates#sigmapsf
   - lightcurve_candidates#sigmapsf
+  - objects_candidates#sigmapsf
   measurement@ztf:lasair.photometry.{filter}.limit.mag:
   - candidates#diffmaglim
   - lightcurve_candidates#diffmaglim
@@ -561,18 +577,24 @@ transforms:
         1: g
         2: r
         3: i
+      default: null
+      skip_null: true
     lightcurve_candidates#fid:
       type: value_map
       map:
         1: g
         2: r
         3: i
+      default: null
+      skip_null: true
     objects_candidates#fid:
       type: value_map
       map:
         1: g
         2: r
         3: i
+      default: null
+      skip_null: true
   measurement@ztf:lasair.image_metrics.is_positive:
     candidates#isdiffpos:
       type: value_map
@@ -1070,13 +1092,25 @@ transforms:
       requires:
       - candid
   measurement@ztf:lasair.photometry.{filter}.psf.mag:
+    candidates#magpsf:
+      requires: [candid]
+      skip_null: true
     lightcurve_candidates#magpsf:
-      requires:
-      - candid
+      requires: [candid]
+      skip_null: true
+    objects_candidates#magpsf:
+      requires: [candid]
+      skip_null: true
   measurement@ztf:lasair.photometry.{filter}.psf.mag.error:
+    candidates#sigmapsf:
+      requires: [candid]
+      skip_null: true
     lightcurve_candidates#sigmapsf:
-      requires:
-      - candid
+      requires: [candid]
+      skip_null: true
+    objects_candidates#sigmapsf:
+      requires: [candid]
+      skip_null: true
   measurement@ztf:lasair.quality.real_bogus:
     candidates#drb:
       requires:
@@ -1143,4 +1177,32 @@ transforms:
     forcedphot#magzpsci:
       skip_null: true
     lightcurve_forcedphot#magzpsci:
+      skip_null: true
+  summary@ztf:lasair.position.galactic.longitude:
+    object#objectData.glonmean:
+      type: to_float
+      skip_null: true
+    objects#objectData.glonmean:
+      type: to_float
+      skip_null: true
+  summary@ztf:lasair.position.galactic.latitude:
+    object#objectData.glatmean:
+      type: to_float
+      skip_null: true
+    objects#objectData.glatmean:
+      type: to_float
+      skip_null: true
+  summary@ztf:lasair.position.ecliptic.longitude:
+    object#objectData.ec_lon:
+      type: to_float
+      skip_null: true
+    objects#objectData.ec_lon:
+      type: to_float
+      skip_null: true
+  summary@ztf:lasair.position.ecliptic.latitude:
+    object#objectData.ec_lat:
+      type: to_float
+      skip_null: true
+    objects#objectData.ec_lat:
+      type: to_float
       skip_null: true
