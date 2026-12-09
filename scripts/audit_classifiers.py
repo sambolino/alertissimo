@@ -280,7 +280,13 @@ def compare(policy, observed, *, listed=None, complete_models=False, baseline=No
     listed = listed or {}
     probed = observed if probed is None else probed
     findings, additions, suggestions = [], {}, []
-    missing = set(inventory) - set(listed) if complete_models else set()
+    # Matched-source vocabularies come from the crossmatch service, not the
+    # broker's model listing. Exclude declarations with exclusively that scope.
+    model_names = {producer for producer, method in inventory.items()
+                   if not method["vocabulary"] or any(
+                       row["scope"] != "catalogue_association" for row in method["vocabulary"]
+                   )}
+    missing = model_names - set(listed) if complete_models else set()
     for producer in sorted(set(inventory) | set(observed)):
         method, item = inventory.get(producer), observed.get(producer)
         prefix = "URGENT: " if producer in policy["headline"] else ""

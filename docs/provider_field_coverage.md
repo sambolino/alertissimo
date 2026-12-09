@@ -1436,7 +1436,7 @@ ANTARES/LSST's MILLIQUAS release remains unestablished.
 
 | Pair | Admitted targeted route and assertion-level changes |
 |---|---|
-| ALeRCE/ZTF | `catshtm_crossmatch` at each candidate's own summary position; 17 mapped catalogues below. |
+| ALeRCE/ZTF | `catshtm_crossmatch` at each candidate's own summary position; 19 mapped catalogues below. |
 | ALeRCE/LSST | The same survey-independent positional service, with separate candidate/survey ownership. |
 | Fink/ZTF | Existing `objects` ID lookup, now also mapping `d:x3hsp` / `d:x4lac`. Other endpoint-only mappings are not automatically promised by this recipe. |
 | Fink/LSST | Existing `sources` lookup; `f:xm_milliquas_type` now maps to `crossmatch@milliquas:fink.classification.assessment.catalogue.class`. |
@@ -1482,7 +1482,8 @@ responses. Replay uses receipts only; continuation never retries completed calls
 | `NEDz`, `AAVSO_VSX` | `ned`, `vsx` |
 | `UCAC4`, `HSCv2`, `ROSATfsc` | `ucac4`, `hsc_v2`, `rosat_fsc` |
 | `FIRST`, `NVSS` | `first`, `nvss` |
-| `WISE`, `unWISE`, `DECaLS`, `UKIDSS`, `APASS` | `wise`, `unwise`, `decals`, `ukidss`, `apass` |
+| `WISE`, `unWISE`, `DECaLS`, `UKIDSS`, `APASS` | `wise_allsky`, `unwise`, `decals_dr5`, `ukidss_dr10`, `apass` |
+| `GALEX`, `SkyMapper` | `galex_dr6plus7`, `skymapper` |
 
 The three captures in `tests/fixtures/alerce/catshtm` retain the maintainer's raw
 service responses. The first used 10 arcsec; the redshift diagnostics used 30
@@ -1492,8 +1493,23 @@ Each mapped catalogue keeps its reported `distance` as separation in arcsec.
 Only reported IDs are mapped: no object ID is manufactured for WISE, Gaia or
 other catalogues without one. Units are declared in the mapping/ontology, not
 copied from arbitrary broker strings; WISE's `ErrDec` unit typo `arcse` is recorded.
-Fields beyond identity, separation and redshift remain in `unmapped_fields.yaml`
-for the later depth review.
+Version 36 adds matched-source positions and reviewed photometry, astrometry,
+and catalogue classification outputs on both surveys. The three old producer names
+`wise`, `decals` and `ukidss` require recompilation. Named requests translate
+the new producer names to the same upstream catalogue tokens. A match retains
+`search_radius` only when the receipt establishes the effective radius.
+
+The WISE All-Sky release matches the catsHTM NGC 4526 position, W1–W4 magnitudes
+and W1 epoch. In the [exact DR5 Tractor brick](https://portal.nersc.gov/cfs/cosmo/data/legacysurvey/dr5/tractor/188/tractor-1884p077.fits),
+release 5000, brick ID 375657, object 743, the seven catsHTM `FluxErr_*` values
+match inverse variances. The normalized one-sigma error in nJy is
+`3631/sqrt(ivar)`. Flux stays signed and the three DR5 placeholder bands stay
+raw. SDSS types 3 and 6 describe galaxy and star on the matched source. The
+UKIDSS merged star and galaxy probabilities carry source taxa while merged
+noise has no taxon. Neither catalogue supplies a transient hypothesis. The
+southern diagnostic fixture records the raw GALEX and SkyMapper rows from a
+10 arcsec query at (62.451846°, −48.48862°). Field meanings and units still
+held in raw data are tracked in the per-survey ledgers.
 
 NGC 4526 supplies native **NEDz** `z=0.002058` at **2.0225138365 arcsec**. It maps
 to `crossmatch@ned:alerce.redshift` from that same response. The client's

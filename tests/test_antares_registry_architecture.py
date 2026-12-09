@@ -960,7 +960,7 @@ def test_milliquas_capture_query_reuses_its_locus_receipt_for_replay_and_continu
     assert dict(replayed_record.fields) == dict(record.fields)
     continued = execute_dsl('filter crossmatch@milliquas:antares.redshift < 2', executor=Executor(), continue_from=result)
     assert {summary_object_identity(item) for item in continued.portfolios} == {('lsst', oid)}
-    assert result.workflow.dsl_version == 35 and payload == snapshot and len(calls) == 1
+    assert result.workflow.dsl_version == 36 and payload == snapshot and len(calls) == 1
 
 
 NED_FIELDS = {
@@ -1145,7 +1145,7 @@ def test_ned_captured_locus_executes_and_reuses_receipts_without_new_calls(condi
     assert dict(replayed_record.fields) == dict(record.fields)
     continued = execute_dsl('filter crossmatch@ned:antares.color.B-V.reddening < 1', executor=Executor(), continue_from=result)
     assert {summary_object_identity(item) for item in continued.portfolios} == {('lsst', oid)}
-    assert result.workflow.dsl_version == 35 and payload == snapshot and len(calls) == 1
+    assert result.workflow.dsl_version == 36 and payload == snapshot and len(calls) == 1
 
 
 @pytest.mark.parametrize('origin', ['ztf', 'lsst'])

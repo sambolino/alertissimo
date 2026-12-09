@@ -107,6 +107,9 @@ all stored receipts, including empty ones, to the same stable candidate order;
 raw receipts retain their physical content, and replay makes no calls. NEDz
 redshift comes from the same response. XMM is entirely unmapped pending an upstream
 coordinate/distance fix. No redshift-helper or conesearch recipe is used.
+Version 36 qualifies the WISE All-Sky, DECaLS DR5 and UKIDSS DR10
+producers. Affected saved selectors require recompilation. Matched-source
+classification and photometry stay on the crossmatch record.
 
 ### Declarations are complementary
 

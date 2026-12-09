@@ -201,6 +201,8 @@ _CLASSIFICATION_RELOCATIONS = (
 ANTARES_LOCUS_FEATURE_VERSION = 33
 PACKET_CATALOGUE_DISTANCE_VERSION = 34
 LASAIR_SHERLOCK_MATCH_VERSION = 35
+ALERCE_CATSHTM_CATALOGUE_VERSION = 36
+_ALERCE_CATALOGUE_RENAMES = {"wise": "wise_allsky", "decals": "decals_dr5", "ukidss": "ukidss_dr10"}
 # Retired shared photometry leaves had a single mapped source: ANTARES/LSST.
 _ANTARES_PHOTOMETRY_RENAMES = {
     "flux.anderson_darling_normal": "anderson_darling_normal_flux",
@@ -236,6 +238,11 @@ def _output_rename(semantic_path: str, workflow_version: int | None = None):
     producer, colon, channel = qualifier.partition(":")
     producer = producer if at and producer not in {"dsl", "*"} else None
     channel = channel if colon else None
+    if (noun == "crossmatch" and channel in (None, "*", "alerce")
+        and producer in _ALERCE_CATALOGUE_RENAMES
+        and (workflow_version is None or workflow_version < ALERCE_CATSHTM_CATALOGUE_VERSION)):
+        replacement = "crossmatch@" + _ALERCE_CATALOGUE_RENAMES[producer]
+        return replacement + (":" + channel if channel else "") + dot + tail, ALERCE_CATSHTM_CATALOGUE_VERSION
     if (noun == "crossmatch" and channel in (None, "*", "lasair")
         and (workflow_version is None or workflow_version < LASAIR_SHERLOCK_MATCH_VERSION)):
         old = "classification.assessment.sherlock"

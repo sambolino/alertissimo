@@ -16,6 +16,60 @@
   ],
   "classifiers": [
     {
+      "producer": "sdss_dr10",
+      "kind": "reported",
+      "description": "SDSS DR10 PhotoObjAll matched-source type.",
+      "sentinels": [],
+      "vocabulary": [
+        {
+          "label": "galaxy",
+          "codes": [
+            1300
+          ],
+          "scope": "catalogue_association",
+          "status": "catalogue_association"
+        },
+        {
+          "label": "star",
+          "codes": [
+            1200
+          ],
+          "scope": "catalogue_association",
+          "status": "catalogue_association"
+        }
+      ]
+    },
+    {
+      "producer": "ukidss_dr10",
+      "kind": "score_only",
+      "description": "UKIDSS DR10 WFCAM merged matched-source probabilities.",
+      "sentinels": [],
+      "vocabulary": [
+        {
+          "label": "merged_star",
+          "codes": [
+            1200
+          ],
+          "scope": "catalogue_association",
+          "status": "catalogue_association"
+        },
+        {
+          "label": "merged_galaxy",
+          "codes": [
+            1300
+          ],
+          "scope": "catalogue_association",
+          "status": "catalogue_association"
+        },
+        {
+          "label": "merged_noise",
+          "codes": null,
+          "scope": "catalogue_association",
+          "status": "catalogue_association"
+        }
+      ]
+    },
+    {
       "producer": "stamp_classifier_rubin_beta_20260421",
       "kind": "model",
       "version_rule": "exact",

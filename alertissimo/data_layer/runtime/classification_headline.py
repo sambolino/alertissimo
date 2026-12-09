@@ -300,8 +300,9 @@ def derive_output_taxa(fields, *, prefix, method, origin):
         _key(version) for version in method["versions"]
     }:
         return {}
+    statuses = {"candidate", "catalogue_association"} if prefix == "classification." else {"candidate"}
     reviewed = {_key(row["label"]): row["codes"] for row in method["vocabulary"]
-                if row["status"] == "candidate" and row.get("codes")}
+                if row["status"] in statuses and row.get("codes")}
     if prefix == "transient.classification.":
         path = prefix + "best.taxon"
         codes = reviewed.get(_key(fields.get(prefix + "best.class")))
@@ -871,17 +872,19 @@ def validate_policy(policy: Mapping) -> None:
                     if not positive <= within or positive == within:
                         raise HeadlinePolicyError("contest positive must be within its domain with a nonempty reference")
                 continue
-            if row["status"] != "candidate":
+            reviewed_source = (row["status"] == "catalogue_association"
+                               and method["kind"] in {"reported", "score_only"})
+            if row["status"] != "candidate" and not (reviewed_source and row["codes"] is not None):
                 if row["codes"] is not None:
-                    raise HeadlinePolicyError("catalogue/unreviewed codes must be null")
+                    raise HeadlinePolicyError("unreviewed codes and contextual catalogue codes must be null")
                 continue
-            if row["scope"] != "candidate":
+            if row["status"] == "candidate" and row["scope"] != "candidate":
                 raise HeadlinePolicyError("candidate row requires candidate scope")
             codes = row["codes"]
             if not isinstance(codes, list) or not codes or any(
                 type(code) is not int or code not in nodes for code in codes
             ) or len(set(codes)) != len(codes):
-                raise HeadlinePolicyError("candidate codes must be a nonempty set of dictionary integers")
+                raise HeadlinePolicyError("reviewed codes must be a nonempty set of dictionary integers")
             for code in codes:
                 node = nodes[code]
                 if node["name"].endswith("/Other") and node["used_for"] == "unused":

@@ -24,8 +24,8 @@ ROWS = json.loads((FIXTURES / "alerce_catshtm_redshift_ngc4526.json").read_text(
 NAMES = {'2MASS':'twomass_psc', '2MASSxsc':'twomass_xsc', 'GAIA/DR1':'gaia_dr1',
          'GAIA/DR2':'gaia_dr2', 'SDSS/DR10':'sdss_dr10', 'NEDz':'ned', 'AAVSO_VSX':'vsx',
          'UCAC4':'ucac4', 'HSCv2':'hsc_v2', 'ROSATfsc':'rosat_fsc', 'FIRST':'first',
-         'NVSS':'nvss', 'WISE':'wise', 'unWISE':'unwise', 'DECaLS':'decals',
-         'UKIDSS':'ukidss', 'APASS':'apass'}
+         'NVSS':'nvss', 'WISE':'wise_allsky', 'unWISE':'unwise', 'DECaLS':'decals_dr5',
+         'UKIDSS':'ukidss_dr10', 'APASS':'apass'}
 
 
 @pytest.fixture(scope="module")
@@ -50,7 +50,9 @@ def test_captured_catalogue_keeps_its_own_separation_and_native_identity(origin,
         assert record.get("redshift") == 0.002058
     if native in {"WISE", "unWISE", "GAIA/DR1", "GAIA/DR2"}:
         assert record.get("identity.object_id") is None
-    assert record.get("position.ra") is None  # catalogue depth is recorded as debt
+    ra = "MatchRA" if native == "HSCv2" else "RA"
+    assert record.get("position.ra") == row[native][ra]["value"]
+    assert record.get("search_radius") is None  # There was no request binding in this fixture.
 
 
 def test_xmm_is_entirely_unmapped_and_raw_receipt_stays_intact():
@@ -102,12 +104,14 @@ def test_candidate_position_is_used_for_each_call_and_replay_never_calls(graph, 
     assert len(execution.portfolios) == 2
     for portfolio in execution.portfolios:
         identity = summary_object_identity(portfolio)
-        expected = "wise" if identity[1] == executor.ids[0] else "unwise"
+        expected = "wise_allsky" if identity[1] == executor.ids[0] else "unwise"
         assert {r.semantic_type for r in portfolio.records if r.semantic_type.startswith("crossmatch@")} == {
             f"crossmatch@{expected}:alerce"}
     before = deepcopy(executor.calls)
     replay = finalize_local_semantics(normalize_workflow_execution(execution.staged.execution))
     assert {summary_object_identity(p) for p in replay.steps[-1].portfolios} == {(origin, oid) for oid in executor.ids}
+    assert [record.get("search_radius") for p in replay.steps[-1].portfolios
+            for record in p.records if record.semantic_type.startswith("crossmatch@")] == [10, 10]
     child = execute_dsl('filter summary.identity.object_id exists', graph=graph, executor=executor, continue_from=execution)
     assert len(child.portfolios) == 2 and executor.calls == before
 
@@ -211,7 +215,7 @@ def test_same_position_candidates_keep_receipt_ownership_even_after_empty_call(g
 def test_initial_catalogue_where_uses_position_receipts_as_evidence(graph, missing):
     executor = Executor("ztf", missing=missing)
     source = ('objects from ztf via alerce\ninside (10, 20, 5arcsec)\n'
-              'where crossmatch@wise:alerce.separation.total < 10\nwith crossmatch via alerce')
+              'where crossmatch@wise_allsky:alerce.separation.total < 10\nwith crossmatch via alerce')
     validated = validate_dsl(source, graph=graph, continue_from=None)
     assert validated.is_runnable, validated.lowering_error
     executed = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
@@ -290,7 +294,7 @@ def test_lasair_uses_full_sherlock_receipts_plus_tns_context_and_replays(graph, 
 
 @pytest.mark.parametrize("origin", ["ztf", "lsst"])
 @pytest.mark.parametrize("filename", ["catshtm_crossmatch.json", "alerce_catshtm_redshift_sample.json",
-                                     "alerce_catshtm_redshift_ngc4526.json"])
+                                     "alerce_catshtm_redshift_ngc4526.json", "southern_diagnostic.json"])
 def test_catshtm_capture_leaves_are_accounted(origin, filename):
     from tools.audit_payload_mapping_coverage import audit_payload
     raw = json.loads((FIXTURES / filename).read_text())
@@ -325,7 +329,7 @@ def test_positional_and_id_enrichments_share_a_multi_broker_step(graph):
     for portfolio in portfolios:
         types = {r.semantic_type for r in portfolio.records}
         assert "crossmatch@3hsp:fink" in types
-        assert {"crossmatch@wise:alerce", "crossmatch@unwise:alerce"} & types
+        assert {"crossmatch@wise_allsky:alerce", "crossmatch@unwise:alerce"} & types
 
 
 def test_missing_position_remains_unknown_under_the_whole_initial_predicate(graph):
@@ -339,7 +343,7 @@ def test_missing_position_remains_unknown_under_the_whole_initial_predicate(grap
             return execution
     executor = PartialPosition("ztf")
     source = ('objects from ztf via alerce\ninside (10, 20, 5arcsec)\n'
-              'where summary.detection_count >= 1 or crossmatch@wise:alerce.separation.total < 10\n'
+              'where summary.detection_count >= 1 or crossmatch@wise_allsky:alerce.separation.total < 10\n'
               'with crossmatch via alerce')
     executed = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
     assert len(executed.portfolios) == 2  # True OR unknown is True.
@@ -435,7 +439,7 @@ def test_alerce_enrichment_family_includes_crossmatch_with_position_owned_calls(
     if missing:
         assert any("candidate_position_missing:" in warning for step in executed.run.steps for warning in step.warnings)
     else:
-        assert any(r.semantic_type == "crossmatch@wise:alerce" for p in executed.portfolios for r in p.records)
+        assert any(r.semantic_type == "crossmatch@wise_allsky:alerce" for p in executed.portfolios for r in p.records)
     replay = finalize_local_semantics(normalize_workflow_execution(executed.staged.execution))
     assert {summary_object_identity(p) for p in replay.steps[-1].portfolios} == {(origin, executor.ids[0])}
 
@@ -472,3 +476,91 @@ def test_mangrove_retired_paths_fail_with_their_current_spelling(old, leaf):
     raw = {"dsl_version": 33, "steps": [FilterStep(predicate=predicate).model_dump()]}
     with pytest.raises(ValidationError, match="version 34.*recompile"):
         WorkflowIR.model_validate(raw)
+
+
+@pytest.mark.parametrize("old,new", [("wise", "wise_allsky"), ("decals", "decals_dr5"), ("ukidss", "ukidss_dr10")])
+def test_v36_catshtm_rename_at_dsl_and_stored_intent(graph, old, new):
+    base = "object ZTF20aaaaaaa from ztf via alerce"
+    legacy = validate_dsl(base + f"\nwith crossmatch from {old} via alerce", graph=graph, continue_from=None)
+    assert any("renamed to" in issue.message and new in issue.message for issue in legacy.semantic.issues)
+
+    execution = validate_dsl(base + f"\nwith crossmatch from {new} via alerce",
+                             graph=graph, continue_from=None)
+    assert execution.is_runnable
+    raw = execution.compilation.workflow.model_dump(mode="json")
+    assert raw["dsl_version"] == 36
+    raw["dsl_version"] = 35
+    raw["steps"][-1]["catalog"] = old
+    with pytest.raises(ValidationError, match=rf"renamed to .*{new}.*version 36; recompile"):
+        WorkflowIR.model_validate(raw)
+    raw["steps"][-1]["catalog"] = new
+    raw["steps"].append({"op": "filter", "predicate": {"kind": "exists", "reference": {
+        "semantic_type": "crossmatch", "producer": old, "channel": "alerce",
+        "field_path": "separation.total",
+    }}})
+    with pytest.raises(ValidationError, match=rf"renamed to .*{new}.*version 36; recompile"):
+        WorkflowIR.model_validate(raw)
+
+
+@pytest.mark.parametrize("origin", ["ztf", "lsst"])
+def test_catshtm_depth_preserves_units_and_matched_source_taxa(origin):
+    portfolio, = build_portfolios_from_execution(result(ROWS, origin))
+    records = {r.semantic_type: r for r in portfolio.records}
+    decals = records["crossmatch@decals_dr5:alerce"]
+    assert decals.get("photometry.g.flux") == pytest.approx(91388.9609375 * 3631)
+    assert decals.get("photometry.g.flux.error") == pytest.approx(57080.723)
+    assert decals.get("photometry.i.flux") is None
+    assert decals.get("position.ra.error") is None
+    assert decals.get("morphology.type") == "DEV"
+    gaia = records["crossmatch@gaia_dr2:alerce"]
+    native = next(row["GAIA/DR2"] for row in ROWS if "GAIA/DR2" in row)
+    assert gaia.get("position.ra.error") == pytest.approx(native["ErrRA"]["value"] / 3600000)
+    assert gaia.get("astrometric_solution.parallax") == native["Plx"]["value"]
+    apass = records["crossmatch@apass:alerce"]
+    assert apass.get("color.B-V.error") is not None
+    ukidss = records["crossmatch@ukidss_dr10:alerce"]
+    assert ukidss.get("classification.assessment.merged_star.taxon") == (1200,)
+    assert ukidss.get("classification.assessment.merged_galaxy.taxon") == (1300,)
+    assert ukidss.get("classification.assessment.merged_noise.taxon") is None
+    sdss = records["crossmatch@sdss_dr10:alerce"]
+    assert sdss.get("classification.assessment.catalogue.class") == "galaxy"
+    assert sdss.get("classification.assessment.catalogue.taxon") == (1300,)
+    for record in (ukidss, sdss):
+        assert not any(path.startswith(("classification.best.", "transient.")) for path in record.fields)
+
+
+def test_catshtm_only_publishes_valid_values_and_keeps_raw_payload():
+    raw = [{"DECaLS": {
+        "distance": {"value": 0},
+        "Flux_g": {"value": -1},
+        "FluxErr_g": {"value": 0},
+        "Flux_r": {"value": 0},
+        "FluxErr_r": {"value": 4},
+    }}, {"GALEX": {
+        "distance": {"value": 1},
+        "fuv_mag": {"value": -999},
+        "fuv_magerr": {"value": 0.2},
+        "nuv_mag": {"value": 18},
+        "nuv_magerr": {"value": 0.3},
+    }}, {"UKIDSS": {
+        "distance": {"value": 2},
+        "PSTAR": {"value": 0},
+        "PGALAXY": {"value": 1.2},
+        "PNOISE": {"value": True},
+    }}]
+    receipt = result(raw, params={"radius": 7})
+    portfolio, = build_portfolios_from_execution(receipt)
+    decals, galex, ukidss = portfolio.records
+    assert decals.get("photometry.g.flux") == -3631
+    assert decals.get("photometry.g.flux.error") is None
+    assert decals.get("photometry.r.flux") == 0
+    assert decals.get("photometry.r.flux.error") == 1815.5
+    assert galex.get("photometry.FUV.mag") is None
+    assert galex.get("photometry.FUV.mag.error") is None
+    assert galex.get("photometry.NUV.mag.error") == 0.3
+    assert ukidss.get("classification.assessment.merged_star.probability") == 0
+    assert ukidss.get("classification.assessment.merged_star.taxon") == (1200,)
+    assert ukidss.get("classification.assessment.merged_galaxy.probability") is None
+    assert ukidss.get("classification.assessment.merged_noise.probability") is None
+    assert [record.get("search_radius") for record in portfolio.records] == [7, 7, 7]
+    assert receipt.payload == raw

@@ -6,11 +6,9 @@ unmapped:
     reason: catalogue_depth_deferred
     note: Catalogue depth reserved for phase 4; identity/separation/redshift only. Native WISE ErrDec unit arcse is a
       documented typo, not copied into semantic units.
-- catshtm_crossmatch#WISE.Dec.value: *id001
 - catshtm_crossmatch#WISE.Dist_2MASS.unit: *id001
 - catshtm_crossmatch#WISE.Dist_2MASS.value: *id001
 - catshtm_crossmatch#WISE.ErrDec.unit: *id001
-- catshtm_crossmatch#WISE.ErrDec.value: *id001
 - catshtm_crossmatch#WISE.ErrRA.unit: *id001
 - catshtm_crossmatch#WISE.ErrRA.value: *id001
 - catshtm_crossmatch#WISE.MagErr_H.unit: *id001
@@ -20,13 +18,9 @@ unmapped:
 - catshtm_crossmatch#WISE.MagErr_K.unit: *id001
 - catshtm_crossmatch#WISE.MagErr_K.value: *id001
 - catshtm_crossmatch#WISE.MagErr_W1.unit: *id001
-- catshtm_crossmatch#WISE.MagErr_W1.value: *id001
 - catshtm_crossmatch#WISE.MagErr_W2.unit: *id001
-- catshtm_crossmatch#WISE.MagErr_W2.value: *id001
 - catshtm_crossmatch#WISE.MagErr_W3.unit: *id001
-- catshtm_crossmatch#WISE.MagErr_W3.value: *id001
 - catshtm_crossmatch#WISE.MagErr_W4.unit: *id001
-- catshtm_crossmatch#WISE.MagErr_W4.value: *id001
 - catshtm_crossmatch#WISE.Mag_H.unit: *id001
 - catshtm_crossmatch#WISE.Mag_H.value: *id001
 - catshtm_crossmatch#WISE.Mag_J.unit: *id001
@@ -34,35 +28,22 @@ unmapped:
 - catshtm_crossmatch#WISE.Mag_K.unit: *id001
 - catshtm_crossmatch#WISE.Mag_K.value: *id001
 - catshtm_crossmatch#WISE.Mag_W1.unit: *id001
-- catshtm_crossmatch#WISE.Mag_W1.value: *id001
 - catshtm_crossmatch#WISE.Mag_W2.unit: *id001
-- catshtm_crossmatch#WISE.Mag_W2.value: *id001
 - catshtm_crossmatch#WISE.Mag_W3.unit: *id001
-- catshtm_crossmatch#WISE.Mag_W3.value: *id001
 - catshtm_crossmatch#WISE.Mag_W4.unit: *id001
-- catshtm_crossmatch#WISE.Mag_W4.value: *id001
 - catshtm_crossmatch#WISE.MeanMJD_W1.unit: *id001
 - catshtm_crossmatch#WISE.MeanMJD_W1.value: *id001
 - catshtm_crossmatch#WISE.PA_2MASS.unit: *id001
 - catshtm_crossmatch#WISE.PA_2MASS.value: *id001
 - catshtm_crossmatch#WISE.RA.unit: *id001
-- catshtm_crossmatch#WISE.RA.value: *id001
 - catshtm_crossmatch#WISE.RChi2_W1.unit: *id001
-- catshtm_crossmatch#WISE.RChi2_W1.value: *id001
 - catshtm_crossmatch#WISE.RChi2_W2.unit: *id001
-- catshtm_crossmatch#WISE.RChi2_W2.value: *id001
 - catshtm_crossmatch#WISE.RChi2_W3.unit: *id001
-- catshtm_crossmatch#WISE.RChi2_W3.value: *id001
 - catshtm_crossmatch#WISE.RChi2_W4.unit: *id001
-- catshtm_crossmatch#WISE.RChi2_W4.value: *id001
 - catshtm_crossmatch#WISE.SNR_W1.unit: *id001
-- catshtm_crossmatch#WISE.SNR_W1.value: *id001
 - catshtm_crossmatch#WISE.SNR_W2.unit: *id001
-- catshtm_crossmatch#WISE.SNR_W2.value: *id001
 - catshtm_crossmatch#WISE.SNR_W3.unit: *id001
-- catshtm_crossmatch#WISE.SNR_W3.value: *id001
 - catshtm_crossmatch#WISE.SNR_W4.unit: *id001
-- catshtm_crossmatch#WISE.SNR_W4.value: *id001
 - catshtm_crossmatch#WISE.Sky_W1.unit: *id001
 - catshtm_crossmatch#WISE.Sky_W1.value: *id001
 - catshtm_crossmatch#WISE.Sky_W2.unit: *id001
@@ -84,11 +65,8 @@ unmapped:
     reason: catalogue_depth_deferred
     note: Catalogue depth reserved for phase 4; identity/separation/redshift only. Unit metadata retained in raw receipt;
       mapped value units are declared in mapping notes and ontology.
-- catshtm_crossmatch#unWISE.Dec.value: *id002
 - catshtm_crossmatch#unWISE.ErrMag_w1.unit: *id002
-- catshtm_crossmatch#unWISE.ErrMag_w1.value: *id002
 - catshtm_crossmatch#unWISE.ErrMag_w2.unit: *id002
-- catshtm_crossmatch#unWISE.ErrMag_w2.value: *id002
 - catshtm_crossmatch#unWISE.FlagsAdd_w1.unit: *id002
 - catshtm_crossmatch#unWISE.FlagsAdd_w1.value: *id002
 - catshtm_crossmatch#unWISE.FlagsAdd_w2.unit: *id002
@@ -98,110 +76,66 @@ unmapped:
 - catshtm_crossmatch#unWISE.Flags_w2.unit: *id002
 - catshtm_crossmatch#unWISE.Flags_w2.value: *id002
 - catshtm_crossmatch#unWISE.MagAB_w1.unit: *id002
-- catshtm_crossmatch#unWISE.MagAB_w1.value: *id002
 - catshtm_crossmatch#unWISE.MagAB_w2.unit: *id002
-- catshtm_crossmatch#unWISE.MagAB_w2.value: *id002
 - catshtm_crossmatch#unWISE.N_w1.unit: *id002
 - catshtm_crossmatch#unWISE.N_w1.value: *id002
 - catshtm_crossmatch#unWISE.N_w2.unit: *id002
 - catshtm_crossmatch#unWISE.N_w2.value: *id002
 - catshtm_crossmatch#unWISE.RA.unit: *id002
-- catshtm_crossmatch#unWISE.RA.value: *id002
 - catshtm_crossmatch#unWISE.SkyMag_w1.unit: *id002
 - catshtm_crossmatch#unWISE.SkyMag_w1.value: *id002
 - catshtm_crossmatch#unWISE.SkyMag_w2.unit: *id002
 - catshtm_crossmatch#unWISE.SkyMag_w2.value: *id002
 - catshtm_crossmatch#unWISE.distance.unit: *id002
 - catshtm_crossmatch#2MASS.Dec.unit: *id002
-- catshtm_crossmatch#2MASS.Dec.value: *id002
 - catshtm_crossmatch#2MASS.Epoch.unit: *id002
-- catshtm_crossmatch#2MASS.Epoch.value: *id002
 - catshtm_crossmatch#2MASS.ErrMaj.unit: *id002
-- catshtm_crossmatch#2MASS.ErrMaj.value: *id002
 - catshtm_crossmatch#2MASS.MagErr_H.unit: *id002
-- catshtm_crossmatch#2MASS.MagErr_H.value: *id002
 - catshtm_crossmatch#2MASS.MagErr_J.unit: *id002
-- catshtm_crossmatch#2MASS.MagErr_J.value: *id002
 - catshtm_crossmatch#2MASS.MagErr_K.unit: *id002
-- catshtm_crossmatch#2MASS.MagErr_K.value: *id002
 - catshtm_crossmatch#2MASS.Mag_H.unit: *id002
-- catshtm_crossmatch#2MASS.Mag_H.value: *id002
 - catshtm_crossmatch#2MASS.Mag_J.unit: *id002
-- catshtm_crossmatch#2MASS.Mag_J.value: *id002
 - catshtm_crossmatch#2MASS.Mag_K.unit: *id002
-- catshtm_crossmatch#2MASS.Mag_K.value: *id002
 - catshtm_crossmatch#2MASS.RA.unit: *id002
-- catshtm_crossmatch#2MASS.RA.value: *id002
 - catshtm_crossmatch#2MASS.distance.unit: *id002
 - catshtm_crossmatch#GAIA/DR1.Dec.unit: *id002
-- catshtm_crossmatch#GAIA/DR1.Dec.value: *id002
 - catshtm_crossmatch#GAIA/DR1.ErrDec.unit: *id002
-- catshtm_crossmatch#GAIA/DR1.ErrDec.value: *id002
 - catshtm_crossmatch#GAIA/DR1.ErrMagG.unit: *id002
-- catshtm_crossmatch#GAIA/DR1.ErrMagG.value: *id002
 - catshtm_crossmatch#GAIA/DR1.ErrRA.unit: *id002
-- catshtm_crossmatch#GAIA/DR1.ErrRA.value: *id002
 - catshtm_crossmatch#GAIA/DR1.ExcessNoise.unit: *id002
-- catshtm_crossmatch#GAIA/DR1.ExcessNoise.value: *id002
 - catshtm_crossmatch#GAIA/DR1.ExcessNoiseSig.unit: *id002
-- catshtm_crossmatch#GAIA/DR1.ExcessNoiseSig.value: *id002
 - catshtm_crossmatch#GAIA/DR1.MagG.unit: *id002
-- catshtm_crossmatch#GAIA/DR1.MagG.value: *id002
 - catshtm_crossmatch#GAIA/DR1.RA.unit: *id002
-- catshtm_crossmatch#GAIA/DR1.RA.value: *id002
 - catshtm_crossmatch#GAIA/DR1.distance.unit: *id002
 - catshtm_crossmatch#GAIA/DR2.A_G.unit: *id002
-- catshtm_crossmatch#GAIA/DR2.A_G.value: *id002
 - catshtm_crossmatch#GAIA/DR2.Dec.unit: *id002
-- catshtm_crossmatch#GAIA/DR2.Dec.value: *id002
 - catshtm_crossmatch#GAIA/DR2.Epoch.unit: *id002
-- catshtm_crossmatch#GAIA/DR2.Epoch.value: *id002
 - catshtm_crossmatch#GAIA/DR2.ErrDec.unit: *id002
-- catshtm_crossmatch#GAIA/DR2.ErrDec.value: *id002
 - catshtm_crossmatch#GAIA/DR2.ErrPMDec.unit: *id002
-- catshtm_crossmatch#GAIA/DR2.ErrPMDec.value: *id002
 - catshtm_crossmatch#GAIA/DR2.ErrPMRA.unit: *id002
-- catshtm_crossmatch#GAIA/DR2.ErrPMRA.value: *id002
 - catshtm_crossmatch#GAIA/DR2.ErrPlx.unit: *id002
-- catshtm_crossmatch#GAIA/DR2.ErrPlx.value: *id002
 - catshtm_crossmatch#GAIA/DR2.ErrRA.unit: *id002
-- catshtm_crossmatch#GAIA/DR2.ErrRA.value: *id002
 - catshtm_crossmatch#GAIA/DR2.ErrRV.unit: *id002
 - catshtm_crossmatch#GAIA/DR2.ErrRV.value: *id002
 - catshtm_crossmatch#GAIA/DR2.ExcessNoise.unit: *id002
-- catshtm_crossmatch#GAIA/DR2.ExcessNoise.value: *id002
 - catshtm_crossmatch#GAIA/DR2.ExcessNoiseSig.unit: *id002
-- catshtm_crossmatch#GAIA/DR2.ExcessNoiseSig.value: *id002
 - catshtm_crossmatch#GAIA/DR2.MagErr_BP.unit: *id002
-- catshtm_crossmatch#GAIA/DR2.MagErr_BP.value: *id002
 - catshtm_crossmatch#GAIA/DR2.MagErr_G.unit: *id002
-- catshtm_crossmatch#GAIA/DR2.MagErr_G.value: *id002
 - catshtm_crossmatch#GAIA/DR2.MagErr_RP.unit: *id002
-- catshtm_crossmatch#GAIA/DR2.MagErr_RP.value: *id002
 - catshtm_crossmatch#GAIA/DR2.Mag_BP.unit: *id002
-- catshtm_crossmatch#GAIA/DR2.Mag_BP.value: *id002
 - catshtm_crossmatch#GAIA/DR2.Mag_G.unit: *id002
-- catshtm_crossmatch#GAIA/DR2.Mag_G.value: *id002
 - catshtm_crossmatch#GAIA/DR2.Mag_RP.unit: *id002
-- catshtm_crossmatch#GAIA/DR2.Mag_RP.value: *id002
 - catshtm_crossmatch#GAIA/DR2.PMDec.unit: *id002
-- catshtm_crossmatch#GAIA/DR2.PMDec.value: *id002
 - catshtm_crossmatch#GAIA/DR2.PMRA.unit: *id002
-- catshtm_crossmatch#GAIA/DR2.PMRA.value: *id002
 - catshtm_crossmatch#GAIA/DR2.Plx.unit: *id002
-- catshtm_crossmatch#GAIA/DR2.Plx.value: *id002
 - catshtm_crossmatch#GAIA/DR2.RA.unit: *id002
-- catshtm_crossmatch#GAIA/DR2.RA.value: *id002
 - catshtm_crossmatch#GAIA/DR2.RA_Dec_Corr.unit: *id002
 - catshtm_crossmatch#GAIA/DR2.RA_Dec_Corr.value: *id002
 - catshtm_crossmatch#GAIA/DR2.RV.unit: *id002
 - catshtm_crossmatch#GAIA/DR2.RV.value: *id002
 - catshtm_crossmatch#GAIA/DR2.Teff.unit: *id002
-- catshtm_crossmatch#GAIA/DR2.Teff.value: *id002
 - catshtm_crossmatch#GAIA/DR2.Teff_high.unit: *id002
-- catshtm_crossmatch#GAIA/DR2.Teff_high.value: *id002
 - catshtm_crossmatch#GAIA/DR2.Teff_low.unit: *id002
-- catshtm_crossmatch#GAIA/DR2.Teff_low.value: *id002
 - catshtm_crossmatch#GAIA/DR2.VarFlag.unit: *id002
 - catshtm_crossmatch#GAIA/DR2.VarFlag.value: *id002
 - catshtm_crossmatch#GAIA/DR2.distance.unit: *id002
@@ -239,7 +173,6 @@ unmapped:
 - catshtm_crossmatch#XMM.distance.unit: *id003
 - catshtm_crossmatch#XMM.distance.value: *id003
 - catshtm_crossmatch#FIRST.Dec.unit: *id002
-- catshtm_crossmatch#FIRST.Dec.value: *id002
 - catshtm_crossmatch#FIRST.Fint.unit: *id002
 - catshtm_crossmatch#FIRST.Fint.value: *id002
 - catshtm_crossmatch#FIRST.FitMajor.unit: *id002
@@ -257,7 +190,6 @@ unmapped:
 - catshtm_crossmatch#FIRST.PosAng.unit: *id002
 - catshtm_crossmatch#FIRST.PosAng.value: *id002
 - catshtm_crossmatch#FIRST.RA.unit: *id002
-- catshtm_crossmatch#FIRST.RA.value: *id002
 - catshtm_crossmatch#FIRST.SideProb.unit: *id002
 - catshtm_crossmatch#FIRST.SideProb.value: *id002
 - catshtm_crossmatch#FIRST.StartMJD.unit: *id002
@@ -268,88 +200,62 @@ unmapped:
 - catshtm_crossmatch#FIRST.rms.unit: *id002
 - catshtm_crossmatch#FIRST.rms.value: *id002
 - catshtm_crossmatch#2MASSxsc.Dec.unit: *id002
-- catshtm_crossmatch#2MASSxsc.Dec.value: *id002
 - catshtm_crossmatch#2MASSxsc.H_K20e.unit: *id002
-- catshtm_crossmatch#2MASSxsc.H_K20e.value: *id002
 - catshtm_crossmatch#2MASSxsc.Hb_a.unit: *id002
 - catshtm_crossmatch#2MASSxsc.Hb_a.value: *id002
 - catshtm_crossmatch#2MASSxsc.Hpa.unit: *id002
 - catshtm_crossmatch#2MASSxsc.Hpa.value: *id002
 - catshtm_crossmatch#2MASSxsc.J_K20e.unit: *id002
-- catshtm_crossmatch#2MASSxsc.J_K20e.value: *id002
 - catshtm_crossmatch#2MASSxsc.Jb_a.unit: *id002
 - catshtm_crossmatch#2MASSxsc.Jb_a.value: *id002
 - catshtm_crossmatch#2MASSxsc.Jpa.unit: *id002
 - catshtm_crossmatch#2MASSxsc.Jpa.value: *id002
 - catshtm_crossmatch#2MASSxsc.K_K20e.unit: *id002
-- catshtm_crossmatch#2MASSxsc.K_K20e.value: *id002
 - catshtm_crossmatch#2MASSxsc.Kb_a.unit: *id002
 - catshtm_crossmatch#2MASSxsc.Kb_a.value: *id002
 - catshtm_crossmatch#2MASSxsc.Kpa.unit: *id002
 - catshtm_crossmatch#2MASSxsc.Kpa.value: *id002
 - catshtm_crossmatch#2MASSxsc.RA.unit: *id002
-- catshtm_crossmatch#2MASSxsc.RA.value: *id002
 - catshtm_crossmatch#2MASSxsc.distance.unit: *id002
 - catshtm_crossmatch#2MASSxsc.e_H_K20e.unit: *id002
-- catshtm_crossmatch#2MASSxsc.e_H_K20e.value: *id002
 - catshtm_crossmatch#2MASSxsc.e_J_K20e.unit: *id002
-- catshtm_crossmatch#2MASSxsc.e_J_K20e.value: *id002
 - catshtm_crossmatch#2MASSxsc.e_K_K20e.unit: *id002
-- catshtm_crossmatch#2MASSxsc.e_K_K20e.value: *id002
 - catshtm_crossmatch#2MASSxsc.r_K20e.unit: *id002
 - catshtm_crossmatch#2MASSxsc.r_K20e.value: *id002
 - catshtm_crossmatch#DECaLS.Dec.unit: *id002
-- catshtm_crossmatch#DECaLS.Dec.value: *id002
 - catshtm_crossmatch#DECaLS.DeltaChi2.unit: *id002
 - catshtm_crossmatch#DECaLS.DeltaChi2.value: *id002
 - catshtm_crossmatch#DECaLS.ErrDec.unit: *id002
-- catshtm_crossmatch#DECaLS.ErrDec.value: *id002
 - catshtm_crossmatch#DECaLS.ErrRA.unit: *id002
 - catshtm_crossmatch#DECaLS.ErrRA.value: *id002
 - catshtm_crossmatch#DECaLS.FluxErr_W1.unit: *id002
-- catshtm_crossmatch#DECaLS.FluxErr_W1.value: *id002
 - catshtm_crossmatch#DECaLS.FluxErr_W2.unit: *id002
-- catshtm_crossmatch#DECaLS.FluxErr_W2.value: *id002
 - catshtm_crossmatch#DECaLS.FluxErr_W3.unit: *id002
-- catshtm_crossmatch#DECaLS.FluxErr_W3.value: *id002
 - catshtm_crossmatch#DECaLS.FluxErr_W4.unit: *id002
-- catshtm_crossmatch#DECaLS.FluxErr_W4.value: *id002
 - catshtm_crossmatch#DECaLS.FluxErr_g.unit: *id002
-- catshtm_crossmatch#DECaLS.FluxErr_g.value: *id002
 - catshtm_crossmatch#DECaLS.FluxErr_i.unit: *id002
 - catshtm_crossmatch#DECaLS.FluxErr_i.value: *id002
 - catshtm_crossmatch#DECaLS.FluxErr_r.unit: *id002
-- catshtm_crossmatch#DECaLS.FluxErr_r.value: *id002
 - catshtm_crossmatch#DECaLS.FluxErr_u.unit: *id002
 - catshtm_crossmatch#DECaLS.FluxErr_u.value: *id002
 - catshtm_crossmatch#DECaLS.FluxErr_y.unit: *id002
 - catshtm_crossmatch#DECaLS.FluxErr_y.value: *id002
 - catshtm_crossmatch#DECaLS.FluxErr_z.unit: *id002
-- catshtm_crossmatch#DECaLS.FluxErr_z.value: *id002
 - catshtm_crossmatch#DECaLS.Flux_W1.unit: *id002
-- catshtm_crossmatch#DECaLS.Flux_W1.value: *id002
 - catshtm_crossmatch#DECaLS.Flux_W2.unit: *id002
-- catshtm_crossmatch#DECaLS.Flux_W2.value: *id002
 - catshtm_crossmatch#DECaLS.Flux_W3.unit: *id002
-- catshtm_crossmatch#DECaLS.Flux_W3.value: *id002
 - catshtm_crossmatch#DECaLS.Flux_W4.unit: *id002
-- catshtm_crossmatch#DECaLS.Flux_W4.value: *id002
 - catshtm_crossmatch#DECaLS.Flux_g.unit: *id002
-- catshtm_crossmatch#DECaLS.Flux_g.value: *id002
 - catshtm_crossmatch#DECaLS.Flux_i.unit: *id002
 - catshtm_crossmatch#DECaLS.Flux_i.value: *id002
 - catshtm_crossmatch#DECaLS.Flux_r.unit: *id002
-- catshtm_crossmatch#DECaLS.Flux_r.value: *id002
 - catshtm_crossmatch#DECaLS.Flux_u.unit: *id002
 - catshtm_crossmatch#DECaLS.Flux_u.value: *id002
 - catshtm_crossmatch#DECaLS.Flux_y.unit: *id002
 - catshtm_crossmatch#DECaLS.Flux_y.value: *id002
 - catshtm_crossmatch#DECaLS.Flux_z.unit: *id002
-- catshtm_crossmatch#DECaLS.Flux_z.value: *id002
 - catshtm_crossmatch#DECaLS.RA.unit: *id002
-- catshtm_crossmatch#DECaLS.RA.value: *id002
 - catshtm_crossmatch#DECaLS.Type.unit: *id002
-- catshtm_crossmatch#DECaLS.Type.value: *id002
 - catshtm_crossmatch#DECaLS.distance.unit: *id002
 - catshtm_crossmatch#HSCv2.Detector.unit: *id002
 - catshtm_crossmatch#HSCv2.Detector.value: *id002
@@ -364,10 +270,8 @@ unmapped:
 - catshtm_crossmatch#HSCv2.MagAuto.unit: *id002
 - catshtm_crossmatch#HSCv2.MagAuto.value: *id002
 - catshtm_crossmatch#HSCv2.MatchDec.unit: *id002
-- catshtm_crossmatch#HSCv2.MatchDec.value: *id002
 - catshtm_crossmatch#HSCv2.MatchID.unit: *id002
 - catshtm_crossmatch#HSCv2.MatchRA.unit: *id002
-- catshtm_crossmatch#HSCv2.MatchRA.value: *id002
 - catshtm_crossmatch#HSCv2.MemID.unit: *id002
 - catshtm_crossmatch#HSCv2.MemID.value: *id002
 - catshtm_crossmatch#HSCv2.SourceDec.unit: *id002
@@ -382,7 +286,6 @@ unmapped:
 - catshtm_crossmatch#HSCv2.WaveLength.value: *id002
 - catshtm_crossmatch#HSCv2.distance.unit: *id002
 - catshtm_crossmatch#NEDz.Dec.unit: *id002
-- catshtm_crossmatch#NEDz.Dec.value: *id002
 - catshtm_crossmatch#NEDz.Filter.unit: *id002
 - catshtm_crossmatch#NEDz.Filter.value: *id002
 - catshtm_crossmatch#NEDz.Mag.unit: *id002
@@ -390,7 +293,6 @@ unmapped:
 - catshtm_crossmatch#NEDz.ObjType.unit: *id002
 - catshtm_crossmatch#NEDz.ObjType.value: *id002
 - catshtm_crossmatch#NEDz.RA.unit: *id002
-- catshtm_crossmatch#NEDz.RA.value: *id002
 - catshtm_crossmatch#NEDz.RedshiftType.unit: *id002
 - catshtm_crossmatch#NEDz.RedshiftType.value: *id002
 - catshtm_crossmatch#NEDz.Velocity.unit: *id002
@@ -398,9 +300,7 @@ unmapped:
 - catshtm_crossmatch#NEDz.distance.unit: *id002
 - catshtm_crossmatch#NEDz.z.unit: *id002
 - catshtm_crossmatch#SDSS/DR10.Dec.unit: *id002
-- catshtm_crossmatch#SDSS/DR10.Dec.value: *id002
 - catshtm_crossmatch#SDSS/DR10.RA.unit: *id002
-- catshtm_crossmatch#SDSS/DR10.RA.value: *id002
 - catshtm_crossmatch#SDSS/DR10.V.unit: *id002
 - catshtm_crossmatch#SDSS/DR10.V.value: *id002
 - catshtm_crossmatch#SDSS/DR10.Verr.unit: *id002
@@ -409,27 +309,16 @@ unmapped:
 - catshtm_crossmatch#SDSS/DR10.flags.unit: *id002
 - catshtm_crossmatch#SDSS/DR10.flags.value: *id002
 - catshtm_crossmatch#SDSS/DR10.modelMagErr_g.unit: *id002
-- catshtm_crossmatch#SDSS/DR10.modelMagErr_g.value: *id002
 - catshtm_crossmatch#SDSS/DR10.modelMagErr_i.unit: *id002
-- catshtm_crossmatch#SDSS/DR10.modelMagErr_i.value: *id002
 - catshtm_crossmatch#SDSS/DR10.modelMagErr_r.unit: *id002
-- catshtm_crossmatch#SDSS/DR10.modelMagErr_r.value: *id002
 - catshtm_crossmatch#SDSS/DR10.modelMagErr_u.unit: *id002
-- catshtm_crossmatch#SDSS/DR10.modelMagErr_u.value: *id002
 - catshtm_crossmatch#SDSS/DR10.modelMagErr_z.unit: *id002
-- catshtm_crossmatch#SDSS/DR10.modelMagErr_z.value: *id002
 - catshtm_crossmatch#SDSS/DR10.modelMag_g.unit: *id002
-- catshtm_crossmatch#SDSS/DR10.modelMag_g.value: *id002
 - catshtm_crossmatch#SDSS/DR10.modelMag_i.unit: *id002
-- catshtm_crossmatch#SDSS/DR10.modelMag_i.value: *id002
 - catshtm_crossmatch#SDSS/DR10.modelMag_r.unit: *id002
-- catshtm_crossmatch#SDSS/DR10.modelMag_r.value: *id002
 - catshtm_crossmatch#SDSS/DR10.modelMag_u.unit: *id002
-- catshtm_crossmatch#SDSS/DR10.modelMag_u.value: *id002
 - catshtm_crossmatch#SDSS/DR10.modelMag_z.unit: *id002
-- catshtm_crossmatch#SDSS/DR10.modelMag_z.value: *id002
 - catshtm_crossmatch#SDSS/DR10.type.unit: *id002
-- catshtm_crossmatch#SDSS/DR10.type.value: *id002
 - catshtm_crossmatch#SDSSoffset.TAI_r.unit: &id004
     reason: catalogue_depth_deferred
     note: SDSSoffset meaning not established by accessible catsHTM documentation; not conflated with SDSS/DR10.
@@ -503,7 +392,6 @@ unmapped:
 - catshtm_crossmatch#SDSSoffset.type.unit: *id004
 - catshtm_crossmatch#SDSSoffset.type.value: *id004
 - catshtm_crossmatch#UKIDSS.Dec.unit: *id002
-- catshtm_crossmatch#UKIDSS.Dec.value: *id002
 - catshtm_crossmatch#UKIDSS.EPOCH.unit: *id002
 - catshtm_crossmatch#UKIDSS.EPOCH.value: *id002
 - catshtm_crossmatch#UKIDSS.HELL.unit: *id002
@@ -555,13 +443,9 @@ unmapped:
 - catshtm_crossmatch#UKIDSS.KSERMAG2DERR.unit: *id002
 - catshtm_crossmatch#UKIDSS.KSERMAG2DERR.value: *id002
 - catshtm_crossmatch#UKIDSS.PGALAXY.unit: *id002
-- catshtm_crossmatch#UKIDSS.PGALAXY.value: *id002
 - catshtm_crossmatch#UKIDSS.PNOISE.unit: *id002
-- catshtm_crossmatch#UKIDSS.PNOISE.value: *id002
 - catshtm_crossmatch#UKIDSS.PSTAR.unit: *id002
-- catshtm_crossmatch#UKIDSS.PSTAR.value: *id002
 - catshtm_crossmatch#UKIDSS.RA.unit: *id002
-- catshtm_crossmatch#UKIDSS.RA.value: *id002
 - catshtm_crossmatch#UKIDSS.SIGDEC.unit: *id002
 - catshtm_crossmatch#UKIDSS.SIGDEC.value: *id002
 - catshtm_crossmatch#UKIDSS.SIGRA.unit: *id002
@@ -580,15 +464,10 @@ unmapped:
 - catshtm_crossmatch#UKIDSS.YSERMAG2DERR.value: *id002
 - catshtm_crossmatch#UKIDSS.distance.unit: *id002
 - catshtm_crossmatch#APASS.B.unit: *id002
-- catshtm_crossmatch#APASS.B.value: *id002
 - catshtm_crossmatch#APASS.BV.unit: *id002
-- catshtm_crossmatch#APASS.BV.value: *id002
 - catshtm_crossmatch#APASS.BVerr.unit: *id002
-- catshtm_crossmatch#APASS.BVerr.value: *id002
 - catshtm_crossmatch#APASS.Berr.unit: *id002
-- catshtm_crossmatch#APASS.Berr.value: *id002
 - catshtm_crossmatch#APASS.Dec.unit: *id002
-- catshtm_crossmatch#APASS.Dec.value: *id002
 - catshtm_crossmatch#APASS.Decerr.unit: *id002
 - catshtm_crossmatch#APASS.Decerr.value: *id002
 - catshtm_crossmatch#APASS.Mobs.unit: *id002
@@ -597,28 +476,18 @@ unmapped:
 - catshtm_crossmatch#APASS.Nobs.unit: *id002
 - catshtm_crossmatch#APASS.Nobs.value: *id002
 - catshtm_crossmatch#APASS.RA.unit: *id002
-- catshtm_crossmatch#APASS.RA.value: *id002
 - catshtm_crossmatch#APASS.RAerr.unit: *id002
 - catshtm_crossmatch#APASS.RAerr.value: *id002
 - catshtm_crossmatch#APASS.V.unit: *id002
-- catshtm_crossmatch#APASS.V.value: *id002
 - catshtm_crossmatch#APASS.Verr.unit: *id002
-- catshtm_crossmatch#APASS.Verr.value: *id002
 - catshtm_crossmatch#APASS.distance.unit: *id002
 - catshtm_crossmatch#APASS.g.unit: *id002
-- catshtm_crossmatch#APASS.g.value: *id002
 - catshtm_crossmatch#APASS.gerr.unit: *id002
-- catshtm_crossmatch#APASS.gerr.value: *id002
 - catshtm_crossmatch#APASS.i.unit: *id002
-- catshtm_crossmatch#APASS.i.value: *id002
 - catshtm_crossmatch#APASS.ierr.unit: *id002
-- catshtm_crossmatch#APASS.ierr.value: *id002
 - catshtm_crossmatch#APASS.r.unit: *id002
-- catshtm_crossmatch#APASS.r.value: *id002
 - catshtm_crossmatch#APASS.rerr.unit: *id002
-- catshtm_crossmatch#APASS.rerr.value: *id002
 - catshtm_crossmatch#NVSS.Dec.unit: *id002
-- catshtm_crossmatch#NVSS.Dec.value: *id002
 - catshtm_crossmatch#NVSS.Flux.unit: *id002
 - catshtm_crossmatch#NVSS.Flux.value: *id002
 - catshtm_crossmatch#NVSS.MajorAxis.unit: *id002
@@ -628,10 +497,8 @@ unmapped:
 - catshtm_crossmatch#NVSS.PA.unit: *id002
 - catshtm_crossmatch#NVSS.PA.value: *id002
 - catshtm_crossmatch#NVSS.RA.unit: *id002
-- catshtm_crossmatch#NVSS.RA.value: *id002
 - catshtm_crossmatch#NVSS.distance.unit: *id002
 - catshtm_crossmatch#NVSS.errDec.unit: *id002
-- catshtm_crossmatch#NVSS.errDec.value: *id002
 - catshtm_crossmatch#NVSS.errFlux.unit: *id002
 - catshtm_crossmatch#NVSS.errFlux.value: *id002
 - catshtm_crossmatch#NVSS.errMajorAxis.unit: *id002
@@ -647,7 +514,6 @@ unmapped:
 - catshtm_crossmatch#ROSATfsc.CountRate.unit: *id002
 - catshtm_crossmatch#ROSATfsc.CountRate.value: *id002
 - catshtm_crossmatch#ROSATfsc.Dec.unit: *id002
-- catshtm_crossmatch#ROSATfsc.Dec.value: *id002
 - catshtm_crossmatch#ROSATfsc.ExpTime.unit: *id002
 - catshtm_crossmatch#ROSATfsc.ExpTime.value: *id002
 - catshtm_crossmatch#ROSATfsc.ExtractionRadius.unit: *id002
@@ -669,7 +535,6 @@ unmapped:
 - catshtm_crossmatch#ROSATfsc.PHAbestDetection.unit: *id002
 - catshtm_crossmatch#ROSATfsc.PHAbestDetection.value: *id002
 - catshtm_crossmatch#ROSATfsc.RA.unit: *id002
-- catshtm_crossmatch#ROSATfsc.RA.value: *id002
 - catshtm_crossmatch#ROSATfsc.Reliability.unit: *id002
 - catshtm_crossmatch#ROSATfsc.Reliability.value: *id002
 - catshtm_crossmatch#ROSATfsc.SourceExtentOverPSF.unit: *id002
@@ -688,7 +553,6 @@ unmapped:
 - catshtm_crossmatch#UCAC4.DSflag.unit: *id002
 - catshtm_crossmatch#UCAC4.DSflag.value: *id002
 - catshtm_crossmatch#UCAC4.Dec.unit: *id002
-- catshtm_crossmatch#UCAC4.Dec.value: *id002
 - catshtm_crossmatch#UCAC4.EpochDec.unit: *id002
 - catshtm_crossmatch#UCAC4.EpochDec.value: *id002
 - catshtm_crossmatch#UCAC4.EpochRA.unit: *id002
@@ -769,14 +633,12 @@ unmapped:
 - catshtm_crossmatch#UCAC4.PM_RA.unit: *id002
 - catshtm_crossmatch#UCAC4.PM_RA.value: *id002
 - catshtm_crossmatch#UCAC4.RA.unit: *id002
-- catshtm_crossmatch#UCAC4.RA.value: *id002
 - catshtm_crossmatch#UCAC4.RecordUCAC2.unit: *id002
 - catshtm_crossmatch#UCAC4.RecordUCAC2.value: *id002
 - catshtm_crossmatch#UCAC4.ZoneUCAC2.unit: *id002
 - catshtm_crossmatch#UCAC4.ZoneUCAC2.value: *id002
 - catshtm_crossmatch#UCAC4.distance.unit: *id002
 - catshtm_crossmatch#AAVSO_VSX.Dec.unit: *id002
-- catshtm_crossmatch#AAVSO_VSX.Dec.value: *id002
 - catshtm_crossmatch#AAVSO_VSX.Epoch.unit: *id002
 - catshtm_crossmatch#AAVSO_VSX.Epoch.value: *id002
 - catshtm_crossmatch#AAVSO_VSX.MaxMag.unit: *id002
@@ -784,7 +646,6 @@ unmapped:
 - catshtm_crossmatch#AAVSO_VSX.MinMag.unit: *id002
 - catshtm_crossmatch#AAVSO_VSX.MinMag.value: *id002
 - catshtm_crossmatch#AAVSO_VSX.RA.unit: *id002
-- catshtm_crossmatch#AAVSO_VSX.RA.value: *id002
 - catshtm_crossmatch#AAVSO_VSX.VarFlag.unit: *id002
 - catshtm_crossmatch#AAVSO_VSX.VarFlag.value: *id002
 - catshtm_crossmatch#AAVSO_VSX.distance.unit: *id002
@@ -792,187 +653,393 @@ unmapped:
 - catshtm_crossmatch#AAVSO_VSX.period.value: *id002
 - query_detections#step_id_corr:
     reason: provider_native_processing_identifier
-    candidate_meaning: ALeRCE CorrectionStep pipeline version/identifier; no same-meaning scientific ontology field currently exists.
+    candidate_meaning: ALeRCE CorrectionStep pipeline version/identifier; no same-meaning scientific ontology field currently
+      exists.
 - query_lightcurve.detections#step_id_corr:
     reason: provider_native_processing_identifier
-    candidate_meaning: ALeRCE CorrectionStep pipeline version/identifier; no same-meaning scientific ontology field currently exists.
+    candidate_meaning: ALeRCE CorrectionStep pipeline version/identifier; no same-meaning scientific ontology field currently
+      exists.
 - query_object#step_id_corr:
     reason: provider_native_processing_identifier
-    candidate_meaning: ALeRCE CorrectionStep pipeline version/identifier; no same-meaning scientific ontology field currently exists.
+    candidate_meaning: ALeRCE CorrectionStep pipeline version/identifier; no same-meaning scientific ontology field currently
+      exists.
 - query_objects#step_id_corr:
     reason: provider_native_processing_identifier
-    candidate_meaning: ALeRCE CorrectionStep pipeline version/identifier; no same-meaning scientific ontology field currently exists.
+    candidate_meaning: ALeRCE CorrectionStep pipeline version/identifier; no same-meaning scientific ontology field currently
+      exists.
 - query_object#mjdstarthist:
     reason: unsupported_semantic_concept
-    candidate_meaning: Start MJD of spatially coincident historical raw ZTF detections under ALeRCE selection conditions; this is not necessarily the first accepted object detection.
+    candidate_meaning: Start MJD of spatially coincident historical raw ZTF detections under ALeRCE selection conditions;
+      this is not necessarily the first accepted object detection.
 - query_objects#mjdstarthist:
     reason: unsupported_semantic_concept
-    candidate_meaning: Start MJD of spatially coincident historical raw ZTF detections under ALeRCE selection conditions; this is not necessarily the first accepted object detection.
+    candidate_meaning: Start MJD of spatially coincident historical raw ZTF detections under ALeRCE selection conditions;
+      this is not necessarily the first accepted object detection.
 - query_object#mjdendhist:
     reason: unsupported_semantic_concept
-    candidate_meaning: End MJD of spatially coincident historical raw ZTF detections under ALeRCE selection conditions; this is not necessarily the last accepted object detection.
+    candidate_meaning: End MJD of spatially coincident historical raw ZTF detections under ALeRCE selection conditions;
+      this is not necessarily the last accepted object detection.
 - query_objects#mjdendhist:
     reason: unsupported_semantic_concept
-    candidate_meaning: End MJD of spatially coincident historical raw ZTF detections under ALeRCE selection conditions; this is not necessarily the last accepted object detection.
+    candidate_meaning: End MJD of spatially coincident historical raw ZTF detections under ALeRCE selection conditions;
+      this is not necessarily the last accepted object detection.
 - query_object#ndethist:
     reason: unsupported_semantic_concept
-    candidate_meaning: Count of spatially coincident historical raw ZTF detections under ALeRCE selection conditions; it is distinct from the total accepted object detection count (`ndet`).
+    candidate_meaning: Count of spatially coincident historical raw ZTF detections under ALeRCE selection conditions;
+      it is distinct from the total accepted object detection count (`ndet`).
 - query_objects#ndethist:
     reason: unsupported_semantic_concept
-    candidate_meaning: Count of spatially coincident historical raw ZTF detections under ALeRCE selection conditions; it is distinct from the total accepted object detection count (`ndet`).
+    candidate_meaning: Count of spatially coincident historical raw ZTF detections under ALeRCE selection conditions;
+      it is distinct from the total accepted object detection count (`ndet`).
 - query_object#corrected:
     reason: unsupported_semantic_concept
-    candidate_meaning: Whether ALeRCE correction processing applies to the object summary; the ontology has correction state for measurements but no equivalent object-summary assertion.
+    candidate_meaning: Whether ALeRCE correction processing applies to the object summary; the ontology has correction
+      state for measurements but no equivalent object-summary assertion.
 - query_objects#corrected:
     reason: unsupported_semantic_concept
-    candidate_meaning: Whether ALeRCE correction processing applies to the object summary; the ontology has correction state for measurements but no equivalent object-summary assertion.
+    candidate_meaning: Whether ALeRCE correction processing applies to the object summary; the ontology has correction
+      state for measurements but no equivalent object-summary assertion.
 - query_object#stellar:
     reason: unsupported_semantic_concept
-    candidate_meaning: ALeRCE indicator that the object is likely stellar-like; representing it as a transient class would change its meaning.
+    candidate_meaning: ALeRCE indicator that the object is likely stellar-like; representing it as a transient class
+      would change its meaning.
 - query_objects#stellar:
     reason: unsupported_semantic_concept
-    candidate_meaning: ALeRCE indicator that the object is likely stellar-like; representing it as a transient class would change its meaning.
+    candidate_meaning: ALeRCE indicator that the object is likely stellar-like; representing it as a transient class
+      would change its meaning.
 - query_object#g_r_max:
     reason: unsupported_semantic_concept
-    candidate_meaning: Maximum observed uncorrected g-r colour statistic; no same-meaning object-summary colour statistic exists.
+    candidate_meaning: Maximum observed uncorrected g-r colour statistic; no same-meaning object-summary colour statistic
+      exists.
 - query_objects#g_r_max:
     reason: unsupported_semantic_concept
-    candidate_meaning: Maximum observed uncorrected g-r colour statistic; no same-meaning object-summary colour statistic exists.
+    candidate_meaning: Maximum observed uncorrected g-r colour statistic; no same-meaning object-summary colour statistic
+      exists.
 - query_object#g_r_max_corr:
     reason: unsupported_semantic_concept
-    candidate_meaning: Maximum ALeRCE-corrected g-r colour statistic; correction state and aggregation cannot both be represented faithfully.
+    candidate_meaning: Maximum ALeRCE-corrected g-r colour statistic; correction state and aggregation cannot both be
+      represented faithfully.
 - query_objects#g_r_max_corr:
     reason: unsupported_semantic_concept
-    candidate_meaning: Maximum ALeRCE-corrected g-r colour statistic; correction state and aggregation cannot both be represented faithfully.
+    candidate_meaning: Maximum ALeRCE-corrected g-r colour statistic; correction state and aggregation cannot both be
+      represented faithfully.
 - query_object#g_r_mean:
     reason: unsupported_semantic_concept
-    candidate_meaning: Mean observed uncorrected g-r colour statistic; no same-meaning object-summary colour statistic exists.
+    candidate_meaning: Mean observed uncorrected g-r colour statistic; no same-meaning object-summary colour statistic
+      exists.
 - query_objects#g_r_mean:
     reason: unsupported_semantic_concept
-    candidate_meaning: Mean observed uncorrected g-r colour statistic; no same-meaning object-summary colour statistic exists.
+    candidate_meaning: Mean observed uncorrected g-r colour statistic; no same-meaning object-summary colour statistic
+      exists.
 - query_object#g_r_mean_corr:
     reason: unsupported_semantic_concept
-    candidate_meaning: Mean ALeRCE-corrected g-r colour statistic; correction state and aggregation cannot both be represented faithfully.
+    candidate_meaning: Mean ALeRCE-corrected g-r colour statistic; correction state and aggregation cannot both be represented
+      faithfully.
 - query_objects#g_r_mean_corr:
     reason: unsupported_semantic_concept
-    candidate_meaning: Mean ALeRCE-corrected g-r colour statistic; correction state and aggregation cannot both be represented faithfully.
+    candidate_meaning: Mean ALeRCE-corrected g-r colour statistic; correction state and aggregation cannot both be represented
+      faithfully.
 - query_detections#parent_candid:
     reason: unsupported_semantic_concept
-    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `measurement@ztf:alerce.relationship.parent_alert_id` is not an available canonical field.
+    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `measurement@ztf:alerce.relationship.parent_alert_id`
+      is not an available canonical field.
 - query_lightcurve.detections#parent_candid:
     reason: unsupported_semantic_concept
-    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `measurement@ztf:alerce.relationship.parent_alert_id` is not an available canonical field.
+    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `measurement@ztf:alerce.relationship.parent_alert_id`
+      is not an available canonical field.
 - query_forced_photometry#parent_candid:
     reason: unsupported_semantic_concept
-    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `measurement@ztf:alerce.relationship.parent_alert_id` is not an available canonical field.
+    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `measurement@ztf:alerce.relationship.parent_alert_id`
+      is not an available canonical field.
 - query_detections#has_stamp:
     reason: unsupported_semantic_concept
-    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `measurement@ztf:alerce.data_product.stamp.available` is not an available canonical field.
+    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `measurement@ztf:alerce.data_product.stamp.available`
+      is not an available canonical field.
 - query_lightcurve.detections#has_stamp:
     reason: unsupported_semantic_concept
-    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `measurement@ztf:alerce.data_product.stamp.available` is not an available canonical field.
+    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `measurement@ztf:alerce.data_product.stamp.available`
+      is not an available canonical field.
 - query_forced_photometry#has_stamp:
     reason: unsupported_semantic_concept
-    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `measurement@ztf:alerce.data_product.stamp.available` is not an available canonical field.
+    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `measurement@ztf:alerce.data_product.stamp.available`
+      is not an available canonical field.
 - query_detections#phase:
     reason: unsupported_semantic_concept
-    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `measurement@ztf:alerce.time.phase` is not an available canonical field.
+    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `measurement@ztf:alerce.time.phase`
+      is not an available canonical field.
 - query_lightcurve.detections#phase:
     reason: unsupported_semantic_concept
-    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `measurement@ztf:alerce.time.phase` is not an available canonical field.
+    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `measurement@ztf:alerce.time.phase`
+      is not an available canonical field.
 - query_lightcurve.detections#magpsf_corr_ext:
     reason: unsupported_semantic_concept
-    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `measurement@ztf:alerce.photometry.{filter}.psf.mag_corrected_extended_component` is not an available canonical field.
+    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `measurement@ztf:alerce.photometry.{filter}.psf.mag_corrected_extended_component`
+      is not an available canonical field.
 - query_lightcurve.detections#magap_corr:
     reason: unsupported_semantic_concept
-    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `measurement@ztf:alerce.photometry.{filter}.aperture.mag_corrected` is not an available canonical field.
+    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `measurement@ztf:alerce.photometry.{filter}.aperture.mag_corrected`
+      is not an available canonical field.
 - query_lightcurve.detections#sigmagap_corr:
     reason: unsupported_semantic_concept
-    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `measurement@ztf:alerce.photometry.{filter}.aperture.mag_corrected_error` is not an available canonical field.
+    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `measurement@ztf:alerce.photometry.{filter}.aperture.mag_corrected_error`
+      is not an available canonical field.
 - query_forced_photometry#rcid:
     reason: unsupported_semantic_concept
-    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `measurement@ztf:alerce.provenance.instrument.readout_channel_id` is not an available canonical field.
+    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `measurement@ztf:alerce.provenance.instrument.readout_channel_id`
+      is not an available canonical field.
 - query_forced_photometry#sciinpseeing:
     reason: incompatible_ontology_unit
-    candidate_meaning: ALeRCE reports science-image seeing/FWHM in arcseconds; current image_metrics.fwhm is pixels and the payload provides no valid conversion context.
+    candidate_meaning: ALeRCE reports science-image seeing/FWHM in arcseconds; current image_metrics.fwhm is pixels and
+      the payload provides no valid conversion context.
 - query_forced_photometry#scibckgnd:
     reason: unsupported_semantic_concept
-    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `measurement@ztf:alerce.image.science.background` is not an available canonical field.
+    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `measurement@ztf:alerce.image.science.background`
+      is not an available canonical field.
 - query_forced_photometry#scisigpix:
     reason: unsupported_semantic_concept
-    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `measurement@ztf:alerce.image.science.sigma_per_pixel` is not an available canonical field.
+    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `measurement@ztf:alerce.image.science.sigma_per_pixel`
+      is not an available canonical field.
 - query_forced_photometry#adpctdif1:
     reason: unsupported_semantic_concept
-    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `measurement@ztf:alerce.astrometry.rms.ra` is not an available canonical field.
+    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `measurement@ztf:alerce.astrometry.rms.ra`
+      is not an available canonical field.
 - query_forced_photometry#adpctdif2:
     reason: unsupported_semantic_concept
-    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `measurement@ztf:alerce.astrometry.rms.dec` is not an available canonical field.
+    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `measurement@ztf:alerce.astrometry.rms.dec`
+      is not an available canonical field.
 - query_magstats#stellar:
     reason: unsupported_semantic_concept
-    candidate_meaning: ALeRCE indicator that the object is likely stellar-like; representing it as a transient class would change its meaning.
+    candidate_meaning: ALeRCE indicator that the object is likely stellar-like; representing it as a transient class
+      would change its meaning.
 - query_magstats#corrected:
     reason: unsupported_semantic_concept
-    candidate_meaning: Whether ALeRCE correction processing applies to the object summary; the ontology has correction state for measurements but no equivalent object-summary assertion.
+    candidate_meaning: Whether ALeRCE correction processing applies to the object summary; the ontology has correction
+      state for measurements but no equivalent object-summary assertion.
 - query_magstats#ndet:
     reason: unsupported_semantic_concept
-    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `summary@ztf:alerce.photometry.{filter}.statistics.detection_count` is not an available canonical field.
+    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `summary@ztf:alerce.photometry.{filter}.statistics.detection_count`
+      is not an available canonical field.
 - query_magstats#ndubious:
     reason: unsupported_semantic_concept
-    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `summary@ztf:alerce.photometry.{filter}.statistics.dubious_count` is not an available canonical field.
+    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `summary@ztf:alerce.photometry.{filter}.statistics.dubious_count`
+      is not an available canonical field.
 - query_magstats#magmean:
     reason: unsupported_semantic_concept
-    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `summary@ztf:alerce.photometry.{filter}.statistics.mean_magnitude` is not an available canonical field.
+    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `summary@ztf:alerce.photometry.{filter}.statistics.mean_magnitude`
+      is not an available canonical field.
 - query_magstats#magmedian:
     reason: unsupported_semantic_concept
-    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `summary@ztf:alerce.photometry.{filter}.statistics.median_magnitude` is not an available canonical field.
+    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `summary@ztf:alerce.photometry.{filter}.statistics.median_magnitude`
+      is not an available canonical field.
 - query_magstats#magmax:
     reason: unsupported_semantic_concept
-    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `summary@ztf:alerce.photometry.{filter}.statistics.max_magnitude` is not an available canonical field.
+    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `summary@ztf:alerce.photometry.{filter}.statistics.max_magnitude`
+      is not an available canonical field.
 - query_magstats#magmin:
     reason: unsupported_semantic_concept
-    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `summary@ztf:alerce.photometry.{filter}.statistics.min_magnitude` is not an available canonical field.
+    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `summary@ztf:alerce.photometry.{filter}.statistics.min_magnitude`
+      is not an available canonical field.
 - query_magstats#magsigma:
     reason: unsupported_semantic_concept
-    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `summary@ztf:alerce.photometry.{filter}.statistics.magnitude_stddev` is not an available canonical field.
+    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `summary@ztf:alerce.photometry.{filter}.statistics.magnitude_stddev`
+      is not an available canonical field.
 - query_magstats#maglast:
     reason: unsupported_semantic_concept
-    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `summary@ztf:alerce.photometry.{filter}.statistics.last_magnitude` is not an available canonical field.
+    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `summary@ztf:alerce.photometry.{filter}.statistics.last_magnitude`
+      is not an available canonical field.
 - query_magstats#magfirst:
     reason: unsupported_semantic_concept
-    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `summary@ztf:alerce.photometry.{filter}.statistics.first_magnitude` is not an available canonical field.
+    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `summary@ztf:alerce.photometry.{filter}.statistics.first_magnitude`
+      is not an available canonical field.
 - query_magstats#firstmjd:
     reason: unsupported_semantic_concept
-    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `summary@ztf:alerce.photometry.{filter}.statistics.first_mjd` is not an available canonical field.
+    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `summary@ztf:alerce.photometry.{filter}.statistics.first_mjd`
+      is not an available canonical field.
 - query_magstats#lastmjd:
     reason: unsupported_semantic_concept
-    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `summary@ztf:alerce.photometry.{filter}.statistics.last_mjd` is not an available canonical field.
+    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `summary@ztf:alerce.photometry.{filter}.statistics.last_mjd`
+      is not an available canonical field.
 - query_features#name:
     reason: unsupported_semantic_concept
-    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `summary@ztf:alerce.features.{name}` is not an available canonical field.
+    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `summary@ztf:alerce.features.{name}`
+      is not an available canonical field.
 - query_features#value:
     reason: unsupported_semantic_concept
-    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `summary@ztf:alerce.features.{name}.value` is not an available canonical field.
+    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `summary@ztf:alerce.features.{name}.value`
+      is not an available canonical field.
 - query_features#fid:
     reason: unsupported_semantic_concept
-    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `summary@ztf:alerce.features.{name}.filter_id` is not an available canonical field.
+    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `summary@ztf:alerce.features.{name}.filter_id`
+      is not an available canonical field.
 - query_features#version:
     reason: unsupported_semantic_concept
-    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `summary@ztf:alerce.features.{name}.version` is not an available canonical field.
+    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `summary@ztf:alerce.features.{name}.version`
+      is not an available canonical field.
 - get_stamps#[0]:
     reason: unsupported_semantic_concept
-    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `data_product@ztf:alerce.cutout.science` is not an available canonical field.
+    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `data_product@ztf:alerce.cutout.science`
+      is not an available canonical field.
 - get_stamps#[1]:
     reason: unsupported_semantic_concept
-    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `data_product@ztf:alerce.cutout.template` is not an available canonical field.
+    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `data_product@ztf:alerce.cutout.template`
+      is not an available canonical field.
 - get_stamps#[2]:
     reason: unsupported_semantic_concept
-    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `data_product@ztf:alerce.cutout.difference` is not an available canonical field.
+    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `data_product@ztf:alerce.cutout.difference`
+      is not an available canonical field.
 - get_avro#bytes:
     reason: unsupported_semantic_concept
-    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `data_product@ztf:alerce.avro.bytes` is not an available canonical field.
+    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `data_product@ztf:alerce.avro.bytes`
+      is not an available canonical field.
 - query_lightcurve.detections#candid_alert:
     reason: provider_native_processing_identifier
-    candidate_meaning: ALeRCE alert-candidate identifier carried only by the light-curve detection response; no distinct same-meaning canonical identity field is established.
+    candidate_meaning: ALeRCE alert-candidate identifier carried only by the light-curve detection response; no distinct
+      same-meaning canonical identity field is established.
 - query_magstats#step_id_corr:
     reason: provider_native_processing_identifier
-    candidate_meaning: ALeRCE CorrectionStep pipeline version/identifier; no same-meaning scientific ontology field currently exists.
+    candidate_meaning: ALeRCE CorrectionStep pipeline version/identifier; no same-meaning scientific ontology field currently
+      exists.
+- catshtm_crossmatch#GALEX.Dec.unit:
+    reason: pipeline_bookkeeping
+- catshtm_crossmatch#GALEX.NUV_FWHM_WORLD.unit:
+    reason: pipeline_bookkeeping
+- catshtm_crossmatch#GALEX.NUV_FWHM_WORLD.value:
+    reason: specialist_detail
+- catshtm_crossmatch#GALEX.RA.unit:
+    reason: pipeline_bookkeeping
+- catshtm_crossmatch#GALEX.distance.unit:
+    reason: pipeline_bookkeeping
+- catshtm_crossmatch#GALEX.fuv_mag.unit:
+    reason: pipeline_bookkeeping
+- catshtm_crossmatch#GALEX.fuv_magerr.unit:
+    reason: pipeline_bookkeeping
+- catshtm_crossmatch#GALEX.fuv_weight.unit:
+    reason: pipeline_bookkeeping
+- catshtm_crossmatch#GALEX.fuv_weight.value:
+    reason: specialist_detail
+- catshtm_crossmatch#GALEX.nuv_mag.unit:
+    reason: pipeline_bookkeeping
+- catshtm_crossmatch#GALEX.nuv_magerr.unit:
+    reason: pipeline_bookkeeping
+- catshtm_crossmatch#GALEX.nuv_weight.unit:
+    reason: pipeline_bookkeeping
+- catshtm_crossmatch#GALEX.nuv_weight.value:
+    reason: specialist_detail
+- catshtm_crossmatch#SkyMapper.A.unit:
+    reason: pipeline_bookkeeping
+- catshtm_crossmatch#SkyMapper.A.value:
+    reason: specialist_detail
+- catshtm_crossmatch#SkyMapper.B.unit:
+    reason: pipeline_bookkeeping
+- catshtm_crossmatch#SkyMapper.B.value:
+    reason: specialist_detail
+- catshtm_crossmatch#SkyMapper.ClassStar.unit:
+    reason: pipeline_bookkeeping
+- catshtm_crossmatch#SkyMapper.ClassStar.value:
+    reason: specialist_detail
+- catshtm_crossmatch#SkyMapper.Dec.unit:
+    reason: pipeline_bookkeeping
+- catshtm_crossmatch#SkyMapper.ErrDec.unit:
+    reason: pipeline_bookkeeping
+- catshtm_crossmatch#SkyMapper.ErrDec.value:
+    reason: specialist_detail
+- catshtm_crossmatch#SkyMapper.ErrRA.unit:
+    reason: pipeline_bookkeeping
+- catshtm_crossmatch#SkyMapper.ErrRA.value:
+    reason: specialist_detail
+- catshtm_crossmatch#SkyMapper.Flags.unit:
+    reason: pipeline_bookkeeping
+- catshtm_crossmatch#SkyMapper.Flags.value:
+    reason: specialist_detail
+- catshtm_crossmatch#SkyMapper.MeanEpoch.unit:
+    reason: pipeline_bookkeeping
+- catshtm_crossmatch#SkyMapper.MeanEpoch.value:
+    reason: specialist_detail
+- catshtm_crossmatch#SkyMapper.MeanEpochRMS.unit:
+    reason: pipeline_bookkeeping
+- catshtm_crossmatch#SkyMapper.MeanEpochRMS.value:
+    reason: specialist_detail
+- catshtm_crossmatch#SkyMapper.PA.unit:
+    reason: pipeline_bookkeeping
+- catshtm_crossmatch#SkyMapper.PA.value:
+    reason: specialist_detail
+- catshtm_crossmatch#SkyMapper.RA.unit:
+    reason: pipeline_bookkeeping
+- catshtm_crossmatch#SkyMapper.distance.unit:
+    reason: pipeline_bookkeeping
+- catshtm_crossmatch#SkyMapper.gErrPSF.unit:
+    reason: pipeline_bookkeeping
+- catshtm_crossmatch#SkyMapper.gErrPSF.value:
+    reason: specialist_detail
+- catshtm_crossmatch#SkyMapper.gPSF.unit:
+    reason: pipeline_bookkeeping
+- catshtm_crossmatch#SkyMapper.gPSF.value:
+    reason: specialist_detail
+- catshtm_crossmatch#SkyMapper.gPetro.unit:
+    reason: pipeline_bookkeeping
+- catshtm_crossmatch#SkyMapper.gPetro.value:
+    reason: specialist_detail
+- catshtm_crossmatch#SkyMapper.iErrPSF.unit:
+    reason: pipeline_bookkeeping
+- catshtm_crossmatch#SkyMapper.iErrPSF.value:
+    reason: specialist_detail
+- catshtm_crossmatch#SkyMapper.iPSF.unit:
+    reason: pipeline_bookkeeping
+- catshtm_crossmatch#SkyMapper.iPSF.value:
+    reason: specialist_detail
+- catshtm_crossmatch#SkyMapper.iPetro.unit:
+    reason: pipeline_bookkeeping
+- catshtm_crossmatch#SkyMapper.iPetro.value:
+    reason: specialist_detail
+- catshtm_crossmatch#SkyMapper.rErrPSF.unit:
+    reason: pipeline_bookkeeping
+- catshtm_crossmatch#SkyMapper.rErrPSF.value:
+    reason: specialist_detail
+- catshtm_crossmatch#SkyMapper.rPSF.unit:
+    reason: pipeline_bookkeeping
+- catshtm_crossmatch#SkyMapper.rPSF.value:
+    reason: specialist_detail
+- catshtm_crossmatch#SkyMapper.rPetro.unit:
+    reason: pipeline_bookkeeping
+- catshtm_crossmatch#SkyMapper.rPetro.value:
+    reason: specialist_detail
+- catshtm_crossmatch#SkyMapper.radPetro.unit:
+    reason: pipeline_bookkeeping
+- catshtm_crossmatch#SkyMapper.radPetro.value:
+    reason: specialist_detail
+- catshtm_crossmatch#SkyMapper.uErrPSF.unit:
+    reason: pipeline_bookkeeping
+- catshtm_crossmatch#SkyMapper.uErrPSF.value:
+    reason: specialist_detail
+- catshtm_crossmatch#SkyMapper.uPSF.unit:
+    reason: pipeline_bookkeeping
+- catshtm_crossmatch#SkyMapper.uPSF.value:
+    reason: specialist_detail
+- catshtm_crossmatch#SkyMapper.uPetro.unit:
+    reason: pipeline_bookkeeping
+- catshtm_crossmatch#SkyMapper.uPetro.value:
+    reason: specialist_detail
+- catshtm_crossmatch#SkyMapper.vErrPSF.unit:
+    reason: pipeline_bookkeeping
+- catshtm_crossmatch#SkyMapper.vErrPSF.value:
+    reason: specialist_detail
+- catshtm_crossmatch#SkyMapper.vPSF.unit:
+    reason: pipeline_bookkeeping
+- catshtm_crossmatch#SkyMapper.vPSF.value:
+    reason: specialist_detail
+- catshtm_crossmatch#SkyMapper.vPetro.unit:
+    reason: pipeline_bookkeeping
+- catshtm_crossmatch#SkyMapper.vPetro.value:
+    reason: specialist_detail
+- catshtm_crossmatch#SkyMapper.zErrPSF.unit:
+    reason: pipeline_bookkeeping
+- catshtm_crossmatch#SkyMapper.zErrPSF.value:
+    reason: specialist_detail
+- catshtm_crossmatch#SkyMapper.zPSF.unit:
+    reason: pipeline_bookkeeping
+- catshtm_crossmatch#SkyMapper.zPSF.value:
+    reason: specialist_detail
+- catshtm_crossmatch#SkyMapper.zPetro.unit:
+    reason: pipeline_bookkeeping
+- catshtm_crossmatch#SkyMapper.zPetro.value:
+    reason: specialist_detail

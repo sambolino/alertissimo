@@ -1,0 +1,174 @@
+[
+  {
+    "GALEX": {
+      "Dec": {
+        "unit": "deg",
+        "value": -48.4874141595176
+      },
+      "NUV_FWHM_WORLD": {
+        "unit": "deg",
+        "value": 0.002369356
+      },
+      "RA": {
+        "unit": "deg",
+        "value": 62.4527697683059
+      },
+      "distance": {
+        "unit": "arcsec",
+        "value": 4.868531021781011
+      },
+      "fuv_mag": {
+        "unit": "mag",
+        "value": -999.0
+      },
+      "fuv_magerr": {
+        "unit": "mag",
+        "value": -999.0
+      },
+      "fuv_weight": {
+        "unit": "s",
+        "value": 103.4063
+      },
+      "nuv_mag": {
+        "unit": "mag",
+        "value": 22.59577
+      },
+      "nuv_magerr": {
+        "unit": "mag",
+        "value": 0.5169477
+      },
+      "nuv_weight": {
+        "unit": "s",
+        "value": 91.125
+      }
+    }
+  },
+  {
+    "SkyMapper": {
+      "A": {
+        "unit": "arcsec",
+        "value": 1.5
+      },
+      "B": {
+        "unit": "arcsec",
+        "value": 1.12
+      },
+      "ClassStar": {
+        "unit": " ",
+        "value": 0.955
+      },
+      "Dec": {
+        "unit": "deg",
+        "value": -48.487026
+      },
+      "ErrDec": {
+        "unit": "mas",
+        "value": 41.0
+      },
+      "ErrRA": {
+        "unit": "mas",
+        "value": 55.0
+      },
+      "Flags": {
+        "unit": " ",
+        "value": 0.0
+      },
+      "MeanEpoch": {
+        "unit": "MJD",
+        "value": 56969.5138
+      },
+      "MeanEpochRMS": {
+        "unit": "day",
+        "value": 0.0
+      },
+      "PA": {
+        "unit": "deg",
+        "value": -45.07
+      },
+      "RA": {
+        "unit": "deg",
+        "value": 62.454353
+      },
+      "distance": {
+        "unit": "arcsec",
+        "value": 8.28915844777852
+      },
+      "gErrPSF": {
+        "unit": "mag",
+        "value": 0.022
+      },
+      "gPSF": {
+        "unit": "mag",
+        "value": 17.659
+      },
+      "gPetro": {
+        "unit": "mag",
+        "value": 17.461
+      },
+      "iErrPSF": {
+        "unit": "mag",
+        "value": 0.016
+      },
+      "iPSF": {
+        "unit": "mag",
+        "value": 16.866
+      },
+      "iPetro": {
+        "unit": "mag",
+        "value": 16.791
+      },
+      "rErrPSF": {
+        "unit": "mag",
+        "value": 0.021
+      },
+      "rPSF": {
+        "unit": "mag",
+        "value": 17.18
+      },
+      "rPetro": {
+        "unit": "mag",
+        "value": 17.395
+      },
+      "radPetro": {
+        "unit": "arcsec",
+        "value": 6.6
+      },
+      "uErrPSF": {
+        "unit": "mag",
+        "value": null
+      },
+      "uPSF": {
+        "unit": "mag",
+        "value": null
+      },
+      "uPetro": {
+        "unit": "mag",
+        "value": null
+      },
+      "vErrPSF": {
+        "unit": "mag",
+        "value": null
+      },
+      "vPSF": {
+        "unit": "mag",
+        "value": null
+      },
+      "vPetro": {
+        "unit": "mag",
+        "value": null
+      },
+      "zErrPSF": {
+        "unit": "mag",
+        "value": 0.01
+      },
+      "zPSF": {
+        "unit": "mag",
+        "value": 16.758
+      },
+      "zPetro": {
+        "unit": "mag",
+        "value": 16.783
+      }
+    }
+  }
+]

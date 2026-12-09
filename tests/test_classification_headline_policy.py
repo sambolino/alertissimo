@@ -598,14 +598,26 @@ def test_full_inventory_covers_mappings_fixtures_and_each_classifiers_labels(bro
     source_targets = {producer for producer in embedded if producer not in mapped | seen and
                       inventory.get(producer, {}).get('kind') == 'score_only' and
                       inventory[producer]['vocabulary'] and all(
-                          row.get('codes') and any(
+                          (row.get('codes') or row['scope'] == 'catalogue_association') and any(
                               f'crossmatch@{producer}:{broker}.classification.assessment.{row["label"]}.{measure}' in mappings
                               for measure in ('score', 'probability'))
                           for row in inventory[producer]['vocabulary'])}
+    source_labels = set()
+    transforms = yaml.safe_load((ROOT / 'alertissimo/data_layer/providers' / broker /
+                                 origin / 'mappings.yaml').read_text())['transforms']
+    for producer in embedded & inventory.keys() - mapped - seen:
+        method = inventory[producer]
+        path = f'crossmatch@{producer}:{broker}.classification.assessment.catalogue.class'
+        if (method['kind'] != 'reported' or path not in transforms or not method['vocabulary']
+            or any(row['scope'] != 'catalogue_association' for row in method['vocabulary'])):
+            continue
+        mapped_labels = {label for spec in transforms[path].values() for label in spec.get('map', {}).values()}
+        assert mapped_labels == {row['label'] for row in method['vocabulary']}
+        source_labels.add(producer)
     assert source_contests <= embedded
-    assert not (source_contests | source_targets).intersection(policy['headline'])
+    assert not (source_contests | source_targets | source_labels).intersection(policy['headline'])
     assert mapped | seen <= inventory.keys(), (broker, origin, (mapped | seen) - inventory.keys())
-    covered = mapped | seen | source_contests | source_targets
+    covered = mapped | seen | source_contests | source_targets | source_labels
     assert inventory.keys() <= covered, (broker, origin, inventory.keys() - covered)
     for path, producer, label in observed:
         if label is None:
@@ -616,6 +628,8 @@ def test_full_inventory_covers_mappings_fixtures_and_each_classifiers_labels(bro
         assert json.dumps(label) in declared, (path, producer, label)
     if broker == "alerce":
         for producer, method in inventory.items():
+            if producer in source_targets | source_labels:
+                continue
             seen_labels = {json.dumps(label) for _, source, label in observed if source == producer and label is not None}
             declared = {json.dumps(row["label"]) for row in method["vocabulary"]}
             assert seen_labels and declared <= seen_labels, producer
@@ -641,7 +655,9 @@ def test_reviewed_alternatives_do_not_displace_the_current_headline():
     producer = "lc_classifier_bhrf_forced_phot"
     method = classifier(policy, producer)
     assert any(row["label"] == "TDE" for row in method["vocabulary"])
-    assert all(row["status"] == "candidate" and row["codes"] for item in policy["classifiers"] for row in item["vocabulary"])
+    assert all(row["status"] == "candidate" and row["codes"]
+               for item in policy["classifiers"] if item["kind"] not in {"reported", "score_only"}
+               for row in item["vocabulary"])
     result = derive_headline_fields(portfolio(rows=[
         (producer, ranked("TDE", probability=0.99)), ("lc_classifier", ranked("SNIa", probability=0.01)),
     ]), broker="alerce", origin="ztf")
@@ -796,6 +812,8 @@ def test_reviewed_rows_share_anchors_without_merging_model_specific_parent_meani
         "RSCVn": ([2321], "RS CVn"), "satellite": ([9300], None),
     }
     for method in policy["classifiers"]:
+        if method["kind"] in {"reported", "score_only"}:
+            continue
         for item in method["vocabulary"]:
             assert item["status"] == "candidate"
             if item["label"] in reviewed:
