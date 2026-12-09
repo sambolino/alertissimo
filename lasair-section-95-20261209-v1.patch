@@ -1,0 +1,537 @@
+diff --git a/alertissimo/data_layer/providers/lasair/lsst/mappings.yaml b/alertissimo/data_layer/providers/lasair/lsst/mappings.yaml
+index 96ea0a9210327b9e0a82f513e556d831822fa4e0..227de384e41965449b6296fe10f9de459c9ef1d9 100644
+--- a/alertissimo/data_layer/providers/lasair/lsst/mappings.yaml
++++ b/alertissimo/data_layer/providers/lasair/lsst/mappings.yaml
+@@ -705,6 +705,14 @@ mappings:
+   - sherlock_position_crossmatches#catalogue_object_type
+   - sherlock_object_crossmatches#catalogue_object_type
+   # Resolve compact fallback first; full, named same-band magnitudes take precedence.
++  crossmatch@{producer}:lasair.photometry.unbanded.mag:
++  - object#lasairData.sherlock.Mag
++  - sherlock_position_crossmatches#Mag
++  - sherlock_object_crossmatches#Mag
++  crossmatch@{producer}:lasair.photometry.unbanded.band_label:
++  - object#lasairData.sherlock.MagFilter
++  - sherlock_position_crossmatches#MagFilter
++  - sherlock_object_crossmatches#MagFilter
+   crossmatch@{producer}:lasair.photometry.{filter}:
+   - object#lasairData.sherlock.MagFilter
+   - sherlock_position_crossmatches#MagFilter
+@@ -887,6 +895,9 @@ transforms:
+         SDSS/2MASS/PS1: sdss_2mass_ps1
+         2MASS PSC: twomass_psc
+         PanSTARRS DR1: panstarrs_dr1
++        PS1: panstarrs_dr1
++        NED D: ned_d
++        NED_D: ned_d
+         SDSS DR12 PhotoObjAll Table: sdss_dr12
+         SDSS/MILLIQUAS/GAIA/DESI/PS1: sdss_milliquas_gaia_desi_ps1
+         Million Quasars (MILLIQUAS) Catalog v8.0: milliquas_v8
+@@ -901,6 +912,9 @@ transforms:
+         SDSS/2MASS/PS1: sdss_2mass_ps1
+         2MASS PSC: twomass_psc
+         PanSTARRS DR1: panstarrs_dr1
++        PS1: panstarrs_dr1
++        NED D: ned_d
++        NED_D: ned_d
+         SDSS DR12 PhotoObjAll Table: sdss_dr12
+         SDSS/MILLIQUAS/GAIA/DESI/PS1: sdss_milliquas_gaia_desi_ps1
+         Million Quasars (MILLIQUAS) Catalog v8.0: milliquas_v8
+@@ -915,6 +929,9 @@ transforms:
+         SDSS/2MASS/PS1: sdss_2mass_ps1
+         2MASS PSC: twomass_psc
+         PanSTARRS DR1: panstarrs_dr1
++        PS1: panstarrs_dr1
++        NED D: ned_d
++        NED_D: ned_d
+         SDSS DR12 PhotoObjAll Table: sdss_dr12
+         SDSS/MILLIQUAS/GAIA/DESI/PS1: sdss_milliquas_gaia_desi_ps1
+         Million Quasars (MILLIQUAS) Catalog v8.0: milliquas_v8
+@@ -1496,6 +1513,8 @@ transforms:
+     object#diaObject.validityStartMjdTai:
+       skip_null: true
+   crossmatch@{producer}:lasair.photometry.{filter}:
++    object#lasairData.sherlock.MagFilter:
++      requires_match: {field: lasairData.sherlock.MagFilter, pattern: '(?i)(?!unk(?:nown)?$).+'}
+     sherlock_position_crossmatches#MagFilter:
+       type: value_map
+       map: {g: g, r: r, i: i, z: z, J: J, H: H, K: K, W1: W1, W2: W2, W3: W3, W4: W4}
+@@ -1602,3 +1621,26 @@ transforms:
+     sherlock_position_crossmatches#K: {skip_null: true}
+   crossmatch@{producer}:lasair.photometry.K.mag.error:
+     sherlock_object_crossmatches#KErr: {skip_null: true}
++  crossmatch@{producer}:lasair.photometry.unbanded.mag:
++    object#lasairData.sherlock.Mag:
++      type: to_float
++      skip_null: true
++      requires_match: {field: lasairData.sherlock.MagFilter, pattern: '(?i)unk(?:nown)?'}
++    sherlock_position_crossmatches#Mag:
++      type: to_float
++      skip_null: true
++      requires_match: {field: MagFilter, pattern: '(?i)unk(?:nown)?'}
++    sherlock_object_crossmatches#Mag:
++      type: to_float
++      skip_null: true
++      requires_match: {field: MagFilter, pattern: '(?i)unk(?:nown)?'}
++  crossmatch@{producer}:lasair.photometry.unbanded.band_label:
++    object#lasairData.sherlock.MagFilter:
++      requires: [lasairData.sherlock.Mag]
++      requires_match: {field: lasairData.sherlock.MagFilter, pattern: '(?i)unk(?:nown)?'}
++    sherlock_position_crossmatches#MagFilter:
++      requires: [Mag]
++      requires_match: {field: MagFilter, pattern: '(?i)unk(?:nown)?'}
++    sherlock_object_crossmatches#MagFilter:
++      requires: [Mag]
++      requires_match: {field: MagFilter, pattern: '(?i)unk(?:nown)?'}
+diff --git a/alertissimo/data_layer/providers/lasair/ztf/mappings.yaml b/alertissimo/data_layer/providers/lasair/ztf/mappings.yaml
+index 9c5a9c5e2c01054361e5e7be4d59f3b163e11692..3c97cc448dc8edbeabd1a6978e64b9d9e0aeadf8 100644
+--- a/alertissimo/data_layer/providers/lasair/ztf/mappings.yaml
++++ b/alertissimo/data_layer/providers/lasair/ztf/mappings.yaml
+@@ -492,6 +492,18 @@ mappings:
+   crossmatch@tns:lasair.photometry.{filter}.mag:
+   - object#TNS.disc_mag
+   - objects#TNS.disc_mag
++  crossmatch@{producer}:lasair.photometry.unbanded.mag:
++  - object#sherlock.Mag
++  - objects#sherlock.Mag
++  - sherlock_position_crossmatches#Mag
++  - sherlock_object_crossmatches#Mag
++  - sherlock_objects_crossmatches#Mag
++  crossmatch@{producer}:lasair.photometry.unbanded.band_label:
++  - object#sherlock.MagFilter
++  - objects#sherlock.MagFilter
++  - sherlock_position_crossmatches#MagFilter
++  - sherlock_object_crossmatches#MagFilter
++  - sherlock_objects_crossmatches#MagFilter
+   crossmatch@{producer}:lasair.photometry.{filter}:
+   - object#sherlock.MagFilter
+   - objects#sherlock.MagFilter
+@@ -680,6 +692,9 @@ transforms:
+         SDSS/2MASS/PS1: sdss_2mass_ps1
+         2MASS PSC: twomass_psc
+         PanSTARRS DR1: panstarrs_dr1
++        PS1: panstarrs_dr1
++        NED D: ned_d
++        NED_D: ned_d
+         SDSS DR12 PhotoObjAll Table: sdss_dr12
+         SDSS/MILLIQUAS/GAIA/DESI/PS1: sdss_milliquas_gaia_desi_ps1
+         Million Quasars (MILLIQUAS) Catalog v8.0: milliquas_v8
+@@ -706,6 +721,9 @@ transforms:
+         SDSS/2MASS/PS1: sdss_2mass_ps1
+         2MASS PSC: twomass_psc
+         PanSTARRS DR1: panstarrs_dr1
++        PS1: panstarrs_dr1
++        NED D: ned_d
++        NED_D: ned_d
+         SDSS DR12 PhotoObjAll Table: sdss_dr12
+         SDSS/MILLIQUAS/GAIA/DESI/PS1: sdss_milliquas_gaia_desi_ps1
+         Million Quasars (MILLIQUAS) Catalog v8.0: milliquas_v8
+@@ -1211,10 +1229,58 @@ transforms:
+       skip_null: true
+   crossmatch@tns:lasair.time.discovery_date:
+     object#TNS.disc_date:
++      type: tns_discovery_datetime
++      requires: [TNS.disc_date_mjd]
+       skip_null: true
+-      skip_empty: true
+-      note: Native TNS discovery date string; no time conversion. The frozen TNS branch supplies the matching disc_date_mjd independently.
+     objects#TNS.disc_date:
++      type: tns_discovery_datetime
++      requires: [TNS.disc_date_mjd]
+       skip_null: true
+-      skip_empty: true
+-      note: Native TNS discovery date string; no time conversion. The frozen TNS branch supplies the matching disc_date_mjd independently.
++  crossmatch@{producer}:lasair.photometry.{filter}:
++    object#sherlock.MagFilter:
++      requires_match: {field: sherlock.MagFilter, pattern: '(?i)(?!unk(?:nown)?$).+'}
++    objects#sherlock.MagFilter:
++      requires_match: {field: sherlock.MagFilter, pattern: '(?i)(?!unk(?:nown)?$).+'}
++    sherlock_position_crossmatches#MagFilter:
++      requires_match: {field: MagFilter, pattern: '(?i)(?!unk(?:nown)?$).+'}
++    sherlock_object_crossmatches#MagFilter:
++      requires_match: {field: MagFilter, pattern: '(?i)(?!unk(?:nown)?$).+'}
++    sherlock_objects_crossmatches#MagFilter:
++      requires_match: {field: MagFilter, pattern: '(?i)(?!unk(?:nown)?$).+'}
++  crossmatch@{producer}:lasair.photometry.unbanded.mag:
++    object#sherlock.Mag:
++      type: to_float
++      skip_null: true
++      requires_match: {field: sherlock.MagFilter, pattern: '(?i)unk(?:nown)?'}
++    objects#sherlock.Mag:
++      type: to_float
++      skip_null: true
++      requires_match: {field: sherlock.MagFilter, pattern: '(?i)unk(?:nown)?'}
++    sherlock_position_crossmatches#Mag:
++      type: to_float
++      skip_null: true
++      requires_match: {field: MagFilter, pattern: '(?i)unk(?:nown)?'}
++    sherlock_object_crossmatches#Mag:
++      type: to_float
++      skip_null: true
++      requires_match: {field: MagFilter, pattern: '(?i)unk(?:nown)?'}
++    sherlock_objects_crossmatches#Mag:
++      type: to_float
++      skip_null: true
++      requires_match: {field: MagFilter, pattern: '(?i)unk(?:nown)?'}
++  crossmatch@{producer}:lasair.photometry.unbanded.band_label:
++    object#sherlock.MagFilter:
++      requires: [sherlock.Mag]
++      requires_match: {field: sherlock.MagFilter, pattern: '(?i)unk(?:nown)?'}
++    objects#sherlock.MagFilter:
++      requires: [sherlock.Mag]
++      requires_match: {field: sherlock.MagFilter, pattern: '(?i)unk(?:nown)?'}
++    sherlock_position_crossmatches#MagFilter:
++      requires: [Mag]
++      requires_match: {field: MagFilter, pattern: '(?i)unk(?:nown)?'}
++    sherlock_object_crossmatches#MagFilter:
++      requires: [Mag]
++      requires_match: {field: MagFilter, pattern: '(?i)unk(?:nown)?'}
++    sherlock_objects_crossmatches#MagFilter:
++      requires: [Mag]
++      requires_match: {field: MagFilter, pattern: '(?i)unk(?:nown)?'}
+diff --git a/alertissimo/data_layer/runtime/mapping_schema.py b/alertissimo/data_layer/runtime/mapping_schema.py
+index 2300d08bcff560ebe554fab1193947a566645fee..a288a18cd18d4623d5451aa82e3683caa3d796d4 100644
+--- a/alertissimo/data_layer/runtime/mapping_schema.py
++++ b/alertissimo/data_layer/runtime/mapping_schema.py
+@@ -48,6 +48,7 @@ TRANSFORM_TYPES = {
+     "to_int",
+     "scale",
+     "inverse_variance_to_error",
++    "tns_discovery_datetime",
+     "string_character",
+ }
+ UNMAPPED_KEYS = {"broker", "origin", "unmapped", "notes"}
+@@ -582,6 +583,15 @@ def _validate_mapping_file(path: Path, revision: tuple) -> None:
+                 )
+             if transform_type == "value_map" and "map" not in specification:
+                 raise MappingSchemaError(f"{path}: value_map transform requires 'map'")
++            if transform_type == "tns_discovery_datetime" and (
++                not semantic_path.endswith(".time.discovery_date")
++                or len(specification.get("requires", ())) != 1
++                or specification.get("skip_null") is not True
++            ):
++                raise MappingSchemaError(
++                    f"{path}: tns_discovery_datetime requires one same-row MJD field in "
++                    "'requires', skip_null: true, and a time.discovery_date target"
++                )
+             if transform_type == "inverse_variance_to_error":
+                 factor = specification.get("factor")
+                 if type(factor) not in (int, float) or not 0 < factor < math.inf:
+diff --git a/alertissimo/data_layer/runtime/record_builder.py b/alertissimo/data_layer/runtime/record_builder.py
+index c42d74ecf09dba1f274e47104b38759673422060..f617fe2a5e81cd7db812794b0e31f25c5a9bb5c9 100644
+--- a/alertissimo/data_layer/runtime/record_builder.py
++++ b/alertissimo/data_layer/runtime/record_builder.py
+@@ -3,6 +3,7 @@
+ from __future__ import annotations
+ 
+ from dataclasses import dataclass
++from datetime import datetime, timedelta, timezone
+ import json
+ from math import inf, isfinite, sqrt
+ import re
+@@ -300,7 +301,43 @@ def _uncertainty_is_unknown(row: Any, specification: Mapping[str, Any] | None) -
+     return code in guard["invalid_values"]
+ 
+ 
+-def _apply_transform(value: Any, specification: Mapping[str, Any] | None) -> Any:
++_TNS_DISPLAY_DATE = re.compile(
++    r"(?P<day>[1-9]|[12][0-9]|3[01])(?P<ordinal>st|nd|rd|th) "
++    r"(?P<month>[A-Z][a-z]+) (?P<year>[0-9]{4}) at "
++    r"(?P<hour>[0-9]{2}):(?P<minute>[0-9]{2}):(?P<second>[0-9]{2})"
++)
++_ENGLISH_MONTHS = (
++    "January", "February", "March", "April", "May", "June",
++    "July", "August", "September", "October", "November", "December",
++)
++_MJD_EPOCH = datetime(1858, 11, 17, tzinfo=timezone.utc)
++
++
++def _tns_discovery_datetime(value: Any, reference_mjd: Any) -> str | None:
++    """Parse the TNS display date and verify its UTC epoch against the native MJD."""
++    if not isinstance(value, str) or type(reference_mjd) not in (int, float):
++        return None
++    match = _TNS_DISPLAY_DATE.fullmatch(value)
++    if match is None:
++        return None
++    day = int(match["day"])
++    suffix = "th" if 11 <= day <= 13 else {1: "st", 2: "nd", 3: "rd"}.get(day % 10, "th")
++    if match["ordinal"] != suffix:
++        return None
++    try:
++        timestamp = datetime(
++            int(match["year"]), _ENGLISH_MONTHS.index(match["month"]) + 1, day,
++            int(match["hour"]), int(match["minute"]), int(match["second"]), tzinfo=timezone.utc,
++        )
++        expected = _MJD_EPOCH + timedelta(days=reference_mjd)
++    except (ValueError, OverflowError):
++        return None
++    if abs(timestamp - expected) > timedelta(seconds=1):
++        return None
++    return timestamp.isoformat()
++
++
++def _apply_transform(value: Any, specification: Mapping[str, Any] | None, *, row: Any) -> Any:
+     if not specification:
+         return value
+     if "bit_test" in specification:
+@@ -323,6 +360,9 @@ def _apply_transform(value: Any, specification: Mapping[str, Any] | None) -> Any
+     if transform_type == "value_map":
+         fallback = specification.get("default", value)
+         return specification["map"].get(value, fallback)
++    if transform_type == "tns_discovery_datetime":
++        mjd_field, = specification["requires"]
++        return _tns_discovery_datetime(value, extract_raw_field(row, mjd_field))
+     if transform_type == "jd_to_mjd":
+         return value - 2400000.5
+     if value is None:
+@@ -693,7 +733,7 @@ def build_portfolios_from_execution(
+                     # a serialized value into an empty structured value.
+                     if _should_skip_mapping_value(value, specification):
+                         continue
+-                    value = _apply_transform(value, specification)
++                    value = _apply_transform(value, specification, row=row)
+                     if _should_skip_mapping_value(value, specification):
+                         continue
+                     if object_key is not None:
+diff --git a/docs/diversity/crossmatch.md b/docs/diversity/crossmatch.md
+index 979744f11f01edb5b53f00e4c52b92b1c0945e44..87be1bf186f7b7d7ec840d7cd41613b01a644d32 100644
+--- a/docs/diversity/crossmatch.md
++++ b/docs/diversity/crossmatch.md
+@@ -100,6 +100,7 @@ The matrix below lists every catalogue producer that at least one pair can deliv
+ | `milliquas` |  |  |  | L |  |  |  | IPMZL |
+ | `milliquas_v8` |  |  |  |  | IPMZLH | IPMZLH |  |  |
+ | `ned` | PZ | PZ |  |  |  |  |  | IPAMZL |
++| `ned_d` |  |  |  |  | IPMZLH | IPMZLH |  |  |
+ | `nvss` | P | P |  |  |  |  |  |  |
+ | `panstarrs_dr1` |  |  | IML |  | IPMZLH | IPMZLH | IML |  |
+ | `rosat_fsc` | P | P |  |  |  |  |  |  |
+@@ -155,7 +156,7 @@ Nobody is wrong, and nobody tells the whole story. ALeRCE sees what lies within
+ >
+ > - **ALeRCE catsHTM:** `hsc_v2` ID 11065530 at 0.100″; `gaia_dr1` G = 20.444 ± 0.024 at 5.278″, astrometric excess noise 13.9 mas (significance 82); `gaia_dr2` G = 20.696 at 5.299″, epoch 2015.5; `unwise` W1 = 16.677 ± 0.005 (AB) at 7.778″; `first` at 7.746″. Search radius 10″ on every record.
+ > - **Fink packet and modules (71 alert rows):** `panstarrs_dr1` ID 173172109125834198 at 4.01–4.22″, i = 21.512, z = 20.995, star/galaxy score 0.643, 38–39 PS1 sources within 30″; `gaia_dr1` G = 20.444 at 5.26–5.47″; `simbad` "Supernova" (65 rows); `tns` "SN II" (taxon 2224); `mangrove` host SDSSJ140339.83+541856.8 with D_L = 11.128 Mpc and D_A = 11.089 Mpc.
+-> - **Lasair Sherlock:** rank 1 MESSIER101 from table `NED D`, 264.2″, projected 8.67 kpc, direct distance 6.77 Mpc (modulus 29.15, scale 0.0328 kpc/″), search radius 2073.6″, association SN; ranks 2–10 PS1 sources at 4.3–43.9″, associations SN or BS; TNS 2023ixf at 0.011″, z = 0.0008, discovery magnitude 14.9 (Clear).
++> - **Lasair Sherlock:** rank 1 MESSIER101 from table `NED D` (`ned_d`), 264.2″, projected 8.67 kpc, direct distance 6.77 Mpc (modulus 29.15, scale 0.0328 kpc/″), search radius 2073.6″, association SN; ranks 2–10 PS1 sources at 4.3–43.9″, associations SN or BS; TNS 2023ixf at 0.011″, z = 0.0008, discovery magnitude 14.9 (Clear).
+ > - **ANTARES packet (26 alert rows):** `panstarrs_dr1` ID 173172109125834198 at 4.13–4.15″, score 0.643; `gaia_dr1` G = 20.444 at 5.26″.
+ >
+ > Separations vary between rows because packet neighbours are computed from each alert's position, while ALeRCE uses the object's summary position.
+@@ -374,17 +375,27 @@ with crossmatch via alerce, fink, lasair, antares
+ - **Twelve catsHTM catalogues** advertised by ALeRCE's service (AKARI, CRTS, COSMOS, IPHAS, Spitzer IRAC and SAGE, PTF, SWIRE, SDSS spectroscopy, VISTA VIKING, VST ATLAS and KiDS) had no row in any capture yet.
+ - **Specialist detail** (non-standard apertures, scan geometry, correlation coefficients and the like) is kept raw and mapped on request.
+ 
++**Lasair normalization updates from these captures**
++
++- Sherlock's `NED D` and `NED_D` aliases resolve to `ned_d`, the
++  redshift-independent distance catalogue. `PS1` resolves to `panstarrs_dr1`.
++  The native table spelling remains in `provenance.producer.name`. M101's
++  unclassified filter `unk` is carried as `photometry.unbanded.band_label`, with
++  its 8.31 mag value at `photometry.unbanded.mag`.
++- The SN 2023ixf TNS discovery date normalizes to
++  `2023-05-19T17:27:15+00:00`. Lasair's native display date must agree with
++  its same-row MJD within one second. A missing, invalid or disagreeing value
++  leaves the normalized date unknown.
++
+ **Known defects found while writing this document,** to be fixed in follow-up work:
+ 
+-- **Lasair: M101 arrives as `crossmatch@unknown:lasair`.** Sherlock's table `NED D` (and `NED_D` on another route), and `PS1` on its per-object route, are missing from the table-name map, so those matches fall back to the `unknown` producer. The native table name is kept in `provenance.producer.name`, so nothing is lost, but the matches aren't reachable as `ned_d` or `panstarrs_dr1`. Its magnitude filter `unk` also became a band literally named `unk`.
+-- **Lasair: TNS discovery date is a display string.** `time.discovery_date` holds "19th May 2023 at 17:27:15" rather than a machine-readable value; the same response carries the MJD (60083.727).
+ - **Fink LSST: empty and failed lookups become records.** Catalogue modules that found nothing still produce crossmatch records with only null values, and SIMBAD's failure marker `Fail` is mapped as if it were a type.
+ - **ALeRCE: the Hubble Source Catalog ID** arrives as a decimal number and is stored as `"11065530.0"`.
+ - **Fink ZTF objects have no object-level position,** so Fink's cone results carry no separation from the search centre, and Fink/ZTF can't yet serve as a counterpart source for cross-survey matching.
+ - **No catalogue matches from ANTARES** for either running example, although its mappings cover many catalogues; whether that is coverage or radius was not established by these captures.
+ 
+ > **For astronomers**
+-> Each ledger entry carries one of four reasons: pipeline bookkeeping, redundancy with a mapped field, meaning genuinely unestablished, or specialist detail. The ledgers are `alertissimo/data_layer/providers/<broker>/<survey>/unmapped_fields.yaml`. The defects above are reproducible from the evidence file: the Lasair records show `provenance.producer.name` = `NED D`, `NED_D` and `PS1` with `provenance.producer.id` = `unknown`.
++> Each ledger entry carries one of four reasons: pipeline bookkeeping, redundancy with a mapped field, meaning genuinely unestablished, or specialist detail. The ledgers are `alertissimo/data_layer/providers/<broker>/<survey>/unmapped_fields.yaml`. The original capture predates the Lasair fixes. It shows `provenance.producer.name` = `NED D`, `NED_D` and `PS1` with `provenance.producer.id` = `unknown`.
+ 
+ ## 10. For astronomers: conventions reference
+ 
+diff --git a/docs/html/crossmatch-diversity.html b/docs/html/crossmatch-diversity.html
+index 3281c936996f3a5d52a55683baa2a2ae829b4664..aedcffe7ef2bda93dc4bc0cd5c25ad5b4cd73176 100644
+--- a/docs/html/crossmatch-diversity.html
++++ b/docs/html/crossmatch-diversity.html
+@@ -414,6 +414,17 @@ Alertissimo names catalogues as <strong>family plus release</strong> (<code>gaia
+ <td>IPAMZL</td>
+ </tr>
+ <tr>
++<td><code>ned_d</code></td>
++<td></td>
++<td></td>
++<td></td>
++<td></td>
++<td>IPMZLH</td>
++<td>IPMZLH</td>
++<td></td>
++<td></td>
++</tr>
++<tr>
+ <td><code>nvss</code></td>
+ <td>P</td>
+ <td>P</td>
+@@ -678,7 +689,7 @@ Values quoted from the evidence file (<code>sn2023ixf</code> programs):</p>
+ <ul>
+ <li><strong>ALeRCE catsHTM:</strong> <code>hsc_v2</code> ID 11065530 at 0.100″; <code>gaia_dr1</code> G = 20.444 ± 0.024 at 5.278″, astrometric excess noise 13.9 mas (significance 82); <code>gaia_dr2</code> G = 20.696 at 5.299″, epoch 2015.5; <code>unwise</code> W1 = 16.677 ± 0.005 (AB) at 7.778″; <code>first</code> at 7.746″. Search radius 10″ on every record.</li>
+ <li><strong>Fink packet and modules (71 alert rows):</strong> <code>panstarrs_dr1</code> ID 173172109125834198 at 4.01–4.22″, i = 21.512, z = 20.995, star/galaxy score 0.643, 38–39 PS1 sources within 30″; <code>gaia_dr1</code> G = 20.444 at 5.26–5.47″; <code>simbad</code> "Supernova" (65 rows); <code>tns</code> "SN II" (taxon 2224); <code>mangrove</code> host SDSSJ140339.83+541856.8 with D_L = 11.128 Mpc and D_A = 11.089 Mpc.</li>
+-<li><strong>Lasair Sherlock:</strong> rank 1 MESSIER101 from table <code>NED D</code>, 264.2″, projected 8.67 kpc, direct distance 6.77 Mpc (modulus 29.15, scale 0.0328 kpc/″), search radius 2073.6″, association SN; ranks 2–10 PS1 sources at 4.3–43.9″, associations SN or BS; TNS 2023ixf at 0.011″, z = 0.0008, discovery magnitude 14.9 (Clear).</li>
++<li><strong>Lasair Sherlock:</strong> rank 1 MESSIER101 from table <code>NED D</code> (<code>ned_d</code>), 264.2″, projected 8.67 kpc, direct distance 6.77 Mpc (modulus 29.15, scale 0.0328 kpc/″), search radius 2073.6″, association SN; ranks 2–10 PS1 sources at 4.3–43.9″, associations SN or BS; TNS 2023ixf at 0.011″, z = 0.0008, discovery magnitude 14.9 (Clear).</li>
+ <li><strong>ANTARES packet (26 alert rows):</strong> <code>panstarrs_dr1</code> ID 173172109125834198 at 4.13–4.15″, score 0.643; <code>gaia_dr1</code> G = 20.444 at 5.26″.</li>
+ </ul>
+ <p>Separations vary between rows because packet neighbours are computed from each alert's position, while ALeRCE uses the object's summary position.</p>
+@@ -854,17 +865,27 @@ The redshift implied by Mangrove's two distances, through D_L = (1 + z)² D_A, i
+ <li><strong>Twelve catsHTM catalogues</strong> advertised by ALeRCE's service (AKARI, CRTS, COSMOS, IPHAS, Spitzer IRAC and SAGE, PTF, SWIRE, SDSS spectroscopy, VISTA VIKING, VST ATLAS and KiDS) had no row in any capture yet.</li>
+ <li><strong>Specialist detail</strong> (non-standard apertures, scan geometry, correlation coefficients and the like) is kept raw and mapped on request.</li>
+ </ul>
++<p><strong>Lasair normalization updates from these captures</strong></p>
++<ul>
++<li>Sherlock's <code>NED D</code> and <code>NED_D</code> aliases resolve to <code>ned_d</code>, the
++  redshift-independent distance catalogue. <code>PS1</code> resolves to <code>panstarrs_dr1</code>.
++  The native table spelling remains in <code>provenance.producer.name</code>. M101's
++  unclassified filter <code>unk</code> is carried as <code>photometry.unbanded.band_label</code>, with
++  its 8.31 mag value at <code>photometry.unbanded.mag</code>.</li>
++<li>The SN 2023ixf TNS discovery date normalizes to
++  <code>2023-05-19T17:27:15+00:00</code>. Lasair's native display date must agree with
++  its same-row MJD within one second. A missing, invalid or disagreeing value
++  leaves the normalized date unknown.</li>
++</ul>
+ <p><strong>Known defects found while writing this document,</strong> to be fixed in follow-up work:</p>
+ <ul>
+-<li><strong>Lasair: M101 arrives as <code>crossmatch@unknown:lasair</code>.</strong> Sherlock's table <code>NED D</code> (and <code>NED_D</code> on another route), and <code>PS1</code> on its per-object route, are missing from the table-name map, so those matches fall back to the <code>unknown</code> producer. The native table name is kept in <code>provenance.producer.name</code>, so nothing is lost, but the matches aren't reachable as <code>ned_d</code> or <code>panstarrs_dr1</code>. Its magnitude filter <code>unk</code> also became a band literally named <code>unk</code>.</li>
+-<li><strong>Lasair: TNS discovery date is a display string.</strong> <code>time.discovery_date</code> holds "19th May 2023 at 17:27:15" rather than a machine-readable value; the same response carries the MJD (60083.727).</li>
+ <li><strong>Fink LSST: empty and failed lookups become records.</strong> Catalogue modules that found nothing still produce crossmatch records with only null values, and SIMBAD's failure marker <code>Fail</code> is mapped as if it were a type.</li>
+ <li><strong>ALeRCE: the Hubble Source Catalog ID</strong> arrives as a decimal number and is stored as <code>"11065530.0"</code>.</li>
+ <li><strong>Fink ZTF objects have no object-level position,</strong> so Fink's cone results carry no separation from the search centre, and Fink/ZTF can't yet serve as a counterpart source for cross-survey matching.</li>
+ <li><strong>No catalogue matches from ANTARES</strong> for either running example, although its mappings cover many catalogues; whether that is coverage or radius was not established by these captures.</li>
+ </ul>
+ <details class="callout for-astronomers"><summary>For astronomers</summary><p>
+-Each ledger entry carries one of four reasons: pipeline bookkeeping, redundancy with a mapped field, meaning genuinely unestablished, or specialist detail. The ledgers are <code>alertissimo/data_layer/providers/&lt;broker&gt;/&lt;survey&gt;/unmapped_fields.yaml</code>. The defects above are reproducible from the evidence file: the Lasair records show <code>provenance.producer.name</code> = <code>NED D</code>, <code>NED_D</code> and <code>PS1</code> with <code>provenance.producer.id</code> = <code>unknown</code>.</p>
++Each ledger entry carries one of four reasons: pipeline bookkeeping, redundancy with a mapped field, meaning genuinely unestablished, or specialist detail. The ledgers are <code>alertissimo/data_layer/providers/&lt;broker&gt;/&lt;survey&gt;/unmapped_fields.yaml</code>. The original capture predates the Lasair fixes. It shows <code>provenance.producer.name</code> = <code>NED D</code>, <code>NED_D</code> and <code>PS1</code> with <code>provenance.producer.id</code> = <code>unknown</code>.</p>
+ </details><h2 id="10-for-astronomers-conventions-reference">10. For astronomers: conventions reference<a class="headerlink" href="#10-for-astronomers-conventions-reference" title="Link to this section">#</a></h2>
+ <div class="table-wrap"><table>
+ <thead>
+diff --git a/tests/test_lasair_lsst_live_capture.py b/tests/test_lasair_lsst_live_capture.py
+index 77cd7240012dc0e97c85dbb27a65f137559d5ffb..b392c62f0439d4873e5216008bb038d13b18a6af 100644
+--- a/tests/test_lasair_lsst_live_capture.py
++++ b/tests/test_lasair_lsst_live_capture.py
+@@ -228,4 +228,6 @@ def test_lsst_sherlock_photometry_uses_compact_fallback_and_keeps_named_precisio
+     assert [record.get('morphology.type') for record in full_matches] == ['SER', 'EXP']
+     compact['MagFilter'] = 'unknown'
+     (record,) = [r for r in _build(endpoint, lite).records if r.semantic_type == 'crossmatch@desi:lasair']
+-    assert not any(k.startswith('photometry.') for k in record.fields)
++    assert record.get('photometry.unbanded.mag') == compact['Mag']
++    assert record.get('photometry.unbanded.band_label') == 'unknown'
++    assert 'photometry.unknown.mag' not in record.fields
+diff --git a/tests/test_lasair_payload_example.py b/tests/test_lasair_payload_example.py
+index 0640037a717a6b8d120315c13feee337bf8983bf..140cb0f0cc26cbe4c6416d3952beae4aa04f8685 100644
+--- a/tests/test_lasair_payload_example.py
++++ b/tests/test_lasair_payload_example.py
+@@ -261,11 +261,11 @@ def test_sherlock_objects_classification_dictionary():
+     assert portfolio.edges == ()
+ 
+ 
+-def _build_endpoint_payload(payload, endpoint):
++def _build_endpoint_payload(payload, endpoint, *, origin="ztf"):
+     provenance = InternalExecutionProvenance(
+         internal_execution_id=InternalExecutionId(f"execution:test:{endpoint}"),
+         broker="lasair",
+-        origin="ztf",
++        origin=origin,
+         endpoint=endpoint,
+     )
+     return build_portfolio_from_execution(
+@@ -274,6 +274,52 @@ def _build_endpoint_payload(payload, endpoint):
+     )
+ 
+ 
++@pytest.mark.parametrize(("origin", "endpoint", "table", "producer"), [
++    ("ztf", "object", "NED D", "ned_d"),
++    ("ztf", "objects", "NED D", "ned_d"),
++    ("ztf", "sherlock_objects", "NED_D", "ned_d"),
++    ("ztf", "sherlock_objects", "PS1", "panstarrs_dr1"),
++    ("ztf", "sherlock_object", "PS1", "panstarrs_dr1"),
++    ("ztf", "sherlock_position", "NED_D", "ned_d"),
++    ("lsst", "object", "NED D", "ned_d"),
++    ("lsst", "sherlock_object", "NED_D", "ned_d"),
++    ("lsst", "sherlock_position", "PS1", "panstarrs_dr1"),
++])
++def test_sherlock_route_aliases_keep_unknown_filters_unbanded(origin, endpoint, table, producer):
++    oid = "ZTF23aaklqou" if origin == "ztf" else "170587117485817955"
++    row = {
++        "transient_object_id": oid,
++        "catalogue_table_name": table,
++        "catalogue_object_id": "MESSIER101" if producer == "ned_d" else "173172109125834198",
++        "MagFilter": "unk",
++        "Mag": 8.31,
++        "MagErr": 0.0,
++    }
++    if endpoint in {"object", "objects"}:
++        payload = ({"objectId": oid, "sherlock": row} if origin == "ztf" else
++                   {"diaObjectId": oid, "lasairData": {"sherlock": row}})
++        if endpoint == "objects":
++            payload = [payload]
++    else:
++        payload = {"crossmatches": [row]}
++    record, = (r for r in _build_endpoint_payload(payload, endpoint, origin=origin).records
++               if r.semantic_type.startswith("crossmatch@"))
++    assert record.semantic_type == f"crossmatch@{producer}:lasair"
++    assert record.get("provenance.producer.name") == table
++    assert record.get("provenance.producer.id") == producer
++    assert record.get("identity.object_id") == row["catalogue_object_id"]
++    assert record.get("photometry.unbanded.mag") == 8.31
++    assert record.get("photometry.unbanded.band_label") == "unk"
++    assert not any(key.startswith("photometry.unk.") for key in record.fields)
++    assert row["MagFilter"] == "unk"
++
++    row["MagFilter"] = "r"
++    record, = (r for r in _build_endpoint_payload(payload, endpoint, origin=origin).records
++               if r.semantic_type == f"crossmatch@{producer}:lasair")
++    assert record.get("photometry.r.mag") == 8.31
++    assert "photometry.unbanded.mag" not in record.fields
++
++
+ def test_sherlock_crossmatch_observed_producers_normalize():
+     payload = {
+         "crossmatches": [
+diff --git a/tests/test_lasair_ztf_authoritative_payloads.py b/tests/test_lasair_ztf_authoritative_payloads.py
+index 64f85a43f36c4bd44b22a343d6ccd3f9ca8351cd..aae95d4491e721ff0bd77b00579eadda58022414 100644
+--- a/tests/test_lasair_ztf_authoritative_payloads.py
++++ b/tests/test_lasair_ztf_authoritative_payloads.py
+@@ -231,7 +231,7 @@ def test_object_routes_keep_detection_photometry_and_never_promote_limit_mag(end
+ 
+ 
+ @pytest.mark.parametrize("endpoint", ["object", "objects"])
+-def test_tns_discovery_date_is_native_and_distinct_from_broker_detection(endpoint):
++def test_tns_discovery_date_is_utc_and_distinct_from_broker_detection(endpoint):
+     import re
+     from datetime import datetime, timedelta, timezone
+ 
+@@ -249,6 +249,30 @@ def test_tns_discovery_date_is_native_and_distinct_from_broker_detection(endpoin
+     portfolio = _build(endpoint, payload if endpoint == "object" else [payload])
+     (tns,) = [r for r in portfolio.records if r.semantic_type == "crossmatch@tns:lasair"]
+     summary = next(r for r in portfolio.records if r.semantic_type == "summary@ztf:lasair")
+-    assert tns.get("time.discovery_date") == text
++    assert tns.get("time.discovery_date") == "2020-11-12T10:27:04+00:00"
++    assert upstream["disc_date"] == text
+     assert summary.get("time.first_mjd") == payload["objectData"]["jdmin"] - 2400000.5
+     assert "time.discovery_date" not in summary.fields and "time.first_mjd" not in tns.fields
++
++@pytest.mark.parametrize(("display", "mjd", "expected"), [
++    ("19th May 2023 at 17:27:15", 60083.72725694445, "2023-05-19T17:27:15+00:00"),
++    ("21st May 2023 at 17:27:15", 60085.72725694445, "2023-05-21T17:27:15+00:00"),
++    ("2nd May 2023 at 17:27:15", 60066.72725694445, "2023-05-02T17:27:15+00:00"),
++    ("3rd May 2023 at 17:27:15", 60067.72725694445, "2023-05-03T17:27:15+00:00"),
++    ("19th May 2023 at 17:27:15", 60083.72725694445 + 0.75 / 86400, "2023-05-19T17:27:15+00:00"),
++    ("19th May 2023 at 17:27:15", 60083.72725694445 + 1.25 / 86400, None),
++    ("19st May 2023 at 17:27:15", 60083.72725694445, None),
++    ("19 May 2023 17:27:15", 60083.72725694445, None),
++    ("31st April 2023 at 17:27:15", 60083.72725694445, None),
++    ("19th May 2023 at 17:27:15", None, None),
++])
++def test_tns_discovery_date_requires_valid_format_and_same_row_mjd(display, mjd, expected):
++    tns = {"name": "2023ixf", "disc_date": display}
++    if mjd is not None:
++        tns["disc_date_mjd"] = mjd
++    payload = {"objectId": "ZTF23aaklqou", "TNS": tns}
++    record, = (r for r in _build("object", payload).records if r.semantic_type == "crossmatch@tns:lasair")
++    assert record.get("time.discovery_date") == expected
++    if expected is None:
++        assert "time.discovery_date" not in record.fields
++    assert tns["disc_date"] == display
