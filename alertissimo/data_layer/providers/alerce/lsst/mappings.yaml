@@ -14,6 +14,33 @@ payloads:
       field: oid
     endpoint: query_objects
     description: Classification-bearing object-search rows; each row emits object identity and position alongside its independent classifier result.
+  query_features:
+    path: "[]"
+    endpoint: query_features
+    object_partition: {mode: single}
+    description: Features declared by ALeRCE feature-step version 27.9.0.
+    row_filter: {version: "27.9.0"}
+    assembly:
+      record: summary@lsst:alerce
+      request_identity: oid
+      version_field: version
+      extractor: feature-step
+    terminal_values:
+      - path: feature.{name}
+        row_filter: {band: 0}
+        value: value
+        bindings:
+          name: {field: name, identifier: preserve_case}
+      - path: photometry.{filter}.feature.{name}
+        value: value
+        bindings:
+          filter: {field: band, map: {1: g, 2: r, 3: i, 4: z, 5: y, 6: u}}
+          name: {field: name, identifier: preserve_case}
+      - path: color.{filter1-filter2}.feature.{name}
+        value: value
+        bindings:
+          filter1-filter2: {field: band, map: {61: u-g, 12: g-r, 23: r-i, 34: i-z, 45: z-y}}
+          name: {field: name, identifier: preserve_case}
   query_object:
     path: '.'
     object_partition:

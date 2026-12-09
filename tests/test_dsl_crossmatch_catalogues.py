@@ -488,7 +488,7 @@ def test_v36_catshtm_rename_at_dsl_and_stored_intent(graph, old, new):
                              graph=graph, continue_from=None)
     assert execution.is_runnable
     raw = execution.compilation.workflow.model_dump(mode="json")
-    assert raw["dsl_version"] == 36
+    assert raw["dsl_version"] == 37
     raw["dsl_version"] = 35
     raw["steps"][-1]["catalog"] = old
     with pytest.raises(ValidationError, match=rf"renamed to .*{new}.*version 36; recompile"):

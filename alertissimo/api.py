@@ -200,13 +200,14 @@ def _parse_dsl_turn(
                 "pass continue_from=None to start a fresh workflow"
             )
         return parse_surface_script(source), None
-    fragment = parse_surface_fragment(source)
     if continue_from is _ContinuationMode.ACTIVE:
         previous = _active_workflow
     elif continue_from is None:
         previous = None
     else:
         previous = continue_from.staged
+    sources = previous.run.workflow.steps[0].sources if previous and previous.run.workflow.steps else ()
+    fragment = parse_surface_fragment(source, candidate_sources=sources)
     if previous is None:
         raise DSLParseError(
             "DSL continuation requires an already executed workflow; the first "

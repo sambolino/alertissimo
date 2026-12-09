@@ -994,7 +994,7 @@ def load_provider_capabilities(
             for alternative_index, raw_recipe in enumerate(alternatives):
                 where = f"recipes.{op}[{alternative_index}]"
                 recipe = _mapping(raw_recipe, where)
-                targeted = op in {"lookup", "get_cutout", "get_data_product"}
+                targeted = op in {"lookup", "get_cutout", "get_data_product", "get_summary"}
                 required_keys = {"calls", "target_kind"} if targeted else {"calls"}
                 keys = required_keys | ({"time_selection", "latest_selection"} if issubclass(models[op], SearchStep) else set())
                 _keys(recipe, keys, required_keys, where)

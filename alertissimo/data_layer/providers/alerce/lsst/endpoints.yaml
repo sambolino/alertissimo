@@ -6,8 +6,6 @@ transport_defaults:
   kind: python
   module: alerce.core
   client: Alerce
-  fixed_params:
-    survey: lsst
 endpoint_contract_note: Physical endpoint contracts only; semantic bindings and planner
   capabilities are intentionally excluded.
 endpoints:
@@ -528,57 +526,34 @@ endpoints:
     - oid
     post_filter: true
   query_features:
-    enabled: false
-    audit:
-      status: known_unsupported
-      selected_oid:
-      documented_models: []
-      documented_field_count: 0
-      observed_top_field_count: 0
-      observed_flat_field_count: 0
-      note: Multisurvey query_features not implemented in current ALeRCE client/backend.
+    enabled: true
+    path: /features_api/features
+    method: GET
+    description: Return feature-step rows for one Rubin object and a declared extractor version.
     transport:
-      kind: python
-      module: alerce.core
-      client: Alerce
-      method: query_features
+      kind: rest
+      url: https://api-lsst.alerce.online/features_api/features
       fixed_params:
-        survey: lsst
+        survey_id: lsst
     params:
       oid:
         type: integer
         required: true
-        description: Physical oid parameter accepted by query_features.
-      format:
+        bind: target_id
+        description: Rubin object identifier.
+      version:
         type: string
-        default: json
-        enum:
-        - json
-        - pandas
-        - votable
-        - csv
-        role: output_format
-        description: Physical format parameter accepted by query_features.
-      index:
-        type: string
-        required: false
-        role: client_formatting
-        description: Physical index parameter accepted by query_features.
-      sort:
-        type: string
-        required: false
-        role: client_formatting
-        description: Physical sort parameter accepted by query_features.
+        required: true
+        description: Exact extractor version to request from the Rubin feature service.
     output:
       type: array
-      item: feature
-    disabled_reason: Multisurvey query_features not implemented in current ALeRCE
-      client/backend.
+      item: feature_row
     operation_types:
     - feature_lookup
     - object_features
     server_filters:
     - oid
+    - version
     post_filter: true
   query_feature:
     enabled: false
@@ -813,6 +788,7 @@ endpoints:
       client: null
       method: client_raw_json
       fixed_params:
+        survey: lsst
         client_module: alerce.core
         client_name: Alerce
         client_method: catshtm_crossmatch
@@ -913,6 +889,8 @@ endpoints:
       module: alerce.core
       client: Alerce
       method: catshtm_conesearch
+      fixed_params:
+        survey: lsst
     params:
       ra:
         type: number
@@ -972,6 +950,8 @@ endpoints:
       module: alerce.core
       client: Alerce
       method: catshtm_redshift
+      fixed_params:
+        survey: lsst
     params:
       ra:
         type: number

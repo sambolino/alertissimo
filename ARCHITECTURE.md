@@ -111,6 +111,19 @@ Version 36 qualifies the WISE All-Sky, DECaLS DR5 and UKIDSS DR10
 producers. Affected saved selectors require recompilation. Matched-source
 classification and photometry stay on the crossmatch record.
 
+Version 37 adds `get_summary` to the existing Get operations. A plain
+`with summary` selects an object-summary recipe. An explicit feature component
+or a feature condition on an available summary retrieval selects the feature
+recipe. Object lookup retains its original route. ALeRCE ZTF projects the exact
+`27.5.7a32.dev1` rows from its legacy feature history. Rubin requests `27.9.0`
+through the versioned feature REST endpoint, then checks the same version on the
+returned rows. The builder binds the name and band from each row and assembles
+one summary per requested candidate and declared version. Receipts preserve the
+entire response. Conflicting values make that leaf unknown, with a bounded
+diagnostic. Replay and continuation preserve the candidate's other features.
+The provider spelling hints are generated from captured responses and never
+rewrite authored paths.
+
 ### Declarations are complementary
 
 `endpoints.yaml` describes physical calls; `mappings.yaml` gives returned fields

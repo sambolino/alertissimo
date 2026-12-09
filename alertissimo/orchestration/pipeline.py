@@ -171,7 +171,7 @@ def _candidate_view_from_step(
         if portfolios is None:
             portfolios = normalize_execution(
                 execution,
-                validate_semantic_model=validate_semantic_model,
+                validate_semantic_model=validate_semantic_model, diagnostics=diagnostics,
             )
             normalized_execution_cache[execution_id] = portfolios
         realization = plan.predicate_realization
@@ -246,7 +246,7 @@ def _candidate_view_from_plan_executions(
         if portfolios is None:
             portfolios = normalize_execution(
                 execution,
-                validate_semantic_model=validate_semantic_model,
+                validate_semantic_model=validate_semantic_model, diagnostics=diagnostics,
             )
             normalized_execution_cache[execution_id] = portfolios
         realization = plan.predicate_realization

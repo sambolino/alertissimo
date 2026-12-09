@@ -265,7 +265,7 @@ def test_paired_contest_quantifier_uses_existing_offline_material(placement):
     executor = Executor()
     result = execute_dsl(source, executor=executor, continue_from=None)
     assert len(result.portfolios) == 1 and executor.calls == [('ztf', 'objects')]
-    assert result.workflow.dsl_version == 36
+    assert result.workflow.dsl_version == 37
     assert WorkflowRun.model_validate_json(result.run.model_dump_json()).workflow == result.workflow
     assert len(normalize_workflow_execution(result.staged.execution).steps[-1].portfolios) == 1
 

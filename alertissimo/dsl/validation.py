@@ -368,6 +368,68 @@ def _reference_display(reference: ReferenceExpression) -> str:
     return root + (f".{reference.field_path}" if reference.field_path else "")
 
 
+# Only inspect slash-bearing would-be reference tokens after an expression syntax error.
+_SLASH_REFERENCE = re.compile(r"[A-Za-z0-9_@:.{}-]+/[A-Za-z0-9_/-]+")
+
+
+def _summary_feature_names(container, origins, brokers, producer=None):
+    from alertissimo.data_layer.semantic_model.semantic_paths import SUMMARY_FEATURE_CONTAINER
+    if not SUMMARY_FEATURE_CONTAINER.fullmatch(container):
+        return set()
+    from alertissimo.data_layer.paths import PROVIDERS_ROOT
+    from alertissimo.data_layer.runtime.mapping_schema import _load_yaml
+    return {
+        name
+        for origin in origins if producer in (None, "*", origin)
+        for broker in brokers
+        if re.fullmatch(r"[A-Za-z0-9_-]+", broker) and re.fullmatch(r"[A-Za-z0-9_-]+", origin)
+        if (path := PROVIDERS_ROOT / broker / origin / "feature_names.yaml").is_file()
+        for name in _load_yaml(path)["names"].get(container, ())
+    }
+
+
+def _feature_name_hint(container, supplied, origins, brokers, producer=None, *, slash=False):
+    from alertissimo.data_layer.runtime.terminal_values import terminal_identifier
+    native = _summary_feature_names(container, origins, brokers, producer)
+    if slash and supplied not in native:
+        return None
+    candidates = {terminal_identifier(name) for name in native}
+    normalized = terminal_identifier(supplied)
+    if normalized is None or supplied in candidates:
+        return None
+    options = {name for name in candidates if name is not None and name.casefold() == normalized.casefold()}
+    if len(options) == 1:
+        return f"feature name {supplied!r} is case-sensitive; did you mean {options.pop()!r}?"
+    return None
+
+
+def _slash_feature_hint(expression, model, *, offset, origins, brokers, scoped_noun, scoped_producer, scoped_channel):
+    # Parse a single sanitized token to recover its qualifiers, leaving the
+    # actual expression and its original error intact.
+    for match in _SLASH_REFERENCE.finditer(expression):
+        prefix, separator, name = match.group().rpartition(".")
+        if not (match.start() <= offset < match.end() and separator and prefix.endswith("feature")):
+            continue
+        from alertissimo.data_layer.runtime.terminal_values import terminal_identifier
+        canonical = terminal_identifier(name)
+        try:
+            resolved = resolve_expression_references(
+                f"exists {prefix}.{canonical}", model.record_types, scoped_noun=scoped_noun,
+                scoped_producer=scoped_producer, scoped_channel=scoped_channel, semantic_paths=model,
+            )
+        except ValueError:
+            continue
+        for ref in iter_references(resolved):
+            if ref.record_type == "summary":
+                hint = _feature_name_hint(
+                    ".".join(ref.path[:-1]), name, origins,
+                    (ref.channel,) if ref.channel else brokers, ref.producer, slash=True,
+                )
+                if hint:
+                    return hint
+    return None
+
+
 def _validate_expression_paths(
     expression: str,
     model: _SemanticPaths,
@@ -378,6 +440,7 @@ def _validate_expression_paths(
     scoped_producer: str | None = None,
     scoped_channel: str | None = None,
     origins: tuple[str, ...] = (),
+    brokers: tuple[str, ...] = (),
 ) -> list[SurfaceValidationIssue]:
     try:
         resolved = resolve_expression_references(
@@ -459,6 +522,16 @@ def _validate_expression_paths(
                     clause_index=clause_index,
                 )
             )
+        elif reference.record_type == "summary":
+            hint = _feature_name_hint(
+                ".".join(reference.path[:-1]), reference.path[-1], origins,
+                (reference.channel,) if reference.channel else brokers, reference.producer,
+            )
+            if hint:
+                issues.append(SurfaceValidationIssue(
+                    severity=ValidationSeverity.WARNING, code="feature_spelling_hint",
+                    message=hint, clause_index=clause_index,
+                ))
         elif (reference.record_type == "classification" and reference.producer and reference.channel
               and len(reference.path) >= 2 and reference.path[0] == "assessment"
               and not reference.path[1].startswith("{")):
@@ -570,6 +643,17 @@ def validate_surface_semantics(
                             severity=ValidationSeverity.ERROR, code="unknown_requirement_component",
                             message=f"unknown ontology component {clause.product!r}", clause_index=index,
                         ))
+                    elif noun == "summary":
+                        container, _, name = component.rpartition(".")
+                        hint = _feature_name_hint(
+                            container, name, surface.candidates.origins,
+                            (broker,) if broker else surface.candidates.effective_brokers, clause.source,
+                        )
+                        if hint:
+                            issues.append(SurfaceValidationIssue(
+                                severity=ValidationSeverity.WARNING, code="feature_spelling_hint",
+                                message=hint, clause_index=index,
+                            ))
                 for predicate in clause.predicates:
                     issues.extend(
                         _validate_expression_paths(
@@ -579,6 +663,7 @@ def validate_surface_semantics(
                             code="invalid_requirement_predicate_path",
                             scoped_noun=noun,
                             origins=surface.candidates.origins,
+                            brokers=clause.brokers or surface.candidates.effective_brokers,
                             scoped_producer=clause.source,
                             scoped_channel=(
                                 None if clause.brokers else clause.via or surface.candidates.broker
@@ -607,6 +692,7 @@ def validate_surface_semantics(
                     clause_index=index,
                     code="invalid_condition_path",
                     origins=surface.candidates.origins,
+                    brokers=surface.candidates.effective_brokers,
                 )
             )
 

@@ -337,7 +337,7 @@ def test_reused_step_inherits_owner_residual_during_normalization(monkeypatch):
 
     monkeypatch.setattr(
         "alertissimo.orchestration.normalization.normalize.normalize_execution",
-        lambda execution, *, validate_semantic_model=True: portfolios,
+        lambda execution, *, validate_semantic_model=True, diagnostics=None: portfolios,
     )
 
     normalized = normalize_workflow_execution(execution_result)

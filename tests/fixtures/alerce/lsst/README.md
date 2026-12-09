@@ -1,6 +1,6 @@
 # Authoritative ALeRCE/LSST Python-client fixtures
 
-These files are the JSON-serialized return values captured on **2026-08-11** from the official `alerce` **2.3.1** package, using `alerce.core.Alerce` through its multisurvey LSST route with `survey="lsst"`, `format="json"`, a finite 20-second HTTP timeout, and live OID `170587117485817955`. They are captured client return values, not schema-generated examples and not direct REST responses. `capture_manifest.json` records the calls and outcomes.
+The August fixtures are the JSON-serialized return values captured on **2026-08-11** from the official `alerce` **2.3.1** package, using `alerce.core.Alerce` through its multisurvey LSST route with `survey="lsst"`, `format="json"`, a finite 20-second HTTP timeout, and live OID `170587117485817955`. They are captured client return values, not schema-generated examples and not direct REST responses. `capture_manifest.json` records the calls and outcomes.
 
 ## Observed response shapes
 
@@ -38,4 +38,30 @@ Counts are distinct observed scalar leaf paths after homogeneous list rows are c
 
 The audit covers the captured core object, detection, forced-photometry, light-curve, and classification payloads. `query_objects` is classification-bearing: one OID can occur in multiple rows because separate classifiers contribute selected results. Each captured rank-1 result remains an independent `classification@{producer}:alerce` record, with the classifier/model as producer and ALeRCE as channel. The row `oid` is also emitted as a minimal `summary@lsst:alerce` so the classifier result retains its object association through the shared internal payload key/index. Repeated same-OID rows can therefore produce duplicate minimal summaries; generic summary deduplication is intentionally outside this corrective patch. The remaining repeated object-statistic columns stay intentionally unmapped rather than duplicating the full summary for every classifier row. Full probability rows remain assessments rather than synthesized winners.
 
-No authoritative active payload is claimed for unsupported `query_magstats` or `query_features`, for a non-empty non-detection row, or for uncaptured `query_feature`, classifier/class vocabulary, stamp, AVRO, or catsHTM methods.
+No authoritative active payload is claimed for unsupported Python-client `query_magstats`, for a non-empty non-detection row, or for uncaptured `query_feature`, classifier/class vocabulary, stamp, AVRO, or catsHTM methods.
+
+
+## December REST feature captures
+
+The three `query_features*.json` files were captured through
+`GET https://api-lsst.alerce.online/features_api/features` with `survey_id=lsst`
+and the documented `oid` parameter. They preserve the unfiltered response.
+The largest capture, `query_features.json` (object `313893021775560722`),
+has 549 rows of `27.9.0`, including all five colour pairs, and one
+row of `27.5.7a31`. Objects `170050494073930754` and `171171985433296957`
+contribute another 33 and 13 rows of `27.9.0`. Explicit summary feature
+retrieval requests `version=27.9.0`; tests use the unfiltered captures to
+exercise the redundant local version check as well.
+
+Refresh the spelling hints from the fixture arrays or newer captured responses
+with the declared version. Run from the repository root.
+
+```sh
+PYTHONPATH=. python tools/generate_feature_name_hints.py \
+    alertissimo/data_layer/providers/alerce/lsst/mappings.yaml \
+    tests/fixtures/alerce/lsst/query_features*.json \
+    > alertissimo/data_layer/providers/alerce/lsst/feature_names.yaml
+```
+
+For ZTF, use the `ztf` paths in the same command. Names are scoped to observed
+feature containers and provide spelling hints for future requests.

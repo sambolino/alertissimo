@@ -1879,6 +1879,12 @@ levels:
         description: "Native feature of this photometric band; extractor and version are provenance"
         [{name}]:
           description: "Native feature value; units and conventions are specified by its mapping"
+  <color>:
+    <{filter1-filter2}>:
+      <feature>:
+        description: "Native feature of this photometric band pair; extractor and version are provenance"
+        [{name}]:
+          description: "Native feature value; units and conventions are specified by its mapping"
   <feature>:
     description: "Native multi-band feature; extractor and version are provenance"
     [{name}]:

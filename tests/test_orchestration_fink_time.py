@@ -317,7 +317,7 @@ def test_anomaly_tag_replays_raw_alerts_and_rechecks_the_exact_utc_window(graph)
     after = at(IDS[2], "2023-01-26T06:00:01Z", 103)
     transport = AnomalyReplay([after, last, ANOMALIES[0], first, *ANOMALIES[1:]])
     result = execute(anomaly_program(), graph, transport)
-    assert result.workflow.dsl_version == 36
+    assert result.workflow.dsl_version == 37
     assert [step.op for step in result.workflow.steps] == ["semantic_search"]
     assert identities(result.portfolios) == {ANOMALIES[0]["i:objectId"], IDS[0], IDS[1]}
     assert len(transport.calls) == 1

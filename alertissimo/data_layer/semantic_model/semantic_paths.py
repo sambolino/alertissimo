@@ -349,6 +349,14 @@ class _FieldNode(_Node):
     """A bracket declaration denotes a scalar value, even with metadata children."""
 
 
+SUMMARY_FEATURE_CONTAINER = re.compile(r"(?:feature|(?:photometry|color)\.[^.]+\.feature)\Z")
+
+
+def is_summary_feature_path(path: str) -> bool:
+    return bool(SUMMARY_FEATURE_CONTAINER.fullmatch(path)
+                or SUMMARY_FEATURE_CONTAINER.fullmatch(path.rpartition(".")[0]))
+
+
 class SemanticPathModel:
     """Structural path model composed from the ordered ontology notation."""
 

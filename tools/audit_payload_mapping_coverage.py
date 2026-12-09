@@ -17,7 +17,8 @@ from alertissimo.data_layer.paths import PROVIDERS_ROOT
 from alertissimo.data_layer.representations import InternalExecutionId, InternalExecutionProvenance
 from alertissimo.data_layer.runtime import safe_load_yaml
 from alertissimo.data_layer.runtime.edge_builder import connect_portfolio_records
-from alertissimo.data_layer.runtime.payload_paths import RawFieldMissing, extract_raw_field, resolve_payload_items
+from alertissimo.data_layer.runtime.payload_paths import RawFieldMissing, extract_raw_field, payload_rows, resolve_payload_items
+from alertissimo.data_layer.runtime.terminal_values import prepare_terminal_values, terminal_inputs
 from alertissimo.data_layer.runtime.record_builder import build_portfolios_from_execution
 from tools.inspect_payload_shape import inspect_payload_shape
 
@@ -69,6 +70,7 @@ def audit_payload(
     endpoint: str,
     payload_file: str = "<memory>",
     providers_root: Path | None = None,
+    request_params: dict | None = None,
 ) -> str:
     """Return a rich mapping and portfolio coverage report for one payload."""
     root = Path(providers_root) if providers_root is not None else PROVIDERS_ROOT
@@ -101,10 +103,21 @@ def audit_payload(
     delegated_leaves: set[str] = set()
     unaccounted_leaves: set[str] = set()
     observed_leaves: set[str] = set()
+    filtered_rows = 0
     for payload_key, definition in definitions.items():
-        items = resolve_payload_items(payload, payload_key=payload_key, payload_path=definition["path"])
+        items = payload_rows(payload, key=payload_key, definition=definition)
+        if definition.get("row_filter"):
+            filtered_rows += len(resolve_payload_items(
+                payload, payload_key=payload_key, payload_path=definition["path"],
+            )) - len(items)
         delegated = _delegated_paths(definition["path"], definitions)
-        mapped_raw = {raw for _, raw in refs_by_payload[payload_key]}
+        mapped_raw = {raw for _, raw in refs_by_payload[payload_key]} | terminal_inputs(definition)
+        for terminal in prepare_terminal_values(definition):
+            reference = f"{payload_key}#{terminal.value_field} -> {definition['assembly']['record']}.{terminal.path}"
+            if any(terminal.bind(item.value) and _has_raw_field(item.value, terminal.value_field) for item in items):
+                resolved.append(reference)
+            else:
+                missing.append(reference)
         for semantic_path, raw_path in refs_by_payload[payload_key]:
             reference = f"{payload_key}#{raw_path} -> {semantic_path}"
             if any(_has_raw_field(item.value, raw_path) for item in items):
@@ -141,7 +154,7 @@ def audit_payload(
                     delegated_leaves.add(f"{endpoint}#{raw_path}")
     provenance = InternalExecutionProvenance(
         internal_execution_id=InternalExecutionId("execution:audit:payload"),
-        broker=broker, origin=origin, endpoint=endpoint, params={}, status="success",
+        broker=broker, origin=origin, endpoint=endpoint, params=request_params or {}, status="success",
     )
     portfolios = tuple(
         connect_portfolio_records(portfolio)
@@ -171,7 +184,7 @@ def audit_payload(
         f"Intentionally unmapped leaves: {len(intentional_leaves)}",
         f"Delegated / structural leaves: {len(delegated_leaves)}",
         f"Unaccounted leaves: {len(unaccounted_leaves)}",
-        "", f"Portfolios: {len(portfolios)}", f"Portfolio records: {record_count}",
+        "", f"Rows excluded by payload selectors: {filtered_rows}", f"Portfolios: {len(portfolios)}", f"Portfolio records: {record_count}",
         f"Semantic record types: {', '.join(semantic_types)}",
         f"Edges: {edge_count}",
     ]
@@ -194,11 +207,15 @@ def main() -> int:
     parser.add_argument("--broker", required=True)
     parser.add_argument("--origin", required=True)
     parser.add_argument("--endpoint", required=True)
+    parser.add_argument("--request-params", default="{}", help="JSON object of the captured request parameters")
     args = parser.parse_args()
     try:
         payload = json.loads(args.payload.read_text(encoding="utf-8"))
+        request_params = json.loads(args.request_params)
+        if not isinstance(request_params, dict):
+            raise ValueError("--request-params must be a JSON object")
         print(audit_payload(payload, broker=args.broker, origin=args.origin, endpoint=args.endpoint,
-                            payload_file=str(args.payload)), end="")
+                            payload_file=str(args.payload), request_params=request_params), end="")
     except (OSError, UnicodeError, json.JSONDecodeError, ValueError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 1

@@ -22,7 +22,7 @@ from alertissimo.data_layer.runtime.capability_graph import (
     SemanticRecordCapability,
     build_capability_graph,
 )
-from alertissimo.orchestration.ir import ConfirmStep, GetMeasurementStep, GetStep, Predicate, Source, WorkflowIR
+from alertissimo.orchestration.ir import ConfirmStep, GetMeasurementStep, GetStep, GetSummaryStep, Predicate, Source, WorkflowIR
 from alertissimo.orchestration.validation import (
     _crossmatch_catalog_relation, classification_material_capabilities, collection_workflow_issues,
     predicate_material_gaps, required_material_variants as _required_material_variants, validate_step_capabilities,
@@ -545,11 +545,11 @@ def _requirement_checks(
         )
     except SurfaceLoweringError:
         canonical = None
-    incidental_measurement = (
-        isinstance(canonical, GetMeasurementStep)
+    incidental_material = (
+        isinstance(canonical, (GetMeasurementStep, GetSummaryStep))
         and isinstance(surface.clauses[clause_index], WhereClause)
     )
-    if isinstance(canonical, GetStep) and not incidental_measurement:
+    if isinstance(canonical, GetStep) and not incidental_material:
         return _retrieval_requirement_checks(
             surface, clause, clause_index=clause_index, noun=noun,
             graph=graph, record_types=record_types,
@@ -904,7 +904,7 @@ def _validate_surface_capabilities(
     except SurfaceLoweringError:
         pass  # Existing clause checks retain the original lowering diagnostic.
     checked_requirements: set[tuple[str, str | None, str | None]] = set()
-    checked_measurement_references: set[tuple[str, str | None, str | None]] = set()
+    checked_incidental_references: set[tuple[str, str | None, str | None]] = set()
 
     for index, clause in enumerate(surface.clauses):
         if isinstance(clause, LatestClause):
@@ -972,7 +972,7 @@ def _validate_surface_capabilities(
                     requirement.via or surface.candidates.broker,
                 )
                 # Incidental field evidence is not admission of an explicit Get.
-                checked = (checked_measurement_references if requirement.product == "measurement"
+                checked = (checked_incidental_references if requirement.product in {"measurement", "summary"}
                            else checked_requirements)
                 if signature in checked:
                     continue

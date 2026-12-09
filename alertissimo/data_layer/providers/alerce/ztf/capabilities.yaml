@@ -195,6 +195,25 @@ recipes:
         - endpoint: query_object
           params:
             oid: {from: step.target.ids}
+  get_summary:
+    - target_kind: object
+      calls:
+        - endpoint: query_object
+          params:
+            oid: {from: step.target.ids}
+    - target_kind: object
+      calls:
+        - endpoint: query_features
+          params:
+            oid: {from: step.target.ids}
+    - target_kind: object
+      calls:
+        - endpoint: query_object
+          params:
+            oid: {from: step.target.ids}
+        - endpoint: query_features
+          params:
+            oid: {from: step.target.ids}
   get_classification:
     - calls:
         - endpoint: query_probabilities

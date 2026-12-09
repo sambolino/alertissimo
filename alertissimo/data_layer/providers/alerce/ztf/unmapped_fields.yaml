@@ -859,22 +859,6 @@ unmapped:
     reason: unsupported_semantic_concept
     candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `summary@ztf:alerce.photometry.{filter}.statistics.last_mjd`
       is not an available canonical field.
-- query_features#name:
-    reason: unsupported_semantic_concept
-    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `summary@ztf:alerce.features.{name}`
-      is not an available canonical field.
-- query_features#value:
-    reason: unsupported_semantic_concept
-    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `summary@ztf:alerce.features.{name}.value`
-      is not an available canonical field.
-- query_features#fid:
-    reason: unsupported_semantic_concept
-    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `summary@ztf:alerce.features.{name}.filter_id`
-      is not an available canonical field.
-- query_features#version:
-    reason: unsupported_semantic_concept
-    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `summary@ztf:alerce.features.{name}.version`
-      is not an available canonical field.
 - get_stamps#[0]:
     reason: unsupported_semantic_concept
     candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `data_product@ztf:alerce.cutout.science`

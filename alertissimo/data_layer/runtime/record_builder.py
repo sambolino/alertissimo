@@ -40,7 +40,8 @@ from .intrinsic_array_collector import (
     collect_intrinsic_array_records,
 )
 from .mapping_schema import _load_yaml, validate_mapping_file
-from .payload_paths import RawFieldMissing, extract_raw_field, resolve_payload_items
+from .payload_paths import RawFieldMissing, extract_raw_field, payload_rows
+from .terminal_values import prepare_terminal_values
 
 
 class PortfolioBuildError(ValueError):
@@ -493,6 +494,56 @@ def _lasair_r0b_annotation(row: Any) -> tuple[dict[str, Any], object] | None:
     return fields, blame
 
 
+def _assemble_terminal_record(
+    definition, items, execution, *, make_record_id, source, diagnostics,
+):
+    assembly = definition["assembly"]
+    version = definition["row_filter"][assembly["version_field"]]
+    candidate = execution.execution_provenance.params.get(assembly["request_identity"])
+    if type(candidate) not in (int, str) or not str(candidate).strip():
+        raise PortfolioBuildError(
+            f"payload {source.payload_key!r} requires singular request identity {assembly['request_identity']!r}"
+        )
+    terminals = prepare_terminal_values(definition)
+    fields = {}
+    conflicts = set()
+    for item in items:
+        for terminal in terminals:
+            path = terminal.bind(item.value)
+            if path is None or path in conflicts:
+                continue
+            try:
+                value = extract_raw_field(item.value, terminal.value_field)
+            except RawFieldMissing:
+                continue
+            if type(value) not in (int, float) or _is_null_mapping_value(value):
+                continue
+            if path in fields and value != fields[path]:
+                fields[path] = None
+                conflicts.add(path)
+            else:
+                fields.setdefault(path, value)
+    if conflicts and diagnostics is not None:
+        # One bounded diagnostic per physical response, in stable path order.
+        paths = ", ".join(repr(path[:160]) for path in sorted(conflicts)[:5])
+        more = f" (+{len(conflicts) - 5} more)" if len(conflicts) > 5 else ""
+        diagnostics.append(
+            f"terminal_value_conflict: candidate {str(candidate)[:100]!r}, "
+            f"version {version[:80]!r}: {paths}{more}"
+        )
+    if not items:
+        return None
+    fields.update({
+        "identity.object_id": candidate,
+        "provenance.channel.method": assembly["extractor"],
+        "provenance.channel.science_version": version,
+    })
+    return SemanticRecord(
+        internal_record_id=make_record_id(), semantic_type=assembly["record"],
+        fields=fields, internal_source=source,
+    )
+
+
 def build_portfolios_from_execution(
     execution: ExecutionResult,
     *,
@@ -502,6 +553,7 @@ def build_portfolios_from_execution(
     record_id_factory: Callable[[], InternalRecordId] | None = None,
     validate_semantic_model: bool = False,
     semantic_model: SemanticModelIndex | None = None,
+    diagnostics: list[str] | None = None,
 ) -> tuple[Portfolio, ...]:
     """Normalize one physical execution into execution-local object Portfolios."""
     root = Path(providers_root) if providers_root is not None else PROVIDERS_ROOT
@@ -556,11 +608,18 @@ def build_portfolios_from_execution(
         if partition["mode"] == "none":
             continue
         payload_mappings = mappings_by_payload.get(payload_key, ())
-        items = resolve_payload_items(
-            payload,
-            payload_key=payload_key,
-            payload_path=payload_path,
-        )
+        items = payload_rows(payload, key=payload_key, definition=payload_definition)
+        if "assembly" in payload_definition:
+            assembled = _assemble_terminal_record(
+                payload_definition, items, execution, make_record_id=make_record_id,
+                source=InternalRecordSource(
+                    internal_execution_id=execution.internal_execution_id,
+                    payload_key=payload_key, payload_path=payload_path,
+                ), diagnostics=diagnostics,
+            )
+            if assembled is not None:
+                records_by_object.setdefault(("single",), []).append(assembled)
+            continue
         antares_locus = broker == "antares" and payload_key in LOCUS_PAYLOADS
         for item in items:
             row = item.value

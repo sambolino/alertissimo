@@ -148,3 +148,25 @@ def extract_raw_field(value: Any, field_path: str) -> Any:
     ):
         raise ValueError(f"invalid raw field path: {field_path!r}")
     return _mapping_path(value, field_path, allow_literal_suffix=True)
+
+
+def matches_row_filter(row: Any, selector: Mapping[str, Any]) -> bool:
+    """Match declared scalar selectors without coercion or missing/null equivalence."""
+    for field, expected in selector.items():
+        try:
+            actual = extract_raw_field(row, field)
+        except RawFieldMissing:
+            return False
+        if type(actual) is not type(expected) or actual != expected:
+            return False
+    return True
+
+
+def payload_rows(payload: Any, *, key: str, definition: Mapping[str, Any]):
+    """Keep native row indices when selecting rows for semantic mapping."""
+    return tuple(
+        item for item in resolve_payload_items(
+            payload, payload_key=key, payload_path=definition["path"],
+        )
+        if matches_row_filter(item.value, definition.get("row_filter", {}))
+    )
