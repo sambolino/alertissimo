@@ -343,6 +343,8 @@ def test_mangrove_distances_preserve_mpc_and_the_captured_distance_relation():
     assert record.fields["identity.hyperleda_id"] == "1186323"
     assert luminosity == 204.03029
     assert angular == 186.54881
+    assert luminosity >= angular
+    assert 0 < math.sqrt(luminosity / angular) - 1 < 1
     # The distance ratio is consistent with the independently delivered TNS
     # redshift at the 0.1% level, allowing for the distinct galaxy estimate.
     redshift = payload[0]["f:xm_tns_redshift"]

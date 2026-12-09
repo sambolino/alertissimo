@@ -125,12 +125,12 @@ class SemanticRecordCapability:
 
 @dataclass(frozen=True)
 class RequestConstraintCapability:
-    """One server filter's ontology meaning and admitted literal domain."""
+    """Ontology meaning of a server parameter or an intrinsic endpoint selector."""
 
     broker: str
     origin: str
     endpoint: str
-    parameter: str
+    parameter: str | None
     semantic_path: str
     operator: str
     values: tuple[Any, ...] | None = None

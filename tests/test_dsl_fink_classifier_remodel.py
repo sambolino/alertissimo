@@ -71,6 +71,11 @@ def test_ztf_models_keep_each_native_number_and_payload_row(endpoint):
                 if producer != 'sextractor' and row.get('i:fink_science_version') is not None and endpoint in {'objects','anomaly'}:
                     assert by_row[('measurement@ztf:fink', index)].get('provenance.channel.science_version') == row['i:fink_science_version']
                     assert record.get('provenance.producer.version') is None
+        anomaly = by_row.get(('classification@anomaly_detection:fink', index))
+        if endpoint == 'anomaly':
+            assert anomaly.get('assessment.anomaly.flag') is True
+        elif anomaly is not None:
+            assert 'assessment.anomaly.flag' not in anomaly.fields
         composite = by_row.get(('classification@fink', index))
         if composite is not None:
             assert not any(key.startswith('assessment.') for key in composite.fields)
@@ -171,7 +176,9 @@ def test_feature_relocations_keep_false_zero_null_and_source_versions():
         if key.startswith('d:blazar_stats'):
             assert summary.get('feature.' + key[2:]) == value
     assert summary.get('provenance.channel.science_version') == 'native-version'
-    assert not any(record.semantic_type.startswith('classification@') for record in portfolio.records)
+    anomaly, = [record for record in portfolio.records if record.semantic_type.startswith('classification@')]
+    assert anomaly.semantic_type == 'classification@anomaly_detection:fink'
+    assert dict(anomaly.fields) == {'assessment.anomaly.flag': True}
     source = fixture('lsst', 'sources')[0]
     for values in [(0.2, 0.4), (None, None)]:
         row = {**deepcopy(source), 'f:clf_elephant_kstest_science': values[0],

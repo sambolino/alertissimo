@@ -403,6 +403,8 @@ mappings:
   - sso#d:slsn_score
   - latests#d:slsn_score
   - anomaly#d:slsn_score
+  classification@anomaly_detection:fink.assessment.anomaly.flag:
+  - anomaly#i:objectId
   classification@anomaly_detection:fink.assessment.anomaly.score:
   - sso#d:anomaly_score
   - latests#d:anomaly_score
@@ -925,6 +927,14 @@ mappings:
   - objects#i:fink_broker_version
   - anomaly#i:fink_broker_version
 transforms:
+  classification@anomaly_detection:fink.assessment.anomaly.flag:
+    anomaly#i:objectId:
+      type: value_map
+      map: {}
+      default: true
+      skip_null: true
+      skip_empty: true
+      note: Membership in the anomaly endpoint's tagged-alert stream. Other routes leave the flag unknown.
   crossmatch@mangrove:fink.distance.estimate.cosmological.luminosity:
     objects#d:mangrove_lum_dist: &mangrove_positive_distance
       type: positive_float
@@ -2708,21 +2718,14 @@ transforms:
         -1: null
       skip_null: true
   classification@anomaly_detection:fink.assessment.anomaly.score:
-    sso#d:anomaly_score:
+    sso#d:anomaly_score: &fink_anomaly_score
       type: value_map
       map:
         -1: null
       skip_null: true
-    latests#d:anomaly_score:
-      type: value_map
-      map:
-        -1: null
-      skip_null: true
-    anomaly#d:anomaly_score:
-      type: value_map
-      map:
-        -1: null
-      skip_null: true
+      note: Native signed anomaly score. Lower (more negative) scores are more anomalous.
+    latests#d:anomaly_score: *fink_anomaly_score
+    anomaly#d:anomaly_score: *fink_anomaly_score
   summary@ztf:fink.feature.is_transient:
     sso#d:is_transient:
       type: value_map

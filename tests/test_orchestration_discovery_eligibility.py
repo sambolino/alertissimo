@@ -53,7 +53,7 @@ def test_owned_fink_discovery_requires_an_eligible_class_before_planning(graph, 
     context = TimeContext(window=timedelta(days=7), relative_to="now") if windowed else None
     step = search("fink", "ztf", time_context=context)
     recipes = graph.query_recipes(broker="fink", origin="ztf", op="semantic_search")
-    assert recipes and all(recipe.calls[0].endpoint == "latests" for recipe in recipes)
+    assert {recipe.calls[0].endpoint for recipe in recipes} == {"latests", "anomaly"}
     evidence = validate_step_capabilities(step, graph)
     assert evidence.status == "deferred"
     assert "required physical parameters ('class',)" in evidence.source_results[0].reason

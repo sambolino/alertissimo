@@ -813,7 +813,7 @@
     {
       "producer": "anomaly_detection",
       "kind": "score_only",
-      "description": "Fink science anomaly_detection module, native one-sided anomaly score. Preserve its native scale and direction; there is no physical target taxon or default vote.",
+      "description": "Fink science anomaly_detection module. Lower native scores are more anomalous. The flag records membership in Fink’s tagged-alert stream. No physical target taxon or default vote is assigned.",
       "sources": [
         "alertissimo/data_layer/providers/fink/ztf/mappings.yaml",
         "anomaly#d:anomaly_score",

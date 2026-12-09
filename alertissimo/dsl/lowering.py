@@ -316,6 +316,10 @@ def _initial_evidence_predicate(surface, *, record_types, graph=None):
     predicate = and_predicates(conditions)
     if predicate is None:
         return None
+    if graph is not None and _intrinsic_where_records(surface, predicate, graph, record_types):
+        # The tagged population and its residual belong to discovery. A Get
+        # against ordinary history cannot supply or replace the endpoint tag.
+        return None
     if len(sources) > 1:
         return predicate if any(_initial_evidence_predicate(
             _candidate_pair_surface(surface, source), record_types=record_types, graph=graph,
@@ -1081,6 +1085,30 @@ def _requirement_signature(
     return _signature(noun, clause.source, clause.via or surface.candidates.broker)
 
 
+def _intrinsic_where_records(surface, predicate, graph, record_types):
+    from alertissimo.orchestration.validation import intrinsic_discovery_selectors
+    selectors = intrinsic_discovery_selectors(predicate, graph)
+    if not selectors:
+        return ()
+    try:
+        step, _ = _candidate_operation(surface, record_types=record_types)
+    except SurfaceLoweringError:
+        return ()
+    if not isinstance(step, SemanticSearchStep):
+        return ()
+    return tuple(path.partition(".")[0] for path in sorted(selectors))
+
+
+def _intrinsic_where_owns(reference, records):
+    for record in records:
+        noun, _, qualifier = record.partition("@")
+        producer, _, channel = qualifier.partition(":")
+        if (reference.noun == noun and reference.producer in (None, producer)
+            and reference.channel in (None, channel)):
+            return True
+    return False
+
+
 def _implicit_requirements_from_where(
     surface: SurfaceScript,
     clause: WhereClause,
@@ -1095,7 +1123,10 @@ def _implicit_requirements_from_where(
                   or contains_container_reference(predicate))
     requirements: list[RequirementClause] = []
     references = tuple(iter_semantic_references(predicate))
+    intrinsic_records = _intrinsic_where_records(surface, predicate, graph, record_types) if graph is not None else ()
     for ref in extract_semantic_record_references(clause.condition, record_types):
+        if _intrinsic_where_owns(ref, intrinsic_records):
+            continue
         if ref.noun == "lightcurve" and ref.producer == "alertissimo":
             continue  # Local products cannot induce provider retrievals.
         if ref.noun == "measurement":

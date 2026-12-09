@@ -945,12 +945,12 @@ def _validate_surface_capabilities(
                     semantic_paths=semantic_model,
                 ))
         elif isinstance(clause, WhereClause):
-            from .lowering import _semantic_predicate
+            from .lowering import _intrinsic_where_owns, _intrinsic_where_records, _semantic_predicate
             from alertissimo.orchestration.ir.predicates import contains_container_reference
+            predicate = _semantic_predicate(clause.condition, record_types=semantic_model.record_types,
+                                             clause_index=index)
             if (contains_collection_expression(parse_expression(clause.condition))
-                or contains_container_reference(_semantic_predicate(
-                    clause.condition, record_types=semantic_model.record_types, clause_index=index,
-                ))):
+                or contains_container_reference(predicate)):
                 # Validate the same requests lowering will emit. Collection
                 # material availability was already proved for the whole IR.
                 from .lowering import _implicit_requirements_from_where
@@ -959,11 +959,13 @@ def _validate_surface_capabilities(
                     graph=capability_graph,
                 )
             else:
+                intrinsic_records = _intrinsic_where_records(surface, predicate, capability_graph,
+                                                             semantic_model.record_types)
                 requirements = tuple(RequirementClause(
                     product=ref.noun, source=ref.producer, via=ref.channel,
                 ) for ref in extract_semantic_record_references(
                     clause.condition, semantic_model.record_types,
-                ))
+                ) if not _intrinsic_where_owns(ref, intrinsic_records))
             for requirement in requirements:
                 signature = (
                     requirement.product, requirement.source,

@@ -1,4 +1,4 @@
-"""Fink's class-index window through real declarations and an offline transport.
+"""Fink's class and anomaly windows through declarations and offline transports.
 
 The synthetic scan models the audited decimal-JD prefix bounds, not an HTTP
 capture or a claim about the deployed Java client's version.
@@ -272,3 +272,100 @@ def test_padded_discovery_without_exact_selection_evidence_is_rejected(tmp_path)
     path.write_text(yaml.safe_dump(doc, sort_keys=False))
     with pytest.raises(CapabilityGraphError, match="padded discovery bounds require time_selection evidence"):
         build_capability_graph(root)
+
+
+ANOMALY_PRODUCER = "classification@anomaly_detection:fink"
+ANOMALY_FLAG = ANOMALY_PRODUCER + ".assessment.anomaly.flag"
+ANOMALY_COLUMNS = ("i:objectId", "i:candid", "i:jd", "i:fid", "i:magpsf", "d:anomaly_score")
+ANOMALIES = json.loads((Path(__file__).parent / "fixtures/fink/ztf/anomaly.json").read_text())
+ANOMALY_WINDOW = '["2023-01-25T14:00:00+02:00", "2023-01-26T08:00:00+02:00"]'
+
+
+def anomaly_program(origin="ztf", window=None, condition=None):
+    window = f"within {ANOMALY_WINDOW}" if window is None else window
+    condition = condition or f"{ANOMALY_FLAG} = true"
+    return f"objects from {origin} via fink\n{window}\nwhere {condition}"
+
+
+class AnomalyReplay:
+    name = "fixture"
+
+    def __init__(self, rows):
+        self.rows = rows
+        self.calls = []
+
+    def execute(self, spec, params, headers=None):
+        self.calls.append((spec.endpoint, dict(params)))
+        assert (spec.broker, spec.origin, spec.endpoint, spec.method) == ("fink", "ztf", "anomaly", "GET")
+        assert tuple(params["columns"].split(",")) == ANOMALY_COLUMNS
+        assert (params["start_date"], params["stop_date"]) == ("2023-01-25", "2023-01-26")
+        assert set(params) == {"n", "columns", "start_date", "stop_date", "output-format"}
+        assert params["output-format"] == "json"
+        return TransportResult(
+            [{key: row[key] for key in ANOMALY_COLUMNS if key in row} for row in self.rows],
+            method="GET", status_code=200, content_type="application/json",
+        )
+
+
+def test_anomaly_tag_replays_raw_alerts_and_rechecks_the_exact_utc_window(graph):
+    def at(oid, time, candid):
+        return {**ANOMALIES[0], "i:objectId": oid, "i:jd": jd(time), "i:candid": candid}
+
+    first = at(IDS[0], "2023-01-25T12:00:00Z", 101)
+    last = at(IDS[1], "2023-01-26T06:00:00Z", 102)
+    del last["d:anomaly_score"]  # Membership comes from the route even without a score.
+    after = at(IDS[2], "2023-01-26T06:00:01Z", 103)
+    transport = AnomalyReplay([after, last, ANOMALIES[0], first, *ANOMALIES[1:]])
+    result = execute(anomaly_program(), graph, transport)
+    assert result.workflow.dsl_version == 34
+    assert [step.op for step in result.workflow.steps] == ["semantic_search"]
+    assert identities(result.portfolios) == {ANOMALIES[0]["i:objectId"], IDS[0], IDS[1]}
+    assert len(transport.calls) == 1
+    last_portfolio = next(p for p in result.portfolios if summary_object_identity(p)[1] == IDS[1])
+    record, = last_portfolio.records_of_type(ANOMALY_PRODUCER)
+    assert record.get("assessment.anomaly.flag") is True
+    assert record.get("assessment.anomaly.score") is None
+
+    plan, = plan_step(result.workflow.steps[0], graph)
+    assert plan.predicate_realization.params == {}
+    assert plan.predicate_realization.residual == result.workflow.steps[0].predicate
+    replay = normalize_workflow_execution(result.staged.execution)
+    assert identities(replay.steps[-1].portfolios) == identities(result.portfolios)
+    assert len(transport.calls) == 1
+
+
+def test_anomaly_score_is_a_separate_residual_on_the_tagged_route(graph):
+    transport = AnomalyReplay(ANOMALIES)
+    condition = f"{ANOMALY_FLAG} = true and {ANOMALY_PRODUCER}.assessment.anomaly.score < -0.67"
+    result = execute(anomaly_program(condition=condition), graph, transport)
+    assert identities(result.portfolios) == {ANOMALIES[0]["i:objectId"]}
+    assert len(transport.calls) == 1
+
+
+@pytest.mark.parametrize("count", [1000, 1001])
+def test_anomaly_response_cap_counts_raw_rows_before_time_checks_and_grouping(graph, count):
+    row = {**ANOMALIES[0], "i:jd": jd("2023-01-25T11:59:59Z")}
+    transport = AnomalyReplay([row] * count)
+    with pytest.raises(WorkflowExecutionError, match=rf"returned {count} rows.*n=1000.*narrow your search"):
+        execute(anomaly_program(), graph, transport)
+    assert transport.calls[0][1]["n"] == 1000
+
+
+def test_anomaly_empty_array_is_a_complete_empty_population(graph):
+    result = execute(anomaly_program(), graph, AnomalyReplay([]))
+    assert result.portfolios == ()
+
+
+@pytest.mark.parametrize("source,reason", [
+    (anomaly_program() + "\nlatest 1", "latest requires a declared recency ordering"),
+    (anomaly_program(origin="lsst"), "fink/lsst: no discovery route for " + ANOMALY_FLAG),
+    (anomaly_program(window=""), "time_context"),
+    (anomaly_program(window="first within 2d"), "first within"),
+    (anomaly_program(window="last within 2d"), "last within"),
+    (anomaly_program(condition=ANOMALY_FLAG + " = false"), "requires " + ANOMALY_FLAG + " = true"),
+    (anomaly_program(condition="not (" + ANOMALY_FLAG + " = true)"), "requires " + ANOMALY_FLAG + " = true"),
+])
+def test_anomaly_route_blocks_unproven_populations_and_recency(graph, source, reason):
+    result = validate_dsl(source, graph=graph, continue_from=None)
+    assert not result.is_runnable
+    assert any(reason in issue.reason for issue in result.capabilities.checks)

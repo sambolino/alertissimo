@@ -230,16 +230,25 @@ endpoints:
         required: false
         type: integer
         default: 10
+        role: result_limit
         description: Last N alerts to transfer between stop and start date (going from most recent to older alerts).
       start_date:
         required: false
         type: string
         default: '2019-11-01'
-        description: '[Optional] Start date in UTC YYYY-MM-DD.'
+        description: First included UTC calendar day (YYYY-MM-DD).
+        bind: time_context
+        binding:
+          adapter: alertissimo.data_layer.transforms.temporal:time_bound
+          adapter_options: {bound: start, encoding: utc_date}
       stop_date:
         required: false
         type: string
-        description: '[Optional] Stop date in UTC YYYY-MM-DD. If omitted, Fink uses the current date.'
+        description: Last included UTC calendar day (YYYY-MM-DD).
+        bind: time_context
+        binding:
+          adapter: alertissimo.data_layer.transforms.temporal:time_bound
+          adapter_options: {bound: end, encoding: utc_date}
       columns:
         required: false
         type: string
@@ -255,6 +264,7 @@ endpoints:
         - votable
         default: json
         description: Output format
+        role: output_format
     output:
       type: array
       item: alert_row

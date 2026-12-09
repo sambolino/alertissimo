@@ -186,6 +186,9 @@ def _atomic_pushdown(
     ):
         return PredicateRealization(residual=predicate)
 
+    if field_constraint.parameter is None:
+        return PredicateRealization(pushdown=predicate, residual=predicate)
+
     params: dict[str, Any] = {field_constraint.parameter: value}
 
     # A qualified producer is part of the semantic reference. Pushdown is safe
@@ -208,7 +211,7 @@ def _atomic_pushdown(
                 for record in record_types
             ):
                 return PredicateRealization(residual=predicate)
-        elif producer_constraint is not None:
+        elif producer_constraint is not None and producer_constraint.parameter is not None:
             existing = params.get(producer_constraint.parameter)
             if existing is not None and existing != producer:
                 return PredicateRealization(residual=predicate)

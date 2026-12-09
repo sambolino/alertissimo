@@ -312,7 +312,8 @@ class RegistryEndpointExecutor:
             raise EndpointPaginationError(
                 f"incomplete result from {context}: returned {len(result.payload)} rows "
                 f"at the physical ceiling {name}={ceiling}; completeness cannot be "
-                "established. Narrow the time window or query; no successful "
+                "established. Please narrow your search by shortening the time window "
+                "or tightening the query. No successful "
                 "partial result is returned."
             )
 

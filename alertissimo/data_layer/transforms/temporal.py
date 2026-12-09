@@ -130,14 +130,14 @@ def resolve_time_context(context: Mapping, reference_time: datetime | None) -> d
 
 def validate_time_encoding(bound: str, encoding: str, mode: str = "detection", *, padding_seconds: float = 0, time_scale: str = "utc") -> None:
     validate_time_scale(time_scale)
-    if encoding == "utc_iso" and time_scale != "utc":
-        raise ValueError("utc_iso requires time_scale utc")
+    if encoding in ("utc_iso", "utc_date") and time_scale != "utc":
+        raise ValueError(f"{encoding} requires time_scale utc")
     if not isinstance(mode, str) or mode not in {"detection", "first", "last"}:
         raise ValueError("time encoding mode must be detection, first, or last")
     if not isinstance(bound, str) or bound not in {"start", "end", "range"}:
         raise ValueError("time bound must be start, end, or range")
-    if not isinstance(encoding, str) or encoding not in {"utc_iso", "mjd", "jd"}:
-        raise ValueError("time encoding must be utc_iso, mjd, or jd")
+    if not isinstance(encoding, str) or encoding not in {"utc_iso", "utc_date", "mjd", "jd"}:
+        raise ValueError("time encoding must be utc_iso, utc_date, mjd, or jd")
     if type(padding_seconds) not in (int, float) or not math.isfinite(padding_seconds) or padding_seconds < 0:
         raise ValueError("time padding_seconds must be a finite nonnegative number")
     try:
@@ -160,6 +160,8 @@ def time_bound(*, time_context: Mapping, bound: str, encoding: str, mode: str = 
 
     def encode(value):
         value = utc_instant(value)
+        if encoding == "utc_date":
+            return value.date().isoformat()
         if encoding == "utc_iso":
             return value.isoformat(timespec="microseconds").replace("+00:00", "Z")
         mjd = (_tai_mjd(value) if time_scale == "tai" else

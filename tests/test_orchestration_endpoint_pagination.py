@@ -249,7 +249,9 @@ def test_unmarked_physical_limits_keep_their_existing_bounded_behavior():
     payload = [{"i:objectId": "A"}, {"i:objectId": "B"}]
     executor, _ = _capped_executor(payload)
 
-    result = executor.execute("fink", "ztf", "anomaly", {"n": 1})
+    result = executor.execute("fink", "ztf", "conesearch", {
+        "ra": 39.5, "dec": 12.3, "radius": 5.0, "n": 1,
+    })
 
     assert result.payload is payload
 
