@@ -1,0 +1,1139 @@
+diff --git a/alertissimo/data_layer/providers/lasair/lsst/mappings.yaml b/alertissimo/data_layer/providers/lasair/lsst/mappings.yaml
+index e9d0188..b8d7092 100644
+--- a/alertissimo/data_layer/providers/lasair/lsst/mappings.yaml
++++ b/alertissimo/data_layer/providers/lasair/lsst/mappings.yaml
+@@ -606,24 +606,21 @@ mappings:
+   crossmatch@{producer}:lasair.rank:
+   - sherlock_position_crossmatches#rank
+   - sherlock_object_crossmatches#rank
+-  crossmatch@{producer}:lasair.classification.assessment.catalogue.class:
+-  - object#lasairData.sherlock.catalogue_object_type
+-  - sherlock_position_crossmatches#catalogue_object_type
+-  - sherlock_object_crossmatches#catalogue_object_type
+-  crossmatch@{producer}:lasair.classification.assessment.sherlock.class:
++  crossmatch@{producer}:lasair.transient.classification.best.class:
+   - object#lasairData.sherlock.association_type
+-  - object#lasairData.sherlock.classification
+   - sherlock_position_crossmatches#association_type
+-  - sherlock_position_crossmatches#classification
+   - sherlock_object_crossmatches#association_type
+-  - sherlock_object_crossmatches#classification
+-  crossmatch@{producer}:lasair.classification.assessment.sherlock.score:
++  crossmatch@{producer}:lasair.transient.classification.best.method:
+   - object#lasairData.sherlock.classificationReliability
+   - sherlock_position_crossmatches#classificationReliability
+   - sherlock_object_crossmatches#classificationReliability
+-  crossmatch@{producer}:lasair.classification.assessment.sherlock.method:
+-  - sherlock_position_crossmatches#search_name
+-  - sherlock_object_crossmatches#search_name
++  crossmatch@{producer}:lasair.search_radius:
++  - sherlock_position_crossmatches#original_search_radius_arcsec
++  - sherlock_object_crossmatches#original_search_radius_arcsec
++  crossmatch@{producer}:lasair.classification.assessment.catalogue.class:
++  - object#lasairData.sherlock.catalogue_object_type
++  - sherlock_position_crossmatches#catalogue_object_type
++  - sherlock_object_crossmatches#catalogue_object_type
+   crossmatch@{producer}:lasair.photometry.g.mag:
+   - sherlock_position_crossmatches#_g
+   - sherlock_object_crossmatches#_g
+@@ -975,35 +972,51 @@ transforms:
+     sherlock_object_crossmatches#direct_distance_scale:
+       type: to_float
+       skip_null: true
+-  crossmatch@{producer}:lasair.rank:
+-    sherlock_position_crossmatches#rank:
+-      type: to_int
++  crossmatch@{producer}:lasair.transient.classification.best.class:
++    object#lasairData.sherlock.association_type:
++      requires: [lasairData.sherlock.catalogue_object_id, lasairData.sherlock.catalogue_table_name]
+       skip_null: true
+-    sherlock_object_crossmatches#rank:
+-      type: to_int
++      skip_empty: true
++    sherlock_position_crossmatches#association_type:
++      requires: [catalogue_object_id, catalogue_table_name]
++      skip_null: true
++      skip_empty: true
++    sherlock_object_crossmatches#association_type:
++      requires: [catalogue_object_id, catalogue_table_name]
+       skip_null: true
+-  crossmatch@{producer}:lasair.classification.assessment.sherlock.score:
++      skip_empty: true
++  crossmatch@{producer}:lasair.transient.classification.best.method:
+     object#lasairData.sherlock.classificationReliability:
+-      type: to_float
++      requires: [lasairData.sherlock.catalogue_object_id, lasairData.sherlock.catalogue_table_name, lasairData.sherlock.association_type]
++      type: value_map
++      map: &sherlock_method_labels {1: synonym, 2: association, 3: annotation, "1": synonym, "2": association, "3": annotation}
++      default: null
+       skip_null: true
+     sherlock_position_crossmatches#classificationReliability:
+-      type: to_float
++      requires: [catalogue_object_id, catalogue_table_name, association_type]
++      type: value_map
++      map: *sherlock_method_labels
++      default: null
+       skip_null: true
+     sherlock_object_crossmatches#classificationReliability:
+-      type: to_float
+-      skip_null: true
+-  crossmatch@{producer}:lasair.classification.assessment.sherlock.class:
+-    object#lasairData.sherlock.association_type:
+-      skip_null: true
+-    object#lasairData.sherlock.classification:
++      requires: [catalogue_object_id, catalogue_table_name, association_type]
++      type: value_map
++      map: *sherlock_method_labels
++      default: null
+       skip_null: true
+-    sherlock_position_crossmatches#association_type:
++  crossmatch@{producer}:lasair.search_radius:
++    sherlock_position_crossmatches#original_search_radius_arcsec:
++      type: positive_float
+       skip_null: true
+-    sherlock_position_crossmatches#classification:
++    sherlock_object_crossmatches#original_search_radius_arcsec:
++      type: positive_float
+       skip_null: true
+-    sherlock_object_crossmatches#association_type:
++  crossmatch@{producer}:lasair.rank:
++    sherlock_position_crossmatches#rank:
++      type: to_int
+       skip_null: true
+-    sherlock_object_crossmatches#classification:
++    sherlock_object_crossmatches#rank:
++      type: to_int
+       skip_null: true
+   measurement@lsst:lasair.photometry.{filter}.upper_limit:
+     diaSourcesList#band:
+diff --git a/alertissimo/data_layer/providers/lasair/lsst/unmapped_fields.yaml b/alertissimo/data_layer/providers/lasair/lsst/unmapped_fields.yaml
+index 92d8e18..6586f6b 100644
+--- a/alertissimo/data_layer/providers/lasair/lsst/unmapped_fields.yaml
++++ b/alertissimo/data_layer/providers/lasair/lsst/unmapped_fields.yaml
+@@ -33,9 +33,6 @@ unmapped:
+ - sherlock_object_crossmatches#catalogue_view_name:
+     reason: provider_native_implementation_identifier
+     candidate_meaning: Sherlock catalogue table/view implementation metadata is not scientific crossmatch identity.
+-- sherlock_object_crossmatches#original_search_radius_arcsec:
+-    reason: unsupported_semantic_concept
+-    candidate_meaning: Sherlock search-radius configuration is query context rather than matched-source separation.
+ - sherlock_object_crossmatches#sm_axis_arcsec:
+     reason: unsupported_semantic_concept
+     candidate_meaning: Catalogue-source apparent morphology has no same-meaning canonical crossmatch morphology path.
+@@ -68,9 +65,6 @@ unmapped:
+ - sherlock_position_crossmatches#catalogue_view_name:
+     reason: provider_native_implementation_identifier
+     candidate_meaning: Sherlock catalogue table/view implementation metadata is not scientific crossmatch identity.
+-- sherlock_position_crossmatches#original_search_radius_arcsec:
+-    reason: unsupported_semantic_concept
+-    candidate_meaning: Sherlock search-radius configuration is query context rather than matched-source separation.
+ - sherlock_position_crossmatches#sm_axis_arcsec:
+     reason: unsupported_semantic_concept
+     candidate_meaning: Catalogue-source apparent morphology has no same-meaning canonical crossmatch morphology path.
+@@ -810,3 +804,15 @@ unmapped:
+     reason: authoritative_field_deferred
+     candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+       path was selected; no ontology extension is introduced here.
++- sherlock_position_crossmatches#classification:
++    reason: 'specialist detail: kept raw, mapped on request'
++    candidate_meaning: 'Legacy Sherlock classification fallback. The explicit association_type supplies the per-match hypothesis.'
++- sherlock_object_crossmatches#classification:
++    reason: 'specialist detail: kept raw, mapped on request'
++    candidate_meaning: 'Legacy Sherlock classification fallback. The explicit association_type supplies the per-match hypothesis.'
++- sherlock_position_crossmatches#search_name:
++    reason: 'specialist detail: kept raw, mapped on request'
++    candidate_meaning: 'Name of the Sherlock catalogue search rule. Kept in the raw row; classificationReliability supplies the transient hypothesis method.'
++- sherlock_object_crossmatches#search_name:
++    reason: 'specialist detail: kept raw, mapped on request'
++    candidate_meaning: 'Name of the Sherlock catalogue search rule. Kept in the raw row; classificationReliability supplies the transient hypothesis method.'
+diff --git a/alertissimo/data_layer/providers/lasair/ztf/mappings.yaml b/alertissimo/data_layer/providers/lasair/ztf/mappings.yaml
+index 66b6301..3e3ded9 100644
+--- a/alertissimo/data_layer/providers/lasair/ztf/mappings.yaml
++++ b/alertissimo/data_layer/providers/lasair/ztf/mappings.yaml
+@@ -335,33 +335,40 @@ mappings:
+   - sherlock_position_crossmatches#rank
+   - sherlock_objects_crossmatches#rank
+   - sherlock_object_crossmatches#rank
+-  crossmatch@{producer}:lasair.classification.assessment.catalogue.class:
+-  - object#sherlock.catalogue_object_type
+-  - sherlock_position_crossmatches#catalogue_object_type
+-  - sherlock_objects_crossmatches#catalogue_object_type
+-  - sherlock_object_crossmatches#catalogue_object_type
+-  - objects#sherlock.catalogue_object_type
+-  crossmatch@{producer}:lasair.classification.assessment.sherlock.class:
++  crossmatch@{producer}:lasair.transient.classification.best.class:
+   - object#sherlock.association_type
++  - objects#sherlock.association_type
+   - sherlock_position_crossmatches#association_type
+-  - sherlock_objects_crossmatches#association_type
+   - sherlock_object_crossmatches#association_type
+-  - sherlock_position_crossmatches#classification
+-  - sherlock_objects_crossmatches#classification
+-  - sherlock_object_crossmatches#classification
+-  - objects#sherlock.association_type
+-  crossmatch@{producer}:lasair.classification.assessment.sherlock.score:
++  - sherlock_objects_crossmatches#association_type
++  crossmatch@{producer}:lasair.transient.classification.best.method:
+   - object#sherlock.classificationReliability
++  - objects#sherlock.classificationReliability
+   - sherlock_position_crossmatches#classificationReliability
+-  - sherlock_objects_crossmatches#classificationReliability
+   - sherlock_object_crossmatches#classificationReliability
+-  - objects#sherlock.classificationReliability
+-  crossmatch@{producer}:lasair.classification.assessment.sherlock.method:
+-  - object#sherlock.search_name
+-  - sherlock_position_crossmatches#search_name
+-  - sherlock_objects_crossmatches#search_name
+-  - sherlock_object_crossmatches#search_name
+-  - objects#sherlock.search_name
++  - sherlock_objects_crossmatches#classificationReliability
++  crossmatch@{producer}:lasair.search_radius:
++  - sherlock_position_crossmatches#original_search_radius_arcsec
++  - sherlock_object_crossmatches#original_search_radius_arcsec
++  - sherlock_objects_crossmatches#original_search_radius_arcsec
++  crossmatch@{producer}:lasair.redshift.photometric:
++  - object#sherlock.photoZ
++  - objects#sherlock.photoZ
++  - sherlock_position_crossmatches#photoZ
++  - sherlock_object_crossmatches#photoZ
++  - sherlock_objects_crossmatches#photoZ
++  crossmatch@{producer}:lasair.redshift.photometric.error:
++  - object#sherlock.photoZErr
++  - objects#sherlock.photoZErr
++  - sherlock_position_crossmatches#photoZErr
++  - sherlock_object_crossmatches#photoZErr
++  - sherlock_objects_crossmatches#photoZErr
++  crossmatch@{producer}:lasair.classification.assessment.catalogue.class:
++  - object#sherlock.catalogue_object_type
++  - sherlock_position_crossmatches#catalogue_object_type
++  - sherlock_objects_crossmatches#catalogue_object_type
++  - sherlock_object_crossmatches#catalogue_object_type
++  - objects#sherlock.catalogue_object_type
+   crossmatch@{producer}:lasair.photometry.J.mag:
+   - sherlock_position_crossmatches#J
+   - sherlock_objects_crossmatches#J
+@@ -875,43 +882,114 @@ transforms:
+     sherlock_object_crossmatches#direct_distance_scale:
+       type: to_float
+       skip_null: true
+-  crossmatch@{producer}:lasair.rank:
+-    sherlock_position_crossmatches#rank:
+-      type: to_int
++  crossmatch@{producer}:lasair.transient.classification.best.class:
++    object#sherlock.association_type:
++      requires: [sherlock.catalogue_object_id, sherlock.catalogue_table_name]
+       skip_null: true
+-    sherlock_objects_crossmatches#rank:
+-      type: to_int
++      skip_empty: true
++    objects#sherlock.association_type:
++      requires: [sherlock.catalogue_object_id, sherlock.catalogue_table_name]
+       skip_null: true
+-    sherlock_object_crossmatches#rank:
+-      type: to_int
++      skip_empty: true
++    sherlock_position_crossmatches#association_type:
++      requires: [catalogue_object_id, catalogue_table_name]
++      skip_null: true
++      skip_empty: true
++    sherlock_object_crossmatches#association_type:
++      requires: [catalogue_object_id, catalogue_table_name]
++      skip_null: true
++      skip_empty: true
++    sherlock_objects_crossmatches#association_type:
++      requires: [catalogue_object_id, catalogue_table_name]
+       skip_null: true
+-  crossmatch@{producer}:lasair.classification.assessment.sherlock.score:
++      skip_empty: true
++  crossmatch@{producer}:lasair.transient.classification.best.method:
+     object#sherlock.classificationReliability:
+-      type: to_float
++      requires: [sherlock.catalogue_object_id, sherlock.catalogue_table_name, sherlock.association_type]
++      type: value_map
++      map: &sherlock_method_labels {1: synonym, 2: association, 3: annotation, "1": synonym, "2": association, "3": annotation}
++      default: null
++      skip_null: true
++    objects#sherlock.classificationReliability:
++      requires: [sherlock.catalogue_object_id, sherlock.catalogue_table_name, sherlock.association_type]
++      type: value_map
++      map: *sherlock_method_labels
++      default: null
+       skip_null: true
+     sherlock_position_crossmatches#classificationReliability:
+-      type: to_float
++      requires: [catalogue_object_id, catalogue_table_name, association_type]
++      type: value_map
++      map: *sherlock_method_labels
++      default: null
++      skip_null: true
++    sherlock_object_crossmatches#classificationReliability:
++      requires: [catalogue_object_id, catalogue_table_name, association_type]
++      type: value_map
++      map: *sherlock_method_labels
++      default: null
+       skip_null: true
+     sherlock_objects_crossmatches#classificationReliability:
++      requires: [catalogue_object_id, catalogue_table_name, association_type]
++      type: value_map
++      map: *sherlock_method_labels
++      default: null
++      skip_null: true
++  crossmatch@{producer}:lasair.search_radius:
++    sherlock_position_crossmatches#original_search_radius_arcsec:
++      type: positive_float
++      skip_null: true
++    sherlock_object_crossmatches#original_search_radius_arcsec:
++      type: positive_float
++      skip_null: true
++    sherlock_objects_crossmatches#original_search_radius_arcsec:
++      type: positive_float
++      skip_null: true
++  crossmatch@{producer}:lasair.redshift.photometric:
++    object#sherlock.photoZ:
+       type: to_float
+       skip_null: true
+-    sherlock_object_crossmatches#classificationReliability:
++    objects#sherlock.photoZ:
+       type: to_float
+       skip_null: true
+-  crossmatch@{producer}:lasair.classification.assessment.sherlock.class:
+-    object#sherlock.association_type:
++    sherlock_position_crossmatches#photoZ:
++      type: to_float
+       skip_null: true
+-    sherlock_position_crossmatches#association_type:
++    sherlock_object_crossmatches#photoZ:
++      type: to_float
+       skip_null: true
+-    sherlock_objects_crossmatches#association_type:
++    sherlock_objects_crossmatches#photoZ:
++      type: to_float
+       skip_null: true
+-    sherlock_object_crossmatches#association_type:
++  crossmatch@{producer}:lasair.redshift.photometric.error:
++    object#sherlock.photoZErr:
++      requires: [sherlock.photoZ]
++      type: positive_float
++      skip_null: true
++    objects#sherlock.photoZErr:
++      requires: [sherlock.photoZ]
++      type: positive_float
++      skip_null: true
++    sherlock_position_crossmatches#photoZErr:
++      requires: [photoZ]
++      type: positive_float
++      skip_null: true
++    sherlock_object_crossmatches#photoZErr:
++      requires: [photoZ]
++      type: positive_float
+       skip_null: true
+-    sherlock_position_crossmatches#classification:
++    sherlock_objects_crossmatches#photoZErr:
++      requires: [photoZ]
++      type: positive_float
+       skip_null: true
+-    sherlock_objects_crossmatches#classification:
++  crossmatch@{producer}:lasair.rank:
++    sherlock_position_crossmatches#rank:
++      type: to_int
++      skip_null: true
++    sherlock_objects_crossmatches#rank:
++      type: to_int
+       skip_null: true
+-    sherlock_object_crossmatches#classification:
++    sherlock_object_crossmatches#rank:
++      type: to_int
+       skip_null: true
+   lightcurve@ztf:lasair.points.time.mjd:
+     lightcurve_candidates#jd:
+diff --git a/alertissimo/data_layer/providers/lasair/ztf/unmapped_fields.yaml b/alertissimo/data_layer/providers/lasair/ztf/unmapped_fields.yaml
+index c42d8e9..2d83f93 100644
+--- a/alertissimo/data_layer/providers/lasair/ztf/unmapped_fields.yaml
++++ b/alertissimo/data_layer/providers/lasair/ztf/unmapped_fields.yaml
+@@ -18,20 +18,6 @@ unmapped:
+ - object#image_urls.cutout:
+     reason: raw_url_ui_only_value
+     candidate_meaning: Lasair UI cutout link rather than scientific payload data.
+-- object#sherlock.photoZ: &id002
+-    reason: structural_multiple_redshift_estimates
+-    candidate_meaning: Sherlock photometric-redshift estimate. It must not be collapsed with the distinct z field into one
+-      redshift.value; the current ontology has no multi-estimate redshift structure.
+-- sherlock_position_crossmatches#photoZ: *id002
+-- sherlock_objects_crossmatches#photoZ: *id002
+-- sherlock_object_crossmatches#photoZ: *id002
+-- object#sherlock.photoZErr: &id003
+-    reason: structural_multiple_redshift_estimates
+-    candidate_meaning: Uncertainty of Sherlock photoZ. It cannot safely populate redshift.error when redshift.value may come
+-      from the distinct z field.
+-- sherlock_position_crossmatches#photoZErr: *id003
+-- sherlock_objects_crossmatches#photoZErr: *id003
+-- sherlock_object_crossmatches#photoZErr: *id003
+ - sherlock_position_classifications#_key: &id004
+     reason: duplicate_execution_payload_context
+     candidate_meaning: Native transient identifier used as the key of Sherlock's classification dictionary; portfolio context
+@@ -64,11 +50,6 @@ unmapped:
+     candidate_meaning: Sherlock's native transient identifier; it is not the identity of the matched catalogue object.
+ - sherlock_objects_crossmatches#transient_object_id: *id009
+ - sherlock_object_crossmatches#transient_object_id: *id009
+-- sherlock_position_crossmatches#original_search_radius_arcsec: &id010
+-    reason: unsupported_semantic_concept
+-    candidate_meaning: Sherlock search configuration, not a measured crossmatch separation.
+-- sherlock_objects_crossmatches#original_search_radius_arcsec: *id010
+-- sherlock_object_crossmatches#original_search_radius_arcsec: *id010
+ - sherlock_position_crossmatches#catalogue_object_subtype: &id011
+     reason: unsupported_semantic_concept
+     candidate_meaning: Provider-native catalogue subtype with no same-meaning crossmatch path.
+@@ -276,12 +257,6 @@ unmapped:
+ - objects#sherlock.distance:
+     reason: authoritative_field_deferred
+     candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
+-- objects#sherlock.photoZ:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
+-- objects#sherlock.photoZErr:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
+ - object#sherlock.major_axis_arcsec:
+     reason: authoritative_field_deferred
+     candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
+@@ -415,3 +390,27 @@ unmapped:
+ - lightcurve_forcedphot#decnr:
+     reason: unsupported_semantic_concept
+     candidate_meaning: Declination of the nearest source in the reference-image PSF catalogue, J2000 degrees (ZTF fp_hists). Forced points have no reference-image branch; do not use as target coordinates.
++- sherlock_position_crossmatches#classification:
++    reason: 'specialist detail: kept raw, mapped on request'
++    candidate_meaning: 'Legacy Sherlock classification fallback. The explicit association_type supplies the per-match hypothesis.'
++- sherlock_objects_crossmatches#classification:
++    reason: 'specialist detail: kept raw, mapped on request'
++    candidate_meaning: 'Legacy Sherlock classification fallback. The explicit association_type supplies the per-match hypothesis.'
++- sherlock_object_crossmatches#classification:
++    reason: 'specialist detail: kept raw, mapped on request'
++    candidate_meaning: 'Legacy Sherlock classification fallback. The explicit association_type supplies the per-match hypothesis.'
++- object#sherlock.search_name:
++    reason: 'specialist detail: kept raw, mapped on request'
++    candidate_meaning: 'Name of the Sherlock catalogue search rule. Kept in the raw row; classificationReliability supplies the transient hypothesis method.'
++- sherlock_position_crossmatches#search_name:
++    reason: 'specialist detail: kept raw, mapped on request'
++    candidate_meaning: 'Name of the Sherlock catalogue search rule. Kept in the raw row; classificationReliability supplies the transient hypothesis method.'
++- sherlock_objects_crossmatches#search_name:
++    reason: 'specialist detail: kept raw, mapped on request'
++    candidate_meaning: 'Name of the Sherlock catalogue search rule. Kept in the raw row; classificationReliability supplies the transient hypothesis method.'
++- sherlock_object_crossmatches#search_name:
++    reason: 'specialist detail: kept raw, mapped on request'
++    candidate_meaning: 'Name of the Sherlock catalogue search rule. Kept in the raw row; classificationReliability supplies the transient hypothesis method.'
++- objects#sherlock.search_name:
++    reason: 'specialist detail: kept raw, mapped on request'
++    candidate_meaning: 'Name of the Sherlock catalogue search rule. Kept in the raw row; classificationReliability supplies the transient hypothesis method.'
+diff --git a/alertissimo/data_layer/runtime/classification_headline.py b/alertissimo/data_layer/runtime/classification_headline.py
+index b73a9f2..8b1e5e8 100644
+--- a/alertissimo/data_layer/runtime/classification_headline.py
++++ b/alertissimo/data_layer/runtime/classification_headline.py
+@@ -138,7 +138,11 @@ def output_taxon_input(reference, field) -> bool:
+     path = PROVIDERS_ROOT / field.broker / field.origin / "classifiers.yaml"
+     if not path.is_file():
+         return False
+-    for method in load_policy(field.broker, field.origin)["classifiers"]:
++    methods = load_policy(field.broker, field.origin)["classifiers"]
++    if requested == "transient.classification.best":
++        return (field.broker == "lasair" and measure == "class"
++                and any(method["producer"] == "sherlock" for method in methods))
++    for method in methods:
+         if method["producer"] not in (producer, reference.producer) and not (dynamic and reference.producer is None):
+             continue
+         if contest:
+@@ -298,6 +302,10 @@ def derive_output_taxa(fields, *, prefix, method, origin):
+         return {}
+     reviewed = {_key(row["label"]): row["codes"] for row in method["vocabulary"]
+                 if row["status"] == "candidate" and row.get("codes")}
++    if prefix == "transient.classification.":
++        path = prefix + "best.taxon"
++        codes = reviewed.get(_key(fields.get(prefix + "best.class")))
++        return {path: _stored_taxon(codes)} if codes and path not in fields else {}
+     positives = {row["label"]: row["positive"] for row in method["vocabulary"] if "positive" in row}
+     targets = method["kind"] == "score_only"
+     taxa = {}
+diff --git a/alertissimo/data_layer/runtime/record_builder.py b/alertissimo/data_layer/runtime/record_builder.py
+index 8e20b67..66e6bdc 100644
+--- a/alertissimo/data_layer/runtime/record_builder.py
++++ b/alertissimo/data_layer/runtime/record_builder.py
+@@ -659,15 +659,19 @@ def build_portfolios_from_execution(
+                 noun, _, qualifiers = semantic_type.partition("@")
+                 producer, _, channel = qualifiers.partition(":")
+                 prefix = {"classification": "", "crossmatch": "classification."}.get(noun)
+-                if (prefix is not None and producer and channel in ("", broker) and any(
+-                    path.startswith((prefix + "assessment.", prefix + "contest.")) for path in fields
+-                )):
+-                    if classifier_methods is None:
+-                        classifier_methods = ({method["producer"]: method for method in
+-                                               load_policy(broker, origin, providers_root=root)["classifiers"]}
+-                                              if inventory_path.is_file() else {})
+-                    fields.update(derive_output_taxa(fields, prefix=prefix, origin=origin,
+-                                                     method=classifier_methods.get(producer)))
++                if prefix is not None and producer and channel in ("", broker):
++                    scopes = []
++                    if any(path.startswith((prefix + "assessment.", prefix + "contest.")) for path in fields):
++                        scopes.append((prefix, producer))
++                    if noun == "crossmatch" and broker == "lasair" and "transient.classification.best.class" in fields:
++                        scopes.append(("transient.classification.", "sherlock"))
++                    for output_prefix, vocabulary_owner in scopes:
++                        if classifier_methods is None:
++                            classifier_methods = ({method["producer"]: method for method in
++                                                   load_policy(broker, origin, providers_root=root)["classifiers"]}
++                                                  if inventory_path.is_file() else {})
++                        fields.update(derive_output_taxa(fields, prefix=output_prefix, origin=origin,
++                                                         method=classifier_methods.get(vocabulary_owner)))
+                 record_id = make_record_id()
+                 if semantic_type == "classification@r0b_lvra:lasair" and blame is not None:
+                     blamed_dia_sources[record_id] = blame
+diff --git a/alertissimo/data_layer/semantic_model/ontology.yaml b/alertissimo/data_layer/semantic_model/ontology.yaml
+index 2c28942..3bbba47 100644
+--- a/alertissimo/data_layer/semantic_model/ontology.yaml
++++ b/alertissimo/data_layer/semantic_model/ontology.yaml
+@@ -672,6 +672,12 @@ levels:
+   description: "Redshift measurement, adopted value, or redshift-related catalog/service value"
+   [error]:
+     description: "Redshift uncertainty"
++  [photometric]:
++    description: "Photometric redshift, independent of a separately delivered redshift"
++    type: float
++    [error]:
++      description: "Uncertainty of the photometric redshift"
++      type: float
+   [type]:
+     description: "Measurement type or technique"
+     enum: [spec, photo, host, inferred, unknown]
+@@ -1919,6 +1925,10 @@ levels:
+   <transient>:
+     description: "Hypothesis about the transient implied by associating it with this source"
+     $ref: <classification>
++  [search_radius]:
++    description: "Angular radius of the search rule that produced this match"
++    unit: arcsec
++    type: float
+   [rank]:
+     description: "Rank of this match among multiple candidate matches from the same external source"
+     type: integer
+diff --git a/alertissimo/data_layer/semantic_model/semantic_paths.py b/alertissimo/data_layer/semantic_model/semantic_paths.py
+index fa89d76..94c2337 100644
+--- a/alertissimo/data_layer/semantic_model/semantic_paths.py
++++ b/alertissimo/data_layer/semantic_model/semantic_paths.py
+@@ -65,6 +65,8 @@ def output_taxon_path(semantic_path: str) -> bool:
+     head, _, field = semantic_path.partition(".")
+     noun = head.split("@", 1)[0]
+     if noun == "crossmatch":
++        if field == "transient.classification.best.taxon":
++            return True
+         field = field.removeprefix("classification.") if field.startswith("classification.") else ""
+     elif noun != "classification":
+         return False
+@@ -87,8 +89,10 @@ def quantity_namespace_version(
+     noun, _, qualifiers = head.partition("@")
+     producer, _, channel = qualifiers.partition(":")
+     rename = _output_rename(semantic_path)
+-    if rename is not None and rename[1] == PACKET_CATALOGUE_DISTANCE_VERSION:
+-        return PACKET_CATALOGUE_DISTANCE_VERSION
++    if rename is not None and rename[1] in {PACKET_CATALOGUE_DISTANCE_VERSION, LASAIR_SHERLOCK_MATCH_VERSION}:
++        return rename[1]
++    if canonical == "crossmatch.transient.classification.best.taxon":
++        return LASAIR_SHERLOCK_MATCH_VERSION
+     if noun == "crossmatch" and (
+         producer == "panstarrs_dr1" and channel in {"fink", "antares"}
+         or producer == "mangrove" and channel in {"", "*", "fink"}
+@@ -196,6 +200,7 @@ _CLASSIFICATION_RELOCATIONS = (
+ 
+ ANTARES_LOCUS_FEATURE_VERSION = 33
+ PACKET_CATALOGUE_DISTANCE_VERSION = 34
++LASAIR_SHERLOCK_MATCH_VERSION = 35
+ # Retired shared photometry leaves had a single mapped source: ANTARES/LSST.
+ _ANTARES_PHOTOMETRY_RENAMES = {
+     "flux.anderson_darling_normal": "anderson_darling_normal_flux",
+@@ -231,6 +236,14 @@ def _output_rename(semantic_path: str, workflow_version: int | None = None):
+     producer, colon, channel = qualifier.partition(":")
+     producer = producer if at and producer not in {"dsl", "*"} else None
+     channel = channel if colon else None
++    if (noun == "crossmatch" and channel in (None, "*", "lasair")
++        and (workflow_version is None or workflow_version < LASAIR_SHERLOCK_MATCH_VERSION)):
++        old = "classification.assessment.sherlock"
++        if tail == old or tail.startswith(old + "."):
++            suffix = tail[len(old):]
++            if suffix == ".score":
++                suffix = ".method"
++            return head + ".transient.classification.best" + suffix, LASAIR_SHERLOCK_MATCH_VERSION
+     if noun == "crossmatch" and (workflow_version is None or workflow_version < PACKET_CATALOGUE_DISTANCE_VERSION):
+         if producer == "panstarrs":
+             replacement = "crossmatch@panstarrs_dr1" + (":" + channel if channel else "")
+@@ -299,6 +312,11 @@ def reject_renamed_output_path(semantic_path: str, *, workflow_version: int | No
+     renamed = _output_rename(semantic_path, workflow_version)
+     if renamed is not None:
+         replacement, version = renamed
++        if version == LASAIR_SHERLOCK_MATCH_VERSION and semantic_path.endswith(".sherlock.method"):
++            raise ValueError(
++                f"semantic output {semantic_path!r} was retired in version {version}; "
++                "the raw Sherlock search name has no DSL field; recompile from its DSL text"
++            )
+         raise ValueError(f"semantic output {semantic_path!r} was renamed to {replacement!r} in version {version}; recompile from its DSL text")
+ 
+ 
+diff --git a/alertissimo/orchestration/ir/models.py b/alertissimo/orchestration/ir/models.py
+index 4134b7b..f231b86 100644
+--- a/alertissimo/orchestration/ir/models.py
++++ b/alertissimo/orchestration/ir/models.py
+@@ -14,7 +14,7 @@ from typing import Annotated, Any, Literal
+ 
+ from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator, model_serializer, model_validator
+ 
+-from alertissimo.data_layer.semantic_model.semantic_paths import PACKET_CATALOGUE_DISTANCE_VERSION
++from alertissimo.data_layer.semantic_model.semantic_paths import LASAIR_SHERLOCK_MATCH_VERSION
+ 
+ from .predicates import Predicate, SemanticReference
+ 
+@@ -23,7 +23,7 @@ NonEmptyStr = Annotated[str, Field(min_length=1, pattern=r".*\S.*")]
+ PositiveFloat = Annotated[float, Field(gt=0)]
+ CONTEST_QUANTIFIER_VERSION = 31
+ CONTEST_EVERY_VERSION = 32
+-CURRENT_DSL_VERSION = PACKET_CATALOGUE_DISTANCE_VERSION
++CURRENT_DSL_VERSION = LASAIR_SHERLOCK_MATCH_VERSION
+ LIGHTCURVE_DERIVATION_METHOD = "photometry_v1"
+ LIGHTCURVE_DERIVATION_ARRAYS = frozenset({"points", "forced_photometry_points", "magnitude_rate_points", "color_points"})
+ 
+diff --git a/tests/test_antares_locus_summary.py b/tests/test_antares_locus_summary.py
+index 9fde48a..5f7a8ee 100644
+--- a/tests/test_antares_locus_summary.py
++++ b/tests/test_antares_locus_summary.py
+@@ -261,7 +261,7 @@ def test_discovery_predicate_and_continuation_use_the_relocated_feature():
+     snapshot = first.to_dict()
+     child = execute_dsl(f"filter {NEW} > 0.1", executor=executor, continue_from=first)
+     assert len(child.portfolios) == 1
+-    assert child.workflow.dsl_version == 34
++    assert child.workflow.dsl_version == 35
+     assert calls == [("antares", "lsst", "cone_search")]
+     assert first.to_dict() == snapshot
+     assert not validate_dsl(f"filter {OLD} > 0.1", continue_from=first).is_valid
+diff --git a/tests/test_antares_registry_architecture.py b/tests/test_antares_registry_architecture.py
+index a7e265c..aa5fe66 100644
+--- a/tests/test_antares_registry_architecture.py
++++ b/tests/test_antares_registry_architecture.py
+@@ -960,7 +960,7 @@ def test_milliquas_capture_query_reuses_its_locus_receipt_for_replay_and_continu
+     assert dict(replayed_record.fields) == dict(record.fields)
+     continued = execute_dsl('filter crossmatch@milliquas:antares.redshift < 2', executor=Executor(), continue_from=result)
+     assert {summary_object_identity(item) for item in continued.portfolios} == {('lsst', oid)}
+-    assert result.workflow.dsl_version == 34 and payload == snapshot and len(calls) == 1
++    assert result.workflow.dsl_version == 35 and payload == snapshot and len(calls) == 1
+ 
+ 
+ NED_FIELDS = {
+@@ -1145,7 +1145,7 @@ def test_ned_captured_locus_executes_and_reuses_receipts_without_new_calls(condi
+     assert dict(replayed_record.fields) == dict(record.fields)
+     continued = execute_dsl('filter crossmatch@ned:antares.color.B-V.reddening < 1', executor=Executor(), continue_from=result)
+     assert {summary_object_identity(item) for item in continued.portfolios} == {('lsst', oid)}
+-    assert result.workflow.dsl_version == 34 and payload == snapshot and len(calls) == 1
++    assert result.workflow.dsl_version == 35 and payload == snapshot and len(calls) == 1
+ 
+ 
+ @pytest.mark.parametrize('origin', ['ztf', 'lsst'])
+diff --git a/tests/test_classification_native_taxon.py b/tests/test_classification_native_taxon.py
+index 0387f6a..9399dfc 100644
+--- a/tests/test_classification_native_taxon.py
++++ b/tests/test_classification_native_taxon.py
+@@ -276,7 +276,7 @@ def test_qualified_native_taxon_runs_through_public_facade_and_continuation(grap
+     source = start + (("with classification\nfilter " if placement == "filter" else "where ") + condition)
+     validation = validate_dsl(source, graph=graph, continue_from=None)
+     assert validation.is_runnable, validation.lowering_error
+-    assert validation.compilation.workflow.dsl_version == 34
++    assert validation.compilation.workflow.dsl_version == 35
+     executor = Executor()
+     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+     assert [summary_object_identity(p)[1] for p in result.portfolios] == [IDS[0]]
+@@ -285,7 +285,7 @@ def test_qualified_native_taxon_runs_through_public_facade_and_continuation(grap
+     before, calls = result.to_dict(), deepcopy(executor.calls)
+     child = execute_dsl("filter " + condition, graph=graph, executor=executor, continue_from=result)
+     assert [summary_object_identity(p)[1] for p in child.portfolios] == [IDS[0]]
+-    assert child.workflow.dsl_version == 34 and executor.calls == calls and result.to_dict() == before
++    assert child.workflow.dsl_version == 35 and executor.calls == calls and result.to_dict() == before
+     assert WorkflowIR.model_validate_json(child.workflow.model_dump_json()) == child.workflow
+     assert all("taxon" not in str(params) for _, params in executor.calls)
+ 
+@@ -436,7 +436,7 @@ def test_reused_raw_material_keeps_its_existing_native_interpretation(monkeypatc
+ 
+ def test_unversioned_native_interpretation_load_is_refused_and_current_construction_is_explicit():
+     steps = [FilterStep(predicate=predicate(f'classification@{BHRF}:alerce.best.taxon = "tde"'))]
+-    assert WorkflowIR(steps=steps).dsl_version == 34
++    assert WorkflowIR(steps=steps).dsl_version == 35
+     raw = {"steps": [step.model_dump(mode="json") for step in steps]}
+     with pytest.raises(ValidationError, match="meaning changed in version 6; recompile"):
+         WorkflowIR.model_validate(raw)
+diff --git a/tests/test_dsl_alerce_lsst_temporal.py b/tests/test_dsl_alerce_lsst_temporal.py
+index ddf0b9e..06e0714 100644
+--- a/tests/test_dsl_alerce_lsst_temporal.py
++++ b/tests/test_dsl_alerce_lsst_temporal.py
+@@ -228,7 +228,7 @@ def test_version_fourteen_run_loads_and_continues_without_scale_fields(graph):
+ def test_current_run_is_refused_by_version_fourteen_runtime(graph, monkeypatch):
+     from alertissimo.orchestration.ir import models
+     current = execute_dsl("objects from lsst via alerce\nlatest 1", graph=graph, executor=Executor(), continue_from=None)
+-    assert current.workflow.dsl_version == 34
++    assert current.workflow.dsl_version == 35
+     snapshot = current.run.model_dump_json()
+     monkeypatch.setattr(models, "CURRENT_DSL_VERSION", 14)
+     with pytest.raises(ValidationError, match="newer than supported version 14"):
+diff --git a/tests/test_dsl_confirm.py b/tests/test_dsl_confirm.py
+index 76055dc..df4dce1 100644
+--- a/tests/test_dsl_confirm.py
++++ b/tests/test_dsl_confirm.py
+@@ -222,7 +222,7 @@ def test_producer_voice_syntax_keeps_candidate_origin_and_broker_separate():
+     )
+     assert result.is_runnable, result.lowering_error
+     step = result.compilation.workflow.steps[-1]
+-    assert result.compilation.workflow.dsl_version == 34
++    assert result.compilation.workflow.dsl_version == 35
+     assert [(source.origin, source.broker, source.producer) for source in step.sources] == [
+         ("ztf", "alerce", None), ("ztf", "alerce", "lc_classifier_bhrf_forced_phot"),
+     ]
+diff --git a/tests/test_dsl_confirm_latest.py b/tests/test_dsl_confirm_latest.py
+index e94a8ad..8ffa4ad 100644
+--- a/tests/test_dsl_confirm_latest.py
++++ b/tests/test_dsl_confirm_latest.py
+@@ -86,7 +86,7 @@ def test_new_programs_rank_confirmed_survivors_independently_of_clause_order(gra
+     validation = validate_dsl(source, graph=graph, continue_from=None)
+     assert validation.is_runnable, validation.lowering_error
+     workflow = validation.compilation.workflow
+-    assert workflow.dsl_version == 34
++    assert workflow.dsl_version == 35
+     assert [step.op for step in workflow.steps] == ["cone_search", "confirm"]
+     assert workflow.steps[0].selection.after_step == 1
+     assert validation.plan.expected_calls["ztf/fink"]["evidence_calls_worst_case"] is None
+@@ -170,7 +170,7 @@ def test_version_5_runtime_refuses_version_6_workflow(graph, monkeypatch):
+     from alertissimo.orchestration.ir import models
+     workflow = validate_dsl(CONE + WHERE + CONFIRM + "latest 1\n", graph=graph,
+                             continue_from=None).compilation.workflow
+-    assert workflow.dsl_version == 34
++    assert workflow.dsl_version == 35
+     monkeypatch.setattr(models, "CURRENT_DSL_VERSION", 5)
+     with pytest.raises(ValidationError, match="newer than supported"):
+         WorkflowIR.model_validate_json(workflow.model_dump_json())
+diff --git a/tests/test_dsl_counterpart_match.py b/tests/test_dsl_counterpart_match.py
+index d033678..e8ef84e 100644
+--- a/tests/test_dsl_counterpart_match.py
++++ b/tests/test_dsl_counterpart_match.py
+@@ -109,7 +109,7 @@ def test_counterparts_acquired_per_candidate_with_symmetric_edges_and_no_identit
+     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+     other = "lsst" if origin == "ztf" else "ztf"
+     assert len(result.workflow.steps) == 2 and result.workflow.steps[1].op == "match"
+-    assert result.workflow.dsl_version == 34
++    assert result.workflow.dsl_version == 35
+     assert identities(result.portfolios) == {(origin, IDS[0]), (other, IDS[0])}
+     cones = [call for call in executor.calls if call[1] == other and call[2] != "objects"]
+     assert len(cones) == 2 and [call[3]["ra"] for call in cones] == [120., 121.]
+diff --git a/tests/test_dsl_expressions.py b/tests/test_dsl_expressions.py
+index a8466b6..447c786 100644
+--- a/tests/test_dsl_expressions.py
++++ b/tests/test_dsl_expressions.py
+@@ -324,7 +324,7 @@ def test_literal_case_sensitive_alerce_output_matches_captured_probability(quali
+                for record in portfolio.records_of_type('classification@lc_classifier:alerce'))
+     assert result.workflow.steps[-1].predicate.left.field_path == 'assessment.SNIa.probability'
+     assert result.workflow.steps[-1].predicate.left.qualified_record_type == 'classification@lc_classifier:alerce'
+-    assert result.workflow.dsl_version == 34
++    assert result.workflow.dsl_version == 35
+     from alertissimo.api import validate_dsl
+     lower = f'filter classification@lc_classifier:alerce.assessment.snia.probability = {value}'
+     validation = validate_dsl(lower, continue_from=result)
+diff --git a/tests/test_dsl_fink_classifier_remodel.py b/tests/test_dsl_fink_classifier_remodel.py
+index 89a965b..b97c43c 100644
+--- a/tests/test_dsl_fink_classifier_remodel.py
++++ b/tests/test_dsl_fink_classifier_remodel.py
+@@ -265,7 +265,7 @@ def test_paired_contest_quantifier_uses_existing_offline_material(placement):
+     executor = Executor()
+     result = execute_dsl(source, executor=executor, continue_from=None)
+     assert len(result.portfolios) == 1 and executor.calls == [('ztf', 'objects')]
+-    assert result.workflow.dsl_version == 34
++    assert result.workflow.dsl_version == 35
+     assert WorkflowRun.model_validate_json(result.run.model_dump_json()).workflow == result.workflow
+     assert len(normalize_workflow_execution(result.staged.execution).steps[-1].portfolios) == 1
+ 
+diff --git a/tests/test_dsl_initial_classification_evidence.py b/tests/test_dsl_initial_classification_evidence.py
+index 4330b7d..acac809 100644
+--- a/tests/test_dsl_initial_classification_evidence.py
++++ b/tests/test_dsl_initial_classification_evidence.py
+@@ -293,7 +293,7 @@ def test_missing_initial_material_precedes_attached_confirmation_and_latest(grap
+     assert validation.is_runnable, validation.lowering_error
+     workflow = validation.compilation.workflow
+     assert [step.op for step in workflow.steps] == ["cone_search", "get_classification", "filter", "confirm"]
+-    assert workflow.dsl_version == 34 and workflow.steps[1].evidence_for == 2
++    assert workflow.dsl_version == 35 and workflow.steps[1].evidence_for == 2
+     assert workflow.steps[0].selection.after_step == 3
+     assert workflow.steps[2].predicate == workflow.steps[3].predicate
+     checks = [check for check in validation.capabilities.checks if check.subject == "confirm"]
+diff --git a/tests/test_dsl_initial_evidence.py b/tests/test_dsl_initial_evidence.py
+index 4f86023..bc506f3 100644
+--- a/tests/test_dsl_initial_evidence.py
++++ b/tests/test_dsl_initial_evidence.py
+@@ -222,7 +222,7 @@ def test_evidence_index_requires_an_initial_filter_and_only_gets_accept_it():
+ def test_evidence_version_and_unset_serialization(monkeypatch):
+     from alertissimo.orchestration.ir import models
+     workflow = evidence_workflow()
+-    assert workflow.dsl_version == 34
++    assert workflow.dsl_version == 35
+     assert "evidence_for" not in GetMeasurementStep().model_dump()
+     raw = workflow.model_dump()
+     raw["dsl_version"] = 3
+diff --git a/tests/test_dsl_latest_walk.py b/tests/test_dsl_latest_walk.py
+index 4e743cb..b67a0ce 100644
+--- a/tests/test_dsl_latest_walk.py
++++ b/tests/test_dsl_latest_walk.py
+@@ -114,7 +114,7 @@ def test_alerce_walk_verifies_only_an_ordered_prefix_and_never_refills(graph, mo
+     assert walk.status == "completed" and walk.cutoff is not None and walk.exhausted_plan_indexes == ()
+     assert walk.cutoff.object_id == expected[-1]
+     assert walk.cutoff.mjd == executor.recency[expected[-1]]
+-    assert result.workflow.dsl_version == 34
++    assert result.workflow.dsl_version == 35
+     assert WorkflowRun.model_validate_json(result.run.model_dump_json()) == result.run
+     snapshot, calls = result.to_dict(), deepcopy(executor.calls)
+     def forbidden(*args, **kwargs):
+diff --git a/tests/test_dsl_measurement_retrieval.py b/tests/test_dsl_measurement_retrieval.py
+index 9589f55..b22a021 100644
+--- a/tests/test_dsl_measurement_retrieval.py
++++ b/tests/test_dsl_measurement_retrieval.py
+@@ -130,7 +130,7 @@ def test_measurement_is_a_distinct_step_with_a_declared_bound_recipe(graph, brok
+     result = validate_dsl(source, graph=graph, continue_from=None)
+     assert result.is_valid and result.is_runnable, result.lowering_error
+     workflow = result.compilation.workflow
+-    assert workflow.dsl_version == 34
++    assert workflow.dsl_version == 35
+     assert [step.op for step in workflow.steps] == ["lookup", "get_measurement"]
+     assert isinstance(workflow.steps[-1], GetMeasurementStep)
+     assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
+diff --git a/tests/test_dsl_photometry.py b/tests/test_dsl_photometry.py
+index 733a20f..a789459 100644
+--- a/tests/test_dsl_photometry.py
++++ b/tests/test_dsl_photometry.py
+@@ -119,7 +119,7 @@ def test_local_step_owns_no_calls_and_filters_derived_material_before_replay(gra
+     assert validation.compilation.workflow.steps[1].required_components == ()
+     result = execute_dsl(source, executor=executor, graph=graph, continue_from=None)
+     assert len(result.portfolios) == 1
+-    assert result.workflow.dsl_version == 34
++    assert result.workflow.dsl_version == 35
+     assert [s.op for s in result.workflow.steps] == ['lookup', 'get_lightcurve', 'lightcurve', 'filter']
+     assert result.run.steps[2].state.value == 'succeeded'
+     assert result.run.steps[2].endpoint_plans == result.run.steps[2].execution_ids == ()
+diff --git a/tests/test_dsl_source_lists.py b/tests/test_dsl_source_lists.py
+index 9476630..8c0ffa9 100644
+--- a/tests/test_dsl_source_lists.py
++++ b/tests/test_dsl_source_lists.py
+@@ -89,7 +89,7 @@ def test_each_cone_pair_runs_and_merges_only_within_its_survey(graph, origins, b
+     expected = {(origin, broker) for origin in origins.split(", ")
+                 for broker in brokers.split(", ")}
+     workflow = validated.compilation.workflow
+-    assert workflow.dsl_version == 34
++    assert workflow.dsl_version == 35
+     assert {(s.origin, s.broker) for s in workflow.steps[0].sources} == expected
+     assert {(p.origin, p.broker) for p in validated.plan.steps[0].endpoint_plans} == expected
+     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+@@ -231,7 +231,7 @@ def test_multi_broker_continuation_uses_saved_pairs_and_leaves_the_prefix_immuta
+     assert extended.steps[:len(saved.steps)] == saved.steps
+     assert [(s.broker, s.producer) for s in extended.steps[-1].sources] == [
+         ("fink", None), ("alerce", None)]
+-    assert extended.dsl_version == 34
++    assert extended.dsl_version == 35
+     # Neither record supplies the other's value to a conjunctive scalar witness.
+     rejected = execute_dsl("filter summary.detection_count >= 8 and summary.time.first_mjd > 59000",
+                            graph=graph, executor=executor, continue_from=first)
+@@ -575,7 +575,7 @@ def test_discovery_evidence_topups_and_receipt_only_replay(graph, case, monkeypa
+     if case == "budget":
+         executor.policy = ExecutionPolicy(2, 3, Path("topup-budget"), 1, 9, 9)
+     result = execute_dsl(source, graph=effective, executor=executor, continue_from=None)
+-    assert result.workflow.dsl_version == 34
++    assert result.workflow.dsl_version == 35
+     refs = [plan for step in result.run.steps for plan in step.endpoint_plans if plan.discovery_evidence_from]
+     assert refs
+     assert all(plan.candidate_input_from is not None and plan.execution_reuse_from is None for plan in refs)
+diff --git a/tests/test_lasair_lsst_live_capture.py b/tests/test_lasair_lsst_live_capture.py
+index a1a0c1c..ea2303e 100644
+--- a/tests/test_lasair_lsst_live_capture.py
++++ b/tests/test_lasair_lsst_live_capture.py
+@@ -130,3 +130,24 @@ def test_authoritative_lsst_object_sherlock_remains_one_portfolio(name):
+  assert {row['transient_object_id'] for row in payload['crossmatches']}=={'313761042336317573'}
+  assert {r.internal_source.payload_key.rsplit('_',1)[-1] for r in portfolio.records if r.internal_source is not None}>={'classifications','crossmatches'}
+  assert 'sherlock_objects' not in yaml.safe_load(ENDPOINTS.read_text())['endpoints']
++
++
++@pytest.mark.parametrize('endpoint,name', [
++    ('object', 'object_with_context'), ('sherlock_object', 'sherlock_object_lite'),
++    ('sherlock_object', 'sherlock_object_full'), ('sherlock_position', 'sherlock_position_lite'),
++    ('sherlock_position', 'sherlock_position_full'),
++])
++def test_lsst_sherlock_hypothesis_is_separate_from_source_type(endpoint, name):
++    payload = _fixture(name)
++    portfolio = _build(endpoint, payload)
++    matches = [r for r in portfolio.records if r.semantic_type == 'crossmatch@desi:lasair']
++    native = [payload['lasairData']['sherlock']] if endpoint == 'object' else payload['crossmatches']
++    assert len(matches) == len(native)
++    for record, row in zip(matches, native, strict=True):
++        assert record.get('classification.assessment.catalogue.class') == 'galaxy'
++        assert record.get('transient.classification.best.class') == row.get('association_type') == 'SN'
++        assert record.get('transient.classification.best.taxon') == (2220, 2242, 2246)
++        assert record.get('transient.classification.best.method') == 'association'
++        assert record.get('search_radius') == row.get('original_search_radius_arcsec')
++        assert not any(k.startswith(('classification.best', 'classification.assessment.sherlock'))
++                       or k in {'transient.classification.best.score', 'redshift.photometric'} for k in record.fields)
+diff --git a/tests/test_lasair_payload_example.py b/tests/test_lasair_payload_example.py
+index 6c12ff9..0640037 100644
+--- a/tests/test_lasair_payload_example.py
++++ b/tests/test_lasair_payload_example.py
+@@ -85,6 +85,9 @@ def test_compact_object_sherlock_binds_crossmatch_producer():
+     assert crossmatches[0].semantic_type == "crossmatch@gaia_dr3:lasair"
+     assert dict(crossmatches[0].fields)["provenance.producer.id"] == "gaia_dr3"
+     assert dict(crossmatches[0].fields)["provenance.producer.name"] == "Gaia DR3"
++    assert "transient.classification.best.class" not in crossmatches[0].fields
++    winner = next(r for r in portfolio.records if r.semantic_type == "classification@sherlock:lasair")
++    assert winner.get("best.class") == "AGN"
+ 
+ 
+ def test_payload_script_reads_file_and_reports_summary(tmp_path):
+@@ -195,9 +198,13 @@ def test_observed_ztf_sherlock_position_preserves_scientific_roles():
+     records = {r.semantic_type: dict(r.fields) for r in crossmatches}
+     combined = records["crossmatch@sdss_2mass_ps1:lasair"]
+     assert combined["classification.assessment.catalogue.class"] == "galaxy"
+-    assert combined["classification.assessment.sherlock.class"] == "SN"
+-    assert combined["classification.assessment.sherlock.score"] == 2.0
+-    assert combined["classification.assessment.sherlock.method"] == "multiple"
++    assert combined["transient.classification.best.class"] == "SN"
++    assert combined["transient.classification.best.taxon"] == (2220, 2242, 2246)
++    assert combined["transient.classification.best.method"] == "association"
++    assert combined["redshift.photometric"] == 0.129075
++    assert combined["redshift.photometric.error"] == 0.03112
++    assert "search_radius" not in combined
++    assert "classification.best.class" not in combined
+     assert "redshift" not in combined
+     assert "redshift.error" not in combined
+     assert combined["separation.north"] == -1.15164
+@@ -206,11 +213,12 @@ def test_observed_ztf_sherlock_position_preserves_scientific_roles():
+     twomass = records["crossmatch@twomass_psc:lasair"]
+     assert twomass["identity.object_id"] == "08193126-0601149"
+     assert twomass["classification.assessment.catalogue.class"] == "star"
+-    assert twomass["classification.assessment.sherlock.class"] == "VS"
+-    assert twomass["classification.assessment.sherlock.score"] == 2.0
+-    assert twomass["classification.assessment.sherlock.method"] == "2mass star angular"
+-    assert records["crossmatch@panstarrs_dr1:lasair"]["classification.assessment.sherlock.method"] == "ps1 galaxy r angular"
+-    assert records["crossmatch@sdss_dr12:lasair"]["classification.assessment.sherlock.method"] == "sdss phot galaxy angular"
++    assert twomass["transient.classification.best.class"] == "VS"
++    assert twomass["transient.classification.best.taxon"] == (2233, 2234, 2320, 2331)
++    assert twomass["transient.classification.best.method"] == "association"
++    assert twomass["search_radius"] == 2.5
++    assert records["crossmatch@panstarrs_dr1:lasair"]["search_radius"] == 35.0
++    assert records["crossmatch@sdss_dr12:lasair"]["search_radius"] == 35.0
+     assert portfolio.edges == ()
+ 
+ 
+@@ -430,8 +438,8 @@ def test_sherlock_crossmatch_maps_observed_core_science_fields():
+     assert "redshift.native_z" not in fields
+     assert fields["rank"] == 1
+     assert fields["classification.assessment.catalogue.class"] == "galaxy"
+-    assert fields["classification.assessment.sherlock.class"] == "SN"
+-    assert fields["classification.assessment.sherlock.score"] == 2.0
++    assert fields["transient.classification.best.class"] == "SN"
++    assert fields["transient.classification.best.method"] == "association"
+     assert portfolio.edges == ()
+ 
+ 
+@@ -543,8 +551,9 @@ def test_sherlock_objects_crossmatch_maps_core_science_fields():
+     fields = dict(record.fields)
+     assert fields["position.ra"] == 1.2
+     assert fields["position.dec"] == 3.4
+-    assert fields["classification.assessment.sherlock.class"] == "AGN"
+-    assert fields["classification.assessment.sherlock.score"] == 0.9
++    assert fields["transient.classification.best.class"] == "AGN"
++    assert fields["transient.classification.best.taxon"] == (2332,)
++    assert "transient.classification.best.method" not in fields
+ 
+ 
+ def test_sherlock_crossmatch_does_not_map_photometry_or_native_audit_fields():
+@@ -605,8 +614,8 @@ def test_rich_sherlock_fixture_keeps_final_and_row_assessments_distinct():
+     assert dict(final[0].fields)["best.class"] == "SN"
+     rows = {dict(r.fields)["classification.assessment.catalogue.class"]: dict(r.fields)
+             for r in portfolio.records if r.semantic_type.startswith("crossmatch@")}
+-    assert rows["star"]["classification.assessment.sherlock.class"] == "VS"
+-    assert rows["galaxy"]["classification.assessment.sherlock.class"] == "SN"
+-    assert rows["star"]["classification.assessment.sherlock.method"] == "2mass star angular"
+-    assert rows["galaxy"]["classification.assessment.sherlock.method"] == "sdss phot galaxy angular"
++    assert rows["star"]["transient.classification.best.class"] == "VS"
++    assert rows["galaxy"]["transient.classification.best.class"] == "SN"
++    assert rows["star"]["transient.classification.best.method"] == "association"
++    assert rows["galaxy"]["transient.classification.best.method"] == "association"
+     assert portfolio.edges == ()
+diff --git a/tests/test_lasair_registry_architecture.py b/tests/test_lasair_registry_architecture.py
+index 672e3f7..6155887 100644
+--- a/tests/test_lasair_registry_architecture.py
++++ b/tests/test_lasair_registry_architecture.py
+@@ -162,15 +162,12 @@ def test_lsst_context_and_collection_mappings() -> None:
+     ]
+     assert "lightcurve@lsst:lasair.{filter}.points" not in mappings
+     sherlock_classes = mappings[
+-        "crossmatch@{producer}:lasair.classification.assessment.sherlock.class"
++        "crossmatch@{producer}:lasair.transient.classification.best.class"
+     ]
+     assert sherlock_classes == [
+         "object#lasairData.sherlock.association_type",
+-        "object#lasairData.sherlock.classification",
+         "sherlock_position_crossmatches#association_type",
+-        "sherlock_position_crossmatches#classification",
+         "sherlock_object_crossmatches#association_type",
+-        "sherlock_object_crossmatches#classification",
+     ]
+     for band in ("J", "H", "K"):
+         for suffix, raw_suffix in (("mag", ""), ("mag.error", "Err")):
+diff --git a/tests/test_lasair_ztf_authoritative_payloads.py b/tests/test_lasair_ztf_authoritative_payloads.py
+index 7fdc85e..2781535 100644
+--- a/tests/test_lasair_ztf_authoritative_payloads.py
++++ b/tests/test_lasair_ztf_authoritative_payloads.py
+@@ -134,27 +134,26 @@ def test_sherlock_z_and_photoz_are_not_collapsed_into_one_redshift_measurement()
+     )
+     fields = dict(record.fields)
+     assert fields["redshift"] == 0.03
++    assert fields["redshift.photometric"] == 0.12
++    assert fields["redshift.photometric.error"] == 0.01
+     assert "redshift.error" not in fields
+ 
+ 
+-def test_photoz_and_merged_rank_are_explicit_debt_not_semantic_fallbacks():
+-    mappings = yaml.safe_load(MAPPINGS.read_text(encoding="utf-8"))
++def test_photoz_has_dedicated_paths_and_merged_rank_stays_raw():
++    mappings = yaml.safe_load(MAPPINGS.read_text(encoding="utf-8"))["mappings"]
+     unmapped = yaml.safe_load(UNMAPPED.read_text(encoding="utf-8"))
+-    mapped_refs = {ref for refs in mappings["mappings"].values() for ref in refs}
+     debt_refs = {next(iter(entry)) for entry in unmapped["unmapped"]}
+-
+-    for ref in (
+-        "object#sherlock.photoZ",
+-        "object#sherlock.photoZErr",
+-        "sherlock_position_crossmatches#photoZ",
+-        "sherlock_position_crossmatches#photoZErr",
+-        "sherlock_objects_crossmatches#photoZ",
+-        "sherlock_objects_crossmatches#photoZErr",
+-        "sherlock_position_crossmatches#merged_rank",
+-        "sherlock_objects_crossmatches#merged_rank",
++    for key in (
++        "object#sherlock.", "objects#sherlock.", "sherlock_position_crossmatches#",
++        "sherlock_object_crossmatches#", "sherlock_objects_crossmatches#",
+     ):
+-        assert ref not in mapped_refs
++        for suffix, raw in (("", "photoZ"), (".error", "photoZErr")):
++            assert key + raw in mappings["crossmatch@{producer}:lasair.redshift.photometric" + suffix]
++            assert key + raw not in debt_refs
++    for owner in ("position", "object", "objects"):
++        ref = f"sherlock_{owner}_crossmatches#merged_rank"
+         assert ref in debt_refs
++        assert not any(ref in refs for refs in mappings.values())
+ 
+ 
+ def test_unknown_catalogue_names_use_explicit_unknown_producer_fallback():
+diff --git a/tests/test_orchestration_evidence_budget.py b/tests/test_orchestration_evidence_budget.py
+index bde72d4..4e8316e 100644
+--- a/tests/test_orchestration_evidence_budget.py
++++ b/tests/test_orchestration_evidence_budget.py
+@@ -85,7 +85,7 @@ def test_batching_is_one_evidence_call_and_costs_are_transient(graph):
+     assert "expected_calls" not in result.plan.model_dump()
+     assert "plan_warnings" not in result.plan.model_dump()
+     assert WorkflowRun.model_validate_json(result.plan.model_dump_json()) == result.plan
+-    assert result.compilation.workflow.dsl_version == 34
++    assert result.compilation.workflow.dsl_version == 35
+ 
+ 
+ def test_soft_limit_is_global_and_changes_only_the_plan_warning(graph):
+diff --git a/tests/test_orchestration_fink_time.py b/tests/test_orchestration_fink_time.py
+index d49a49d..6abe484 100644
+--- a/tests/test_orchestration_fink_time.py
++++ b/tests/test_orchestration_fink_time.py
+@@ -317,7 +317,7 @@ def test_anomaly_tag_replays_raw_alerts_and_rechecks_the_exact_utc_window(graph)
+     after = at(IDS[2], "2023-01-26T06:00:01Z", 103)
+     transport = AnomalyReplay([after, last, ANOMALIES[0], first, *ANOMALIES[1:]])
+     result = execute(anomaly_program(), graph, transport)
+-    assert result.workflow.dsl_version == 34
++    assert result.workflow.dsl_version == 35
+     assert [step.op for step in result.workflow.steps] == ["semantic_search"]
+     assert identities(result.portfolios) == {ANOMALIES[0]["i:objectId"], IDS[0], IDS[1]}
+     assert len(transport.calls) == 1
+diff --git a/tests/test_orchestration_ir_models.py b/tests/test_orchestration_ir_models.py
+index c7ac0cc..2dfcc53 100644
+--- a/tests/test_orchestration_ir_models.py
++++ b/tests/test_orchestration_ir_models.py
+@@ -284,7 +284,7 @@ def test_confirm_producer_source_round_trip_and_unset_wire_omission(producer):
+     source = Source(broker="alerce", origin="ztf", producer=producer)
+     workflow = WorkflowIR(steps=[ConfirmStep(sources=[source])])
+     raw = workflow.model_dump(mode="json")
+-    assert workflow.dsl_version == 34
++    assert workflow.dsl_version == 35
+     assert ("producer" in raw["steps"][0]["sources"][0]) is (producer is not None)
+     assert WorkflowIR.model_validate(raw) == workflow
+     assert WorkflowIR.model_validate_json(json.dumps(raw)) == workflow
+diff --git a/tests/test_orchestration_lasair_classification.py b/tests/test_orchestration_lasair_classification.py
+index 5c4424e..e923a38 100644
+--- a/tests/test_orchestration_lasair_classification.py
++++ b/tests/test_orchestration_lasair_classification.py
+@@ -123,7 +123,7 @@ def test_r0b_retrieval_keeps_its_edge_through_execution_and_selection(graph):
+     executor = Executor("lsst")
+     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+     assert executor.calls == ["object"]
+-    assert result.workflow.dsl_version == 34
++    assert result.workflow.dsl_version == 35
+     with pytest.raises(ValidationError, match="version 30; recompile"):
+         WorkflowIR.model_validate({**result.workflow.model_dump(), "dsl_version": 29})
+     legacy_lookup = WorkflowIR(steps=result.workflow.steps[:1], dsl_version=29)
+diff --git a/tests/test_workflow_language_version.py b/tests/test_workflow_language_version.py
+index f61165a..74ad7f9 100644
+--- a/tests/test_workflow_language_version.py
++++ b/tests/test_workflow_language_version.py
+@@ -12,10 +12,10 @@ from alertissimo.orchestration.runtime.models import WorkflowRun
+ 
+ def test_new_ir_defaults_to_current_and_round_trips_without_version_drift():
+     workflow = WorkflowIR(steps=[])
+-    assert workflow.dsl_version == CURRENT_DSL_VERSION == 34
++    assert workflow.dsl_version == CURRENT_DSL_VERSION == 35
+     assert WorkflowIR.model_validate(workflow.model_dump()) == workflow
+     assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
+-    assert WorkflowIR.model_json_schema()["properties"]["dsl_version"]["default"] == 34
++    assert WorkflowIR.model_json_schema()["properties"]["dsl_version"]["default"] == 35
+ 
+ 
+ def test_unversioned_ir_loads_as_legacy_without_mutating_the_input():
+@@ -35,7 +35,7 @@ def test_nested_and_adapter_deserialization_also_use_the_legacy_version():
+     assert adapter.validate_python([{"steps": []}])[0].dsl_version == 1
+     assert adapter.validate_json('[{"steps": []}]')[0].dsl_version == 1
+     workflow = WorkflowIR(steps=[])
+-    assert WorkflowRun(workflow=workflow, steps=()).workflow.dsl_version == 34
++    assert WorkflowRun(workflow=workflow, steps=()).workflow.dsl_version == 35
+ 
+ 
+ @pytest.mark.parametrize("version", [0, -1, True, False, 1.0, "1", None])
+@@ -826,3 +826,33 @@ def test_version_twenty_five_is_refused_by_version_twenty_four_runtime(monkeypat
+     monkeypatch.setattr(models, 'CURRENT_DSL_VERSION', 24)
+     with pytest.raises(ValidationError, match='DSL version 25 is newer than supported version 24'):
+         WorkflowRun.model_validate(raw)
++
++
++@pytest.mark.parametrize('field', ('class', 'score', 'method'))
++def test_lasair_sherlock_v34_selectors_require_recompilation(field):
++    path = f'classification.assessment.sherlock.{field}'
++    ref = {'kind': 'reference', 'semantic_type': 'crossmatch', 'producer': 'desi',
++           'channel': 'lasair', 'field_path': path}
++    raw = {'dsl_version': 34, 'steps': [
++        {'op': 'filter', 'predicate': {'kind': 'exists', 'reference': ref}},
++    ]}
++    with pytest.raises(ValidationError, match='recompile from its DSL text'):
++        WorkflowIR.model_validate_json(json.dumps(raw))
++    WorkflowIR.model_validate({**raw, 'steps': []})
++
++
++def test_lasair_sherlock_taxon_plans_from_match_class_and_old_spelling_is_rejected():
++    from alertissimo.api import validate_dsl
++
++    query = ('object ZTF20acpwljl from ztf via lasair\n'
++             'with crossmatch.transient.classification.best.taxon from sdss_dr12 via lasair\n'
++             'filter crossmatch@sdss_dr12:lasair.transient.classification.best.taxon = "snia"')
++    current = validate_dsl(query, continue_from=None)
++    assert current.plan is not None
++    assert current.compilation.workflow.dsl_version == 35
++    old = query.replace('transient.classification.best.taxon = "snia"',
++                        'classification.assessment.sherlock.class = "SN"')
++    rejected = validate_dsl(old, continue_from=None)
++    assert rejected.plan is None
++    assert any('renamed to' in issue.message and 'transient.classification.best.class' in issue.message
++               for issue in rejected.semantic.issues)
