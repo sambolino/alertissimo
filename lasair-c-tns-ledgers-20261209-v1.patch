@@ -1,0 +1,1834 @@
+diff --git a/alertissimo/data_layer/providers/lasair/lsst/mappings.yaml b/alertissimo/data_layer/providers/lasair/lsst/mappings.yaml
+index 0ef7e98..96ea0a9 100644
+--- a/alertissimo/data_layer/providers/lasair/lsst/mappings.yaml
++++ b/alertissimo/data_layer/providers/lasair/lsst/mappings.yaml
+@@ -704,6 +704,22 @@ mappings:
+   - object#lasairData.sherlock.catalogue_object_type
+   - sherlock_position_crossmatches#catalogue_object_type
+   - sherlock_object_crossmatches#catalogue_object_type
++  # Resolve compact fallback first; full, named same-band magnitudes take precedence.
++  crossmatch@{producer}:lasair.photometry.{filter}:
++  - object#lasairData.sherlock.MagFilter
++  - sherlock_position_crossmatches#MagFilter
++  - sherlock_object_crossmatches#MagFilter
++  crossmatch@{producer}:lasair.photometry.{filter}.mag:
++  - object#lasairData.sherlock.Mag
++  - sherlock_position_crossmatches#Mag
++  - sherlock_object_crossmatches#Mag
++  crossmatch@{producer}:lasair.photometry.{filter}.mag.error:
++  - object#lasairData.sherlock.MagErr
++  - sherlock_position_crossmatches#MagErr
++  - sherlock_object_crossmatches#MagErr
++  crossmatch@{producer}:lasair.morphology.type:
++  - sherlock_position_crossmatches#catalogue_object_subtype
++  - sherlock_object_crossmatches#catalogue_object_subtype
+   crossmatch@{producer}:lasair.photometry.g.mag:
+   - sherlock_position_crossmatches#_g
+   - sherlock_object_crossmatches#_g
+@@ -728,12 +744,6 @@ mappings:
+   crossmatch@{producer}:lasair.photometry.z.mag.error:
+   - sherlock_position_crossmatches#_zErr
+   - sherlock_object_crossmatches#_zErr
+-  crossmatch@{producer}:lasair.photometry.{filter}:
+-  - object#lasairData.sherlock.MagFilter
+-  crossmatch@{producer}:lasair.photometry.{filter}.mag:
+-  - object#lasairData.sherlock.Mag
+-  crossmatch@{producer}:lasair.photometry.{filter}.mag.error:
+-  - object#lasairData.sherlock.MagErr
+   crossmatch@{producer}:lasair.photometry.W1.mag:
+   - sherlock_object_crossmatches#W1
+   - sherlock_position_crossmatches#W1
+@@ -1485,3 +1495,110 @@ transforms:
+       skip_null: true
+     object#diaObject.validityStartMjdTai:
+       skip_null: true
++  crossmatch@{producer}:lasair.photometry.{filter}:
++    sherlock_position_crossmatches#MagFilter:
++      type: value_map
++      map: {g: g, r: r, i: i, z: z, J: J, H: H, K: K, W1: W1, W2: W2, W3: W3, W4: W4}
++      default: null
++      skip_null: true
++    sherlock_object_crossmatches#MagFilter:
++      type: value_map
++      map: {g: g, r: r, i: i, z: z, J: J, H: H, K: K, W1: W1, W2: W2, W3: W3, W4: W4}
++      default: null
++      skip_null: true
++  crossmatch@{producer}:lasair.photometry.{filter}.mag:
++    sherlock_position_crossmatches#Mag:
++      type: to_float
++      skip_null: true
++    sherlock_object_crossmatches#Mag:
++      type: to_float
++      skip_null: true
++  crossmatch@{producer}:lasair.photometry.{filter}.mag.error:
++    sherlock_position_crossmatches#MagErr:
++      requires: [Mag]
++      type: to_float
++      skip_null: true
++    sherlock_object_crossmatches#MagErr:
++      requires: [Mag]
++      type: to_float
++      skip_null: true
++  crossmatch@{producer}:lasair.morphology.type:
++    sherlock_position_crossmatches#catalogue_object_subtype:
++      requires_match: {field: catalogue_table_name, pattern: DESI}
++      type: value_map
++      map: {SER: SER, EXP: EXP}
++      default: null
++      skip_null: true
++      note: Observed Legacy Surveys DR10 profile model codes, emitted by the DESI table. https://www.legacysurvey.org/dr10/catalogs/
++    sherlock_object_crossmatches#catalogue_object_subtype:
++      requires_match: {field: catalogue_table_name, pattern: DESI}
++      type: value_map
++      map: {SER: SER, EXP: EXP}
++      default: null
++      skip_null: true
++      note: Observed Legacy Surveys DR10 profile model codes, emitted by the DESI table. https://www.legacysurvey.org/dr10/catalogs/
++  crossmatch@{producer}:lasair.photometry.g.mag:
++    sherlock_position_crossmatches#_g: {skip_null: true}
++    sherlock_object_crossmatches#_g: {skip_null: true}
++  crossmatch@{producer}:lasair.photometry.g.mag.error:
++    sherlock_position_crossmatches#_gErr: {skip_null: true}
++    sherlock_object_crossmatches#_gErr: {skip_null: true}
++  crossmatch@{producer}:lasair.photometry.r.mag:
++    sherlock_position_crossmatches#_r: {skip_null: true}
++    sherlock_object_crossmatches#_r: {skip_null: true}
++  crossmatch@{producer}:lasair.photometry.r.mag.error:
++    sherlock_position_crossmatches#_rErr: {skip_null: true}
++    sherlock_object_crossmatches#_rErr: {skip_null: true}
++  crossmatch@{producer}:lasair.photometry.i.mag:
++    sherlock_position_crossmatches#_i: {skip_null: true}
++    sherlock_object_crossmatches#_i: {skip_null: true}
++  crossmatch@{producer}:lasair.photometry.i.mag.error:
++    sherlock_position_crossmatches#_iErr: {skip_null: true}
++    sherlock_object_crossmatches#_iErr: {skip_null: true}
++  crossmatch@{producer}:lasair.photometry.z.mag:
++    sherlock_position_crossmatches#_z: {skip_null: true}
++    sherlock_object_crossmatches#_z: {skip_null: true}
++  crossmatch@{producer}:lasair.photometry.z.mag.error:
++    sherlock_position_crossmatches#_zErr: {skip_null: true}
++    sherlock_object_crossmatches#_zErr: {skip_null: true}
++  crossmatch@{producer}:lasair.photometry.W1.mag:
++    sherlock_object_crossmatches#W1: {skip_null: true}
++    sherlock_position_crossmatches#W1: {skip_null: true}
++  crossmatch@{producer}:lasair.photometry.W1.mag.error:
++    sherlock_object_crossmatches#W1Err: {skip_null: true}
++    sherlock_position_crossmatches#W1Err: {skip_null: true}
++  crossmatch@{producer}:lasair.photometry.W2.mag:
++    sherlock_object_crossmatches#W2: {skip_null: true}
++    sherlock_position_crossmatches#W2: {skip_null: true}
++  crossmatch@{producer}:lasair.photometry.W2.mag.error:
++    sherlock_object_crossmatches#W2Err: {skip_null: true}
++    sherlock_position_crossmatches#W2Err: {skip_null: true}
++  crossmatch@{producer}:lasair.photometry.W3.mag:
++    sherlock_object_crossmatches#W3: {skip_null: true}
++    sherlock_position_crossmatches#W3: {skip_null: true}
++  crossmatch@{producer}:lasair.photometry.W3.mag.error:
++    sherlock_object_crossmatches#W3Err: {skip_null: true}
++    sherlock_position_crossmatches#W3Err: {skip_null: true}
++  crossmatch@{producer}:lasair.photometry.W4.mag:
++    sherlock_object_crossmatches#W4: {skip_null: true}
++    sherlock_position_crossmatches#W4: {skip_null: true}
++  crossmatch@{producer}:lasair.photometry.W4.mag.error:
++    sherlock_object_crossmatches#W4Err: {skip_null: true}
++    sherlock_position_crossmatches#W4Err: {skip_null: true}
++  crossmatch@{producer}:lasair.photometry.J.mag:
++    sherlock_object_crossmatches#J: {skip_null: true}
++    sherlock_position_crossmatches#J: {skip_null: true}
++  crossmatch@{producer}:lasair.photometry.J.mag.error:
++    sherlock_object_crossmatches#JErr: {skip_null: true}
++    sherlock_position_crossmatches#JErr: {skip_null: true}
++  crossmatch@{producer}:lasair.photometry.H.mag:
++    sherlock_object_crossmatches#H: {skip_null: true}
++    sherlock_position_crossmatches#H: {skip_null: true}
++  crossmatch@{producer}:lasair.photometry.H.mag.error:
++    sherlock_object_crossmatches#HErr: {skip_null: true}
++    sherlock_position_crossmatches#HErr: {skip_null: true}
++  crossmatch@{producer}:lasair.photometry.K.mag:
++    sherlock_object_crossmatches#K: {skip_null: true}
++    sherlock_position_crossmatches#K: {skip_null: true}
++  crossmatch@{producer}:lasair.photometry.K.mag.error:
++    sherlock_object_crossmatches#KErr: {skip_null: true}
+diff --git a/alertissimo/data_layer/providers/lasair/lsst/unmapped_fields.yaml b/alertissimo/data_layer/providers/lasair/lsst/unmapped_fields.yaml
+index ff2bdcf..df62d97 100644
+--- a/alertissimo/data_layer/providers/lasair/lsst/unmapped_fields.yaml
++++ b/alertissimo/data_layer/providers/lasair/lsst/unmapped_fields.yaml
+@@ -1,506 +1,432 @@
+ broker: lasair
+ origin: lsst
+-notes: Authoritative semantic-debt registry for the authenticated 2026-08-13 Lasair/LSST capture. Existing ontology concepts
+-  are used where exact; remaining fields are explicit debt.
++notes: Reviewed Lasair native fields retained in the raw payload.
+ unmapped:
+-- sherlock_object_crossmatches#major_axis_arcsec: &major_axis
+-    reason: unsupported_semantic_concept
+-    candidate_meaning: Catalogue-source apparent major axis has no same-meaning canonical crossmatch morphology path.
+-- sherlock_position_crossmatches#major_axis_arcsec: *major_axis
++- sherlock_object_crossmatches#major_axis_arcsec:
++    reason: unestablished meaning
++    note: Angular axis in arcsec; verify the deployed full-axis or semi-axis convention.
++- sherlock_position_crossmatches#major_axis_arcsec:
++    reason: unestablished meaning
++    note: Angular axis in arcsec; verify the deployed full-axis or semi-axis convention.
+ - sherlock_object_crossmatches#photoZ:
+-    reason: structural_multi_redshift_semantics
+-    candidate_meaning: Sherlock photoZ/photoZErr are a distinct redshift estimate and must not be collapsed into the native
+-      redshift slot.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Documented photo-z or its error; require a positive LSST row before adding both.
+ - sherlock_object_crossmatches#photoZErr:
+-    reason: structural_multi_redshift_semantics
+-    candidate_meaning: Sherlock photoZ/photoZErr are a distinct redshift estimate and must not be collapsed into the native
+-      redshift slot.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Documented photo-z or its error; require a positive LSST row before adding both.
+ - sherlock_object_crossmatches#merged_rank:
+-    reason: distinct_rank_semantics
+-    candidate_meaning: Sherlock merged_rank is distinct from ordinal rank and is not a fallback for rank.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Grouping rank for related matches; keep the canonical row rank separately.
+ - sherlock_object_crossmatches#rankScore:
+-    reason: unsupported_semantic_concept
+-    candidate_meaning: Sherlock rankScore is distinct from ordinal rank; no same-meaning canonical crossmatch path is available.
+-- sherlock_object_crossmatches#catalogue_object_subtype:
+-    reason: unsupported_semantic_concept
+-    candidate_meaning: Catalogue object subtype is more specific than the existing crossmatch catalogue classification slot.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Dimensionless Sherlock ascending sort score.
+ - sherlock_object_crossmatches#catalogue_table_id:
+-    reason: provider_native_implementation_identifier
+-    candidate_meaning: Sherlock catalogue table/view implementation metadata is not scientific crossmatch identity.
++    reason: bookkeeping
++    note: Table/view routing and internal identifiers, partition keys or endpoint links. Preserve the native
++      catalogue table name.
+ - sherlock_object_crossmatches#catalogue_view_id:
+-    reason: provider_native_implementation_identifier
+-    candidate_meaning: Sherlock catalogue table/view implementation metadata is not scientific crossmatch identity.
++    reason: bookkeeping
++    note: Table/view routing and internal identifiers, partition keys or endpoint links. Preserve the native
++      catalogue table name.
+ - sherlock_object_crossmatches#catalogue_view_name:
+-    reason: provider_native_implementation_identifier
+-    candidate_meaning: Sherlock catalogue table/view implementation metadata is not scientific crossmatch identity.
++    reason: bookkeeping
++    note: Table/view routing and internal identifiers, partition keys or endpoint links. Preserve the native
++      catalogue table name.
+ - sherlock_object_crossmatches#sm_axis_arcsec:
+-    reason: unsupported_semantic_concept
+-    candidate_meaning: Catalogue-source apparent morphology has no same-meaning canonical crossmatch morphology path.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Catalogue semi-major axis converted to arcsec. Preserve size/profile convention in raw.
+ - sherlock_object_crossmatches#transient_object_id:
+-    reason: duplicate_execution_payload_context
+-    candidate_meaning: Sherlock transient identifier identifies the queried transient rather than the matched catalogue object.
++    reason: redundancy
++    note: Transient join identity repeats portfolio identity when known; position route can supply a synthetic
++      request identity.
+ - sherlock_position_crossmatches#photoZ:
+-    reason: structural_multi_redshift_semantics
+-    candidate_meaning: Sherlock photoZ/photoZErr are a distinct redshift estimate and must not be collapsed into the native
+-      redshift slot.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Documented photo-z or its error; require a positive LSST row before adding both.
+ - sherlock_position_crossmatches#photoZErr:
+-    reason: structural_multi_redshift_semantics
+-    candidate_meaning: Sherlock photoZ/photoZErr are a distinct redshift estimate and must not be collapsed into the native
+-      redshift slot.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Documented photo-z or its error; require a positive LSST row before adding both.
+ - sherlock_position_crossmatches#merged_rank:
+-    reason: distinct_rank_semantics
+-    candidate_meaning: Sherlock merged_rank is distinct from ordinal rank and is not a fallback for rank.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Grouping rank for related matches; keep the canonical row rank separately.
+ - sherlock_position_crossmatches#rankScore:
+-    reason: unsupported_semantic_concept
+-    candidate_meaning: Sherlock rankScore is distinct from ordinal rank; no same-meaning canonical crossmatch path is available.
+-- sherlock_position_crossmatches#catalogue_object_subtype:
+-    reason: unsupported_semantic_concept
+-    candidate_meaning: Catalogue object subtype is more specific than the existing crossmatch catalogue classification slot.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Dimensionless Sherlock ascending sort score.
+ - sherlock_position_crossmatches#catalogue_table_id:
+-    reason: provider_native_implementation_identifier
+-    candidate_meaning: Sherlock catalogue table/view implementation metadata is not scientific crossmatch identity.
++    reason: bookkeeping
++    note: Table/view routing and internal identifiers, partition keys or endpoint links. Preserve the native
++      catalogue table name.
+ - sherlock_position_crossmatches#catalogue_view_id:
+-    reason: provider_native_implementation_identifier
+-    candidate_meaning: Sherlock catalogue table/view implementation metadata is not scientific crossmatch identity.
++    reason: bookkeeping
++    note: Table/view routing and internal identifiers, partition keys or endpoint links. Preserve the native
++      catalogue table name.
+ - sherlock_position_crossmatches#catalogue_view_name:
+-    reason: provider_native_implementation_identifier
+-    candidate_meaning: Sherlock catalogue table/view implementation metadata is not scientific crossmatch identity.
++    reason: bookkeeping
++    note: Table/view routing and internal identifiers, partition keys or endpoint links. Preserve the native
++      catalogue table name.
+ - sherlock_position_crossmatches#sm_axis_arcsec:
+-    reason: unsupported_semantic_concept
+-    candidate_meaning: Catalogue-source apparent morphology has no same-meaning canonical crossmatch morphology path.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Catalogue semi-major axis converted to arcsec. Preserve size/profile convention in raw.
+ - sherlock_position_crossmatches#transient_object_id:
+-    reason: duplicate_execution_payload_context
+-    candidate_meaning: Sherlock transient identifier identifies the queried transient rather than the matched catalogue object.
++    reason: redundancy
++    note: Transient join identity repeats portfolio identity when known; position route can supply a synthetic
++      request identity.
+ - object#lasairData.sherlock.photoZ:
+-    reason: structural_multi_redshift_semantics
+-    candidate_meaning: Sherlock photoZ/photoZErr are a distinct redshift estimate and must not be collapsed into the native
+-      redshift slot.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Documented photo-z or its error; require a positive LSST row before adding both.
+ - object#lasairData.sherlock.photoZErr:
+-    reason: structural_multi_redshift_semantics
+-    candidate_meaning: Sherlock photoZ/photoZErr are a distinct redshift estimate and must not be collapsed into the native
+-      redshift slot.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Documented photo-z or its error; require a positive LSST row before adding both.
+ - object#lasairData.sherlock.major_axis_arcsec:
+-    reason: unsupported_semantic_concept
+-    candidate_meaning: Catalogue-source apparent morphology has no same-meaning canonical crossmatch morphology path.
++    reason: unestablished meaning
++    note: Angular axis in arcsec; verify the deployed full-axis or semi-axis convention.
+ - diaForcedSourcesList#scienceFlux:
+-    reason: unresolved_measurement_semantics
+-    candidate_meaning: DiaForcedSource contains distinct psfFlux and scienceFlux measurements; psfFlux is canonical today
+-      and scienceFlux needs a separate image-plane decision.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Visit image forced PSF flux/error, nJy; hold distinct per-visit science image shape.
+ - diaForcedSourcesList#scienceFluxErr:
+-    reason: unresolved_measurement_semantics
+-    candidate_meaning: DiaForcedSource contains distinct psfFlux and scienceFlux measurements; psfFlux is canonical today
+-      and scienceFlux needs a separate image-plane decision.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Visit image forced PSF flux/error, nJy; hold distinct per-visit science image shape.
+ - cone_objects#separation:
+-    reason: ambiguous_meaning
+-    candidate_meaning: Provider cone-result separation is preserved as debt until its unit/reference-position contract is
+-      encoded explicitly.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Arcsec from search center; held for the plan’s query-context design.
+ - sherlock_object_classifications#_key:
+-    reason: duplicate_execution_payload_context
+-    candidate_meaning: Sherlock classification dictionary key identifies the queried transient; execution/portfolio context
+-      already carries that identity.
++    reason: bookkeeping
++    note: Table/view routing and internal identifiers, partition keys or endpoint links. Preserve the native
++      catalogue table name.
+ - sherlock_position_classifications#_key:
+-    reason: duplicate_execution_payload_context
+-    candidate_meaning: Sherlock classification dictionary key identifies the queried transient; execution/portfolio context
+-      already carries that identity.
++    reason: bookkeeping
++    note: Table/view routing and internal identifiers, partition keys or endpoint links. Preserve the native
++      catalogue table name.
+ - diaSourcesList#parentDiaSourceId:
+-    reason: relationship_requires_edge
+-    candidate_meaning: Rubin parent DiaSource identity is a relationship and belongs on the edge plane rather than intrinsic
+-      detection identity.
++    reason: bookkeeping
++    note: Deblender parent ID (0 in capture), preserve raw.
+ - object#lasairData.BBBFallRate:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Host-distance-derived peak or fit-specific Lasair Bazin/exp plus blackbody field; retain fit applicability
++      and model.
+ - object#lasairData.BBBPeakAbsMag:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Host-distance-derived peak or fit-specific Lasair Bazin/exp plus blackbody field; retain fit applicability
++      and model.
+ - object#lasairData.BBBPeakFlux:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Host-distance-derived peak or fit-specific Lasair Bazin/exp plus blackbody field; retain fit applicability
++      and model.
+ - object#lasairData.BBBPeakMJD:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Host-distance-derived peak or fit-specific Lasair Bazin/exp plus blackbody field; retain fit applicability
++      and model.
+ - object#lasairData.BBBRiseRate:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Host-distance-derived peak or fit-specific Lasair Bazin/exp plus blackbody field; retain fit applicability
++      and model.
+ - object#lasairData.BBBTemp:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Host-distance-derived peak or fit-specific Lasair Bazin/exp plus blackbody field; retain fit applicability
++      and model.
+ - object#lasairData.absMag:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Host-distance-derived peak or fit-specific Lasair Bazin/exp plus blackbody field; retain fit applicability
++      and model.
+ - object#lasairData.absMagMJD:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Host-distance-derived peak or fit-specific Lasair Bazin/exp plus blackbody field; retain fit applicability
++      and model.
+ - annotations#annotationID:
+-    reason: provider_annotation_structure_deferred
+-    candidate_meaning: Lasair annotation records require producer/topic-aware repeated-record treatment; preserve raw evidence
+-      without inventing a flat semantic slot.
++    reason: bookkeeping
++    note: Lasair database annotation record ID.
+ - annotations#classdict:
+-    reason: provider_annotation_structure_deferred
+-    candidate_meaning: The r0b adapter reads blame_diaSourceId for edge linkage. The annotation metadata remains in the raw receipt.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: JSON annotation metadata. Existing r0b consumes an explicit same-source blame ID for lineage.
+ - annotations#explanation:
+-    reason: provider_annotation_structure_deferred
+-    candidate_meaning: Lasair annotation records require producer/topic-aware repeated-record treatment; preserve raw evidence
+-      without inventing a flat semantic slot.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Native explanatory annotation text; r0b sample simply names the classifier.
+ - annotations#timestamp:
+-    reason: provider_annotation_structure_deferred
+-    candidate_meaning: Lasair annotation records require producer/topic-aware repeated-record treatment; preserve raw evidence
+-      without inventing a flat semantic slot.
++    reason: bookkeeping
++    note: Annotation service timestamp, distinct from observation and blame. Wire timezone unverified.
+ - annotations#topic:
+-    reason: provider_annotation_structure_deferred
+-    candidate_meaning: The r0b adapter selects the exact r0b_lvra topic. Other annotation topics remain in the raw receipt.
++    reason: redundancy
++    note: Already used for producer routing and guard.
+ - annotations#url:
+-    reason: provider_annotation_structure_deferred
+-    candidate_meaning: Lasair annotation records require producer/topic-aware repeated-record treatment; preserve raw evidence
+-      without inventing a flat semantic slot.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Annotator document/reference link.
+ - object#lasairData.decsex:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
++    reason: redundancy
++    note: Sexagesimal form of mapped decimal-degree RA/Dec.
+ - object#lasairData.discFilter:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Discovery/latest/observed peak display value, band or epoch. ZTF photometry is in mag; LSST display
++      photometry here is nJy.
+ - object#lasairData.discMag:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Discovery/latest/observed peak display value, band or epoch. ZTF photometry is in mag; LSST display
++      photometry here is nJy.
+ - object#lasairData.ebv:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Foreground SFD color excess E(B−V), mag. Any general leaf would need dust-map/source provenance.
+ - object#lasairData.g_lat:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
++    reason: unestablished meaning
++    note: Null-only coordinate aliases; exact frame/ownership unverified.
+ - object#lasairData.g_latestMJD:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Latest band flux in nJy or its MJD; hold pending band-aware latest-summary design.
+ - object#lasairData.g_lon:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
++    reason: unestablished meaning
++    note: Null-only coordinate aliases; exact frame/ownership unverified.
+ - object#lasairData.g_psfFlux:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Latest band flux in nJy or its MJD; hold pending band-aware latest-summary design.
+ - object#lasairData.htm16:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
++    reason: bookkeeping
++    note: Render clock, ingestion timestamp, spatial index or endpoint diagnostic.
+ - object#lasairData.i_latestMJD:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Latest band flux in nJy or its MJD; hold pending band-aware latest-summary design.
+ - object#lasairData.i_psfFlux:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Latest band flux in nJy or its MJD; hold pending band-aware latest-summary design.
+ - object#lasairData.imageUrls.Difference:
+-    reason: role_qualified_data_product_deferred
+-    candidate_meaning: Science/template/difference cutout URLs require role-qualified repeated data-product records linked
+-      to their DiaSource.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Cutout URL or owning source ID; Phase 5.
+ - object#lasairData.imageUrls.Science:
+-    reason: role_qualified_data_product_deferred
+-    candidate_meaning: Science/template/difference cutout URLs require role-qualified repeated data-product records linked
+-      to their DiaSource.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Cutout URL or owning source ID; Phase 5.
+ - object#lasairData.imageUrls.Template:
+-    reason: role_qualified_data_product_deferred
+-    candidate_meaning: Science/template/difference cutout URLs require role-qualified repeated data-product records linked
+-      to their DiaSource.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Cutout URL or owning source ID; Phase 5.
+ - object#lasairData.imageUrls.diaSourceId:
+-    reason: role_qualified_data_product_deferred
+-    candidate_meaning: Science/template/difference cutout URLs require role-qualified repeated data-product records linked
+-      to their DiaSource.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Cutout URL or owning source ID; Phase 5.
+ - object#lasairData.jump1:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Largest recent Lasair flux jumps in sigma with broker bands and windows.
+ - object#lasairData.jump2:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Largest recent Lasair flux jumps in sigma with broker bands and windows.
+ - object#lasairData.latestFilter:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Discovery/latest/observed peak display value, band or epoch. ZTF photometry is in mag; LSST display
++      photometry here is nJy.
+ - object#lasairData.latestMag:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Discovery/latest/observed peak display value, band or epoch. ZTF photometry is in mag; LSST display
++      photometry here is nJy.
+ - object#lasairData.latestPairColourBands:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Paired-photometry color, bands, epoch or inferred temperature; keep estimator and paired history together.
+ - object#lasairData.latestPairColourMag:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Paired-photometry color, bands, epoch or inferred temperature; keep estimator and paired history together.
+ - object#lasairData.latestPairColourTemp:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Paired-photometry color, bands, epoch or inferred temperature; keep estimator and paired history together.
+ - object#lasairData.latestPairMJD:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Paired-photometry color, bands, epoch or inferred temperature; keep estimator and paired history together.
+ - object#lasairData.latestR:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Latest or median source reliability; dimensionless and scoped to its source collection.
+ - object#lasairData.latest_psfFlux:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Latest band flux in nJy or its MJD; hold pending band-aware latest-summary design.
+ - object#lasairData.medianR:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Latest or median source reliability; dimensionless and scoped to its source collection.
+ - object#lasairData.mjdmax_ago:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
++    reason: redundancy
++    note: Render-clock age in days derived from mapped detection epochs.
+ - object#lasairData.mjdmin_ago:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
++    reason: redundancy
++    note: Render-clock age in days derived from mapped detection epochs.
+ - object#lasairData.nPosDiaSources:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Specialized integer count by sign, reliability, night, band or limit status; total detection count
++      is a separate field.
+ - object#lasairData.nPosDiaSourcesNights:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Specialized integer count by sign, reliability, night, band or limit status; total detection count
++      is a separate field.
+ - object#lasairData.nSourcesGood:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Specialized integer count by sign, reliability, night, band or limit status; total detection count
++      is a separate field.
+ - object#lasairData.ngSources:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Specialized integer count by sign, reliability, night, band or limit status; total detection count
++      is a separate field.
+ - object#lasairData.niSources:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Specialized integer count by sign, reliability, night, band or limit status; total detection count
++      is a separate field.
+ - object#lasairData.now_mjd:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
++    reason: bookkeeping
++    note: Render clock, ingestion timestamp, spatial index or endpoint diagnostic.
+ - object#lasairData.nrSources:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Specialized integer count by sign, reliability, night, band or limit status; total detection count
++      is a separate field.
+ - object#lasairData.nuSources:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Specialized integer count by sign, reliability, night, band or limit status; total detection count
++      is a separate field.
+ - object#lasairData.nySources:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Specialized integer count by sign, reliability, night, band or limit status; total detection count
++      is a separate field.
+ - object#lasairData.nzSources:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Specialized integer count by sign, reliability, night, band or limit status; total detection count
++      is a separate field.
+ - object#lasairData.peakFilter:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Discovery/latest/observed peak display value, band or epoch. ZTF photometry is in mag; LSST display
++      photometry here is nJy.
+ - object#lasairData.peakMag:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Discovery/latest/observed peak display value, band or epoch. ZTF photometry is in mag; LSST display
++      photometry here is nJy.
+ - object#lasairData.peakMjd:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Discovery/latest/observed peak display value, band or epoch. ZTF photometry is in mag; LSST display
++      photometry here is nJy.
+ - object#lasairData.peakUtc:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Discovery/latest/observed peak display value, band or epoch. ZTF photometry is in mag; LSST display
++      photometry here is nJy.
+ - object#lasairData.penultimatePairColourBands:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Paired-photometry color, bands, epoch or inferred temperature; keep estimator and paired history together.
+ - object#lasairData.penultimatePairColourMag:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Paired-photometry color, bands, epoch or inferred temperature; keep estimator and paired history together.
+ - object#lasairData.penultimatePairColourTemp:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Paired-photometry color, bands, epoch or inferred temperature; keep estimator and paired history together.
+ - object#lasairData.penultimatePairMJD:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Paired-photometry color, bands, epoch or inferred temperature; keep estimator and paired history together.
+ - object#lasairData.r_latestMJD:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Latest band flux in nJy or its MJD; hold pending band-aware latest-summary design.
+ - object#lasairData.r_psfFlux:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Latest band flux in nJy or its MJD; hold pending band-aware latest-summary design.
+ - object#lasairData.rasex:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
++    reason: redundancy
++    note: Sexagesimal form of mapped decimal-degree RA/Dec.
+ - object#lasairData.sherlock.additional_output:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
++    reason: bookkeeping
++    note: Table/view routing and internal identifiers, partition keys or endpoint links. Preserve the native
++      catalogue table name.
+ - object#lasairData.sherlock.annotator:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
++    reason: bookkeeping
++    note: Table/view routing and internal identifiers, partition keys or endpoint links. Preserve the native
++      catalogue table name.
+ - object#lasairData.sherlock.best_distance:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Compact alias of the existing distance.estimate.best family; get a non-null Mpc/source/flag tuple
++      first.
+ - object#lasairData.sherlock.best_distance_flag:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Compact alias of the existing distance.estimate.best family; get a non-null Mpc/source/flag tuple
++      first.
+ - object#lasairData.sherlock.best_distance_source:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Compact alias of the existing distance.estimate.best family; get a non-null Mpc/source/flag tuple
++      first.
+ - object#lasairData.sherlock.diaObjectId:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
++    reason: redundancy
++    note: Transient join identity repeats portfolio identity when known; position route can supply a synthetic
++      request identity.
+ - object#lasairData.sherlock.distance:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
++    reason: redundancy
++    note: Deprecated compact alias of best_distance (Mpc). Use the canonical field when available.
+ - object#lasairData.sherlock.summary:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Sherlock narrative summary; keep separate from the mapped candidate description.
+ - object#lasairData.timestamp:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
++    reason: bookkeeping
++    note: Render clock, ingestion timestamp, spatial index or endpoint diagnostic.
+ - object#lasairData.tns_name:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Flattened optional TNS pointer; null here. Verify any positive value against the attached record before
++      aliasing.
+ - object#lasairData.u_latestMJD:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Latest band flux in nJy or its MJD; hold pending band-aware latest-summary design.
+ - object#lasairData.u_psfFlux:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Latest band flux in nJy or its MJD; hold pending band-aware latest-summary design.
+ - object#lasairData.y_latestMJD:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Latest band flux in nJy or its MJD; hold pending band-aware latest-summary design.
+ - object#lasairData.y_psfFlux:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Latest band flux in nJy or its MJD; hold pending band-aware latest-summary design.
+ - object#lasairData.z_latestMJD:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Latest band flux in nJy or its MJD; hold pending band-aware latest-summary design.
+ - object#lasairData.z_psfFlux:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Latest band flux in nJy or its MJD; hold pending band-aware latest-summary design.
+ - object#diaObject.g_fpFluxMean:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Legacy forced mean/error has no finite value in this row in evidence. Prefer reviewed scienceFluxMean
++      family for summary@lsst:lasair.forced_photometry.g.psf.flux.mean.
+ - object#diaObject.g_fpFluxMeanErr:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Legacy forced mean/error has no finite value in this row in evidence. Prefer reviewed scienceFluxMean
++      family for summary@lsst:lasair.forced_photometry.g.psf.flux.mean.error.
+ - object#diaObject.i_fpFluxMean:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Legacy forced mean/error has no finite value in this row in evidence. Prefer reviewed scienceFluxMean
++      family for summary@lsst:lasair.forced_photometry.i.psf.flux.mean.
+ - object#diaObject.i_fpFluxMeanErr:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Legacy forced mean/error has no finite value in this row in evidence. Prefer reviewed scienceFluxMean
++      family for summary@lsst:lasair.forced_photometry.i.psf.flux.mean.error.
+ - object#diaObject.r_fpFluxMean:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Legacy forced mean/error has no finite value in this row in evidence. Prefer reviewed scienceFluxMean
++      family for summary@lsst:lasair.forced_photometry.r.psf.flux.mean.
+ - object#diaObject.r_fpFluxMeanErr:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Legacy forced mean/error has no finite value in this row in evidence. Prefer reviewed scienceFluxMean
++      family for summary@lsst:lasair.forced_photometry.r.psf.flux.mean.error.
+ - object#diaObject.u_fpFluxMean:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Legacy forced mean/error has no finite value in this row in evidence. Prefer reviewed scienceFluxMean
++      family for summary@lsst:lasair.forced_photometry.u.psf.flux.mean.
+ - object#diaObject.u_fpFluxMeanErr:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Legacy forced mean/error has no finite value in this row in evidence. Prefer reviewed scienceFluxMean
++      family for summary@lsst:lasair.forced_photometry.u.psf.flux.mean.error.
+ - object#diaObject.y_fpFluxMean:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Legacy forced mean/error has no finite value in this row in evidence. Prefer reviewed scienceFluxMean
++      family for summary@lsst:lasair.forced_photometry.y.psf.flux.mean.
+ - object#diaObject.y_fpFluxMeanErr:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Legacy forced mean/error has no finite value in this row in evidence. Prefer reviewed scienceFluxMean
++      family for summary@lsst:lasair.forced_photometry.y.psf.flux.mean.error.
+ - object#diaObject.z_fpFluxMean:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Legacy forced mean/error has no finite value in this row in evidence. Prefer reviewed scienceFluxMean
++      family for summary@lsst:lasair.forced_photometry.z.psf.flux.mean.
+ - object#diaObject.z_fpFluxMeanErr:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
+-- sherlock_object_crossmatches#Mag:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
+-- sherlock_object_crossmatches#MagErr:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
+-- sherlock_object_crossmatches#MagFilter:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
+-- sherlock_position_crossmatches#Mag:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
+-- sherlock_position_crossmatches#MagErr:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
+-- sherlock_position_crossmatches#MagFilter:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/LSST field intentionally deferred because no exact existing semantic
+-      path was selected; no ontology extension is introduced here.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Legacy forced mean/error has no finite value in this row in evidence. Prefer reviewed scienceFluxMean
++      family for summary@lsst:lasair.forced_photometry.z.psf.flux.mean.error.
+ - sherlock_position_crossmatches#classification:
+     reason: 'specialist detail: kept raw, mapped on request'
+-    candidate_meaning: 'Legacy Sherlock classification fallback. The explicit association_type supplies the per-match hypothesis.'
++    note: Legacy Sherlock classification fallback. The explicit association_type supplies the per-match hypothesis.
+ - sherlock_object_crossmatches#classification:
+     reason: 'specialist detail: kept raw, mapped on request'
+-    candidate_meaning: 'Legacy Sherlock classification fallback. The explicit association_type supplies the per-match hypothesis.'
++    note: Legacy Sherlock classification fallback. The explicit association_type supplies the per-match hypothesis.
+ - sherlock_position_crossmatches#search_name:
+     reason: 'specialist detail: kept raw, mapped on request'
+-    candidate_meaning: 'Name of the Sherlock catalogue search rule. Kept in the raw row; classificationReliability supplies the transient hypothesis method.'
++    note: Name of the Sherlock catalogue search rule. Kept in the raw row; classificationReliability supplies
++      the transient hypothesis method.
+ - sherlock_object_crossmatches#search_name:
+     reason: 'specialist detail: kept raw, mapped on request'
+-    candidate_meaning: 'Name of the Sherlock catalogue search rule. Kept in the raw row; classificationReliability supplies the transient hypothesis method.'
++    note: Name of the Sherlock catalogue search rule. Kept in the raw row; classificationReliability supplies
++      the transient hypothesis method.
+diff --git a/alertissimo/data_layer/providers/lasair/ztf/mappings.yaml b/alertissimo/data_layer/providers/lasair/ztf/mappings.yaml
+index ac0302b..9c5a9c5 100644
+--- a/alertissimo/data_layer/providers/lasair/ztf/mappings.yaml
++++ b/alertissimo/data_layer/providers/lasair/ztf/mappings.yaml
+@@ -468,6 +468,9 @@ mappings:
+   crossmatch@tns:lasair.position.dec:
+   - object#TNS.decl
+   - objects#TNS.decl
++  crossmatch@tns:lasair.time.discovery_date:
++  - object#TNS.disc_date
++  - objects#TNS.disc_date
+   crossmatch@tns:lasair.redshift:
+   - object#TNS.z
+   - objects#TNS.z
+@@ -1206,3 +1209,12 @@ transforms:
+     objects#objectData.ec_lat:
+       type: to_float
+       skip_null: true
++  crossmatch@tns:lasair.time.discovery_date:
++    object#TNS.disc_date:
++      skip_null: true
++      skip_empty: true
++      note: Native TNS discovery date string; no time conversion. The frozen TNS branch supplies the matching disc_date_mjd independently.
++    objects#TNS.disc_date:
++      skip_null: true
++      skip_empty: true
++      note: Native TNS discovery date string; no time conversion. The frozen TNS branch supplies the matching disc_date_mjd independently.
+diff --git a/alertissimo/data_layer/providers/lasair/ztf/unmapped_fields.yaml b/alertissimo/data_layer/providers/lasair/ztf/unmapped_fields.yaml
+index 558714a..56a9ea4 100644
+--- a/alertissimo/data_layer/providers/lasair/ztf/unmapped_fields.yaml
++++ b/alertissimo/data_layer/providers/lasair/ztf/unmapped_fields.yaml
+@@ -1,380 +1,476 @@
+ broker: lasair
+ origin: ztf
+-notes: Explicit semantic-debt registry produced by the representative saved-payload audit.
++notes: Reviewed Lasair native fields retained in the raw payload.
+ unmapped:
+ - cone#separation:
+-    reason: unsupported_semantic_concept
+-    candidate_meaning: Query-context angular separation is known in arcsec, but the summary record currently has no ontology-backed
+-      separation container/path for this value.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Arcsec from search center; held for the plan’s query-context design.
+ - lightcurve_candidates#programid:
+-    reason: provider_native_implementation_identifier
+-    candidate_meaning: ZTF observing-program identifier, for which the ontology has no equivalent field.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Survey/program ID; existing provenance.producer.program.id is suitable once Lasair supplies a positive
++      example.
+ - object#image_urls.cutout:
+-    reason: raw_url_ui_only_value
+-    candidate_meaning: Lasair UI cutout link rather than scientific payload data.
+-- sherlock_position_classifications#_key: &id004
+-    reason: duplicate_execution_payload_context
+-    candidate_meaning: Native transient identifier used as the key of Sherlock's classification dictionary; portfolio context
+-      already identifies the transient.
+-- sherlock_objects_classifications#_key: *id004
+-- sherlock_object_classifications#_key: *id004
+-- sherlock_position_crossmatches#catalogue_table_id: &id005
+-    reason: provider_native_implementation_identifier
+-    candidate_meaning: Internal Sherlock catalogue-table database identifier; producer name supplies the scientific provenance.
+-- sherlock_objects_crossmatches#catalogue_table_id: *id005
+-- sherlock_object_crossmatches#catalogue_table_id: *id005
+-- sherlock_position_crossmatches#catalogue_view_id: &id006
+-    reason: provider_native_implementation_identifier
+-    candidate_meaning: Internal Sherlock catalogue-view database identifier.
+-- sherlock_objects_crossmatches#catalogue_view_id: *id006
+-- sherlock_object_crossmatches#catalogue_view_id: *id006
+-- sherlock_position_crossmatches#catalogue_view_name: &id007
+-    reason: provider_native_implementation_metadata
+-    candidate_meaning: Sherlock implementation/search-view metadata, distinct from the scientific classification method in
+-      search_name.
+-- sherlock_objects_crossmatches#catalogue_view_name: *id007
+-- sherlock_object_crossmatches#catalogue_view_name: *id007
+-- sherlock_position_crossmatches#major_axis_arcsec: &id008
+-    reason: unsupported_semantic_concept
+-    candidate_meaning: Catalogue-source apparent major axis; no same-meaning crossmatch morphology path exists.
+-- sherlock_objects_crossmatches#major_axis_arcsec: *id008
+-- sherlock_object_crossmatches#major_axis_arcsec: *id008
+-- sherlock_position_crossmatches#transient_object_id: &id009
+-    reason: duplicate_execution_payload_context
+-    candidate_meaning: Sherlock's native transient identifier; it is not the identity of the matched catalogue object.
+-- sherlock_objects_crossmatches#transient_object_id: *id009
+-- sherlock_object_crossmatches#transient_object_id: *id009
+-- sherlock_position_crossmatches#catalogue_object_subtype: &id011
+-    reason: unsupported_semantic_concept
+-    candidate_meaning: Provider-native catalogue subtype with no same-meaning crossmatch path.
+-- sherlock_objects_crossmatches#catalogue_object_subtype: *id011
+-- sherlock_object_crossmatches#catalogue_object_subtype: *id011
+-- sherlock_position_crossmatches#rankScore: &id012
+-    reason: unsupported_semantic_concept
+-    candidate_meaning: Sherlock ranking score, distinct from the ordinal rank field.
+-- sherlock_objects_crossmatches#rankScore: *id012
+-- sherlock_object_crossmatches#rankScore: *id012
+-- sherlock_position_crossmatches#merged_rank: &id013
+-    reason: distinct_provider_rank_semantics
+-    candidate_meaning: Sherlock merged-group rank is distinct from the row's ordinal rank and must not be used as a fallback
+-      for crossmatch.rank without a documented equivalence.
+-- sherlock_objects_crossmatches#merged_rank: *id013
+-- sherlock_object_crossmatches#merged_rank: *id013
+-- sherlock_position_crossmatches#scale: &id014
+-    reason: ambiguous_provider_field
+-    candidate_meaning: Legacy Sherlock distance metadata whose precise semantics are not established by the observed payload.
+-- sherlock_position_crossmatches#distance: *id014
+-- sherlock_position_crossmatches#distance_modulus: *id014
+-- sherlock_objects_crossmatches#scale: *id014
+-- sherlock_object_crossmatches#scale: *id014
+-- sherlock_objects_crossmatches#distance: *id014
+-- sherlock_object_crossmatches#distance: *id014
+-- sherlock_objects_crossmatches#distance_modulus: *id014
+-- sherlock_object_crossmatches#distance_modulus: *id014
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Cutout URL or owning source ID; Phase 5.
++- sherlock_position_classifications#_key:
++    reason: bookkeeping
++    note: Table/view routing and internal identifiers, partition keys or endpoint links. Preserve the native
++      catalogue table name.
++- sherlock_objects_classifications#_key:
++    reason: bookkeeping
++    note: Table/view routing and internal identifiers, partition keys or endpoint links. Preserve the native
++      catalogue table name.
++- sherlock_object_classifications#_key:
++    reason: bookkeeping
++    note: Table/view routing and internal identifiers, partition keys or endpoint links. Preserve the native
++      catalogue table name.
++- sherlock_position_crossmatches#catalogue_table_id:
++    reason: bookkeeping
++    note: Table/view routing and internal identifiers, partition keys or endpoint links. Preserve the native
++      catalogue table name.
++- sherlock_objects_crossmatches#catalogue_table_id:
++    reason: bookkeeping
++    note: Table/view routing and internal identifiers, partition keys or endpoint links. Preserve the native
++      catalogue table name.
++- sherlock_object_crossmatches#catalogue_table_id:
++    reason: bookkeeping
++    note: Table/view routing and internal identifiers, partition keys or endpoint links. Preserve the native
++      catalogue table name.
++- sherlock_position_crossmatches#catalogue_view_id:
++    reason: bookkeeping
++    note: Table/view routing and internal identifiers, partition keys or endpoint links. Preserve the native
++      catalogue table name.
++- sherlock_objects_crossmatches#catalogue_view_id:
++    reason: bookkeeping
++    note: Table/view routing and internal identifiers, partition keys or endpoint links. Preserve the native
++      catalogue table name.
++- sherlock_object_crossmatches#catalogue_view_id:
++    reason: bookkeeping
++    note: Table/view routing and internal identifiers, partition keys or endpoint links. Preserve the native
++      catalogue table name.
++- sherlock_position_crossmatches#catalogue_view_name:
++    reason: bookkeeping
++    note: Table/view routing and internal identifiers, partition keys or endpoint links. Preserve the native
++      catalogue table name.
++- sherlock_objects_crossmatches#catalogue_view_name:
++    reason: bookkeeping
++    note: Table/view routing and internal identifiers, partition keys or endpoint links. Preserve the native
++      catalogue table name.
++- sherlock_object_crossmatches#catalogue_view_name:
++    reason: bookkeeping
++    note: Table/view routing and internal identifiers, partition keys or endpoint links. Preserve the native
++      catalogue table name.
++- sherlock_position_crossmatches#major_axis_arcsec:
++    reason: unestablished meaning
++    note: Angular axis in arcsec; verify the deployed full-axis or semi-axis convention.
++- sherlock_objects_crossmatches#major_axis_arcsec:
++    reason: unestablished meaning
++    note: Angular axis in arcsec; verify the deployed full-axis or semi-axis convention.
++- sherlock_object_crossmatches#major_axis_arcsec:
++    reason: unestablished meaning
++    note: Angular axis in arcsec; verify the deployed full-axis or semi-axis convention.
++- sherlock_position_crossmatches#transient_object_id:
++    reason: redundancy
++    note: Transient join identity repeats portfolio identity when known; position route can supply a synthetic
++      request identity.
++- sherlock_objects_crossmatches#transient_object_id:
++    reason: redundancy
++    note: Transient join identity repeats portfolio identity when known; position route can supply a synthetic
++      request identity.
++- sherlock_object_crossmatches#transient_object_id:
++    reason: redundancy
++    note: Transient join identity repeats portfolio identity when known; position route can supply a synthetic
++      request identity.
++- sherlock_position_crossmatches#catalogue_object_subtype:
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Native subtype, or multiple on a merged record; hold catalogue-specific value until observed.
++- sherlock_objects_crossmatches#catalogue_object_subtype:
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Native subtype, or multiple on a merged record; hold catalogue-specific value until observed.
++- sherlock_object_crossmatches#catalogue_object_subtype:
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Native subtype, or multiple on a merged record; hold catalogue-specific value until observed.
++- sherlock_position_crossmatches#rankScore:
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Dimensionless Sherlock ascending sort score.
++- sherlock_objects_crossmatches#rankScore:
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Dimensionless Sherlock ascending sort score.
++- sherlock_object_crossmatches#rankScore:
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Dimensionless Sherlock ascending sort score.
++- sherlock_position_crossmatches#merged_rank:
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Grouping rank for related matches; keep the canonical row rank separately.
++- sherlock_objects_crossmatches#merged_rank:
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Grouping rank for related matches; keep the canonical row rank separately.
++- sherlock_object_crossmatches#merged_rank:
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Grouping rank for related matches; keep the canonical row rank separately.
++- sherlock_position_crossmatches#scale:
++    reason: unestablished meaning
++    note: Null-only legacy aliases; the exact grouping relative to named distance estimates lacks positive evidence.
++- sherlock_position_crossmatches#distance:
++    reason: unestablished meaning
++    note: Null-only legacy aliases; the exact grouping relative to named distance estimates lacks positive evidence.
++- sherlock_position_crossmatches#distance_modulus:
++    reason: unestablished meaning
++    note: Null-only legacy aliases; the exact grouping relative to named distance estimates lacks positive evidence.
++- sherlock_objects_crossmatches#scale:
++    reason: unestablished meaning
++    note: Null-only legacy aliases; the exact grouping relative to named distance estimates lacks positive evidence.
++- sherlock_object_crossmatches#scale:
++    reason: unestablished meaning
++    note: Null-only legacy aliases; the exact grouping relative to named distance estimates lacks positive evidence.
++- sherlock_objects_crossmatches#distance:
++    reason: unestablished meaning
++    note: Null-only legacy aliases; the exact grouping relative to named distance estimates lacks positive evidence.
++- sherlock_object_crossmatches#distance:
++    reason: unestablished meaning
++    note: Null-only legacy aliases; the exact grouping relative to named distance estimates lacks positive evidence.
++- sherlock_objects_crossmatches#distance_modulus:
++    reason: unestablished meaning
++    note: Null-only legacy aliases; the exact grouping relative to named distance estimates lacks positive evidence.
++- sherlock_object_crossmatches#distance_modulus:
++    reason: unestablished meaning
++    note: Null-only legacy aliases; the exact grouping relative to named distance estimates lacks positive evidence.
+ - candidates#image_urls.Science:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Image product URL. Keep Science, Template, Difference separate for Phase 5.
+ - candidates#image_urls.Template:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Image product URL. Keep Science, Template, Difference separate for Phase 5.
+ - candidates#image_urls.Difference:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Image product URL. Keep Science, Template, Difference separate for Phase 5.
+ - candidates#imjd:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
++    reason: redundancy
++    note: Integer display MJD duplicates precise mapped observation MJD.
+ - candidates#since_now:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
++    reason: redundancy
++    note: Display age derives from the observation epoch and the render clock.
+ - candidates#json:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
++    reason: bookkeeping
++    note: Serialized candidate UI/debug representation.
+ - objects_candidates#image_urls.Science:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Image product URL. Keep Science, Template, Difference separate for Phase 5.
+ - objects_candidates#image_urls.Template:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Image product URL. Keep Science, Template, Difference separate for Phase 5.
+ - objects_candidates#image_urls.Difference:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Image product URL. Keep Science, Template, Difference separate for Phase 5.
+ - objects_candidates#imjd:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
++    reason: redundancy
++    note: Integer display MJD duplicates precise mapped observation MJD.
+ - objects_candidates#since_now:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
++    reason: redundancy
++    note: Display age derives from the observation epoch and the render clock.
+ - objects_candidates#json:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
++    reason: bookkeeping
++    note: Serialized candidate UI/debug representation.
+ - object#objectData.rasex:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
++    reason: redundancy
++    note: Sexagesimal form of mapped decimal-degree RA/Dec.
+ - objects#objectData.rasex:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
++    reason: redundancy
++    note: Sexagesimal form of mapped decimal-degree RA/Dec.
+ - object#objectData.decsex:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
++    reason: redundancy
++    note: Sexagesimal form of mapped decimal-degree RA/Dec.
+ - objects#objectData.decsex:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
++    reason: redundancy
++    note: Sexagesimal form of mapped decimal-degree RA/Dec.
+ - object#objectData.now_mjd:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
++    reason: bookkeeping
++    note: Render clock, ingestion timestamp, spatial index or endpoint diagnostic.
+ - objects#objectData.now_mjd:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
++    reason: bookkeeping
++    note: Render clock, ingestion timestamp, spatial index or endpoint diagnostic.
+ - object#objectData.mjdmin_ago:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
++    reason: redundancy
++    note: Render-clock age in days derived from mapped detection epochs.
+ - objects#objectData.mjdmin_ago:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
++    reason: redundancy
++    note: Render-clock age in days derived from mapped detection epochs.
+ - object#objectData.mjdmax_ago:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
++    reason: redundancy
++    note: Render-clock age in days derived from mapped detection epochs.
+ - objects#objectData.mjdmax_ago:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
++    reason: redundancy
++    note: Render-clock age in days derived from mapped detection epochs.
+ - object#objectData.discMag:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Discovery/latest/observed peak display value, band or epoch. ZTF photometry is in mag; LSST display
++      photometry here is nJy.
+ - objects#objectData.discMag:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Discovery/latest/observed peak display value, band or epoch. ZTF photometry is in mag; LSST display
++      photometry here is nJy.
+ - object#objectData.discFilter:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Discovery/latest/observed peak display value, band or epoch. ZTF photometry is in mag; LSST display
++      photometry here is nJy.
+ - objects#objectData.discFilter:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Discovery/latest/observed peak display value, band or epoch. ZTF photometry is in mag; LSST display
++      photometry here is nJy.
+ - object#objectData.latestMag:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Discovery/latest/observed peak display value, band or epoch. ZTF photometry is in mag; LSST display
++      photometry here is nJy.
+ - objects#objectData.latestMag:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Discovery/latest/observed peak display value, band or epoch. ZTF photometry is in mag; LSST display
++      photometry here is nJy.
+ - object#objectData.latestFilter:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Discovery/latest/observed peak display value, band or epoch. ZTF photometry is in mag; LSST display
++      photometry here is nJy.
+ - objects#objectData.latestFilter:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Discovery/latest/observed peak display value, band or epoch. ZTF photometry is in mag; LSST display
++      photometry here is nJy.
+ - object#objectData.peakMjd:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Discovery/latest/observed peak display value, band or epoch. ZTF photometry is in mag; LSST display
++      photometry here is nJy.
+ - objects#objectData.peakMjd:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Discovery/latest/observed peak display value, band or epoch. ZTF photometry is in mag; LSST display
++      photometry here is nJy.
+ - object#objectData.peakUtc:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Discovery/latest/observed peak display value, band or epoch. ZTF photometry is in mag; LSST display
++      photometry here is nJy.
+ - objects#objectData.peakUtc:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Discovery/latest/observed peak display value, band or epoch. ZTF photometry is in mag; LSST display
++      photometry here is nJy.
+ - object#objectData.peakMag:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Discovery/latest/observed peak display value, band or epoch. ZTF photometry is in mag; LSST display
++      photometry here is nJy.
+ - objects#objectData.peakMag:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Discovery/latest/observed peak display value, band or epoch. ZTF photometry is in mag; LSST display
++      photometry here is nJy.
+ - object#objectData.peakFilter:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Discovery/latest/observed peak display value, band or epoch. ZTF photometry is in mag; LSST display
++      photometry here is nJy.
+ - objects#objectData.peakFilter:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Discovery/latest/observed peak display value, band or epoch. ZTF photometry is in mag; LSST display
++      photometry here is nJy.
+ - object#count_isdiffpos:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Specialized integer count by sign, reliability, night, band or limit status; total detection count
++      is a separate field.
+ - objects#count_isdiffpos:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Specialized integer count by sign, reliability, night, band or limit status; total detection count
++      is a separate field.
+ - object#count_isdiffneg:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Specialized integer count by sign, reliability, night, band or limit status; total detection count
++      is a separate field.
+ - objects#count_isdiffneg:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Specialized integer count by sign, reliability, night, band or limit status; total detection count
++      is a separate field.
+ - object#count_noncandidate:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Specialized integer count by sign, reliability, night, band or limit status; total detection count
++      is a separate field.
+ - objects#count_noncandidate:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Specialized integer count by sign, reliability, night, band or limit status; total detection count
++      is a separate field.
+ - object#message:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
++    reason: bookkeeping
++    note: Render clock, ingestion timestamp, spatial index or endpoint diagnostic.
+ - objects#message:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
++    reason: bookkeeping
++    note: Render clock, ingestion timestamp, spatial index or endpoint diagnostic.
+ - object#sherlock.objectId:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
++    reason: redundancy
++    note: Transient join identity repeats portfolio identity when known; position route can supply a synthetic
++      request identity.
+ - objects#sherlock.objectId:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
++    reason: redundancy
++    note: Transient join identity repeats portfolio identity when known; position route can supply a synthetic
++      request identity.
+ - object#sherlock.distance:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
++    reason: unestablished meaning
++    note: Null-only legacy aliases; the exact grouping relative to named distance estimates lacks positive evidence.
+ - objects#sherlock.distance:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
++    reason: unestablished meaning
++    note: Null-only legacy aliases; the exact grouping relative to named distance estimates lacks positive evidence.
+ - object#sherlock.major_axis_arcsec:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
++    reason: unestablished meaning
++    note: Angular axis in arcsec; verify the deployed full-axis or semi-axis convention.
+ - objects#sherlock.major_axis_arcsec:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
++    reason: unestablished meaning
++    note: Angular axis in arcsec; verify the deployed full-axis or semi-axis convention.
+ - object#sherlock.annotator:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
++    reason: bookkeeping
++    note: Table/view routing and internal identifiers, partition keys or endpoint links. Preserve the native
++      catalogue table name.
+ - objects#sherlock.annotator:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
++    reason: bookkeeping
++    note: Table/view routing and internal identifiers, partition keys or endpoint links. Preserve the native
++      catalogue table name.
+ - object#sherlock.additional_output:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
++    reason: bookkeeping
++    note: Table/view routing and internal identifiers, partition keys or endpoint links. Preserve the native
++      catalogue table name.
+ - objects#sherlock.additional_output:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
++    reason: bookkeeping
++    note: Table/view routing and internal identifiers, partition keys or endpoint links. Preserve the native
++      catalogue table name.
+ - object#sherlock.summary:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Sherlock narrative summary; keep separate from the mapped candidate description.
+ - objects#sherlock.summary:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Sherlock narrative summary; keep separate from the mapped candidate description.
+ - object#TNS.tns_prefix:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: TNS designation prefix such as AT or SN; a distinct designation component.
+ - objects#TNS.tns_prefix:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: TNS designation prefix such as AT or SN; a distinct designation component.
+ - object#TNS.disc_int_name:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Discovery team’s internal designation; equals ZTF ID in the capture.
+ - objects#TNS.disc_int_name:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
+-- object#TNS.disc_date:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
+-- objects#TNS.disc_date:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Discovery team’s internal designation; equals ZTF ID in the capture.
+ - object#TNS.disc_date_mjd:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
++    reason: redundancy
++    note: Numeric discovery MJD verifies the same TNS UTC epoch reported by TNS.disc_date; retain full native
++      precision in the source payload.
+ - objects#TNS.disc_date_mjd:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
++    reason: redundancy
++    note: Numeric discovery MJD verifies the same TNS UTC epoch reported by TNS.disc_date; retain full native
++      precision in the source payload.
+ - object#TNS.lastmodified_date:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Rendered TNS catalogue update timestamp.
+ - objects#TNS.lastmodified_date:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Rendered TNS catalogue update timestamp.
+ - object#TNS.lastmodified_date_mjd:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: TNS catalogue update epoch in MJD.
+ - objects#TNS.lastmodified_date_mjd:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: TNS catalogue update epoch in MJD.
+ - object#TNS.lasairmodified_date:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
++    reason: bookkeeping
++    note: Local spatial index, join identifier, or Lasair synchronization time.
+ - objects#TNS.lasairmodified_date:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
++    reason: bookkeeping
++    note: Local spatial index, join identifier, or Lasair synchronization time.
+ - object#TNS.lasairmodified_date_mjd:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
++    reason: bookkeeping
++    note: Local spatial index, join identifier, or Lasair synchronization time.
+ - objects#TNS.lasairmodified_date_mjd:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
++    reason: bookkeeping
++    note: Local spatial index, join identifier, or Lasair synchronization time.
+ - object#TNS.sender:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: TNS submission account/group.
+ - objects#TNS.sender:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: TNS submission account/group.
+ - object#TNS.reporters:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: TNS reporters as credited.
+ - objects#TNS.reporters:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: TNS reporters as credited.
+ - object#TNS.source_group:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Data source group credited by TNS.
+ - objects#TNS.source_group:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Data source group credited by TNS.
+ - object#TNS.htm16:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
++    reason: bookkeeping
++    note: Local spatial index, join identifier, or Lasair synchronization time.
+ - objects#TNS.htm16:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
++    reason: bookkeeping
++    note: Local spatial index, join identifier, or Lasair synchronization time.
+ - object#TNS.id:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
++    reason: bookkeeping
++    note: Local spatial index, join identifier, or Lasair synchronization time.
+ - objects#TNS.id:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
++    reason: bookkeeping
++    note: Local spatial index, join identifier, or Lasair synchronization time.
+ - object#TNS.objectId:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
++    reason: redundancy
++    note: Lasair object identity, already emitted.
+ - objects#TNS.objectId:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
++    reason: redundancy
++    note: Lasair object identity, already emitted.
+ - object#TNS.wl_id:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
++    reason: bookkeeping
++    note: Local spatial index, join identifier, or Lasair synchronization time.
+ - objects#TNS.wl_id:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
++    reason: bookkeeping
++    note: Local spatial index, join identifier, or Lasair synchronization time.
+ - object#TNS.cone_id:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
++    reason: bookkeeping
++    note: Local spatial index, join identifier, or Lasair synchronization time.
+ - objects#TNS.cone_id:
+-    reason: authoritative_field_deferred
+-    candidate_meaning: Observed authoritative Lasair/ZTF field intentionally deferred; no ontology change in this close-out.
+-# Coordinates belong to the nearest reference-image source, not the FP target.
++    reason: bookkeeping
++    note: Local spatial index, join identifier, or Lasair synchronization time.
+ - forcedphot#ranr:
+-    reason: unsupported_semantic_concept
+-    candidate_meaning: Right ascension of the nearest source in the reference-image PSF catalogue, J2000 degrees (ZTF fp_hists). Forced points have no reference-image branch; do not use as target coordinates.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Reference-catalogue nearest source RA or Dec, degrees. Sentinel -99999; hold forced-point reference-source
++      attachment.
+ - forcedphot#decnr:
+-    reason: unsupported_semantic_concept
+-    candidate_meaning: Declination of the nearest source in the reference-image PSF catalogue, J2000 degrees (ZTF fp_hists). Forced points have no reference-image branch; do not use as target coordinates.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Reference-catalogue nearest source RA or Dec, degrees. Sentinel -99999; hold forced-point reference-source
++      attachment.
+ - lightcurve_forcedphot#ranr:
+-    reason: unsupported_semantic_concept
+-    candidate_meaning: Right ascension of the nearest source in the reference-image PSF catalogue, J2000 degrees (ZTF fp_hists). Forced points have no reference-image branch; do not use as target coordinates.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Reference-catalogue nearest source RA or Dec, degrees. Sentinel -99999; hold forced-point reference-source
++      attachment.
+ - lightcurve_forcedphot#decnr:
+-    reason: unsupported_semantic_concept
+-    candidate_meaning: Declination of the nearest source in the reference-image PSF catalogue, J2000 degrees (ZTF fp_hists). Forced points have no reference-image branch; do not use as target coordinates.
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: Reference-catalogue nearest source RA or Dec, degrees. Sentinel -99999; hold forced-point reference-source
++      attachment.
+ - sherlock_position_crossmatches#classification:
+     reason: 'specialist detail: kept raw, mapped on request'
+-    candidate_meaning: 'Legacy Sherlock classification fallback. The explicit association_type supplies the per-match hypothesis.'
++    note: Legacy Sherlock classification fallback. The explicit association_type supplies the per-match hypothesis.
+ - sherlock_objects_crossmatches#classification:
+     reason: 'specialist detail: kept raw, mapped on request'
+-    candidate_meaning: 'Legacy Sherlock classification fallback. The explicit association_type supplies the per-match hypothesis.'
++    note: Legacy Sherlock classification fallback. The explicit association_type supplies the per-match hypothesis.
+ - sherlock_object_crossmatches#classification:
+     reason: 'specialist detail: kept raw, mapped on request'
+-    candidate_meaning: 'Legacy Sherlock classification fallback. The explicit association_type supplies the per-match hypothesis.'
++    note: Legacy Sherlock classification fallback. The explicit association_type supplies the per-match hypothesis.
+ - object#sherlock.search_name:
+     reason: 'specialist detail: kept raw, mapped on request'
+-    candidate_meaning: 'Name of the Sherlock catalogue search rule. Kept in the raw row; classificationReliability supplies the transient hypothesis method.'
++    note: Name of the Sherlock catalogue search rule. Kept in the raw row; classificationReliability supplies
++      the transient hypothesis method.
+ - sherlock_position_crossmatches#search_name:
+     reason: 'specialist detail: kept raw, mapped on request'
+-    candidate_meaning: 'Name of the Sherlock catalogue search rule. Kept in the raw row; classificationReliability supplies the transient hypothesis method.'
++    note: Name of the Sherlock catalogue search rule. Kept in the raw row; classificationReliability supplies
++      the transient hypothesis method.
+ - sherlock_objects_crossmatches#search_name:
+     reason: 'specialist detail: kept raw, mapped on request'
+-    candidate_meaning: 'Name of the Sherlock catalogue search rule. Kept in the raw row; classificationReliability supplies the transient hypothesis method.'
++    note: Name of the Sherlock catalogue search rule. Kept in the raw row; classificationReliability supplies
++      the transient hypothesis method.
+ - sherlock_object_crossmatches#search_name:
+     reason: 'specialist detail: kept raw, mapped on request'
+-    candidate_meaning: 'Name of the Sherlock catalogue search rule. Kept in the raw row; classificationReliability supplies the transient hypothesis method.'
++    note: Name of the Sherlock catalogue search rule. Kept in the raw row; classificationReliability supplies
++      the transient hypothesis method.
+ - objects#sherlock.search_name:
+     reason: 'specialist detail: kept raw, mapped on request'
+-    candidate_meaning: 'Name of the Sherlock catalogue search rule. Kept in the raw row; classificationReliability supplies the transient hypothesis method.'
++    note: Name of the Sherlock catalogue search rule. Kept in the raw row; classificationReliability supplies
++      the transient hypothesis method.
+diff --git a/alertissimo/data_layer/semantic_model/ontology.yaml b/alertissimo/data_layer/semantic_model/ontology.yaml
+index 3bbba47..61beba4 100644
+--- a/alertissimo/data_layer/semantic_model/ontology.yaml
++++ b/alertissimo/data_layer/semantic_model/ontology.yaml
+@@ -1916,6 +1916,10 @@ levels:
+   $ref: <photometry>
+   $ref: <color>
+   $ref: <classification>
++  <time>:
++    [discovery_date]:
++      description: "Discovery date reported by the matched catalogue or service"
++      unit: datetime
+   $ref: <quality>(L6)
+   $ref: <provenance>
+   $ref: <astrometric_solution>
+diff --git a/tests/test_lasair_lsst_live_capture.py b/tests/test_lasair_lsst_live_capture.py
+index 1b6c5d7..77cd724 100644
+--- a/tests/test_lasair_lsst_live_capture.py
++++ b/tests/test_lasair_lsst_live_capture.py
+@@ -207,3 +207,25 @@ def test_lsst_forced_means_do_not_mix_unit_compatible_but_distinct_input_familie
+     unknown = detections[second['diaSourceId']]
+     assert unknown.get('image_metrics.trail.algorithm') is None
+     assert unknown.get('image_metrics.trail.fit_failed') is None
++
++
++@pytest.mark.parametrize('endpoint', ('sherlock_object', 'sherlock_position'))
++def test_lsst_sherlock_photometry_uses_compact_fallback_and_keeps_named_precision(endpoint):
++    lite = _fixture(endpoint + '_lite')
++    full = _fixture(endpoint + '_full')
++    compact, = lite['crossmatches']
++    first = full['crossmatches'][0]
++    expected = full['crossmatches']
++    assert compact['catalogue_object_id'] == first['catalogue_object_id']
++    lite_matches = [r for r in _build(endpoint, lite).records if r.semantic_type == 'crossmatch@desi:lasair']
++    assert lite_matches[0].get('photometry.r.mag') == compact['Mag'] == 20.472
++    assert lite_matches[0].get('photometry.r.mag.error') == compact['MagErr'] == 0.002
++    # Guard precedence if a broker response carries both detailed and display aliases.
++    first.update({k: compact[k] for k in ('Mag', 'MagErr', 'MagFilter')})
++    full_matches = [r for r in _build(endpoint, full).records if r.semantic_type == 'crossmatch@desi:lasair']
++    assert full_matches[0].get('photometry.r.mag') == expected[0]['_r'] == 20.4716
++    assert full_matches[0].get('photometry.r.mag.error') == expected[0]['_rErr'] == 0.00174344
++    assert [record.get('morphology.type') for record in full_matches] == ['SER', 'EXP']
++    compact['MagFilter'] = 'unknown'
++    (record,) = [r for r in _build(endpoint, lite).records if r.semantic_type == 'crossmatch@desi:lasair']
++    assert not any(k.startswith('photometry.') for k in record.fields)
+diff --git a/tests/test_lasair_registry_architecture.py b/tests/test_lasair_registry_architecture.py
+index 6155887..ae52ce5 100644
+--- a/tests/test_lasair_registry_architecture.py
++++ b/tests/test_lasair_registry_architecture.py
+@@ -274,3 +274,13 @@ def test_ztf_context_collection_mappings_and_transforms() -> None:
+         producer_transforms[raw_ref]["default"] == "unknown"
+         for raw_ref in mappings["crossmatch@{producer}:lasair.provenance.producer.id"]
+     )
++
++
++def test_lasair_raw_field_ledgers_use_the_reviewed_reasons():
++    reasons = {
++        'bookkeeping', 'redundancy', 'unestablished meaning',
++        'specialist detail: kept raw, mapped on request',
++    }
++    for origin in ('ztf', 'lsst'):
++        ledger = load(origin, 'unmapped_fields.yaml')
++        assert {entry['reason'] for row in ledger['unmapped'] for entry in row.values()} == reasons
+diff --git a/tests/test_lasair_ztf_authoritative_payloads.py b/tests/test_lasair_ztf_authoritative_payloads.py
+index 9fe67f4..64f85a4 100644
+--- a/tests/test_lasair_ztf_authoritative_payloads.py
++++ b/tests/test_lasair_ztf_authoritative_payloads.py
+@@ -228,3 +228,27 @@ def test_object_routes_keep_detection_photometry_and_never_promote_limit_mag(end
+     assert summary.get("position.galactic.latitude") == pytest.approx(16.50053694)
+     assert summary.get("position.ecliptic.longitude") == pytest.approx(128.82136807)
+     assert summary.get("position.ecliptic.latitude") == pytest.approx(-24.88175076)
++
++
++@pytest.mark.parametrize("endpoint", ["object", "objects"])
++def test_tns_discovery_date_is_native_and_distinct_from_broker_detection(endpoint):
++    import re
++    from datetime import datetime, timedelta, timezone
++
++    payload = json.loads((FIXTURES / "capture_20260813T110413Z/object_default.json").read_text())
++    upstream = payload["TNS"]
++    text = upstream["disc_date"]
++    timestamp = datetime.strptime(
++        re.sub(r"^(\d+)(?:st|nd|rd|th) ", r"\1 ", text), "%d %B %Y at %H:%M:%S"
++    ).replace(tzinfo=timezone.utc)
++    mjd = datetime(1858, 11, 17, tzinfo=timezone.utc) + timedelta(days=upstream["disc_date_mjd"])
++    assert abs((timestamp - mjd).total_seconds()) < 0.5
++    assert text == "12th November 2020 at 10:27:04"
++    # Change the broker epoch independently to verify ownership of each leaf.
++    payload["objectData"]["jdmin"] += 1.0
++    portfolio = _build(endpoint, payload if endpoint == "object" else [payload])
++    (tns,) = [r for r in portfolio.records if r.semantic_type == "crossmatch@tns:lasair"]
++    summary = next(r for r in portfolio.records if r.semantic_type == "summary@ztf:lasair")
++    assert tns.get("time.discovery_date") == text
++    assert summary.get("time.first_mjd") == payload["objectData"]["jdmin"] - 2400000.5
++    assert "time.discovery_date" not in summary.fields and "time.first_mjd" not in tns.fields
