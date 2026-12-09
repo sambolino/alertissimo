@@ -21,6 +21,7 @@ from scripts.audit_classifiers import sherlock_catalogue_findings
 
 FIXTURES = Path(__file__).parent / "fixtures/alerce/catshtm"
 ROWS = json.loads((FIXTURES / "alerce_catshtm_redshift_ngc4526.json").read_text())["responses"][0]["payload"]
+XMM_CAPTURES = json.loads((FIXTURES / "xmm_repaired.json").read_text())["captures"]
 NAMES = {'2MASS':'twomass_psc', '2MASSxsc':'twomass_xsc', 'GAIA/DR1':'gaia_dr1',
          'GAIA/DR2':'gaia_dr2', 'SDSS/DR10':'sdss_dr10', 'NEDz':'ned', 'AAVSO_VSX':'vsx',
          'UCAC4':'ucac4', 'HSCv2':'hsc_v2', 'ROSATfsc':'rosat_fsc', 'FIRST':'first',
@@ -55,11 +56,59 @@ def test_captured_catalogue_keeps_its_own_separation_and_native_identity(origin,
     assert record.get("search_radius") is None  # There was no request binding in this fixture.
 
 
-def test_xmm_is_entirely_unmapped_and_raw_receipt_stays_intact():
+@pytest.mark.parametrize("origin", ["ztf", "lsst"])
+@pytest.mark.parametrize("capture,expected", zip(XMM_CAPTURES, (16.02, 1.874)))
+def test_repaired_xmm_projects_only_verified_geometry(origin, capture, expected):
+    raw = next(row for row in capture["rows"] if "XMM" in row)
+    execution = result([raw], origin, params=capture["request"])
+    portfolio, = build_portfolios_from_execution(execution, validate_semantic_model=True)
+    record, = portfolio.records_of_type("crossmatch@xmm_dr7:alerce")
+    assert dict(record.fields) == {
+        "position.ra": raw["XMM"]["RA"]["value"],
+        "position.dec": raw["XMM"]["DEC"]["value"],
+        "separation.total": pytest.approx(expected, abs=0.001),
+        "search_radius": capture["request"]["radius"],
+    }
+    assert execution.payload == [raw]
+    assert not build_portfolios_from_execution(result([raw], origin))
+
+
+def test_legacy_xmm_geometry_is_still_held_and_receipt_stays_intact():
     raw = next(row for row in ROWS if "XMM" in row)
-    execution = result([raw])
+    execution = result([raw], params=XMM_CAPTURES[1]["request"])
     assert not build_portfolios_from_execution(execution)
     assert execution.payload == [raw]
+
+
+@pytest.mark.parametrize("origin", ["ztf", "lsst"])
+def test_catshtm_integral_float_ids_are_exact_strings(origin):
+    capture = XMM_CAPTURES[1]
+    ids = {"hsc_v2": "257111", "ucac4": "111489645", "apass": "20150341"}
+    portfolio, = build_portfolios_from_execution(result(capture["rows"], origin, params=capture["request"]))
+    for producer, expected in ids.items():
+        record, = portfolio.records_of_type(f"crossmatch@{producer}:alerce")
+        assert record.get("identity.object_id") == expected
+    for raw_value, expected in [(" 00123 ", "00123"), (2**60, str(2**60)), (123.5, None),
+                                (float(2**53), None), (True, None)]:
+        raw = [{"HSCv2": {"MatchID": {"value": raw_value}, "distance": {"value": 1, "unit": "arcsec"}}}]
+        portfolio, = build_portfolios_from_execution(result(raw, origin, params=capture["request"]))
+        record, = portfolio.records_of_type("crossmatch@hsc_v2:alerce")
+        assert record.get("identity.object_id") == expected
+
+
+@pytest.mark.parametrize("origin", ["ztf", "lsst"])
+def test_catshtm_unit_guards_use_the_same_row_and_keep_both_wise_spellings(origin):
+    raw = [{"WISE": {"ErrDec": {"unit": unit, "value": 0.36}, "distance": {"value": 2, "unit": "arcsec"}}}
+           for unit in ("arcsec", "arcse", "deg", None)]
+    raw.append({"DECaLS": {"RA": {"unit": "rad", "value": 3}, "Dec": {"unit": "deg", "value": 7},
+                          "distance": {"value": 0.1, "unit": "deg"}, "Flux_g": {"value": 4, "unit": "Jy"},
+                          "FluxErr_g": {"value": 4}}})
+    portfolio, = build_portfolios_from_execution(result(raw, origin, params={"radius": 10}))
+    assert [record.get("position.dec.error") for record in portfolio.records_of_type("crossmatch@wise_allsky:alerce")] == [
+        pytest.approx(0.0001), pytest.approx(0.0001), None, None,
+    ]
+    record, = portfolio.records_of_type("crossmatch@decals_dr5:alerce")
+    assert dict(record.fields) == {"position.dec": 7}
 
 
 class Executor:
@@ -133,8 +182,9 @@ def test_empty_and_missing_position_preserve_candidates_without_inventing_matche
 
 
 @pytest.mark.parametrize("origin", ["ztf", "lsst"])
-def test_native_catalogue_request_narrows_without_redshift_helper(graph, origin):
-    source = f'object 123456 from {origin} via alerce\nwith crossmatch from gaia_dr2 via alerce'
+@pytest.mark.parametrize("catalogue", ["gaia_dr2", "xmm_dr7"])
+def test_native_catalogue_request_narrows_without_redshift_helper(graph, origin, catalogue):
+    source = f'object 123456 from {origin} via alerce\nwith crossmatch from {catalogue} via alerce'
     validated = validate_dsl(source, graph=graph, continue_from=None)
     assert validated.is_runnable, validated.lowering_error
     plan, = validated.plan.steps[-1].endpoint_plans
@@ -377,7 +427,8 @@ def test_candidate_position_bindings_cannot_escape_their_declared_owner(tmp_path
 
 
 @pytest.mark.parametrize("origin", ["ztf", "lsst"])
-def test_catshtm_registry_transport_clears_client_defaults_before_the_physical_call(monkeypatch, origin):
+@pytest.mark.parametrize("catalogue,native", [("gaia_dr2", "GAIA/DR2"), ("xmm_dr7", "XMM")])
+def test_catshtm_registry_transport_clears_client_defaults_before_the_physical_call(monkeypatch, origin, catalogue, native):
     from alertissimo.data_layer.execution import RegistryEndpointExecutor
     seen, closed = [], []
     client = SimpleNamespace(session=SimpleNamespace(hooks={"response": []}, close=lambda: closed.append(True)))
@@ -393,9 +444,9 @@ def test_catshtm_registry_transport_clears_client_defaults_before_the_physical_c
     monkeypatch.setattr(transports.importlib, "import_module",
                         lambda name: SimpleNamespace(Alerce=lambda: client) if name == "alerce.core" else original(name))
     executed = RegistryEndpointExecutor(registry=EndpointRegistry()).execute("alerce", origin, "catshtm_crossmatch",
-        {"ra": 188.5, "dec": 7.7, "radius": 10, "catalog_name": "gaia_dr2"})
-    assert seen == [{"ra": 188.5, "dec": 7.7, "radius": 10, "catalog_name": "GAIA/DR2", "format": "json"}]
-    assert executed.payload == [{"GAIA/DR2": {"distance": {"value": 2, "unit": "arcsec"}}}]
+        {"ra": 188.5, "dec": 7.7, "radius": 10, "catalog_name": catalogue})
+    assert seen == [{"ra": 188.5, "dec": 7.7, "radius": 10, "catalog_name": native, "format": "json"}]
+    assert executed.payload == [{native: {"distance": {"value": 2, "unit": "arcsec"}}}]
     assert closed == [True]
 
 
@@ -531,19 +582,19 @@ def test_catshtm_depth_preserves_units_and_matched_source_taxa(origin):
 
 def test_catshtm_only_publishes_valid_values_and_keeps_raw_payload():
     raw = [{"DECaLS": {
-        "distance": {"value": 0},
-        "Flux_g": {"value": -1},
-        "FluxErr_g": {"value": 0},
-        "Flux_r": {"value": 0},
-        "FluxErr_r": {"value": 4},
+        "distance": {"value": 0, "unit": "arcsec"},
+        "Flux_g": {"value": -1, "unit": "nanomaggies"},
+        "FluxErr_g": {"value": 0, "unit": "nanomaggies"},
+        "Flux_r": {"value": 0, "unit": "nanomaggies"},
+        "FluxErr_r": {"value": 4, "unit": "nanomaggies"},
     }}, {"GALEX": {
-        "distance": {"value": 1},
-        "fuv_mag": {"value": -999},
-        "fuv_magerr": {"value": 0.2},
-        "nuv_mag": {"value": 18},
-        "nuv_magerr": {"value": 0.3},
+        "distance": {"value": 1, "unit": "arcsec"},
+        "fuv_mag": {"value": -999, "unit": "mag"},
+        "fuv_magerr": {"value": 0.2, "unit": "mag"},
+        "nuv_mag": {"value": 18, "unit": "mag"},
+        "nuv_magerr": {"value": 0.3, "unit": "mag"},
     }}, {"UKIDSS": {
-        "distance": {"value": 2},
+        "distance": {"value": 2, "unit": "arcsec"},
         "PSTAR": {"value": 0},
         "PGALAXY": {"value": 1.2},
         "PNOISE": {"value": True},

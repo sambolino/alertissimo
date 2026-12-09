@@ -66,7 +66,7 @@ Catalogues differ in what they measured. Grouped by the question they help answe
 
 **Is it already known?** *VSX* and *GCVS* list variable stars; *SIMBAD* is a general database of astronomical objects with a type for each; *TNS* registers transient discoveries and their spectroscopic classifications.
 
-**Does it shine at other wavelengths?** *FIRST* and *NVSS* (radio), *ROSAT* (X-ray) and *GALEX* (ultraviolet). *XMM* (X-ray) is delivered by one broker but held back (see [chapter 9](#9-what-is-not-there-and-why)).
+**Does it shine at other wavelengths?** *FIRST* and *NVSS* (radio), *ROSAT* and *XMM* (X-ray), and *GALEX* (ultraviolet). ALeRCE maps XMM positions and separations. See [chapter 9](#9-what-is-not-there-and-why).
 
 > **For astronomers**
 > Alertissimo names catalogues as **family plus release** (`gaia_dr3`, `panstarrs_dr1`, `wise_allsky`, `decals_dr5`), with bare names for living databases (`simbad`, `tns`, `ned`, `vsx`). Releases are pinned only with evidence, never from a broker's display label: Pan-STARRS was confirmed as DR1 because DR1 coordinates reproduce the ZTF packet's separations to 0.0000005″ while DR2 misses by 0.137″; ALeRCE's WISE rows were confirmed as All-Sky because they match IRSA's All-Sky source exactly, while AllWISE differs by 0.66″. Lasair's composite Sherlock views keep their composite names (`sdss_2mass_ps1`, `sdss_milliquas_gaia_desi_ps1`). Details: [provider field coverage](../provider_field_coverage.md).
@@ -120,6 +120,7 @@ The matrix below lists every catalogue producer that at least one pair can deliv
 | `unwise` | PM | PM |  |  |  |  |  |  |
 | `vsx` | P | P | L | L |  |  |  |  |
 | `wise_allsky` | PM | PM |  |  |  |  |  |  |
+| `xmm_dr7` | P | P |  |  |  |  |  |  |
 
 Letters: **I** identity; **P** position; **A** astrometry and physical parameters; **M** photometry; **Z** redshift or distance; **L** the catalogue's own label or classifier output; **H** a broker hypothesis about the transient; **·** matched, with only separation or bookkeeping mapped.
 <!-- /generated:crossmatch-matrix -->
@@ -368,10 +369,9 @@ with crossmatch via alerce, fink, lasair, antares
 > **Limitation**
 > **A catalogue's own label can't be tested inside a same-record count.** In `count(crossmatch where …)`, a path starting with `classification` is read as the top-level classification product, not the match's embedded label. Test the label with a producer-qualified path outside the count instead.
 
-**Catalogues Alertissimo receives but doesn't map yet**, each recorded in the pair's ledger with a reason:
+**Catalogue fields still held**, each recorded in the pair's ledger with a reason.
 
-- **XMM (ALeRCE):** coordinates arrive with radian-sized values under a degree label, and still disagree with the reported separations; every field is held until the upstream defect is fixed.
-- **Radio, X-ray and isophotal shapes** (FIRST and NVSS fluxes, ROSAT count rates, 2MASS XSC shapes): positions are mapped, the measurements wait for a general shape for such quantities.
+- **Radio, X-ray and isophotal shapes.** FIRST and NVSS fluxes, ROSAT count rates, XMM fluxes, hardness ratios and extent, and 2MASS XSC shapes wait for a shared representation for these measurements.
 - **Twelve catsHTM catalogues** advertised by ALeRCE's service (AKARI, CRTS, COSMOS, IPHAS, Spitzer IRAC and SAGE, PTF, SWIRE, SDSS spectroscopy, VISTA VIKING, VST ATLAS and KiDS) had no row in any capture yet.
 - **Specialist detail** (non-standard apertures, scan geometry, correlation coefficients and the like) is kept raw and mapped on request.
 
@@ -389,9 +389,10 @@ with crossmatch via alerce, fink, lasair, antares
 
 **Fink LSST module results.** On source and cone rows, a catalogue contributes a crossmatch record only when at least one mapped field has a value. SIMBAD's `Fail` marks a service failure and `nan` marks a missing type. Both leave the catalogue class unknown. Raw values remain in the receipt.
 
+**ALeRCE catsHTM.** After ALeRCE repaired XMM coordinates and separations, 30″ probes at (255.654048°, 51.868080°) and NGC 4526 returned matches at 16.02″ and 1.87″. The `xmm_dr7` producer carries position and separation when they agree with the original query geometry. ALeRCE returns no XMM source ID. Unit-dependent catsHTM values require a reviewed native unit label on the same row. WISE declination errors accept the current `arcsec` label and the older `arcse` spelling. HSC, UCAC4 and APASS integral numeric IDs are exposed as strings such as `"11065530"`. See the [fresh capture](../../tests/fixtures/alerce/catshtm/xmm_repaired.json).
+
 **Known limitations found while writing this document**
 
-- **ALeRCE: the Hubble Source Catalog ID** arrives as a decimal number and is stored as `"11065530.0"`.
 - **Fink ZTF objects have no object-level position,** so Fink's cone results carry no separation from the search centre, and Fink/ZTF can't yet serve as a counterpart source for cross-survey matching.
 - **No catalogue matches from ANTARES** for either running example, although its mappings cover many catalogues; whether that is coverage or radius was not established by these captures.
 

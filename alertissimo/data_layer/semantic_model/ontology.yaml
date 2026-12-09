@@ -737,6 +737,7 @@ levels:
       ucac4: []
       hsc_v2: []
       rosat_fsc: []
+      xmm_dr7: []
       first: []
       nvss: []
       wise_allsky: [W1, W2, W3, W4]
