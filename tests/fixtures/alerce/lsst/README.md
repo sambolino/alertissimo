@@ -57,7 +57,7 @@ Refresh the spelling hints from the fixture arrays or newer captured responses
 with the declared version. Run from the repository root.
 
 ```sh
-PYTHONPATH=. python tools/generate_feature_name_hints.py \
+PYTHONPATH=. python scripts/generate_feature_name_hints.py \
     alertissimo/data_layer/providers/alerce/lsst/mappings.yaml \
     tests/fixtures/alerce/lsst/query_features*.json \
     > alertissimo/data_layer/providers/alerce/lsst/feature_names.yaml

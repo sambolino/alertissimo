@@ -399,7 +399,8 @@ def _feature_name_hint(container, supplied, origins, brokers, producer=None, *, 
         return None
     options = {name for name in candidates if name is not None and name.casefold() == normalized.casefold()}
     if len(options) == 1:
-        return f"feature name {supplied!r} is case-sensitive; did you mean {options.pop()!r}?"
+        problem = "has native punctuation" if slash else "is case-sensitive"
+        return f"feature name {supplied!r} {problem}; did you mean {options.pop()!r}?"
     return None
 
 
