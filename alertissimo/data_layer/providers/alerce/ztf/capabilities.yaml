@@ -198,22 +198,39 @@ recipes:
   get_summary:
     - target_kind: object
       calls:
-        - endpoint: query_object
+        - &summary_object
+          endpoint: query_object
           params:
             oid: {from: step.target.ids}
     - target_kind: object
       calls:
-        - endpoint: query_features
+        - &summary_features
+          endpoint: query_features
           params:
             oid: {from: step.target.ids}
     - target_kind: object
       calls:
-        - endpoint: query_object
+        - *summary_object
+        - *summary_features
+    - target_kind: object
+      calls:
+        - &summary_magstats
+          endpoint: query_magstats
           params:
             oid: {from: step.target.ids}
-        - endpoint: query_features
-          params:
-            oid: {from: step.target.ids}
+    - target_kind: object
+      calls:
+        - *summary_object
+        - *summary_magstats
+    - target_kind: object
+      calls:
+        - *summary_features
+        - *summary_magstats
+    - target_kind: object
+      calls:
+        - *summary_object
+        - *summary_features
+        - *summary_magstats
   get_classification:
     - calls:
         - endpoint: query_probabilities

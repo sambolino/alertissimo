@@ -169,6 +169,9 @@ def test_real_forced_photometry_astrometry_calibration_and_reference_source():
     assert fields["position.ra"] == 313.7732871
     assert fields["position.dec"] == 39.0979821
     assert fields["time.mjd"] == 60911.23585649999
+    assert fields["provenance.producer.rcid"] == row["rcid"] == 22
+    lightcurve, = (record for record in portfolio.records if record.semantic_type == "lightcurve@ztf:alerce")
+    assert lightcurve.fields["forced_photometry_points"][0]["provenance.producer.rcid"] == 22
     assert fields["time.exposure"] == 30.0
     assert fields["forced_photometry.g.mag"] == 17.28768539428711
     assert fields["forced_photometry.g.mag.error"] == 0.010026260279119015
@@ -214,3 +217,37 @@ def test_real_classifier_row_uses_classifier_as_producer_and_alerce_as_channel()
         "assessment.SNIa.taxon": (2222,),
     }
     assert portfolio.edges == ()
+
+def test_ztf_magstats_keeps_native_band_statistics_and_epochs():
+    rows = _fixture("query_magstats")
+    g, r = _build("query_magstats", rows).records
+    assert g.internal_source.payload_index == 0
+    assert r.internal_source.payload_index == 1
+    for record, band, count, first, last in (
+        (g, "g", 677, 58286.43, 61032.094),
+        (r, "r", 367, 58293.48, 61030.156),
+    ):
+        source = rows[record.internal_source.payload_index]
+        stem = f"photometry.{band}.psf.mag"
+        assert dict(record.fields) == {
+            f"{stem}.mean": source["magmean"],
+            f"{stem}.median": source["magmedian"],
+            f"{stem}.minimum": source["magmin"],
+            f"{stem}.maximum": source["magmax"],
+            f"{stem}.sigma": source["magsigma"],
+            f"{stem}.first": source["magfirst"],
+            f"{stem}.first.mjd": first,
+            f"{stem}.last": source["maglast"],
+            f"{stem}.last.mjd": last,
+            f"{stem}.measurement_count": count,
+        }
+        assert record.fields[f"{stem}.minimum"] < record.fields[f"{stem}.maximum"]
+
+    partial, = _build("query_magstats", [
+        {**rows[0], "magfirst": None, "lastmjd": float("nan")},
+        {**rows[1], "fid": 99},
+    ]).records
+    assert partial.get("photometry.g.psf.mag.first.mjd") == 58286.43
+    assert "photometry.g.psf.mag.first" not in partial.fields
+    assert partial.get("photometry.g.psf.mag.last") == rows[0]["maglast"]
+    assert "photometry.g.psf.mag.last.mjd" not in partial.fields

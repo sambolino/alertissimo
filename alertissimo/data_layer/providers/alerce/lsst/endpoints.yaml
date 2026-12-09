@@ -424,54 +424,33 @@ endpoints:
     - oid
     post_filter: true
   query_magstats:
-    enabled: false
+    enabled: true
     audit:
-      status: known_unsupported
-      selected_oid:
+      status: ok
+      selected_oid: '170587117485817955'
       documented_models:
       - magstats
-      documented_field_count: 26
-      observed_top_field_count: 0
-      observed_flat_field_count: 0
-      note: Multisurvey query_magstats not implemented in current ALeRCE client/backend.
+      observed_top_field_count: 82
+      observed_flat_field_count: 82
+      observed_row_count: 1
+    path: /magstat_api/magstats
+    method: GET
+    description: Rubin DiaObject photometric statistics snapshot.
     transport:
-      kind: python
-      module: alerce.core
-      client: Alerce
-      method: query_magstats
+      kind: rest
+      url: https://api-lsst.alerce.online/magstat_api/magstats
       fixed_params:
-        survey: lsst
+        survey_id: lsst
     params:
       oid:
         type: integer
         required: true
-        description: Physical oid parameter accepted by query_magstats.
-      format:
-        type: string
-        default: json
-        enum:
-        - json
-        - pandas
-        - votable
-        - csv
-        role: output_format
-        description: Physical format parameter accepted by query_magstats.
-      index:
-        type: string
-        required: false
-        role: client_formatting
-        description: Physical index parameter accepted by query_magstats.
-      sort:
-        type: string
-        required: false
-        role: client_formatting
-        description: Physical sort parameter accepted by query_magstats.
+        bind: target_id
+        description: Rubin object identifier.
     output:
       type: array
-      item: magnitude_statistics
-    disabled_reason: ALeRCE 2.3.1 multisurvey query_magstats raises NotImplementedError; no active payload mapping is registered.
+      item: photometric_statistics
     operation_types:
-    - magnitude_statistics
     - object_summary
     server_filters:
     - oid

@@ -515,6 +515,7 @@ endpoints:
       oid:
         type: string
         required: true
+        bind: target_id
         description: Physical oid parameter accepted by query_magstats.
       format:
         type: string

@@ -1,40 +1,43 @@
 broker: alerce
 origin: ztf
-notes: Audited fields are retained only when their current provider semantics cannot be represented faithfully.
+notes: Reviewed ALeRCE native fields retained in raw receipts.
 unmapped:
 - catshtm_crossmatch#WISE.Dec.unit: &id001
-    reason: catalogue_depth_deferred
-    note: Catalogue depth reserved for phase 4; identity/separation/redshift only. Native WISE ErrDec unit arcse is a
-      documented typo, not copied into semantic units.
+    reason: bookkeeping
 - catshtm_crossmatch#WISE.Dist_2MASS.unit: *id001
-- catshtm_crossmatch#WISE.Dist_2MASS.value: *id001
-- catshtm_crossmatch#WISE.ErrDec.unit: *id001
+- catshtm_crossmatch#WISE.Dist_2MASS.value: &id002
+    reason: 'specialist detail: kept raw, mapped on request'
+- catshtm_crossmatch#WISE.ErrDec.unit:
+    reason: bookkeeping
+    note: Service spells arcsec as arcse; the unit string is kept in the raw receipt.
 - catshtm_crossmatch#WISE.ErrRA.unit: *id001
-- catshtm_crossmatch#WISE.ErrRA.value: *id001
+- catshtm_crossmatch#WISE.ErrRA.value:
+    reason: unestablished meaning
+    note: RA uncertainty lacks a reviewed projection convention.
 - catshtm_crossmatch#WISE.MagErr_H.unit: *id001
-- catshtm_crossmatch#WISE.MagErr_H.value: *id001
+- catshtm_crossmatch#WISE.MagErr_H.value: *id002
 - catshtm_crossmatch#WISE.MagErr_J.unit: *id001
-- catshtm_crossmatch#WISE.MagErr_J.value: *id001
+- catshtm_crossmatch#WISE.MagErr_J.value: *id002
 - catshtm_crossmatch#WISE.MagErr_K.unit: *id001
-- catshtm_crossmatch#WISE.MagErr_K.value: *id001
+- catshtm_crossmatch#WISE.MagErr_K.value: *id002
 - catshtm_crossmatch#WISE.MagErr_W1.unit: *id001
 - catshtm_crossmatch#WISE.MagErr_W2.unit: *id001
 - catshtm_crossmatch#WISE.MagErr_W3.unit: *id001
 - catshtm_crossmatch#WISE.MagErr_W4.unit: *id001
 - catshtm_crossmatch#WISE.Mag_H.unit: *id001
-- catshtm_crossmatch#WISE.Mag_H.value: *id001
+- catshtm_crossmatch#WISE.Mag_H.value: *id002
 - catshtm_crossmatch#WISE.Mag_J.unit: *id001
-- catshtm_crossmatch#WISE.Mag_J.value: *id001
+- catshtm_crossmatch#WISE.Mag_J.value: *id002
 - catshtm_crossmatch#WISE.Mag_K.unit: *id001
-- catshtm_crossmatch#WISE.Mag_K.value: *id001
+- catshtm_crossmatch#WISE.Mag_K.value: *id002
 - catshtm_crossmatch#WISE.Mag_W1.unit: *id001
 - catshtm_crossmatch#WISE.Mag_W2.unit: *id001
 - catshtm_crossmatch#WISE.Mag_W3.unit: *id001
 - catshtm_crossmatch#WISE.Mag_W4.unit: *id001
 - catshtm_crossmatch#WISE.MeanMJD_W1.unit: *id001
-- catshtm_crossmatch#WISE.MeanMJD_W1.value: *id001
+- catshtm_crossmatch#WISE.MeanMJD_W1.value: *id002
 - catshtm_crossmatch#WISE.PA_2MASS.unit: *id001
-- catshtm_crossmatch#WISE.PA_2MASS.value: *id001
+- catshtm_crossmatch#WISE.PA_2MASS.value: *id002
 - catshtm_crossmatch#WISE.RA.unit: *id001
 - catshtm_crossmatch#WISE.RChi2_W1.unit: *id001
 - catshtm_crossmatch#WISE.RChi2_W2.unit: *id001
@@ -45,985 +48,878 @@ unmapped:
 - catshtm_crossmatch#WISE.SNR_W3.unit: *id001
 - catshtm_crossmatch#WISE.SNR_W4.unit: *id001
 - catshtm_crossmatch#WISE.Sky_W1.unit: *id001
-- catshtm_crossmatch#WISE.Sky_W1.value: *id001
+- catshtm_crossmatch#WISE.Sky_W1.value: *id002
 - catshtm_crossmatch#WISE.Sky_W2.unit: *id001
-- catshtm_crossmatch#WISE.Sky_W2.value: *id001
+- catshtm_crossmatch#WISE.Sky_W2.value: *id002
 - catshtm_crossmatch#WISE.Sky_W3.unit: *id001
-- catshtm_crossmatch#WISE.Sky_W3.value: *id001
+- catshtm_crossmatch#WISE.Sky_W3.value: *id002
 - catshtm_crossmatch#WISE.Sky_W4.unit: *id001
-- catshtm_crossmatch#WISE.Sky_W4.value: *id001
+- catshtm_crossmatch#WISE.Sky_W4.value: *id002
 - catshtm_crossmatch#WISE.VarL_W1.unit: *id001
-- catshtm_crossmatch#WISE.VarL_W1.value: *id001
+- catshtm_crossmatch#WISE.VarL_W1.value: *id002
 - catshtm_crossmatch#WISE.VarL_W2.unit: *id001
-- catshtm_crossmatch#WISE.VarL_W2.value: *id001
+- catshtm_crossmatch#WISE.VarL_W2.value: *id002
 - catshtm_crossmatch#WISE.VarL_W3.unit: *id001
-- catshtm_crossmatch#WISE.VarL_W3.value: *id001
+- catshtm_crossmatch#WISE.VarL_W3.value: *id002
 - catshtm_crossmatch#WISE.VarL_W4.unit: *id001
-- catshtm_crossmatch#WISE.VarL_W4.value: *id001
+- catshtm_crossmatch#WISE.VarL_W4.value: *id002
 - catshtm_crossmatch#WISE.distance.unit: *id001
-- catshtm_crossmatch#unWISE.Dec.unit: &id002
-    reason: catalogue_depth_deferred
-    note: Catalogue depth reserved for phase 4; identity/separation/redshift only. Unit metadata retained in raw receipt;
-      mapped value units are declared in mapping notes and ontology.
-- catshtm_crossmatch#unWISE.ErrMag_w1.unit: *id002
-- catshtm_crossmatch#unWISE.ErrMag_w2.unit: *id002
-- catshtm_crossmatch#unWISE.FlagsAdd_w1.unit: *id002
+- catshtm_crossmatch#unWISE.Dec.unit: *id001
+- catshtm_crossmatch#unWISE.ErrMag_w1.unit: *id001
+- catshtm_crossmatch#unWISE.ErrMag_w2.unit: *id001
+- catshtm_crossmatch#unWISE.FlagsAdd_w1.unit: *id001
 - catshtm_crossmatch#unWISE.FlagsAdd_w1.value: *id002
-- catshtm_crossmatch#unWISE.FlagsAdd_w2.unit: *id002
+- catshtm_crossmatch#unWISE.FlagsAdd_w2.unit: *id001
 - catshtm_crossmatch#unWISE.FlagsAdd_w2.value: *id002
-- catshtm_crossmatch#unWISE.Flags_w1.unit: *id002
+- catshtm_crossmatch#unWISE.Flags_w1.unit: *id001
 - catshtm_crossmatch#unWISE.Flags_w1.value: *id002
-- catshtm_crossmatch#unWISE.Flags_w2.unit: *id002
+- catshtm_crossmatch#unWISE.Flags_w2.unit: *id001
 - catshtm_crossmatch#unWISE.Flags_w2.value: *id002
-- catshtm_crossmatch#unWISE.MagAB_w1.unit: *id002
-- catshtm_crossmatch#unWISE.MagAB_w2.unit: *id002
-- catshtm_crossmatch#unWISE.N_w1.unit: *id002
+- catshtm_crossmatch#unWISE.MagAB_w1.unit: *id001
+- catshtm_crossmatch#unWISE.MagAB_w2.unit: *id001
+- catshtm_crossmatch#unWISE.N_w1.unit: *id001
 - catshtm_crossmatch#unWISE.N_w1.value: *id002
-- catshtm_crossmatch#unWISE.N_w2.unit: *id002
+- catshtm_crossmatch#unWISE.N_w2.unit: *id001
 - catshtm_crossmatch#unWISE.N_w2.value: *id002
-- catshtm_crossmatch#unWISE.RA.unit: *id002
-- catshtm_crossmatch#unWISE.SkyMag_w1.unit: *id002
+- catshtm_crossmatch#unWISE.RA.unit: *id001
+- catshtm_crossmatch#unWISE.SkyMag_w1.unit: *id001
 - catshtm_crossmatch#unWISE.SkyMag_w1.value: *id002
-- catshtm_crossmatch#unWISE.SkyMag_w2.unit: *id002
+- catshtm_crossmatch#unWISE.SkyMag_w2.unit: *id001
 - catshtm_crossmatch#unWISE.SkyMag_w2.value: *id002
-- catshtm_crossmatch#unWISE.distance.unit: *id002
-- catshtm_crossmatch#2MASS.Dec.unit: *id002
-- catshtm_crossmatch#2MASS.Epoch.unit: *id002
-- catshtm_crossmatch#2MASS.ErrMaj.unit: *id002
-- catshtm_crossmatch#2MASS.MagErr_H.unit: *id002
-- catshtm_crossmatch#2MASS.MagErr_J.unit: *id002
-- catshtm_crossmatch#2MASS.MagErr_K.unit: *id002
-- catshtm_crossmatch#2MASS.Mag_H.unit: *id002
-- catshtm_crossmatch#2MASS.Mag_J.unit: *id002
-- catshtm_crossmatch#2MASS.Mag_K.unit: *id002
-- catshtm_crossmatch#2MASS.RA.unit: *id002
-- catshtm_crossmatch#2MASS.distance.unit: *id002
-- catshtm_crossmatch#GAIA/DR1.Dec.unit: *id002
-- catshtm_crossmatch#GAIA/DR1.ErrDec.unit: *id002
-- catshtm_crossmatch#GAIA/DR1.ErrMagG.unit: *id002
-- catshtm_crossmatch#GAIA/DR1.ErrRA.unit: *id002
-- catshtm_crossmatch#GAIA/DR1.ExcessNoise.unit: *id002
-- catshtm_crossmatch#GAIA/DR1.ExcessNoiseSig.unit: *id002
-- catshtm_crossmatch#GAIA/DR1.MagG.unit: *id002
-- catshtm_crossmatch#GAIA/DR1.RA.unit: *id002
-- catshtm_crossmatch#GAIA/DR1.distance.unit: *id002
-- catshtm_crossmatch#GAIA/DR2.A_G.unit: *id002
-- catshtm_crossmatch#GAIA/DR2.Dec.unit: *id002
-- catshtm_crossmatch#GAIA/DR2.Epoch.unit: *id002
-- catshtm_crossmatch#GAIA/DR2.ErrDec.unit: *id002
-- catshtm_crossmatch#GAIA/DR2.ErrPMDec.unit: *id002
-- catshtm_crossmatch#GAIA/DR2.ErrPMRA.unit: *id002
-- catshtm_crossmatch#GAIA/DR2.ErrPlx.unit: *id002
-- catshtm_crossmatch#GAIA/DR2.ErrRA.unit: *id002
-- catshtm_crossmatch#GAIA/DR2.ErrRV.unit: *id002
+- catshtm_crossmatch#unWISE.distance.unit: *id001
+- catshtm_crossmatch#2MASS.Dec.unit: *id001
+- catshtm_crossmatch#2MASS.Epoch.unit: *id001
+- catshtm_crossmatch#2MASS.ErrMaj.unit: *id001
+- catshtm_crossmatch#2MASS.MagErr_H.unit: *id001
+- catshtm_crossmatch#2MASS.MagErr_J.unit: *id001
+- catshtm_crossmatch#2MASS.MagErr_K.unit: *id001
+- catshtm_crossmatch#2MASS.Mag_H.unit: *id001
+- catshtm_crossmatch#2MASS.Mag_J.unit: *id001
+- catshtm_crossmatch#2MASS.Mag_K.unit: *id001
+- catshtm_crossmatch#2MASS.RA.unit: *id001
+- catshtm_crossmatch#2MASS.distance.unit: *id001
+- catshtm_crossmatch#GAIA/DR1.Dec.unit: *id001
+- catshtm_crossmatch#GAIA/DR1.ErrDec.unit: *id001
+- catshtm_crossmatch#GAIA/DR1.ErrMagG.unit: *id001
+- catshtm_crossmatch#GAIA/DR1.ErrRA.unit: *id001
+- catshtm_crossmatch#GAIA/DR1.ExcessNoise.unit: *id001
+- catshtm_crossmatch#GAIA/DR1.ExcessNoiseSig.unit: *id001
+- catshtm_crossmatch#GAIA/DR1.MagG.unit: *id001
+- catshtm_crossmatch#GAIA/DR1.RA.unit: *id001
+- catshtm_crossmatch#GAIA/DR1.distance.unit: *id001
+- catshtm_crossmatch#GAIA/DR2.A_G.unit: *id001
+- catshtm_crossmatch#GAIA/DR2.Dec.unit: *id001
+- catshtm_crossmatch#GAIA/DR2.Epoch.unit: *id001
+- catshtm_crossmatch#GAIA/DR2.ErrDec.unit: *id001
+- catshtm_crossmatch#GAIA/DR2.ErrPMDec.unit: *id001
+- catshtm_crossmatch#GAIA/DR2.ErrPMRA.unit: *id001
+- catshtm_crossmatch#GAIA/DR2.ErrPlx.unit: *id001
+- catshtm_crossmatch#GAIA/DR2.ErrRA.unit: *id001
+- catshtm_crossmatch#GAIA/DR2.ErrRV.unit: *id001
 - catshtm_crossmatch#GAIA/DR2.ErrRV.value: *id002
-- catshtm_crossmatch#GAIA/DR2.ExcessNoise.unit: *id002
-- catshtm_crossmatch#GAIA/DR2.ExcessNoiseSig.unit: *id002
-- catshtm_crossmatch#GAIA/DR2.MagErr_BP.unit: *id002
-- catshtm_crossmatch#GAIA/DR2.MagErr_G.unit: *id002
-- catshtm_crossmatch#GAIA/DR2.MagErr_RP.unit: *id002
-- catshtm_crossmatch#GAIA/DR2.Mag_BP.unit: *id002
-- catshtm_crossmatch#GAIA/DR2.Mag_G.unit: *id002
-- catshtm_crossmatch#GAIA/DR2.Mag_RP.unit: *id002
-- catshtm_crossmatch#GAIA/DR2.PMDec.unit: *id002
-- catshtm_crossmatch#GAIA/DR2.PMRA.unit: *id002
-- catshtm_crossmatch#GAIA/DR2.Plx.unit: *id002
-- catshtm_crossmatch#GAIA/DR2.RA.unit: *id002
-- catshtm_crossmatch#GAIA/DR2.RA_Dec_Corr.unit: *id002
+- catshtm_crossmatch#GAIA/DR2.ExcessNoise.unit: *id001
+- catshtm_crossmatch#GAIA/DR2.ExcessNoiseSig.unit: *id001
+- catshtm_crossmatch#GAIA/DR2.MagErr_BP.unit: *id001
+- catshtm_crossmatch#GAIA/DR2.MagErr_G.unit: *id001
+- catshtm_crossmatch#GAIA/DR2.MagErr_RP.unit: *id001
+- catshtm_crossmatch#GAIA/DR2.Mag_BP.unit: *id001
+- catshtm_crossmatch#GAIA/DR2.Mag_G.unit: *id001
+- catshtm_crossmatch#GAIA/DR2.Mag_RP.unit: *id001
+- catshtm_crossmatch#GAIA/DR2.PMDec.unit: *id001
+- catshtm_crossmatch#GAIA/DR2.PMRA.unit: *id001
+- catshtm_crossmatch#GAIA/DR2.Plx.unit: *id001
+- catshtm_crossmatch#GAIA/DR2.RA.unit: *id001
+- catshtm_crossmatch#GAIA/DR2.RA_Dec_Corr.unit: *id001
 - catshtm_crossmatch#GAIA/DR2.RA_Dec_Corr.value: *id002
-- catshtm_crossmatch#GAIA/DR2.RV.unit: *id002
+- catshtm_crossmatch#GAIA/DR2.RV.unit: *id001
 - catshtm_crossmatch#GAIA/DR2.RV.value: *id002
-- catshtm_crossmatch#GAIA/DR2.Teff.unit: *id002
-- catshtm_crossmatch#GAIA/DR2.Teff_high.unit: *id002
-- catshtm_crossmatch#GAIA/DR2.Teff_low.unit: *id002
-- catshtm_crossmatch#GAIA/DR2.VarFlag.unit: *id002
-- catshtm_crossmatch#GAIA/DR2.VarFlag.value: *id002
-- catshtm_crossmatch#GAIA/DR2.distance.unit: *id002
+- catshtm_crossmatch#GAIA/DR2.Teff.unit: *id001
+- catshtm_crossmatch#GAIA/DR2.Teff_high.unit: *id001
+- catshtm_crossmatch#GAIA/DR2.Teff_low.unit: *id001
+- catshtm_crossmatch#GAIA/DR2.VarFlag.unit: *id001
+- catshtm_crossmatch#GAIA/DR2.VarFlag.value: &id005
+    reason: unestablished meaning
+- catshtm_crossmatch#GAIA/DR2.distance.unit: *id001
 - catshtm_crossmatch#XMM.DEC.unit: &id003
-    reason: upstream_coordinate_and_separation_defect
+    reason: unestablished meaning
     note: 'XMM upstream defect: radians labelled degrees; even radians yield 16.0/1.87 arcsec, inconsistent with reported
       0.403/0.033 arcsec. Map nothing; report to ALeRCE. Never correct units.'
 - catshtm_crossmatch#XMM.DEC.value: *id003
-- catshtm_crossmatch#XMM.EP_8_FLUX.unit: *id003
-- catshtm_crossmatch#XMM.EP_8_FLUX.value: *id003
-- catshtm_crossmatch#XMM.EP_8_FLUX_ERR.unit: *id003
-- catshtm_crossmatch#XMM.EP_8_FLUX_ERR.value: *id003
-- catshtm_crossmatch#XMM.EP_EXTENT.unit: *id003
-- catshtm_crossmatch#XMM.EP_EXTENT.value: *id003
-- catshtm_crossmatch#XMM.EP_HR1.unit: *id003
-- catshtm_crossmatch#XMM.EP_HR1.value: *id003
-- catshtm_crossmatch#XMM.EP_HR2.unit: *id003
-- catshtm_crossmatch#XMM.EP_HR2.value: *id003
-- catshtm_crossmatch#XMM.EP_HR3.unit: *id003
-- catshtm_crossmatch#XMM.EP_HR3.value: *id003
-- catshtm_crossmatch#XMM.EP_HR4.unit: *id003
-- catshtm_crossmatch#XMM.EP_HR4.value: *id003
-- catshtm_crossmatch#XMM.MJD_FIRST.unit: *id003
-- catshtm_crossmatch#XMM.MJD_FIRST.value: *id003
-- catshtm_crossmatch#XMM.MJD_LAST.unit: *id003
-- catshtm_crossmatch#XMM.MJD_LAST.value: *id003
-- catshtm_crossmatch#XMM.N_DETECTIONS.unit: *id003
-- catshtm_crossmatch#XMM.N_DETECTIONS.value: *id003
-- catshtm_crossmatch#XMM.POSERR.unit: *id003
-- catshtm_crossmatch#XMM.POSERR.value: *id003
+- catshtm_crossmatch#XMM.EP_8_FLUX.unit: &id004
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: 'XMM upstream defect: radians labelled degrees; even radians yield 16.0/1.87 arcsec, inconsistent with reported
+      0.403/0.033 arcsec. Map nothing; report to ALeRCE. Never correct units.'
+- catshtm_crossmatch#XMM.EP_8_FLUX.value: *id004
+- catshtm_crossmatch#XMM.EP_8_FLUX_ERR.unit: *id004
+- catshtm_crossmatch#XMM.EP_8_FLUX_ERR.value: *id004
+- catshtm_crossmatch#XMM.EP_EXTENT.unit: *id004
+- catshtm_crossmatch#XMM.EP_EXTENT.value: *id004
+- catshtm_crossmatch#XMM.EP_HR1.unit: *id004
+- catshtm_crossmatch#XMM.EP_HR1.value: *id004
+- catshtm_crossmatch#XMM.EP_HR2.unit: *id004
+- catshtm_crossmatch#XMM.EP_HR2.value: *id004
+- catshtm_crossmatch#XMM.EP_HR3.unit: *id004
+- catshtm_crossmatch#XMM.EP_HR3.value: *id004
+- catshtm_crossmatch#XMM.EP_HR4.unit: *id004
+- catshtm_crossmatch#XMM.EP_HR4.value: *id004
+- catshtm_crossmatch#XMM.MJD_FIRST.unit: *id004
+- catshtm_crossmatch#XMM.MJD_FIRST.value: *id004
+- catshtm_crossmatch#XMM.MJD_LAST.unit: *id004
+- catshtm_crossmatch#XMM.MJD_LAST.value: *id004
+- catshtm_crossmatch#XMM.N_DETECTIONS.unit: *id004
+- catshtm_crossmatch#XMM.N_DETECTIONS.value: *id004
+- catshtm_crossmatch#XMM.POSERR.unit: *id004
+- catshtm_crossmatch#XMM.POSERR.value: *id004
 - catshtm_crossmatch#XMM.RA.unit: *id003
 - catshtm_crossmatch#XMM.RA.value: *id003
-- catshtm_crossmatch#XMM.VAR_FLAG.unit: *id003
-- catshtm_crossmatch#XMM.VAR_FLAG.value: *id003
+- catshtm_crossmatch#XMM.VAR_FLAG.unit: *id004
+- catshtm_crossmatch#XMM.VAR_FLAG.value: *id004
 - catshtm_crossmatch#XMM.distance.unit: *id003
 - catshtm_crossmatch#XMM.distance.value: *id003
-- catshtm_crossmatch#FIRST.Dec.unit: *id002
-- catshtm_crossmatch#FIRST.Fint.unit: *id002
+- catshtm_crossmatch#FIRST.Dec.unit: *id001
+- catshtm_crossmatch#FIRST.Fint.unit: *id001
 - catshtm_crossmatch#FIRST.Fint.value: *id002
-- catshtm_crossmatch#FIRST.FitMajor.unit: *id002
+- catshtm_crossmatch#FIRST.FitMajor.unit: *id001
 - catshtm_crossmatch#FIRST.FitMajor.value: *id002
-- catshtm_crossmatch#FIRST.FitMinor.unit: *id002
+- catshtm_crossmatch#FIRST.FitMinor.unit: *id001
 - catshtm_crossmatch#FIRST.FitMinor.value: *id002
-- catshtm_crossmatch#FIRST.FitPosAng.unit: *id002
+- catshtm_crossmatch#FIRST.FitPosAng.unit: *id001
 - catshtm_crossmatch#FIRST.FitPosAng.value: *id002
-- catshtm_crossmatch#FIRST.Fpeak.unit: *id002
+- catshtm_crossmatch#FIRST.Fpeak.unit: *id001
 - catshtm_crossmatch#FIRST.Fpeak.value: *id002
-- catshtm_crossmatch#FIRST.Major.unit: *id002
+- catshtm_crossmatch#FIRST.Major.unit: *id001
 - catshtm_crossmatch#FIRST.Major.value: *id002
-- catshtm_crossmatch#FIRST.Minor.unit: *id002
+- catshtm_crossmatch#FIRST.Minor.unit: *id001
 - catshtm_crossmatch#FIRST.Minor.value: *id002
-- catshtm_crossmatch#FIRST.PosAng.unit: *id002
+- catshtm_crossmatch#FIRST.PosAng.unit: *id001
 - catshtm_crossmatch#FIRST.PosAng.value: *id002
-- catshtm_crossmatch#FIRST.RA.unit: *id002
-- catshtm_crossmatch#FIRST.SideProb.unit: *id002
+- catshtm_crossmatch#FIRST.RA.unit: *id001
+- catshtm_crossmatch#FIRST.SideProb.unit: *id001
 - catshtm_crossmatch#FIRST.SideProb.value: *id002
-- catshtm_crossmatch#FIRST.StartMJD.unit: *id002
-- catshtm_crossmatch#FIRST.StartMJD.value: *id002
-- catshtm_crossmatch#FIRST.StopMJD.unit: *id002
-- catshtm_crossmatch#FIRST.StopMJD.value: *id002
-- catshtm_crossmatch#FIRST.distance.unit: *id002
-- catshtm_crossmatch#FIRST.rms.unit: *id002
+- catshtm_crossmatch#FIRST.StartMJD.unit: *id005
+- catshtm_crossmatch#FIRST.StartMJD.value: *id005
+- catshtm_crossmatch#FIRST.StopMJD.unit: *id005
+- catshtm_crossmatch#FIRST.StopMJD.value: *id005
+- catshtm_crossmatch#FIRST.distance.unit: *id001
+- catshtm_crossmatch#FIRST.rms.unit: *id001
 - catshtm_crossmatch#FIRST.rms.value: *id002
-- catshtm_crossmatch#2MASSxsc.Dec.unit: *id002
-- catshtm_crossmatch#2MASSxsc.H_K20e.unit: *id002
-- catshtm_crossmatch#2MASSxsc.Hb_a.unit: *id002
+- catshtm_crossmatch#2MASSxsc.Dec.unit: *id001
+- catshtm_crossmatch#2MASSxsc.H_K20e.unit: *id001
+- catshtm_crossmatch#2MASSxsc.Hb_a.unit: *id001
 - catshtm_crossmatch#2MASSxsc.Hb_a.value: *id002
-- catshtm_crossmatch#2MASSxsc.Hpa.unit: *id002
+- catshtm_crossmatch#2MASSxsc.Hpa.unit: *id001
 - catshtm_crossmatch#2MASSxsc.Hpa.value: *id002
-- catshtm_crossmatch#2MASSxsc.J_K20e.unit: *id002
-- catshtm_crossmatch#2MASSxsc.Jb_a.unit: *id002
+- catshtm_crossmatch#2MASSxsc.J_K20e.unit: *id001
+- catshtm_crossmatch#2MASSxsc.Jb_a.unit: *id001
 - catshtm_crossmatch#2MASSxsc.Jb_a.value: *id002
-- catshtm_crossmatch#2MASSxsc.Jpa.unit: *id002
+- catshtm_crossmatch#2MASSxsc.Jpa.unit: *id001
 - catshtm_crossmatch#2MASSxsc.Jpa.value: *id002
-- catshtm_crossmatch#2MASSxsc.K_K20e.unit: *id002
-- catshtm_crossmatch#2MASSxsc.Kb_a.unit: *id002
+- catshtm_crossmatch#2MASSxsc.K_K20e.unit: *id001
+- catshtm_crossmatch#2MASSxsc.Kb_a.unit: *id001
 - catshtm_crossmatch#2MASSxsc.Kb_a.value: *id002
-- catshtm_crossmatch#2MASSxsc.Kpa.unit: *id002
+- catshtm_crossmatch#2MASSxsc.Kpa.unit: *id001
 - catshtm_crossmatch#2MASSxsc.Kpa.value: *id002
-- catshtm_crossmatch#2MASSxsc.RA.unit: *id002
-- catshtm_crossmatch#2MASSxsc.distance.unit: *id002
-- catshtm_crossmatch#2MASSxsc.e_H_K20e.unit: *id002
-- catshtm_crossmatch#2MASSxsc.e_J_K20e.unit: *id002
-- catshtm_crossmatch#2MASSxsc.e_K_K20e.unit: *id002
-- catshtm_crossmatch#2MASSxsc.r_K20e.unit: *id002
+- catshtm_crossmatch#2MASSxsc.RA.unit: *id001
+- catshtm_crossmatch#2MASSxsc.distance.unit: *id001
+- catshtm_crossmatch#2MASSxsc.e_H_K20e.unit: *id001
+- catshtm_crossmatch#2MASSxsc.e_J_K20e.unit: *id001
+- catshtm_crossmatch#2MASSxsc.e_K_K20e.unit: *id001
+- catshtm_crossmatch#2MASSxsc.r_K20e.unit: *id001
 - catshtm_crossmatch#2MASSxsc.r_K20e.value: *id002
-- catshtm_crossmatch#DECaLS.Dec.unit: *id002
-- catshtm_crossmatch#DECaLS.DeltaChi2.unit: *id002
-- catshtm_crossmatch#DECaLS.DeltaChi2.value: *id002
-- catshtm_crossmatch#DECaLS.ErrDec.unit: *id002
-- catshtm_crossmatch#DECaLS.ErrRA.unit: *id002
-- catshtm_crossmatch#DECaLS.ErrRA.value: *id002
-- catshtm_crossmatch#DECaLS.FluxErr_W1.unit: *id002
-- catshtm_crossmatch#DECaLS.FluxErr_W2.unit: *id002
-- catshtm_crossmatch#DECaLS.FluxErr_W3.unit: *id002
-- catshtm_crossmatch#DECaLS.FluxErr_W4.unit: *id002
-- catshtm_crossmatch#DECaLS.FluxErr_g.unit: *id002
-- catshtm_crossmatch#DECaLS.FluxErr_i.unit: *id002
-- catshtm_crossmatch#DECaLS.FluxErr_i.value: *id002
-- catshtm_crossmatch#DECaLS.FluxErr_r.unit: *id002
-- catshtm_crossmatch#DECaLS.FluxErr_u.unit: *id002
-- catshtm_crossmatch#DECaLS.FluxErr_u.value: *id002
-- catshtm_crossmatch#DECaLS.FluxErr_y.unit: *id002
-- catshtm_crossmatch#DECaLS.FluxErr_y.value: *id002
-- catshtm_crossmatch#DECaLS.FluxErr_z.unit: *id002
-- catshtm_crossmatch#DECaLS.Flux_W1.unit: *id002
-- catshtm_crossmatch#DECaLS.Flux_W2.unit: *id002
-- catshtm_crossmatch#DECaLS.Flux_W3.unit: *id002
-- catshtm_crossmatch#DECaLS.Flux_W4.unit: *id002
-- catshtm_crossmatch#DECaLS.Flux_g.unit: *id002
-- catshtm_crossmatch#DECaLS.Flux_i.unit: *id002
-- catshtm_crossmatch#DECaLS.Flux_i.value: *id002
-- catshtm_crossmatch#DECaLS.Flux_r.unit: *id002
-- catshtm_crossmatch#DECaLS.Flux_u.unit: *id002
-- catshtm_crossmatch#DECaLS.Flux_u.value: *id002
-- catshtm_crossmatch#DECaLS.Flux_y.unit: *id002
-- catshtm_crossmatch#DECaLS.Flux_y.value: *id002
-- catshtm_crossmatch#DECaLS.Flux_z.unit: *id002
-- catshtm_crossmatch#DECaLS.RA.unit: *id002
-- catshtm_crossmatch#DECaLS.Type.unit: *id002
-- catshtm_crossmatch#DECaLS.distance.unit: *id002
-- catshtm_crossmatch#HSCv2.Detector.unit: *id002
-- catshtm_crossmatch#HSCv2.Detector.value: *id002
-- catshtm_crossmatch#HSCv2.ExposureTime.unit: *id002
+- catshtm_crossmatch#DECaLS.Dec.unit: *id001
+- catshtm_crossmatch#DECaLS.DeltaChi2.unit: *id001
+- catshtm_crossmatch#DECaLS.DeltaChi2.value: *id005
+- catshtm_crossmatch#DECaLS.ErrDec.unit: *id001
+- catshtm_crossmatch#DECaLS.ErrRA.unit: *id001
+- catshtm_crossmatch#DECaLS.ErrRA.value:
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Unprojected RA uncertainty. Covariance and projected coordinate errors need a reviewed convention.
+- catshtm_crossmatch#DECaLS.FluxErr_W1.unit: *id001
+- catshtm_crossmatch#DECaLS.FluxErr_W2.unit: *id001
+- catshtm_crossmatch#DECaLS.FluxErr_W3.unit: *id001
+- catshtm_crossmatch#DECaLS.FluxErr_W4.unit: *id001
+- catshtm_crossmatch#DECaLS.FluxErr_g.unit: *id001
+- catshtm_crossmatch#DECaLS.FluxErr_i.unit: *id001
+- catshtm_crossmatch#DECaLS.FluxErr_i.value: *id001
+- catshtm_crossmatch#DECaLS.FluxErr_r.unit: *id001
+- catshtm_crossmatch#DECaLS.FluxErr_u.unit: *id001
+- catshtm_crossmatch#DECaLS.FluxErr_u.value: *id001
+- catshtm_crossmatch#DECaLS.FluxErr_y.unit: *id001
+- catshtm_crossmatch#DECaLS.FluxErr_y.value: *id001
+- catshtm_crossmatch#DECaLS.FluxErr_z.unit: *id001
+- catshtm_crossmatch#DECaLS.Flux_W1.unit: *id001
+- catshtm_crossmatch#DECaLS.Flux_W2.unit: *id001
+- catshtm_crossmatch#DECaLS.Flux_W3.unit: *id001
+- catshtm_crossmatch#DECaLS.Flux_W4.unit: *id001
+- catshtm_crossmatch#DECaLS.Flux_g.unit: *id001
+- catshtm_crossmatch#DECaLS.Flux_i.unit: *id001
+- catshtm_crossmatch#DECaLS.Flux_i.value: *id001
+- catshtm_crossmatch#DECaLS.Flux_r.unit: *id001
+- catshtm_crossmatch#DECaLS.Flux_u.unit: *id001
+- catshtm_crossmatch#DECaLS.Flux_u.value: *id001
+- catshtm_crossmatch#DECaLS.Flux_y.unit: *id001
+- catshtm_crossmatch#DECaLS.Flux_y.value: *id001
+- catshtm_crossmatch#DECaLS.Flux_z.unit: *id001
+- catshtm_crossmatch#DECaLS.RA.unit: *id001
+- catshtm_crossmatch#DECaLS.Type.unit: *id001
+- catshtm_crossmatch#DECaLS.distance.unit: *id001
+- catshtm_crossmatch#HSCv2.Detector.unit: *id001
+- catshtm_crossmatch#HSCv2.Detector.value: *id001
+- catshtm_crossmatch#HSCv2.ExposureTime.unit: *id001
 - catshtm_crossmatch#HSCv2.ExposureTime.value: *id002
-- catshtm_crossmatch#HSCv2.ImageID.unit: *id002
-- catshtm_crossmatch#HSCv2.ImageID.value: *id002
-- catshtm_crossmatch#HSCv2.KronRadius.unit: *id002
+- catshtm_crossmatch#HSCv2.ImageID.unit: *id001
+- catshtm_crossmatch#HSCv2.ImageID.value: *id001
+- catshtm_crossmatch#HSCv2.KronRadius.unit: *id001
 - catshtm_crossmatch#HSCv2.KronRadius.value: *id002
-- catshtm_crossmatch#HSCv2.MagAper2.unit: *id002
+- catshtm_crossmatch#HSCv2.MagAper2.unit: *id001
 - catshtm_crossmatch#HSCv2.MagAper2.value: *id002
-- catshtm_crossmatch#HSCv2.MagAuto.unit: *id002
+- catshtm_crossmatch#HSCv2.MagAuto.unit: *id001
 - catshtm_crossmatch#HSCv2.MagAuto.value: *id002
-- catshtm_crossmatch#HSCv2.MatchDec.unit: *id002
-- catshtm_crossmatch#HSCv2.MatchID.unit: *id002
-- catshtm_crossmatch#HSCv2.MatchRA.unit: *id002
-- catshtm_crossmatch#HSCv2.MemID.unit: *id002
-- catshtm_crossmatch#HSCv2.MemID.value: *id002
-- catshtm_crossmatch#HSCv2.SourceDec.unit: *id002
+- catshtm_crossmatch#HSCv2.MatchDec.unit: *id001
+- catshtm_crossmatch#HSCv2.MatchID.unit: *id001
+- catshtm_crossmatch#HSCv2.MatchRA.unit: *id001
+- catshtm_crossmatch#HSCv2.MemID.unit: *id001
+- catshtm_crossmatch#HSCv2.MemID.value: *id001
+- catshtm_crossmatch#HSCv2.SourceDec.unit: *id001
 - catshtm_crossmatch#HSCv2.SourceDec.value: *id002
-- catshtm_crossmatch#HSCv2.SourceID.unit: *id002
+- catshtm_crossmatch#HSCv2.SourceID.unit: *id001
 - catshtm_crossmatch#HSCv2.SourceID.value: *id002
-- catshtm_crossmatch#HSCv2.SourceRA.unit: *id002
+- catshtm_crossmatch#HSCv2.SourceRA.unit: *id001
 - catshtm_crossmatch#HSCv2.SourceRA.value: *id002
-- catshtm_crossmatch#HSCv2.StartMJD.unit: *id002
+- catshtm_crossmatch#HSCv2.StartMJD.unit: *id001
 - catshtm_crossmatch#HSCv2.StartMJD.value: *id002
-- catshtm_crossmatch#HSCv2.WaveLength.unit: *id002
+- catshtm_crossmatch#HSCv2.WaveLength.unit: *id001
 - catshtm_crossmatch#HSCv2.WaveLength.value: *id002
-- catshtm_crossmatch#HSCv2.distance.unit: *id002
-- catshtm_crossmatch#NEDz.Dec.unit: *id002
-- catshtm_crossmatch#NEDz.Filter.unit: *id002
-- catshtm_crossmatch#NEDz.Filter.value: *id002
-- catshtm_crossmatch#NEDz.Mag.unit: *id002
-- catshtm_crossmatch#NEDz.Mag.value: *id002
-- catshtm_crossmatch#NEDz.ObjType.unit: *id002
-- catshtm_crossmatch#NEDz.ObjType.value: *id002
-- catshtm_crossmatch#NEDz.RA.unit: *id002
-- catshtm_crossmatch#NEDz.RedshiftType.unit: *id002
-- catshtm_crossmatch#NEDz.RedshiftType.value: *id002
-- catshtm_crossmatch#NEDz.Velocity.unit: *id002
-- catshtm_crossmatch#NEDz.Velocity.value: *id002
-- catshtm_crossmatch#NEDz.distance.unit: *id002
-- catshtm_crossmatch#NEDz.z.unit: *id002
-- catshtm_crossmatch#SDSS/DR10.Dec.unit: *id002
-- catshtm_crossmatch#SDSS/DR10.RA.unit: *id002
-- catshtm_crossmatch#SDSS/DR10.V.unit: *id002
-- catshtm_crossmatch#SDSS/DR10.V.value: *id002
-- catshtm_crossmatch#SDSS/DR10.Verr.unit: *id002
-- catshtm_crossmatch#SDSS/DR10.Verr.value: *id002
-- catshtm_crossmatch#SDSS/DR10.distance.unit: *id002
-- catshtm_crossmatch#SDSS/DR10.flags.unit: *id002
+- catshtm_crossmatch#HSCv2.distance.unit: *id001
+- catshtm_crossmatch#NEDz.Dec.unit: *id001
+- catshtm_crossmatch#NEDz.Filter.unit: *id001
+- catshtm_crossmatch#NEDz.Filter.value: *id005
+- catshtm_crossmatch#NEDz.Mag.unit: *id001
+- catshtm_crossmatch#NEDz.Mag.value:
+    reason: unestablished meaning
+    note: No documented photometric band or magnitude convention for this NEDz field.
+- catshtm_crossmatch#NEDz.ObjType.unit: *id001
+- catshtm_crossmatch#NEDz.ObjType.value: *id005
+- catshtm_crossmatch#NEDz.RA.unit: *id001
+- catshtm_crossmatch#NEDz.RedshiftType.unit: *id001
+- catshtm_crossmatch#NEDz.RedshiftType.value: *id005
+- catshtm_crossmatch#NEDz.Velocity.unit: *id001
+- catshtm_crossmatch#NEDz.Velocity.value: *id005
+- catshtm_crossmatch#NEDz.distance.unit: *id001
+- catshtm_crossmatch#NEDz.z.unit: *id001
+- catshtm_crossmatch#SDSS/DR10.Dec.unit: *id001
+- catshtm_crossmatch#SDSS/DR10.RA.unit: *id001
+- catshtm_crossmatch#SDSS/DR10.V.unit: *id001
+- catshtm_crossmatch#SDSS/DR10.V.value: *id005
+- catshtm_crossmatch#SDSS/DR10.Verr.unit: *id001
+- catshtm_crossmatch#SDSS/DR10.Verr.value: *id005
+- catshtm_crossmatch#SDSS/DR10.distance.unit: *id001
+- catshtm_crossmatch#SDSS/DR10.flags.unit: *id001
 - catshtm_crossmatch#SDSS/DR10.flags.value: *id002
-- catshtm_crossmatch#SDSS/DR10.modelMagErr_g.unit: *id002
-- catshtm_crossmatch#SDSS/DR10.modelMagErr_i.unit: *id002
-- catshtm_crossmatch#SDSS/DR10.modelMagErr_r.unit: *id002
-- catshtm_crossmatch#SDSS/DR10.modelMagErr_u.unit: *id002
-- catshtm_crossmatch#SDSS/DR10.modelMagErr_z.unit: *id002
-- catshtm_crossmatch#SDSS/DR10.modelMag_g.unit: *id002
-- catshtm_crossmatch#SDSS/DR10.modelMag_i.unit: *id002
-- catshtm_crossmatch#SDSS/DR10.modelMag_r.unit: *id002
-- catshtm_crossmatch#SDSS/DR10.modelMag_u.unit: *id002
-- catshtm_crossmatch#SDSS/DR10.modelMag_z.unit: *id002
-- catshtm_crossmatch#SDSS/DR10.type.unit: *id002
-- catshtm_crossmatch#SDSSoffset.TAI_r.unit: &id004
-    reason: catalogue_depth_deferred
+- catshtm_crossmatch#SDSS/DR10.modelMagErr_g.unit: *id001
+- catshtm_crossmatch#SDSS/DR10.modelMagErr_i.unit: *id001
+- catshtm_crossmatch#SDSS/DR10.modelMagErr_r.unit: *id001
+- catshtm_crossmatch#SDSS/DR10.modelMagErr_u.unit: *id001
+- catshtm_crossmatch#SDSS/DR10.modelMagErr_z.unit: *id001
+- catshtm_crossmatch#SDSS/DR10.modelMag_g.unit: *id001
+- catshtm_crossmatch#SDSS/DR10.modelMag_i.unit: *id001
+- catshtm_crossmatch#SDSS/DR10.modelMag_r.unit: *id001
+- catshtm_crossmatch#SDSS/DR10.modelMag_u.unit: *id001
+- catshtm_crossmatch#SDSS/DR10.modelMag_z.unit: *id001
+- catshtm_crossmatch#SDSS/DR10.type.unit: *id001
+- catshtm_crossmatch#SDSSoffset.TAI_r.unit: &id006
+    reason: unestablished meaning
     note: SDSSoffset meaning not established by accessible catsHTM documentation; not conflated with SDSS/DR10.
-- catshtm_crossmatch#SDSSoffset.TAI_r.value: *id004
-- catshtm_crossmatch#SDSSoffset.colv.unit: *id004
-- catshtm_crossmatch#SDSSoffset.colv.value: *id004
-- catshtm_crossmatch#SDSSoffset.dec.unit: *id004
-- catshtm_crossmatch#SDSSoffset.dec.value: *id004
-- catshtm_crossmatch#SDSSoffset.decErr.unit: *id004
-- catshtm_crossmatch#SDSSoffset.decErr.value: *id004
-- catshtm_crossmatch#SDSSoffset.distance.unit: *id004
-- catshtm_crossmatch#SDSSoffset.distance.value: *id004
-- catshtm_crossmatch#SDSSoffset.flags.unit: *id004
-- catshtm_crossmatch#SDSSoffset.flags.value: *id004
-- catshtm_crossmatch#SDSSoffset.modelMagErr_g.unit: *id004
-- catshtm_crossmatch#SDSSoffset.modelMagErr_g.value: *id004
-- catshtm_crossmatch#SDSSoffset.modelMagErr_i.unit: *id004
-- catshtm_crossmatch#SDSSoffset.modelMagErr_i.value: *id004
-- catshtm_crossmatch#SDSSoffset.modelMagErr_r.unit: *id004
-- catshtm_crossmatch#SDSSoffset.modelMagErr_r.value: *id004
-- catshtm_crossmatch#SDSSoffset.modelMagErr_u.unit: *id004
-- catshtm_crossmatch#SDSSoffset.modelMagErr_u.value: *id004
-- catshtm_crossmatch#SDSSoffset.modelMagErr_z.unit: *id004
-- catshtm_crossmatch#SDSSoffset.modelMagErr_z.value: *id004
-- catshtm_crossmatch#SDSSoffset.modelMag_g.unit: *id004
-- catshtm_crossmatch#SDSSoffset.modelMag_g.value: *id004
-- catshtm_crossmatch#SDSSoffset.modelMag_i.unit: *id004
-- catshtm_crossmatch#SDSSoffset.modelMag_i.value: *id004
-- catshtm_crossmatch#SDSSoffset.modelMag_r.unit: *id004
-- catshtm_crossmatch#SDSSoffset.modelMag_r.value: *id004
-- catshtm_crossmatch#SDSSoffset.modelMag_u.unit: *id004
-- catshtm_crossmatch#SDSSoffset.modelMag_u.value: *id004
-- catshtm_crossmatch#SDSSoffset.modelMag_z.unit: *id004
-- catshtm_crossmatch#SDSSoffset.modelMag_z.value: *id004
-- catshtm_crossmatch#SDSSoffset.offsetDec_g.unit: *id004
-- catshtm_crossmatch#SDSSoffset.offsetDec_g.value: *id004
-- catshtm_crossmatch#SDSSoffset.offsetDec_i.unit: *id004
-- catshtm_crossmatch#SDSSoffset.offsetDec_i.value: *id004
-- catshtm_crossmatch#SDSSoffset.offsetDec_r.unit: *id004
-- catshtm_crossmatch#SDSSoffset.offsetDec_r.value: *id004
-- catshtm_crossmatch#SDSSoffset.offsetDec_u.unit: *id004
-- catshtm_crossmatch#SDSSoffset.offsetDec_u.value: *id004
-- catshtm_crossmatch#SDSSoffset.offsetDec_z.unit: *id004
-- catshtm_crossmatch#SDSSoffset.offsetDec_z.value: *id004
-- catshtm_crossmatch#SDSSoffset.offsetRa_g.unit: *id004
-- catshtm_crossmatch#SDSSoffset.offsetRa_g.value: *id004
-- catshtm_crossmatch#SDSSoffset.offsetRa_i.unit: *id004
-- catshtm_crossmatch#SDSSoffset.offsetRa_i.value: *id004
-- catshtm_crossmatch#SDSSoffset.offsetRa_r.unit: *id004
-- catshtm_crossmatch#SDSSoffset.offsetRa_r.value: *id004
-- catshtm_crossmatch#SDSSoffset.offsetRa_u.unit: *id004
-- catshtm_crossmatch#SDSSoffset.offsetRa_u.value: *id004
-- catshtm_crossmatch#SDSSoffset.offsetRa_z.unit: *id004
-- catshtm_crossmatch#SDSSoffset.offsetRa_z.value: *id004
-- catshtm_crossmatch#SDSSoffset.psffwhm_g.unit: *id004
-- catshtm_crossmatch#SDSSoffset.psffwhm_g.value: *id004
-- catshtm_crossmatch#SDSSoffset.psffwhm_i.unit: *id004
-- catshtm_crossmatch#SDSSoffset.psffwhm_i.value: *id004
-- catshtm_crossmatch#SDSSoffset.psffwhm_r.unit: *id004
-- catshtm_crossmatch#SDSSoffset.psffwhm_r.value: *id004
-- catshtm_crossmatch#SDSSoffset.psffwhm_u.unit: *id004
-- catshtm_crossmatch#SDSSoffset.psffwhm_u.value: *id004
-- catshtm_crossmatch#SDSSoffset.psffwhm_z.unit: *id004
-- catshtm_crossmatch#SDSSoffset.psffwhm_z.value: *id004
-- catshtm_crossmatch#SDSSoffset.ra.unit: *id004
-- catshtm_crossmatch#SDSSoffset.ra.value: *id004
-- catshtm_crossmatch#SDSSoffset.raErr.unit: *id004
-- catshtm_crossmatch#SDSSoffset.raErr.value: *id004
-- catshtm_crossmatch#SDSSoffset.rowv.unit: *id004
-- catshtm_crossmatch#SDSSoffset.rowv.value: *id004
-- catshtm_crossmatch#SDSSoffset.type.unit: *id004
-- catshtm_crossmatch#SDSSoffset.type.value: *id004
-- catshtm_crossmatch#UKIDSS.Dec.unit: *id002
-- catshtm_crossmatch#UKIDSS.EPOCH.unit: *id002
+- catshtm_crossmatch#SDSSoffset.TAI_r.value: *id006
+- catshtm_crossmatch#SDSSoffset.colv.unit: *id006
+- catshtm_crossmatch#SDSSoffset.colv.value: *id006
+- catshtm_crossmatch#SDSSoffset.dec.unit: *id006
+- catshtm_crossmatch#SDSSoffset.dec.value: *id006
+- catshtm_crossmatch#SDSSoffset.decErr.unit: *id006
+- catshtm_crossmatch#SDSSoffset.decErr.value: *id006
+- catshtm_crossmatch#SDSSoffset.distance.unit: *id006
+- catshtm_crossmatch#SDSSoffset.distance.value: *id006
+- catshtm_crossmatch#SDSSoffset.flags.unit: *id006
+- catshtm_crossmatch#SDSSoffset.flags.value: *id006
+- catshtm_crossmatch#SDSSoffset.modelMagErr_g.unit: *id006
+- catshtm_crossmatch#SDSSoffset.modelMagErr_g.value: *id006
+- catshtm_crossmatch#SDSSoffset.modelMagErr_i.unit: *id006
+- catshtm_crossmatch#SDSSoffset.modelMagErr_i.value: *id006
+- catshtm_crossmatch#SDSSoffset.modelMagErr_r.unit: *id006
+- catshtm_crossmatch#SDSSoffset.modelMagErr_r.value: *id006
+- catshtm_crossmatch#SDSSoffset.modelMagErr_u.unit: *id006
+- catshtm_crossmatch#SDSSoffset.modelMagErr_u.value: *id006
+- catshtm_crossmatch#SDSSoffset.modelMagErr_z.unit: *id006
+- catshtm_crossmatch#SDSSoffset.modelMagErr_z.value: *id006
+- catshtm_crossmatch#SDSSoffset.modelMag_g.unit: *id006
+- catshtm_crossmatch#SDSSoffset.modelMag_g.value: *id006
+- catshtm_crossmatch#SDSSoffset.modelMag_i.unit: *id006
+- catshtm_crossmatch#SDSSoffset.modelMag_i.value: *id006
+- catshtm_crossmatch#SDSSoffset.modelMag_r.unit: *id006
+- catshtm_crossmatch#SDSSoffset.modelMag_r.value: *id006
+- catshtm_crossmatch#SDSSoffset.modelMag_u.unit: *id006
+- catshtm_crossmatch#SDSSoffset.modelMag_u.value: *id006
+- catshtm_crossmatch#SDSSoffset.modelMag_z.unit: *id006
+- catshtm_crossmatch#SDSSoffset.modelMag_z.value: *id006
+- catshtm_crossmatch#SDSSoffset.offsetDec_g.unit: *id006
+- catshtm_crossmatch#SDSSoffset.offsetDec_g.value: *id006
+- catshtm_crossmatch#SDSSoffset.offsetDec_i.unit: *id006
+- catshtm_crossmatch#SDSSoffset.offsetDec_i.value: *id006
+- catshtm_crossmatch#SDSSoffset.offsetDec_r.unit: *id006
+- catshtm_crossmatch#SDSSoffset.offsetDec_r.value: *id006
+- catshtm_crossmatch#SDSSoffset.offsetDec_u.unit: *id006
+- catshtm_crossmatch#SDSSoffset.offsetDec_u.value: *id006
+- catshtm_crossmatch#SDSSoffset.offsetDec_z.unit: *id006
+- catshtm_crossmatch#SDSSoffset.offsetDec_z.value: *id006
+- catshtm_crossmatch#SDSSoffset.offsetRa_g.unit: *id006
+- catshtm_crossmatch#SDSSoffset.offsetRa_g.value: *id006
+- catshtm_crossmatch#SDSSoffset.offsetRa_i.unit: *id006
+- catshtm_crossmatch#SDSSoffset.offsetRa_i.value: *id006
+- catshtm_crossmatch#SDSSoffset.offsetRa_r.unit: *id006
+- catshtm_crossmatch#SDSSoffset.offsetRa_r.value: *id006
+- catshtm_crossmatch#SDSSoffset.offsetRa_u.unit: *id006
+- catshtm_crossmatch#SDSSoffset.offsetRa_u.value: *id006
+- catshtm_crossmatch#SDSSoffset.offsetRa_z.unit: *id006
+- catshtm_crossmatch#SDSSoffset.offsetRa_z.value: *id006
+- catshtm_crossmatch#SDSSoffset.psffwhm_g.unit: *id006
+- catshtm_crossmatch#SDSSoffset.psffwhm_g.value: *id006
+- catshtm_crossmatch#SDSSoffset.psffwhm_i.unit: *id006
+- catshtm_crossmatch#SDSSoffset.psffwhm_i.value: *id006
+- catshtm_crossmatch#SDSSoffset.psffwhm_r.unit: *id006
+- catshtm_crossmatch#SDSSoffset.psffwhm_r.value: *id006
+- catshtm_crossmatch#SDSSoffset.psffwhm_u.unit: *id006
+- catshtm_crossmatch#SDSSoffset.psffwhm_u.value: *id006
+- catshtm_crossmatch#SDSSoffset.psffwhm_z.unit: *id006
+- catshtm_crossmatch#SDSSoffset.psffwhm_z.value: *id006
+- catshtm_crossmatch#SDSSoffset.ra.unit: *id006
+- catshtm_crossmatch#SDSSoffset.ra.value: *id006
+- catshtm_crossmatch#SDSSoffset.raErr.unit: *id006
+- catshtm_crossmatch#SDSSoffset.raErr.value: *id006
+- catshtm_crossmatch#SDSSoffset.rowv.unit: *id006
+- catshtm_crossmatch#SDSSoffset.rowv.value: *id006
+- catshtm_crossmatch#SDSSoffset.type.unit: *id006
+- catshtm_crossmatch#SDSSoffset.type.value: *id006
+- catshtm_crossmatch#UKIDSS.Dec.unit: *id001
+- catshtm_crossmatch#UKIDSS.EPOCH.unit: *id001
 - catshtm_crossmatch#UKIDSS.EPOCH.value: *id002
-- catshtm_crossmatch#UKIDSS.HELL.unit: *id002
+- catshtm_crossmatch#UKIDSS.HELL.unit: *id001
 - catshtm_crossmatch#UKIDSS.HELL.value: *id002
-- catshtm_crossmatch#UKIDSS.HPA.unit: *id002
+- catshtm_crossmatch#UKIDSS.HPA.unit: *id001
 - catshtm_crossmatch#UKIDSS.HPA.value: *id002
-- catshtm_crossmatch#UKIDSS.HPSFMAG.unit: *id002
+- catshtm_crossmatch#UKIDSS.HPSFMAG.unit: *id001
 - catshtm_crossmatch#UKIDSS.HPSFMAG.value: *id002
-- catshtm_crossmatch#UKIDSS.HPSFMAGERR.unit: *id002
+- catshtm_crossmatch#UKIDSS.HPSFMAGERR.unit: *id001
 - catshtm_crossmatch#UKIDSS.HPSFMAGERR.value: *id002
-- catshtm_crossmatch#UKIDSS.HSERMAG2D.unit: *id002
+- catshtm_crossmatch#UKIDSS.HSERMAG2D.unit: *id001
 - catshtm_crossmatch#UKIDSS.HSERMAG2D.value: *id002
-- catshtm_crossmatch#UKIDSS.HSERMAG2DERR.unit: *id002
+- catshtm_crossmatch#UKIDSS.HSERMAG2DERR.unit: *id001
 - catshtm_crossmatch#UKIDSS.HSERMAG2DERR.value: *id002
-- catshtm_crossmatch#UKIDSS.J_1ELL.unit: *id002
+- catshtm_crossmatch#UKIDSS.J_1ELL.unit: *id001
 - catshtm_crossmatch#UKIDSS.J_1ELL.value: *id002
-- catshtm_crossmatch#UKIDSS.J_1PA.unit: *id002
+- catshtm_crossmatch#UKIDSS.J_1PA.unit: *id001
 - catshtm_crossmatch#UKIDSS.J_1PA.value: *id002
-- catshtm_crossmatch#UKIDSS.J_1PSFMAG.unit: *id002
+- catshtm_crossmatch#UKIDSS.J_1PSFMAG.unit: *id001
 - catshtm_crossmatch#UKIDSS.J_1PSFMAG.value: *id002
-- catshtm_crossmatch#UKIDSS.J_1PSFMAGERR.unit: *id002
+- catshtm_crossmatch#UKIDSS.J_1PSFMAGERR.unit: *id001
 - catshtm_crossmatch#UKIDSS.J_1PSFMAGERR.value: *id002
-- catshtm_crossmatch#UKIDSS.J_1SERMAG2D.unit: *id002
+- catshtm_crossmatch#UKIDSS.J_1SERMAG2D.unit: *id001
 - catshtm_crossmatch#UKIDSS.J_1SERMAG2D.value: *id002
-- catshtm_crossmatch#UKIDSS.J_1SERMAG2DERR.unit: *id002
+- catshtm_crossmatch#UKIDSS.J_1SERMAG2DERR.unit: *id001
 - catshtm_crossmatch#UKIDSS.J_1SERMAG2DERR.value: *id002
-- catshtm_crossmatch#UKIDSS.J_2ELL.unit: *id002
+- catshtm_crossmatch#UKIDSS.J_2ELL.unit: *id001
 - catshtm_crossmatch#UKIDSS.J_2ELL.value: *id002
-- catshtm_crossmatch#UKIDSS.J_2PA.unit: *id002
+- catshtm_crossmatch#UKIDSS.J_2PA.unit: *id001
 - catshtm_crossmatch#UKIDSS.J_2PA.value: *id002
-- catshtm_crossmatch#UKIDSS.J_2PSFMAG.unit: *id002
+- catshtm_crossmatch#UKIDSS.J_2PSFMAG.unit: *id001
 - catshtm_crossmatch#UKIDSS.J_2PSFMAG.value: *id002
-- catshtm_crossmatch#UKIDSS.J_2PSFMAGERR.unit: *id002
+- catshtm_crossmatch#UKIDSS.J_2PSFMAGERR.unit: *id001
 - catshtm_crossmatch#UKIDSS.J_2PSFMAGERR.value: *id002
-- catshtm_crossmatch#UKIDSS.J_2SERMAG2D.unit: *id002
+- catshtm_crossmatch#UKIDSS.J_2SERMAG2D.unit: *id001
 - catshtm_crossmatch#UKIDSS.J_2SERMAG2D.value: *id002
-- catshtm_crossmatch#UKIDSS.J_2SERMAG2DERR.unit: *id002
+- catshtm_crossmatch#UKIDSS.J_2SERMAG2DERR.unit: *id001
 - catshtm_crossmatch#UKIDSS.J_2SERMAG2DERR.value: *id002
-- catshtm_crossmatch#UKIDSS.KELL.unit: *id002
+- catshtm_crossmatch#UKIDSS.KELL.unit: *id001
 - catshtm_crossmatch#UKIDSS.KELL.value: *id002
-- catshtm_crossmatch#UKIDSS.KPA.unit: *id002
+- catshtm_crossmatch#UKIDSS.KPA.unit: *id001
 - catshtm_crossmatch#UKIDSS.KPA.value: *id002
-- catshtm_crossmatch#UKIDSS.KPSFMAG.unit: *id002
+- catshtm_crossmatch#UKIDSS.KPSFMAG.unit: *id001
 - catshtm_crossmatch#UKIDSS.KPSFMAG.value: *id002
-- catshtm_crossmatch#UKIDSS.KPSFMAGERR.unit: *id002
+- catshtm_crossmatch#UKIDSS.KPSFMAGERR.unit: *id001
 - catshtm_crossmatch#UKIDSS.KPSFMAGERR.value: *id002
-- catshtm_crossmatch#UKIDSS.KSERMAG2D.unit: *id002
+- catshtm_crossmatch#UKIDSS.KSERMAG2D.unit: *id001
 - catshtm_crossmatch#UKIDSS.KSERMAG2D.value: *id002
-- catshtm_crossmatch#UKIDSS.KSERMAG2DERR.unit: *id002
+- catshtm_crossmatch#UKIDSS.KSERMAG2DERR.unit: *id001
 - catshtm_crossmatch#UKIDSS.KSERMAG2DERR.value: *id002
-- catshtm_crossmatch#UKIDSS.PGALAXY.unit: *id002
-- catshtm_crossmatch#UKIDSS.PNOISE.unit: *id002
-- catshtm_crossmatch#UKIDSS.PSTAR.unit: *id002
-- catshtm_crossmatch#UKIDSS.RA.unit: *id002
-- catshtm_crossmatch#UKIDSS.SIGDEC.unit: *id002
-- catshtm_crossmatch#UKIDSS.SIGDEC.value: *id002
-- catshtm_crossmatch#UKIDSS.SIGRA.unit: *id002
-- catshtm_crossmatch#UKIDSS.SIGRA.value: *id002
-- catshtm_crossmatch#UKIDSS.YELL.unit: *id002
+- catshtm_crossmatch#UKIDSS.PGALAXY.unit: *id001
+- catshtm_crossmatch#UKIDSS.PNOISE.unit: *id001
+- catshtm_crossmatch#UKIDSS.PSTAR.unit: *id001
+- catshtm_crossmatch#UKIDSS.RA.unit: *id001
+- catshtm_crossmatch#UKIDSS.SIGDEC.unit: *id001
+- catshtm_crossmatch#UKIDSS.SIGDEC.value:
+    reason: unestablished meaning
+    note: Angular uncertainty unit is unverified.
+- catshtm_crossmatch#UKIDSS.SIGRA.unit: *id001
+- catshtm_crossmatch#UKIDSS.SIGRA.value:
+    reason: unestablished meaning
+    note: Angular unit and RA projection convention are unverified.
+- catshtm_crossmatch#UKIDSS.YELL.unit: *id001
 - catshtm_crossmatch#UKIDSS.YELL.value: *id002
-- catshtm_crossmatch#UKIDSS.YPA.unit: *id002
+- catshtm_crossmatch#UKIDSS.YPA.unit: *id001
 - catshtm_crossmatch#UKIDSS.YPA.value: *id002
-- catshtm_crossmatch#UKIDSS.YPSFMAG.unit: *id002
+- catshtm_crossmatch#UKIDSS.YPSFMAG.unit: *id001
 - catshtm_crossmatch#UKIDSS.YPSFMAG.value: *id002
-- catshtm_crossmatch#UKIDSS.YPSFMAGERR.unit: *id002
+- catshtm_crossmatch#UKIDSS.YPSFMAGERR.unit: *id001
 - catshtm_crossmatch#UKIDSS.YPSFMAGERR.value: *id002
-- catshtm_crossmatch#UKIDSS.YSERMAG2D.unit: *id002
+- catshtm_crossmatch#UKIDSS.YSERMAG2D.unit: *id001
 - catshtm_crossmatch#UKIDSS.YSERMAG2D.value: *id002
-- catshtm_crossmatch#UKIDSS.YSERMAG2DERR.unit: *id002
+- catshtm_crossmatch#UKIDSS.YSERMAG2DERR.unit: *id001
 - catshtm_crossmatch#UKIDSS.YSERMAG2DERR.value: *id002
-- catshtm_crossmatch#UKIDSS.distance.unit: *id002
-- catshtm_crossmatch#APASS.B.unit: *id002
-- catshtm_crossmatch#APASS.BV.unit: *id002
-- catshtm_crossmatch#APASS.BVerr.unit: *id002
-- catshtm_crossmatch#APASS.Berr.unit: *id002
-- catshtm_crossmatch#APASS.Dec.unit: *id002
-- catshtm_crossmatch#APASS.Decerr.unit: *id002
-- catshtm_crossmatch#APASS.Decerr.value: *id002
-- catshtm_crossmatch#APASS.Mobs.unit: *id002
+- catshtm_crossmatch#UKIDSS.distance.unit: *id001
+- catshtm_crossmatch#APASS.B.unit: *id001
+- catshtm_crossmatch#APASS.BV.unit: *id001
+- catshtm_crossmatch#APASS.BVerr.unit: *id001
+- catshtm_crossmatch#APASS.Berr.unit: *id001
+- catshtm_crossmatch#APASS.Dec.unit: *id001
+- catshtm_crossmatch#APASS.Decerr.unit: *id001
+- catshtm_crossmatch#APASS.Decerr.value:
+    reason: unestablished meaning
+    note: Units of the astrometric uncertainty are unverified.
+- catshtm_crossmatch#APASS.Mobs.unit: *id001
 - catshtm_crossmatch#APASS.Mobs.value: *id002
-- catshtm_crossmatch#APASS.Name.unit: *id002
-- catshtm_crossmatch#APASS.Nobs.unit: *id002
+- catshtm_crossmatch#APASS.Name.unit: *id001
+- catshtm_crossmatch#APASS.Nobs.unit: *id001
 - catshtm_crossmatch#APASS.Nobs.value: *id002
-- catshtm_crossmatch#APASS.RA.unit: *id002
-- catshtm_crossmatch#APASS.RAerr.unit: *id002
-- catshtm_crossmatch#APASS.RAerr.value: *id002
-- catshtm_crossmatch#APASS.V.unit: *id002
-- catshtm_crossmatch#APASS.Verr.unit: *id002
-- catshtm_crossmatch#APASS.distance.unit: *id002
-- catshtm_crossmatch#APASS.g.unit: *id002
-- catshtm_crossmatch#APASS.gerr.unit: *id002
-- catshtm_crossmatch#APASS.i.unit: *id002
-- catshtm_crossmatch#APASS.ierr.unit: *id002
-- catshtm_crossmatch#APASS.r.unit: *id002
-- catshtm_crossmatch#APASS.rerr.unit: *id002
-- catshtm_crossmatch#NVSS.Dec.unit: *id002
-- catshtm_crossmatch#NVSS.Flux.unit: *id002
+- catshtm_crossmatch#APASS.RA.unit: *id001
+- catshtm_crossmatch#APASS.RAerr.unit: *id001
+- catshtm_crossmatch#APASS.RAerr.value:
+    reason: unestablished meaning
+    note: Units and RA projection of the astrometric uncertainty are unverified.
+- catshtm_crossmatch#APASS.V.unit: *id001
+- catshtm_crossmatch#APASS.Verr.unit: *id001
+- catshtm_crossmatch#APASS.distance.unit: *id001
+- catshtm_crossmatch#APASS.g.unit: *id001
+- catshtm_crossmatch#APASS.gerr.unit: *id001
+- catshtm_crossmatch#APASS.i.unit: *id001
+- catshtm_crossmatch#APASS.ierr.unit: *id001
+- catshtm_crossmatch#APASS.r.unit: *id001
+- catshtm_crossmatch#APASS.rerr.unit: *id001
+- catshtm_crossmatch#NVSS.Dec.unit: *id001
+- catshtm_crossmatch#NVSS.Flux.unit: *id001
 - catshtm_crossmatch#NVSS.Flux.value: *id002
-- catshtm_crossmatch#NVSS.MajorAxis.unit: *id002
+- catshtm_crossmatch#NVSS.MajorAxis.unit: *id001
 - catshtm_crossmatch#NVSS.MajorAxis.value: *id002
-- catshtm_crossmatch#NVSS.MinorAxis.unit: *id002
+- catshtm_crossmatch#NVSS.MinorAxis.unit: *id001
 - catshtm_crossmatch#NVSS.MinorAxis.value: *id002
-- catshtm_crossmatch#NVSS.PA.unit: *id002
+- catshtm_crossmatch#NVSS.PA.unit: *id001
 - catshtm_crossmatch#NVSS.PA.value: *id002
-- catshtm_crossmatch#NVSS.RA.unit: *id002
-- catshtm_crossmatch#NVSS.distance.unit: *id002
-- catshtm_crossmatch#NVSS.errDec.unit: *id002
-- catshtm_crossmatch#NVSS.errFlux.unit: *id002
+- catshtm_crossmatch#NVSS.RA.unit: *id001
+- catshtm_crossmatch#NVSS.distance.unit: *id001
+- catshtm_crossmatch#NVSS.errDec.unit: *id001
+- catshtm_crossmatch#NVSS.errFlux.unit: *id001
 - catshtm_crossmatch#NVSS.errFlux.value: *id002
-- catshtm_crossmatch#NVSS.errMajorAxis.unit: *id002
+- catshtm_crossmatch#NVSS.errMajorAxis.unit: *id001
 - catshtm_crossmatch#NVSS.errMajorAxis.value: *id002
-- catshtm_crossmatch#NVSS.errMinorAxis.unit: *id002
+- catshtm_crossmatch#NVSS.errMinorAxis.unit: *id001
 - catshtm_crossmatch#NVSS.errMinorAxis.value: *id002
-- catshtm_crossmatch#NVSS.errPA.unit: *id002
+- catshtm_crossmatch#NVSS.errPA.unit: *id001
 - catshtm_crossmatch#NVSS.errPA.value: *id002
-- catshtm_crossmatch#NVSS.errRA.unit: *id002
-- catshtm_crossmatch#NVSS.errRA.value: *id002
-- catshtm_crossmatch#ROSATfsc.BackCountRate.unit: *id002
+- catshtm_crossmatch#NVSS.errRA.unit: *id001
+- catshtm_crossmatch#NVSS.errRA.value: *id005
+- catshtm_crossmatch#ROSATfsc.BackCountRate.unit: *id001
 - catshtm_crossmatch#ROSATfsc.BackCountRate.value: *id002
-- catshtm_crossmatch#ROSATfsc.CountRate.unit: *id002
+- catshtm_crossmatch#ROSATfsc.CountRate.unit: *id001
 - catshtm_crossmatch#ROSATfsc.CountRate.value: *id002
-- catshtm_crossmatch#ROSATfsc.Dec.unit: *id002
-- catshtm_crossmatch#ROSATfsc.ExpTime.unit: *id002
+- catshtm_crossmatch#ROSATfsc.Dec.unit: *id001
+- catshtm_crossmatch#ROSATfsc.ExpTime.unit: *id001
 - catshtm_crossmatch#ROSATfsc.ExpTime.value: *id002
-- catshtm_crossmatch#ROSATfsc.ExtractionRadius.unit: *id002
+- catshtm_crossmatch#ROSATfsc.ExtractionRadius.unit: *id001
 - catshtm_crossmatch#ROSATfsc.ExtractionRadius.value: *id002
-- catshtm_crossmatch#ROSATfsc.HardnessRatio1.unit: *id002
+- catshtm_crossmatch#ROSATfsc.HardnessRatio1.unit: *id001
 - catshtm_crossmatch#ROSATfsc.HardnessRatio1.value: *id002
-- catshtm_crossmatch#ROSATfsc.HardnessRatio2.unit: *id002
+- catshtm_crossmatch#ROSATfsc.HardnessRatio2.unit: *id001
 - catshtm_crossmatch#ROSATfsc.HardnessRatio2.value: *id002
-- catshtm_crossmatch#ROSATfsc.JD_endObs.unit: *id002
+- catshtm_crossmatch#ROSATfsc.JD_endObs.unit: *id001
 - catshtm_crossmatch#ROSATfsc.JD_endObs.value: *id002
-- catshtm_crossmatch#ROSATfsc.JD_startObs.unit: *id002
+- catshtm_crossmatch#ROSATfsc.JD_startObs.unit: *id001
 - catshtm_crossmatch#ROSATfsc.JD_startObs.value: *id002
-- catshtm_crossmatch#ROSATfsc.LikelihoodDetection.unit: *id002
+- catshtm_crossmatch#ROSATfsc.LikelihoodDetection.unit: *id001
 - catshtm_crossmatch#ROSATfsc.LikelihoodDetection.value: *id002
-- catshtm_crossmatch#ROSATfsc.LikelihoodExtent.unit: *id002
+- catshtm_crossmatch#ROSATfsc.LikelihoodExtent.unit: *id001
 - catshtm_crossmatch#ROSATfsc.LikelihoodExtent.value: *id002
-- catshtm_crossmatch#ROSATfsc.NumberCrossID.unit: *id002
+- catshtm_crossmatch#ROSATfsc.NumberCrossID.unit: *id001
 - catshtm_crossmatch#ROSATfsc.NumberCrossID.value: *id002
-- catshtm_crossmatch#ROSATfsc.PHAbestDetection.unit: *id002
+- catshtm_crossmatch#ROSATfsc.PHAbestDetection.unit: *id001
 - catshtm_crossmatch#ROSATfsc.PHAbestDetection.value: *id002
-- catshtm_crossmatch#ROSATfsc.RA.unit: *id002
-- catshtm_crossmatch#ROSATfsc.Reliability.unit: *id002
+- catshtm_crossmatch#ROSATfsc.RA.unit: *id001
+- catshtm_crossmatch#ROSATfsc.Reliability.unit: *id001
 - catshtm_crossmatch#ROSATfsc.Reliability.value: *id002
-- catshtm_crossmatch#ROSATfsc.SourceExtentOverPSF.unit: *id002
+- catshtm_crossmatch#ROSATfsc.SourceExtentOverPSF.unit: *id001
 - catshtm_crossmatch#ROSATfsc.SourceExtentOverPSF.value: *id002
-- catshtm_crossmatch#ROSATfsc.Vignetting.unit: *id002
+- catshtm_crossmatch#ROSATfsc.Vignetting.unit: *id001
 - catshtm_crossmatch#ROSATfsc.Vignetting.value: *id002
-- catshtm_crossmatch#ROSATfsc.distance.unit: *id002
-- catshtm_crossmatch#ROSATfsc.errCountRate.unit: *id002
+- catshtm_crossmatch#ROSATfsc.distance.unit: *id001
+- catshtm_crossmatch#ROSATfsc.errCountRate.unit: *id001
 - catshtm_crossmatch#ROSATfsc.errCountRate.value: *id002
-- catshtm_crossmatch#ROSATfsc.errHardnessRatio1.unit: *id002
+- catshtm_crossmatch#ROSATfsc.errHardnessRatio1.unit: *id001
 - catshtm_crossmatch#ROSATfsc.errHardnessRatio1.value: *id002
-- catshtm_crossmatch#ROSATfsc.errHardnessRatio2.unit: *id002
+- catshtm_crossmatch#ROSATfsc.errHardnessRatio2.unit: *id001
 - catshtm_crossmatch#ROSATfsc.errHardnessRatio2.value: *id002
-- catshtm_crossmatch#ROSATfsc.errPosition.unit: *id002
+- catshtm_crossmatch#ROSATfsc.errPosition.unit: *id001
 - catshtm_crossmatch#ROSATfsc.errPosition.value: *id002
-- catshtm_crossmatch#UCAC4.DSflag.unit: *id002
+- catshtm_crossmatch#UCAC4.DSflag.unit: *id001
 - catshtm_crossmatch#UCAC4.DSflag.value: *id002
-- catshtm_crossmatch#UCAC4.Dec.unit: *id002
-- catshtm_crossmatch#UCAC4.EpochDec.unit: *id002
+- catshtm_crossmatch#UCAC4.Dec.unit: *id001
+- catshtm_crossmatch#UCAC4.EpochDec.unit: *id001
 - catshtm_crossmatch#UCAC4.EpochDec.value: *id002
-- catshtm_crossmatch#UCAC4.EpochRA.unit: *id002
+- catshtm_crossmatch#UCAC4.EpochRA.unit: *id001
 - catshtm_crossmatch#UCAC4.EpochRA.value: *id002
-- catshtm_crossmatch#UCAC4.ErrDec.unit: *id002
-- catshtm_crossmatch#UCAC4.ErrDec.value: *id002
-- catshtm_crossmatch#UCAC4.ErrMag.unit: *id002
+- catshtm_crossmatch#UCAC4.ErrDec.unit: *id001
+- catshtm_crossmatch#UCAC4.ErrDec.value: *id005
+- catshtm_crossmatch#UCAC4.ErrMag.unit: *id001
 - catshtm_crossmatch#UCAC4.ErrMag.value: *id002
-- catshtm_crossmatch#UCAC4.ErrMagB.unit: *id002
+- catshtm_crossmatch#UCAC4.ErrMagB.unit: *id001
 - catshtm_crossmatch#UCAC4.ErrMagB.value: *id002
-- catshtm_crossmatch#UCAC4.ErrMagH.unit: *id002
+- catshtm_crossmatch#UCAC4.ErrMagH.unit: *id001
 - catshtm_crossmatch#UCAC4.ErrMagH.value: *id002
-- catshtm_crossmatch#UCAC4.ErrMagJ.unit: *id002
+- catshtm_crossmatch#UCAC4.ErrMagJ.unit: *id001
 - catshtm_crossmatch#UCAC4.ErrMagJ.value: *id002
-- catshtm_crossmatch#UCAC4.ErrMagK.unit: *id002
+- catshtm_crossmatch#UCAC4.ErrMagK.unit: *id001
 - catshtm_crossmatch#UCAC4.ErrMagK.value: *id002
-- catshtm_crossmatch#UCAC4.ErrMagV.unit: *id002
+- catshtm_crossmatch#UCAC4.ErrMagV.unit: *id001
 - catshtm_crossmatch#UCAC4.ErrMagV.value: *id002
-- catshtm_crossmatch#UCAC4.ErrMagg.unit: *id002
+- catshtm_crossmatch#UCAC4.ErrMagg.unit: *id001
 - catshtm_crossmatch#UCAC4.ErrMagg.value: *id002
-- catshtm_crossmatch#UCAC4.ErrMagi.unit: *id002
+- catshtm_crossmatch#UCAC4.ErrMagi.unit: *id001
 - catshtm_crossmatch#UCAC4.ErrMagi.value: *id002
-- catshtm_crossmatch#UCAC4.ErrMagr.unit: *id002
+- catshtm_crossmatch#UCAC4.ErrMagr.unit: *id001
 - catshtm_crossmatch#UCAC4.ErrMagr.value: *id002
-- catshtm_crossmatch#UCAC4.ErrPM_Dec.unit: *id002
-- catshtm_crossmatch#UCAC4.ErrPM_Dec.value: *id002
-- catshtm_crossmatch#UCAC4.ErrPM_RA.unit: *id002
-- catshtm_crossmatch#UCAC4.ErrPM_RA.value: *id002
-- catshtm_crossmatch#UCAC4.ErrRA.unit: *id002
-- catshtm_crossmatch#UCAC4.ErrRA.value: *id002
-- catshtm_crossmatch#UCAC4.Flag2MASSext.unit: *id002
+- catshtm_crossmatch#UCAC4.ErrPM_Dec.unit: *id001
+- catshtm_crossmatch#UCAC4.ErrPM_Dec.value: *id005
+- catshtm_crossmatch#UCAC4.ErrPM_RA.unit: *id001
+- catshtm_crossmatch#UCAC4.ErrPM_RA.value: *id005
+- catshtm_crossmatch#UCAC4.ErrRA.unit: *id001
+- catshtm_crossmatch#UCAC4.ErrRA.value: *id005
+- catshtm_crossmatch#UCAC4.Flag2MASSext.unit: *id001
 - catshtm_crossmatch#UCAC4.Flag2MASSext.value: *id002
-- catshtm_crossmatch#UCAC4.FlagExtCat.unit: *id002
+- catshtm_crossmatch#UCAC4.FlagExtCat.unit: *id001
 - catshtm_crossmatch#UCAC4.FlagExtCat.value: *id002
-- catshtm_crossmatch#UCAC4.FlagH.unit: *id002
+- catshtm_crossmatch#UCAC4.FlagH.unit: *id001
 - catshtm_crossmatch#UCAC4.FlagH.value: *id002
-- catshtm_crossmatch#UCAC4.FlagJ.unit: *id002
+- catshtm_crossmatch#UCAC4.FlagJ.unit: *id001
 - catshtm_crossmatch#UCAC4.FlagJ.value: *id002
-- catshtm_crossmatch#UCAC4.FlagK.unit: *id002
+- catshtm_crossmatch#UCAC4.FlagK.unit: *id001
 - catshtm_crossmatch#UCAC4.FlagK.value: *id002
-- catshtm_crossmatch#UCAC4.FlagLEDA.unit: *id002
+- catshtm_crossmatch#UCAC4.FlagLEDA.unit: *id001
 - catshtm_crossmatch#UCAC4.FlagLEDA.value: *id002
-- catshtm_crossmatch#UCAC4.FlagYale.unit: *id002
+- catshtm_crossmatch#UCAC4.FlagYale.unit: *id001
 - catshtm_crossmatch#UCAC4.FlagYale.value: *id002
-- catshtm_crossmatch#UCAC4.ID.unit: *id002
-- catshtm_crossmatch#UCAC4.ID2MASS.unit: *id002
+- catshtm_crossmatch#UCAC4.ID.unit: *id001
+- catshtm_crossmatch#UCAC4.ID2MASS.unit: *id001
 - catshtm_crossmatch#UCAC4.ID2MASS.value: *id002
-- catshtm_crossmatch#UCAC4.MagAper.unit: *id002
-- catshtm_crossmatch#UCAC4.MagAper.value: *id002
-- catshtm_crossmatch#UCAC4.MagB.unit: *id002
+- catshtm_crossmatch#UCAC4.MagAper.unit: *id001
+- catshtm_crossmatch#UCAC4.MagAper.value: *id005
+- catshtm_crossmatch#UCAC4.MagB.unit: *id001
 - catshtm_crossmatch#UCAC4.MagB.value: *id002
-- catshtm_crossmatch#UCAC4.MagH.unit: *id002
+- catshtm_crossmatch#UCAC4.MagH.unit: *id001
 - catshtm_crossmatch#UCAC4.MagH.value: *id002
-- catshtm_crossmatch#UCAC4.MagJ.unit: *id002
+- catshtm_crossmatch#UCAC4.MagJ.unit: *id001
 - catshtm_crossmatch#UCAC4.MagJ.value: *id002
-- catshtm_crossmatch#UCAC4.MagK.unit: *id002
+- catshtm_crossmatch#UCAC4.MagK.unit: *id001
 - catshtm_crossmatch#UCAC4.MagK.value: *id002
-- catshtm_crossmatch#UCAC4.MagModel.unit: *id002
-- catshtm_crossmatch#UCAC4.MagModel.value: *id002
-- catshtm_crossmatch#UCAC4.MagV.unit: *id002
+- catshtm_crossmatch#UCAC4.MagModel.unit: *id001
+- catshtm_crossmatch#UCAC4.MagModel.value: *id005
+- catshtm_crossmatch#UCAC4.MagV.unit: *id001
 - catshtm_crossmatch#UCAC4.MagV.value: *id002
-- catshtm_crossmatch#UCAC4.Magg.unit: *id002
+- catshtm_crossmatch#UCAC4.Magg.unit: *id001
 - catshtm_crossmatch#UCAC4.Magg.value: *id002
-- catshtm_crossmatch#UCAC4.Magi.unit: *id002
+- catshtm_crossmatch#UCAC4.Magi.unit: *id001
 - catshtm_crossmatch#UCAC4.Magi.value: *id002
-- catshtm_crossmatch#UCAC4.Magr.unit: *id002
+- catshtm_crossmatch#UCAC4.Magr.unit: *id001
 - catshtm_crossmatch#UCAC4.Magr.value: *id002
-- catshtm_crossmatch#UCAC4.Nep.unit: *id002
+- catshtm_crossmatch#UCAC4.Nep.unit: *id001
 - catshtm_crossmatch#UCAC4.Nep.value: *id002
-- catshtm_crossmatch#UCAC4.Nim.unit: *id002
+- catshtm_crossmatch#UCAC4.Nim.unit: *id001
 - catshtm_crossmatch#UCAC4.Nim.value: *id002
-- catshtm_crossmatch#UCAC4.Nobs.unit: *id002
+- catshtm_crossmatch#UCAC4.Nobs.unit: *id001
 - catshtm_crossmatch#UCAC4.Nobs.value: *id002
-- catshtm_crossmatch#UCAC4.ObjType.unit: *id002
+- catshtm_crossmatch#UCAC4.ObjType.unit: *id001
 - catshtm_crossmatch#UCAC4.ObjType.value: *id002
-- catshtm_crossmatch#UCAC4.PM_Dec.unit: *id002
-- catshtm_crossmatch#UCAC4.PM_Dec.value: *id002
-- catshtm_crossmatch#UCAC4.PM_RA.unit: *id002
-- catshtm_crossmatch#UCAC4.PM_RA.value: *id002
-- catshtm_crossmatch#UCAC4.RA.unit: *id002
-- catshtm_crossmatch#UCAC4.RecordUCAC2.unit: *id002
-- catshtm_crossmatch#UCAC4.RecordUCAC2.value: *id002
-- catshtm_crossmatch#UCAC4.ZoneUCAC2.unit: *id002
-- catshtm_crossmatch#UCAC4.ZoneUCAC2.value: *id002
-- catshtm_crossmatch#UCAC4.distance.unit: *id002
-- catshtm_crossmatch#AAVSO_VSX.Dec.unit: *id002
-- catshtm_crossmatch#AAVSO_VSX.Epoch.unit: *id002
+- catshtm_crossmatch#UCAC4.PM_Dec.unit: *id001
+- catshtm_crossmatch#UCAC4.PM_Dec.value: *id005
+- catshtm_crossmatch#UCAC4.PM_RA.unit: *id001
+- catshtm_crossmatch#UCAC4.PM_RA.value: *id005
+- catshtm_crossmatch#UCAC4.RA.unit: *id001
+- catshtm_crossmatch#UCAC4.RecordUCAC2.unit: *id001
+- catshtm_crossmatch#UCAC4.RecordUCAC2.value: *id001
+- catshtm_crossmatch#UCAC4.ZoneUCAC2.unit: *id001
+- catshtm_crossmatch#UCAC4.ZoneUCAC2.value: *id001
+- catshtm_crossmatch#UCAC4.distance.unit: *id001
+- catshtm_crossmatch#AAVSO_VSX.Dec.unit: *id001
+- catshtm_crossmatch#AAVSO_VSX.Epoch.unit: *id001
 - catshtm_crossmatch#AAVSO_VSX.Epoch.value: *id002
-- catshtm_crossmatch#AAVSO_VSX.MaxMag.unit: *id002
-- catshtm_crossmatch#AAVSO_VSX.MaxMag.value: *id002
-- catshtm_crossmatch#AAVSO_VSX.MinMag.unit: *id002
-- catshtm_crossmatch#AAVSO_VSX.MinMag.value: *id002
-- catshtm_crossmatch#AAVSO_VSX.RA.unit: *id002
-- catshtm_crossmatch#AAVSO_VSX.VarFlag.unit: *id002
-- catshtm_crossmatch#AAVSO_VSX.VarFlag.value: *id002
-- catshtm_crossmatch#AAVSO_VSX.distance.unit: *id002
-- catshtm_crossmatch#AAVSO_VSX.period.unit: *id002
+- catshtm_crossmatch#AAVSO_VSX.MaxMag.unit: *id001
+- catshtm_crossmatch#AAVSO_VSX.MaxMag.value: *id005
+- catshtm_crossmatch#AAVSO_VSX.MinMag.unit: *id001
+- catshtm_crossmatch#AAVSO_VSX.MinMag.value: *id005
+- catshtm_crossmatch#AAVSO_VSX.RA.unit: *id001
+- catshtm_crossmatch#AAVSO_VSX.VarFlag.unit: *id001
+- catshtm_crossmatch#AAVSO_VSX.VarFlag.value: *id005
+- catshtm_crossmatch#AAVSO_VSX.distance.unit: *id001
+- catshtm_crossmatch#AAVSO_VSX.period.unit: *id001
 - catshtm_crossmatch#AAVSO_VSX.period.value: *id002
 - query_detections#step_id_corr:
-    reason: provider_native_processing_identifier
-    candidate_meaning: ALeRCE CorrectionStep pipeline version/identifier; no same-meaning scientific ontology field currently
-      exists.
+    reason: bookkeeping
+    candidate_meaning: ALeRCE correction-step version. Keep raw correction lineage, distinct from survey pipeline ID
+      and classifier version.
 - query_lightcurve.detections#step_id_corr:
-    reason: provider_native_processing_identifier
-    candidate_meaning: ALeRCE CorrectionStep pipeline version/identifier; no same-meaning scientific ontology field currently
-      exists.
+    reason: bookkeeping
+    candidate_meaning: ALeRCE correction-step version. Keep raw correction lineage, distinct from survey pipeline ID
+      and classifier version.
 - query_object#step_id_corr:
-    reason: provider_native_processing_identifier
-    candidate_meaning: ALeRCE CorrectionStep pipeline version/identifier; no same-meaning scientific ontology field currently
-      exists.
+    reason: bookkeeping
+    candidate_meaning: ALeRCE correction-step version. Keep raw correction lineage, distinct from survey pipeline ID
+      and classifier version.
 - query_objects#step_id_corr:
-    reason: provider_native_processing_identifier
-    candidate_meaning: ALeRCE CorrectionStep pipeline version/identifier; no same-meaning scientific ontology field currently
-      exists.
+    reason: bookkeeping
+    candidate_meaning: ALeRCE correction-step version. Keep raw correction lineage, distinct from survey pipeline ID
+      and classifier version.
 - query_object#mjdstarthist:
-    reason: unsupported_semantic_concept
-    candidate_meaning: Start MJD of spatially coincident historical raw ZTF detections under ALeRCE selection conditions;
-      this is not necessarily the first accepted object detection.
+    reason: 'specialist detail: kept raw, mapped on request'
+    candidate_meaning: Earliest ZTF raw spatial-history detection MJD. This is a different population from time.first_mjd.
+      Retain independently in raw data pending a generic history-window shape.
 - query_objects#mjdstarthist:
-    reason: unsupported_semantic_concept
-    candidate_meaning: Start MJD of spatially coincident historical raw ZTF detections under ALeRCE selection conditions;
-      this is not necessarily the first accepted object detection.
+    reason: 'specialist detail: kept raw, mapped on request'
+    candidate_meaning: Earliest ZTF raw spatial-history detection MJD. This is a different population from time.first_mjd.
+      Retain independently in raw data pending a generic history-window shape.
 - query_object#mjdendhist:
-    reason: unsupported_semantic_concept
-    candidate_meaning: End MJD of spatially coincident historical raw ZTF detections under ALeRCE selection conditions;
-      this is not necessarily the last accepted object detection.
+    reason: 'specialist detail: kept raw, mapped on request'
+    candidate_meaning: Latest ZTF raw spatial-history detection MJD. An equal value in this capture does not make the
+      history populations equivalent.
 - query_objects#mjdendhist:
-    reason: unsupported_semantic_concept
-    candidate_meaning: End MJD of spatially coincident historical raw ZTF detections under ALeRCE selection conditions;
-      this is not necessarily the last accepted object detection.
+    reason: 'specialist detail: kept raw, mapped on request'
+    candidate_meaning: Latest ZTF raw spatial-history detection MJD. An equal value in this capture does not make the
+      history populations equivalent.
 - query_object#ndethist:
-    reason: unsupported_semantic_concept
-    candidate_meaning: Count of spatially coincident historical raw ZTF detections under ALeRCE selection conditions;
-      it is distinct from the total accepted object detection count (`ndet`).
+    reason: 'specialist detail: kept raw, mapped on request'
+    candidate_meaning: Number of raw spatially coincident ZTF detections subject to the survey field/readout-channel
+      rules. Wire string in August. Distinct from broker ndet.
 - query_objects#ndethist:
-    reason: unsupported_semantic_concept
-    candidate_meaning: Count of spatially coincident historical raw ZTF detections under ALeRCE selection conditions;
-      it is distinct from the total accepted object detection count (`ndet`).
+    reason: 'specialist detail: kept raw, mapped on request'
+    candidate_meaning: Number of raw spatially coincident ZTF detections subject to the survey field/readout-channel
+      rules. Wire string in August. Distinct from broker ndet.
 - query_object#corrected:
-    reason: unsupported_semantic_concept
-    candidate_meaning: Whether ALeRCE correction processing applies to the object summary; the ontology has correction
-      state for measurements but no equivalent object-summary assertion.
+    reason: 'specialist detail: kept raw, mapped on request'
+    candidate_meaning: Whether a usable corrected light curve was computed. Does not choose the photometric family of
+      the bare aggregates.
 - query_objects#corrected:
-    reason: unsupported_semantic_concept
-    candidate_meaning: Whether ALeRCE correction processing applies to the object summary; the ontology has correction
-      state for measurements but no equivalent object-summary assertion.
+    reason: 'specialist detail: kept raw, mapped on request'
+    candidate_meaning: Whether a usable corrected light curve was computed. Does not choose the photometric family of
+      the bare aggregates.
 - query_object#stellar:
-    reason: unsupported_semantic_concept
-    candidate_meaning: ALeRCE indicator that the object is likely stellar-like; representing it as a transient class
-      would change its meaning.
+    reason: 'specialist detail: kept raw, mapped on request'
+    candidate_meaning: ALeRCE correction pipeline stellar-like flag, not a confirmed physical class. Retain with correction
+      provenance.
 - query_objects#stellar:
-    reason: unsupported_semantic_concept
-    candidate_meaning: ALeRCE indicator that the object is likely stellar-like; representing it as a transient class
-      would change its meaning.
+    reason: 'specialist detail: kept raw, mapped on request'
+    candidate_meaning: Returned legacy-shaped stellar flag slot. All values null here. Rubin owner, meaning and validity
+      are unestablished.
 - query_object#g_r_max:
-    reason: unsupported_semantic_concept
-    candidate_meaning: Maximum observed uncorrected g-r colour statistic; no same-meaning object-summary colour statistic
-      exists.
+    reason: 'specialist detail: kept raw, mapped on request'
+    candidate_meaning: Native object-level g-r summary. Its corrected and difference-image inputs need their own mapping
+      review.
 - query_objects#g_r_max:
-    reason: unsupported_semantic_concept
-    candidate_meaning: Maximum observed uncorrected g-r colour statistic; no same-meaning object-summary colour statistic
-      exists.
+    reason: 'specialist detail: kept raw, mapped on request'
+    candidate_meaning: Native object-level g-r summary. Its corrected and difference-image inputs need their own mapping
+      review.
 - query_object#g_r_max_corr:
-    reason: unsupported_semantic_concept
-    candidate_meaning: Maximum ALeRCE-corrected g-r colour statistic; correction state and aggregation cannot both be
-      represented faithfully.
+    reason: 'specialist detail: kept raw, mapped on request'
+    candidate_meaning: ALeRCE g−r colour, mag, difference between brightest observed per-band magnitudes in corrected
+      photometry. Corrected field stayed null in both sources. Retain raw until a populated value and scoped destination
+      are verified.
 - query_objects#g_r_max_corr:
-    reason: unsupported_semantic_concept
-    candidate_meaning: Maximum ALeRCE-corrected g-r colour statistic; correction state and aggregation cannot both be
-      represented faithfully.
+    reason: 'specialist detail: kept raw, mapped on request'
+    candidate_meaning: ALeRCE g−r colour, mag, difference between brightest observed per-band magnitudes in corrected
+      photometry. Corrected field stayed null in both sources. Retain raw until a populated value and scoped destination
+      are verified.
 - query_object#g_r_mean:
-    reason: unsupported_semantic_concept
-    candidate_meaning: Mean observed uncorrected g-r colour statistic; no same-meaning object-summary colour statistic
-      exists.
+    reason: 'specialist detail: kept raw, mapped on request'
+    candidate_meaning: Native object-level g-r summary. Its corrected and difference-image inputs need their own mapping
+      review.
 - query_objects#g_r_mean:
-    reason: unsupported_semantic_concept
-    candidate_meaning: Mean observed uncorrected g-r colour statistic; no same-meaning object-summary colour statistic
-      exists.
+    reason: 'specialist detail: kept raw, mapped on request'
+    candidate_meaning: Native object-level g-r summary. Its corrected and difference-image inputs need their own mapping
+      review.
 - query_object#g_r_mean_corr:
-    reason: unsupported_semantic_concept
-    candidate_meaning: Mean ALeRCE-corrected g-r colour statistic; correction state and aggregation cannot both be represented
-      faithfully.
+    reason: 'specialist detail: kept raw, mapped on request'
+    candidate_meaning: ALeRCE g−r colour, mag, difference between mean observed per-band magnitudes in corrected photometry.
+      Corrected field stayed null in both sources. Retain raw until a populated value and scoped destination are verified.
 - query_objects#g_r_mean_corr:
-    reason: unsupported_semantic_concept
-    candidate_meaning: Mean ALeRCE-corrected g-r colour statistic; correction state and aggregation cannot both be represented
-      faithfully.
+    reason: 'specialist detail: kept raw, mapped on request'
+    candidate_meaning: ALeRCE g−r colour, mag, difference between mean observed per-band magnitudes in corrected photometry.
+      Corrected field stayed null in both sources. Retain raw until a populated value and scoped destination are verified.
 - query_detections#parent_candid:
-    reason: unsupported_semantic_concept
-    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `measurement@ztf:alerce.relationship.parent_alert_id`
-      is not an available canonical field.
+    reason: bookkeeping
+    candidate_meaning: Alert owning the historical row when populated. Processing lineage, distinct from the measurement
+      candid and candidate OID.
 - query_lightcurve.detections#parent_candid:
-    reason: unsupported_semantic_concept
-    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `measurement@ztf:alerce.relationship.parent_alert_id`
-      is not an available canonical field.
+    reason: bookkeeping
+    candidate_meaning: Alert owning the historical row when populated. Processing lineage, distinct from the measurement
+      candid and candidate OID.
 - query_forced_photometry#parent_candid:
-    reason: unsupported_semantic_concept
-    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `measurement@ztf:alerce.relationship.parent_alert_id`
-      is not an available canonical field.
+    reason: bookkeeping
+    candidate_meaning: Alert owning the historical row when populated. Processing lineage, distinct from the measurement
+      candid and candidate OID.
 - query_detections#has_stamp:
-    reason: unsupported_semantic_concept
-    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `measurement@ztf:alerce.data_product.stamp.available`
-      is not an available canonical field.
+    reason: bookkeeping
+    candidate_meaning: Stamp availability indicator, true in observed DIA points. Use as Phase 5 routing metadata.
 - query_lightcurve.detections#has_stamp:
-    reason: unsupported_semantic_concept
-    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `measurement@ztf:alerce.data_product.stamp.available`
-      is not an available canonical field.
+    reason: bookkeeping
+    candidate_meaning: Stamp availability indicator, true in observed DIA points. Use as Phase 5 routing metadata.
 - query_forced_photometry#has_stamp:
-    reason: unsupported_semantic_concept
-    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `measurement@ztf:alerce.data_product.stamp.available`
-      is not an available canonical field.
+    reason: bookkeeping
+    candidate_meaning: ALeRCE cutout availability indicator. Retain for Phase 5 with owning alert or visit.
 - query_detections#phase:
-    reason: unsupported_semantic_concept
-    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `measurement@ztf:alerce.time.phase`
-      is not an available canonical field.
+    reason: unestablished meaning
+    candidate_meaning: Always 0 in the audited detections. The meaning and zero convention of the delivered ALeRCE phase
+      column require a producer definition.
 - query_lightcurve.detections#phase:
-    reason: unsupported_semantic_concept
-    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `measurement@ztf:alerce.time.phase`
-      is not an available canonical field.
+    reason: unestablished meaning
+    candidate_meaning: Always 0 in the audited detections. The meaning and zero convention of the delivered ALeRCE phase
+      column require a producer definition.
 - query_lightcurve.detections#magpsf_corr_ext:
-    reason: unsupported_semantic_concept
-    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `measurement@ztf:alerce.photometry.{filter}.psf.mag_corrected_extended_component`
-      is not an available canonical field.
+    reason: unestablished meaning
+    candidate_meaning: Possible extended-component-corrected PSF magnitude, mag. Null-only in the lightcurve. Establish
+      the ALeRCE quantity before promotion. Do not put the value on the already mapped extended-component uncertainty.
 - query_lightcurve.detections#magap_corr:
-    reason: unsupported_semantic_concept
-    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `measurement@ztf:alerce.photometry.{filter}.aperture.mag_corrected`
-      is not an available canonical field.
+    reason: 'specialist detail: kept raw, mapped on request'
+    candidate_meaning: Corrected aperture magnitude or its uncertainty, mag. Null-only. Require a populated pair and
+      an agreed corrected-aperture leaf alongside the PSF family.
 - query_lightcurve.detections#sigmagap_corr:
-    reason: unsupported_semantic_concept
-    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `measurement@ztf:alerce.photometry.{filter}.aperture.mag_corrected_error`
-      is not an available canonical field.
-- query_forced_photometry#rcid:
-    reason: unsupported_semantic_concept
-    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `measurement@ztf:alerce.provenance.instrument.readout_channel_id`
-      is not an available canonical field.
+    reason: 'specialist detail: kept raw, mapped on request'
+    candidate_meaning: Corrected aperture magnitude or its uncertainty, mag. Null-only. Require a populated pair and
+      an agreed corrected-aperture leaf alongside the PSF family.
 - query_forced_photometry#sciinpseeing:
-    reason: incompatible_ontology_unit
-    candidate_meaning: ALeRCE reports science-image seeing/FWHM in arcseconds; current image_metrics.fwhm is pixels and
-      the payload provides no valid conversion context.
+    reason: unestablished meaning
+    candidate_meaning: ZTF Avro gives input science-image FWHM in pixels. The ALeRCE storage scale has not been verified.
 - query_forced_photometry#scibckgnd:
-    reason: unsupported_semantic_concept
-    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `measurement@ztf:alerce.image.science.background`
-      is not an available canonical field.
+    reason: 'specialist detail: kept raw, mapped on request'
+    candidate_meaning: ZTF science-image sky background, DN. Candidate image_metrics.sky_background with source-image
+      scope and verified units.
 - query_forced_photometry#scisigpix:
-    reason: unsupported_semantic_concept
-    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `measurement@ztf:alerce.image.science.sigma_per_pixel`
-      is not an available canonical field.
+    reason: 'specialist detail: kept raw, mapped on request'
+    candidate_meaning: Science-image pixel scatter, DN. Keep raw pending a general image-noise leaf with explicit units.
 - query_forced_photometry#adpctdif1:
-    reason: unsupported_semantic_concept
-    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `measurement@ztf:alerce.astrometry.rms.ra`
-      is not an available canonical field.
+    reason: 'specialist detail: kept raw, mapped on request'
+    candidate_meaning: Full ZTF science-image astrometric RMS along RA against Gaia1, arcsec. Keep as image calibration
+      diagnostic pending shared leaves.
 - query_forced_photometry#adpctdif2:
-    reason: unsupported_semantic_concept
-    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `measurement@ztf:alerce.astrometry.rms.dec`
-      is not an available canonical field.
+    reason: 'specialist detail: kept raw, mapped on request'
+    candidate_meaning: Full ZTF science-image astrometric RMS along Dec against Gaia1, arcsec. Keep as image calibration
+      diagnostic pending shared leaves.
 - query_magstats#stellar:
-    reason: unsupported_semantic_concept
-    candidate_meaning: ALeRCE indicator that the object is likely stellar-like; representing it as a transient class
-      would change its meaning.
+    reason: 'specialist detail: kept raw, mapped on request'
+    candidate_meaning: Per-band unresolved flag from correction pipeline. Preserve separately from a reported source
+      classification.
 - query_magstats#corrected:
-    reason: unsupported_semantic_concept
-    candidate_meaning: Whether ALeRCE correction processing applies to the object summary; the ontology has correction
-      state for measurements but no equivalent object-summary assertion.
-- query_magstats#ndet:
-    reason: unsupported_semantic_concept
-    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `summary@ztf:alerce.photometry.{filter}.statistics.detection_count`
-      is not an available canonical field.
+    reason: 'specialist detail: kept raw, mapped on request'
+    candidate_meaning: Native correction flag for this band. The fixture statistics reproduce the uncorrected PSF difference
+      magnitudes.
 - query_magstats#ndubious:
-    reason: unsupported_semantic_concept
-    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `summary@ztf:alerce.photometry.{filter}.statistics.dubious_count`
-      is not an available canonical field.
-- query_magstats#magmean:
-    reason: unsupported_semantic_concept
-    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `summary@ztf:alerce.photometry.{filter}.statistics.mean_magnitude`
-      is not an available canonical field.
-- query_magstats#magmedian:
-    reason: unsupported_semantic_concept
-    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `summary@ztf:alerce.photometry.{filter}.statistics.median_magnitude`
-      is not an available canonical field.
-- query_magstats#magmax:
-    reason: unsupported_semantic_concept
-    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `summary@ztf:alerce.photometry.{filter}.statistics.max_magnitude`
-      is not an available canonical field.
-- query_magstats#magmin:
-    reason: unsupported_semantic_concept
-    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `summary@ztf:alerce.photometry.{filter}.statistics.min_magnitude`
-      is not an available canonical field.
-- query_magstats#magsigma:
-    reason: unsupported_semantic_concept
-    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `summary@ztf:alerce.photometry.{filter}.statistics.magnitude_stddev`
-      is not an available canonical field.
-- query_magstats#maglast:
-    reason: unsupported_semantic_concept
-    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `summary@ztf:alerce.photometry.{filter}.statistics.last_magnitude`
-      is not an available canonical field.
-- query_magstats#magfirst:
-    reason: unsupported_semantic_concept
-    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `summary@ztf:alerce.photometry.{filter}.statistics.first_magnitude`
-      is not an available canonical field.
-- query_magstats#firstmjd:
-    reason: unsupported_semantic_concept
-    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `summary@ztf:alerce.photometry.{filter}.statistics.first_mjd`
-      is not an available canonical field.
-- query_magstats#lastmjd:
-    reason: unsupported_semantic_concept
-    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `summary@ztf:alerce.photometry.{filter}.statistics.last_mjd`
-      is not an available canonical field.
+    reason: 'specialist detail: kept raw, mapped on request'
+    candidate_meaning: Count of photometry rows with dubious correction, per band.
 - get_stamps#[0]:
-    reason: unsupported_semantic_concept
-    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `data_product@ztf:alerce.cutout.science`
-      is not an available canonical field.
+    reason: 'specialist detail: kept raw, mapped on request'
+    candidate_meaning: Science-image FITS/HDU or pixel array. Hold for the Phase 5 asset contract. No concrete value
+      for this field in the audited corpus.
 - get_stamps#[1]:
-    reason: unsupported_semantic_concept
-    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `data_product@ztf:alerce.cutout.template`
-      is not an available canonical field.
+    reason: 'specialist detail: kept raw, mapped on request'
+    candidate_meaning: Template-image FITS/HDU or pixel array. Hold for the Phase 5 asset contract. No concrete value
+      for this field in the audited corpus.
 - get_stamps#[2]:
-    reason: unsupported_semantic_concept
-    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `data_product@ztf:alerce.cutout.difference`
-      is not an available canonical field.
+    reason: 'specialist detail: kept raw, mapped on request'
+    candidate_meaning: Difference-image FITS/HDU or pixel array. Hold for the Phase 5 asset contract. No concrete value
+      for this field in the audited corpus.
 - get_avro#bytes:
-    reason: unsupported_semantic_concept
-    candidate_meaning: Provider field semantics are not represented by a same-meaning current ontology field; `data_product@ztf:alerce.avro.bytes`
-      is not an available canonical field.
+    reason: 'specialist detail: kept raw, mapped on request'
+    candidate_meaning: Raw Avro serialized alert bytes. Hold for the Phase 5 asset contract. No concrete value for this
+      field in the audited corpus.
 - query_lightcurve.detections#candid_alert:
-    reason: provider_native_processing_identifier
-    candidate_meaning: ALeRCE alert-candidate identifier carried only by the light-curve detection response; no distinct
-      same-meaning canonical identity field is established.
+    reason: bookkeeping
+    candidate_meaning: Alert-level source identifier in bundled detections. All values null in this corpus. Preserve
+      as lineage if populated.
 - query_magstats#step_id_corr:
-    reason: provider_native_processing_identifier
-    candidate_meaning: ALeRCE CorrectionStep pipeline version/identifier; no same-meaning scientific ontology field currently
-      exists.
-- catshtm_crossmatch#GALEX.Dec.unit:
-    reason: pipeline_bookkeeping
-- catshtm_crossmatch#GALEX.NUV_FWHM_WORLD.unit:
-    reason: pipeline_bookkeeping
-- catshtm_crossmatch#GALEX.NUV_FWHM_WORLD.value:
-    reason: specialist_detail
-- catshtm_crossmatch#GALEX.RA.unit:
-    reason: pipeline_bookkeeping
-- catshtm_crossmatch#GALEX.distance.unit:
-    reason: pipeline_bookkeeping
-- catshtm_crossmatch#GALEX.fuv_mag.unit:
-    reason: pipeline_bookkeeping
-- catshtm_crossmatch#GALEX.fuv_magerr.unit:
-    reason: pipeline_bookkeeping
-- catshtm_crossmatch#GALEX.fuv_weight.unit:
-    reason: pipeline_bookkeeping
-- catshtm_crossmatch#GALEX.fuv_weight.value:
-    reason: specialist_detail
-- catshtm_crossmatch#GALEX.nuv_mag.unit:
-    reason: pipeline_bookkeeping
-- catshtm_crossmatch#GALEX.nuv_magerr.unit:
-    reason: pipeline_bookkeeping
-- catshtm_crossmatch#GALEX.nuv_weight.unit:
-    reason: pipeline_bookkeeping
-- catshtm_crossmatch#GALEX.nuv_weight.value:
-    reason: specialist_detail
-- catshtm_crossmatch#SkyMapper.A.unit:
-    reason: pipeline_bookkeeping
-- catshtm_crossmatch#SkyMapper.A.value:
-    reason: specialist_detail
-- catshtm_crossmatch#SkyMapper.B.unit:
-    reason: pipeline_bookkeeping
-- catshtm_crossmatch#SkyMapper.B.value:
-    reason: specialist_detail
-- catshtm_crossmatch#SkyMapper.ClassStar.unit:
-    reason: pipeline_bookkeeping
-- catshtm_crossmatch#SkyMapper.ClassStar.value:
-    reason: specialist_detail
-- catshtm_crossmatch#SkyMapper.Dec.unit:
-    reason: pipeline_bookkeeping
-- catshtm_crossmatch#SkyMapper.ErrDec.unit:
-    reason: pipeline_bookkeeping
-- catshtm_crossmatch#SkyMapper.ErrDec.value:
-    reason: specialist_detail
-- catshtm_crossmatch#SkyMapper.ErrRA.unit:
-    reason: pipeline_bookkeeping
-- catshtm_crossmatch#SkyMapper.ErrRA.value:
-    reason: specialist_detail
-- catshtm_crossmatch#SkyMapper.Flags.unit:
-    reason: pipeline_bookkeeping
-- catshtm_crossmatch#SkyMapper.Flags.value:
-    reason: specialist_detail
-- catshtm_crossmatch#SkyMapper.MeanEpoch.unit:
-    reason: pipeline_bookkeeping
-- catshtm_crossmatch#SkyMapper.MeanEpoch.value:
-    reason: specialist_detail
-- catshtm_crossmatch#SkyMapper.MeanEpochRMS.unit:
-    reason: pipeline_bookkeeping
-- catshtm_crossmatch#SkyMapper.MeanEpochRMS.value:
-    reason: specialist_detail
-- catshtm_crossmatch#SkyMapper.PA.unit:
-    reason: pipeline_bookkeeping
-- catshtm_crossmatch#SkyMapper.PA.value:
-    reason: specialist_detail
-- catshtm_crossmatch#SkyMapper.RA.unit:
-    reason: pipeline_bookkeeping
-- catshtm_crossmatch#SkyMapper.distance.unit:
-    reason: pipeline_bookkeeping
-- catshtm_crossmatch#SkyMapper.gErrPSF.unit:
-    reason: pipeline_bookkeeping
-- catshtm_crossmatch#SkyMapper.gErrPSF.value:
-    reason: specialist_detail
-- catshtm_crossmatch#SkyMapper.gPSF.unit:
-    reason: pipeline_bookkeeping
-- catshtm_crossmatch#SkyMapper.gPSF.value:
-    reason: specialist_detail
-- catshtm_crossmatch#SkyMapper.gPetro.unit:
-    reason: pipeline_bookkeeping
-- catshtm_crossmatch#SkyMapper.gPetro.value:
-    reason: specialist_detail
-- catshtm_crossmatch#SkyMapper.iErrPSF.unit:
-    reason: pipeline_bookkeeping
-- catshtm_crossmatch#SkyMapper.iErrPSF.value:
-    reason: specialist_detail
-- catshtm_crossmatch#SkyMapper.iPSF.unit:
-    reason: pipeline_bookkeeping
-- catshtm_crossmatch#SkyMapper.iPSF.value:
-    reason: specialist_detail
-- catshtm_crossmatch#SkyMapper.iPetro.unit:
-    reason: pipeline_bookkeeping
-- catshtm_crossmatch#SkyMapper.iPetro.value:
-    reason: specialist_detail
-- catshtm_crossmatch#SkyMapper.rErrPSF.unit:
-    reason: pipeline_bookkeeping
-- catshtm_crossmatch#SkyMapper.rErrPSF.value:
-    reason: specialist_detail
-- catshtm_crossmatch#SkyMapper.rPSF.unit:
-    reason: pipeline_bookkeeping
-- catshtm_crossmatch#SkyMapper.rPSF.value:
-    reason: specialist_detail
-- catshtm_crossmatch#SkyMapper.rPetro.unit:
-    reason: pipeline_bookkeeping
-- catshtm_crossmatch#SkyMapper.rPetro.value:
-    reason: specialist_detail
-- catshtm_crossmatch#SkyMapper.radPetro.unit:
-    reason: pipeline_bookkeeping
-- catshtm_crossmatch#SkyMapper.radPetro.value:
-    reason: specialist_detail
-- catshtm_crossmatch#SkyMapper.uErrPSF.unit:
-    reason: pipeline_bookkeeping
-- catshtm_crossmatch#SkyMapper.uErrPSF.value:
-    reason: specialist_detail
-- catshtm_crossmatch#SkyMapper.uPSF.unit:
-    reason: pipeline_bookkeeping
-- catshtm_crossmatch#SkyMapper.uPSF.value:
-    reason: specialist_detail
-- catshtm_crossmatch#SkyMapper.uPetro.unit:
-    reason: pipeline_bookkeeping
-- catshtm_crossmatch#SkyMapper.uPetro.value:
-    reason: specialist_detail
-- catshtm_crossmatch#SkyMapper.vErrPSF.unit:
-    reason: pipeline_bookkeeping
-- catshtm_crossmatch#SkyMapper.vErrPSF.value:
-    reason: specialist_detail
-- catshtm_crossmatch#SkyMapper.vPSF.unit:
-    reason: pipeline_bookkeeping
-- catshtm_crossmatch#SkyMapper.vPSF.value:
-    reason: specialist_detail
-- catshtm_crossmatch#SkyMapper.vPetro.unit:
-    reason: pipeline_bookkeeping
-- catshtm_crossmatch#SkyMapper.vPetro.value:
-    reason: specialist_detail
-- catshtm_crossmatch#SkyMapper.zErrPSF.unit:
-    reason: pipeline_bookkeeping
-- catshtm_crossmatch#SkyMapper.zErrPSF.value:
-    reason: specialist_detail
-- catshtm_crossmatch#SkyMapper.zPSF.unit:
-    reason: pipeline_bookkeeping
-- catshtm_crossmatch#SkyMapper.zPSF.value:
-    reason: specialist_detail
-- catshtm_crossmatch#SkyMapper.zPetro.unit:
-    reason: pipeline_bookkeeping
-- catshtm_crossmatch#SkyMapper.zPetro.value:
-    reason: specialist_detail
+    reason: bookkeeping
+    candidate_meaning: ALeRCE correction-step version. Keep raw correction lineage, distinct from survey pipeline ID
+      and classifier version.
+- catshtm_crossmatch#GALEX.Dec.unit: *id001
+- catshtm_crossmatch#GALEX.NUV_FWHM_WORLD.unit: *id001
+- catshtm_crossmatch#GALEX.NUV_FWHM_WORLD.value: *id002
+- catshtm_crossmatch#GALEX.RA.unit: *id001
+- catshtm_crossmatch#GALEX.distance.unit: *id001
+- catshtm_crossmatch#GALEX.fuv_mag.unit: *id001
+- catshtm_crossmatch#GALEX.fuv_magerr.unit: *id001
+- catshtm_crossmatch#GALEX.fuv_weight.unit: *id001
+- catshtm_crossmatch#GALEX.fuv_weight.value: *id002
+- catshtm_crossmatch#GALEX.nuv_mag.unit: *id001
+- catshtm_crossmatch#GALEX.nuv_magerr.unit: *id001
+- catshtm_crossmatch#GALEX.nuv_weight.unit: *id001
+- catshtm_crossmatch#GALEX.nuv_weight.value: *id002
+- catshtm_crossmatch#SkyMapper.A.unit: *id001
+- catshtm_crossmatch#SkyMapper.A.value: *id002
+- catshtm_crossmatch#SkyMapper.B.unit: *id001
+- catshtm_crossmatch#SkyMapper.B.value: *id002
+- catshtm_crossmatch#SkyMapper.ClassStar.unit: *id001
+- catshtm_crossmatch#SkyMapper.ClassStar.value: *id002
+- catshtm_crossmatch#SkyMapper.Dec.unit: *id001
+- catshtm_crossmatch#SkyMapper.ErrDec.unit: *id001
+- catshtm_crossmatch#SkyMapper.ErrDec.value: *id002
+- catshtm_crossmatch#SkyMapper.ErrRA.unit: *id001
+- catshtm_crossmatch#SkyMapper.ErrRA.value: *id002
+- catshtm_crossmatch#SkyMapper.Flags.unit: *id001
+- catshtm_crossmatch#SkyMapper.Flags.value: *id002
+- catshtm_crossmatch#SkyMapper.MeanEpoch.unit: *id001
+- catshtm_crossmatch#SkyMapper.MeanEpoch.value: *id002
+- catshtm_crossmatch#SkyMapper.MeanEpochRMS.unit: *id001
+- catshtm_crossmatch#SkyMapper.MeanEpochRMS.value: *id002
+- catshtm_crossmatch#SkyMapper.PA.unit: *id001
+- catshtm_crossmatch#SkyMapper.PA.value: *id002
+- catshtm_crossmatch#SkyMapper.RA.unit: *id001
+- catshtm_crossmatch#SkyMapper.distance.unit: *id001
+- catshtm_crossmatch#SkyMapper.gErrPSF.unit: *id001
+- catshtm_crossmatch#SkyMapper.gErrPSF.value: *id002
+- catshtm_crossmatch#SkyMapper.gPSF.unit: *id001
+- catshtm_crossmatch#SkyMapper.gPSF.value: *id002
+- catshtm_crossmatch#SkyMapper.gPetro.unit: *id001
+- catshtm_crossmatch#SkyMapper.gPetro.value: *id002
+- catshtm_crossmatch#SkyMapper.iErrPSF.unit: *id001
+- catshtm_crossmatch#SkyMapper.iErrPSF.value: *id002
+- catshtm_crossmatch#SkyMapper.iPSF.unit: *id001
+- catshtm_crossmatch#SkyMapper.iPSF.value: *id002
+- catshtm_crossmatch#SkyMapper.iPetro.unit: *id001
+- catshtm_crossmatch#SkyMapper.iPetro.value: *id002
+- catshtm_crossmatch#SkyMapper.rErrPSF.unit: *id001
+- catshtm_crossmatch#SkyMapper.rErrPSF.value: *id002
+- catshtm_crossmatch#SkyMapper.rPSF.unit: *id001
+- catshtm_crossmatch#SkyMapper.rPSF.value: *id002
+- catshtm_crossmatch#SkyMapper.rPetro.unit: *id001
+- catshtm_crossmatch#SkyMapper.rPetro.value: *id002
+- catshtm_crossmatch#SkyMapper.radPetro.unit: *id001
+- catshtm_crossmatch#SkyMapper.radPetro.value: *id002
+- catshtm_crossmatch#SkyMapper.uErrPSF.unit: *id001
+- catshtm_crossmatch#SkyMapper.uErrPSF.value: *id002
+- catshtm_crossmatch#SkyMapper.uPSF.unit: *id001
+- catshtm_crossmatch#SkyMapper.uPSF.value: *id002
+- catshtm_crossmatch#SkyMapper.uPetro.unit: *id001
+- catshtm_crossmatch#SkyMapper.uPetro.value: *id002
+- catshtm_crossmatch#SkyMapper.vErrPSF.unit: *id001
+- catshtm_crossmatch#SkyMapper.vErrPSF.value: *id002
+- catshtm_crossmatch#SkyMapper.vPSF.unit: *id001
+- catshtm_crossmatch#SkyMapper.vPSF.value: *id002
+- catshtm_crossmatch#SkyMapper.vPetro.unit: *id001
+- catshtm_crossmatch#SkyMapper.vPetro.value: *id002
+- catshtm_crossmatch#SkyMapper.zErrPSF.unit: *id001
+- catshtm_crossmatch#SkyMapper.zErrPSF.value: *id002
+- catshtm_crossmatch#SkyMapper.zPSF.unit: *id001
+- catshtm_crossmatch#SkyMapper.zPSF.value: *id002
+- catshtm_crossmatch#SkyMapper.zPetro.unit: *id001
+- catshtm_crossmatch#SkyMapper.zPetro.value: *id002
