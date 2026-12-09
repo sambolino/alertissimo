@@ -2721,9 +2721,23 @@ transforms:
     sso#d:anomaly_score: &fink_anomaly_score
       type: value_map
       map:
-        -1: null
+        0.0: null
       skip_null: true
-      note: Native signed anomaly score. Lower (more negative) scores are more anomalous.
+      note: >-
+        Native signed score. Lower values are more anomalous.
+        Fink Science 5.9.0, 8.14.0 and 8.15.0 emit 0.0 for missing band inputs.
+        The API object lookup matched all 18 frozen SSO zeros by alert ID. Each has one detection and comes from one of those releases.
+        The HBase archive also defaults a missing score column to 0.0.
+        The current pinned processor fills two masked bands with NaN despite its older docstring. The object API writes NaN as JSON null.
+        The reviewed processors and archive do not designate -1 as a score sentinel.
+        https://github.com/astrolabsoftware/fink-science/blob/d48b1625ed14a2d452fd6f4f1ef8bd38353209e9/fink_science/anomaly_detection/processor.py#L125-L162
+        https://github.com/astrolabsoftware/fink-science/blob/3bf08c8389026a0d1f3cb93e22c5e132e8551de0/fink_science/ztf/anomaly_detection/processor.py#L135-L207
+        https://github.com/astrolabsoftware/fink-science/blob/3a50cd55b09ac680a1a5818cd3e96fab717b4c0b/fink_science/ztf/anomaly_detection/processor.py#L135-L207
+        https://github.com/astrolabsoftware/fink-broker/blob/322b79f1356f4b152d438cb77c521bf06d478c84/fink_broker/ztf/hbase_utils.py#L56-L61
+        https://github.com/astrolabsoftware/fink-broker/blob/322b79f1356f4b152d438cb77c521bf06d478c84/fink_broker/ztf/hbase_utils.py#L470-L483
+        https://github.com/astrolabsoftware/fink-science/blob/4587f2feeafe868bdca6877a979caad1fb191539/fink_science/ztf/anomaly_detection/processor.py#L125-L146
+        https://github.com/astrolabsoftware/fink-object-api/blob/1bd5c161497f515b0d0b343a42c10f2bc8f3fd2c/apps/utils/utils.py#L150-L153
+        https://api.ztf.fink-portal.org/api/v1/schema
     latests#d:anomaly_score: *fink_anomaly_score
     anomaly#d:anomaly_score: *fink_anomaly_score
   summary@ztf:fink.feature.is_transient:

@@ -412,3 +412,16 @@ def test_mangrove_distance_numeric_strings_and_missing_values(endpoint):
     }
     row.update({"d:mangrove_lum_dist": "None", "d:mangrove_ang_dist": "NaN"})
     assert not _records(_build(endpoint, [row]), "crossmatch@mangrove:fink")
+
+
+@pytest.mark.parametrize("endpoint", ["anomaly", "latests", "sso"])
+@pytest.mark.parametrize("score,expected", [(None, None), (0.0, None), (-1.0, -1.0), (-0.65, -0.65)])
+def test_anomaly_scores_only_omit_documented_missing_values(endpoint, score, expected):
+    row = {**_payload(endpoint)[0], "d:anomaly_score": score}
+    records = _records(_build(endpoint, [row]), "classification@anomaly_detection:fink")
+    if expected is None and endpoint != "anomaly":
+        assert not records
+        return
+    (record,) = records
+    assert record.get("assessment.anomaly.score") == expected
+    assert record.get("assessment.anomaly.flag") is (True if endpoint == "anomaly" else None)

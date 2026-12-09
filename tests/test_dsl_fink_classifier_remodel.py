@@ -62,7 +62,8 @@ def test_ztf_models_keep_each_native_number_and_payload_row(endpoint):
         for producer, path, raw in expected:
             record = by_row.get((f'classification@{producer}:fink', index))
             value = row.get(raw)
-            if value is None or value == -1:
+            sentinel = 0.0 if raw == 'd:anomaly_score' else -1
+            if value is None or value == sentinel:
                 assert record is None or record.get(path) is None
             else:
                 assert record is not None, (endpoint, index, producer)
@@ -79,6 +80,10 @@ def test_ztf_models_keep_each_native_number_and_payload_row(endpoint):
         composite = by_row.get(('classification@fink', index))
         if composite is not None:
             assert not any(key.startswith('assessment.') for key in composite.fields)
+    if endpoint == 'sso':
+        zeros = [row for row in rows if row.get('d:anomaly_score') == 0.0]
+        assert len(zeros) == 18
+        assert all(row['d:nalerthist'] == 1 for row in zeros)
     assert rows == snapshot
     for portfolio in portfolios:
         measurements = {r.internal_source: r for r in portfolio.records if r.semantic_type == 'measurement@ztf:fink'}
