@@ -54,6 +54,7 @@ from alertissimo.orchestration.ir import (
 )
 from alertissimo.orchestration.ir.models import (
     CONTEST_EVERY_VERSION, CONTEST_QUANTIFIER_VERSION, CURRENT_DSL_VERSION, SUMMARY_RETRIEVAL_VERSION,
+    WITH_AND_COUNT_VERSION,
 )
 from alertissimo.orchestration.results import ResultOrderSpec, ResultViewSpec
 
@@ -383,6 +384,8 @@ def _initial_evidence_predicate(surface, *, record_types, graph=None):
 def _initial_evidence_candidate(step, predicate, graph):
     """Retain each pair's native superset using the shared population proof."""
     from alertissimo.orchestration.validation import initial_discovery_candidate, _InitialEvidencePopulationError
+    if isinstance(step, LookupStep):
+        return step  # Explicit IDs already bound the population on every pair.
     narrowed = []
     for source in step.sources:
         try:
@@ -1705,7 +1708,7 @@ def _lower_fragment_intent(
             code="missing_requirement_occurrence",
         )
     try:
-        from alertissimo.orchestration.ir.predicates import _collection_paths, iter_quantifiers
+        from alertissimo.orchestration.ir.predicates import _collection_paths, iter_quantifiers, uses_extended_count_scope
         paths = semantic_paths if hasattr(semantic_paths, "parameter_scopes") else _collection_paths()
 
         def literal_parameters(path):
@@ -1746,11 +1749,16 @@ def _lower_fragment_intent(
             for step in new_steps for quantifier in iter_quantifiers(getattr(step, "predicate", None))
             if isinstance(quantifier.parameter, tuple)
         ), default=1)
+        extended_with_or_count = any(
+            isinstance(clause, RequirementClause) and clause.brokers and clause.product.strip().lower() != "classification"
+            for clause in context.clauses
+        ) or any(uses_extended_count_scope(getattr(step, "predicate", None)) for step in new_steps)
         workflow = WorkflowIR(
             steps=steps,
             name=name if name is not None else base_workflow.name,
             description=base_workflow.description,
             dsl_version=max(base_workflow.dsl_version, namespace_version, spelling_version, contest_version,
+                            WITH_AND_COUNT_VERSION if extended_with_or_count else 1,
                             SUMMARY_RETRIEVAL_VERSION if any(isinstance(step, GetSummaryStep) for step in new_steps) else 1,
                             11 if view.order_by else 1,
                             13 if any(isinstance(step, LightcurveStep) for step in steps[len(base_workflow.steps):]) else 1,

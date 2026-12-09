@@ -154,10 +154,10 @@ Do not emit Python-like `with ...:` blocks or indent a separate `where` to imply
 scope. A general initial `where` may occur before or after initial requirements;
 its scope ends at a later refinement boundary.
 
-Only classification currently accepts a retrieval broker list:
+Every retrieval product accepts a broker list drawn from the candidate's brokers.
 
 ```text
-object ZTF21abfmbix from ztf via alerce
+object ZTF21abfmbix from ztf via alerce, fink
 with classification via alerce, fink
 ```
 

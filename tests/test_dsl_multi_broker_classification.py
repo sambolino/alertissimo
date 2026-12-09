@@ -22,7 +22,7 @@ from alertissimo.orchestration.normalization import evaluate_portfolio_predicate
 
 
 A, B = "ZTF21abfmbix", "ZTF20acpwljl"
-LOOKUP = f"objects {A}, {B} from ztf via alerce\n"
+LOOKUP = f"objects {A}, {B} from ztf via alerce, fink\n"
 MULTI = "with classification via alerce, fink\n"
 
 
@@ -57,7 +57,7 @@ def test_list_preserves_one_authored_clause_and_single_broker_compatibility():
     LOOKUP + "with classification via ,fink\n",
     LOOKUP + "with classification via,fink\n",
     LOOKUP + "with classification via\n",
-    LOOKUP + "with lightcurve via alerce, fink\n",
+    LOOKUP.replace("alerce, fink", "alerce") + "with lightcurve via alerce, fink\n",
 ])
 def test_invalid_or_out_of_scope_lists_fail_at_parsing(source):
     with pytest.raises(DSLParseError):
@@ -80,6 +80,28 @@ def test_list_and_explicit_requirements_emit_identical_existing_ir():
     assert [step.sources[0].broker for step in listed.steps[1:]] == ["alerce", "fink"]
     assert WorkflowIR.model_validate_json(listed.model_dump_json()) == listed
     assert lower(LOOKUP + MULTI + "with classification via fink\n" + MULTI) == listed
+
+
+@pytest.mark.parametrize("product", ["crossmatch", "lightcurve", "measurement", "summary"])
+def test_retrieval_list_uses_existing_broker_bound_gets(product):
+    fragment = f"with {product} via alerce, fink\n"
+    listed = lower(LOOKUP + fragment)
+    explicit = lower(LOOKUP + f"with {product} via alerce\nwith {product} via fink\n")
+    assert listed == explicit
+    assert [(step.op, step.sources[0].broker) for step in listed.steps[1:]] == [
+        (f"get_{product}", "alerce"), (f"get_{product}", "fink"),
+    ]
+
+
+def test_new_retrieval_list_upgrades_a_v37_continuation_and_keeps_the_prefix(graph):
+    old = WorkflowIR(steps=lower(LOOKUP).steps, dsl_version=37)
+    fragment = parse_surface_fragment("with crossmatch via alerce, fink")
+    result = compile_surface_fragment(fragment, old, graph=graph).workflow
+    assert result.dsl_version == 38
+    assert result.steps[:len(old.steps)] == old.steps
+    assert old.dsl_version == 37
+    with pytest.raises(ValueError, match="must name candidate brokers"):
+        compile_surface_fragment(parse_surface_fragment("with crossmatch via alerce, lasair"), old, graph=graph)
 
 
 def test_capability_reports_keep_original_clause_index_and_each_broker(graph):
@@ -166,7 +188,7 @@ def test_public_retrieval_retains_candidates_and_attributable_assertions(graph, 
     assert identities(result) == {("ztf", A), ("ztf", B)}
     assert [name for _, name, _ in executor.calls].count("query_probabilities") == 2
     assert [name for _, name, _ in executor.calls].count("query_objects") == 4
-    assert [name for _, name, _ in executor.calls].count("objects") == 1
+    assert [name for _, name, _ in executor.calls].count("objects") == 2  # Fink lookup and classification material.
     for portfolio in result.portfolios:
         classes = [r for r in portfolio.records if r.semantic_type.startswith("classification@") and not r.semantic_type.startswith("classification@headline:")]
         expected = {"alerce"} if empty_fink else {"alerce", "fink"}
@@ -189,16 +211,14 @@ def test_scoped_selection_and_continuation_reuse_the_same_material(graph):
     assert executor.calls[-1][1] == "objects"
     assert second.workflow.steps[:len(first.workflow.steps)] == first.workflow.steps
     assert first.to_dict() == snapshot
-    assert sum(r.semantic_type == "measurement@ztf:fink" for p in second.portfolios for r in p.records) == 2
+    measurements = [r for p in second.portfolios for r in p.records if r.semantic_type == "measurement@ztf:fink"]
+    assert len(measurements) == 4
+    assert len({r.internal_source.internal_execution_id for r in measurements}) == 2
     assert compile_surface_fragment(parse_surface_fragment(MULTI), second.workflow, graph=graph).workflow.steps == second.workflow.steps
 
 
-@pytest.mark.parametrize("clause", [
-    "with classification via alerce, no_such_broker\n",
-    "with classification from lc_classifier via alerce, fink\n",
-])
-def test_unavailable_list_member_is_not_silently_dropped(graph, clause):
-    source = LOOKUP + clause
+def test_unavailable_list_member_is_not_silently_dropped(graph):
+    source = LOOKUP + "with classification from lc_classifier via alerce, fink\n"
     assert not validate_dsl(source, graph=graph, continue_from=None).is_runnable
     executor = Executor()
     with pytest.raises(SurfaceLoweringError) as caught:
@@ -208,7 +228,7 @@ def test_unavailable_list_member_is_not_silently_dropped(graph, clause):
 
 
 def test_bounded_discovery_schedules_each_brokers_material_before_the_condition(graph):
-    source = ('objects from ztf via alerce\ninside (120, -6, 5arcsec)\n'
+    source = ('objects from ztf via alerce, fink\ninside (120, -6, 5arcsec)\n'
               'with classification via alerce, fink where best.class = "SN candidate"\n')
     validation = validate_dsl(source, graph=graph, continue_from=None)
     assert validation.is_runnable, validation.lowering_error

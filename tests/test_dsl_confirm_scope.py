@@ -244,7 +244,8 @@ def test_qualified_scoped_channel_is_not_erased_to_borrow_another_brokers_vote(g
 
 
 def test_scoped_broker_list_retains_its_canonical_or_instead_of_inventing_a_quorum(graph):
-    source = LOOKUP + 'with classification via fink, lasair where best.class = "SN"\nconfirm by 1 via fink, lasair\n'
+    source = LOOKUP.replace("via alerce", "via alerce, fink, lasair") + (
+        'with classification via fink, lasair where best.class = "SN"\nconfirm by 1 via fink, lasair\n')
     workflow = lower_surface(parse_surface_script(source)).workflow
     scoped_filter, confirm = workflow.steps[-2:]
     assert confirm.predicate == scoped_filter.predicate

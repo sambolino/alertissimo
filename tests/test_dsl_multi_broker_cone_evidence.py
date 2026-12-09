@@ -20,6 +20,7 @@ from alertissimo.orchestration.runtime import WorkflowExecutionError
 
 IDS = tuple(f"ZTF20{letter * 7}" for letter in "abcd")
 CONE = "objects from ztf via alerce\ninside (124.88, -6.02, 5arcsec)\n"
+MULTI_CONE = CONE.replace("via alerce", "via alerce, fink")
 # query_probabilities maps class-specific assessments, not a synthesized best.
 ALABEL = "classification@lc_classifier:alerce.assessment.SNIa.class"
 APROB = "classification@lc_classifier:alerce.assessment.SNIa.probability"
@@ -40,7 +41,7 @@ def identities(portfolios):
     return [summary_object_identity(portfolio)[1] for portfolio in portfolios]
 
 
-def program(requirements="with classification via alerce, fink\n", *, condition=CONDITION, latest=None, timed=False, spatial=True):
+def program(requirements="with classification via alerce\nwith classification via fink\n", *, condition=CONDITION, latest=None, timed=False, spatial=True):
     selection = "" if latest is None else f"latest {latest}\n"
     window = "first within 10d\n" if timed else ""
     discovery = CONE if spatial else "objects from ztf via alerce\n"
@@ -87,6 +88,8 @@ class Executor:
                 "class_name": "AGN" if oid == IDS[1] else "SNIa",
                 "probability": 0.2 if oid == IDS[2] else 0.95,
             }]
+        elif (broker, endpoint) == ("fink", "conesearch"):
+            payload = []
         else:
             assert (broker, endpoint) == ("fink", "objects")
             if self.fail == broker:
@@ -108,8 +111,6 @@ class Executor:
 
 
 @pytest.mark.parametrize("requirements", [
-    "with classification via alerce, fink\n",
-    "with classification via fink, alerce\n",
     "with classification via alerce\nwith classification via fink\n",
     "with classification from lc_classifier via alerce\nwith classification from snn via fink\n",
     "",  # Both qualified channels imply their existing targeted Gets.
@@ -161,8 +162,9 @@ def test_explicit_label_comparison_uses_both_qualified_assertions(graph, assessm
     assert result.workflow.steps[-1].predicate.right.semantic_type == "classification"
 
 
-def test_scoped_broker_list_keeps_its_existing_whole_condition_or_semantics(graph):
-    source = CONE + 'with classification via alerce, fink where best.class = "SNIa" or best.class = "SN candidate"\n'
+@pytest.mark.parametrize("brokers", ["alerce, fink", "fink, alerce"])
+def test_scoped_broker_list_keeps_its_existing_whole_condition_or_semantics(graph, brokers):
+    source = MULTI_CONE + f'with classification via {brokers} where best.class = "SNIa" or best.class = "SN candidate"\n'
     result = execute_dsl(source, graph=graph, executor=Executor(discovery_classification=True), continue_from=None)
     assert identities(result.portfolios) == list(IDS[:3])
     assert result.workflow.steps[-1].predicate.operator == "or"
@@ -226,11 +228,11 @@ def test_request_after_a_later_filter_cannot_delay_initial_implied_evidence(grap
 
 
 def test_unmapped_field_at_one_broker_cannot_borrow_another_brokers_probability(graph):
-    source = CONE + 'with classification via alerce, fink where best.class = "SNIa" and best.probability >= 0.8\n'
+    source = MULTI_CONE + 'with classification via alerce, fink where best.class = "SNIa" and best.probability >= 0.8\n'
     validation = validate_dsl(source, graph=graph, continue_from=None)
     assert validation.is_valid and not validation.is_runnable
     executor = Executor()
-    with pytest.raises(SurfaceLoweringError, match="unmapped.*best.probability"):
+    with pytest.raises(SurfaceLoweringError, match=r"initial evidence has no guaranteed recipe material: .*classification@\*:fink\.best\.probability"):
         execute_dsl(source, graph=graph, executor=executor, continue_from=None)
     assert executor.calls == []
 

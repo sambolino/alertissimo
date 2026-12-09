@@ -236,8 +236,6 @@ class RequirementClause(SurfaceModel):
                 raise ValueError("with broker list requires at least two non-empty brokers")
             if len({broker.lower() for broker in self.brokers}) != len(self.brokers):
                 raise ValueError("with brokers must be unique")
-            if self.product.strip().lower() != "classification":
-                raise ValueError("with broker lists currently require classification")
         return self
 
     def broker_requirements(self) -> tuple["RequirementClause", ...]:
@@ -370,6 +368,10 @@ class SurfaceScript(SurfaceModel):
                     + ", ".join(forbidden)
                 )
         for clause in self.clauses:
+            if isinstance(clause, RequirementClause) and clause.brokers:
+                outside = set(clause.brokers).difference(self.candidates.effective_brokers)
+                if outside:
+                    raise ValueError(f"with broker list must name candidate brokers; outside the candidate set: {', '.join(sorted(outside))}")
             if isinstance(clause, ConfirmClause) and not clause.brokers:
                 brokers = self.candidates.effective_brokers
                 if len(brokers) < 2:

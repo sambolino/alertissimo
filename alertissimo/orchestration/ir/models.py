@@ -24,7 +24,8 @@ PositiveFloat = Annotated[float, Field(gt=0)]
 CONTEST_QUANTIFIER_VERSION = 31
 CONTEST_EVERY_VERSION = 32
 SUMMARY_RETRIEVAL_VERSION = 37
-CURRENT_DSL_VERSION = SUMMARY_RETRIEVAL_VERSION
+WITH_AND_COUNT_VERSION = 38
+CURRENT_DSL_VERSION = WITH_AND_COUNT_VERSION
 LIGHTCURVE_DERIVATION_METHOD = "photometry_v1"
 LIGHTCURVE_DERIVATION_ARRAYS = frozenset({"points", "forced_photometry_points", "magnitude_rate_points", "color_points"})
 
@@ -631,7 +632,7 @@ class WorkflowIR(IRModel):
 
     @model_validator(mode="after")
     def collection_contract(self):
-        from .predicates import contains_collection_predicate, validate_collection_predicate
+        from .predicates import contains_collection_predicate, uses_extended_count_scope, validate_collection_predicate
         origins = tuple(dict.fromkeys(source.origin for step in self.steps[:1]
                                       for source in step.sources if source.origin))
         for step in self.steps:
@@ -645,6 +646,8 @@ class WorkflowIR(IRModel):
             if predicate is not None and contains_collection_predicate(predicate):
                 if self.dsl_version < 2:
                     raise ValueError("collection predicates require dsl_version 2")
+                if self.dsl_version < WITH_AND_COUNT_VERSION and uses_extended_count_scope(predicate):
+                    raise ValueError(f"this count condition requires version {WITH_AND_COUNT_VERSION}; recompile from its DSL text")
                 validate_collection_predicate(predicate, origins=origins)
                 # Product/array ambiguity depends on provider declarations and is
                 # checked by orchestration validation, not provider-independent IR.

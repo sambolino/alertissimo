@@ -23,6 +23,8 @@ pytest.importorskip("lark")
 pytest.importorskip("pydantic")
 
 from alertissimo.api import validate_dsl  # noqa: E402
+from alertissimo.data_layer.representations import InternalPortfolioId, InternalRecordId, Portfolio, SemanticRecord  # noqa: E402
+from alertissimo.orchestration.normalization.predicate import evaluate_portfolio_predicate_truth  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 DOCS = ROOT / "docs" / "diversity"
@@ -76,3 +78,22 @@ def test_evidence_extract_is_well_formed():
                 assert program["dsl"] and program["status"] in {"ok", "not_runnable", "error", "skipped"}, name
                 for record in program["records"]:
                     assert record["count"] >= 1 and record["semantic_type"]
+
+
+@pytest.mark.parametrize("doc,target,program,condition", [
+    ("classification", "sn2023ixf", "lasair_classification",
+     'count(classification@tns:lasair where best.taxon = "snii") >= 1'),
+    ("crossmatch", "lsst_170587117485817955", "lasair_crossmatch",
+     'count(crossmatch@desi:lasair where separation.total < 2 and classification.assessment.catalogue.class = "galaxy") >= 1'),
+])
+def test_documented_counts_hold_on_the_capture(doc, target, program, condition):
+    evidence = json.loads((DOCS / "evidence" / f"2026-12-09-{doc}.json").read_text())
+    capture = evidence["objects"][target]["programs"][program]
+    records = [item for item in capture["records"] for _ in range(item["count"])]
+    portfolio = Portfolio(InternalPortfolioId(target), tuple(
+        SemanticRecord(InternalRecordId(f"record:{index}"), record["semantic_type"], record["fields"])
+        for index, record in enumerate(records)
+    ))
+    validation = validate_dsl(capture["dsl"].rstrip() + "\nfilter " + condition, continue_from=None)
+    assert validation.is_runnable, diagnostic(validation)
+    assert evaluate_portfolio_predicate_truth(portfolio, validation.compilation.workflow.steps[-1].predicate) is True

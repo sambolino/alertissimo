@@ -860,17 +860,18 @@ The redshift implied by Mangrove's two distances, through D_L = (1 + z)² D_A, i
 <p>False for SN 2023ixf: the score is 0.643, leaning towards a star, which for a knot in a nearby galaxy is a reminder that point-like is not the same as stellar.</p>
 <h2 id="9-what-is-not-there-and-why">9. What is not there, and why<a class="headerlink" href="#9-what-is-not-there-and-why" title="Link to this section">#</a></h2>
 <p>Honesty about limits is part of the case for multi-broker work. These are the gaps that affect crossmatches today.</p>
-<aside class="callout limitation"><p class="callout-title">Limitation</p><p>
-<strong>Several brokers can't be named in one crossmatch clause.</strong> <code>with crossmatch via alerce, fink, …</code> is rejected; write one <code>with crossmatch via …</code> per broker, as in <a href="#7-why-several-brokers-are-better-than-one">chapter 7</a>.</p>
-</aside><!-- dsl-check: expect-error "with broker lists currently require classification" -->
-
+<p>One <code>with</code> clause can request the same product from several of the candidate's brokers. Each broker's records retain their own channel and evidence.</p>
 <div class="code-block" data-lang="dsl"><div class="highlight"><pre><span></span><code><span class="k">objects</span><span class="w"> </span><span class="n">ZTF23aaklqou</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">ztf</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">alerce</span><span class="p">,</span><span class="w"> </span><span class="n">fink</span><span class="p">,</span><span class="w"> </span><span class="n">lasair</span><span class="p">,</span><span class="w"> </span><span class="n">antares</span>
 <span class="k">with</span><span class="w"> </span><span class="n">crossmatch</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">alerce</span><span class="p">,</span><span class="w"> </span><span class="n">fink</span><span class="p">,</span><span class="w"> </span><span class="n">lasair</span><span class="p">,</span><span class="w"> </span><span class="n">antares</span>
 </code></pre></div>
 </div>
-<aside class="callout limitation"><p class="callout-title">Limitation</p><p>
-<strong>A catalogue's own label can't be tested inside a same-record count.</strong> In <code>count(crossmatch where …)</code>, a path starting with <code>classification</code> is read as the top-level classification product, not the match's embedded label. Test the label with a producer-qualified path outside the count instead.</p>
-</aside><p><strong>Catalogue fields still held</strong>, each recorded in the pair's ledger with a reason.</p>
+<p>Inside a <code>count</code> condition, paths are relative to each counted record. This query keeps AT 2026qhm because a Lasair DESI match within 2″ carries a galaxy label on the same record.</p>
+<div class="code-block" data-lang="dsl"><div class="highlight"><pre><span></span><code><span class="k">objects</span><span class="w"> </span><span class="m">170587117485817955</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">lsst</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">lasair</span>
+<span class="k">with</span><span class="w"> </span><span class="n">crossmatch</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">desi</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">lasair</span>
+<span class="k">filter</span><span class="w"> </span><span class="k">count</span><span class="p">(</span><span class="nb">crossmatch</span><span class="nd">@desi:lasair</span><span class="w"> </span><span class="k">where</span><span class="w"> </span><span class="n">separation.total</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="m">2</span><span class="w"> </span><span class="k">and</span><span class="w"> </span><span class="n">classification.assessment.catalogue.class</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"galaxy"</span><span class="p">)</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="m">1</span>
+</code></pre></div>
+</div>
+<p><strong>Catalogue fields still held</strong>, each recorded in the pair's ledger with a reason.</p>
 <ul>
 <li><strong>Radio, X-ray and isophotal shapes.</strong> FIRST and NVSS fluxes, ROSAT count rates, XMM fluxes, hardness ratios and extent, and 2MASS XSC shapes wait for a shared representation for these measurements.</li>
 <li><strong>Twelve catsHTM catalogues</strong> advertised by ALeRCE's service (AKARI, CRTS, COSMOS, IPHAS, Spitzer IRAC and SAGE, PTF, SWIRE, SDSS spectroscopy, VISTA VIKING, VST ATLAS and KiDS) had no row in any capture yet.</li>

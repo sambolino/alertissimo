@@ -567,11 +567,14 @@ def evaluate_portfolio_predicate_truth(
         aggregate_cache[cache_key] = result
         return result
 
-    def operand_value(operand, element):
+    def operand_value(operand, element, *, taxon_collection=None):
         if isinstance(operand, PredicateLiteral):
             return operand.value
         if isinstance(operand, ElementReference):
             path = substitute(operand.field_path)
+            if (path == "best.taxon" and isinstance(element, SemanticRecord)
+                    and taxon_collection is not None and taxon_collection.ontology_path == "classification"):
+                return _record_value(element, taxon_collection.model_copy(update={"field_path": path}), portfolio)
             return _lookup(element, path) if element is not None and path is not None else _MISSING
         record = bound.get(_selector(operand))
         if record is None:
@@ -709,9 +712,9 @@ def evaluate_portfolio_predicate_truth(
                 # scalar within an existing branch, which remains unknown.
                 value = False
             elif isinstance(node.right, PredicateLiteral) and isinstance(node.right.value, tuple):
-                value = compare_taxa(operand_value(node.left, element), node.right.value, node.operator)
+                value = compare_taxa(operand_value(node.left, element, taxon_collection=collection), node.right.value, node.operator)
             elif isinstance(node.left, PredicateLiteral) and isinstance(node.left.value, tuple):
-                value = compare_taxa(operand_value(node.right, element), node.left.value, node.operator)
+                value = compare_taxa(operand_value(node.right, element, taxon_collection=collection), node.left.value, node.operator)
             else:
                 value = _compare(operand_value(node.left, element), node.operator, operand_value(node.right, element))
         elif isinstance(node, ExistsPredicate):
