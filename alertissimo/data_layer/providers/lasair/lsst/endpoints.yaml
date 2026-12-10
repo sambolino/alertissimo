@@ -6,6 +6,7 @@ transport_defaults:
   request_encoding: form
 endpoints:
   object:
+    citations: [sherlock, tns]
     path: /api/object/
     method: POST
     description: Retrieve one Rubin/LSST diaObject and its optional Lasair context.
@@ -36,6 +37,7 @@ endpoints:
     projection:
       supports_columns: false
   cone:
+    citations: [none]
     path: /api/cone/
     method: POST
     description: Search LSST diaObjects around a sky position. The live service returns an object wrapper whose keys depend
@@ -79,6 +81,7 @@ endpoints:
     projection:
       supports_columns: false
   query:
+    citations: [none]
     path: /api/query/
     method: POST
     description: Run a physical SQL-like query over Lasair LSST tables.
@@ -139,6 +142,7 @@ endpoints:
       supports_columns: true
       param: selected
   sherlock_object:
+    citations: [sherlock]
     path: /api/sherlock/object/
     method: POST
     description: Retrieve Sherlock context for one or more comma-separated LSST diaObjectIds.
@@ -164,6 +168,7 @@ endpoints:
     projection:
       supports_columns: false
   sherlock_position:
+    citations: [sherlock]
     path: /api/sherlock/position/
     method: POST
     description: Retrieve Sherlock context at an LSST sky position.

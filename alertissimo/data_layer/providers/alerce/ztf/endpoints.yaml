@@ -29,6 +29,7 @@ authoritative_capture:
   - query_features
 endpoints:
   query_objects:
+    citations: [none]
     enabled: true
     audit:
       status: ok
@@ -212,6 +213,7 @@ endpoints:
     - order_mode
     post_filter: true
   query_object:
+    citations: [none]
     enabled: true
     audit:
       status: ok
@@ -263,6 +265,7 @@ endpoints:
     - oid
     post_filter: true
   query_detections:
+    citations: [none]
     enabled: true
     audit:
       status: ok
@@ -316,6 +319,7 @@ endpoints:
     - oid
     post_filter: true
   query_non_detections:
+    citations: [none]
     enabled: true
     audit:
       status: ok
@@ -371,6 +375,7 @@ endpoints:
     - oid
     post_filter: true
   query_forced_photometry:
+    citations: [none]
     enabled: true
     audit:
       status: ok
@@ -425,6 +430,7 @@ endpoints:
     - oid
     post_filter: true
   query_lightcurve:
+    citations: [none]
     enabled: true
     audit:
       status: ok
@@ -494,6 +500,7 @@ endpoints:
     - oid
     post_filter: true
   query_magstats:
+    citations: [none]
     enabled: true
     audit:
       status: ok
@@ -547,6 +554,7 @@ endpoints:
     - oid
     post_filter: true
   query_probabilities:
+    citations: [none]
     enabled: true
     audit:
       status: ok
@@ -597,6 +605,7 @@ endpoints:
     - oid
     post_filter: true
   query_features:
+    citations: [none]
     enabled: true
     audit:
       status: ok
@@ -649,6 +658,7 @@ endpoints:
     - oid
     post_filter: true
   query_feature:
+    citations: [none]
     enabled: true
     audit:
       status: not_audited
@@ -703,6 +713,7 @@ endpoints:
     - name
     post_filter: true
   query_classifiers:
+    citations: [none]
     enabled: true
     audit:
       status: ok
@@ -737,6 +748,7 @@ endpoints:
     server_filters: []
     post_filter: true
   query_classes:
+    citations: [none]
     enabled: true
     audit:
       status: not_audited
@@ -778,6 +790,7 @@ endpoints:
     server_filters: []
     post_filter: true
   get_stamps:
+    citations: [none]
     enabled: true
     audit:
       status: ok
@@ -827,6 +840,7 @@ endpoints:
     - candid
     post_filter: true
   get_avro:
+    citations: [none]
     enabled: true
     audit:
       status: ok
@@ -870,6 +884,7 @@ endpoints:
     - candid
     post_filter: true
   catshtm_crossmatch:
+    citations: [catshtm_python, catshtm_matlab]
     enabled: true
     description: Nearest source per catalogue at the candidate position. Default recipe
       radius 10 arcsec. No object identity or release is invented. Raw service JSON
@@ -972,6 +987,7 @@ endpoints:
     - radius
     - catalog_name
   catshtm_conesearch:
+    citations: [catshtm_python, catshtm_matlab]
     enabled: true
     audit:
       status: empty_in_sampling
@@ -1031,6 +1047,7 @@ endpoints:
     post_filter: true
 
   catshtm_redshift:
+    citations: [catshtm_python, catshtm_matlab, ned]
     enabled: true
     audit:
       status: empty_in_sampling

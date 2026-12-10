@@ -3,6 +3,7 @@ origin: ztf
 baseurl: https://api.ztf.fink-portal.org
 endpoints:
   objects:
+    citations: [fink_science, cds_xmatch]
     path: /api/v1/objects
     method: GET
     description: Retrieve object data from the Fink/ZTF database based on their name
@@ -62,6 +63,7 @@ endpoints:
       supports_columns: true
       param: columns
   conesearch:
+    citations: [fink_science, cds_xmatch]
     path: /api/v1/conesearch
     method: GET
     description: Retrieve object data from the Fink/ZTF database based on their coordinates
@@ -140,6 +142,7 @@ endpoints:
       supports_columns: true
       param: columns
   latests:
+    citations: [fink_science, cds_xmatch]
     path: /api/v1/latests
     method: GET
     description: Retrieve object data from the Fink/ZTF database based on their Fink derived class
@@ -220,6 +223,7 @@ endpoints:
       supports_columns: true
       param: columns
   anomaly:
+    citations: [fink_science, cds_xmatch]
     path: /api/v1/anomaly
     method: GET
     description: Retrieve alerts tagged as anomaly from the Fink/ZTF database
@@ -280,6 +284,7 @@ endpoints:
       supports_columns: true
       param: columns
   cutouts:
+    citations: [none]
     path: /api/v1/cutouts
     method: GET
     description: Retrieve cutout data from the Fink/ZTF datalake
@@ -360,6 +365,7 @@ endpoints:
     projection:
       supports_columns: false
   cutouts_array:
+    citations: [none]
     path: /api/v1/cutouts
     method: GET
     description: Verified JSON mode of the existing cutouts route; all three raw image stamps for the latest archived alert of one object.
@@ -396,6 +402,7 @@ endpoints:
     projection:
       supports_columns: false
   sso:
+    citations: [fink_science, cds_xmatch, miriade, shg1g2]
     path: /api/v1/sso
     method: GET
     description: Retrieve Solar System data from the Fink/ZTF database based on their ID
@@ -458,6 +465,7 @@ endpoints:
       supports_columns: true
       param: columns
   statistics:
+    citations: [none]
     path: /api/v1/statistics
     method: GET
     description: Get statistics about Fink and the ZTF alert stream
@@ -506,6 +514,7 @@ endpoints:
       supports_columns: true
       param: columns
   resolver:
+    citations: [simbad, ssodnet, tns]
     path: /api/v1/resolver
     method: GET
     description: Explore existing names for a given object

@@ -7,6 +7,7 @@ transport_defaults:
 
 endpoints:
   object:
+    citations: [sherlock, tns]
     path: /api/object/
     method: POST
     description: Retrieve one ZTF object and its optional Lasair context.
@@ -38,6 +39,7 @@ endpoints:
     projection: {supports_columns: false}
 
   objects:
+    citations: [sherlock, tns]
     path: /api/objects/
     method: POST
     description: Retrieve records for multiple ZTF objects.
@@ -55,6 +57,7 @@ endpoints:
     projection: {supports_columns: false}
 
   lightcurves:
+    citations: [none]
     path: /api/lightcurves/
     method: POST
     description: Retrieve candidate light curves for multiple ZTF objects.
@@ -73,6 +76,7 @@ endpoints:
     projection: {supports_columns: false}
 
   cone:
+    citations: [none]
     path: /api/cone/
     method: POST
     description: Search ZTF objects around a sky position. The normalized mapping currently targets requestType=all; authoritative evidence also records the object-shaped nearest and count responses.
@@ -107,6 +111,7 @@ endpoints:
     projection: {supports_columns: false}
 
   query:
+    citations: [none]
     path: /api/query/
     method: POST
     description: Run a physical SQL-like query over Lasair ZTF tables.
@@ -158,6 +163,7 @@ endpoints:
     projection: {supports_columns: true, param: selected}
 
   sherlock_object:
+    citations: [sherlock]
     path: /api/sherlock/object/
     method: POST
     description: Retrieve Sherlock context for one ZTF object.
@@ -178,6 +184,7 @@ endpoints:
     projection: {supports_columns: false}
 
   sherlock_objects:
+    citations: [sherlock]
     path: /api/sherlock/objects/
     method: POST
     description: Retrieve Sherlock context for one or more ZTF object identifiers. The authoritative one-object request is serialized as an object, not a one-element array.
@@ -200,6 +207,7 @@ endpoints:
     projection: {supports_columns: false}
 
   sherlock_position:
+    citations: [sherlock]
     path: /api/sherlock/position/
     method: POST
     description: Retrieve Sherlock context at a ZTF sky position.

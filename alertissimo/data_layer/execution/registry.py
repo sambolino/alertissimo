@@ -82,7 +82,69 @@ class EndpointRegistry:
             client_method=client_method,
             headers=endpoint_data.get("headers") or {},
             required_matrices=output.get("required_matrices", ()),
+            citations=_endpoint_citations(endpoint_data.get("citations", []), context=f"{path}: {endpoint}"),
             output_warnings=validate_output_warnings(
                 output.get("warnings", []), source=f"{path}: {endpoint}.output.warnings",
             ),
         )
+
+
+def _endpoint_citations(value, *, context):
+    if (not isinstance(value, list) or any(not isinstance(key, str) or not key.strip() for key in value)
+            or len(set(value)) != len(value) or ("none" in value and len(value) != 1)):
+        raise ValueError(f"{context}: citations require distinct service IDs or [none]")
+    return tuple(value)
+
+
+def endpoint_citation_subjects(broker: str, origin: str, *, root: Path = PROVIDERS_ROOT):
+    """Return the declared services, catalogues and classifiers for each physical route.
+
+    A classifier's ``citation:payload#field`` source documents attribution
+    without adding interpretation evidence or changing its policy digest.
+    """
+    pair = root / broker / origin
+
+    def read(name):
+        path = pair / name
+        return safe_load_yaml(path.read_bytes(), source=path)
+
+    endpoints = read("endpoints.yaml")["endpoints"]
+    mapping = read("mappings.yaml")
+    methods = read("classifiers.yaml")["classifiers"]
+    payload_routes = {payload: declaration.get("endpoint", payload)
+                      for payload, declaration in mapping["payloads"].items()}
+    result = {endpoint: {
+        "services": set(_endpoint_citations(declaration["citations"], context=f"{pair}/{endpoint}")),
+        "catalogues": set(), "classifiers": set(),
+    } for endpoint, declaration in endpoints.items()}
+
+    for path, raw_refs in mapping["mappings"].items():
+        record, _, _ = path.partition(".")
+        noun, _, qualifier = record.partition("@")
+        producer = qualifier.partition(":")[0]
+        if noun not in {"classification", "crossmatch"} or not producer:
+            continue
+        group = "classifiers" if noun == "classification" else "catalogues"
+        routes = {payload_routes[ref.partition("#")[0]] for ref in raw_refs}
+        if producer == "{producer}":
+            # Templated classifiers may carry native names with no value map.
+            # The inventory supplies their explicitly declared sources below.
+            selector = mapping.get("transforms", {}).get(record + ".provenance.producer.id", {})
+            for raw_ref, spec in selector.items():
+                endpoint = payload_routes[raw_ref.partition("#")[0]]
+                if endpoint in routes and spec.get("type") == "value_map":
+                    values = (*spec["map"].values(), spec.get("default"))
+                    result[endpoint][group].update(value for value in values if isinstance(value, str))
+        else:
+            for endpoint in routes:
+                result[endpoint][group].add(producer)
+
+    for method in methods:
+        for source in method.get("sources", ()):
+            payload, separator, _ = source.removeprefix("citation:").partition("#")
+            endpoint = payload_routes.get(payload, payload)
+            if separator and endpoint in result:
+                result[endpoint]["classifiers"].add(method["producer"])
+            elif source.startswith("citation:"):
+                raise ValueError(f"{pair}: classifier {method['producer']} has unknown citation source {source!r}")
+    return result

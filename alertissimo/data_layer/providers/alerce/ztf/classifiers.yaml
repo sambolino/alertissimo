@@ -15,6 +15,8 @@ headline:
 - stamp_classifier
 classifiers:
 - producer: sdss_dr10
+  sources:
+  - citation:catshtm_crossmatch#SDSS/DR10.type.value
   kind: reported
   description: SDSS DR10 PhotoObjAll matched-source type.
   sentinels: []
@@ -30,6 +32,8 @@ classifiers:
     scope: catalogue_association
     status: catalogue_association
 - producer: ukidss_dr10
+  sources:
+  - citation:catshtm_crossmatch#UKIDSS.PSTAR.value
   kind: score_only
   description: UKIDSS DR10 WFCAM merged matched-source probabilities.
   sentinels: []
@@ -49,6 +53,10 @@ classifiers:
     scope: catalogue_association
     status: catalogue_association
 - producer: lc_classifier
+  sources:
+  - citation:query_probabilities#classifier_name
+  - citation:query_objects#classifier
+  - citation:query_object#classifier
   kind: model
   version_rule: label_contract
   basis: model
@@ -72,6 +80,10 @@ classifiers:
   - &id013 {label: YSO, codes: [2331], scope: candidate, status: candidate}
   sentinels: []
 - producer: stamp_classifier
+  sources:
+  - citation:query_probabilities#classifier_name
+  - citation:query_objects#classifier
+  - citation:query_object#classifier
   kind: model
   version_rule: label_contract
   basis: model
@@ -88,6 +100,9 @@ classifiers:
   kind: model
   description: 'Native classifier name: LC_classifier_ATAT_forced_phot(beta). The reviewed vocabulary retains this classifier''s own label domain; it is not a default headline and no cross-model probability equivalence is inferred.'
   sources:
+  - citation:query_probabilities#classifier_name
+  - citation:query_objects#classifier
+  - citation:query_object#classifier
   - alertissimo/data_layer/providers/alerce/ztf/mappings.yaml
   - tests/fixtures/alerce/ztf/query_probabilities.json
   vocabulary:
@@ -118,6 +133,9 @@ classifiers:
   kind: model
   description: 'Native classifier name: LC_classifier_BHRF_forced_phot(beta). The reviewed vocabulary retains this classifier''s own label domain; it is not a default headline and no cross-model probability equivalence is inferred.'
   sources:
+  - citation:query_probabilities#classifier_name
+  - citation:query_objects#classifier
+  - citation:query_object#classifier
   - alertissimo/data_layer/providers/alerce/ztf/mappings.yaml
   - tests/fixtures/alerce/ztf/query_probabilities.json
   vocabulary:
@@ -150,6 +168,9 @@ classifiers:
   allow_rank_one: true
   description: 'Native classifier name: lc_classifier_BHRF_forced_phot. The reviewed vocabulary retains this classifier''s own label domain; it is not a default headline and no cross-model probability equivalence is inferred.'
   sources:
+  - citation:query_probabilities#classifier_name
+  - citation:query_objects#classifier
+  - citation:query_object#classifier
   - alertissimo/data_layer/providers/alerce/ztf/mappings.yaml
   - tests/fixtures/alerce/ztf/query_probabilities.json
   vocabulary:
@@ -179,6 +200,9 @@ classifiers:
   kind: conditional_model
   description: 'Native classifier name: lc_classifier_BHRF_forced_phot_periodic. Classifies only within ALeRCE''s Periodic branch.'
   sources:
+  - citation:query_probabilities#classifier_name
+  - citation:query_objects#classifier
+  - citation:query_object#classifier
   - alertissimo/data_layer/providers/alerce/ztf/mappings.yaml
   - tests/fixtures/alerce/ztf/query_probabilities.json
   vocabulary:
@@ -196,6 +220,9 @@ classifiers:
   kind: conditional_model
   description: 'Native classifier name: lc_classifier_BHRF_forced_phot_stochastic. Classifies only within ALeRCE''s Stochastic branch.'
   sources:
+  - citation:query_probabilities#classifier_name
+  - citation:query_objects#classifier
+  - citation:query_object#classifier
   - alertissimo/data_layer/providers/alerce/ztf/mappings.yaml
   - tests/fixtures/alerce/ztf/query_probabilities.json
   vocabulary:
@@ -210,6 +237,9 @@ classifiers:
   kind: model
   description: 'Native classifier name: lc_classifier_BHRF_forced_phot_top. The reviewed vocabulary retains this classifier''s own label domain; it is not a default headline and no cross-model probability equivalence is inferred.'
   sources:
+  - citation:query_probabilities#classifier_name
+  - citation:query_objects#classifier
+  - citation:query_object#classifier
   - alertissimo/data_layer/providers/alerce/ztf/mappings.yaml
   - tests/fixtures/alerce/ztf/query_probabilities.json
   vocabulary:
@@ -221,6 +251,9 @@ classifiers:
   kind: conditional_model
   description: 'Native classifier name: lc_classifier_BHRF_forced_phot_transient. Classifies only within ALeRCE''s Transient branch.'
   sources:
+  - citation:query_probabilities#classifier_name
+  - citation:query_objects#classifier
+  - citation:query_object#classifier
   - alertissimo/data_layer/providers/alerce/ztf/mappings.yaml
   - tests/fixtures/alerce/ztf/query_probabilities.json
   vocabulary:
@@ -235,6 +268,9 @@ classifiers:
   kind: conditional_model
   description: 'Native classifier name: lc_classifier_periodic. Classifies only within ALeRCE''s Periodic branch.'
   sources:
+  - citation:query_probabilities#classifier_name
+  - citation:query_objects#classifier
+  - citation:query_object#classifier
   - alertissimo/data_layer/providers/alerce/ztf/mappings.yaml
   - tests/fixtures/alerce/ztf/query_probabilities.json
   vocabulary:
@@ -249,6 +285,9 @@ classifiers:
   kind: conditional_model
   description: 'Native classifier name: lc_classifier_stochastic. Classifies only within ALeRCE''s Stochastic branch.'
   sources:
+  - citation:query_probabilities#classifier_name
+  - citation:query_objects#classifier
+  - citation:query_object#classifier
   - alertissimo/data_layer/providers/alerce/ztf/mappings.yaml
   - tests/fixtures/alerce/ztf/query_probabilities.json
   vocabulary:
@@ -262,6 +301,9 @@ classifiers:
   kind: model
   description: 'Native classifier name: lc_classifier_top. The reviewed vocabulary retains this classifier''s own label domain; it is not a default headline and no cross-model probability equivalence is inferred.'
   sources:
+  - citation:query_probabilities#classifier_name
+  - citation:query_objects#classifier
+  - citation:query_object#classifier
   - alertissimo/data_layer/providers/alerce/ztf/mappings.yaml
   - tests/fixtures/alerce/ztf/query_probabilities.json
   vocabulary:
@@ -273,6 +315,9 @@ classifiers:
   kind: conditional_model
   description: 'Native classifier name: lc_classifier_transient. Classifies only within ALeRCE''s Transient branch.'
   sources:
+  - citation:query_probabilities#classifier_name
+  - citation:query_objects#classifier
+  - citation:query_object#classifier
   - alertissimo/data_layer/providers/alerce/ztf/mappings.yaml
   - tests/fixtures/alerce/ztf/query_probabilities.json
   vocabulary:
@@ -285,6 +330,9 @@ classifiers:
   kind: model
   description: 'Native classifier name: stamp_classifier_2025_beta. The reviewed vocabulary retains this classifier''s own label domain; it is not a default headline and no cross-model probability equivalence is inferred.'
   sources:
+  - citation:query_probabilities#classifier_name
+  - citation:query_objects#classifier
+  - citation:query_object#classifier
   - alertissimo/data_layer/providers/alerce/ztf/mappings.yaml
   - tests/fixtures/alerce/ztf/query_probabilities.json
   vocabulary:

@@ -51,6 +51,8 @@ if validation.is_runnable:
 
 `execute_dsl()` returns the finalized semantic workflow result and browser-safe serialization helpers while keeping raw provider payloads behind the execution boundary.
 
+`alertissimo.api.cite_run(result, format="text")` renders the credits for the completed run from its answered execution receipts, including empty responses and evidence for candidates removed later. Use `format="bibtex"` or `format="json"` for exports. Each format includes the digest of the citation registry used to render it.
+
 Interactive clients should make continuation context explicit:
 
 ```python

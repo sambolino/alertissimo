@@ -12,7 +12,7 @@ from datetime import datetime
 from enum import Enum
 import json
 from threading import RLock
-from typing import Any
+from typing import Any, Literal
 
 from alertissimo.data_layer.execution import EndpointRegistry, RegistryEndpointExecutor
 from alertissimo.data_layer.execution.policy import ExecutionPolicy
@@ -54,6 +54,7 @@ from alertissimo.orchestration.pipeline import (
 from alertissimo.orchestration.planner import PlanningError, plan_workflow
 from alertissimo.orchestration.results import ResultViewSpec, apply_result_view
 from alertissimo.orchestration.runtime import WorkflowRun
+from alertissimo.orchestration.runtime.runner import WorkflowExecutionResult
 
 
 @dataclass(frozen=True)
@@ -415,10 +416,21 @@ def execute_dsl(
         return execution
 
 
+def cite_run(run: DSLExecutionResult | WorkflowExecutionResult, *,
+            format: Literal["text", "bibtex", "json"] = "text") -> str:
+    """Render credits for the answered calls in a completed run, without network access."""
+    from alertissimo.data_layer.runtime.serialization import format_run_citations
+
+    execution = run.staged.execution if isinstance(run, DSLExecutionResult) else run
+    return format_run_citations((receipt.execution_provenance for step in execution.steps
+                                 for receipt in step.executions), format=format)
+
+
 __all__ = [
     "DSLExecutionResult",
     "DSLValidationResult",
     "IncrementalExecutionError",
+    "cite_run",
     "execute_dsl",
     "validate_dsl",
 ]

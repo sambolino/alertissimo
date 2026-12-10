@@ -6,7 +6,7 @@ import yaml
 REGISTRY = Path("alertissimo/data_layer/providers/lasair")
 ENDPOINT_KEYS = {
     "path", "method", "description", "headers", "params", "output",
-    "operation_types", "server_filters", "post_filter", "projection",
+    "operation_types", "server_filters", "post_filter", "projection", "citations",
     "enabled", "note", "notes",
 }
 FORBIDDEN_ENDPOINT_KEYS = {

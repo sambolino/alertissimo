@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Mapping
+import re
+from collections.abc import Iterable, Mapping
+from hashlib import sha256
 from typing import Any
 
-from alertissimo.data_layer.representations import InternalRecordId, InternalRecordSource, Portfolio
+from alertissimo.data_layer.paths import SEMANTIC_MODEL_ROOT
+from alertissimo.data_layer.representations import InternalExecutionProvenance, InternalRecordId, InternalRecordSource, Portfolio
 
 
 def _plain(value: Any) -> Any:
@@ -99,3 +102,119 @@ def portfolio_to_dict(portfolio: Portfolio) -> dict[str, Any]:
 def portfolio_to_json(portfolio: Portfolio, *, indent: int = 2) -> str:
     """Serialize a portfolio as deterministic JSON."""
     return json.dumps(portfolio_to_dict(portfolio), indent=indent, ensure_ascii=False)
+
+
+CITATIONS_PATH = SEMANTIC_MODEL_ROOT / "citations.yaml"
+CITATION_GROUPS = {
+    "surveys": "Surveys", "brokers": "Brokers", "services": "Services and software",
+    "catalogues": "Catalogues", "classifiers": "Classifiers",
+}
+
+
+def format_run_citations(receipts: Iterable[InternalExecutionProvenance], *, format: str) -> str:
+    """Credit answered endpoint routes, independently of the result view and payloads."""
+    from alertissimo.data_layer.execution.registry import endpoint_citation_subjects
+    from alertissimo.data_layer.runtime import safe_load_yaml
+
+    if format not in {"text", "bibtex", "json"}:
+        raise ValueError("citation format must be text, bibtex or json")
+    content = CITATIONS_PATH.read_bytes()
+    registry_digest = sha256(content).hexdigest()
+    registry = safe_load_yaml(content, source=CITATIONS_PATH)
+    routes = sorted({(receipt.broker, receipt.origin, receipt.endpoint) for receipt in receipts
+                     if receipt.response_status_code is not None or receipt.status in (None, "success", "succeeded")})
+    subjects: dict[str, set[str]] = {group: set() for group in CITATION_GROUPS}
+    pairs = {}
+    for broker, origin, endpoint in routes:
+        if broker not in registry["brokers"] or origin not in registry["surveys"]:
+            raise ValueError(f"citation registry has no broker or survey for {broker}/{origin}")
+        subjects["surveys"].add(origin)
+        subjects["brokers"].add(broker)
+        if (broker, origin) not in pairs:
+            pairs[(broker, origin)] = endpoint_citation_subjects(broker, origin)
+        for group, keys in pairs[(broker, origin)][endpoint].items():
+            subjects[group].update(keys)
+
+    references = registry["references"]
+    groups = {}
+    for group, keys in subjects.items():
+        table = registry["producers" if group in {"catalogues", "classifiers"} else group]
+        groups[group] = {key: sorted(table[key]["references"]) for key in sorted(keys) if "none" not in table[key]}
+    selected = {key: references[key] for key in sorted({key for group in groups.values()
+                                                       for ids in group.values() for key in ids})}
+    if format == "json":
+        return json.dumps({
+            "registry_digest": registry_digest,
+            "answered_routes": [{"broker": broker, "origin": origin, "endpoint": endpoint}
+                                for broker, origin, endpoint in routes],
+            "groups": groups,
+            "references": selected,
+        }, ensure_ascii=False, indent=2)
+
+    digest_line = f"Citation registry SHA-256: {registry_digest}"
+    if format == "bibtex":
+        return _run_citations_bibtex(groups, selected, digest_line)
+    lines = [digest_line]
+    for group, entries in groups.items():
+        if entries:
+            lines.extend(("", CITATION_GROUPS[group]))
+        for entry, ids in entries.items():
+            lines.append(f"- {entry}: {', '.join(ids)}")
+    if selected:
+        lines.extend(("", "References"))
+    for key, reference in selected.items():
+        note = " [unverified]" if not reference["verified"] else ""
+        lines.append(f"- {key}{note}: {reference['text']}")
+        identifiers = reference.get("identifiers", {})
+        if identifiers:
+            lines.append("  " + ", ".join(f"{kind}: {value}" for kind, value in sorted(identifiers.items())))
+        if reference.get("acknowledgement"):
+            lines.append(f"  Acknowledgement: {reference['acknowledgement']}")
+        if reference.get("citation_page"):
+            lines.append(f"  {reference['citation_page']}")
+    return "\n".join(lines) + "\n"
+
+
+def _run_citations_bibtex(groups, references, digest_line):
+    escape = str.maketrans({"\\": r"\textbackslash{}", "{": r"\{", "}": r"\}",
+                            "&": r"\&", "%": r"\%", "$": r"\$", "_": r"\_", "#": r"\#"})
+    lines = [f"% {digest_line}"]
+    emitted: set[str] = set()
+    for group, entries in groups.items():
+        if entries:
+            lines.extend(("", f"% {CITATION_GROUPS[group]}"))
+        for subject, ids in entries.items():
+            lines.append(f"% {subject}: {', '.join(ids)}")
+            for key in ids:
+                if key in emitted:
+                    continue
+                emitted.add(key)
+                reference = references[key]
+                fields = dict(reference["bibtex"])
+                kind = fields.pop("entry_type", "misc")
+                identifiers = reference.get("identifiers", {})
+                if "doi" in identifiers:
+                    fields["doi"] = identifiers["doi"]
+                if "arxiv" in identifiers:
+                    fields.update(eprint=identifiers["arxiv"], archivePrefix="arXiv")
+                if "ascl" in identifiers:
+                    fields.update(eprint=identifiers["ascl"], archivePrefix="ascl")
+                if "ads" in identifiers:
+                    fields["adsurl"] = f"https://ui.adsabs.harvard.edu/abs/{identifiers['ads']}/abstract"
+                if reference.get("citation_page"):
+                    fields["url"] = reference["citation_page"]
+                notes = []
+                if not reference["verified"]:
+                    notes.append("Citation unverified")
+                if reference.get("acknowledgement"):
+                    notes.append(reference["acknowledgement"])
+                if notes:
+                    fields["note"] = ". ".join(notes)
+                lines.append(f"@{kind}{{{key},")
+                for field, value in sorted(fields.items()):
+                    rendered = re.sub(r"\s+", " ", str(value))
+                    if field not in {"url", "adsurl", "doi"}:
+                        rendered = rendered.translate(escape)
+                    lines.append(f"  {field} = {{{rendered}}},")
+                lines.extend(("}", ""))
+    return "\n".join(lines).rstrip() + "\n"

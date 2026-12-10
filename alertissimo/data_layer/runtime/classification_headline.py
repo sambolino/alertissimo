@@ -248,8 +248,17 @@ def _interpretation_digest(policy, producers, *, headline=False):
     Aliases are resolved into IR codes before execution. Unrelated taxonomy nodes,
     non-selected classifiers and inventory-level narrative do not own this result.
     """
-    entries = [next(method for method in policy["classifiers"] if method["producer"] == producer)
-               for producer in producers]
+    entries = []
+    for producer in producers:
+        method = next(method for method in policy["classifiers"] if method["producer"] == producer)
+        sources = method.get("sources", ())
+        if any(source.startswith("citation:") for source in sources):
+            # Attribution routing is independent of this interpretation contract.
+            method = dict(method)
+            scientific_sources = [source for source in method.pop("sources") if not source.startswith("citation:")]
+            if scientific_sources:
+                method["sources"] = scientific_sources
+        entries.append(method)
     nodes = {node["code"]: node for node in load_taxonomy()["nodes"]}
     used = set()
     for method in entries:

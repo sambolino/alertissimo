@@ -1,0 +1,1245 @@
+# Credit for answered endpoint calls. Unverified references are printed as such.
+surveys:
+  lsst:
+    references:
+    - rubin2026alerts
+  ztf:
+    references:
+    - bellm2019ztf
+    - graham2019ztf
+    - masci2019ztf
+brokers:
+  alerce:
+    references:
+    - forster2021alerce
+  antares:
+    references:
+    - matheson2021antares
+  fink:
+    references:
+    - moller2021fink
+  lasair:
+    references:
+    - williams2024lasair
+services:
+  catshtm_matlab:
+    references:
+    - ofek2014maat
+  catshtm_python:
+    references:
+    - soumagnac2018catshtm
+  cds_xmatch:
+    references:
+    - pineau2020cdsxmatch
+  fink_science:
+    references:
+    - fink_science
+  gracedb:
+    references:
+    - ligo_gracedb
+  miriade:
+    references:
+    - imcce_miriade
+  ned:
+    references:
+    - ned_service
+  none:
+    none: This endpoint declares no separate service or software; survey, broker and producer credit still applies.
+  sherlock:
+    references:
+    - sherlock_software
+  shg1g2:
+    references:
+    - carry2024phase
+  simbad:
+    references:
+    - wenger2000simbad
+  ssodnet:
+    references:
+    - berthier2023ssodnet
+  tns:
+    references:
+    - transient_name_server
+producers:
+  3hsp:
+    references:
+    - chang2019hsp
+  4lac:
+    references:
+    - ajello20204lac
+  allwise:
+    references:
+    - wright2010wise
+  anomaly_detection:
+    references:
+    - anomaly_detection
+  anomaly_mask:
+    none: Quality mask emitted by the ANTARES anomaly filter; independent attribution belongs to the filter.
+  anomaly_type:
+    none: Verdict emitted by the ANTARES anomaly filter; independent attribution belongs to the filter.
+  apass:
+    references:
+    - aavso_apass
+  bailer_jones_edr3:
+    references:
+    - bailerjones2021distances
+  cats:
+    references:
+    - fink_classifier_benchmarks
+  crossmatch:
+    references:
+    - wenger2000simbad
+    - pineau2020cdsxmatch
+  decals_dr5:
+    references:
+    - dey2019legacy
+  desi:
+    references:
+    - dey2019legacy
+  desoto:
+    references:
+    - desoto
+  fink:
+    references:
+    - moller2021fink
+  first:
+    references:
+    - becker1995first
+  gaia_dr1:
+    references:
+    - gaia2016mission
+    - gaia2016dr1
+  gaia_dr2:
+    references:
+    - gaia2016mission
+    - gaia2018dr2
+  gaia_dr3:
+    references:
+    - gaia2016mission
+    - gaia2023dr3
+  gaia_dr3_variability:
+    references:
+    - gaia2016mission
+    - gaia2023dr3
+    - rimoldini2023variability
+  galex_dr6plus7:
+    references:
+    - bianchi2011galex
+  gcvs:
+    references:
+    - samus2017gcvs
+  gsc:
+    references:
+    - lasker2008gsc
+  hsc_v2:
+    references:
+    - whitmore2016hsc
+    - hsc_v2_release
+  isolation_forest:
+    references:
+    - isolation_forest
+  kilonova:
+    references:
+    - biswas2022kilonova
+  lc_classifier:
+    references:
+    - sanchezsaez2021lightcurve
+  lc_classifier_atat_forced_phot_beta:
+    references:
+    - sanchezsaez2021lightcurve
+    - lc_classifier_atat_forced_phot_beta
+  lc_classifier_bhrf_forced_phot:
+    references:
+    - sanchezsaez2021lightcurve
+    - lc_classifier_bhrf_forced_phot
+  lc_classifier_bhrf_forced_phot_beta:
+    references:
+    - sanchezsaez2021lightcurve
+    - lc_classifier_bhrf_forced_phot_beta
+  lc_classifier_bhrf_forced_phot_periodic:
+    references:
+    - sanchezsaez2021lightcurve
+    - lc_classifier_bhrf_forced_phot_periodic
+  lc_classifier_bhrf_forced_phot_stochastic:
+    references:
+    - sanchezsaez2021lightcurve
+    - lc_classifier_bhrf_forced_phot_stochastic
+  lc_classifier_bhrf_forced_phot_top:
+    references:
+    - sanchezsaez2021lightcurve
+    - lc_classifier_bhrf_forced_phot_top
+  lc_classifier_bhrf_forced_phot_transient:
+    references:
+    - sanchezsaez2021lightcurve
+    - lc_classifier_bhrf_forced_phot_transient
+  lc_classifier_periodic:
+    references:
+    - sanchezsaez2021lightcurve
+    - lc_classifier_periodic
+  lc_classifier_stochastic:
+    references:
+    - sanchezsaez2021lightcurve
+    - lc_classifier_stochastic
+  lc_classifier_top:
+    references:
+    - sanchezsaez2021lightcurve
+    - lc_classifier_top
+  lc_classifier_transient:
+    references:
+    - sanchezsaez2021lightcurve
+    - lc_classifier_transient
+  legacy_survey_dr10:
+    references:
+    - dey2019legacy
+  legacy_survey_dr8:
+    references:
+    - dey2019legacy
+  lvra:
+    references:
+    - lvra
+  mangrove:
+    references:
+    - ducoin2020mangrove
+  microlensing:
+    references:
+    - godines2019microlensing
+  milliquas:
+    references:
+    - milliquas_release
+  milliquas_v8:
+    references:
+    - flesch2023milliquas
+  ned:
+    references:
+    - ned_service
+  ned_d:
+    references:
+    - ned_service
+    - steer2017nedd
+  nvss:
+    references:
+    - condon1998nvss
+  panstarrs_dr1:
+    references:
+    - chambers2016panstarrs
+  r0b_lvra:
+    references:
+    - r0b_lvra
+  random_forest_snia:
+    references:
+    - fink_classifier_benchmarks
+  rosat_fsc:
+    references:
+    - voges2000rosat
+  sdss:
+    references:
+    - york2000sdss
+  sdss_2mass_ps1:
+    references:
+    - york2000sdss
+    - skrutskie2006twomass
+    - chambers2016panstarrs
+  sdss_dr10:
+    references:
+    - york2000sdss
+    - ahn2014sdssdr10
+  sdss_dr12:
+    references:
+    - york2000sdss
+    - alam2015sdssdr12
+  sdss_milliquas_gaia_desi_ps1:
+    references:
+    - york2000sdss
+    - flesch2023milliquas
+    - gaia2016mission
+    - dey2019legacy
+    - chambers2016panstarrs
+  sextractor:
+    references:
+    - bertin1996sextractor
+  sherlock:
+    references:
+    - sherlock_software
+  simbad:
+    references:
+    - wenger2000simbad
+  skymapper:
+    references:
+    - skymapper_survey
+  snn:
+    references:
+    - moller2019supernnova
+  spicy:
+    references:
+    - kuhn2021spicy
+  stamp_classifier:
+    references:
+    - carrascodavis2021stamp
+  stamp_classifier_2025_beta:
+    references:
+    - carrascodavis2021stamp
+    - stamp_classifier_2025_beta
+  stamp_classifier_rubin_beta:
+    references:
+    - stamp_classifier_rubin_beta
+  stamp_classifier_rubin_beta_20260421:
+    references:
+    - stamp_classifier_rubin_beta_20260421
+  superluminous:
+    references:
+    - superluminous
+  superphot_plus:
+    references:
+    - desoto2024superphot
+  tags:
+    none: Native ANTARES tag membership has no single underlying publication or model.
+  tns:
+    references:
+    - transient_name_server
+  twomass_psc:
+    references:
+    - skrutskie2006twomass
+  twomass_xsc:
+    references:
+    - skrutskie2006twomass
+  ucac4:
+    references:
+    - zacharias2013ucac4
+  ukidss_dr10:
+    references:
+    - lawrence2007ukidss
+  unknown:
+    none: Native catalogue name has no reviewed producer identity.
+  unwise:
+    references:
+    - schlafly2019unwise
+    - unwise_dataset
+  vsx:
+    references:
+    - aavso_vsx
+  wise_allsky:
+    references:
+    - wright2010wise
+  xmm_dr7:
+    references:
+    - rosen2016xmm
+references:
+  aavso_apass:
+    text: AAVSO Photometric All Sky Survey
+    verified: true
+    citation_page: https://aavso.org/search-and-download-data/
+    verified_on: '2026-12-10'
+    acknowledgement: This work uses the AAVSO Photometric All Sky Survey, funded by the Robert Martin Ayers Sciences
+      Fund.
+    bibtex:
+      title: AAVSO Photometric All Sky Survey
+      author: AAVSO
+  aavso_vsx:
+    text: International Variable Star Index (VSX)
+    verified: true
+    citation_page: https://vsx.aavso.org/index.php?view=about.acknowledgments
+    verified_on: '2026-12-10'
+    acknowledgement: This research has made use of the International Variable Star Index (VSX) database, operated at
+      AAVSO, Cambridge, Massachusetts, USA.
+    bibtex:
+      title: International Variable Star Index (VSX)
+      author: AAVSO
+  ahn2014sdssdr10:
+    text: Ahn et al. (2014). The Tenth Data Release of the Sloan Digital Sky Survey. ApJS.
+    verified: true
+    citation_page: https://sdss.org/science/publications/data-release-publications/
+    verified_on: '2026-12-10'
+    identifiers:
+      doi: 10.1088/0067-0049/211/2/17
+    bibtex:
+      entry_type: article
+      author: Ahn and others
+      year: '2014'
+      title: The Tenth Data Release of the Sloan Digital Sky Survey
+      journal: ApJS
+  ajello20204lac:
+    text: Ajello et al. (2020). The Fourth Catalog of Active Galactic Nuclei Detected by the Fermi Large Area Telescope.
+      The Astrophysical Journal.
+    verified: true
+    citation_page: https://vao.stsci.edu/directory/getRecord.aspx?id=ivo%3A%2F%2FCDS.VizieR%2FJ%2FApJ%2F892%2F105
+    verified_on: '2026-12-10'
+    identifiers:
+      ads: 2020ApJ...892..105A
+    bibtex:
+      entry_type: article
+      author: Ajello and others
+      year: '2020'
+      title: The Fourth Catalog of Active Galactic Nuclei Detected by the Fermi Large Area Telescope
+      journal: The Astrophysical Journal
+  alam2015sdssdr12:
+    text: 'Alam et al. (2015). The Eleventh and Twelfth Data Releases of the Sloan Digital Sky Survey: Final Data from
+      SDSS-III. ApJS.'
+    verified: true
+    citation_page: https://sdss.org/science/publications/data-release-publications/
+    verified_on: '2026-12-10'
+    identifiers:
+      doi: 10.1088/0067-0049/219/1/12
+    bibtex:
+      entry_type: article
+      author: Alam and others
+      year: '2015'
+      title: 'The Eleventh and Twelfth Data Releases of the Sloan Digital Sky Survey: Final Data from SDSS-III'
+      journal: ApJS
+  anomaly_detection:
+    text: Fink anomaly detection. Citation for the delivered product or model is pending verification.
+    verified: false
+    citation_page: https://github.com/astrolabsoftware/fink-science
+    bibtex:
+      title: Fink anomaly detection
+  bailerjones2021distances:
+    text: Bailer-Jones et al. (2021). Estimating Distances from Parallaxes. V. Geometric and Photogeometric Distances
+      to 1.47 Billion Stars in Gaia Early Data Release 3. The Astronomical Journal.
+    verified: true
+    citation_page: https://bailer-jones.www3.mpia.de/gedr3_distances.html
+    verified_on: '2026-12-10'
+    identifiers:
+      doi: 10.3847/1538-3881/abd806
+    bibtex:
+      entry_type: article
+      author: Bailer-Jones and others
+      year: '2021'
+      title: Estimating Distances from Parallaxes. V. Geometric and Photogeometric Distances to 1.47 Billion Stars in
+        Gaia Early Data Release 3
+      journal: The Astronomical Journal
+  becker1995first:
+    text: 'Becker et al. (1995). The FIRST Survey: Faint Images of the Radio Sky at Twenty Centimeters. The Astrophysical
+      Journal.'
+    verified: true
+    citation_page: https://webhome.weizmann.ac.il/home/eofek/matlab/doc/catsHTMcredit_Content.html
+    verified_on: '2026-12-10'
+    identifiers:
+      ads: 1995ApJ...450..559B
+    bibtex:
+      entry_type: article
+      author: Becker and others
+      year: '1995'
+      title: 'The FIRST Survey: Faint Images of the Radio Sky at Twenty Centimeters'
+      journal: The Astrophysical Journal
+  bellm2019ztf:
+    text: 'Bellm et al. (2019). The Zwicky Transient Facility: System Overview, Performance, and First Results. PASP.'
+    verified: true
+    citation_page: https://doi.org/10.1088/1538-3873/aaecbe
+    verified_on: '2026-12-10'
+    identifiers:
+      doi: 10.1088/1538-3873/aaecbe
+    bibtex:
+      entry_type: article
+      author: Bellm and others
+      year: '2019'
+      title: 'The Zwicky Transient Facility: System Overview, Performance, and First Results'
+      journal: PASP
+    acknowledgement: Observations are from Palomar Observatory’s Samuel Oschin 48-inch telescope for ZTF. Use the funder
+      and partner acknowledgement for the relevant release, as documented at https://irsa.ipac.caltech.edu/data/ZTF/docs/ztf_pipelines_deliverables.pdf.
+  berthier2023ssodnet:
+    text: Solar system Open Database Network (SsODNet)
+    verified: true
+    verified_on: '2026-12-10'
+    citation_page: https://ssp.imcce.fr/webservices/ssodnet/
+    bibtex:
+      title: Solar system Open Database Network (SsODNet)
+      author: Berthier and others
+      year: '2023'
+  bertin1996sextractor:
+    text: 'Bertin, Emmanuel and Arnouts, Stéphane (1996). SExtractor: Software for source extraction. Astronomy & Astrophysics
+      Supplement Series.'
+    verified: true
+    citation_page: https://sextractor.readthedocs.io/en/latest/
+    verified_on: '2026-12-10'
+    identifiers:
+      doi: 10.1051/aas:1996164
+    bibtex:
+      entry_type: article
+      author: Bertin, Emmanuel and Arnouts, Stéphane
+      year: '1996'
+      title: 'SExtractor: Software for source extraction'
+      journal: Astronomy & Astrophysics Supplement Series
+  bianchi2011galex:
+    text: 'Bianchi et al. (2011). Catalogues of hot white dwarfs in the Milky Way from GALEX’s ultraviolet sky surveys:
+      constraining stellar evolution. MNRAS.'
+    verified: true
+    citation_page: https://webhome.weizmann.ac.il/home/eofek/matlab/doc/catsHTMcredit_Content.html
+    verified_on: '2026-12-10'
+    identifiers:
+      doi: 10.1111/j.1365-2966.2010.17890.x
+    bibtex:
+      entry_type: article
+      author: Bianchi and others
+      year: '2011'
+      title: 'Catalogues of hot white dwarfs in the Milky Way from GALEX’s ultraviolet sky surveys: constraining stellar
+        evolution'
+      journal: MNRAS
+  biswas2022kilonova:
+    text: 'Biswas et al. (2022). Enabling the discovery of fast transients: A kilonova science module for the Fink broker.'
+    verified: true
+    citation_page: https://arxiv.org/abs/2210.17433
+    verified_on: '2026-12-10'
+    identifiers:
+      arxiv: '2210.17433'
+    bibtex:
+      author: Biswas and others
+      year: '2022'
+      title: 'Enabling the discovery of fast transients: A kilonova science module for the Fink broker'
+  carrascodavis2021stamp:
+    text: 'Carrasco-Davis et al. (2021). Alert Classification for the ALeRCE Broker System: The Real-time Stamp Classifier.
+      The Astronomical Journal.'
+    verified: true
+    citation_page: https://simbad.idia.ac.za/simbad/sim-ref?bibcode=2021AJ....162..231C
+    verified_on: '2026-12-10'
+    identifiers:
+      ads: 2021AJ....162..231C
+    bibtex:
+      entry_type: article
+      author: Carrasco-Davis and others
+      year: '2021'
+      title: 'Alert Classification for the ALeRCE Broker System: The Real-time Stamp Classifier'
+      journal: The Astronomical Journal
+  carry2024phase:
+    text: Combined spin orientation and phase function of asteroids
+    verified: true
+    verified_on: '2026-12-10'
+    citation_page: https://doi.org/10.1051/0004-6361/202449789
+    bibtex:
+      title: Combined spin orientation and phase function of asteroids
+      author: Carry and others
+      year: '2024'
+    identifiers:
+      doi: 10.1051/0004-6361/202449789
+  chambers2016panstarrs:
+    text: The Pan-STARRS1 Surveys
+    verified: true
+    citation_page: https://outerspace.stsci.edu/spaces/PANSTARRS/overview
+    verified_on: '2026-12-10'
+    identifiers:
+      arxiv: '1612.05560'
+    bibtex:
+      title: The Pan-STARRS1 Surveys
+      author: Chambers and others
+      year: '2016'
+    acknowledgement: Acknowledge the Pan-STARRS1 Surveys and the PS1 public science archive. The STScI citation page
+      lists the contributing institutions and funding.
+  chang2019hsp:
+    text: Chang et al. (2019). The 3HSP catalogue of extreme and high-synchrotron peaked blazars. Astronomy & Astrophysics.
+    verified: true
+    citation_page: https://doi.org/10.1051/0004-6361/201834526
+    verified_on: '2026-12-10'
+    identifiers:
+      doi: 10.1051/0004-6361/201834526
+    bibtex:
+      entry_type: article
+      author: Chang and others
+      year: '2019'
+      title: The 3HSP catalogue of extreme and high-synchrotron peaked blazars
+      journal: Astronomy & Astrophysics
+  condon1998nvss:
+    text: Condon et al. (1998). The NRAO VLA Sky Survey. The Astronomical Journal.
+    verified: true
+    citation_page: https://www.cv.nrao.edu/nvss/
+    verified_on: '2026-12-10'
+    identifiers:
+      ads: 1998AJ....115.1693C
+    bibtex:
+      entry_type: article
+      author: Condon and others
+      year: '1998'
+      title: The NRAO VLA Sky Survey
+      journal: The Astronomical Journal
+  desoto:
+    text: ANTARES DeSoto classifier. Citation for the delivered product or model is pending verification.
+    verified: false
+    citation_page: https://nsf-noirlab.gitlab.io/csdc/antares/devkit/
+    bibtex:
+      title: ANTARES DeSoto classifier
+  desoto2024superphot:
+    text: 'Superphot+: Realtime Fitting and Classification of Supernova Light Curves'
+    verified: true
+    citation_page: https://arxiv.org/abs/2403.07975
+    verified_on: '2026-12-10'
+    identifiers:
+      arxiv: '2403.07975'
+    bibtex:
+      title: 'Superphot+: Realtime Fitting and Classification of Supernova Light Curves'
+      author: de Soto and others
+      year: '2024'
+  dey2019legacy:
+    text: Dey et al. (2019). Overview of the DESI Legacy Imaging Surveys. The Astronomical Journal.
+    verified: true
+    citation_page: https://www.legacysurvey.org/acknowledgment/
+    verified_on: '2026-12-10'
+    identifiers:
+      doi: 10.3847/1538-3881/ab089d
+    acknowledgement: This work uses data from the DESI Legacy Imaging Surveys. See the survey acknowledgements for the
+      full facilities, project and funding text.
+    bibtex:
+      entry_type: article
+      author: Dey and others
+      year: '2019'
+      title: Overview of the DESI Legacy Imaging Surveys
+      journal: The Astronomical Journal
+  ducoin2020mangrove:
+    text: Ducoin et al. (2020). Optimizing gravitational waves follow-up using galaxies stellar mass. MNRAS.
+    verified: true
+    citation_page: https://simbad.idia.ac.za/simbad/sim-ref?bibcode=2020MNRAS.492.4768D&simbo=on
+    verified_on: '2026-12-10'
+    identifiers:
+      ads: 2020MNRAS.492.4768D
+    bibtex:
+      entry_type: article
+      author: Ducoin and others
+      year: '2020'
+      title: Optimizing gravitational waves follow-up using galaxies stellar mass
+      journal: MNRAS
+  fink_classifier_benchmarks:
+    text: 'Transient classifiers for Fink: Benchmarks for LSST'
+    verified: true
+    citation_page: https://doi.org/10.1051/0004-6361/202450370
+    verified_on: '2026-12-10'
+    identifiers:
+      doi: 10.1051/0004-6361/202450370
+    bibtex:
+      title: 'Transient classifiers for Fink: Benchmarks for LSST'
+  fink_science:
+    text: Fink Science software
+    verified: true
+    citation_page: https://github.com/astrolabsoftware/fink-science
+    verified_on: '2026-12-10'
+    bibtex:
+      title: Fink Science software
+      author: Fink Science contributors
+  flesch2023milliquas:
+    text: The Million Quasars (Milliquas) Catalogue, v8
+    verified: true
+    citation_page: https://cdsarc.cds.unistra.fr/ftp/catx/VII/294/MQv8.pdf
+    verified_on: '2026-12-10'
+    bibtex:
+      title: The Million Quasars (Milliquas) Catalogue, v8
+      author: Flesch, Eric Wim
+      year: '2023'
+  forster2021alerce:
+    text: Förster et al. (2021). The Automatic Learning for the Rapid Classification of Events (ALeRCE) Alert Broker.
+      The Astronomical Journal.
+    verified: true
+    citation_page: https://doi.org/10.3847/1538-3881/abe9bc
+    verified_on: '2026-12-10'
+    identifiers:
+      doi: 10.3847/1538-3881/abe9bc
+    bibtex:
+      entry_type: article
+      author: Förster and others
+      year: '2021'
+      title: The Automatic Learning for the Rapid Classification of Events (ALeRCE) Alert Broker
+      journal: The Astronomical Journal
+  gaia2016dr1:
+    text: 'Gaia Collaboration (2016). Gaia Data Release 1: Summary of the astrometric, photometric, and survey properties.
+      Astronomy & Astrophysics.'
+    verified: true
+    citation_page: https://www.cosmos.esa.int/web/gaia-users/credits
+    verified_on: '2026-12-10'
+    identifiers:
+      doi: 10.1051/0004-6361/201629512
+    acknowledgement: This work uses ESA Gaia mission data processed by the Gaia Data Processing and Analysis Consortium
+      (DPAC). See the release-specific Gaia credits for the full funding statement.
+    bibtex:
+      entry_type: article
+      author: Gaia Collaboration
+      year: '2016'
+      title: 'Gaia Data Release 1: Summary of the astrometric, photometric, and survey properties'
+      journal: Astronomy & Astrophysics
+  gaia2016mission:
+    text: Gaia Collaboration (2016). The Gaia mission. Astronomy & Astrophysics.
+    verified: true
+    citation_page: https://www.cosmos.esa.int/web/gaia-users/credits
+    verified_on: '2026-12-10'
+    identifiers:
+      ads: 2016A&A...595A...1G
+    bibtex:
+      entry_type: article
+      author: Gaia Collaboration
+      year: '2016'
+      title: The Gaia mission
+      journal: Astronomy & Astrophysics
+  gaia2018dr2:
+    text: 'Gaia Collaboration (2018). Gaia Data Release 2: Summary of the contents and survey properties. Astronomy &
+      Astrophysics.'
+    verified: true
+    citation_page: https://www.cosmos.esa.int/web/gaia-users/credits
+    verified_on: '2026-12-10'
+    identifiers:
+      doi: 10.1051/0004-6361/201833051
+    acknowledgement: This work uses ESA Gaia mission data processed by the Gaia Data Processing and Analysis Consortium
+      (DPAC). See the release-specific Gaia credits for the full funding statement.
+    bibtex:
+      entry_type: article
+      author: Gaia Collaboration
+      year: '2018'
+      title: 'Gaia Data Release 2: Summary of the contents and survey properties'
+      journal: Astronomy & Astrophysics
+  gaia2023dr3:
+    text: 'Gaia Collaboration (2023). Gaia Data Release 3: Summary of the content and survey properties. Astronomy &
+      Astrophysics.'
+    verified: true
+    citation_page: https://www.cosmos.esa.int/web/gaia-users/credits
+    verified_on: '2026-12-10'
+    identifiers:
+      doi: 10.1051/0004-6361/202243940
+    acknowledgement: This work uses ESA Gaia mission data processed by the Gaia Data Processing and Analysis Consortium
+      (DPAC). See the release-specific Gaia credits for the full funding statement.
+    bibtex:
+      entry_type: article
+      author: Gaia Collaboration
+      year: '2023'
+      title: 'Gaia Data Release 3: Summary of the content and survey properties'
+      journal: Astronomy & Astrophysics
+  godines2019microlensing:
+    text: Godines, D. and Bachelet, E. and Narayan, G. and Street, R. A. (2019). A machine learning classifier for microlensing
+      in wide-field surveys.
+    verified: true
+    citation_page: https://www.ipac.caltech.edu/publication/2019A%26C....2800298G
+    verified_on: '2026-12-10'
+    identifiers:
+      doi: 10.1016/j.ascom.2019.100298
+    bibtex:
+      author: Godines, D. and Bachelet, E. and Narayan, G. and Street, R. A.
+      year: '2019'
+      title: A machine learning classifier for microlensing in wide-field surveys
+      entry_type: article
+      journal: Astronomy and Computing
+  graham2019ztf:
+    text: 'Graham et al. (2019). The Zwicky Transient Facility: Science Objectives. PASP.'
+    verified: true
+    citation_page: https://www.ztf.caltech.edu/
+    verified_on: '2026-12-10'
+    identifiers:
+      doi: 10.1088/1538-3873/ab006c
+    bibtex:
+      entry_type: article
+      author: Graham and others
+      year: '2019'
+      title: 'The Zwicky Transient Facility: Science Objectives'
+      journal: PASP
+  hsc_v2_release:
+    text: Hubble Source Catalog v2 release. Citation for the delivered product or model is pending verification.
+    verified: false
+    citation_page: https://outerspace.stsci.edu/pages/viewpage.action?pageId=421463891
+    bibtex:
+      title: Hubble Source Catalog v2 release
+  imcce_miriade:
+    text: Miriade ephemerides service
+    verified: true
+    verified_on: '2026-12-10'
+    citation_page: https://ssp.imcce.fr/webservices/miriade/api/ephemcc/
+    bibtex:
+      title: Miriade ephemerides service
+      author: IMCCE
+  isolation_forest:
+    text: ANTARES Isolation Forest anomaly filter. Citation for the delivered product or model is pending verification.
+    verified: false
+    citation_page: https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/if_anomaly_detection/
+    bibtex:
+      title: ANTARES Isolation Forest anomaly filter
+  kuhn2021spicy:
+    text: Spitzer/IRAC Candidate YSO (SPICY) Catalog
+    verified: true
+    citation_page: https://irsa.ipac.caltech.edu/data/SPITZER/SPICY/overview.html
+    verified_on: '2026-12-10'
+    identifiers:
+      doi: 10.26131/IRSA556
+    bibtex:
+      title: Spitzer/IRAC Candidate YSO (SPICY) Catalog
+      author: Kuhn and others
+      year: '2021'
+  lasker2008gsc:
+    text: 'Lasker et al. (2008). The Second-Generation Guide Star Catalog: Description and Properties. The Astronomical
+      Journal.'
+    verified: true
+    citation_page: https://doi.org/10.1088/0004-6256/136/2/735
+    verified_on: '2026-12-10'
+    identifiers:
+      doi: 10.1088/0004-6256/136/2/735
+    bibtex:
+      entry_type: article
+      author: Lasker and others
+      year: '2008'
+      title: 'The Second-Generation Guide Star Catalog: Description and Properties'
+      journal: The Astronomical Journal
+  lawrence2007ukidss:
+    text: Lawrence et al. (2007). The UKIRT Infrared Deep Sky Survey (UKIDSS). MNRAS.
+    verified: true
+    citation_page: https://webhome.weizmann.ac.il/home/eofek/matlab/doc/catsHTMcredit_Content.html
+    verified_on: '2026-12-10'
+    identifiers:
+      doi: 10.1111/j.1365-2966.2007.12040.x
+    bibtex:
+      entry_type: article
+      author: Lawrence and others
+      year: '2007'
+      title: The UKIRT Infrared Deep Sky Survey (UKIDSS)
+      journal: MNRAS
+  lc_classifier_atat_forced_phot_beta:
+    text: ALeRCE light-curve classifier (atat_forced_phot_beta). Citation for the delivered product or model is pending
+      verification.
+    verified: false
+    citation_page: https://alerce.online/
+    bibtex:
+      title: ALeRCE light-curve classifier (atat_forced_phot_beta)
+  lc_classifier_bhrf_forced_phot:
+    text: ALeRCE light-curve classifier (bhrf_forced_phot). Citation for the delivered product or model is pending verification.
+    verified: false
+    citation_page: https://alerce.online/
+    bibtex:
+      title: ALeRCE light-curve classifier (bhrf_forced_phot)
+  lc_classifier_bhrf_forced_phot_beta:
+    text: ALeRCE light-curve classifier (bhrf_forced_phot_beta). Citation for the delivered product or model is pending
+      verification.
+    verified: false
+    citation_page: https://alerce.online/
+    bibtex:
+      title: ALeRCE light-curve classifier (bhrf_forced_phot_beta)
+  lc_classifier_bhrf_forced_phot_periodic:
+    text: ALeRCE light-curve classifier (bhrf_forced_phot_periodic). Citation for the delivered product or model is pending
+      verification.
+    verified: false
+    citation_page: https://alerce.online/
+    bibtex:
+      title: ALeRCE light-curve classifier (bhrf_forced_phot_periodic)
+  lc_classifier_bhrf_forced_phot_stochastic:
+    text: ALeRCE light-curve classifier (bhrf_forced_phot_stochastic). Citation for the delivered product or model is
+      pending verification.
+    verified: false
+    citation_page: https://alerce.online/
+    bibtex:
+      title: ALeRCE light-curve classifier (bhrf_forced_phot_stochastic)
+  lc_classifier_bhrf_forced_phot_top:
+    text: ALeRCE light-curve classifier (bhrf_forced_phot_top). Citation for the delivered product or model is pending
+      verification.
+    verified: false
+    citation_page: https://alerce.online/
+    bibtex:
+      title: ALeRCE light-curve classifier (bhrf_forced_phot_top)
+  lc_classifier_bhrf_forced_phot_transient:
+    text: ALeRCE light-curve classifier (bhrf_forced_phot_transient). Citation for the delivered product or model is
+      pending verification.
+    verified: false
+    citation_page: https://alerce.online/
+    bibtex:
+      title: ALeRCE light-curve classifier (bhrf_forced_phot_transient)
+  lc_classifier_periodic:
+    text: ALeRCE light-curve classifier (periodic). Citation for the delivered product or model is pending verification.
+    verified: false
+    citation_page: https://alerce.online/
+    bibtex:
+      title: ALeRCE light-curve classifier (periodic)
+  lc_classifier_stochastic:
+    text: ALeRCE light-curve classifier (stochastic). Citation for the delivered product or model is pending verification.
+    verified: false
+    citation_page: https://alerce.online/
+    bibtex:
+      title: ALeRCE light-curve classifier (stochastic)
+  lc_classifier_top:
+    text: ALeRCE light-curve classifier (top). Citation for the delivered product or model is pending verification.
+    verified: false
+    citation_page: https://alerce.online/
+    bibtex:
+      title: ALeRCE light-curve classifier (top)
+  lc_classifier_transient:
+    text: ALeRCE light-curve classifier (transient). Citation for the delivered product or model is pending verification.
+    verified: false
+    citation_page: https://alerce.online/
+    bibtex:
+      title: ALeRCE light-curve classifier (transient)
+  ligo_gracedb:
+    text: The Gravitational-Wave Candidate Event Database
+    verified: true
+    verified_on: '2026-12-10'
+    citation_page: https://gracedb.ligo.org/
+    bibtex:
+      title: The Gravitational-Wave Candidate Event Database
+      author: LIGO Scientific Collaboration
+  lvra:
+    text: Lasair Virtual Research Assistants. Citation for the delivered product or model is pending verification.
+    verified: false
+    citation_page: https://lasairvras.github.io/lvra-doc/intro.html
+    bibtex:
+      title: Lasair Virtual Research Assistants
+  masci2019ztf:
+    text: 'Masci et al. (2019). The Zwicky Transient Facility: Data Processing, Products, and Archive.'
+    verified: true
+    citation_page: https://doi.org/10.1088/1538-3873/aae8ac
+    verified_on: '2026-12-10'
+    identifiers:
+      doi: 10.1088/1538-3873/aae8ac
+    bibtex:
+      author: Masci and others
+      year: '2019'
+      title: 'The Zwicky Transient Facility: Data Processing, Products, and Archive'
+      entry_type: article
+      journal: PASP
+  matheson2021antares:
+    text: Matheson et al. (2021). The ANTARES Astronomical Time-domain Event Broker. The Astronomical Journal.
+    verified: true
+    citation_page: https://doi.org/10.3847/1538-3881/abd703
+    verified_on: '2026-12-10'
+    identifiers:
+      doi: 10.3847/1538-3881/abd703
+    bibtex:
+      entry_type: article
+      author: Matheson and others
+      year: '2021'
+      title: The ANTARES Astronomical Time-domain Event Broker
+      journal: The Astronomical Journal
+  milliquas_release:
+    text: Million Quasars catalogue, broker release unspecified. Citation for the delivered product or model is pending
+      verification.
+    verified: false
+    citation_page: https://cdsarc.cds.unistra.fr/ftp/catx/VII/294/MQv8.pdf
+    bibtex:
+      title: Million Quasars catalogue, broker release unspecified
+  moller2019supernnova:
+    text: 'SuperNNova: an open-source framework for Bayesian, Neural Network based supernova classification'
+    verified: true
+    citation_page: https://arxiv.org/abs/1901.06384
+    verified_on: '2026-12-10'
+    identifiers:
+      arxiv: '1901.06384'
+    bibtex:
+      title: 'SuperNNova: an open-source framework for Bayesian, Neural Network based supernova classification'
+      author: Möller, Anaïs and de Boissière, Thibault
+      year: '2019'
+  moller2021fink:
+    text: Möller et al. (2021). Fink, a new generation of broker for the LSST community. MNRAS.
+    verified: true
+    citation_page: https://doc.ztf.fink-broker.org/
+    verified_on: '2026-12-10'
+    identifiers:
+      doi: 10.1093/mnras/staa3602
+    acknowledgement: This work was developed within the Fink community and made use of the Fink community broker resources.
+    bibtex:
+      entry_type: article
+      author: Möller and others
+      year: '2021'
+      title: Fink, a new generation of broker for the LSST community
+      journal: MNRAS
+  ned_service:
+    text: NASA/IPAC Extragalactic Database (NED)
+    verified: true
+    citation_page: https://ned.ipac.caltech.edu
+    verified_on: '2026-12-10'
+    acknowledgement: This research uses the NASA/IPAC Extragalactic Database, operated by JPL at Caltech under contract
+      with NASA.
+    bibtex:
+      title: NASA/IPAC Extragalactic Database (NED)
+      author: NASA/IPAC
+  ofek2014maat:
+    text: 'MAAT: MATLAB Astronomy and Astrophysics Toolbox'
+    verified: true
+    citation_page: https://ascl.net/1407.005
+    verified_on: '2026-12-10'
+    identifiers:
+      ascl: '1407.005'
+    bibtex:
+      title: 'MAAT: MATLAB Astronomy and Astrophysics Toolbox'
+      author: Ofek, Eran O.
+      year: '2014'
+  pineau2020cdsxmatch:
+    text: 'Pineau et al. (2020). The CDS Cross-match Service: Key Figures, Internals and Future Plans. ASP Conference
+      Series.'
+    verified: true
+    citation_page: https://cds.unistra.fr/help/acknowledgement
+    verified_on: '2026-12-10'
+    acknowledgement: This research has made use of the CDS cross-match service, Strasbourg Astronomical Observatory,
+      France.
+    bibtex:
+      entry_type: article
+      author: Pineau and others
+      year: '2020'
+      title: 'The CDS Cross-match Service: Key Figures, Internals and Future Plans'
+      journal: ASP Conference Series
+  r0b_lvra:
+    text: Lasair r0b real-or-bogus classifier. Citation for the delivered product or model is pending verification.
+    verified: false
+    citation_page: https://lasairvras.github.io/lvra-doc/r0b.html
+    bibtex:
+      title: Lasair r0b real-or-bogus classifier
+  rimoldini2023variability:
+    text: 'Rimoldini et al. (2023). Gaia Data Release 3: All-sky classification of 12.4 million variable sources into
+      25 classes. Astronomy & Astrophysics.'
+    verified: true
+    citation_page: https://www.cosmos.esa.int/web/gaia-users/credits
+    verified_on: '2026-12-10'
+    identifiers:
+      doi: 10.1051/0004-6361/202245591
+    bibtex:
+      entry_type: article
+      author: Rimoldini and others
+      year: '2023'
+      title: 'Gaia Data Release 3: All-sky classification of 12.4 million variable sources into 25 classes'
+      journal: Astronomy & Astrophysics
+  rosen2016xmm:
+    text: Rosen et al. (2016). The third XMM-Newton serendipitous source catalogue. Astronomy & Astrophysics.
+    verified: true
+    citation_page: https://webhome.weizmann.ac.il/home/eofek/matlab/doc/catsHTMcredit_Content.html
+    verified_on: '2026-12-10'
+    identifiers:
+      doi: 10.1051/0004-6361/201526416
+    acknowledgement: This work uses the 3XMM XMM-Newton serendipitous catalogue compiled by the XMM-Newton Survey Science
+      Centre institutes.
+    bibtex:
+      entry_type: article
+      author: Rosen and others
+      year: '2016'
+      title: The third XMM-Newton serendipitous source catalogue
+      journal: Astronomy & Astrophysics
+  rubin2026alerts:
+    text: 'Legacy Survey of Space and Time Prompt Products: alerts'
+    verified: true
+    citation_page: https://prompt-products.lsst.io/products/alerts/index.html
+    verified_on: '2026-12-10'
+    identifiers:
+      doi: 10.71929/rubin/3020139
+    bibtex:
+      title: 'Legacy Survey of Space and Time Prompt Products: alerts'
+      author: Rubin Observatory
+      year: '2026'
+    acknowledgement: Acknowledge NSF and DOE support for the Vera C. Rubin Observatory and LSST. Use the standard funding
+      statement at https://citations.lsst.io/acknowledgements/index.html.
+  samus2017gcvs:
+    text: 'Samus et al. (2017). General catalogue of variable stars: Version GCVS 5.1. Astronomy Reports.'
+    verified: true
+    citation_page: https://www.sai.msu.su/gcvs/gcvs/
+    verified_on: '2026-12-10'
+    bibtex:
+      entry_type: article
+      author: Samus and others
+      year: '2017'
+      title: 'General catalogue of variable stars: Version GCVS 5.1'
+      journal: Astronomy Reports
+  sanchezsaez2021lightcurve:
+    text: 'Sánchez-Sáez et al. (2021). Alert Classification for the ALeRCE Broker System: The Light Curve Classifier.
+      The Astronomical Journal.'
+    verified: true
+    citation_page: https://doi.org/10.3847/1538-3881/abd5c1
+    verified_on: '2026-12-10'
+    identifiers:
+      doi: 10.3847/1538-3881/abd5c1
+    bibtex:
+      entry_type: article
+      author: Sánchez-Sáez and others
+      year: '2021'
+      title: 'Alert Classification for the ALeRCE Broker System: The Light Curve Classifier'
+      journal: The Astronomical Journal
+  schlafly2019unwise:
+    text: 'Schlafly, Edward F. and Meisner, Aaron M. and Green, Gregory M. (2019). The unWISE Catalog: Two Billion Infrared
+      Sources from Five Years of WISE Imaging. ApJS.'
+    verified: true
+    citation_page: https://irsa.ipac.caltech.edu/data/WISE/unWISE/overview.html
+    verified_on: '2026-12-10'
+    identifiers:
+      doi: 10.3847/1538-4365/aafbea
+    bibtex:
+      entry_type: article
+      author: Schlafly, Edward F. and Meisner, Aaron M. and Green, Gregory M.
+      year: '2019'
+      title: 'The unWISE Catalog: Two Billion Infrared Sources from Five Years of WISE Imaging'
+      journal: ApJS
+  sherlock_software:
+    text: 'Sherlock: The QUB Transient Classifier'
+    verified: true
+    citation_page: https://github.com/thespacedoctor/sherlock
+    verified_on: '2026-12-10'
+    bibtex:
+      title: 'Sherlock: The QUB Transient Classifier'
+      author: Sherlock contributors
+  skrutskie2006twomass:
+    text: Skrutskie et al. (2006). The Two Micron All Sky Survey (2MASS). The Astronomical Journal.
+    verified: true
+    citation_page: https://irsa.ipac.caltech.edu/data/2MASS/docs/publications/index.html
+    verified_on: '2026-12-10'
+    identifiers:
+      ads: 2006AJ....131.1163S
+    acknowledgement: The data are from the Two Micron All Sky Survey, a joint project of the University of Massachusetts
+      and IPAC at Caltech, funded by NASA and NSF.
+    bibtex:
+      entry_type: article
+      author: Skrutskie and others
+      year: '2006'
+      title: The Two Micron All Sky Survey (2MASS)
+      journal: The Astronomical Journal
+  skymapper_survey:
+    text: SkyMapper Southern Survey
+    verified: true
+    citation_page: https://skymapper.anu.edu.au/how-to-cite/
+    verified_on: '2026-12-10'
+    acknowledgement: This work uses SkyMapper Southern Survey data. See the SkyMapper citation page for the acknowledgement
+      appropriate to the release.
+    bibtex:
+      title: SkyMapper Southern Survey
+      author: SkyMapper
+  soumagnac2018catshtm:
+    text: 'Soumagnac, Maayane T. and Ofek, Eran O. (2018). catsHTM: A Tool for Fast Accessing and Cross-matching Large
+      Astronomical Catalogs. PASP.'
+    verified: true
+    citation_page: https://webhome.weizmann.ac.il/home/eofek/matlab/doc/catsHTMcredit_Content.html
+    verified_on: '2026-12-10'
+    identifiers:
+      doi: 10.1088/1538-3873/aac410
+      arxiv: '1805.02666'
+    acknowledgement: The catalogues were formatted in HDF5/HTM following Soumagnac and Ofek (2018) as part of the MATLAB
+      Astronomy & Astrophysics Toolbox (Ofek 2014).
+    bibtex:
+      entry_type: article
+      author: Soumagnac, Maayane T. and Ofek, Eran O.
+      year: '2018'
+      title: 'catsHTM: A Tool for Fast Accessing and Cross-matching Large Astronomical Catalogs'
+      journal: PASP
+  stamp_classifier_2025_beta:
+    text: ALeRCE ZTF stamp classifier 2025 beta. Citation for the delivered product or model is pending verification.
+    verified: false
+    citation_page: https://alerce.online/
+    bibtex:
+      title: ALeRCE ZTF stamp classifier 2025 beta
+  stamp_classifier_rubin_beta:
+    text: ALeRCE Rubin stamp classifier beta. Citation for the delivered product or model is pending verification.
+    verified: false
+    citation_page: https://alerce.online/
+    bibtex:
+      title: ALeRCE Rubin stamp classifier beta
+  stamp_classifier_rubin_beta_20260421:
+    text: ALeRCE Rubin stamp classifier beta 20260421. Citation for the delivered product or model is pending verification.
+    verified: false
+    citation_page: https://alerce.online/
+    bibtex:
+      title: ALeRCE Rubin stamp classifier beta 20260421
+  steer2017nedd:
+    text: 'Steer et al. (2017). Redshift-independent distances in the NASA/IPAC Extragalactic Database: Methodology,
+      content, and use of NED-D. The Astronomical Journal.'
+    verified: true
+    citation_page: https://doi.org/10.3847/1538-3881/153/1/37
+    verified_on: '2026-12-10'
+    identifiers:
+      doi: 10.3847/1538-3881/153/1/37
+    bibtex:
+      entry_type: article
+      author: Steer and others
+      year: '2017'
+      title: 'Redshift-independent distances in the NASA/IPAC Extragalactic Database: Methodology, content, and use of
+        NED-D'
+      journal: The Astronomical Journal
+  superluminous:
+    text: Fink superluminous supernova classifier. Citation for the delivered product or model is pending verification.
+    verified: false
+    citation_page: https://github.com/astrolabsoftware/fink-science
+    bibtex:
+      title: Fink superluminous supernova classifier
+  transient_name_server:
+    text: IAU Transient Name Server
+    verified: true
+    citation_page: https://www.wis-tns.org/content/faq
+    verified_on: '2026-12-10'
+    bibtex:
+      title: IAU Transient Name Server
+      author: Transient Name Server
+  unwise_dataset:
+    text: unWISE Catalog dataset
+    verified: true
+    citation_page: https://irsa.ipac.caltech.edu/data/WISE/unWISE/overview.html
+    verified_on: '2026-12-10'
+    identifiers:
+      doi: 10.26131/IRSA525
+    bibtex:
+      title: unWISE Catalog dataset
+  voges2000rosat:
+    text: ROSAT All-Sky Survey Faint Source Catalog
+    verified: true
+    citation_page: https://cdsarc.cds.unistra.fr/viz-bin/cat/IX/29
+    verified_on: '2026-12-10'
+    identifiers:
+      ads: 2000IAUC.7432R...1V
+    bibtex:
+      title: ROSAT All-Sky Survey Faint Source Catalog
+      author: Voges and others
+      year: '2000'
+  wenger2000simbad:
+    text: Wenger et al. (2000). The SIMBAD astronomical database. Astronomy & Astrophysics Supplement Series.
+    verified: true
+    citation_page: https://cds.unistra.fr/help/acknowledgement
+    verified_on: '2026-12-10'
+    identifiers:
+      ads: 2000A&AS..143....9W
+    acknowledgement: This research has made use of the SIMBAD database, operated at CDS, Strasbourg, France.
+    bibtex:
+      entry_type: article
+      author: Wenger and others
+      year: '2000'
+      title: The SIMBAD astronomical database
+      journal: Astronomy & Astrophysics Supplement Series
+  whitmore2016hsc:
+    text: Whitmore et al. (2016). Version 1 of the Hubble Source Catalog. The Astronomical Journal.
+    verified: true
+    citation_page: https://doi.org/10.3847/0004-6256/151/6/134
+    verified_on: '2026-12-10'
+    identifiers:
+      doi: 10.3847/0004-6256/151/6/134
+    bibtex:
+      entry_type: article
+      author: Whitmore and others
+      year: '2016'
+      title: Version 1 of the Hubble Source Catalog
+      journal: The Astronomical Journal
+  williams2024lasair:
+    text: Williams et al. (2024). Enabling science from the Rubin alert stream with Lasair. RAS Techniques and Instruments.
+    verified: true
+    citation_page: https://lasair.readthedocs.io/en/main/
+    verified_on: '2026-12-10'
+    identifiers:
+      doi: 10.1093/rasti/rzae024
+      arxiv: '2404.08315'
+    bibtex:
+      entry_type: article
+      author: Williams and others
+      year: '2024'
+      title: Enabling science from the Rubin alert stream with Lasair
+      journal: RAS Techniques and Instruments
+  wright2010wise:
+    text: 'Wright et al. (2010). The Wide-field Infrared Survey Explorer (WISE): Mission Description and Initial On-orbit
+      Performance. The Astronomical Journal.'
+    verified: true
+    citation_page: https://irsa.ipac.caltech.edu/bibdata/2010/W/2010AJ....140.1868W.html
+    verified_on: '2026-12-10'
+    identifiers:
+      ads: 2010AJ....140.1868W
+    bibtex:
+      entry_type: article
+      author: Wright and others
+      year: '2010'
+      title: 'The Wide-field Infrared Survey Explorer (WISE): Mission Description and Initial On-orbit Performance'
+      journal: The Astronomical Journal
+  york2000sdss:
+    text: 'York et al. (2000). The Sloan Digital Sky Survey: Technical Summary. The Astronomical Journal.'
+    verified: true
+    citation_page: https://sdss.org/science/publications/data-release-publications/
+    verified_on: '2026-12-10'
+    identifiers:
+      ads: 2000AJ....120.1579Y
+    bibtex:
+      entry_type: article
+      author: York and others
+      year: '2000'
+      title: 'The Sloan Digital Sky Survey: Technical Summary'
+      journal: The Astronomical Journal
+  zacharias2013ucac4:
+    text: Zacharias et al. (2013). The Fourth US Naval Observatory CCD Astrograph Catalog (UCAC4). The Astronomical Journal.
+    verified: true
+    citation_page: https://webhome.weizmann.ac.il/home/eofek/matlab/doc/catsHTMcredit_Content.html
+    verified_on: '2026-12-10'
+    identifiers:
+      doi: 10.1088/0004-6256/145/2/44
+    bibtex:
+      entry_type: article
+      author: Zacharias and others
+      year: '2013'
+      title: The Fourth US Naval Observatory CCD Astrograph Catalog (UCAC4)
+      journal: The Astronomical Journal

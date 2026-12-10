@@ -46,6 +46,10 @@
       "kind": "filter_tag",
       "description": "Native/mapped source name: tags. Native locus tag membership, including filter and feature-processing tags. Each tag is preserved literally as an unreviewed label; membership is not a physical candidate class.",
       "sources": [
+        "citation:locus#tags",
+        "citation:locus_by_id#tags",
+        "citation:search_loci#tags",
+        "citation:cone_loci#tags",
         "tests/fixtures/antares/ztf/capture_manifest.json",
         "tests/fixtures/antares/ztf/classifier_audit_425.json",
         "tests/fixtures/antares/ztf/classifier_audit_superphot_plus.json",
@@ -72,6 +76,10 @@
       "kind": "filter_tag",
       "description": "Native/mapped source name: anomaly_mask. Quality/masking decision accompanying the anomaly filter. Pass/Fail are filter decisions, not candidate classes; only captured labels are inventoried.",
       "sources": [
+        "citation:locus#properties.anomaly_mask",
+        "citation:locus_by_id#properties.anomaly_mask",
+        "citation:search_loci#properties.anomaly_mask",
+        "citation:cone_loci#properties.anomaly_mask",
         "https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/if_anomaly_detection/",
         "tests/fixtures/antares/ztf/classifier_audit_425.json",
         "tests/fixtures/antares/ztf/cone_search.json",
@@ -106,6 +114,10 @@
       "kind": "filter_tag",
       "description": "Native/mapped source name: anomaly_type. Isolation-forest anomaly decision output: Inlier/Outlier/TBD describe anomalousness, not an astronomical class. Only captured labels are inventoried, unreviewed and non-voting.",
       "sources": [
+        "citation:locus#properties.anomaly_type",
+        "citation:locus_by_id#properties.anomaly_type",
+        "citation:search_loci#properties.anomaly_type",
+        "citation:cone_loci#properties.anomaly_type",
         "https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/if_anomaly_detection/",
         "tests/fixtures/antares/ztf/classifier_audit_425.json",
         "tests/fixtures/antares/ztf/cone_search.json",
