@@ -1,0 +1,2665 @@
+diff --git a/README.md b/README.md
+index 45fb0c9d80a16aa9c635ec81e42053112c8c1936..3ba27a7d051135bf703220df55ffe6e1cc3c40a6 100644
+--- a/README.md
++++ b/README.md
+@@ -51,6 +51,8 @@ if validation.is_runnable:
+ 
+ `execute_dsl()` returns the finalized semantic workflow result and browser-safe serialization helpers while keeping raw provider payloads behind the execution boundary.
+ 
++`alertissimo.api.cite_run(result, format="text")` renders the credits for the completed run from its answered execution receipts, including empty responses and evidence for candidates removed later. Use `format="bibtex"` or `format="json"` for exports. Each format includes the digest of the citation registry used to render it.
++
+ Interactive clients should make continuation context explicit:
+ 
+ ```python
+diff --git a/alertissimo/api.py b/alertissimo/api.py
+index a46e46561276241179cc3f6ba1325f72df1e83c5..ed034c98b8f0523ab569b2687e2a69740a9b29c6 100644
+--- a/alertissimo/api.py
++++ b/alertissimo/api.py
+@@ -12,7 +12,7 @@ from datetime import datetime
+ from enum import Enum
+ import json
+ from threading import RLock
+-from typing import Any
++from typing import Any, Literal
+ 
+ from alertissimo.data_layer.execution import EndpointRegistry, RegistryEndpointExecutor
+ from alertissimo.data_layer.execution.policy import ExecutionPolicy
+@@ -54,6 +54,7 @@ from alertissimo.orchestration.pipeline import (
+ from alertissimo.orchestration.planner import PlanningError, plan_workflow
+ from alertissimo.orchestration.results import ResultViewSpec, apply_result_view
+ from alertissimo.orchestration.runtime import WorkflowRun
++from alertissimo.orchestration.runtime.runner import WorkflowExecutionResult
+ 
+ 
+ @dataclass(frozen=True)
+@@ -415,10 +416,21 @@ def execute_dsl(
+         return execution
+ 
+ 
++def cite_run(run: DSLExecutionResult | WorkflowExecutionResult, *,
++            format: Literal["text", "bibtex", "json"] = "text") -> str:
++    """Render credits for the answered calls in a completed run, without network access."""
++    from alertissimo.data_layer.runtime.serialization import format_run_citations
++
++    execution = run.staged.execution if isinstance(run, DSLExecutionResult) else run
++    return format_run_citations((receipt.execution_provenance for step in execution.steps
++                                 for receipt in step.executions), format=format)
++
++
+ __all__ = [
+     "DSLExecutionResult",
+     "DSLValidationResult",
+     "IncrementalExecutionError",
++    "cite_run",
+     "execute_dsl",
+     "validate_dsl",
+ ]
+diff --git a/alertissimo/data_layer/execution/models.py b/alertissimo/data_layer/execution/models.py
+index aa888ee5d00e2f1c612c5a3b48f87d14921b9585..91f2fc90cff8d5a532e85b04160dbbca22b8776b 100644
+--- a/alertissimo/data_layer/execution/models.py
++++ b/alertissimo/data_layer/execution/models.py
+@@ -47,6 +47,7 @@ class EndpointSpec:
+     request_encoding: str = "json"
+     required_matrices: tuple[str, ...] = ()
+     output_warnings: tuple[str, ...] = ()
++    citations: tuple[str, ...] = ()
+ 
+     def __post_init__(self) -> None:
+         if not isinstance(self.output_warnings, (list, tuple)):
+diff --git a/alertissimo/data_layer/execution/registry.py b/alertissimo/data_layer/execution/registry.py
+index 4d5baaa2b08e5ce34c888c013048f681b06996cc..1034677eeebee88127d690515190d1c286c0258f 100644
+--- a/alertissimo/data_layer/execution/registry.py
++++ b/alertissimo/data_layer/execution/registry.py
+@@ -82,7 +82,69 @@ class EndpointRegistry:
+             client_method=client_method,
+             headers=endpoint_data.get("headers") or {},
+             required_matrices=output.get("required_matrices", ()),
++            citations=_endpoint_citations(endpoint_data.get("citations", []), context=f"{path}: {endpoint}"),
+             output_warnings=validate_output_warnings(
+                 output.get("warnings", []), source=f"{path}: {endpoint}.output.warnings",
+             ),
+         )
++
++
++def _endpoint_citations(value, *, context):
++    if (not isinstance(value, list) or any(not isinstance(key, str) or not key.strip() for key in value)
++            or len(set(value)) != len(value) or ("none" in value and len(value) != 1)):
++        raise ValueError(f"{context}: citations require distinct service IDs or [none]")
++    return tuple(value)
++
++
++def endpoint_citation_subjects(broker: str, origin: str, *, root: Path = PROVIDERS_ROOT):
++    """Return the declared services, catalogues and classifiers for each physical route.
++
++    A classifier's ``citation:payload#field`` source documents attribution
++    without adding interpretation evidence or changing its policy digest.
++    """
++    pair = root / broker / origin
++
++    def read(name):
++        path = pair / name
++        return safe_load_yaml(path.read_bytes(), source=path)
++
++    endpoints = read("endpoints.yaml")["endpoints"]
++    mapping = read("mappings.yaml")
++    methods = read("classifiers.yaml")["classifiers"]
++    payload_routes = {payload: declaration.get("endpoint", payload)
++                      for payload, declaration in mapping["payloads"].items()}
++    result = {endpoint: {
++        "services": set(_endpoint_citations(declaration["citations"], context=f"{pair}/{endpoint}")),
++        "catalogues": set(), "classifiers": set(),
++    } for endpoint, declaration in endpoints.items()}
++
++    for path, raw_refs in mapping["mappings"].items():
++        record, _, _ = path.partition(".")
++        noun, _, qualifier = record.partition("@")
++        producer = qualifier.partition(":")[0]
++        if noun not in {"classification", "crossmatch"} or not producer:
++            continue
++        group = "classifiers" if noun == "classification" else "catalogues"
++        routes = {payload_routes[ref.partition("#")[0]] for ref in raw_refs}
++        if producer == "{producer}":
++            # Templated classifiers may carry native names with no value map.
++            # The inventory supplies their explicitly declared sources below.
++            selector = mapping.get("transforms", {}).get(record + ".provenance.producer.id", {})
++            for raw_ref, spec in selector.items():
++                endpoint = payload_routes[raw_ref.partition("#")[0]]
++                if endpoint in routes and spec.get("type") == "value_map":
++                    values = (*spec["map"].values(), spec.get("default"))
++                    result[endpoint][group].update(value for value in values if isinstance(value, str))
++        else:
++            for endpoint in routes:
++                result[endpoint][group].add(producer)
++
++    for method in methods:
++        for source in method.get("sources", ()):
++            payload, separator, _ = source.removeprefix("citation:").partition("#")
++            endpoint = payload_routes.get(payload, payload)
++            if separator and endpoint in result:
++                result[endpoint]["classifiers"].add(method["producer"])
++            elif source.startswith("citation:"):
++                raise ValueError(f"{pair}: classifier {method['producer']} has unknown citation source {source!r}")
++    return result
+diff --git a/alertissimo/data_layer/providers/alerce/lsst/classifiers.yaml b/alertissimo/data_layer/providers/alerce/lsst/classifiers.yaml
+index dc79410c5412980e9dff0e5626118cb450359564..ca70936f3b2326ff518c56d4a2ad83dd9d61e9af 100644
+--- a/alertissimo/data_layer/providers/alerce/lsst/classifiers.yaml
++++ b/alertissimo/data_layer/providers/alerce/lsst/classifiers.yaml
+@@ -17,6 +17,9 @@
+   "classifiers": [
+     {
+       "producer": "sdss_dr10",
++      "sources": [
++        "citation:catshtm_crossmatch#SDSS/DR10.type.value"
++      ],
+       "kind": "reported",
+       "description": "SDSS DR10 PhotoObjAll matched-source type.",
+       "sentinels": [],
+@@ -41,6 +44,9 @@
+     },
+     {
+       "producer": "ukidss_dr10",
++      "sources": [
++        "citation:catshtm_crossmatch#UKIDSS.PSTAR.value"
++      ],
+       "kind": "score_only",
+       "description": "UKIDSS DR10 WFCAM merged matched-source probabilities.",
+       "sentinels": [],
+@@ -71,6 +77,10 @@
+     },
+     {
+       "producer": "stamp_classifier_rubin_beta_20260421",
++      "sources": [
++        "citation:query_probabilities#classifier_name",
++        "citation:query_objects#classifier_name"
++      ],
+       "kind": "model",
+       "version_rule": "exact",
+       "basis": "model",
+@@ -94,6 +104,8 @@
+       "kind": "model",
+       "description": "Native classifier name: stamp_classifier_rubin_beta. The reviewed vocabulary retains this classifier's own label domain; it is not a default headline and no cross-model probability equivalence is inferred.",
+       "sources": [
++        "citation:query_probabilities#classifier_name",
++        "citation:query_objects#classifier_name",
+         "alertissimo/data_layer/providers/alerce/lsst/mappings.yaml",
+         "tests/fixtures/alerce/lsst/query_objects.json",
+         "tests/fixtures/alerce/lsst/query_probabilities.json"
+diff --git a/alertissimo/data_layer/providers/alerce/lsst/endpoints.yaml b/alertissimo/data_layer/providers/alerce/lsst/endpoints.yaml
+index cac5863cc8608a365482a7259d1bf3f05f335f2b..4746430c193241fedd49960fec8903069897a390 100644
+--- a/alertissimo/data_layer/providers/alerce/lsst/endpoints.yaml
++++ b/alertissimo/data_layer/providers/alerce/lsst/endpoints.yaml
+@@ -10,6 +10,7 @@ endpoint_contract_note: Physical endpoint contracts only; semantic bindings and
+   capabilities are intentionally excluded.
+ endpoints:
+   query_objects:
++    citations: [none]
+     enabled: true
+     audit:
+       status: authoritative_capture
+@@ -161,6 +162,7 @@ endpoints:
+     - order_mode
+     post_filter: true
+   query_object:
++    citations: [none]
+     enabled: true
+     audit:
+       status: ok
+@@ -212,6 +214,7 @@ endpoints:
+     - oid
+     post_filter: true
+   query_detections:
++    citations: [none]
+     enabled: true
+     audit:
+       status: ok
+@@ -264,6 +267,7 @@ endpoints:
+     - oid
+     post_filter: true
+   query_non_detections:
++    citations: [none]
+     enabled: true
+     audit:
+       status: empty
+@@ -318,6 +322,7 @@ endpoints:
+     - oid
+     post_filter: true
+   query_forced_photometry:
++    citations: [none]
+     enabled: true
+     audit:
+       status: ok
+@@ -371,6 +376,7 @@ endpoints:
+     - oid
+     post_filter: true
+   query_lightcurve:
++    citations: [none]
+     enabled: true
+     audit:
+       status: ok
+@@ -424,6 +430,7 @@ endpoints:
+     - oid
+     post_filter: true
+   query_magstats:
++    citations: [none]
+     enabled: true
+     audit:
+       status: ok
+@@ -456,6 +463,7 @@ endpoints:
+     - oid
+     post_filter: true
+   query_probabilities:
++    citations: [none]
+     enabled: true
+     audit:
+       status: ok
+@@ -505,6 +513,7 @@ endpoints:
+     - oid
+     post_filter: true
+   query_features:
++    citations: [none]
+     enabled: true
+     path: /features_api/features
+     method: GET
+@@ -535,6 +544,7 @@ endpoints:
+     - version
+     post_filter: true
+   query_feature:
++    citations: [none]
+     enabled: false
+     audit:
+       status: known_unsupported
+@@ -587,6 +597,7 @@ endpoints:
+     - name
+     post_filter: true
+   query_classifiers:
++    citations: [none]
+     enabled: false
+     audit:
+       status: known_unsupported
+@@ -624,6 +635,7 @@ endpoints:
+     server_filters: []
+     post_filter: true
+   query_classes:
++    citations: [none]
+     enabled: false
+     audit:
+       status: known_unsupported
+@@ -663,6 +675,7 @@ endpoints:
+     server_filters: []
+     post_filter: true
+   get_stamps:
++    citations: [none]
+     enabled: true
+     audit:
+       status: ok
+@@ -712,6 +725,7 @@ endpoints:
+     - candid
+     post_filter: true
+   get_avro:
++    citations: [none]
+     enabled: false
+     audit:
+       status: empty
+@@ -757,6 +771,7 @@ endpoints:
+     - candid
+     post_filter: true
+   catshtm_crossmatch:
++    citations: [catshtm_python, catshtm_matlab]
+     enabled: true
+     description: Nearest source per catalogue at the candidate position. Default recipe
+       radius 10 arcsec. No object identity or release is invented. Raw service JSON
+@@ -860,6 +875,7 @@ endpoints:
+     - radius
+     - catalog_name
+   catshtm_conesearch:
++    citations: [catshtm_python, catshtm_matlab]
+     enabled: true
+     audit:
+       status: empty_in_sampling
+@@ -921,6 +937,7 @@ endpoints:
+     post_filter: true
+ 
+   catshtm_redshift:
++    citations: [catshtm_python, catshtm_matlab, ned]
+     enabled: true
+     audit:
+       status: empty_in_sampling
+diff --git a/alertissimo/data_layer/providers/alerce/ztf/classifiers.yaml b/alertissimo/data_layer/providers/alerce/ztf/classifiers.yaml
+index e0c84158f1f12ca38560ab6bd94178761d78a5e1..40f97c4b4441133ef9af3d9bc34233a29d9d47e4 100644
+--- a/alertissimo/data_layer/providers/alerce/ztf/classifiers.yaml
++++ b/alertissimo/data_layer/providers/alerce/ztf/classifiers.yaml
+@@ -15,6 +15,8 @@ headline:
+ - stamp_classifier
+ classifiers:
+ - producer: sdss_dr10
++  sources:
++  - citation:catshtm_crossmatch#SDSS/DR10.type.value
+   kind: reported
+   description: SDSS DR10 PhotoObjAll matched-source type.
+   sentinels: []
+@@ -30,6 +32,8 @@ classifiers:
+     scope: catalogue_association
+     status: catalogue_association
+ - producer: ukidss_dr10
++  sources:
++  - citation:catshtm_crossmatch#UKIDSS.PSTAR.value
+   kind: score_only
+   description: UKIDSS DR10 WFCAM merged matched-source probabilities.
+   sentinels: []
+@@ -49,6 +53,10 @@ classifiers:
+     scope: catalogue_association
+     status: catalogue_association
+ - producer: lc_classifier
++  sources:
++  - citation:query_probabilities#classifier_name
++  - citation:query_objects#classifier
++  - citation:query_object#classifier
+   kind: model
+   version_rule: label_contract
+   basis: model
+@@ -72,6 +80,10 @@ classifiers:
+   - &id013 {label: YSO, codes: [2331], scope: candidate, status: candidate}
+   sentinels: []
+ - producer: stamp_classifier
++  sources:
++  - citation:query_probabilities#classifier_name
++  - citation:query_objects#classifier
++  - citation:query_object#classifier
+   kind: model
+   version_rule: label_contract
+   basis: model
+@@ -88,6 +100,9 @@ classifiers:
+   kind: model
+   description: 'Native classifier name: LC_classifier_ATAT_forced_phot(beta). The reviewed vocabulary retains this classifier''s own label domain; it is not a default headline and no cross-model probability equivalence is inferred.'
+   sources:
++  - citation:query_probabilities#classifier_name
++  - citation:query_objects#classifier
++  - citation:query_object#classifier
+   - alertissimo/data_layer/providers/alerce/ztf/mappings.yaml
+   - tests/fixtures/alerce/ztf/query_probabilities.json
+   vocabulary:
+@@ -118,6 +133,9 @@ classifiers:
+   kind: model
+   description: 'Native classifier name: LC_classifier_BHRF_forced_phot(beta). The reviewed vocabulary retains this classifier''s own label domain; it is not a default headline and no cross-model probability equivalence is inferred.'
+   sources:
++  - citation:query_probabilities#classifier_name
++  - citation:query_objects#classifier
++  - citation:query_object#classifier
+   - alertissimo/data_layer/providers/alerce/ztf/mappings.yaml
+   - tests/fixtures/alerce/ztf/query_probabilities.json
+   vocabulary:
+@@ -150,6 +168,9 @@ classifiers:
+   allow_rank_one: true
+   description: 'Native classifier name: lc_classifier_BHRF_forced_phot. The reviewed vocabulary retains this classifier''s own label domain; it is not a default headline and no cross-model probability equivalence is inferred.'
+   sources:
++  - citation:query_probabilities#classifier_name
++  - citation:query_objects#classifier
++  - citation:query_object#classifier
+   - alertissimo/data_layer/providers/alerce/ztf/mappings.yaml
+   - tests/fixtures/alerce/ztf/query_probabilities.json
+   vocabulary:
+@@ -179,6 +200,9 @@ classifiers:
+   kind: conditional_model
+   description: 'Native classifier name: lc_classifier_BHRF_forced_phot_periodic. Classifies only within ALeRCE''s Periodic branch.'
+   sources:
++  - citation:query_probabilities#classifier_name
++  - citation:query_objects#classifier
++  - citation:query_object#classifier
+   - alertissimo/data_layer/providers/alerce/ztf/mappings.yaml
+   - tests/fixtures/alerce/ztf/query_probabilities.json
+   vocabulary:
+@@ -196,6 +220,9 @@ classifiers:
+   kind: conditional_model
+   description: 'Native classifier name: lc_classifier_BHRF_forced_phot_stochastic. Classifies only within ALeRCE''s Stochastic branch.'
+   sources:
++  - citation:query_probabilities#classifier_name
++  - citation:query_objects#classifier
++  - citation:query_object#classifier
+   - alertissimo/data_layer/providers/alerce/ztf/mappings.yaml
+   - tests/fixtures/alerce/ztf/query_probabilities.json
+   vocabulary:
+@@ -210,6 +237,9 @@ classifiers:
+   kind: model
+   description: 'Native classifier name: lc_classifier_BHRF_forced_phot_top. The reviewed vocabulary retains this classifier''s own label domain; it is not a default headline and no cross-model probability equivalence is inferred.'
+   sources:
++  - citation:query_probabilities#classifier_name
++  - citation:query_objects#classifier
++  - citation:query_object#classifier
+   - alertissimo/data_layer/providers/alerce/ztf/mappings.yaml
+   - tests/fixtures/alerce/ztf/query_probabilities.json
+   vocabulary:
+@@ -221,6 +251,9 @@ classifiers:
+   kind: conditional_model
+   description: 'Native classifier name: lc_classifier_BHRF_forced_phot_transient. Classifies only within ALeRCE''s Transient branch.'
+   sources:
++  - citation:query_probabilities#classifier_name
++  - citation:query_objects#classifier
++  - citation:query_object#classifier
+   - alertissimo/data_layer/providers/alerce/ztf/mappings.yaml
+   - tests/fixtures/alerce/ztf/query_probabilities.json
+   vocabulary:
+@@ -235,6 +268,9 @@ classifiers:
+   kind: conditional_model
+   description: 'Native classifier name: lc_classifier_periodic. Classifies only within ALeRCE''s Periodic branch.'
+   sources:
++  - citation:query_probabilities#classifier_name
++  - citation:query_objects#classifier
++  - citation:query_object#classifier
+   - alertissimo/data_layer/providers/alerce/ztf/mappings.yaml
+   - tests/fixtures/alerce/ztf/query_probabilities.json
+   vocabulary:
+@@ -249,6 +285,9 @@ classifiers:
+   kind: conditional_model
+   description: 'Native classifier name: lc_classifier_stochastic. Classifies only within ALeRCE''s Stochastic branch.'
+   sources:
++  - citation:query_probabilities#classifier_name
++  - citation:query_objects#classifier
++  - citation:query_object#classifier
+   - alertissimo/data_layer/providers/alerce/ztf/mappings.yaml
+   - tests/fixtures/alerce/ztf/query_probabilities.json
+   vocabulary:
+@@ -262,6 +301,9 @@ classifiers:
+   kind: model
+   description: 'Native classifier name: lc_classifier_top. The reviewed vocabulary retains this classifier''s own label domain; it is not a default headline and no cross-model probability equivalence is inferred.'
+   sources:
++  - citation:query_probabilities#classifier_name
++  - citation:query_objects#classifier
++  - citation:query_object#classifier
+   - alertissimo/data_layer/providers/alerce/ztf/mappings.yaml
+   - tests/fixtures/alerce/ztf/query_probabilities.json
+   vocabulary:
+@@ -273,6 +315,9 @@ classifiers:
+   kind: conditional_model
+   description: 'Native classifier name: lc_classifier_transient. Classifies only within ALeRCE''s Transient branch.'
+   sources:
++  - citation:query_probabilities#classifier_name
++  - citation:query_objects#classifier
++  - citation:query_object#classifier
+   - alertissimo/data_layer/providers/alerce/ztf/mappings.yaml
+   - tests/fixtures/alerce/ztf/query_probabilities.json
+   vocabulary:
+@@ -285,6 +330,9 @@ classifiers:
+   kind: model
+   description: 'Native classifier name: stamp_classifier_2025_beta. The reviewed vocabulary retains this classifier''s own label domain; it is not a default headline and no cross-model probability equivalence is inferred.'
+   sources:
++  - citation:query_probabilities#classifier_name
++  - citation:query_objects#classifier
++  - citation:query_object#classifier
+   - alertissimo/data_layer/providers/alerce/ztf/mappings.yaml
+   - tests/fixtures/alerce/ztf/query_probabilities.json
+   vocabulary:
+diff --git a/alertissimo/data_layer/providers/alerce/ztf/endpoints.yaml b/alertissimo/data_layer/providers/alerce/ztf/endpoints.yaml
+index 8bf8abbc1b34abc11a165be9d954d8b1ba5fc603..592a5a14e6eda5cf6abbcd6e6651059e35ef806d 100644
+--- a/alertissimo/data_layer/providers/alerce/ztf/endpoints.yaml
++++ b/alertissimo/data_layer/providers/alerce/ztf/endpoints.yaml
+@@ -29,6 +29,7 @@ authoritative_capture:
+   - query_features
+ endpoints:
+   query_objects:
++    citations: [none]
+     enabled: true
+     audit:
+       status: ok
+@@ -212,6 +213,7 @@ endpoints:
+     - order_mode
+     post_filter: true
+   query_object:
++    citations: [none]
+     enabled: true
+     audit:
+       status: ok
+@@ -263,6 +265,7 @@ endpoints:
+     - oid
+     post_filter: true
+   query_detections:
++    citations: [none]
+     enabled: true
+     audit:
+       status: ok
+@@ -316,6 +319,7 @@ endpoints:
+     - oid
+     post_filter: true
+   query_non_detections:
++    citations: [none]
+     enabled: true
+     audit:
+       status: ok
+@@ -371,6 +375,7 @@ endpoints:
+     - oid
+     post_filter: true
+   query_forced_photometry:
++    citations: [none]
+     enabled: true
+     audit:
+       status: ok
+@@ -425,6 +430,7 @@ endpoints:
+     - oid
+     post_filter: true
+   query_lightcurve:
++    citations: [none]
+     enabled: true
+     audit:
+       status: ok
+@@ -494,6 +500,7 @@ endpoints:
+     - oid
+     post_filter: true
+   query_magstats:
++    citations: [none]
+     enabled: true
+     audit:
+       status: ok
+@@ -547,6 +554,7 @@ endpoints:
+     - oid
+     post_filter: true
+   query_probabilities:
++    citations: [none]
+     enabled: true
+     audit:
+       status: ok
+@@ -597,6 +605,7 @@ endpoints:
+     - oid
+     post_filter: true
+   query_features:
++    citations: [none]
+     enabled: true
+     audit:
+       status: ok
+@@ -649,6 +658,7 @@ endpoints:
+     - oid
+     post_filter: true
+   query_feature:
++    citations: [none]
+     enabled: true
+     audit:
+       status: not_audited
+@@ -703,6 +713,7 @@ endpoints:
+     - name
+     post_filter: true
+   query_classifiers:
++    citations: [none]
+     enabled: true
+     audit:
+       status: ok
+@@ -737,6 +748,7 @@ endpoints:
+     server_filters: []
+     post_filter: true
+   query_classes:
++    citations: [none]
+     enabled: true
+     audit:
+       status: not_audited
+@@ -778,6 +790,7 @@ endpoints:
+     server_filters: []
+     post_filter: true
+   get_stamps:
++    citations: [none]
+     enabled: true
+     audit:
+       status: ok
+@@ -827,6 +840,7 @@ endpoints:
+     - candid
+     post_filter: true
+   get_avro:
++    citations: [none]
+     enabled: true
+     audit:
+       status: ok
+@@ -870,6 +884,7 @@ endpoints:
+     - candid
+     post_filter: true
+   catshtm_crossmatch:
++    citations: [catshtm_python, catshtm_matlab]
+     enabled: true
+     description: Nearest source per catalogue at the candidate position. Default recipe
+       radius 10 arcsec. No object identity or release is invented. Raw service JSON
+@@ -972,6 +987,7 @@ endpoints:
+     - radius
+     - catalog_name
+   catshtm_conesearch:
++    citations: [catshtm_python, catshtm_matlab]
+     enabled: true
+     audit:
+       status: empty_in_sampling
+@@ -1031,6 +1047,7 @@ endpoints:
+     post_filter: true
+ 
+   catshtm_redshift:
++    citations: [catshtm_python, catshtm_matlab, ned]
+     enabled: true
+     audit:
+       status: empty_in_sampling
+diff --git a/alertissimo/data_layer/providers/antares/lsst/classifiers.yaml b/alertissimo/data_layer/providers/antares/lsst/classifiers.yaml
+index e643f2cdf58669a83a500d7a89290517a8ebb79f..1799025ec31b7d8c87e2b864f8fc6faa85e836f4 100644
+--- a/alertissimo/data_layer/providers/antares/lsst/classifiers.yaml
++++ b/alertissimo/data_layer/providers/antares/lsst/classifiers.yaml
+@@ -46,6 +46,10 @@
+       "kind": "filter_tag",
+       "description": "Native/mapped source name: tags. Native locus tag membership, including filter and feature-processing tags. Each tag is preserved literally as an unreviewed label; membership is not a physical candidate class.",
+       "sources": [
++        "citation:locus#tags",
++        "citation:locus_by_id#tags",
++        "citation:search_loci#tags",
++        "citation:cone_loci#tags",
+         "tests/fixtures/antares/lsst/capture_manifest.json",
+         "tests/fixtures/antares/lsst/catalog_crossmatch_probe.json",
+         "tests/fixtures/antares/lsst/cone_search.json",
+diff --git a/alertissimo/data_layer/providers/antares/lsst/endpoints.yaml b/alertissimo/data_layer/providers/antares/lsst/endpoints.yaml
+index 996dcc0b80427e5d7076c4ce5ee14543bdb47602..a972ba98b649cb2179bd9c496c25ed98688f88b3 100644
+--- a/alertissimo/data_layer/providers/antares/lsst/endpoints.yaml
++++ b/alertissimo/data_layer/providers/antares/lsst/endpoints.yaml
+@@ -2,6 +2,7 @@ broker: antares
+ origin: lsst
+ endpoints:
+   get_by_lsst_dia_object_id:
++    citations: [none]
+     path: antares_client.search.get_by_lsst_dia_object_id
+     method: python
+     description: Get one ANTARES locus by LSST diaObjectId using the official antares_client Python client.
+@@ -20,6 +21,7 @@ endpoints:
+     projection:
+       supports_columns: false
+   get_by_lsst_ss_object_id:
++    citations: [none]
+     path: antares_client.search.get_by_lsst_ss_object_id
+     method: python
+     description: Get one ANTARES locus by LSST Solar System Object ID using the official antares_client Python client.
+@@ -37,6 +39,7 @@ endpoints:
+     projection:
+       supports_columns: false
+   get_by_id:
++    citations: [none]
+     path: antares_client.search.get_by_id
+     method: python
+     description: Get one ANTARES locus by ANTARES locus_id using the official antares_client Python client.
+@@ -54,6 +57,7 @@ endpoints:
+     projection:
+       supports_columns: false
+   cone_search:
++    citations: [none]
+     path: antares_client.search.cone_search
+     method: python
+     description: Search ANTARES loci by sky coordinate and radius using the official antares_client Python client.
+@@ -82,6 +86,7 @@ endpoints:
+     projection:
+       supports_columns: false
+   search:
++    citations: [none]
+     path: antares_client.search.search
+     method: python
+     description: Run an ANTARES Elasticsearch locus query using the official antares_client Python client.
+diff --git a/alertissimo/data_layer/providers/antares/ztf/classifiers.yaml b/alertissimo/data_layer/providers/antares/ztf/classifiers.yaml
+index 7395ded7f646f091a40668383d36891650043665..65ddaa9f4f84bc1baecdfb3a0a6224ce75e97f9b 100644
+--- a/alertissimo/data_layer/providers/antares/ztf/classifiers.yaml
++++ b/alertissimo/data_layer/providers/antares/ztf/classifiers.yaml
+@@ -46,6 +46,10 @@
+       "kind": "filter_tag",
+       "description": "Native/mapped source name: tags. Native locus tag membership, including filter and feature-processing tags. Each tag is preserved literally as an unreviewed label; membership is not a physical candidate class.",
+       "sources": [
++        "citation:locus#tags",
++        "citation:locus_by_id#tags",
++        "citation:search_loci#tags",
++        "citation:cone_loci#tags",
+         "tests/fixtures/antares/ztf/capture_manifest.json",
+         "tests/fixtures/antares/ztf/classifier_audit_425.json",
+         "tests/fixtures/antares/ztf/classifier_audit_superphot_plus.json",
+@@ -72,6 +76,10 @@
+       "kind": "filter_tag",
+       "description": "Native/mapped source name: anomaly_mask. Quality/masking decision accompanying the anomaly filter. Pass/Fail are filter decisions, not candidate classes; only captured labels are inventoried.",
+       "sources": [
++        "citation:locus#properties.anomaly_mask",
++        "citation:locus_by_id#properties.anomaly_mask",
++        "citation:search_loci#properties.anomaly_mask",
++        "citation:cone_loci#properties.anomaly_mask",
+         "https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/if_anomaly_detection/",
+         "tests/fixtures/antares/ztf/classifier_audit_425.json",
+         "tests/fixtures/antares/ztf/cone_search.json",
+@@ -106,6 +114,10 @@
+       "kind": "filter_tag",
+       "description": "Native/mapped source name: anomaly_type. Isolation-forest anomaly decision output: Inlier/Outlier/TBD describe anomalousness, not an astronomical class. Only captured labels are inventoried, unreviewed and non-voting.",
+       "sources": [
++        "citation:locus#properties.anomaly_type",
++        "citation:locus_by_id#properties.anomaly_type",
++        "citation:search_loci#properties.anomaly_type",
++        "citation:cone_loci#properties.anomaly_type",
+         "https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/if_anomaly_detection/",
+         "tests/fixtures/antares/ztf/classifier_audit_425.json",
+         "tests/fixtures/antares/ztf/cone_search.json",
+diff --git a/alertissimo/data_layer/providers/antares/ztf/endpoints.yaml b/alertissimo/data_layer/providers/antares/ztf/endpoints.yaml
+index 5d8b09f5f5f8fdeac8f05e14fca043ed94327340..94093fc07a34d10b5b83eef4d21d3edd278a4963 100644
+--- a/alertissimo/data_layer/providers/antares/ztf/endpoints.yaml
++++ b/alertissimo/data_layer/providers/antares/ztf/endpoints.yaml
+@@ -2,6 +2,7 @@ broker: antares
+ origin: ztf
+ endpoints:
+   get_by_ztf_object_id:
++    citations: [none]
+     path: antares_client.search.get_by_ztf_object_id
+     method: python
+     description: Get one ANTARES locus by ZTF objectId using the official antares_client Python client.
+@@ -20,6 +21,7 @@ endpoints:
+     projection:
+       supports_columns: false
+   get_by_id:
++    citations: [none]
+     path: antares_client.search.get_by_id
+     method: python
+     description: Get one ANTARES locus by ANTARES locus_id using the official antares_client Python client.
+@@ -37,6 +39,7 @@ endpoints:
+     projection:
+       supports_columns: false
+   cone_search:
++    citations: [none]
+     path: antares_client.search.cone_search
+     method: python
+     description: Search ANTARES loci by sky coordinate and radius using the official antares_client Python client.
+@@ -65,6 +68,7 @@ endpoints:
+     projection:
+       supports_columns: false
+   search:
++    citations: [none]
+     path: antares_client.search.search
+     method: python
+     description: Run an ANTARES Elasticsearch locus query using the official antares_client Python client.
+diff --git a/alertissimo/data_layer/providers/fink/lsst/endpoints.yaml b/alertissimo/data_layer/providers/fink/lsst/endpoints.yaml
+index d9ceed57075731e1a698074ff4e9d8a41a0dfeae..cfa1f3ab0a2bbc8b19825078a44d83365ddbdf77 100644
+--- a/alertissimo/data_layer/providers/fink/lsst/endpoints.yaml
++++ b/alertissimo/data_layer/providers/fink/lsst/endpoints.yaml
+@@ -3,6 +3,7 @@ origin: lsst
+ baseurl: https://api.lsst.fink-portal.org
+ endpoints:
+   sources:
++    citations: [fink_science, cds_xmatch]
+     path: /api/v1/sources
+     method: GET
+     description: Retrieve diaSource/lightcurve data from the Fink/LSST database based on Rubin diaObjectId.
+@@ -48,6 +49,7 @@ endpoints:
+       supports_columns: true
+       param: columns
+   objects:
++    citations: [fink_science, cds_xmatch]
+     path: /api/v1/objects
+     method: GET
+     description: Retrieve diaObject/aggregated object data from the Fink/LSST database based on Rubin diaObjectId.
+@@ -88,6 +90,7 @@ endpoints:
+       supports_columns: true
+       param: columns
+   fp:
++    citations: [none]
+     path: /api/v1/fp
+     method: GET
+     description: Retrieve forced-photometry data from the Fink/LSST database based on Rubin diaObjectId.
+@@ -128,6 +131,7 @@ endpoints:
+       supports_columns: true
+       param: columns
+   conesearch:
++    citations: [fink_science, cds_xmatch]
+     path: /api/v1/conesearch
+     method: GET
+     description: Retrieve LSST alert/lightcurve data from the Fink database based on sky coordinates.
+@@ -213,6 +217,7 @@ endpoints:
+       supports_columns: true
+       param: columns
+   cutouts:
++    citations: [none]
+     path: /api/v1/cutouts
+     method: GET
+     description: Retrieve Rubin/LSST alert cutout data from the Fink/Rubin datalake.
+@@ -286,6 +291,7 @@ endpoints:
+     projection:
+       supports_columns: false
+   schema:
++    citations: [none]
+     path: /api/v1/schema
+     method: GET
+     description: Retrieve the data schema for a given Fink/Rubin endpoint. This describes fields; it is not itself a science data source.
+@@ -315,6 +321,7 @@ endpoints:
+     projection:
+       supports_columns: false
+   sso:
++    citations: [fink_science, miriade, shg1g2]
+     path: /api/v1/sso
+     method: GET
+     description: Retrieve Solar System object data from Fink/Rubin based on IAU number or designation.
+@@ -365,6 +372,7 @@ endpoints:
+       supports_columns: true
+       param: columns
+   resolver:
++    citations: [simbad, ssodnet, tns]
+     path: /api/v1/resolver
+     method: GET
+     description: Resolve astronomical names to LSST identifiers, or LSST identifiers back to external names.
+@@ -417,6 +425,7 @@ endpoints:
+     projection:
+       supports_columns: false
+   skymap:
++    citations: [gracedb]
+     path: /api/v1/skymap
+     method: GET
+     description: Return Fink/LSST alerts inside a gravitational-wave skymap and time window.
+@@ -476,6 +485,7 @@ endpoints:
+     projection:
+       supports_columns: false
+   statistics:
++    citations: [none]
+     path: /api/v1/statistics
+     method: GET
+     description: Get statistics about Fink and the Rubin alert stream.
+@@ -514,6 +524,7 @@ endpoints:
+       supports_columns: true
+       param: columns
+   tags:
++    citations: [none]
+     path: /api/v1/tags
+     method: GET
+     description: Retrieve LSST alert data from the Fink database by Fink tag.
+diff --git a/alertissimo/data_layer/providers/fink/ztf/endpoints.yaml b/alertissimo/data_layer/providers/fink/ztf/endpoints.yaml
+index 1d3d6d873d1602917f2d22ed8c458724897e69c5..4279914ec55ad0c30b06b127608c9b91e18107b6 100644
+--- a/alertissimo/data_layer/providers/fink/ztf/endpoints.yaml
++++ b/alertissimo/data_layer/providers/fink/ztf/endpoints.yaml
+@@ -3,6 +3,7 @@ origin: ztf
+ baseurl: https://api.ztf.fink-portal.org
+ endpoints:
+   objects:
++    citations: [fink_science, cds_xmatch]
+     path: /api/v1/objects
+     method: GET
+     description: Retrieve object data from the Fink/ZTF database based on their name
+@@ -62,6 +63,7 @@ endpoints:
+       supports_columns: true
+       param: columns
+   conesearch:
++    citations: [fink_science, cds_xmatch]
+     path: /api/v1/conesearch
+     method: GET
+     description: Retrieve object data from the Fink/ZTF database based on their coordinates
+@@ -140,6 +142,7 @@ endpoints:
+       supports_columns: true
+       param: columns
+   latests:
++    citations: [fink_science, cds_xmatch]
+     path: /api/v1/latests
+     method: GET
+     description: Retrieve object data from the Fink/ZTF database based on their Fink derived class
+@@ -220,6 +223,7 @@ endpoints:
+       supports_columns: true
+       param: columns
+   anomaly:
++    citations: [fink_science, cds_xmatch]
+     path: /api/v1/anomaly
+     method: GET
+     description: Retrieve alerts tagged as anomaly from the Fink/ZTF database
+@@ -280,6 +284,7 @@ endpoints:
+       supports_columns: true
+       param: columns
+   cutouts:
++    citations: [none]
+     path: /api/v1/cutouts
+     method: GET
+     description: Retrieve cutout data from the Fink/ZTF datalake
+@@ -360,6 +365,7 @@ endpoints:
+     projection:
+       supports_columns: false
+   cutouts_array:
++    citations: [none]
+     path: /api/v1/cutouts
+     method: GET
+     description: Verified JSON mode of the existing cutouts route; all three raw image stamps for the latest archived alert of one object.
+@@ -396,6 +402,7 @@ endpoints:
+     projection:
+       supports_columns: false
+   sso:
++    citations: [fink_science, cds_xmatch, miriade, shg1g2]
+     path: /api/v1/sso
+     method: GET
+     description: Retrieve Solar System data from the Fink/ZTF database based on their ID
+@@ -458,6 +465,7 @@ endpoints:
+       supports_columns: true
+       param: columns
+   statistics:
++    citations: [none]
+     path: /api/v1/statistics
+     method: GET
+     description: Get statistics about Fink and the ZTF alert stream
+@@ -506,6 +514,7 @@ endpoints:
+       supports_columns: true
+       param: columns
+   resolver:
++    citations: [simbad, ssodnet, tns]
+     path: /api/v1/resolver
+     method: GET
+     description: Explore existing names for a given object
+diff --git a/alertissimo/data_layer/providers/lasair/lsst/classifiers.yaml b/alertissimo/data_layer/providers/lasair/lsst/classifiers.yaml
+index f417778e36c4cc2a6f21044663aab1f4a54cfd9a..5150878ed21858aa92bbab53b0e0e3f98aa06e16 100644
+--- a/alertissimo/data_layer/providers/lasair/lsst/classifiers.yaml
++++ b/alertissimo/data_layer/providers/lasair/lsst/classifiers.yaml
+@@ -116,6 +116,7 @@
+       "kind": "score_only",
+       "description": "Native annotation topic LVRA. The numeric classification is the champion extragal score; champion, challenger and retired entries identify separate model outputs in its annotation metadata. Inventory the annotation for drift checks. It supplies no categorical labels or candidate taxon codes.",
+       "sources": [
++        "citation:annotations#classification",
+         "https://api.lasair.lsst.ac.uk/annotators/LVRA/",
+         "https://api.lasair.lsst.ac.uk/objects/170028512510476404/",
+         "tests/fixtures/lasair/lsst/classifier_audit_425.json"
+diff --git a/alertissimo/data_layer/providers/lasair/lsst/endpoints.yaml b/alertissimo/data_layer/providers/lasair/lsst/endpoints.yaml
+index 69241e46247a6f787e61f37efc45cb93ba91b1f1..59418ac16b8f7c6ade7bd9062b94071276f91135 100644
+--- a/alertissimo/data_layer/providers/lasair/lsst/endpoints.yaml
++++ b/alertissimo/data_layer/providers/lasair/lsst/endpoints.yaml
+@@ -6,6 +6,7 @@ transport_defaults:
+   request_encoding: form
+ endpoints:
+   object:
++    citations: [sherlock, tns]
+     path: /api/object/
+     method: POST
+     description: Retrieve one Rubin/LSST diaObject and its optional Lasair context.
+@@ -36,6 +37,7 @@ endpoints:
+     projection:
+       supports_columns: false
+   cone:
++    citations: [none]
+     path: /api/cone/
+     method: POST
+     description: Search LSST diaObjects around a sky position. The live service returns an object wrapper whose keys depend
+@@ -79,6 +81,7 @@ endpoints:
+     projection:
+       supports_columns: false
+   query:
++    citations: [none]
+     path: /api/query/
+     method: POST
+     description: Run a physical SQL-like query over Lasair LSST tables.
+@@ -139,6 +142,7 @@ endpoints:
+       supports_columns: true
+       param: selected
+   sherlock_object:
++    citations: [sherlock]
+     path: /api/sherlock/object/
+     method: POST
+     description: Retrieve Sherlock context for one or more comma-separated LSST diaObjectIds.
+@@ -164,6 +168,7 @@ endpoints:
+     projection:
+       supports_columns: false
+   sherlock_position:
++    citations: [sherlock]
+     path: /api/sherlock/position/
+     method: POST
+     description: Retrieve Sherlock context at an LSST sky position.
+diff --git a/alertissimo/data_layer/providers/lasair/ztf/endpoints.yaml b/alertissimo/data_layer/providers/lasair/ztf/endpoints.yaml
+index 1cdafc80911fd4880a4cc4a6959bb63acba38a97..adad1753da60cb1ff3bb9477bb53b8f9a5c6245c 100644
+--- a/alertissimo/data_layer/providers/lasair/ztf/endpoints.yaml
++++ b/alertissimo/data_layer/providers/lasair/ztf/endpoints.yaml
+@@ -7,6 +7,7 @@ transport_defaults:
+ 
+ endpoints:
+   object:
++    citations: [sherlock, tns]
+     path: /api/object/
+     method: POST
+     description: Retrieve one ZTF object and its optional Lasair context.
+@@ -38,6 +39,7 @@ endpoints:
+     projection: {supports_columns: false}
+ 
+   objects:
++    citations: [sherlock, tns]
+     path: /api/objects/
+     method: POST
+     description: Retrieve records for multiple ZTF objects.
+@@ -55,6 +57,7 @@ endpoints:
+     projection: {supports_columns: false}
+ 
+   lightcurves:
++    citations: [none]
+     path: /api/lightcurves/
+     method: POST
+     description: Retrieve candidate light curves for multiple ZTF objects.
+@@ -73,6 +76,7 @@ endpoints:
+     projection: {supports_columns: false}
+ 
+   cone:
++    citations: [none]
+     path: /api/cone/
+     method: POST
+     description: Search ZTF objects around a sky position. The normalized mapping currently targets requestType=all; authoritative evidence also records the object-shaped nearest and count responses.
+@@ -107,6 +111,7 @@ endpoints:
+     projection: {supports_columns: false}
+ 
+   query:
++    citations: [none]
+     path: /api/query/
+     method: POST
+     description: Run a physical SQL-like query over Lasair ZTF tables.
+@@ -158,6 +163,7 @@ endpoints:
+     projection: {supports_columns: true, param: selected}
+ 
+   sherlock_object:
++    citations: [sherlock]
+     path: /api/sherlock/object/
+     method: POST
+     description: Retrieve Sherlock context for one ZTF object.
+@@ -178,6 +184,7 @@ endpoints:
+     projection: {supports_columns: false}
+ 
+   sherlock_objects:
++    citations: [sherlock]
+     path: /api/sherlock/objects/
+     method: POST
+     description: Retrieve Sherlock context for one or more ZTF object identifiers. The authoritative one-object request is serialized as an object, not a one-element array.
+@@ -200,6 +207,7 @@ endpoints:
+     projection: {supports_columns: false}
+ 
+   sherlock_position:
++    citations: [sherlock]
+     path: /api/sherlock/position/
+     method: POST
+     description: Retrieve Sherlock context at a ZTF sky position.
+diff --git a/alertissimo/data_layer/runtime/classification_headline.py b/alertissimo/data_layer/runtime/classification_headline.py
+index 153d8b398e6f3d1c8372286dbca8f7c939d9f99f..616f737a183ed29e773adf2f37bed885504b7f77 100644
+--- a/alertissimo/data_layer/runtime/classification_headline.py
++++ b/alertissimo/data_layer/runtime/classification_headline.py
+@@ -248,8 +248,17 @@ def _interpretation_digest(policy, producers, *, headline=False):
+     Aliases are resolved into IR codes before execution. Unrelated taxonomy nodes,
+     non-selected classifiers and inventory-level narrative do not own this result.
+     """
+-    entries = [next(method for method in policy["classifiers"] if method["producer"] == producer)
+-               for producer in producers]
++    entries = []
++    for producer in producers:
++        method = next(method for method in policy["classifiers"] if method["producer"] == producer)
++        sources = method.get("sources", ())
++        if any(source.startswith("citation:") for source in sources):
++            # Attribution routing is independent of this interpretation contract.
++            method = dict(method)
++            scientific_sources = [source for source in method.pop("sources") if not source.startswith("citation:")]
++            if scientific_sources:
++                method["sources"] = scientific_sources
++        entries.append(method)
+     nodes = {node["code"]: node for node in load_taxonomy()["nodes"]}
+     used = set()
+     for method in entries:
+diff --git a/alertissimo/data_layer/runtime/serialization.py b/alertissimo/data_layer/runtime/serialization.py
+index 81cda18c91c07bcec0e0ea3800e1f97e0d5b32e1..63bf824c8b733658e3bfe038ba9550543603ce21 100644
+--- a/alertissimo/data_layer/runtime/serialization.py
++++ b/alertissimo/data_layer/runtime/serialization.py
+@@ -3,10 +3,13 @@
+ from __future__ import annotations
+ 
+ import json
+-from collections.abc import Mapping
++import re
++from collections.abc import Iterable, Mapping
++from hashlib import sha256
+ from typing import Any
+ 
+-from alertissimo.data_layer.representations import InternalRecordId, InternalRecordSource, Portfolio
++from alertissimo.data_layer.paths import SEMANTIC_MODEL_ROOT
++from alertissimo.data_layer.representations import InternalExecutionProvenance, InternalRecordId, InternalRecordSource, Portfolio
+ 
+ 
+ def _plain(value: Any) -> Any:
+@@ -99,3 +102,119 @@ def portfolio_to_dict(portfolio: Portfolio) -> dict[str, Any]:
+ def portfolio_to_json(portfolio: Portfolio, *, indent: int = 2) -> str:
+     """Serialize a portfolio as deterministic JSON."""
+     return json.dumps(portfolio_to_dict(portfolio), indent=indent, ensure_ascii=False)
++
++
++CITATIONS_PATH = SEMANTIC_MODEL_ROOT / "citations.yaml"
++CITATION_GROUPS = {
++    "surveys": "Surveys", "brokers": "Brokers", "services": "Services and software",
++    "catalogues": "Catalogues", "classifiers": "Classifiers",
++}
++
++
++def format_run_citations(receipts: Iterable[InternalExecutionProvenance], *, format: str) -> str:
++    """Credit answered endpoint routes, independently of the result view and payloads."""
++    from alertissimo.data_layer.execution.registry import endpoint_citation_subjects
++    from alertissimo.data_layer.runtime import safe_load_yaml
++
++    if format not in {"text", "bibtex", "json"}:
++        raise ValueError("citation format must be text, bibtex or json")
++    content = CITATIONS_PATH.read_bytes()
++    registry_digest = sha256(content).hexdigest()
++    registry = safe_load_yaml(content, source=CITATIONS_PATH)
++    routes = sorted({(receipt.broker, receipt.origin, receipt.endpoint) for receipt in receipts
++                     if receipt.response_status_code is not None or receipt.status in (None, "success", "succeeded")})
++    subjects: dict[str, set[str]] = {group: set() for group in CITATION_GROUPS}
++    pairs = {}
++    for broker, origin, endpoint in routes:
++        if broker not in registry["brokers"] or origin not in registry["surveys"]:
++            raise ValueError(f"citation registry has no broker or survey for {broker}/{origin}")
++        subjects["surveys"].add(origin)
++        subjects["brokers"].add(broker)
++        if (broker, origin) not in pairs:
++            pairs[(broker, origin)] = endpoint_citation_subjects(broker, origin)
++        for group, keys in pairs[(broker, origin)][endpoint].items():
++            subjects[group].update(keys)
++
++    references = registry["references"]
++    groups = {}
++    for group, keys in subjects.items():
++        table = registry["producers" if group in {"catalogues", "classifiers"} else group]
++        groups[group] = {key: sorted(table[key]["references"]) for key in sorted(keys) if "none" not in table[key]}
++    selected = {key: references[key] for key in sorted({key for group in groups.values()
++                                                       for ids in group.values() for key in ids})}
++    if format == "json":
++        return json.dumps({
++            "registry_digest": registry_digest,
++            "answered_routes": [{"broker": broker, "origin": origin, "endpoint": endpoint}
++                                for broker, origin, endpoint in routes],
++            "groups": groups,
++            "references": selected,
++        }, ensure_ascii=False, indent=2)
++
++    digest_line = f"Citation registry SHA-256: {registry_digest}"
++    if format == "bibtex":
++        return _run_citations_bibtex(groups, selected, digest_line)
++    lines = [digest_line]
++    for group, entries in groups.items():
++        if entries:
++            lines.extend(("", CITATION_GROUPS[group]))
++        for entry, ids in entries.items():
++            lines.append(f"- {entry}: {', '.join(ids)}")
++    if selected:
++        lines.extend(("", "References"))
++    for key, reference in selected.items():
++        note = " [unverified]" if not reference["verified"] else ""
++        lines.append(f"- {key}{note}: {reference['text']}")
++        identifiers = reference.get("identifiers", {})
++        if identifiers:
++            lines.append("  " + ", ".join(f"{kind}: {value}" for kind, value in sorted(identifiers.items())))
++        if reference.get("acknowledgement"):
++            lines.append(f"  Acknowledgement: {reference['acknowledgement']}")
++        if reference.get("citation_page"):
++            lines.append(f"  {reference['citation_page']}")
++    return "\n".join(lines) + "\n"
++
++
++def _run_citations_bibtex(groups, references, digest_line):
++    escape = str.maketrans({"\\": r"\textbackslash{}", "{": r"\{", "}": r"\}",
++                            "&": r"\&", "%": r"\%", "$": r"\$", "_": r"\_", "#": r"\#"})
++    lines = [f"% {digest_line}"]
++    emitted: set[str] = set()
++    for group, entries in groups.items():
++        if entries:
++            lines.extend(("", f"% {CITATION_GROUPS[group]}"))
++        for subject, ids in entries.items():
++            lines.append(f"% {subject}: {', '.join(ids)}")
++            for key in ids:
++                if key in emitted:
++                    continue
++                emitted.add(key)
++                reference = references[key]
++                fields = dict(reference["bibtex"])
++                kind = fields.pop("entry_type", "misc")
++                identifiers = reference.get("identifiers", {})
++                if "doi" in identifiers:
++                    fields["doi"] = identifiers["doi"]
++                if "arxiv" in identifiers:
++                    fields.update(eprint=identifiers["arxiv"], archivePrefix="arXiv")
++                if "ascl" in identifiers:
++                    fields.update(eprint=identifiers["ascl"], archivePrefix="ascl")
++                if "ads" in identifiers:
++                    fields["adsurl"] = f"https://ui.adsabs.harvard.edu/abs/{identifiers['ads']}/abstract"
++                if reference.get("citation_page"):
++                    fields["url"] = reference["citation_page"]
++                notes = []
++                if not reference["verified"]:
++                    notes.append("Citation unverified")
++                if reference.get("acknowledgement"):
++                    notes.append(reference["acknowledgement"])
++                if notes:
++                    fields["note"] = ". ".join(notes)
++                lines.append(f"@{kind}{{{key},")
++                for field, value in sorted(fields.items()):
++                    rendered = re.sub(r"\s+", " ", str(value))
++                    if field not in {"url", "adsurl", "doi"}:
++                        rendered = rendered.translate(escape)
++                    lines.append(f"  {field} = {{{rendered}}},")
++                lines.extend(("}", ""))
++    return "\n".join(lines).rstrip() + "\n"
+diff --git a/alertissimo/data_layer/semantic_model/citations.yaml b/alertissimo/data_layer/semantic_model/citations.yaml
+new file mode 100644
+index 0000000000000000000000000000000000000000..efd0cb7123971a41cc7c4452975004abc3cab1c7
+--- /dev/null
++++ b/alertissimo/data_layer/semantic_model/citations.yaml
+@@ -0,0 +1,1245 @@
++# Credit for answered endpoint calls. Unverified references are printed as such.
++surveys:
++  lsst:
++    references:
++    - rubin2026alerts
++  ztf:
++    references:
++    - bellm2019ztf
++    - graham2019ztf
++    - masci2019ztf
++brokers:
++  alerce:
++    references:
++    - forster2021alerce
++  antares:
++    references:
++    - matheson2021antares
++  fink:
++    references:
++    - moller2021fink
++  lasair:
++    references:
++    - williams2024lasair
++services:
++  catshtm_matlab:
++    references:
++    - ofek2014maat
++  catshtm_python:
++    references:
++    - soumagnac2018catshtm
++  cds_xmatch:
++    references:
++    - pineau2020cdsxmatch
++  fink_science:
++    references:
++    - fink_science
++  gracedb:
++    references:
++    - ligo_gracedb
++  miriade:
++    references:
++    - imcce_miriade
++  ned:
++    references:
++    - ned_service
++  none:
++    none: This endpoint declares no separate service or software; survey, broker and producer credit still applies.
++  sherlock:
++    references:
++    - sherlock_software
++  shg1g2:
++    references:
++    - carry2024phase
++  simbad:
++    references:
++    - wenger2000simbad
++  ssodnet:
++    references:
++    - berthier2023ssodnet
++  tns:
++    references:
++    - transient_name_server
++producers:
++  3hsp:
++    references:
++    - chang2019hsp
++  4lac:
++    references:
++    - ajello20204lac
++  allwise:
++    references:
++    - wright2010wise
++  anomaly_detection:
++    references:
++    - anomaly_detection
++  anomaly_mask:
++    none: Quality mask emitted by the ANTARES anomaly filter; independent attribution belongs to the filter.
++  anomaly_type:
++    none: Verdict emitted by the ANTARES anomaly filter; independent attribution belongs to the filter.
++  apass:
++    references:
++    - aavso_apass
++  bailer_jones_edr3:
++    references:
++    - bailerjones2021distances
++  cats:
++    references:
++    - fink_classifier_benchmarks
++  crossmatch:
++    references:
++    - wenger2000simbad
++    - pineau2020cdsxmatch
++  decals_dr5:
++    references:
++    - dey2019legacy
++  desi:
++    references:
++    - dey2019legacy
++  desoto:
++    references:
++    - desoto
++  fink:
++    references:
++    - moller2021fink
++  first:
++    references:
++    - becker1995first
++  gaia_dr1:
++    references:
++    - gaia2016mission
++    - gaia2016dr1
++  gaia_dr2:
++    references:
++    - gaia2016mission
++    - gaia2018dr2
++  gaia_dr3:
++    references:
++    - gaia2016mission
++    - gaia2023dr3
++  gaia_dr3_variability:
++    references:
++    - gaia2016mission
++    - gaia2023dr3
++    - rimoldini2023variability
++  galex_dr6plus7:
++    references:
++    - bianchi2011galex
++  gcvs:
++    references:
++    - samus2017gcvs
++  gsc:
++    references:
++    - lasker2008gsc
++  hsc_v2:
++    references:
++    - whitmore2016hsc
++    - hsc_v2_release
++  isolation_forest:
++    references:
++    - isolation_forest
++  kilonova:
++    references:
++    - biswas2022kilonova
++  lc_classifier:
++    references:
++    - sanchezsaez2021lightcurve
++  lc_classifier_atat_forced_phot_beta:
++    references:
++    - sanchezsaez2021lightcurve
++    - lc_classifier_atat_forced_phot_beta
++  lc_classifier_bhrf_forced_phot:
++    references:
++    - sanchezsaez2021lightcurve
++    - lc_classifier_bhrf_forced_phot
++  lc_classifier_bhrf_forced_phot_beta:
++    references:
++    - sanchezsaez2021lightcurve
++    - lc_classifier_bhrf_forced_phot_beta
++  lc_classifier_bhrf_forced_phot_periodic:
++    references:
++    - sanchezsaez2021lightcurve
++    - lc_classifier_bhrf_forced_phot_periodic
++  lc_classifier_bhrf_forced_phot_stochastic:
++    references:
++    - sanchezsaez2021lightcurve
++    - lc_classifier_bhrf_forced_phot_stochastic
++  lc_classifier_bhrf_forced_phot_top:
++    references:
++    - sanchezsaez2021lightcurve
++    - lc_classifier_bhrf_forced_phot_top
++  lc_classifier_bhrf_forced_phot_transient:
++    references:
++    - sanchezsaez2021lightcurve
++    - lc_classifier_bhrf_forced_phot_transient
++  lc_classifier_periodic:
++    references:
++    - sanchezsaez2021lightcurve
++    - lc_classifier_periodic
++  lc_classifier_stochastic:
++    references:
++    - sanchezsaez2021lightcurve
++    - lc_classifier_stochastic
++  lc_classifier_top:
++    references:
++    - sanchezsaez2021lightcurve
++    - lc_classifier_top
++  lc_classifier_transient:
++    references:
++    - sanchezsaez2021lightcurve
++    - lc_classifier_transient
++  legacy_survey_dr10:
++    references:
++    - dey2019legacy
++  legacy_survey_dr8:
++    references:
++    - dey2019legacy
++  lvra:
++    references:
++    - lvra
++  mangrove:
++    references:
++    - ducoin2020mangrove
++  microlensing:
++    references:
++    - godines2019microlensing
++  milliquas:
++    references:
++    - milliquas_release
++  milliquas_v8:
++    references:
++    - flesch2023milliquas
++  ned:
++    references:
++    - ned_service
++  ned_d:
++    references:
++    - ned_service
++    - steer2017nedd
++  nvss:
++    references:
++    - condon1998nvss
++  panstarrs_dr1:
++    references:
++    - chambers2016panstarrs
++  r0b_lvra:
++    references:
++    - r0b_lvra
++  random_forest_snia:
++    references:
++    - fink_classifier_benchmarks
++  rosat_fsc:
++    references:
++    - voges2000rosat
++  sdss:
++    references:
++    - york2000sdss
++  sdss_2mass_ps1:
++    references:
++    - york2000sdss
++    - skrutskie2006twomass
++    - chambers2016panstarrs
++  sdss_dr10:
++    references:
++    - york2000sdss
++    - ahn2014sdssdr10
++  sdss_dr12:
++    references:
++    - york2000sdss
++    - alam2015sdssdr12
++  sdss_milliquas_gaia_desi_ps1:
++    references:
++    - york2000sdss
++    - flesch2023milliquas
++    - gaia2016mission
++    - dey2019legacy
++    - chambers2016panstarrs
++  sextractor:
++    references:
++    - bertin1996sextractor
++  sherlock:
++    references:
++    - sherlock_software
++  simbad:
++    references:
++    - wenger2000simbad
++  skymapper:
++    references:
++    - skymapper_survey
++  snn:
++    references:
++    - moller2019supernnova
++  spicy:
++    references:
++    - kuhn2021spicy
++  stamp_classifier:
++    references:
++    - carrascodavis2021stamp
++  stamp_classifier_2025_beta:
++    references:
++    - carrascodavis2021stamp
++    - stamp_classifier_2025_beta
++  stamp_classifier_rubin_beta:
++    references:
++    - stamp_classifier_rubin_beta
++  stamp_classifier_rubin_beta_20260421:
++    references:
++    - stamp_classifier_rubin_beta_20260421
++  superluminous:
++    references:
++    - superluminous
++  superphot_plus:
++    references:
++    - desoto2024superphot
++  tags:
++    none: Native ANTARES tag membership has no single underlying publication or model.
++  tns:
++    references:
++    - transient_name_server
++  twomass_psc:
++    references:
++    - skrutskie2006twomass
++  twomass_xsc:
++    references:
++    - skrutskie2006twomass
++  ucac4:
++    references:
++    - zacharias2013ucac4
++  ukidss_dr10:
++    references:
++    - lawrence2007ukidss
++  unknown:
++    none: Native catalogue name has no reviewed producer identity.
++  unwise:
++    references:
++    - schlafly2019unwise
++    - unwise_dataset
++  vsx:
++    references:
++    - aavso_vsx
++  wise_allsky:
++    references:
++    - wright2010wise
++  xmm_dr7:
++    references:
++    - rosen2016xmm
++references:
++  aavso_apass:
++    text: AAVSO Photometric All Sky Survey
++    verified: true
++    citation_page: https://aavso.org/search-and-download-data/
++    verified_on: '2026-12-10'
++    acknowledgement: This work uses the AAVSO Photometric All Sky Survey, funded by the Robert Martin Ayers Sciences
++      Fund.
++    bibtex:
++      title: AAVSO Photometric All Sky Survey
++      author: AAVSO
++  aavso_vsx:
++    text: International Variable Star Index (VSX)
++    verified: true
++    citation_page: https://vsx.aavso.org/index.php?view=about.acknowledgments
++    verified_on: '2026-12-10'
++    acknowledgement: This research has made use of the International Variable Star Index (VSX) database, operated at
++      AAVSO, Cambridge, Massachusetts, USA.
++    bibtex:
++      title: International Variable Star Index (VSX)
++      author: AAVSO
++  ahn2014sdssdr10:
++    text: Ahn et al. (2014). The Tenth Data Release of the Sloan Digital Sky Survey. ApJS.
++    verified: true
++    citation_page: https://sdss.org/science/publications/data-release-publications/
++    verified_on: '2026-12-10'
++    identifiers:
++      doi: 10.1088/0067-0049/211/2/17
++    bibtex:
++      entry_type: article
++      author: Ahn and others
++      year: '2014'
++      title: The Tenth Data Release of the Sloan Digital Sky Survey
++      journal: ApJS
++  ajello20204lac:
++    text: Ajello et al. (2020). The Fourth Catalog of Active Galactic Nuclei Detected by the Fermi Large Area Telescope.
++      The Astrophysical Journal.
++    verified: true
++    citation_page: https://vao.stsci.edu/directory/getRecord.aspx?id=ivo%3A%2F%2FCDS.VizieR%2FJ%2FApJ%2F892%2F105
++    verified_on: '2026-12-10'
++    identifiers:
++      ads: 2020ApJ...892..105A
++    bibtex:
++      entry_type: article
++      author: Ajello and others
++      year: '2020'
++      title: The Fourth Catalog of Active Galactic Nuclei Detected by the Fermi Large Area Telescope
++      journal: The Astrophysical Journal
++  alam2015sdssdr12:
++    text: 'Alam et al. (2015). The Eleventh and Twelfth Data Releases of the Sloan Digital Sky Survey: Final Data from
++      SDSS-III. ApJS.'
++    verified: true
++    citation_page: https://sdss.org/science/publications/data-release-publications/
++    verified_on: '2026-12-10'
++    identifiers:
++      doi: 10.1088/0067-0049/219/1/12
++    bibtex:
++      entry_type: article
++      author: Alam and others
++      year: '2015'
++      title: 'The Eleventh and Twelfth Data Releases of the Sloan Digital Sky Survey: Final Data from SDSS-III'
++      journal: ApJS
++  anomaly_detection:
++    text: Fink anomaly detection. Citation for the delivered product or model is pending verification.
++    verified: false
++    citation_page: https://github.com/astrolabsoftware/fink-science
++    bibtex:
++      title: Fink anomaly detection
++  bailerjones2021distances:
++    text: Bailer-Jones et al. (2021). Estimating Distances from Parallaxes. V. Geometric and Photogeometric Distances
++      to 1.47 Billion Stars in Gaia Early Data Release 3. The Astronomical Journal.
++    verified: true
++    citation_page: https://bailer-jones.www3.mpia.de/gedr3_distances.html
++    verified_on: '2026-12-10'
++    identifiers:
++      doi: 10.3847/1538-3881/abd806
++    bibtex:
++      entry_type: article
++      author: Bailer-Jones and others
++      year: '2021'
++      title: Estimating Distances from Parallaxes. V. Geometric and Photogeometric Distances to 1.47 Billion Stars in
++        Gaia Early Data Release 3
++      journal: The Astronomical Journal
++  becker1995first:
++    text: 'Becker et al. (1995). The FIRST Survey: Faint Images of the Radio Sky at Twenty Centimeters. The Astrophysical
++      Journal.'
++    verified: true
++    citation_page: https://webhome.weizmann.ac.il/home/eofek/matlab/doc/catsHTMcredit_Content.html
++    verified_on: '2026-12-10'
++    identifiers:
++      ads: 1995ApJ...450..559B
++    bibtex:
++      entry_type: article
++      author: Becker and others
++      year: '1995'
++      title: 'The FIRST Survey: Faint Images of the Radio Sky at Twenty Centimeters'
++      journal: The Astrophysical Journal
++  bellm2019ztf:
++    text: 'Bellm et al. (2019). The Zwicky Transient Facility: System Overview, Performance, and First Results. PASP.'
++    verified: true
++    citation_page: https://doi.org/10.1088/1538-3873/aaecbe
++    verified_on: '2026-12-10'
++    identifiers:
++      doi: 10.1088/1538-3873/aaecbe
++    bibtex:
++      entry_type: article
++      author: Bellm and others
++      year: '2019'
++      title: 'The Zwicky Transient Facility: System Overview, Performance, and First Results'
++      journal: PASP
++    acknowledgement: Observations are from Palomar Observatory’s Samuel Oschin 48-inch telescope for ZTF. Use the funder
++      and partner acknowledgement for the relevant release, as documented at https://irsa.ipac.caltech.edu/data/ZTF/docs/ztf_pipelines_deliverables.pdf.
++  berthier2023ssodnet:
++    text: Solar system Open Database Network (SsODNet)
++    verified: true
++    verified_on: '2026-12-10'
++    citation_page: https://ssp.imcce.fr/webservices/ssodnet/
++    bibtex:
++      title: Solar system Open Database Network (SsODNet)
++      author: Berthier and others
++      year: '2023'
++  bertin1996sextractor:
++    text: 'Bertin, Emmanuel and Arnouts, Stéphane (1996). SExtractor: Software for source extraction. Astronomy & Astrophysics
++      Supplement Series.'
++    verified: true
++    citation_page: https://sextractor.readthedocs.io/en/latest/
++    verified_on: '2026-12-10'
++    identifiers:
++      doi: 10.1051/aas:1996164
++    bibtex:
++      entry_type: article
++      author: Bertin, Emmanuel and Arnouts, Stéphane
++      year: '1996'
++      title: 'SExtractor: Software for source extraction'
++      journal: Astronomy & Astrophysics Supplement Series
++  bianchi2011galex:
++    text: 'Bianchi et al. (2011). Catalogues of hot white dwarfs in the Milky Way from GALEX’s ultraviolet sky surveys:
++      constraining stellar evolution. MNRAS.'
++    verified: true
++    citation_page: https://webhome.weizmann.ac.il/home/eofek/matlab/doc/catsHTMcredit_Content.html
++    verified_on: '2026-12-10'
++    identifiers:
++      doi: 10.1111/j.1365-2966.2010.17890.x
++    bibtex:
++      entry_type: article
++      author: Bianchi and others
++      year: '2011'
++      title: 'Catalogues of hot white dwarfs in the Milky Way from GALEX’s ultraviolet sky surveys: constraining stellar
++        evolution'
++      journal: MNRAS
++  biswas2022kilonova:
++    text: 'Biswas et al. (2022). Enabling the discovery of fast transients: A kilonova science module for the Fink broker.'
++    verified: true
++    citation_page: https://arxiv.org/abs/2210.17433
++    verified_on: '2026-12-10'
++    identifiers:
++      arxiv: '2210.17433'
++    bibtex:
++      author: Biswas and others
++      year: '2022'
++      title: 'Enabling the discovery of fast transients: A kilonova science module for the Fink broker'
++  carrascodavis2021stamp:
++    text: 'Carrasco-Davis et al. (2021). Alert Classification for the ALeRCE Broker System: The Real-time Stamp Classifier.
++      The Astronomical Journal.'
++    verified: true
++    citation_page: https://simbad.idia.ac.za/simbad/sim-ref?bibcode=2021AJ....162..231C
++    verified_on: '2026-12-10'
++    identifiers:
++      ads: 2021AJ....162..231C
++    bibtex:
++      entry_type: article
++      author: Carrasco-Davis and others
++      year: '2021'
++      title: 'Alert Classification for the ALeRCE Broker System: The Real-time Stamp Classifier'
++      journal: The Astronomical Journal
++  carry2024phase:
++    text: Combined spin orientation and phase function of asteroids
++    verified: true
++    verified_on: '2026-12-10'
++    citation_page: https://doi.org/10.1051/0004-6361/202449789
++    bibtex:
++      title: Combined spin orientation and phase function of asteroids
++      author: Carry and others
++      year: '2024'
++    identifiers:
++      doi: 10.1051/0004-6361/202449789
++  chambers2016panstarrs:
++    text: The Pan-STARRS1 Surveys
++    verified: true
++    citation_page: https://outerspace.stsci.edu/spaces/PANSTARRS/overview
++    verified_on: '2026-12-10'
++    identifiers:
++      arxiv: '1612.05560'
++    bibtex:
++      title: The Pan-STARRS1 Surveys
++      author: Chambers and others
++      year: '2016'
++    acknowledgement: Acknowledge the Pan-STARRS1 Surveys and the PS1 public science archive. The STScI citation page
++      lists the contributing institutions and funding.
++  chang2019hsp:
++    text: Chang et al. (2019). The 3HSP catalogue of extreme and high-synchrotron peaked blazars. Astronomy & Astrophysics.
++    verified: true
++    citation_page: https://doi.org/10.1051/0004-6361/201834526
++    verified_on: '2026-12-10'
++    identifiers:
++      doi: 10.1051/0004-6361/201834526
++    bibtex:
++      entry_type: article
++      author: Chang and others
++      year: '2019'
++      title: The 3HSP catalogue of extreme and high-synchrotron peaked blazars
++      journal: Astronomy & Astrophysics
++  condon1998nvss:
++    text: Condon et al. (1998). The NRAO VLA Sky Survey. The Astronomical Journal.
++    verified: true
++    citation_page: https://www.cv.nrao.edu/nvss/
++    verified_on: '2026-12-10'
++    identifiers:
++      ads: 1998AJ....115.1693C
++    bibtex:
++      entry_type: article
++      author: Condon and others
++      year: '1998'
++      title: The NRAO VLA Sky Survey
++      journal: The Astronomical Journal
++  desoto:
++    text: ANTARES DeSoto classifier. Citation for the delivered product or model is pending verification.
++    verified: false
++    citation_page: https://nsf-noirlab.gitlab.io/csdc/antares/devkit/
++    bibtex:
++      title: ANTARES DeSoto classifier
++  desoto2024superphot:
++    text: 'Superphot+: Realtime Fitting and Classification of Supernova Light Curves'
++    verified: true
++    citation_page: https://arxiv.org/abs/2403.07975
++    verified_on: '2026-12-10'
++    identifiers:
++      arxiv: '2403.07975'
++    bibtex:
++      title: 'Superphot+: Realtime Fitting and Classification of Supernova Light Curves'
++      author: de Soto and others
++      year: '2024'
++  dey2019legacy:
++    text: Dey et al. (2019). Overview of the DESI Legacy Imaging Surveys. The Astronomical Journal.
++    verified: true
++    citation_page: https://www.legacysurvey.org/acknowledgment/
++    verified_on: '2026-12-10'
++    identifiers:
++      doi: 10.3847/1538-3881/ab089d
++    acknowledgement: This work uses data from the DESI Legacy Imaging Surveys. See the survey acknowledgements for the
++      full facilities, project and funding text.
++    bibtex:
++      entry_type: article
++      author: Dey and others
++      year: '2019'
++      title: Overview of the DESI Legacy Imaging Surveys
++      journal: The Astronomical Journal
++  ducoin2020mangrove:
++    text: Ducoin et al. (2020). Optimizing gravitational waves follow-up using galaxies stellar mass. MNRAS.
++    verified: true
++    citation_page: https://simbad.idia.ac.za/simbad/sim-ref?bibcode=2020MNRAS.492.4768D&simbo=on
++    verified_on: '2026-12-10'
++    identifiers:
++      ads: 2020MNRAS.492.4768D
++    bibtex:
++      entry_type: article
++      author: Ducoin and others
++      year: '2020'
++      title: Optimizing gravitational waves follow-up using galaxies stellar mass
++      journal: MNRAS
++  fink_classifier_benchmarks:
++    text: 'Transient classifiers for Fink: Benchmarks for LSST'
++    verified: true
++    citation_page: https://doi.org/10.1051/0004-6361/202450370
++    verified_on: '2026-12-10'
++    identifiers:
++      doi: 10.1051/0004-6361/202450370
++    bibtex:
++      title: 'Transient classifiers for Fink: Benchmarks for LSST'
++  fink_science:
++    text: Fink Science software
++    verified: true
++    citation_page: https://github.com/astrolabsoftware/fink-science
++    verified_on: '2026-12-10'
++    bibtex:
++      title: Fink Science software
++      author: Fink Science contributors
++  flesch2023milliquas:
++    text: The Million Quasars (Milliquas) Catalogue, v8
++    verified: true
++    citation_page: https://cdsarc.cds.unistra.fr/ftp/catx/VII/294/MQv8.pdf
++    verified_on: '2026-12-10'
++    bibtex:
++      title: The Million Quasars (Milliquas) Catalogue, v8
++      author: Flesch, Eric Wim
++      year: '2023'
++  forster2021alerce:
++    text: Förster et al. (2021). The Automatic Learning for the Rapid Classification of Events (ALeRCE) Alert Broker.
++      The Astronomical Journal.
++    verified: true
++    citation_page: https://doi.org/10.3847/1538-3881/abe9bc
++    verified_on: '2026-12-10'
++    identifiers:
++      doi: 10.3847/1538-3881/abe9bc
++    bibtex:
++      entry_type: article
++      author: Förster and others
++      year: '2021'
++      title: The Automatic Learning for the Rapid Classification of Events (ALeRCE) Alert Broker
++      journal: The Astronomical Journal
++  gaia2016dr1:
++    text: 'Gaia Collaboration (2016). Gaia Data Release 1: Summary of the astrometric, photometric, and survey properties.
++      Astronomy & Astrophysics.'
++    verified: true
++    citation_page: https://www.cosmos.esa.int/web/gaia-users/credits
++    verified_on: '2026-12-10'
++    identifiers:
++      doi: 10.1051/0004-6361/201629512
++    acknowledgement: This work uses ESA Gaia mission data processed by the Gaia Data Processing and Analysis Consortium
++      (DPAC). See the release-specific Gaia credits for the full funding statement.
++    bibtex:
++      entry_type: article
++      author: Gaia Collaboration
++      year: '2016'
++      title: 'Gaia Data Release 1: Summary of the astrometric, photometric, and survey properties'
++      journal: Astronomy & Astrophysics
++  gaia2016mission:
++    text: Gaia Collaboration (2016). The Gaia mission. Astronomy & Astrophysics.
++    verified: true
++    citation_page: https://www.cosmos.esa.int/web/gaia-users/credits
++    verified_on: '2026-12-10'
++    identifiers:
++      ads: 2016A&A...595A...1G
++    bibtex:
++      entry_type: article
++      author: Gaia Collaboration
++      year: '2016'
++      title: The Gaia mission
++      journal: Astronomy & Astrophysics
++  gaia2018dr2:
++    text: 'Gaia Collaboration (2018). Gaia Data Release 2: Summary of the contents and survey properties. Astronomy &
++      Astrophysics.'
++    verified: true
++    citation_page: https://www.cosmos.esa.int/web/gaia-users/credits
++    verified_on: '2026-12-10'
++    identifiers:
++      doi: 10.1051/0004-6361/201833051
++    acknowledgement: This work uses ESA Gaia mission data processed by the Gaia Data Processing and Analysis Consortium
++      (DPAC). See the release-specific Gaia credits for the full funding statement.
++    bibtex:
++      entry_type: article
++      author: Gaia Collaboration
++      year: '2018'
++      title: 'Gaia Data Release 2: Summary of the contents and survey properties'
++      journal: Astronomy & Astrophysics
++  gaia2023dr3:
++    text: 'Gaia Collaboration (2023). Gaia Data Release 3: Summary of the content and survey properties. Astronomy &
++      Astrophysics.'
++    verified: true
++    citation_page: https://www.cosmos.esa.int/web/gaia-users/credits
++    verified_on: '2026-12-10'
++    identifiers:
++      doi: 10.1051/0004-6361/202243940
++    acknowledgement: This work uses ESA Gaia mission data processed by the Gaia Data Processing and Analysis Consortium
++      (DPAC). See the release-specific Gaia credits for the full funding statement.
++    bibtex:
++      entry_type: article
++      author: Gaia Collaboration
++      year: '2023'
++      title: 'Gaia Data Release 3: Summary of the content and survey properties'
++      journal: Astronomy & Astrophysics
++  godines2019microlensing:
++    text: Godines, D. and Bachelet, E. and Narayan, G. and Street, R. A. (2019). A machine learning classifier for microlensing
++      in wide-field surveys.
++    verified: true
++    citation_page: https://www.ipac.caltech.edu/publication/2019A%26C....2800298G
++    verified_on: '2026-12-10'
++    identifiers:
++      doi: 10.1016/j.ascom.2019.100298
++    bibtex:
++      author: Godines, D. and Bachelet, E. and Narayan, G. and Street, R. A.
++      year: '2019'
++      title: A machine learning classifier for microlensing in wide-field surveys
++      entry_type: article
++      journal: Astronomy and Computing
++  graham2019ztf:
++    text: 'Graham et al. (2019). The Zwicky Transient Facility: Science Objectives. PASP.'
++    verified: true
++    citation_page: https://www.ztf.caltech.edu/
++    verified_on: '2026-12-10'
++    identifiers:
++      doi: 10.1088/1538-3873/ab006c
++    bibtex:
++      entry_type: article
++      author: Graham and others
++      year: '2019'
++      title: 'The Zwicky Transient Facility: Science Objectives'
++      journal: PASP
++  hsc_v2_release:
++    text: Hubble Source Catalog v2 release. Citation for the delivered product or model is pending verification.
++    verified: false
++    citation_page: https://outerspace.stsci.edu/pages/viewpage.action?pageId=421463891
++    bibtex:
++      title: Hubble Source Catalog v2 release
++  imcce_miriade:
++    text: Miriade ephemerides service
++    verified: true
++    verified_on: '2026-12-10'
++    citation_page: https://ssp.imcce.fr/webservices/miriade/api/ephemcc/
++    bibtex:
++      title: Miriade ephemerides service
++      author: IMCCE
++  isolation_forest:
++    text: ANTARES Isolation Forest anomaly filter. Citation for the delivered product or model is pending verification.
++    verified: false
++    citation_page: https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/if_anomaly_detection/
++    bibtex:
++      title: ANTARES Isolation Forest anomaly filter
++  kuhn2021spicy:
++    text: Spitzer/IRAC Candidate YSO (SPICY) Catalog
++    verified: true
++    citation_page: https://irsa.ipac.caltech.edu/data/SPITZER/SPICY/overview.html
++    verified_on: '2026-12-10'
++    identifiers:
++      doi: 10.26131/IRSA556
++    bibtex:
++      title: Spitzer/IRAC Candidate YSO (SPICY) Catalog
++      author: Kuhn and others
++      year: '2021'
++  lasker2008gsc:
++    text: 'Lasker et al. (2008). The Second-Generation Guide Star Catalog: Description and Properties. The Astronomical
++      Journal.'
++    verified: true
++    citation_page: https://doi.org/10.1088/0004-6256/136/2/735
++    verified_on: '2026-12-10'
++    identifiers:
++      doi: 10.1088/0004-6256/136/2/735
++    bibtex:
++      entry_type: article
++      author: Lasker and others
++      year: '2008'
++      title: 'The Second-Generation Guide Star Catalog: Description and Properties'
++      journal: The Astronomical Journal
++  lawrence2007ukidss:
++    text: Lawrence et al. (2007). The UKIRT Infrared Deep Sky Survey (UKIDSS). MNRAS.
++    verified: true
++    citation_page: https://webhome.weizmann.ac.il/home/eofek/matlab/doc/catsHTMcredit_Content.html
++    verified_on: '2026-12-10'
++    identifiers:
++      doi: 10.1111/j.1365-2966.2007.12040.x
++    bibtex:
++      entry_type: article
++      author: Lawrence and others
++      year: '2007'
++      title: The UKIRT Infrared Deep Sky Survey (UKIDSS)
++      journal: MNRAS
++  lc_classifier_atat_forced_phot_beta:
++    text: ALeRCE light-curve classifier (atat_forced_phot_beta). Citation for the delivered product or model is pending
++      verification.
++    verified: false
++    citation_page: https://alerce.online/
++    bibtex:
++      title: ALeRCE light-curve classifier (atat_forced_phot_beta)
++  lc_classifier_bhrf_forced_phot:
++    text: ALeRCE light-curve classifier (bhrf_forced_phot). Citation for the delivered product or model is pending verification.
++    verified: false
++    citation_page: https://alerce.online/
++    bibtex:
++      title: ALeRCE light-curve classifier (bhrf_forced_phot)
++  lc_classifier_bhrf_forced_phot_beta:
++    text: ALeRCE light-curve classifier (bhrf_forced_phot_beta). Citation for the delivered product or model is pending
++      verification.
++    verified: false
++    citation_page: https://alerce.online/
++    bibtex:
++      title: ALeRCE light-curve classifier (bhrf_forced_phot_beta)
++  lc_classifier_bhrf_forced_phot_periodic:
++    text: ALeRCE light-curve classifier (bhrf_forced_phot_periodic). Citation for the delivered product or model is pending
++      verification.
++    verified: false
++    citation_page: https://alerce.online/
++    bibtex:
++      title: ALeRCE light-curve classifier (bhrf_forced_phot_periodic)
++  lc_classifier_bhrf_forced_phot_stochastic:
++    text: ALeRCE light-curve classifier (bhrf_forced_phot_stochastic). Citation for the delivered product or model is
++      pending verification.
++    verified: false
++    citation_page: https://alerce.online/
++    bibtex:
++      title: ALeRCE light-curve classifier (bhrf_forced_phot_stochastic)
++  lc_classifier_bhrf_forced_phot_top:
++    text: ALeRCE light-curve classifier (bhrf_forced_phot_top). Citation for the delivered product or model is pending
++      verification.
++    verified: false
++    citation_page: https://alerce.online/
++    bibtex:
++      title: ALeRCE light-curve classifier (bhrf_forced_phot_top)
++  lc_classifier_bhrf_forced_phot_transient:
++    text: ALeRCE light-curve classifier (bhrf_forced_phot_transient). Citation for the delivered product or model is
++      pending verification.
++    verified: false
++    citation_page: https://alerce.online/
++    bibtex:
++      title: ALeRCE light-curve classifier (bhrf_forced_phot_transient)
++  lc_classifier_periodic:
++    text: ALeRCE light-curve classifier (periodic). Citation for the delivered product or model is pending verification.
++    verified: false
++    citation_page: https://alerce.online/
++    bibtex:
++      title: ALeRCE light-curve classifier (periodic)
++  lc_classifier_stochastic:
++    text: ALeRCE light-curve classifier (stochastic). Citation for the delivered product or model is pending verification.
++    verified: false
++    citation_page: https://alerce.online/
++    bibtex:
++      title: ALeRCE light-curve classifier (stochastic)
++  lc_classifier_top:
++    text: ALeRCE light-curve classifier (top). Citation for the delivered product or model is pending verification.
++    verified: false
++    citation_page: https://alerce.online/
++    bibtex:
++      title: ALeRCE light-curve classifier (top)
++  lc_classifier_transient:
++    text: ALeRCE light-curve classifier (transient). Citation for the delivered product or model is pending verification.
++    verified: false
++    citation_page: https://alerce.online/
++    bibtex:
++      title: ALeRCE light-curve classifier (transient)
++  ligo_gracedb:
++    text: The Gravitational-Wave Candidate Event Database
++    verified: true
++    verified_on: '2026-12-10'
++    citation_page: https://gracedb.ligo.org/
++    bibtex:
++      title: The Gravitational-Wave Candidate Event Database
++      author: LIGO Scientific Collaboration
++  lvra:
++    text: Lasair Virtual Research Assistants. Citation for the delivered product or model is pending verification.
++    verified: false
++    citation_page: https://lasairvras.github.io/lvra-doc/intro.html
++    bibtex:
++      title: Lasair Virtual Research Assistants
++  masci2019ztf:
++    text: 'Masci et al. (2019). The Zwicky Transient Facility: Data Processing, Products, and Archive.'
++    verified: true
++    citation_page: https://doi.org/10.1088/1538-3873/aae8ac
++    verified_on: '2026-12-10'
++    identifiers:
++      doi: 10.1088/1538-3873/aae8ac
++    bibtex:
++      author: Masci and others
++      year: '2019'
++      title: 'The Zwicky Transient Facility: Data Processing, Products, and Archive'
++      entry_type: article
++      journal: PASP
++  matheson2021antares:
++    text: Matheson et al. (2021). The ANTARES Astronomical Time-domain Event Broker. The Astronomical Journal.
++    verified: true
++    citation_page: https://doi.org/10.3847/1538-3881/abd703
++    verified_on: '2026-12-10'
++    identifiers:
++      doi: 10.3847/1538-3881/abd703
++    bibtex:
++      entry_type: article
++      author: Matheson and others
++      year: '2021'
++      title: The ANTARES Astronomical Time-domain Event Broker
++      journal: The Astronomical Journal
++  milliquas_release:
++    text: Million Quasars catalogue, broker release unspecified. Citation for the delivered product or model is pending
++      verification.
++    verified: false
++    citation_page: https://cdsarc.cds.unistra.fr/ftp/catx/VII/294/MQv8.pdf
++    bibtex:
++      title: Million Quasars catalogue, broker release unspecified
++  moller2019supernnova:
++    text: 'SuperNNova: an open-source framework for Bayesian, Neural Network based supernova classification'
++    verified: true
++    citation_page: https://arxiv.org/abs/1901.06384
++    verified_on: '2026-12-10'
++    identifiers:
++      arxiv: '1901.06384'
++    bibtex:
++      title: 'SuperNNova: an open-source framework for Bayesian, Neural Network based supernova classification'
++      author: Möller, Anaïs and de Boissière, Thibault
++      year: '2019'
++  moller2021fink:
++    text: Möller et al. (2021). Fink, a new generation of broker for the LSST community. MNRAS.
++    verified: true
++    citation_page: https://doc.ztf.fink-broker.org/
++    verified_on: '2026-12-10'
++    identifiers:
++      doi: 10.1093/mnras/staa3602
++    acknowledgement: This work was developed within the Fink community and made use of the Fink community broker resources.
++    bibtex:
++      entry_type: article
++      author: Möller and others
++      year: '2021'
++      title: Fink, a new generation of broker for the LSST community
++      journal: MNRAS
++  ned_service:
++    text: NASA/IPAC Extragalactic Database (NED)
++    verified: true
++    citation_page: https://ned.ipac.caltech.edu
++    verified_on: '2026-12-10'
++    acknowledgement: This research uses the NASA/IPAC Extragalactic Database, operated by JPL at Caltech under contract
++      with NASA.
++    bibtex:
++      title: NASA/IPAC Extragalactic Database (NED)
++      author: NASA/IPAC
++  ofek2014maat:
++    text: 'MAAT: MATLAB Astronomy and Astrophysics Toolbox'
++    verified: true
++    citation_page: https://ascl.net/1407.005
++    verified_on: '2026-12-10'
++    identifiers:
++      ascl: '1407.005'
++    bibtex:
++      title: 'MAAT: MATLAB Astronomy and Astrophysics Toolbox'
++      author: Ofek, Eran O.
++      year: '2014'
++  pineau2020cdsxmatch:
++    text: 'Pineau et al. (2020). The CDS Cross-match Service: Key Figures, Internals and Future Plans. ASP Conference
++      Series.'
++    verified: true
++    citation_page: https://cds.unistra.fr/help/acknowledgement
++    verified_on: '2026-12-10'
++    acknowledgement: This research has made use of the CDS cross-match service, Strasbourg Astronomical Observatory,
++      France.
++    bibtex:
++      entry_type: article
++      author: Pineau and others
++      year: '2020'
++      title: 'The CDS Cross-match Service: Key Figures, Internals and Future Plans'
++      journal: ASP Conference Series
++  r0b_lvra:
++    text: Lasair r0b real-or-bogus classifier. Citation for the delivered product or model is pending verification.
++    verified: false
++    citation_page: https://lasairvras.github.io/lvra-doc/r0b.html
++    bibtex:
++      title: Lasair r0b real-or-bogus classifier
++  rimoldini2023variability:
++    text: 'Rimoldini et al. (2023). Gaia Data Release 3: All-sky classification of 12.4 million variable sources into
++      25 classes. Astronomy & Astrophysics.'
++    verified: true
++    citation_page: https://www.cosmos.esa.int/web/gaia-users/credits
++    verified_on: '2026-12-10'
++    identifiers:
++      doi: 10.1051/0004-6361/202245591
++    bibtex:
++      entry_type: article
++      author: Rimoldini and others
++      year: '2023'
++      title: 'Gaia Data Release 3: All-sky classification of 12.4 million variable sources into 25 classes'
++      journal: Astronomy & Astrophysics
++  rosen2016xmm:
++    text: Rosen et al. (2016). The third XMM-Newton serendipitous source catalogue. Astronomy & Astrophysics.
++    verified: true
++    citation_page: https://webhome.weizmann.ac.il/home/eofek/matlab/doc/catsHTMcredit_Content.html
++    verified_on: '2026-12-10'
++    identifiers:
++      doi: 10.1051/0004-6361/201526416
++    acknowledgement: This work uses the 3XMM XMM-Newton serendipitous catalogue compiled by the XMM-Newton Survey Science
++      Centre institutes.
++    bibtex:
++      entry_type: article
++      author: Rosen and others
++      year: '2016'
++      title: The third XMM-Newton serendipitous source catalogue
++      journal: Astronomy & Astrophysics
++  rubin2026alerts:
++    text: 'Legacy Survey of Space and Time Prompt Products: alerts'
++    verified: true
++    citation_page: https://prompt-products.lsst.io/products/alerts/index.html
++    verified_on: '2026-12-10'
++    identifiers:
++      doi: 10.71929/rubin/3020139
++    bibtex:
++      title: 'Legacy Survey of Space and Time Prompt Products: alerts'
++      author: Rubin Observatory
++      year: '2026'
++    acknowledgement: Acknowledge NSF and DOE support for the Vera C. Rubin Observatory and LSST. Use the standard funding
++      statement at https://citations.lsst.io/acknowledgements/index.html.
++  samus2017gcvs:
++    text: 'Samus et al. (2017). General catalogue of variable stars: Version GCVS 5.1. Astronomy Reports.'
++    verified: true
++    citation_page: https://www.sai.msu.su/gcvs/gcvs/
++    verified_on: '2026-12-10'
++    bibtex:
++      entry_type: article
++      author: Samus and others
++      year: '2017'
++      title: 'General catalogue of variable stars: Version GCVS 5.1'
++      journal: Astronomy Reports
++  sanchezsaez2021lightcurve:
++    text: 'Sánchez-Sáez et al. (2021). Alert Classification for the ALeRCE Broker System: The Light Curve Classifier.
++      The Astronomical Journal.'
++    verified: true
++    citation_page: https://doi.org/10.3847/1538-3881/abd5c1
++    verified_on: '2026-12-10'
++    identifiers:
++      doi: 10.3847/1538-3881/abd5c1
++    bibtex:
++      entry_type: article
++      author: Sánchez-Sáez and others
++      year: '2021'
++      title: 'Alert Classification for the ALeRCE Broker System: The Light Curve Classifier'
++      journal: The Astronomical Journal
++  schlafly2019unwise:
++    text: 'Schlafly, Edward F. and Meisner, Aaron M. and Green, Gregory M. (2019). The unWISE Catalog: Two Billion Infrared
++      Sources from Five Years of WISE Imaging. ApJS.'
++    verified: true
++    citation_page: https://irsa.ipac.caltech.edu/data/WISE/unWISE/overview.html
++    verified_on: '2026-12-10'
++    identifiers:
++      doi: 10.3847/1538-4365/aafbea
++    bibtex:
++      entry_type: article
++      author: Schlafly, Edward F. and Meisner, Aaron M. and Green, Gregory M.
++      year: '2019'
++      title: 'The unWISE Catalog: Two Billion Infrared Sources from Five Years of WISE Imaging'
++      journal: ApJS
++  sherlock_software:
++    text: 'Sherlock: The QUB Transient Classifier'
++    verified: true
++    citation_page: https://github.com/thespacedoctor/sherlock
++    verified_on: '2026-12-10'
++    bibtex:
++      title: 'Sherlock: The QUB Transient Classifier'
++      author: Sherlock contributors
++  skrutskie2006twomass:
++    text: Skrutskie et al. (2006). The Two Micron All Sky Survey (2MASS). The Astronomical Journal.
++    verified: true
++    citation_page: https://irsa.ipac.caltech.edu/data/2MASS/docs/publications/index.html
++    verified_on: '2026-12-10'
++    identifiers:
++      ads: 2006AJ....131.1163S
++    acknowledgement: The data are from the Two Micron All Sky Survey, a joint project of the University of Massachusetts
++      and IPAC at Caltech, funded by NASA and NSF.
++    bibtex:
++      entry_type: article
++      author: Skrutskie and others
++      year: '2006'
++      title: The Two Micron All Sky Survey (2MASS)
++      journal: The Astronomical Journal
++  skymapper_survey:
++    text: SkyMapper Southern Survey
++    verified: true
++    citation_page: https://skymapper.anu.edu.au/how-to-cite/
++    verified_on: '2026-12-10'
++    acknowledgement: This work uses SkyMapper Southern Survey data. See the SkyMapper citation page for the acknowledgement
++      appropriate to the release.
++    bibtex:
++      title: SkyMapper Southern Survey
++      author: SkyMapper
++  soumagnac2018catshtm:
++    text: 'Soumagnac, Maayane T. and Ofek, Eran O. (2018). catsHTM: A Tool for Fast Accessing and Cross-matching Large
++      Astronomical Catalogs. PASP.'
++    verified: true
++    citation_page: https://webhome.weizmann.ac.il/home/eofek/matlab/doc/catsHTMcredit_Content.html
++    verified_on: '2026-12-10'
++    identifiers:
++      doi: 10.1088/1538-3873/aac410
++      arxiv: '1805.02666'
++    acknowledgement: The catalogues were formatted in HDF5/HTM following Soumagnac and Ofek (2018) as part of the MATLAB
++      Astronomy & Astrophysics Toolbox (Ofek 2014).
++    bibtex:
++      entry_type: article
++      author: Soumagnac, Maayane T. and Ofek, Eran O.
++      year: '2018'
++      title: 'catsHTM: A Tool for Fast Accessing and Cross-matching Large Astronomical Catalogs'
++      journal: PASP
++  stamp_classifier_2025_beta:
++    text: ALeRCE ZTF stamp classifier 2025 beta. Citation for the delivered product or model is pending verification.
++    verified: false
++    citation_page: https://alerce.online/
++    bibtex:
++      title: ALeRCE ZTF stamp classifier 2025 beta
++  stamp_classifier_rubin_beta:
++    text: ALeRCE Rubin stamp classifier beta. Citation for the delivered product or model is pending verification.
++    verified: false
++    citation_page: https://alerce.online/
++    bibtex:
++      title: ALeRCE Rubin stamp classifier beta
++  stamp_classifier_rubin_beta_20260421:
++    text: ALeRCE Rubin stamp classifier beta 20260421. Citation for the delivered product or model is pending verification.
++    verified: false
++    citation_page: https://alerce.online/
++    bibtex:
++      title: ALeRCE Rubin stamp classifier beta 20260421
++  steer2017nedd:
++    text: 'Steer et al. (2017). Redshift-independent distances in the NASA/IPAC Extragalactic Database: Methodology,
++      content, and use of NED-D. The Astronomical Journal.'
++    verified: true
++    citation_page: https://doi.org/10.3847/1538-3881/153/1/37
++    verified_on: '2026-12-10'
++    identifiers:
++      doi: 10.3847/1538-3881/153/1/37
++    bibtex:
++      entry_type: article
++      author: Steer and others
++      year: '2017'
++      title: 'Redshift-independent distances in the NASA/IPAC Extragalactic Database: Methodology, content, and use of
++        NED-D'
++      journal: The Astronomical Journal
++  superluminous:
++    text: Fink superluminous supernova classifier. Citation for the delivered product or model is pending verification.
++    verified: false
++    citation_page: https://github.com/astrolabsoftware/fink-science
++    bibtex:
++      title: Fink superluminous supernova classifier
++  transient_name_server:
++    text: IAU Transient Name Server
++    verified: true
++    citation_page: https://www.wis-tns.org/content/faq
++    verified_on: '2026-12-10'
++    bibtex:
++      title: IAU Transient Name Server
++      author: Transient Name Server
++  unwise_dataset:
++    text: unWISE Catalog dataset
++    verified: true
++    citation_page: https://irsa.ipac.caltech.edu/data/WISE/unWISE/overview.html
++    verified_on: '2026-12-10'
++    identifiers:
++      doi: 10.26131/IRSA525
++    bibtex:
++      title: unWISE Catalog dataset
++  voges2000rosat:
++    text: ROSAT All-Sky Survey Faint Source Catalog
++    verified: true
++    citation_page: https://cdsarc.cds.unistra.fr/viz-bin/cat/IX/29
++    verified_on: '2026-12-10'
++    identifiers:
++      ads: 2000IAUC.7432R...1V
++    bibtex:
++      title: ROSAT All-Sky Survey Faint Source Catalog
++      author: Voges and others
++      year: '2000'
++  wenger2000simbad:
++    text: Wenger et al. (2000). The SIMBAD astronomical database. Astronomy & Astrophysics Supplement Series.
++    verified: true
++    citation_page: https://cds.unistra.fr/help/acknowledgement
++    verified_on: '2026-12-10'
++    identifiers:
++      ads: 2000A&AS..143....9W
++    acknowledgement: This research has made use of the SIMBAD database, operated at CDS, Strasbourg, France.
++    bibtex:
++      entry_type: article
++      author: Wenger and others
++      year: '2000'
++      title: The SIMBAD astronomical database
++      journal: Astronomy & Astrophysics Supplement Series
++  whitmore2016hsc:
++    text: Whitmore et al. (2016). Version 1 of the Hubble Source Catalog. The Astronomical Journal.
++    verified: true
++    citation_page: https://doi.org/10.3847/0004-6256/151/6/134
++    verified_on: '2026-12-10'
++    identifiers:
++      doi: 10.3847/0004-6256/151/6/134
++    bibtex:
++      entry_type: article
++      author: Whitmore and others
++      year: '2016'
++      title: Version 1 of the Hubble Source Catalog
++      journal: The Astronomical Journal
++  williams2024lasair:
++    text: Williams et al. (2024). Enabling science from the Rubin alert stream with Lasair. RAS Techniques and Instruments.
++    verified: true
++    citation_page: https://lasair.readthedocs.io/en/main/
++    verified_on: '2026-12-10'
++    identifiers:
++      doi: 10.1093/rasti/rzae024
++      arxiv: '2404.08315'
++    bibtex:
++      entry_type: article
++      author: Williams and others
++      year: '2024'
++      title: Enabling science from the Rubin alert stream with Lasair
++      journal: RAS Techniques and Instruments
++  wright2010wise:
++    text: 'Wright et al. (2010). The Wide-field Infrared Survey Explorer (WISE): Mission Description and Initial On-orbit
++      Performance. The Astronomical Journal.'
++    verified: true
++    citation_page: https://irsa.ipac.caltech.edu/bibdata/2010/W/2010AJ....140.1868W.html
++    verified_on: '2026-12-10'
++    identifiers:
++      ads: 2010AJ....140.1868W
++    bibtex:
++      entry_type: article
++      author: Wright and others
++      year: '2010'
++      title: 'The Wide-field Infrared Survey Explorer (WISE): Mission Description and Initial On-orbit Performance'
++      journal: The Astronomical Journal
++  york2000sdss:
++    text: 'York et al. (2000). The Sloan Digital Sky Survey: Technical Summary. The Astronomical Journal.'
++    verified: true
++    citation_page: https://sdss.org/science/publications/data-release-publications/
++    verified_on: '2026-12-10'
++    identifiers:
++      ads: 2000AJ....120.1579Y
++    bibtex:
++      entry_type: article
++      author: York and others
++      year: '2000'
++      title: 'The Sloan Digital Sky Survey: Technical Summary'
++      journal: The Astronomical Journal
++  zacharias2013ucac4:
++    text: Zacharias et al. (2013). The Fourth US Naval Observatory CCD Astrograph Catalog (UCAC4). The Astronomical Journal.
++    verified: true
++    citation_page: https://webhome.weizmann.ac.il/home/eofek/matlab/doc/catsHTMcredit_Content.html
++    verified_on: '2026-12-10'
++    identifiers:
++      doi: 10.1088/0004-6256/145/2/44
++    bibtex:
++      entry_type: article
++      author: Zacharias and others
++      year: '2013'
++      title: The Fourth US Naval Observatory CCD Astrograph Catalog (UCAC4)
++      journal: The Astronomical Journal
+diff --git a/docs/html/overview.html b/docs/html/overview.html
+index e1a74127b42df081030ea3dbeeb226297ae9d091..075d714cfc353e47a309da4039e3f8675aaff2a3 100644
+--- a/docs/html/overview.html
++++ b/docs/html/overview.html
+@@ -104,6 +104,7 @@ requirements and explicit remaining decisions.</p>
+ </code></pre></div>
+ </div>
+ <p><code>execute_dsl()</code> returns the finalized semantic workflow result and browser-safe serialization helpers while keeping raw provider payloads behind the execution boundary.</p>
++<p><code>alertissimo.api.cite_run(result, format="text")</code> renders the credits for the completed run from its answered execution receipts, including empty responses and evidence for candidates removed later. Use <code>format="bibtex"</code> or <code>format="json"</code> for exports. Each format includes the digest of the citation registry used to render it.</p>
+ <p>Interactive clients should make continuation context explicit:</p>
+ <div class="code-block" data-lang="python"><div class="highlight"><pre><span></span><code><span class="n">validation</span> <span class="o">=</span> <span class="n">validate_dsl</span><span class="p">(</span><span class="n">source</span><span class="p">,</span> <span class="n">continue_from</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
+ <span class="k">if</span> <span class="n">validation</span><span class="o">.</span><span class="n">is_runnable</span><span class="p">:</span>
+diff --git a/tests/test_classification_headline_policy.py b/tests/test_classification_headline_policy.py
+index 64086245875d721fb3c6b89e7628ffc48b486368..fb3d90508099504fe8959aa6eea1c2508a0aa887 100644
+--- a/tests/test_classification_headline_policy.py
++++ b/tests/test_classification_headline_policy.py
+@@ -888,7 +888,11 @@ def test_all_headline_rows_and_selection_rules_are_unchanged():
+         assert current["headline"] == before["headline"]
+         for producer in before["headline"]:
+             previous = classifier(before, producer)
+-            reviewed = classifier(current, producer)
++            reviewed = dict(classifier(current, producer))
++            if "sources" in reviewed:
++                sources = [source for source in reviewed.pop("sources") if not source.startswith("citation:")]
++                if sources:
++                    reviewed["sources"] = sources
+             assert {key: value for key, value in previous.items() if key != "description"} == {
+                 key: value for key, value in reviewed.items() if key != "description"}
+ 
+diff --git a/tests/test_fink_registry_architecture.py b/tests/test_fink_registry_architecture.py
+index 5fb7e83ee8891d2b44999ade49f4d56a2d2d9f10..18283378d4f794319185843b41421d2a2a28a68e 100644
+--- a/tests/test_fink_registry_architecture.py
++++ b/tests/test_fink_registry_architecture.py
+@@ -56,7 +56,7 @@ def test_cutout_mappings_are_data_products():
+ 
+ def test_endpoints_are_physical_contracts():
+     forbidden = {"binding", "input", "value_from", "capabilities"}
+-    allowed = {"path", "method", "description", "transport", "params", "output", "operation_types", "server_filters", "post_filter", "projection", "enabled", "note", "notes"}
++    allowed = {"path", "method", "description", "transport", "params", "output", "operation_types", "server_filters", "post_filter", "projection", "enabled", "note", "notes", "citations"}
+     for origin in ORIGINS:
+         for name, endpoint in load(origin, "endpoints.yaml")["endpoints"].items():
+             assert not (set(endpoint) & forbidden), name
+diff --git a/tests/test_lasair_registry_architecture.py b/tests/test_lasair_registry_architecture.py
+index ae52ce5f4710fd2b8d9e3ac367f871a12af3fda3..dfb015acbb4cac2fa3b35018f44a1dd9e06c5f7d 100644
+--- a/tests/test_lasair_registry_architecture.py
++++ b/tests/test_lasair_registry_architecture.py
+@@ -6,7 +6,7 @@ import yaml
+ REGISTRY = Path("alertissimo/data_layer/providers/lasair")
+ ENDPOINT_KEYS = {
+     "path", "method", "description", "headers", "params", "output",
+-    "operation_types", "server_filters", "post_filter", "projection",
++    "operation_types", "server_filters", "post_filter", "projection", "citations",
+     "enabled", "note", "notes",
+ }
+ FORBIDDEN_ENDPOINT_KEYS = {
+diff --git a/tests/test_run_citations.py b/tests/test_run_citations.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..d45ab3bdad9197a7293837c6f849985f1cc5416d
+--- /dev/null
++++ b/tests/test_run_citations.py
+@@ -0,0 +1,135 @@
++"""Answer-based citation coverage and public facade regressions, offline."""
++
++from collections import Counter
++from datetime import date
++from hashlib import sha256
++import json
++
++import pytest
++
++from alertissimo.api import cite_run, execute_dsl, validate_dsl
++from alertissimo.data_layer.execution import EndpointRegistry, ExecutionResult
++from alertissimo.data_layer.execution.registry import endpoint_citation_subjects
++from alertissimo.data_layer.paths import PROVIDERS_ROOT
++from alertissimo.data_layer.representations import InternalExecutionId, InternalExecutionProvenance
++from alertissimo.data_layer.runtime import safe_load_yaml
++from alertissimo.data_layer.runtime.classification_headline import _interpretation_digest, load_policy
++from alertissimo.data_layer.runtime.serialization import CITATIONS_PATH
++from alertissimo.orchestration.runtime.runner import StepExecutionResult, WorkflowExecutionResult
++
++
++def receipt(broker, survey, endpoint, *, status=None, response=None, payload=(), params=None):
++    return ExecutionResult(payload, InternalExecutionProvenance(
++        InternalExecutionId(f"call:{broker}:{endpoint}"), broker, survey, endpoint,
++        params=params or {}, status=status, response_status_code=response,
++    ))
++
++
++def test_citation_registry_covers_every_shipped_endpoint_and_producer():
++    document = safe_load_yaml(CITATIONS_PATH.read_bytes())
++    used = {group: set() for group in ("surveys", "brokers", "services", "producers")}
++    for path in sorted(PROVIDERS_ROOT.glob("*/*/endpoints.yaml")):
++        broker, origin = path.parts[-3:-1]
++        used["surveys"].add(origin)
++        used["brokers"].add(broker)
++        catalogue_or_classifier = set()
++        for endpoint, subjects in endpoint_citation_subjects(broker, origin).items():
++            spec = EndpointRegistry().resolve(broker, origin, endpoint)
++            assert set(spec.citations) == subjects["services"] and spec.citations, (broker, origin, endpoint)
++            used["services"].update(subjects["services"])
++            catalogue_or_classifier.update(subjects["catalogues"], subjects["classifiers"])
++        assert {method["producer"] for method in load_policy(broker, origin)["classifiers"]} <= catalogue_or_classifier
++        used["producers"].update(catalogue_or_classifier)
++
++    used_references = set()
++    for group, keys in used.items():
++        assert keys == set(document[group])
++        for subject in document[group].values():
++            assert set(subject) in ({"references"}, {"none"})
++            if "none" in subject:
++                assert subject["none"].strip()
++            else:
++                assert subject["references"] and len(set(subject["references"])) == len(subject["references"])
++                used_references.update(subject["references"])
++    assert set(document["references"]) == used_references
++    for reference in document["references"].values():
++        assert reference["text"].strip() and reference["bibtex"]["title"].strip()
++        assert type(reference["verified"]) is bool
++        if reference["verified"]:
++            assert date.fromisoformat(reference["verified_on"])
++            assert reference["citation_page"].startswith("https://")
++
++
++def test_sources_use_the_physical_route_not_the_payload_key_or_a_broker_wide_union():
++    lasair = endpoint_citation_subjects("lasair", "lsst")
++    assert {"sdss_2mass_ps1", "desi", "ned_d", "unknown"} <= lasair["sherlock_position"]["catalogues"]
++    assert {"tns", "sherlock", "r0b_lvra", "lvra"} <= lasair["object"]["classifiers"]
++    assert lasair["cone"]["catalogues"] == set()
++    alerce = endpoint_citation_subjects("alerce", "ztf")
++    assert {"lc_classifier", "stamp_classifier_2025_beta"} <= alerce["query_probabilities"]["classifiers"]
++    assert {"xmm_dr7", "wise_allsky", "decals_dr5", "ukidss_dr10"} <= alerce["catshtm_crossmatch"]["catalogues"]
++    assert not alerce["query_detections"]["classifiers"]
++    fink = endpoint_citation_subjects("fink", "lsst")
++    assert "crossmatch" in fink["objects"]["classifiers"]  # Inventory source on a broker-composite record.
++    assert "cats" in fink["sources"]["classifiers"] and "cats" not in fink["objects"]["classifiers"]
++
++
++@pytest.mark.parametrize("broker,origin", [("alerce", "ztf"), ("alerce", "lsst"), ("lasair", "lsst")])
++def test_citation_only_sources_preserve_interpretation_digests(broker, origin):
++    policy = load_policy(broker, origin)
++    producers = [method["producer"] for method in policy["classifiers"]]
++    expected = _interpretation_digest(policy, producers)
++    for method in policy["classifiers"]:
++        retained = [source for source in method.get("sources", ()) if not source.startswith("citation:")]
++        if retained:
++            method["sources"] = retained
++        else:
++            method.pop("sources", None)
++    assert _interpretation_digest(policy, producers) == expected
++
++
++def test_empty_catshtm_call_is_credited_after_the_candidate_is_filtered_out():
++    class Executor:
++        def execute(self, broker, origin, endpoint, params=None, headers=None):
++            payload = ({"oid": params["oid"], "meanra": 30.0, "meandec": 20.0, "ndet": 1}
++                       if endpoint == "query_object" else [])
++            return receipt(broker, origin, endpoint, payload=payload, params=params)
++
++    source = ('objects ZTF23aaklqou from ztf via alerce\nwith crossmatch from xmm_dr7 via alerce\n'
++              'filter summary.detection_count > 5')
++    result = execute_dsl(source, executor=Executor(), continue_from=None)
++    assert result.portfolios == ()
++    credits = json.loads(cite_run(result, format="json"))
++    assert credits["registry_digest"] == sha256(CITATIONS_PATH.read_bytes()).hexdigest()
++    assert set(credits["groups"]["services"]) == {"catshtm_python", "catshtm_matlab"}
++    # The call cites the whole endpoint capability, even with a targeted request.
++    assert {"xmm_dr7", "twomass_psc", "twomass_xsc", "wise_allsky"} <= credits["groups"]["catalogues"].keys()
++    assert {"forster2021alerce", "soumagnac2018catshtm", "ofek2014maat"} <= credits["references"].keys()
++    bibtex = cite_run(result, format="bibtex")
++    assert bibtex.count("{skrutskie2006twomass,") == 1
++    assert "eprint = {1805.02666}" in bibtex
++    assert "archivePrefix = {ascl}" in bibtex
++    assert "Citation unverified" in bibtex
++    assert "[unverified]" in cite_run(result)
++
++
++def test_receipts_are_order_independent_and_distinguish_failure_from_http_response():
++    plan = validate_dsl("objects ZTF23aaklqou from ztf via alerce", continue_from=None).plan
++    received = (
++        receipt("fink", "ztf", "objects", status="success"),
++        receipt("lasair", "lsst", "sherlock_object", status="failed", response=503),
++        receipt("antares", "ztf", "get_by_ztf_object_id", status="failed"),
++    )
++
++    def run(records):
++        return WorkflowExecutionResult(plan, (StepExecutionResult(0, tuple(records)),))
++
++    for format in ("text", "bibtex", "json"):
++        assert cite_run(run(received), format=format) == cite_run(run((*reversed(received), received[0])), format=format)
++    report = json.loads(cite_run(run(received), format="json"))
++    assert set(report["groups"]["brokers"]) == {"fink", "lasair"}
++    assert set(report["groups"]["surveys"]) == {"ztf", "lsst"}
++    assert Counter(row["endpoint"] for row in report["answered_routes"]) == {"objects": 1, "sherlock_object": 1}
++    assert json.loads(cite_run(run(()), format="json"))["answered_routes"] == []
++    with pytest.raises(ValueError, match="citation format"):
++        cite_run(run(received), format="csv")
