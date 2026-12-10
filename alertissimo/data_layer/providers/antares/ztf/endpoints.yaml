@@ -2,6 +2,7 @@ broker: antares
 origin: ztf
 endpoints:
   get_by_ztf_object_id:
+    citations: [none]
     path: antares_client.search.get_by_ztf_object_id
     method: python
     description: Get one ANTARES locus by ZTF objectId using the official antares_client Python client.
@@ -20,6 +21,7 @@ endpoints:
     projection:
       supports_columns: false
   get_by_id:
+    citations: [none]
     path: antares_client.search.get_by_id
     method: python
     description: Get one ANTARES locus by ANTARES locus_id using the official antares_client Python client.
@@ -37,6 +39,7 @@ endpoints:
     projection:
       supports_columns: false
   cone_search:
+    citations: [none]
     path: antares_client.search.cone_search
     method: python
     description: Search ANTARES loci by sky coordinate and radius using the official antares_client Python client.
@@ -65,6 +68,7 @@ endpoints:
     projection:
       supports_columns: false
   search:
+    citations: [none]
     path: antares_client.search.search
     method: python
     description: Run an ANTARES Elasticsearch locus query using the official antares_client Python client.

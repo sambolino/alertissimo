@@ -47,6 +47,7 @@ class EndpointSpec:
     request_encoding: str = "json"
     required_matrices: tuple[str, ...] = ()
     output_warnings: tuple[str, ...] = ()
+    citations: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         if not isinstance(self.output_warnings, (list, tuple)):

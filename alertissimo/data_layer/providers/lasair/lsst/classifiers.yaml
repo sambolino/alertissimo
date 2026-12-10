@@ -116,6 +116,7 @@
       "kind": "score_only",
       "description": "Native annotation topic LVRA. The numeric classification is the champion extragal score; champion, challenger and retired entries identify separate model outputs in its annotation metadata. Inventory the annotation for drift checks. It supplies no categorical labels or candidate taxon codes.",
       "sources": [
+        "citation:annotations#classification",
         "https://api.lasair.lsst.ac.uk/annotators/LVRA/",
         "https://api.lasair.lsst.ac.uk/objects/170028512510476404/",
         "tests/fixtures/lasair/lsst/classifier_audit_425.json"

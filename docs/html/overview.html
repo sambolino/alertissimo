@@ -104,6 +104,7 @@ requirements and explicit remaining decisions.</p>
 </code></pre></div>
 </div>
 <p><code>execute_dsl()</code> returns the finalized semantic workflow result and browser-safe serialization helpers while keeping raw provider payloads behind the execution boundary.</p>
+<p><code>alertissimo.api.cite_run(result, format="text")</code> renders the credits for the completed run from its answered execution receipts, including empty responses and evidence for candidates removed later. Use <code>format="bibtex"</code> or <code>format="json"</code> for exports. Each format includes the digest of the citation registry used to render it.</p>
 <p>Interactive clients should make continuation context explicit:</p>
 <div class="code-block" data-lang="python"><div class="highlight"><pre><span></span><code><span class="n">validation</span> <span class="o">=</span> <span class="n">validate_dsl</span><span class="p">(</span><span class="n">source</span><span class="p">,</span> <span class="n">continue_from</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
 <span class="k">if</span> <span class="n">validation</span><span class="o">.</span><span class="n">is_runnable</span><span class="p">:</span>

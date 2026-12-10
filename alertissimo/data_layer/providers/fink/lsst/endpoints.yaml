@@ -3,6 +3,7 @@ origin: lsst
 baseurl: https://api.lsst.fink-portal.org
 endpoints:
   sources:
+    citations: [fink_science, cds_xmatch]
     path: /api/v1/sources
     method: GET
     description: Retrieve diaSource/lightcurve data from the Fink/LSST database based on Rubin diaObjectId.
@@ -48,6 +49,7 @@ endpoints:
       supports_columns: true
       param: columns
   objects:
+    citations: [fink_science, cds_xmatch]
     path: /api/v1/objects
     method: GET
     description: Retrieve diaObject/aggregated object data from the Fink/LSST database based on Rubin diaObjectId.
@@ -88,6 +90,7 @@ endpoints:
       supports_columns: true
       param: columns
   fp:
+    citations: [none]
     path: /api/v1/fp
     method: GET
     description: Retrieve forced-photometry data from the Fink/LSST database based on Rubin diaObjectId.
@@ -128,6 +131,7 @@ endpoints:
       supports_columns: true
       param: columns
   conesearch:
+    citations: [fink_science, cds_xmatch]
     path: /api/v1/conesearch
     method: GET
     description: Retrieve LSST alert/lightcurve data from the Fink database based on sky coordinates.
@@ -213,6 +217,7 @@ endpoints:
       supports_columns: true
       param: columns
   cutouts:
+    citations: [none]
     path: /api/v1/cutouts
     method: GET
     description: Retrieve Rubin/LSST alert cutout data from the Fink/Rubin datalake.
@@ -286,6 +291,7 @@ endpoints:
     projection:
       supports_columns: false
   schema:
+    citations: [none]
     path: /api/v1/schema
     method: GET
     description: Retrieve the data schema for a given Fink/Rubin endpoint. This describes fields; it is not itself a science data source.
@@ -315,6 +321,7 @@ endpoints:
     projection:
       supports_columns: false
   sso:
+    citations: [fink_science, miriade, shg1g2]
     path: /api/v1/sso
     method: GET
     description: Retrieve Solar System object data from Fink/Rubin based on IAU number or designation.
@@ -365,6 +372,7 @@ endpoints:
       supports_columns: true
       param: columns
   resolver:
+    citations: [simbad, ssodnet, tns]
     path: /api/v1/resolver
     method: GET
     description: Resolve astronomical names to LSST identifiers, or LSST identifiers back to external names.
@@ -417,6 +425,7 @@ endpoints:
     projection:
       supports_columns: false
   skymap:
+    citations: [gracedb]
     path: /api/v1/skymap
     method: GET
     description: Return Fink/LSST alerts inside a gravitational-wave skymap and time window.
@@ -476,6 +485,7 @@ endpoints:
     projection:
       supports_columns: false
   statistics:
+    citations: [none]
     path: /api/v1/statistics
     method: GET
     description: Get statistics about Fink and the Rubin alert stream.
@@ -514,6 +524,7 @@ endpoints:
       supports_columns: true
       param: columns
   tags:
+    citations: [none]
     path: /api/v1/tags
     method: GET
     description: Retrieve LSST alert data from the Fink database by Fink tag.
