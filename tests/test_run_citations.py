@@ -27,7 +27,8 @@ def receipt(broker, survey, endpoint, *, status=None, response=None, payload=(),
 
 def test_citation_registry_covers_every_shipped_endpoint_and_producer():
     document = safe_load_yaml(CITATIONS_PATH.read_bytes())
-    used = {group: set() for group in ("surveys", "brokers", "services", "producers")}
+    used = {group: set() for group in ("software", "surveys", "brokers", "services", "producers")}
+    used["software"].add("alertissimo")
     for path in sorted(PROVIDERS_ROOT.glob("*/*/endpoints.yaml")):
         broker, origin = path.parts[-3:-1]
         used["surveys"].add(origin)
@@ -133,3 +134,17 @@ def test_receipts_are_order_independent_and_distinguish_failure_from_http_respon
     assert json.loads(cite_run(run(()), format="json"))["answered_routes"] == []
     with pytest.raises(ValueError, match="citation format"):
         cite_run(run(received), format="csv")
+
+
+def test_alertissimo_paper_is_credited_first_in_every_format():
+    receipts = [receipt("fink", "ztf", "objects", response=200).execution_provenance]
+    from alertissimo.data_layer.runtime.serialization import format_run_citations
+    report = json.loads(format_run_citations(receipts, format="json"))
+    assert list(report["groups"])[0] == "software"
+    assert report["groups"]["software"] == {"alertissimo": ["vujcic2026alertissimo"]}
+    assert report["references"]["vujcic2026alertissimo"]["identifiers"]["doi"] == "10.31577/caosp.2026.56.1.186"
+    text = format_run_citations(receipts, format="text")
+    assert text.index("Alertissimo\n- alertissimo: vujcic2026alertissimo") < text.index("Surveys")
+    bibtex = format_run_citations(receipts, format="bibtex")
+    assert bibtex.index("@article{vujcic2026alertissimo") < bibtex.index("% Surveys")
+    assert format_run_citations([], format="json").count("vujcic2026alertissimo") >= 1

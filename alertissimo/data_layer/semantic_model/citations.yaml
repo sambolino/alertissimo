@@ -1,4 +1,10 @@
 # Credit for answered endpoint calls. Unverified references are printed as such.
+# Alertissimo itself is credited first in every run: the paper is the preferred citation;
+# the archived software release (Zenodo) is added after it once its DOI exists.
+software:
+  alertissimo:
+    references:
+    - vujcic2026alertissimo
 surveys:
   lsst:
     references:
@@ -324,6 +330,25 @@ producers:
     references:
     - rosen2016xmm
 references:
+  vujcic2026alertissimo:
+    text: Vujčić, Srećković & Babarogić (2026). Alertissimo - a tool for orchestration of LSST broker streams. Contributions
+      of the Astronomical Observatory Skalnaté Pleso, 56(1), 186-193.
+    verified: true
+    citation_page: https://www.astro.sk/caosp/Eedition/Abstracts/2026/Vol_56/No_1/pp186-193_abstract.html
+    verified_on: '2026-12-11'
+    identifiers:
+      doi: 10.31577/caosp.2026.56.1.186
+      ads: 2026CoSka..56a.186V
+      arxiv: '2601.10454'
+    bibtex:
+      entry_type: article
+      author: Vujčić, V. and Srećković, V. A. and Babarogić, S.
+      year: '2026'
+      title: Alertissimo - a tool for orchestration of LSST broker streams
+      journal: Contributions of the Astronomical Observatory Skalnaté Pleso
+      volume: '56'
+      number: '1'
+      pages: 186--193
   aavso_apass:
     text: AAVSO Photometric All Sky Survey
     verified: true
