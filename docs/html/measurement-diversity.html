@@ -1,0 +1,556 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Light, time and completeness · Alertissimo documentation</title>
+<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="assets/pygments.css">
+</head>
+<body>
+<header class="site-header">
+  <a class="site-title" href="index.html">Alertissimo documentation</a>
+</header>
+<div class="layout">
+  <nav class="sidebar" aria-label="Documentation">
+    <div class="sidebar-section">
+<p class="nav-home"><a href="index.html">All documents</a></p>
+<p class="nav-group">Broker diversity</p><ul>
+<li><a href="diversity.html">Broker diversity</a></li>
+<li><a href="crossmatch-diversity.html">Crossmatch diversity</a></li>
+<li><a href="classification-diversity.html">Classification diversity</a></li>
+<li><a href="measurement-diversity.html" aria-current="page">Light, time and completeness</a></li>
+<li><a href="glossary.html">Glossary</a></li>
+</ul>
+<p class="nav-group">Introduction</p><ul>
+<li><a href="overview.html">Overview</a></li>
+<li><a href="architecture.html">Architecture and development contract</a></li>
+</ul>
+<p class="nav-group">Language</p><ul>
+<li><a href="dsl-collections.html">Collection expressions</a></li>
+<li><a href="discovery-integration.html">Discovery support</a></li>
+<li><a href="discovery-live-acceptance.html">Live discovery acceptance</a></li>
+</ul>
+<p class="nav-group">Data and semantics</p><ul>
+<li><a href="classification-policy.html">Classifier inventory and confirmation policy</a></li>
+<li><a href="provider-field-coverage.html">Provider field coverage</a></li>
+<li><a href="recipe-runtime.html">Recipe runtime</a></li>
+<li><a href="portfolio-access.html">Application access to results</a></li>
+</ul>
+<p class="nav-group">Interface</p><ul>
+<li><a href="classification-comparison-view.html">Classification comparison view</a></li>
+<li><a href="ui-state.html">UI state and remaining work</a></li>
+</ul>
+<p class="nav-group">Project</p><ul>
+<li><a href="next-functional-work.html">Next functional work</a></li>
+</ul>
+    </div>
+    <div class="sidebar-section toc">
+<p class="toc-title">On this page</p>
+<div class="toc">
+<ul>
+<li><a href="#1-photometry-measuring-light">1. Photometry: measuring light</a></li>
+<li><a href="#2-bands">2. Bands</a></li>
+<li><a href="#3-time">3. Time</a></li>
+<li><a href="#4-summaries-and-features">4. Summaries and features</a></li>
+<li><a href="#5-alert-level-detail">5. Alert-level detail</a></li>
+<li><a href="#6-discovery-and-completeness">6. Discovery and completeness</a></li>
+<li><a href="#7-why-several-brokers-are-better-than-one">7. Why several brokers are better than one</a></li>
+<li><a href="#8-what-is-not-there-and-why">8. What is not there, and why</a></li>
+</ul>
+</div>
+
+    </div>
+  </nav>
+  <main class="content">
+    <article>
+<h1 id="light-time-and-completeness">Light, time and completeness<a class="headerlink" href="#light-time-and-completeness" title="Link to this section">#</a></h1>
+<p><em>How brokers measure and report transients differently.</em></p>
+<p>A transient is, above all, a change in brightness. Every broker records that change, but not in the same units, not from the same images, not over the same stretch of history and not with the same supporting detail. This document shows those differences concretely, and why it is worth having all of them. It follows the two running examples of the series (see the <a href="diversity.html#running-examples">introduction</a>): the bright supernova SN 2023ixf, observed by ZTF, and the faint Rubin transient AT 2026qhm. Terms are defined in the <a href="glossary.html#light-and-measurement">glossary</a>.</p>
+<h2 id="1-photometry-measuring-light">1. Photometry: measuring light<a class="headerlink" href="#1-photometry-measuring-light" title="Link to this section">#</a></h2>
+<p><strong>Photometry</strong> is measuring how much light comes from a source. Two scales are in use:</p>
+<ul>
+<li>A <strong>flux</strong> is the amount of light itself. Rubin reports fluxes in <strong>nanojanskys</strong> (nJy), a unit of brightness per unit of frequency; a bigger number means brighter, and twice the flux means twice the light.</li>
+<li>A <strong>magnitude</strong> is a logarithmic scale inherited from ancient star catalogues: <em>smaller</em> numbers are <em>brighter</em>, and every 5 magnitudes is a factor of 100 in flux. ZTF reports magnitudes.</li>
+</ul>
+<p>The two convert exactly: 3631 Jy is magnitude 0, so a flux <em>f</em> in nanojanskys is the magnitude 31.4 − 2.5 log₁₀ <em>f</em>. AT 2026qhm's first Rubin detection, 2665 nJy in the g band, is magnitude 22.8; SN 2023ixf's brightest ZTF detection in the g band was magnitude 12.0, about 20,000 times brighter.</p>
+<p><strong>What is being measured matters as much as the unit.</strong> Surveys find transients by <strong>difference imaging</strong>: they subtract a deep reference image of the same field from each new image, so only what changed remains. A measurement on the <em>difference image</em> says how much the source changed since the reference; a measurement on the <em>science image</em> (the new image itself) includes everything at that spot, such as the light of a host galaxy. Both are useful, and they are not interchangeable.</p>
+<p>There are also different ways to measure:</p>
+<ul>
+<li><strong>PSF photometry</strong> fits the shape a point of light makes in that image (its point-spread function, PSF). It is the standard for transients.</li>
+<li><strong>Aperture photometry</strong> adds up the light inside a circle. ZTF alerts carry both.</li>
+<li><strong>Forced photometry</strong> measures at a fixed position whether or not anything was detected there. Where nothing is there, the answer can be zero or even <em>negative</em>: a measurement is a number with noise, and noise goes both ways. A negative flux is not an error; it is what an honest measurement of "nothing" looks like.</li>
+<li>An <strong>upper limit</strong> is what ZTF reports when it looked and saw nothing: "fainter than magnitude 20.3". Rubin alerts don't carry upper limits; forced photometry plays that role.</li>
+</ul>
+<p>For SN 2023ixf the brokers deliver ZTF magnitudes; for AT 2026qhm, Rubin fluxes:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th></th>
+<th>SN 2023ixf (ZTF)</th>
+<th>AT 2026qhm (Rubin)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Scale</td>
+<td>magnitudes</td>
+<td>fluxes in nJy</td>
+</tr>
+<tr>
+<td>Detections</td>
+<td>PSF and aperture magnitudes on the difference image</td>
+<td>PSF and aperture fluxes on the difference image</td>
+</tr>
+<tr>
+<td>Where nothing was detected</td>
+<td>upper limits (limiting magnitudes)</td>
+<td>forced photometry, which can be negative</td>
+</tr>
+<tr>
+<td>Bands</td>
+<td>g, r, i</td>
+<td>u, g, r, i, z, y</td>
+</tr>
+</tbody>
+</table>
+</div><div class="code-block" data-lang="dsl"><div class="highlight"><pre><span></span><code><span class="k">objects</span><span class="w"> </span><span class="m">170587117485817955</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">lsst</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">alerce</span>
+<span class="k">with</span><span class="w"> </span><span class="n">lightcurve</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">alerce</span>
+<span class="k">filter</span><span class="w"> </span><span class="k">count</span><span class="p">(</span><span class="nb">measurement</span><span class="nd">@lsst:alerce</span><span class="w"> </span><span class="k">where</span><span class="w"> </span><span class="n">photometry.g.psf.flux</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="m">2000</span><span class="p">)</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="m">1</span>
+</code></pre></div>
+</div>
+<p>Holds for AT 2026qhm: its first three g-band detections on 26 June 2026 are between 2635 and 2889 nJy, magnitude 22.7 to 22.8.</p>
+<div class="code-block" data-lang="dsl"><div class="highlight"><pre><span></span><code><span class="k">objects</span><span class="w"> </span><span class="m">170587117485817955</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">lsst</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">lasair</span>
+<span class="k">with</span><span class="w"> </span><span class="n">lightcurve</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">lasair</span>
+<span class="k">filter</span><span class="w"> </span><span class="k">count</span><span class="p">(</span><span class="nb">measurement</span><span class="nd">@lsst:lasair</span><span class="w"> </span><span class="k">where</span><span class="w"> </span><span class="n">forced_photometry.z.psf.flux</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="m">0</span><span class="p">)</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="m">1</span>
+</code></pre></div>
+</div>
+<p>Holds for AT 2026qhm: one forced measurement in the z band, on 9 July 2026, is −2172 ± 549 nJy, a measurement consistent with nothing there.</p>
+<div class="code-block" data-lang="dsl"><div class="highlight"><pre><span></span><code><span class="k">objects</span><span class="w"> </span><span class="n">ZTF23aaklqou</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">ztf</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">lasair</span>
+<span class="k">with</span><span class="w"> </span><span class="n">lightcurve</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">lasair</span>
+<span class="k">filter</span><span class="w"> </span><span class="k">count</span><span class="p">(</span><span class="nb">measurement</span><span class="nd">@ztf:lasair</span><span class="w"> </span><span class="k">where</span><span class="w"> </span><span class="n">photometry.g.upper_limit</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="w"> </span><span class="k">and</span><span class="w"> </span><span class="n">time.mjd</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="m">60083.3</span><span class="p">)</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="m">1</span>
+</code></pre></div>
+</div>
+<p>Holds for SN 2023ixf: ZTF looked at M101 in the weeks before the explosion and saw nothing. Its earliest limit is from 21 April 2023, four weeks before the first detection on 19 May.</p>
+<details class="callout for-astronomers"><summary>For astronomers</summary><p>
+ZTF magnitudes are <code>magpsf</code> (PSF-fit on the difference image), <code>magap</code> and <code>magapbig</code> (aperture), with <code>diffmaglim</code> for non-detections; Alertissimo maps them to <code>photometry.&lt;band&gt;.psf.mag</code>, <code>.aperture.mag</code>, <code>.aperture.large.mag</code> and <code>.limit.mag</code>, with <code>photometry.&lt;band&gt;.upper_limit</code> true on limits. Rubin <code>psfFlux</code> and <code>apFlux</code> (DiaSource, difference image, nJy) map to <code>photometry.&lt;band&gt;.psf.flux</code> and <code>.aperture.flux</code>. Magnitudes are AB in both surveys: m = 31.4 − 2.5 log₁₀(f / nJy). The difference-image sign is kept: ZTF's <code>isdiffpos</code> is <code>image_metrics.is_positive</code>; Rubin fluxes are signed. Alertissimo never converts between magnitude and flux, and never recomputes a limit. Rubin's science-image fluxes have a known mapping problem; see <a href="#8-what-is-not-there-and-why">chapter 8</a>.</p>
+</details><h2 id="2-bands">2. Bands<a class="headerlink" href="#2-bands" title="Link to this section">#</a></h2>
+<p>A <strong>band</strong> (or filter) is the range of colours a measurement covers. Surveys and catalogues name their bands differently, and the same letter doesn't always mean the same filter: ZTF's g is not exactly Rubin's g, and neither is exactly SDSS's.</p>
+<p>Alertissimo keeps every band's native name and declares which names each source can use:</p>
+<ul>
+<li><strong>Survey bands:</strong> ZTF uses g, r and i; Rubin uses u, g, r, i, z and y.</li>
+<li><strong>Catalogue bands:</strong> each catalogue has its own list. Gaia's are G, BP, RP and Grvs; WISE's are W1 to W4; 2MASS's are J, H and K.</li>
+<li><strong>Case matters:</strong> Gaia's <code>G</code> and a survey's <code>g</code> are different bands, so Alertissimo never folds case.</li>
+<li><strong>A broker's internal code becomes the band name:</strong> ZTF's filter IDs 1, 2 and 3 become g, r and i.</li>
+<li><strong>Without an established band:</strong> when a broker sends a measurement whose band isn't established, such as Lasair's <code>unk</code>, it goes to <code>photometry.unbanded</code>, never to a band called "unk".</li>
+</ul>
+<p>Because bands are declared, a question about "every band" of a source has a definite meaning: it covers exactly the bands that source declares.</p>
+<details class="callout for-astronomers"><summary>For astronomers</summary><p>
+Band domains are declared in <code>alertissimo/data_layer/semantic_model/ontology.yaml</code> under <code>&lt;photometry&gt;.&lt;{filter}&gt;</code>: <code>domains</code> per survey and <code>producer_domains</code> per catalogue producer (for example <code>gaia_dr3: [G, BP, RP, Grvs]</code>, <code>allwise: [W1, W2, W3, W4]</code>, <code>twomass_psc: [J, H, K]</code>, <code>gsc: [U, B, V, R, I, J, H, K, Jpg, Fpg, Npg]</code>). A producer with an empty domain carries no banded photometry. <code>for every {filter}</code> iterates the declared domain of the named producer, so the question it answers is explicit. Unbanded values keep their native label in <code>photometry.unbanded.band_label</code>.</p>
+</details><h2 id="3-time">3. Time<a class="headerlink" href="#3-time" title="Link to this section">#</a></h2>
+<p>Astronomers count days with the <strong>Modified Julian Date</strong> (MJD): days since midnight on 17 November 1858, with fractions for the time of day. MJD 60083.323 is 19 May 2023 at 07:45, when ZTF first detected SN 2023ixf. Some brokers report the plain Julian Date instead, which is MJD + 2,400,000.5.</p>
+<p>Clocks differ too. ZTF times are in <strong>UTC</strong>, civil time, which occasionally inserts a leap second to keep in step with the Earth's rotation. Rubin times are in <strong>TAI</strong>, atomic time, which never does. Since 2017 TAI has run 37 seconds ahead of UTC. For a transient that changes over hours, 37 seconds rarely matters. For a fast flare, or for ordering observations from two surveys, it does.</p>
+<p><strong>Alertissimo never rewrites a delivered time.</strong> A ZTF time stays UTC and a Rubin time stays TAI, labelled as such. When a program compares times, for example <code>within 7d</code>, the comparison converts its <em>bounds</em> to each survey's clock, not the data.</p>
+<p><strong>Temporal selection</strong> has four forms, and each pair admits the forms it can prove:</p>
+<ul>
+<li><code>within 7d</code> or <code>within ["start", "end"]</code>: at least one valid detection in that window.</li>
+<li><code>first within …</code> and <code>last within …</code>: the first or the last detection falls in the window.</li>
+<li><code>latest N</code>: the N objects with the most recent activity.</li>
+</ul>
+<p>Proving these needs history. "The first detection was in May" is only true if the broker's record of earlier detections is complete. Alertissimo admits a temporal form on a pair only where it can establish that, and otherwise rejects the program instead of guessing. The <a href="discovery-integration.html#eight-providersurvey-support-matrix">discovery reference</a> lists which pairs admit which forms, and why.</p>
+<details class="callout for-astronomers"><summary>For astronomers</summary><p>
+ZTF <code>jd</code> (UTC) maps to <code>time.mjd</code> as JD − 2400000.5; Rubin <code>midpointMjdTai</code> maps to <code>time.mjd</code> unchanged (TAI), and Rubin's <code>timeProcessedMjdTai</code> to <code>time.processed_mjd</code>. Summary first and last times keep each broker's clock (UTC for ZTF, TAI for Rubin). Time windows take timezone-aware ISO 8601 bounds, as in <code>within ["2026-06-01T00:00:00Z", "2026-07-01T00:00:00Z"]</code>; a bare date is rejected. <code>within</code> means at least one valid ordinary detection in the closed interval ending at the execution's pinned reference time. It is not first or last detection, interval overlap, processing time, or a count of limits. The contracts are in <a href="discovery-integration.html#temporal-meaning-and-completeness">Temporal meaning and completeness</a>.</p>
+</details><h2 id="4-summaries-and-features">4. Summaries and features<a class="headerlink" href="#4-summaries-and-features" title="Link to this section">#</a></h2>
+<p>Besides single measurements, brokers describe the object as a whole.</p>
+<ul>
+<li>A <strong>summary</strong> holds simple statistics: the position averaged over all detections, the number of detections, and the first and last detection times. Rubin adds per-band flux statistics computed by the survey itself.</li>
+<li><strong>Features</strong> are numbers computed from the light curve to describe its shape: how fast it rose, how much it varies, whether it repeats with a period, its colour. Classifiers are built on features, and astronomers search with them.</li>
+</ul>
+<p>Brokers compute different features with different software. ALeRCE and ANTARES deliver around a hundred feature names each; Fink delivers a handful and Lasair none through the routes Alertissimo uses:</p>
+<!-- generated:feature-families -->
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Pair</th>
+<th>Scope</th>
+<th>Feature names</th>
+<th>Declared version</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ALeRCE ZTF</td>
+<td><code>color.{filter1-filter2}.feature</code></td>
+<td>17</td>
+<td><code>27.5.7a32.dev1</code></td>
+</tr>
+<tr>
+<td>ALeRCE ZTF</td>
+<td><code>feature</code></td>
+<td>20</td>
+<td><code>27.5.7a32.dev1</code></td>
+</tr>
+<tr>
+<td>ALeRCE ZTF</td>
+<td><code>photometry.{filter}.feature</code></td>
+<td>86</td>
+<td><code>27.5.7a32.dev1</code></td>
+</tr>
+<tr>
+<td>ALeRCE LSST</td>
+<td><code>color.{filter1-filter2}.feature</code></td>
+<td>1</td>
+<td><code>27.9.0</code></td>
+</tr>
+<tr>
+<td>ALeRCE LSST</td>
+<td><code>feature</code></td>
+<td>59</td>
+<td><code>27.9.0</code></td>
+</tr>
+<tr>
+<td>ALeRCE LSST</td>
+<td><code>photometry.{filter}.feature</code></td>
+<td>81</td>
+<td><code>27.9.0</code></td>
+</tr>
+<tr>
+<td>Fink ZTF</td>
+<td><code>feature</code></td>
+<td>6</td>
+<td></td>
+</tr>
+<tr>
+<td>Fink LSST</td>
+<td><code>feature</code></td>
+<td>2</td>
+<td></td>
+</tr>
+<tr>
+<td>ANTARES ZTF</td>
+<td><code>photometry.{filter}.feature</code></td>
+<td>78</td>
+<td></td>
+</tr>
+<tr>
+<td>ANTARES LSST</td>
+<td><code>photometry.{filter}.feature</code></td>
+<td>61</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+</div><p>ALeRCE's names come from its feature extractor and are listed per declared version in <code>feature_names.yaml</code>; the other pairs' names are fixed in their mappings. A per-band scope counts each name once, whichever bands carry it.</p>
+<!-- /generated:feature-families -->
+
+<p><strong>Feature names are the brokers' own.</strong> ALeRCE calls one feature <code>SPM_beta</code>, ANTARES has <code>bazin_fit_amplitude</code>, and Alertissimo doesn't rename them, because a translated name would suggest an equivalence nobody has checked. The only change is punctuation: a path can't contain <code>/</code>, so ALeRCE's <code>Power_rate_1/2</code> becomes <code>Power_rate_1_2</code>, and Alertissimo suggests the spelling if you type the native one.</p>
+<p><strong>Only one version is queryable.</strong> ALeRCE recomputes features with new software releases and may return several versions for one object. Mixing versions would compare numbers computed differently, so each pair declares one extractor version, and features from any other version are kept in the receipt but not offered as paths.</p>
+<div class="code-block" data-lang="dsl"><div class="highlight"><pre><span></span><code><span class="k">objects</span><span class="w"> </span><span class="n">ZTF23aaklqou</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">ztf</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">alerce</span>
+<span class="k">with</span><span class="w"> </span><span class="n">summary.feature</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">alerce</span>
+<span class="k">filter</span><span class="w"> </span><span class="nb">summary</span><span class="nd">@ztf:alerce</span>.<span class="n">feature.Timespan</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="m">900</span>
+</code></pre></div>
+</div>
+<p>Holds for SN 2023ixf: ALeRCE's features span 993 days of ZTF data.</p>
+<details class="callout for-astronomers"><summary>For astronomers</summary><p>
+ALeRCE features come from its feature step (<code>query_features</code>), filtered to the declared version on every payload (<code>row_filter</code>): ZTF <code>27.5.7a32.dev1</code>, Rubin <code>27.9.0</code>. Paths are <code>summary@&lt;survey&gt;:alerce.feature.&lt;name&gt;</code> (object-level, <code>fid</code> 0), <code>.photometry.&lt;band&gt;.feature.&lt;name&gt;</code> and <code>.color.&lt;b1-b2&gt;.feature.&lt;name&gt;</code>; ALeRCE's <code>get_summary</code> request (DSL version 37) asks for them. ANTARES's are the <code>malanchev_features_v1</code> light-curve features on locus properties, per band. Fink/ZTF's six are blazar statistics and <code>is_transient</code>; Fink/Rubin's two are ELEPHANT KS-test scores. Rubin summaries also carry the survey's DiaObject statistics (<code>photometry.&lt;band&gt;.psf.flux.mean</code>, <code>.sigma</code>, <code>.maximum_slope</code> in nJy and nJy/day, TAI). Names keep their case; <code>/</code> becomes <code>_</code>.</p>
+</details><h2 id="5-alert-level-detail">5. Alert-level detail<a class="headerlink" href="#5-alert-level-detail" title="Link to this section">#</a></h2>
+<p>Each alert carries more than a brightness. The extra detail helps decide whether a detection is real and what it might be:</p>
+<ul>
+<li><strong>Real/bogus scores:</strong> a machine-learned estimate that the detection is a real astrophysical source, not an artefact of the subtraction. ZTF provides two (a random forest and a deep-learning model). Rubin provides a reliability score.</li>
+<li><strong>Image diagnostics:</strong> the shape and sharpness of the source, its signal-to-noise ratio and bad-pixel counts. Rubin adds flags for saturated pixels, cosmic rays, satellite streaks and trailed (moving) sources.</li>
+<li><strong>The reference image:</strong> what was already at this spot before the transient, such as the nearest source in the reference and its brightness. For SN 2023ixf, ZTF finds a source about 4″ away in its reference images, part of M101.</li>
+<li><strong>Solar-system matches:</strong> whether a known asteroid was close by, the commonest impostor among new points of light.</li>
+</ul>
+<p>Brokers pass on very different amounts of this detail. The table counts the distinct measurement fields each pair can fill, by family:</p>
+<!-- generated:measurement-matrix -->
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Family</th>
+<th>ALeRCE ZTF</th>
+<th>ALeRCE LSST</th>
+<th>Fink ZTF</th>
+<th>Fink LSST</th>
+<th>Lasair ZTF</th>
+<th>Lasair LSST</th>
+<th>ANTARES ZTF</th>
+<th>ANTARES LSST</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Photometry (detections and limits)</td>
+<td>12</td>
+<td>14</td>
+<td>12</td>
+<td>14</td>
+<td>5</td>
+<td>14</td>
+<td>12</td>
+<td>15</td>
+</tr>
+<tr>
+<td>Forced photometry</td>
+<td>7</td>
+<td>6</td>
+<td></td>
+<td>6</td>
+<td></td>
+<td>6</td>
+<td></td>
+<td>5</td>
+</tr>
+<tr>
+<td>Calibration</td>
+<td>5</td>
+<td></td>
+<td>10</td>
+<td></td>
+<td>1</td>
+<td></td>
+<td>9</td>
+<td></td>
+</tr>
+<tr>
+<td>Image diagnostics</td>
+<td>1</td>
+<td>58</td>
+<td>16</td>
+<td>60</td>
+<td>1</td>
+<td>60</td>
+<td>16</td>
+<td>50</td>
+</tr>
+<tr>
+<td>Real/bogus and quality</td>
+<td>6</td>
+<td>2</td>
+<td>4</td>
+<td>3</td>
+<td>1</td>
+<td>2</td>
+<td>4</td>
+<td>3</td>
+</tr>
+<tr>
+<td>Reference image</td>
+<td>8</td>
+<td>2</td>
+<td>10</td>
+<td>4</td>
+<td>2</td>
+<td>2</td>
+<td>10</td>
+<td>2</td>
+</tr>
+<tr>
+<td>Solar-system match</td>
+<td></td>
+<td>1</td>
+<td>6</td>
+<td>37</td>
+<td>2</td>
+<td>1</td>
+<td>3</td>
+<td>1</td>
+</tr>
+<tr>
+<td>Position</td>
+<td>4</td>
+<td>9</td>
+<td>5</td>
+<td>11</td>
+<td>2</td>
+<td>9</td>
+<td>5</td>
+<td>9</td>
+</tr>
+<tr>
+<td>Time</td>
+<td>2</td>
+<td>3</td>
+<td>2</td>
+<td>4</td>
+<td>2</td>
+<td>3</td>
+<td>2</td>
+<td>2</td>
+</tr>
+<tr>
+<td>Identity</td>
+<td>3</td>
+<td>4</td>
+<td>3</td>
+<td>5</td>
+<td>2</td>
+<td>4</td>
+<td>3</td>
+<td>5</td>
+</tr>
+<tr>
+<td>Provenance</td>
+<td>8</td>
+<td>1</td>
+<td>11</td>
+<td>5</td>
+<td></td>
+<td></td>
+<td>7</td>
+<td>1</td>
+</tr>
+<tr>
+<td>Other</td>
+<td></td>
+<td></td>
+<td>1</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+</div><p>Each cell counts the distinct measurement paths a pair's mappings can fill, with the survey's band names folded together (so <code>photometry.g.psf.mag</code> and <code>photometry.r.psf.mag</code> count once). A count says what can arrive, not what every alert carries.</p>
+<!-- /generated:measurement-matrix -->
+
+<p>On ZTF, Fink and ANTARES pass on most of the alert packet; ALeRCE and Lasair pass on the essentials. On Rubin the alert packet itself is much richer, and every broker carries most of it, while Fink/Rubin adds 37 solar-system fields.</p>
+<div class="code-block" data-lang="dsl"><div class="highlight"><pre><span></span><code><span class="k">objects</span><span class="w"> </span><span class="n">ZTF23aaklqou</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">ztf</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">fink</span>
+<span class="k">with</span><span class="w"> </span><span class="n">lightcurve</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">fink</span>
+<span class="k">filter</span><span class="w"> </span><span class="k">count</span><span class="p">(</span><span class="nb">measurement</span><span class="nd">@ztf:fink</span><span class="w"> </span><span class="k">where</span><span class="w"> </span><span class="n">quality.real_bogus</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="m">0.5</span><span class="p">)</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="m">1</span>
+</code></pre></div>
+</div>
+<p>Holds for SN 2023ixf: one of its alerts has a deep-learning real/bogus score of 0.46, while most score above 0.9. A single low score among many high ones is a reason to look at that alert, not to doubt the object.</p>
+<details class="callout for-astronomers"><summary>For astronomers</summary><p>
+ZTF <code>rb</code> (random forest, version string such as <code>t17_f5_c3</code>) maps to <code>quality.rf_real_bogus</code> and <code>drb</code> to <code>quality.real_bogus</code>, each with <code>.version</code>. Rubin <code>reliability</code> maps to <code>quality.reliability</code>. ZTF <code>distnr</code>, <code>magnr</code> and <code>sharpnr</code> describe the nearest reference-image source (<code>reference_image.nearest_source.*</code>); ALeRCE's <code>mean_distnr</code> feature for SN 2023ixf is 4.20 pixels (ZTF's 1.01″ pixels). ZTF <code>ssdistnr</code>, <code>ssmagnr</code> and <code>ssnamenr</code> map under <code>solar_system</code> on Fink, Lasair and ANTARES. Rubin pixel flags, dipole, trail and shape moments map under <code>image_metrics</code>. The table is generated by <code>scripts/diversity_tables.py</code> from each pair's <code>mappings.yaml</code>.</p>
+</details><h2 id="6-discovery-and-completeness">6. Discovery and completeness<a class="headerlink" href="#6-discovery-and-completeness" title="Link to this section">#</a></h2>
+<p>Finding objects is a different job from describing one. Every pair can be searched, but in different ways: by position (a <strong>cone</strong>, a circle on the sky), by class, by time window or, on Fink, by anomaly. The important question is not only <em>what</em> a search returns but whether it returned <em>everything</em>.</p>
+<p>Here is one cone search, 10″ around SN 2023ixf, sent to each broker:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Broker</th>
+<th>Objects found</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ALeRCE</td>
+<td>2: ZTF23aaklqou (SN 2023ixf, 0.07″ away) and ZTF18aaksqum (8.2″ away)</td>
+</tr>
+<tr>
+<td>ANTARES</td>
+<td>2: the same two</td>
+</tr>
+<tr>
+<td>Lasair</td>
+<td>1: ZTF23aaklqou</td>
+</tr>
+<tr>
+<td>Fink</td>
+<td>1: ZTF23aaklqou, with a warning that the result may be incomplete</td>
+</tr>
+</tbody>
+</table>
+</div><div class="code-block" data-lang="dsl"><div class="highlight"><pre><span></span><code><span class="k">objects</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">ztf</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">alerce</span>
+<span class="k">inside</span><span class="w"> </span><span class="p">(</span><span class="m">210.910674</span><span class="p">,</span><span class="w"> </span><span class="m">54.31165</span><span class="p">,</span><span class="w"> </span><span class="m">10arcsec</span><span class="p">)</span>
+</code></pre></div>
+</div>
+<p>Two objects for ALeRCE. The second, ZTF18aaksqum, is an older ZTF object 8″ from the supernova. Why Lasair and Fink don't return it isn't established; both answered without an error.</p>
+<p><strong>Why the warning on Fink?</strong> Fink's cone search reads a limited number of alert rows from each fixed patch of sky before it applies the circle. In a crowded patch, rows can be cut before your object is reached, and the response doesn't say so. Alertissimo sends the largest limit Fink allows on ZTF, and still marks every Fink cone result as possibly incomplete. On Rubin the limit is lower and can't be raised, and live checks found objects missing even below it. That is why time windows and <code>latest</code> aren't offered on Fink cones.</p>
+<p><strong>Alertissimo fails rather than truncates.</strong> When a response reaches a broker's row limit, the result might be cut, and an empty or short answer would look like a real one. Alertissimo treats that as a failure with a reason, not as a complete answer. "Nothing found" is reported only when the search was complete.</p>
+<p><strong>More brokers, more complete.</strong> Searching several brokers at once covers each one's gaps, and you can then ask any broker about every object found:</p>
+<div class="code-block" data-lang="dsl"><div class="highlight"><pre><span></span><code><span class="k">objects</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">ztf</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">alerce</span><span class="p">,</span><span class="w"> </span><span class="n">lasair</span><span class="p">,</span><span class="w"> </span><span class="n">fink</span>
+<span class="k">inside</span><span class="w"> </span><span class="p">(</span><span class="m">210.910674</span><span class="p">,</span><span class="w"> </span><span class="m">54.31165</span><span class="p">,</span><span class="w"> </span><span class="m">10arcsec</span><span class="p">)</span>
+</code></pre></div>
+</div>
+<p>Two objects: ALeRCE's second one is added to what Lasair and Fink found, and each object's portfolio records which brokers reported it.</p>
+<details class="callout for-astronomers"><summary>For astronomers</summary><p>
+Fink/ZTF cones cap alert rows per fixed HEALPix pixel (<code>nside</code> = 128) before grouping and spatial filtering; Alertissimo sends <code>n</code> = 10000 and attaches <code>provider_truncation_possible:</code>. Fink/Rubin caps at 100 rows per <code>nside</code> = 1024 pixel, and live checks on 3 December 2026 found unexplained omissions below that cap. Splitting a cone doesn't subdivide the pixels. Fink class discovery counts alert rows (default <code>n</code> = 100) and fails at the limit; the anomaly route fails at <code>n</code> = 1000. Lasair's upstream cone helper can hide a database error as an empty response, which no client can detect. Coverage per pair and form: <a href="discovery-integration.html#eight-providersurvey-support-matrix">Discovery support</a>; dated evidence: <a href="provider-field-coverage.html#production-cone-comparisons-3-december-2026">production cone comparisons</a>.</p>
+</details><h2 id="7-why-several-brokers-are-better-than-one">7. Why several brokers are better than one<a class="headerlink" href="#7-why-several-brokers-are-better-than-one" title="Link to this section">#</a></h2>
+<p><strong>Different histories.</strong> All four brokers receive the same ZTF alerts, but they don't keep the same history. For SN 2023ixf:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Broker</th>
+<th>Detections</th>
+<th>Upper limits</th>
+<th>Detection span</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ALeRCE</td>
+<td>109 (87 g, 22 r)</td>
+<td>183</td>
+<td>19 May 2023 to 5 February 2026</td>
+</tr>
+<tr>
+<td>Lasair</td>
+<td>109, the same</td>
+<td>183, the same</td>
+<td>the same</td>
+</tr>
+<tr>
+<td>ANTARES</td>
+<td>109, the same</td>
+<td>182</td>
+<td>the same</td>
+</tr>
+<tr>
+<td>Fink</td>
+<td>80 (62 g, 18 r), all among the 109</td>
+<td>176</td>
+<td>the same</td>
+</tr>
+</tbody>
+</table>
+</div><p>Fink's 29 missing detections all date from 11 February 2024 onwards, but it still has others from that period, up to the last one:</p>
+<div class="code-block" data-lang="dsl"><div class="highlight"><pre><span></span><code><span class="k">objects</span><span class="w"> </span><span class="n">ZTF23aaklqou</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">ztf</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">fink</span>
+<span class="k">with</span><span class="w"> </span><span class="n">lightcurve</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">fink</span>
+<span class="k">filter</span><span class="w"> </span><span class="k">count</span><span class="p">(</span><span class="nb">measurement</span><span class="nd">@ztf:fink</span><span class="w"> </span><span class="k">where</span><span class="w"> </span><span class="n">time.mjd</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="m">60351</span><span class="w"> </span><span class="k">and</span><span class="w"> </span><span class="n">photometry.g.psf.mag</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="m">30</span><span class="p">)</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="m">1</span>
+</code></pre></div>
+</div>
+<p>Holds: Fink has g-band detections after 11 February 2024 (MJD 60351). The reason for the gaps isn't established. Asking several brokers shows them at once; asking only Fink would hide them.</p>
+<div class="code-block" data-lang="dsl"><div class="highlight"><pre><span></span><code><span class="k">objects</span><span class="w"> </span><span class="n">ZTF23aaklqou</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">ztf</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">alerce</span><span class="p">,</span><span class="w"> </span><span class="n">fink</span><span class="p">,</span><span class="w"> </span><span class="n">lasair</span>
+<span class="k">with</span><span class="w"> </span><span class="n">lightcurve</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">alerce</span><span class="p">,</span><span class="w"> </span><span class="n">fink</span><span class="p">,</span><span class="w"> </span><span class="n">lasair</span>
+</code></pre></div>
+</div>
+<p>One portfolio for SN 2023ixf, with each broker's measurements in its own channel. Nothing is merged, so the same observation reported by three brokers appears three times, each with its source.</p>
+<p><strong>The same alert, different snapshots.</strong> On Rubin the alert packet carries the history, so the brokers agree more: ALeRCE, Fink and Lasair hold the same 16 detections of AT 2026qhm, in g, r, i and z. Their forced photometry differs slightly: Fink has three fewer z-band forced measurements, all from 9 July 2026, including the negative one. The reason isn't established.</p>
+<p><strong>Different detail.</strong> Fink and ANTARES pass on the ZTF image diagnostics; ALeRCE and Lasair pass on less (chapter 5). ALeRCE and ANTARES compute features; the others mostly don't (chapter 4). Lasair can be searched with SQL-style conditions on its summaries.</p>
+<details class="callout for-astronomers"><summary>For astronomers</summary><p>
+Counts are distinct (time, band) pairs from the 9 December 2026 captures, normalised with the current mappings. The two extra ALeRCE records are repeated rows for two r-band times. Lasair's extra records come from its two routes (<code>object</code> and <code>lightcurves</code>), and Fink's from its two requests (with and without <code>withupperlim</code>); each is kept with its own receipt. ANTARES lacks the single i-band limit. Rubin forced points: 27 distinct (time, band) values on ALeRCE and Lasair, 24 on Fink (missing z at MJD 61230.42161, 61230.42206 and 61230.42253, TAI). Evidence: <a href="https://github.com/sambolino/alertissimo/blob/main/docs/diversity/evidence/2026-12-10-measurement.json"><code>2026-12-10-measurement.json</code></a>.</p>
+</details><h2 id="8-what-is-not-there-and-why">8. What is not there, and why<a class="headerlink" href="#8-what-is-not-there-and-why" title="Link to this section">#</a></h2>
+<p><strong>Two defects found while writing this document,</strong> both to be fixed in follow-up work:</p>
+<aside class="callout limitation"><p class="callout-title">Limitation</p><p>
+<strong>Lasair/ZTF's object summary covers only the last 30 days.</strong> Lasair's <code>jdmin</code>, <code>jdmax</code> and <code>ncand</code> describe the history carried by the latest alert, which reaches back 30 days, not the object's whole history. For SN 2023ixf the summary says 13 detections, the first on 9 January 2026, while Lasair's own light curve has 109 distinct detections, from 19 May 2023. Lasair reports the true discovery date in another field, and Alertissimo keeps that too, but the summary's detection count and first time are wrong for any object whose detections span more than 30 days. Summary conditions and <code>first within</code> on Lasair/ZTF are affected.</p>
+</aside><div class="code-block" data-lang="dsl"><div class="highlight"><pre><span></span><code><span class="k">objects</span><span class="w"> </span><span class="n">ZTF23aaklqou</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">ztf</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">lasair</span>
+<span class="k">with</span><span class="w"> </span><span class="n">lightcurve</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">lasair</span>
+<span class="k">filter</span><span class="w"> </span><span class="nb">summary</span><span class="nd">@ztf:lasair</span>.<span class="n">detection_count</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="m">100</span>
+</code></pre></div>
+</div>
+<p>Today this is false for SN 2023ixf (13), although Lasair holds 109 of its detections. The same window decides time selection:</p>
+<div class="code-block" data-lang="dsl"><div class="highlight"><pre><span></span><code><span class="k">objects</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">ztf</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">lasair</span>
+<span class="k">inside</span><span class="w"> </span><span class="p">(</span><span class="m">210.910674</span><span class="p">,</span><span class="w"> </span><span class="m">54.31165</span><span class="p">,</span><span class="w"> </span><span class="m">10arcsec</span><span class="p">)</span>
+<span class="k">first</span><span class="w"> </span><span class="k">within</span><span class="w"> </span><span class="p">[</span><span class="s2">"2023-05-01T00:00:00Z"</span><span class="p">,</span><span class="w"> </span><span class="s2">"2023-06-01T00:00:00Z"</span><span class="p">]</span>
+</code></pre></div>
+</div>
+<p>Today this returns nothing, although SN 2023ixf was discovered in that window.</p>
+<aside class="callout limitation"><p class="callout-title">Limitation</p><p>
+<strong>On Rubin, one forced-photometry path holds two different measurements.</strong> <code>forced_photometry.&lt;band&gt;.psf.flux</code> receives both Rubin's forced flux on the <em>difference</em> image (from forced-source rows) and its forced flux on the <em>science</em> image (from detection rows). For AT 2026qhm on 9 July, the r band shows 2695 nJy and 5706 nJy at the same moment: the first is the transient's change, the second includes its host galaxy. They are different quantities and must not share a path. Until the fix, compare forced fluxes only with their receipts at hand.</p>
+</aside><p><strong>Not mapped yet.</strong> Some delivered values aren't mapped, each with a recorded reason. On Fink/Rubin's statistics route, for example, legacy forced-photometry means, rounded astrometry and the rolling 12-month source count stay in the receipt. Every unmapped field is listed in its pair's ledger.</p>
+<p><strong>Band names in fixed paths aren't checked yet.</strong> A path that names a band directly, such as <code>photometry.y.psf.mag</code> on a ZTF object, is accepted even though ZTF has no y band; the condition is then unknown, never true. Quantifiers such as <code>for every {filter}</code> do use the declared bands.</p>
+<p><strong>Not computed by Alertissimo.</strong> Alertissimo doesn't convert magnitudes and fluxes, correct for extinction, recompute limits, merge light curves or fit models. Those are scientific choices, and the data you get back is the brokers' own, ready for them.</p>
+<details class="callout for-astronomers"><summary>For astronomers</summary><p>
+Lasair/ZTF: for SN 2023ixf, <code>objectData.jdmin</code> = JD 2461049.9927 (MJD 61049.49271) and <code>ncand</code> = 13 match exactly the 13 detections within 30 days before the last detection (MJD 61076.49521); <code>discMjd</code> = 60083.32300 and <code>count_all_candidates</code> = 111 match the full history. The mappings list <code>jdmin</code> before <code>discMjd</code> for <code>summary.time.first_mjd</code>, and <code>ncand</code> before <code>count_all_candidates</code> for <code>detection_count</code>; Lasair's SQL route (<code>query#jdmin</code>, <code>query#ncand</code>) has only the windowed columns. Rubin: <code>forced_photometry.&lt;band&gt;.psf.flux</code> maps <code>DiaSource.scienceFlux</code> (science image) and <code>DiaForcedSource.psfFlux</code> (difference image) on ALeRCE, Fink and Lasair; the DiaObject <code>scienceFluxMean</code> summaries use the same family. Ledgers: each pair's <code>unmapped_fields.yaml</code>.</p>
+</details>
+    </article>
+    <footer class="page-footer">Generated from <a href="https://github.com/sambolino/alertissimo/blob/main/docs/diversity/measurement.md"><code>docs/diversity/measurement.md</code></a> by <code>scripts/build_docs.py</code>. Edit the Markdown, not this page.</footer>
+  </main>
+</div>
+
+</body>
+</html>

@@ -34,6 +34,7 @@ SURVEYS = ("ztf", "lsst")
 DOCUMENTS = (
     ROOT / "docs" / "diversity" / "crossmatch.md",
     ROOT / "docs" / "diversity" / "classification.md",
+    ROOT / "docs" / "diversity" / "measurement.md",
 )
 
 # Depth letters, in display order: what kind of information a catalogue record can carry.
@@ -54,6 +55,12 @@ def mapping_keys(broker: str, survey: str) -> list[str]:
     document = yaml.safe_load((PROVIDERS / broker / survey / "mappings.yaml").read_text(encoding="utf-8"))
     mappings = document.get("mappings", document)
     return [key for key in mappings if isinstance(key, str) and key.startswith("crossmatch@")]
+
+
+def all_mapping_keys(broker: str, survey: str) -> list[str]:
+    document = yaml.safe_load((PROVIDERS / broker / survey / "mappings.yaml").read_text(encoding="utf-8"))
+    mappings = document.get("mappings", document)
+    return [key for key in mappings if isinstance(key, str)]
 
 
 def templated_producers(broker: str, survey: str) -> list[str]:
@@ -195,11 +202,100 @@ def taxonomy_unions() -> str:
     return "\n".join(lines)
 
 
+# Alert-level families of measurement records, in display order.
+MEASUREMENT_FAMILIES = (
+    ("photometry", "Photometry (detections and limits)"),
+    ("forced_photometry", "Forced photometry"),
+    ("calibration", "Calibration"),
+    ("image_metrics", "Image diagnostics"),
+    ("quality", "Real/bogus and quality"),
+    ("reference_image", "Reference image"),
+    ("solar_system", "Solar-system match"),
+    ("position", "Position"),
+    ("time", "Time"),
+    ("identity", "Identity"),
+    ("provenance", "Provenance"),
+)
+SURVEY_BANDS = {"ztf": {"g", "r", "i"}, "lsst": {"u", "g", "r", "i", "z", "y"}}
+
+
+def measurement_paths(broker: str, survey: str) -> set[str]:
+    """Distinct mapped measurement leaves, with survey band names folded into {filter}."""
+    prefix = f"measurement@{survey}:{broker}."
+    paths = set()
+    for key in all_mapping_keys(broker, survey):
+        if not key.startswith(prefix):
+            continue
+        parts = key[len(prefix):].split(".")
+        if len(parts) > 1 and parts[0] in ("photometry", "forced_photometry", "calibration") and parts[1] in SURVEY_BANDS[survey]:
+            parts[1] = "{filter}"
+        paths.add(".".join(parts))
+    return paths
+
+
+def measurement_matrix() -> str:
+    lines = ["| Family | " + " | ".join(pair_title(pair) for pair in PAIRS) + " |",
+             "|---|" + "---|" * len(PAIRS)]
+    paths = {pair: measurement_paths(*pair.split("/")) for pair in PAIRS}
+    for family, label in MEASUREMENT_FAMILIES:
+        cells = []
+        for pair in PAIRS:
+            count = sum(1 for path in paths[pair] if path.split(".")[0] == family)
+            cells.append(str(count) if count else "")
+        lines.append(f"| {label} | " + " | ".join(cells) + " |")
+    other = []
+    for pair in PAIRS:
+        count = sum(1 for path in paths[pair] if path.split(".")[0] not in dict(MEASUREMENT_FAMILIES))
+        other.append(str(count) if count else "")
+    lines.append("| Other | " + " | ".join(other) + " |")
+    return "\n".join(lines) + ("\n\nEach cell counts the distinct measurement paths a pair's mappings can fill, "
+                               "with the survey's band names folded together (so `photometry.g.psf.mag` and "
+                               "`photometry.r.psf.mag` count once). A count says what can arrive, not what every alert carries.")
+
+
+def feature_families() -> str:
+    lines = ["| Pair | Scope | Feature names | Declared version |", "|---|---|---|---|"]
+    for pair in PAIRS:
+        broker, survey = pair.split("/")
+        names_file = PROVIDERS / pair / "feature_names.yaml"
+        if names_file.exists():
+            declared = yaml.safe_load(names_file.read_text(encoding="utf-8"))
+            folded: dict[str, set[str]] = defaultdict(set)
+            for scope, names in declared["names"].items():
+                parts = scope.split(".")
+                if parts[0] == "photometry" and parts[1] in SURVEY_BANDS[survey]:
+                    parts[1] = "{filter}"
+                elif parts[0] == "color":
+                    parts[1] = "{filter1-filter2}"
+                folded[".".join(parts)].update(names)
+            for scope, names in sorted(folded.items()):
+                lines.append(f"| {pair_title(pair)} | `{scope}` | {len(names)} | `{declared['version']}` |")
+            continue
+        prefix = f"summary@{survey}:{broker}."
+        scopes: dict[str, set[str]] = defaultdict(set)
+        for key in all_mapping_keys(broker, survey):
+            if not key.startswith(prefix) or ".feature." not in f".{key[len(prefix):]}":
+                continue
+            rest = key[len(prefix):]
+            scope, _, name = rest.partition(".feature.") if ".feature." in rest else ("", "", rest[len("feature."):])
+            parts = scope.split(".")
+            if len(parts) > 1 and parts[0] == "photometry" and parts[1] in SURVEY_BANDS[survey]:
+                parts[1] = "{filter}"
+            scopes[".".join(parts + ["feature"]) if scope else "feature"].add(name)
+        for scope, names in sorted(scopes.items()):
+            lines.append(f"| {pair_title(pair)} | `{scope}` | {len(names)} | |")
+    return "\n".join(lines) + ("\n\nALeRCE's names come from its feature extractor and are listed per declared version in "
+                               "`feature_names.yaml`; the other pairs' names are fixed in their mappings. A per-band scope "
+                               "counts each name once, whichever bands carry it.")
+
+
 GENERATORS = {
     "crossmatch-matrix": crossmatch_matrix,
     "classifier-matrix": classifier_matrix,
     "taxonomy-tree": taxonomy_tree,
     "taxonomy-unions": taxonomy_unions,
+    "measurement-matrix": measurement_matrix,
+    "feature-families": feature_families,
 }
 BLOCK = re.compile(r"(<!-- generated:(?P<name>[a-z-]+) -->\n)(?P<body>.*?)(\n<!-- /generated:(?P=name) -->)", re.S)
 

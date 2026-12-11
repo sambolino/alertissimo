@@ -15,7 +15,7 @@ Everyone can use the worked examples. They are real Alertissimo programs, checke
 |---|---|---|
 | [Crossmatch diversity](crossmatch.md) | What was already known at this position in the sky, and who tells you? | Available |
 | [Classification diversity](classification.md) | What do the brokers think this object is, and how do their opinions combine? | Available |
-| Other diversities | How do brokers measure light, time and completeness differently? | Planned |
+| [Light, time and completeness](measurement.md) | How do brokers measure light, time and completeness differently? | Available |
 | [Glossary](glossary.md) | The vocabulary shared by all three | Available |
 
 ## The journey of an alert
