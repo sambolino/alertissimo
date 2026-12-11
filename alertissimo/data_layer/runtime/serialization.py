@@ -106,6 +106,7 @@ def portfolio_to_json(portfolio: Portfolio, *, indent: int = 2) -> str:
 
 CITATIONS_PATH = SEMANTIC_MODEL_ROOT / "citations.yaml"
 CITATION_GROUPS = {
+    "software": "Alertissimo",
     "surveys": "Surveys", "brokers": "Brokers", "services": "Services and software",
     "catalogues": "Catalogues", "classifiers": "Classifiers",
 }
@@ -124,6 +125,7 @@ def format_run_citations(receipts: Iterable[InternalExecutionProvenance], *, for
     routes = sorted({(receipt.broker, receipt.origin, receipt.endpoint) for receipt in receipts
                      if receipt.response_status_code is not None or receipt.status in (None, "success", "succeeded")})
     subjects: dict[str, set[str]] = {group: set() for group in CITATION_GROUPS}
+    subjects["software"].add("alertissimo")  # Every run is an Alertissimo run, answered calls or not.
     pairs = {}
     for broker, origin, endpoint in routes:
         if broker not in registry["brokers"] or origin not in registry["surveys"]:

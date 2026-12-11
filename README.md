@@ -51,7 +51,7 @@ if validation.is_runnable:
 
 `execute_dsl()` returns the finalized semantic workflow result and browser-safe serialization helpers while keeping raw provider payloads behind the execution boundary.
 
-`alertissimo.api.cite_run(result, format="text")` renders the credits for the completed run from its answered execution receipts, including empty responses and evidence for candidates removed later. Use `format="bibtex"` or `format="json"` for exports. Each format includes the digest of the citation registry used to render it.
+`alertissimo.api.cite_run(result, format="text")` renders the credits for the completed run from its answered execution receipts, including empty responses and evidence for candidates removed later. Use `format="bibtex"` or `format="json"` for exports. Each format lists Alertissimo's own paper first and includes the digest of the citation registry used to render it.
 
 Interactive clients should make continuation context explicit:
 
@@ -174,6 +174,23 @@ Offline multi-provider, batch, and expected-failure acceptance commands are docu
 
 ## Citation
 
-If you use Alertissimo in research, please cite the archived version corresponding to the code you used. Citation metadata is provided in [`CITATION.cff`](CITATION.cff), and GitHub exposes it through the **Cite this repository** action. The source repository is available at <https://github.com/sambolino/alertissimo>.
+If you use Alertissimo in research, please cite the paper first:
 
-The version-specific Zenodo DOI for the dissertation snapshot will be added after the `v0.1.0` release has been published and archived.
+> Vujčić, V., Srećković, V. A. & Babarogić, S. (2026). Alertissimo - a tool for orchestration of LSST broker streams. *Contributions of the Astronomical Observatory Skalnaté Pleso*, 56(1), 186–193. [doi:10.31577/caosp.2026.56.1.186](https://doi.org/10.31577/caosp.2026.56.1.186)
+
+```bibtex
+@ARTICLE{2026CoSka..56a.186V,
+      author = {Vujčić, V. and Srećković, V.A. and Babarogić, S.},
+      title = "{Alertissimo - a tool for orchestration of LSST broker streams}",
+      journal = {Contributions of the Astronomical Observatory Skalnaté Pleso},
+      year = "2026",
+      volume = {56},
+      number = {1},
+      pages = {186-193},
+      DOI = "10.31577/caosp.2026.56.1.186",
+      url = "https://doi.org/10.31577/caosp.2026.56.1.186",
+      adsurl = {https://ui.adsabs.harvard.edu/abs/2026CoSka..56a.186V}
+}
+```
+
+As a second reference, cite the archived version of the software you used. The version-specific Zenodo DOI will be added after the `v0.1.0` release has been published and archived. Citation metadata is in [`CITATION.cff`](CITATION.cff), which GitHub shows through the **Cite this repository** action with the paper as the preferred citation. `cite_run` lists the paper first for every run. The source repository is <https://github.com/sambolino/alertissimo>.

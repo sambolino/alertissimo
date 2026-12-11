@@ -105,7 +105,7 @@ requirements and explicit remaining decisions.</p>
 </code></pre></div>
 </div>
 <p><code>execute_dsl()</code> returns the finalized semantic workflow result and browser-safe serialization helpers while keeping raw provider payloads behind the execution boundary.</p>
-<p><code>alertissimo.api.cite_run(result, format="text")</code> renders the credits for the completed run from its answered execution receipts, including empty responses and evidence for candidates removed later. Use <code>format="bibtex"</code> or <code>format="json"</code> for exports. Each format includes the digest of the citation registry used to render it.</p>
+<p><code>alertissimo.api.cite_run(result, format="text")</code> renders the credits for the completed run from its answered execution receipts, including empty responses and evidence for candidates removed later. Use <code>format="bibtex"</code> or <code>format="json"</code> for exports. Each format lists Alertissimo's own paper first and includes the digest of the citation registry used to render it.</p>
 <p>Interactive clients should make continuation context explicit:</p>
 <div class="code-block" data-lang="python"><div class="highlight"><pre><span></span><code><span class="n">validation</span> <span class="o">=</span> <span class="n">validate_dsl</span><span class="p">(</span><span class="n">source</span><span class="p">,</span> <span class="n">continue_from</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
 <span class="k">if</span> <span class="n">validation</span><span class="o">.</span><span class="n">is_runnable</span><span class="p">:</span>
@@ -195,8 +195,25 @@ python<span class="w"> </span>scripts/build_docs.py<span class="w"> </span>--che
 <h2 id="orchestration-smoke-scenarios">Orchestration smoke scenarios<a class="headerlink" href="#orchestration-smoke-scenarios" title="Link to this section">#</a></h2>
 <p>Offline multi-provider, batch, and expected-failure acceptance commands are documented in <a href="https://github.com/sambolino/alertissimo/blob/main/scripts/smoke/README.md"><code>scripts/smoke/README.md</code></a>.</p>
 <h2 id="citation">Citation<a class="headerlink" href="#citation" title="Link to this section">#</a></h2>
-<p>If you use Alertissimo in research, please cite the archived version corresponding to the code you used. Citation metadata is provided in <a href="https://github.com/sambolino/alertissimo/blob/main/CITATION.cff"><code>CITATION.cff</code></a>, and GitHub exposes it through the <strong>Cite this repository</strong> action. The source repository is available at <a href="https://github.com/sambolino/alertissimo">https://github.com/sambolino/alertissimo</a>.</p>
-<p>The version-specific Zenodo DOI for the dissertation snapshot will be added after the <code>v0.1.0</code> release has been published and archived.</p>
+<p>If you use Alertissimo in research, please cite the paper first:</p>
+<blockquote>
+<p>Vujčić, V., Srećković, V. A. &amp; Babarogić, S. (2026). Alertissimo - a tool for orchestration of LSST broker streams. <em>Contributions of the Astronomical Observatory Skalnaté Pleso</em>, 56(1), 186–193. <a href="https://doi.org/10.31577/caosp.2026.56.1.186">doi:10.31577/caosp.2026.56.1.186</a></p>
+</blockquote>
+<div class="code-block" data-lang="bibtex"><div class="highlight"><pre><span></span><code><span class="nc">@ARTICLE</span><span class="p">{</span><span class="nl">2026CoSka..56a.186V</span><span class="p">,</span>
+<span class="w">      </span><span class="na">author</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s">{Vujčić, V. and Srećković, V.A. and Babarogić, S.}</span><span class="p">,</span>
+<span class="w">      </span><span class="na">title</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s">"{Alertissimo - a tool for orchestration of LSST broker streams}"</span><span class="p">,</span>
+<span class="w">      </span><span class="na">journal</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s">{Contributions of the Astronomical Observatory Skalnaté Pleso}</span><span class="p">,</span>
+<span class="w">      </span><span class="na">year</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s">"2026"</span><span class="p">,</span>
+<span class="w">      </span><span class="na">volume</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s">{56}</span><span class="p">,</span>
+<span class="w">      </span><span class="na">number</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s">{1}</span><span class="p">,</span>
+<span class="w">      </span><span class="na">pages</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s">{186-193}</span><span class="p">,</span>
+<span class="w">      </span><span class="na">DOI</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s">"10.31577/caosp.2026.56.1.186"</span><span class="p">,</span>
+<span class="w">      </span><span class="na">url</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s">"https://doi.org/10.31577/caosp.2026.56.1.186"</span><span class="p">,</span>
+<span class="w">      </span><span class="na">adsurl</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s">{https://ui.adsabs.harvard.edu/abs/2026CoSka..56a.186V}</span>
+<span class="p">}</span>
+</code></pre></div>
+</div>
+<p>As a second reference, cite the archived version of the software you used. The version-specific Zenodo DOI will be added after the <code>v0.1.0</code> release has been published and archived. Citation metadata is in <a href="https://github.com/sambolino/alertissimo/blob/main/CITATION.cff"><code>CITATION.cff</code></a>, which GitHub shows through the <strong>Cite this repository</strong> action with the paper as the preferred citation. <code>cite_run</code> lists the paper first for every run. The source repository is <a href="https://github.com/sambolino/alertissimo">https://github.com/sambolino/alertissimo</a>.</p>
     </article>
     <footer class="page-footer">Generated from <a href="https://github.com/sambolino/alertissimo/blob/main/README.md"><code>README.md</code></a> by <code>scripts/build_docs.py</code>. Edit the Markdown, not this page.</footer>
   </main>

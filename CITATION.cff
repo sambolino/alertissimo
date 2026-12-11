@@ -1,5 +1,5 @@
 cff-version: 1.2.0
-message: "If you use this software, please cite the version you used."
+message: "If you use Alertissimo, please cite the paper below (preferred-citation) and, as a second reference, the archived version of the software you used."
 title: "Alertissimo"
 type: software
 authors:
@@ -20,3 +20,21 @@ abstract: >-
   heterogeneous astronomical transient-alert brokers. It separates scientific
   workflow intent from physical provider interfaces, normalizes broker responses
   into shared semantic structures, and preserves execution provenance.
+preferred-citation:
+  type: article
+  title: "Alertissimo - a tool for orchestration of LSST broker streams"
+  authors:
+    - family-names: "Vujčić"
+      given-names: "V."
+    - family-names: "Srećković"
+      given-names: "V. A."
+    - family-names: "Babarogić"
+      given-names: "S."
+  journal: "Contributions of the Astronomical Observatory Skalnaté Pleso"
+  year: 2026
+  volume: 56
+  issue: 1
+  start: 186
+  end: 193
+  doi: "10.31577/caosp.2026.56.1.186"
+  url: "https://doi.org/10.31577/caosp.2026.56.1.186"
