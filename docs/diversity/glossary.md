@@ -97,6 +97,27 @@ Terms used across the diversity documents. Each entry starts with a plain explan
 **Upper limit**
 : The faintest brightness a measurement could have detected. "Fainter than 21" means nothing was seen, down to magnitude 21.
 
+**Difference image**
+: A new image minus a deep reference image of the same field, so that only what changed remains. Transients are found, and usually measured, on difference images; a measurement on the *science image* (the new image itself) also includes everything that was already there, such as a host galaxy.
+
+**PSF photometry**
+: Measuring a source by fitting the shape a point of light makes in that image (its point-spread function). The standard for transients; *aperture photometry* instead adds up the light inside a circle.
+
+**Forced photometry**
+: A measurement at a fixed position, made whether or not anything was detected there. Where nothing is there, the result is near zero and can be negative, because noise goes both ways.
+
+**Light curve**
+: An object's brightness over time: its detections, and its upper limits or forced measurements.
+
+**Feature**
+: A number computed from a light curve to describe its shape, such as its amplitude, rise time or period. Each broker computes its own, with its own software and names.
+
+**Real/bogus score**
+: A machine-learned estimate that a detection is a real astrophysical source rather than an artefact of image subtraction. Rubin calls its version *reliability*.
+
+**Completeness**
+: Whether a search returned everything it should have. A search cut off at a row limit is incomplete even if its answer looks normal; Alertissimo reports that as a failure, not as a result.
+
 **Parallax**
 : The tiny yearly wobble of a nearby star's position as the Earth orbits the Sun, measured in milliarcseconds (mas). A significant parallax means the source is a star in our Galaxy, not a distant galaxy.
 

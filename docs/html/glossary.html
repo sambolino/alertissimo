@@ -20,6 +20,7 @@
 <li><a href="diversity.html">Broker diversity</a></li>
 <li><a href="crossmatch-diversity.html">Crossmatch diversity</a></li>
 <li><a href="classification-diversity.html">Classification diversity</a></li>
+<li><a href="measurement-diversity.html">Light, time and completeness</a></li>
 <li><a href="glossary.html" aria-current="page">Glossary</a></li>
 </ul>
 <p class="nav-group">Introduction</p><ul>
@@ -133,6 +134,20 @@
 <dd>Measuring brightness. A catalogue's photometry is its magnitudes or fluxes in each of its bands.</dd>
 <dt><strong>Upper limit</strong></dt>
 <dd>The faintest brightness a measurement could have detected. "Fainter than 21" means nothing was seen, down to magnitude 21.</dd>
+<dt><strong>Difference image</strong></dt>
+<dd>A new image minus a deep reference image of the same field, so that only what changed remains. Transients are found, and usually measured, on difference images; a measurement on the <em>science image</em> (the new image itself) also includes everything that was already there, such as a host galaxy.</dd>
+<dt><strong>PSF photometry</strong></dt>
+<dd>Measuring a source by fitting the shape a point of light makes in that image (its point-spread function). The standard for transients; <em>aperture photometry</em> instead adds up the light inside a circle.</dd>
+<dt><strong>Forced photometry</strong></dt>
+<dd>A measurement at a fixed position, made whether or not anything was detected there. Where nothing is there, the result is near zero and can be negative, because noise goes both ways.</dd>
+<dt><strong>Light curve</strong></dt>
+<dd>An object's brightness over time: its detections, and its upper limits or forced measurements.</dd>
+<dt><strong>Feature</strong></dt>
+<dd>A number computed from a light curve to describe its shape, such as its amplitude, rise time or period. Each broker computes its own, with its own software and names.</dd>
+<dt><strong>Real/bogus score</strong></dt>
+<dd>A machine-learned estimate that a detection is a real astrophysical source rather than an artefact of image subtraction. Rubin calls its version <em>reliability</em>.</dd>
+<dt><strong>Completeness</strong></dt>
+<dd>Whether a search returned everything it should have. A search cut off at a row limit is incomplete even if its answer looks normal; Alertissimo reports that as a failure, not as a result.</dd>
 <dt><strong>Parallax</strong></dt>
 <dd>The tiny yearly wobble of a nearby star's position as the Earth orbits the Sun, measured in milliarcseconds (mas). A significant parallax means the source is a star in our Galaxy, not a distant galaxy.</dd>
 </dl>

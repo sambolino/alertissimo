@@ -28,6 +28,11 @@ documents:
     title: Classification diversity
     group: Broker diversity
     summary: What the brokers think an object is, in one vocabulary, and how their answers combine.
+  - source: docs/diversity/measurement.md
+    output: measurement-diversity.html
+    title: Light, time and completeness
+    group: Broker diversity
+    summary: How brokers measure brightness, keep time and history, describe light curves and search the sky differently.
   - source: docs/diversity/glossary.md
     output: glossary.html
     title: Glossary
