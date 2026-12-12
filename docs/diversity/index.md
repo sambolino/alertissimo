@@ -93,6 +93,26 @@ Its ZTF identifier wasn't assumed: each broker was asked for objects within 10 a
 >
 > SN 2023ixf: TNS position RA 210.910674°, Dec +54.311651°. AT 2026qhm: RA 62.457625°, Dec −48.481490° (TNS position as delivered by Lasair).
 
+### Documentation sets
+
+A filter or a `confirm` selects among candidates, so the documents show them working on **sets** of objects, one per survey, and report what each keeps and drops. A program about one named object is a plain retrieval, and the text says what came back.
+
+| Object | ZTF | Rubin | What it is |
+|---|---|---|---|
+| **SN 2023ixf** | `ZTF23aaklqou` | | the running example above; too far north for Rubin |
+| **SN 2026gzf** | `ZTF26aaonmha` | `314003014107006318` | a broad-lined Type Ic supernova at redshift 0.034, the optical counterpart of the X-ray transient EP 260321a, with ZTF and Rubin light curves and reported pre-explosion activity |
+| **AT 2026pab** | `ZTF26abbrrpr` | `170503521580875964` | a supernova candidate first seen by Rubin in the z band and reported from ZTF a week later |
+| **AT 2026ekf** | `ZTF26aahjpbx` | `170032917163016282` | a transient discovered by Rubin in February 2026 with a 25-day rise and a blue colour, later followed by ZTF |
+| **AT 2026qhm** | | `170587117485817955` | the Rubin running example above; too far south for ZTF |
+| **3C 273** | `ZTF20aaywnna` | | the first quasar ever identified; a steady, bright non-transient for contrast |
+
+**The ZTF set** is `ZTF23aaklqou, ZTF26aaonmha, ZTF26abbrrpr, ZTF20aaywnna, ZTF26aahjpbx`; **the Rubin set** is `170587117485817955, 170032917163016282, 314003014107006318, 170503521580875964`.
+
+The pairs weren't assumed either. Each set was matched against the other survey by position, within 1 arcsecond, and the matches found exactly these three pairs. 3C 273 was found on ZTF by a 5-arcsecond cone through every broker; on Rubin no broker returned an object for it.
+
+> **For astronomers**
+> Captured on 12 December 2026 at commit `cf946ad` (DSL version 38) with `scripts/capture_doc_examples.py`; programs and outcomes are in the [capture summary](evidence/2026-12-12-capture-summary.md), and the records the documents quote are in [`2026-12-12-measurement.json`](evidence/2026-12-12-measurement.json). Sources for the objects: SN 2026gzf, arXiv:2606.10011 and arXiv:2606.10009; AT 2026pab, its TNS report; AT 2026ekf, TNS AstroNote 2026-67. 3C 273: RA 187.27791596°, Dec +2.05238857°.
+
 ## How to read the boxes
 
 > **Note**

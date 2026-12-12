@@ -2,7 +2,7 @@
 
 *How brokers measure and report transients differently.*
 
-A transient is, above all, a change in brightness. Every broker records that change, but not in the same units, not from the same images, not over the same stretch of history and not with the same supporting detail. This document shows those differences concretely, and why it is worth having all of them. It follows the two running examples of the series (see the [introduction](index.md#running-examples)): the bright supernova SN 2023ixf, observed by ZTF, and the faint Rubin transient AT 2026qhm. Terms are defined in the [glossary](glossary.md#light-and-measurement).
+A transient is, above all, a change in brightness. Every broker records that change, but not in the same units, not from the same images, not over the same stretch of history and not with the same supporting detail. This document shows those differences concretely, and why it is worth having all of them. It follows the running examples of the series, the bright supernova SN 2023ixf on ZTF and the faint Rubin transient AT 2026qhm, and the [documentation sets](index.md#documentation-sets): one set of objects per survey, including three transients seen by both. Terms are defined in the [glossary](glossary.md#light-and-measurement).
 
 ## 1. Photometry: measuring light
 
@@ -31,29 +31,36 @@ For SN 2023ixf the brokers deliver ZTF magnitudes; for AT 2026qhm, Rubin fluxes:
 | Where nothing was detected | upper limits (limiting magnitudes) | forced photometry, which can be negative |
 | Bands | g, r, i | u, g, r, i, z, y |
 
+**One supernova, two surveys.** SN 2026gzf was observed by both. Matching the ZTF set against Rubin by position finds its Rubin counterpart:
+
 ```dsl
-objects 170587117485817955 from lsst via alerce
-with lightcurve via alerce
-filter count(measurement@lsst:alerce where photometry.g.psf.flux > 2000) >= 1
+objects ZTF23aaklqou, ZTF26aaonmha, ZTF26abbrrpr, ZTF20aaywnna from ztf via lasair
+match from lsst via lasair on position inside 1arcsec
 ```
 
-Holds for AT 2026qhm: its first three g-band detections on 26 June 2026 are between 2635 and 2889 nJy, magnitude 22.7 to 22.8.
+Two matches: SN 2026gzf (`ZTF26aaonmha` with Rubin's `314003014107006318`) and AT 2026pab (`ZTF26abbrrpr` with `170503521580875964`). SN 2023ixf and 3C 273 have no Rubin counterpart and are dropped. Each object keeps its own survey identity; the pair is linked, not merged.
+
+At its brightest, SN 2026gzf was r = 16.98 in ZTF on 5 April 2026, and 571,275 nJy in Rubin's r band the next night, which is magnitude 17.01. The same supernova, in two units, from two telescopes, agrees to a few hundredths of a magnitude. The bands are not identical, so a small difference is expected; Alertissimo keeps both as delivered and never converts one into the other.
+
+**Measuring "nothing".** Forced photometry on Rubin can be negative:
 
 ```dsl
-objects 170587117485817955 from lsst via lasair
+objects 170587117485817955, 170032917163016282, 314003014107006318, 170503521580875964 from lsst via lasair
 with lightcurve via lasair
 filter count(measurement@lsst:lasair where forced_photometry.z.psf.flux < 0) >= 1
 ```
 
-Holds for AT 2026qhm: one forced measurement in the z band, on 9 July 2026, is −2172 ± 549 nJy, a measurement consistent with nothing there.
+Keeps AT 2026qhm and SN 2026gzf. For AT 2026qhm, one z-band forced measurement on 9 July 2026 is −2172 ± 549 nJy, consistent with nothing there. The other two are **unknown**, not dropped. A count can show that at least one measurement qualifies, but it can't show that none does, because a broker's history is not known to be complete. Chapter 6 comes back to completeness.
+
+**Looking and seeing nothing.** On ZTF, an upper limit records how faint a source could have been and still been missed:
 
 ```dsl
-objects ZTF23aaklqou from ztf via lasair
+objects ZTF23aaklqou, ZTF26aaonmha, ZTF26abbrrpr, ZTF20aaywnna, ZTF26aahjpbx from ztf via lasair
 with lightcurve via lasair
-filter count(measurement@ztf:lasair where photometry.g.upper_limit = true and time.mjd < 60083.3) >= 1
+filter count(measurement@ztf:lasair where photometry.r.upper_limit = true and photometry.r.limit.mag > 20.5) >= 1
 ```
 
-Holds for SN 2023ixf: ZTF looked at M101 in the weeks before the explosion and saw nothing. Its earliest limit is from 21 April 2023, four weeks before the first detection on 19 May.
+Keeps SN 2023ixf and AT 2026ekf's ZTF counterpart, where ZTF looked in the r band and saw nothing down to fainter than magnitude 20.5. For SN 2023ixf the earliest limit is from 21 April 2023, four weeks before the first detection. The other three are unknown, for the reason above.
 
 > **For astronomers**
 > ZTF magnitudes are `magpsf` (PSF-fit on the difference image), `magap` and `magapbig` (aperture), with `diffmaglim` for non-detections; Alertissimo maps them to `photometry.<band>.psf.mag`, `.aperture.mag`, `.aperture.large.mag` and `.limit.mag`, with `photometry.<band>.upper_limit` true on limits. Rubin `psfFlux` and `apFlux` (DiaSource, difference image, nJy) map to `photometry.<band>.psf.flux` and `.aperture.flux`. Magnitudes are AB in both surveys: m = 31.4 − 2.5 log₁₀(f / nJy). The difference-image sign is kept: ZTF's `isdiffpos` is `image_metrics.is_positive`; Rubin fluxes are signed. Alertissimo never converts between magnitude and flux, and never recomputes a limit. Rubin's science-image fluxes have a known mapping problem; see [chapter 8](#8-what-is-not-there-and-why).
@@ -91,6 +98,26 @@ Clocks differ too. ZTF times are in **UTC**, civil time, which occasionally inse
 
 Proving these needs history. "The first detection was in May" is only true if the broker's record of earlier detections is complete. Alertissimo admits a temporal form on a pair only where it can establish that, and otherwise rejects the program instead of guessing. The [discovery reference](../discovery_integration.md#eight-providersurvey-support-matrix) lists which pairs admit which forms, and why.
 
+**When did it start?** The answer depends on who was looking. SN 2026gzf exploded on 21 March 2026, when the X-ray satellite Einstein Probe caught its shock breakout as EP 260321a. Ask each survey's set which objects were first detected before 21 March (MJD 61120):
+
+```dsl
+objects 170587117485817955, 170032917163016282, 314003014107006318, 170503521580875964 from lsst via alerce
+with lightcurve via alerce
+filter summary@lsst:alerce.time.first_mjd < 61120
+```
+
+On Rubin this keeps SN 2026gzf and AT 2026ekf, and drops AT 2026qhm and AT 2026pab. The same question on ZTF:
+
+```dsl
+objects ZTF23aaklqou, ZTF26aaonmha, ZTF26abbrrpr, ZTF20aaywnna, ZTF26aahjpbx from ztf via alerce
+with lightcurve via alerce
+filter summary@ztf:alerce.time.first_mjd < 61120
+```
+
+On ZTF it keeps SN 2023ixf, 3C 273 and AT 2026ekf, and drops SN 2026gzf and AT 2026pab.
+
+So the same supernova is "older than the explosion" in one survey and not in the other. ZTF first detected SN 2026gzf on 22 March, the night after the explosion. Rubin, which goes much deeper, has a detection at its position on 18 January, two months earlier. That is consistent with the pre-explosion activity its discoverers report, though one faint detection is not proof of it. Neither answer is wrong: each says what that survey saw. A question about "when it started" is a question about a survey's history, and Alertissimo keeps the two histories apart.
+
 > **For astronomers**
 > ZTF `jd` (UTC) maps to `time.mjd` as JD − 2400000.5; Rubin `midpointMjdTai` maps to `time.mjd` unchanged (TAI), and Rubin's `timeProcessedMjdTai` to `time.processed_mjd`. Summary first and last times keep each broker's clock (UTC for ZTF, TAI for Rubin). Time windows take timezone-aware ISO 8601 bounds, as in `within ["2026-06-01T00:00:00Z", "2026-07-01T00:00:00Z"]`; a bare date is rejected. `within` means at least one valid ordinary detection in the closed interval ending at the execution's pinned reference time. It is not first or last detection, interval overlap, processing time, or a count of limits. The contracts are in [Temporal meaning and completeness](../discovery_integration.md#temporal-meaning-and-completeness).
 
@@ -125,12 +152,12 @@ ALeRCE's names come from its feature extractor and are listed per declared versi
 **Only one version is queryable.** ALeRCE recomputes features with new software releases and may return several versions for one object. Mixing versions would compare numbers computed differently, so each pair declares one extractor version, and features from any other version are kept in the receipt but not offered as paths.
 
 ```dsl
-objects ZTF23aaklqou from ztf via alerce
+objects ZTF23aaklqou, ZTF26aaonmha, ZTF26abbrrpr, ZTF20aaywnna, ZTF26aahjpbx from ztf via alerce
 with summary.feature via alerce
 filter summary@ztf:alerce.feature.Timespan > 900
 ```
 
-Holds for SN 2023ixf: ALeRCE's features span 993 days of ZTF data.
+Keeps SN 2023ixf, whose features span 993 days of ZTF data. Drops SN 2026gzf (64 days), AT 2026pab (35) and AT 2026ekf (13). 3C 273 is **unknown**: with only four ZTF detections, ALeRCE has computed no features for it, and a missing feature is never taken as a small one.
 
 > **For astronomers**
 > ALeRCE features come from its feature step (`query_features`), filtered to the declared version on every payload (`row_filter`): ZTF `27.5.7a32.dev1`, Rubin `27.9.0`. Paths are `summary@<survey>:alerce.feature.<name>` (object-level, `fid` 0), `.photometry.<band>.feature.<name>` and `.color.<b1-b2>.feature.<name>`; ALeRCE's `get_summary` request (DSL version 37) asks for them. ANTARES's are the `malanchev_features_v1` light-curve features on locus properties, per band. Fink/ZTF's six are blazar statistics and `is_transient`; Fink/Rubin's two are ELEPHANT KS-test scores. Rubin summaries also carry the survey's DiaObject statistics (`photometry.<band>.psf.flux.mean`, `.sigma`, `.maximum_slope` in nJy and nJy/day, TAI). Names keep their case; `/` becomes `_`.
@@ -168,12 +195,12 @@ Each cell counts the distinct measurement paths a pair's mappings can fill, with
 On ZTF, Fink and ANTARES pass on most of the alert packet; ALeRCE and Lasair pass on the essentials. On Rubin the alert packet itself is much richer, and every broker carries most of it, while Fink/Rubin adds 37 solar-system fields.
 
 ```dsl
-objects ZTF23aaklqou from ztf via fink
+objects ZTF23aaklqou, ZTF26aaonmha, ZTF26abbrrpr, ZTF20aaywnna, ZTF26aahjpbx from ztf via fink
 with lightcurve via fink
 filter count(measurement@ztf:fink where quality.real_bogus < 0.5) >= 1
 ```
 
-Holds for SN 2023ixf: one of its alerts has a deep-learning real/bogus score of 0.46, while most score above 0.9. A single low score among many high ones is a reason to look at that alert, not to doubt the object.
+Keeps SN 2023ixf: one of its alerts has a deep-learning real/bogus score of 0.46, while most score above 0.9. A single low score among many high ones is a reason to look at that alert, not to doubt the object. Three others are unknown, as for every count, and 3C 273 isn't in the result at all: Fink has no record of it.
 
 > **For astronomers**
 > ZTF `rb` (random forest, version string such as `t17_f5_c3`) maps to `quality.rf_real_bogus` and `drb` to `quality.real_bogus`, each with `.version`. Rubin `reliability` maps to `quality.reliability`. ZTF `distnr`, `magnr` and `sharpnr` describe the nearest reference-image source (`reference_image.nearest_source.*`); ALeRCE's `mean_distnr` feature for SN 2023ixf is 4.20 pixels (ZTF's 1.01″ pixels). ZTF `ssdistnr`, `ssmagnr` and `ssnamenr` map under `solar_system` on Fink, Lasair and ANTARES. Rubin pixel flags, dipole, trail and shape moments map under `image_metrics`. The table is generated by `scripts/diversity_tables.py` from each pair's `mappings.yaml`.
@@ -198,6 +225,17 @@ inside (210.910674, 54.31165, 10arcsec)
 
 Two objects for ALeRCE. The second, ZTF18aaksqum, is an older ZTF object 8″ from the supernova. Why Lasair and Fink don't return it isn't established; both answered without an error.
 
+A cone of radius 5″ around the quasar 3C 273 shows bigger differences, on both surveys:
+
+| Broker | ZTF | Rubin |
+|---|---|---|
+| ALeRCE | 3: ZTF20aaywnna (3C 273) and two older ZTF objects, ZTF18acvgvir and ZTF19aailyqo | failed: Alertissimo asked for more rows per page than ALeRCE's Rubin service allows |
+| Lasair | the same 3 | nothing |
+| ANTARES | 2: ZTF20aaywnna and ZTF18acvgvir | 2 results, both ANTARES loci with ZTF object IDs and no Rubin identity |
+| Fink | nothing, with the incompleteness warning | nothing, with the incompleteness warning |
+
+Fink returning nothing for one of the best-known objects in the sky is exactly what the warning is for: an empty answer from Fink's cone search is not evidence of absence. The two Rubin failures are Alertissimo's, and are described in [chapter 8](#8-what-is-not-there-and-why).
+
 **Why the warning on Fink?** Fink's cone search reads a limited number of alert rows from each fixed patch of sky before it applies the circle. In a crowded patch, rows can be cut before your object is reached, and the response doesn't say so. Alertissimo sends the largest limit Fink allows on ZTF, and still marks every Fink cone result as possibly incomplete. On Rubin the limit is lower and can't be raised, and live checks found objects missing even below it. That is why time windows and `latest` aren't offered on Fink cones.
 
 **Alertissimo fails rather than truncates.** When a response reaches a broker's row limit, the result might be cut, and an empty or short answer would look like a real one. Alertissimo treats that as a failure with a reason, not as a complete answer. "Nothing found" is reported only when the search was complete.
@@ -212,7 +250,7 @@ inside (210.910674, 54.31165, 10arcsec)
 Two objects: ALeRCE's second one is added to what Lasair and Fink found, and each object's portfolio records which brokers reported it.
 
 > **For astronomers**
-> Fink/ZTF cones cap alert rows per fixed HEALPix pixel (`nside` = 128) before grouping and spatial filtering; Alertissimo sends `n` = 10000 and attaches `provider_truncation_possible:`. Fink/Rubin caps at 100 rows per `nside` = 1024 pixel, and live checks on 3 December 2026 found unexplained omissions below that cap. Splitting a cone doesn't subdivide the pixels. Fink class discovery counts alert rows (default `n` = 100) and fails at the limit; the anomaly route fails at `n` = 1000. Lasair's upstream cone helper can hide a database error as an empty response, which no client can detect. Coverage per pair and form: [Discovery support](../discovery_integration.md#eight-providersurvey-support-matrix); dated evidence: [production cone comparisons](../provider_field_coverage.md#production-cone-comparisons-3-december-2026).
+> Fink/ZTF cones cap alert rows per fixed HEALPix pixel (`nside` = 128) before grouping and spatial filtering; Alertissimo sends `n` = 10000 and attaches `provider_truncation_possible:`. Fink/Rubin caps at 100 rows per `nside` = 1024 pixel, and live checks on 3 December 2026 found unexplained omissions below that cap. Splitting a cone doesn't subdivide the pixels. Fink class discovery counts alert rows (default `n` = 100) and fails at the limit; the anomaly route fails at `n` = 1000. Lasair's upstream cone helper can hide a database error as an empty response, which no client can detect. Coverage per pair and form: [Discovery support](../discovery_integration.md#eight-providersurvey-support-matrix); dated evidence: [production cone comparisons](../provider_field_coverage.md#production-cone-comparisons-3-december-2026). The 3C 273 cones are from the 12 December 2026 capture: [`2026-12-12-measurement.json`](evidence/2026-12-12-measurement.json), under `quasar_3c273`.
 
 ## 7. Why several brokers are better than one
 
@@ -225,15 +263,22 @@ Two objects: ALeRCE's second one is added to what Lasair and Fink found, and eac
 | ANTARES | 109, the same | 182 | the same |
 | Fink | 80 (62 g, 18 r), all among the 109 | 176 | the same |
 
-Fink's 29 missing detections all date from 11 February 2024 onwards, but it still has others from that period, up to the last one:
+Fink's 29 missing detections all date from 11 February 2024 onwards, but it still has others from that period, up to the last one. The reason for the gaps isn't established. Asking several brokers shows them at once; asking only Fink would hide them.
+
+The same happens on Rubin. For AT 2026ekf, seen by both surveys:
+
+| Broker | Rubin detections | ZTF detections (ZTF26aahjpbx) |
+|---|---|---|
+| ALeRCE | 91 (37 g, 21 r, 33 i), from 19 February 2026 | 28, from 23 February 2026 |
+| Lasair | 91, the same | 28, the same |
+| Fink | 63 | 9 |
 
 ```dsl
-objects ZTF23aaklqou from ztf via fink
-with lightcurve via fink
-filter count(measurement@ztf:fink where time.mjd > 60351 and photometry.g.psf.mag < 30) >= 1
+objects 170587117485817955, 170032917163016282, 314003014107006318, 170503521580875964 from lsst via alerce, fink, lasair
+with lightcurve via alerce, fink, lasair
 ```
 
-Holds: Fink has g-band detections after 11 February 2024 (MJD 60351). The reason for the gaps isn't established. Asking several brokers shows them at once; asking only Fink would hide them.
+Four portfolios, one per Rubin object, each with three brokers' measurements in their own channels.
 
 ```dsl
 objects ZTF23aaklqou from ztf via alerce, fink, lasair
@@ -242,27 +287,35 @@ with lightcurve via alerce, fink, lasair
 
 One portfolio for SN 2023ixf, with each broker's measurements in its own channel. Nothing is merged, so the same observation reported by three brokers appears three times, each with its source.
 
-**The same alert, different snapshots.** On Rubin the alert packet carries the history, so the brokers agree more: ALeRCE, Fink and Lasair hold the same 16 detections of AT 2026qhm, in g, r, i and z. Their forced photometry differs slightly: Fink has three fewer z-band forced measurements, all from 9 July 2026, including the negative one. The reason isn't established.
+**The same alert, different snapshots.** On Rubin the alert packet carries the history, so for a young object the brokers agree: ALeRCE, Fink and Lasair hold the same 16 detections of AT 2026qhm, in g, r, i and z. Their forced photometry differs slightly: Fink has three fewer z-band forced measurements, all from 9 July 2026, including the negative one. The reason isn't established.
 
 **Different detail.** Fink and ANTARES pass on the ZTF image diagnostics; ALeRCE and Lasair pass on less (chapter 5). ALeRCE and ANTARES compute features; the others mostly don't (chapter 4). Lasair can be searched with SQL-style conditions on its summaries.
 
 > **For astronomers**
-> Counts are distinct (time, band) pairs from the 9 December 2026 captures, normalised with the current mappings. The two extra ALeRCE records are repeated rows for two r-band times. Lasair's extra records come from its two routes (`object` and `lightcurves`), and Fink's from its two requests (with and without `withupperlim`); each is kept with its own receipt. ANTARES lacks the single i-band limit. Rubin forced points: 27 distinct (time, band) values on ALeRCE and Lasair, 24 on Fink (missing z at MJD 61230.42161, 61230.42206 and 61230.42253, TAI). Evidence: [`2026-12-10-measurement.json`](evidence/2026-12-10-measurement.json).
+> Counts are distinct (time, band) pairs from the 9 December 2026 captures, normalised with the current mappings. The two extra ALeRCE records are repeated rows for two r-band times. Lasair's extra records come from its two routes (`object` and `lightcurves`), and Fink's from its two requests (with and without `withupperlim`); each is kept with its own receipt. ANTARES lacks the single i-band limit. Rubin forced points: 27 distinct (time, band) values on ALeRCE and Lasair, 24 on Fink (missing z at MJD 61230.42161, 61230.42206 and 61230.42253, TAI). Evidence: [`2026-12-10-measurement.json`](evidence/2026-12-10-measurement.json). AT 2026ekf's counts, and every result over the documentation sets in this document, are from the 12 December 2026 capture, replayed with the current mappings: [`2026-12-12-measurement.json`](evidence/2026-12-12-measurement.json), with per-object tallies of detections, limits and negative forced fluxes by band, and [the capture summary](evidence/2026-12-12-capture-summary.md).
 
 ## 8. What is not there, and why
 
-**Two defects found while writing this document,** both to be fixed in follow-up work:
+**Defects found while writing this document,** all to be fixed in follow-up work:
 
 > **Limitation**
 > **Lasair/ZTF's object summary covers only the last 30 days.** Lasair's `jdmin`, `jdmax` and `ncand` describe the history carried by the latest alert, which reaches back 30 days, not the object's whole history. For SN 2023ixf the summary says 13 detections, the first on 9 January 2026, while Lasair's own light curve has 109 distinct detections, from 19 May 2023. Lasair reports the true discovery date in another field, and Alertissimo keeps that too, but the summary's detection count and first time are wrong for any object whose detections span more than 30 days. Summary conditions and `first within` on Lasair/ZTF are affected.
 
+Compare the same question asked of ALeRCE and of Lasair:
+
 ```dsl
-objects ZTF23aaklqou from ztf via lasair
-with lightcurve via lasair
-filter summary@ztf:lasair.detection_count > 100
+objects ZTF23aaklqou, ZTF26aaonmha, ZTF26abbrrpr, ZTF20aaywnna, ZTF26aahjpbx from ztf via alerce
+with lightcurve via alerce
+filter summary@ztf:alerce.detection_count > 20
 ```
 
-Today this is false for SN 2023ixf (13), although Lasair holds 109 of its detections. The same window decides time selection:
+```dsl
+objects ZTF23aaklqou, ZTF26aaonmha, ZTF26abbrrpr, ZTF20aaywnna, ZTF26aahjpbx from ztf via lasair
+with lightcurve via lasair
+filter summary@ztf:lasair.detection_count > 20
+```
+
+ALeRCE keeps SN 2023ixf (111 detections), SN 2026gzf (39) and AT 2026ekf (28). Lasair today keeps only AT 2026ekf, the one object whose detections all fall within 30 days: its summary says 13 for SN 2023ixf and 14 for SN 2026gzf. The first detection times are off in the same way, for SN 2026gzf (25 April instead of 22 March) as much as for 3C 273 (April 2022 instead of spring 2020). The same window decides time selection:
 
 ```dsl
 objects from ztf via lasair
@@ -275,6 +328,9 @@ Today this returns nothing, although SN 2023ixf was discovered in that window.
 > **Limitation**
 > **On Rubin, one forced-photometry path holds two different measurements.** `forced_photometry.<band>.psf.flux` receives both Rubin's forced flux on the *difference* image (from forced-source rows) and its forced flux on the *science* image (from detection rows). For AT 2026qhm on 9 July, the r band shows 2695 nJy and 5706 nJy at the same moment: the first is the transient's change, the second includes its host galaxy. They are different quantities and must not share a path. Until the fix, compare forced fluxes only with their receipts at hand.
 
+> **Limitation**
+> **Two Rubin cone searches fail.** ALeRCE's Rubin cone search asks for 1000 rows per page, and ALeRCE's Rubin service accepts at most 200, so it fails every time. ANTARES's Rubin cone search returns every ANTARES locus in the circle, and Alertissimo labels loci that have no Rubin identity, such as ZTF-only ones, as Rubin objects without an object ID. Near 3C 273 it returned two such loci.
+
 **Not mapped yet.** Some delivered values aren't mapped, each with a recorded reason. On Fink/Rubin's statistics route, for example, legacy forced-photometry means, rounded astrometry and the rolling 12-month source count stay in the receipt. Every unmapped field is listed in its pair's ledger.
 
 **Band names in fixed paths aren't checked yet.** A path that names a band directly, such as `photometry.y.psf.mag` on a ZTF object, is accepted even though ZTF has no y band; the condition is then unknown, never true. Quantifiers such as `for every {filter}` do use the declared bands.
@@ -282,4 +338,4 @@ Today this returns nothing, although SN 2023ixf was discovered in that window.
 **Not computed by Alertissimo.** Alertissimo doesn't convert magnitudes and fluxes, correct for extinction, recompute limits, merge light curves or fit models. Those are scientific choices, and the data you get back is the brokers' own, ready for them.
 
 > **For astronomers**
-> Lasair/ZTF: for SN 2023ixf, `objectData.jdmin` = JD 2461049.9927 (MJD 61049.49271) and `ncand` = 13 match exactly the 13 detections within 30 days before the last detection (MJD 61076.49521); `discMjd` = 60083.32300 and `count_all_candidates` = 111 match the full history. The mappings list `jdmin` before `discMjd` for `summary.time.first_mjd`, and `ncand` before `count_all_candidates` for `detection_count`; Lasair's SQL route (`query#jdmin`, `query#ncand`) has only the windowed columns. Rubin: `forced_photometry.<band>.psf.flux` maps `DiaSource.scienceFlux` (science image) and `DiaForcedSource.psfFlux` (difference image) on ALeRCE, Fink and Lasair; the DiaObject `scienceFluxMean` summaries use the same family. Ledgers: each pair's `unmapped_fields.yaml`.
+> Lasair/ZTF: for SN 2023ixf, `objectData.jdmin` = JD 2461049.9927 (MJD 61049.49271) and `ncand` = 13 match exactly the 13 detections within 30 days before the last detection (MJD 61076.49521); `discMjd` = 60083.32300 and `count_all_candidates` = 111 match the full history. The mappings list `jdmin` before `discMjd` for `summary.time.first_mjd`, and `ncand` before `count_all_candidates` for `detection_count`; Lasair's SQL route (`query#jdmin`, `query#ncand`) has only the windowed columns. Rubin: `forced_photometry.<band>.psf.flux` maps `DiaSource.scienceFlux` (science image) and `DiaForcedSource.psfFlux` (difference image) on ALeRCE, Fink and Lasair; the DiaObject `scienceFluxMean` summaries use the same family. Ledgers: each pair's `unmapped_fields.yaml`. Rubin cones: ALeRCE's request takes the execution policy's `default_auto_page_size` (1000), and ALeRCE/Rubin's `query_objects` declares no `auto_page_size_max`, so the service answers 422 (`page_size` ≤ 200). ANTARES's Rubin cone returned loci ANT2020fcb44 and ANT2020h7ata as `summary@lsst:antares` with an ANTARES locus ID and position but no `identity.object_id`.

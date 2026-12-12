@@ -97,3 +97,10 @@ def test_documented_counts_hold_on_the_capture(doc, target, program, condition):
     validation = validate_dsl(capture["dsl"].rstrip() + "\nfilter " + condition, continue_from=None)
     assert validation.is_runnable, diagnostic(validation)
     assert evaluate_portfolio_predicate_truth(portfolio, validation.compilation.workflow.steps[-1].predicate) is True
+
+
+def test_documentation_set_tallies_support_the_negative_forced_flux_example():
+    evidence = json.loads((DOCS / "evidence" / "2026-12-12-measurement.json").read_text(encoding="utf-8"))
+    tallies = evidence["objects"]["set_lsst"]["programs"]["lasair_lightcurve"]["tallies"]
+    negative_z = {obj: tally["negative_forced"].get("z", 0) for obj, tally in tallies.items()}
+    assert {obj for obj, n in negative_z.items() if n} == {"170587117485817955", "314003014107006318"}
