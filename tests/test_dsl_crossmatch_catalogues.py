@@ -20,7 +20,8 @@ from alertissimo.orchestration.local_semantics import finalize_local_semantics
 from scripts.audit_classifiers import sherlock_catalogue_findings
 
 FIXTURES = Path(__file__).parent / "fixtures/alerce/catshtm"
-ROWS = json.loads((FIXTURES / "alerce_catshtm_redshift_ngc4526.json").read_text())["responses"][0]["payload"]
+NGC_CAPTURE = json.loads((FIXTURES / "alerce_catshtm_redshift_ngc4526.json").read_text())
+ROWS = NGC_CAPTURE["responses"][0]["payload"]
 XMM_CAPTURES = json.loads((FIXTURES / "xmm_repaired.json").read_text())["captures"]
 NAMES = {'2MASS':'twomass_psc', '2MASSxsc':'twomass_xsc', 'GAIA/DR1':'gaia_dr1',
          'GAIA/DR2':'gaia_dr2', 'SDSS/DR10':'sdss_dr10', 'NEDz':'ned', 'AAVSO_VSX':'vsx',
@@ -43,7 +44,8 @@ def result(payload, origin="ztf", endpoint="catshtm_crossmatch", params=None, ei
 @pytest.mark.parametrize("native,canonical", NAMES.items())
 def test_captured_catalogue_keeps_its_own_separation_and_native_identity(origin, native, canonical):
     row = next(row for row in ROWS if native in row)
-    portfolio, = build_portfolios_from_execution(result([row], origin), validate_semantic_model=True)
+    portfolio, = build_portfolios_from_execution(result([row], origin, params=NGC_CAPTURE["request"]),
+                                                 validate_semantic_model=True)
     record, = [r for r in portfolio.records if r.semantic_type.startswith("crossmatch@")]
     assert record.semantic_type == f"crossmatch@{canonical}:alerce"
     assert record.get("separation.total") == row[native]["distance"]["value"]
@@ -53,7 +55,7 @@ def test_captured_catalogue_keeps_its_own_separation_and_native_identity(origin,
         assert record.get("identity.object_id") is None
     ra = "MatchRA" if native == "HSCv2" else "RA"
     assert record.get("position.ra") == row[native][ra]["value"]
-    assert record.get("search_radius") is None  # There was no request binding in this fixture.
+    assert record.get("search_radius") == NGC_CAPTURE["request"]["radius"]
 
 
 @pytest.mark.parametrize("origin", ["ztf", "lsst"])
@@ -83,14 +85,17 @@ def test_legacy_xmm_geometry_is_still_held_and_receipt_stays_intact():
 @pytest.mark.parametrize("origin", ["ztf", "lsst"])
 def test_catshtm_integral_float_ids_are_exact_strings(origin):
     capture = XMM_CAPTURES[1]
-    ids = {"hsc_v2": "257111", "ucac4": "111489645", "apass": "20150341"}
-    portfolio, = build_portfolios_from_execution(result(capture["rows"], origin, params=capture["request"]))
-    for producer, expected in ids.items():
-        record, = portfolio.records_of_type(f"crossmatch@{producer}:alerce")
+    ids = {"HSCv2": "257111", "UCAC4": "111489645", "APASS": "20150341"}
+    for native, expected in ids.items():
+        captured = next(row[native] for row in capture["rows"] if native in row)
+        raw = [{native: {**captured, **catshtm_geometry(native, capture["request"])}}]
+        portfolio, = build_portfolios_from_execution(result(raw, origin, params=capture["request"]))
+        record, = portfolio.records_of_type(f"crossmatch@{NAMES[native]}:alerce")
         assert record.get("identity.object_id") == expected
     for raw_value, expected in [(" 00123 ", "00123"), (2**60, str(2**60)), (123.5, None),
                                 (float(2**53), None), (True, None)]:
-        raw = [{"HSCv2": {"MatchID": {"value": raw_value}, "distance": {"value": 1, "unit": "arcsec"}}}]
+        raw = [{"HSCv2": {**catshtm_geometry("HSCv2", capture["request"]),
+                          "MatchID": {"value": raw_value}}}]
         portfolio, = build_portfolios_from_execution(result(raw, origin, params=capture["request"]))
         record, = portfolio.records_of_type("crossmatch@hsc_v2:alerce")
         assert record.get("identity.object_id") == expected
@@ -98,17 +103,45 @@ def test_catshtm_integral_float_ids_are_exact_strings(origin):
 
 @pytest.mark.parametrize("origin", ["ztf", "lsst"])
 def test_catshtm_unit_guards_use_the_same_row_and_keep_both_wise_spellings(origin):
-    raw = [{"WISE": {"ErrDec": {"unit": unit, "value": 0.36}, "distance": {"value": 2, "unit": "arcsec"}}}
+    params = {"ra": 3, "dec": 7, "radius": 10}
+    raw = [{"WISE": {**catshtm_geometry("WISE", params), "ErrDec": {"unit": unit, "value": 0.36}}}
            for unit in ("arcsec", "arcse", "deg", None)]
-    raw.append({"DECaLS": {"RA": {"unit": "rad", "value": 3}, "Dec": {"unit": "deg", "value": 7},
-                          "distance": {"value": 0.1, "unit": "deg"}, "Flux_g": {"value": 4, "unit": "Jy"},
-                          "FluxErr_g": {"value": 4}}})
-    portfolio, = build_portfolios_from_execution(result(raw, origin, params={"radius": 10}))
+    raw.append({"DECaLS": {**catshtm_geometry("DECaLS", params),
+                           "Flux_g": {"value": 4, "unit": "Jy"}, "FluxErr_g": {"value": 4}}})
+    portfolio, = build_portfolios_from_execution(result(raw, origin, params=params))
     assert [record.get("position.dec.error") for record in portfolio.records_of_type("crossmatch@wise_allsky:alerce")] == [
         pytest.approx(0.0001), pytest.approx(0.0001), None, None,
     ]
     record, = portfolio.records_of_type("crossmatch@decals_dr5:alerce")
-    assert dict(record.fields) == {"position.dec": 7}
+    assert dict(record.fields) == {"position.ra": 3, "position.dec": 7, "separation.total": 0, "search_radius": 10}
+
+
+def catshtm_geometry(native, params, *, distance=0):
+    ra_key, dec_key = ("MatchRA", "MatchDec") if native == "HSCv2" else ("RA", "Dec")
+    return {ra_key: {"value": params["ra"], "unit": "deg"},
+            dec_key: {"value": params["dec"] + distance / 3600, "unit": "deg"},
+            "distance": {"value": distance, "unit": "arcsec"}}
+
+
+@pytest.mark.parametrize("origin", ["ztf", "lsst"])
+def test_catshtm_geometry_guards_each_catalogue_and_keeps_raw_rows(origin):
+    params = {"ra": 3, "dec": 7, "radius": 10}
+    close = catshtm_geometry("WISE", params, distance=2)
+    close["distance"]["value"] = 2.009
+    far = catshtm_geometry("GAIA/DR2", params, distance=2)
+    far["distance"]["value"] = 2.011
+    mislabeled = catshtm_geometry("DECaLS", params, distance=2)
+    mislabeled["RA"]["unit"] = "rad"
+    no_separation = catshtm_geometry("FIRST", params)
+    del no_separation["distance"]
+    raw = [{"WISE": close, "GAIA/DR2": far, "DECaLS": mislabeled, "FIRST": no_separation}]
+    execution = result(raw, origin, params=params)
+    portfolio, = build_portfolios_from_execution(execution, validate_semantic_model=True)
+    record, = portfolio.records
+    assert record.semantic_type == "crossmatch@wise_allsky:alerce"
+    assert record.get("separation.total") == 2.009
+    assert execution.payload == raw
+    assert not build_portfolios_from_execution(result(raw, origin))
 
 
 class Executor:
@@ -134,7 +167,7 @@ class Executor:
         else:
             assert endpoint == "catshtm_crossmatch" and params["radius"] == 10
             native = "WISE" if params["ra"] == 188.5 else "unWISE"
-            payload = [] if self.empty else [next(row for row in ROWS if native in row)]
+            payload = [] if self.empty else [{native: catshtm_geometry(native, params, distance=2)}]
         return result(payload, origin, endpoint, params, f"call:{next(self.sequence)}")
 
 
@@ -388,6 +421,118 @@ def test_positional_and_id_enrichments_keep_each_brokers_records(graph, broker_l
         assert {"crossmatch@wise_allsky:alerce", "crossmatch@unwise:alerce"} & types
 
 
+@pytest.mark.parametrize("lookup_brokers, get_brokers, centre_broker", [
+    ("alerce, fink, lasair, antares", "alerce, fink, lasair, antares", "alerce"),
+    ("lasair", "alerce", "lasair"),
+    ("lasair, antares", "alerce", None),
+])
+def test_sn2023ixf_positional_retrieval_with_capture_extract(graph, lookup_brokers, get_brokers, centre_broker):
+    evidence = Path(__file__).resolve().parents[1] / "docs/diversity/evidence/2026-12-09-crossmatch.json"
+    programs = json.loads(evidence.read_text())["objects"]["sn2023ixf"]["programs"]
+    frames = {broker: programs[f"{broker}_crossmatch"] for broker in ("alerce", "fink", "lasair", "antares")}
+    summaries = {broker: frame["summaries"][0] for broker, frame in frames.items()}
+    oid = summaries["alerce"]["identity.object_id"]
+
+    # The archive is normalized. Reconstruct only the raw fields exercised here.
+    def centre(broker):
+        return summaries[broker]["position.ra"], summaries[broker]["position.dec"]
+
+    lasair_match = frames["lasair"]["records"][0]
+    sherlock = {
+        "transient_object_id": oid,
+        "catalogue_object_id": lasair_match["fields"]["identity.object_id"],
+        "catalogue_table_name": lasair_match["fields"]["provenance.producer.name"],
+    }
+    antares_match = frames["antares"]["records"][0]
+    fink_match = frames["fink"]["records"][0]
+    native_names = {canonical: native for native, canonical in NAMES.items()}
+    associations = []
+    for record in frames["alerce"]["records"]:
+        native = native_names[record["semantic_type"].split("@")[1].split(":")[0]]
+        fields = record["fields"]
+        geometry = catshtm_geometry(native, {"ra": fields["position.ra"], "dec": fields["position.dec"]})
+        geometry["distance"]["value"] = fields["separation.total"]
+        associations.append({native: geometry})
+
+    calls = []
+
+    class ReplayExtract:
+        def execute(self, broker, origin, endpoint, params=None, headers=None):
+            params = dict(params or {})
+            calls.append((endpoint, params))
+            if endpoint == "query_object":
+                ra, dec = centre("alerce")
+                payload = {"oid": oid, "meanra": ra, "meandec": dec}
+            elif endpoint == "catshtm_crossmatch":
+                payload = associations if centre_broker == "alerce" else []
+            elif broker == "fink":
+                payload = [{"i:objectId": oid, "d:cdsxmatch": fink_match["fields"][
+                    "classification.assessment.catalogue.class"]}]
+            elif broker == "lasair":
+                ra, dec = centre("lasair")
+                row = {"objectId": oid, "objectData": {"ramean": ra, "decmean": dec}}
+                payload = {"crossmatches": [sherlock]} if endpoint == "sherlock_objects" else (
+                    [row] if endpoint == "objects" else row)
+            else:
+                ra, dec = centre("antares")
+                payload = {"ra": ra, "dec": dec, "properties": {"ztf_object_id": oid}, "alerts": [
+                    {"properties": {"ztf_objectidps1": antares_match["fields"]["identity.object_id"]}}]}
+            return ExecutionResult(deepcopy(payload), InternalExecutionProvenance(
+                InternalExecutionId(f"capture:{len(calls)}"), broker, origin, endpoint, params=params))
+
+    executor = ReplayExtract()
+    source = f"objects {oid} from ztf via {lookup_brokers}\nwith crossmatch via {get_brokers}"
+    executed = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+    positional = [params for endpoint, params in calls if endpoint == "catshtm_crossmatch"]
+    if centre_broker is None:
+        assert not positional
+        assert any(f"candidate_position_ambiguous: alerce/ztf/catshtm_crossmatch {oid}" in warning
+                   for warning in executed.run.steps[-1].warnings)
+    else:
+        params, = positional
+        assert (params["ra"], params["dec"]) == centre(centre_broker)
+        receipt, = executed.staged.execution.steps[1].executions
+        assert receipt.execution_provenance.params == params
+    replay = finalize_local_semantics(normalize_workflow_execution(executed.staged.execution))
+    before = len(calls)
+    child = execute_dsl("filter summary.identity.object_id exists", graph=graph,
+                        executor=executor, continue_from=executed)
+    assert len(calls) == before
+    expected = {record["semantic_type"] for record in frames["alerce"]["records"]} | {
+        "crossmatch@ned_d:lasair", fink_match["semantic_type"], antares_match["semantic_type"]}
+    if centre_broker is None:
+        expected = {antares_match["semantic_type"]}
+    elif centre_broker == "lasair":
+        expected = set()
+    for (portfolio,) in (executed.portfolios, replay.steps[-1].portfolios, child.portfolios):
+        assert summary_object_identity(portfolio) == ("ztf", oid)
+        kinds = {record.semantic_type for record in portfolio.records if record.semantic_type.startswith("crossmatch@")}
+        assert kinds == expected
+
+
+@pytest.mark.parametrize("owned, expected_centre, ambiguous", [
+    ([], (12, 20), False),
+    ([None], None, False),
+    ([(10, 20), (10, 20)], (10, 20), False),
+    ([(10, 20), (11, 20)], None, True),
+])
+def test_retrieval_position_respects_owned_summary_presence(owned, expected_centre, ambiguous):
+    from alertissimo.data_layer.representations import InternalPortfolioId, InternalRecordId, Portfolio, SemanticRecord
+    from alertissimo.orchestration.normalization.models import StepPortfolioResult
+    from alertissimo.orchestration.normalization.normalize import _retrieval_positions
+
+    oid = "ZTF23aaklqou"
+    summaries = [("lasair", (12, 20)), *(("alerce", position) for position in owned)]
+    records = []
+    for index, (broker, position) in enumerate(summaries):
+        fields = {"identity.object_id": oid}
+        if position is not None:
+            fields.update({"position.ra": position[0], "position.dec": position[1]})
+        records.append(SemanticRecord(InternalRecordId(str(index)), f"summary@ztf:{broker}", fields))
+    view = StepPortfolioResult(0, (), (Portfolio(InternalPortfolioId(oid), tuple(records)),))
+    assert list(_retrieval_positions(view, "ztf", "alerce")) == [(("ztf", oid), expected_centre, ambiguous)]
+
+
 def test_missing_position_remains_unknown_under_the_whole_initial_predicate(graph):
     class PartialPosition(Executor):
         def execute(self, broker, origin, endpoint, params=None, headers=None):
@@ -561,7 +706,7 @@ def test_v36_catshtm_rename_at_dsl_and_stored_intent(graph, old, new):
 
 @pytest.mark.parametrize("origin", ["ztf", "lsst"])
 def test_catshtm_depth_preserves_units_and_matched_source_taxa(origin):
-    portfolio, = build_portfolios_from_execution(result(ROWS, origin))
+    portfolio, = build_portfolios_from_execution(result(ROWS, origin, params=NGC_CAPTURE["request"]))
     records = {r.semantic_type: r for r in portfolio.records}
     decals = records["crossmatch@decals_dr5:alerce"]
     assert decals.get("photometry.g.flux") == pytest.approx(91388.9609375 * 3631)
@@ -605,7 +750,11 @@ def test_catshtm_only_publishes_valid_values_and_keeps_raw_payload():
         "PGALAXY": {"value": 1.2},
         "PNOISE": {"value": True},
     }}]
-    receipt = result(raw, params={"radius": 7})
+    params = {"ra": 3, "dec": 7, "radius": 7}
+    for row in raw:
+        (native, fields), = row.items()
+        fields.update(catshtm_geometry(native, params, distance=fields["distance"]["value"]))
+    receipt = result(raw, params=params)
     portfolio, = build_portfolios_from_execution(receipt)
     decals, galex, ukidss = portfolio.records
     assert decals.get("photometry.g.flux") == -3631

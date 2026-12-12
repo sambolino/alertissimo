@@ -889,10 +889,7 @@ def test_all_headline_rows_and_selection_rules_are_unchanged():
         for producer in before["headline"]:
             previous = classifier(before, producer)
             reviewed = dict(classifier(current, producer))
-            if "sources" in reviewed:
-                sources = [source for source in reviewed.pop("sources") if not source.startswith("citation:")]
-                if sources:
-                    reviewed["sources"] = sources
+            reviewed.pop("citation_sources", None)
             assert {key: value for key, value in previous.items() if key != "description"} == {
                 key: value for key, value in reviewed.items() if key != "description"}
 

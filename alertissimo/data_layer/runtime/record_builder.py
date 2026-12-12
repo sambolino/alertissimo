@@ -423,7 +423,10 @@ def _apply_transform(
     return value  # The mapping schema rejects unknown transform types.
 
 
-def _catshtm_xmm_geometry_agrees(fields: Mapping[str, Any], params: Mapping[str, Any]) -> bool:
+_CROSSMATCH_GEOMETRY = {"position.ra", "position.dec", "separation.total"}
+
+
+def _crossmatch_geometry_agrees(fields: Mapping[str, Any], params: Mapping[str, Any], tolerance: float) -> bool:
     centre_ra, centre_dec = params.get("ra"), params.get("dec")
     source_ra, source_dec = fields.get("position.ra"), fields.get("position.dec")
     separation = fields.get("separation.total")
@@ -437,8 +440,7 @@ def _catshtm_xmm_geometry_agrees(fields: Mapping[str, Any], params: Mapping[str,
     ra, dec, match_ra, match_dec = map(radians, coordinates[:4])
     haversine = sin((match_dec - dec) / 2)**2 + cos(dec) * cos(match_dec) * sin((match_ra - ra) / 2)**2
     measured = degrees(2 * asin(sqrt(min(1.0, haversine)))) * 3600
-    # Legacy XMM rows labelled radians as degrees. Allow for rounding of the query centre.
-    return abs(measured - separation) <= 0.01
+    return abs(measured - separation) <= tolerance
 
 
 def _bound_target_ids(
@@ -680,6 +682,15 @@ def build_portfolios_from_execution(
         if partition["mode"] == "none":
             continue
         payload_mappings = mappings_by_payload.get(payload_key, ())
+        params = execution.execution_provenance.params
+        tolerance = payload_definition.get("crossmatch_distance_tolerance_arcsec")
+        guarded_types = set()
+        if tolerance is not None:
+            geometry_by_type = {}
+            for mapping in payload_mappings:
+                if mapping.semantic_type.startswith("crossmatch@") and mapping.relative_field in _CROSSMATCH_GEOMETRY:
+                    geometry_by_type.setdefault(mapping.semantic_type, set()).add(mapping.relative_field)
+            guarded_types = {record for record, fields in geometry_by_type.items() if fields == _CROSSMATCH_GEOMETRY}
         items = payload_rows(payload, key=payload_key, definition=payload_definition)
         if "assembly" in payload_definition:
             assembled = _assemble_terminal_record(
@@ -792,6 +803,8 @@ def build_portfolios_from_execution(
             for semantic_type, fields in fields_by_type.items():
                 if not fields:
                     continue
+                if semantic_type in guarded_types and not _crossmatch_geometry_agrees(fields, params, tolerance):
+                    continue
                 semantic_type = _resolve_dynamic_semantic_type(semantic_type, fields)
                 fields = _resolve_dynamic_field_paths(fields)
                 if antares_locus and semantic_type.startswith("summary@") and any(
@@ -803,9 +816,6 @@ def build_portfolios_from_execution(
                 noun, _, qualifiers = semantic_type.partition("@")
                 producer, _, channel = qualifiers.partition(":")
                 if broker == "alerce" and payload_key == "catshtm_crossmatch" and noun == "crossmatch":
-                    params = execution.execution_provenance.params
-                    if producer == "xmm_dr7" and not _catshtm_xmm_geometry_agrees(fields, params):
-                        continue
                     radius = params.get("radius")
                     if "separation.total" in fields and type(radius) in (int, float) and 0 < radius < inf:
                         fields["search_radius"] = radius

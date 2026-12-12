@@ -56,6 +56,13 @@ def valid_mapping():
     }
 
 
+@pytest.mark.parametrize("tolerance", [None, True, "0.01", 0, -0.01, float("inf"), float("nan")])
+def test_crossmatch_distance_tolerance_must_be_positive_and_finite(tmp_path, valid_mapping, tolerance):
+    valid_mapping["payloads"]["objects"]["crossmatch_distance_tolerance_arcsec"] = tolerance
+    with pytest.raises(MappingSchemaError, match="crossmatch_distance_tolerance_arcsec"):
+        validate_mapping_file(write_yaml(tmp_path / "mappings.yaml", valid_mapping))
+
+
 YAML_SOURCES = sorted(PROVIDERS_ROOT.rglob("*.yaml")) + [
     PROVIDERS_ROOT.parent / "semantic_model" / "classification_taxonomy.yaml",
 ]

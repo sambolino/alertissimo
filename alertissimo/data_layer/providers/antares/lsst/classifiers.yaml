@@ -46,16 +46,18 @@
       "kind": "filter_tag",
       "description": "Native/mapped source name: tags. Native locus tag membership, including filter and feature-processing tags. Each tag is preserved literally as an unreviewed label; membership is not a physical candidate class.",
       "sources": [
-        "citation:locus#tags",
-        "citation:locus_by_id#tags",
-        "citation:search_loci#tags",
-        "citation:cone_loci#tags",
         "tests/fixtures/antares/lsst/capture_manifest.json",
         "tests/fixtures/antares/lsst/catalog_crossmatch_probe.json",
         "tests/fixtures/antares/lsst/cone_search.json",
         "tests/fixtures/antares/lsst/get_by_id.json",
         "tests/fixtures/antares/lsst/get_by_lsst_dia_object_id.json",
         "tests/fixtures/antares/lsst/search.json"
+      ],
+      "citation_sources": [
+        "locus#tags",
+        "locus_by_id#tags",
+        "search_loci#tags",
+        "cone_loci#tags"
       ],
       "vocabulary": [
         {"label": "SN_candies", "codes": null, "scope": "candidate", "status": "unreviewed"},

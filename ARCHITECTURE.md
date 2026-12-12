@@ -98,15 +98,15 @@ referencing renamed qualifiers require recompilation; unaffected saved workflows
 keep their version and behavior. The catalogue contracts and bounded evidence
 are recorded in `docs/provider_field_coverage.md`.
 
-ALeRCE crossmatch recipes bind `candidate.summary.position.ra/dec` through the
-existing positional match owner, separately for each candidate. These direct
-recipe sources are limited to GetCrossmatch and matching coordinate parameters.
-The declared 10 arcsec radius requests nearest associations, never a cone-centre
-substitute. Missing position remains unknown without a call. Normalization aligns
-all stored receipts, including empty ones, to the same stable candidate order;
-raw receipts retain their physical content, and replay makes no calls. NEDz
-redshift comes from the same response. XMM is entirely unmapped pending an upstream
-coordinate/distance fix. No redshift-helper or conesearch recipe is used.
+ALeRCE's positional GetCrossmatch recipes use each candidate's ALeRCE summary
+position. If that candidate has no ALeRCE summary, the recipe uses a single
+position agreed on by the available summaries. Missing or ambiguous positions
+leave crossmatch unknown for that candidate. The 10 arcsec request radius and
+the chosen centre stay in the receipt. Normalization aligns all stored receipts,
+including empty ones, to the same candidate order and replays them without
+calls. The catsHTM payloads declare a 0.01 arcsec tolerance for agreement between
+the service separation and the geometry of the request centre and matched
+position. This also guards XMM. NEDz redshift comes from the same catsHTM response.
 Version 36 qualifies the WISE All-Sky, DECaLS DR5 and UKIDSS DR10
 producers. Affected saved selectors require recompilation. Matched-source
 classification and photometry stay on the crossmatch record.

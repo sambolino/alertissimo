@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 from hashlib import sha256
+from math import isfinite
 from uuid import uuid4
 
 from alertissimo.data_layer.execution import EndpointRegistry, ExecutionResult
@@ -126,21 +127,40 @@ def apply_classification_selection(step: Step, view: StepPortfolioResult) -> Ste
     )
 
 
+def _retrieval_positions(source, origin, broker):
+    """Yield (identity, centre, is_ambiguous) in candidate binding order.
+
+    The retrieving broker owns the centre whenever it has a summary.
+    """
+    prefix = f"summary@{origin}:"
+    for portfolio in source.portfolios:
+        identity = summary_object_identity(portfolio)
+        if identity is None or identity[0] != origin:
+            continue
+        summaries = [record for record in portfolio.records if record.semantic_type.startswith(prefix)]
+        owned = [record for record in summaries if record.semantic_type == prefix + broker]
+        positions = set()
+        for record in owned or summaries:
+            try:
+                ra, dec = record.get("position.ra"), record.get("position.dec")
+                if isinstance(ra, bool) or isinstance(dec, bool):
+                    continue
+                ra, dec = float(ra), float(dec)
+            except (TypeError, ValueError, OverflowError):
+                continue
+            if isfinite(ra) and isfinite(dec) and 0 <= ra < 360 and -90 <= dec <= 90:
+                positions.add((ra, dec))
+        yield identity, next(iter(positions)) if len(positions) == 1 else None, len(positions) > 1
+
+
 def _candidate_position_owners(step_run, executions, source):
     """Align every positional receipt, including empty ones, with its candidate.
 
-    Binding and replay use the positional match owner's stable group order. A
+    Binding and replay use the same retrieval-specific centre and candidate order. A
     receipt advances that order once, irrespective of its number of catalogues.
     Raw receipts remain unmodified; no candidate identity is invented in them.
     """
-    if not any(isinstance(path, tuple) and path[:1] == ("candidate",)
-               for plan in step_run.endpoint_plans for path in (plan.parameter_sources or {}).values()):
-        return {}
-    from alertissimo.orchestration.matching.match import _groups
-    by_position = {}
-    for group in _groups(source):
-        if group.position is not None:
-            by_position.setdefault((group.identity[0], group.position), []).append(group.identity)
+    by_route = {}
     assigned, owners = {}, {}
     indexes = step_run.execution_plan_indexes or tuple(range(len(executions)))
     for plan_index, execution in zip(indexes, executions):
@@ -151,8 +171,15 @@ def _candidate_position_owners(step_run, executions, source):
                  for axis in ("ra", "dec")]
         if None in names:
             continue
+        route = (plan.origin, plan.broker)
+        if route not in by_route:
+            by_position = {}
+            for identity, centre, _ in _retrieval_positions(source, *route):
+                if centre is not None:
+                    by_position.setdefault(centre, []).append(identity)
+            by_route[route] = by_position
         position = tuple(execution.execution_provenance.params.get(name) for name in names)
-        matches = by_position.get((plan.origin, position), ())
+        matches = by_route[route].get(position, ())
         key = (plan_index, position)
         index = assigned.get(key, 0)
         if index >= len(matches):

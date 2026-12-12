@@ -364,6 +364,8 @@ objects ZTF23aaklqou from ztf via alerce, fink, lasair, antares
 with crossmatch via alerce, fink, lasair, antares
 ```
 
+The offline SN 2023ixf regression reconstructs inputs from the 9 December capture extract. The query returns one portfolio with all five captured ALeRCE associations and a representative record from each of Fink, Lasair and ANTARES. The catsHTM receipt keeps ALeRCE's own centre (210.91068550823377°, 54.31166731170613°). If the retrieving broker has no summary, a single position from the other summaries can supply the centre. Disagreement among the applicable summaries skips that candidate's call with `candidate_position_ambiguous` and leaves the associations unknown.
+
 Inside a `count` condition, paths are relative to each counted record. This query keeps AT 2026qhm because a Lasair DESI match within 2″ carries a galaxy label on the same record.
 
 ```dsl
@@ -392,7 +394,7 @@ filter count(crossmatch@desi:lasair where separation.total < 2 and classificatio
 
 **Fink LSST module results.** On source and cone rows, a catalogue contributes a crossmatch record only when at least one mapped field has a value. SIMBAD's `Fail` marks a service failure and `nan` marks a missing type. Both leave the catalogue class unknown. Raw values remain in the receipt.
 
-**ALeRCE catsHTM.** After ALeRCE repaired XMM coordinates and separations, 30″ probes at (255.654048°, 51.868080°) and NGC 4526 returned matches at 16.02″ and 1.87″. The `xmm_dr7` producer carries position and separation when they agree with the original query geometry. ALeRCE returns no XMM source ID. Unit-dependent catsHTM values require a reviewed native unit label on the same row. WISE declination errors accept the current `arcsec` label and the older `arcse` spelling. HSC, UCAC4 and APASS integral numeric IDs are exposed as strings such as `"11065530"`. See the [fresh capture](../../tests/fixtures/alerce/catshtm/xmm_repaired.json).
+**ALeRCE catsHTM.** After ALeRCE repaired XMM coordinates and separations, 30″ probes at (255.654048°, 51.868080°) and NGC 4526 returned matches at 16.02″ and 1.87″. On both surveys, each catsHTM catalogue with mapped positions and service separations requires agreement with the original query centre within 0.01″. Rows without verified geometry stay in the raw receipt. ALeRCE returns no XMM source ID. Unit-dependent catsHTM values require a reviewed native unit label on the same row. WISE declination errors accept the current `arcsec` label and the older `arcse` spelling. HSC, UCAC4 and APASS integral numeric IDs are exposed as strings such as `"11065530"`. See the [fresh capture](../../tests/fixtures/alerce/catshtm/xmm_repaired.json).
 
 **Known limitations found while writing this document**
 

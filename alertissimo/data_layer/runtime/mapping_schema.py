@@ -31,7 +31,8 @@ class InvalidSemanticPathError(MappingSchemaError):
 MAPPING_KEYS = {
     "broker", "origin", "payloads", "mappings", "transforms", "description", "notes",
 }
-PAYLOAD_KEYS = {"path", "endpoint", "description", "row_filter", "object_partition", "assembly", "terminal_values"}
+PAYLOAD_KEYS = {"path", "endpoint", "description", "row_filter", "object_partition", "assembly", "terminal_values",
+                "crossmatch_distance_tolerance_arcsec"}
 OBJECT_PARTITION_KEYS = {"mode", "field"}
 TRANSFORM_KEYS = {
     "type", "map", "default", "factor", "skip_null", "skip_empty", "note", "object_key",
@@ -313,8 +314,12 @@ def _validate_row_filter(value: Any, where: str) -> None:
 
 
 def validate_terminal_payload(definition, semantic_model, where, endpoint=None):
-    """Validate the opt-in assembly and same-row terminal mappings."""
+    """Validate optional row filtering, crossmatch geometry and assembly."""
     _validate_row_filter(definition.get("row_filter", {}), f"{where} row_filter")
+    if "crossmatch_distance_tolerance_arcsec" in definition:
+        tolerance = definition["crossmatch_distance_tolerance_arcsec"]
+        if type(tolerance) not in (int, float) or not 0 < tolerance < math.inf:
+            raise MappingSchemaError(f"{where} crossmatch_distance_tolerance_arcsec must be positive and finite")
     assembly_keys = {"record", "request_identity", "version_field", "extractor"}
     if not {"assembly", "terminal_values"} & definition.keys():
         return

@@ -27,6 +27,7 @@ from alertissimo.orchestration.normalization.selection import (
 from alertissimo.orchestration.normalization.normalize import (
     _component_empty_evidence, _detection_collection_evidence, filter_execution_groups,
     _initial_evidence_availability, _prune_unavailable_evidence, _record_execution_ids,
+    _retrieval_positions,
 )
 from alertissimo.orchestration.confirmation.confirm import (
     confirm_step_portfolios, discovery_evidence, prior_confirmation_evidence,
@@ -757,18 +758,16 @@ def execute_staged_workflow_run(
                 position_sources = any(isinstance(path, tuple) and path[:1] == ("candidate",)
                                        for path in (plan.parameter_sources or {}).values())
                 if position_sources:
-                    from alertissimo.orchestration.matching.match import _groups
                     source = candidate_views_by_step[plan.candidate_input_from.step_index]
                     bound_list = []
-                    for group in _groups(source):
-                        if group.identity[0] != plan.origin:
-                            continue
-                        if group.position is None:
-                            warnings.append(f"candidate_position_missing: {plan.broker}/{plan.origin}/{plan.endpoint} "
-                                            f"{group.identity[1]}; crossmatch unknown")
+                    for identity, centre, ambiguous in _retrieval_positions(source, plan.origin, plan.broker):
+                        if centre is None:
+                            warning = "candidate_position_ambiguous" if ambiguous else "candidate_position_missing"
+                            warnings.append(f"{warning}: {plan.broker}/{plan.origin}/{plan.endpoint} "
+                                            f"{identity[1]}; crossmatch unknown")
                             continue
                         bound_list.extend(bind_endpoint_calls(step, plan, registry,
-                            runtime_values={"ra": group.position[0], "dec": group.position[1]},
+                            runtime_values={"ra": centre[0], "dec": centre[1]},
                             reference_time=step_reference))
                     bound = tuple(bound_list)
                     if not bound:
