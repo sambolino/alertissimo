@@ -5,20 +5,24 @@ Read-only: it runs ordinary Alertissimo DSL programs (which only issue GET-style
 queries to the brokers) and saves what came back. Run it from the repository root
 on an up-to-date ``main``:
 
-    PYTHONPATH=. python scripts/capture_doc_examples.py
-    PYTHONPATH=. python scripts/capture_doc_examples.py --contrast <ZTF object ID>   # optional
+    PYTHONPATH=. python scripts/capture_doc_examples.py                  # documentation sets (default)
+    PYTHONPATH=. python scripts/capture_doc_examples.py --with-anchors   # also every product per anchor and broker
 
 Lasair needs LASAIR_ZTF_TOKEN / LASAIR_LSST_TOKEN in the environment or in .env;
 without them Lasair programs are recorded as skipped and everything else still runs.
 
 What it captures, each program in its own file so one failure never hides the rest:
 
-1. SN 2023ixf in M101: a 10 arcsec cone at the TNS position through each ZTF broker,
-   to *verify* the ZTF object ID rather than assume it.
-2. For that ZTF ID and for the LSST object 170587117485817955: per broker, one program
-   per product (crossmatch, classification, light curve, measurement, summary,
-   summary features), plus multi-broker classification and a `confirm` example.
-3. Optionally a contrast object given with --contrast (a known variable star or AGN).
+1. Cones that *verify* object IDs instead of assuming them: SN 2023ixf in M101 on ZTF,
+   and the quasar 3C 273 on both ZTF and Rubin (a non-transient contrast).
+2. Cross-survey counterparts: the ZTF set matched against Rubin and the Rubin set against
+   ZTF, through every broker that can supply positions; counterparts found join the sets.
+3. One documentation set per survey (see SETS), and for each set: every broker's
+   classification, crossmatch and light curve (ALeRCE also its summary with features),
+   multi-broker classification and a `confirm by 2` for "supernova". Documentation
+   examples filter these sets, so a result reads "keeps A, drops B".
+4. With --with-anchors, the 9 December single-object programs again for both anchors.
+5. Optionally a contrast object given with --contrast (a known variable star or AGN).
 
 Programs that don't validate or aren't runnable on a pair are recorded with their
 exact diagnostic: that is evidence for the documentation too.
@@ -57,6 +61,22 @@ from client_capture import jsonable  # noqa: E402  (serializes client objects su
 
 SN2023IXF = {"name": "SN 2023ixf", "ra": 210.910674, "dec": 54.311650, "radius": "10arcsec"}
 LSST_OBJECT = "170587117485817955"
+QUASAR_3C273 = {"name": "3C 273", "ra": 187.27791596, "dec": 2.05238857, "radius": "5arcsec"}
+# Documentation sets: transients seen by both surveys, plus the anchors (SN 2023ixf on ZTF and
+# AT 2026qhm on Rubin) and 3C 273 found by cone. Sources for each choice:
+# - SN 2026gzf = ZTF26aaonmha, Type Ic-BL counterpart of EP 260321a with ZTF and LSST photometry (arXiv:2606.10011)
+# - AT 2026pab = ZTF26abbrrpr, first detected by Rubin in z, reported from ZTF (TNS)
+# - AT 2026ekf = Rubin 170032917163016282, followed by ZTF while fading (TNS AstroNote 2026-67)
+# - Rubin 314003014107006318, a supernova with decade-long pre-explosion activity (arXiv:2606.10009)
+SETS = {
+    "ztf": {"ZTF26aaonmha": "SN 2026gzf", "ZTF26abbrrpr": "AT 2026pab"},
+    "lsst": {LSST_OBJECT: "AT 2026qhm", "170032917163016282": "AT 2026ekf",
+             "314003014107006318": "supernova with pre-explosion activity"},
+}
+# Brokers that can supply positions for a cross-survey match from each survey's set (DSL version 12).
+MATCH_BROKERS = {"ztf": ("lasair", "fink"), "lsst": ("lasair", "alerce")}
+OTHER = {"ztf": "lsst", "lsst": "ztf"}
+SET_PRODUCTS = ("classification", "crossmatch", "lightcurve")  # ALeRCE adds summary.feature (its get_summary op)
 BROKERS = ("alerce", "fink", "lasair", "antares")
 PRODUCTS = ("crossmatch", "classification", "lightcurve", "measurement", "summary", "summary.feature")
 TOKENS = {("lasair", "ztf"): "LASAIR_ZTF_TOKEN", ("lasair", "lsst"): "LASAIR_LSST_TOKEN"}
@@ -169,9 +189,15 @@ class Capture:
             print(f"error ({type(exc).__name__})")
             return self._save(entry, record)
         record["status"] = entry["status"] = "ok"
-        record["summary"] = entry["summary"] = summarize(result)
-        record["result"] = result.to_dict()
-        record["raw_calls"] = raw_calls(result)
+        for key, build in (("summary", summarize), ("result", lambda r: r.to_dict()), ("raw_calls", raw_calls)):
+            try:
+                record[key] = build(result)
+            except Exception as exc:  # a value the capture can't serialize must not stop the run
+                record[key] = None
+                record.setdefault("serialization_errors", []).append(f"{key}: {type(exc).__name__}: {exc}"[:500])
+        entry["summary"] = record["summary"] or {"portfolios": len(result.portfolios)}
+        if record.get("serialization_errors"):
+            entry["reason"] = "; ".join(record["serialization_errors"])
         print(f"ok ({entry['summary']['portfolios']} portfolios)")
         saved = self._save(entry, record)
         saved["_result"] = result
@@ -186,11 +212,16 @@ class Capture:
 
 
 def find_sn_id(capture: Capture) -> tuple[str | None, dict]:
-    sn = SN2023IXF
+    return find_id(capture, SN2023IXF, "ztf", "sn2023ixf")
+
+
+def find_id(capture: Capture, target: dict, survey: str, group: str) -> tuple[str | None, dict]:
+    sn = target
     found: dict[str, list[dict]] = {}
     for broker in BROKERS:
-        source = f"objects from ztf via {broker}\ninside ({sn['ra']}, {sn['dec']}, {sn['radius']})"
-        outcome = capture.run("sn2023ixf", f"cone_{broker}", source, pair=(broker, "ztf"))
+        source = f"objects from {survey} via {broker}\ninside ({sn['ra']}, {sn['dec']}, {sn['radius']})"
+        outcome = capture.run(group, f"cone_{survey}_{broker}" if group != "sn2023ixf" else f"cone_{broker}",
+                              source, pair=(broker, survey))
         result = outcome.get("_result") if outcome else None
         if result is None:
             continue
@@ -228,7 +259,52 @@ def capture_object(capture: Capture, group: str, object_id: str, survey: str) ->
                 f"where classification.best.taxon = \"supernova\"\nconfirm by 2")
 
 
-def write_summary(out: Path, manifest: list[dict], sn_info: dict) -> None:
+def counterparts(outcome: dict | None, survey: str) -> list[str]:
+    """Object IDs of the other survey that a cross-survey match kept."""
+    result = outcome.get("_result") if outcome else None
+    found = []
+    for portfolio in (result.portfolios if result is not None else ()):
+        for record in portfolio.records:
+            if record.semantic_type.startswith(f"summary@{OTHER[survey]}:"):
+                object_id = record.get("identity.object_id")
+                if object_id is not None and str(object_id) not in found:
+                    found.append(str(object_id))
+    return found
+
+
+def capture_sets(capture: Capture, sets: dict[str, dict[str, str]]) -> dict:
+    """Cross-survey matches first (their counterparts join the other set), then every set program."""
+    info: dict = {"matches": {}}
+    for survey in ("ztf", "lsst"):
+        ids = ", ".join(sets[survey])
+        for broker in MATCH_BROKERS[survey]:
+            label = f"match_{survey}_to_{OTHER[survey]}_via_{broker}"
+            source = f"objects {ids} from {survey} via {broker}\nmatch from {OTHER[survey]} via {broker} on position inside 1arcsec"
+            outcome = capture.run("sets", label, source, pair=(broker, OTHER[survey]))
+            found = counterparts(outcome, survey)
+            info["matches"][label] = found
+            for object_id in found:
+                sets[OTHER[survey]].setdefault(object_id, f"counterpart from {label}")
+    for survey in ("ztf", "lsst"):
+        ids = ", ".join(sets[survey])
+        group = f"set_{survey}"
+        for broker in BROKERS:
+            products = SET_PRODUCTS + (("summary.feature",) if broker == "alerce" else ())
+            for product in products:
+                capture.run(group, f"{broker}_{product.replace('.', '_')}",
+                            f"objects {ids} from {survey} via {broker}\nwith {product} via {broker}",
+                            pair=(broker, survey))
+        brokers = ", ".join(BROKERS)
+        capture.run(group, "multi_classification",
+                    f"objects {ids} from {survey} via {brokers}\nwith classification via {brokers}")
+        capture.run(group, "multi_confirm_supernova",
+                    f"objects {ids} from {survey} via {brokers}\n"
+                    f"where classification.best.taxon = \"supernova\"\nconfirm by 2")
+    info["sets"] = sets
+    return info
+
+
+def write_summary(out: Path, manifest: list[dict], sn_info: dict, set_info: dict | None = None) -> None:
     lines = ["# Documentation captures", "",
              f"Captured {datetime.now(timezone.utc).isoformat(timespec='seconds')} "
              f"at commit `{git_commit()}` (DSL version {dsl_version()}).", "",
@@ -236,7 +312,16 @@ def write_summary(out: Path, manifest: list[dict], sn_info: dict) -> None:
     for broker, hits in sn_info.get("found_by_broker", {}).items():
         described = ", ".join(f"{h['object_id']} ({h.get('separation_arcsec', '?')}\")" for h in hits) or "nothing"
         lines.append(f"- **{broker}:** {described}")
-    lines += ["", f"Chosen ID: `{sn_info.get('chosen')}` (votes: {sn_info.get('votes')})", "",
+    lines += ["", f"Chosen ID: `{sn_info.get('chosen')}` (votes: {sn_info.get('votes')})", ""]
+    if set_info:
+        lines += ["## Documentation sets", ""]
+        for survey, members in set_info.get("sets", {}).items():
+            lines.append(f"- **{survey}:** " + ", ".join(f"`{object_id}` ({name})" for object_id, name in members.items()))
+        lines += ["", "Cross-survey counterparts kept by each match:", ""]
+        for label, found in set_info.get("matches", {}).items():
+            lines.append(f"- {label}: " + (", ".join(f"`{object_id}`" for object_id in found) or "none"))
+        lines.append("")
+    lines += [
               "## Programs", "", "| Group | Program | Status | Portfolios | Record types | Note |",
               "|---|---|---|---|---|---|"]
     for entry in manifest:
@@ -254,6 +339,8 @@ def main() -> int:
     parser.add_argument("--out", type=Path, default=Path("doc_captures"))
     parser.add_argument("--ztf-id", help="skip the SN 2023ixf cone and use this ZTF object ID")
     parser.add_argument("--contrast", help="optional contrast ZTF object ID (a known variable star or AGN)")
+    parser.add_argument("--with-anchors", action="store_true",
+                        help="also capture every product per broker for SN 2023ixf and AT 2026qhm")
     args = parser.parse_args()
     if load_dotenv:
         load_dotenv()
@@ -266,23 +353,34 @@ def main() -> int:
         sn_id, sn_info = args.ztf_id, {"chosen": args.ztf_id, "note": "given with --ztf-id"}
     else:
         sn_id, sn_info = find_sn_id(capture)
+    sets = {survey: dict(members) for survey, members in SETS.items()}
     if sn_id:
-        print(f"SN 2023ixf: capturing {sn_id}")
-        capture_object(capture, "sn2023ixf", sn_id, "ztf")
+        sets["ztf"] = {sn_id: "SN 2023ixf", **sets["ztf"]}
     else:
-        print("SN 2023ixf: no broker returned an object in the cone; pass --ztf-id to continue")
+        print("SN 2023ixf: no broker returned an object in the cone; pass --ztf-id to include it")
+    print("3C 273: verifying the ZTF and Rubin object IDs")
+    for survey in ("ztf", "lsst"):
+        quasar_id, _ = find_id(capture, QUASAR_3C273, survey, "quasar_3c273")
+        if quasar_id:
+            sets[survey].setdefault(quasar_id, "3C 273")
+    print("Documentation sets: matches, then every set program")
+    set_info = capture_sets(capture, sets)
 
-    print(f"LSST: capturing {LSST_OBJECT}")
-    capture_object(capture, "lsst_" + LSST_OBJECT, LSST_OBJECT, "lsst")
+    if args.with_anchors:
+        if sn_id:
+            print(f"SN 2023ixf: capturing {sn_id}")
+            capture_object(capture, "sn2023ixf", sn_id, "ztf")
+        print(f"LSST: capturing {LSST_OBJECT}")
+        capture_object(capture, "lsst_" + LSST_OBJECT, LSST_OBJECT, "lsst")
 
     if args.contrast:
         print(f"Contrast: capturing {args.contrast}")
         capture_object(capture, "contrast_" + args.contrast, args.contrast, "ztf")
 
     manifest = [{k: v for k, v in entry.items() if k != "_result"} for entry in capture.manifest]
-    (out / "manifest.json").write_text(json.dumps({"sn2023ixf": sn_info, "programs": manifest},
+    (out / "manifest.json").write_text(json.dumps({"sn2023ixf": sn_info, "sets": set_info, "programs": manifest},
                                                   indent=2, ensure_ascii=False, default=repr), encoding="utf-8")
-    write_summary(out, manifest, sn_info)
+    write_summary(out, manifest, sn_info, set_info)
     counts = Counter(entry["status"] for entry in manifest)
     print(f"\nDone: {dict(counts)}. Results in {out}/ (see SUMMARY.md).")
     return 0

@@ -54,7 +54,10 @@
 <li><a href="#the-journey-of-an-alert">The journey of an alert</a></li>
 <li><a href="#four-brokers-two-surveys-eight-pairs">Four brokers, two surveys, eight pairs</a></li>
 <li><a href="#what-alertissimo-does-with-an-answer">What Alertissimo does with an answer</a></li>
-<li><a href="#running-examples">Running examples</a></li>
+<li><a href="#running-examples">Running examples</a><ul>
+<li><a href="#documentation-sets">Documentation sets</a></li>
+</ul>
+</li>
 <li><a href="#how-to-read-the-boxes">How to read the boxes</a></li>
 </ul>
 </div>
@@ -198,6 +201,60 @@ Pairs are written <code>broker/survey</code> (for example <code>fink/lsst</code>
 <details class="callout for-astronomers"><summary>For astronomers</summary><p>
 The examples come from read-only captures made on 9 December 2026 at commit <code>4dc8eaa</code> (DSL version 37), with <code>scripts/capture_doc_examples.py</code>. The committed <a href="https://github.com/sambolino/alertissimo/blob/main/docs/diversity/evidence/2026-12-09-crossmatch.json">evidence file</a> holds every crossmatch record the documents quote, deduplicated, with the requests that produced them; the <a href="https://github.com/sambolino/alertissimo/blob/main/docs/diversity/evidence/2026-12-09-capture-summary.md">capture summary</a> lists every program and its outcome. Raw provider payloads (41 MB) are kept outside the repository and can be regenerated with the script.</p>
 <p>SN 2023ixf: TNS position RA 210.910674°, Dec +54.311651°. AT 2026qhm: RA 62.457625°, Dec −48.481490° (TNS position as delivered by Lasair).</p>
+</details><h3 id="documentation-sets">Documentation sets<a class="headerlink" href="#documentation-sets" title="Link to this section">#</a></h3>
+<p>A filter or a <code>confirm</code> selects among candidates, so the documents show them working on <strong>sets</strong> of objects, one per survey, and report what each keeps and drops. A program about one named object is a plain retrieval, and the text says what came back.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Object</th>
+<th>ZTF</th>
+<th>Rubin</th>
+<th>What it is</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>SN 2023ixf</strong></td>
+<td><code>ZTF23aaklqou</code></td>
+<td></td>
+<td>the running example above; too far north for Rubin</td>
+</tr>
+<tr>
+<td><strong>SN 2026gzf</strong></td>
+<td><code>ZTF26aaonmha</code></td>
+<td><code>314003014107006318</code></td>
+<td>a broad-lined Type Ic supernova at redshift 0.034, the optical counterpart of the X-ray transient EP 260321a, with ZTF and Rubin light curves and reported pre-explosion activity</td>
+</tr>
+<tr>
+<td><strong>AT 2026pab</strong></td>
+<td><code>ZTF26abbrrpr</code></td>
+<td><code>170503521580875964</code></td>
+<td>a supernova candidate first seen by Rubin in the z band and reported from ZTF a week later</td>
+</tr>
+<tr>
+<td><strong>AT 2026ekf</strong></td>
+<td><code>ZTF26aahjpbx</code></td>
+<td><code>170032917163016282</code></td>
+<td>a transient discovered by Rubin in February 2026 with a 25-day rise and a blue colour, later followed by ZTF</td>
+</tr>
+<tr>
+<td><strong>AT 2026qhm</strong></td>
+<td></td>
+<td><code>170587117485817955</code></td>
+<td>the Rubin running example above; too far south for ZTF</td>
+</tr>
+<tr>
+<td><strong>3C 273</strong></td>
+<td><code>ZTF20aaywnna</code></td>
+<td></td>
+<td>the first quasar ever identified; a steady, bright non-transient for contrast</td>
+</tr>
+</tbody>
+</table>
+</div><p><strong>The ZTF set</strong> is <code>ZTF23aaklqou, ZTF26aaonmha, ZTF26abbrrpr, ZTF20aaywnna, ZTF26aahjpbx</code>; <strong>the Rubin set</strong> is <code>170587117485817955, 170032917163016282, 314003014107006318, 170503521580875964</code>.</p>
+<p>The pairs weren't assumed either. Each set was matched against the other survey by position, within 1 arcsecond, and the matches found exactly these three pairs. 3C 273 was found on ZTF by a 5-arcsecond cone through every broker; on Rubin no broker returned an object for it.</p>
+<details class="callout for-astronomers"><summary>For astronomers</summary><p>
+Captured on 12 December 2026 at commit <code>cf946ad</code> (DSL version 38) with <code>scripts/capture_doc_examples.py</code>; programs and outcomes are in the <a href="https://github.com/sambolino/alertissimo/blob/main/docs/diversity/evidence/2026-12-12-capture-summary.md">capture summary</a>, and the records the documents quote are in <a href="https://github.com/sambolino/alertissimo/blob/main/docs/diversity/evidence/2026-12-12-measurement.json"><code>2026-12-12-measurement.json</code></a>. Sources for the objects: SN 2026gzf, arXiv:2606.10011 and arXiv:2606.10009; AT 2026pab, its TNS report; AT 2026ekf, TNS AstroNote 2026-67. 3C 273: RA 187.27791596°, Dec +2.05238857°.</p>
 </details><h2 id="how-to-read-the-boxes">How to read the boxes<a class="headerlink" href="#how-to-read-the-boxes" title="Link to this section">#</a></h2>
 <aside class="callout note"><p class="callout-title">Note</p><p>
 A <em>Note</em> adds something useful that isn't essential.</p>

@@ -1,0 +1,1183 @@
+{
+ "captured_at": "2026-12-12T18:47:48+00:00",
+ "alertissimo_commit": "cf946ad",
+ "dsl_version": 38,
+ "note": "Measurement and summary records of the 2026-12-12 documentation-set capture, replayed offline and normalised with Alertissimo cf946ad; ANTARES cones keep the records normalised at capture time. Only summary records and the measurements the documents cite are kept (each object's first, last and brightest detection per band, negative z-band forced fluxes, r-band limits fainter than 20.5 and real/bogus below 0.5), with per-object 'tallies' of detections, limits and negative forced fluxes by band. Fields kept: identity and position, times, PSF photometry and limits, forced PSF fluxes, real/bogus and reliability, identity, detection counts and Timespan; records are deduplicated with a count. Raw provider payloads are not included; 'calls' lists every request.",
+ "objects": {
+  "set_ztf": {
+   "label": "ZTF documentation set",
+   "programs": {
+    "alerce_lightcurve": {
+     "dsl": "objects ZTF23aaklqou, ZTF26aaonmha, ZTF26abbrrpr, ZTF20aaywnna, ZTF26aahjpbx from ztf via alerce\nwith lightcurve via alerce",
+     "status": "ok",
+     "reason": null,
+     "warnings": [],
+     "calls": [
+      {"broker": "alerce", "origin": "ztf", "endpoint": "query_object", "params": {"oid": "ZTF23aaklqou", "format": "json", "survey": "ztf"}, "status": "success"},
+      {"broker": "alerce", "origin": "ztf", "endpoint": "query_object", "params": {"oid": "ZTF26aaonmha", "format": "json", "survey": "ztf"}, "status": "success"},
+      {"broker": "alerce", "origin": "ztf", "endpoint": "query_object", "params": {"oid": "ZTF26abbrrpr", "format": "json", "survey": "ztf"}, "status": "success"},
+      {"broker": "alerce", "origin": "ztf", "endpoint": "query_object", "params": {"oid": "ZTF20aaywnna", "format": "json", "survey": "ztf"}, "status": "success"},
+      {"broker": "alerce", "origin": "ztf", "endpoint": "query_object", "params": {"oid": "ZTF26aahjpbx", "format": "json", "survey": "ztf"}, "status": "success"},
+      {"broker": "alerce", "origin": "ztf", "endpoint": "query_lightcurve", "params": {"oid": "ZTF23aaklqou", "format": "json", "survey": "ztf"}, "status": "success"},
+      {"broker": "alerce", "origin": "ztf", "endpoint": "query_lightcurve", "params": {"oid": "ZTF26aaonmha", "format": "json", "survey": "ztf"}, "status": "success"},
+      {"broker": "alerce", "origin": "ztf", "endpoint": "query_lightcurve", "params": {"oid": "ZTF26abbrrpr", "format": "json", "survey": "ztf"}, "status": "success"},
+      {"broker": "alerce", "origin": "ztf", "endpoint": "query_lightcurve", "params": {"oid": "ZTF20aaywnna", "format": "json", "survey": "ztf"}, "status": "success"},
+      {"broker": "alerce", "origin": "ztf", "endpoint": "query_lightcurve", "params": {"oid": "ZTF26aahjpbx", "format": "json", "survey": "ztf"}, "status": "success"}
+     ],
+     "records": [
+      {"semantic_type": "measurement@ztf:alerce", "fields": {"photometry.r.limit.mag": 20.3172, "photometry.r.psf.mag": 15.485, "photometry.r.psf.mag.error": 0.070922, "photometry.r.upper_limit": false, "position.dec": 2.0524881, "position.ra": 187.2779281, "time.mjd": 58955.25254630018}, "count": 1},
+      {"semantic_type": "measurement@ztf:alerce", "fields": {"photometry.g.limit.mag": 19.468584, "photometry.g.psf.mag": 16.70038, "photometry.g.psf.mag.error": 0.089140736, "photometry.g.upper_limit": false, "position.dec": 2.0527636, "position.ra": 187.2778834, "quality.real_bogus": 0.0057002, "time.mjd": 59689.322777799796}, "count": 1},
+      {"semantic_type": "measurement@ztf:alerce", "fields": {"photometry.r.limit.mag": 20.789, "photometry.r.upper_limit": true, "time.mjd": 60055.358657400124}, "count": 1},
+      {"semantic_type": "measurement@ztf:alerce", "fields": {"photometry.r.limit.mag": 20.531, "photometry.r.upper_limit": true, "time.mjd": 60059.30590280006}, "count": 1},
+      {"semantic_type": "measurement@ztf:alerce", "fields": {"photometry.r.limit.mag": 20.719, "photometry.r.upper_limit": true, "time.mjd": 60061.32079860009}, "count": 1},
+      {"semantic_type": "measurement@ztf:alerce", "fields": {"photometry.r.limit.mag": 20.6781, "photometry.r.upper_limit": true, "time.mjd": 60063.407627299894}, "count": 1},
+      {"semantic_type": "measurement@ztf:alerce", "fields": {"photometry.r.limit.mag": 20.8931, "photometry.r.upper_limit": true, "time.mjd": 60079.332048600074}, "count": 1},
+      {"semantic_type": "measurement@ztf:alerce", "fields": {"photometry.r.limit.mag": 20.6361, "photometry.r.upper_limit": true, "time.mjd": 60081.279328700155}, "count": 1},
+      {"semantic_type": "measurement@ztf:alerce", "fields": {"photometry.g.limit.mag": 20.908613, "photometry.g.psf.mag": 15.904906, "photometry.g.psf.mag.error": 0.0290031, "photometry.g.upper_limit": false, "position.dec": 54.3116718, "position.ra": 210.9106833, "quality.real_bogus": 0.9983937, "time.mjd": 60083.32299769996}, "count": 1},
+      {"semantic_type": "measurement@ztf:alerce", "fields": {"photometry.r.limit.mag": 20.8072, "photometry.r.upper_limit": true, "time.mjd": 60089.326481500175}, "count": 1},
+      {"semantic_type": "measurement@ztf:alerce", "fields": {"photometry.r.limit.mag": 20.773, "photometry.r.upper_limit": true, "time.mjd": 60091.36230320018}, "count": 1},
+      {"semantic_type": "measurement@ztf:alerce", "fields": {"photometry.r.limit.mag": 20.6941, "photometry.r.upper_limit": true, "time.mjd": 60093.38694440015}, "count": 1},
+      {"semantic_type": "measurement@ztf:alerce", "fields": {"photometry.r.limit.mag": 20.8172, "photometry.r.upper_limit": true, "time.mjd": 60103.20505789993}, "count": 1},
+      {"semantic_type": "measurement@ztf:alerce", "fields": {"photometry.r.limit.mag": 20.918, "photometry.r.upper_limit": true, "time.mjd": 60105.26434030011}, "count": 1},
+      {"semantic_type": "measurement@ztf:alerce", "fields": {"photometry.r.limit.mag": 20.8579, "photometry.r.upper_limit": true, "time.mjd": 60110.22585650021}, "count": 1},
+      {"semantic_type": "measurement@ztf:alerce", "fields": {"photometry.r.limit.mag": 20.5295, "photometry.r.upper_limit": true, "time.mjd": 60112.26019679988}, "count": 1},
+      {"semantic_type": "measurement@ztf:alerce", "fields": {"photometry.r.limit.mag": 20.7567, "photometry.r.upper_limit": true, "time.mjd": 60114.23883099994}, "count": 1},
+      {"semantic_type": "measurement@ztf:alerce", "fields": {"photometry.r.limit.mag": 20.8247, "photometry.r.upper_limit": true, "time.mjd": 60116.24748839997}, "count": 1},
+      {"semantic_type": "measurement@ztf:alerce", "fields": {"photometry.g.limit.mag": 20.179165, "photometry.g.psf.mag": 12.018646, "photometry.g.psf.mag.error": 0.0145396115, "photometry.g.upper_limit": false, "position.dec": 54.3116497, "position.ra": 210.9106624, "quality.real_bogus": 0.55127245, "time.mjd": 60118.25777779985}, "count": 1},
+      {"semantic_type": "measurement@ztf:alerce", "fields": {"photometry.r.limit.mag": 20.6355, "photometry.r.upper_limit": true, "time.mjd": 60120.20833329996}, "count": 1},
+      {"semantic_type": "measurement@ztf:alerce", "fields": {"photometry.g.limit.mag": 19.75256, "photometry.g.psf.mag": 12.147819, "photometry.g.psf.mag.error": 0.01738554, "photometry.g.upper_limit": false, "position.dec": 54.3116413, "position.ra": 210.9106581, "quality.real_bogus": 0.46041578, "time.mjd": 60122.30392359989}, "count": 1},
+      {"semantic_type": "measurement@ztf:alerce", "fields": {"photometry.r.limit.mag": 20.6101, "photometry.r.upper_limit": true, "time.mjd": 60144.22112269979}, "count": 1},
+      {"semantic_type": "measurement@ztf:alerce", "fields": {"photometry.r.limit.mag": 18.364208, "photometry.r.psf.mag": 14.9947, "photometry.r.psf.mag.error": 0.043309003, "photometry.r.upper_limit": false, "position.dec": 54.3116465, "position.ra": 210.9106963, "quality.real_bogus": 0.99999964, "time.mjd": 60289.479016200174}, "count": 1},
+      {"semantic_type": "measurement@ztf:alerce", "fields": {"photometry.r.limit.mag": 20.5277, "photometry.r.upper_limit": true, "time.mjd": 60355.45160879986}, "count": 1},
+      {"semantic_type": "measurement@ztf:alerce", "fields": {"photometry.r.limit.mag": 20.5779, "photometry.r.upper_limit": true, "time.mjd": 60404.36637730012}, "count": 1},
+      {"semantic_type": "measurement@ztf:alerce", "fields": {"photometry.r.limit.mag": 20.7199, "photometry.r.upper_limit": true, "time.mjd": 60408.367418999784}, "count": 1},
+      {"semantic_type": "measurement@ztf:alerce", "fields": {"photometry.r.limit.mag": 20.8452, "photometry.r.upper_limit": true, "time.mjd": 60413.41178240022}, "count": 1},
+      {"semantic_type": "measurement@ztf:alerce", "fields": {"photometry.r.limit.mag": 20.5064, "photometry.r.upper_limit": true, "time.mjd": 60429.366215299815}, "count": 1},
+      {"semantic_type": "measurement@ztf:alerce", "fields": {"photometry.r.limit.mag": 20.926, "photometry.r.upper_limit": true, "time.mjd": 60431.25863429997}, "count": 1},
+      {"semantic_type": "measurement@ztf:alerce", "fields": {"photometry.r.limit.mag": 20.946, "photometry.r.upper_limit": true, "time.mjd": 60433.410763899796}, "count": 1},
+      {"semantic_type": "measurement@ztf:alerce", "fields": {"photometry.r.limit.mag": 20.8311, "photometry.r.upper_limit": true, "time.mjd": 60437.24331020005}, "count": 1},
+      {"semantic_type": "measurement@ztf:alerce", "fields": {"photometry.r.limit.mag": 20.6208, "photometry.r.upper_limit": true, "time.mjd": 60438.256458300166}, "count": 1},
+      {"semantic_type": "measurement@ztf:alerce", "fields": {"photometry.r.limit.mag": 20.665, "photometry.r.upper_limit": true, "time.mjd": 60439.28143520001}, "count": 1},
+      {"semantic_type": "measurement@ztf:alerce", "fields": {"photometry.r.limit.mag": 20.563, "photometry.r.upper_limit": true, "time.mjd": 60459.34857639996}, "count": 1},
+      {"semantic_type": "measurement@ztf:alerce", "fields": {"photometry.r.limit.mag": 20.6928, "photometry.r.upper_limit": true, "time.mjd": 60461.27928239992}, "count": 1},
+      {"semantic_type": "measurement@ztf:alerce", "fields": {"photometry.r.limit.mag": 20.7731, "photometry.r.upper_limit": true, "time.mjd": 60463.2453935002}, "count": 1},
+      {"semantic_type": "measurement@ztf:alerce", "fields": {"photometry.r.limit.mag": 20.6247, "photometry.r.upper_limit": true, "time.mjd": 60469.322789399885}, "count": 1},
+      {"semantic_type": "measurement@ztf:alerce", "fields": {"photometry.r.limit.mag": 20.6913, "photometry.r.upper_limit": true, "time.mjd": 60471.307118100114}, "count": 1},
+      {"semantic_type": "measurement@ztf:alerce", "fields": {"photometry.r.limit.mag": 20.6234, "photometry.r.upper_limit": true, "time.mjd": 60490.26034720009}, "count": 1},
+      {"semantic_type": "measurement@ztf:alerce", "fields": {"photometry.r.limit.mag": 20.8818, "photometry.r.upper_limit": true, "time.mjd": 60710.50923610013}, "count": 1},
+      {"semantic_type": "measurement@ztf:alerce", "fields": {"photometry.r.limit.mag": 20.8173, "photometry.r.upper_limit": true, "time.mjd": 60817.24079860002}, "count": 1},
+      {"semantic_type": "measurement@ztf:alerce", "fields": {"photometry.r.limit.mag": 20.6992, "photometry.r.upper_limit": true, "time.mjd": 60821.23928239988}, "count": 1},
+      {"semantic_type": "measurement@ztf:alerce", "fields": {"photometry.r.limit.mag": 20.6754, "photometry.r.upper_limit": true, "time.mjd": 60823.221469900105}, "count": 1},
+      {"semantic_type": "measurement@ztf:alerce", "fields": {"photometry.r.limit.mag": 20.6684, "photometry.r.upper_limit": true, "time.mjd": 60857.2526273001}, "count": 1},
+      {"semantic_type": "measurement@ztf:alerce", "fields": {"photometry.r.limit.mag": 19.994015, "photometry.r.psf.mag": 19.607649, "photometry.r.psf.mag.error": 0.17075124, "photometry.r.upper_limit": false, "position.dec": 54.3116455, "position.ra": 210.9106219, "quality.real_bogus": 0.9993614, "time.mjd": 61076.495208300184}, "count": 1},
+      {"semantic_type": "measurement@ztf:alerce", "fields": {"photometry.r.limit.mag": 20.1033, "photometry.r.psf.mag": 20.4551, "photometry.r.psf.mag.error": 0.340479, "photometry.r.upper_limit": false, "position.dec": 8.2739409, "position.ra": 187.7078224, "time.mjd": 61094.41724540014}, "count": 1},
+      {"semantic_type": "measurement@ztf:alerce", "fields": {"photometry.r.limit.mag": 19.111, "photometry.r.psf.mag": 19.4687, "photometry.r.psf.mag.error": 0.318824, "photometry.r.upper_limit": false, "position.dec": 8.2739155, "position.ra": 187.7078364, "time.mjd": 61105.40245370008}, "count": 1},
+      {"semantic_type": "measurement@ztf:alerce", "fields": {"photometry.g.limit.mag": 18.9007, "photometry.g.psf.mag": 19.1431, "photometry.g.psf.mag.error": 0.395321, "photometry.g.upper_limit": false, "position.dec": 8.2737293, "position.ra": 187.7077241, "time.mjd": 61106.23436339991}, "count": 1},
+      {"semantic_type": "measurement@ztf:alerce", "fields": {"photometry.i.limit.mag": 19.4547, "photometry.i.psf.mag": 19.7023, "photometry.i.psf.mag.error": 0.281142, "photometry.i.upper_limit": false, "position.dec": 8.2738733, "position.ra": 187.707813, "time.mjd": 61113.32056709984}, "count": 1},
+      {"semantic_type": "measurement@ztf:alerce", "fields": {"photometry.r.limit.mag": 20.5173, "photometry.r.upper_limit": true, "time.mjd": 61118.316192099825}, "count": 1},
+      {"semantic_type": "measurement@ztf:alerce", "fields": {"photometry.g.limit.mag": 20.388792, "photometry.g.psf.mag": 20.04764, "photometry.g.psf.mag.error": 0.18702005, "photometry.g.upper_limit": false, "position.dec": 8.2739635, "position.ra": 187.7079004, "quality.real_bogus": 0.9998892, "time.mjd": 61119.38394680014}, "count": 1},
+      {"semantic_type": "measurement@ztf:alerce", "fields": {"photometry.g.limit.mag": 20.088846, "photometry.g.psf.mag": 19.699455, "photometry.g.psf.mag.error": 0.175448, "photometry.g.upper_limit": false, "position.dec": 0.4184451, "position.ra": 149.9287041, "quality.real_bogus": 0.99999666, "time.mjd": 61121.31626159977}, "count": 1},
+      {"semantic_type": "measurement@ztf:alerce", "fields": {"photometry.g.limit.mag": 19.954231, "photometry.g.psf.mag": 17.380268, "photometry.g.psf.mag.error": 0.04667547, "photometry.g.upper_limit": false, "position.dec": 0.4184508, "position.ra": 149.9286476, "quality.real_bogus": 1.0, "time.mjd": 61126.1949306}, "count": 1},
+      {"semantic_type": "measurement@ztf:alerce", "fields": {"photometry.r.limit.mag": 20.27023, "photometry.r.psf.mag": 16.977577, "photometry.r.psf.mag.error": 0.04035514, "photometry.r.upper_limit": false, "position.dec": 0.4184425, "position.ra": 149.9286561, "quality.real_bogus": 0.9999068, "time.mjd": 61135.16846060008}, "count": 1},
+      {"semantic_type": "measurement@ztf:alerce", "fields": {"photometry.i.limit.mag": 19.55857, "photometry.i.psf.mag": 17.1769, "photometry.i.psf.mag.error": 0.076453425, "photometry.i.upper_limit": false, "position.dec": 0.4184532, "position.ra": 149.9286708, "quality.real_bogus": 0.9996393, "time.mjd": 61137.16277780011}, "count": 1},
+      {"semantic_type": "measurement@ztf:alerce", "fields": {"photometry.i.limit.mag": 19.096943, "photometry.i.psf.mag": 18.769842, "photometry.i.psf.mag.error": 0.1627369, "photometry.i.upper_limit": false, "position.dec": 0.4184603, "position.ra": 149.928642, "quality.real_bogus": 0.94341266, "time.mjd": 61185.21143520018}, "count": 1},
+      {"semantic_type": "measurement@ztf:alerce", "fields": {"photometry.r.limit.mag": 20.313288, "photometry.r.psf.mag": 18.975933, "photometry.r.psf.mag.error": 0.08413545, "photometry.r.upper_limit": false, "position.dec": -15.0052938, "position.ra": 252.7231145, "quality.real_bogus": 0.8862022, "time.mjd": 61205.275381899904}, "count": 1},
+      {"semantic_type": "measurement@ztf:alerce", "fields": {"photometry.r.limit.mag": 19.907866, "photometry.r.psf.mag": 18.196304, "photometry.r.psf.mag.error": 0.0773732, "photometry.r.upper_limit": false, "position.dec": -15.0053462, "position.ra": 252.7230616, "quality.real_bogus": 0.99958193, "time.mjd": 61210.20928240009}, "count": 1},
+      {"semantic_type": "measurement@ztf:alerce", "fields": {"photometry.r.limit.mag": 20.090435, "photometry.r.psf.mag": 19.269918, "photometry.r.psf.mag.error": 0.14141048, "photometry.r.upper_limit": false, "position.dec": -15.0053203, "position.ra": 252.7231229, "quality.real_bogus": 0.9950558, "time.mjd": 61240.272766199894}, "count": 1},
+      {"semantic_type": "summary@ztf:alerce", "fields": {"detection_count": 4, "identity.object_id": "ZTF20aaywnna", "position.dec": 2.0526475250000003, "position.ra": 187.27796414999997, "time.first_mjd": 58955.25254630018, "time.last_mjd": 59689.322777799796}, "count": 1},
+      {"semantic_type": "summary@ztf:alerce", "fields": {"identity.object_id": "ZTF20aaywnna"}, "count": 1},
+      {"semantic_type": "summary@ztf:alerce", "fields": {"detection_count": 111, "identity.object_id": "ZTF23aaklqou", "position.dec": 54.31166731170613, "position.ra": 210.91068550823377, "time.first_mjd": 60083.32299769996, "time.last_mjd": 61076.495208300184}, "count": 1},
+      {"semantic_type": "summary@ztf:alerce", "fields": {"identity.object_id": "ZTF23aaklqou"}, "count": 1},
+      {"semantic_type": "summary@ztf:alerce", "fields": {"detection_count": 28, "identity.object_id": "ZTF26aahjpbx", "position.dec": 8.273996650230778, "position.ra": 187.70782141665453, "time.first_mjd": 61094.41724540014, "time.last_mjd": 61119.38394680014}, "count": 1},
+      {"semantic_type": "summary@ztf:alerce", "fields": {"identity.object_id": "ZTF26aahjpbx"}, "count": 1},
+      {"semantic_type": "summary@ztf:alerce", "fields": {"detection_count": 39, "identity.object_id": "ZTF26aaonmha", "position.dec": 0.41844832171922647, "position.ra": 149.9286712819383, "time.first_mjd": 61121.31626159977, "time.last_mjd": 61185.21143520018}, "count": 1},
+      {"semantic_type": "summary@ztf:alerce", "fields": {"identity.object_id": "ZTF26aaonmha"}, "count": 1},
+      {"semantic_type": "summary@ztf:alerce", "fields": {"detection_count": 14, "identity.object_id": "ZTF26abbrrpr", "position.dec": -15.00533139285714, "position.ra": 252.723105150002, "time.first_mjd": 61205.275381899904, "time.last_mjd": 61240.272766199894}, "count": 1},
+      {"semantic_type": "summary@ztf:alerce", "fields": {"identity.object_id": "ZTF26abbrrpr"}, "count": 1}
+     ],
+     "normalised_at": "cf946ad",
+     "portfolios": 5,
+     "tallies": {
+      "ZTF23aaklqou": {
+       "detections": {
+        "g": 87,
+        "r": 22
+       },
+       "upper_limits": {
+        "g": 61,
+        "i": 1,
+        "r": 121
+       },
+       "negative_forced": {}
+      },
+      "ZTF26aaonmha": {
+       "detections": {
+        "g": 13,
+        "i": 11,
+        "r": 15
+       },
+       "upper_limits": {
+        "g": 18,
+        "i": 15,
+        "r": 21
+       },
+       "negative_forced": {}
+      },
+      "ZTF26abbrrpr": {
+       "detections": {
+        "r": 13
+       },
+       "upper_limits": {
+        "g": 31,
+        "i": 29,
+        "r": 24
+       },
+       "negative_forced": {}
+      },
+      "ZTF20aaywnna": {
+       "detections": {
+        "g": 1,
+        "r": 3
+       },
+       "upper_limits": {
+        "g": 13,
+        "r": 8
+       },
+       "negative_forced": {}
+      },
+      "ZTF26aahjpbx": {
+       "detections": {
+        "g": 12,
+        "i": 3,
+        "r": 13
+       },
+       "upper_limits": {
+        "g": 34,
+        "i": 38,
+        "r": 32
+       },
+       "negative_forced": {}
+      }
+     }
+    },
+    "lasair_lightcurve": {
+     "dsl": "objects ZTF23aaklqou, ZTF26aaonmha, ZTF26abbrrpr, ZTF20aaywnna, ZTF26aahjpbx from ztf via lasair\nwith lightcurve via lasair",
+     "status": "ok",
+     "reason": null,
+     "warnings": [],
+     "calls": [
+      {"broker": "lasair", "origin": "ztf", "endpoint": "objects", "params": {"objectIds": "ZTF23aaklqou,ZTF26aaonmha,ZTF26abbrrpr,ZTF20aaywnna,ZTF26aahjpbx"}, "status": "success"},
+      {"broker": "lasair", "origin": "ztf", "endpoint": "lightcurves", "params": {"objectIds": "ZTF23aaklqou,ZTF26aaonmha,ZTF26abbrrpr,ZTF20aaywnna,ZTF26aahjpbx"}, "status": "success"}
+     ],
+     "records": [
+      {"semantic_type": "measurement@ztf:lasair", "fields": {"photometry.r.psf.mag": 15.770899772644043, "photometry.r.psf.mag.error": 0.1945050060749054, "photometry.r.upper_limit": false, "position.dec": 2.0528796, "position.ra": 187.2779699, "quality.real_bogus": 0.5978620052337646, "time.mjd": 58978.24788190005}, "count": 1},
+      {"semantic_type": "measurement@ztf:lasair", "fields": {"photometry.g.psf.mag": 16.700380325317383, "photometry.g.psf.mag.error": 0.08914099633693695, "photometry.g.upper_limit": false, "position.dec": 2.0527636, "position.ra": 187.2778834, "time.mjd": 59689.322777799796}, "count": 2},
+      {"semantic_type": "measurement@ztf:lasair", "fields": {"photometry.r.limit.mag": 20.788999557495117, "photometry.r.upper_limit": true, "time.mjd": 60055.358657400124}, "count": 2},
+      {"semantic_type": "measurement@ztf:lasair", "fields": {"photometry.r.limit.mag": 20.5310001373291, "photometry.r.upper_limit": true, "time.mjd": 60059.30590280006}, "count": 2},
+      {"semantic_type": "measurement@ztf:lasair", "fields": {"photometry.r.limit.mag": 20.7189998626709, "photometry.r.upper_limit": true, "time.mjd": 60061.32079860009}, "count": 2},
+      {"semantic_type": "measurement@ztf:lasair", "fields": {"photometry.r.limit.mag": 20.6781005859375, "photometry.r.upper_limit": true, "time.mjd": 60063.407627299894}, "count": 2},
+      {"semantic_type": "measurement@ztf:lasair", "fields": {"photometry.r.limit.mag": 20.89310073852539, "photometry.r.upper_limit": true, "time.mjd": 60079.332048600074}, "count": 2},
+      {"semantic_type": "measurement@ztf:lasair", "fields": {"photometry.r.limit.mag": 20.63610076904297, "photometry.r.upper_limit": true, "time.mjd": 60081.279328700155}, "count": 2},
+      {"semantic_type": "measurement@ztf:lasair", "fields": {"photometry.g.psf.mag": 15.904906272888184, "photometry.g.psf.mag.error": 0.029003100469708443, "photometry.g.upper_limit": false, "position.dec": 54.3116718, "position.ra": 210.9106833, "quality.real_bogus": 0.998393714427948, "time.mjd": 60083.32299769996}, "count": 1},
+      {"semantic_type": "measurement@ztf:lasair", "fields": {"photometry.r.limit.mag": 20.807199478149414, "photometry.r.upper_limit": true, "time.mjd": 60089.326481500175}, "count": 2},
+      {"semantic_type": "measurement@ztf:lasair", "fields": {"photometry.r.limit.mag": 20.773000717163086, "photometry.r.upper_limit": true, "time.mjd": 60091.36230320018}, "count": 2},
+      {"semantic_type": "measurement@ztf:lasair", "fields": {"photometry.r.limit.mag": 20.69409942626953, "photometry.r.upper_limit": true, "time.mjd": 60093.38694440015}, "count": 2},
+      {"semantic_type": "measurement@ztf:lasair", "fields": {"photometry.r.limit.mag": 20.81719970703125, "photometry.r.upper_limit": true, "time.mjd": 60103.20505789993}, "count": 2},
+      {"semantic_type": "measurement@ztf:lasair", "fields": {"photometry.r.limit.mag": 20.917999267578125, "photometry.r.upper_limit": true, "time.mjd": 60105.26434030011}, "count": 2},
+      {"semantic_type": "measurement@ztf:lasair", "fields": {"photometry.r.limit.mag": 20.857900619506836, "photometry.r.upper_limit": true, "time.mjd": 60110.22585650021}, "count": 2},
+      {"semantic_type": "measurement@ztf:lasair", "fields": {"photometry.r.limit.mag": 20.529499053955078, "photometry.r.upper_limit": true, "time.mjd": 60112.26019679988}, "count": 2},
+      {"semantic_type": "measurement@ztf:lasair", "fields": {"photometry.r.limit.mag": 20.75670051574707, "photometry.r.upper_limit": true, "time.mjd": 60114.23883099994}, "count": 2},
+      {"semantic_type": "measurement@ztf:lasair", "fields": {"photometry.r.limit.mag": 20.82469940185547, "photometry.r.upper_limit": true, "time.mjd": 60116.24748839997}, "count": 2},
+      {"semantic_type": "measurement@ztf:lasair", "fields": {"photometry.g.psf.mag": 12.018600463867188, "photometry.g.psf.mag.error": 0.014539999887347221, "photometry.g.upper_limit": false, "position.dec": 54.3116497, "position.ra": 210.9106624, "quality.real_bogus": 0.551272451877594, "time.mjd": 60118.25777779985}, "count": 1},
+      {"semantic_type": "measurement@ztf:lasair", "fields": {"photometry.r.limit.mag": 20.635499954223633, "photometry.r.upper_limit": true, "time.mjd": 60120.20833329996}, "count": 2},
+      {"semantic_type": "measurement@ztf:lasair", "fields": {"photometry.r.limit.mag": 20.61009979248047, "photometry.r.upper_limit": true, "time.mjd": 60144.22112269979}, "count": 2},
+      {"semantic_type": "measurement@ztf:lasair", "fields": {"photometry.r.psf.mag": 14.99470043182373, "photometry.r.psf.mag.error": 0.04330899938941002, "photometry.r.upper_limit": false, "position.dec": 54.3116465, "position.ra": 210.9106963, "time.mjd": 60289.479016200174}, "count": 1},
+      {"semantic_type": "measurement@ztf:lasair", "fields": {"photometry.r.limit.mag": 20.527700424194336, "photometry.r.upper_limit": true, "time.mjd": 60355.45160879986}, "count": 2},
+      {"semantic_type": "measurement@ztf:lasair", "fields": {"photometry.r.limit.mag": 20.577899932861328, "photometry.r.upper_limit": true, "time.mjd": 60404.36637730012}, "count": 2},
+      {"semantic_type": "measurement@ztf:lasair", "fields": {"photometry.r.limit.mag": 20.719900131225586, "photometry.r.upper_limit": true, "time.mjd": 60408.367418999784}, "count": 2},
+      {"semantic_type": "measurement@ztf:lasair", "fields": {"photometry.r.limit.mag": 20.845199584960938, "photometry.r.upper_limit": true, "time.mjd": 60413.41178240022}, "count": 2},
+      {"semantic_type": "measurement@ztf:lasair", "fields": {"photometry.r.limit.mag": 20.506399154663086, "photometry.r.upper_limit": true, "time.mjd": 60429.366215299815}, "count": 2},
+      {"semantic_type": "measurement@ztf:lasair", "fields": {"photometry.r.limit.mag": 20.926000595092773, "photometry.r.upper_limit": true, "time.mjd": 60431.25863429997}, "count": 2},
+      {"semantic_type": "measurement@ztf:lasair", "fields": {"photometry.r.limit.mag": 20.945999145507812, "photometry.r.upper_limit": true, "time.mjd": 60433.410763899796}, "count": 2},
+      {"semantic_type": "measurement@ztf:lasair", "fields": {"photometry.r.limit.mag": 20.831100463867188, "photometry.r.upper_limit": true, "time.mjd": 60437.24331020005}, "count": 2},
+      {"semantic_type": "measurement@ztf:lasair", "fields": {"photometry.r.limit.mag": 20.620800018310547, "photometry.r.upper_limit": true, "time.mjd": 60438.256458300166}, "count": 2},
+      {"semantic_type": "measurement@ztf:lasair", "fields": {"photometry.r.limit.mag": 20.665000915527344, "photometry.r.upper_limit": true, "time.mjd": 60439.28143520001}, "count": 2},
+      {"semantic_type": "measurement@ztf:lasair", "fields": {"photometry.r.limit.mag": 20.562999725341797, "photometry.r.upper_limit": true, "time.mjd": 60459.34857639996}, "count": 2},
+      {"semantic_type": "measurement@ztf:lasair", "fields": {"photometry.r.limit.mag": 20.692800521850586, "photometry.r.upper_limit": true, "time.mjd": 60461.27928239992}, "count": 2},
+      {"semantic_type": "measurement@ztf:lasair", "fields": {"photometry.r.limit.mag": 20.773099899291992, "photometry.r.upper_limit": true, "time.mjd": 60463.2453935002}, "count": 2},
+      {"semantic_type": "measurement@ztf:lasair", "fields": {"photometry.r.limit.mag": 20.62470054626465, "photometry.r.upper_limit": true, "time.mjd": 60469.322789399885}, "count": 2},
+      {"semantic_type": "measurement@ztf:lasair", "fields": {"photometry.r.limit.mag": 20.691299438476562, "photometry.r.upper_limit": true, "time.mjd": 60471.307118100114}, "count": 2},
+      {"semantic_type": "measurement@ztf:lasair", "fields": {"photometry.r.limit.mag": 20.62339973449707, "photometry.r.upper_limit": true, "time.mjd": 60490.26034720009}, "count": 2},
+      {"semantic_type": "measurement@ztf:lasair", "fields": {"photometry.r.limit.mag": 20.881799697875977, "photometry.r.upper_limit": true, "time.mjd": 60710.50923610013}, "count": 2},
+      {"semantic_type": "measurement@ztf:lasair", "fields": {"photometry.r.limit.mag": 20.81730079650879, "photometry.r.upper_limit": true, "time.mjd": 60817.24079860002}, "count": 2},
+      {"semantic_type": "measurement@ztf:lasair", "fields": {"photometry.r.limit.mag": 20.699199676513672, "photometry.r.upper_limit": true, "time.mjd": 60821.23928239988}, "count": 2},
+      {"semantic_type": "measurement@ztf:lasair", "fields": {"photometry.r.limit.mag": 20.675399780273438, "photometry.r.upper_limit": true, "time.mjd": 60823.221469900105}, "count": 2},
+      {"semantic_type": "measurement@ztf:lasair", "fields": {"photometry.r.limit.mag": 20.668399810791016, "photometry.r.upper_limit": true, "time.mjd": 60857.2526273001}, "count": 2},
+      {"semantic_type": "measurement@ztf:lasair", "fields": {"photometry.r.psf.mag": 19.607648849487305, "photometry.r.psf.mag.error": 0.17075124382972717, "photometry.r.upper_limit": false, "position.dec": 54.3116455, "position.ra": 210.9106219, "time.mjd": 61076.495208300184}, "count": 1},
+      {"semantic_type": "measurement@ztf:lasair", "fields": {"photometry.r.psf.mag": 20.45509910583496, "photometry.r.psf.mag.error": 0.3404789865016937, "photometry.r.upper_limit": false, "position.dec": 8.2739409, "position.ra": 187.7078224, "time.mjd": 61094.41724540014}, "count": 1},
+      {"semantic_type": "measurement@ztf:lasair", "fields": {"photometry.r.psf.mag": 19.468700408935547, "photometry.r.psf.mag.error": 0.31882399320602417, "photometry.r.upper_limit": false, "position.dec": 8.2739155, "position.ra": 187.7078364, "time.mjd": 61105.40245370008}, "count": 1},
+      {"semantic_type": "measurement@ztf:lasair", "fields": {"photometry.g.psf.mag": 19.14310073852539, "photometry.g.psf.mag.error": 0.3953210115432739, "photometry.g.upper_limit": false, "position.dec": 8.2737293, "position.ra": 187.7077241, "time.mjd": 61106.23436339991}, "count": 1},
+      {"semantic_type": "measurement@ztf:lasair", "fields": {"photometry.i.psf.mag": 19.702299118041992, "photometry.i.psf.mag.error": 0.281141996383667, "photometry.i.upper_limit": false, "position.dec": 8.2738733, "position.ra": 187.707813, "time.mjd": 61113.32056709984}, "count": 1},
+      {"semantic_type": "measurement@ztf:lasair", "fields": {"photometry.r.limit.mag": 20.51729965209961, "photometry.r.upper_limit": true, "time.mjd": 61118.316192099825}, "count": 2},
+      {"semantic_type": "measurement@ztf:lasair", "fields": {"photometry.g.psf.mag": 20.047639846801758, "photometry.g.psf.mag.error": 0.18702004849910736, "photometry.g.upper_limit": false, "position.dec": 8.2739635, "position.ra": 187.7079004, "time.mjd": 61119.38394680014}, "count": 1},
+      {"semantic_type": "measurement@ztf:lasair", "fields": {"photometry.g.psf.mag": 19.699499130249023, "photometry.g.psf.mag.error": 0.1754480004310608, "photometry.g.upper_limit": false, "position.dec": 0.4184451, "position.ra": 149.9287041, "quality.real_bogus": 0.9999966621398926, "time.mjd": 61121.31626159977}, "count": 1},
+      {"semantic_type": "measurement@ztf:lasair", "fields": {"photometry.g.psf.mag": 17.380300521850586, "photometry.g.psf.mag.error": 0.046675000339746475, "photometry.g.upper_limit": false, "position.dec": 0.4184508, "position.ra": 149.9286476, "time.mjd": 61126.1949306}, "count": 1},
+      {"semantic_type": "measurement@ztf:lasair", "fields": {"photometry.r.psf.mag": 16.97760009765625, "photometry.r.psf.mag.error": 0.040355000644922256, "photometry.r.upper_limit": false, "position.dec": 0.4184425, "position.ra": 149.9286561, "time.mjd": 61135.16846060008}, "count": 1},
+      {"semantic_type": "measurement@ztf:lasair", "fields": {"photometry.i.psf.mag": 17.17690086364746, "photometry.i.psf.mag.error": 0.07645300030708313, "photometry.i.upper_limit": false, "position.dec": 0.4184532, "position.ra": 149.9286708, "time.mjd": 61137.16277780011}, "count": 1},
+      {"semantic_type": "measurement@ztf:lasair", "fields": {"photometry.i.psf.mag": 18.76984214782715, "photometry.i.psf.mag.error": 0.1627368927001953, "photometry.i.upper_limit": false, "position.dec": 0.4184603, "position.ra": 149.928642, "time.mjd": 61185.21143520018}, "count": 1},
+      {"semantic_type": "measurement@ztf:lasair", "fields": {"photometry.r.psf.mag": 18.975900650024414, "photometry.r.psf.mag.error": 0.08413500338792801, "photometry.r.upper_limit": false, "position.dec": -15.0052938, "position.ra": 252.7231145, "quality.real_bogus": 0.8862022161483765, "time.mjd": 61205.275381899904}, "count": 1},
+      {"semantic_type": "measurement@ztf:lasair", "fields": {"photometry.r.psf.mag": 18.196300506591797, "photometry.r.psf.mag.error": 0.07737299799919128, "photometry.r.upper_limit": false, "position.dec": -15.0053462, "position.ra": 252.7230616, "time.mjd": 61210.20928240009}, "count": 1},
+      {"semantic_type": "measurement@ztf:lasair", "fields": {"photometry.r.psf.mag": 19.26991844177246, "photometry.r.psf.mag.error": 0.1414104849100113, "photometry.r.upper_limit": false, "position.dec": -15.0053203, "position.ra": 252.7231229, "time.mjd": 61240.272766199894}, "count": 1},
+      {"semantic_type": "summary@ztf:lasair", "fields": {"detection_count": 2, "identity.object_id": "ZTF20aaywnna", "position.dec": 2.0526112000000003, "position.ra": 187.2779793, "time.first_detection": "2020-05-09 05:56:56", "time.first_mjd": 59677.36491899984, "time.last_mjd": 59689.322777799796}, "count": 1},
+      {"semantic_type": "summary@ztf:lasair", "fields": {"identity.object_id": "ZTF20aaywnna"}, "count": 1},
+      {"semantic_type": "summary@ztf:lasair", "fields": {"detection_count": 13, "identity.object_id": "ZTF23aaklqou", "position.dec": 54.31164906153846, "position.ra": 210.91067121538464, "time.first_detection": "2023-05-19 07:45:07", "time.first_mjd": 61049.492708299775, "time.last_mjd": 61076.495208300184}, "count": 1},
+      {"semantic_type": "summary@ztf:lasair", "fields": {"identity.object_id": "ZTF23aaklqou"}, "count": 1},
+      {"semantic_type": "summary@ztf:lasair", "fields": {"detection_count": 28, "identity.object_id": "ZTF26aahjpbx", "position.dec": 8.27395125, "position.ra": 187.70781344999997, "time.first_detection": "2026-02-23 10:00:50", "time.first_mjd": 61094.41724540014, "time.last_mjd": 61119.38394680014}, "count": 1},
+      {"semantic_type": "summary@ztf:lasair", "fields": {"identity.object_id": "ZTF26aahjpbx"}, "count": 1},
+      {"semantic_type": "summary@ztf:lasair", "fields": {"detection_count": 14, "identity.object_id": "ZTF26aaonmha", "position.dec": 0.41844063571428575, "position.ra": 149.92865982857143, "time.first_detection": "2026-03-22 07:35:25", "time.first_mjd": 61155.2138772998, "time.last_mjd": 61185.21143520018}, "count": 1},
+      {"semantic_type": "summary@ztf:lasair", "fields": {"identity.object_id": "ZTF26aaonmha"}, "count": 1},
+      {"semantic_type": "summary@ztf:lasair", "fields": {"detection_count": 8, "identity.object_id": "ZTF26abbrrpr", "position.dec": -15.0053386875, "position.ra": 252.7231035875, "time.first_detection": "2026-06-14 06:36:32", "time.first_mjd": 61211.33506939979, "time.last_mjd": 61240.272766199894}, "count": 1},
+      {"semantic_type": "summary@ztf:lasair", "fields": {"identity.object_id": "ZTF26abbrrpr"}, "count": 1}
+     ],
+     "normalised_at": "cf946ad",
+     "portfolios": 5,
+     "tallies": {
+      "ZTF23aaklqou": {
+       "detections": {
+        "g": 87,
+        "r": 22
+       },
+       "upper_limits": {
+        "g": 61,
+        "i": 1,
+        "r": 121
+       },
+       "negative_forced": {}
+      },
+      "ZTF26aaonmha": {
+       "detections": {
+        "g": 13,
+        "i": 11,
+        "r": 15
+       },
+       "upper_limits": {
+        "g": 18,
+        "i": 15,
+        "r": 21
+       },
+       "negative_forced": {}
+      },
+      "ZTF26abbrrpr": {
+       "detections": {
+        "r": 13
+       },
+       "upper_limits": {
+        "g": 31,
+        "i": 29,
+        "r": 24
+       },
+       "negative_forced": {}
+      },
+      "ZTF20aaywnna": {
+       "detections": {
+        "g": 1,
+        "r": 2
+       },
+       "upper_limits": {
+        "g": 13,
+        "r": 8
+       },
+       "negative_forced": {}
+      },
+      "ZTF26aahjpbx": {
+       "detections": {
+        "g": 12,
+        "i": 3,
+        "r": 13
+       },
+       "upper_limits": {
+        "g": 34,
+        "i": 38,
+        "r": 32
+       },
+       "negative_forced": {}
+      }
+     }
+    },
+    "fink_lightcurve": {
+     "dsl": "objects ZTF23aaklqou, ZTF26aaonmha, ZTF26abbrrpr, ZTF20aaywnna, ZTF26aahjpbx from ztf via fink\nwith lightcurve via fink",
+     "status": "ok",
+     "reason": null,
+     "warnings": [],
+     "calls": [
+      {"broker": "fink", "origin": "ztf", "endpoint": "objects", "params": {"objectId": "ZTF23aaklqou,ZTF26aaonmha,ZTF26abbrrpr,ZTF20aaywnna,ZTF26aahjpbx", "output-format": "json"}, "status": "success"},
+      {"broker": "fink", "origin": "ztf", "endpoint": "objects", "params": {"objectId": "ZTF23aaklqou,ZTF26aaonmha,ZTF26abbrrpr,ZTF20aaywnna,ZTF26aahjpbx", "output-format": "json"}, "status": "success"}
+     ],
+     "records": [
+      {"semantic_type": "measurement@ztf:fink", "fields": {"photometry.g.limit.mag": 20.908613, "photometry.g.psf.mag": 15.904906, "photometry.g.psf.mag.error": 0.0290031, "position.dec": 54.3116718, "position.ra": 210.9106833, "quality.real_bogus": 0.9983937, "time.mjd": 60083.32299769996}, "count": 1},
+      {"semantic_type": "measurement@ztf:fink", "fields": {"photometry.g.limit.mag": 20.179165, "photometry.g.psf.mag": 12.018646, "photometry.g.psf.mag.error": 0.0145396115, "position.dec": 54.3116497, "position.ra": 210.9106624, "quality.real_bogus": 0.55127245, "time.mjd": 60118.25777779985}, "count": 1},
+      {"semantic_type": "measurement@ztf:fink", "fields": {"photometry.g.limit.mag": 19.75256, "photometry.g.psf.mag": 12.147819, "photometry.g.psf.mag.error": 0.01738554, "position.dec": 54.3116413, "position.ra": 210.9106581, "quality.real_bogus": 0.46041578, "time.mjd": 60122.30392359989}, "count": 1},
+      {"semantic_type": "measurement@ztf:fink", "fields": {"photometry.r.limit.mag": 18.364208, "photometry.r.psf.mag": 14.9947, "photometry.r.psf.mag.error": 0.043309003, "position.dec": 54.3116465, "position.ra": 210.9106963, "quality.real_bogus": 0.99999964, "time.mjd": 60289.479016200174}, "count": 1},
+      {"semantic_type": "measurement@ztf:fink", "fields": {"photometry.r.limit.mag": 19.994015, "photometry.r.psf.mag": 19.607649, "photometry.r.psf.mag.error": 0.17075124, "position.dec": 54.3116455, "position.ra": 210.9106219, "quality.real_bogus": 0.9993614, "time.mjd": 61076.495208300184}, "count": 1},
+      {"semantic_type": "measurement@ztf:fink", "fields": {"photometry.g.limit.mag": 20.325361, "photometry.g.psf.mag": 19.799744, "photometry.g.psf.mag.error": 0.15986417, "position.dec": 8.2739343, "position.ra": 187.7078243, "quality.real_bogus": 0.99898696, "time.mjd": 61110.398553200066}, "count": 1},
+      {"semantic_type": "measurement@ztf:fink", "fields": {"photometry.r.limit.mag": 20.113798, "photometry.r.psf.mag": 19.649939, "photometry.r.psf.mag.error": 0.15785256, "position.dec": 8.273958, "position.ra": 187.7078054, "quality.real_bogus": 0.9999974, "time.mjd": 61111.44997690013}, "count": 1},
+      {"semantic_type": "measurement@ztf:fink", "fields": {"photometry.g.limit.mag": 20.388792, "photometry.g.psf.mag": 20.04764, "photometry.g.psf.mag.error": 0.18702005, "position.dec": 8.2739635, "position.ra": 187.7079004, "quality.real_bogus": 0.9998892, "time.mjd": 61119.38394680014}, "count": 1},
+      {"semantic_type": "measurement@ztf:fink", "fields": {"photometry.g.limit.mag": 20.088846, "photometry.g.psf.mag": 19.699455, "photometry.g.psf.mag.error": 0.175448, "position.dec": 0.4184451, "position.ra": 149.9287041, "quality.real_bogus": 0.99999666, "time.mjd": 61121.31626159977}, "count": 1},
+      {"semantic_type": "measurement@ztf:fink", "fields": {"photometry.g.limit.mag": 19.954231, "photometry.g.psf.mag": 17.380268, "photometry.g.psf.mag.error": 0.04667547, "position.dec": 0.4184508, "position.ra": 149.9286476, "quality.real_bogus": 1.0, "time.mjd": 61126.1949306}, "count": 1},
+      {"semantic_type": "measurement@ztf:fink", "fields": {"photometry.r.limit.mag": 20.27023, "photometry.r.psf.mag": 16.977577, "photometry.r.psf.mag.error": 0.04035514, "position.dec": 0.4184425, "position.ra": 149.9286561, "quality.real_bogus": 0.9999068, "time.mjd": 61135.16846060008}, "count": 1},
+      {"semantic_type": "measurement@ztf:fink", "fields": {"photometry.r.limit.mag": 20.28294, "photometry.r.psf.mag": 18.366873, "photometry.r.psf.mag.error": 0.07344469, "position.dec": 0.4184343, "position.ra": 149.9286744, "quality.real_bogus": 0.9999995, "time.mjd": 61170.18513889983}, "count": 1},
+      {"semantic_type": "measurement@ztf:fink", "fields": {"photometry.r.limit.mag": 20.313288, "photometry.r.psf.mag": 18.975933, "photometry.r.psf.mag.error": 0.08413545, "position.dec": -15.0052938, "position.ra": 252.7231145, "quality.real_bogus": 0.8862022, "time.mjd": 61205.275381899904}, "count": 1},
+      {"semantic_type": "measurement@ztf:fink", "fields": {"photometry.r.limit.mag": 20.040104, "photometry.r.psf.mag": 18.289345, "photometry.r.psf.mag.error": 0.10275695, "position.dec": -15.0053291, "position.ra": 252.72308, "quality.real_bogus": 0.9990791, "time.mjd": 61216.26556710014}, "count": 1},
+      {"semantic_type": "measurement@ztf:fink", "fields": {"photometry.r.limit.mag": 20.090435, "photometry.r.psf.mag": 19.269918, "photometry.r.psf.mag.error": 0.14141048, "position.dec": -15.0053203, "position.ra": 252.7231229, "quality.real_bogus": 0.9950558, "time.mjd": 61240.272766199894}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 1, "identity.object_id": "ZTF23aaklqou", "time.first_detection": "2023-05-19 07:45:07.001", "time.first_mjd": 60083.32299769996, "time.last_mjd": 60083.32299769996}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 109, "identity.object_id": "ZTF23aaklqou", "time.first_detection": "2023-05-19 07:45:07.001", "time.first_mjd": 60083.32299769996, "time.last_mjd": 60471.237442099955}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 110, "identity.object_id": "ZTF23aaklqou", "time.first_detection": "2023-05-19 07:45:07.001", "time.first_mjd": 60083.32299769996, "time.last_mjd": 60473.19972220017}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 111, "identity.object_id": "ZTF23aaklqou", "time.first_detection": "2023-05-19 07:45:07.001", "time.first_mjd": 60083.32299769996, "time.last_mjd": 60475.22076389985}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 112, "identity.object_id": "ZTF23aaklqou", "time.first_detection": "2023-05-19 07:45:07.001", "time.first_mjd": 60083.32299769996, "time.last_mjd": 60477.22446760023}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 113, "identity.object_id": "ZTF23aaklqou", "time.first_detection": "2023-05-19 07:45:07.001", "time.first_mjd": 60083.32299769996, "time.last_mjd": 60480.21694440022}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 114, "identity.object_id": "ZTF23aaklqou", "time.first_detection": "2023-05-19 07:45:07.001", "time.first_mjd": 60083.32299769996, "time.last_mjd": 60482.2243170999}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 115, "identity.object_id": "ZTF23aaklqou", "time.first_detection": "2023-05-19 07:45:07.001", "time.first_mjd": 60083.32299769996, "time.last_mjd": 60484.243205999956}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 116, "identity.object_id": "ZTF23aaklqou", "time.first_detection": "2023-05-19 07:45:07.001", "time.first_mjd": 60083.32299769996, "time.last_mjd": 60486.22495369986}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 117, "identity.object_id": "ZTF23aaklqou", "time.first_detection": "2023-05-19 07:45:07.001", "time.first_mjd": 60083.32299769996, "time.last_mjd": 60488.25900459988}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 117, "identity.object_id": "ZTF23aaklqou", "time.first_detection": "2023-05-19 07:45:07.001", "time.first_mjd": 60083.32299769996, "time.last_mjd": 60507.32024310017}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 118, "identity.object_id": "ZTF23aaklqou", "time.first_detection": "2023-05-19 07:45:07.001", "time.first_mjd": 60083.32299769996, "time.last_mjd": 60494.19989580009}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 118, "identity.object_id": "ZTF23aaklqou", "time.first_detection": "2023-05-19 07:45:07.001", "time.first_mjd": 60083.32299769996, "time.last_mjd": 60509.21768519981}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 119, "identity.object_id": "ZTF23aaklqou", "time.first_detection": "2023-05-19 07:45:07.001", "time.first_mjd": 60083.32299769996, "time.last_mjd": 60511.21939809993}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 120, "identity.object_id": "ZTF23aaklqou", "time.first_detection": "2023-05-19 07:45:07.001", "time.first_mjd": 60083.32299769996, "time.last_mjd": 60513.23877310008}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 121, "identity.object_id": "ZTF23aaklqou", "time.first_detection": "2023-05-19 07:45:07.001", "time.first_mjd": 60083.32299769996, "time.last_mjd": 60515.20303239999}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 122, "identity.object_id": "ZTF23aaklqou", "time.first_detection": "2023-05-19 07:45:07.001", "time.first_mjd": 60083.32299769996, "time.last_mjd": 60517.19743059995}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 123, "identity.object_id": "ZTF23aaklqou", "time.first_detection": "2023-05-19 07:45:07.001", "time.first_mjd": 60083.32299769996, "time.last_mjd": 60519.1870833002}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 124, "identity.object_id": "ZTF23aaklqou", "time.first_detection": "2023-05-19 07:45:07.001", "time.first_mjd": 60083.32299769996, "time.last_mjd": 60526.201874999795}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 125, "identity.object_id": "ZTF23aaklqou", "time.first_detection": "2023-05-19 07:45:07.001", "time.first_mjd": 60083.32299769996, "time.last_mjd": 60650.535937500186}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 126, "identity.object_id": "ZTF23aaklqou", "time.first_detection": "2023-05-19 07:45:07.001", "time.first_mjd": 60083.32299769996, "time.last_mjd": 60652.48820600007}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 127, "identity.object_id": "ZTF23aaklqou", "time.first_detection": "2023-05-19 07:45:07.001", "time.first_mjd": 60083.32299769996, "time.last_mjd": 60664.47392359981}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 135, "identity.object_id": "ZTF23aaklqou", "time.first_detection": "2023-05-19 07:45:07.001", "time.first_mjd": 60083.32299769996, "time.last_mjd": 60729.34768520016}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 144, "identity.object_id": "ZTF23aaklqou", "time.first_detection": "2023-05-19 07:45:07.001", "time.first_mjd": 60083.32299769996, "time.last_mjd": 60839.29888889985}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 148, "identity.object_id": "ZTF23aaklqou", "time.first_detection": "2023-05-19 07:45:07.001", "time.first_mjd": 60083.32299769996, "time.last_mjd": 60844.326180600096}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 149, "identity.object_id": "ZTF23aaklqou", "time.first_detection": "2023-05-19 07:45:07.001", "time.first_mjd": 60083.32299769996, "time.last_mjd": 60848.28451390006}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 15, "identity.object_id": "ZTF23aaklqou", "time.first_detection": "2023-05-19 07:45:07.001", "time.first_mjd": 60083.32299769996, "time.last_mjd": 60118.25777779985}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 150, "identity.object_id": "ZTF23aaklqou", "time.first_detection": "2023-05-19 07:45:07.001", "time.first_mjd": 60083.32299769996, "time.last_mjd": 60850.32232639985}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 151, "identity.object_id": "ZTF23aaklqou", "time.first_detection": "2023-05-19 07:45:07.001", "time.first_mjd": 60083.32299769996, "time.last_mjd": 60850.36313659977}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 153, "identity.object_id": "ZTF23aaklqou", "time.first_detection": "2023-05-19 07:45:07.001", "time.first_mjd": 60083.32299769996, "time.last_mjd": 60859.23016199982}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 156, "identity.object_id": "ZTF23aaklqou", "time.first_detection": "2023-05-19 07:45:07.001", "time.first_mjd": 60083.32299769996, "time.last_mjd": 61020.51506939996}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 16, "identity.object_id": "ZTF23aaklqou", "time.first_detection": "2023-05-19 07:45:07.001", "time.first_mjd": 60083.32299769996, "time.last_mjd": 60122.30392359989}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 160, "identity.object_id": "ZTF23aaklqou", "time.first_detection": "2023-05-19 07:45:07.001", "time.first_mjd": 60083.32299769996, "time.last_mjd": 61030.533680600114}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 165, "identity.object_id": "ZTF23aaklqou", "time.first_detection": "2023-05-19 07:45:07.001", "time.first_mjd": 60083.32299769996, "time.last_mjd": 61054.407569400035}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 166, "identity.object_id": "ZTF23aaklqou", "time.first_detection": "2023-05-19 07:45:07.001", "time.first_mjd": 60083.32299769996, "time.last_mjd": 61054.4926041998}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 168, "identity.object_id": "ZTF23aaklqou", "time.first_detection": "2023-05-19 07:45:07.001", "time.first_mjd": 60083.32299769996, "time.last_mjd": 61058.49158560019}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 169, "identity.object_id": "ZTF23aaklqou", "time.first_detection": "2023-05-19 07:45:07.001", "time.first_mjd": 60083.32299769996, "time.last_mjd": 61060.47460650001}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 17, "identity.object_id": "ZTF23aaklqou", "time.first_detection": "2023-05-19 07:45:07.001", "time.first_mjd": 60083.32299769996, "time.last_mjd": 60133.32497690013}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 172, "identity.object_id": "ZTF23aaklqou", "time.first_detection": "2023-05-19 07:45:07.001", "time.first_mjd": 60083.32299769996, "time.last_mjd": 61065.478483799845}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 18, "identity.object_id": "ZTF23aaklqou", "time.first_detection": "2023-05-19 07:45:07.001", "time.first_mjd": 60083.32299769996, "time.last_mjd": 60135.241504599806}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 180, "identity.object_id": "ZTF23aaklqou", "time.first_detection": "2023-05-19 07:45:07.001", "time.first_mjd": 60083.32299769996, "time.last_mjd": 61072.54309030017}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 182, "identity.object_id": "ZTF23aaklqou", "time.first_detection": "2023-05-19 07:45:07.001", "time.first_mjd": 60083.32299769996, "time.last_mjd": 61076.495208300184}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 19, "identity.object_id": "ZTF23aaklqou", "time.first_detection": "2023-05-19 07:45:07.001", "time.first_mjd": 60083.32299769996, "time.last_mjd": 60141.225821800064}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 22, "identity.object_id": "ZTF23aaklqou", "time.first_detection": "2023-05-19 07:45:07.001", "time.first_mjd": 60083.32299769996, "time.last_mjd": 60161.27996530011}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 23, "identity.object_id": "ZTF23aaklqou", "time.first_detection": "2023-05-19 07:45:07.001", "time.first_mjd": 60083.32299769996, "time.last_mjd": 60163.23881939985}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 26, "identity.object_id": "ZTF23aaklqou", "time.first_detection": "2023-05-19 07:45:07.001", "time.first_mjd": 60083.32299769996, "time.last_mjd": 60188.16677080002}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 31, "identity.object_id": "ZTF23aaklqou", "time.first_detection": "2023-05-19 07:45:07.001", "time.first_mjd": 60083.32299769996, "time.last_mjd": 60289.479016200174}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 32, "identity.object_id": "ZTF23aaklqou", "time.first_detection": "2023-05-19 07:45:07.001", "time.first_mjd": 60083.32299769996, "time.last_mjd": 60289.53425930021}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 33, "identity.object_id": "ZTF23aaklqou", "time.first_detection": "2023-05-19 07:45:07.001", "time.first_mjd": 60083.32299769996, "time.last_mjd": 60291.49479170004}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 35, "identity.object_id": "ZTF23aaklqou", "time.first_detection": "2023-05-19 07:45:07.001", "time.first_mjd": 60083.32299769996, "time.last_mjd": 60315.44004630018}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 36, "identity.object_id": "ZTF23aaklqou", "time.first_detection": "2023-05-19 07:45:07.001", "time.first_mjd": 60083.32299769996, "time.last_mjd": 60325.545011600014}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 39, "identity.object_id": "ZTF23aaklqou", "time.first_detection": "2023-05-19 07:45:07.001", "time.first_mjd": 60083.32299769996, "time.last_mjd": 60353.41122689983}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 40, "identity.object_id": "ZTF23aaklqou", "time.first_detection": "2023-05-19 07:45:07.001", "time.first_mjd": 60083.32299769996, "time.last_mjd": 60355.406099500135}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 42, "identity.object_id": "ZTF23aaklqou", "time.first_detection": "2023-05-19 07:45:07.001", "time.first_mjd": 60083.32299769996, "time.last_mjd": 60363.38740740018}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 43, "identity.object_id": "ZTF23aaklqou", "time.first_detection": "2023-05-19 07:45:07.001", "time.first_mjd": 60083.32299769996, "time.last_mjd": 60363.42857640004}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 44, "identity.object_id": "ZTF23aaklqou", "time.first_detection": "2023-05-19 07:45:07.001", "time.first_mjd": 60083.32299769996, "time.last_mjd": 60365.33776619984}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 45, "identity.object_id": "ZTF23aaklqou", "time.first_detection": "2023-05-19 07:45:07.001", "time.first_mjd": 60083.32299769996, "time.last_mjd": 60369.49656250002}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 46, "identity.object_id": "ZTF23aaklqou", "time.first_detection": "2023-05-19 07:45:07.001", "time.first_mjd": 60083.32299769996, "time.last_mjd": 60388.41090280004}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 47, "identity.object_id": "ZTF23aaklqou", "time.first_detection": "2023-05-19 07:45:07.001", "time.first_mjd": 60083.32299769996, "time.last_mjd": 60391.395740699954}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 48, "identity.object_id": "ZTF23aaklqou", "time.first_detection": "2023-05-19 07:45:07.001", "time.first_mjd": 60083.32299769996, "time.last_mjd": 60396.3918980998}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 49, "identity.object_id": "ZTF23aaklqou", "time.first_detection": "2023-05-19 07:45:07.001", "time.first_mjd": 60083.32299769996, "time.last_mjd": 60398.351666700095}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 50, "identity.object_id": "ZTF23aaklqou", "time.first_detection": "2023-05-19 07:45:07.001", "time.first_mjd": 60083.32299769996, "time.last_mjd": 60398.435289400164}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 51, "identity.object_id": "ZTF23aaklqou", "time.first_detection": "2023-05-19 07:45:07.001", "time.first_mjd": 60083.32299769996, "time.last_mjd": 60404.41096059978}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 59, "identity.object_id": "ZTF23aaklqou", "time.first_detection": "2023-05-19 07:45:07.001", "time.first_mjd": 60083.32299769996, "time.last_mjd": 60417.34662039997}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 64, "identity.object_id": "ZTF23aaklqou", "time.first_detection": "2023-05-19 07:45:07.001", "time.first_mjd": 60083.32299769996, "time.last_mjd": 60419.327951400075}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 68, "identity.object_id": "ZTF23aaklqou", "time.first_detection": "2023-05-19 07:45:07.001", "time.first_mjd": 60083.32299769996, "time.last_mjd": 60421.34099540021}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 72, "identity.object_id": "ZTF23aaklqou", "time.first_detection": "2023-05-19 07:45:07.001", "time.first_mjd": 60083.32299769996, "time.last_mjd": 60423.33515049983}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 77, "identity.object_id": "ZTF23aaklqou", "time.first_detection": "2023-05-19 07:45:07.001", "time.first_mjd": 60083.32299769996, "time.last_mjd": 60429.28296299977}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 81, "identity.object_id": "ZTF23aaklqou", "time.first_detection": "2023-05-19 07:45:07.001", "time.first_mjd": 60083.32299769996, "time.last_mjd": 60431.299050900154}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 86, "identity.object_id": "ZTF23aaklqou", "time.first_detection": "2023-05-19 07:45:07.001", "time.first_mjd": 60083.32299769996, "time.last_mjd": 60433.36465279991}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 90, "identity.object_id": "ZTF23aaklqou", "time.first_detection": "2023-05-19 07:45:07.001", "time.first_mjd": 60083.32299769996, "time.last_mjd": 60437.306284700055}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 45, "identity.object_id": "ZTF26aahjpbx", "time.first_detection": "2026-02-23 09:55:38.997", "time.first_mjd": 61094.4136458002, "time.last_mjd": 61110.398553200066}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 46, "identity.object_id": "ZTF26aahjpbx", "time.first_detection": "2026-02-23 09:55:38.997", "time.first_mjd": 61094.4136458002, "time.last_mjd": 61111.35791670019}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 47, "identity.object_id": "ZTF26aahjpbx", "time.first_detection": "2026-02-23 09:55:38.997", "time.first_mjd": 61094.4136458002, "time.last_mjd": 61111.44997690013}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 48, "identity.object_id": "ZTF26aahjpbx", "time.first_detection": "2026-02-23 09:55:38.997", "time.first_mjd": 61094.4136458002, "time.last_mjd": 61112.31972219981}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 51, "identity.object_id": "ZTF26aahjpbx", "time.first_detection": "2026-02-23 09:55:38.997", "time.first_mjd": 61094.4136458002, "time.last_mjd": 61114.357800900005}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 54, "identity.object_id": "ZTF26aahjpbx", "time.first_detection": "2026-02-23 09:55:38.997", "time.first_mjd": 61094.4136458002, "time.last_mjd": 61115.39898149995}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 58, "identity.object_id": "ZTF26aahjpbx", "time.first_detection": "2026-02-23 09:55:38.997", "time.first_mjd": 61094.4136458002, "time.last_mjd": 61117.38295139978}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 59, "identity.object_id": "ZTF26aahjpbx", "time.first_detection": "2026-02-23 09:55:38.997", "time.first_mjd": 61094.4136458002, "time.last_mjd": 61117.40226850007}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 66, "identity.object_id": "ZTF26aahjpbx", "time.first_detection": "2026-02-23 09:55:38.997", "time.first_mjd": 61094.4136458002, "time.last_mjd": 61119.38394680014}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 1, "identity.object_id": "ZTF26aaonmha", "time.first_detection": "2026-03-22 07:35:25.002", "time.first_mjd": 61121.31626159977, "time.last_mjd": 61121.31626159977}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 11, "identity.object_id": "ZTF26aaonmha", "time.first_detection": "2026-03-22 07:35:25.002", "time.first_mjd": 61121.31626159977, "time.last_mjd": 61132.23361109989}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 12, "identity.object_id": "ZTF26aaonmha", "time.first_detection": "2026-03-22 07:35:25.002", "time.first_mjd": 61121.31626159977, "time.last_mjd": 61135.16846060008}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 14, "identity.object_id": "ZTF26aaonmha", "time.first_detection": "2026-03-22 07:35:25.002", "time.first_mjd": 61121.31626159977, "time.last_mjd": 61137.17045139987}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 15, "identity.object_id": "ZTF26aaonmha", "time.first_detection": "2026-03-22 07:35:25.002", "time.first_mjd": 61121.31626159977, "time.last_mjd": 61139.17017359985}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 16, "identity.object_id": "ZTF26aaonmha", "time.first_detection": "2026-03-22 07:35:25.002", "time.first_mjd": 61121.31626159977, "time.last_mjd": 61139.21180560021}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 18, "identity.object_id": "ZTF26aaonmha", "time.first_detection": "2026-03-22 07:35:25.002", "time.first_mjd": 61121.31626159977, "time.last_mjd": 61140.211342600174}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 20, "identity.object_id": "ZTF26aaonmha", "time.first_detection": "2026-03-22 07:35:25.002", "time.first_mjd": 61121.31626159977, "time.last_mjd": 61146.189999999944}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 21, "identity.object_id": "ZTF26aaonmha", "time.first_detection": "2026-03-22 07:35:25.002", "time.first_mjd": 61121.31626159977, "time.last_mjd": 61146.28153940011}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 22, "identity.object_id": "ZTF26aaonmha", "time.first_detection": "2026-03-22 07:35:25.002", "time.first_mjd": 61121.31626159977, "time.last_mjd": 61147.28091439977}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 27, "identity.object_id": "ZTF26aaonmha", "time.first_detection": "2026-03-22 07:35:25.002", "time.first_mjd": 61121.31626159977, "time.last_mjd": 61155.1849421002}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 28, "identity.object_id": "ZTF26aaonmha", "time.first_detection": "2026-03-22 07:35:25.002", "time.first_mjd": 61121.31626159977, "time.last_mjd": 61155.2138772998}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 31, "identity.object_id": "ZTF26aaonmha", "time.first_detection": "2026-03-22 07:35:25.002", "time.first_mjd": 61121.31626159977, "time.last_mjd": 61160.27623840002}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 32, "identity.object_id": "ZTF26aaonmha", "time.first_detection": "2026-03-22 07:35:25.002", "time.first_mjd": 61121.31626159977, "time.last_mjd": 61162.17313659983}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 33, "identity.object_id": "ZTF26aaonmha", "time.first_detection": "2026-03-22 07:35:25.002", "time.first_mjd": 61121.31626159977, "time.last_mjd": 61162.270960600115}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 36, "identity.object_id": "ZTF26aaonmha", "time.first_detection": "2026-03-22 07:35:25.002", "time.first_mjd": 61121.31626159977, "time.last_mjd": 61167.20493059978}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 37, "identity.object_id": "ZTF26aaonmha", "time.first_detection": "2026-03-22 07:35:25.002", "time.first_mjd": 61121.31626159977, "time.last_mjd": 61167.25552080013}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 38, "identity.object_id": "ZTF26aaonmha", "time.first_detection": "2026-03-22 07:35:25.002", "time.first_mjd": 61121.31626159977, "time.last_mjd": 61168.17185189994}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 39, "identity.object_id": "ZTF26aaonmha", "time.first_detection": "2026-03-22 07:35:25.002", "time.first_mjd": 61121.31626159977, "time.last_mjd": 61168.19385420019}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 4, "identity.object_id": "ZTF26aaonmha", "time.first_detection": "2026-03-22 07:35:25.002", "time.first_mjd": 61121.31626159977, "time.last_mjd": 61125.21126159979}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 40, "identity.object_id": "ZTF26aaonmha", "time.first_detection": "2026-03-22 07:35:25.002", "time.first_mjd": 61121.31626159977, "time.last_mjd": 61170.18513889983}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 6, "identity.object_id": "ZTF26aaonmha", "time.first_detection": "2026-03-22 07:35:25.002", "time.first_mjd": 61121.31626159977, "time.last_mjd": 61125.32175929984}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 7, "identity.object_id": "ZTF26aaonmha", "time.first_detection": "2026-03-22 07:35:25.002", "time.first_mjd": 61121.31626159977, "time.last_mjd": 61126.16229170002}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 8, "identity.object_id": "ZTF26aaonmha", "time.first_detection": "2026-03-22 07:35:25.002", "time.first_mjd": 61121.31626159977, "time.last_mjd": 61126.1949306}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 1, "identity.object_id": "ZTF26abbrrpr", "time.first_detection": "2026-06-14 06:36:32.996", "time.first_mjd": 61205.275381899904, "time.last_mjd": 61205.275381899904}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 10, "identity.object_id": "ZTF26abbrrpr", "time.first_detection": "2026-06-14 06:36:32.996", "time.first_mjd": 61205.275381899904, "time.last_mjd": 61226.29594910005}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 11, "identity.object_id": "ZTF26abbrrpr", "time.first_detection": "2026-06-14 06:36:32.996", "time.first_mjd": 61205.275381899904, "time.last_mjd": 61227.311828699894}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 12, "identity.object_id": "ZTF26abbrrpr", "time.first_detection": "2026-06-14 06:36:32.996", "time.first_mjd": 61205.275381899904, "time.last_mjd": 61233.330567100085}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 13, "identity.object_id": "ZTF26abbrrpr", "time.first_detection": "2026-06-14 06:36:32.996", "time.first_mjd": 61205.275381899904, "time.last_mjd": 61240.272766199894}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 2, "identity.object_id": "ZTF26abbrrpr", "time.first_detection": "2026-06-14 06:36:32.996", "time.first_mjd": 61205.275381899904, "time.last_mjd": 61206.35678240005}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 3, "identity.object_id": "ZTF26abbrrpr", "time.first_detection": "2026-06-14 06:36:32.996", "time.first_mjd": 61205.275381899904, "time.last_mjd": 61207.22839119984}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 4, "identity.object_id": "ZTF26abbrrpr", "time.first_detection": "2026-06-14 06:36:32.996", "time.first_mjd": 61205.275381899904, "time.last_mjd": 61209.31049769977}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 6, "identity.object_id": "ZTF26abbrrpr", "time.first_detection": "2026-06-14 06:36:32.996", "time.first_mjd": 61205.275381899904, "time.last_mjd": 61211.33506939979}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 7, "identity.object_id": "ZTF26abbrrpr", "time.first_detection": "2026-06-14 06:36:32.996", "time.first_mjd": 61205.275381899904, "time.last_mjd": 61216.26556710014}, "count": 1},
+      {"semantic_type": "summary@ztf:fink", "fields": {"detection_count": 9, "identity.object_id": "ZTF26abbrrpr", "time.first_detection": "2026-06-14 06:36:32.996", "time.first_mjd": 61205.275381899904, "time.last_mjd": 61223.27223380003}, "count": 1}
+     ],
+     "normalised_at": "cf946ad",
+     "portfolios": 4,
+     "tallies": {
+      "ZTF26abbrrpr": {
+       "detections": {
+        "r": 11
+       },
+       "upper_limits": {},
+       "negative_forced": {}
+      },
+      "ZTF26aaonmha": {
+       "detections": {
+        "g": 10,
+        "r": 14
+       },
+       "upper_limits": {},
+       "negative_forced": {}
+      },
+      "ZTF26aahjpbx": {
+       "detections": {
+        "g": 4,
+        "r": 5
+       },
+       "upper_limits": {},
+       "negative_forced": {}
+      },
+      "ZTF23aaklqou": {
+       "detections": {
+        "g": 54,
+        "r": 17
+       },
+       "upper_limits": {},
+       "negative_forced": {}
+      }
+     }
+    },
+    "alerce_summary_feature": {
+     "dsl": "objects ZTF23aaklqou, ZTF26aaonmha, ZTF26abbrrpr, ZTF20aaywnna, ZTF26aahjpbx from ztf via alerce\nwith summary.feature via alerce",
+     "status": "ok",
+     "reason": null,
+     "warnings": [],
+     "calls": [
+      {"broker": "alerce", "origin": "ztf", "endpoint": "query_object", "params": {"oid": "ZTF23aaklqou", "format": "json", "survey": "ztf"}, "status": "success"},
+      {"broker": "alerce", "origin": "ztf", "endpoint": "query_object", "params": {"oid": "ZTF26aaonmha", "format": "json", "survey": "ztf"}, "status": "success"},
+      {"broker": "alerce", "origin": "ztf", "endpoint": "query_object", "params": {"oid": "ZTF26abbrrpr", "format": "json", "survey": "ztf"}, "status": "success"},
+      {"broker": "alerce", "origin": "ztf", "endpoint": "query_object", "params": {"oid": "ZTF20aaywnna", "format": "json", "survey": "ztf"}, "status": "success"},
+      {"broker": "alerce", "origin": "ztf", "endpoint": "query_object", "params": {"oid": "ZTF26aahjpbx", "format": "json", "survey": "ztf"}, "status": "success"},
+      {"broker": "alerce", "origin": "ztf", "endpoint": "query_features", "params": {"oid": "ZTF23aaklqou", "format": "json", "survey": "ztf"}, "status": "success"},
+      {"broker": "alerce", "origin": "ztf", "endpoint": "query_features", "params": {"oid": "ZTF26aaonmha", "format": "json", "survey": "ztf"}, "status": "success"},
+      {"broker": "alerce", "origin": "ztf", "endpoint": "query_features", "params": {"oid": "ZTF26abbrrpr", "format": "json", "survey": "ztf"}, "status": "success"},
+      {"broker": "alerce", "origin": "ztf", "endpoint": "query_features", "params": {"oid": "ZTF20aaywnna", "format": "json", "survey": "ztf"}, "status": "success"},
+      {"broker": "alerce", "origin": "ztf", "endpoint": "query_features", "params": {"oid": "ZTF26aahjpbx", "format": "json", "survey": "ztf"}, "status": "success"}
+     ],
+     "records": [
+      {"semantic_type": "summary@ztf:alerce", "fields": {"detection_count": 4, "identity.object_id": "ZTF20aaywnna", "position.dec": 2.0526475250000003, "position.ra": 187.27796414999997, "time.first_mjd": 58955.25254630018, "time.last_mjd": 59689.322777799796}, "count": 1},
+      {"semantic_type": "summary@ztf:alerce", "fields": {"detection_count": 111, "identity.object_id": "ZTF23aaklqou", "position.dec": 54.31166731170613, "position.ra": 210.91068550823377, "time.first_mjd": 60083.32299769996, "time.last_mjd": 61076.495208300184}, "count": 1},
+      {"semantic_type": "summary@ztf:alerce", "fields": {"feature.Timespan": 993.1731204893586, "identity.object_id": "ZTF23aaklqou"}, "count": 1},
+      {"semantic_type": "summary@ztf:alerce", "fields": {"detection_count": 28, "identity.object_id": "ZTF26aahjpbx", "position.dec": 8.273996650230778, "position.ra": 187.70782141665453, "time.first_mjd": 61094.41724540014, "time.last_mjd": 61119.38394680014}, "count": 1},
+      {"semantic_type": "summary@ztf:alerce", "fields": {"feature.Timespan": 12.942236201030028, "identity.object_id": "ZTF26aahjpbx"}, "count": 1},
+      {"semantic_type": "summary@ztf:alerce", "fields": {"detection_count": 39, "identity.object_id": "ZTF26aaonmha", "position.dec": 0.41844832171922647, "position.ra": 149.9286712819383, "time.first_mjd": 61121.31626159977, "time.last_mjd": 61185.21143520018}, "count": 1},
+      {"semantic_type": "summary@ztf:alerce", "fields": {"feature.Timespan": 63.89007548295922, "identity.object_id": "ZTF26aaonmha"}, "count": 1},
+      {"semantic_type": "summary@ztf:alerce", "fields": {"detection_count": 14, "identity.object_id": "ZTF26abbrrpr", "position.dec": -15.00533139285714, "position.ra": 252.723105150002, "time.first_mjd": 61205.275381899904, "time.last_mjd": 61240.272766199894}, "count": 1},
+      {"semantic_type": "summary@ztf:alerce", "fields": {"feature.Timespan": 34.99590084124793, "identity.object_id": "ZTF26abbrrpr"}, "count": 1}
+     ],
+     "normalised_at": "cf946ad",
+     "portfolios": 5,
+     "tallies": {
+      "ZTF23aaklqou": {
+       "detections": {},
+       "upper_limits": {},
+       "negative_forced": {}
+      },
+      "ZTF26aaonmha": {
+       "detections": {},
+       "upper_limits": {},
+       "negative_forced": {}
+      },
+      "ZTF26abbrrpr": {
+       "detections": {},
+       "upper_limits": {},
+       "negative_forced": {}
+      },
+      "ZTF20aaywnna": {
+       "detections": {},
+       "upper_limits": {},
+       "negative_forced": {}
+      },
+      "ZTF26aahjpbx": {
+       "detections": {},
+       "upper_limits": {},
+       "negative_forced": {}
+      }
+     }
+    }
+   }
+  },
+  "set_lsst": {
+   "label": "Rubin documentation set",
+   "programs": {
+    "alerce_lightcurve": {
+     "dsl": "objects 170587117485817955, 170032917163016282, 314003014107006318, 170503521580875964 from lsst via alerce\nwith lightcurve via alerce",
+     "status": "ok",
+     "reason": null,
+     "warnings": [],
+     "calls": [
+      {"broker": "alerce", "origin": "lsst", "endpoint": "query_object", "params": {"oid": 170587117485817955, "format": "json", "survey": "lsst"}, "status": "success"},
+      {"broker": "alerce", "origin": "lsst", "endpoint": "query_object", "params": {"oid": 170032917163016282, "format": "json", "survey": "lsst"}, "status": "success"},
+      {"broker": "alerce", "origin": "lsst", "endpoint": "query_object", "params": {"oid": 314003014107006318, "format": "json", "survey": "lsst"}, "status": "success"},
+      {"broker": "alerce", "origin": "lsst", "endpoint": "query_object", "params": {"oid": 170503521580875964, "format": "json", "survey": "lsst"}, "status": "success"},
+      {"broker": "alerce", "origin": "lsst", "endpoint": "query_lightcurve", "params": {"oid": 170587117485817955, "format": "json", "survey": "lsst"}, "status": "success"},
+      {"broker": "alerce", "origin": "lsst", "endpoint": "query_lightcurve", "params": {"oid": 170032917163016282, "format": "json", "survey": "lsst"}, "status": "success"},
+      {"broker": "alerce", "origin": "lsst", "endpoint": "query_lightcurve", "params": {"oid": 314003014107006318, "format": "json", "survey": "lsst"}, "status": "success"},
+      {"broker": "alerce", "origin": "lsst", "endpoint": "query_lightcurve", "params": {"oid": 170503521580875964, "format": "json", "survey": "lsst"}, "status": "success"}
+     ],
+     "records": [
+      {"semantic_type": "measurement@lsst:alerce", "fields": {"forced_photometry.i.psf.flux": 9213.644, "forced_photometry.i.psf.flux.error": 303.7275, "identity.object_id": 170032917163016282, "photometry.i.psf.flux": 2649.1887, "photometry.i.psf.flux.error": 300.66302, "photometry.i.upper_limit": false, "position.dec": 8.273931627001062, "position.ra": 187.70769700173057, "quality.reliability": 0.68915117, "time.mjd": 61090.25309120117}, "count": 1},
+      {"semantic_type": "measurement@lsst:alerce", "fields": {"forced_photometry.r.psf.flux": 23211.281, "forced_photometry.r.psf.flux.error": 228.54228, "identity.object_id": 170032917163016282, "photometry.r.psf.flux": 17801.129, "photometry.r.psf.flux.error": 229.77853, "photometry.r.upper_limit": false, "position.dec": 8.273933066417888, "position.ra": 187.70773597640706, "quality.reliability": 0.9999968, "time.mjd": 61095.2185456929}, "count": 1},
+      {"semantic_type": "measurement@lsst:alerce", "fields": {"forced_photometry.i.psf.flux": 25440.951, "forced_photometry.i.psf.flux.error": 279.72296, "identity.object_id": 170032917163016282, "photometry.i.psf.flux": 19439.13, "photometry.i.psf.flux.error": 278.4047, "photometry.i.upper_limit": false, "position.dec": 8.273937414459445, "position.ra": 187.7077373204078, "quality.reliability": 0.9999999, "time.mjd": 61096.333853382675}, "count": 1},
+      {"semantic_type": "measurement@lsst:alerce", "fields": {"forced_photometry.g.psf.flux": 28655.951, "forced_photometry.g.psf.flux.error": 213.97174, "identity.object_id": 170032917163016282, "photometry.g.psf.flux": 24527.701, "photometry.g.psf.flux.error": 214.41838, "photometry.g.upper_limit": false, "position.dec": 8.273930608416874, "position.ra": 187.70774083722762, "quality.reliability": 0.99999917, "time.mjd": 61096.358490976345}, "count": 1},
+      {"semantic_type": "measurement@lsst:alerce", "fields": {"forced_photometry.r.psf.flux": 6729.8354, "forced_photometry.r.psf.flux.error": 228.86575, "identity.object_id": 170032917163016282, "photometry.r.psf.flux": 1761.1011, "photometry.r.psf.flux.error": 226.58867, "photometry.r.upper_limit": false, "position.dec": 8.273926536731087, "position.ra": 187.70771192960993, "quality.reliability": 0.6215759, "time.mjd": 61228.04907117589}, "count": 1},
+      {"semantic_type": "measurement@lsst:alerce", "fields": {"forced_photometry.z.psf.flux": 76569.55, "forced_photometry.z.psf.flux.error": 444.51743, "identity.object_id": 170503521580875964, "photometry.z.psf.flux": 8613.392, "photometry.z.psf.flux.error": 455.49536, "photometry.z.upper_limit": false, "position.dec": -15.005304578086287, "position.ra": 252.72309625391017, "quality.reliability": 0.6019153, "time.mjd": 61198.23920030597}, "count": 1},
+      {"semantic_type": "measurement@lsst:alerce", "fields": {"forced_photometry.i.psf.flux": 120697.99, "forced_photometry.i.psf.flux.error": 374.85922, "identity.object_id": 170503521580875964, "photometry.i.psf.flux": 65186.277, "photometry.i.psf.flux.error": 404.27753, "photometry.i.upper_limit": false, "position.dec": -15.005311407111188, "position.ra": 252.7231054505194, "quality.reliability": 1.0, "time.mjd": 61203.24560826971}, "count": 1},
+      {"semantic_type": "measurement@lsst:alerce", "fields": {"forced_photometry.g.psf.flux": 4041.9963, "forced_photometry.g.psf.flux.error": 136.00594, "identity.object_id": 170587117485817955, "photometry.g.psf.flux": 2665.0413, "photometry.g.psf.flux.error": 139.14035, "photometry.g.upper_limit": false, "position.dec": -48.48149141631282, "position.ra": 62.45761131986638, "quality.reliability": 0.94213873, "time.mjd": 61217.42118006405}, "count": 1},
+      {"semantic_type": "measurement@lsst:alerce", "fields": {"forced_photometry.g.psf.flux": 4325.49, "forced_photometry.g.psf.flux.error": 127.927925, "identity.object_id": 170587117485817955, "photometry.g.psf.flux": 2888.5427, "photometry.g.psf.flux.error": 130.59032, "photometry.g.upper_limit": false, "position.dec": -48.481493363633504, "position.ra": 62.45762812914096, "quality.reliability": 0.96498567, "time.mjd": 61217.42270507246}, "count": 1},
+      {"semantic_type": "measurement@lsst:alerce", "fields": {"forced_photometry.i.psf.flux": 6692.22, "forced_photometry.i.psf.flux.error": 347.7028, "identity.object_id": 170587117485817955, "photometry.i.psf.flux": 3568.0728, "photometry.i.psf.flux.error": 340.94522, "photometry.i.upper_limit": false, "position.dec": -48.48150568453737, "position.ra": 62.45761390602757, "quality.reliability": 0.9782866, "time.mjd": 61227.41962591419}, "count": 1},
+      {"semantic_type": "measurement@lsst:alerce", "fields": {"forced_photometry.r.psf.flux": 5720.6904, "forced_photometry.r.psf.flux.error": 213.81493, "identity.object_id": 170587117485817955, "photometry.r.psf.flux": 2858.6575, "photometry.r.psf.flux.error": 213.02347, "photometry.r.upper_limit": false, "position.dec": -48.481524797121025, "position.ra": 62.45763726740424, "quality.reliability": 0.8912332, "time.mjd": 61230.41836263283}, "count": 1},
+      {"semantic_type": "measurement@lsst:alerce", "fields": {"forced_photometry.z.psf.flux": 6863.995, "forced_photometry.z.psf.flux.error": 532.82794, "identity.object_id": 170587117485817955, "photometry.z.psf.flux": 3335.5212, "photometry.z.psf.flux.error": 523.42755, "photometry.z.upper_limit": false, "position.dec": -48.481538290741035, "position.ra": 62.45763778963614, "quality.reliability": 0.79934776, "time.mjd": 61230.42116970118}, "count": 1},
+      {"semantic_type": "measurement@lsst:alerce", "fields": {"forced_photometry.z.psf.flux": -2172.1768, "forced_photometry.z.psf.flux.error": 549.0206, "identity.object_id": 170587117485817955, "position.dec": -48.48149181227364, "position.ra": 62.45762534098197, "time.mjd": 61230.42160988714}, "count": 1},
+      {"semantic_type": "measurement@lsst:alerce", "fields": {"forced_photometry.i.psf.flux": 6505.2036, "forced_photometry.i.psf.flux.error": 311.30072, "identity.object_id": 170587117485817955, "photometry.i.psf.flux": 2674.6938, "photometry.i.psf.flux.error": 306.47693, "photometry.i.upper_limit": false, "position.dec": -48.48151472088478, "position.ra": 62.45767710384529, "quality.reliability": 0.9874463, "time.mjd": 61235.41918367943}, "count": 1},
+      {"semantic_type": "measurement@lsst:alerce", "fields": {"forced_photometry.r.psf.flux": 23014.451, "forced_photometry.r.psf.flux.error": 168.41237, "identity.object_id": 314003014107006318, "photometry.r.psf.flux": 1310.8586, "photometry.r.psf.flux.error": 185.1904, "photometry.r.upper_limit": false, "position.dec": 0.4183624808925702, "position.ra": 149.92884002296006, "quality.reliability": 0.12829772, "time.mjd": 61058.29953742743}, "count": 1},
+      {"semantic_type": "measurement@lsst:alerce", "fields": {"forced_photometry.z.psf.flux": -186.04277, "forced_photometry.z.psf.flux.error": 738.8966, "identity.object_id": 314003014107006318, "position.dec": 0.4183963796385704, "position.ra": 149.92875723262136, "time.mjd": 61090.3421176951}, "count": 1},
+      {"semantic_type": "measurement@lsst:alerce", "fields": {"forced_photometry.z.psf.flux": -394.03806, "forced_photometry.z.psf.flux.error": 360.09323, "identity.object_id": 314003014107006318, "position.dec": 0.4184240513956865, "position.ra": 149.9286962472249, "time.mjd": 61091.1796888747}, "count": 1},
+      {"semantic_type": "measurement@lsst:alerce", "fields": {"forced_photometry.z.psf.flux": -306.13962, "forced_photometry.z.psf.flux.error": 378.83035, "identity.object_id": 314003014107006318, "position.dec": 0.4184240513956865, "position.ra": 149.9286962472249, "time.mjd": 61091.1810921207}, "count": 1},
+      {"semantic_type": "measurement@lsst:alerce", "fields": {"forced_photometry.z.psf.flux": -108.36844, "forced_photometry.z.psf.flux.error": 400.9111, "identity.object_id": 314003014107006318, "position.dec": 0.4184240513956865, "position.ra": 149.9286962472249, "time.mjd": 61091.1829249}, "count": 1},
+      {"semantic_type": "measurement@lsst:alerce", "fields": {"forced_photometry.z.psf.flux": -277.16138, "forced_photometry.z.psf.flux.error": 356.1528, "identity.object_id": 314003014107006318, "position.dec": 0.4184240513956865, "position.ra": 149.9286962472249, "time.mjd": 61091.1843288749}, "count": 1},
+      {"semantic_type": "measurement@lsst:alerce", "fields": {"forced_photometry.z.psf.flux": -453.46994, "forced_photometry.z.psf.flux.error": 346.5608, "identity.object_id": 314003014107006318, "position.dec": 0.4184240513956865, "position.ra": 149.9286962472249, "time.mjd": 61091.185262266954}, "count": 1},
+      {"semantic_type": "measurement@lsst:alerce", "fields": {"forced_photometry.z.psf.flux": -171.77054, "forced_photometry.z.psf.flux.error": 591.4138, "identity.object_id": 314003014107006318, "position.dec": 0.418425523658732, "position.ra": 149.92869875737793, "time.mjd": 61091.213358145265}, "count": 1},
+      {"semantic_type": "measurement@lsst:alerce", "fields": {"forced_photometry.z.psf.flux": -3472.6316, "forced_photometry.z.psf.flux.error": 11257.169, "identity.object_id": 314003014107006318, "position.dec": 0.418425523658732, "position.ra": 149.92869875737793, "time.mjd": 61091.214756270536}, "count": 1},
+      {"semantic_type": "measurement@lsst:alerce", "fields": {"forced_photometry.z.psf.flux": -1809.8368, "forced_photometry.z.psf.flux.error": 1034.901, "identity.object_id": 314003014107006318, "position.dec": 0.418425523658732, "position.ra": 149.92869875737793, "time.mjd": 61091.21672684771}, "count": 1},
+      {"semantic_type": "measurement@lsst:alerce", "fields": {"forced_photometry.z.psf.flux": -79.85781, "forced_photometry.z.psf.flux.error": 456.35828, "identity.object_id": 314003014107006318, "position.dec": 0.41842912287976036, "position.ra": 149.92869852997356, "time.mjd": 61095.11590358395}, "count": 1},
+      {"semantic_type": "measurement@lsst:alerce", "fields": {"forced_photometry.z.psf.flux": -242.21063, "forced_photometry.z.psf.flux.error": 410.54684, "identity.object_id": 314003014107006318, "position.dec": 0.41842912287976036, "position.ra": 149.92869852997356, "time.mjd": 61095.11637232581}, "count": 1},
+      {"semantic_type": "measurement@lsst:alerce", "fields": {"forced_photometry.z.psf.flux": -347.0937, "forced_photometry.z.psf.flux.error": 393.85956, "identity.object_id": 314003014107006318, "position.dec": 0.41842912287976036, "position.ra": 149.92869852997356, "time.mjd": 61095.117778549895}, "count": 1},
+      {"semantic_type": "measurement@lsst:alerce", "fields": {"forced_photometry.z.psf.flux": -732.91797, "forced_photometry.z.psf.flux.error": 350.2085, "identity.object_id": 314003014107006318, "position.dec": 0.41842912287976036, "position.ra": 149.92869852997356, "time.mjd": 61095.12104436464}, "count": 1},
+      {"semantic_type": "measurement@lsst:alerce", "fields": {"forced_photometry.z.psf.flux": -477.68973, "forced_photometry.z.psf.flux.error": 351.97864, "identity.object_id": 314003014107006318, "position.dec": 0.4184301370148614, "position.ra": 149.928695537416, "time.mjd": 61095.14977643661}, "count": 1},
+      {"semantic_type": "measurement@lsst:alerce", "fields": {"forced_photometry.z.psf.flux": -342.08667, "forced_photometry.z.psf.flux.error": 352.93594, "identity.object_id": 314003014107006318, "position.dec": 0.4184301370148614, "position.ra": 149.928695537416, "time.mjd": 61095.15024077405}, "count": 1},
+      {"semantic_type": "measurement@lsst:alerce", "fields": {"forced_photometry.z.psf.flux": -300.85956, "forced_photometry.z.psf.flux.error": 319.60345, "identity.object_id": 314003014107006318, "position.dec": 0.418430316433684, "position.ra": 149.9286949415154, "time.mjd": 61095.151638746625}, "count": 1},
+      {"semantic_type": "measurement@lsst:alerce", "fields": {"forced_photometry.z.psf.flux": -265.43384, "forced_photometry.z.psf.flux.error": 346.57666, "identity.object_id": 314003014107006318, "position.dec": 0.418430316433684, "position.ra": 149.9286949415154, "time.mjd": 61095.15508412129}, "count": 1},
+      {"semantic_type": "measurement@lsst:alerce", "fields": {"forced_photometry.r.psf.flux": 616075.25, "forced_photometry.r.psf.flux.error": 760.6849, "identity.object_id": 314003014107006318, "photometry.r.psf.flux": 571275.3, "photometry.r.psf.flux.error": 759.1958, "photometry.r.upper_limit": false, "position.dec": 0.41843378860030284, "position.ra": 149.92862935329393, "quality.reliability": 1.0, "time.mjd": 61136.02083357939}, "count": 1},
+      {"semantic_type": "measurement@lsst:alerce", "fields": {"forced_photometry.z.psf.flux": 567040.75, "forced_photometry.z.psf.flux.error": 1069.1753, "identity.object_id": 314003014107006318, "photometry.z.psf.flux": 538132.5, "photometry.z.psf.flux.error": 1070.0269, "photometry.z.upper_limit": false, "position.dec": 0.41843122504422614, "position.ra": 149.92863153615465, "quality.reliability": 1.0, "time.mjd": 61136.02378814593}, "count": 1},
+      {"semantic_type": "measurement@lsst:alerce", "fields": {"forced_photometry.i.psf.flux": 526278.3, "forced_photometry.i.psf.flux.error": 850.6847, "identity.object_id": 314003014107006318, "photometry.i.psf.flux": 482980.5, "photometry.i.psf.flux.error": 846.25806, "photometry.i.upper_limit": false, "position.dec": 0.4184332685798682, "position.ra": 149.928635426684, "quality.reliability": 1.0, "time.mjd": 61137.14419882912}, "count": 1},
+      {"semantic_type": "measurement@lsst:alerce", "fields": {"forced_photometry.g.psf.flux": 359917.8, "forced_photometry.g.psf.flux.error": 544.90485, "identity.object_id": 314003014107006318, "photometry.g.psf.flux": 309854.97, "photometry.g.psf.flux.error": 553.40967, "photometry.g.upper_limit": false, "position.dec": 0.4184407353530983, "position.ra": 149.92863227454353, "quality.reliability": 1.0, "time.mjd": 61139.07159420273}, "count": 1},
+      {"semantic_type": "measurement@lsst:alerce", "fields": {"forced_photometry.u.psf.flux": 73266.49, "forced_photometry.u.psf.flux.error": 676.24133, "identity.object_id": 314003014107006318, "photometry.u.psf.flux": 48858.363, "photometry.u.psf.flux.error": 695.69073, "photometry.u.upper_limit": false, "position.dec": 0.41843608861510506, "position.ra": 149.9286287017825, "quality.reliability": 1.0, "time.mjd": 61142.0656990889}, "count": 1},
+      {"semantic_type": "measurement@lsst:alerce", "fields": {"forced_photometry.z.psf.flux": -22557.217, "forced_photometry.z.psf.flux.error": 904.55286, "identity.object_id": 314003014107006318, "position.dec": 0.418432747350501, "position.ra": 149.92867780779278, "time.mjd": 61144.06596097903}, "count": 1},
+      {"semantic_type": "measurement@lsst:alerce", "fields": {"forced_photometry.y.psf.flux": 162102.17, "forced_photometry.y.psf.flux.error": 3247.6497, "identity.object_id": 314003014107006318, "photometry.y.psf.flux": 114021.55, "photometry.y.psf.flux.error": 3163.403, "photometry.y.upper_limit": false, "position.dec": 0.41843307588209133, "position.ra": 149.92861906265458, "quality.reliability": 1.0, "time.mjd": 61196.041479576554}, "count": 1},
+      {"semantic_type": "measurement@lsst:alerce", "fields": {"forced_photometry.i.psf.flux": 21595.217, "forced_photometry.i.psf.flux.error": 268.32455, "identity.object_id": 314003014107006318, "photometry.i.psf.flux": 3157.0244, "photometry.i.psf.flux.error": 283.7372, "photometry.i.upper_limit": false, "position.dec": 0.4184186898240354, "position.ra": 149.9286092971253, "quality.reliability": 0.5480794, "time.mjd": 61382.31297922569}, "count": 1},
+      {"semantic_type": "summary@lsst:alerce", "fields": {"detection_count": 91, "identity.object_id": 170032917163016282, "position.dec": 8.273928926992735, "position.ra": 187.7077394639074, "time.first_mjd": 61090.25309120117, "time.last_mjd": 61228.04907117589}, "count": 1},
+      {"semantic_type": "summary@lsst:alerce", "fields": {"identity.object_id": 170032917163016282}, "count": 1},
+      {"semantic_type": "summary@lsst:alerce", "fields": {"detection_count": 2, "identity.object_id": 170503521580875964, "position.dec": -15.005311250042615, "position.ra": 252.72310522049133, "time.first_mjd": 61198.23920030597, "time.last_mjd": 61203.24560826971}, "count": 1},
+      {"semantic_type": "summary@lsst:alerce", "fields": {"identity.object_id": 170503521580875964}, "count": 1},
+      {"semantic_type": "summary@lsst:alerce", "fields": {"detection_count": 16, "identity.object_id": 170587117485817955, "position.dec": -48.481492749718534, "position.ra": 62.45763123249455, "time.first_mjd": 61217.42118006405, "time.last_mjd": 61235.41918367943}, "count": 1},
+      {"semantic_type": "summary@lsst:alerce", "fields": {"identity.object_id": 170587117485817955}, "count": 1},
+      {"semantic_type": "summary@lsst:alerce", "fields": {"detection_count": 149, "identity.object_id": 314003014107006318, "position.dec": 0.4184348268218729, "position.ra": 149.92863941435076, "time.first_mjd": 61058.29953742743, "time.last_mjd": 61382.31297922569}, "count": 1},
+      {"semantic_type": "summary@lsst:alerce", "fields": {"identity.object_id": 314003014107006318}, "count": 1}
+     ],
+     "normalised_at": "cf946ad",
+     "portfolios": 4,
+     "tallies": {
+      "170587117485817955": {
+       "detections": {
+        "g": 5,
+        "i": 5,
+        "r": 5,
+        "z": 1
+       },
+       "upper_limits": {},
+       "negative_forced": {
+        "z": 1
+       }
+      },
+      "170032917163016282": {
+       "detections": {
+        "g": 37,
+        "i": 33,
+        "r": 21
+       },
+       "upper_limits": {},
+       "negative_forced": {}
+      },
+      "314003014107006318": {
+       "detections": {
+        "g": 42,
+        "i": 30,
+        "r": 51,
+        "u": 16,
+        "y": 1,
+        "z": 9
+       },
+       "upper_limits": {},
+       "negative_forced": {
+        "g": 6,
+        "i": 9,
+        "r": 12,
+        "u": 3,
+        "y": 1,
+        "z": 18
+       }
+      },
+      "170503521580875964": {
+       "detections": {
+        "i": 1,
+        "z": 1
+       },
+       "upper_limits": {},
+       "negative_forced": {}
+      }
+     }
+    },
+    "lasair_lightcurve": {
+     "dsl": "objects 170587117485817955, 170032917163016282, 314003014107006318, 170503521580875964 from lsst via lasair\nwith lightcurve via lasair",
+     "status": "ok",
+     "reason": null,
+     "warnings": [],
+     "calls": [
+      {"broker": "lasair", "origin": "lsst", "endpoint": "object", "params": {"objectId": "170587117485817955", "lasair_added": true}, "status": "success"},
+      {"broker": "lasair", "origin": "lsst", "endpoint": "object", "params": {"objectId": "170032917163016282", "lasair_added": true}, "status": "success"},
+      {"broker": "lasair", "origin": "lsst", "endpoint": "object", "params": {"objectId": "314003014107006318", "lasair_added": true}, "status": "success"},
+      {"broker": "lasair", "origin": "lsst", "endpoint": "object", "params": {"objectId": "170503521580875964", "lasair_added": true}, "status": "success"},
+      {"broker": "lasair", "origin": "lsst", "endpoint": "object", "params": {"objectId": "170587117485817955", "lasair_added": true}, "status": "success"},
+      {"broker": "lasair", "origin": "lsst", "endpoint": "object", "params": {"objectId": "170032917163016282", "lasair_added": true}, "status": "success"},
+      {"broker": "lasair", "origin": "lsst", "endpoint": "object", "params": {"objectId": "314003014107006318", "lasair_added": true}, "status": "success"},
+      {"broker": "lasair", "origin": "lsst", "endpoint": "object", "params": {"objectId": "170503521580875964", "lasair_added": true}, "status": "success"}
+     ],
+     "records": [
+      {"semantic_type": "measurement@lsst:lasair", "fields": {"forced_photometry.i.psf.flux": 9213.6435546875, "forced_photometry.i.psf.flux.error": 303.7275085449219, "identity.object_id": 170032917163016282, "photometry.i.psf.flux": 2649.188720703125, "photometry.i.psf.flux.error": 300.66302490234375, "photometry.i.upper_limit": false, "position.dec": 8.273931627001062, "position.ra": 187.70769700173057, "quality.reliability": 0.6891511678695679, "time.mjd": 61090.25309120117}, "count": 1},
+      {"semantic_type": "measurement@lsst:lasair", "fields": {"forced_photometry.r.psf.flux": 23211.28125, "forced_photometry.r.psf.flux.error": 228.5422821044922, "identity.object_id": 170032917163016282, "photometry.r.psf.flux": 17801.12890625, "photometry.r.psf.flux.error": 229.77853393554688, "photometry.r.upper_limit": false, "position.dec": 8.273933066417888, "position.ra": 187.70773597640706, "quality.reliability": 0.9999967813491821, "time.mjd": 61095.2185456929}, "count": 1},
+      {"semantic_type": "measurement@lsst:lasair", "fields": {"forced_photometry.i.psf.flux": 25440.951171875, "forced_photometry.i.psf.flux.error": 279.72296142578125, "identity.object_id": 170032917163016282, "photometry.i.psf.flux": 19439.130859375, "photometry.i.psf.flux.error": 278.4046936035156, "photometry.i.upper_limit": false, "position.dec": 8.273937414459445, "position.ra": 187.7077373204078, "quality.reliability": 0.9999998807907104, "time.mjd": 61096.333853382675}, "count": 1},
+      {"semantic_type": "measurement@lsst:lasair", "fields": {"forced_photometry.g.psf.flux": 28655.951171875, "forced_photometry.g.psf.flux.error": 213.97174072265625, "identity.object_id": 170032917163016282, "photometry.g.psf.flux": 24527.701171875, "photometry.g.psf.flux.error": 214.4183807373047, "photometry.g.upper_limit": false, "position.dec": 8.273930608416874, "position.ra": 187.70774083722762, "quality.reliability": 0.9999991655349731, "time.mjd": 61096.358490976345}, "count": 1},
+      {"semantic_type": "measurement@lsst:lasair", "fields": {"forced_photometry.r.psf.flux": 6729.83544921875, "forced_photometry.r.psf.flux.error": 228.86575317382812, "identity.object_id": 170032917163016282, "photometry.r.psf.flux": 1761.10107421875, "photometry.r.psf.flux.error": 226.5886688232422, "photometry.r.upper_limit": false, "position.dec": 8.273926536731087, "position.ra": 187.70771192960993, "quality.reliability": 0.6215758919715881, "time.mjd": 61228.04907117589}, "count": 1},
+      {"semantic_type": "measurement@lsst:lasair", "fields": {"forced_photometry.z.psf.flux": 76569.546875, "forced_photometry.z.psf.flux.error": 444.5174255371094, "identity.object_id": 170503521580875964, "photometry.z.psf.flux": 8613.3916015625, "photometry.z.psf.flux.error": 455.495361328125, "photometry.z.upper_limit": false, "position.dec": -15.005304578086287, "position.ra": 252.72309625391017, "quality.reliability": 0.6019152998924255, "time.mjd": 61198.23920030597}, "count": 1},
+      {"semantic_type": "measurement@lsst:lasair", "fields": {"forced_photometry.i.psf.flux": 120697.9921875, "forced_photometry.i.psf.flux.error": 374.8592224121094, "identity.object_id": 170503521580875964, "photometry.i.psf.flux": 65186.27734375, "photometry.i.psf.flux.error": 404.27752685546875, "photometry.i.upper_limit": false, "position.dec": -15.005311407111188, "position.ra": 252.7231054505194, "quality.reliability": 1.0, "time.mjd": 61203.24560826971}, "count": 1},
+      {"semantic_type": "measurement@lsst:lasair", "fields": {"forced_photometry.g.psf.flux": 4041.996337890625, "forced_photometry.g.psf.flux.error": 136.0059356689453, "identity.object_id": 170587117485817955, "photometry.g.psf.flux": 2665.041259765625, "photometry.g.psf.flux.error": 139.14035034179688, "photometry.g.upper_limit": false, "position.dec": -48.48149141631282, "position.ra": 62.45761131986638, "quality.reliability": 0.9421387314796448, "time.mjd": 61217.42118006405}, "count": 1},
+      {"semantic_type": "measurement@lsst:lasair", "fields": {"forced_photometry.g.psf.flux": 4325.490234375, "forced_photometry.g.psf.flux.error": 127.92792510986328, "identity.object_id": 170587117485817955, "photometry.g.psf.flux": 2888.542724609375, "photometry.g.psf.flux.error": 130.59031677246094, "photometry.g.upper_limit": false, "position.dec": -48.481493363633504, "position.ra": 62.45762812914096, "quality.reliability": 0.9649856686592102, "time.mjd": 61217.42270507246}, "count": 1},
+      {"semantic_type": "measurement@lsst:lasair", "fields": {"forced_photometry.i.psf.flux": 6692.22021484375, "forced_photometry.i.psf.flux.error": 347.7027893066406, "identity.object_id": 170587117485817955, "photometry.i.psf.flux": 3568.07275390625, "photometry.i.psf.flux.error": 340.9452209472656, "photometry.i.upper_limit": false, "position.dec": -48.48150568453737, "position.ra": 62.45761390602757, "quality.reliability": 0.978286623954773, "time.mjd": 61227.41962591419}, "count": 1},
+      {"semantic_type": "measurement@lsst:lasair", "fields": {"forced_photometry.r.psf.flux": 5720.6904296875, "forced_photometry.r.psf.flux.error": 213.81492614746094, "identity.object_id": 170587117485817955, "photometry.r.psf.flux": 2858.657470703125, "photometry.r.psf.flux.error": 213.02346801757812, "photometry.r.upper_limit": false, "position.dec": -48.481524797121025, "position.ra": 62.45763726740424, "quality.reliability": 0.8912332057952881, "time.mjd": 61230.41836263283}, "count": 1},
+      {"semantic_type": "measurement@lsst:lasair", "fields": {"forced_photometry.z.psf.flux": 6863.9951171875, "forced_photometry.z.psf.flux.error": 532.8279418945312, "identity.object_id": 170587117485817955, "photometry.z.psf.flux": 3335.521240234375, "photometry.z.psf.flux.error": 523.4275512695312, "photometry.z.upper_limit": false, "position.dec": -48.481538290741035, "position.ra": 62.45763778963614, "quality.reliability": 0.7993477582931519, "time.mjd": 61230.42116970118}, "count": 1},
+      {"semantic_type": "measurement@lsst:lasair", "fields": {"forced_photometry.z.psf.flux": -2172.1767578125, "forced_photometry.z.psf.flux.error": 549.0206298828125, "identity.object_id": 170587117485817955, "position.dec": -48.48149181227364, "position.ra": 62.45762534098197, "time.mjd": 61230.42160988714}, "count": 1},
+      {"semantic_type": "measurement@lsst:lasair", "fields": {"forced_photometry.i.psf.flux": 6505.20361328125, "forced_photometry.i.psf.flux.error": 311.30072021484375, "identity.object_id": 170587117485817955, "photometry.i.psf.flux": 2674.69384765625, "photometry.i.psf.flux.error": 306.4769287109375, "photometry.i.upper_limit": false, "position.dec": -48.48151472088478, "position.ra": 62.45767710384529, "quality.reliability": 0.9874463081359863, "time.mjd": 61235.41918367943}, "count": 1},
+      {"semantic_type": "measurement@lsst:lasair", "fields": {"forced_photometry.r.psf.flux": 23014.451171875, "forced_photometry.r.psf.flux.error": 168.41236877441406, "identity.object_id": 314003014107006318, "photometry.r.psf.flux": 1310.858642578125, "photometry.r.psf.flux.error": 185.19039916992188, "photometry.r.upper_limit": false, "position.dec": 0.4183624808925702, "position.ra": 149.92884002296006, "quality.reliability": 0.12829771637916565, "time.mjd": 61058.29953742743}, "count": 1},
+      {"semantic_type": "measurement@lsst:lasair", "fields": {"forced_photometry.z.psf.flux": -186.0427703857422, "forced_photometry.z.psf.flux.error": 738.8966064453125, "identity.object_id": 314003014107006318, "position.dec": 0.4183963796385704, "position.ra": 149.92875723262136, "time.mjd": 61090.3421176951}, "count": 1},
+      {"semantic_type": "measurement@lsst:lasair", "fields": {"forced_photometry.z.psf.flux": -394.0380554199219, "forced_photometry.z.psf.flux.error": 360.0932312011719, "identity.object_id": 314003014107006318, "position.dec": 0.4184240513956865, "position.ra": 149.9286962472249, "time.mjd": 61091.1796888747}, "count": 1},
+      {"semantic_type": "measurement@lsst:lasair", "fields": {"forced_photometry.z.psf.flux": -306.1396179199219, "forced_photometry.z.psf.flux.error": 378.8303527832031, "identity.object_id": 314003014107006318, "position.dec": 0.4184240513956865, "position.ra": 149.9286962472249, "time.mjd": 61091.1810921207}, "count": 1},
+      {"semantic_type": "measurement@lsst:lasair", "fields": {"forced_photometry.z.psf.flux": -108.36843872070312, "forced_photometry.z.psf.flux.error": 400.9111022949219, "identity.object_id": 314003014107006318, "position.dec": 0.4184240513956865, "position.ra": 149.9286962472249, "time.mjd": 61091.1829249}, "count": 1},
+      {"semantic_type": "measurement@lsst:lasair", "fields": {"forced_photometry.z.psf.flux": -277.161376953125, "forced_photometry.z.psf.flux.error": 356.1528015136719, "identity.object_id": 314003014107006318, "position.dec": 0.4184240513956865, "position.ra": 149.9286962472249, "time.mjd": 61091.1843288749}, "count": 1},
+      {"semantic_type": "measurement@lsst:lasair", "fields": {"forced_photometry.z.psf.flux": -453.4699401855469, "forced_photometry.z.psf.flux.error": 346.560791015625, "identity.object_id": 314003014107006318, "position.dec": 0.4184240513956865, "position.ra": 149.9286962472249, "time.mjd": 61091.185262266954}, "count": 1},
+      {"semantic_type": "measurement@lsst:lasair", "fields": {"forced_photometry.z.psf.flux": -171.77053833007812, "forced_photometry.z.psf.flux.error": 591.413818359375, "identity.object_id": 314003014107006318, "position.dec": 0.418425523658732, "position.ra": 149.92869875737793, "time.mjd": 61091.213358145265}, "count": 1},
+      {"semantic_type": "measurement@lsst:lasair", "fields": {"forced_photometry.z.psf.flux": -3472.631591796875, "forced_photometry.z.psf.flux.error": 11257.1689453125, "identity.object_id": 314003014107006318, "position.dec": 0.418425523658732, "position.ra": 149.92869875737793, "time.mjd": 61091.214756270536}, "count": 1},
+      {"semantic_type": "measurement@lsst:lasair", "fields": {"forced_photometry.z.psf.flux": -1809.8367919921875, "forced_photometry.z.psf.flux.error": 1034.9010009765625, "identity.object_id": 314003014107006318, "position.dec": 0.418425523658732, "position.ra": 149.92869875737793, "time.mjd": 61091.21672684771}, "count": 1},
+      {"semantic_type": "measurement@lsst:lasair", "fields": {"forced_photometry.z.psf.flux": -79.8578109741211, "forced_photometry.z.psf.flux.error": 456.3582763671875, "identity.object_id": 314003014107006318, "position.dec": 0.41842912287976036, "position.ra": 149.92869852997356, "time.mjd": 61095.11590358395}, "count": 1},
+      {"semantic_type": "measurement@lsst:lasair", "fields": {"forced_photometry.z.psf.flux": -242.21063232421875, "forced_photometry.z.psf.flux.error": 410.5468444824219, "identity.object_id": 314003014107006318, "position.dec": 0.41842912287976036, "position.ra": 149.92869852997356, "time.mjd": 61095.11637232581}, "count": 1},
+      {"semantic_type": "measurement@lsst:lasair", "fields": {"forced_photometry.z.psf.flux": -347.09368896484375, "forced_photometry.z.psf.flux.error": 393.85955810546875, "identity.object_id": 314003014107006318, "position.dec": 0.41842912287976036, "position.ra": 149.92869852997356, "time.mjd": 61095.117778549895}, "count": 1},
+      {"semantic_type": "measurement@lsst:lasair", "fields": {"forced_photometry.z.psf.flux": -732.91796875, "forced_photometry.z.psf.flux.error": 350.20849609375, "identity.object_id": 314003014107006318, "position.dec": 0.41842912287976036, "position.ra": 149.92869852997356, "time.mjd": 61095.12104436464}, "count": 1},
+      {"semantic_type": "measurement@lsst:lasair", "fields": {"forced_photometry.z.psf.flux": -477.6897277832031, "forced_photometry.z.psf.flux.error": 351.9786376953125, "identity.object_id": 314003014107006318, "position.dec": 0.4184301370148614, "position.ra": 149.928695537416, "time.mjd": 61095.14977643661}, "count": 1},
+      {"semantic_type": "measurement@lsst:lasair", "fields": {"forced_photometry.z.psf.flux": -342.086669921875, "forced_photometry.z.psf.flux.error": 352.9359436035156, "identity.object_id": 314003014107006318, "position.dec": 0.4184301370148614, "position.ra": 149.928695537416, "time.mjd": 61095.15024077405}, "count": 1},
+      {"semantic_type": "measurement@lsst:lasair", "fields": {"forced_photometry.z.psf.flux": -300.85955810546875, "forced_photometry.z.psf.flux.error": 319.60345458984375, "identity.object_id": 314003014107006318, "position.dec": 0.418430316433684, "position.ra": 149.9286949415154, "time.mjd": 61095.151638746625}, "count": 1},
+      {"semantic_type": "measurement@lsst:lasair", "fields": {"forced_photometry.z.psf.flux": -265.433837890625, "forced_photometry.z.psf.flux.error": 346.57666015625, "identity.object_id": 314003014107006318, "position.dec": 0.418430316433684, "position.ra": 149.9286949415154, "time.mjd": 61095.15508412129}, "count": 1},
+      {"semantic_type": "measurement@lsst:lasair", "fields": {"forced_photometry.r.psf.flux": 616075.25, "forced_photometry.r.psf.flux.error": 760.6848754882812, "identity.object_id": 314003014107006318, "photometry.r.psf.flux": 571275.3125, "photometry.r.psf.flux.error": 759.19580078125, "photometry.r.upper_limit": false, "position.dec": 0.41843378860030284, "position.ra": 149.92862935329393, "quality.reliability": 1.0, "time.mjd": 61136.02083357939}, "count": 1},
+      {"semantic_type": "measurement@lsst:lasair", "fields": {"forced_photometry.z.psf.flux": 567040.75, "forced_photometry.z.psf.flux.error": 1069.17529296875, "identity.object_id": 314003014107006318, "photometry.z.psf.flux": 538132.5, "photometry.z.psf.flux.error": 1070.02685546875, "photometry.z.upper_limit": false, "position.dec": 0.41843122504422614, "position.ra": 149.92863153615465, "quality.reliability": 1.0, "time.mjd": 61136.02378814593}, "count": 1},
+      {"semantic_type": "measurement@lsst:lasair", "fields": {"forced_photometry.i.psf.flux": 526278.3125, "forced_photometry.i.psf.flux.error": 850.6846923828125, "identity.object_id": 314003014107006318, "photometry.i.psf.flux": 482980.5, "photometry.i.psf.flux.error": 846.258056640625, "photometry.i.upper_limit": false, "position.dec": 0.4184332685798682, "position.ra": 149.928635426684, "quality.reliability": 1.0, "time.mjd": 61137.14419882912}, "count": 1},
+      {"semantic_type": "measurement@lsst:lasair", "fields": {"forced_photometry.g.psf.flux": 359917.8125, "forced_photometry.g.psf.flux.error": 544.9048461914062, "identity.object_id": 314003014107006318, "photometry.g.psf.flux": 309854.96875, "photometry.g.psf.flux.error": 553.40966796875, "photometry.g.upper_limit": false, "position.dec": 0.4184407353530983, "position.ra": 149.92863227454353, "quality.reliability": 1.0, "time.mjd": 61139.07159420273}, "count": 1},
+      {"semantic_type": "measurement@lsst:lasair", "fields": {"forced_photometry.u.psf.flux": 73266.4921875, "forced_photometry.u.psf.flux.error": 676.2413330078125, "identity.object_id": 314003014107006318, "photometry.u.psf.flux": 48858.36328125, "photometry.u.psf.flux.error": 695.6907348632812, "photometry.u.upper_limit": false, "position.dec": 0.41843608861510506, "position.ra": 149.9286287017825, "quality.reliability": 1.0, "time.mjd": 61142.0656990889}, "count": 1},
+      {"semantic_type": "measurement@lsst:lasair", "fields": {"forced_photometry.z.psf.flux": -22557.216796875, "forced_photometry.z.psf.flux.error": 904.5528564453125, "identity.object_id": 314003014107006318, "position.dec": 0.418432747350501, "position.ra": 149.92867780779278, "time.mjd": 61144.06596097903}, "count": 1},
+      {"semantic_type": "measurement@lsst:lasair", "fields": {"forced_photometry.y.psf.flux": 162102.171875, "forced_photometry.y.psf.flux.error": 3247.649658203125, "identity.object_id": 314003014107006318, "photometry.y.psf.flux": 114021.546875, "photometry.y.psf.flux.error": 3163.403076171875, "photometry.y.upper_limit": false, "position.dec": 0.41843307588209133, "position.ra": 149.92861906265458, "quality.reliability": 1.0, "time.mjd": 61196.041479576554}, "count": 1},
+      {"semantic_type": "measurement@lsst:lasair", "fields": {"forced_photometry.i.psf.flux": 21595.216796875, "forced_photometry.i.psf.flux.error": 268.3245544433594, "identity.object_id": 314003014107006318, "photometry.i.psf.flux": 3157.0244140625, "photometry.i.psf.flux.error": 283.7372131347656, "photometry.i.upper_limit": false, "position.dec": 0.4184186898240354, "position.ra": 149.9286092971253, "quality.reliability": 0.5480793714523315, "time.mjd": 61382.31297922569}, "count": 1},
+      {"semantic_type": "summary@lsst:lasair", "fields": {"detection_count": 91, "identity.object_id": "170032917163016282", "position.dec": 8.27392952689781, "position.ra": 187.70773931631382, "time.first_detection": "2026-02-19 06:04:27", "time.first_mjd": 61090.25309120117, "time.last_mjd": 61228.04907117589}, "count": 1},
+      {"semantic_type": "summary@lsst:lasair", "fields": {"detection_count": 2, "identity.object_id": "170503521580875964", "position.dec": -15.005307992598787, "position.ra": 252.7231008522147, "time.first_detection": "2026-06-07 05:44:26", "time.first_mjd": 61198.23920030597, "time.last_mjd": 61203.24560826971}, "count": 1},
+      {"semantic_type": "summary@lsst:lasair", "fields": {"detection_count": 16, "identity.object_id": "170587117485817955", "position.dec": -48.48149205558391, "position.ra": 62.45763094067335, "time.first_detection": "2026-06-26 10:06:29", "time.first_mjd": 61217.42118006405, "time.last_mjd": 61235.41918367943}, "count": 1},
+      {"semantic_type": "summary@lsst:lasair", "fields": {"detection_count": 143, "identity.object_id": "314003014107006318", "position.dec": 0.41843483692906724, "position.ra": 149.928639439316, "time.first_detection": "2026-01-18 07:11:20", "time.first_mjd": 61058.29953742743, "time.last_mjd": 61382.30892368269}, "count": 1}
+     ],
+     "normalised_at": "cf946ad",
+     "portfolios": 4,
+     "tallies": {
+      "170587117485817955": {
+       "detections": {
+        "g": 5,
+        "i": 5,
+        "r": 5,
+        "z": 1
+       },
+       "upper_limits": {},
+       "negative_forced": {
+        "z": 1
+       }
+      },
+      "170032917163016282": {
+       "detections": {
+        "g": 37,
+        "i": 33,
+        "r": 21
+       },
+       "upper_limits": {},
+       "negative_forced": {}
+      },
+      "314003014107006318": {
+       "detections": {
+        "g": 42,
+        "i": 30,
+        "r": 47,
+        "u": 15,
+        "y": 1,
+        "z": 9
+       },
+       "upper_limits": {},
+       "negative_forced": {
+        "g": 6,
+        "i": 9,
+        "r": 12,
+        "u": 3,
+        "y": 1,
+        "z": 18
+       }
+      },
+      "170503521580875964": {
+       "detections": {
+        "i": 1,
+        "z": 1
+       },
+       "upper_limits": {},
+       "negative_forced": {}
+      }
+     }
+    },
+    "fink_lightcurve": {
+     "dsl": "objects 170587117485817955, 170032917163016282, 314003014107006318, 170503521580875964 from lsst via fink\nwith lightcurve via fink",
+     "status": "ok",
+     "reason": null,
+     "warnings": [],
+     "calls": [
+      {"broker": "fink", "origin": "lsst", "endpoint": "objects", "params": {"diaObjectId": "170587117485817955,170032917163016282,314003014107006318,170503521580875964", "output-format": "json"}, "status": "success"},
+      {"broker": "fink", "origin": "lsst", "endpoint": "sources", "params": {"diaObjectId": "170587117485817955,170032917163016282,314003014107006318,170503521580875964", "output-format": "json"}, "status": "success"},
+      {"broker": "fink", "origin": "lsst", "endpoint": "fp", "params": {"diaObjectId": "170587117485817955,170032917163016282,314003014107006318,170503521580875964", "output-format": "json"}, "status": "success"}
+     ],
+     "records": [
+      {"semantic_type": "measurement@lsst:fink", "fields": {"forced_photometry.i.psf.flux": 10564.799, "forced_photometry.i.psf.flux.error": 282.60654, "identity.object_id": 170032917163016282, "photometry.i.psf.flux": 4843.8916, "photometry.i.psf.flux.error": 280.07227, "photometry.i.upper_limit": false, "position.dec": 8.2739167435, "position.ra": 187.7077420667, "quality.reliability": 0.99241346, "time.mjd": 61091.2349645655}, "count": 1},
+      {"semantic_type": "measurement@lsst:fink", "fields": {"forced_photometry.r.psf.flux": 23211.281, "forced_photometry.r.psf.flux.error": 228.54228, "identity.object_id": 170032917163016282, "photometry.r.psf.flux": 17801.129, "photometry.r.psf.flux.error": 229.77853, "photometry.r.upper_limit": false, "position.dec": 8.2739330664, "position.ra": 187.7077359764, "quality.reliability": 0.9999968, "time.mjd": 61095.2185456929}, "count": 1},
+      {"semantic_type": "measurement@lsst:fink", "fields": {"forced_photometry.i.psf.flux": 25440.951, "forced_photometry.i.psf.flux.error": 279.72296, "identity.object_id": 170032917163016282, "photometry.i.psf.flux": 19439.13, "photometry.i.psf.flux.error": 278.4047, "photometry.i.upper_limit": false, "position.dec": 8.2739374145, "position.ra": 187.7077373204, "quality.reliability": 0.9999999, "time.mjd": 61096.3338533827}, "count": 1},
+      {"semantic_type": "measurement@lsst:fink", "fields": {"forced_photometry.g.psf.flux": 28655.951, "forced_photometry.g.psf.flux.error": 213.97174, "identity.object_id": 170032917163016282, "photometry.g.psf.flux": 24527.701, "photometry.g.psf.flux.error": 214.41838, "photometry.g.upper_limit": false, "position.dec": 8.2739306084, "position.ra": 187.7077408372, "quality.reliability": 0.99999917, "time.mjd": 61096.3584909763}, "count": 1},
+      {"semantic_type": "measurement@lsst:fink", "fields": {"forced_photometry.r.psf.flux": 6729.8354, "forced_photometry.r.psf.flux.error": 228.86575, "identity.object_id": 170032917163016282, "photometry.r.psf.flux": 1761.1011, "photometry.r.psf.flux.error": 226.58867, "photometry.r.upper_limit": false, "position.dec": 8.2739265367, "position.ra": 187.7077119296, "quality.reliability": 0.6215759, "time.mjd": 61228.0490711759}, "count": 1},
+      {"semantic_type": "measurement@lsst:fink", "fields": {"forced_photometry.z.psf.flux": 76569.55, "forced_photometry.z.psf.flux.error": 444.51743, "identity.object_id": 170503521580875964, "photometry.z.psf.flux": 8613.392, "photometry.z.psf.flux.error": 455.49536, "photometry.z.upper_limit": false, "position.dec": -15.0053045781, "position.ra": 252.7230962539, "quality.reliability": 0.6019153, "time.mjd": 61198.239200306}, "count": 1},
+      {"semantic_type": "measurement@lsst:fink", "fields": {"forced_photometry.i.psf.flux": 120697.99, "forced_photometry.i.psf.flux.error": 374.85922, "identity.object_id": 170503521580875964, "photometry.i.psf.flux": 65186.277, "photometry.i.psf.flux.error": 404.27753, "photometry.i.upper_limit": false, "position.dec": -15.0053114071, "position.ra": 252.7231054505, "quality.reliability": 1.0, "time.mjd": 61203.2456082697}, "count": 1},
+      {"semantic_type": "measurement@lsst:fink", "fields": {"forced_photometry.g.psf.flux": 4041.9963, "forced_photometry.g.psf.flux.error": 136.00594, "identity.object_id": 170587117485817955, "photometry.g.psf.flux": 2665.0413, "photometry.g.psf.flux.error": 139.14035, "photometry.g.upper_limit": false, "position.dec": -48.4814914163, "position.ra": 62.4576113199, "quality.reliability": 0.94213873, "time.mjd": 61217.421180064}, "count": 1},
+      {"semantic_type": "measurement@lsst:fink", "fields": {"forced_photometry.g.psf.flux": 4325.49, "forced_photometry.g.psf.flux.error": 127.927925, "identity.object_id": 170587117485817955, "photometry.g.psf.flux": 2888.5427, "photometry.g.psf.flux.error": 130.59032, "photometry.g.upper_limit": false, "position.dec": -48.4814933636, "position.ra": 62.4576281291, "quality.reliability": 0.96498567, "time.mjd": 61217.4227050725}, "count": 1},
+      {"semantic_type": "measurement@lsst:fink", "fields": {"forced_photometry.i.psf.flux": 6692.22, "forced_photometry.i.psf.flux.error": 347.7028, "identity.object_id": 170587117485817955, "photometry.i.psf.flux": 3568.0728, "photometry.i.psf.flux.error": 340.94522, "photometry.i.upper_limit": false, "position.dec": -48.4815056845, "position.ra": 62.457613906, "quality.reliability": 0.9782866, "time.mjd": 61227.4196259142}, "count": 1},
+      {"semantic_type": "measurement@lsst:fink", "fields": {"forced_photometry.r.psf.flux": 5720.6904, "forced_photometry.r.psf.flux.error": 213.81493, "identity.object_id": 170587117485817955, "photometry.r.psf.flux": 2858.6575, "photometry.r.psf.flux.error": 213.02347, "photometry.r.upper_limit": false, "position.dec": -48.4815247971, "position.ra": 62.4576372674, "quality.reliability": 0.8912332, "time.mjd": 61230.4183626328}, "count": 1},
+      {"semantic_type": "measurement@lsst:fink", "fields": {"forced_photometry.z.psf.flux": 6863.995, "forced_photometry.z.psf.flux.error": 532.82794, "identity.object_id": 170587117485817955, "photometry.z.psf.flux": 3335.5212, "photometry.z.psf.flux.error": 523.42755, "photometry.z.upper_limit": false, "position.dec": -48.4815382907, "position.ra": 62.4576377896, "quality.reliability": 0.79934776, "time.mjd": 61230.4211697012}, "count": 1},
+      {"semantic_type": "measurement@lsst:fink", "fields": {"forced_photometry.i.psf.flux": 6505.2036, "forced_photometry.i.psf.flux.error": 311.30072, "identity.object_id": 170587117485817955, "photometry.i.psf.flux": 2674.6938, "photometry.i.psf.flux.error": 306.47693, "photometry.i.upper_limit": false, "position.dec": -48.4815147209, "position.ra": 62.4576771038, "quality.reliability": 0.9874463, "time.mjd": 61235.4191836794}, "count": 1},
+      {"semantic_type": "measurement@lsst:fink", "fields": {"forced_photometry.r.psf.flux": 23014.451, "forced_photometry.r.psf.flux.error": 168.41237, "identity.object_id": 314003014107006318, "photometry.r.psf.flux": 1310.8586, "photometry.r.psf.flux.error": 185.1904, "photometry.r.upper_limit": false, "position.dec": 0.4183624809, "position.ra": 149.928840023, "quality.reliability": 0.12829772, "time.mjd": 61058.2995374274}, "count": 1},
+      {"semantic_type": "measurement@lsst:fink", "fields": {"forced_photometry.z.psf.flux": -186.04277, "forced_photometry.z.psf.flux.error": 738.8966, "identity.object_id": 314003014107006318, "position.dec": 0.4183963796, "position.ra": 149.9287572326, "time.mjd": 61090.3421176951}, "count": 1},
+      {"semantic_type": "measurement@lsst:fink", "fields": {"forced_photometry.z.psf.flux": -394.03806, "forced_photometry.z.psf.flux.error": 360.09323, "identity.object_id": 314003014107006318, "position.dec": 0.4184240514, "position.ra": 149.9286962472, "time.mjd": 61091.1796888747}, "count": 1},
+      {"semantic_type": "measurement@lsst:fink", "fields": {"forced_photometry.z.psf.flux": -306.13962, "forced_photometry.z.psf.flux.error": 378.83035, "identity.object_id": 314003014107006318, "position.dec": 0.4184240514, "position.ra": 149.9286962472, "time.mjd": 61091.1810921207}, "count": 1},
+      {"semantic_type": "measurement@lsst:fink", "fields": {"forced_photometry.z.psf.flux": -108.36844, "forced_photometry.z.psf.flux.error": 400.9111, "identity.object_id": 314003014107006318, "position.dec": 0.4184240514, "position.ra": 149.9286962472, "time.mjd": 61091.1829249}, "count": 1},
+      {"semantic_type": "measurement@lsst:fink", "fields": {"forced_photometry.z.psf.flux": -277.16138, "forced_photometry.z.psf.flux.error": 356.1528, "identity.object_id": 314003014107006318, "position.dec": 0.4184240514, "position.ra": 149.9286962472, "time.mjd": 61091.1843288749}, "count": 1},
+      {"semantic_type": "measurement@lsst:fink", "fields": {"forced_photometry.z.psf.flux": -453.46994, "forced_photometry.z.psf.flux.error": 346.5608, "identity.object_id": 314003014107006318, "position.dec": 0.4184240514, "position.ra": 149.9286962472, "time.mjd": 61091.185262267}, "count": 1},
+      {"semantic_type": "measurement@lsst:fink", "fields": {"forced_photometry.z.psf.flux": -171.77054, "forced_photometry.z.psf.flux.error": 591.4138, "identity.object_id": 314003014107006318, "position.dec": 0.4184255237, "position.ra": 149.9286987574, "time.mjd": 61091.2133581453}, "count": 1},
+      {"semantic_type": "measurement@lsst:fink", "fields": {"forced_photometry.z.psf.flux": -3472.6316, "forced_photometry.z.psf.flux.error": 11257.169, "identity.object_id": 314003014107006318, "position.dec": 0.4184255237, "position.ra": 149.9286987574, "time.mjd": 61091.2147562705}, "count": 1},
+      {"semantic_type": "measurement@lsst:fink", "fields": {"forced_photometry.z.psf.flux": -1809.8368, "forced_photometry.z.psf.flux.error": 1034.901, "identity.object_id": 314003014107006318, "position.dec": 0.4184255237, "position.ra": 149.9286987574, "time.mjd": 61091.2167268477}, "count": 1},
+      {"semantic_type": "measurement@lsst:fink", "fields": {"forced_photometry.r.psf.flux": 616075.25, "forced_photometry.r.psf.flux.error": 760.6849, "identity.object_id": 314003014107006318, "photometry.r.psf.flux": 571275.3, "photometry.r.psf.flux.error": 759.1958, "photometry.r.upper_limit": false, "position.dec": 0.4184337886, "position.ra": 149.9286293533, "quality.reliability": 1.0, "time.mjd": 61136.0208335794}, "count": 1},
+      {"semantic_type": "measurement@lsst:fink", "fields": {"forced_photometry.z.psf.flux": 567040.75, "forced_photometry.z.psf.flux.error": 1069.1753, "identity.object_id": 314003014107006318, "photometry.z.psf.flux": 538132.5, "photometry.z.psf.flux.error": 1070.0269, "photometry.z.upper_limit": false, "position.dec": 0.418431225, "position.ra": 149.9286315362, "quality.reliability": 1.0, "time.mjd": 61136.0237881459}, "count": 1},
+      {"semantic_type": "measurement@lsst:fink", "fields": {"forced_photometry.i.psf.flux": 526278.3, "forced_photometry.i.psf.flux.error": 850.6847, "identity.object_id": 314003014107006318, "photometry.i.psf.flux": 482980.5, "photometry.i.psf.flux.error": 846.25806, "photometry.i.upper_limit": false, "position.dec": 0.4184332686, "position.ra": 149.9286354267, "quality.reliability": 1.0, "time.mjd": 61137.1441988291}, "count": 1},
+      {"semantic_type": "measurement@lsst:fink", "fields": {"forced_photometry.g.psf.flux": 359917.8, "forced_photometry.g.psf.flux.error": 544.90485, "identity.object_id": 314003014107006318, "photometry.g.psf.flux": 309854.97, "photometry.g.psf.flux.error": 553.40967, "photometry.g.upper_limit": false, "position.dec": 0.4184407354, "position.ra": 149.9286322745, "quality.reliability": 1.0, "time.mjd": 61139.0715942027}, "count": 1},
+      {"semantic_type": "measurement@lsst:fink", "fields": {"forced_photometry.u.psf.flux": 73266.49, "forced_photometry.u.psf.flux.error": 676.24133, "identity.object_id": 314003014107006318, "photometry.u.psf.flux": 48858.363, "photometry.u.psf.flux.error": 695.69073, "photometry.u.upper_limit": false, "position.dec": 0.4184360886, "position.ra": 149.9286287018, "quality.reliability": 1.0, "time.mjd": 61142.0656990889}, "count": 1},
+      {"semantic_type": "measurement@lsst:fink", "fields": {"forced_photometry.z.psf.flux": -22557.217, "forced_photometry.z.psf.flux.error": 904.55286, "identity.object_id": 314003014107006318, "position.dec": 0.4184327474, "position.ra": 149.9286778078, "time.mjd": 61144.065960979}, "count": 1},
+      {"semantic_type": "measurement@lsst:fink", "fields": {"forced_photometry.y.psf.flux": 162102.17, "forced_photometry.y.psf.flux.error": 3247.6497, "identity.object_id": 314003014107006318, "photometry.y.psf.flux": 114021.55, "photometry.y.psf.flux.error": 3163.403, "photometry.y.upper_limit": false, "position.dec": 0.4184330759, "position.ra": 149.9286190627, "quality.reliability": 1.0, "time.mjd": 61196.0414795766}, "count": 1},
+      {"semantic_type": "measurement@lsst:fink", "fields": {"forced_photometry.i.psf.flux": 21595.217, "forced_photometry.i.psf.flux.error": 268.32455, "identity.object_id": 314003014107006318, "photometry.i.psf.flux": 3157.0244, "photometry.i.psf.flux.error": 283.7372, "photometry.i.upper_limit": false, "position.dec": 0.4184186898, "position.ra": 149.9286092971, "quality.reliability": 0.5480794, "time.mjd": 61382.3129792257}, "count": 1},
+      {"semantic_type": "summary@lsst:fink", "fields": {"detection_count": 91, "identity.object_id": 170032917163016282, "position.dec": 8.2739295269, "position.ra": 187.7077393163, "time.first_mjd": 61090.2530912012}, "count": 1},
+      {"semantic_type": "summary@lsst:fink", "fields": {"identity.object_id": 170032917163016282}, "count": 2},
+      {"semantic_type": "summary@lsst:fink", "fields": {"detection_count": 2, "identity.object_id": 170503521580875964, "position.dec": -15.0053079926, "position.ra": 252.7231008522, "time.first_mjd": 61198.239200306}, "count": 1},
+      {"semantic_type": "summary@lsst:fink", "fields": {"identity.object_id": 170503521580875964}, "count": 2},
+      {"semantic_type": "summary@lsst:fink", "fields": {"detection_count": 16, "identity.object_id": 170587117485817955, "position.dec": -48.4814920556, "position.ra": 62.4576309407, "time.first_mjd": 61217.421180064}, "count": 1},
+      {"semantic_type": "summary@lsst:fink", "fields": {"identity.object_id": 170587117485817955}, "count": 2},
+      {"semantic_type": "summary@lsst:fink", "fields": {"detection_count": 148, "identity.object_id": 314003014107006318, "position.dec": 0.4184348376, "position.ra": 149.9286394354, "time.first_mjd": 61058.2995374274, "time.last_mjd": 61382.3129792257}, "count": 1},
+      {"semantic_type": "summary@lsst:fink", "fields": {"identity.object_id": 314003014107006318}, "count": 2}
+     ],
+     "normalised_at": "cf946ad",
+     "portfolios": 4,
+     "tallies": {
+      "170587117485817955": {
+       "detections": {
+        "g": 5,
+        "i": 5,
+        "r": 5,
+        "z": 1
+       },
+       "upper_limits": {},
+       "negative_forced": {}
+      },
+      "170032917163016282": {
+       "detections": {
+        "g": 26,
+        "i": 25,
+        "r": 12
+       },
+       "upper_limits": {},
+       "negative_forced": {}
+      },
+      "314003014107006318": {
+       "detections": {
+        "g": 33,
+        "i": 30,
+        "r": 41,
+        "u": 14,
+        "y": 1,
+        "z": 9
+       },
+       "upper_limits": {},
+       "negative_forced": {
+        "g": 5,
+        "i": 9,
+        "r": 8,
+        "u": 2,
+        "y": 1,
+        "z": 10
+       }
+      },
+      "170503521580875964": {
+       "detections": {
+        "i": 1,
+        "z": 1
+       },
+       "upper_limits": {},
+       "negative_forced": {}
+      }
+     }
+    }
+   }
+  },
+  "sets": {
+   "label": "Cross-survey matches",
+   "programs": {
+    "match_ztf_to_lsst_via_lasair": {
+     "dsl": "objects ZTF23aaklqou, ZTF26aaonmha, ZTF26abbrrpr, ZTF20aaywnna from ztf via lasair\nmatch from lsst via lasair on position inside 1arcsec",
+     "status": "ok",
+     "reason": null,
+     "warnings": [],
+     "calls": [
+      {"broker": "lasair", "origin": "ztf", "endpoint": "objects", "params": {"objectIds": "ZTF23aaklqou,ZTF26aaonmha,ZTF26abbrrpr,ZTF20aaywnna"}, "status": "success"},
+      {"broker": "lasair", "origin": "lsst", "endpoint": "cone", "params": {"ra": 210.91067121538464, "dec": 54.31164906153846, "radius": 1.0, "requestType": "all"}, "status": "success"},
+      {"broker": "lasair", "origin": "lsst", "endpoint": "cone", "params": {"ra": 149.92865982857143, "dec": 0.41844063571428575, "radius": 1.0, "requestType": "all"}, "status": "success"},
+      {"broker": "lasair", "origin": "lsst", "endpoint": "cone", "params": {"ra": 252.7231035875, "dec": -15.0053386875, "radius": 1.0, "requestType": "all"}, "status": "success"},
+      {"broker": "lasair", "origin": "lsst", "endpoint": "cone", "params": {"ra": 187.2779793, "dec": 2.0526112000000003, "radius": 1.0, "requestType": "all"}, "status": "success"},
+      {"broker": "lasair", "origin": "lsst", "endpoint": "object", "params": {"objectId": "314003014107006318", "lasair_added": true}, "status": "success"},
+      {"broker": "lasair", "origin": "lsst", "endpoint": "object", "params": {"objectId": "170503521580875964", "lasair_added": true}, "status": "success"}
+     ],
+     "records": [
+      {"semantic_type": "measurement@lsst:lasair", "fields": {"forced_photometry.z.psf.flux": 76569.546875, "forced_photometry.z.psf.flux.error": 444.5174255371094, "identity.object_id": 170503521580875964, "photometry.z.psf.flux": 8613.3916015625, "photometry.z.psf.flux.error": 455.495361328125, "photometry.z.upper_limit": false, "position.dec": -15.005304578086287, "position.ra": 252.72309625391017, "quality.reliability": 0.6019152998924255, "time.mjd": 61198.23920030597}, "count": 1},
+      {"semantic_type": "measurement@lsst:lasair", "fields": {"forced_photometry.i.psf.flux": 120697.9921875, "forced_photometry.i.psf.flux.error": 374.8592224121094, "identity.object_id": 170503521580875964, "photometry.i.psf.flux": 65186.27734375, "photometry.i.psf.flux.error": 404.27752685546875, "photometry.i.upper_limit": false, "position.dec": -15.005311407111188, "position.ra": 252.7231054505194, "quality.reliability": 1.0, "time.mjd": 61203.24560826971}, "count": 1},
+      {"semantic_type": "measurement@lsst:lasair", "fields": {"forced_photometry.r.psf.flux": 23014.451171875, "forced_photometry.r.psf.flux.error": 168.41236877441406, "identity.object_id": 314003014107006318, "photometry.r.psf.flux": 1310.858642578125, "photometry.r.psf.flux.error": 185.19039916992188, "photometry.r.upper_limit": false, "position.dec": 0.4183624808925702, "position.ra": 149.92884002296006, "quality.reliability": 0.12829771637916565, "time.mjd": 61058.29953742743}, "count": 1},
+      {"semantic_type": "measurement@lsst:lasair", "fields": {"forced_photometry.z.psf.flux": -186.0427703857422, "forced_photometry.z.psf.flux.error": 738.8966064453125, "identity.object_id": 314003014107006318, "position.dec": 0.4183963796385704, "position.ra": 149.92875723262136, "time.mjd": 61090.3421176951}, "count": 1},
+      {"semantic_type": "measurement@lsst:lasair", "fields": {"forced_photometry.z.psf.flux": -394.0380554199219, "forced_photometry.z.psf.flux.error": 360.0932312011719, "identity.object_id": 314003014107006318, "position.dec": 0.4184240513956865, "position.ra": 149.9286962472249, "time.mjd": 61091.1796888747}, "count": 1},
+      {"semantic_type": "measurement@lsst:lasair", "fields": {"forced_photometry.z.psf.flux": -306.1396179199219, "forced_photometry.z.psf.flux.error": 378.8303527832031, "identity.object_id": 314003014107006318, "position.dec": 0.4184240513956865, "position.ra": 149.9286962472249, "time.mjd": 61091.1810921207}, "count": 1},
+      {"semantic_type": "measurement@lsst:lasair", "fields": {"forced_photometry.z.psf.flux": -108.36843872070312, "forced_photometry.z.psf.flux.error": 400.9111022949219, "identity.object_id": 314003014107006318, "position.dec": 0.4184240513956865, "position.ra": 149.9286962472249, "time.mjd": 61091.1829249}, "count": 1},
+      {"semantic_type": "measurement@lsst:lasair", "fields": {"forced_photometry.z.psf.flux": -277.161376953125, "forced_photometry.z.psf.flux.error": 356.1528015136719, "identity.object_id": 314003014107006318, "position.dec": 0.4184240513956865, "position.ra": 149.9286962472249, "time.mjd": 61091.1843288749}, "count": 1},
+      {"semantic_type": "measurement@lsst:lasair", "fields": {"forced_photometry.z.psf.flux": -453.4699401855469, "forced_photometry.z.psf.flux.error": 346.560791015625, "identity.object_id": 314003014107006318, "position.dec": 0.4184240513956865, "position.ra": 149.9286962472249, "time.mjd": 61091.185262266954}, "count": 1},
+      {"semantic_type": "measurement@lsst:lasair", "fields": {"forced_photometry.z.psf.flux": -171.77053833007812, "forced_photometry.z.psf.flux.error": 591.413818359375, "identity.object_id": 314003014107006318, "position.dec": 0.418425523658732, "position.ra": 149.92869875737793, "time.mjd": 61091.213358145265}, "count": 1},
+      {"semantic_type": "measurement@lsst:lasair", "fields": {"forced_photometry.z.psf.flux": -3472.631591796875, "forced_photometry.z.psf.flux.error": 11257.1689453125, "identity.object_id": 314003014107006318, "position.dec": 0.418425523658732, "position.ra": 149.92869875737793, "time.mjd": 61091.214756270536}, "count": 1},
+      {"semantic_type": "measurement@lsst:lasair", "fields": {"forced_photometry.z.psf.flux": -1809.8367919921875, "forced_photometry.z.psf.flux.error": 1034.9010009765625, "identity.object_id": 314003014107006318, "position.dec": 0.418425523658732, "position.ra": 149.92869875737793, "time.mjd": 61091.21672684771}, "count": 1},
+      {"semantic_type": "measurement@lsst:lasair", "fields": {"forced_photometry.z.psf.flux": -79.8578109741211, "forced_photometry.z.psf.flux.error": 456.3582763671875, "identity.object_id": 314003014107006318, "position.dec": 0.41842912287976036, "position.ra": 149.92869852997356, "time.mjd": 61095.11590358395}, "count": 1},
+      {"semantic_type": "measurement@lsst:lasair", "fields": {"forced_photometry.z.psf.flux": -242.21063232421875, "forced_photometry.z.psf.flux.error": 410.5468444824219, "identity.object_id": 314003014107006318, "position.dec": 0.41842912287976036, "position.ra": 149.92869852997356, "time.mjd": 61095.11637232581}, "count": 1},
+      {"semantic_type": "measurement@lsst:lasair", "fields": {"forced_photometry.z.psf.flux": -347.09368896484375, "forced_photometry.z.psf.flux.error": 393.85955810546875, "identity.object_id": 314003014107006318, "position.dec": 0.41842912287976036, "position.ra": 149.92869852997356, "time.mjd": 61095.117778549895}, "count": 1},
+      {"semantic_type": "measurement@lsst:lasair", "fields": {"forced_photometry.z.psf.flux": -732.91796875, "forced_photometry.z.psf.flux.error": 350.20849609375, "identity.object_id": 314003014107006318, "position.dec": 0.41842912287976036, "position.ra": 149.92869852997356, "time.mjd": 61095.12104436464}, "count": 1},
+      {"semantic_type": "measurement@lsst:lasair", "fields": {"forced_photometry.z.psf.flux": -477.6897277832031, "forced_photometry.z.psf.flux.error": 351.9786376953125, "identity.object_id": 314003014107006318, "position.dec": 0.4184301370148614, "position.ra": 149.928695537416, "time.mjd": 61095.14977643661}, "count": 1},
+      {"semantic_type": "measurement@lsst:lasair", "fields": {"forced_photometry.z.psf.flux": -342.086669921875, "forced_photometry.z.psf.flux.error": 352.9359436035156, "identity.object_id": 314003014107006318, "position.dec": 0.4184301370148614, "position.ra": 149.928695537416, "time.mjd": 61095.15024077405}, "count": 1},
+      {"semantic_type": "measurement@lsst:lasair", "fields": {"forced_photometry.z.psf.flux": -300.85955810546875, "forced_photometry.z.psf.flux.error": 319.60345458984375, "identity.object_id": 314003014107006318, "position.dec": 0.418430316433684, "position.ra": 149.9286949415154, "time.mjd": 61095.151638746625}, "count": 1},
+      {"semantic_type": "measurement@lsst:lasair", "fields": {"forced_photometry.z.psf.flux": -265.433837890625, "forced_photometry.z.psf.flux.error": 346.57666015625, "identity.object_id": 314003014107006318, "position.dec": 0.418430316433684, "position.ra": 149.9286949415154, "time.mjd": 61095.15508412129}, "count": 1},
+      {"semantic_type": "measurement@lsst:lasair", "fields": {"forced_photometry.r.psf.flux": 616075.25, "forced_photometry.r.psf.flux.error": 760.6848754882812, "identity.object_id": 314003014107006318, "photometry.r.psf.flux": 571275.3125, "photometry.r.psf.flux.error": 759.19580078125, "photometry.r.upper_limit": false, "position.dec": 0.41843378860030284, "position.ra": 149.92862935329393, "quality.reliability": 1.0, "time.mjd": 61136.02083357939}, "count": 1},
+      {"semantic_type": "measurement@lsst:lasair", "fields": {"forced_photometry.z.psf.flux": 567040.75, "forced_photometry.z.psf.flux.error": 1069.17529296875, "identity.object_id": 314003014107006318, "photometry.z.psf.flux": 538132.5, "photometry.z.psf.flux.error": 1070.02685546875, "photometry.z.upper_limit": false, "position.dec": 0.41843122504422614, "position.ra": 149.92863153615465, "quality.reliability": 1.0, "time.mjd": 61136.02378814593}, "count": 1},
+      {"semantic_type": "measurement@lsst:lasair", "fields": {"forced_photometry.i.psf.flux": 526278.3125, "forced_photometry.i.psf.flux.error": 850.6846923828125, "identity.object_id": 314003014107006318, "photometry.i.psf.flux": 482980.5, "photometry.i.psf.flux.error": 846.258056640625, "photometry.i.upper_limit": false, "position.dec": 0.4184332685798682, "position.ra": 149.928635426684, "quality.reliability": 1.0, "time.mjd": 61137.14419882912}, "count": 1},
+      {"semantic_type": "measurement@lsst:lasair", "fields": {"forced_photometry.g.psf.flux": 359917.8125, "forced_photometry.g.psf.flux.error": 544.9048461914062, "identity.object_id": 314003014107006318, "photometry.g.psf.flux": 309854.96875, "photometry.g.psf.flux.error": 553.40966796875, "photometry.g.upper_limit": false, "position.dec": 0.4184407353530983, "position.ra": 149.92863227454353, "quality.reliability": 1.0, "time.mjd": 61139.07159420273}, "count": 1},
+      {"semantic_type": "measurement@lsst:lasair", "fields": {"forced_photometry.u.psf.flux": 73266.4921875, "forced_photometry.u.psf.flux.error": 676.2413330078125, "identity.object_id": 314003014107006318, "photometry.u.psf.flux": 48858.36328125, "photometry.u.psf.flux.error": 695.6907348632812, "photometry.u.upper_limit": false, "position.dec": 0.41843608861510506, "position.ra": 149.9286287017825, "quality.reliability": 1.0, "time.mjd": 61142.0656990889}, "count": 1},
+      {"semantic_type": "measurement@lsst:lasair", "fields": {"forced_photometry.z.psf.flux": -22557.216796875, "forced_photometry.z.psf.flux.error": 904.5528564453125, "identity.object_id": 314003014107006318, "position.dec": 0.418432747350501, "position.ra": 149.92867780779278, "time.mjd": 61144.06596097903}, "count": 1},
+      {"semantic_type": "measurement@lsst:lasair", "fields": {"forced_photometry.y.psf.flux": 162102.171875, "forced_photometry.y.psf.flux.error": 3247.649658203125, "identity.object_id": 314003014107006318, "photometry.y.psf.flux": 114021.546875, "photometry.y.psf.flux.error": 3163.403076171875, "photometry.y.upper_limit": false, "position.dec": 0.41843307588209133, "position.ra": 149.92861906265458, "quality.reliability": 1.0, "time.mjd": 61196.041479576554}, "count": 1},
+      {"semantic_type": "measurement@lsst:lasair", "fields": {"forced_photometry.i.psf.flux": 21595.216796875, "forced_photometry.i.psf.flux.error": 268.3245544433594, "identity.object_id": 314003014107006318, "photometry.i.psf.flux": 3157.0244140625, "photometry.i.psf.flux.error": 283.7372131347656, "photometry.i.upper_limit": false, "position.dec": 0.4184186898240354, "position.ra": 149.9286092971253, "quality.reliability": 0.5480793714523315, "time.mjd": 61382.31297922569}, "count": 1},
+      {"semantic_type": "measurement@ztf:lasair", "fields": {"photometry.g.psf.mag": 19.699499130249023, "photometry.g.psf.mag.error": 0.1754480004310608, "photometry.g.upper_limit": false, "position.dec": 0.4184451, "position.ra": 149.9287041, "quality.real_bogus": 0.9999966621398926, "time.mjd": 61121.31626159977}, "count": 1},
+      {"semantic_type": "measurement@ztf:lasair", "fields": {"photometry.g.psf.mag": 17.380300521850586, "photometry.g.psf.mag.error": 0.046675000339746475, "photometry.g.upper_limit": false, "position.dec": 0.4184508, "position.ra": 149.9286476, "time.mjd": 61126.1949306}, "count": 1},
+      {"semantic_type": "measurement@ztf:lasair", "fields": {"photometry.r.psf.mag": 16.97760009765625, "photometry.r.psf.mag.error": 0.040355000644922256, "photometry.r.upper_limit": false, "position.dec": 0.4184425, "position.ra": 149.9286561, "time.mjd": 61135.16846060008}, "count": 1},
+      {"semantic_type": "measurement@ztf:lasair", "fields": {"photometry.i.psf.mag": 17.17690086364746, "photometry.i.psf.mag.error": 0.07645300030708313, "photometry.i.upper_limit": false, "position.dec": 0.4184532, "position.ra": 149.9286708, "time.mjd": 61137.16277780011}, "count": 1},
+      {"semantic_type": "measurement@ztf:lasair", "fields": {"photometry.i.psf.mag": 18.76984214782715, "photometry.i.psf.mag.error": 0.1627368927001953, "photometry.i.upper_limit": false, "position.dec": 0.4184603, "position.ra": 149.928642, "time.mjd": 61185.21143520018}, "count": 1},
+      {"semantic_type": "measurement@ztf:lasair", "fields": {"photometry.r.psf.mag": 18.975900650024414, "photometry.r.psf.mag.error": 0.08413500338792801, "photometry.r.upper_limit": false, "position.dec": -15.0052938, "position.ra": 252.7231145, "quality.real_bogus": 0.8862022161483765, "time.mjd": 61205.275381899904}, "count": 1},
+      {"semantic_type": "measurement@ztf:lasair", "fields": {"photometry.r.psf.mag": 18.196300506591797, "photometry.r.psf.mag.error": 0.07737299799919128, "photometry.r.upper_limit": false, "position.dec": -15.0053462, "position.ra": 252.7230616, "time.mjd": 61210.20928240009}, "count": 1},
+      {"semantic_type": "measurement@ztf:lasair", "fields": {"photometry.r.psf.mag": 19.26991844177246, "photometry.r.psf.mag.error": 0.1414104849100113, "photometry.r.upper_limit": false, "position.dec": -15.0053203, "position.ra": 252.7231229, "time.mjd": 61240.272766199894}, "count": 1},
+      {"semantic_type": "summary@lsst:lasair", "fields": {"detection_count": 2, "identity.object_id": "170503521580875964", "position.dec": -15.005307992598787, "position.ra": 252.7231008522147, "time.first_detection": "2026-06-07 05:44:26", "time.first_mjd": 61198.23920030597, "time.last_mjd": 61203.24560826971}, "count": 1},
+      {"semantic_type": "summary@lsst:lasair", "fields": {"identity.object_id": 170503521580875964}, "count": 1},
+      {"semantic_type": "summary@lsst:lasair", "fields": {"detection_count": 143, "identity.object_id": "314003014107006318", "position.dec": 0.41843483692906724, "position.ra": 149.928639439316, "time.first_detection": "2026-01-18 07:11:20", "time.first_mjd": 61058.29953742743, "time.last_mjd": 61382.30892368269}, "count": 1},
+      {"semantic_type": "summary@lsst:lasair", "fields": {"identity.object_id": 314003014107006318}, "count": 1},
+      {"semantic_type": "summary@ztf:lasair", "fields": {"detection_count": 14, "identity.object_id": "ZTF26aaonmha", "position.dec": 0.41844063571428575, "position.ra": 149.92865982857143, "time.first_detection": "2026-03-22 07:35:25", "time.first_mjd": 61155.2138772998, "time.last_mjd": 61185.21143520018}, "count": 1},
+      {"semantic_type": "summary@ztf:lasair", "fields": {"detection_count": 8, "identity.object_id": "ZTF26abbrrpr", "position.dec": -15.0053386875, "position.ra": 252.7231035875, "time.first_detection": "2026-06-14 06:36:32", "time.first_mjd": 61211.33506939979, "time.last_mjd": 61240.272766199894}, "count": 1}
+     ],
+     "normalised_at": "cf946ad",
+     "portfolios": 4,
+     "tallies": {
+      "ZTF26aaonmha": {
+       "detections": {
+        "g": 13,
+        "i": 11,
+        "r": 15
+       },
+       "upper_limits": {
+        "g": 18,
+        "i": 15,
+        "r": 21
+       },
+       "negative_forced": {}
+      },
+      "ZTF26abbrrpr": {
+       "detections": {
+        "r": 13
+       },
+       "upper_limits": {
+        "g": 31,
+        "i": 29,
+        "r": 24
+       },
+       "negative_forced": {}
+      },
+      "314003014107006318": {
+       "detections": {
+        "g": 42,
+        "i": 30,
+        "r": 47,
+        "u": 15,
+        "y": 1,
+        "z": 9
+       },
+       "upper_limits": {},
+       "negative_forced": {
+        "g": 6,
+        "i": 9,
+        "r": 12,
+        "u": 3,
+        "y": 1,
+        "z": 18
+       }
+      },
+      "170503521580875964": {
+       "detections": {
+        "i": 1,
+        "z": 1
+       },
+       "upper_limits": {},
+       "negative_forced": {}
+      }
+     }
+    }
+   }
+  },
+  "quasar_3c273": {
+   "label": "3C 273 cones",
+   "programs": {
+    "cone_ztf_alerce": {
+     "dsl": "objects from ztf via alerce\ninside (187.27791596, 2.05238857, 5arcsec)",
+     "status": "ok",
+     "reason": null,
+     "warnings": [],
+     "calls": [
+      {"broker": "alerce", "origin": "ztf", "endpoint": "query_objects", "params": {"ra": 187.27791596, "dec": 2.05238857, "radius": 5.0, "format": "json", "survey": "ztf", "page_size": 1000}, "status": "success"}
+     ],
+     "records": [
+      {"semantic_type": "summary@ztf:alerce", "fields": {"detection_count": 595, "identity.object_id": "ZTF18acvgvir", "position.dec": 2.052323291164274, "position.ra": 187.27785223062008, "time.first_mjd": 58465.54406249989, "time.last_mjd": 61383.5403355998}, "count": 1},
+      {"semantic_type": "summary@ztf:alerce", "fields": {"detection_count": 135, "identity.object_id": "ZTF19aailyqo", "position.dec": 2.0523083016718595, "position.ra": 187.2778670409541, "time.first_mjd": 59323.316041700076, "time.last_mjd": 61116.39930560021}, "count": 1},
+      {"semantic_type": "summary@ztf:alerce", "fields": {"detection_count": 4, "identity.object_id": "ZTF20aaywnna", "position.dec": 2.0526475250000003, "position.ra": 187.27796414999997, "time.first_mjd": 58955.25254630018, "time.last_mjd": 59689.322777799796}, "count": 1}
+     ],
+     "normalised_at": "cf946ad",
+     "portfolios": 3,
+     "tallies": {
+      "ZTF20aaywnna": {
+       "detections": {},
+       "upper_limits": {},
+       "negative_forced": {}
+      },
+      "ZTF19aailyqo": {
+       "detections": {},
+       "upper_limits": {},
+       "negative_forced": {}
+      },
+      "ZTF18acvgvir": {
+       "detections": {},
+       "upper_limits": {},
+       "negative_forced": {}
+      }
+     }
+    },
+    "cone_ztf_lasair": {
+     "dsl": "objects from ztf via lasair\ninside (187.27791596, 2.05238857, 5arcsec)",
+     "status": "ok",
+     "reason": null,
+     "warnings": [],
+     "calls": [
+      {"broker": "lasair", "origin": "ztf", "endpoint": "cone", "params": {"ra": 187.27791596, "dec": 2.05238857, "radius": 5.0, "requestType": "all"}, "status": "success"},
+      {"broker": "lasair", "origin": "ztf", "endpoint": "query", "params": {"selected": "objects.objectId,objects.ramean,objects.decmean,objects.ncand,objects.jdmin,objects.jdmax", "tables": "objects", "limit": 100, "offset": 0, "conditions": "objects.objectId IN (\"ZTF19aailyqo\",\"ZTF18acvgvir\",\"ZTF20aaywnna\")"}, "status": "success"}
+     ],
+     "records": [
+      {"semantic_type": "summary@ztf:lasair", "fields": {"detection_count": 4, "identity.object_id": "ZTF18acvgvir", "position.dec": 2.052305725, "position.ra": 187.27782647499998, "time.first_mjd": 61370.55053240014, "time.last_mjd": 61383.5403355998}, "count": 1},
+      {"semantic_type": "summary@ztf:lasair", "fields": {"identity.object_id": "ZTF18acvgvir"}, "count": 1},
+      {"semantic_type": "summary@ztf:lasair", "fields": {"detection_count": 47, "identity.object_id": "ZTF19aailyqo", "position.dec": 2.0523285021276596, "position.ra": 187.27786916595744, "time.first_mjd": 61093.55901619978, "time.last_mjd": 61116.39930560021}, "count": 1},
+      {"semantic_type": "summary@ztf:lasair", "fields": {"identity.object_id": "ZTF19aailyqo"}, "count": 1},
+      {"semantic_type": "summary@ztf:lasair", "fields": {"detection_count": 2, "identity.object_id": "ZTF20aaywnna", "position.dec": 2.0526112000000003, "position.ra": 187.2779793, "time.first_mjd": 59677.36491899984, "time.last_mjd": 59689.322777799796}, "count": 1},
+      {"semantic_type": "summary@ztf:lasair", "fields": {"identity.object_id": "ZTF20aaywnna"}, "count": 1}
+     ],
+     "normalised_at": "cf946ad",
+     "portfolios": 3,
+     "tallies": {
+      "ZTF19aailyqo": {
+       "detections": {},
+       "upper_limits": {},
+       "negative_forced": {}
+      },
+      "ZTF18acvgvir": {
+       "detections": {},
+       "upper_limits": {},
+       "negative_forced": {}
+      },
+      "ZTF20aaywnna": {
+       "detections": {},
+       "upper_limits": {},
+       "negative_forced": {}
+      }
+     }
+    },
+    "cone_ztf_antares": {
+     "dsl": "objects from ztf via antares\ninside (187.27791596, 2.05238857, 5arcsec)",
+     "status": "ok",
+     "reason": null,
+     "warnings": [],
+     "calls": [
+      {"broker": "antares", "origin": "ztf", "endpoint": "cone_search", "params": {"center": {"ra": {"value": 187.27791596, "unit": "deg"}, "dec": {"value": 2.05238857, "unit": "deg"}, "frame": "icrs"}, "radius": {"value": 5.0, "unit": "arcsec"}}, "status": "success"}
+     ],
+     "records": [
+      {"semantic_type": "summary@ztf:antares", "fields": {"identity.antares_locus_id": "ANT2020fcb44", "identity.object_id": "ZTF18acvgvir", "position.dec": 2.0523448998433906, "position.ra": 187.27788072230695}, "count": 1},
+      {"semantic_type": "summary@ztf:antares", "fields": {"detection_count": 2, "identity.antares_locus_id": "ANT2020h7ata", "identity.object_id": "ZTF20aaywnna", "position.dec": 2.0528796, "position.ra": 187.2779699, "time.first_mjd": 58955.25254630018, "time.last_mjd": 58978.24788190005}, "count": 1}
+     ],
+     "normalised_at": "cf946ad786ae94b7d82d4fb66d17ca774d6084e7",
+     "portfolios": 2,
+     "tallies": {
+      "ZTF18acvgvir": {
+       "detections": {},
+       "upper_limits": {},
+       "negative_forced": {}
+      },
+      "ZTF20aaywnna": {
+       "detections": {},
+       "upper_limits": {},
+       "negative_forced": {}
+      }
+     }
+    },
+    "cone_ztf_fink": {
+     "dsl": "objects from ztf via fink\ninside (187.27791596, 2.05238857, 5arcsec)",
+     "status": "ok",
+     "reason": null,
+     "warnings": [
+      "provider_truncation_possible: fink/ztf/conesearch; Fink limits cone-scan alert rows per HEALPix pixel (n=10000 sent) before grouping and spatial filtering, without an overflow flag; the result may be incomplete."
+     ],
+     "calls": [
+      {"broker": "fink", "origin": "ztf", "endpoint": "conesearch", "params": {"n": 10000, "ra": 187.27791596, "dec": 2.05238857, "radius": 5.0, "startdate": "2019-11-01 00:00:00", "output-format": "json"}, "status": "success"}
+     ],
+     "records": [],
+     "normalised_at": "cf946ad",
+     "portfolios": 0,
+     "tallies": {}
+    },
+    "cone_lsst_alerce": {
+     "dsl": "objects from lsst via alerce\ninside (187.27791596, 2.05238857, 5arcsec)",
+     "status": "error",
+     "reason": "WorkflowExecutionError: step_index 0 execution failed: APIError: {'Error code': 422, 'Message': [{'type': 'less_than_equal', 'loc': ['query', 'page_size'], 'msg': 'Input should be less than or equal to 200', 'input': '1000', 'ctx': {'le': 200}}], 'Data': {}}",
+     "warnings": [],
+     "calls": [],
+     "records": []
+    },
+    "cone_lsst_lasair": {
+     "dsl": "objects from lsst via lasair\ninside (187.27791596, 2.05238857, 5arcsec)",
+     "status": "ok",
+     "reason": null,
+     "warnings": [],
+     "calls": [
+      {"broker": "lasair", "origin": "lsst", "endpoint": "cone", "params": {"ra": 187.27791596, "dec": 2.05238857, "radius": 5.0, "requestType": "all"}, "status": "success"}
+     ],
+     "records": [],
+     "normalised_at": "cf946ad",
+     "portfolios": 0,
+     "tallies": {}
+    },
+    "cone_lsst_antares": {
+     "dsl": "objects from lsst via antares\ninside (187.27791596, 2.05238857, 5arcsec)",
+     "status": "ok",
+     "reason": null,
+     "warnings": [],
+     "calls": [
+      {"broker": "antares", "origin": "lsst", "endpoint": "cone_search", "params": {"center": {"ra": {"value": 187.27791596, "unit": "deg"}, "dec": {"value": 2.05238857, "unit": "deg"}, "frame": "icrs"}, "radius": {"value": 5.0, "unit": "arcsec"}}, "status": "success"}
+     ],
+     "records": [
+      {"semantic_type": "summary@lsst:antares", "fields": {"identity.antares_locus_id": "ANT2020fcb44", "position.dec": 2.0523448998433906, "position.ra": 187.27788072230695}, "count": 1},
+      {"semantic_type": "summary@lsst:antares", "fields": {"identity.antares_locus_id": "ANT2020h7ata", "position.dec": 2.0528796, "position.ra": 187.2779699}, "count": 1}
+     ],
+     "normalised_at": "cf946ad786ae94b7d82d4fb66d17ca774d6084e7",
+     "portfolios": 2,
+     "tallies": {
+      "ANT2020fcb44": {
+       "detections": {},
+       "upper_limits": {},
+       "negative_forced": {}
+      },
+      "ANT2020h7ata": {
+       "detections": {},
+       "upper_limits": {},
+       "negative_forced": {}
+      }
+     }
+    },
+    "cone_lsst_fink": {
+     "dsl": "objects from lsst via fink\ninside (187.27791596, 2.05238857, 5arcsec)",
+     "status": "ok",
+     "reason": null,
+     "warnings": [
+      "provider_truncation_possible: fink/lsst/conesearch; Fink limits cone scans to 100 rows per HEALPix pixel before grouping and filtering, and live checks found objects known to Fink by ID missing from cone results even below that limit; the result may be incomplete."
+     ],
+     "calls": [
+      {"broker": "fink", "origin": "lsst", "endpoint": "conesearch", "params": {"ra": 187.27791596, "dec": 2.05238857, "radius": 5.0, "n": 100, "kind": "within", "output-format": "json"}, "status": "success"}
+     ],
+     "records": [],
+     "normalised_at": "cf946ad",
+     "portfolios": 0,
+     "tallies": {}
+    }
+   }
+  }
+ }
+}
