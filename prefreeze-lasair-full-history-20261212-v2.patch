@@ -1,0 +1,70 @@
+diff --git a/tests/test_dsl_temporal_evidence.py b/tests/test_dsl_temporal_evidence.py
+index 9a10e1a9485c3fc2577ac0c11d59978322993c57..3c9fb383e7f6324ba10c509ec6ed648c776119e3 100644
+--- a/tests/test_dsl_temporal_evidence.py
++++ b/tests/test_dsl_temporal_evidence.py
+@@ -152,6 +152,13 @@ def executor(monkeypatch, transport, *, max_pages=8):
+ def test_time_membership_precedes_classification_then_optional_latest(graph, monkeypatch, broker, mode, latest, spatial):
+     source = program(broker, mode, latest, spatial=spatial)
+     validation = validate_dsl(source, graph=graph, continue_from=None)
++    if broker == "lasair" and mode == "first" and not spatial:
++        # The SQL route only provides the first epoch in the latest alert window.
++        assert not validation.is_runnable
++        assert isinstance(validation.lowering_error, SurfaceLoweringError)
++        assert validation.lowering_error.code == "deferred_capability"
++        assert "first within requires a declared candidate-time translation" in str(validation.lowering_error)
++        return
+     assert validation.is_runnable, validation.lowering_error
+     transport = TemporalTransport()
+     result = execute_dsl(source, graph=graph, executor=executor(monkeypatch, transport),
+@@ -180,7 +187,13 @@ def test_time_membership_precedes_classification_then_optional_latest(graph, mon
+     else:
+         assert len(fink_calls) == 1 and set(fink_calls[0]["objectId"].split(",")) == TEMPORAL[mode]
+     history_calls = [params for _, name, params in transport.calls if name in {"query_lightcurve", "lightcurves"}]
+-    assert len(history_calls) == ((len(IDS) if broker == "alerce" else 1) if mode == "detection" else 0)
++    if broker == "lasair" and mode in {"detection", "first"}:
++        (history_call,) = history_calls
++        assert set(history_call["objectIds"].split(",")) == set(IDS)
++    elif mode == "detection":
++        assert len(history_calls) == len(IDS)
++    else:
++        assert not history_calls
+     for portfolio in result.portfolios:
+         assert sum(record.semantic_type == "measurement@ztf:fink" for record in portfolio.records) == 2
+         if mode == "detection":
+diff --git a/tests/test_lasair_ztf_authoritative_payloads.py b/tests/test_lasair_ztf_authoritative_payloads.py
+index aae95d4491e721ff0bd77b00579eadda58022414..7e91daa6c611b730301614ad7beb189955c358fc 100644
+--- a/tests/test_lasair_ztf_authoritative_payloads.py
++++ b/tests/test_lasair_ztf_authoritative_payloads.py
+@@ -244,14 +244,14 @@ def test_tns_discovery_date_is_utc_and_distinct_from_broker_detection(endpoint):
+     mjd = datetime(1858, 11, 17, tzinfo=timezone.utc) + timedelta(days=upstream["disc_date_mjd"])
+     assert abs((timestamp - mjd).total_seconds()) < 0.5
+     assert text == "12th November 2020 at 10:27:04"
+-    # Change the broker epoch independently to verify ownership of each leaf.
+-    payload["objectData"]["jdmin"] += 1.0
++    # Make the full-history epoch differ from the windowed jdmin and TNS date.
++    payload["objectData"]["discMjd"] += 1.0
+     portfolio = _build(endpoint, payload if endpoint == "object" else [payload])
+     (tns,) = [r for r in portfolio.records if r.semantic_type == "crossmatch@tns:lasair"]
+     summary = next(r for r in portfolio.records if r.semantic_type == "summary@ztf:lasair")
+     assert tns.get("time.discovery_date") == "2020-11-12T10:27:04+00:00"
+     assert upstream["disc_date"] == text
+-    assert summary.get("time.first_mjd") == payload["objectData"]["jdmin"] - 2400000.5
++    assert summary.get("time.first_mjd") == payload["objectData"]["discMjd"]
+     assert "time.discovery_date" not in summary.fields and "time.first_mjd" not in tns.fields
+ 
+ @pytest.mark.parametrize(("display", "mjd", "expected"), [
+diff --git a/tests/test_lasair_ztf_live_capture.py b/tests/test_lasair_ztf_live_capture.py
+index 443253cdb0f2670b97edade48beba6dd384c2db0..bbdf83c764cb885ec264079d7e891e6d3a9aabf3 100644
+--- a/tests/test_lasair_ztf_live_capture.py
++++ b/tests/test_lasair_ztf_live_capture.py
+@@ -200,8 +200,8 @@ def test_live_fixed_query_projection_is_fully_accounted() -> None:
+     )
+     fields = dict(summary.fields)
+     assert fields["identity.object_id"] == "ZTF20acpwljl"
+-    assert fields["detection_count"] == 35
+-    assert fields["time.first_mjd"] == pytest.approx(59165.43546300009)
++    assert "detection_count" not in fields
++    assert "time.first_mjd" not in fields
+     assert fields["time.last_mjd"] == pytest.approx(59194.461053200066)
+ 
+ 
