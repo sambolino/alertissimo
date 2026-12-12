@@ -1,0 +1,1169 @@
+diff --git a/ARCHITECTURE.md b/ARCHITECTURE.md
+index 186ba9eee1a3213f5bea1de231376acca27b4ff0..26fe9564b15dfd8d8a4fda833aaba5e2e175e807 100644
+--- a/ARCHITECTURE.md
++++ b/ARCHITECTURE.md
+@@ -98,15 +98,15 @@ referencing renamed qualifiers require recompilation; unaffected saved workflows
+ keep their version and behavior. The catalogue contracts and bounded evidence
+ are recorded in `docs/provider_field_coverage.md`.
+ 
+-ALeRCE crossmatch recipes bind `candidate.summary.position.ra/dec` through the
+-existing positional match owner, separately for each candidate. These direct
+-recipe sources are limited to GetCrossmatch and matching coordinate parameters.
+-The declared 10 arcsec radius requests nearest associations, never a cone-centre
+-substitute. Missing position remains unknown without a call. Normalization aligns
+-all stored receipts, including empty ones, to the same stable candidate order;
+-raw receipts retain their physical content, and replay makes no calls. NEDz
+-redshift comes from the same response. XMM is entirely unmapped pending an upstream
+-coordinate/distance fix. No redshift-helper or conesearch recipe is used.
++ALeRCE's positional GetCrossmatch recipes use each candidate's ALeRCE summary
++position. If that candidate has no ALeRCE summary, the recipe uses a single
++position agreed on by the available summaries. Missing or ambiguous positions
++leave crossmatch unknown for that candidate. The 10 arcsec request radius and
++the chosen centre stay in the receipt. Normalization aligns all stored receipts,
++including empty ones, to the same candidate order and replays them without
++calls. The catsHTM payloads declare a 0.01 arcsec tolerance for agreement between
++the service separation and the geometry of the request centre and matched
++position. This also guards XMM. NEDz redshift comes from the same catsHTM response.
+ Version 36 qualifies the WISE All-Sky, DECaLS DR5 and UKIDSS DR10
+ producers. Affected saved selectors require recompilation. Matched-source
+ classification and photometry stay on the crossmatch record.
+diff --git a/alertissimo/data_layer/execution/registry.py b/alertissimo/data_layer/execution/registry.py
+index 1034677eeebee88127d690515190d1c286c0258f..e91a4324c1fdf7452073cf5c73c0d4afd10683c3 100644
+--- a/alertissimo/data_layer/execution/registry.py
++++ b/alertissimo/data_layer/execution/registry.py
+@@ -99,7 +99,7 @@ def _endpoint_citations(value, *, context):
+ def endpoint_citation_subjects(broker: str, origin: str, *, root: Path = PROVIDERS_ROOT):
+     """Return the declared services, catalogues and classifiers for each physical route.
+ 
+-    A classifier's ``citation:payload#field`` source documents attribution
++    A classifier's ``citation_sources`` entries document attribution
+     without adding interpretation evidence or changing its policy digest.
+     """
+     pair = root / broker / origin
+@@ -140,11 +140,19 @@ def endpoint_citation_subjects(broker: str, origin: str, *, root: Path = PROVIDE
+                 result[endpoint][group].add(producer)
+ 
+     for method in methods:
++        citation_sources = method.get("citation_sources", [])
++        if (not isinstance(citation_sources, list) or
++                any(not isinstance(source, str) for source in citation_sources)):
++            raise ValueError(f"{pair}: classifier {method['producer']} citation_sources must be a list of references")
+         for source in method.get("sources", ()):
+-            payload, separator, _ = source.removeprefix("citation:").partition("#")
++            payload, separator, _ = source.partition("#")
+             endpoint = payload_routes.get(payload, payload)
+             if separator and endpoint in result:
+                 result[endpoint]["classifiers"].add(method["producer"])
+-            elif source.startswith("citation:"):
++        for source in citation_sources:
++            payload, separator, field = source.partition("#")
++            endpoint = payload_routes.get(payload, payload)
++            if not separator or not field.strip() or endpoint not in result:
+                 raise ValueError(f"{pair}: classifier {method['producer']} has unknown citation source {source!r}")
++            result[endpoint]["classifiers"].add(method["producer"])
+     return result
+diff --git a/alertissimo/data_layer/providers/alerce/lsst/classifiers.yaml b/alertissimo/data_layer/providers/alerce/lsst/classifiers.yaml
+index ca70936f3b2326ff518c56d4a2ad83dd9d61e9af..3b3b2eb0e10576ca982371dc673ee837e8c3605c 100644
+--- a/alertissimo/data_layer/providers/alerce/lsst/classifiers.yaml
++++ b/alertissimo/data_layer/providers/alerce/lsst/classifiers.yaml
+@@ -17,8 +17,8 @@
+   "classifiers": [
+     {
+       "producer": "sdss_dr10",
+-      "sources": [
+-        "citation:catshtm_crossmatch#SDSS/DR10.type.value"
++      "citation_sources": [
++        "catshtm_crossmatch#SDSS/DR10.type.value"
+       ],
+       "kind": "reported",
+       "description": "SDSS DR10 PhotoObjAll matched-source type.",
+@@ -44,8 +44,8 @@
+     },
+     {
+       "producer": "ukidss_dr10",
+-      "sources": [
+-        "citation:catshtm_crossmatch#UKIDSS.PSTAR.value"
++      "citation_sources": [
++        "catshtm_crossmatch#UKIDSS.PSTAR.value"
+       ],
+       "kind": "score_only",
+       "description": "UKIDSS DR10 WFCAM merged matched-source probabilities.",
+@@ -77,9 +77,9 @@
+     },
+     {
+       "producer": "stamp_classifier_rubin_beta_20260421",
+-      "sources": [
+-        "citation:query_probabilities#classifier_name",
+-        "citation:query_objects#classifier_name"
++      "citation_sources": [
++        "query_probabilities#classifier_name",
++        "query_objects#classifier_name"
+       ],
+       "kind": "model",
+       "version_rule": "exact",
+@@ -104,12 +104,14 @@
+       "kind": "model",
+       "description": "Native classifier name: stamp_classifier_rubin_beta. The reviewed vocabulary retains this classifier's own label domain; it is not a default headline and no cross-model probability equivalence is inferred.",
+       "sources": [
+-        "citation:query_probabilities#classifier_name",
+-        "citation:query_objects#classifier_name",
+         "alertissimo/data_layer/providers/alerce/lsst/mappings.yaml",
+         "tests/fixtures/alerce/lsst/query_objects.json",
+         "tests/fixtures/alerce/lsst/query_probabilities.json"
+       ],
++      "citation_sources": [
++        "query_probabilities#classifier_name",
++        "query_objects#classifier_name"
++      ],
+       "vocabulary": [
+         {"label": "AGN", "codes": [2332], "scope": "candidate", "status": "candidate"},
+         {"label": "SN", "codes": [2220, 2242, 2246], "scope": "candidate", "status": "candidate"},
+diff --git a/alertissimo/data_layer/providers/alerce/lsst/mappings.yaml b/alertissimo/data_layer/providers/alerce/lsst/mappings.yaml
+index 07087a4aeb197f4b9ed5da972936f5ea7ec49537..5c4ebe01df56b09beee4005b5b493d10c2686622 100644
+--- a/alertissimo/data_layer/providers/alerce/lsst/mappings.yaml
++++ b/alertissimo/data_layer/providers/alerce/lsst/mappings.yaml
+@@ -3,6 +3,7 @@ origin: lsst
+ description: Authoritative semantic mappings for captured ALeRCE 2.3.1 LSST payloads.
+ payloads:
+   catshtm_crossmatch:
++    crossmatch_distance_tolerance_arcsec: 0.01
+     endpoint: catshtm_crossmatch
+     path: '[]'
+     object_partition: {mode: single}
+diff --git a/alertissimo/data_layer/providers/alerce/ztf/classifiers.yaml b/alertissimo/data_layer/providers/alerce/ztf/classifiers.yaml
+index 40f97c4b4441133ef9af3d9bc34233a29d9d47e4..9a89a67a780c0db416710afdd192b9b326a458b7 100644
+--- a/alertissimo/data_layer/providers/alerce/ztf/classifiers.yaml
++++ b/alertissimo/data_layer/providers/alerce/ztf/classifiers.yaml
+@@ -15,8 +15,8 @@ headline:
+ - stamp_classifier
+ classifiers:
+ - producer: sdss_dr10
+-  sources:
+-  - citation:catshtm_crossmatch#SDSS/DR10.type.value
++  citation_sources:
++  - catshtm_crossmatch#SDSS/DR10.type.value
+   kind: reported
+   description: SDSS DR10 PhotoObjAll matched-source type.
+   sentinels: []
+@@ -32,8 +32,8 @@ classifiers:
+     scope: catalogue_association
+     status: catalogue_association
+ - producer: ukidss_dr10
+-  sources:
+-  - citation:catshtm_crossmatch#UKIDSS.PSTAR.value
++  citation_sources:
++  - catshtm_crossmatch#UKIDSS.PSTAR.value
+   kind: score_only
+   description: UKIDSS DR10 WFCAM merged matched-source probabilities.
+   sentinels: []
+@@ -53,10 +53,10 @@ classifiers:
+     scope: catalogue_association
+     status: catalogue_association
+ - producer: lc_classifier
+-  sources:
+-  - citation:query_probabilities#classifier_name
+-  - citation:query_objects#classifier
+-  - citation:query_object#classifier
++  citation_sources:
++  - query_probabilities#classifier_name
++  - query_objects#classifier
++  - query_object#classifier
+   kind: model
+   version_rule: label_contract
+   basis: model
+@@ -80,10 +80,10 @@ classifiers:
+   - &id013 {label: YSO, codes: [2331], scope: candidate, status: candidate}
+   sentinels: []
+ - producer: stamp_classifier
+-  sources:
+-  - citation:query_probabilities#classifier_name
+-  - citation:query_objects#classifier
+-  - citation:query_object#classifier
++  citation_sources:
++  - query_probabilities#classifier_name
++  - query_objects#classifier
++  - query_object#classifier
+   kind: model
+   version_rule: label_contract
+   basis: model
+@@ -100,11 +100,12 @@ classifiers:
+   kind: model
+   description: 'Native classifier name: LC_classifier_ATAT_forced_phot(beta). The reviewed vocabulary retains this classifier''s own label domain; it is not a default headline and no cross-model probability equivalence is inferred.'
+   sources:
+-  - citation:query_probabilities#classifier_name
+-  - citation:query_objects#classifier
+-  - citation:query_object#classifier
+   - alertissimo/data_layer/providers/alerce/ztf/mappings.yaml
+   - tests/fixtures/alerce/ztf/query_probabilities.json
++  citation_sources:
++  - query_probabilities#classifier_name
++  - query_objects#classifier
++  - query_object#classifier
+   vocabulary:
+   - *id001
+   - *id002
+@@ -133,11 +134,12 @@ classifiers:
+   kind: model
+   description: 'Native classifier name: LC_classifier_BHRF_forced_phot(beta). The reviewed vocabulary retains this classifier''s own label domain; it is not a default headline and no cross-model probability equivalence is inferred.'
+   sources:
+-  - citation:query_probabilities#classifier_name
+-  - citation:query_objects#classifier
+-  - citation:query_object#classifier
+   - alertissimo/data_layer/providers/alerce/ztf/mappings.yaml
+   - tests/fixtures/alerce/ztf/query_probabilities.json
++  citation_sources:
++  - query_probabilities#classifier_name
++  - query_objects#classifier
++  - query_object#classifier
+   vocabulary:
+   - *id001
+   - *id002
+@@ -168,11 +170,12 @@ classifiers:
+   allow_rank_one: true
+   description: 'Native classifier name: lc_classifier_BHRF_forced_phot. The reviewed vocabulary retains this classifier''s own label domain; it is not a default headline and no cross-model probability equivalence is inferred.'
+   sources:
+-  - citation:query_probabilities#classifier_name
+-  - citation:query_objects#classifier
+-  - citation:query_object#classifier
+   - alertissimo/data_layer/providers/alerce/ztf/mappings.yaml
+   - tests/fixtures/alerce/ztf/query_probabilities.json
++  citation_sources:
++  - query_probabilities#classifier_name
++  - query_objects#classifier
++  - query_object#classifier
+   vocabulary:
+   - *id001
+   - *id002
+@@ -200,11 +203,12 @@ classifiers:
+   kind: conditional_model
+   description: 'Native classifier name: lc_classifier_BHRF_forced_phot_periodic. Classifies only within ALeRCE''s Periodic branch.'
+   sources:
+-  - citation:query_probabilities#classifier_name
+-  - citation:query_objects#classifier
+-  - citation:query_object#classifier
+   - alertissimo/data_layer/providers/alerce/ztf/mappings.yaml
+   - tests/fixtures/alerce/ztf/query_probabilities.json
++  citation_sources:
++  - query_probabilities#classifier_name
++  - query_objects#classifier
++  - query_object#classifier
+   vocabulary:
+   - *id003
+   - *id005
+@@ -220,11 +224,12 @@ classifiers:
+   kind: conditional_model
+   description: 'Native classifier name: lc_classifier_BHRF_forced_phot_stochastic. Classifies only within ALeRCE''s Stochastic branch.'
+   sources:
+-  - citation:query_probabilities#classifier_name
+-  - citation:query_objects#classifier
+-  - citation:query_object#classifier
+   - alertissimo/data_layer/providers/alerce/ztf/mappings.yaml
+   - tests/fixtures/alerce/ztf/query_probabilities.json
++  citation_sources:
++  - query_probabilities#classifier_name
++  - query_objects#classifier
++  - query_object#classifier
+   vocabulary:
+   - *id001
+   - *id002
+@@ -237,11 +242,12 @@ classifiers:
+   kind: model
+   description: 'Native classifier name: lc_classifier_BHRF_forced_phot_top. The reviewed vocabulary retains this classifier''s own label domain; it is not a default headline and no cross-model probability equivalence is inferred.'
+   sources:
+-  - citation:query_probabilities#classifier_name
+-  - citation:query_objects#classifier
+-  - citation:query_object#classifier
+   - alertissimo/data_layer/providers/alerce/ztf/mappings.yaml
+   - tests/fixtures/alerce/ztf/query_probabilities.json
++  citation_sources:
++  - query_probabilities#classifier_name
++  - query_objects#classifier
++  - query_object#classifier
+   vocabulary:
+   - &id026 {label: Periodic, codes: [2320], scope: candidate, status: candidate}
+   - {label: Stochastic, codes: [2330, 2234, 2231, 2235], scope: candidate, status: candidate}
+@@ -251,11 +257,12 @@ classifiers:
+   kind: conditional_model
+   description: 'Native classifier name: lc_classifier_BHRF_forced_phot_transient. Classifies only within ALeRCE''s Transient branch.'
+   sources:
+-  - citation:query_probabilities#classifier_name
+-  - citation:query_objects#classifier
+-  - citation:query_object#classifier
+   - alertissimo/data_layer/providers/alerce/ztf/mappings.yaml
+   - tests/fixtures/alerce/ztf/query_probabilities.json
++  citation_sources:
++  - query_probabilities#classifier_name
++  - query_objects#classifier
++  - query_object#classifier
+   vocabulary:
+   - *id023
+   - *id009
+@@ -268,11 +275,12 @@ classifiers:
+   kind: conditional_model
+   description: 'Native classifier name: lc_classifier_periodic. Classifies only within ALeRCE''s Periodic branch.'
+   sources:
+-  - citation:query_probabilities#classifier_name
+-  - citation:query_objects#classifier
+-  - citation:query_object#classifier
+   - alertissimo/data_layer/providers/alerce/ztf/mappings.yaml
+   - tests/fixtures/alerce/ztf/query_probabilities.json
++  citation_sources:
++  - query_probabilities#classifier_name
++  - query_objects#classifier
++  - query_object#classifier
+   vocabulary:
+   - *id003
+   - *id005
+@@ -285,11 +293,12 @@ classifiers:
+   kind: conditional_model
+   description: 'Native classifier name: lc_classifier_stochastic. Classifies only within ALeRCE''s Stochastic branch.'
+   sources:
+-  - citation:query_probabilities#classifier_name
+-  - citation:query_objects#classifier
+-  - citation:query_object#classifier
+   - alertissimo/data_layer/providers/alerce/ztf/mappings.yaml
+   - tests/fixtures/alerce/ztf/query_probabilities.json
++  citation_sources:
++  - query_probabilities#classifier_name
++  - query_objects#classifier
++  - query_object#classifier
+   vocabulary:
+   - *id001
+   - *id002
+@@ -301,11 +310,12 @@ classifiers:
+   kind: model
+   description: 'Native classifier name: lc_classifier_top. The reviewed vocabulary retains this classifier''s own label domain; it is not a default headline and no cross-model probability equivalence is inferred.'
+   sources:
+-  - citation:query_probabilities#classifier_name
+-  - citation:query_objects#classifier
+-  - citation:query_object#classifier
+   - alertissimo/data_layer/providers/alerce/ztf/mappings.yaml
+   - tests/fixtures/alerce/ztf/query_probabilities.json
++  citation_sources:
++  - query_probabilities#classifier_name
++  - query_objects#classifier
++  - query_object#classifier
+   vocabulary:
+   - *id026
+   - {label: Stochastic, codes: [2330, 2234, 2231], scope: candidate, status: candidate}
+@@ -315,11 +325,12 @@ classifiers:
+   kind: conditional_model
+   description: 'Native classifier name: lc_classifier_transient. Classifies only within ALeRCE''s Transient branch.'
+   sources:
+-  - citation:query_probabilities#classifier_name
+-  - citation:query_objects#classifier
+-  - citation:query_object#classifier
+   - alertissimo/data_layer/providers/alerce/ztf/mappings.yaml
+   - tests/fixtures/alerce/ztf/query_probabilities.json
++  citation_sources:
++  - query_probabilities#classifier_name
++  - query_objects#classifier
++  - query_object#classifier
+   vocabulary:
+   - *id009
+   - *id010
+@@ -330,11 +341,12 @@ classifiers:
+   kind: model
+   description: 'Native classifier name: stamp_classifier_2025_beta. The reviewed vocabulary retains this classifier''s own label domain; it is not a default headline and no cross-model probability equivalence is inferred.'
+   sources:
+-  - citation:query_probabilities#classifier_name
+-  - citation:query_objects#classifier
+-  - citation:query_object#classifier
+   - alertissimo/data_layer/providers/alerce/ztf/mappings.yaml
+   - tests/fixtures/alerce/ztf/query_probabilities.json
++  citation_sources:
++  - query_probabilities#classifier_name
++  - query_objects#classifier
++  - query_object#classifier
+   vocabulary:
+   - *id001
+   - *id027
+diff --git a/alertissimo/data_layer/providers/alerce/ztf/mappings.yaml b/alertissimo/data_layer/providers/alerce/ztf/mappings.yaml
+index e03fba1df86a03efe86e52f50aadd96dde7bda59..3d800ebccd6f80ddd3f09ae357d5b2d66439ca89 100644
+--- a/alertissimo/data_layer/providers/alerce/ztf/mappings.yaml
++++ b/alertissimo/data_layer/providers/alerce/ztf/mappings.yaml
+@@ -105,6 +105,7 @@ payloads:
+     description: catshtm_conesearch response payload.
+     endpoint: catshtm_conesearch
+   catshtm_crossmatch:
++    crossmatch_distance_tolerance_arcsec: 0.01
+     path: '[]'
+     object_partition: {mode: single}
+     description: Candidate-centred nearest associations; native catalogue keys and unit/value pairs.
+diff --git a/alertissimo/data_layer/providers/antares/lsst/classifiers.yaml b/alertissimo/data_layer/providers/antares/lsst/classifiers.yaml
+index 1799025ec31b7d8c87e2b864f8fc6faa85e836f4..3518fff5762274799325933dc9f96b30ba4fa3f9 100644
+--- a/alertissimo/data_layer/providers/antares/lsst/classifiers.yaml
++++ b/alertissimo/data_layer/providers/antares/lsst/classifiers.yaml
+@@ -46,10 +46,6 @@
+       "kind": "filter_tag",
+       "description": "Native/mapped source name: tags. Native locus tag membership, including filter and feature-processing tags. Each tag is preserved literally as an unreviewed label; membership is not a physical candidate class.",
+       "sources": [
+-        "citation:locus#tags",
+-        "citation:locus_by_id#tags",
+-        "citation:search_loci#tags",
+-        "citation:cone_loci#tags",
+         "tests/fixtures/antares/lsst/capture_manifest.json",
+         "tests/fixtures/antares/lsst/catalog_crossmatch_probe.json",
+         "tests/fixtures/antares/lsst/cone_search.json",
+@@ -57,6 +53,12 @@
+         "tests/fixtures/antares/lsst/get_by_lsst_dia_object_id.json",
+         "tests/fixtures/antares/lsst/search.json"
+       ],
++      "citation_sources": [
++        "locus#tags",
++        "locus_by_id#tags",
++        "search_loci#tags",
++        "cone_loci#tags"
++      ],
+       "vocabulary": [
+         {"label": "SN_candies", "codes": null, "scope": "candidate", "status": "unreviewed"},
+         {"label": "in_LSSTDDF", "codes": null, "scope": "candidate", "status": "unreviewed"},
+diff --git a/alertissimo/data_layer/providers/antares/ztf/classifiers.yaml b/alertissimo/data_layer/providers/antares/ztf/classifiers.yaml
+index 65ddaa9f4f84bc1baecdfb3a0a6224ce75e97f9b..da29b15fe61e5bd188f974e5117537d9d00bdabd 100644
+--- a/alertissimo/data_layer/providers/antares/ztf/classifiers.yaml
++++ b/alertissimo/data_layer/providers/antares/ztf/classifiers.yaml
+@@ -46,10 +46,6 @@
+       "kind": "filter_tag",
+       "description": "Native/mapped source name: tags. Native locus tag membership, including filter and feature-processing tags. Each tag is preserved literally as an unreviewed label; membership is not a physical candidate class.",
+       "sources": [
+-        "citation:locus#tags",
+-        "citation:locus_by_id#tags",
+-        "citation:search_loci#tags",
+-        "citation:cone_loci#tags",
+         "tests/fixtures/antares/ztf/capture_manifest.json",
+         "tests/fixtures/antares/ztf/classifier_audit_425.json",
+         "tests/fixtures/antares/ztf/classifier_audit_superphot_plus.json",
+@@ -58,6 +54,12 @@
+         "tests/fixtures/antares/ztf/get_by_ztf_object_id.json",
+         "tests/fixtures/antares/ztf/search.json"
+       ],
++      "citation_sources": [
++        "locus#tags",
++        "locus_by_id#tags",
++        "search_loci#tags",
++        "cone_loci#tags"
++      ],
+       "vocabulary": [
+         {"label": "LAISS_RFC_AD_filter", "codes": null, "scope": "candidate", "status": "unreviewed"},
+         {"label": "dimmers", "codes": null, "scope": "candidate", "status": "unreviewed"},
+@@ -76,10 +78,6 @@
+       "kind": "filter_tag",
+       "description": "Native/mapped source name: anomaly_mask. Quality/masking decision accompanying the anomaly filter. Pass/Fail are filter decisions, not candidate classes; only captured labels are inventoried.",
+       "sources": [
+-        "citation:locus#properties.anomaly_mask",
+-        "citation:locus_by_id#properties.anomaly_mask",
+-        "citation:search_loci#properties.anomaly_mask",
+-        "citation:cone_loci#properties.anomaly_mask",
+         "https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/if_anomaly_detection/",
+         "tests/fixtures/antares/ztf/classifier_audit_425.json",
+         "tests/fixtures/antares/ztf/cone_search.json",
+@@ -87,6 +85,12 @@
+         "tests/fixtures/antares/ztf/get_by_ztf_object_id.json",
+         "tests/fixtures/antares/ztf/search.json"
+       ],
++      "citation_sources": [
++        "locus#properties.anomaly_mask",
++        "locus_by_id#properties.anomaly_mask",
++        "search_loci#properties.anomaly_mask",
++        "cone_loci#properties.anomaly_mask"
++      ],
+       "vocabulary": [
+         {"label": "Pass", "codes": null, "scope": "candidate", "status": "unreviewed"}
+       ],
+@@ -114,10 +118,6 @@
+       "kind": "filter_tag",
+       "description": "Native/mapped source name: anomaly_type. Isolation-forest anomaly decision output: Inlier/Outlier/TBD describe anomalousness, not an astronomical class. Only captured labels are inventoried, unreviewed and non-voting.",
+       "sources": [
+-        "citation:locus#properties.anomaly_type",
+-        "citation:locus_by_id#properties.anomaly_type",
+-        "citation:search_loci#properties.anomaly_type",
+-        "citation:cone_loci#properties.anomaly_type",
+         "https://nsf-noirlab.gitlab.io/csdc/antares/devkit/reference/filters/if_anomaly_detection/",
+         "tests/fixtures/antares/ztf/classifier_audit_425.json",
+         "tests/fixtures/antares/ztf/cone_search.json",
+@@ -125,6 +125,12 @@
+         "tests/fixtures/antares/ztf/get_by_ztf_object_id.json",
+         "tests/fixtures/antares/ztf/search.json"
+       ],
++      "citation_sources": [
++        "locus#properties.anomaly_type",
++        "locus_by_id#properties.anomaly_type",
++        "search_loci#properties.anomaly_type",
++        "cone_loci#properties.anomaly_type"
++      ],
+       "vocabulary": [
+         {"label": "Inlier", "codes": null, "scope": "candidate", "status": "unreviewed"},
+         {"label": "Outlier", "codes": null, "scope": "candidate", "status": "unreviewed"}
+diff --git a/alertissimo/data_layer/providers/lasair/lsst/classifiers.yaml b/alertissimo/data_layer/providers/lasair/lsst/classifiers.yaml
+index 5150878ed21858aa92bbab53b0e0e3f98aa06e16..0090448d529e370f00ffbe06b09d4f1a083f1d10 100644
+--- a/alertissimo/data_layer/providers/lasair/lsst/classifiers.yaml
++++ b/alertissimo/data_layer/providers/lasair/lsst/classifiers.yaml
+@@ -116,11 +116,13 @@
+       "kind": "score_only",
+       "description": "Native annotation topic LVRA. The numeric classification is the champion extragal score; champion, challenger and retired entries identify separate model outputs in its annotation metadata. Inventory the annotation for drift checks. It supplies no categorical labels or candidate taxon codes.",
+       "sources": [
+-        "citation:annotations#classification",
+         "https://api.lasair.lsst.ac.uk/annotators/LVRA/",
+         "https://api.lasair.lsst.ac.uk/objects/170028512510476404/",
+         "tests/fixtures/lasair/lsst/classifier_audit_425.json"
+       ],
++      "citation_sources": [
++        "annotations#classification"
++      ],
+       "vocabulary": [],
+       "sentinels": []
+     }
+diff --git a/alertissimo/data_layer/runtime/capability_graph.py b/alertissimo/data_layer/runtime/capability_graph.py
+index cce49a7afe976f86aee7cff1b8b5e46ed0456ae4..2592b6c525ca2747e93c6ec7be5c79bc9d135cc6 100644
+--- a/alertissimo/data_layer/runtime/capability_graph.py
++++ b/alertissimo/data_layer/runtime/capability_graph.py
+@@ -533,7 +533,7 @@ def _build_capability_graph(root: Path, content_digest: bytes) -> CapabilityGrap
+                 partition.get("mode"), partition.get("field"),
+             ))
+ 
+-            if {"assembly", "terminal_values", "row_filter"} & spec.keys():
++            if {"assembly", "terminal_values", "row_filter", "crossmatch_distance_tolerance_arcsec"} & spec.keys():
+                 if semantic_model is None:
+                     semantic_model = SemanticPathModel.from_ontology()
+                 try:
+diff --git a/alertissimo/data_layer/runtime/classification_headline.py b/alertissimo/data_layer/runtime/classification_headline.py
+index 616f737a183ed29e773adf2f37bed885504b7f77..4a077cece7df3b3a7946c61756b4eddc968fc5bb 100644
+--- a/alertissimo/data_layer/runtime/classification_headline.py
++++ b/alertissimo/data_layer/runtime/classification_headline.py
+@@ -248,17 +248,11 @@ def _interpretation_digest(policy, producers, *, headline=False):
+     Aliases are resolved into IR codes before execution. Unrelated taxonomy nodes,
+     non-selected classifiers and inventory-level narrative do not own this result.
+     """
+-    entries = []
+-    for producer in producers:
+-        method = next(method for method in policy["classifiers"] if method["producer"] == producer)
+-        sources = method.get("sources", ())
+-        if any(source.startswith("citation:") for source in sources):
+-            # Attribution routing is independent of this interpretation contract.
+-            method = dict(method)
+-            scientific_sources = [source for source in method.pop("sources") if not source.startswith("citation:")]
+-            if scientific_sources:
+-                method["sources"] = scientific_sources
+-        entries.append(method)
++    methods = {method["producer"]: method for method in policy["classifiers"]}
++    entries = [
++        {key: value for key, value in methods[producer].items() if key != "citation_sources"}
++        for producer in producers
++    ]
+     nodes = {node["code"]: node for node in load_taxonomy()["nodes"]}
+     used = set()
+     for method in entries:
+@@ -797,7 +791,7 @@ def validate_policy(policy: Mapping) -> None:
+         if (not isinstance(method, dict) or required_method - set(method)
+             or set(method) - required_method - {
+                 "versions", "version_rule", "basis", "input_survey_field",
+-                "latest_observation", "allow_rank_one", "sources",
++                "latest_observation", "allow_rank_one", "sources", "citation_sources",
+             }):
+             raise HeadlinePolicyError("invalid classifier declaration")
+         producer = method["producer"]
+diff --git a/alertissimo/data_layer/runtime/mapping_schema.py b/alertissimo/data_layer/runtime/mapping_schema.py
+index f355d0ae621e129fde22af7343e36ab967e416fc..63204476373a903af4f08b7e1c0ec874736d4a12 100644
+--- a/alertissimo/data_layer/runtime/mapping_schema.py
++++ b/alertissimo/data_layer/runtime/mapping_schema.py
+@@ -31,7 +31,8 @@ class InvalidSemanticPathError(MappingSchemaError):
+ MAPPING_KEYS = {
+     "broker", "origin", "payloads", "mappings", "transforms", "description", "notes",
+ }
+-PAYLOAD_KEYS = {"path", "endpoint", "description", "row_filter", "object_partition", "assembly", "terminal_values"}
++PAYLOAD_KEYS = {"path", "endpoint", "description", "row_filter", "object_partition", "assembly", "terminal_values",
++                "crossmatch_distance_tolerance_arcsec"}
+ OBJECT_PARTITION_KEYS = {"mode", "field"}
+ TRANSFORM_KEYS = {
+     "type", "map", "default", "factor", "skip_null", "skip_empty", "note", "object_key",
+@@ -313,8 +314,12 @@ def _validate_row_filter(value: Any, where: str) -> None:
+ 
+ 
+ def validate_terminal_payload(definition, semantic_model, where, endpoint=None):
+-    """Validate the opt-in assembly and same-row terminal mappings."""
++    """Validate optional row filtering, crossmatch geometry and assembly."""
+     _validate_row_filter(definition.get("row_filter", {}), f"{where} row_filter")
++    if "crossmatch_distance_tolerance_arcsec" in definition:
++        tolerance = definition["crossmatch_distance_tolerance_arcsec"]
++        if type(tolerance) not in (int, float) or not 0 < tolerance < math.inf:
++            raise MappingSchemaError(f"{where} crossmatch_distance_tolerance_arcsec must be positive and finite")
+     assembly_keys = {"record", "request_identity", "version_field", "extractor"}
+     if not {"assembly", "terminal_values"} & definition.keys():
+         return
+diff --git a/alertissimo/data_layer/runtime/record_builder.py b/alertissimo/data_layer/runtime/record_builder.py
+index 1e3be2609bad372ffdcfbf95099e1a7759a333aa..7af537fb3820d8b8cca4f94f32a3007db103e5a5 100644
+--- a/alertissimo/data_layer/runtime/record_builder.py
++++ b/alertissimo/data_layer/runtime/record_builder.py
+@@ -423,7 +423,10 @@ def _apply_transform(
+     return value  # The mapping schema rejects unknown transform types.
+ 
+ 
+-def _catshtm_xmm_geometry_agrees(fields: Mapping[str, Any], params: Mapping[str, Any]) -> bool:
++_CROSSMATCH_GEOMETRY = {"position.ra", "position.dec", "separation.total"}
++
++
++def _crossmatch_geometry_agrees(fields: Mapping[str, Any], params: Mapping[str, Any], tolerance: float) -> bool:
+     centre_ra, centre_dec = params.get("ra"), params.get("dec")
+     source_ra, source_dec = fields.get("position.ra"), fields.get("position.dec")
+     separation = fields.get("separation.total")
+@@ -437,8 +440,7 @@ def _catshtm_xmm_geometry_agrees(fields: Mapping[str, Any], params: Mapping[str,
+     ra, dec, match_ra, match_dec = map(radians, coordinates[:4])
+     haversine = sin((match_dec - dec) / 2)**2 + cos(dec) * cos(match_dec) * sin((match_ra - ra) / 2)**2
+     measured = degrees(2 * asin(sqrt(min(1.0, haversine)))) * 3600
+-    # Legacy XMM rows labelled radians as degrees. Allow for rounding of the query centre.
+-    return abs(measured - separation) <= 0.01
++    return abs(measured - separation) <= tolerance
+ 
+ 
+ def _bound_target_ids(
+@@ -680,6 +682,15 @@ def build_portfolios_from_execution(
+         if partition["mode"] == "none":
+             continue
+         payload_mappings = mappings_by_payload.get(payload_key, ())
++        params = execution.execution_provenance.params
++        tolerance = payload_definition.get("crossmatch_distance_tolerance_arcsec")
++        guarded_types = set()
++        if tolerance is not None:
++            geometry_by_type = {}
++            for mapping in payload_mappings:
++                if mapping.semantic_type.startswith("crossmatch@") and mapping.relative_field in _CROSSMATCH_GEOMETRY:
++                    geometry_by_type.setdefault(mapping.semantic_type, set()).add(mapping.relative_field)
++            guarded_types = {record for record, fields in geometry_by_type.items() if fields == _CROSSMATCH_GEOMETRY}
+         items = payload_rows(payload, key=payload_key, definition=payload_definition)
+         if "assembly" in payload_definition:
+             assembled = _assemble_terminal_record(
+@@ -792,6 +803,8 @@ def build_portfolios_from_execution(
+             for semantic_type, fields in fields_by_type.items():
+                 if not fields:
+                     continue
++                if semantic_type in guarded_types and not _crossmatch_geometry_agrees(fields, params, tolerance):
++                    continue
+                 semantic_type = _resolve_dynamic_semantic_type(semantic_type, fields)
+                 fields = _resolve_dynamic_field_paths(fields)
+                 if antares_locus and semantic_type.startswith("summary@") and any(
+@@ -803,9 +816,6 @@ def build_portfolios_from_execution(
+                 noun, _, qualifiers = semantic_type.partition("@")
+                 producer, _, channel = qualifiers.partition(":")
+                 if broker == "alerce" and payload_key == "catshtm_crossmatch" and noun == "crossmatch":
+-                    params = execution.execution_provenance.params
+-                    if producer == "xmm_dr7" and not _catshtm_xmm_geometry_agrees(fields, params):
+-                        continue
+                     radius = params.get("radius")
+                     if "separation.total" in fields and type(radius) in (int, float) and 0 < radius < inf:
+                         fields["search_radius"] = radius
+diff --git a/alertissimo/orchestration/incremental.py b/alertissimo/orchestration/incremental.py
+index 7a2629c9b55992dc0786a5790ec9938d60c1e824..6d907b0a382f3f7ab25a2ac08973c8565471d4e3 100644
+--- a/alertissimo/orchestration/incremental.py
++++ b/alertissimo/orchestration/incremental.py
+@@ -201,7 +201,10 @@ def _require_extension_prefix(
+                 raise IncrementalExecutionError(
+                     f"previous temporal reference is inconsistent at step_index {index}"
+                 )
+-        if any(not (warning.startswith(OUTPUT_WARNING_PREFIXES) or warning.startswith(("ambiguous_product:", "terminal_value_conflict:")) or
++        if any(not (warning.startswith(OUTPUT_WARNING_PREFIXES) or warning.startswith((
++                    "ambiguous_product:", "terminal_value_conflict:",
++                    "candidate_position_ambiguous:", "candidate_position_missing:",
++                    )) or
+                     previous_step_run.latest_walk is not None and warning.startswith("recency_order_violation:") or
+                     ((isinstance(previous_steps[index], GetStep) and previous_steps[index].evidence_for is not None)
+                      or isinstance(previous_steps[index], MatchStep) and bool(previous_steps[index].sources))
+diff --git a/alertissimo/orchestration/normalization/normalize.py b/alertissimo/orchestration/normalization/normalize.py
+index c5c4902234ca7f6ef1bdfa822040320937c5c36b..44de608af7a196ec8dbeb8a82a6f5bfbbe40031f 100644
+--- a/alertissimo/orchestration/normalization/normalize.py
++++ b/alertissimo/orchestration/normalization/normalize.py
+@@ -4,6 +4,7 @@ from __future__ import annotations
+ 
+ from dataclasses import replace
+ from hashlib import sha256
++from math import isfinite
+ from uuid import uuid4
+ 
+ from alertissimo.data_layer.execution import EndpointRegistry, ExecutionResult
+@@ -126,21 +127,40 @@ def apply_classification_selection(step: Step, view: StepPortfolioResult) -> Ste
+     )
+ 
+ 
++def _retrieval_positions(source, origin, broker):
++    """Yield (identity, centre, is_ambiguous) in candidate binding order.
++
++    The retrieving broker owns the centre whenever it has a summary.
++    """
++    prefix = f"summary@{origin}:"
++    for portfolio in source.portfolios:
++        identity = summary_object_identity(portfolio)
++        if identity is None or identity[0] != origin:
++            continue
++        summaries = [record for record in portfolio.records if record.semantic_type.startswith(prefix)]
++        owned = [record for record in summaries if record.semantic_type == prefix + broker]
++        positions = set()
++        for record in owned or summaries:
++            try:
++                ra, dec = record.get("position.ra"), record.get("position.dec")
++                if isinstance(ra, bool) or isinstance(dec, bool):
++                    continue
++                ra, dec = float(ra), float(dec)
++            except (TypeError, ValueError, OverflowError):
++                continue
++            if isfinite(ra) and isfinite(dec) and 0 <= ra < 360 and -90 <= dec <= 90:
++                positions.add((ra, dec))
++        yield identity, next(iter(positions)) if len(positions) == 1 else None, len(positions) > 1
++
++
+ def _candidate_position_owners(step_run, executions, source):
+     """Align every positional receipt, including empty ones, with its candidate.
+ 
+-    Binding and replay use the positional match owner's stable group order. A
++    Binding and replay use the same retrieval-specific centre and candidate order. A
+     receipt advances that order once, irrespective of its number of catalogues.
+     Raw receipts remain unmodified; no candidate identity is invented in them.
+     """
+-    if not any(isinstance(path, tuple) and path[:1] == ("candidate",)
+-               for plan in step_run.endpoint_plans for path in (plan.parameter_sources or {}).values()):
+-        return {}
+-    from alertissimo.orchestration.matching.match import _groups
+-    by_position = {}
+-    for group in _groups(source):
+-        if group.position is not None:
+-            by_position.setdefault((group.identity[0], group.position), []).append(group.identity)
++    by_route = {}
+     assigned, owners = {}, {}
+     indexes = step_run.execution_plan_indexes or tuple(range(len(executions)))
+     for plan_index, execution in zip(indexes, executions):
+@@ -151,8 +171,15 @@ def _candidate_position_owners(step_run, executions, source):
+                  for axis in ("ra", "dec")]
+         if None in names:
+             continue
++        route = (plan.origin, plan.broker)
++        if route not in by_route:
++            by_position = {}
++            for identity, centre, _ in _retrieval_positions(source, *route):
++                if centre is not None:
++                    by_position.setdefault(centre, []).append(identity)
++            by_route[route] = by_position
+         position = tuple(execution.execution_provenance.params.get(name) for name in names)
+-        matches = by_position.get((plan.origin, position), ())
++        matches = by_route[route].get(position, ())
+         key = (plan_index, position)
+         index = assigned.get(key, 0)
+         if index >= len(matches):
+diff --git a/alertissimo/orchestration/pipeline.py b/alertissimo/orchestration/pipeline.py
+index 0b8cedd996f8443193d1008ef96c51754e5bcd18..2563e1ae47291521f619e19f0d5523c2e7eabc66 100644
+--- a/alertissimo/orchestration/pipeline.py
++++ b/alertissimo/orchestration/pipeline.py
+@@ -27,6 +27,7 @@ from alertissimo.orchestration.normalization.selection import (
+ from alertissimo.orchestration.normalization.normalize import (
+     _component_empty_evidence, _detection_collection_evidence, filter_execution_groups,
+     _initial_evidence_availability, _prune_unavailable_evidence, _record_execution_ids,
++    _retrieval_positions,
+ )
+ from alertissimo.orchestration.confirmation.confirm import (
+     confirm_step_portfolios, discovery_evidence, prior_confirmation_evidence,
+@@ -757,18 +758,16 @@ def execute_staged_workflow_run(
+                 position_sources = any(isinstance(path, tuple) and path[:1] == ("candidate",)
+                                        for path in (plan.parameter_sources or {}).values())
+                 if position_sources:
+-                    from alertissimo.orchestration.matching.match import _groups
+                     source = candidate_views_by_step[plan.candidate_input_from.step_index]
+                     bound_list = []
+-                    for group in _groups(source):
+-                        if group.identity[0] != plan.origin:
+-                            continue
+-                        if group.position is None:
+-                            warnings.append(f"candidate_position_missing: {plan.broker}/{plan.origin}/{plan.endpoint} "
+-                                            f"{group.identity[1]}; crossmatch unknown")
++                    for identity, centre, ambiguous in _retrieval_positions(source, plan.origin, plan.broker):
++                        if centre is None:
++                            warning = "candidate_position_ambiguous" if ambiguous else "candidate_position_missing"
++                            warnings.append(f"{warning}: {plan.broker}/{plan.origin}/{plan.endpoint} "
++                                            f"{identity[1]}; crossmatch unknown")
+                             continue
+                         bound_list.extend(bind_endpoint_calls(step, plan, registry,
+-                            runtime_values={"ra": group.position[0], "dec": group.position[1]},
++                            runtime_values={"ra": centre[0], "dec": centre[1]},
+                             reference_time=step_reference))
+                     bound = tuple(bound_list)
+                     if not bound:
+diff --git a/docs/diversity/crossmatch.md b/docs/diversity/crossmatch.md
+index 0f777ab78124ff24371383d385788c9de47c6baa..cde2e9336226c64811dad64a212a22e6bd618be6 100644
+--- a/docs/diversity/crossmatch.md
++++ b/docs/diversity/crossmatch.md
+@@ -364,6 +364,8 @@ objects ZTF23aaklqou from ztf via alerce, fink, lasair, antares
+ with crossmatch via alerce, fink, lasair, antares
+ ```
+ 
++The offline SN 2023ixf regression reconstructs inputs from the 9 December capture extract. The query returns one portfolio with all five captured ALeRCE associations and a representative record from each of Fink, Lasair and ANTARES. The catsHTM receipt keeps ALeRCE's own centre (210.91068550823377°, 54.31166731170613°). If the retrieving broker has no summary, a single position from the other summaries can supply the centre. Disagreement among the applicable summaries skips that candidate's call with `candidate_position_ambiguous` and leaves the associations unknown.
++
+ Inside a `count` condition, paths are relative to each counted record. This query keeps AT 2026qhm because a Lasair DESI match within 2″ carries a galaxy label on the same record.
+ 
+ ```dsl
+@@ -392,7 +394,7 @@ filter count(crossmatch@desi:lasair where separation.total < 2 and classificatio
+ 
+ **Fink LSST module results.** On source and cone rows, a catalogue contributes a crossmatch record only when at least one mapped field has a value. SIMBAD's `Fail` marks a service failure and `nan` marks a missing type. Both leave the catalogue class unknown. Raw values remain in the receipt.
+ 
+-**ALeRCE catsHTM.** After ALeRCE repaired XMM coordinates and separations, 30″ probes at (255.654048°, 51.868080°) and NGC 4526 returned matches at 16.02″ and 1.87″. The `xmm_dr7` producer carries position and separation when they agree with the original query geometry. ALeRCE returns no XMM source ID. Unit-dependent catsHTM values require a reviewed native unit label on the same row. WISE declination errors accept the current `arcsec` label and the older `arcse` spelling. HSC, UCAC4 and APASS integral numeric IDs are exposed as strings such as `"11065530"`. See the [fresh capture](../../tests/fixtures/alerce/catshtm/xmm_repaired.json).
++**ALeRCE catsHTM.** After ALeRCE repaired XMM coordinates and separations, 30″ probes at (255.654048°, 51.868080°) and NGC 4526 returned matches at 16.02″ and 1.87″. On both surveys, each catsHTM catalogue with mapped positions and service separations requires agreement with the original query centre within 0.01″. Rows without verified geometry stay in the raw receipt. ALeRCE returns no XMM source ID. Unit-dependent catsHTM values require a reviewed native unit label on the same row. WISE declination errors accept the current `arcsec` label and the older `arcse` spelling. HSC, UCAC4 and APASS integral numeric IDs are exposed as strings such as `"11065530"`. See the [fresh capture](../../tests/fixtures/alerce/catshtm/xmm_repaired.json).
+ 
+ **Known limitations found while writing this document**
+ 
+diff --git a/docs/html/architecture.html b/docs/html/architecture.html
+index d4c8b2ae291b845db98649ce9219000eb4afeaf5..9dd1dc628e494f04293e79c0203a67665bb723e4 100644
+--- a/docs/html/architecture.html
++++ b/docs/html/architecture.html
+@@ -206,15 +206,15 @@ but may not invent their own executor or provider compatibility matrix.</p>
+ referencing renamed qualifiers require recompilation; unaffected saved workflows
+ keep their version and behavior. The catalogue contracts and bounded evidence
+ are recorded in <code>docs/provider_field_coverage.md</code>.</p>
+-<p>ALeRCE crossmatch recipes bind <code>candidate.summary.position.ra/dec</code> through the
+-existing positional match owner, separately for each candidate. These direct
+-recipe sources are limited to GetCrossmatch and matching coordinate parameters.
+-The declared 10 arcsec radius requests nearest associations, never a cone-centre
+-substitute. Missing position remains unknown without a call. Normalization aligns
+-all stored receipts, including empty ones, to the same stable candidate order;
+-raw receipts retain their physical content, and replay makes no calls. NEDz
+-redshift comes from the same response. XMM is entirely unmapped pending an upstream
+-coordinate/distance fix. No redshift-helper or conesearch recipe is used.
++<p>ALeRCE's positional GetCrossmatch recipes use each candidate's ALeRCE summary
++position. If that candidate has no ALeRCE summary, the recipe uses a single
++position agreed on by the available summaries. Missing or ambiguous positions
++leave crossmatch unknown for that candidate. The 10 arcsec request radius and
++the chosen centre stay in the receipt. Normalization aligns all stored receipts,
++including empty ones, to the same candidate order and replays them without
++calls. The catsHTM payloads declare a 0.01 arcsec tolerance for agreement between
++the service separation and the geometry of the request centre and matched
++position. This also guards XMM. NEDz redshift comes from the same catsHTM response.
+ Version 36 qualifies the WISE All-Sky, DECaLS DR5 and UKIDSS DR10
+ producers. Affected saved selectors require recompilation. Matched-source
+ classification and photometry stay on the crossmatch record.</p>
+diff --git a/docs/html/crossmatch-diversity.html b/docs/html/crossmatch-diversity.html
+index dc5ff8d9c84f6f0f1288ca728714bff189366b97..3f32ebd66af125c654140004a388438666d899d7 100644
+--- a/docs/html/crossmatch-diversity.html
++++ b/docs/html/crossmatch-diversity.html
+@@ -866,6 +866,7 @@ The redshift implied by Mangrove's two distances, through D_L = (1 + z)² D_A, i
+ <span class="k">with</span><span class="w"> </span><span class="n">crossmatch</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">alerce</span><span class="p">,</span><span class="w"> </span><span class="n">fink</span><span class="p">,</span><span class="w"> </span><span class="n">lasair</span><span class="p">,</span><span class="w"> </span><span class="n">antares</span>
+ </code></pre></div>
+ </div>
++<p>The offline SN 2023ixf regression reconstructs inputs from the 9 December capture extract. The query returns one portfolio with all five captured ALeRCE associations and a representative record from each of Fink, Lasair and ANTARES. The catsHTM receipt keeps ALeRCE's own centre (210.91068550823377°, 54.31166731170613°). If the retrieving broker has no summary, a single position from the other summaries can supply the centre. Disagreement among the applicable summaries skips that candidate's call with <code>candidate_position_ambiguous</code> and leaves the associations unknown.</p>
+ <p>Inside a <code>count</code> condition, paths are relative to each counted record. This query keeps AT 2026qhm because a Lasair DESI match within 2″ carries a galaxy label on the same record.</p>
+ <div class="code-block" data-lang="dsl"><div class="highlight"><pre><span></span><code><span class="k">objects</span><span class="w"> </span><span class="m">170587117485817955</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">lsst</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">lasair</span>
+ <span class="k">with</span><span class="w"> </span><span class="n">crossmatch</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">desi</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">lasair</span>
+@@ -891,7 +892,7 @@ The redshift implied by Mangrove's two distances, through D_L = (1 + z)² D_A, i
+   leaves the normalized date unknown.</li>
+ </ul>
+ <p><strong>Fink LSST module results.</strong> On source and cone rows, a catalogue contributes a crossmatch record only when at least one mapped field has a value. SIMBAD's <code>Fail</code> marks a service failure and <code>nan</code> marks a missing type. Both leave the catalogue class unknown. Raw values remain in the receipt.</p>
+-<p><strong>ALeRCE catsHTM.</strong> After ALeRCE repaired XMM coordinates and separations, 30″ probes at (255.654048°, 51.868080°) and NGC 4526 returned matches at 16.02″ and 1.87″. The <code>xmm_dr7</code> producer carries position and separation when they agree with the original query geometry. ALeRCE returns no XMM source ID. Unit-dependent catsHTM values require a reviewed native unit label on the same row. WISE declination errors accept the current <code>arcsec</code> label and the older <code>arcse</code> spelling. HSC, UCAC4 and APASS integral numeric IDs are exposed as strings such as <code>"11065530"</code>. See the <a href="https://github.com/sambolino/alertissimo/blob/main/tests/fixtures/alerce/catshtm/xmm_repaired.json">fresh capture</a>.</p>
++<p><strong>ALeRCE catsHTM.</strong> After ALeRCE repaired XMM coordinates and separations, 30″ probes at (255.654048°, 51.868080°) and NGC 4526 returned matches at 16.02″ and 1.87″. On both surveys, each catsHTM catalogue with mapped positions and service separations requires agreement with the original query centre within 0.01″. Rows without verified geometry stay in the raw receipt. ALeRCE returns no XMM source ID. Unit-dependent catsHTM values require a reviewed native unit label on the same row. WISE declination errors accept the current <code>arcsec</code> label and the older <code>arcse</code> spelling. HSC, UCAC4 and APASS integral numeric IDs are exposed as strings such as <code>"11065530"</code>. See the <a href="https://github.com/sambolino/alertissimo/blob/main/tests/fixtures/alerce/catshtm/xmm_repaired.json">fresh capture</a>.</p>
+ <p><strong>Known limitations found while writing this document</strong></p>
+ <ul>
+ <li><strong>Fink ZTF objects have no object-level position,</strong> so Fink's cone results carry no separation from the search centre, and Fink/ZTF can't yet serve as a counterpart source for cross-survey matching.</li>
+diff --git a/tests/test_classification_headline_policy.py b/tests/test_classification_headline_policy.py
+index fb3d90508099504fe8959aa6eea1c2508a0aa887..cd48cce4eb8b636ac795d000e606691c8649212a 100644
+--- a/tests/test_classification_headline_policy.py
++++ b/tests/test_classification_headline_policy.py
+@@ -889,10 +889,7 @@ def test_all_headline_rows_and_selection_rules_are_unchanged():
+         for producer in before["headline"]:
+             previous = classifier(before, producer)
+             reviewed = dict(classifier(current, producer))
+-            if "sources" in reviewed:
+-                sources = [source for source in reviewed.pop("sources") if not source.startswith("citation:")]
+-                if sources:
+-                    reviewed["sources"] = sources
++            reviewed.pop("citation_sources", None)
+             assert {key: value for key, value in previous.items() if key != "description"} == {
+                 key: value for key, value in reviewed.items() if key != "description"}
+ 
+diff --git a/tests/test_dsl_crossmatch_catalogues.py b/tests/test_dsl_crossmatch_catalogues.py
+index 6b22ef86728d0088b94517167f41c0db9966b9e7..f8afff4f848534f377d5aa8ab028445670701f76 100644
+--- a/tests/test_dsl_crossmatch_catalogues.py
++++ b/tests/test_dsl_crossmatch_catalogues.py
+@@ -20,7 +20,8 @@ from alertissimo.orchestration.local_semantics import finalize_local_semantics
+ from scripts.audit_classifiers import sherlock_catalogue_findings
+ 
+ FIXTURES = Path(__file__).parent / "fixtures/alerce/catshtm"
+-ROWS = json.loads((FIXTURES / "alerce_catshtm_redshift_ngc4526.json").read_text())["responses"][0]["payload"]
++NGC_CAPTURE = json.loads((FIXTURES / "alerce_catshtm_redshift_ngc4526.json").read_text())
++ROWS = NGC_CAPTURE["responses"][0]["payload"]
+ XMM_CAPTURES = json.loads((FIXTURES / "xmm_repaired.json").read_text())["captures"]
+ NAMES = {'2MASS':'twomass_psc', '2MASSxsc':'twomass_xsc', 'GAIA/DR1':'gaia_dr1',
+          'GAIA/DR2':'gaia_dr2', 'SDSS/DR10':'sdss_dr10', 'NEDz':'ned', 'AAVSO_VSX':'vsx',
+@@ -43,7 +44,8 @@ def result(payload, origin="ztf", endpoint="catshtm_crossmatch", params=None, ei
+ @pytest.mark.parametrize("native,canonical", NAMES.items())
+ def test_captured_catalogue_keeps_its_own_separation_and_native_identity(origin, native, canonical):
+     row = next(row for row in ROWS if native in row)
+-    portfolio, = build_portfolios_from_execution(result([row], origin), validate_semantic_model=True)
++    portfolio, = build_portfolios_from_execution(result([row], origin, params=NGC_CAPTURE["request"]),
++                                                 validate_semantic_model=True)
+     record, = [r for r in portfolio.records if r.semantic_type.startswith("crossmatch@")]
+     assert record.semantic_type == f"crossmatch@{canonical}:alerce"
+     assert record.get("separation.total") == row[native]["distance"]["value"]
+@@ -53,7 +55,7 @@ def test_captured_catalogue_keeps_its_own_separation_and_native_identity(origin,
+         assert record.get("identity.object_id") is None
+     ra = "MatchRA" if native == "HSCv2" else "RA"
+     assert record.get("position.ra") == row[native][ra]["value"]
+-    assert record.get("search_radius") is None  # There was no request binding in this fixture.
++    assert record.get("search_radius") == NGC_CAPTURE["request"]["radius"]
+ 
+ 
+ @pytest.mark.parametrize("origin", ["ztf", "lsst"])
+@@ -83,14 +85,17 @@ def test_legacy_xmm_geometry_is_still_held_and_receipt_stays_intact():
+ @pytest.mark.parametrize("origin", ["ztf", "lsst"])
+ def test_catshtm_integral_float_ids_are_exact_strings(origin):
+     capture = XMM_CAPTURES[1]
+-    ids = {"hsc_v2": "257111", "ucac4": "111489645", "apass": "20150341"}
+-    portfolio, = build_portfolios_from_execution(result(capture["rows"], origin, params=capture["request"]))
+-    for producer, expected in ids.items():
+-        record, = portfolio.records_of_type(f"crossmatch@{producer}:alerce")
++    ids = {"HSCv2": "257111", "UCAC4": "111489645", "APASS": "20150341"}
++    for native, expected in ids.items():
++        captured = next(row[native] for row in capture["rows"] if native in row)
++        raw = [{native: {**captured, **catshtm_geometry(native, capture["request"])}}]
++        portfolio, = build_portfolios_from_execution(result(raw, origin, params=capture["request"]))
++        record, = portfolio.records_of_type(f"crossmatch@{NAMES[native]}:alerce")
+         assert record.get("identity.object_id") == expected
+     for raw_value, expected in [(" 00123 ", "00123"), (2**60, str(2**60)), (123.5, None),
+                                 (float(2**53), None), (True, None)]:
+-        raw = [{"HSCv2": {"MatchID": {"value": raw_value}, "distance": {"value": 1, "unit": "arcsec"}}}]
++        raw = [{"HSCv2": {**catshtm_geometry("HSCv2", capture["request"]),
++                          "MatchID": {"value": raw_value}}}]
+         portfolio, = build_portfolios_from_execution(result(raw, origin, params=capture["request"]))
+         record, = portfolio.records_of_type("crossmatch@hsc_v2:alerce")
+         assert record.get("identity.object_id") == expected
+@@ -98,17 +103,45 @@ def test_catshtm_integral_float_ids_are_exact_strings(origin):
+ 
+ @pytest.mark.parametrize("origin", ["ztf", "lsst"])
+ def test_catshtm_unit_guards_use_the_same_row_and_keep_both_wise_spellings(origin):
+-    raw = [{"WISE": {"ErrDec": {"unit": unit, "value": 0.36}, "distance": {"value": 2, "unit": "arcsec"}}}
++    params = {"ra": 3, "dec": 7, "radius": 10}
++    raw = [{"WISE": {**catshtm_geometry("WISE", params), "ErrDec": {"unit": unit, "value": 0.36}}}
+            for unit in ("arcsec", "arcse", "deg", None)]
+-    raw.append({"DECaLS": {"RA": {"unit": "rad", "value": 3}, "Dec": {"unit": "deg", "value": 7},
+-                          "distance": {"value": 0.1, "unit": "deg"}, "Flux_g": {"value": 4, "unit": "Jy"},
+-                          "FluxErr_g": {"value": 4}}})
+-    portfolio, = build_portfolios_from_execution(result(raw, origin, params={"radius": 10}))
++    raw.append({"DECaLS": {**catshtm_geometry("DECaLS", params),
++                           "Flux_g": {"value": 4, "unit": "Jy"}, "FluxErr_g": {"value": 4}}})
++    portfolio, = build_portfolios_from_execution(result(raw, origin, params=params))
+     assert [record.get("position.dec.error") for record in portfolio.records_of_type("crossmatch@wise_allsky:alerce")] == [
+         pytest.approx(0.0001), pytest.approx(0.0001), None, None,
+     ]
+     record, = portfolio.records_of_type("crossmatch@decals_dr5:alerce")
+-    assert dict(record.fields) == {"position.dec": 7}
++    assert dict(record.fields) == {"position.ra": 3, "position.dec": 7, "separation.total": 0, "search_radius": 10}
++
++
++def catshtm_geometry(native, params, *, distance=0):
++    ra_key, dec_key = ("MatchRA", "MatchDec") if native == "HSCv2" else ("RA", "Dec")
++    return {ra_key: {"value": params["ra"], "unit": "deg"},
++            dec_key: {"value": params["dec"] + distance / 3600, "unit": "deg"},
++            "distance": {"value": distance, "unit": "arcsec"}}
++
++
++@pytest.mark.parametrize("origin", ["ztf", "lsst"])
++def test_catshtm_geometry_guards_each_catalogue_and_keeps_raw_rows(origin):
++    params = {"ra": 3, "dec": 7, "radius": 10}
++    close = catshtm_geometry("WISE", params, distance=2)
++    close["distance"]["value"] = 2.009
++    far = catshtm_geometry("GAIA/DR2", params, distance=2)
++    far["distance"]["value"] = 2.011
++    mislabeled = catshtm_geometry("DECaLS", params, distance=2)
++    mislabeled["RA"]["unit"] = "rad"
++    no_separation = catshtm_geometry("FIRST", params)
++    del no_separation["distance"]
++    raw = [{"WISE": close, "GAIA/DR2": far, "DECaLS": mislabeled, "FIRST": no_separation}]
++    execution = result(raw, origin, params=params)
++    portfolio, = build_portfolios_from_execution(execution, validate_semantic_model=True)
++    record, = portfolio.records
++    assert record.semantic_type == "crossmatch@wise_allsky:alerce"
++    assert record.get("separation.total") == 2.009
++    assert execution.payload == raw
++    assert not build_portfolios_from_execution(result(raw, origin))
+ 
+ 
+ class Executor:
+@@ -134,7 +167,7 @@ class Executor:
+         else:
+             assert endpoint == "catshtm_crossmatch" and params["radius"] == 10
+             native = "WISE" if params["ra"] == 188.5 else "unWISE"
+-            payload = [] if self.empty else [next(row for row in ROWS if native in row)]
++            payload = [] if self.empty else [{native: catshtm_geometry(native, params, distance=2)}]
+         return result(payload, origin, endpoint, params, f"call:{next(self.sequence)}")
+ 
+ 
+@@ -388,6 +421,118 @@ def test_positional_and_id_enrichments_keep_each_brokers_records(graph, broker_l
+         assert {"crossmatch@wise_allsky:alerce", "crossmatch@unwise:alerce"} & types
+ 
+ 
++@pytest.mark.parametrize("lookup_brokers, get_brokers, centre_broker", [
++    ("alerce, fink, lasair, antares", "alerce, fink, lasair, antares", "alerce"),
++    ("lasair", "alerce", "lasair"),
++    ("lasair, antares", "alerce", None),
++])
++def test_sn2023ixf_positional_retrieval_with_capture_extract(graph, lookup_brokers, get_brokers, centre_broker):
++    evidence = Path(__file__).resolve().parents[1] / "docs/diversity/evidence/2026-12-09-crossmatch.json"
++    programs = json.loads(evidence.read_text())["objects"]["sn2023ixf"]["programs"]
++    frames = {broker: programs[f"{broker}_crossmatch"] for broker in ("alerce", "fink", "lasair", "antares")}
++    summaries = {broker: frame["summaries"][0] for broker, frame in frames.items()}
++    oid = summaries["alerce"]["identity.object_id"]
++
++    # The archive is normalized. Reconstruct only the raw fields exercised here.
++    def centre(broker):
++        return summaries[broker]["position.ra"], summaries[broker]["position.dec"]
++
++    lasair_match = frames["lasair"]["records"][0]
++    sherlock = {
++        "transient_object_id": oid,
++        "catalogue_object_id": lasair_match["fields"]["identity.object_id"],
++        "catalogue_table_name": lasair_match["fields"]["provenance.producer.name"],
++    }
++    antares_match = frames["antares"]["records"][0]
++    fink_match = frames["fink"]["records"][0]
++    native_names = {canonical: native for native, canonical in NAMES.items()}
++    associations = []
++    for record in frames["alerce"]["records"]:
++        native = native_names[record["semantic_type"].split("@")[1].split(":")[0]]
++        fields = record["fields"]
++        geometry = catshtm_geometry(native, {"ra": fields["position.ra"], "dec": fields["position.dec"]})
++        geometry["distance"]["value"] = fields["separation.total"]
++        associations.append({native: geometry})
++
++    calls = []
++
++    class ReplayExtract:
++        def execute(self, broker, origin, endpoint, params=None, headers=None):
++            params = dict(params or {})
++            calls.append((endpoint, params))
++            if endpoint == "query_object":
++                ra, dec = centre("alerce")
++                payload = {"oid": oid, "meanra": ra, "meandec": dec}
++            elif endpoint == "catshtm_crossmatch":
++                payload = associations if centre_broker == "alerce" else []
++            elif broker == "fink":
++                payload = [{"i:objectId": oid, "d:cdsxmatch": fink_match["fields"][
++                    "classification.assessment.catalogue.class"]}]
++            elif broker == "lasair":
++                ra, dec = centre("lasair")
++                row = {"objectId": oid, "objectData": {"ramean": ra, "decmean": dec}}
++                payload = {"crossmatches": [sherlock]} if endpoint == "sherlock_objects" else (
++                    [row] if endpoint == "objects" else row)
++            else:
++                ra, dec = centre("antares")
++                payload = {"ra": ra, "dec": dec, "properties": {"ztf_object_id": oid}, "alerts": [
++                    {"properties": {"ztf_objectidps1": antares_match["fields"]["identity.object_id"]}}]}
++            return ExecutionResult(deepcopy(payload), InternalExecutionProvenance(
++                InternalExecutionId(f"capture:{len(calls)}"), broker, origin, endpoint, params=params))
++
++    executor = ReplayExtract()
++    source = f"objects {oid} from ztf via {lookup_brokers}\nwith crossmatch via {get_brokers}"
++    executed = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
++    positional = [params for endpoint, params in calls if endpoint == "catshtm_crossmatch"]
++    if centre_broker is None:
++        assert not positional
++        assert any(f"candidate_position_ambiguous: alerce/ztf/catshtm_crossmatch {oid}" in warning
++                   for warning in executed.run.steps[-1].warnings)
++    else:
++        params, = positional
++        assert (params["ra"], params["dec"]) == centre(centre_broker)
++        receipt, = executed.staged.execution.steps[1].executions
++        assert receipt.execution_provenance.params == params
++    replay = finalize_local_semantics(normalize_workflow_execution(executed.staged.execution))
++    before = len(calls)
++    child = execute_dsl("filter summary.identity.object_id exists", graph=graph,
++                        executor=executor, continue_from=executed)
++    assert len(calls) == before
++    expected = {record["semantic_type"] for record in frames["alerce"]["records"]} | {
++        "crossmatch@ned_d:lasair", fink_match["semantic_type"], antares_match["semantic_type"]}
++    if centre_broker is None:
++        expected = {antares_match["semantic_type"]}
++    elif centre_broker == "lasair":
++        expected = set()
++    for (portfolio,) in (executed.portfolios, replay.steps[-1].portfolios, child.portfolios):
++        assert summary_object_identity(portfolio) == ("ztf", oid)
++        kinds = {record.semantic_type for record in portfolio.records if record.semantic_type.startswith("crossmatch@")}
++        assert kinds == expected
++
++
++@pytest.mark.parametrize("owned, expected_centre, ambiguous", [
++    ([], (12, 20), False),
++    ([None], None, False),
++    ([(10, 20), (10, 20)], (10, 20), False),
++    ([(10, 20), (11, 20)], None, True),
++])
++def test_retrieval_position_respects_owned_summary_presence(owned, expected_centre, ambiguous):
++    from alertissimo.data_layer.representations import InternalPortfolioId, InternalRecordId, Portfolio, SemanticRecord
++    from alertissimo.orchestration.normalization.models import StepPortfolioResult
++    from alertissimo.orchestration.normalization.normalize import _retrieval_positions
++
++    oid = "ZTF23aaklqou"
++    summaries = [("lasair", (12, 20)), *(("alerce", position) for position in owned)]
++    records = []
++    for index, (broker, position) in enumerate(summaries):
++        fields = {"identity.object_id": oid}
++        if position is not None:
++            fields.update({"position.ra": position[0], "position.dec": position[1]})
++        records.append(SemanticRecord(InternalRecordId(str(index)), f"summary@ztf:{broker}", fields))
++    view = StepPortfolioResult(0, (), (Portfolio(InternalPortfolioId(oid), tuple(records)),))
++    assert list(_retrieval_positions(view, "ztf", "alerce")) == [(("ztf", oid), expected_centre, ambiguous)]
++
++
+ def test_missing_position_remains_unknown_under_the_whole_initial_predicate(graph):
+     class PartialPosition(Executor):
+         def execute(self, broker, origin, endpoint, params=None, headers=None):
+@@ -561,7 +706,7 @@ def test_v36_catshtm_rename_at_dsl_and_stored_intent(graph, old, new):
+ 
+ @pytest.mark.parametrize("origin", ["ztf", "lsst"])
+ def test_catshtm_depth_preserves_units_and_matched_source_taxa(origin):
+-    portfolio, = build_portfolios_from_execution(result(ROWS, origin))
++    portfolio, = build_portfolios_from_execution(result(ROWS, origin, params=NGC_CAPTURE["request"]))
+     records = {r.semantic_type: r for r in portfolio.records}
+     decals = records["crossmatch@decals_dr5:alerce"]
+     assert decals.get("photometry.g.flux") == pytest.approx(91388.9609375 * 3631)
+@@ -605,7 +750,11 @@ def test_catshtm_only_publishes_valid_values_and_keeps_raw_payload():
+         "PGALAXY": {"value": 1.2},
+         "PNOISE": {"value": True},
+     }}]
+-    receipt = result(raw, params={"radius": 7})
++    params = {"ra": 3, "dec": 7, "radius": 7}
++    for row in raw:
++        (native, fields), = row.items()
++        fields.update(catshtm_geometry(native, params, distance=fields["distance"]["value"]))
++    receipt = result(raw, params=params)
+     portfolio, = build_portfolios_from_execution(receipt)
+     decals, galex, ukidss = portfolio.records
+     assert decals.get("photometry.g.flux") == -3631
+diff --git a/tests/test_mapping_schema.py b/tests/test_mapping_schema.py
+index 1c50e43bfe172c3863ebd463095a3129f44e74b3..f1b5006cba85e71e0fc1401c5624eb5afe3ebda4 100644
+--- a/tests/test_mapping_schema.py
++++ b/tests/test_mapping_schema.py
+@@ -56,6 +56,13 @@ def valid_mapping():
+     }
+ 
+ 
++@pytest.mark.parametrize("tolerance", [None, True, "0.01", 0, -0.01, float("inf"), float("nan")])
++def test_crossmatch_distance_tolerance_must_be_positive_and_finite(tmp_path, valid_mapping, tolerance):
++    valid_mapping["payloads"]["objects"]["crossmatch_distance_tolerance_arcsec"] = tolerance
++    with pytest.raises(MappingSchemaError, match="crossmatch_distance_tolerance_arcsec"):
++        validate_mapping_file(write_yaml(tmp_path / "mappings.yaml", valid_mapping))
++
++
+ YAML_SOURCES = sorted(PROVIDERS_ROOT.rglob("*.yaml")) + [
+     PROVIDERS_ROOT.parent / "semantic_model" / "classification_taxonomy.yaml",
+ ]
+diff --git a/tests/test_run_citations.py b/tests/test_run_citations.py
+index e9bce690876479be998c881e8e543f6e27f6fb25..f7a130c86fc30ab519b5cb03a74ae4d89a4342a6 100644
+--- a/tests/test_run_citations.py
++++ b/tests/test_run_citations.py
+@@ -80,12 +80,10 @@ def test_citation_only_sources_preserve_interpretation_digests(broker, origin):
+     policy = load_policy(broker, origin)
+     producers = [method["producer"] for method in policy["classifiers"]]
+     expected = _interpretation_digest(policy, producers)
++    assert any(method.get("citation_sources") for method in policy["classifiers"])
+     for method in policy["classifiers"]:
+-        retained = [source for source in method.get("sources", ()) if not source.startswith("citation:")]
+-        if retained:
+-            method["sources"] = retained
+-        else:
+-            method.pop("sources", None)
++        assert all(not source.startswith("citation:") for source in method.get("sources", ()))
++        method.pop("citation_sources", None)
+     assert _interpretation_digest(policy, producers) == expected
+ 
+ 
