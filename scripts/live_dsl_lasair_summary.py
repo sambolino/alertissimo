@@ -27,15 +27,12 @@ DEFAULT_RA = 124.87996115142856
 DEFAULT_DEC = -6.0205001
 DEFAULT_RADIUS_ARCSEC = 5.0
 EXPECTED_PROJECTION = (
-    "objects.objectId,objects.ramean,objects.decmean,objects.ncand,"
-    "objects.jdmin,objects.jdmax"
+    "objects.objectId,objects.ramean,objects.decmean,objects.jdmax"
 )
 RICH_FIELDS = {
     "identity.object_id",
     "position.ra",
     "position.dec",
-    "detection_count",
-    "time.first_mjd",
     "time.last_mjd",
 }
 
@@ -143,7 +140,6 @@ inside ({args.ra}, {args.dec}, {args.radius_arcsec}arcsec)
         )
 
     rich_ids: set[str] = set()
-    detection_counts: dict[str, int] = {}
     for portfolio in execution.portfolios:
         for record in portfolio.records:
             if record.semantic_type != "summary@ztf:lasair":
@@ -152,7 +148,6 @@ inside ({args.ra}, {args.dec}, {args.radius_arcsec}arcsec)
             if RICH_FIELDS.issubset(fields):
                 object_id = str(fields["identity.object_id"])
                 rich_ids.add(object_id)
-                detection_counts[object_id] = int(fields["detection_count"])
     if rich_ids != identities:
         raise RuntimeError(
             "not every cone candidate received a compact semantic summary: "
@@ -166,9 +161,8 @@ inside ({args.ra}, {args.dec}, {args.radius_arcsec}arcsec)
     print(f"physical executions: {physical!r}")
     print(f"semantic portfolios: {len(execution.portfolios)}")
     print(f"compact summaries:   {len(rich_ids)}")
-    print(f"reported detections: {dict(sorted(detection_counts.items()))!r}")
     print("OK: query targets exactly the normalized cone candidate set")
-    print("OK: every Portfolio exposes position, reported count, and first/last MJD")
+    print("OK: every Portfolio exposes position and latest detection MJD")
     print("LASAIR COMPACT CONE SUMMARY ACCEPTANCE PASSED")
     return 0
 

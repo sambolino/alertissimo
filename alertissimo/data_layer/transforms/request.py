@@ -72,6 +72,11 @@ def time_binding_bounds(declaration: Mapping[str, Any], *, mode: str | None = No
         if declaration.get("type") != "string" or mode is not None and mode not in ("detection", "first", "last"):
             raise RequestTransformError("SQL time encoding requires a string parameter and a valid mode")
         validate_time_window_options(**options)
+        if options.get("first_column") is None:
+            if mode == "first":
+                raise RequestTransformError("SQL first-detection window requires a first column")
+            if mode in (None, "detection"):
+                return frozenset({"start"})
         return frozenset({"start", "end"})
     if adapter == "alertissimo.data_layer.transforms.request:object_mjd_range":
         field = options.get("field")

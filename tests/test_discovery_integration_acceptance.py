@@ -225,11 +225,14 @@ def test_incomplete_window_cannot_become_success_or_empty(graph, failure):
     ("alerce", "lsst", "where summary.time.last_mjd >= 61000\n", True),
     ("fink", "ztf", 'within 7d\nwhere classification.best.class = "SN candidate"\n', True),
     ("fink", "lsst", "", False),
-    ("lasair", "ztf", "where summary.detection_count >= 5\n", True),
+    ("lasair", "ztf", "where summary.time.last_mjd >= 61000\n", True),
+    ("lasair", "ztf", "where summary.detection_count >= 5\n", False),
+    ("lasair", "ztf", "where summary.time.first_mjd >= 61000\n", False),
     ("lasair", "lsst", "", False),
     ("antares", "ztf", "where summary.position.ra >= 50 and summary.position.ra <= 52\n", True),
     ("antares", "lsst", "", False),
-], ids=["alerce-ztf", "alerce-lsst", "fink-ztf", "fink-lsst", "lasair-ztf", "lasair-lsst", "antares-ztf", "antares-lsst"])
+], ids=["alerce-ztf", "alerce-lsst", "fink-ztf", "fink-lsst", "lasair-ztf-last", "lasair-ztf-count-held",
+        "lasair-ztf-first-held", "lasair-lsst", "antares-ztf", "antares-lsst"])
 def test_provider_discovery_matrix_uses_public_validation(graph, broker, origin, tail, runnable):
     validation = validate_dsl(f"objects from {origin} via {broker}\n{tail}", graph=graph, continue_from=None)
     assert validation.is_valid
@@ -264,6 +267,7 @@ def test_provider_discovery_matrix_rejects_unproven_variants(graph, broker, orig
 @pytest.mark.parametrize("mode", ["", "first ", "last "])
 def test_provider_discovery_matrix_admits_declared_time_and_latest_contracts(graph, broker, origin, mode):
     condition = "where summary.position.ra >= 50 and summary.position.ra <= 52\n" if broker == "antares" else ""
-    source = f"objects from {origin} via {broker}\n{condition}{mode}within 7d\nlatest 1\n"
+    location = "inside (50.848, 37.468, 5arcsec)\n" if (broker, origin, mode) == ("lasair", "ztf", "first ") else ""
+    source = f"objects from {origin} via {broker}\n{location}{condition}{mode}within 7d\nlatest 1\n"
     validation = validate_dsl(source, graph=graph, continue_from=None)
     assert validation.is_runnable, validation.lowering_error

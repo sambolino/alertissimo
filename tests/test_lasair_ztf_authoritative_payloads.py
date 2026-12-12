@@ -244,14 +244,14 @@ def test_tns_discovery_date_is_utc_and_distinct_from_broker_detection(endpoint):
     mjd = datetime(1858, 11, 17, tzinfo=timezone.utc) + timedelta(days=upstream["disc_date_mjd"])
     assert abs((timestamp - mjd).total_seconds()) < 0.5
     assert text == "12th November 2020 at 10:27:04"
-    # Change the broker epoch independently to verify ownership of each leaf.
-    payload["objectData"]["jdmin"] += 1.0
+    # Make the full-history epoch differ from the windowed jdmin and TNS date.
+    payload["objectData"]["discMjd"] += 1.0
     portfolio = _build(endpoint, payload if endpoint == "object" else [payload])
     (tns,) = [r for r in portfolio.records if r.semantic_type == "crossmatch@tns:lasair"]
     summary = next(r for r in portfolio.records if r.semantic_type == "summary@ztf:lasair")
     assert tns.get("time.discovery_date") == "2020-11-12T10:27:04+00:00"
     assert upstream["disc_date"] == text
-    assert summary.get("time.first_mjd") == payload["objectData"]["jdmin"] - 2400000.5
+    assert summary.get("time.first_mjd") == payload["objectData"]["discMjd"]
     assert "time.discovery_date" not in summary.fields and "time.first_mjd" not in tns.fields
 
 @pytest.mark.parametrize(("display", "mjd", "expected"), [

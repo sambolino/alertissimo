@@ -55,9 +55,10 @@ class SmallPageRegistry(EndpointRegistry):
 class ReplayTransport:
     name = "fixture"
 
-    def __init__(self, *, rows=None, histories=None, failure=None, ignore_sql=False):
+    def __init__(self, *, rows=None, histories=None, captured_object=None, failure=None, ignore_sql=False):
         self.rows = deepcopy(ROWS if rows is None else rows)
         self.histories = deepcopy(HISTORY if histories is None else histories)
+        self.captured_object = captured_object
         self.failure, self.ignore_sql = failure, ignore_sql
         self.calls = []
 
@@ -69,6 +70,13 @@ class ReplayTransport:
             assert params["requestType"] == "all"
             payload = {"error": "bad cone"} if self.failure == "cone_error" else [
                 {"object": row["objectId"], "separation": 1.0} for row in self.rows]
+        elif spec.endpoint in {"object", "objects"}:
+            oid = self.captured_object["objectId"]
+            if spec.endpoint == "object":
+                assert params["objectId"] == oid
+                payload = self.captured_object
+            else:
+                payload = [dict(self.captured_object, objectId=target) for target in params["objectIds"].split(",")]
         elif spec.endpoint == "query":
             if self.failure == "query_error":
                 return TransportResult({"error": "controlled summary error"}, status_code=200)
@@ -93,11 +101,13 @@ class ReplayTransport:
                 raise RuntimeError("history unavailable")
             payload = []
             for oid in params["objectIds"].split(","):
-                points = [{"candid": i + 1, "jd": mjd + 2400000.5, "fid": 1,
-                           "magpsf": 20.0, "sigmapsf": 0.1} for i, mjd in enumerate(self.histories[oid])]
-                # Upper limits and forced photometry inside the window must not
-                # rescue the gap candidate. Retain them in the raw response.
-                points.append({"jd": 2459012.5, "fid": 1, "diffmaglim": 22.0})
+                if self.captured_object is not None:
+                    points = deepcopy(self.histories[oid])
+                else:
+                    points = [{"candid": i + 1, "jd": mjd + 2400000.5, "fid": 1,
+                               "magpsf": 20.0, "sigmapsf": 0.1} for i, mjd in enumerate(self.histories[oid])]
+                    # An in-window upper limit cannot rescue the gap candidate.
+                    points.append({"jd": 2459012.5, "fid": 1, "diffmaglim": 22.0})
                 payload.append({"objectId": oid, "candidates": points,
                                 "forcedphot": [{"jd": 2459012.5, "forcediffimflux": 123.0}]})
             if self.failure == "omitted":
@@ -140,9 +150,12 @@ def identities(portfolios):
     return {summary_object_identity(portfolio)[1] for portfolio in portfolios}
 
 
-@pytest.mark.parametrize("cone", [False, True])
-@pytest.mark.parametrize("mode,expected", [
-    ("detection", {IDS[0], IDS[2], IDS[3]}), ("first", {IDS[2]}), ("last", {IDS[3]}),
+@pytest.mark.parametrize("cone,mode,expected", [
+    (False, "detection", {IDS[0], IDS[2], IDS[3]}),
+    (True, "detection", {IDS[0], IDS[2], IDS[3]}),
+    (True, "first", {IDS[2]}),
+    (False, "last", {IDS[3]}),
+    (True, "last", {IDS[3]}),
 ])
 def test_production_modes_select_candidates_from_their_own_required_evidence(graph, monkeypatch, cone, mode, expected):
     transport, registry, executor = replay(monkeypatch)
@@ -150,8 +163,8 @@ def test_production_modes_select_candidates_from_their_own_required_evidence(gra
                          continue_from=None, reference_time=NOW)
     assert identities(result.portfolios) == expected
     histories = [p for name, p in transport.calls if name == "lightcurves"]
-    assert len(histories) == (1 if mode == "detection" else 0)
-    if mode == "detection":
+    assert len(histories) == (0 if mode == "last" else 1)
+    if mode != "last":
         assert set(histories[0]["objectIds"].split(",")) == set(IDS[:4])
         for portfolio in result.portfolios:
             oid = summary_object_identity(portfolio)[1]
@@ -188,7 +201,7 @@ def test_reuse_and_continuation_preserve_survivors_and_do_not_repeat_history(gra
     # from discovery alone instead emits a new retrieval after the filter, where
     # the candidate barrier forbids reusing the unfiltered discovery history.
     parent = second if repeat_requirement else first
-    third = execute_dsl("filter summary.detection_count >= 8\nwith lightcurve via lasair\n",
+    third = execute_dsl("filter summary.time.last_mjd <= 59015\nwith lightcurve via lasair\n",
                         graph=graph, registry=registry, executor=executor, continue_from=parent,
                         reference_time=NOW + timedelta(days=2))
     if repeat_requirement:
@@ -227,23 +240,22 @@ def test_batch_boundaries_preserve_full_execution_groups_on_reuse(graph, monkeyp
 
 def test_sql_window_conjoins_numeric_conditions_before_history_verification(graph, monkeypatch):
     transport, registry, executor = replay(monkeypatch)
-    result = execute_dsl(program(tail="where summary.detection_count >= 8\n"), graph=graph,
+    result = execute_dsl(program(tail="where summary.time.last_mjd <= 59015\n"), graph=graph,
                          registry=registry, executor=executor, continue_from=None, reference_time=NOW)
     assert identities(result.portfolios) == {IDS[3]}
     history, = (p for name, p in transport.calls if name == "lightcurves")
-    assert set(history["objectIds"].split(",")) == {IDS[1], IDS[3]}
+    assert history["objectIds"] == IDS[3]
     assert all(p["conditions"].count(" ORDER BY ") == 1 for name, p in transport.calls if name == "query")
 
 
-@pytest.mark.parametrize("mode", ["first", "last"])
-def test_native_summary_dates_are_rechecked_if_the_server_ignores_sql(graph, monkeypatch, mode):
+def test_native_summary_dates_are_rechecked_if_the_server_ignores_sql(graph, monkeypatch):
     _, registry, executor = replay(monkeypatch, ignore_sql=True)
-    result = execute_dsl(program(mode), graph=graph, registry=registry, executor=executor,
+    result = execute_dsl(program("last"), graph=graph, registry=registry, executor=executor,
                          continue_from=None, reference_time=NOW)
-    assert identities(result.portfolios) == {IDS[2] if mode == "first" else IDS[3]}
+    assert identities(result.portfolios) == {IDS[3]}
 
 
-@pytest.mark.parametrize("mode", ["detection", "first", "last"])
+@pytest.mark.parametrize("mode", ["detection", "last"])
 def test_closed_boundaries_and_empty_discovery(graph, monkeypatch, mode):
     row = {**ROWS[0], "jdmin": 2459010.5, "jdmax": 2459020.5}
     _, registry, executor = replay(monkeypatch, rows=[row], histories={IDS[0]: [59010, 59020]})
@@ -275,7 +287,8 @@ def test_missing_or_failed_history_is_not_a_successful_empty_population(graph, m
 
 
 @pytest.mark.parametrize("mode,failure", [("detection", "cone_error"), ("detection", "query_error"),
-                                         ("first", "query_error"), ("last", "missing_summary")])
+                                         ("first", "query_error"), ("first", "omitted"),
+                                         ("last", "missing_summary")])
 def test_cone_and_required_summary_errors_cannot_become_no_match(graph, monkeypatch, mode, failure):
     _, registry, executor = replay(monkeypatch, failure=failure)
     with pytest.raises((TimeSelectionError, ValueError)):
@@ -302,13 +315,55 @@ def test_historical_bounds_do_not_cap_an_objects_latest_detection(graph, monkeyp
 def test_native_summary_selection_uses_unchanged_captured_object_statistics(graph, monkeypatch):
     path = Path(__file__).parent / "fixtures/lasair/ztf/capture_20260813T110413Z/query_core.json"
     row = json.loads(path.read_text())[0]
-    instant = datetime(1858, 11, 17, tzinfo=timezone.utc) + timedelta(days=row["jdmin"] - 2400000.5)
+    instant = datetime(1858, 11, 17, tzinfo=timezone.utc) + timedelta(days=row["jdmax"] - 2400000.5)
     window = f'["{(instant - timedelta(seconds=1)).isoformat()}", "{(instant + timedelta(seconds=1)).isoformat()}"]'
     _, registry, executor = replay(monkeypatch, rows=[row])
-    result = execute_dsl(program("first", window=window), graph=graph, registry=registry,
+    result = execute_dsl(program("last", window=window), graph=graph, registry=registry,
                          executor=executor, continue_from=None)
     assert identities(result.portfolios) == {row["objectId"]}
-    assert result.staged.execution.steps[0].executions[0].payload == [row]
+    assert result.staged.execution.steps[0].executions[0].payload == [{
+        field: row[field] for field in ("objectId", "ramean", "decmean", "jdmax")
+    }]
+
+
+def test_sn2023ixf_uses_full_history_for_summary_and_temporal_membership(graph, monkeypatch):
+    # Rebuild the minimal API envelopes from the published object-page capture.
+    # The 111 alert rows preserve their exact JD, candid, filter and PSF data.
+    path = Path(__file__).parent / "fixtures/lasair/ztf/sn2023ixf_history.json"
+    capture = json.loads(path.read_text())
+    obj = capture["object"]
+    oid = obj["objectId"]
+    row = {"objectId": oid, **obj["objectData"]}
+    transport, registry, executor = replay(
+        monkeypatch, rows=[row], histories={oid: capture["candidates"]}, captured_object=obj,
+    )
+    for targets, endpoint in ((oid, "object"), (f"{oid}, {IDS[0]}", "objects")):
+        result = execute_dsl(f"objects {targets} from ztf via lasair\nfilter summary.detection_count > 20\n",
+                             graph=graph, registry=registry, executor=executor, continue_from=None)
+        assert transport.calls[-1][0] == endpoint
+        portfolio = next(p for p in result.portfolios if summary_object_identity(p)[1] == oid)
+        summary, = [record for record in portfolio.records if record.semantic_type == "summary@ztf:lasair"]
+        assert summary.get("detection_count") == 111
+        assert summary.get("time.first_mjd") == pytest.approx(60083.32300, abs=0.00001)
+        assert summary.get("time.last_mjd") == pytest.approx(61076.49521, abs=0.00001)
+
+    window = '["2023-05-01T00:00:00Z", "2023-06-01T00:00:00Z"]'
+    source = f"objects from ztf via lasair\ninside (210.910674, 54.31165, 10arcsec)\nfirst within {window}\n"
+    for program_text, expected_calls in ((source, ["cone", "query", "lightcurves"]),
+                                         (program(window=window), ["query", "lightcurves"])):
+        transport.calls.clear()
+        result = execute_dsl(program_text, graph=graph, registry=registry, executor=executor, continue_from=None)
+        assert identities(result.portfolios) == {oid}
+        assert [name for name, _ in transport.calls] == expected_calls
+        query, = [params for name, params in transport.calls if name == "query"]
+        assert "jdmin" not in query["selected"] and "jdmin" not in query["conditions"]
+        assert "ncand" not in query["selected"]
+
+
+def test_first_within_without_a_cone_is_held(graph):
+    result = validate_dsl(program("first"), graph=graph, continue_from=None)
+    assert not result.is_runnable
+    assert "first within requires a declared candidate-time translation" in str(result.lowering_error)
 
 
 def test_unmaterialized_cone_predicates_and_latest_remain_explicitly_deferred(graph):
@@ -320,7 +375,7 @@ def test_unmaterialized_cone_predicates_and_latest_remain_explicitly_deferred(gr
 
 
 @pytest.mark.parametrize("ordered", [False, True])
-@pytest.mark.parametrize("mode,expected", [("detection", IDS[2]), ("first", IDS[2]), ("last", IDS[3])])
+@pytest.mark.parametrize("mode,expected", [("detection", IDS[2]), ("last", IDS[3])])
 def test_semantic_latest_ranks_after_time_membership(graph, monkeypatch, mode, expected, ordered):
     transport, registry, executor = replay(monkeypatch)
     executor.policy = replace(executor.policy, default_auto_page_size=2)
@@ -357,7 +412,7 @@ def test_latest_continuation_replays_discovery_and_fetches_only_selected_ids(gra
                         continue_from=None, reference_time=NOW)
     assert identities(first.portfolios) == {IDS[0], IDS[2]}
     before = deepcopy(transport.calls)
-    second = execute_dsl("filter summary.detection_count >= 5\nwith lightcurve via lasair\n",
+    second = execute_dsl("filter summary.time.last_mjd <= 59030\nwith lightcurve via lasair\n",
                          graph=graph, registry=registry, executor=executor, continue_from=first,
                          reference_time=NOW + timedelta(days=1))
     assert transport.calls[:len(before)] == before

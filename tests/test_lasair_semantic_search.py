@@ -32,7 +32,7 @@ from alertissimo.orchestration.runtime import EndpointPlan, WorkflowExecutionErr
 
 
 FIXTURES = Path(__file__).parent / "fixtures/lasair/ztf"
-PROJECTION = "objects.objectId,objects.ramean,objects.decmean,objects.ncand,objects.jdmin,objects.jdmax"
+PROJECTION = "objects.objectId,objects.ramean,objects.decmean,objects.jdmax"
 
 
 @pytest.fixture(scope="module")
@@ -53,24 +53,28 @@ def conjunction(*operands):
     return BooleanPredicate(operator="and", operands=operands)
 
 
-@pytest.mark.parametrize("field,column,subtract", [
-    ("detection_count", "ncand", 0), ("time.first_mjd", "jdmin", 2400000.5),
-    ("time.last_mjd", "jdmax", 2400000.5),
-])
 @pytest.mark.parametrize("operator", ["=", "<", "<=", ">", ">="])
-def test_numeric_operators_keep_units_qualifiers_and_serializable_plan(graph, field, column, subtract, operator):
-    predicate = comparison(field, operator, 35, producer="ztf", channel="lasair")
+def test_numeric_operators_keep_units_qualifiers_and_serializable_plan(graph, operator):
+    predicate = comparison("time.last_mjd", operator, 35, producer="ztf", channel="lasair")
     step = search(predicate=predicate)
     plan, = plan_step(step, graph)
     plan = EndpointPlan.model_validate_json(plan.model_dump_json())
-    expression = f"(objects.{column} - {subtract})" if subtract else f"objects.{column}"
-    assert plan.predicate_realization.params == {"conditions": f"{expression} {operator} 35 ORDER BY objects.objectId"}
+    assert plan.predicate_realization.params == {
+        "conditions": f"(objects.jdmax - 2400000.5) {operator} 35 ORDER BY objects.objectId",
+    }
     assert plan.predicate_realization.pushdown == plan.predicate_realization.residual == predicate
     bound = bind_endpoint(step, plan, EndpointRegistry())
     assert bound.params == {"selected": PROJECTION, "tables": "objects", **plan.predicate_realization.params}
     assert "offset" not in bound.params and "limit" not in bound.params
     # Existing target membership is still a separate physical encoder.
     assert bound.endpoint_spec.params["conditions"]["bind"] == "target_id"
+
+
+@pytest.mark.parametrize("field", ["time.first_mjd", "detection_count"])
+@pytest.mark.parametrize("operator", ["=", "<", "<=", ">", ">="])
+def test_windowed_columns_do_not_bind_full_history_sql_conditions(graph, field, operator):
+    with pytest.raises(PlanningDeferredError, match="eligible predicate assignment"):
+        plan_step(search(predicate=comparison(field, operator)), graph)
 
 
 def test_two_bounds_on_one_column_are_conjoined_and_reversed_operands_are_inverted(graph):
@@ -163,7 +167,7 @@ def replay(monkeypatch, rows, *, max_pages=4, **kwargs):
 
 def test_public_facade_exhausts_then_binds_only_survivors_and_retains_all_measurements(graph, monkeypatch):
     transport, registry, executor = replay(monkeypatch, recorded_and_synthetic_rows())
-    source = "objects from ztf via lasair\nwhere summary.detection_count >= 5 and summary.time.last_mjd <= 59196\nwith lightcurve via lasair\n"
+    source = "objects from ztf via lasair\nwhere summary.time.last_mjd >= 59190 and summary.time.last_mjd <= 59196\nwith lightcurve via lasair\n"
     validation = validate_dsl(source, graph=graph, continue_from=None)
     assert validation.is_runnable, validation.lowering_error
     result = execute_dsl(source, graph=graph, registry=registry, executor=executor, continue_from=None)
@@ -182,7 +186,7 @@ def test_public_facade_exhausts_then_binds_only_survivors_and_retains_all_measur
 
 def test_normalized_recheck_protects_against_a_server_ignoring_conditions(graph, monkeypatch):
     transport, registry, executor = replay(monkeypatch, recorded_and_synthetic_rows(), ignore_conditions=True)
-    result = execute_dsl("objects from ztf via lasair\nwhere summary.detection_count >= 5\n",
+    result = execute_dsl("objects from ztf via lasair\nwhere summary.time.last_mjd <= 59196\n",
                          graph=graph, registry=registry, executor=executor, continue_from=None)
     assert {summary_object_identity(p) for p in result.portfolios} == {("ztf", "ZTF20acpwljl"), ("ztf", "ZTF20aaaaaaa")}
     assert len(transport.calls) == 2  # 3 raw rows, then short page, then local pruning
@@ -197,7 +201,7 @@ def test_numeric_discovery_latest_respects_the_explicit_order_claim(graph, monke
     if not ordered:
         graph = replace(graph, latest_selection_capabilities=tuple(
             replace(binding, order=None) for binding in graph.latest_selection_capabilities))
-    result = execute_dsl("objects from ztf via lasair\nwhere summary.detection_count >= 0\nlatest 1\nwith lightcurve via lasair\n",
+    result = execute_dsl("objects from ztf via lasair\nwhere summary.time.last_mjd >= 0\nlatest 1\nwith lightcurve via lasair\n",
                          graph=graph, registry=registry, executor=executor, continue_from=None)
     expected = sorted(rows, key=lambda row: (-row["jdmax"], row["objectId"]))[0]["objectId"]
     assert {summary_object_identity(p)[1] for p in result.portfolios} == {expected}
@@ -241,7 +245,7 @@ def test_offset_latest_requires_an_exhaustive_stable_sql_contract(tmp_path, chan
 @pytest.mark.parametrize("rows", [[], recorded_and_synthetic_rows()])
 def test_complete_empty_and_nonempty_populations_are_distinct(graph, monkeypatch, rows):
     _, registry, executor = replay(monkeypatch, rows)
-    result = execute_dsl("objects from ztf via lasair\nwhere summary.detection_count >= 0\n",
+    result = execute_dsl("objects from ztf via lasair\nwhere summary.time.last_mjd >= 0\n",
                          graph=graph, registry=registry, executor=executor, continue_from=None)
     assert len(result.portfolios) == len(rows)
 
@@ -253,7 +257,7 @@ def test_complete_empty_and_nonempty_populations_are_distinct(graph, monkeypatch
 def test_incomplete_or_error_discovery_never_becomes_a_successful_empty_result(graph, monkeypatch, failure, kwargs, message):
     _, registry, executor = replay(monkeypatch, recorded_and_synthetic_rows(), **kwargs)
     with pytest.raises(WorkflowExecutionError, match=message):
-        execute_dsl("objects from ztf via lasair\nwhere summary.detection_count >= 0\n",
+        execute_dsl("objects from ztf via lasair\nwhere summary.time.last_mjd >= 0\n",
                     graph=graph, registry=registry, executor=executor, continue_from=None)
 
 
@@ -276,7 +280,7 @@ def test_invalid_sql_declarations_fail_at_loading(tmp_path, change, message):
     elif change == "order":
         binding["sql"]["order_by"] = "objects.objectId; DROP TABLE objects"
     elif change == "transform":
-        binding["sql"]["subtract"] = 2400000.5  # count is not a JD
+        binding["sql"]["subtract"] = 0  # The mapped SQL epoch is in JD.
     elif change == "duplicate":
         document["predicate_bindings"]["query"].append(deepcopy(binding))
     elif change == "projection":
@@ -421,7 +425,7 @@ def test_native_sherlock_join_matches_complete_local_filter(graph, monkeypatch, 
 
 
 @pytest.mark.parametrize("ordered", [False, True])
-@pytest.mark.parametrize("mode", [None, "first", "last", "detection"])
+@pytest.mark.parametrize("mode", [None, "last", "detection"])
 def test_join_plan_keeps_conjunction_qualifiers_serialization_and_selection_order(graph, monkeypatch, mode, ordered):
     transport, registry, executor = sherlock_replay(monkeypatch)
     executor.policy = replace(executor.policy, default_auto_page_size=2)
@@ -430,18 +434,18 @@ def test_join_plan_keeps_conjunction_qualifiers_serialization_and_selection_orde
             replace(binding, order=None) for binding in graph.latest_selection_capabilities))
     context = "" if mode is None else f'{mode + " " if mode != "detection" else ""}within 10d\n'
     source = ('objects from ztf via lasair\n' + context + 'latest 1\n'
-              'where classification@sherlock:lasair.best.class = "AGN" and summary.detection_count >= 5\n'
+              'where classification@sherlock:lasair.best.class = "AGN" and summary.time.last_mjd >= 59010\n'
               'with lightcurve via lasair\n')
     validation = validate_dsl(source, graph=graph, continue_from=None)
     assert validation.is_runnable, validation.lowering_error
     step = validation.compilation.workflow.steps[0]
     plan = EndpointPlan.model_validate_json(plan_step(step, graph)[0].model_dump_json())
     assert plan.predicate_realization.residual == step.predicate
-    assert "objects.ncand >= 5" in plan.predicate_realization.params["conditions"]
+    assert "(objects.jdmax - 2400000.5) >= 59010" in plan.predicate_realization.params["conditions"]
     bound = bind_endpoint(step, plan, registry, reference_time=NOW)
     assert bound.params["conditions"].count(" ORDER BY ") == 1
     result = execute_dsl(source, graph=graph, registry=registry, executor=executor, reference_time=NOW, continue_from=None)
-    # First/detection membership does not bound an object's last detection.
+    # A detection window can keep an object whose latest detection is later.
     expected = "ZTF20bbbbbbb" if mode == "last" else "ZTF20ggggggg"
     assert {summary_object_identity(p)[1] for p in result.portfolios} == {expected}
     # Detection membership still requires the complete composite history path.

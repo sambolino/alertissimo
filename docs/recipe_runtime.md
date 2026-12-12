@@ -42,7 +42,7 @@ recipes:
             conditions:
               from: {call: 0, path: summary.identity.object_id}
             selected:
-              value: objects.objectId,objects.ramean,objects.decmean,objects.ncand,objects.jdmin,objects.jdmax
+              value: objects.objectId,objects.ramean,objects.decmean,objects.jdmax
             tables: {value: objects}
             limit: {value: 100}
             offset: {value: 0}

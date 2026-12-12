@@ -16,7 +16,7 @@ recipes:
         - endpoint: query
           params:
             selected:
-              value: objects.objectId,objects.ramean,objects.decmean,objects.ncand,objects.jdmin,objects.jdmax
+              value: objects.objectId,objects.ramean,objects.decmean,objects.jdmax
             tables: {value: objects}
     - time_selection:
         mode: detection
@@ -29,26 +29,12 @@ recipes:
         - endpoint: query
           params:
             selected:
-              value: objects.objectId,objects.ramean,objects.decmean,objects.ncand,objects.jdmin,objects.jdmax
+              value: objects.objectId,objects.ramean,objects.decmean,objects.jdmax
             tables: {value: objects}
             conditions: {from: step.time_context}
         - endpoint: lightcurves
           params:
             objectIds: {from: {call: 0, path: summary.identity.object_id}}
-    - time_selection:
-        mode: first
-        method: native
-        call: 0
-        payload: query
-        complete: true
-        time_scale: utc
-      calls:
-        - endpoint: query
-          params:
-            selected:
-              value: objects.objectId,objects.ramean,objects.decmean,objects.ncand,objects.jdmin,objects.jdmax
-            tables: {value: objects}
-            conditions: {from: step.time_context}
     - time_selection:
         mode: last
         method: native
@@ -60,7 +46,7 @@ recipes:
         - endpoint: query
           params:
             selected:
-              value: objects.objectId,objects.ramean,objects.decmean,objects.ncand,objects.jdmin,objects.jdmax
+              value: objects.objectId,objects.ramean,objects.decmean,objects.jdmax
             tables: {value: objects}
             conditions: {from: step.time_context}
     # A positive native Sherlock equality is required for these inner joins.
@@ -72,7 +58,7 @@ recipes:
             right_unique: true
           params:
             selected:
-              value: objects.objectId,objects.ramean,objects.decmean,objects.ncand,objects.jdmin,objects.jdmax,sherlock_classifications.classification,sherlock_classifications.classificationReliability,sherlock_classifications.description
+              value: objects.objectId,objects.ramean,objects.decmean,objects.jdmax,sherlock_classifications.classification,sherlock_classifications.classificationReliability,sherlock_classifications.description
             tables: {value: "objects,sherlock_classifications"}
     - time_selection:
         mode: detection
@@ -89,30 +75,12 @@ recipes:
             right_unique: true
           params:
             selected:
-              value: objects.objectId,objects.ramean,objects.decmean,objects.ncand,objects.jdmin,objects.jdmax,sherlock_classifications.classification,sherlock_classifications.classificationReliability,sherlock_classifications.description
+              value: objects.objectId,objects.ramean,objects.decmean,objects.jdmax,sherlock_classifications.classification,sherlock_classifications.classificationReliability,sherlock_classifications.description
             tables: {value: "objects,sherlock_classifications"}
             conditions: {from: step.time_context}
         - endpoint: lightcurves
           params:
             objectIds: {from: {call: 0, path: summary.identity.object_id}}
-    - time_selection:
-        mode: first
-        method: native
-        call: 0
-        payload: query
-        complete: true
-        time_scale: utc
-      calls:
-        - endpoint: query
-          sql_join:
-            left: objects.objectId
-            right: sherlock_classifications.objectId
-            right_unique: true
-          params:
-            selected:
-              value: objects.objectId,objects.ramean,objects.decmean,objects.ncand,objects.jdmin,objects.jdmax,sherlock_classifications.classification,sherlock_classifications.classificationReliability,sherlock_classifications.description
-            tables: {value: "objects,sherlock_classifications"}
-            conditions: {from: step.time_context}
     - time_selection:
         mode: last
         method: native
@@ -128,7 +96,7 @@ recipes:
             right_unique: true
           params:
             selected:
-              value: objects.objectId,objects.ramean,objects.decmean,objects.ncand,objects.jdmin,objects.jdmax,sherlock_classifications.classification,sherlock_classifications.classificationReliability,sherlock_classifications.description
+              value: objects.objectId,objects.ramean,objects.decmean,objects.jdmax,sherlock_classifications.classification,sherlock_classifications.classificationReliability,sherlock_classifications.description
             tables: {value: "objects,sherlock_classifications"}
             conditions: {from: step.time_context}
   confirm:
@@ -165,7 +133,7 @@ recipes:
             conditions:
               from: {call: 0, path: summary.identity.object_id}
             selected:
-              value: objects.objectId,objects.ramean,objects.decmean,objects.ncand,objects.jdmin,objects.jdmax
+              value: objects.objectId,objects.ramean,objects.decmean,objects.jdmax
             tables: {value: objects}
             limit: {value: 100}
             offset: {value: 0}
@@ -190,7 +158,7 @@ recipes:
           params:
             conditions: {from: {call: 0, path: summary.identity.object_id}}
             selected:
-              value: objects.objectId,objects.ramean,objects.decmean,objects.ncand,objects.jdmin,objects.jdmax
+              value: objects.objectId,objects.ramean,objects.decmean,objects.jdmax
             tables: {value: objects}
             limit: {value: 100}
             offset: {value: 0}
@@ -201,10 +169,12 @@ recipes:
       time_selection:
         mode: first
         method: material
-        call: 1
-        payload: query
+        call: 2
+        payload: lightcurve_candidates
         complete: true
         time_scale: utc
+        detection_identity: measurement.identity.source_id
+        reduction: min
       calls:
         - endpoint: cone
           params:
@@ -216,10 +186,13 @@ recipes:
           params:
             conditions: {from: {call: 0, path: summary.identity.object_id}}
             selected:
-              value: objects.objectId,objects.ramean,objects.decmean,objects.ncand,objects.jdmin,objects.jdmax
+              value: objects.objectId,objects.ramean,objects.decmean,objects.jdmax
             tables: {value: objects}
             limit: {value: 100}
             offset: {value: 0}
+        - endpoint: lightcurves
+          params:
+            objectIds: {from: {call: 0, path: summary.identity.object_id}}
     - latest_selection: {call: 1, complete: true}
       time_selection:
         mode: last
@@ -239,7 +212,7 @@ recipes:
           params:
             conditions: {from: {call: 0, path: summary.identity.object_id}}
             selected:
-              value: objects.objectId,objects.ramean,objects.decmean,objects.ncand,objects.jdmin,objects.jdmax
+              value: objects.objectId,objects.ramean,objects.decmean,objects.jdmax
             tables: {value: objects}
             limit: {value: 100}
             offset: {value: 0}
@@ -258,7 +231,7 @@ recipes:
             conditions:
               from: {call: 0, path: summary.identity.object_id}
             selected:
-              value: objects.objectId,objects.ramean,objects.decmean,objects.ncand,objects.jdmin,objects.jdmax
+              value: objects.objectId,objects.ramean,objects.decmean,objects.jdmax
             tables: {value: objects}
             limit: {value: 100}
             offset: {value: 0}
@@ -302,50 +275,10 @@ recipes:
             objectIds: {from: step.target.ids}
             lite: {value: false}
 
-# Numeric object summaries and finite native Sherlock labels. Conditions are compiled,
+# Full-history latest detection and finite native Sherlock labels. Conditions are compiled,
 # never supplied as target IDs. Every comparison operator is explicit.
 predicate_bindings:
   query:
-    - path: summary.detection_count
-      operator: "="
-      parameter: conditions
-      sql: {column: objects.ncand, subtract: 0, order_by: objects.objectId}
-    - path: summary.detection_count
-      operator: "<"
-      parameter: conditions
-      sql: {column: objects.ncand, subtract: 0, order_by: objects.objectId}
-    - path: summary.detection_count
-      operator: "<="
-      parameter: conditions
-      sql: {column: objects.ncand, subtract: 0, order_by: objects.objectId}
-    - path: summary.detection_count
-      operator: ">"
-      parameter: conditions
-      sql: {column: objects.ncand, subtract: 0, order_by: objects.objectId}
-    - path: summary.detection_count
-      operator: ">="
-      parameter: conditions
-      sql: {column: objects.ncand, subtract: 0, order_by: objects.objectId}
-    - path: summary.time.first_mjd
-      operator: "="
-      parameter: conditions
-      sql: {column: objects.jdmin, subtract: 2400000.5, order_by: objects.objectId}
-    - path: summary.time.first_mjd
-      operator: "<"
-      parameter: conditions
-      sql: {column: objects.jdmin, subtract: 2400000.5, order_by: objects.objectId}
-    - path: summary.time.first_mjd
-      operator: "<="
-      parameter: conditions
-      sql: {column: objects.jdmin, subtract: 2400000.5, order_by: objects.objectId}
-    - path: summary.time.first_mjd
-      operator: ">"
-      parameter: conditions
-      sql: {column: objects.jdmin, subtract: 2400000.5, order_by: objects.objectId}
-    - path: summary.time.first_mjd
-      operator: ">="
-      parameter: conditions
-      sql: {column: objects.jdmin, subtract: 2400000.5, order_by: objects.objectId}
     - path: summary.time.last_mjd
       operator: "="
       parameter: conditions

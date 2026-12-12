@@ -13,8 +13,7 @@ DEC = -6.0205001
 RADIUS_ARCSEC = 5.0
 LASAIR_SUMMARY_PARAMS = {
     "selected": (
-        "objects.objectId,objects.ramean,objects.decmean,objects.ncand,"
-        "objects.jdmin,objects.jdmax"
+        "objects.objectId,objects.ramean,objects.decmean,objects.jdmax"
     ),
     "tables": "objects",
     "limit": 100,

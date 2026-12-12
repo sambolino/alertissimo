@@ -19,7 +19,7 @@ def fixture_executor(fail_call):
         fixture_key("lasair", "ztf", "cone", ra=124.87996115142856, dec=-6.0205001, radius=5.0):
             CAPTURE + "cone_all.json",
         fixture_key("lasair", "ztf", "query", selected=(
-            "objects.objectId,objects.ramean,objects.decmean,objects.ncand,objects.jdmin,objects.jdmax"
+            "objects.objectId,objects.ramean,objects.decmean,objects.jdmax"
         ), tables="objects", limit=100, offset=0, conditions=f'objects.objectId IN ("{OBJECT_ID}")'):
             CAPTURE + "query_core.json",
         fixture_key("fink", "ztf", "objects", objectId=OBJECT_ID):

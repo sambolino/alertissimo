@@ -94,15 +94,9 @@ mappings:
   - cone#object
   - query#objectId
   summary@ztf:lasair.detection_count:
-  - object#objectData.ncand
-  - objects#objectData.ncand
-  - query#ncand
   - object#count_all_candidates
   - objects#count_all_candidates
   summary@ztf:lasair.time.first_mjd:
-  - object#objectData.jdmin
-  - objects#objectData.jdmin
-  - query#jdmin
   - object#objectData.discMjd
   - objects#objectData.discMjd
   summary@ztf:lasair.time.last_mjd:
@@ -564,13 +558,6 @@ transforms:
     object#sherlock.classificationReliability:
       type: to_float
       skip_null: true
-  summary@ztf:lasair.time.first_mjd:
-    object#objectData.jdmin:
-      type: jd_to_mjd
-    objects#objectData.jdmin:
-      type: jd_to_mjd
-    query#jdmin:
-      type: jd_to_mjd
   summary@ztf:lasair.time.last_mjd:
     object#objectData.jdmax:
       type: jd_to_mjd

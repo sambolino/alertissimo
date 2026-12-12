@@ -67,11 +67,12 @@ def enum_comparison(column: str, operator: str, value: Any, *, values: tuple) ->
     return f'{column} = "{value}"'
 
 
-def validate_time_window_options(*, first_column: str, last_column: str,
-                                 subtract: float, order_by: str, time_scale: str = "utc") -> None:
+def validate_time_window_options(*, last_column: str, subtract: float, order_by: str,
+                                 first_column: str | None = None, time_scale: str = "utc") -> None:
     from .temporal import validate_time_scale
     validate_time_scale(time_scale)
-    for column in (first_column, last_column, order_by):
+    columns = (last_column, order_by) if first_column is None else (first_column, last_column, order_by)
+    for column in columns:
         if not isinstance(column, str) or not _COLUMN.fullmatch(column):
             raise ValueError("invalid SQL time column or ordering identifier")
     if first_column == last_column:
@@ -80,11 +81,12 @@ def validate_time_window_options(*, first_column: str, last_column: str,
         raise ValueError("SQL time subtraction requires a finite number")
 
 
-def time_window_condition(*, time_context: Mapping, first_column: str,
-                          last_column: str, subtract: float, order_by: str, time_scale: str = "utc") -> str:
+def time_window_condition(*, time_context: Mapping, last_column: str, subtract: float, order_by: str,
+                          first_column: str | None = None, time_scale: str = "utc") -> str:
     """Encode a resolved window using declared summary columns and subtraction.
 
-    Detection mode is a safe summary-overlap prefilter, never an existence proof.
+    Detection mode prefilters using the latest epoch and, when declared, the first.
+    Without a verified first column, only the lower bound is safe.
     A recipe must supply required detection evidence for actual membership.
     First/last modes encode the corresponding closed summary-time interval.
 
@@ -95,21 +97,25 @@ def time_window_condition(*, time_context: Mapping, first_column: str,
     validate_time_window_options(first_column=first_column, last_column=last_column,
                                  subtract=subtract, order_by=order_by, time_scale=time_scale)
     mode = time_context.get("mode", "detection")
+    lower_column = first_column if mode == "first" else last_column
+    if lower_column is None:
+        raise ValueError("SQL first-detection window requires a first column")
     start, end = time_bound(time_context=time_context, bound="range", encoding="mjd", mode=mode, time_scale=time_scale)
-    lower_column = last_column if mode in ("detection", "last") else first_column
-    upper_column = first_column if mode in ("detection", "first") else last_column
-    lower = numeric_comparison(lower_column, ">=", start, subtract=subtract)
-    upper = numeric_comparison(upper_column, "<=", end, subtract=subtract)
-    conditions = [lower, upper]
+    upper_column = last_column if mode == "last" else first_column
+    conditions = [numeric_comparison(lower_column, ">=", start, subtract=subtract)]
+    if upper_column is not None:
+        conditions.append(numeric_comparison(upper_column, "<=", end, subtract=subtract))
     if subtract == 2400000.5:
         # One second is wider than double rounding across datetime's supported
         # JD range. Pad encoded numbers, avoiding datetime min/max overflow;
         # nextafter ensures the prefilter bounds round outwards as well.
         padding_days = 1 / 86400
         native_start = math.nextafter(start + subtract - padding_days, -math.inf)
-        native_end = math.nextafter(end + subtract + padding_days, math.inf)
-        conditions[:0] = [numeric_comparison(lower_column, ">=", native_start),
-                          numeric_comparison(upper_column, "<=", native_end)]
+        prefilter = [numeric_comparison(lower_column, ">=", native_start)]
+        if upper_column is not None:
+            native_end = math.nextafter(end + subtract + padding_days, math.inf)
+            prefilter.append(numeric_comparison(upper_column, "<=", native_end))
+        conditions[:0] = prefilter
     return " AND ".join(f"({condition})" for condition in conditions) + f" ORDER BY {order_by}"
 
 
