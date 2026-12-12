@@ -152,6 +152,13 @@ def executor(monkeypatch, transport, *, max_pages=8):
 def test_time_membership_precedes_classification_then_optional_latest(graph, monkeypatch, broker, mode, latest, spatial):
     source = program(broker, mode, latest, spatial=spatial)
     validation = validate_dsl(source, graph=graph, continue_from=None)
+    if broker == "lasair" and mode == "first" and not spatial:
+        # The SQL route only provides the first epoch in the latest alert window.
+        assert not validation.is_runnable
+        assert isinstance(validation.lowering_error, SurfaceLoweringError)
+        assert validation.lowering_error.code == "deferred_capability"
+        assert "first within requires a declared candidate-time translation" in str(validation.lowering_error)
+        return
     assert validation.is_runnable, validation.lowering_error
     transport = TemporalTransport()
     result = execute_dsl(source, graph=graph, executor=executor(monkeypatch, transport),
@@ -180,7 +187,13 @@ def test_time_membership_precedes_classification_then_optional_latest(graph, mon
     else:
         assert len(fink_calls) == 1 and set(fink_calls[0]["objectId"].split(",")) == TEMPORAL[mode]
     history_calls = [params for _, name, params in transport.calls if name in {"query_lightcurve", "lightcurves"}]
-    assert len(history_calls) == ((len(IDS) if broker == "alerce" else 1) if mode == "detection" else 0)
+    if broker == "lasair" and mode in {"detection", "first"}:
+        (history_call,) = history_calls
+        assert set(history_call["objectIds"].split(",")) == set(IDS)
+    elif mode == "detection":
+        assert len(history_calls) == len(IDS)
+    else:
+        assert not history_calls
     for portfolio in result.portfolios:
         assert sum(record.semantic_type == "measurement@ztf:fink" for record in portfolio.records) == 2
         if mode == "detection":
