@@ -80,12 +80,10 @@ def test_citation_only_sources_preserve_interpretation_digests(broker, origin):
     policy = load_policy(broker, origin)
     producers = [method["producer"] for method in policy["classifiers"]]
     expected = _interpretation_digest(policy, producers)
+    assert any(method.get("citation_sources") for method in policy["classifiers"])
     for method in policy["classifiers"]:
-        retained = [source for source in method.get("sources", ()) if not source.startswith("citation:")]
-        if retained:
-            method["sources"] = retained
-        else:
-            method.pop("sources", None)
+        assert all(not source.startswith("citation:") for source in method.get("sources", ()))
+        method.pop("citation_sources", None)
     assert _interpretation_digest(policy, producers) == expected
 
 

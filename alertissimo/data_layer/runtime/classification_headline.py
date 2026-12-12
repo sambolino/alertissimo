@@ -248,17 +248,11 @@ def _interpretation_digest(policy, producers, *, headline=False):
     Aliases are resolved into IR codes before execution. Unrelated taxonomy nodes,
     non-selected classifiers and inventory-level narrative do not own this result.
     """
-    entries = []
-    for producer in producers:
-        method = next(method for method in policy["classifiers"] if method["producer"] == producer)
-        sources = method.get("sources", ())
-        if any(source.startswith("citation:") for source in sources):
-            # Attribution routing is independent of this interpretation contract.
-            method = dict(method)
-            scientific_sources = [source for source in method.pop("sources") if not source.startswith("citation:")]
-            if scientific_sources:
-                method["sources"] = scientific_sources
-        entries.append(method)
+    methods = {method["producer"]: method for method in policy["classifiers"]}
+    entries = [
+        {key: value for key, value in methods[producer].items() if key != "citation_sources"}
+        for producer in producers
+    ]
     nodes = {node["code"]: node for node in load_taxonomy()["nodes"]}
     used = set()
     for method in entries:
@@ -797,7 +791,7 @@ def validate_policy(policy: Mapping) -> None:
         if (not isinstance(method, dict) or required_method - set(method)
             or set(method) - required_method - {
                 "versions", "version_rule", "basis", "input_survey_field",
-                "latest_observation", "allow_rank_one", "sources",
+                "latest_observation", "allow_rank_one", "sources", "citation_sources",
             }):
             raise HeadlinePolicyError("invalid classifier declaration")
         producer = method["producer"]

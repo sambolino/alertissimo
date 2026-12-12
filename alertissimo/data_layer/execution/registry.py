@@ -99,7 +99,7 @@ def _endpoint_citations(value, *, context):
 def endpoint_citation_subjects(broker: str, origin: str, *, root: Path = PROVIDERS_ROOT):
     """Return the declared services, catalogues and classifiers for each physical route.
 
-    A classifier's ``citation:payload#field`` source documents attribution
+    A classifier's ``citation_sources`` entries document attribution
     without adding interpretation evidence or changing its policy digest.
     """
     pair = root / broker / origin
@@ -140,11 +140,19 @@ def endpoint_citation_subjects(broker: str, origin: str, *, root: Path = PROVIDE
                 result[endpoint][group].add(producer)
 
     for method in methods:
+        citation_sources = method.get("citation_sources", [])
+        if (not isinstance(citation_sources, list) or
+                any(not isinstance(source, str) for source in citation_sources)):
+            raise ValueError(f"{pair}: classifier {method['producer']} citation_sources must be a list of references")
         for source in method.get("sources", ()):
-            payload, separator, _ = source.removeprefix("citation:").partition("#")
+            payload, separator, _ = source.partition("#")
             endpoint = payload_routes.get(payload, payload)
             if separator and endpoint in result:
                 result[endpoint]["classifiers"].add(method["producer"])
-            elif source.startswith("citation:"):
+        for source in citation_sources:
+            payload, separator, field = source.partition("#")
+            endpoint = payload_routes.get(payload, payload)
+            if not separator or not field.strip() or endpoint not in result:
                 raise ValueError(f"{pair}: classifier {method['producer']} has unknown citation source {source!r}")
+            result[endpoint]["classifiers"].add(method["producer"])
     return result

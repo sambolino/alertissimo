@@ -533,7 +533,7 @@ def _build_capability_graph(root: Path, content_digest: bytes) -> CapabilityGrap
                 partition.get("mode"), partition.get("field"),
             ))
 
-            if {"assembly", "terminal_values", "row_filter"} & spec.keys():
+            if {"assembly", "terminal_values", "row_filter", "crossmatch_distance_tolerance_arcsec"} & spec.keys():
                 if semantic_model is None:
                     semantic_model = SemanticPathModel.from_ontology()
                 try:

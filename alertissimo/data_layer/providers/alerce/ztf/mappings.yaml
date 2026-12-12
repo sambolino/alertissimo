@@ -105,6 +105,7 @@ payloads:
     description: catshtm_conesearch response payload.
     endpoint: catshtm_conesearch
   catshtm_crossmatch:
+    crossmatch_distance_tolerance_arcsec: 0.01
     path: '[]'
     object_partition: {mode: single}
     description: Candidate-centred nearest associations; native catalogue keys and unit/value pairs.

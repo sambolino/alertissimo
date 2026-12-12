@@ -3,6 +3,7 @@ origin: lsst
 description: Authoritative semantic mappings for captured ALeRCE 2.3.1 LSST payloads.
 payloads:
   catshtm_crossmatch:
+    crossmatch_distance_tolerance_arcsec: 0.01
     endpoint: catshtm_crossmatch
     path: '[]'
     object_partition: {mode: single}

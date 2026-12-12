@@ -17,8 +17,8 @@
   "classifiers": [
     {
       "producer": "sdss_dr10",
-      "sources": [
-        "citation:catshtm_crossmatch#SDSS/DR10.type.value"
+      "citation_sources": [
+        "catshtm_crossmatch#SDSS/DR10.type.value"
       ],
       "kind": "reported",
       "description": "SDSS DR10 PhotoObjAll matched-source type.",
@@ -44,8 +44,8 @@
     },
     {
       "producer": "ukidss_dr10",
-      "sources": [
-        "citation:catshtm_crossmatch#UKIDSS.PSTAR.value"
+      "citation_sources": [
+        "catshtm_crossmatch#UKIDSS.PSTAR.value"
       ],
       "kind": "score_only",
       "description": "UKIDSS DR10 WFCAM merged matched-source probabilities.",
@@ -77,9 +77,9 @@
     },
     {
       "producer": "stamp_classifier_rubin_beta_20260421",
-      "sources": [
-        "citation:query_probabilities#classifier_name",
-        "citation:query_objects#classifier_name"
+      "citation_sources": [
+        "query_probabilities#classifier_name",
+        "query_objects#classifier_name"
       ],
       "kind": "model",
       "version_rule": "exact",
@@ -104,11 +104,13 @@
       "kind": "model",
       "description": "Native classifier name: stamp_classifier_rubin_beta. The reviewed vocabulary retains this classifier's own label domain; it is not a default headline and no cross-model probability equivalence is inferred.",
       "sources": [
-        "citation:query_probabilities#classifier_name",
-        "citation:query_objects#classifier_name",
         "alertissimo/data_layer/providers/alerce/lsst/mappings.yaml",
         "tests/fixtures/alerce/lsst/query_objects.json",
         "tests/fixtures/alerce/lsst/query_probabilities.json"
+      ],
+      "citation_sources": [
+        "query_probabilities#classifier_name",
+        "query_objects#classifier_name"
       ],
       "vocabulary": [
         {"label": "AGN", "codes": [2332], "scope": "candidate", "status": "candidate"},
