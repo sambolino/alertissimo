@@ -129,7 +129,8 @@ def test_alerce_walk_verifies_only_an_ordered_prefix_and_never_refills(graph, mo
 @pytest.mark.parametrize("broker", ["alerce", "lasair"])
 def test_ties_are_stable_across_pages_and_walk_stops_early(graph, broker):
     executor = Executor(size=90, ties=True, page_size=2)
-    source = (f"objects from ztf via {broker}\nwhere summary.detection_count >= 0\nlatest 3")
+    field = "detection_count" if broker == "alerce" else "time.last_mjd"
+    source = f"objects from ztf via {broker}\nwhere summary.{field} >= 0\nlatest 3"
     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
     expected = sorted(executor.ids, key=lambda identity: (-executor.recency[identity], identity))[:3]
     assert ids(result.portfolios) == expected
@@ -309,7 +310,7 @@ def test_walked_misses_only_settle_absence_after_exhaustion(graph, exhausted, ex
 
 def test_sql_order_violation_uses_the_existing_identity_scan_for_fallback(graph):
     executor = Executor(size=30, broken=True, page_size=2)
-    source = "objects from ztf via lasair\nwhere summary.detection_count >= 0\nlatest 5"
+    source = "objects from ztf via lasair\nwhere summary.time.last_mjd >= 0\nlatest 5"
     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
     assert ids(result.portfolios) == list(reversed(executor.ids))[:5]
     receipt = result.run.steps[0].latest_walk

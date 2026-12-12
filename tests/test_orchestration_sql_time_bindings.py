@@ -44,7 +44,22 @@ def contract(tmp_path, mode="last"):
     dest = root / "lasair/ztf"
     shutil.copytree(PROVIDERS_ROOT / "lasair/ztf", dest)
     endpoints_path, recipes_path = dest / "endpoints.yaml", dest / "capabilities.yaml"
+    mapping_path = dest / "mappings.yaml"
+    mapping = yaml.safe_load(mapping_path.read_text())
     endpoints, recipes = yaml.safe_load(endpoints_path.read_text()), yaml.safe_load(recipes_path.read_text())
+    # This synthetic schema has verified full-history SQL count and first epoch.
+    mapping["mappings"]["summary@ztf:lasair.time.first_mjd"].append("query#jdmin")
+    mapping["mappings"]["summary@ztf:lasair.detection_count"].append("query#ncand")
+    mapping["transforms"]["summary@ztf:lasair.time.first_mjd"] = {"query#jdmin": {"type": "jd_to_mjd"}}
+    mapping_path.write_text(yaml.safe_dump(mapping, sort_keys=False))
+    for field, column, subtract in (("time.first_mjd", "jdmin", 2400000.5), ("detection_count", "ncand", 0)):
+        for operator in (">=", "<="):
+            recipes["predicate_bindings"]["query"].append({
+                "path": f"summary.{field}", "operator": operator, "parameter": "conditions",
+                "sql": {"column": f"objects.{column}", "subtract": subtract, "order_by": "objects.objectId"},
+            })
+    for item in recipes["recipes"]["semantic_search"]:
+        item["calls"][0]["params"]["selected"]["value"] += ",objects.jdmin,objects.ncand"
     # Isolate this binding fixture from production temporal alternatives.
     recipes["recipes"]["semantic_search"] = [item for item in recipes["recipes"]["semantic_search"]
                                              if "time_selection" not in item]

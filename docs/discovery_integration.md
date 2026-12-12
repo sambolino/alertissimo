@@ -67,7 +67,7 @@ request can fail explicitly when execution cannot establish the required evidenc
 | ALeRCE / LSST | Existing class/model/probability discovery and raw first/last MJD minima | Admitted | Admitted with TAI bounds: complete ordinary-detection history for default within; native extrema for first/last, including cones | Admitted with UTC comparison keys; unwindowed/native first/last can walk, composite detection membership evaluates before ranking |
 | Fink / ZTF | Eight ordinary class-index labels and the bounded anomaly-tag route | Admitted with `n=10000` mitigation and a fixed possible-truncation caveat | Default `within` on class and anomaly-tag routes | Held because historical class or tag recency and capped histories cannot establish current object recency |
 | Fink / LSST | Deferred: mandatory physical search inputs have no generic semantic recipe translation | Admitted with a fixed possible-truncation caveat | Reviewed upstream block: per-pixel cap plus unexplained omissions of known objects below that cap | Blocked by the incomplete discovery population; ID-bounded queries unchanged |
-| Lasair / ZTF | Admitted finite numeric summary conjunctions and native Sherlock label equality; no bare unconstrained scan | Admitted; compact summary supplement retained | All three admitted through declared SQL/summary/history evidence | Admitted for SQL discovery and unpredicated cones; cone summary coverage is required |
+| Lasair / ZTF | Admitted numeric last-epoch conjunctions and native Sherlock label equality | Admitted with a compact summary supplement | SQL: detection and last. Cone: detection, first and last | Admitted for SQL discovery and unpredicated cones; cone summary coverage is required |
 | Lasair / LSST | Admitted finite numeric summary conjunctions or declared time windows; no bare unconstrained scan | Admitted | First/last use TAI extrema; default requires identified histories agreeing with their reported source count | Admitted SQL walk and complete cone-summary ranking, with explicit TAI comparison keys |
 | ANTARES / ZTF | Admitted numeric RA/Dec conditions scoped to mapped ZTF identities; coordinate condition required | Admitted as its existing shared-sky population | All three admitted on scoped coordinate search and native cones, using complete identified UTC histories | Complete history evaluation on both routes, then global ranking; mixed-survey index update order is not a ZTF walk contract |
 | ANTARES / LSST | Admitted numeric RA/Dec conditions scoped to the mapped LSST identity array | Admitted; plain binding unchanged | All three admitted on scoped coordinate search and native cones, using identified full LSST histories and TAI comparisons | Complete history evaluation on both routes, then global ranking; native mixed-survey update order is not an LSST walk contract |
@@ -120,12 +120,15 @@ Important provider limits:
   rechecked against actual returned producer/class material; absence is not a
   matching classification. Do not infer new join tables from a client parameter.
 - Lasair ZTF SQL discovery supports numeric `=`, `<`, `<=`, `>`, `>=` conjunctions
-  on `summary.detection_count`, `summary.time.first_mjd`, `summary.time.last_mjd`.
-  The audited Sherlock join also admits
+  on `summary.time.last_mjd`. The SQL schema has no verified full-history first epoch
+  or detection count. Detection windows use the latest epoch as a lower bound
+  and check membership with complete fetched light curves. Cone `first within`
+  selects the earliest identified detection from those histories. The audited Sherlock join also admits
   eight native label equalities: `AGN`, `BS`, `CV`, `NT`, `ORPHAN`, `SN`,
   `UNCLEAR`, `VS`. `!=`, OR/NOT, other joins, untranslated fields
   and arbitrary raw SQL lowering remain deferred. Initial predicates on thin-ID
-  cone/latest discovery remain deferred; use the admitted SQL route for those summary conditions.
+  cone/latest discovery remain deferred. After an explicit object lookup, local filters
+  can use the full-history first epoch and detection count.
 - Fink admits eight ordinary class streams: `SN candidate`, `Early SN Ia candidate`,
   `Kilonova candidate`, `Microlensing candidate`, `Tracklet`, `Solar System MPC`,
   `Solar System candidate`, `Ambiguous`.

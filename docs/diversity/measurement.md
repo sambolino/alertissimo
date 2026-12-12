@@ -299,26 +299,14 @@ One portfolio for SN 2023ixf, with each broker's measurements in its own channel
 
 ## 8. What is not there, and why
 
-**Defects found while writing this document,** all to be fixed in follow-up work:
-
-> **Limitation**
-> **Lasair/ZTF's object summary covers only the last 30 days.** Lasair's `jdmin`, `jdmax` and `ncand` describe the history carried by the latest alert, which reaches back 30 days, not the object's whole history. For SN 2023ixf the summary says 13 detections, the first on 9 January 2026, while Lasair's own light curve has 109 distinct detections, from 19 May 2023. Lasair reports the true discovery date in another field, and Alertissimo keeps that too, but the summary's detection count and first time are wrong for any object whose detections span more than 30 days. Summary conditions and `first within` on Lasair/ZTF are affected.
-
-Compare the same question asked of ALeRCE and of Lasair:
+**Lasair/ZTF's full history.** For SN 2023ixf, the discovery epoch is 19 May 2023 (MJD 60083.32300) and the broker reports 111 detections. Its latest alert carries only 30 days of history, with 13 detections starting on 9 January 2026. An object lookup uses the broker's full-history values, so this filter keeps the supernova:
 
 ```dsl
-objects ZTF23aaklqou, ZTF26aaonmha, ZTF26abbrrpr, ZTF20aaywnna, ZTF26aahjpbx from ztf via alerce
-with lightcurve via alerce
-filter summary@ztf:alerce.detection_count > 20
-```
-
-```dsl
-objects ZTF23aaklqou, ZTF26aaonmha, ZTF26abbrrpr, ZTF20aaywnna, ZTF26aahjpbx from ztf via lasair
-with lightcurve via lasair
+objects ZTF23aaklqou from ztf via lasair
 filter summary@ztf:lasair.detection_count > 20
 ```
 
-ALeRCE keeps SN 2023ixf (111 detections), SN 2026gzf (39) and AT 2026ekf (28). Lasair today keeps only AT 2026ekf, the one object whose detections all fall within 30 days: its summary says 13 for SN 2023ixf and 14 for SN 2026gzf. The first detection times are off in the same way, for SN 2026gzf (25 April instead of 22 March) as much as for 3C 273 (April 2022 instead of spring 2020). The same window decides time selection:
+This cone also keeps SN 2023ixf. It checks the earliest detection in Lasair's complete fetched light curve:
 
 ```dsl
 objects from ztf via lasair
@@ -326,7 +314,7 @@ inside (210.910674, 54.31165, 10arcsec)
 first within ["2023-05-01T00:00:00Z", "2023-06-01T00:00:00Z"]
 ```
 
-Today this returns nothing, although SN 2023ixf was discovered in that window.
+Lasair's SQL discovery cannot filter on full-history counts or first epochs. Use an object lookup for a local summary filter, or a cone to select by first detection.
 
 **Rubin forced flux by image.** At MJD 61230.41793 TAI, the AT 2026qhm r-band Fink capture gives 2695.3 nJy on the difference image at the DiaObject position and 5706.1 nJy on the visit image at the DiaSource position. The same forced-source row also gives 5581.4 nJy on the visit image at the DiaObject position. Alertissimo v39 keeps the visit and difference fluxes on separate paths and preserves the source row for each. DiaObject science-image weighted means and their uncertainties use `summary@lsst:<broker>.science_image.forced_photometry.<band>.psf.flux.mean` and its `.error` leaf.
 
@@ -340,4 +328,4 @@ Today this returns nothing, although SN 2023ixf was discovered in that window.
 **Not computed by Alertissimo.** Alertissimo doesn't convert magnitudes and fluxes, correct for extinction, recompute limits, merge light curves or fit models. Those are scientific choices, and the data you get back is the brokers' own, ready for them.
 
 > **For astronomers**
-> Lasair/ZTF: for SN 2023ixf, `objectData.jdmin` = JD 2461049.9927 (MJD 61049.49271) and `ncand` = 13 match exactly the 13 detections within 30 days before the last detection (MJD 61076.49521); `discMjd` = 60083.32300 and `count_all_candidates` = 111 match the full history. The mappings list `jdmin` before `discMjd` for `summary.time.first_mjd`, and `ncand` before `count_all_candidates` for `detection_count`; Lasair's SQL route (`query#jdmin`, `query#ncand`) has only the windowed columns. Rubin: `DiaForcedSource.psfFlux` maps to `forced_photometry.<band>.psf.flux`. `DiaSource.scienceFlux` and the delivered `DiaForcedSource.scienceFlux` map under `science_image`. The `forced_PsfFlux_flag*` fields describe the visit-image measurement and follow it. Legacy Fink and Lasair `fpFluxMean` aggregates stay in the receipt until their image and unit are established. [Rubin PPDB schema](https://sdm-schemas.lsst.io/ppdb.html) Ledgers: each pair's `unmapped_fields.yaml`. Rubin cones: ALeRCE's request takes the execution policy's `default_auto_page_size` (1000), and ALeRCE/Rubin's `query_objects` declares no `auto_page_size_max`, so the service answers 422 (`page_size` ≤ 200). ANTARES's Rubin cone returned loci ANT2020fcb44 and ANT2020h7ata as `summary@lsst:antares` with an ANTARES locus ID and position but no `identity.object_id`.
+> Lasair/ZTF: `objectData.discMjd` supplies `summary.time.first_mjd` and `count_all_candidates` supplies `summary.detection_count`. The windowed `jdmin` and `ncand` stay in the raw receipts. `jdmax` still supplies `summary.time.last_mjd`: for SN 2023ixf it is MJD 61076.49521. The [Lasair ZTF schema](https://lasair-ztf.lsst.ac.uk/schema/) lists the windowed SQL columns. Rubin: `DiaForcedSource.psfFlux` maps to `forced_photometry.<band>.psf.flux`. `DiaSource.scienceFlux` and the delivered `DiaForcedSource.scienceFlux` map under `science_image.forced_photometry`. The `forced_PsfFlux_flag*` fields describe the visit-image measurement and follow it. Legacy Fink and Lasair `fpFluxMean` aggregates stay in the receipt until their image and unit are established. [Rubin PPDB schema](https://sdm-schemas.lsst.io/ppdb.html) Ledgers: each pair's `unmapped_fields.yaml`. Rubin cones: ALeRCE's request takes the execution policy's `default_auto_page_size` (1000), and ALeRCE/Rubin's `query_objects` declares no `auto_page_size_max`, so the service answers 422 (`page_size` ≤ 200). ANTARES's Rubin cone returned loci ANT2020fcb44 and ANT2020h7ata as `summary@lsst:antares` with an ANTARES locus ID and position but no `identity.object_id`.

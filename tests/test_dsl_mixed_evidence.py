@@ -188,7 +188,7 @@ def test_mixed_condition_composes_with_existing_time_and_latest_boundaries(graph
 
 
 def test_composite_discovery_can_supply_required_summary_fields(graph):
-    condition = f'summary@ztf:lasair.detection_count >= 5 and {IA_PROB} >= 0.8 and {PROB} >= 0.8'
+    condition = f'summary@ztf:lasair.time.last_mjd >= 59000 and {IA_PROB} >= 0.8 and {PROB} >= 0.8'
     executor = Executor()
     result = execute_dsl(program(condition, latest=1, broker="lasair"), graph=graph, executor=executor, continue_from=None)
     assert identities(result.portfolios) == [IDS[1]]
@@ -196,7 +196,7 @@ def test_composite_discovery_can_supply_required_summary_fields(graph):
     assert [name for _, name, _ in executor.calls] == ["cone", "query", "objects"]
     owner = (result.workflow.steps[0],)
     predicate = result.workflow.steps[-1].predicate
-    summary = "summary@ztf:lasair.detection_count"
+    summary = "summary@ztf:lasair.time.last_mjd"
     assert summary in initial_material_gaps(predicate, owner, graph, discovery_only=True)
     assert summary not in initial_material_gaps(predicate, owner, graph)
     replayed = normalize_workflow_execution(result.staged.execution, graph=graph)
@@ -212,14 +212,14 @@ def test_optional_or_unprojected_summary_cannot_establish_mixed_admission(graph,
             if (recipe.broker, recipe.origin, recipe.op) == ("lasair", "ztf", "cone_search"):
                 calls = []
                 for call in recipe.calls:
-                    params = tuple(replace(param, source=ConstantValueSource(param.source.value.replace("objects.ncand,", "")))
+                    params = tuple(replace(param, source=ConstantValueSource(param.source.value.replace(",objects.jdmax", "")))
                                    if call.endpoint == "query" and param.parameter == "selected" else param
                                    for param in call.params)
                     calls.append(replace(call, params=params))
                 recipe = replace(recipe, calls=tuple(calls))
             recipes.append(recipe)
         altered = replace(graph, recipe_capabilities=tuple(recipes))
-    condition = f'summary@ztf:lasair.detection_count >= 5 and {IA_PROB} >= 0.8'
+    condition = f'summary@ztf:lasair.time.last_mjd >= 59000 and {IA_PROB} >= 0.8'
     source = program(condition, broker="lasair", latest=1 if change == "projection" else None)
     validation = validate_dsl(source, graph=altered, continue_from=None)
     assert validation.is_valid and not validation.is_runnable

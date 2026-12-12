@@ -281,6 +281,30 @@ unmapped:
     reason: 'specialist detail: kept raw, mapped on request'
     note: Specialized integer count by sign, reliability, night, band or limit status; total detection count
       is a separate field.
+- object#objectData.jdmin:
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Latest alert's 30-day history. SN 2023ixf (ZTF23aaklqou) had
+      JD 2461049.99271 (MJD 61049.49271); objectData.discMjd is MJD 60083.32300 in the 2026-12-12 capture.
+- objects#objectData.jdmin:
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Latest alert's 30-day history. SN 2023ixf (ZTF23aaklqou) had
+      JD 2461049.99271 (MJD 61049.49271); objectData.discMjd is MJD 60083.32300 in the 2026-12-12 capture.
+- query#jdmin:
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Latest alert's 30-day history. SN 2023ixf (ZTF23aaklqou) had
+      JD 2461049.99271 (MJD 61049.49271); objectData.discMjd is MJD 60083.32300 in the 2026-12-12 capture.
+- object#objectData.ncand:
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Latest alert's 30-day history. SN 2023ixf (ZTF23aaklqou) had
+      13 detections; count_all_candidates is 111 in the 2026-12-12 capture.
+- objects#objectData.ncand:
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Latest alert's 30-day history. SN 2023ixf (ZTF23aaklqou) had
+      13 detections; count_all_candidates is 111 in the 2026-12-12 capture.
+- query#ncand:
+    reason: 'specialist detail: kept raw, mapped on request'
+    note: Latest alert's 30-day history. SN 2023ixf (ZTF23aaklqou) had
+      13 detections; count_all_candidates is 111 in the 2026-12-12 capture.
 - object#count_noncandidate:
     reason: 'specialist detail: kept raw, mapped on request'
     note: Specialized integer count by sign, reliability, night, band or limit status; total detection count

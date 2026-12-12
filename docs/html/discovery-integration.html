@@ -153,9 +153,9 @@ request can fail explicitly when execution cannot establish the required evidenc
 </tr>
 <tr>
 <td>Lasair / ZTF</td>
-<td>Admitted finite numeric summary conjunctions and native Sherlock label equality; no bare unconstrained scan</td>
-<td>Admitted; compact summary supplement retained</td>
-<td>All three admitted through declared SQL/summary/history evidence</td>
+<td>Admitted numeric last-epoch conjunctions and native Sherlock label equality</td>
+<td>Admitted with a compact summary supplement</td>
+<td>SQL: detection and last. Cone: detection, first and last</td>
 <td>Admitted for SQL discovery and unpredicated cones; cone summary coverage is required</td>
 </tr>
 <tr>
@@ -223,12 +223,15 @@ missing provider capability.</p>
   rechecked against actual returned producer/class material; absence is not a
   matching classification. Do not infer new join tables from a client parameter.</li>
 <li>Lasair ZTF SQL discovery supports numeric <code>=</code>, <code>&lt;</code>, <code>&lt;=</code>, <code>&gt;</code>, <code>&gt;=</code> conjunctions
-  on <code>summary.detection_count</code>, <code>summary.time.first_mjd</code>, <code>summary.time.last_mjd</code>.
-  The audited Sherlock join also admits
+  on <code>summary.time.last_mjd</code>. The SQL schema has no verified full-history first epoch
+  or detection count. Detection windows use the latest epoch as a lower bound
+  and check membership with complete fetched light curves. Cone <code>first within</code>
+  selects the earliest identified detection from those histories. The audited Sherlock join also admits
   eight native label equalities: <code>AGN</code>, <code>BS</code>, <code>CV</code>, <code>NT</code>, <code>ORPHAN</code>, <code>SN</code>,
   <code>UNCLEAR</code>, <code>VS</code>. <code>!=</code>, OR/NOT, other joins, untranslated fields
   and arbitrary raw SQL lowering remain deferred. Initial predicates on thin-ID
-  cone/latest discovery remain deferred; use the admitted SQL route for those summary conditions.</li>
+  cone/latest discovery remain deferred. After an explicit object lookup, local filters
+  can use the full-history first epoch and detection count.</li>
 <li>Fink admits eight ordinary class streams: <code>SN candidate</code>, <code>Early SN Ia candidate</code>,
   <code>Kilonova candidate</code>, <code>Microlensing candidate</code>, <code>Tracklet</code>, <code>Solar System MPC</code>,
   <code>Solar System candidate</code>, <code>Ambiguous</code>.

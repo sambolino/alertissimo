@@ -1132,7 +1132,10 @@ def load_provider_capabilities(
                     sql_bindings = tuple(item for item in call_bindings if item.sql_column is not None)
                     for name in composable_sql:
                         options = time_context_declaration(declarations[name])["binding"]["adapter_options"]
-                        for field, column in (("first_mjd", options["first_column"]), ("last_mjd", options["last_column"])):
+                        time_columns = (("first_mjd", options.get("first_column")), ("last_mjd", options["last_column"]))
+                        for field, column in time_columns:
+                            if column is None:
+                                continue
                             for operator in (">=", "<="):
                                 if not any(item.parameter == name and item.semantic_path == f"summary.time.{field}"
                                            and item.operator == operator and item.sql_column == column
