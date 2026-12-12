@@ -1,0 +1,3288 @@
+diff --git a/alertissimo/data_layer/providers/alerce/lsst/endpoints.yaml b/alertissimo/data_layer/providers/alerce/lsst/endpoints.yaml
+index 4746430c193241fedd49960fec8903069897a390..ddc5575047c9a3698de30130b33e60f81197ef53 100644
+--- a/alertissimo/data_layer/providers/alerce/lsst/endpoints.yaml
++++ b/alertissimo/data_layer/providers/alerce/lsst/endpoints.yaml
+@@ -811,6 +811,16 @@ endpoints:
+             apass: APASS
+             galex_dr6plus7: GALEX
+             skymapper: SkyMapper
++            crts_periodic_variables: CRTS_per_var
++            cosmos: Cosmos
++            iphas_dr2: IPHAS
++            spitzer_irac_gc: IRACgc
++            spitzer_sage: SAGE
++            ptf_photometric_catalogue: PTFpc
++            sdss_dr14_spectroscopic: SpecSDSS
++            vista_viking: VISTAviking
++            vst_atlas_dr3: VSTatlas
++            vst_kids_dr3: VSTkids
+         response_key_from: catalog_name
+     params:
+       ra:
+@@ -858,6 +868,16 @@ endpoints:
+         - apass
+         - galex_dr6plus7
+         - skymapper
++        - crts_periodic_variables
++        - cosmos
++        - iphas_dr2
++        - spitzer_irac_gc
++        - spitzer_sage
++        - ptf_photometric_catalogue
++        - sdss_dr14_spectroscopic
++        - vista_viking
++        - vst_atlas_dr3
++        - vst_kids_dr3
+       format:
+         type: string
+         default: json
+diff --git a/alertissimo/data_layer/providers/alerce/lsst/mappings.yaml b/alertissimo/data_layer/providers/alerce/lsst/mappings.yaml
+index 5c4ebe01df56b09beee4005b5b493d10c2686622..30b392a4d7166ef69dab31b51e8255dd906d6036 100644
+--- a/alertissimo/data_layer/providers/alerce/lsst/mappings.yaml
++++ b/alertissimo/data_layer/providers/alerce/lsst/mappings.yaml
+@@ -102,6 +102,135 @@ payloads:
+     endpoint: query_lightcurve
+     description: Forced-photometry rows delegated from the light-curve bundle.
+ mappings:
++  # ALeRCE catsHTM footprint probes on 2026-12-10.
++  # Matched-source geometry for the CRTS periodic variable catalogue.
++  crossmatch@crts_periodic_variables:alerce.position.ra: [catshtm_crossmatch#CRTS_per_var.RA.value]
++  crossmatch@crts_periodic_variables:alerce.position.dec: [catshtm_crossmatch#CRTS_per_var.Dec.value]
++  crossmatch@crts_periodic_variables:alerce.separation.total: [catshtm_crossmatch#CRTS_per_var.distance.value]
++  # COSMOS multiband catalogue magnitude.
++  crossmatch@cosmos:alerce.position.ra: [catshtm_crossmatch#Cosmos.RA.value]
++  crossmatch@cosmos:alerce.position.dec: [catshtm_crossmatch#Cosmos.Dec.value]
++  crossmatch@cosmos:alerce.separation.total: [catshtm_crossmatch#Cosmos.distance.value]
++  crossmatch@cosmos:alerce.photometry.u.mag: [catshtm_crossmatch#Cosmos.umag.value]
++  crossmatch@cosmos:alerce.photometry.u.mag.error: [catshtm_crossmatch#Cosmos.e_umag.value]
++  crossmatch@cosmos:alerce.photometry.B.mag: [catshtm_crossmatch#Cosmos.Bmag.value]
++  crossmatch@cosmos:alerce.photometry.B.mag.error: [catshtm_crossmatch#Cosmos.e_Bmag.value]
++  crossmatch@cosmos:alerce.photometry.V.mag: [catshtm_crossmatch#Cosmos.Vmag.value]
++  crossmatch@cosmos:alerce.photometry.V.mag.error: [catshtm_crossmatch#Cosmos.e_Vmag.value]
++  crossmatch@cosmos:alerce.photometry.g.mag: [catshtm_crossmatch#Cosmos.gmag.value]
++  crossmatch@cosmos:alerce.photometry.g.mag.error: [catshtm_crossmatch#Cosmos.e_gmag.value]
++  crossmatch@cosmos:alerce.photometry.r.mag: [catshtm_crossmatch#Cosmos.rmag.value]
++  crossmatch@cosmos:alerce.photometry.r.mag.error: [catshtm_crossmatch#Cosmos.e_rmag.value]
++  crossmatch@cosmos:alerce.photometry.i.mag: [catshtm_crossmatch#Cosmos.imag.value]
++  crossmatch@cosmos:alerce.photometry.i.mag.error: [catshtm_crossmatch#Cosmos.e_imag.value]
++  crossmatch@cosmos:alerce.photometry.z.mag: [catshtm_crossmatch#Cosmos.zmag.value]
++  crossmatch@cosmos:alerce.photometry.z.mag.error: [catshtm_crossmatch#Cosmos.e_zmag.value]
++  crossmatch@cosmos:alerce.photometry.Ks.mag: [catshtm_crossmatch#Cosmos.Kmag.value]
++  crossmatch@cosmos:alerce.photometry.Ks.mag.error: [catshtm_crossmatch#Cosmos.e_Kmag.value]
++  crossmatch@cosmos:alerce.photometry.F814W.mag: [catshtm_crossmatch#Cosmos.F814W.value]
++  crossmatch@cosmos:alerce.photometry.F814W.mag.error: [catshtm_crossmatch#Cosmos.e_F814W.value]
++  crossmatch@cosmos:alerce.photometry.NB816.mag: [catshtm_crossmatch#Cosmos.NB816.value]
++  crossmatch@cosmos:alerce.photometry.NB816.mag.error: [catshtm_crossmatch#Cosmos.e_NB816.value]
++  # IPHAS DR2 Vega magnitude in the default aperture.
++  crossmatch@iphas_dr2:alerce.position.ra: [catshtm_crossmatch#IPHAS.RA.value]
++  crossmatch@iphas_dr2:alerce.position.dec: [catshtm_crossmatch#IPHAS.Dec.value]
++  crossmatch@iphas_dr2:alerce.separation.total: [catshtm_crossmatch#IPHAS.distance.value]
++  crossmatch@iphas_dr2:alerce.photometry.r.aperture.mag: [catshtm_crossmatch#IPHAS.r.value]
++  crossmatch@iphas_dr2:alerce.photometry.r.aperture.mag.error: [catshtm_crossmatch#IPHAS.rErr.value]
++  crossmatch@iphas_dr2:alerce.photometry.i.aperture.mag: [catshtm_crossmatch#IPHAS.i.value]
++  crossmatch@iphas_dr2:alerce.photometry.i.aperture.mag.error: [catshtm_crossmatch#IPHAS.iErr.value]
++  crossmatch@iphas_dr2:alerce.photometry.Ha.aperture.mag: [catshtm_crossmatch#IPHAS.ha.value]
++  crossmatch@iphas_dr2:alerce.photometry.Ha.aperture.mag.error: [catshtm_crossmatch#IPHAS.haErr.value]
++  # GALCEN native IRAC Vega magnitude.
++  crossmatch@spitzer_irac_gc:alerce.position.ra: [catshtm_crossmatch#IRACgc.RA.value]
++  crossmatch@spitzer_irac_gc:alerce.position.dec: [catshtm_crossmatch#IRACgc.Dec.value]
++  crossmatch@spitzer_irac_gc:alerce.separation.total: [catshtm_crossmatch#IRACgc.distance.value]
++  crossmatch@spitzer_irac_gc:alerce.photometry.IRAC1.mag: [catshtm_crossmatch#IRACgc.Mag3.6.value]
++  crossmatch@spitzer_irac_gc:alerce.photometry.IRAC1.mag.error: [catshtm_crossmatch#IRACgc.ErrMag3.6.value]
++  crossmatch@spitzer_irac_gc:alerce.photometry.IRAC2.mag: [catshtm_crossmatch#IRACgc.Mag4.5.value]
++  crossmatch@spitzer_irac_gc:alerce.photometry.IRAC2.mag.error: [catshtm_crossmatch#IRACgc.ErrMag4.5.value]
++  crossmatch@spitzer_irac_gc:alerce.photometry.IRAC3.mag: [catshtm_crossmatch#IRACgc.Mag5.8.value]
++  crossmatch@spitzer_irac_gc:alerce.photometry.IRAC3.mag.error: [catshtm_crossmatch#IRACgc.ErrMag5.8.value]
++  crossmatch@spitzer_irac_gc:alerce.photometry.IRAC4.mag: [catshtm_crossmatch#IRACgc.Mag8.0.value]
++  crossmatch@spitzer_irac_gc:alerce.photometry.IRAC4.mag.error: [catshtm_crossmatch#IRACgc.ErrMag8.0.value]
++  # SAGE IRAC catalogue magnitude or matched 2MASS magnitude in JHK.
++  crossmatch@spitzer_sage:alerce.position.ra: [catshtm_crossmatch#SAGE.RA.value]
++  crossmatch@spitzer_sage:alerce.position.dec: [catshtm_crossmatch#SAGE.Dec.value]
++  crossmatch@spitzer_sage:alerce.separation.total: [catshtm_crossmatch#SAGE.distance.value]
++  crossmatch@spitzer_sage:alerce.photometry.IRAC1.mag: [catshtm_crossmatch#SAGE.Mag3.6.value]
++  crossmatch@spitzer_sage:alerce.photometry.IRAC1.mag.error: [catshtm_crossmatch#SAGE.ErrMag3.6.value]
++  crossmatch@spitzer_sage:alerce.photometry.IRAC2.mag: [catshtm_crossmatch#SAGE.Mag4.5.value]
++  crossmatch@spitzer_sage:alerce.photometry.IRAC2.mag.error: [catshtm_crossmatch#SAGE.ErrMag4.5.value]
++  crossmatch@spitzer_sage:alerce.photometry.IRAC3.mag: [catshtm_crossmatch#SAGE.Mag5.8.value]
++  crossmatch@spitzer_sage:alerce.photometry.IRAC3.mag.error: [catshtm_crossmatch#SAGE.ErrMag5.8.value]
++  crossmatch@spitzer_sage:alerce.photometry.IRAC4.mag: [catshtm_crossmatch#SAGE.Mag8.0.value]
++  crossmatch@spitzer_sage:alerce.photometry.IRAC4.mag.error: [catshtm_crossmatch#SAGE.ErrMag8.0.value]
++  crossmatch@spitzer_sage:alerce.photometry.J.mag: [catshtm_crossmatch#SAGE.Jmag.value]
++  crossmatch@spitzer_sage:alerce.photometry.J.mag.error: [catshtm_crossmatch#SAGE.e_Jmag.value]
++  crossmatch@spitzer_sage:alerce.photometry.H.mag: [catshtm_crossmatch#SAGE.Hmag.value]
++  crossmatch@spitzer_sage:alerce.photometry.H.mag.error: [catshtm_crossmatch#SAGE.e_Hmag.value]
++  crossmatch@spitzer_sage:alerce.photometry.K.mag: [catshtm_crossmatch#SAGE.Kmag.value]
++  crossmatch@spitzer_sage:alerce.photometry.K.mag.error: [catshtm_crossmatch#SAGE.e_Kmag.value]
++  # Calibrated magnitude in the native PTF R passband.
++  crossmatch@ptf_photometric_catalogue:alerce.position.ra: [catshtm_crossmatch#PTFpc.RA.value]
++  crossmatch@ptf_photometric_catalogue:alerce.position.dec: [catshtm_crossmatch#PTFpc.Dec.value]
++  crossmatch@ptf_photometric_catalogue:alerce.separation.total: [catshtm_crossmatch#PTFpc.distance.value]
++  crossmatch@ptf_photometric_catalogue:alerce.photometry.R_PTF.mag: [catshtm_crossmatch#PTFpc.R_PTF.value]
++  crossmatch@ptf_photometric_catalogue:alerce.photometry.R_PTF.mag.error: [catshtm_crossmatch#PTFpc.errR_PTF.value]
++  # SDSS DR14 model magnitude paired with the spectroscopic source.
++  crossmatch@sdss_dr14_spectroscopic:alerce.position.ra: [catshtm_crossmatch#SpecSDSS.RA.value]
++  crossmatch@sdss_dr14_spectroscopic:alerce.position.dec: [catshtm_crossmatch#SpecSDSS.Dec.value]
++  crossmatch@sdss_dr14_spectroscopic:alerce.separation.total: [catshtm_crossmatch#SpecSDSS.distance.value]
++  crossmatch@sdss_dr14_spectroscopic:alerce.photometry.u.mag: [catshtm_crossmatch#SpecSDSS.modelMag_u.value]
++  crossmatch@sdss_dr14_spectroscopic:alerce.photometry.u.mag.error: [catshtm_crossmatch#SpecSDSS.modelMagErr_u.value]
++  crossmatch@sdss_dr14_spectroscopic:alerce.photometry.g.mag: [catshtm_crossmatch#SpecSDSS.modelMag_g.value]
++  crossmatch@sdss_dr14_spectroscopic:alerce.photometry.g.mag.error: [catshtm_crossmatch#SpecSDSS.modelMagErr_g.value]
++  crossmatch@sdss_dr14_spectroscopic:alerce.photometry.r.mag: [catshtm_crossmatch#SpecSDSS.modelMag_r.value]
++  crossmatch@sdss_dr14_spectroscopic:alerce.photometry.r.mag.error: [catshtm_crossmatch#SpecSDSS.modelMagErr_r.value]
++  crossmatch@sdss_dr14_spectroscopic:alerce.photometry.i.mag: [catshtm_crossmatch#SpecSDSS.modelMag_i.value]
++  crossmatch@sdss_dr14_spectroscopic:alerce.photometry.i.mag.error: [catshtm_crossmatch#SpecSDSS.modelMagErr_i.value]
++  crossmatch@sdss_dr14_spectroscopic:alerce.photometry.z.mag: [catshtm_crossmatch#SpecSDSS.modelMag_z.value]
++  crossmatch@sdss_dr14_spectroscopic:alerce.photometry.z.mag.error: [catshtm_crossmatch#SpecSDSS.modelMagErr_z.value]
++  # VISTA VIKING AperMag3 magnitude.
++  crossmatch@vista_viking:alerce.position.ra: [catshtm_crossmatch#VISTAviking.RA.value]
++  crossmatch@vista_viking:alerce.position.dec: [catshtm_crossmatch#VISTAviking.Dec.value]
++  crossmatch@vista_viking:alerce.separation.total: [catshtm_crossmatch#VISTAviking.distance.value]
++  crossmatch@vista_viking:alerce.photometry.Z.aperture.mag: [catshtm_crossmatch#VISTAviking.Zap3.value]
++  crossmatch@vista_viking:alerce.photometry.Z.aperture.mag.error: [catshtm_crossmatch#VISTAviking.e_Zap3.value]
++  crossmatch@vista_viking:alerce.photometry.Y.aperture.mag: [catshtm_crossmatch#VISTAviking.Yap3.value]
++  crossmatch@vista_viking:alerce.photometry.Y.aperture.mag.error: [catshtm_crossmatch#VISTAviking.e_Yap3.value]
++  crossmatch@vista_viking:alerce.photometry.J.aperture.mag: [catshtm_crossmatch#VISTAviking.Jap3.value]
++  crossmatch@vista_viking:alerce.photometry.J.aperture.mag.error: [catshtm_crossmatch#VISTAviking.e_Jap3.value]
++  crossmatch@vista_viking:alerce.photometry.H.aperture.mag: [catshtm_crossmatch#VISTAviking.Hap3.value]
++  crossmatch@vista_viking:alerce.photometry.H.aperture.mag.error: [catshtm_crossmatch#VISTAviking.e_Hap3.value]
++  crossmatch@vista_viking:alerce.photometry.Ks.aperture.mag: [catshtm_crossmatch#VISTAviking.Ksap3.value]
++  crossmatch@vista_viking:alerce.photometry.Ks.aperture.mag.error: [catshtm_crossmatch#VISTAviking.e_Ksap3.value]
++  # VST ATLAS DR3 AperMag3 magnitude.
++  crossmatch@vst_atlas_dr3:alerce.position.ra: [catshtm_crossmatch#VSTatlas.RA.value]
++  crossmatch@vst_atlas_dr3:alerce.position.dec: [catshtm_crossmatch#VSTatlas.Dec.value]
++  crossmatch@vst_atlas_dr3:alerce.separation.total: [catshtm_crossmatch#VSTatlas.distance.value]
++  crossmatch@vst_atlas_dr3:alerce.photometry.u.aperture.mag: [catshtm_crossmatch#VSTatlas.Uap3.value]
++  crossmatch@vst_atlas_dr3:alerce.photometry.u.aperture.mag.error: [catshtm_crossmatch#VSTatlas.e_Uap3.value]
++  crossmatch@vst_atlas_dr3:alerce.photometry.g.aperture.mag: [catshtm_crossmatch#VSTatlas.Gap3.value]
++  crossmatch@vst_atlas_dr3:alerce.photometry.g.aperture.mag.error: [catshtm_crossmatch#VSTatlas.e_Gap3.value]
++  crossmatch@vst_atlas_dr3:alerce.photometry.r.aperture.mag: [catshtm_crossmatch#VSTatlas.Rap3.value]
++  crossmatch@vst_atlas_dr3:alerce.photometry.r.aperture.mag.error: [catshtm_crossmatch#VSTatlas.e_Rap3.value]
++  crossmatch@vst_atlas_dr3:alerce.photometry.i.aperture.mag: [catshtm_crossmatch#VSTatlas.Iap3.value]
++  crossmatch@vst_atlas_dr3:alerce.photometry.i.aperture.mag.error: [catshtm_crossmatch#VSTatlas.e_Iap3.value]
++  crossmatch@vst_atlas_dr3:alerce.photometry.z.aperture.mag: [catshtm_crossmatch#VSTatlas.Zap3.value]
++  crossmatch@vst_atlas_dr3:alerce.photometry.z.aperture.mag.error: [catshtm_crossmatch#VSTatlas.e_Zap3.value]
++  # KiDS DR3 magnitude as served by catsHTM.
++  crossmatch@vst_kids_dr3:alerce.position.ra: [catshtm_crossmatch#VSTkids.RA.value]
++  crossmatch@vst_kids_dr3:alerce.position.dec: [catshtm_crossmatch#VSTkids.Dec.value]
++  crossmatch@vst_kids_dr3:alerce.separation.total: [catshtm_crossmatch#VSTkids.distance.value]
++  crossmatch@vst_kids_dr3:alerce.photometry.u.mag: [catshtm_crossmatch#VSTkids.umag.value]
++  crossmatch@vst_kids_dr3:alerce.photometry.u.mag.error: [catshtm_crossmatch#VSTkids.e_umag.value]
++  crossmatch@vst_kids_dr3:alerce.photometry.g.mag: [catshtm_crossmatch#VSTkids.gmag.value]
++  crossmatch@vst_kids_dr3:alerce.photometry.g.mag.error: [catshtm_crossmatch#VSTkids.e_gmag.value]
++  crossmatch@vst_kids_dr3:alerce.photometry.r.mag: [catshtm_crossmatch#VSTkids.rmag.value]
++  crossmatch@vst_kids_dr3:alerce.photometry.r.mag.error: [catshtm_crossmatch#VSTkids.e_rmag.value]
++  crossmatch@vst_kids_dr3:alerce.photometry.i.mag: [catshtm_crossmatch#VSTkids.imag.value]
++  crossmatch@vst_kids_dr3:alerce.photometry.i.mag.error: [catshtm_crossmatch#VSTkids.e_imag.value]
+   crossmatch@twomass_psc:alerce.position.ra:
+   - catshtm_crossmatch#2MASS.RA.value
+   crossmatch@twomass_psc:alerce.position.dec:
+@@ -1007,6 +1136,242 @@ mappings:
+   - query_forced_photometry#psfFluxErr
+   - query_lightcurve.forced_photometry#psfFluxErr
+ transforms:
++  crossmatch@crts_periodic_variables:alerce.position.ra:
++    catshtm_crossmatch#CRTS_per_var.RA.value: {type: to_float, requires_match: {field: CRTS_per_var.RA.unit, pattern: 'deg'}, skip_null: true}
++  crossmatch@crts_periodic_variables:alerce.position.dec:
++    catshtm_crossmatch#CRTS_per_var.Dec.value: {type: to_float, requires_match: {field: CRTS_per_var.Dec.unit, pattern: 'deg'}, skip_null: true}
++  crossmatch@crts_periodic_variables:alerce.separation.total:
++    catshtm_crossmatch#CRTS_per_var.distance.value: {type: to_float, requires_match: {field: CRTS_per_var.distance.unit, pattern: 'arcsec'}, skip_null: true}
++  crossmatch@cosmos:alerce.position.ra:
++    catshtm_crossmatch#Cosmos.RA.value: {type: to_float, requires_match: {field: Cosmos.RA.unit, pattern: 'deg'}, skip_null: true}
++  crossmatch@cosmos:alerce.position.dec:
++    catshtm_crossmatch#Cosmos.Dec.value: {type: to_float, requires_match: {field: Cosmos.Dec.unit, pattern: 'deg'}, skip_null: true}
++  crossmatch@cosmos:alerce.separation.total:
++    catshtm_crossmatch#Cosmos.distance.value: {type: to_float, requires_match: {field: Cosmos.distance.unit, pattern: 'arcsec'}, skip_null: true}
++  crossmatch@cosmos:alerce.photometry.u.mag:
++    catshtm_crossmatch#Cosmos.umag.value: {type: value_map, requires_match: {field: Cosmos.umag.unit, pattern: 'mag'}, skip_null: true, map: {-99: null, 99: null}}
++  crossmatch@cosmos:alerce.photometry.u.mag.error:
++    catshtm_crossmatch#Cosmos.e_umag.value: {type: positive_float, requires_match: {field: Cosmos.e_umag.unit, pattern: 'mag'}, skip_null: true, requires: [Cosmos.umag.value], uncertainty_guard: {field: Cosmos.umag.value, invalid_values: [-99, 99]}}
++  crossmatch@cosmos:alerce.photometry.B.mag:
++    catshtm_crossmatch#Cosmos.Bmag.value: {type: value_map, requires_match: {field: Cosmos.Bmag.unit, pattern: 'mag'}, skip_null: true, map: {-99: null, 99: null}}
++  crossmatch@cosmos:alerce.photometry.B.mag.error:
++    catshtm_crossmatch#Cosmos.e_Bmag.value: {type: positive_float, requires_match: {field: Cosmos.e_Bmag.unit, pattern: 'mag'}, skip_null: true, requires: [Cosmos.Bmag.value], uncertainty_guard: {field: Cosmos.Bmag.value, invalid_values: [-99, 99]}}
++  crossmatch@cosmos:alerce.photometry.V.mag:
++    catshtm_crossmatch#Cosmos.Vmag.value: {type: value_map, requires_match: {field: Cosmos.Vmag.unit, pattern: 'mag'}, skip_null: true, map: {-99: null, 99: null}}
++  crossmatch@cosmos:alerce.photometry.V.mag.error:
++    catshtm_crossmatch#Cosmos.e_Vmag.value: {type: positive_float, requires_match: {field: Cosmos.e_Vmag.unit, pattern: 'mag'}, skip_null: true, requires: [Cosmos.Vmag.value], uncertainty_guard: {field: Cosmos.Vmag.value, invalid_values: [-99, 99]}}
++  crossmatch@cosmos:alerce.photometry.g.mag:
++    catshtm_crossmatch#Cosmos.gmag.value: {type: value_map, requires_match: {field: Cosmos.gmag.unit, pattern: 'mag'}, skip_null: true, map: {-99: null, 99: null}}
++  crossmatch@cosmos:alerce.photometry.g.mag.error:
++    catshtm_crossmatch#Cosmos.e_gmag.value: {type: positive_float, requires_match: {field: Cosmos.e_gmag.unit, pattern: 'mag'}, skip_null: true, requires: [Cosmos.gmag.value], uncertainty_guard: {field: Cosmos.gmag.value, invalid_values: [-99, 99]}}
++  crossmatch@cosmos:alerce.photometry.r.mag:
++    catshtm_crossmatch#Cosmos.rmag.value: {type: value_map, requires_match: {field: Cosmos.rmag.unit, pattern: 'mag'}, skip_null: true, map: {-99: null, 99: null}}
++  crossmatch@cosmos:alerce.photometry.r.mag.error:
++    catshtm_crossmatch#Cosmos.e_rmag.value: {type: positive_float, requires_match: {field: Cosmos.e_rmag.unit, pattern: 'mag'}, skip_null: true, requires: [Cosmos.rmag.value], uncertainty_guard: {field: Cosmos.rmag.value, invalid_values: [-99, 99]}}
++  crossmatch@cosmos:alerce.photometry.i.mag:
++    catshtm_crossmatch#Cosmos.imag.value: {type: value_map, requires_match: {field: Cosmos.imag.unit, pattern: 'mag'}, skip_null: true, map: {-99: null, 99: null}}
++  crossmatch@cosmos:alerce.photometry.i.mag.error:
++    catshtm_crossmatch#Cosmos.e_imag.value: {type: positive_float, requires_match: {field: Cosmos.e_imag.unit, pattern: 'mag'}, skip_null: true, requires: [Cosmos.imag.value], uncertainty_guard: {field: Cosmos.imag.value, invalid_values: [-99, 99]}}
++  crossmatch@cosmos:alerce.photometry.z.mag:
++    catshtm_crossmatch#Cosmos.zmag.value: {type: value_map, requires_match: {field: Cosmos.zmag.unit, pattern: 'mag'}, skip_null: true, map: {-99: null, 99: null}}
++  crossmatch@cosmos:alerce.photometry.z.mag.error:
++    catshtm_crossmatch#Cosmos.e_zmag.value: {type: positive_float, requires_match: {field: Cosmos.e_zmag.unit, pattern: 'mag'}, skip_null: true, requires: [Cosmos.zmag.value], uncertainty_guard: {field: Cosmos.zmag.value, invalid_values: [-99, 99]}}
++  crossmatch@cosmos:alerce.photometry.Ks.mag:
++    catshtm_crossmatch#Cosmos.Kmag.value: {type: value_map, requires_match: {field: Cosmos.Kmag.unit, pattern: 'mag'}, skip_null: true, map: {-99: null, 99: null}}
++  crossmatch@cosmos:alerce.photometry.Ks.mag.error:
++    catshtm_crossmatch#Cosmos.e_Kmag.value: {type: positive_float, requires_match: {field: Cosmos.e_Kmag.unit, pattern: 'mag'}, skip_null: true, requires: [Cosmos.Kmag.value], uncertainty_guard: {field: Cosmos.Kmag.value, invalid_values: [-99, 99]}}
++  crossmatch@cosmos:alerce.photometry.F814W.mag:
++    catshtm_crossmatch#Cosmos.F814W.value: {type: value_map, requires_match: {field: Cosmos.F814W.unit, pattern: 'mag'}, skip_null: true, map: {-99: null, 99: null}}
++  crossmatch@cosmos:alerce.photometry.F814W.mag.error:
++    catshtm_crossmatch#Cosmos.e_F814W.value: {type: positive_float, requires_match: {field: Cosmos.e_F814W.unit, pattern: 'mag'}, skip_null: true, requires: [Cosmos.F814W.value], uncertainty_guard: {field: Cosmos.F814W.value, invalid_values: [-99, 99]}}
++  crossmatch@cosmos:alerce.photometry.NB816.mag:
++    catshtm_crossmatch#Cosmos.NB816.value: {type: value_map, requires_match: {field: Cosmos.NB816.unit, pattern: 'mag'}, skip_null: true, map: {-99: null, 99: null}}
++  crossmatch@cosmos:alerce.photometry.NB816.mag.error:
++    catshtm_crossmatch#Cosmos.e_NB816.value: {type: positive_float, requires_match: {field: Cosmos.e_NB816.unit, pattern: 'mag'}, skip_null: true, requires: [Cosmos.NB816.value], uncertainty_guard: {field: Cosmos.NB816.value, invalid_values: [-99, 99]}}
++  crossmatch@iphas_dr2:alerce.position.ra:
++    catshtm_crossmatch#IPHAS.RA.value: {type: to_float, requires_match: {field: IPHAS.RA.unit, pattern: 'deg'}, skip_null: true}
++  crossmatch@iphas_dr2:alerce.position.dec:
++    catshtm_crossmatch#IPHAS.Dec.value: {type: to_float, requires_match: {field: IPHAS.Dec.unit, pattern: 'deg'}, skip_null: true}
++  crossmatch@iphas_dr2:alerce.separation.total:
++    catshtm_crossmatch#IPHAS.distance.value: {type: to_float, requires_match: {field: IPHAS.distance.unit, pattern: 'arcsec'}, skip_null: true}
++  crossmatch@iphas_dr2:alerce.photometry.r.aperture.mag:
++    catshtm_crossmatch#IPHAS.r.value: {type: to_float, requires_match: {field: IPHAS.r.unit, pattern: 'mag'}, skip_null: true}
++  crossmatch@iphas_dr2:alerce.photometry.r.aperture.mag.error:
++    catshtm_crossmatch#IPHAS.rErr.value: {type: positive_float, requires_match: {field: IPHAS.rErr.unit, pattern: 'mag'}, skip_null: true, requires: [IPHAS.r.value]}
++  crossmatch@iphas_dr2:alerce.photometry.i.aperture.mag:
++    catshtm_crossmatch#IPHAS.i.value: {type: to_float, requires_match: {field: IPHAS.i.unit, pattern: 'mag'}, skip_null: true}
++  crossmatch@iphas_dr2:alerce.photometry.i.aperture.mag.error:
++    catshtm_crossmatch#IPHAS.iErr.value: {type: positive_float, requires_match: {field: IPHAS.iErr.unit, pattern: 'mag'}, skip_null: true, requires: [IPHAS.i.value]}
++  crossmatch@iphas_dr2:alerce.photometry.Ha.aperture.mag:
++    catshtm_crossmatch#IPHAS.ha.value: {type: to_float, requires_match: {field: IPHAS.ha.unit, pattern: 'mag'}, skip_null: true}
++  crossmatch@iphas_dr2:alerce.photometry.Ha.aperture.mag.error:
++    catshtm_crossmatch#IPHAS.haErr.value: {type: positive_float, requires_match: {field: IPHAS.haErr.unit, pattern: 'mag'}, skip_null: true, requires: [IPHAS.ha.value]}
++  crossmatch@spitzer_irac_gc:alerce.position.ra:
++    catshtm_crossmatch#IRACgc.RA.value: {type: to_float, requires_match: {field: IRACgc.RA.unit, pattern: 'deg'}, skip_null: true}
++  crossmatch@spitzer_irac_gc:alerce.position.dec:
++    catshtm_crossmatch#IRACgc.Dec.value: {type: to_float, requires_match: {field: IRACgc.Dec.unit, pattern: 'deg'}, skip_null: true}
++  crossmatch@spitzer_irac_gc:alerce.separation.total:
++    catshtm_crossmatch#IRACgc.distance.value: {type: to_float, requires_match: {field: IRACgc.distance.unit, pattern: 'arcsec'}, skip_null: true}
++  crossmatch@spitzer_irac_gc:alerce.photometry.IRAC1.mag:
++    catshtm_crossmatch#IRACgc.Mag3.6.value: {type: to_float, requires_match: {field: IRACgc.Mag3.6.unit, pattern: 'magVega'}, skip_null: true}
++  crossmatch@spitzer_irac_gc:alerce.photometry.IRAC1.mag.error:
++    catshtm_crossmatch#IRACgc.ErrMag3.6.value: {type: positive_float, requires_match: {field: IRACgc.ErrMag3.6.unit, pattern: 'magVega'}, skip_null: true, requires: [IRACgc.Mag3.6.value]}
++  crossmatch@spitzer_irac_gc:alerce.photometry.IRAC2.mag:
++    catshtm_crossmatch#IRACgc.Mag4.5.value: {type: to_float, requires_match: {field: IRACgc.Mag4.5.unit, pattern: 'magVega'}, skip_null: true}
++  crossmatch@spitzer_irac_gc:alerce.photometry.IRAC2.mag.error:
++    catshtm_crossmatch#IRACgc.ErrMag4.5.value: {type: positive_float, requires_match: {field: IRACgc.ErrMag4.5.unit, pattern: 'magVega'}, skip_null: true, requires: [IRACgc.Mag4.5.value]}
++  crossmatch@spitzer_irac_gc:alerce.photometry.IRAC3.mag:
++    catshtm_crossmatch#IRACgc.Mag5.8.value: {type: to_float, requires_match: {field: IRACgc.Mag5.8.unit, pattern: 'magVega'}, skip_null: true}
++  crossmatch@spitzer_irac_gc:alerce.photometry.IRAC3.mag.error:
++    catshtm_crossmatch#IRACgc.ErrMag5.8.value: {type: positive_float, requires_match: {field: IRACgc.ErrMag5.8.unit, pattern: 'magVega'}, skip_null: true, requires: [IRACgc.Mag5.8.value]}
++  crossmatch@spitzer_irac_gc:alerce.photometry.IRAC4.mag:
++    catshtm_crossmatch#IRACgc.Mag8.0.value: {type: to_float, requires_match: {field: IRACgc.Mag8.0.unit, pattern: 'magVega'}, skip_null: true}
++  crossmatch@spitzer_irac_gc:alerce.photometry.IRAC4.mag.error:
++    catshtm_crossmatch#IRACgc.ErrMag8.0.value: {type: positive_float, requires_match: {field: IRACgc.ErrMag8.0.unit, pattern: 'magVega'}, skip_null: true, requires: [IRACgc.Mag8.0.value]}
++  crossmatch@spitzer_sage:alerce.position.ra:
++    catshtm_crossmatch#SAGE.RA.value: {type: to_float, requires_match: {field: SAGE.RA.unit, pattern: 'deg'}, skip_null: true}
++  crossmatch@spitzer_sage:alerce.position.dec:
++    catshtm_crossmatch#SAGE.Dec.value: {type: to_float, requires_match: {field: SAGE.Dec.unit, pattern: 'deg'}, skip_null: true}
++  crossmatch@spitzer_sage:alerce.separation.total:
++    catshtm_crossmatch#SAGE.distance.value: {type: to_float, requires_match: {field: SAGE.distance.unit, pattern: 'arcsec'}, skip_null: true}
++  crossmatch@spitzer_sage:alerce.photometry.IRAC1.mag:
++    catshtm_crossmatch#SAGE.Mag3.6.value: {type: to_float, requires_match: {field: SAGE.Mag3.6.unit, pattern: 'mag'}, skip_null: true}
++  crossmatch@spitzer_sage:alerce.photometry.IRAC1.mag.error:
++    catshtm_crossmatch#SAGE.ErrMag3.6.value: {type: positive_float, requires_match: {field: SAGE.ErrMag3.6.unit, pattern: 'mag'}, skip_null: true, requires: [SAGE.Mag3.6.value]}
++  crossmatch@spitzer_sage:alerce.photometry.IRAC2.mag:
++    catshtm_crossmatch#SAGE.Mag4.5.value: {type: to_float, requires_match: {field: SAGE.Mag4.5.unit, pattern: 'mag'}, skip_null: true}
++  crossmatch@spitzer_sage:alerce.photometry.IRAC2.mag.error:
++    catshtm_crossmatch#SAGE.ErrMag4.5.value: {type: positive_float, requires_match: {field: SAGE.ErrMag4.5.unit, pattern: 'mag'}, skip_null: true, requires: [SAGE.Mag4.5.value]}
++  crossmatch@spitzer_sage:alerce.photometry.IRAC3.mag:
++    catshtm_crossmatch#SAGE.Mag5.8.value: {type: to_float, requires_match: {field: SAGE.Mag5.8.unit, pattern: 'mag'}, skip_null: true}
++  crossmatch@spitzer_sage:alerce.photometry.IRAC3.mag.error:
++    catshtm_crossmatch#SAGE.ErrMag5.8.value: {type: positive_float, requires_match: {field: SAGE.ErrMag5.8.unit, pattern: 'mag'}, skip_null: true, requires: [SAGE.Mag5.8.value]}
++  crossmatch@spitzer_sage:alerce.photometry.IRAC4.mag:
++    catshtm_crossmatch#SAGE.Mag8.0.value: {type: to_float, requires_match: {field: SAGE.Mag8.0.unit, pattern: 'mag'}, skip_null: true}
++  crossmatch@spitzer_sage:alerce.photometry.IRAC4.mag.error:
++    catshtm_crossmatch#SAGE.ErrMag8.0.value: {type: positive_float, requires_match: {field: SAGE.ErrMag8.0.unit, pattern: 'mag'}, skip_null: true, requires: [SAGE.Mag8.0.value]}
++  crossmatch@spitzer_sage:alerce.photometry.J.mag:
++    catshtm_crossmatch#SAGE.Jmag.value: {type: to_float, requires_match: {field: SAGE.Jmag.unit, pattern: 'mag'}, skip_null: true}
++  crossmatch@spitzer_sage:alerce.photometry.J.mag.error:
++    catshtm_crossmatch#SAGE.e_Jmag.value: {type: positive_float, requires_match: {field: SAGE.e_Jmag.unit, pattern: 'mag'}, skip_null: true, requires: [SAGE.Jmag.value]}
++  crossmatch@spitzer_sage:alerce.photometry.H.mag:
++    catshtm_crossmatch#SAGE.Hmag.value: {type: to_float, requires_match: {field: SAGE.Hmag.unit, pattern: 'mag'}, skip_null: true}
++  crossmatch@spitzer_sage:alerce.photometry.H.mag.error:
++    catshtm_crossmatch#SAGE.e_Hmag.value: {type: positive_float, requires_match: {field: SAGE.e_Hmag.unit, pattern: 'mag'}, skip_null: true, requires: [SAGE.Hmag.value]}
++  crossmatch@spitzer_sage:alerce.photometry.K.mag:
++    catshtm_crossmatch#SAGE.Kmag.value: {type: to_float, requires_match: {field: SAGE.Kmag.unit, pattern: 'mag'}, skip_null: true}
++  crossmatch@spitzer_sage:alerce.photometry.K.mag.error:
++    catshtm_crossmatch#SAGE.e_Kmag.value: {type: positive_float, requires_match: {field: SAGE.e_Kmag.unit, pattern: 'mag'}, skip_null: true, requires: [SAGE.Kmag.value]}
++  crossmatch@ptf_photometric_catalogue:alerce.position.ra:
++    catshtm_crossmatch#PTFpc.RA.value: {type: to_float, requires_match: {field: PTFpc.RA.unit, pattern: 'deg'}, skip_null: true}
++  crossmatch@ptf_photometric_catalogue:alerce.position.dec:
++    catshtm_crossmatch#PTFpc.Dec.value: {type: to_float, requires_match: {field: PTFpc.Dec.unit, pattern: 'deg'}, skip_null: true}
++  crossmatch@ptf_photometric_catalogue:alerce.separation.total:
++    catshtm_crossmatch#PTFpc.distance.value: {type: to_float, requires_match: {field: PTFpc.distance.unit, pattern: 'arcsec'}, skip_null: true}
++  crossmatch@ptf_photometric_catalogue:alerce.photometry.R_PTF.mag:
++    catshtm_crossmatch#PTFpc.R_PTF.value: {type: to_float, requires_match: {field: PTFpc.R_PTF.unit, pattern: 'mag'}, skip_null: true}
++  crossmatch@ptf_photometric_catalogue:alerce.photometry.R_PTF.mag.error:
++    catshtm_crossmatch#PTFpc.errR_PTF.value: {type: positive_float, requires_match: {field: PTFpc.errR_PTF.unit, pattern: 'mag'}, skip_null: true, requires: [PTFpc.R_PTF.value]}
++  crossmatch@sdss_dr14_spectroscopic:alerce.position.ra:
++    catshtm_crossmatch#SpecSDSS.RA.value: {type: to_float, requires_match: {field: SpecSDSS.RA.unit, pattern: 'deg'}, skip_null: true}
++  crossmatch@sdss_dr14_spectroscopic:alerce.position.dec:
++    catshtm_crossmatch#SpecSDSS.Dec.value: {type: to_float, requires_match: {field: SpecSDSS.Dec.unit, pattern: 'deg'}, skip_null: true}
++  crossmatch@sdss_dr14_spectroscopic:alerce.separation.total:
++    catshtm_crossmatch#SpecSDSS.distance.value: {type: to_float, requires_match: {field: SpecSDSS.distance.unit, pattern: 'arcsec'}, skip_null: true}
++  crossmatch@sdss_dr14_spectroscopic:alerce.photometry.u.mag:
++    catshtm_crossmatch#SpecSDSS.modelMag_u.value: {type: to_float, requires_match: {field: SpecSDSS.modelMag_u.unit, pattern: 'mag'}, skip_null: true}
++  crossmatch@sdss_dr14_spectroscopic:alerce.photometry.u.mag.error:
++    catshtm_crossmatch#SpecSDSS.modelMagErr_u.value: {type: positive_float, requires_match: {field: SpecSDSS.modelMagErr_u.unit, pattern: 'mag'}, skip_null: true, requires: [SpecSDSS.modelMag_u.value]}
++  crossmatch@sdss_dr14_spectroscopic:alerce.photometry.g.mag:
++    catshtm_crossmatch#SpecSDSS.modelMag_g.value: {type: to_float, requires_match: {field: SpecSDSS.modelMag_g.unit, pattern: 'mag'}, skip_null: true}
++  crossmatch@sdss_dr14_spectroscopic:alerce.photometry.g.mag.error:
++    catshtm_crossmatch#SpecSDSS.modelMagErr_g.value: {type: positive_float, requires_match: {field: SpecSDSS.modelMagErr_g.unit, pattern: 'mag'}, skip_null: true, requires: [SpecSDSS.modelMag_g.value]}
++  crossmatch@sdss_dr14_spectroscopic:alerce.photometry.r.mag:
++    catshtm_crossmatch#SpecSDSS.modelMag_r.value: {type: to_float, requires_match: {field: SpecSDSS.modelMag_r.unit, pattern: 'mag'}, skip_null: true}
++  crossmatch@sdss_dr14_spectroscopic:alerce.photometry.r.mag.error:
++    catshtm_crossmatch#SpecSDSS.modelMagErr_r.value: {type: positive_float, requires_match: {field: SpecSDSS.modelMagErr_r.unit, pattern: 'mag'}, skip_null: true, requires: [SpecSDSS.modelMag_r.value]}
++  crossmatch@sdss_dr14_spectroscopic:alerce.photometry.i.mag:
++    catshtm_crossmatch#SpecSDSS.modelMag_i.value: {type: to_float, requires_match: {field: SpecSDSS.modelMag_i.unit, pattern: 'mag'}, skip_null: true}
++  crossmatch@sdss_dr14_spectroscopic:alerce.photometry.i.mag.error:
++    catshtm_crossmatch#SpecSDSS.modelMagErr_i.value: {type: positive_float, requires_match: {field: SpecSDSS.modelMagErr_i.unit, pattern: 'mag'}, skip_null: true, requires: [SpecSDSS.modelMag_i.value]}
++  crossmatch@sdss_dr14_spectroscopic:alerce.photometry.z.mag:
++    catshtm_crossmatch#SpecSDSS.modelMag_z.value: {type: to_float, requires_match: {field: SpecSDSS.modelMag_z.unit, pattern: 'mag'}, skip_null: true}
++  crossmatch@sdss_dr14_spectroscopic:alerce.photometry.z.mag.error:
++    catshtm_crossmatch#SpecSDSS.modelMagErr_z.value: {type: positive_float, requires_match: {field: SpecSDSS.modelMagErr_z.unit, pattern: 'mag'}, skip_null: true, requires: [SpecSDSS.modelMag_z.value]}
++  crossmatch@vista_viking:alerce.position.ra:
++    catshtm_crossmatch#VISTAviking.RA.value: {type: to_float, requires_match: {field: VISTAviking.RA.unit, pattern: 'deg'}, skip_null: true}
++  crossmatch@vista_viking:alerce.position.dec:
++    catshtm_crossmatch#VISTAviking.Dec.value: {type: to_float, requires_match: {field: VISTAviking.Dec.unit, pattern: 'deg'}, skip_null: true}
++  crossmatch@vista_viking:alerce.separation.total:
++    catshtm_crossmatch#VISTAviking.distance.value: {type: to_float, requires_match: {field: VISTAviking.distance.unit, pattern: 'arcsec'}, skip_null: true}
++  crossmatch@vista_viking:alerce.photometry.Z.aperture.mag:
++    catshtm_crossmatch#VISTAviking.Zap3.value: {type: to_float, requires_match: {field: VISTAviking.Zap3.unit, pattern: 'mag'}, skip_null: true}
++  crossmatch@vista_viking:alerce.photometry.Z.aperture.mag.error:
++    catshtm_crossmatch#VISTAviking.e_Zap3.value: {type: positive_float, requires_match: {field: VISTAviking.e_Zap3.unit, pattern: 'mag'}, skip_null: true, requires: [VISTAviking.Zap3.value]}
++  crossmatch@vista_viking:alerce.photometry.Y.aperture.mag:
++    catshtm_crossmatch#VISTAviking.Yap3.value: {type: to_float, requires_match: {field: VISTAviking.Yap3.unit, pattern: 'mag'}, skip_null: true}
++  crossmatch@vista_viking:alerce.photometry.Y.aperture.mag.error:
++    catshtm_crossmatch#VISTAviking.e_Yap3.value: {type: positive_float, requires_match: {field: VISTAviking.e_Yap3.unit, pattern: 'mag'}, skip_null: true, requires: [VISTAviking.Yap3.value]}
++  crossmatch@vista_viking:alerce.photometry.J.aperture.mag:
++    catshtm_crossmatch#VISTAviking.Jap3.value: {type: to_float, requires_match: {field: VISTAviking.Jap3.unit, pattern: 'mag'}, skip_null: true}
++  crossmatch@vista_viking:alerce.photometry.J.aperture.mag.error:
++    catshtm_crossmatch#VISTAviking.e_Jap3.value: {type: positive_float, requires_match: {field: VISTAviking.e_Jap3.unit, pattern: 'mag'}, skip_null: true, requires: [VISTAviking.Jap3.value]}
++  crossmatch@vista_viking:alerce.photometry.H.aperture.mag:
++    catshtm_crossmatch#VISTAviking.Hap3.value: {type: to_float, requires_match: {field: VISTAviking.Hap3.unit, pattern: 'mag'}, skip_null: true}
++  crossmatch@vista_viking:alerce.photometry.H.aperture.mag.error:
++    catshtm_crossmatch#VISTAviking.e_Hap3.value: {type: positive_float, requires_match: {field: VISTAviking.e_Hap3.unit, pattern: 'mag'}, skip_null: true, requires: [VISTAviking.Hap3.value]}
++  crossmatch@vista_viking:alerce.photometry.Ks.aperture.mag:
++    catshtm_crossmatch#VISTAviking.Ksap3.value: {type: to_float, requires_match: {field: VISTAviking.Ksap3.unit, pattern: 'mag'}, skip_null: true}
++  crossmatch@vista_viking:alerce.photometry.Ks.aperture.mag.error:
++    catshtm_crossmatch#VISTAviking.e_Ksap3.value: {type: positive_float, requires_match: {field: VISTAviking.e_Ksap3.unit, pattern: 'mag'}, skip_null: true, requires: [VISTAviking.Ksap3.value]}
++  crossmatch@vst_atlas_dr3:alerce.position.ra:
++    catshtm_crossmatch#VSTatlas.RA.value: {type: to_float, requires_match: {field: VSTatlas.RA.unit, pattern: 'deg'}, skip_null: true}
++  crossmatch@vst_atlas_dr3:alerce.position.dec:
++    catshtm_crossmatch#VSTatlas.Dec.value: {type: to_float, requires_match: {field: VSTatlas.Dec.unit, pattern: 'deg'}, skip_null: true}
++  crossmatch@vst_atlas_dr3:alerce.separation.total:
++    catshtm_crossmatch#VSTatlas.distance.value: {type: to_float, requires_match: {field: VSTatlas.distance.unit, pattern: 'arcsec'}, skip_null: true}
++  crossmatch@vst_atlas_dr3:alerce.photometry.u.aperture.mag:
++    catshtm_crossmatch#VSTatlas.Uap3.value: {type: to_float, requires_match: {field: VSTatlas.Uap3.unit, pattern: 'mag'}, skip_null: true}
++  crossmatch@vst_atlas_dr3:alerce.photometry.u.aperture.mag.error:
++    catshtm_crossmatch#VSTatlas.e_Uap3.value: {type: positive_float, requires_match: {field: VSTatlas.e_Uap3.unit, pattern: 'mag'}, skip_null: true, requires: [VSTatlas.Uap3.value]}
++  crossmatch@vst_atlas_dr3:alerce.photometry.g.aperture.mag:
++    catshtm_crossmatch#VSTatlas.Gap3.value: {type: to_float, requires_match: {field: VSTatlas.Gap3.unit, pattern: 'mag'}, skip_null: true}
++  crossmatch@vst_atlas_dr3:alerce.photometry.g.aperture.mag.error:
++    catshtm_crossmatch#VSTatlas.e_Gap3.value: {type: positive_float, requires_match: {field: VSTatlas.e_Gap3.unit, pattern: 'mag'}, skip_null: true, requires: [VSTatlas.Gap3.value]}
++  crossmatch@vst_atlas_dr3:alerce.photometry.r.aperture.mag:
++    catshtm_crossmatch#VSTatlas.Rap3.value: {type: to_float, requires_match: {field: VSTatlas.Rap3.unit, pattern: 'mag'}, skip_null: true}
++  crossmatch@vst_atlas_dr3:alerce.photometry.r.aperture.mag.error:
++    catshtm_crossmatch#VSTatlas.e_Rap3.value: {type: positive_float, requires_match: {field: VSTatlas.e_Rap3.unit, pattern: 'mag'}, skip_null: true, requires: [VSTatlas.Rap3.value]}
++  crossmatch@vst_atlas_dr3:alerce.photometry.i.aperture.mag:
++    catshtm_crossmatch#VSTatlas.Iap3.value: {type: to_float, requires_match: {field: VSTatlas.Iap3.unit, pattern: 'mag'}, skip_null: true}
++  crossmatch@vst_atlas_dr3:alerce.photometry.i.aperture.mag.error:
++    catshtm_crossmatch#VSTatlas.e_Iap3.value: {type: positive_float, requires_match: {field: VSTatlas.e_Iap3.unit, pattern: 'mag'}, skip_null: true, requires: [VSTatlas.Iap3.value]}
++  crossmatch@vst_atlas_dr3:alerce.photometry.z.aperture.mag:
++    catshtm_crossmatch#VSTatlas.Zap3.value: {type: to_float, requires_match: {field: VSTatlas.Zap3.unit, pattern: 'mag'}, skip_null: true}
++  crossmatch@vst_atlas_dr3:alerce.photometry.z.aperture.mag.error:
++    catshtm_crossmatch#VSTatlas.e_Zap3.value: {type: positive_float, requires_match: {field: VSTatlas.e_Zap3.unit, pattern: 'mag'}, skip_null: true, requires: [VSTatlas.Zap3.value]}
++  crossmatch@vst_kids_dr3:alerce.position.ra:
++    catshtm_crossmatch#VSTkids.RA.value: {type: to_float, requires_match: {field: VSTkids.RA.unit, pattern: 'deg'}, skip_null: true}
++  crossmatch@vst_kids_dr3:alerce.position.dec:
++    catshtm_crossmatch#VSTkids.Dec.value: {type: to_float, requires_match: {field: VSTkids.Dec.unit, pattern: 'deg'}, skip_null: true}
++  crossmatch@vst_kids_dr3:alerce.separation.total:
++    catshtm_crossmatch#VSTkids.distance.value: {type: to_float, requires_match: {field: VSTkids.distance.unit, pattern: 'arcsec'}, skip_null: true}
++  crossmatch@vst_kids_dr3:alerce.photometry.u.mag:
++    catshtm_crossmatch#VSTkids.umag.value: {type: to_float, requires_match: {field: VSTkids.umag.unit, pattern: 'mag'}, skip_null: true}
++  crossmatch@vst_kids_dr3:alerce.photometry.u.mag.error:
++    catshtm_crossmatch#VSTkids.e_umag.value: {type: positive_float, requires_match: {field: VSTkids.e_umag.unit, pattern: 'mag'}, skip_null: true, requires: [VSTkids.umag.value]}
++  crossmatch@vst_kids_dr3:alerce.photometry.g.mag:
++    catshtm_crossmatch#VSTkids.gmag.value: {type: to_float, requires_match: {field: VSTkids.gmag.unit, pattern: 'mag'}, skip_null: true}
++  crossmatch@vst_kids_dr3:alerce.photometry.g.mag.error:
++    catshtm_crossmatch#VSTkids.e_gmag.value: {type: positive_float, requires_match: {field: VSTkids.e_gmag.unit, pattern: 'mag'}, skip_null: true, requires: [VSTkids.gmag.value]}
++  crossmatch@vst_kids_dr3:alerce.photometry.r.mag:
++    catshtm_crossmatch#VSTkids.rmag.value: {type: to_float, requires_match: {field: VSTkids.rmag.unit, pattern: 'mag'}, skip_null: true}
++  crossmatch@vst_kids_dr3:alerce.photometry.r.mag.error:
++    catshtm_crossmatch#VSTkids.e_rmag.value: {type: positive_float, requires_match: {field: VSTkids.e_rmag.unit, pattern: 'mag'}, skip_null: true, requires: [VSTkids.rmag.value]}
++  crossmatch@vst_kids_dr3:alerce.photometry.i.mag:
++    catshtm_crossmatch#VSTkids.imag.value: {type: to_float, requires_match: {field: VSTkids.imag.unit, pattern: 'mag'}, skip_null: true}
++  crossmatch@vst_kids_dr3:alerce.photometry.i.mag.error:
++    catshtm_crossmatch#VSTkids.e_imag.value: {type: positive_float, requires_match: {field: VSTkids.e_imag.unit, pattern: 'mag'}, skip_null: true, requires: [VSTkids.imag.value]}
+   classification@{producer}:alerce.best.rank:
+     query_objects#ranking:
+       skip_null: true
+diff --git a/alertissimo/data_layer/providers/alerce/lsst/unmapped_fields.yaml b/alertissimo/data_layer/providers/alerce/lsst/unmapped_fields.yaml
+index fd8654de552b8fcb65228861c9fed078c7b98adb..1f5980f432ac9b9a40b959314bf559f02cea23cd 100644
+--- a/alertissimo/data_layer/providers/alerce/lsst/unmapped_fields.yaml
++++ b/alertissimo/data_layer/providers/alerce/lsst/unmapped_fields.yaml
+@@ -880,3 +880,280 @@ unmapped:
+ - query_magstats#z_fpFluxMeanErr: *id008
+ - query_magstats#y_fpFluxMean: *id008
+ - query_magstats#y_fpFluxMeanErr: *id008
++# ALeRCE catsHTM footprint probes on 2026-12-10.
++- catshtm_crossmatch#CRTS_per_var.Amplitude.unit: *id001
++- catshtm_crossmatch#CRTS_per_var.Amplitude.value: *id002
++- catshtm_crossmatch#CRTS_per_var.Dec.unit: *id001
++- catshtm_crossmatch#CRTS_per_var.MeanMag.unit: *id001
++- catshtm_crossmatch#CRTS_per_var.MeanMag.value:
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: The CRTS time-series mean is from unfiltered observations calibrated to a V-like scale.
++- catshtm_crossmatch#CRTS_per_var.Period.unit: *id001
++- catshtm_crossmatch#CRTS_per_var.Period.value: *id002
++- catshtm_crossmatch#CRTS_per_var.RA.unit: *id001
++- catshtm_crossmatch#CRTS_per_var.distance.unit: *id001
++- catshtm_crossmatch#Cosmos.Bmag.unit: *id001
++- catshtm_crossmatch#Cosmos.Dec.unit: *id001
++- catshtm_crossmatch#Cosmos.F814W.unit: *id001
++- catshtm_crossmatch#Cosmos.Kmag.unit: *id001
++- catshtm_crossmatch#Cosmos.NB816.unit: *id001
++- catshtm_crossmatch#Cosmos.RA.unit: *id001
++- catshtm_crossmatch#Cosmos.Tphot.unit: *id001
++- catshtm_crossmatch#Cosmos.Tphot.value: *id002
++- catshtm_crossmatch#Cosmos.Vmag.unit: *id001
++- catshtm_crossmatch#Cosmos.distance.unit: *id001
++- catshtm_crossmatch#Cosmos.e_Bmag.unit: *id001
++- catshtm_crossmatch#Cosmos.e_F814W.unit: *id001
++- catshtm_crossmatch#Cosmos.e_Kmag.unit: *id001
++- catshtm_crossmatch#Cosmos.e_NB816.unit: *id001
++- catshtm_crossmatch#Cosmos.e_Vmag.unit: *id001
++- catshtm_crossmatch#Cosmos.e_gmag.unit: *id001
++- catshtm_crossmatch#Cosmos.e_imag.unit: *id001
++- catshtm_crossmatch#Cosmos.e_rmag.unit: *id001
++- catshtm_crossmatch#Cosmos.e_umag.unit: *id001
++- catshtm_crossmatch#Cosmos.e_zmag.unit: *id001
++- catshtm_crossmatch#Cosmos.gmag.unit: *id001
++- catshtm_crossmatch#Cosmos.imag.unit: *id001
++- catshtm_crossmatch#Cosmos.istar.unit: *id001
++- catshtm_crossmatch#Cosmos.istar.value: *id002
++- catshtm_crossmatch#Cosmos.rmag.unit: *id001
++- catshtm_crossmatch#Cosmos.umag.unit: *id001
++- catshtm_crossmatch#Cosmos.z68max.unit: *id001
++- catshtm_crossmatch#Cosmos.z68max.value: *id002
++- catshtm_crossmatch#Cosmos.z68min.unit: *id001
++- catshtm_crossmatch#Cosmos.z68min.value: *id002
++- catshtm_crossmatch#Cosmos.zmag.unit: *id001
++- catshtm_crossmatch#Cosmos.zphot.unit: *id001
++- catshtm_crossmatch#Cosmos.zphot.value: *id002
++- catshtm_crossmatch#IPHAS.Dec.unit: *id001
++- catshtm_crossmatch#IPHAS.RA.unit: *id001
++- catshtm_crossmatch#IPHAS.distance.unit: *id001
++- catshtm_crossmatch#IPHAS.ha.unit: *id001
++- catshtm_crossmatch#IPHAS.haErr.unit: *id001
++- catshtm_crossmatch#IPHAS.haMJD.unit: *id001
++- catshtm_crossmatch#IPHAS.haMJD.value: *id002
++- catshtm_crossmatch#IPHAS.i.unit: *id001
++- catshtm_crossmatch#IPHAS.iErr.unit: *id001
++- catshtm_crossmatch#IPHAS.iMJD.unit: *id001
++- catshtm_crossmatch#IPHAS.iMJD.value: *id002
++- catshtm_crossmatch#IPHAS.mergedClass.unit: *id001
++- catshtm_crossmatch#IPHAS.mergedClass.value: *id002
++- catshtm_crossmatch#IPHAS.mergedClassStat.unit: *id001
++- catshtm_crossmatch#IPHAS.mergedClassStat.value: *id002
++- catshtm_crossmatch#IPHAS.pGalaxy.unit: *id001
++- catshtm_crossmatch#IPHAS.pGalaxy.value: *id002
++- catshtm_crossmatch#IPHAS.pNoise.unit: *id001
++- catshtm_crossmatch#IPHAS.pNoise.value: *id002
++- catshtm_crossmatch#IPHAS.pStar.unit: *id001
++- catshtm_crossmatch#IPHAS.pStar.value: *id002
++- catshtm_crossmatch#IPHAS.posErr.unit: *id001
++- catshtm_crossmatch#IPHAS.posErr.value: *id002
++- catshtm_crossmatch#IPHAS.r.unit: *id001
++- catshtm_crossmatch#IPHAS.rErr.unit: *id001
++- catshtm_crossmatch#IPHAS.rMJD.unit: *id001
++- catshtm_crossmatch#IPHAS.rMJD.value: *id002
++- catshtm_crossmatch#IRACgc.Dec.unit: *id001
++- catshtm_crossmatch#IRACgc.ErrH.unit: *id001
++- catshtm_crossmatch#IRACgc.ErrH.value:
++    reason: unestablished meaning
++    note: The only captured 2MASS value is an apparent fill whose native missing-value convention has not been verified.
++- catshtm_crossmatch#IRACgc.ErrK.unit: *id001
++- catshtm_crossmatch#IRACgc.ErrK.value:
++    reason: unestablished meaning
++    note: The only captured 2MASS value is an apparent fill whose native missing-value convention has not been verified.
++- catshtm_crossmatch#IRACgc.ErrMag3.6.unit: *id001
++- catshtm_crossmatch#IRACgc.ErrMag4.5.unit: *id001
++- catshtm_crossmatch#IRACgc.ErrMag5.8.unit: *id001
++- catshtm_crossmatch#IRACgc.ErrMag8.0.unit: *id001
++- catshtm_crossmatch#IRACgc.H.unit: *id001
++- catshtm_crossmatch#IRACgc.H.value:
++    reason: unestablished meaning
++    note: The only captured 2MASS value is an apparent fill whose native missing-value convention has not been verified.
++- catshtm_crossmatch#IRACgc.J.unit: *id001
++- catshtm_crossmatch#IRACgc.J.value:
++    reason: unestablished meaning
++    note: The only captured 2MASS value is an apparent fill whose native missing-value convention has not been verified.
++- catshtm_crossmatch#IRACgc.K.unit: *id001
++- catshtm_crossmatch#IRACgc.K.value:
++    reason: unestablished meaning
++    note: The only captured 2MASS value is an apparent fill whose native missing-value convention has not been verified.
++- catshtm_crossmatch#IRACgc.Mag3.6.unit: *id001
++- catshtm_crossmatch#IRACgc.Mag4.5.unit: *id001
++- catshtm_crossmatch#IRACgc.Mag5.8.unit: *id001
++- catshtm_crossmatch#IRACgc.Mag8.0.unit: *id001
++- catshtm_crossmatch#IRACgc.RA.unit: *id001
++- catshtm_crossmatch#IRACgc.distance.unit: *id001
++- catshtm_crossmatch#SAGE.Dec.unit: *id001
++- catshtm_crossmatch#SAGE.ErrMag3.6.unit: *id001
++- catshtm_crossmatch#SAGE.ErrMag4.5.unit: *id001
++- catshtm_crossmatch#SAGE.ErrMag5.8.unit: *id001
++- catshtm_crossmatch#SAGE.ErrMag8.0.unit: *id001
++- catshtm_crossmatch#SAGE.Hmag.unit: *id001
++- catshtm_crossmatch#SAGE.Jmag.unit: *id001
++- catshtm_crossmatch#SAGE.Kmag.unit: *id001
++- catshtm_crossmatch#SAGE.Mag3.6.unit: *id001
++- catshtm_crossmatch#SAGE.Mag4.5.unit: *id001
++- catshtm_crossmatch#SAGE.Mag5.8.unit: *id001
++- catshtm_crossmatch#SAGE.Mag8.0.unit: *id001
++- catshtm_crossmatch#SAGE.RA.unit: *id001
++- catshtm_crossmatch#SAGE.distance.unit: *id001
++- catshtm_crossmatch#SAGE.e_Hmag.unit: *id001
++- catshtm_crossmatch#SAGE.e_Jmag.unit: *id001
++- catshtm_crossmatch#SAGE.e_Kmag.unit: *id001
++- catshtm_crossmatch#PTFpc.BestRMS.unit: *id001
++- catshtm_crossmatch#PTFpc.BestRMS.value: *id002
++- catshtm_crossmatch#PTFpc.CCDID.unit: *id001
++- catshtm_crossmatch#PTFpc.CCDID.value: *id001
++- catshtm_crossmatch#PTFpc.Dec.unit: *id001
++- catshtm_crossmatch#PTFpc.Flag.unit: *id001
++- catshtm_crossmatch#PTFpc.Flag.value: *id002
++- catshtm_crossmatch#PTFpc.MuType.unit: *id001
++- catshtm_crossmatch#PTFpc.MuType.value: *id002
++- catshtm_crossmatch#PTFpc.Nnight.unit: *id001
++- catshtm_crossmatch#PTFpc.Nnight.value: *id002
++- catshtm_crossmatch#PTFpc.Nobs.unit: *id001
++- catshtm_crossmatch#PTFpc.Nobs.value: *id002
++- catshtm_crossmatch#PTFpc.PTFFIELD.unit: *id001
++- catshtm_crossmatch#PTFpc.PTFFIELD.value: *id001
++- catshtm_crossmatch#PTFpc.RA.unit: *id001
++- catshtm_crossmatch#PTFpc.R_PTF.unit: *id001
++- catshtm_crossmatch#PTFpc.distance.unit: *id001
++- catshtm_crossmatch#PTFpc.errMuType.unit: *id001
++- catshtm_crossmatch#PTFpc.errMuType.value: *id002
++- catshtm_crossmatch#PTFpc.errR_PTF.unit: *id001
++- catshtm_crossmatch#PTFpc.lowerrR_PTF.unit: *id001
++- catshtm_crossmatch#PTFpc.lowerrR_PTF.value: *id002
++- catshtm_crossmatch#PTFpc.uperrR_PTF.unit: *id001
++- catshtm_crossmatch#PTFpc.uperrR_PTF.value: *id002
++- catshtm_crossmatch#SpecSDSS.Class.unit: *id001
++- catshtm_crossmatch#SpecSDSS.Class.value:
++    reason: unestablished meaning
++    note: The numeric catsHTM spectral classification code has no verified label table.
++- catshtm_crossmatch#SpecSDSS.DOF.unit: *id001
++- catshtm_crossmatch#SpecSDSS.DOF.value: *id002
++- catshtm_crossmatch#SpecSDSS.Dec.unit: *id001
++- catshtm_crossmatch#SpecSDSS.RA.unit: *id001
++- catshtm_crossmatch#SpecSDSS.distance.unit: *id001
++- catshtm_crossmatch#SpecSDSS.elodieBV.unit: *id001
++- catshtm_crossmatch#SpecSDSS.elodieBV.value: *id002
++- catshtm_crossmatch#SpecSDSS.elodieFeH.unit: *id001
++- catshtm_crossmatch#SpecSDSS.elodieFeH.value: *id002
++- catshtm_crossmatch#SpecSDSS.elodieLogG.unit: *id001
++- catshtm_crossmatch#SpecSDSS.elodieLogG.value: *id002
++- catshtm_crossmatch#SpecSDSS.elodieTEff.unit: *id001
++- catshtm_crossmatch#SpecSDSS.elodieTEff.value: *id002
++- catshtm_crossmatch#SpecSDSS.fiberID.unit: *id001
++- catshtm_crossmatch#SpecSDSS.fiberID.value: *id002
++- catshtm_crossmatch#SpecSDSS.fracNSigma_10.unit: *id001
++- catshtm_crossmatch#SpecSDSS.fracNSigma_10.value: *id002
++- catshtm_crossmatch#SpecSDSS.fracNSigma_5.unit: *id001
++- catshtm_crossmatch#SpecSDSS.fracNSigma_5.value: *id002
++- catshtm_crossmatch#SpecSDSS.fracNSigma_8.unit: *id001
++- catshtm_crossmatch#SpecSDSS.fracNSigma_8.value: *id002
++- catshtm_crossmatch#SpecSDSS.mjd.unit: *id001
++- catshtm_crossmatch#SpecSDSS.mjd.value: *id002
++- catshtm_crossmatch#SpecSDSS.modelMagErr_g.unit: *id001
++- catshtm_crossmatch#SpecSDSS.modelMagErr_i.unit: *id001
++- catshtm_crossmatch#SpecSDSS.modelMagErr_r.unit: *id001
++- catshtm_crossmatch#SpecSDSS.modelMagErr_u.unit: *id001
++- catshtm_crossmatch#SpecSDSS.modelMagErr_z.unit: *id001
++- catshtm_crossmatch#SpecSDSS.modelMag_g.unit: *id001
++- catshtm_crossmatch#SpecSDSS.modelMag_i.unit: *id001
++- catshtm_crossmatch#SpecSDSS.modelMag_r.unit: *id001
++- catshtm_crossmatch#SpecSDSS.modelMag_u.unit: *id001
++- catshtm_crossmatch#SpecSDSS.modelMag_z.unit: *id001
++- catshtm_crossmatch#SpecSDSS.plate.unit: *id001
++- catshtm_crossmatch#SpecSDSS.plate.value: *id002
++- catshtm_crossmatch#SpecSDSS.rChi2.unit: *id001
++- catshtm_crossmatch#SpecSDSS.rChi2.value: *id002
++- catshtm_crossmatch#SpecSDSS.snMedian_r.unit: *id001
++- catshtm_crossmatch#SpecSDSS.snMedian_r.value: *id002
++- catshtm_crossmatch#SpecSDSS.subClass.unit: *id001
++- catshtm_crossmatch#SpecSDSS.subClass.value:
++    reason: unestablished meaning
++    note: The numeric catsHTM spectral classification code has no verified label table.
++- catshtm_crossmatch#SpecSDSS.velDisp.unit: *id001
++- catshtm_crossmatch#SpecSDSS.velDisp.value: *id002
++- catshtm_crossmatch#SpecSDSS.velDispErr.unit: *id001
++- catshtm_crossmatch#SpecSDSS.velDispErr.value: *id002
++- catshtm_crossmatch#SpecSDSS.z.unit: *id001
++- catshtm_crossmatch#SpecSDSS.z.value: *id002
++- catshtm_crossmatch#SpecSDSS.zErr.unit: *id001
++- catshtm_crossmatch#SpecSDSS.zErr.value: *id002
++- catshtm_crossmatch#SpecSDSS.zWarning.unit: *id001
++- catshtm_crossmatch#SpecSDSS.zWarning.value: *id002
++- catshtm_crossmatch#VISTAviking.Dec.unit: *id001
++- catshtm_crossmatch#VISTAviking.Hap3.unit: *id001
++- catshtm_crossmatch#VISTAviking.Jap3.unit: *id001
++- catshtm_crossmatch#VISTAviking.Ksap3.unit: *id001
++- catshtm_crossmatch#VISTAviking.Mclass.unit: *id001
++- catshtm_crossmatch#VISTAviking.Mclass.value: *id002
++- catshtm_crossmatch#VISTAviking.Mstat.unit: *id001
++- catshtm_crossmatch#VISTAviking.Mstat.value: *id002
++- catshtm_crossmatch#VISTAviking.RA.unit: *id001
++- catshtm_crossmatch#VISTAviking.Yap3.unit: *id001
++- catshtm_crossmatch#VISTAviking.Zap3.unit: *id001
++- catshtm_crossmatch#VISTAviking.distance.unit: *id001
++- catshtm_crossmatch#VISTAviking.e_Hap3.unit: *id001
++- catshtm_crossmatch#VISTAviking.e_Jap3.unit: *id001
++- catshtm_crossmatch#VISTAviking.e_Ksap3.unit: *id001
++- catshtm_crossmatch#VISTAviking.e_Yap3.unit: *id001
++- catshtm_crossmatch#VISTAviking.e_Zap3.unit: *id001
++- catshtm_crossmatch#VISTAviking.pGal.unit: *id001
++- catshtm_crossmatch#VISTAviking.pGal.value: *id002
++- catshtm_crossmatch#VISTAviking.pNoise.unit: *id001
++- catshtm_crossmatch#VISTAviking.pNoise.value: *id002
++- catshtm_crossmatch#VISTAviking.pStar.unit: *id001
++- catshtm_crossmatch#VISTAviking.pStar.value: *id002
++- catshtm_crossmatch#VISTAviking.prim.unit: *id001
++- catshtm_crossmatch#VISTAviking.prim.value: *id001
++- catshtm_crossmatch#VSTatlas.Dec.unit: *id001
++- catshtm_crossmatch#VSTatlas.Gap3.unit: *id001
++- catshtm_crossmatch#VSTatlas.Iap3.unit: *id001
++- catshtm_crossmatch#VSTatlas.Mclass.unit: *id001
++- catshtm_crossmatch#VSTatlas.Mclass.value: *id002
++- catshtm_crossmatch#VSTatlas.Mstat.unit: *id001
++- catshtm_crossmatch#VSTatlas.Mstat.value: *id002
++- catshtm_crossmatch#VSTatlas.RA.unit: *id001
++- catshtm_crossmatch#VSTatlas.Rap3.unit: *id001
++- catshtm_crossmatch#VSTatlas.Uap3.unit: *id001
++- catshtm_crossmatch#VSTatlas.Zap3.unit: *id001
++- catshtm_crossmatch#VSTatlas.distance.unit: *id001
++- catshtm_crossmatch#VSTatlas.e_Gap3.unit: *id001
++- catshtm_crossmatch#VSTatlas.e_Iap3.unit: *id001
++- catshtm_crossmatch#VSTatlas.e_Rap3.unit: *id001
++- catshtm_crossmatch#VSTatlas.e_Uap3.unit: *id001
++- catshtm_crossmatch#VSTatlas.e_Zap3.unit: *id001
++- catshtm_crossmatch#VSTkids.A.unit: *id001
++- catshtm_crossmatch#VSTkids.A.value: *id002
++- catshtm_crossmatch#VSTkids.B.unit: *id001
++- catshtm_crossmatch#VSTkids.B.value: *id002
++- catshtm_crossmatch#VSTkids.Dec.unit: *id001
++- catshtm_crossmatch#VSTkids.PA.unit: *id001
++- catshtm_crossmatch#VSTkids.PA.value: *id002
++- catshtm_crossmatch#VSTkids.RA.unit: *id001
++- catshtm_crossmatch#VSTkids.S_G.unit: *id001
++- catshtm_crossmatch#VSTkids.S_G.value: *id002
++- catshtm_crossmatch#VSTkids.TB.unit: *id001
++- catshtm_crossmatch#VSTkids.TB.value: *id002
++- catshtm_crossmatch#VSTkids.distance.unit: *id001
++- catshtm_crossmatch#VSTkids.e_gmag.unit: *id001
++- catshtm_crossmatch#VSTkids.e_imag.unit: *id001
++- catshtm_crossmatch#VSTkids.e_rmag.unit: *id001
++- catshtm_crossmatch#VSTkids.e_umag.unit: *id001
++- catshtm_crossmatch#VSTkids.gFWHM.unit: *id001
++- catshtm_crossmatch#VSTkids.gFWHM.value: *id002
++- catshtm_crossmatch#VSTkids.gmag.unit: *id001
++- catshtm_crossmatch#VSTkids.iFWHM.unit: *id001
++- catshtm_crossmatch#VSTkids.iFWHM.value: *id002
++- catshtm_crossmatch#VSTkids.imag.unit: *id001
++- catshtm_crossmatch#VSTkids.mClass.unit: *id001
++- catshtm_crossmatch#VSTkids.mClass.value: *id002
++- catshtm_crossmatch#VSTkids.rFWHM.unit: *id001
++- catshtm_crossmatch#VSTkids.rFWHM.value: *id002
++- catshtm_crossmatch#VSTkids.rmag.unit: *id001
++- catshtm_crossmatch#VSTkids.uFWHM.unit: *id001
++- catshtm_crossmatch#VSTkids.uFWHM.value: *id002
++- catshtm_crossmatch#VSTkids.umag.unit: *id001
++- catshtm_crossmatch#VSTkids.zbest.unit: *id001
++- catshtm_crossmatch#VSTkids.zbest.value: *id002
+diff --git a/alertissimo/data_layer/providers/alerce/ztf/endpoints.yaml b/alertissimo/data_layer/providers/alerce/ztf/endpoints.yaml
+index 592a5a14e6eda5cf6abbcd6e6651059e35ef806d..aa385cdfc315114814ddfee40308092823b50b32 100644
+--- a/alertissimo/data_layer/providers/alerce/ztf/endpoints.yaml
++++ b/alertissimo/data_layer/providers/alerce/ztf/endpoints.yaml
+@@ -923,6 +923,16 @@ endpoints:
+             apass: APASS
+             galex_dr6plus7: GALEX
+             skymapper: SkyMapper
++            crts_periodic_variables: CRTS_per_var
++            cosmos: Cosmos
++            iphas_dr2: IPHAS
++            spitzer_irac_gc: IRACgc
++            spitzer_sage: SAGE
++            ptf_photometric_catalogue: PTFpc
++            sdss_dr14_spectroscopic: SpecSDSS
++            vista_viking: VISTAviking
++            vst_atlas_dr3: VSTatlas
++            vst_kids_dr3: VSTkids
+         response_key_from: catalog_name
+     params:
+       ra:
+@@ -970,6 +980,16 @@ endpoints:
+         - apass
+         - galex_dr6plus7
+         - skymapper
++        - crts_periodic_variables
++        - cosmos
++        - iphas_dr2
++        - spitzer_irac_gc
++        - spitzer_sage
++        - ptf_photometric_catalogue
++        - sdss_dr14_spectroscopic
++        - vista_viking
++        - vst_atlas_dr3
++        - vst_kids_dr3
+       format:
+         type: string
+         default: json
+diff --git a/alertissimo/data_layer/providers/alerce/ztf/mappings.yaml b/alertissimo/data_layer/providers/alerce/ztf/mappings.yaml
+index 3d800ebccd6f80ddd3f09ae357d5b2d66439ca89..ac735118c1912e23bbc7edbd04cb0e2ba2866d10 100644
+--- a/alertissimo/data_layer/providers/alerce/ztf/mappings.yaml
++++ b/alertissimo/data_layer/providers/alerce/ztf/mappings.yaml
+@@ -127,6 +127,135 @@ payloads:
+     endpoint: query_lightcurve
+     description: Rows from the non_detections collection in the light-curve bundle.
+ mappings:
++  # ALeRCE catsHTM footprint probes on 2026-12-10.
++  # Matched-source geometry for the CRTS periodic variable catalogue.
++  crossmatch@crts_periodic_variables:alerce.position.ra: [catshtm_crossmatch#CRTS_per_var.RA.value]
++  crossmatch@crts_periodic_variables:alerce.position.dec: [catshtm_crossmatch#CRTS_per_var.Dec.value]
++  crossmatch@crts_periodic_variables:alerce.separation.total: [catshtm_crossmatch#CRTS_per_var.distance.value]
++  # COSMOS multiband catalogue magnitude.
++  crossmatch@cosmos:alerce.position.ra: [catshtm_crossmatch#Cosmos.RA.value]
++  crossmatch@cosmos:alerce.position.dec: [catshtm_crossmatch#Cosmos.Dec.value]
++  crossmatch@cosmos:alerce.separation.total: [catshtm_crossmatch#Cosmos.distance.value]
++  crossmatch@cosmos:alerce.photometry.u.mag: [catshtm_crossmatch#Cosmos.umag.value]
++  crossmatch@cosmos:alerce.photometry.u.mag.error: [catshtm_crossmatch#Cosmos.e_umag.value]
++  crossmatch@cosmos:alerce.photometry.B.mag: [catshtm_crossmatch#Cosmos.Bmag.value]
++  crossmatch@cosmos:alerce.photometry.B.mag.error: [catshtm_crossmatch#Cosmos.e_Bmag.value]
++  crossmatch@cosmos:alerce.photometry.V.mag: [catshtm_crossmatch#Cosmos.Vmag.value]
++  crossmatch@cosmos:alerce.photometry.V.mag.error: [catshtm_crossmatch#Cosmos.e_Vmag.value]
++  crossmatch@cosmos:alerce.photometry.g.mag: [catshtm_crossmatch#Cosmos.gmag.value]
++  crossmatch@cosmos:alerce.photometry.g.mag.error: [catshtm_crossmatch#Cosmos.e_gmag.value]
++  crossmatch@cosmos:alerce.photometry.r.mag: [catshtm_crossmatch#Cosmos.rmag.value]
++  crossmatch@cosmos:alerce.photometry.r.mag.error: [catshtm_crossmatch#Cosmos.e_rmag.value]
++  crossmatch@cosmos:alerce.photometry.i.mag: [catshtm_crossmatch#Cosmos.imag.value]
++  crossmatch@cosmos:alerce.photometry.i.mag.error: [catshtm_crossmatch#Cosmos.e_imag.value]
++  crossmatch@cosmos:alerce.photometry.z.mag: [catshtm_crossmatch#Cosmos.zmag.value]
++  crossmatch@cosmos:alerce.photometry.z.mag.error: [catshtm_crossmatch#Cosmos.e_zmag.value]
++  crossmatch@cosmos:alerce.photometry.Ks.mag: [catshtm_crossmatch#Cosmos.Kmag.value]
++  crossmatch@cosmos:alerce.photometry.Ks.mag.error: [catshtm_crossmatch#Cosmos.e_Kmag.value]
++  crossmatch@cosmos:alerce.photometry.F814W.mag: [catshtm_crossmatch#Cosmos.F814W.value]
++  crossmatch@cosmos:alerce.photometry.F814W.mag.error: [catshtm_crossmatch#Cosmos.e_F814W.value]
++  crossmatch@cosmos:alerce.photometry.NB816.mag: [catshtm_crossmatch#Cosmos.NB816.value]
++  crossmatch@cosmos:alerce.photometry.NB816.mag.error: [catshtm_crossmatch#Cosmos.e_NB816.value]
++  # IPHAS DR2 Vega magnitude in the default aperture.
++  crossmatch@iphas_dr2:alerce.position.ra: [catshtm_crossmatch#IPHAS.RA.value]
++  crossmatch@iphas_dr2:alerce.position.dec: [catshtm_crossmatch#IPHAS.Dec.value]
++  crossmatch@iphas_dr2:alerce.separation.total: [catshtm_crossmatch#IPHAS.distance.value]
++  crossmatch@iphas_dr2:alerce.photometry.r.aperture.mag: [catshtm_crossmatch#IPHAS.r.value]
++  crossmatch@iphas_dr2:alerce.photometry.r.aperture.mag.error: [catshtm_crossmatch#IPHAS.rErr.value]
++  crossmatch@iphas_dr2:alerce.photometry.i.aperture.mag: [catshtm_crossmatch#IPHAS.i.value]
++  crossmatch@iphas_dr2:alerce.photometry.i.aperture.mag.error: [catshtm_crossmatch#IPHAS.iErr.value]
++  crossmatch@iphas_dr2:alerce.photometry.Ha.aperture.mag: [catshtm_crossmatch#IPHAS.ha.value]
++  crossmatch@iphas_dr2:alerce.photometry.Ha.aperture.mag.error: [catshtm_crossmatch#IPHAS.haErr.value]
++  # GALCEN native IRAC Vega magnitude.
++  crossmatch@spitzer_irac_gc:alerce.position.ra: [catshtm_crossmatch#IRACgc.RA.value]
++  crossmatch@spitzer_irac_gc:alerce.position.dec: [catshtm_crossmatch#IRACgc.Dec.value]
++  crossmatch@spitzer_irac_gc:alerce.separation.total: [catshtm_crossmatch#IRACgc.distance.value]
++  crossmatch@spitzer_irac_gc:alerce.photometry.IRAC1.mag: [catshtm_crossmatch#IRACgc.Mag3.6.value]
++  crossmatch@spitzer_irac_gc:alerce.photometry.IRAC1.mag.error: [catshtm_crossmatch#IRACgc.ErrMag3.6.value]
++  crossmatch@spitzer_irac_gc:alerce.photometry.IRAC2.mag: [catshtm_crossmatch#IRACgc.Mag4.5.value]
++  crossmatch@spitzer_irac_gc:alerce.photometry.IRAC2.mag.error: [catshtm_crossmatch#IRACgc.ErrMag4.5.value]
++  crossmatch@spitzer_irac_gc:alerce.photometry.IRAC3.mag: [catshtm_crossmatch#IRACgc.Mag5.8.value]
++  crossmatch@spitzer_irac_gc:alerce.photometry.IRAC3.mag.error: [catshtm_crossmatch#IRACgc.ErrMag5.8.value]
++  crossmatch@spitzer_irac_gc:alerce.photometry.IRAC4.mag: [catshtm_crossmatch#IRACgc.Mag8.0.value]
++  crossmatch@spitzer_irac_gc:alerce.photometry.IRAC4.mag.error: [catshtm_crossmatch#IRACgc.ErrMag8.0.value]
++  # SAGE IRAC catalogue magnitude or matched 2MASS magnitude in JHK.
++  crossmatch@spitzer_sage:alerce.position.ra: [catshtm_crossmatch#SAGE.RA.value]
++  crossmatch@spitzer_sage:alerce.position.dec: [catshtm_crossmatch#SAGE.Dec.value]
++  crossmatch@spitzer_sage:alerce.separation.total: [catshtm_crossmatch#SAGE.distance.value]
++  crossmatch@spitzer_sage:alerce.photometry.IRAC1.mag: [catshtm_crossmatch#SAGE.Mag3.6.value]
++  crossmatch@spitzer_sage:alerce.photometry.IRAC1.mag.error: [catshtm_crossmatch#SAGE.ErrMag3.6.value]
++  crossmatch@spitzer_sage:alerce.photometry.IRAC2.mag: [catshtm_crossmatch#SAGE.Mag4.5.value]
++  crossmatch@spitzer_sage:alerce.photometry.IRAC2.mag.error: [catshtm_crossmatch#SAGE.ErrMag4.5.value]
++  crossmatch@spitzer_sage:alerce.photometry.IRAC3.mag: [catshtm_crossmatch#SAGE.Mag5.8.value]
++  crossmatch@spitzer_sage:alerce.photometry.IRAC3.mag.error: [catshtm_crossmatch#SAGE.ErrMag5.8.value]
++  crossmatch@spitzer_sage:alerce.photometry.IRAC4.mag: [catshtm_crossmatch#SAGE.Mag8.0.value]
++  crossmatch@spitzer_sage:alerce.photometry.IRAC4.mag.error: [catshtm_crossmatch#SAGE.ErrMag8.0.value]
++  crossmatch@spitzer_sage:alerce.photometry.J.mag: [catshtm_crossmatch#SAGE.Jmag.value]
++  crossmatch@spitzer_sage:alerce.photometry.J.mag.error: [catshtm_crossmatch#SAGE.e_Jmag.value]
++  crossmatch@spitzer_sage:alerce.photometry.H.mag: [catshtm_crossmatch#SAGE.Hmag.value]
++  crossmatch@spitzer_sage:alerce.photometry.H.mag.error: [catshtm_crossmatch#SAGE.e_Hmag.value]
++  crossmatch@spitzer_sage:alerce.photometry.K.mag: [catshtm_crossmatch#SAGE.Kmag.value]
++  crossmatch@spitzer_sage:alerce.photometry.K.mag.error: [catshtm_crossmatch#SAGE.e_Kmag.value]
++  # Calibrated magnitude in the native PTF R passband.
++  crossmatch@ptf_photometric_catalogue:alerce.position.ra: [catshtm_crossmatch#PTFpc.RA.value]
++  crossmatch@ptf_photometric_catalogue:alerce.position.dec: [catshtm_crossmatch#PTFpc.Dec.value]
++  crossmatch@ptf_photometric_catalogue:alerce.separation.total: [catshtm_crossmatch#PTFpc.distance.value]
++  crossmatch@ptf_photometric_catalogue:alerce.photometry.R_PTF.mag: [catshtm_crossmatch#PTFpc.R_PTF.value]
++  crossmatch@ptf_photometric_catalogue:alerce.photometry.R_PTF.mag.error: [catshtm_crossmatch#PTFpc.errR_PTF.value]
++  # SDSS DR14 model magnitude paired with the spectroscopic source.
++  crossmatch@sdss_dr14_spectroscopic:alerce.position.ra: [catshtm_crossmatch#SpecSDSS.RA.value]
++  crossmatch@sdss_dr14_spectroscopic:alerce.position.dec: [catshtm_crossmatch#SpecSDSS.Dec.value]
++  crossmatch@sdss_dr14_spectroscopic:alerce.separation.total: [catshtm_crossmatch#SpecSDSS.distance.value]
++  crossmatch@sdss_dr14_spectroscopic:alerce.photometry.u.mag: [catshtm_crossmatch#SpecSDSS.modelMag_u.value]
++  crossmatch@sdss_dr14_spectroscopic:alerce.photometry.u.mag.error: [catshtm_crossmatch#SpecSDSS.modelMagErr_u.value]
++  crossmatch@sdss_dr14_spectroscopic:alerce.photometry.g.mag: [catshtm_crossmatch#SpecSDSS.modelMag_g.value]
++  crossmatch@sdss_dr14_spectroscopic:alerce.photometry.g.mag.error: [catshtm_crossmatch#SpecSDSS.modelMagErr_g.value]
++  crossmatch@sdss_dr14_spectroscopic:alerce.photometry.r.mag: [catshtm_crossmatch#SpecSDSS.modelMag_r.value]
++  crossmatch@sdss_dr14_spectroscopic:alerce.photometry.r.mag.error: [catshtm_crossmatch#SpecSDSS.modelMagErr_r.value]
++  crossmatch@sdss_dr14_spectroscopic:alerce.photometry.i.mag: [catshtm_crossmatch#SpecSDSS.modelMag_i.value]
++  crossmatch@sdss_dr14_spectroscopic:alerce.photometry.i.mag.error: [catshtm_crossmatch#SpecSDSS.modelMagErr_i.value]
++  crossmatch@sdss_dr14_spectroscopic:alerce.photometry.z.mag: [catshtm_crossmatch#SpecSDSS.modelMag_z.value]
++  crossmatch@sdss_dr14_spectroscopic:alerce.photometry.z.mag.error: [catshtm_crossmatch#SpecSDSS.modelMagErr_z.value]
++  # VISTA VIKING AperMag3 magnitude.
++  crossmatch@vista_viking:alerce.position.ra: [catshtm_crossmatch#VISTAviking.RA.value]
++  crossmatch@vista_viking:alerce.position.dec: [catshtm_crossmatch#VISTAviking.Dec.value]
++  crossmatch@vista_viking:alerce.separation.total: [catshtm_crossmatch#VISTAviking.distance.value]
++  crossmatch@vista_viking:alerce.photometry.Z.aperture.mag: [catshtm_crossmatch#VISTAviking.Zap3.value]
++  crossmatch@vista_viking:alerce.photometry.Z.aperture.mag.error: [catshtm_crossmatch#VISTAviking.e_Zap3.value]
++  crossmatch@vista_viking:alerce.photometry.Y.aperture.mag: [catshtm_crossmatch#VISTAviking.Yap3.value]
++  crossmatch@vista_viking:alerce.photometry.Y.aperture.mag.error: [catshtm_crossmatch#VISTAviking.e_Yap3.value]
++  crossmatch@vista_viking:alerce.photometry.J.aperture.mag: [catshtm_crossmatch#VISTAviking.Jap3.value]
++  crossmatch@vista_viking:alerce.photometry.J.aperture.mag.error: [catshtm_crossmatch#VISTAviking.e_Jap3.value]
++  crossmatch@vista_viking:alerce.photometry.H.aperture.mag: [catshtm_crossmatch#VISTAviking.Hap3.value]
++  crossmatch@vista_viking:alerce.photometry.H.aperture.mag.error: [catshtm_crossmatch#VISTAviking.e_Hap3.value]
++  crossmatch@vista_viking:alerce.photometry.Ks.aperture.mag: [catshtm_crossmatch#VISTAviking.Ksap3.value]
++  crossmatch@vista_viking:alerce.photometry.Ks.aperture.mag.error: [catshtm_crossmatch#VISTAviking.e_Ksap3.value]
++  # VST ATLAS DR3 AperMag3 magnitude.
++  crossmatch@vst_atlas_dr3:alerce.position.ra: [catshtm_crossmatch#VSTatlas.RA.value]
++  crossmatch@vst_atlas_dr3:alerce.position.dec: [catshtm_crossmatch#VSTatlas.Dec.value]
++  crossmatch@vst_atlas_dr3:alerce.separation.total: [catshtm_crossmatch#VSTatlas.distance.value]
++  crossmatch@vst_atlas_dr3:alerce.photometry.u.aperture.mag: [catshtm_crossmatch#VSTatlas.Uap3.value]
++  crossmatch@vst_atlas_dr3:alerce.photometry.u.aperture.mag.error: [catshtm_crossmatch#VSTatlas.e_Uap3.value]
++  crossmatch@vst_atlas_dr3:alerce.photometry.g.aperture.mag: [catshtm_crossmatch#VSTatlas.Gap3.value]
++  crossmatch@vst_atlas_dr3:alerce.photometry.g.aperture.mag.error: [catshtm_crossmatch#VSTatlas.e_Gap3.value]
++  crossmatch@vst_atlas_dr3:alerce.photometry.r.aperture.mag: [catshtm_crossmatch#VSTatlas.Rap3.value]
++  crossmatch@vst_atlas_dr3:alerce.photometry.r.aperture.mag.error: [catshtm_crossmatch#VSTatlas.e_Rap3.value]
++  crossmatch@vst_atlas_dr3:alerce.photometry.i.aperture.mag: [catshtm_crossmatch#VSTatlas.Iap3.value]
++  crossmatch@vst_atlas_dr3:alerce.photometry.i.aperture.mag.error: [catshtm_crossmatch#VSTatlas.e_Iap3.value]
++  crossmatch@vst_atlas_dr3:alerce.photometry.z.aperture.mag: [catshtm_crossmatch#VSTatlas.Zap3.value]
++  crossmatch@vst_atlas_dr3:alerce.photometry.z.aperture.mag.error: [catshtm_crossmatch#VSTatlas.e_Zap3.value]
++  # KiDS DR3 magnitude as served by catsHTM.
++  crossmatch@vst_kids_dr3:alerce.position.ra: [catshtm_crossmatch#VSTkids.RA.value]
++  crossmatch@vst_kids_dr3:alerce.position.dec: [catshtm_crossmatch#VSTkids.Dec.value]
++  crossmatch@vst_kids_dr3:alerce.separation.total: [catshtm_crossmatch#VSTkids.distance.value]
++  crossmatch@vst_kids_dr3:alerce.photometry.u.mag: [catshtm_crossmatch#VSTkids.umag.value]
++  crossmatch@vst_kids_dr3:alerce.photometry.u.mag.error: [catshtm_crossmatch#VSTkids.e_umag.value]
++  crossmatch@vst_kids_dr3:alerce.photometry.g.mag: [catshtm_crossmatch#VSTkids.gmag.value]
++  crossmatch@vst_kids_dr3:alerce.photometry.g.mag.error: [catshtm_crossmatch#VSTkids.e_gmag.value]
++  crossmatch@vst_kids_dr3:alerce.photometry.r.mag: [catshtm_crossmatch#VSTkids.rmag.value]
++  crossmatch@vst_kids_dr3:alerce.photometry.r.mag.error: [catshtm_crossmatch#VSTkids.e_rmag.value]
++  crossmatch@vst_kids_dr3:alerce.photometry.i.mag: [catshtm_crossmatch#VSTkids.imag.value]
++  crossmatch@vst_kids_dr3:alerce.photometry.i.mag.error: [catshtm_crossmatch#VSTkids.e_imag.value]
+   crossmatch@twomass_psc:alerce.position.ra:
+   - catshtm_crossmatch#2MASS.RA.value
+   crossmatch@twomass_psc:alerce.position.dec:
+@@ -823,6 +952,242 @@ mappings:
+   lightcurve@ztf:alerce.forced_photometry_points.time.exposure:
+   - query_forced_photometry#exptime
+ transforms:
++  crossmatch@crts_periodic_variables:alerce.position.ra:
++    catshtm_crossmatch#CRTS_per_var.RA.value: {type: to_float, requires_match: {field: CRTS_per_var.RA.unit, pattern: 'deg'}, skip_null: true}
++  crossmatch@crts_periodic_variables:alerce.position.dec:
++    catshtm_crossmatch#CRTS_per_var.Dec.value: {type: to_float, requires_match: {field: CRTS_per_var.Dec.unit, pattern: 'deg'}, skip_null: true}
++  crossmatch@crts_periodic_variables:alerce.separation.total:
++    catshtm_crossmatch#CRTS_per_var.distance.value: {type: to_float, requires_match: {field: CRTS_per_var.distance.unit, pattern: 'arcsec'}, skip_null: true}
++  crossmatch@cosmos:alerce.position.ra:
++    catshtm_crossmatch#Cosmos.RA.value: {type: to_float, requires_match: {field: Cosmos.RA.unit, pattern: 'deg'}, skip_null: true}
++  crossmatch@cosmos:alerce.position.dec:
++    catshtm_crossmatch#Cosmos.Dec.value: {type: to_float, requires_match: {field: Cosmos.Dec.unit, pattern: 'deg'}, skip_null: true}
++  crossmatch@cosmos:alerce.separation.total:
++    catshtm_crossmatch#Cosmos.distance.value: {type: to_float, requires_match: {field: Cosmos.distance.unit, pattern: 'arcsec'}, skip_null: true}
++  crossmatch@cosmos:alerce.photometry.u.mag:
++    catshtm_crossmatch#Cosmos.umag.value: {type: value_map, requires_match: {field: Cosmos.umag.unit, pattern: 'mag'}, skip_null: true, map: {-99: null, 99: null}}
++  crossmatch@cosmos:alerce.photometry.u.mag.error:
++    catshtm_crossmatch#Cosmos.e_umag.value: {type: positive_float, requires_match: {field: Cosmos.e_umag.unit, pattern: 'mag'}, skip_null: true, requires: [Cosmos.umag.value], uncertainty_guard: {field: Cosmos.umag.value, invalid_values: [-99, 99]}}
++  crossmatch@cosmos:alerce.photometry.B.mag:
++    catshtm_crossmatch#Cosmos.Bmag.value: {type: value_map, requires_match: {field: Cosmos.Bmag.unit, pattern: 'mag'}, skip_null: true, map: {-99: null, 99: null}}
++  crossmatch@cosmos:alerce.photometry.B.mag.error:
++    catshtm_crossmatch#Cosmos.e_Bmag.value: {type: positive_float, requires_match: {field: Cosmos.e_Bmag.unit, pattern: 'mag'}, skip_null: true, requires: [Cosmos.Bmag.value], uncertainty_guard: {field: Cosmos.Bmag.value, invalid_values: [-99, 99]}}
++  crossmatch@cosmos:alerce.photometry.V.mag:
++    catshtm_crossmatch#Cosmos.Vmag.value: {type: value_map, requires_match: {field: Cosmos.Vmag.unit, pattern: 'mag'}, skip_null: true, map: {-99: null, 99: null}}
++  crossmatch@cosmos:alerce.photometry.V.mag.error:
++    catshtm_crossmatch#Cosmos.e_Vmag.value: {type: positive_float, requires_match: {field: Cosmos.e_Vmag.unit, pattern: 'mag'}, skip_null: true, requires: [Cosmos.Vmag.value], uncertainty_guard: {field: Cosmos.Vmag.value, invalid_values: [-99, 99]}}
++  crossmatch@cosmos:alerce.photometry.g.mag:
++    catshtm_crossmatch#Cosmos.gmag.value: {type: value_map, requires_match: {field: Cosmos.gmag.unit, pattern: 'mag'}, skip_null: true, map: {-99: null, 99: null}}
++  crossmatch@cosmos:alerce.photometry.g.mag.error:
++    catshtm_crossmatch#Cosmos.e_gmag.value: {type: positive_float, requires_match: {field: Cosmos.e_gmag.unit, pattern: 'mag'}, skip_null: true, requires: [Cosmos.gmag.value], uncertainty_guard: {field: Cosmos.gmag.value, invalid_values: [-99, 99]}}
++  crossmatch@cosmos:alerce.photometry.r.mag:
++    catshtm_crossmatch#Cosmos.rmag.value: {type: value_map, requires_match: {field: Cosmos.rmag.unit, pattern: 'mag'}, skip_null: true, map: {-99: null, 99: null}}
++  crossmatch@cosmos:alerce.photometry.r.mag.error:
++    catshtm_crossmatch#Cosmos.e_rmag.value: {type: positive_float, requires_match: {field: Cosmos.e_rmag.unit, pattern: 'mag'}, skip_null: true, requires: [Cosmos.rmag.value], uncertainty_guard: {field: Cosmos.rmag.value, invalid_values: [-99, 99]}}
++  crossmatch@cosmos:alerce.photometry.i.mag:
++    catshtm_crossmatch#Cosmos.imag.value: {type: value_map, requires_match: {field: Cosmos.imag.unit, pattern: 'mag'}, skip_null: true, map: {-99: null, 99: null}}
++  crossmatch@cosmos:alerce.photometry.i.mag.error:
++    catshtm_crossmatch#Cosmos.e_imag.value: {type: positive_float, requires_match: {field: Cosmos.e_imag.unit, pattern: 'mag'}, skip_null: true, requires: [Cosmos.imag.value], uncertainty_guard: {field: Cosmos.imag.value, invalid_values: [-99, 99]}}
++  crossmatch@cosmos:alerce.photometry.z.mag:
++    catshtm_crossmatch#Cosmos.zmag.value: {type: value_map, requires_match: {field: Cosmos.zmag.unit, pattern: 'mag'}, skip_null: true, map: {-99: null, 99: null}}
++  crossmatch@cosmos:alerce.photometry.z.mag.error:
++    catshtm_crossmatch#Cosmos.e_zmag.value: {type: positive_float, requires_match: {field: Cosmos.e_zmag.unit, pattern: 'mag'}, skip_null: true, requires: [Cosmos.zmag.value], uncertainty_guard: {field: Cosmos.zmag.value, invalid_values: [-99, 99]}}
++  crossmatch@cosmos:alerce.photometry.Ks.mag:
++    catshtm_crossmatch#Cosmos.Kmag.value: {type: value_map, requires_match: {field: Cosmos.Kmag.unit, pattern: 'mag'}, skip_null: true, map: {-99: null, 99: null}}
++  crossmatch@cosmos:alerce.photometry.Ks.mag.error:
++    catshtm_crossmatch#Cosmos.e_Kmag.value: {type: positive_float, requires_match: {field: Cosmos.e_Kmag.unit, pattern: 'mag'}, skip_null: true, requires: [Cosmos.Kmag.value], uncertainty_guard: {field: Cosmos.Kmag.value, invalid_values: [-99, 99]}}
++  crossmatch@cosmos:alerce.photometry.F814W.mag:
++    catshtm_crossmatch#Cosmos.F814W.value: {type: value_map, requires_match: {field: Cosmos.F814W.unit, pattern: 'mag'}, skip_null: true, map: {-99: null, 99: null}}
++  crossmatch@cosmos:alerce.photometry.F814W.mag.error:
++    catshtm_crossmatch#Cosmos.e_F814W.value: {type: positive_float, requires_match: {field: Cosmos.e_F814W.unit, pattern: 'mag'}, skip_null: true, requires: [Cosmos.F814W.value], uncertainty_guard: {field: Cosmos.F814W.value, invalid_values: [-99, 99]}}
++  crossmatch@cosmos:alerce.photometry.NB816.mag:
++    catshtm_crossmatch#Cosmos.NB816.value: {type: value_map, requires_match: {field: Cosmos.NB816.unit, pattern: 'mag'}, skip_null: true, map: {-99: null, 99: null}}
++  crossmatch@cosmos:alerce.photometry.NB816.mag.error:
++    catshtm_crossmatch#Cosmos.e_NB816.value: {type: positive_float, requires_match: {field: Cosmos.e_NB816.unit, pattern: 'mag'}, skip_null: true, requires: [Cosmos.NB816.value], uncertainty_guard: {field: Cosmos.NB816.value, invalid_values: [-99, 99]}}
++  crossmatch@iphas_dr2:alerce.position.ra:
++    catshtm_crossmatch#IPHAS.RA.value: {type: to_float, requires_match: {field: IPHAS.RA.unit, pattern: 'deg'}, skip_null: true}
++  crossmatch@iphas_dr2:alerce.position.dec:
++    catshtm_crossmatch#IPHAS.Dec.value: {type: to_float, requires_match: {field: IPHAS.Dec.unit, pattern: 'deg'}, skip_null: true}
++  crossmatch@iphas_dr2:alerce.separation.total:
++    catshtm_crossmatch#IPHAS.distance.value: {type: to_float, requires_match: {field: IPHAS.distance.unit, pattern: 'arcsec'}, skip_null: true}
++  crossmatch@iphas_dr2:alerce.photometry.r.aperture.mag:
++    catshtm_crossmatch#IPHAS.r.value: {type: to_float, requires_match: {field: IPHAS.r.unit, pattern: 'mag'}, skip_null: true}
++  crossmatch@iphas_dr2:alerce.photometry.r.aperture.mag.error:
++    catshtm_crossmatch#IPHAS.rErr.value: {type: positive_float, requires_match: {field: IPHAS.rErr.unit, pattern: 'mag'}, skip_null: true, requires: [IPHAS.r.value]}
++  crossmatch@iphas_dr2:alerce.photometry.i.aperture.mag:
++    catshtm_crossmatch#IPHAS.i.value: {type: to_float, requires_match: {field: IPHAS.i.unit, pattern: 'mag'}, skip_null: true}
++  crossmatch@iphas_dr2:alerce.photometry.i.aperture.mag.error:
++    catshtm_crossmatch#IPHAS.iErr.value: {type: positive_float, requires_match: {field: IPHAS.iErr.unit, pattern: 'mag'}, skip_null: true, requires: [IPHAS.i.value]}
++  crossmatch@iphas_dr2:alerce.photometry.Ha.aperture.mag:
++    catshtm_crossmatch#IPHAS.ha.value: {type: to_float, requires_match: {field: IPHAS.ha.unit, pattern: 'mag'}, skip_null: true}
++  crossmatch@iphas_dr2:alerce.photometry.Ha.aperture.mag.error:
++    catshtm_crossmatch#IPHAS.haErr.value: {type: positive_float, requires_match: {field: IPHAS.haErr.unit, pattern: 'mag'}, skip_null: true, requires: [IPHAS.ha.value]}
++  crossmatch@spitzer_irac_gc:alerce.position.ra:
++    catshtm_crossmatch#IRACgc.RA.value: {type: to_float, requires_match: {field: IRACgc.RA.unit, pattern: 'deg'}, skip_null: true}
++  crossmatch@spitzer_irac_gc:alerce.position.dec:
++    catshtm_crossmatch#IRACgc.Dec.value: {type: to_float, requires_match: {field: IRACgc.Dec.unit, pattern: 'deg'}, skip_null: true}
++  crossmatch@spitzer_irac_gc:alerce.separation.total:
++    catshtm_crossmatch#IRACgc.distance.value: {type: to_float, requires_match: {field: IRACgc.distance.unit, pattern: 'arcsec'}, skip_null: true}
++  crossmatch@spitzer_irac_gc:alerce.photometry.IRAC1.mag:
++    catshtm_crossmatch#IRACgc.Mag3.6.value: {type: to_float, requires_match: {field: IRACgc.Mag3.6.unit, pattern: 'magVega'}, skip_null: true}
++  crossmatch@spitzer_irac_gc:alerce.photometry.IRAC1.mag.error:
++    catshtm_crossmatch#IRACgc.ErrMag3.6.value: {type: positive_float, requires_match: {field: IRACgc.ErrMag3.6.unit, pattern: 'magVega'}, skip_null: true, requires: [IRACgc.Mag3.6.value]}
++  crossmatch@spitzer_irac_gc:alerce.photometry.IRAC2.mag:
++    catshtm_crossmatch#IRACgc.Mag4.5.value: {type: to_float, requires_match: {field: IRACgc.Mag4.5.unit, pattern: 'magVega'}, skip_null: true}
++  crossmatch@spitzer_irac_gc:alerce.photometry.IRAC2.mag.error:
++    catshtm_crossmatch#IRACgc.ErrMag4.5.value: {type: positive_float, requires_match: {field: IRACgc.ErrMag4.5.unit, pattern: 'magVega'}, skip_null: true, requires: [IRACgc.Mag4.5.value]}
++  crossmatch@spitzer_irac_gc:alerce.photometry.IRAC3.mag:
++    catshtm_crossmatch#IRACgc.Mag5.8.value: {type: to_float, requires_match: {field: IRACgc.Mag5.8.unit, pattern: 'magVega'}, skip_null: true}
++  crossmatch@spitzer_irac_gc:alerce.photometry.IRAC3.mag.error:
++    catshtm_crossmatch#IRACgc.ErrMag5.8.value: {type: positive_float, requires_match: {field: IRACgc.ErrMag5.8.unit, pattern: 'magVega'}, skip_null: true, requires: [IRACgc.Mag5.8.value]}
++  crossmatch@spitzer_irac_gc:alerce.photometry.IRAC4.mag:
++    catshtm_crossmatch#IRACgc.Mag8.0.value: {type: to_float, requires_match: {field: IRACgc.Mag8.0.unit, pattern: 'magVega'}, skip_null: true}
++  crossmatch@spitzer_irac_gc:alerce.photometry.IRAC4.mag.error:
++    catshtm_crossmatch#IRACgc.ErrMag8.0.value: {type: positive_float, requires_match: {field: IRACgc.ErrMag8.0.unit, pattern: 'magVega'}, skip_null: true, requires: [IRACgc.Mag8.0.value]}
++  crossmatch@spitzer_sage:alerce.position.ra:
++    catshtm_crossmatch#SAGE.RA.value: {type: to_float, requires_match: {field: SAGE.RA.unit, pattern: 'deg'}, skip_null: true}
++  crossmatch@spitzer_sage:alerce.position.dec:
++    catshtm_crossmatch#SAGE.Dec.value: {type: to_float, requires_match: {field: SAGE.Dec.unit, pattern: 'deg'}, skip_null: true}
++  crossmatch@spitzer_sage:alerce.separation.total:
++    catshtm_crossmatch#SAGE.distance.value: {type: to_float, requires_match: {field: SAGE.distance.unit, pattern: 'arcsec'}, skip_null: true}
++  crossmatch@spitzer_sage:alerce.photometry.IRAC1.mag:
++    catshtm_crossmatch#SAGE.Mag3.6.value: {type: to_float, requires_match: {field: SAGE.Mag3.6.unit, pattern: 'mag'}, skip_null: true}
++  crossmatch@spitzer_sage:alerce.photometry.IRAC1.mag.error:
++    catshtm_crossmatch#SAGE.ErrMag3.6.value: {type: positive_float, requires_match: {field: SAGE.ErrMag3.6.unit, pattern: 'mag'}, skip_null: true, requires: [SAGE.Mag3.6.value]}
++  crossmatch@spitzer_sage:alerce.photometry.IRAC2.mag:
++    catshtm_crossmatch#SAGE.Mag4.5.value: {type: to_float, requires_match: {field: SAGE.Mag4.5.unit, pattern: 'mag'}, skip_null: true}
++  crossmatch@spitzer_sage:alerce.photometry.IRAC2.mag.error:
++    catshtm_crossmatch#SAGE.ErrMag4.5.value: {type: positive_float, requires_match: {field: SAGE.ErrMag4.5.unit, pattern: 'mag'}, skip_null: true, requires: [SAGE.Mag4.5.value]}
++  crossmatch@spitzer_sage:alerce.photometry.IRAC3.mag:
++    catshtm_crossmatch#SAGE.Mag5.8.value: {type: to_float, requires_match: {field: SAGE.Mag5.8.unit, pattern: 'mag'}, skip_null: true}
++  crossmatch@spitzer_sage:alerce.photometry.IRAC3.mag.error:
++    catshtm_crossmatch#SAGE.ErrMag5.8.value: {type: positive_float, requires_match: {field: SAGE.ErrMag5.8.unit, pattern: 'mag'}, skip_null: true, requires: [SAGE.Mag5.8.value]}
++  crossmatch@spitzer_sage:alerce.photometry.IRAC4.mag:
++    catshtm_crossmatch#SAGE.Mag8.0.value: {type: to_float, requires_match: {field: SAGE.Mag8.0.unit, pattern: 'mag'}, skip_null: true}
++  crossmatch@spitzer_sage:alerce.photometry.IRAC4.mag.error:
++    catshtm_crossmatch#SAGE.ErrMag8.0.value: {type: positive_float, requires_match: {field: SAGE.ErrMag8.0.unit, pattern: 'mag'}, skip_null: true, requires: [SAGE.Mag8.0.value]}
++  crossmatch@spitzer_sage:alerce.photometry.J.mag:
++    catshtm_crossmatch#SAGE.Jmag.value: {type: to_float, requires_match: {field: SAGE.Jmag.unit, pattern: 'mag'}, skip_null: true}
++  crossmatch@spitzer_sage:alerce.photometry.J.mag.error:
++    catshtm_crossmatch#SAGE.e_Jmag.value: {type: positive_float, requires_match: {field: SAGE.e_Jmag.unit, pattern: 'mag'}, skip_null: true, requires: [SAGE.Jmag.value]}
++  crossmatch@spitzer_sage:alerce.photometry.H.mag:
++    catshtm_crossmatch#SAGE.Hmag.value: {type: to_float, requires_match: {field: SAGE.Hmag.unit, pattern: 'mag'}, skip_null: true}
++  crossmatch@spitzer_sage:alerce.photometry.H.mag.error:
++    catshtm_crossmatch#SAGE.e_Hmag.value: {type: positive_float, requires_match: {field: SAGE.e_Hmag.unit, pattern: 'mag'}, skip_null: true, requires: [SAGE.Hmag.value]}
++  crossmatch@spitzer_sage:alerce.photometry.K.mag:
++    catshtm_crossmatch#SAGE.Kmag.value: {type: to_float, requires_match: {field: SAGE.Kmag.unit, pattern: 'mag'}, skip_null: true}
++  crossmatch@spitzer_sage:alerce.photometry.K.mag.error:
++    catshtm_crossmatch#SAGE.e_Kmag.value: {type: positive_float, requires_match: {field: SAGE.e_Kmag.unit, pattern: 'mag'}, skip_null: true, requires: [SAGE.Kmag.value]}
++  crossmatch@ptf_photometric_catalogue:alerce.position.ra:
++    catshtm_crossmatch#PTFpc.RA.value: {type: to_float, requires_match: {field: PTFpc.RA.unit, pattern: 'deg'}, skip_null: true}
++  crossmatch@ptf_photometric_catalogue:alerce.position.dec:
++    catshtm_crossmatch#PTFpc.Dec.value: {type: to_float, requires_match: {field: PTFpc.Dec.unit, pattern: 'deg'}, skip_null: true}
++  crossmatch@ptf_photometric_catalogue:alerce.separation.total:
++    catshtm_crossmatch#PTFpc.distance.value: {type: to_float, requires_match: {field: PTFpc.distance.unit, pattern: 'arcsec'}, skip_null: true}
++  crossmatch@ptf_photometric_catalogue:alerce.photometry.R_PTF.mag:
++    catshtm_crossmatch#PTFpc.R_PTF.value: {type: to_float, requires_match: {field: PTFpc.R_PTF.unit, pattern: 'mag'}, skip_null: true}
++  crossmatch@ptf_photometric_catalogue:alerce.photometry.R_PTF.mag.error:
++    catshtm_crossmatch#PTFpc.errR_PTF.value: {type: positive_float, requires_match: {field: PTFpc.errR_PTF.unit, pattern: 'mag'}, skip_null: true, requires: [PTFpc.R_PTF.value]}
++  crossmatch@sdss_dr14_spectroscopic:alerce.position.ra:
++    catshtm_crossmatch#SpecSDSS.RA.value: {type: to_float, requires_match: {field: SpecSDSS.RA.unit, pattern: 'deg'}, skip_null: true}
++  crossmatch@sdss_dr14_spectroscopic:alerce.position.dec:
++    catshtm_crossmatch#SpecSDSS.Dec.value: {type: to_float, requires_match: {field: SpecSDSS.Dec.unit, pattern: 'deg'}, skip_null: true}
++  crossmatch@sdss_dr14_spectroscopic:alerce.separation.total:
++    catshtm_crossmatch#SpecSDSS.distance.value: {type: to_float, requires_match: {field: SpecSDSS.distance.unit, pattern: 'arcsec'}, skip_null: true}
++  crossmatch@sdss_dr14_spectroscopic:alerce.photometry.u.mag:
++    catshtm_crossmatch#SpecSDSS.modelMag_u.value: {type: to_float, requires_match: {field: SpecSDSS.modelMag_u.unit, pattern: 'mag'}, skip_null: true}
++  crossmatch@sdss_dr14_spectroscopic:alerce.photometry.u.mag.error:
++    catshtm_crossmatch#SpecSDSS.modelMagErr_u.value: {type: positive_float, requires_match: {field: SpecSDSS.modelMagErr_u.unit, pattern: 'mag'}, skip_null: true, requires: [SpecSDSS.modelMag_u.value]}
++  crossmatch@sdss_dr14_spectroscopic:alerce.photometry.g.mag:
++    catshtm_crossmatch#SpecSDSS.modelMag_g.value: {type: to_float, requires_match: {field: SpecSDSS.modelMag_g.unit, pattern: 'mag'}, skip_null: true}
++  crossmatch@sdss_dr14_spectroscopic:alerce.photometry.g.mag.error:
++    catshtm_crossmatch#SpecSDSS.modelMagErr_g.value: {type: positive_float, requires_match: {field: SpecSDSS.modelMagErr_g.unit, pattern: 'mag'}, skip_null: true, requires: [SpecSDSS.modelMag_g.value]}
++  crossmatch@sdss_dr14_spectroscopic:alerce.photometry.r.mag:
++    catshtm_crossmatch#SpecSDSS.modelMag_r.value: {type: to_float, requires_match: {field: SpecSDSS.modelMag_r.unit, pattern: 'mag'}, skip_null: true}
++  crossmatch@sdss_dr14_spectroscopic:alerce.photometry.r.mag.error:
++    catshtm_crossmatch#SpecSDSS.modelMagErr_r.value: {type: positive_float, requires_match: {field: SpecSDSS.modelMagErr_r.unit, pattern: 'mag'}, skip_null: true, requires: [SpecSDSS.modelMag_r.value]}
++  crossmatch@sdss_dr14_spectroscopic:alerce.photometry.i.mag:
++    catshtm_crossmatch#SpecSDSS.modelMag_i.value: {type: to_float, requires_match: {field: SpecSDSS.modelMag_i.unit, pattern: 'mag'}, skip_null: true}
++  crossmatch@sdss_dr14_spectroscopic:alerce.photometry.i.mag.error:
++    catshtm_crossmatch#SpecSDSS.modelMagErr_i.value: {type: positive_float, requires_match: {field: SpecSDSS.modelMagErr_i.unit, pattern: 'mag'}, skip_null: true, requires: [SpecSDSS.modelMag_i.value]}
++  crossmatch@sdss_dr14_spectroscopic:alerce.photometry.z.mag:
++    catshtm_crossmatch#SpecSDSS.modelMag_z.value: {type: to_float, requires_match: {field: SpecSDSS.modelMag_z.unit, pattern: 'mag'}, skip_null: true}
++  crossmatch@sdss_dr14_spectroscopic:alerce.photometry.z.mag.error:
++    catshtm_crossmatch#SpecSDSS.modelMagErr_z.value: {type: positive_float, requires_match: {field: SpecSDSS.modelMagErr_z.unit, pattern: 'mag'}, skip_null: true, requires: [SpecSDSS.modelMag_z.value]}
++  crossmatch@vista_viking:alerce.position.ra:
++    catshtm_crossmatch#VISTAviking.RA.value: {type: to_float, requires_match: {field: VISTAviking.RA.unit, pattern: 'deg'}, skip_null: true}
++  crossmatch@vista_viking:alerce.position.dec:
++    catshtm_crossmatch#VISTAviking.Dec.value: {type: to_float, requires_match: {field: VISTAviking.Dec.unit, pattern: 'deg'}, skip_null: true}
++  crossmatch@vista_viking:alerce.separation.total:
++    catshtm_crossmatch#VISTAviking.distance.value: {type: to_float, requires_match: {field: VISTAviking.distance.unit, pattern: 'arcsec'}, skip_null: true}
++  crossmatch@vista_viking:alerce.photometry.Z.aperture.mag:
++    catshtm_crossmatch#VISTAviking.Zap3.value: {type: to_float, requires_match: {field: VISTAviking.Zap3.unit, pattern: 'mag'}, skip_null: true}
++  crossmatch@vista_viking:alerce.photometry.Z.aperture.mag.error:
++    catshtm_crossmatch#VISTAviking.e_Zap3.value: {type: positive_float, requires_match: {field: VISTAviking.e_Zap3.unit, pattern: 'mag'}, skip_null: true, requires: [VISTAviking.Zap3.value]}
++  crossmatch@vista_viking:alerce.photometry.Y.aperture.mag:
++    catshtm_crossmatch#VISTAviking.Yap3.value: {type: to_float, requires_match: {field: VISTAviking.Yap3.unit, pattern: 'mag'}, skip_null: true}
++  crossmatch@vista_viking:alerce.photometry.Y.aperture.mag.error:
++    catshtm_crossmatch#VISTAviking.e_Yap3.value: {type: positive_float, requires_match: {field: VISTAviking.e_Yap3.unit, pattern: 'mag'}, skip_null: true, requires: [VISTAviking.Yap3.value]}
++  crossmatch@vista_viking:alerce.photometry.J.aperture.mag:
++    catshtm_crossmatch#VISTAviking.Jap3.value: {type: to_float, requires_match: {field: VISTAviking.Jap3.unit, pattern: 'mag'}, skip_null: true}
++  crossmatch@vista_viking:alerce.photometry.J.aperture.mag.error:
++    catshtm_crossmatch#VISTAviking.e_Jap3.value: {type: positive_float, requires_match: {field: VISTAviking.e_Jap3.unit, pattern: 'mag'}, skip_null: true, requires: [VISTAviking.Jap3.value]}
++  crossmatch@vista_viking:alerce.photometry.H.aperture.mag:
++    catshtm_crossmatch#VISTAviking.Hap3.value: {type: to_float, requires_match: {field: VISTAviking.Hap3.unit, pattern: 'mag'}, skip_null: true}
++  crossmatch@vista_viking:alerce.photometry.H.aperture.mag.error:
++    catshtm_crossmatch#VISTAviking.e_Hap3.value: {type: positive_float, requires_match: {field: VISTAviking.e_Hap3.unit, pattern: 'mag'}, skip_null: true, requires: [VISTAviking.Hap3.value]}
++  crossmatch@vista_viking:alerce.photometry.Ks.aperture.mag:
++    catshtm_crossmatch#VISTAviking.Ksap3.value: {type: to_float, requires_match: {field: VISTAviking.Ksap3.unit, pattern: 'mag'}, skip_null: true}
++  crossmatch@vista_viking:alerce.photometry.Ks.aperture.mag.error:
++    catshtm_crossmatch#VISTAviking.e_Ksap3.value: {type: positive_float, requires_match: {field: VISTAviking.e_Ksap3.unit, pattern: 'mag'}, skip_null: true, requires: [VISTAviking.Ksap3.value]}
++  crossmatch@vst_atlas_dr3:alerce.position.ra:
++    catshtm_crossmatch#VSTatlas.RA.value: {type: to_float, requires_match: {field: VSTatlas.RA.unit, pattern: 'deg'}, skip_null: true}
++  crossmatch@vst_atlas_dr3:alerce.position.dec:
++    catshtm_crossmatch#VSTatlas.Dec.value: {type: to_float, requires_match: {field: VSTatlas.Dec.unit, pattern: 'deg'}, skip_null: true}
++  crossmatch@vst_atlas_dr3:alerce.separation.total:
++    catshtm_crossmatch#VSTatlas.distance.value: {type: to_float, requires_match: {field: VSTatlas.distance.unit, pattern: 'arcsec'}, skip_null: true}
++  crossmatch@vst_atlas_dr3:alerce.photometry.u.aperture.mag:
++    catshtm_crossmatch#VSTatlas.Uap3.value: {type: to_float, requires_match: {field: VSTatlas.Uap3.unit, pattern: 'mag'}, skip_null: true}
++  crossmatch@vst_atlas_dr3:alerce.photometry.u.aperture.mag.error:
++    catshtm_crossmatch#VSTatlas.e_Uap3.value: {type: positive_float, requires_match: {field: VSTatlas.e_Uap3.unit, pattern: 'mag'}, skip_null: true, requires: [VSTatlas.Uap3.value]}
++  crossmatch@vst_atlas_dr3:alerce.photometry.g.aperture.mag:
++    catshtm_crossmatch#VSTatlas.Gap3.value: {type: to_float, requires_match: {field: VSTatlas.Gap3.unit, pattern: 'mag'}, skip_null: true}
++  crossmatch@vst_atlas_dr3:alerce.photometry.g.aperture.mag.error:
++    catshtm_crossmatch#VSTatlas.e_Gap3.value: {type: positive_float, requires_match: {field: VSTatlas.e_Gap3.unit, pattern: 'mag'}, skip_null: true, requires: [VSTatlas.Gap3.value]}
++  crossmatch@vst_atlas_dr3:alerce.photometry.r.aperture.mag:
++    catshtm_crossmatch#VSTatlas.Rap3.value: {type: to_float, requires_match: {field: VSTatlas.Rap3.unit, pattern: 'mag'}, skip_null: true}
++  crossmatch@vst_atlas_dr3:alerce.photometry.r.aperture.mag.error:
++    catshtm_crossmatch#VSTatlas.e_Rap3.value: {type: positive_float, requires_match: {field: VSTatlas.e_Rap3.unit, pattern: 'mag'}, skip_null: true, requires: [VSTatlas.Rap3.value]}
++  crossmatch@vst_atlas_dr3:alerce.photometry.i.aperture.mag:
++    catshtm_crossmatch#VSTatlas.Iap3.value: {type: to_float, requires_match: {field: VSTatlas.Iap3.unit, pattern: 'mag'}, skip_null: true}
++  crossmatch@vst_atlas_dr3:alerce.photometry.i.aperture.mag.error:
++    catshtm_crossmatch#VSTatlas.e_Iap3.value: {type: positive_float, requires_match: {field: VSTatlas.e_Iap3.unit, pattern: 'mag'}, skip_null: true, requires: [VSTatlas.Iap3.value]}
++  crossmatch@vst_atlas_dr3:alerce.photometry.z.aperture.mag:
++    catshtm_crossmatch#VSTatlas.Zap3.value: {type: to_float, requires_match: {field: VSTatlas.Zap3.unit, pattern: 'mag'}, skip_null: true}
++  crossmatch@vst_atlas_dr3:alerce.photometry.z.aperture.mag.error:
++    catshtm_crossmatch#VSTatlas.e_Zap3.value: {type: positive_float, requires_match: {field: VSTatlas.e_Zap3.unit, pattern: 'mag'}, skip_null: true, requires: [VSTatlas.Zap3.value]}
++  crossmatch@vst_kids_dr3:alerce.position.ra:
++    catshtm_crossmatch#VSTkids.RA.value: {type: to_float, requires_match: {field: VSTkids.RA.unit, pattern: 'deg'}, skip_null: true}
++  crossmatch@vst_kids_dr3:alerce.position.dec:
++    catshtm_crossmatch#VSTkids.Dec.value: {type: to_float, requires_match: {field: VSTkids.Dec.unit, pattern: 'deg'}, skip_null: true}
++  crossmatch@vst_kids_dr3:alerce.separation.total:
++    catshtm_crossmatch#VSTkids.distance.value: {type: to_float, requires_match: {field: VSTkids.distance.unit, pattern: 'arcsec'}, skip_null: true}
++  crossmatch@vst_kids_dr3:alerce.photometry.u.mag:
++    catshtm_crossmatch#VSTkids.umag.value: {type: to_float, requires_match: {field: VSTkids.umag.unit, pattern: 'mag'}, skip_null: true}
++  crossmatch@vst_kids_dr3:alerce.photometry.u.mag.error:
++    catshtm_crossmatch#VSTkids.e_umag.value: {type: positive_float, requires_match: {field: VSTkids.e_umag.unit, pattern: 'mag'}, skip_null: true, requires: [VSTkids.umag.value]}
++  crossmatch@vst_kids_dr3:alerce.photometry.g.mag:
++    catshtm_crossmatch#VSTkids.gmag.value: {type: to_float, requires_match: {field: VSTkids.gmag.unit, pattern: 'mag'}, skip_null: true}
++  crossmatch@vst_kids_dr3:alerce.photometry.g.mag.error:
++    catshtm_crossmatch#VSTkids.e_gmag.value: {type: positive_float, requires_match: {field: VSTkids.e_gmag.unit, pattern: 'mag'}, skip_null: true, requires: [VSTkids.gmag.value]}
++  crossmatch@vst_kids_dr3:alerce.photometry.r.mag:
++    catshtm_crossmatch#VSTkids.rmag.value: {type: to_float, requires_match: {field: VSTkids.rmag.unit, pattern: 'mag'}, skip_null: true}
++  crossmatch@vst_kids_dr3:alerce.photometry.r.mag.error:
++    catshtm_crossmatch#VSTkids.e_rmag.value: {type: positive_float, requires_match: {field: VSTkids.e_rmag.unit, pattern: 'mag'}, skip_null: true, requires: [VSTkids.rmag.value]}
++  crossmatch@vst_kids_dr3:alerce.photometry.i.mag:
++    catshtm_crossmatch#VSTkids.imag.value: {type: to_float, requires_match: {field: VSTkids.imag.unit, pattern: 'mag'}, skip_null: true}
++  crossmatch@vst_kids_dr3:alerce.photometry.i.mag.error:
++    catshtm_crossmatch#VSTkids.e_imag.value: {type: positive_float, requires_match: {field: VSTkids.e_imag.unit, pattern: 'mag'}, skip_null: true, requires: [VSTkids.imag.value]}
+   lightcurve@ztf:alerce.forced_photometry_points.provenance.producer.rcid:
+     query_forced_photometry#rcid: {skip_null: true}
+   measurement@ztf:alerce.provenance.producer.rcid:
+diff --git a/alertissimo/data_layer/providers/alerce/ztf/unmapped_fields.yaml b/alertissimo/data_layer/providers/alerce/ztf/unmapped_fields.yaml
+index 5417461ad8b937770c90ad59e5a04bea5978a7c5..2b845839fc7d09bee92e811499049efdce15ccbd 100644
+--- a/alertissimo/data_layer/providers/alerce/ztf/unmapped_fields.yaml
++++ b/alertissimo/data_layer/providers/alerce/ztf/unmapped_fields.yaml
+@@ -916,3 +916,280 @@ unmapped:
+ - catshtm_crossmatch#SkyMapper.zPSF.value: *id002
+ - catshtm_crossmatch#SkyMapper.zPetro.unit: *id001
+ - catshtm_crossmatch#SkyMapper.zPetro.value: *id002
++# ALeRCE catsHTM footprint probes on 2026-12-10.
++- catshtm_crossmatch#CRTS_per_var.Amplitude.unit: *id001
++- catshtm_crossmatch#CRTS_per_var.Amplitude.value: *id002
++- catshtm_crossmatch#CRTS_per_var.Dec.unit: *id001
++- catshtm_crossmatch#CRTS_per_var.MeanMag.unit: *id001
++- catshtm_crossmatch#CRTS_per_var.MeanMag.value:
++    reason: 'specialist detail: kept raw, mapped on request'
++    note: The CRTS time-series mean is from unfiltered observations calibrated to a V-like scale.
++- catshtm_crossmatch#CRTS_per_var.Period.unit: *id001
++- catshtm_crossmatch#CRTS_per_var.Period.value: *id002
++- catshtm_crossmatch#CRTS_per_var.RA.unit: *id001
++- catshtm_crossmatch#CRTS_per_var.distance.unit: *id001
++- catshtm_crossmatch#Cosmos.Bmag.unit: *id001
++- catshtm_crossmatch#Cosmos.Dec.unit: *id001
++- catshtm_crossmatch#Cosmos.F814W.unit: *id001
++- catshtm_crossmatch#Cosmos.Kmag.unit: *id001
++- catshtm_crossmatch#Cosmos.NB816.unit: *id001
++- catshtm_crossmatch#Cosmos.RA.unit: *id001
++- catshtm_crossmatch#Cosmos.Tphot.unit: *id001
++- catshtm_crossmatch#Cosmos.Tphot.value: *id002
++- catshtm_crossmatch#Cosmos.Vmag.unit: *id001
++- catshtm_crossmatch#Cosmos.distance.unit: *id001
++- catshtm_crossmatch#Cosmos.e_Bmag.unit: *id001
++- catshtm_crossmatch#Cosmos.e_F814W.unit: *id001
++- catshtm_crossmatch#Cosmos.e_Kmag.unit: *id001
++- catshtm_crossmatch#Cosmos.e_NB816.unit: *id001
++- catshtm_crossmatch#Cosmos.e_Vmag.unit: *id001
++- catshtm_crossmatch#Cosmos.e_gmag.unit: *id001
++- catshtm_crossmatch#Cosmos.e_imag.unit: *id001
++- catshtm_crossmatch#Cosmos.e_rmag.unit: *id001
++- catshtm_crossmatch#Cosmos.e_umag.unit: *id001
++- catshtm_crossmatch#Cosmos.e_zmag.unit: *id001
++- catshtm_crossmatch#Cosmos.gmag.unit: *id001
++- catshtm_crossmatch#Cosmos.imag.unit: *id001
++- catshtm_crossmatch#Cosmos.istar.unit: *id001
++- catshtm_crossmatch#Cosmos.istar.value: *id002
++- catshtm_crossmatch#Cosmos.rmag.unit: *id001
++- catshtm_crossmatch#Cosmos.umag.unit: *id001
++- catshtm_crossmatch#Cosmos.z68max.unit: *id001
++- catshtm_crossmatch#Cosmos.z68max.value: *id002
++- catshtm_crossmatch#Cosmos.z68min.unit: *id001
++- catshtm_crossmatch#Cosmos.z68min.value: *id002
++- catshtm_crossmatch#Cosmos.zmag.unit: *id001
++- catshtm_crossmatch#Cosmos.zphot.unit: *id001
++- catshtm_crossmatch#Cosmos.zphot.value: *id002
++- catshtm_crossmatch#IPHAS.Dec.unit: *id001
++- catshtm_crossmatch#IPHAS.RA.unit: *id001
++- catshtm_crossmatch#IPHAS.distance.unit: *id001
++- catshtm_crossmatch#IPHAS.ha.unit: *id001
++- catshtm_crossmatch#IPHAS.haErr.unit: *id001
++- catshtm_crossmatch#IPHAS.haMJD.unit: *id001
++- catshtm_crossmatch#IPHAS.haMJD.value: *id002
++- catshtm_crossmatch#IPHAS.i.unit: *id001
++- catshtm_crossmatch#IPHAS.iErr.unit: *id001
++- catshtm_crossmatch#IPHAS.iMJD.unit: *id001
++- catshtm_crossmatch#IPHAS.iMJD.value: *id002
++- catshtm_crossmatch#IPHAS.mergedClass.unit: *id001
++- catshtm_crossmatch#IPHAS.mergedClass.value: *id002
++- catshtm_crossmatch#IPHAS.mergedClassStat.unit: *id001
++- catshtm_crossmatch#IPHAS.mergedClassStat.value: *id002
++- catshtm_crossmatch#IPHAS.pGalaxy.unit: *id001
++- catshtm_crossmatch#IPHAS.pGalaxy.value: *id002
++- catshtm_crossmatch#IPHAS.pNoise.unit: *id001
++- catshtm_crossmatch#IPHAS.pNoise.value: *id002
++- catshtm_crossmatch#IPHAS.pStar.unit: *id001
++- catshtm_crossmatch#IPHAS.pStar.value: *id002
++- catshtm_crossmatch#IPHAS.posErr.unit: *id001
++- catshtm_crossmatch#IPHAS.posErr.value: *id002
++- catshtm_crossmatch#IPHAS.r.unit: *id001
++- catshtm_crossmatch#IPHAS.rErr.unit: *id001
++- catshtm_crossmatch#IPHAS.rMJD.unit: *id001
++- catshtm_crossmatch#IPHAS.rMJD.value: *id002
++- catshtm_crossmatch#IRACgc.Dec.unit: *id001
++- catshtm_crossmatch#IRACgc.ErrH.unit: *id001
++- catshtm_crossmatch#IRACgc.ErrH.value:
++    reason: unestablished meaning
++    note: The only captured 2MASS value is an apparent fill whose native missing-value convention has not been verified.
++- catshtm_crossmatch#IRACgc.ErrK.unit: *id001
++- catshtm_crossmatch#IRACgc.ErrK.value:
++    reason: unestablished meaning
++    note: The only captured 2MASS value is an apparent fill whose native missing-value convention has not been verified.
++- catshtm_crossmatch#IRACgc.ErrMag3.6.unit: *id001
++- catshtm_crossmatch#IRACgc.ErrMag4.5.unit: *id001
++- catshtm_crossmatch#IRACgc.ErrMag5.8.unit: *id001
++- catshtm_crossmatch#IRACgc.ErrMag8.0.unit: *id001
++- catshtm_crossmatch#IRACgc.H.unit: *id001
++- catshtm_crossmatch#IRACgc.H.value:
++    reason: unestablished meaning
++    note: The only captured 2MASS value is an apparent fill whose native missing-value convention has not been verified.
++- catshtm_crossmatch#IRACgc.J.unit: *id001
++- catshtm_crossmatch#IRACgc.J.value:
++    reason: unestablished meaning
++    note: The only captured 2MASS value is an apparent fill whose native missing-value convention has not been verified.
++- catshtm_crossmatch#IRACgc.K.unit: *id001
++- catshtm_crossmatch#IRACgc.K.value:
++    reason: unestablished meaning
++    note: The only captured 2MASS value is an apparent fill whose native missing-value convention has not been verified.
++- catshtm_crossmatch#IRACgc.Mag3.6.unit: *id001
++- catshtm_crossmatch#IRACgc.Mag4.5.unit: *id001
++- catshtm_crossmatch#IRACgc.Mag5.8.unit: *id001
++- catshtm_crossmatch#IRACgc.Mag8.0.unit: *id001
++- catshtm_crossmatch#IRACgc.RA.unit: *id001
++- catshtm_crossmatch#IRACgc.distance.unit: *id001
++- catshtm_crossmatch#SAGE.Dec.unit: *id001
++- catshtm_crossmatch#SAGE.ErrMag3.6.unit: *id001
++- catshtm_crossmatch#SAGE.ErrMag4.5.unit: *id001
++- catshtm_crossmatch#SAGE.ErrMag5.8.unit: *id001
++- catshtm_crossmatch#SAGE.ErrMag8.0.unit: *id001
++- catshtm_crossmatch#SAGE.Hmag.unit: *id001
++- catshtm_crossmatch#SAGE.Jmag.unit: *id001
++- catshtm_crossmatch#SAGE.Kmag.unit: *id001
++- catshtm_crossmatch#SAGE.Mag3.6.unit: *id001
++- catshtm_crossmatch#SAGE.Mag4.5.unit: *id001
++- catshtm_crossmatch#SAGE.Mag5.8.unit: *id001
++- catshtm_crossmatch#SAGE.Mag8.0.unit: *id001
++- catshtm_crossmatch#SAGE.RA.unit: *id001
++- catshtm_crossmatch#SAGE.distance.unit: *id001
++- catshtm_crossmatch#SAGE.e_Hmag.unit: *id001
++- catshtm_crossmatch#SAGE.e_Jmag.unit: *id001
++- catshtm_crossmatch#SAGE.e_Kmag.unit: *id001
++- catshtm_crossmatch#PTFpc.BestRMS.unit: *id001
++- catshtm_crossmatch#PTFpc.BestRMS.value: *id002
++- catshtm_crossmatch#PTFpc.CCDID.unit: *id001
++- catshtm_crossmatch#PTFpc.CCDID.value: *id001
++- catshtm_crossmatch#PTFpc.Dec.unit: *id001
++- catshtm_crossmatch#PTFpc.Flag.unit: *id001
++- catshtm_crossmatch#PTFpc.Flag.value: *id002
++- catshtm_crossmatch#PTFpc.MuType.unit: *id001
++- catshtm_crossmatch#PTFpc.MuType.value: *id002
++- catshtm_crossmatch#PTFpc.Nnight.unit: *id001
++- catshtm_crossmatch#PTFpc.Nnight.value: *id002
++- catshtm_crossmatch#PTFpc.Nobs.unit: *id001
++- catshtm_crossmatch#PTFpc.Nobs.value: *id002
++- catshtm_crossmatch#PTFpc.PTFFIELD.unit: *id001
++- catshtm_crossmatch#PTFpc.PTFFIELD.value: *id001
++- catshtm_crossmatch#PTFpc.RA.unit: *id001
++- catshtm_crossmatch#PTFpc.R_PTF.unit: *id001
++- catshtm_crossmatch#PTFpc.distance.unit: *id001
++- catshtm_crossmatch#PTFpc.errMuType.unit: *id001
++- catshtm_crossmatch#PTFpc.errMuType.value: *id002
++- catshtm_crossmatch#PTFpc.errR_PTF.unit: *id001
++- catshtm_crossmatch#PTFpc.lowerrR_PTF.unit: *id001
++- catshtm_crossmatch#PTFpc.lowerrR_PTF.value: *id002
++- catshtm_crossmatch#PTFpc.uperrR_PTF.unit: *id001
++- catshtm_crossmatch#PTFpc.uperrR_PTF.value: *id002
++- catshtm_crossmatch#SpecSDSS.Class.unit: *id001
++- catshtm_crossmatch#SpecSDSS.Class.value:
++    reason: unestablished meaning
++    note: The numeric catsHTM spectral classification code has no verified label table.
++- catshtm_crossmatch#SpecSDSS.DOF.unit: *id001
++- catshtm_crossmatch#SpecSDSS.DOF.value: *id002
++- catshtm_crossmatch#SpecSDSS.Dec.unit: *id001
++- catshtm_crossmatch#SpecSDSS.RA.unit: *id001
++- catshtm_crossmatch#SpecSDSS.distance.unit: *id001
++- catshtm_crossmatch#SpecSDSS.elodieBV.unit: *id001
++- catshtm_crossmatch#SpecSDSS.elodieBV.value: *id002
++- catshtm_crossmatch#SpecSDSS.elodieFeH.unit: *id001
++- catshtm_crossmatch#SpecSDSS.elodieFeH.value: *id002
++- catshtm_crossmatch#SpecSDSS.elodieLogG.unit: *id001
++- catshtm_crossmatch#SpecSDSS.elodieLogG.value: *id002
++- catshtm_crossmatch#SpecSDSS.elodieTEff.unit: *id001
++- catshtm_crossmatch#SpecSDSS.elodieTEff.value: *id002
++- catshtm_crossmatch#SpecSDSS.fiberID.unit: *id001
++- catshtm_crossmatch#SpecSDSS.fiberID.value: *id002
++- catshtm_crossmatch#SpecSDSS.fracNSigma_10.unit: *id001
++- catshtm_crossmatch#SpecSDSS.fracNSigma_10.value: *id002
++- catshtm_crossmatch#SpecSDSS.fracNSigma_5.unit: *id001
++- catshtm_crossmatch#SpecSDSS.fracNSigma_5.value: *id002
++- catshtm_crossmatch#SpecSDSS.fracNSigma_8.unit: *id001
++- catshtm_crossmatch#SpecSDSS.fracNSigma_8.value: *id002
++- catshtm_crossmatch#SpecSDSS.mjd.unit: *id001
++- catshtm_crossmatch#SpecSDSS.mjd.value: *id002
++- catshtm_crossmatch#SpecSDSS.modelMagErr_g.unit: *id001
++- catshtm_crossmatch#SpecSDSS.modelMagErr_i.unit: *id001
++- catshtm_crossmatch#SpecSDSS.modelMagErr_r.unit: *id001
++- catshtm_crossmatch#SpecSDSS.modelMagErr_u.unit: *id001
++- catshtm_crossmatch#SpecSDSS.modelMagErr_z.unit: *id001
++- catshtm_crossmatch#SpecSDSS.modelMag_g.unit: *id001
++- catshtm_crossmatch#SpecSDSS.modelMag_i.unit: *id001
++- catshtm_crossmatch#SpecSDSS.modelMag_r.unit: *id001
++- catshtm_crossmatch#SpecSDSS.modelMag_u.unit: *id001
++- catshtm_crossmatch#SpecSDSS.modelMag_z.unit: *id001
++- catshtm_crossmatch#SpecSDSS.plate.unit: *id001
++- catshtm_crossmatch#SpecSDSS.plate.value: *id002
++- catshtm_crossmatch#SpecSDSS.rChi2.unit: *id001
++- catshtm_crossmatch#SpecSDSS.rChi2.value: *id002
++- catshtm_crossmatch#SpecSDSS.snMedian_r.unit: *id001
++- catshtm_crossmatch#SpecSDSS.snMedian_r.value: *id002
++- catshtm_crossmatch#SpecSDSS.subClass.unit: *id001
++- catshtm_crossmatch#SpecSDSS.subClass.value:
++    reason: unestablished meaning
++    note: The numeric catsHTM spectral classification code has no verified label table.
++- catshtm_crossmatch#SpecSDSS.velDisp.unit: *id001
++- catshtm_crossmatch#SpecSDSS.velDisp.value: *id002
++- catshtm_crossmatch#SpecSDSS.velDispErr.unit: *id001
++- catshtm_crossmatch#SpecSDSS.velDispErr.value: *id002
++- catshtm_crossmatch#SpecSDSS.z.unit: *id001
++- catshtm_crossmatch#SpecSDSS.z.value: *id002
++- catshtm_crossmatch#SpecSDSS.zErr.unit: *id001
++- catshtm_crossmatch#SpecSDSS.zErr.value: *id002
++- catshtm_crossmatch#SpecSDSS.zWarning.unit: *id001
++- catshtm_crossmatch#SpecSDSS.zWarning.value: *id002
++- catshtm_crossmatch#VISTAviking.Dec.unit: *id001
++- catshtm_crossmatch#VISTAviking.Hap3.unit: *id001
++- catshtm_crossmatch#VISTAviking.Jap3.unit: *id001
++- catshtm_crossmatch#VISTAviking.Ksap3.unit: *id001
++- catshtm_crossmatch#VISTAviking.Mclass.unit: *id001
++- catshtm_crossmatch#VISTAviking.Mclass.value: *id002
++- catshtm_crossmatch#VISTAviking.Mstat.unit: *id001
++- catshtm_crossmatch#VISTAviking.Mstat.value: *id002
++- catshtm_crossmatch#VISTAviking.RA.unit: *id001
++- catshtm_crossmatch#VISTAviking.Yap3.unit: *id001
++- catshtm_crossmatch#VISTAviking.Zap3.unit: *id001
++- catshtm_crossmatch#VISTAviking.distance.unit: *id001
++- catshtm_crossmatch#VISTAviking.e_Hap3.unit: *id001
++- catshtm_crossmatch#VISTAviking.e_Jap3.unit: *id001
++- catshtm_crossmatch#VISTAviking.e_Ksap3.unit: *id001
++- catshtm_crossmatch#VISTAviking.e_Yap3.unit: *id001
++- catshtm_crossmatch#VISTAviking.e_Zap3.unit: *id001
++- catshtm_crossmatch#VISTAviking.pGal.unit: *id001
++- catshtm_crossmatch#VISTAviking.pGal.value: *id002
++- catshtm_crossmatch#VISTAviking.pNoise.unit: *id001
++- catshtm_crossmatch#VISTAviking.pNoise.value: *id002
++- catshtm_crossmatch#VISTAviking.pStar.unit: *id001
++- catshtm_crossmatch#VISTAviking.pStar.value: *id002
++- catshtm_crossmatch#VISTAviking.prim.unit: *id001
++- catshtm_crossmatch#VISTAviking.prim.value: *id001
++- catshtm_crossmatch#VSTatlas.Dec.unit: *id001
++- catshtm_crossmatch#VSTatlas.Gap3.unit: *id001
++- catshtm_crossmatch#VSTatlas.Iap3.unit: *id001
++- catshtm_crossmatch#VSTatlas.Mclass.unit: *id001
++- catshtm_crossmatch#VSTatlas.Mclass.value: *id002
++- catshtm_crossmatch#VSTatlas.Mstat.unit: *id001
++- catshtm_crossmatch#VSTatlas.Mstat.value: *id002
++- catshtm_crossmatch#VSTatlas.RA.unit: *id001
++- catshtm_crossmatch#VSTatlas.Rap3.unit: *id001
++- catshtm_crossmatch#VSTatlas.Uap3.unit: *id001
++- catshtm_crossmatch#VSTatlas.Zap3.unit: *id001
++- catshtm_crossmatch#VSTatlas.distance.unit: *id001
++- catshtm_crossmatch#VSTatlas.e_Gap3.unit: *id001
++- catshtm_crossmatch#VSTatlas.e_Iap3.unit: *id001
++- catshtm_crossmatch#VSTatlas.e_Rap3.unit: *id001
++- catshtm_crossmatch#VSTatlas.e_Uap3.unit: *id001
++- catshtm_crossmatch#VSTatlas.e_Zap3.unit: *id001
++- catshtm_crossmatch#VSTkids.A.unit: *id001
++- catshtm_crossmatch#VSTkids.A.value: *id002
++- catshtm_crossmatch#VSTkids.B.unit: *id001
++- catshtm_crossmatch#VSTkids.B.value: *id002
++- catshtm_crossmatch#VSTkids.Dec.unit: *id001
++- catshtm_crossmatch#VSTkids.PA.unit: *id001
++- catshtm_crossmatch#VSTkids.PA.value: *id002
++- catshtm_crossmatch#VSTkids.RA.unit: *id001
++- catshtm_crossmatch#VSTkids.S_G.unit: *id001
++- catshtm_crossmatch#VSTkids.S_G.value: *id002
++- catshtm_crossmatch#VSTkids.TB.unit: *id001
++- catshtm_crossmatch#VSTkids.TB.value: *id002
++- catshtm_crossmatch#VSTkids.distance.unit: *id001
++- catshtm_crossmatch#VSTkids.e_gmag.unit: *id001
++- catshtm_crossmatch#VSTkids.e_imag.unit: *id001
++- catshtm_crossmatch#VSTkids.e_rmag.unit: *id001
++- catshtm_crossmatch#VSTkids.e_umag.unit: *id001
++- catshtm_crossmatch#VSTkids.gFWHM.unit: *id001
++- catshtm_crossmatch#VSTkids.gFWHM.value: *id002
++- catshtm_crossmatch#VSTkids.gmag.unit: *id001
++- catshtm_crossmatch#VSTkids.iFWHM.unit: *id001
++- catshtm_crossmatch#VSTkids.iFWHM.value: *id002
++- catshtm_crossmatch#VSTkids.imag.unit: *id001
++- catshtm_crossmatch#VSTkids.mClass.unit: *id001
++- catshtm_crossmatch#VSTkids.mClass.value: *id002
++- catshtm_crossmatch#VSTkids.rFWHM.unit: *id001
++- catshtm_crossmatch#VSTkids.rFWHM.value: *id002
++- catshtm_crossmatch#VSTkids.rmag.unit: *id001
++- catshtm_crossmatch#VSTkids.uFWHM.unit: *id001
++- catshtm_crossmatch#VSTkids.uFWHM.value: *id002
++- catshtm_crossmatch#VSTkids.umag.unit: *id001
++- catshtm_crossmatch#VSTkids.zbest.unit: *id001
++- catshtm_crossmatch#VSTkids.zbest.value: *id002
+diff --git a/alertissimo/data_layer/runtime/payload_paths.py b/alertissimo/data_layer/runtime/payload_paths.py
+index 8ae93905df4bebe02882a80d42e6c05ee0d2c174..1f1b0738a2d3ca371fdec10689071b20d2d3dc5b 100644
+--- a/alertissimo/data_layer/runtime/payload_paths.py
++++ b/alertissimo/data_layer/runtime/payload_paths.py
+@@ -53,6 +53,15 @@ def _mapping_path(value: Any, path: str, *, allow_literal_suffix: bool = False)
+             suffix = ".".join(parts[start:])
+             if suffix in mapping:
+                 return mapping[suffix]
++        # A native dotted key can itself wrap a value and its metadata.
++        for start, mapping in reversed(mappings):
++            for end in range(len(parts) - 1, start + 1, -1):
++                native_key = ".".join(parts[start:end])
++                if native_key in mapping:
++                    try:
++                        return _mapping_path(mapping[native_key], ".".join(parts[end:]), allow_literal_suffix=True)
++                    except RawFieldMissing:
++                        continue
+         raise RawFieldMissing(path)
+     return current
+ 
+@@ -142,7 +151,7 @@ def resolve_payload_items(
+ 
+ 
+ def extract_raw_field(value: Any, field_path: str) -> Any:
+-    """Traverse a raw field path, with an exact dotted-key fallback in mappings."""
++    """Traverse a raw field path, with a literal dotted-key fallback in mappings."""
+     if not isinstance(field_path, str) or not field_path or any(
+         not part for part in field_path.split(".")
+     ):
+diff --git a/alertissimo/data_layer/semantic_model/citations.yaml b/alertissimo/data_layer/semantic_model/citations.yaml
+index 1f2b27abc1d40179ea861a0332a66e70ac02faa1..b7d7a908d6b60c4d6ddbb414cd454a7d09498c1e 100644
+--- a/alertissimo/data_layer/semantic_model/citations.yaml
++++ b/alertissimo/data_layer/semantic_model/citations.yaml
+@@ -92,10 +92,16 @@ producers:
+   cats:
+     references:
+     - fink_classifier_benchmarks
++  cosmos:
++    references:
++    - capak2007cosmos
+   crossmatch:
+     references:
+     - wenger2000simbad
+     - pineau2020cdsxmatch
++  crts_periodic_variables:
++    references:
++    - drake2014crts_periodic
+   decals_dr5:
+     references:
+     - dey2019legacy
+@@ -141,6 +147,9 @@ producers:
+     references:
+     - whitmore2016hsc
+     - hsc_v2_release
++  iphas_dr2:
++    references:
++    - barentsen2014iphas
+   isolation_forest:
+     references:
+     - isolation_forest
+@@ -228,6 +237,9 @@ producers:
+   panstarrs_dr1:
+     references:
+     - chambers2016panstarrs
++  ptf_photometric_catalogue:
++    references:
++    - ofek2012ptf_photometric
+   r0b_lvra:
+     references:
+     - r0b_lvra
+@@ -253,6 +265,10 @@ producers:
+     references:
+     - york2000sdss
+     - alam2015sdssdr12
++  sdss_dr14_spectroscopic:
++    references:
++    - york2000sdss
++    - abolfathi2018sdssdr14
+   sdss_milliquas_gaia_desi_ps1:
+     references:
+     - york2000sdss
+@@ -278,6 +294,15 @@ producers:
+   spicy:
+     references:
+     - kuhn2021spicy
++  spitzer_irac_gc:
++    references:
++    - ramirez2008irac_gc
++    - spitzer_galcen_dataset
++  spitzer_sage:
++    references:
++    - meixner2006sage
++    - spitzer_sage_dataset
++    - skrutskie2006twomass
+   stamp_classifier:
+     references:
+     - carrascodavis2021stamp
+@@ -320,6 +345,17 @@ producers:
+     references:
+     - schlafly2019unwise
+     - unwise_dataset
++  vista_viking:
++    references:
++    - edge2013viking
++    - viking_dataset
++  vst_atlas_dr3:
++    references:
++    - shanks2015vst_atlas
++    - vst_atlas_dataset
++  vst_kids_dr3:
++    references:
++    - dejong2017kids_dr3
+   vsx:
+     references:
+     - aavso_vsx
+@@ -1268,3 +1304,228 @@ references:
+       year: '2013'
+       title: The Fourth US Naval Observatory CCD Astrograph Catalog (UCAC4)
+       journal: The Astronomical Journal
++  drake2014crts_periodic:
++    text: Drake et al. (2014). The Catalina Surveys Periodic Variable Star Catalog. The Astrophysical Journal Supplement
++      Series, 213, 9.
++    verified: true
++    citation_page: https://doi.org/10.1088/0067-0049/213/1/9
++    verified_on: '2026-12-12'
++    identifiers:
++      ads: 2014ApJS..213....9D
++      doi: 10.1088/0067-0049/213/1/9
++    bibtex:
++      entry_type: article
++      author: Drake, A. J. and others
++      year: '2014'
++      title: The Catalina Surveys Periodic Variable Star Catalog
++      journal: The Astrophysical Journal Supplement Series
++      volume: '213'
++      pages: '9'
++  capak2007cosmos:
++    text: Capak et al. (2007). The First Release COSMOS Optical and Near-IR Data and Catalog. The Astrophysical Journal
++      Supplement Series, 172, 99–116.
++    verified: true
++    citation_page: https://doi.org/10.1086/519081
++    verified_on: '2026-12-12'
++    identifiers:
++      ads: 2007ApJS..172...99C
++      doi: 10.1086/519081
++    bibtex:
++      entry_type: article
++      author: Capak, P. and others
++      year: '2007'
++      title: The First Release COSMOS Optical and Near-IR Data and Catalog
++      journal: The Astrophysical Journal Supplement Series
++      volume: '172'
++      pages: 99--116
++  barentsen2014iphas:
++    text: Barentsen et al. (2014). The second data release of the INT Photometric Hα Survey of the Northern Galactic Plane
++      (IPHAS DR2). Monthly Notices of the Royal Astronomical Society, 444, 3230–3257.
++    verified: true
++    citation_page: https://doi.org/10.1093/mnras/stu1651
++    verified_on: '2026-12-12'
++    identifiers:
++      ads: 2014MNRAS.444.3230B
++      doi: 10.1093/mnras/stu1651
++    bibtex:
++      entry_type: article
++      author: Barentsen, G. and others
++      year: '2014'
++      title: The second data release of the INT Photometric Hα Survey of the Northern Galactic Plane (IPHAS DR2)
++      journal: Monthly Notices of the Royal Astronomical Society
++      volume: '444'
++      pages: 3230--3257
++  ramirez2008irac_gc:
++    text: Ramírez et al. (2008). Point Sources from a Spitzer IRAC Survey of the Galactic Center. The Astrophysical Journal
++      Supplement Series, 175, 147–164.
++    verified: true
++    citation_page: https://doi.org/10.1086/524015
++    verified_on: '2026-12-12'
++    identifiers:
++      ads: 2008ApJS..175..147R
++      doi: 10.1086/524015
++    bibtex:
++      entry_type: article
++      author: Ramírez, S. V. and others
++      year: '2008'
++      title: Point Sources from a Spitzer IRAC Survey of the Galactic Center
++      journal: The Astrophysical Journal Supplement Series
++      volume: '175'
++      pages: 147--164
++  spitzer_galcen_dataset:
++    text: Ramírez et al. (2021). Point Sources from a Spitzer/IRAC Survey of the Galactic Center (GALCEN). IPAC.
++    verified: true
++    citation_page: https://www.ipac.caltech.edu/doi/10.26131/IRSA505
++    verified_on: '2026-12-12'
++    identifiers:
++      doi: 10.26131/IRSA505
++    bibtex:
++      entry_type: misc
++      author: Ramírez, S. V. and others
++      year: '2021'
++      title: Point Sources from a Spitzer/IRAC Survey of the Galactic Center (GALCEN)
++      howpublished: IPAC
++  meixner2006sage:
++    text: 'Meixner et al. (2006). Spitzer Survey of the Large Magellanic Cloud: Surveying the Agents of a Galaxy''s Evolution
++      (SAGE). I. Overview and Initial Results. The Astronomical Journal, 132, 2268–2288.'
++    verified: true
++    citation_page: https://doi.org/10.1086/508185
++    verified_on: '2026-12-12'
++    identifiers:
++      ads: 2006AJ....132.2268M
++      doi: 10.1086/508185
++    bibtex:
++      entry_type: article
++      author: Meixner, M. and others
++      year: '2006'
++      title: 'Spitzer Survey of the Large Magellanic Cloud: Surveying the Agents of a Galaxy''s Evolution (SAGE). I. Overview
++        and Initial Results'
++      journal: The Astronomical Journal
++      volume: '132'
++      pages: 2268--2288
++  spitzer_sage_dataset:
++    text: SAGE Team (2020). Surveying the Agents of a Galaxy's Evolution (SAGE). IPAC.
++    verified: true
++    citation_page: https://www.ipac.caltech.edu/doi/10.26131/IRSA404
++    verified_on: '2026-12-12'
++    identifiers:
++      doi: 10.26131/IRSA404
++    bibtex:
++      entry_type: misc
++      author: '{SAGE Team}'
++      year: '2020'
++      title: Surveying the Agents of a Galaxy's Evolution (SAGE)
++      howpublished: IPAC
++  ofek2012ptf_photometric:
++    text: Ofek et al. (2012). The Palomar Transient Factory Photometric Catalog 1.0. Publications of the Astronomical
++      Society of the Pacific, 124, 854–860.
++    verified: true
++    citation_page: https://doi.org/10.1086/666978
++    verified_on: '2026-12-12'
++    identifiers:
++      ads: 2012PASP..124..854O
++      doi: 10.1086/666978
++    bibtex:
++      entry_type: article
++      author: Ofek, E. O. and others
++      year: '2012'
++      title: The Palomar Transient Factory Photometric Catalog 1.0
++      journal: Publications of the Astronomical Society of the Pacific
++      volume: '124'
++      pages: 854--860
++  abolfathi2018sdssdr14:
++    text: 'Abolfathi et al. (2018). The Fourteenth Data Release of the Sloan Digital Sky Survey: First Spectroscopic Data
++      from the Extended Baryon Oscillation Spectroscopic Survey and from the Second Phase of the Apache Point Observatory
++      Galactic Evolution Experiment. The Astrophysical Journal Supplement Series, 235, 42.'
++    verified: true
++    citation_page: https://doi.org/10.3847/1538-4365/aa9e8a
++    verified_on: '2026-12-12'
++    identifiers:
++      ads: 2018ApJS..235...42A
++      doi: 10.3847/1538-4365/aa9e8a
++    bibtex:
++      entry_type: article
++      author: Abolfathi, B. and others
++      year: '2018'
++      title: 'The Fourteenth Data Release of the Sloan Digital Sky Survey: First Spectroscopic Data from the Extended
++        Baryon Oscillation Spectroscopic Survey and from the Second Phase of the Apache Point Observatory Galactic Evolution
++        Experiment'
++      journal: The Astrophysical Journal Supplement Series
++      volume: '235'
++      pages: '42'
++  edge2013viking:
++    text: 'Edge et al. (2013). The VISTA Kilo-degree Infrared Galaxy (VIKING) Survey: Bridging the Gap between Low and
++      High Redshift. The Messenger, 154, 32–34.'
++    verified: true
++    citation_page: https://www.eso.org/sci/publications/messenger/archive/no.154-dec13/messenger-no154.pdf#page=34
++    verified_on: '2026-12-12'
++    identifiers:
++      ads: 2013Msngr.154...32E
++    bibtex:
++      entry_type: article
++      author: Edge, A. and others
++      year: '2013'
++      title: 'The VISTA Kilo-degree Infrared Galaxy (VIKING) Survey: Bridging the Gap between Low and High Redshift'
++      journal: The Messenger
++      volume: '154'
++      pages: 32--34
++  viking_dataset:
++    text: Edge (2013). VIKING - VISTA Kilo-degree Infrared Galaxy Survey. ESO Science Archive Facility.
++    verified: true
++    citation_page: https://doi.eso.org/10.18727/archive/59
++    verified_on: '2026-12-12'
++    identifiers:
++      doi: 10.18727/archive/59
++    bibtex:
++      entry_type: misc
++      author: Edge, A.
++      year: '2013'
++      title: VIKING - VISTA Kilo-degree Infrared Galaxy Survey
++      howpublished: ESO Science Archive Facility
++  shanks2015vst_atlas:
++    text: Shanks et al. (2015). The VLT Survey Telescope ATLAS. Monthly Notices of the Royal Astronomical Society, 451,
++      4238–4252.
++    verified: true
++    citation_page: https://doi.org/10.1093/mnras/stv1130
++    verified_on: '2026-12-12'
++    identifiers:
++      ads: 2015MNRAS.451.4238S
++      doi: 10.1093/mnras/stv1130
++    bibtex:
++      entry_type: article
++      author: Shanks, T. and others
++      year: '2015'
++      title: The VLT Survey Telescope ATLAS
++      journal: Monthly Notices of the Royal Astronomical Society
++      volume: '451'
++      pages: 4238--4252
++  vst_atlas_dataset:
++    text: Shanks (2013). The VST Atlas Survey. ESO Science Archive Facility.
++    verified: true
++    citation_page: https://doi.eso.org/10.18727/archive/66
++    verified_on: '2026-12-12'
++    identifiers:
++      doi: 10.18727/archive/66
++    bibtex:
++      entry_type: misc
++      author: Shanks, T.
++      year: '2013'
++      title: The VST Atlas Survey
++      howpublished: ESO Science Archive Facility
++  dejong2017kids_dr3:
++    text: de Jong et al. (2017). The third data release of the Kilo-Degree Survey and associated data products. Astronomy
++      & Astrophysics, 604, A134.
++    verified: true
++    citation_page: https://doi.org/10.1051/0004-6361/201730747
++    verified_on: '2026-12-12'
++    identifiers:
++      ads: 2017A&A...604A.134D
++      doi: 10.1051/0004-6361/201730747
++    bibtex:
++      entry_type: article
++      author: '{de Jong}, J. T. A. and others'
++      year: '2017'
++      title: The third data release of the Kilo-Degree Survey and associated data products
++      journal: Astronomy & Astrophysics
++      volume: '604'
++      pages: A134
+diff --git a/alertissimo/data_layer/semantic_model/ontology.yaml b/alertissimo/data_layer/semantic_model/ontology.yaml
+index 5238b57aefe32329e3df62fac24a912b6d04768f..309d3a05acafd0cc299231e119315d3e60569b55 100644
+--- a/alertissimo/data_layer/semantic_model/ontology.yaml
++++ b/alertissimo/data_layer/semantic_model/ontology.yaml
+@@ -738,6 +738,16 @@ levels:
+       hsc_v2: []
+       rosat_fsc: []
+       xmm_dr7: []
++      crts_periodic_variables: []
++      cosmos: [u, B, V, g, r, i, z, Ks, F814W, NB816]
++      iphas_dr2: [r, i, Ha]
++      spitzer_irac_gc: [IRAC1, IRAC2, IRAC3, IRAC4]
++      spitzer_sage: [IRAC1, IRAC2, IRAC3, IRAC4, J, H, K]
++      ptf_photometric_catalogue: [R_PTF]
++      sdss_dr14_spectroscopic: [u, g, r, i, z]
++      vista_viking: [Z, Y, J, H, Ks]
++      vst_atlas_dr3: [u, g, r, i, z]
++      vst_kids_dr3: [u, g, r, i]
+       first: []
+       nvss: []
+       wise_allsky: [W1, W2, W3, W4]
+diff --git a/docs/diversity/crossmatch.md b/docs/diversity/crossmatch.md
+index cde2e9336226c64811dad64a212a22e6bd618be6..8a335b7b377d97581a4b594ba567ab194e4879b9 100644
+--- a/docs/diversity/crossmatch.md
++++ b/docs/diversity/crossmatch.md
+@@ -83,6 +83,8 @@ The matrix below lists every catalogue producer that at least one pair can deliv
+ | `allwise` |  |  |  |  |  |  | IPML | IPML |
+ | `apass` | IPM | IPM |  |  |  |  |  |  |
+ | `bailer_jones_edr3` |  |  |  |  |  |  | IPZ |  |
++| `cosmos` | PM | PM |  |  |  |  |  |  |
++| `crts_periodic_variables` | P | P |  |  |  |  |  |  |
+ | `decals_dr5` | PM | PM |  |  |  |  |  |  |
+ | `desi` |  |  |  |  | IPMZLH | IPMZLH |  |  |
+ | `first` | P | P |  |  |  |  |  |  |
+@@ -94,6 +96,7 @@ The matrix below lists every catalogue producer that at least one pair can deliv
+ | `gcvs` |  |  | L | L |  |  |  |  |
+ | `gsc` |  |  |  |  |  |  | IPAML | IPAML |
+ | `hsc_v2` | IP | IP |  |  |  |  |  |  |
++| `iphas_dr2` | PM | PM |  |  |  |  |  |  |
+ | `legacy_survey_dr10` |  |  |  |  | IPMZLH | IPMZLH |  |  |
+ | `legacy_survey_dr8` |  |  |  | ZL |  |  |  |  |
+ | `mangrove` |  |  | IZ | IZ |  |  |  |  |
+@@ -103,21 +106,28 @@ The matrix below lists every catalogue producer that at least one pair can deliv
+ | `ned_d` |  |  |  |  | IPMZLH | IPMZLH |  |  |
+ | `nvss` | P | P |  |  |  |  |  |  |
+ | `panstarrs_dr1` |  |  | IML |  | IPMZLH | IPMZLH | IML |  |
++| `ptf_photometric_catalogue` | PM | PM |  |  |  |  |  |  |
+ | `rosat_fsc` | P | P |  |  |  |  |  |  |
+ | `sdss` |  |  |  |  | IPMZLH | IPMZLH |  |  |
+ | `sdss_2mass_ps1` |  |  |  |  | IPMZLH | IPMZLH |  |  |
+ | `sdss_dr10` | PML | PML |  |  |  |  |  |  |
+ | `sdss_dr12` |  |  |  |  | IPMZLH | IPMZLH |  |  |
++| `sdss_dr14_spectroscopic` | PM | PM |  |  |  |  |  |  |
+ | `sdss_milliquas_gaia_desi_ps1` |  |  |  |  | IPMZLH | IPMZLH |  |  |
+ | `simbad` |  |  | L | L |  |  |  |  |
+ | `skymapper` | P | P |  |  |  |  |  |  |
+ | `spicy` |  |  | IL | L |  |  |  |  |
++| `spitzer_irac_gc` | PM | PM |  |  |  |  |  |  |
++| `spitzer_sage` | PM | PM |  |  |  |  |  |  |
+ | `tns` |  |  | L | IZL | IPMZ | IP |  |  |
+ | `twomass_psc` | PAM | PAM |  |  | IPMZLH | IPMZLH | IPAML |  |
+ | `twomass_xsc` | PM | PM |  |  |  |  |  |  |
+ | `ucac4` | IP | IP |  |  |  |  |  |  |
+ | `ukidss_dr10` | PL | PL |  |  |  |  |  |  |
+ | `unwise` | PM | PM |  |  |  |  |  |  |
++| `vista_viking` | PM | PM |  |  |  |  |  |  |
++| `vst_atlas_dr3` | PM | PM |  |  |  |  |  |  |
++| `vst_kids_dr3` | PM | PM |  |  |  |  |  |  |
+ | `vsx` | P | P | L | L |  |  |  |  |
+ | `wise_allsky` | PM | PM |  |  |  |  |  |  |
+ | `xmm_dr7` | P | P |  |  |  |  |  |  |
+@@ -377,7 +387,7 @@ filter count(crossmatch@desi:lasair where separation.total < 2 and classificatio
+ **Catalogue fields still held**, each recorded in the pair's ledger with a reason.
+ 
+ - **Radio, X-ray and isophotal shapes.** FIRST and NVSS fluxes, ROSAT count rates, XMM fluxes, hardness ratios and extent, and 2MASS XSC shapes wait for a shared representation for these measurements.
+-- **Twelve catsHTM catalogues** advertised by ALeRCE's service (AKARI, CRTS, COSMOS, IPHAS, Spitzer IRAC and SAGE, PTF, SWIRE, SDSS spectroscopy, VISTA VIKING, VST ATLAS and KiDS) had no row in any capture yet.
++- **AKARI and SWIRE redshifts** remain unmapped after their December footprint probes returned empty responses.
+ - **Specialist detail** (non-standard apertures, scan geometry, correlation coefficients and the like) is kept raw and mapped on request.
+ 
+ **Lasair normalization updates from these captures**
+@@ -396,6 +406,23 @@ filter count(crossmatch@desi:lasair where separation.total < 2 and classificatio
+ 
+ **ALeRCE catsHTM.** After ALeRCE repaired XMM coordinates and separations, 30″ probes at (255.654048°, 51.868080°) and NGC 4526 returned matches at 16.02″ and 1.87″. On both surveys, each catsHTM catalogue with mapped positions and service separations requires agreement with the original query centre within 0.01″. Rows without verified geometry stay in the raw receipt. ALeRCE returns no XMM source ID. Unit-dependent catsHTM values require a reviewed native unit label on the same row. WISE declination errors accept the current `arcsec` label and the older `arcse` spelling. HSC, UCAC4 and APASS integral numeric IDs are exposed as strings such as `"11065530"`. See the [fresh capture](../../tests/fixtures/alerce/catshtm/xmm_repaired.json).
+ 
++**Additional catsHTM coverage.** The [10 December 2026 footprint probes](../../tests/fixtures/alerce/catshtm/footprint_probes_20261210.json) used 60″ radii and recorded the field-selection source for each request. Ten catalogues returned one row each. All ten pass the 0.01″ geometry check and expose the matched position and service separation on both surveys. The rows carry no native source ID. VIKING uses the release-neutral `vista_viking` qualifier because the service response does not identify a release. The ordinary DSL recipe still uses 10″. The SAGE, PTF and SDSS spectroscopic probe matches were outside that recipe radius.
++
++| Service catalogue | Producer | Photometry exposed in mag, with reported uncertainties |
++|---|---|---|
++| `CRTS_per_var` | `crts_periodic_variables` | The unfiltered mean stays raw |
++| `Cosmos` | `cosmos` | u, B, V, g, r, i, z, Ks, F814W, NB816 |
++| `IPHAS` | `iphas_dr2` | Vega aperture r, i, Hα (`Ha`) |
++| `IRACgc` | `spitzer_irac_gc` | Vega IRAC1–IRAC4 (3.6, 4.5, 5.8, 8.0 µm) |
++| `SAGE` | `spitzer_sage` | IRAC1–IRAC4 and matched 2MASS J, H, K |
++| `PTFpc` | `ptf_photometric_catalogue` | Native `R_PTF` |
++| `SpecSDSS` | `sdss_dr14_spectroscopic` | SDSS model u, g, r, i, z |
++| `VISTAviking` | `vista_viking` | Aperture Z, Y, J, H, Ks |
++| `VSTatlas` | `vst_atlas_dr3` | Aperture u, g, r, i, z |
++| `VSTkids` | `vst_kids_dr3` | u, g, r, i |
++
++The ledger records the remaining captured leaves, including the GALCEN near-IR fills, native class codes and specialist redshift, morphology and variability details. Catalogue credits follow the [catsHTM credit page](https://webhome.weizmann.ac.il/home/eofek/matlab/doc/catsHTMcredit_Content.html) and the survey or archive references linked from the citation registry.
++
+ **Known limitations found while writing this document**
+ 
+ - **Fink ZTF objects have no object-level position,** so Fink's cone results carry no separation from the search centre, and Fink/ZTF can't yet serve as a counterpart source for cross-survey matching.
+diff --git a/docs/html/crossmatch-diversity.html b/docs/html/crossmatch-diversity.html
+index 3f32ebd66af125c654140004a388438666d899d7..36836917620674852784ca72dbfff0d16356903d 100644
+--- a/docs/html/crossmatch-diversity.html
++++ b/docs/html/crossmatch-diversity.html
+@@ -229,6 +229,28 @@ Alertissimo names catalogues as <strong>family plus release</strong> (<code>gaia
+ <td></td>
+ </tr>
+ <tr>
++<td><code>cosmos</code></td>
++<td>PM</td>
++<td>PM</td>
++<td></td>
++<td></td>
++<td></td>
++<td></td>
++<td></td>
++<td></td>
++</tr>
++<tr>
++<td><code>crts_periodic_variables</code></td>
++<td>P</td>
++<td>P</td>
++<td></td>
++<td></td>
++<td></td>
++<td></td>
++<td></td>
++<td></td>
++</tr>
++<tr>
+ <td><code>decals_dr5</code></td>
+ <td>PM</td>
+ <td>PM</td>
+@@ -350,6 +372,17 @@ Alertissimo names catalogues as <strong>family plus release</strong> (<code>gaia
+ <td></td>
+ </tr>
+ <tr>
++<td><code>iphas_dr2</code></td>
++<td>PM</td>
++<td>PM</td>
++<td></td>
++<td></td>
++<td></td>
++<td></td>
++<td></td>
++<td></td>
++</tr>
++<tr>
+ <td><code>legacy_survey_dr10</code></td>
+ <td></td>
+ <td></td>
+@@ -449,6 +482,17 @@ Alertissimo names catalogues as <strong>family plus release</strong> (<code>gaia
+ <td></td>
+ </tr>
+ <tr>
++<td><code>ptf_photometric_catalogue</code></td>
++<td>PM</td>
++<td>PM</td>
++<td></td>
++<td></td>
++<td></td>
++<td></td>
++<td></td>
++<td></td>
++</tr>
++<tr>
+ <td><code>rosat_fsc</code></td>
+ <td>P</td>
+ <td>P</td>
+@@ -504,6 +548,17 @@ Alertissimo names catalogues as <strong>family plus release</strong> (<code>gaia
+ <td></td>
+ </tr>
+ <tr>
++<td><code>sdss_dr14_spectroscopic</code></td>
++<td>PM</td>
++<td>PM</td>
++<td></td>
++<td></td>
++<td></td>
++<td></td>
++<td></td>
++<td></td>
++</tr>
++<tr>
+ <td><code>sdss_milliquas_gaia_desi_ps1</code></td>
+ <td></td>
+ <td></td>
+@@ -548,6 +603,28 @@ Alertissimo names catalogues as <strong>family plus release</strong> (<code>gaia
+ <td></td>
+ </tr>
+ <tr>
++<td><code>spitzer_irac_gc</code></td>
++<td>PM</td>
++<td>PM</td>
++<td></td>
++<td></td>
++<td></td>
++<td></td>
++<td></td>
++<td></td>
++</tr>
++<tr>
++<td><code>spitzer_sage</code></td>
++<td>PM</td>
++<td>PM</td>
++<td></td>
++<td></td>
++<td></td>
++<td></td>
++<td></td>
++<td></td>
++</tr>
++<tr>
+ <td><code>tns</code></td>
+ <td></td>
+ <td></td>
+@@ -614,6 +691,39 @@ Alertissimo names catalogues as <strong>family plus release</strong> (<code>gaia
+ <td></td>
+ </tr>
+ <tr>
++<td><code>vista_viking</code></td>
++<td>PM</td>
++<td>PM</td>
++<td></td>
++<td></td>
++<td></td>
++<td></td>
++<td></td>
++<td></td>
++</tr>
++<tr>
++<td><code>vst_atlas_dr3</code></td>
++<td>PM</td>
++<td>PM</td>
++<td></td>
++<td></td>
++<td></td>
++<td></td>
++<td></td>
++<td></td>
++</tr>
++<tr>
++<td><code>vst_kids_dr3</code></td>
++<td>PM</td>
++<td>PM</td>
++<td></td>
++<td></td>
++<td></td>
++<td></td>
++<td></td>
++<td></td>
++</tr>
++<tr>
+ <td><code>vsx</code></td>
+ <td>P</td>
+ <td>P</td>
+@@ -876,7 +986,7 @@ The redshift implied by Mangrove's two distances, through D_L = (1 + z)² D_A, i
+ <p><strong>Catalogue fields still held</strong>, each recorded in the pair's ledger with a reason.</p>
+ <ul>
+ <li><strong>Radio, X-ray and isophotal shapes.</strong> FIRST and NVSS fluxes, ROSAT count rates, XMM fluxes, hardness ratios and extent, and 2MASS XSC shapes wait for a shared representation for these measurements.</li>
+-<li><strong>Twelve catsHTM catalogues</strong> advertised by ALeRCE's service (AKARI, CRTS, COSMOS, IPHAS, Spitzer IRAC and SAGE, PTF, SWIRE, SDSS spectroscopy, VISTA VIKING, VST ATLAS and KiDS) had no row in any capture yet.</li>
++<li><strong>AKARI and SWIRE redshifts</strong> remain unmapped after their December footprint probes returned empty responses.</li>
+ <li><strong>Specialist detail</strong> (non-standard apertures, scan geometry, correlation coefficients and the like) is kept raw and mapped on request.</li>
+ </ul>
+ <p><strong>Lasair normalization updates from these captures</strong></p>
+@@ -893,6 +1003,69 @@ The redshift implied by Mangrove's two distances, through D_L = (1 + z)² D_A, i
+ </ul>
+ <p><strong>Fink LSST module results.</strong> On source and cone rows, a catalogue contributes a crossmatch record only when at least one mapped field has a value. SIMBAD's <code>Fail</code> marks a service failure and <code>nan</code> marks a missing type. Both leave the catalogue class unknown. Raw values remain in the receipt.</p>
+ <p><strong>ALeRCE catsHTM.</strong> After ALeRCE repaired XMM coordinates and separations, 30″ probes at (255.654048°, 51.868080°) and NGC 4526 returned matches at 16.02″ and 1.87″. On both surveys, each catsHTM catalogue with mapped positions and service separations requires agreement with the original query centre within 0.01″. Rows without verified geometry stay in the raw receipt. ALeRCE returns no XMM source ID. Unit-dependent catsHTM values require a reviewed native unit label on the same row. WISE declination errors accept the current <code>arcsec</code> label and the older <code>arcse</code> spelling. HSC, UCAC4 and APASS integral numeric IDs are exposed as strings such as <code>"11065530"</code>. See the <a href="https://github.com/sambolino/alertissimo/blob/main/tests/fixtures/alerce/catshtm/xmm_repaired.json">fresh capture</a>.</p>
++<p><strong>Additional catsHTM coverage.</strong> The <a href="https://github.com/sambolino/alertissimo/blob/main/tests/fixtures/alerce/catshtm/footprint_probes_20261210.json">10 December 2026 footprint probes</a> used 60″ radii and recorded the field-selection source for each request. Ten catalogues returned one row each. All ten pass the 0.01″ geometry check and expose the matched position and service separation on both surveys. The rows carry no native source ID. VIKING uses the release-neutral <code>vista_viking</code> qualifier because the service response does not identify a release. The ordinary DSL recipe still uses 10″. The SAGE, PTF and SDSS spectroscopic probe matches were outside that recipe radius.</p>
++<div class="table-wrap"><table>
++<thead>
++<tr>
++<th>Service catalogue</th>
++<th>Producer</th>
++<th>Photometry exposed in mag, with reported uncertainties</th>
++</tr>
++</thead>
++<tbody>
++<tr>
++<td><code>CRTS_per_var</code></td>
++<td><code>crts_periodic_variables</code></td>
++<td>The unfiltered mean stays raw</td>
++</tr>
++<tr>
++<td><code>Cosmos</code></td>
++<td><code>cosmos</code></td>
++<td>u, B, V, g, r, i, z, Ks, F814W, NB816</td>
++</tr>
++<tr>
++<td><code>IPHAS</code></td>
++<td><code>iphas_dr2</code></td>
++<td>Vega aperture r, i, Hα (<code>Ha</code>)</td>
++</tr>
++<tr>
++<td><code>IRACgc</code></td>
++<td><code>spitzer_irac_gc</code></td>
++<td>Vega IRAC1–IRAC4 (3.6, 4.5, 5.8, 8.0 µm)</td>
++</tr>
++<tr>
++<td><code>SAGE</code></td>
++<td><code>spitzer_sage</code></td>
++<td>IRAC1–IRAC4 and matched 2MASS J, H, K</td>
++</tr>
++<tr>
++<td><code>PTFpc</code></td>
++<td><code>ptf_photometric_catalogue</code></td>
++<td>Native <code>R_PTF</code></td>
++</tr>
++<tr>
++<td><code>SpecSDSS</code></td>
++<td><code>sdss_dr14_spectroscopic</code></td>
++<td>SDSS model u, g, r, i, z</td>
++</tr>
++<tr>
++<td><code>VISTAviking</code></td>
++<td><code>vista_viking</code></td>
++<td>Aperture Z, Y, J, H, Ks</td>
++</tr>
++<tr>
++<td><code>VSTatlas</code></td>
++<td><code>vst_atlas_dr3</code></td>
++<td>Aperture u, g, r, i, z</td>
++</tr>
++<tr>
++<td><code>VSTkids</code></td>
++<td><code>vst_kids_dr3</code></td>
++<td>u, g, r, i</td>
++</tr>
++</tbody>
++</table>
++</div><p>The ledger records the remaining captured leaves, including the GALCEN near-IR fills, native class codes and specialist redshift, morphology and variability details. Catalogue credits follow the <a href="https://webhome.weizmann.ac.il/home/eofek/matlab/doc/catsHTMcredit_Content.html">catsHTM credit page</a> and the survey or archive references linked from the citation registry.</p>
+ <p><strong>Known limitations found while writing this document</strong></p>
+ <ul>
+ <li><strong>Fink ZTF objects have no object-level position,</strong> so Fink's cone results carry no separation from the search centre, and Fink/ZTF can't yet serve as a counterpart source for cross-survey matching.</li>
+diff --git a/docs/html/provider-field-coverage.html b/docs/html/provider-field-coverage.html
+index 84f89c0718eb5b666144b3ec233631bad1039450..9e6a94c2674d7c17a6120376f63d7c7892bb1aac 100644
+--- a/docs/html/provider-field-coverage.html
++++ b/docs/html/provider-field-coverage.html
+@@ -2452,7 +2452,7 @@ ANTARES/LSST's MILLIQUAS release remains unestablished.</p>
+ <tbody>
+ <tr>
+ <td>ALeRCE/ZTF</td>
+-<td><code>catshtm_crossmatch</code> at each candidate's own summary position; 19 mapped catalogues below.</td>
++<td><code>catshtm_crossmatch</code> at each candidate's own summary position; 29 mapped catalogues below.</td>
+ </tr>
+ <tr>
+ <td>ALeRCE/LSST</td>
+@@ -2501,12 +2501,13 @@ limitation. Controlled tests cover populated and sentinel values; no new nonempt
+ live match is claimed.</p>
+ <h3 id="alerce-catshtm-associations">ALeRCE catsHTM associations<a class="headerlink" href="#alerce-catshtm-associations" title="Link to this section">#</a></h3>
+ <p><code>with crossmatch via alerce</code> uses one <code>catshtm_crossmatch</code> call <strong>per candidate</strong>
+-at <code>candidate.summary.position.ra/dec</code>, through the position owner also used by
+-external counterpart matching. The recipe radius is <strong>10 arcsec</strong>. This requests
++at the retrieving broker's summary position. With no summary from that broker,
++the recipe can use a unique position from the other summaries. The recipe radius
++is <strong>10 arcsec</strong>. This requests
+ the nearest source per catalogue within that radius; users filter the recorded
+ <code>separation.total</code>. It establishes no unrelated scientific threshold. Cone and
+ ID discovery follow the same rule; the discovery cone centre is never substituted.
+-Missing summary position produces no call and an explicit unknown warning.
++A missing or ambiguous summary position leaves crossmatch unknown and emits a warning.
+ Stored receipt order preserves ownership even for equal positions and empty
+ responses. Replay uses receipts only; continuation never retries completed calls.</p>
+ <div class="table-wrap"><table>
+@@ -2549,6 +2550,26 @@ responses. Replay uses receipts only; continuation never retries completed calls
+ <td><code>GALEX</code>, <code>SkyMapper</code></td>
+ <td><code>galex_dr6plus7</code>, <code>skymapper</code></td>
+ </tr>
++<tr>
++<td><code>XMM</code></td>
++<td><code>xmm_dr7</code></td>
++</tr>
++<tr>
++<td><code>CRTS_per_var</code>, <code>Cosmos</code>, <code>IPHAS</code></td>
++<td><code>crts_periodic_variables</code>, <code>cosmos</code>, <code>iphas_dr2</code></td>
++</tr>
++<tr>
++<td><code>IRACgc</code>, <code>SAGE</code>, <code>PTFpc</code></td>
++<td><code>spitzer_irac_gc</code>, <code>spitzer_sage</code>, <code>ptf_photometric_catalogue</code></td>
++</tr>
++<tr>
++<td><code>SpecSDSS</code>, <code>VISTAviking</code></td>
++<td><code>sdss_dr14_spectroscopic</code>, <code>vista_viking</code></td>
++</tr>
++<tr>
++<td><code>VSTatlas</code>, <code>VSTkids</code></td>
++<td><code>vst_atlas_dr3</code>, <code>vst_kids_dr3</code></td>
++</tr>
+ </tbody>
+ </table>
+ </div><p>The three captures in <code>tests/fixtures/alerce/catshtm</code> retain the maintainer's raw
+@@ -2557,7 +2578,11 @@ arcsec, so those captures do not assert that every row lies within the recipe's
+ 10 arcsec. Tests never present the controlled routing fixtures as new live calls.
+ Each mapped catalogue keeps its reported <code>distance</code> as separation in arcsec.
+ Only reported IDs are mapped: no object ID is manufactured for WISE, Gaia or
+-other catalogues without one. Units are declared in the mapping/ontology, not
++other catalogues without one. The additional
++<a href="https://github.com/sambolino/alertissimo/blob/main/tests/fixtures/alerce/catshtm/footprint_probes_20261210.json">footprint probes</a>
++used 60 arcsec and supplied ten further geometrically verified rows and two empty
++responses. Each association uses the 0.01 arcsec receipt-centre geometry check.
++Units are declared in the mapping/ontology, not
+ copied from arbitrary broker strings; WISE's <code>ErrDec</code> unit typo <code>arcse</code> is recorded.
+ Version 36 adds matched-source positions and reviewed photometry, astrometry,
+ and catalogue classification outputs on both surveys. The three old producer names
+diff --git a/docs/provider_field_coverage.md b/docs/provider_field_coverage.md
+index 5fb7126d3252b30f79f9bc3586c1e5d10c964516..8838d8e71818a5da36606b1b7444e8cb8d4e4a20 100644
+--- a/docs/provider_field_coverage.md
++++ b/docs/provider_field_coverage.md
+@@ -1436,7 +1436,7 @@ ANTARES/LSST's MILLIQUAS release remains unestablished.
+ 
+ | Pair | Admitted targeted route and assertion-level changes |
+ |---|---|
+-| ALeRCE/ZTF | `catshtm_crossmatch` at each candidate's own summary position; 19 mapped catalogues below. |
++| ALeRCE/ZTF | `catshtm_crossmatch` at each candidate's own summary position; 29 mapped catalogues below. |
+ | ALeRCE/LSST | The same survey-independent positional service, with separate candidate/survey ownership. |
+ | Fink/ZTF | Existing `objects` ID lookup, now also mapping `d:x3hsp` / `d:x4lac`. Other endpoint-only mappings are not automatically promised by this recipe. |
+ | Fink/LSST | Existing `sources` lookup; `f:xm_milliquas_type` now maps to `crossmatch@milliquas:fink.classification.assessment.catalogue.class`. |
+@@ -1465,12 +1465,13 @@ live match is claimed.
+ ### ALeRCE catsHTM associations
+ 
+ `with crossmatch via alerce` uses one `catshtm_crossmatch` call **per candidate**
+-at `candidate.summary.position.ra/dec`, through the position owner also used by
+-external counterpart matching. The recipe radius is **10 arcsec**. This requests
++at the retrieving broker's summary position. With no summary from that broker,
++the recipe can use a unique position from the other summaries. The recipe radius
++is **10 arcsec**. This requests
+ the nearest source per catalogue within that radius; users filter the recorded
+ `separation.total`. It establishes no unrelated scientific threshold. Cone and
+ ID discovery follow the same rule; the discovery cone centre is never substituted.
+-Missing summary position produces no call and an explicit unknown warning.
++A missing or ambiguous summary position leaves crossmatch unknown and emits a warning.
+ Stored receipt order preserves ownership even for equal positions and empty
+ responses. Replay uses receipts only; continuation never retries completed calls.
+ 
+@@ -1484,6 +1485,11 @@ responses. Replay uses receipts only; continuation never retries completed calls
+ | `FIRST`, `NVSS` | `first`, `nvss` |
+ | `WISE`, `unWISE`, `DECaLS`, `UKIDSS`, `APASS` | `wise_allsky`, `unwise`, `decals_dr5`, `ukidss_dr10`, `apass` |
+ | `GALEX`, `SkyMapper` | `galex_dr6plus7`, `skymapper` |
++| `XMM` | `xmm_dr7` |
++| `CRTS_per_var`, `Cosmos`, `IPHAS` | `crts_periodic_variables`, `cosmos`, `iphas_dr2` |
++| `IRACgc`, `SAGE`, `PTFpc` | `spitzer_irac_gc`, `spitzer_sage`, `ptf_photometric_catalogue` |
++| `SpecSDSS`, `VISTAviking` | `sdss_dr14_spectroscopic`, `vista_viking` |
++| `VSTatlas`, `VSTkids` | `vst_atlas_dr3`, `vst_kids_dr3` |
+ 
+ The three captures in `tests/fixtures/alerce/catshtm` retain the maintainer's raw
+ service responses. The first used 10 arcsec; the redshift diagnostics used 30
+@@ -1491,7 +1497,11 @@ arcsec, so those captures do not assert that every row lies within the recipe's
+ 10 arcsec. Tests never present the controlled routing fixtures as new live calls.
+ Each mapped catalogue keeps its reported `distance` as separation in arcsec.
+ Only reported IDs are mapped: no object ID is manufactured for WISE, Gaia or
+-other catalogues without one. Units are declared in the mapping/ontology, not
++other catalogues without one. The additional
++[footprint probes](../tests/fixtures/alerce/catshtm/footprint_probes_20261210.json)
++used 60 arcsec and supplied ten further geometrically verified rows and two empty
++responses. Each association uses the 0.01 arcsec receipt-centre geometry check.
++Units are declared in the mapping/ontology, not
+ copied from arbitrary broker strings; WISE's `ErrDec` unit typo `arcse` is recorded.
+ Version 36 adds matched-source positions and reviewed photometry, astrometry,
+ and catalogue classification outputs on both surveys. The three old producer names
+diff --git a/tests/fixtures/alerce/catshtm/footprint_probes_20261210.json b/tests/fixtures/alerce/catshtm/footprint_probes_20261210.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..57c3836cfb65f7cedd59f73844b581304302119e
+--- /dev/null
++++ b/tests/fixtures/alerce/catshtm/footprint_probes_20261210.json
+@@ -0,0 +1,915 @@
++{
++  "captured_at": "2026-12-10T08:36:50.558575+00:00",
++  "probes": {
++    "AKARI": {
++      "target": "Vega in the all-sky IRC survey",
++      "footprint_source": "https://data.darts.isas.jaxa.jp/pub/akari/AKARI-IRC_Catalogue_AllSky_PointSource_1.0/AKARI-IRC_PSC_V1_RN.pdf",
++      "params": {
++        "ra": 279.234735,
++        "dec": 38.783689,
++        "radius": 60
++      },
++      "url": "https://catshtm.alerce.online/crossmatch?catalog=AKARI&ra=279.234735&dec=38.783689&radius=60",
++      "status": 200,
++      "response": {}
++    },
++    "CRTS_per_var": {
++      "target": "CSS_J001812.9+210201 from the catalogue table",
++      "footprint_source": "https://academic.oup.com/view-large/92792085",
++      "params": {
++        "ra": 4.554042,
++        "dec": 21.03375,
++        "radius": 60
++      },
++      "url": "https://catshtm.alerce.online/crossmatch?catalog=CRTS_per_var&ra=4.554042&dec=21.03375&radius=60",
++      "status": 200,
++      "response": {
++        "Amplitude": {
++          "unit": "mag",
++          "value": 0.3400000035762787
++        },
++        "Dec": {
++          "unit": "deg",
++          "value": 21.033749999999994
++        },
++        "MeanMag": {
++          "unit": "mag",
++          "value": 14.539999961853027
++        },
++        "Period": {
++          "unit": "d",
++          "value": 0.41616
++        },
++        "RA": {
++          "unit": "deg",
++          "value": 4.554041666666666
++        },
++        "distance": {
++          "unit": "arcsec",
++          "value": 0.0011200430052165167
++        }
++      }
++    },
++    "Cosmos": {
++      "target": "COSMOS field centre",
++      "footprint_source": "https://cosmos.astro.caltech.edu/page/astronomers",
++      "params": {
++        "ra": 150.11916667,
++        "dec": 2.20583333,
++        "radius": 60
++      },
++      "url": "https://catshtm.alerce.online/crossmatch?catalog=Cosmos&ra=150.11916667&dec=2.20583333&radius=60",
++      "status": 200,
++      "response": {
++        "Bmag": {
++          "unit": "mag",
++          "value": 25.0282
++        },
++        "Dec": {
++          "unit": "deg",
++          "value": 2.20579
++        },
++        "F814W": {
++          "unit": "mag",
++          "value": 24.3622
++        },
++        "Kmag": {
++          "unit": "mag",
++          "value": 22.7279
++        },
++        "NB816": {
++          "unit": "mag",
++          "value": 24.2949
++        },
++        "RA": {
++          "unit": "deg",
++          "value": 150.11845999999997
++        },
++        "Tphot": {
++          "unit": " ",
++          "value": 4.829999923706055
++        },
++        "Vmag": {
++          "unit": "mag",
++          "value": 24.5559
++        },
++        "distance": {
++          "unit": "arcsec",
++          "value": 2.546908241977793
++        },
++        "e_Bmag": {
++          "unit": "mag",
++          "value": 0.0752
++        },
++        "e_F814W": {
++          "unit": "mag",
++          "value": 0.5426
++        },
++        "e_Kmag": {
++          "unit": "mag",
++          "value": 0.6775
++        },
++        "e_NB816": {
++          "unit": "mag",
++          "value": 0.0839
++        },
++        "e_Vmag": {
++          "unit": "mag",
++          "value": 0.0543
++        },
++        "e_gmag": {
++          "unit": "mag",
++          "value": 0.0769
++        },
++        "e_imag": {
++          "unit": "mag",
++          "value": 0.0465
++        },
++        "e_rmag": {
++          "unit": "mag",
++          "value": 0.05
++        },
++        "e_umag": {
++          "unit": "mag",
++          "value": 0.08
++        },
++        "e_zmag": {
++          "unit": "mag",
++          "value": 0.0784
++        },
++        "gmag": {
++          "unit": "mag",
++          "value": 25.1306
++        },
++        "imag": {
++          "unit": "mag",
++          "value": 24.2613
++        },
++        "istar": {
++          "unit": " ",
++          "value": 0.14000000059604645
++        },
++        "rmag": {
++          "unit": "mag",
++          "value": 24.4389
++        },
++        "umag": {
++          "unit": "mag",
++          "value": 25.3849
++        },
++        "z68max": {
++          "unit": " ",
++          "value": 0.41999998688697815
++        },
++        "z68min": {
++          "unit": " ",
++          "value": 0.28999999165534973
++        },
++        "zmag": {
++          "unit": "mag",
++          "value": 24.0187
++        },
++        "zphot": {
++          "unit": " ",
++          "value": 0.4000000059604645
++        }
++      }
++    },
++    "IPHAS": {
++      "target": "NGC 7027 in the northern Galactic plane",
++      "footprint_source": "https://www.iphas.org/data.html",
++      "params": {
++        "ra": 316.7515,
++        "dec": 42.2363,
++        "radius": 60
++      },
++      "url": "https://catshtm.alerce.online/crossmatch?catalog=IPHAS&ra=316.7515&dec=42.2363&radius=60",
++      "status": 200,
++      "response": {
++        "Dec": {
++          "unit": "deg",
++          "value": 42.23606
++        },
++        "RA": {
++          "unit": "deg",
++          "value": 316.75054
++        },
++        "distance": {
++          "unit": "arcsec",
++          "value": 2.7006886840817494
++        },
++        "ha": {
++          "unit": "mag",
++          "value": 16.049999237060547
++        },
++        "haErr": {
++          "unit": "mag",
++          "value": 0.009999999776482582
++        },
++        "haMJD": {
++          "unit": "d",
++          "value": 53217.125
++        },
++        "i": {
++          "unit": "mag",
++          "value": 17.459999084472656
++        },
++        "iErr": {
++          "unit": "mag",
++          "value": 0.029999999329447746
++        },
++        "iMJD": {
++          "unit": "d",
++          "value": 53217.1281
++        },
++        "mergedClass": {
++          "unit": " ",
++          "value": 1.0
++        },
++        "mergedClassStat": {
++          "unit": " ",
++          "value": 62.619998931884766
++        },
++        "pGalaxy": {
++          "unit": " ",
++          "value": 1.0
++        },
++        "pNoise": {
++          "unit": " ",
++          "value": 0.0
++        },
++        "pStar": {
++          "unit": " ",
++          "value": 0.0
++        },
++        "posErr": {
++          "unit": "arcsec",
++          "value": 0.07000000029802322
++        },
++        "r": {
++          "unit": "mag",
++          "value": 18.1200008392334
++        },
++        "rErr": {
++          "unit": "mag",
++          "value": 0.019999999552965164
++        },
++        "rMJD": {
++          "unit": "d",
++          "value": 53217.12737
++        }
++      }
++    },
++    "IRACgc": {
++      "target": "Sgr A* in the central Galactic Centre footprint",
++      "footprint_source": "https://www.ipac.caltech.edu/doi/10.26131/IRSA505",
++      "params": {
++        "ra": 266.416837,
++        "dec": -29.00781,
++        "radius": 60
++      },
++      "url": "https://catshtm.alerce.online/crossmatch?catalog=IRACgc&ra=266.416837&dec=-29.00781&radius=60",
++      "status": 200,
++      "response": {
++        "Dec": {
++          "unit": "deg",
++          "value": -29.008527777777775
++        },
++        "ErrH": {
++          "unit": "magVega",
++          "value": -9.119119840596153e-36
++        },
++        "ErrK": {
++          "unit": "magVega",
++          "value": -9.119119840596153e-36
++        },
++        "ErrMag3.6": {
++          "unit": "magVega",
++          "value": 0.010999999940395355
++        },
++        "ErrMag4.5": {
++          "unit": "magVega",
++          "value": 0.006000000052154064
++        },
++        "ErrMag5.8": {
++          "unit": "magVega",
++          "value": 0.004999999888241291
++        },
++        "ErrMag8.0": {
++          "unit": "magVega",
++          "value": 0.004000000189989805
++        },
++        "H": {
++          "unit": "magVega",
++          "value": -9.119119840596153e-36
++        },
++        "J": {
++          "unit": "magVega",
++          "value": -9.119119840596153e-36
++        },
++        "K": {
++          "unit": "magVega",
++          "value": -9.119119840596153e-36
++        },
++        "Mag3.6": {
++          "unit": "magVega",
++          "value": 6.193999767303467
++        },
++        "Mag4.5": {
++          "unit": "magVega",
++          "value": 4.598999977111816
++        },
++        "Mag5.8": {
++          "unit": "magVega",
++          "value": 3.1389999389648438
++        },
++        "Mag8.0": {
++          "unit": "magVega",
++          "value": 1.7259999513626099
++        },
++        "RA": {
++          "unit": "deg",
++          "value": 266.4174583333333
++        },
++        "distance": {
++          "unit": "arcsec",
++          "value": 3.2409495250085905
++        }
++      }
++    },
++    "SAGE": {
++      "target": "30 Doradus in the LMC",
++      "footprint_source": "https://irsa.ipac.caltech.edu/data/SPITZER/SAGE/overview.html",
++      "params": {
++        "ra": 84.703995,
++        "dec": -69.07911,
++        "radius": 60
++      },
++      "url": "https://catshtm.alerce.online/crossmatch?catalog=SAGE&ra=84.703995&dec=-69.07911&radius=60",
++      "status": 200,
++      "response": {
++        "Dec": {
++          "unit": "deg",
++          "value": -69.075682
++        },
++        "ErrMag3.6": {
++          "unit": "mag",
++          "value": null
++        },
++        "ErrMag4.5": {
++          "unit": "mag",
++          "value": 0.19200000166893005
++        },
++        "ErrMag5.8": {
++          "unit": "mag",
++          "value": null
++        },
++        "ErrMag8.0": {
++          "unit": "mag",
++          "value": null
++        },
++        "Hmag": {
++          "unit": "mag",
++          "value": 15.515999794006348
++        },
++        "Jmag": {
++          "unit": "mag",
++          "value": 15.468000411987305
++        },
++        "Kmag": {
++          "unit": "mag",
++          "value": 14.704000473022461
++        },
++        "Mag3.6": {
++          "unit": "mag",
++          "value": null
++        },
++        "Mag4.5": {
++          "unit": "mag",
++          "value": 13.5649995803833
++        },
++        "Mag5.8": {
++          "unit": "mag",
++          "value": null
++        },
++        "Mag8.0": {
++          "unit": "mag",
++          "value": null
++        },
++        "RA": {
++          "unit": "deg",
++          "value": 84.709403
++        },
++        "distance": {
++          "unit": "arcsec",
++          "value": 14.164452153914219
++        },
++        "e_Hmag": {
++          "unit": "mag",
++          "value": 0.1340000033378601
++        },
++        "e_Jmag": {
++          "unit": "mag",
++          "value": 0.09000000357627869
++        },
++        "e_Kmag": {
++          "unit": "mag",
++          "value": 0.13099999725818634
++        }
++      }
++    },
++    "PTFpc": {
++      "target": "M101 field imaged for PTF11kly",
++      "footprint_source": "https://www.wis-tns.org/object/2011fe",
++      "params": {
++        "ra": 210.77421,
++        "dec": 54.27372,
++        "radius": 60
++      },
++      "url": "https://catshtm.alerce.online/crossmatch?catalog=PTFpc&ra=210.77421&dec=54.27372&radius=60",
++      "status": 200,
++      "response": {
++        "BestRMS": {
++          "unit": "mag",
++          "value": 0.021
++        },
++        "CCDID": {
++          "unit": " ",
++          "value": 10.0
++        },
++        "Dec": {
++          "unit": "deg",
++          "value": 54.285146
++        },
++        "Flag": {
++          "unit": " ",
++          "value": 1.0
++        },
++        "MuType": {
++          "unit": "mag",
++          "value": 0.077
++        },
++        "Nnight": {
++          "unit": " ",
++          "value": 4.0
++        },
++        "Nobs": {
++          "unit": " ",
++          "value": 4.0
++        },
++        "PTFFIELD": {
++          "unit": " ",
++          "value": 4907.0
++        },
++        "RA": {
++          "unit": "deg",
++          "value": 210.775797
++        },
++        "R_PTF": {
++          "unit": "mag",
++          "value": 17.003
++        },
++        "distance": {
++          "unit": "arcsec",
++          "value": 41.26861957553019
++        },
++        "errMuType": {
++          "unit": "mag",
++          "value": 0.124
++        },
++        "errR_PTF": {
++          "unit": "mag",
++          "value": 0.021
++        },
++        "lowerrR_PTF": {
++          "unit": "mag",
++          "value": 0.02
++        },
++        "uperrR_PTF": {
++          "unit": "mag",
++          "value": 0.022
++        }
++      }
++    },
++    "SWIREz": {
++      "target": "Lockman Hole survey field",
++      "footprint_source": "https://irsa.ipac.caltech.edu/data/SPITZER/SWIRE/",
++      "params": {
++        "ra": 161.25,
++        "dec": 58.0,
++        "radius": 60
++      },
++      "url": "https://catshtm.alerce.online/crossmatch?catalog=SWIREz&ra=161.25&dec=58.0&radius=60",
++      "status": 200,
++      "response": {}
++    },
++    "SpecSDSS": {
++      "target": "3C 273 within the SDSS spectroscopic footprint",
++      "footprint_source": "https://www.sdss4.org/dr14/spectro/",
++      "params": {
++        "ra": 187.2779167,
++        "dec": 2.0523889,
++        "radius": 60
++      },
++      "url": "https://catshtm.alerce.online/crossmatch?catalog=SpecSDSS&ra=187.2779167&dec=2.0523889&radius=60",
++      "status": 200,
++      "response": {
++        "Class": {
++          "unit": " ",
++          "value": 1.0
++        },
++        "DOF": {
++          "unit": " ",
++          "value": 3558.0
++        },
++        "Dec": {
++          "unit": "deg",
++          "value": 2.0461892
++        },
++        "RA": {
++          "unit": "deg",
++          "value": 187.28033
++        },
++        "distance": {
++          "unit": "arcsec",
++          "value": 23.9482135416077
++        },
++        "elodieBV": {
++          "unit": "mag",
++          "value": 0.0
++        },
++        "elodieFeH": {
++          "unit": "FeH",
++          "value": 0.0
++        },
++        "elodieLogG": {
++          "unit": "logg",
++          "value": 0.0
++        },
++        "elodieTEff": {
++          "unit": "K",
++          "value": 0.0
++        },
++        "fiberID": {
++          "unit": " ",
++          "value": 272.0
++        },
++        "fracNSigma_10": {
++          "unit": " ",
++          "value": 0.0
++        },
++        "fracNSigma_5": {
++          "unit": " ",
++          "value": 0.0005610098
++        },
++        "fracNSigma_8": {
++          "unit": " ",
++          "value": 0.0
++        },
++        "mjd": {
++          "unit": "MJD",
++          "value": 52288.0
++        },
++        "modelMagErr_g": {
++          "unit": "mag",
++          "value": 0.1311425
++        },
++        "modelMagErr_i": {
++          "unit": "mag",
++          "value": 0.04817965
++        },
++        "modelMagErr_r": {
++          "unit": "mag",
++          "value": 0.05368103
++        },
++        "modelMagErr_u": {
++          "unit": "mag",
++          "value": 0.5397211
++        },
++        "modelMagErr_z": {
++          "unit": "mag",
++          "value": 0.1560118
++        },
++        "modelMag_g": {
++          "unit": "mag",
++          "value": 22.06966
++        },
++        "modelMag_i": {
++          "unit": "mag",
++          "value": 20.01281
++        },
++        "modelMag_r": {
++          "unit": "mag",
++          "value": 20.55662
++        },
++        "modelMag_u": {
++          "unit": "mag",
++          "value": 22.67414
++        },
++        "modelMag_z": {
++          "unit": "mag",
++          "value": 19.76239
++        },
++        "plate": {
++          "unit": " ",
++          "value": 520.0
++        },
++        "rChi2": {
++          "unit": " ",
++          "value": 1.231977
++        },
++        "snMedian_r": {
++          "unit": " ",
++          "value": 3.113829
++        },
++        "subClass": {
++          "unit": " ",
++          "value": 156.0
++        },
++        "velDisp": {
++          "unit": "km/s",
++          "value": 69.0576
++        },
++        "velDispErr": {
++          "unit": "km/s",
++          "value": 52.6219
++        },
++        "z": {
++          "unit": " ",
++          "value": 0.3616039
++        },
++        "zErr": {
++          "unit": " ",
++          "value": 0.0002081147
++        },
++        "zWarning": {
++          "unit": " ",
++          "value": 4.0
++        }
++      }
++    },
++    "VISTAviking": {
++      "target": "GAMA09 equatorial field",
++      "footprint_source": "https://doi.eso.org/10.18727/archive/59",
++      "params": {
++        "ra": 135.0,
++        "dec": 0.0,
++        "radius": 60
++      },
++      "url": "https://catshtm.alerce.online/crossmatch?catalog=VISTAviking&ra=135.0&dec=0.0&radius=60",
++      "status": 200,
++      "response": {
++        "Dec": {
++          "unit": "deg",
++          "value": -0.00085
++        },
++        "Hap3": {
++          "unit": "mag",
++          "value": null
++        },
++        "Jap3": {
++          "unit": "mag",
++          "value": null
++        },
++        "Ksap3": {
++          "unit": "mag",
++          "value": 19.84149932861328
++        },
++        "Mclass": {
++          "unit": " ",
++          "value": -2.0
++        },
++        "Mstat": {
++          "unit": " ",
++          "value": 0.6761
++        },
++        "RA": {
++          "unit": "deg",
++          "value": 134.99903
++        },
++        "Yap3": {
++          "unit": "mag",
++          "value": null
++        },
++        "Zap3": {
++          "unit": "mag",
++          "value": 22.37420082092285
++        },
++        "distance": {
++          "unit": "arcsec",
++          "value": 4.6430231529668315
++        },
++        "e_Hap3": {
++          "unit": "mag",
++          "value": null
++        },
++        "e_Jap3": {
++          "unit": "mag",
++          "value": null
++        },
++        "e_Ksap3": {
++          "unit": "mag",
++          "value": 0.3299
++        },
++        "e_Yap3": {
++          "unit": "mag",
++          "value": null
++        },
++        "e_Zap3": {
++          "unit": "mag",
++          "value": 0.2256
++        },
++        "pGal": {
++          "unit": " ",
++          "value": 0.486486
++        },
++        "pNoise": {
++          "unit": " ",
++          "value": 0.027027
++        },
++        "pStar": {
++          "unit": " ",
++          "value": 0.486486
++        },
++        "prim": {
++          "unit": " ",
++          "value": 1.0
++        }
++      }
++    },
++    "VSTatlas": {
++      "target": "Interior of the southern Galactic cap survey region",
++      "footprint_source": "https://satlas.dev/surveys/vst-atlas",
++      "params": {
++        "ra": 10.0,
++        "dec": -30.0,
++        "radius": 60
++      },
++      "url": "https://catshtm.alerce.online/crossmatch?catalog=VSTatlas&ra=10.0&dec=-30.0&radius=60",
++      "status": 200,
++      "response": {
++        "Dec": {
++          "unit": "deg",
++          "value": -30.001027
++        },
++        "Gap3": {
++          "unit": "mag",
++          "value": null
++        },
++        "Iap3": {
++          "unit": "mag",
++          "value": 21.555299758911133
++        },
++        "Mclass": {
++          "unit": " ",
++          "value": 1.0
++        },
++        "Mstat": {
++          "unit": " ",
++          "value": 0.9638
++        },
++        "RA": {
++          "unit": "deg",
++          "value": 10.000289
++        },
++        "Rap3": {
++          "unit": "mag",
++          "value": 22.60650062561035
++        },
++        "Uap3": {
++          "unit": "mag",
++          "value": null
++        },
++        "Zap3": {
++          "unit": "mag",
++          "value": null
++        },
++        "distance": {
++          "unit": "arcsec",
++          "value": 3.8054045197187496
++        },
++        "e_Gap3": {
++          "unit": "mag",
++          "value": null
++        },
++        "e_Iap3": {
++          "unit": "mag",
++          "value": 0.1221
++        },
++        "e_Rap3": {
++          "unit": "mag",
++          "value": 0.187
++        },
++        "e_Uap3": {
++          "unit": "mag",
++          "value": null
++        },
++        "e_Zap3": {
++          "unit": "mag",
++          "value": null
++        }
++      }
++    },
++    "VSTkids": {
++      "target": "GAMA09 equatorial field overlapping KiDS-North",
++      "footprint_source": "https://doi.org/10.1051/0004-6361/201834714",
++      "params": {
++        "ra": 135.0,
++        "dec": 0.0,
++        "radius": 60
++      },
++      "url": "https://catshtm.alerce.online/crossmatch?catalog=VSTkids&ra=135.0&dec=0.0&radius=60",
++      "status": 200,
++      "response": {
++        "A": {
++          "unit": "pix",
++          "value": 1.3456
++        },
++        "B": {
++          "unit": "pix",
++          "value": 0.6149
++        },
++        "Dec": {
++          "unit": "deg",
++          "value": -9.3e-05
++        },
++        "PA": {
++          "unit": "deg",
++          "value": 26.665000915527344
++        },
++        "RA": {
++          "unit": "deg",
++          "value": 135.000412
++        },
++        "S_G": {
++          "unit": " ",
++          "value": 0.5170000195503235
++        },
++        "TB": {
++          "unit": " ",
++          "value": 4.0
++        },
++        "distance": {
++          "unit": "arcsec",
++          "value": 1.5205174382820619
++        },
++        "e_gmag": {
++          "unit": "mag",
++          "value": 0.21953
++        },
++        "e_imag": {
++          "unit": "mag",
++          "value": null
++        },
++        "e_rmag": {
++          "unit": "mag",
++          "value": 0.14767
++        },
++        "e_umag": {
++          "unit": "mag",
++          "value": null
++        },
++        "gFWHM": {
++          "unit": "pix",
++          "value": 5.4151
++        },
++        "gmag": {
++          "unit": "mag",
++          "value": 25.16411018371582
++        },
++        "iFWHM": {
++          "unit": "pix",
++          "value": -9.1191291391491e-36
++        },
++        "imag": {
++          "unit": "mag",
++          "value": null
++        },
++        "mClass": {
++          "unit": " ",
++          "value": 0.0
++        },
++        "rFWHM": {
++          "unit": "pix",
++          "value": 5.4151
++        },
++        "rmag": {
++          "unit": "mag",
++          "value": 24.679290771484375
++        },
++        "uFWHM": {
++          "unit": "pix",
++          "value": -9.1191291391491e-36
++        },
++        "umag": {
++          "unit": "mag",
++          "value": null
++        },
++        "zbest": {
++          "unit": " ",
++          "value": 0.10000000149011612
++        }
++      }
++    }
++  }
++}
+diff --git a/tests/test_dsl_crossmatch_catalogues.py b/tests/test_dsl_crossmatch_catalogues.py
+index f8afff4f848534f377d5aa8ab028445670701f76..6618cd3715016f5b9c8b29b7193b0e9487110460 100644
+--- a/tests/test_dsl_crossmatch_catalogues.py
++++ b/tests/test_dsl_crossmatch_catalogues.py
+@@ -29,6 +29,19 @@ NAMES = {'2MASS':'twomass_psc', '2MASSxsc':'twomass_xsc', 'GAIA/DR1':'gaia_dr1',
+          'NVSS':'nvss', 'WISE':'wise_allsky', 'unWISE':'unwise', 'DECaLS':'decals_dr5',
+          'UKIDSS':'ukidss_dr10', 'APASS':'apass'}
+ 
++FOOTPRINT_PROBES = json.loads((FIXTURES / "footprint_probes_20261210.json").read_text())["probes"]
++FOOTPRINT_CATALOGUES = [
++    ("CRTS_per_var", "crts_periodic_variables", None, None, None),
++    ("Cosmos", "cosmos", "Bmag", "e_Bmag", "photometry.B.mag"),
++    ("IPHAS", "iphas_dr2", "ha", "haErr", "photometry.Ha.aperture.mag"),
++    ("IRACgc", "spitzer_irac_gc", "Mag3.6", "ErrMag3.6", "photometry.IRAC1.mag"),
++    ("SAGE", "spitzer_sage", "Mag4.5", "ErrMag4.5", "photometry.IRAC2.mag"),
++    ("PTFpc", "ptf_photometric_catalogue", "R_PTF", "errR_PTF", "photometry.R_PTF.mag"),
++    ("SpecSDSS", "sdss_dr14_spectroscopic", "modelMag_g", "modelMagErr_g", "photometry.g.mag"),
++    ("VISTAviking", "vista_viking", "Ksap3", "e_Ksap3", "photometry.Ks.aperture.mag"),
++    ("VSTatlas", "vst_atlas_dr3", "Rap3", "e_Rap3", "photometry.r.aperture.mag"),
++    ("VSTkids", "vst_kids_dr3", "gmag", "e_gmag", "photometry.g.mag"),
++]
+ 
+ @pytest.fixture(scope="module")
+ def graph():
+@@ -144,6 +157,89 @@ def test_catshtm_geometry_guards_each_catalogue_and_keeps_raw_rows(origin):
+     assert not build_portfolios_from_execution(result(raw, origin))
+ 
+ 
++@pytest.mark.parametrize("origin", ["ztf", "lsst"])
++@pytest.mark.parametrize("native, producer, mag, error, path", FOOTPRINT_CATALOGUES)
++def test_footprint_catalogue_keeps_verified_geometry_and_photometry(graph, origin, native, producer, mag, error, path):
++    captured = FOOTPRINT_PROBES[native]
++    row = captured["response"]
++    execution = result([{native: row}], origin, params=captured["params"])
++    portfolio, = build_portfolios_from_execution(execution, validate_semantic_model=True)
++    match, = portfolio.records
++    assert match.semantic_type == f"crossmatch@{producer}:alerce"
++    assert {
++        "position.ra": match.get("position.ra"),
++        "position.dec": match.get("position.dec"),
++        "separation.total": match.get("separation.total"),
++        "search_radius": match.get("search_radius"),
++    } == {
++        "position.ra": row["RA"]["value"], "position.dec": row["Dec"]["value"],
++        "separation.total": row["distance"]["value"], "search_radius": 60,
++    }
++    assert match.get("identity.object_id") is None
++    if path is None:
++        assert len(match.fields) == 4
++    else:
++        assert match.get(path) == row[mag]["value"]
++        assert match.get(f"{path}.error") == row[error]["value"]
++
++    displaced = {**captured["params"], "dec": captured["params"]["dec"] + 0.001}
++    assert not build_portfolios_from_execution(result(execution.payload, origin, params=displaced))
++    assert execution.payload == [{native: row}]
++
++    oid = "ZTF23aaklqou" if origin == "ztf" else "170587117485817955"
++    validation = validate_dsl(f"object {oid} from {origin} via alerce\nwith crossmatch from {producer} via alerce",
++                              graph=graph, continue_from=None)
++    assert validation.is_runnable, validation.lowering_error
++    plan, = validation.plan.steps[-1].endpoint_plans
++    assert plan.endpoint == "catshtm_crossmatch"
++
++
++@pytest.mark.parametrize("origin", ["ztf", "lsst"])
++def test_all_footprint_probe_leaves_are_accounted(origin):
++    from tools.audit_payload_mapping_coverage import audit_payload
++
++    payload = [{native: probe["response"]} for native, probe in FOOTPRINT_PROBES.items()]
++    report = audit_payload(payload, broker="alerce", origin=origin, endpoint="catshtm_crossmatch")
++    assert "Observed leaves: 378" in report
++    assert "Mapped leaves: 118" in report
++    assert "Intentionally unmapped leaves: 260" in report
++    assert "Unaccounted leaves: 0" in report
++    for native in ("AKARI", "SWIREz"):
++        probe = FOOTPRINT_PROBES[native]
++        assert probe["status"] == 200 and probe["response"] == {}
++        assert not build_portfolios_from_execution(result([{native: probe["response"]}], origin, params=probe["params"]))
++
++
++@pytest.mark.parametrize("origin", ["ztf", "lsst"])
++def test_footprint_photometry_respects_dotted_units_and_native_missing_values(origin):
++    probe = FOOTPRINT_PROBES["IRACgc"]
++    irac = deepcopy(probe["response"])
++    irac["Mag3.6"]["unit"] = "Jy"
++    portfolio, = build_portfolios_from_execution(result([{"IRACgc": irac}], origin, params=probe["params"]))
++    match, = portfolio.records
++    assert match.get("photometry.IRAC1.mag") is None
++    for code, wave in enumerate(("4.5", "5.8", "8.0"), 2):
++        assert match.get(f"photometry.IRAC{code}.mag") == irac[f"Mag{wave}"]["value"]
++        assert match.get(f"photometry.IRAC{code}.mag.error") == irac[f"ErrMag{wave}"]["value"]
++    assert match.get("photometry.K.mag") is None
++
++    probe = FOOTPRINT_PROBES["SAGE"]
++    portfolio, = build_portfolios_from_execution(result([{"SAGE": probe["response"]}], origin, params=probe["params"]))
++    match, = portfolio.records
++    assert match.get("photometry.IRAC1.mag") is None
++    assert match.get("photometry.IRAC1.mag.error") is None
++
++    probe = FOOTPRINT_PROBES["Cosmos"]
++    cosmos = deepcopy(probe["response"])
++    cosmos["Bmag"]["value"] = 99
++    cosmos["Vmag"]["value"] = -99
++    portfolio, = build_portfolios_from_execution(result([{"Cosmos": cosmos}], origin, params=probe["params"]))
++    match, = portfolio.records
++    for band in ("B", "V"):
++        assert match.get(f"photometry.{band}.mag") is None
++        assert match.get(f"photometry.{band}.mag.error") is None
++
++
+ class Executor:
+     """Controlled association receipts; coordinates are request-binding probes."""
+     def __init__(self, origin, *, empty=False, missing=False):
+@@ -578,7 +674,9 @@ def test_candidate_position_bindings_cannot_escape_their_declared_owner(tmp_path
+ 
+ 
+ @pytest.mark.parametrize("origin", ["ztf", "lsst"])
+-@pytest.mark.parametrize("catalogue,native", [("gaia_dr2", "GAIA/DR2"), ("xmm_dr7", "XMM")])
++@pytest.mark.parametrize("catalogue,native", [
++    ("gaia_dr2", "GAIA/DR2"), ("xmm_dr7", "XMM"), ("spitzer_irac_gc", "IRACgc"), ("spitzer_sage", "SAGE"),
++])
+ def test_catshtm_registry_transport_clears_client_defaults_before_the_physical_call(monkeypatch, origin, catalogue, native):
+     from alertissimo.data_layer.execution import RegistryEndpointExecutor
+     seen, closed = [], []
+diff --git a/tests/test_payload_paths.py b/tests/test_payload_paths.py
+index ad2aa9643d7b8731893b8e4ac2e704ea8e70b362..63b566bc7962e982b7e754a4769e970cfe846253 100644
+--- a/tests/test_payload_paths.py
++++ b/tests/test_payload_paths.py
+@@ -119,3 +119,17 @@ def test_extract_raw_field_falls_back_to_the_exact_dotted_key():
+     assert extract_raw_field({"properties": properties}, f"properties.{native}") == 0.375
+     with pytest.raises(RawFieldMissing):
+         extract_raw_field({"properties": properties}, f"properties.{native[:-1]}r")
++
++
++def test_extract_raw_field_traverses_a_native_dotted_key_with_metadata():
++    raw = {"IRACgc": {
++        "Mag3.6": {"value": 6.2, "unit": "magVega"},
++    }}
++    assert extract_raw_field(raw, "IRACgc.Mag3.6.value") == 6.2
++    assert extract_raw_field(raw, "IRACgc.Mag3.6.unit") == "magVega"
++    raw["IRACgc"]["Mag3.6.value"] = 4.5
++    assert extract_raw_field(raw, "IRACgc.Mag3.6.value") == 4.5
++    raw["IRACgc"]["Mag3"] = {"6": {"value": 2.5}}
++    assert extract_raw_field(raw, "IRACgc.Mag3.6.value") == 2.5
++    with pytest.raises(RawFieldMissing):
++        extract_raw_field(raw, "IRACgc.Mag3.6.error")
