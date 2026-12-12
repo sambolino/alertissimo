@@ -40,13 +40,13 @@ def test_authoritative_alert_semantics_and_aliases():
  assert f['quality.reliability.version']==props['lsst_diaSource_reliabilityVersion']
  assert f['image_metrics.trail.algorithm']=={1:'sdss_shape',2:'hsm_shape'}[props['lsst_diaSource_trailAlgorithm']]
  assert f['image_metrics.trail.fit_failed'] is props['lsst_diaSource_trail_flag'] is False
- assert f[f'forced_photometry.{band}.psf.flux']==props['lsst_diaSource_scienceFlux']
- assert f[f'forced_photometry.{band}.psf.flux.error']==props['lsst_diaSource_scienceFluxErr']
+ assert f[f'science_image.forced_photometry.{band}.psf.flux']==props['lsst_diaSource_scienceFlux']
+ assert f[f'science_image.forced_photometry.{band}.psf.flux.error']==props['lsst_diaSource_scienceFluxErr']
  assert f[f'reference_image.forced_photometry.{band}.psf.flux']==props['lsst_diaSource_templateFlux']
  assert f[f'reference_image.forced_photometry.{band}.psf.flux.error']==props['lsst_diaSource_templateFluxErr']
- assert f[f'forced_photometry.{band}.psf.flags.failed'] is props['lsst_diaSource_forced_PsfFlux_flag']
- assert f[f'forced_photometry.{band}.psf.flags.edge'] is props['lsst_diaSource_forced_PsfFlux_flag_edge']
- assert f[f'forced_photometry.{band}.psf.flags.no_good_pixels'] is props['lsst_diaSource_forced_PsfFlux_flag_noGoodPixels']
+ assert f[f'science_image.forced_photometry.{band}.psf.flags.failed'] is props['lsst_diaSource_forced_PsfFlux_flag']
+ assert f[f'science_image.forced_photometry.{band}.psf.flags.edge'] is props['lsst_diaSource_forced_PsfFlux_flag_edge']
+ assert f[f'science_image.forced_photometry.{band}.psf.flags.no_good_pixels'] is props['lsst_diaSource_forced_PsfFlux_flag_noGoodPixels']
 def test_strict_unknown_band_is_omitted():
  x=rich_locus();x['alerts']=[copy.deepcopy(x['alerts'][0])];x['alerts'][0]['properties']['lsst_diaSource_band']='X';f=dict(records(build('get_by_lsst_dia_object_id',x),'measurement@lsst:antares')[0].fields);assert not any(k.startswith(('photometry.','calibration.')) or '{filter}' in k or 'photometry.X' in k for k in f)
 def test_optional_ss_object_id_suppresses_zero_and_preserves_integer():
@@ -133,7 +133,7 @@ def test_diaobject_science_flux_means_preserve_njy_and_snapshot_membership():
     measurements = records(portfolio, 'measurement@lsst:antares')
     for index, raw in enumerate(alerts):
         for band in 'griz':
-            mean = f'forced_photometry.{band}.psf.flux.mean'
+            mean = f'science_image.forced_photometry.{band}.psf.flux.mean'
             key = f'lsst_diaObject_{band}_scienceFluxMean'
             assert snapshots[index].get(mean) == raw['properties'].get(key)
             assert snapshots[index].get(mean + '.error') == raw['properties'].get(key + 'Err')
@@ -144,6 +144,6 @@ def test_diaobject_science_flux_means_preserve_njy_and_snapshot_membership():
         raw_rows = [item['properties'] for item in alerts if item['properties']['lsst_diaSource_band'] == band]
         weights = [1 / raw['lsst_diaSource_scienceFluxErr'] ** 2 for raw in raw_rows]
         weighted = fsum(raw['lsst_diaSource_scienceFlux'] * w for raw, w in zip(raw_rows, weights, strict=True))
-        mean = f'forced_photometry.{band}.psf.flux.mean'
+        mean = f'science_image.forced_photometry.{band}.psf.flux.mean'
         assert final.get(mean) == pytest.approx(weighted / fsum(weights), rel=2e-7)
         assert final.get(mean + '.error') == pytest.approx(sqrt(1 / fsum(weights)), rel=2e-7)

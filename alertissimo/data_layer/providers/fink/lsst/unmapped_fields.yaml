@@ -27,20 +27,6 @@ unmapped:
       the semantic model represents such parent relationships on the edge plane rather
       than as intrinsic record identity. Promote when mapping-driven edge construction
       and non-sentinel authoritative evidence are available.
-- fp#r:scienceFlux:
-    reason: 'specialist detail: kept raw, mapped on request'
-    note: DiaForcedSource contains both psfFlux and scienceFlux as distinct Rubin-defined
-      measurements. psfFlux is already canonically represented as the forced-source
-      PSF measurement across brokers; scienceFlux is separately defined as forced
-      photometry on the visit image. The current ontology/convergence model needs
-      a dedicated decision before both can coexist without semantic collision.
-- fp#r:scienceFluxErr:
-    reason: 'specialist detail: kept raw, mapped on request'
-    note: DiaForcedSource contains both psfFlux and scienceFlux as distinct Rubin-defined
-      measurements. psfFlux is already canonically represented as the forced-source
-      PSF measurement across brokers; scienceFlux is separately defined as forced
-      photometry on the visit image. The current ontology/convergence model needs
-      a dedicated decision before both can coexist without semantic collision.
 - sources#r:salt:
     reason: bookkeeping
     note: Fink-internal HBase salting value added at ingestion for row-key/storage
@@ -55,3 +41,29 @@ unmapped:
     reason: 'specialist detail: kept raw, mapped on request'
     note: Cone query-centre offset in degrees; it is not an assertion-relative transient association separation. Retained in raw
       receipts after retiring separation.from_search_center; no replacement offset is inferred. https://github.com/astrolabsoftware/fink-object-api/tree/1bd5c161497f515b0d0b343a42c10f2bc8f3fd2c
+- objects#r:u_fpFluxMean: &legacy_forced_mean
+    reason: unestablished meaning
+    note: Legacy aggregate with no verified image or unit for the delivered column. The Rubin PPDB DiaObject schema documents scienceFluxMean separately. https://sdm-schemas.lsst.io/ppdb.html#diaobject
+- objects#r:u_fpFluxMeanErr: *legacy_forced_mean
+- objects#r:g_fpFluxMean: *legacy_forced_mean
+- objects#r:g_fpFluxMeanErr: *legacy_forced_mean
+- objects#r:r_fpFluxMean: *legacy_forced_mean
+- objects#r:r_fpFluxMeanErr: *legacy_forced_mean
+- objects#r:i_fpFluxMean: *legacy_forced_mean
+- objects#r:i_fpFluxMeanErr: *legacy_forced_mean
+- objects#r:z_fpFluxMean: *legacy_forced_mean
+- objects#r:z_fpFluxMeanErr: *legacy_forced_mean
+- objects#r:y_fpFluxMean: *legacy_forced_mean
+- objects#r:y_fpFluxMeanErr: *legacy_forced_mean
+- conesearch#r:u_fpFluxMean: *legacy_forced_mean
+- conesearch#r:u_fpFluxMeanErr: *legacy_forced_mean
+- conesearch#r:g_fpFluxMean: *legacy_forced_mean
+- conesearch#r:g_fpFluxMeanErr: *legacy_forced_mean
+- conesearch#r:r_fpFluxMean: *legacy_forced_mean
+- conesearch#r:r_fpFluxMeanErr: *legacy_forced_mean
+- conesearch#r:i_fpFluxMean: *legacy_forced_mean
+- conesearch#r:i_fpFluxMeanErr: *legacy_forced_mean
+- conesearch#r:z_fpFluxMean: *legacy_forced_mean
+- conesearch#r:z_fpFluxMeanErr: *legacy_forced_mean
+- conesearch#r:y_fpFluxMean: *legacy_forced_mean
+- conesearch#r:y_fpFluxMeanErr: *legacy_forced_mean

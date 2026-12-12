@@ -31,6 +31,8 @@ For SN 2023ixf the brokers deliver ZTF magnitudes; for AT 2026qhm, Rubin fluxes:
 | Where nothing was detected | upper limits (limiting magnitudes) | forced photometry, which can be negative |
 | Bands | g, r, i | u, g, r, i, z, y |
 
+Rubin exposes the forced difference-image flux at `forced_photometry.<band>.psf.flux` and the forced visit-image flux at `science_image.forced_photometry.<band>.psf.flux`. The same distinction applies to their uncertainties. A visit-image measurement can include light from the host galaxy. [Rubin PPDB schema](https://sdm-schemas.lsst.io/ppdb.html)
+
 **One supernova, two surveys.** SN 2026gzf was observed by both. Matching the ZTF set against Rubin by position finds its Rubin counterpart:
 
 ```dsl
@@ -42,7 +44,7 @@ Two matches: SN 2026gzf (`ZTF26aaonmha` with Rubin's `314003014107006318`) and A
 
 At its brightest, SN 2026gzf was r = 16.98 in ZTF on 5 April 2026, and 571,275 nJy in Rubin's r band the next night, which is magnitude 17.01. The same supernova, in two units, from two telescopes, agrees to a few hundredths of a magnitude. The bands are not identical, so a small difference is expected; Alertissimo keeps both as delivered and never converts one into the other.
 
-**Measuring "nothing".** Forced photometry on Rubin can be negative:
+**Measuring "nothing".** Rubin's forced photometry on the difference image can be negative:
 
 ```dsl
 objects 170587117485817955, 170032917163016282, 314003014107006318, 170503521580875964 from lsst via lasair
@@ -177,7 +179,8 @@ Brokers pass on very different amounts of this detail. The table counts the dist
 | Family | ALeRCE ZTF | ALeRCE LSST | Fink ZTF | Fink LSST | Lasair ZTF | Lasair LSST | ANTARES ZTF | ANTARES LSST |
 |---|---|---|---|---|---|---|---|---|
 | Photometry (detections and limits) | 12 | 14 | 12 | 14 | 5 | 14 | 12 | 15 |
-| Forced photometry | 7 | 6 |  | 6 |  | 6 |  | 5 |
+| Difference-image forced photometry | 7 | 3 |  | 3 |  | 3 |  |  |
+| Science-image forced photometry |  | 6 |  | 6 |  | 6 |  | 5 |
 | Calibration | 5 |  | 10 |  | 1 |  | 9 |  |
 | Image diagnostics | 1 | 58 | 16 | 60 | 1 | 60 | 16 | 50 |
 | Real/bogus and quality | 6 | 2 | 4 | 3 | 1 | 2 | 4 | 3 |
@@ -325,8 +328,7 @@ first within ["2023-05-01T00:00:00Z", "2023-06-01T00:00:00Z"]
 
 Today this returns nothing, although SN 2023ixf was discovered in that window.
 
-> **Limitation**
-> **On Rubin, one forced-photometry path holds two different measurements.** `forced_photometry.<band>.psf.flux` receives both Rubin's forced flux on the *difference* image (from forced-source rows) and its forced flux on the *science* image (from detection rows). For AT 2026qhm on 9 July, the r band shows 2695 nJy and 5706 nJy at the same moment: the first is the transient's change, the second includes its host galaxy. They are different quantities and must not share a path. Until the fix, compare forced fluxes only with their receipts at hand.
+**Rubin forced flux by image.** At MJD 61230.41793 TAI, the AT 2026qhm r-band Fink capture gives 2695.3 nJy on the difference image at the DiaObject position and 5706.1 nJy on the visit image at the DiaSource position. The same forced-source row also gives 5581.4 nJy on the visit image at the DiaObject position. Alertissimo v39 keeps the visit and difference fluxes on separate paths and preserves the source row for each. DiaObject science-image weighted means and their uncertainties use `summary@lsst:<broker>.science_image.forced_photometry.<band>.psf.flux.mean` and its `.error` leaf.
 
 > **Limitation**
 > **Two Rubin cone searches fail.** ALeRCE's Rubin cone search asks for 1000 rows per page, and ALeRCE's Rubin service accepts at most 200, so it fails every time. ANTARES's Rubin cone search returns every ANTARES locus in the circle, and Alertissimo labels loci that have no Rubin identity, such as ZTF-only ones, as Rubin objects without an object ID. Near 3C 273 it returned two such loci.
@@ -338,4 +340,4 @@ Today this returns nothing, although SN 2023ixf was discovered in that window.
 **Not computed by Alertissimo.** Alertissimo doesn't convert magnitudes and fluxes, correct for extinction, recompute limits, merge light curves or fit models. Those are scientific choices, and the data you get back is the brokers' own, ready for them.
 
 > **For astronomers**
-> Lasair/ZTF: for SN 2023ixf, `objectData.jdmin` = JD 2461049.9927 (MJD 61049.49271) and `ncand` = 13 match exactly the 13 detections within 30 days before the last detection (MJD 61076.49521); `discMjd` = 60083.32300 and `count_all_candidates` = 111 match the full history. The mappings list `jdmin` before `discMjd` for `summary.time.first_mjd`, and `ncand` before `count_all_candidates` for `detection_count`; Lasair's SQL route (`query#jdmin`, `query#ncand`) has only the windowed columns. Rubin: `forced_photometry.<band>.psf.flux` maps `DiaSource.scienceFlux` (science image) and `DiaForcedSource.psfFlux` (difference image) on ALeRCE, Fink and Lasair; the DiaObject `scienceFluxMean` summaries use the same family. Ledgers: each pair's `unmapped_fields.yaml`. Rubin cones: ALeRCE's request takes the execution policy's `default_auto_page_size` (1000), and ALeRCE/Rubin's `query_objects` declares no `auto_page_size_max`, so the service answers 422 (`page_size` ≤ 200). ANTARES's Rubin cone returned loci ANT2020fcb44 and ANT2020h7ata as `summary@lsst:antares` with an ANTARES locus ID and position but no `identity.object_id`.
+> Lasair/ZTF: for SN 2023ixf, `objectData.jdmin` = JD 2461049.9927 (MJD 61049.49271) and `ncand` = 13 match exactly the 13 detections within 30 days before the last detection (MJD 61076.49521); `discMjd` = 60083.32300 and `count_all_candidates` = 111 match the full history. The mappings list `jdmin` before `discMjd` for `summary.time.first_mjd`, and `ncand` before `count_all_candidates` for `detection_count`; Lasair's SQL route (`query#jdmin`, `query#ncand`) has only the windowed columns. Rubin: `DiaForcedSource.psfFlux` maps to `forced_photometry.<band>.psf.flux`. `DiaSource.scienceFlux` and the delivered `DiaForcedSource.scienceFlux` map under `science_image`. The `forced_PsfFlux_flag*` fields describe the visit-image measurement and follow it. Legacy Fink and Lasair `fpFluxMean` aggregates stay in the receipt until their image and unit are established. [Rubin PPDB schema](https://sdm-schemas.lsst.io/ppdb.html) Ledgers: each pair's `unmapped_fields.yaml`. Rubin cones: ALeRCE's request takes the execution policy's `default_auto_page_size` (1000), and ALeRCE/Rubin's `query_objects` declares no `auto_page_size_max`, so the service answers 422 (`page_size` ≤ 200). ANTARES's Rubin cone returned loci ANT2020fcb44 and ANT2020h7ata as `summary@lsst:antares` with an ANTARES locus ID and position but no `identity.object_id`.

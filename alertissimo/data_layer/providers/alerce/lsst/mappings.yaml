@@ -490,9 +490,10 @@ mappings:
   - query_magstats#u_psfFluxMaxSlope
   summary@lsst:alerce.photometry.u.psf.flux.error.mean:
   - query_magstats#u_psfFluxErrMean
-  summary@lsst:alerce.forced_photometry.u.psf.flux.mean:
+  # DiaObject scienceFluxMean and scienceFluxMeanErr. https://sdm-schemas.lsst.io/ppdb.html
+  summary@lsst:alerce.science_image.forced_photometry.u.psf.flux.mean:
   - query_magstats#u_scienceFluxMean
-  summary@lsst:alerce.forced_photometry.u.psf.flux.mean.error:
+  summary@lsst:alerce.science_image.forced_photometry.u.psf.flux.mean.error:
   - query_magstats#u_scienceFluxMeanErr
   summary@lsst:alerce.photometry.g.psf.flux.mean:
   - query_magstats#g_psfFluxMean
@@ -510,9 +511,9 @@ mappings:
   - query_magstats#g_psfFluxMaxSlope
   summary@lsst:alerce.photometry.g.psf.flux.error.mean:
   - query_magstats#g_psfFluxErrMean
-  summary@lsst:alerce.forced_photometry.g.psf.flux.mean:
+  summary@lsst:alerce.science_image.forced_photometry.g.psf.flux.mean:
   - query_magstats#g_scienceFluxMean
-  summary@lsst:alerce.forced_photometry.g.psf.flux.mean.error:
+  summary@lsst:alerce.science_image.forced_photometry.g.psf.flux.mean.error:
   - query_magstats#g_scienceFluxMeanErr
   summary@lsst:alerce.photometry.r.psf.flux.mean:
   - query_magstats#r_psfFluxMean
@@ -530,9 +531,9 @@ mappings:
   - query_magstats#r_psfFluxMaxSlope
   summary@lsst:alerce.photometry.r.psf.flux.error.mean:
   - query_magstats#r_psfFluxErrMean
-  summary@lsst:alerce.forced_photometry.r.psf.flux.mean:
+  summary@lsst:alerce.science_image.forced_photometry.r.psf.flux.mean:
   - query_magstats#r_scienceFluxMean
-  summary@lsst:alerce.forced_photometry.r.psf.flux.mean.error:
+  summary@lsst:alerce.science_image.forced_photometry.r.psf.flux.mean.error:
   - query_magstats#r_scienceFluxMeanErr
   summary@lsst:alerce.photometry.i.psf.flux.mean:
   - query_magstats#i_psfFluxMean
@@ -550,9 +551,9 @@ mappings:
   - query_magstats#i_psfFluxMaxSlope
   summary@lsst:alerce.photometry.i.psf.flux.error.mean:
   - query_magstats#i_psfFluxErrMean
-  summary@lsst:alerce.forced_photometry.i.psf.flux.mean:
+  summary@lsst:alerce.science_image.forced_photometry.i.psf.flux.mean:
   - query_magstats#i_scienceFluxMean
-  summary@lsst:alerce.forced_photometry.i.psf.flux.mean.error:
+  summary@lsst:alerce.science_image.forced_photometry.i.psf.flux.mean.error:
   - query_magstats#i_scienceFluxMeanErr
   summary@lsst:alerce.photometry.z.psf.flux.mean:
   - query_magstats#z_psfFluxMean
@@ -570,9 +571,9 @@ mappings:
   - query_magstats#z_psfFluxMaxSlope
   summary@lsst:alerce.photometry.z.psf.flux.error.mean:
   - query_magstats#z_psfFluxErrMean
-  summary@lsst:alerce.forced_photometry.z.psf.flux.mean:
+  summary@lsst:alerce.science_image.forced_photometry.z.psf.flux.mean:
   - query_magstats#z_scienceFluxMean
-  summary@lsst:alerce.forced_photometry.z.psf.flux.mean.error:
+  summary@lsst:alerce.science_image.forced_photometry.z.psf.flux.mean.error:
   - query_magstats#z_scienceFluxMeanErr
   summary@lsst:alerce.photometry.y.psf.flux.mean:
   - query_magstats#y_psfFluxMean
@@ -590,9 +591,9 @@ mappings:
   - query_magstats#y_psfFluxMaxSlope
   summary@lsst:alerce.photometry.y.psf.flux.error.mean:
   - query_magstats#y_psfFluxErrMean
-  summary@lsst:alerce.forced_photometry.y.psf.flux.mean:
+  summary@lsst:alerce.science_image.forced_photometry.y.psf.flux.mean:
   - query_magstats#y_scienceFluxMean
-  summary@lsst:alerce.forced_photometry.y.psf.flux.mean.error:
+  summary@lsst:alerce.science_image.forced_photometry.y.psf.flux.mean.error:
   - query_magstats#y_scienceFluxMeanErr
   classification@{producer}:alerce.provenance.producer.name:
   - query_objects#classifier_name
@@ -907,27 +908,38 @@ mappings:
   - query_detections#isNegative
   - query_lightcurve.detections#isNegative
   measurement@lsst:alerce.forced_photometry.{filter}:
+  - query_forced_photometry#band_name
+  - query_lightcurve.forced_photometry#band_name
+  measurement@lsst:alerce.science_image.forced_photometry.{filter}:
   - query_detections#band_name
   - query_lightcurve.detections#band_name
   - query_forced_photometry#band_name
   - query_lightcurve.forced_photometry#band_name
+  # DiaForcedSource difference-image psfFlux and psfFluxErr. https://sdm-schemas.lsst.io/ppdb.html
   measurement@lsst:alerce.forced_photometry.{filter}.psf.flux:
-  - query_detections#scienceFlux
-  - query_lightcurve.detections#scienceFlux
   - query_forced_photometry#psfFlux
   - query_lightcurve.forced_photometry#psfFlux
+  # Rubin PPDB visit-image PSF flux and its uncertainty. https://sdm-schemas.lsst.io/ppdb.html
+  measurement@lsst:alerce.science_image.forced_photometry.{filter}.psf.flux:
+  - query_detections#scienceFlux
+  - query_lightcurve.detections#scienceFlux
+  - query_forced_photometry#scienceFlux
+  - query_lightcurve.forced_photometry#scienceFlux
   measurement@lsst:alerce.forced_photometry.{filter}.psf.flux.error:
-  - query_detections#scienceFluxErr
-  - query_lightcurve.detections#scienceFluxErr
   - query_forced_photometry#psfFluxErr
   - query_lightcurve.forced_photometry#psfFluxErr
-  measurement@lsst:alerce.forced_photometry.{filter}.psf.flags.failed:
+  measurement@lsst:alerce.science_image.forced_photometry.{filter}.psf.flux.error:
+  - query_detections#scienceFluxErr
+  - query_lightcurve.detections#scienceFluxErr
+  - query_forced_photometry#scienceFluxErr
+  - query_lightcurve.forced_photometry#scienceFluxErr
+  measurement@lsst:alerce.science_image.forced_photometry.{filter}.psf.flags.failed:
   - query_detections#forced_PsfFlux_flag
   - query_lightcurve.detections#forced_PsfFlux_flag
-  measurement@lsst:alerce.forced_photometry.{filter}.psf.flags.edge:
+  measurement@lsst:alerce.science_image.forced_photometry.{filter}.psf.flags.edge:
   - query_detections#forced_PsfFlux_flag_edge
   - query_lightcurve.detections#forced_PsfFlux_flag_edge
-  measurement@lsst:alerce.forced_photometry.{filter}.psf.flags.no_good_pixels:
+  measurement@lsst:alerce.science_image.forced_photometry.{filter}.psf.flags.no_good_pixels:
   - query_detections#forced_PsfFlux_flag_noGoodPixels
   - query_lightcurve.detections#forced_PsfFlux_flag_noGoodPixels
   measurement@lsst:alerce.reference_image.forced_photometry.{filter}.psf.flux:
@@ -1029,9 +1041,9 @@ transforms:
     query_magstats#u_psfFluxMaxSlope: {skip_null: true}
   summary@lsst:alerce.photometry.u.psf.flux.error.mean:
     query_magstats#u_psfFluxErrMean: {skip_null: true}
-  summary@lsst:alerce.forced_photometry.u.psf.flux.mean:
+  summary@lsst:alerce.science_image.forced_photometry.u.psf.flux.mean:
     query_magstats#u_scienceFluxMean: {skip_null: true}
-  summary@lsst:alerce.forced_photometry.u.psf.flux.mean.error:
+  summary@lsst:alerce.science_image.forced_photometry.u.psf.flux.mean.error:
     query_magstats#u_scienceFluxMeanErr: {skip_null: true}
   summary@lsst:alerce.photometry.g.psf.flux.mean:
     query_magstats#g_psfFluxMean: {skip_null: true}
@@ -1049,9 +1061,9 @@ transforms:
     query_magstats#g_psfFluxMaxSlope: {skip_null: true}
   summary@lsst:alerce.photometry.g.psf.flux.error.mean:
     query_magstats#g_psfFluxErrMean: {skip_null: true}
-  summary@lsst:alerce.forced_photometry.g.psf.flux.mean:
+  summary@lsst:alerce.science_image.forced_photometry.g.psf.flux.mean:
     query_magstats#g_scienceFluxMean: {skip_null: true}
-  summary@lsst:alerce.forced_photometry.g.psf.flux.mean.error:
+  summary@lsst:alerce.science_image.forced_photometry.g.psf.flux.mean.error:
     query_magstats#g_scienceFluxMeanErr: {skip_null: true}
   summary@lsst:alerce.photometry.r.psf.flux.mean:
     query_magstats#r_psfFluxMean: {skip_null: true}
@@ -1069,9 +1081,9 @@ transforms:
     query_magstats#r_psfFluxMaxSlope: {skip_null: true}
   summary@lsst:alerce.photometry.r.psf.flux.error.mean:
     query_magstats#r_psfFluxErrMean: {skip_null: true}
-  summary@lsst:alerce.forced_photometry.r.psf.flux.mean:
+  summary@lsst:alerce.science_image.forced_photometry.r.psf.flux.mean:
     query_magstats#r_scienceFluxMean: {skip_null: true}
-  summary@lsst:alerce.forced_photometry.r.psf.flux.mean.error:
+  summary@lsst:alerce.science_image.forced_photometry.r.psf.flux.mean.error:
     query_magstats#r_scienceFluxMeanErr: {skip_null: true}
   summary@lsst:alerce.photometry.i.psf.flux.mean:
     query_magstats#i_psfFluxMean: {skip_null: true}
@@ -1089,9 +1101,9 @@ transforms:
     query_magstats#i_psfFluxMaxSlope: {skip_null: true}
   summary@lsst:alerce.photometry.i.psf.flux.error.mean:
     query_magstats#i_psfFluxErrMean: {skip_null: true}
-  summary@lsst:alerce.forced_photometry.i.psf.flux.mean:
+  summary@lsst:alerce.science_image.forced_photometry.i.psf.flux.mean:
     query_magstats#i_scienceFluxMean: {skip_null: true}
-  summary@lsst:alerce.forced_photometry.i.psf.flux.mean.error:
+  summary@lsst:alerce.science_image.forced_photometry.i.psf.flux.mean.error:
     query_magstats#i_scienceFluxMeanErr: {skip_null: true}
   summary@lsst:alerce.photometry.z.psf.flux.mean:
     query_magstats#z_psfFluxMean: {skip_null: true}
@@ -1109,9 +1121,9 @@ transforms:
     query_magstats#z_psfFluxMaxSlope: {skip_null: true}
   summary@lsst:alerce.photometry.z.psf.flux.error.mean:
     query_magstats#z_psfFluxErrMean: {skip_null: true}
-  summary@lsst:alerce.forced_photometry.z.psf.flux.mean:
+  summary@lsst:alerce.science_image.forced_photometry.z.psf.flux.mean:
     query_magstats#z_scienceFluxMean: {skip_null: true}
-  summary@lsst:alerce.forced_photometry.z.psf.flux.mean.error:
+  summary@lsst:alerce.science_image.forced_photometry.z.psf.flux.mean.error:
     query_magstats#z_scienceFluxMeanErr: {skip_null: true}
   summary@lsst:alerce.photometry.y.psf.flux.mean:
     query_magstats#y_psfFluxMean: {skip_null: true}
@@ -1129,9 +1141,9 @@ transforms:
     query_magstats#y_psfFluxMaxSlope: {skip_null: true}
   summary@lsst:alerce.photometry.y.psf.flux.error.mean:
     query_magstats#y_psfFluxErrMean: {skip_null: true}
-  summary@lsst:alerce.forced_photometry.y.psf.flux.mean:
+  summary@lsst:alerce.science_image.forced_photometry.y.psf.flux.mean:
     query_magstats#y_scienceFluxMean: {skip_null: true}
-  summary@lsst:alerce.forced_photometry.y.psf.flux.mean.error:
+  summary@lsst:alerce.science_image.forced_photometry.y.psf.flux.mean.error:
     query_magstats#y_scienceFluxMeanErr: {skip_null: true}
   crossmatch@twomass_psc:alerce.position.ra:
     catshtm_crossmatch#2MASS.RA.value:
@@ -2232,17 +2244,17 @@ transforms:
       map: {0: null}
       skip_null: true
     query_lightcurve.detections#ssObjectId: *optional_ss_object_id
-  measurement@lsst:alerce.forced_photometry.{filter}.psf.flags.failed:
+  measurement@lsst:alerce.science_image.forced_photometry.{filter}.psf.flags.failed:
     query_detections#forced_PsfFlux_flag: &strict_forced_psf_flag
       type: value_map
       map: {0: false, 1: true}
       default: null
       skip_null: true
     query_lightcurve.detections#forced_PsfFlux_flag: *strict_forced_psf_flag
-  measurement@lsst:alerce.forced_photometry.{filter}.psf.flags.edge:
+  measurement@lsst:alerce.science_image.forced_photometry.{filter}.psf.flags.edge:
     query_detections#forced_PsfFlux_flag_edge: *strict_forced_psf_flag
     query_lightcurve.detections#forced_PsfFlux_flag_edge: *strict_forced_psf_flag
-  measurement@lsst:alerce.forced_photometry.{filter}.psf.flags.no_good_pixels:
+  measurement@lsst:alerce.science_image.forced_photometry.{filter}.psf.flags.no_good_pixels:
     query_detections#forced_PsfFlux_flag_noGoodPixels: *strict_forced_psf_flag
     query_lightcurve.detections#forced_PsfFlux_flag_noGoodPixels: *strict_forced_psf_flag
   measurement@lsst:alerce.photometry.{filter}.psf.flags.failed:

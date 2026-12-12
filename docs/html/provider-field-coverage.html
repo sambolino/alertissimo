@@ -162,8 +162,9 @@ and a default zero error stays unknown. The ZTF SSO route omits TNS records
 derived only from the wire string <code>"nan"</code>.</p>
 <p>On Rubin <code>objects</code> and <code>conesearch</code>, <code>scienceFluxMean</code> and
 <code>scienceFluxMeanErr</code> represent the DiaObject weighted mean of science-image
-forced PSF photometry and its standard error in nJy. They fill the existing
-forced-photometry summary paths when the legacy pair for that band is absent.
+forced PSF photometry and its standard error in nJy. They map under
+<code>summary@lsst:fink.science_image.forced_photometry</code>. The legacy <code>fpFluxMean</code>
+family stays raw pending verification of image and unit.
 The difference-image statistics remain under <code>photometry</code>. On <code>sources</code> and
 <code>conesearch</code>, <code>templateMjdMin</code> and <code>templateMjdMax</code> carry the earliest and
 latest times of coadd input exposures covering that DiaSource centroid. They
@@ -2620,7 +2621,7 @@ both statistics and features acquires both receipts.</p>
   maximum signed time-ordered slope is in nJy/day. Adjacent observations in the
   same capture reproduce the large g and r slopes over roughly 46 and 37 seconds.
   Science-image weighted means and their uncertainties map to
-  <code>forced_photometry.&lt;band&gt;.psf.flux.mean</code> and its <code>.error</code> leaf. Legacy
+  <code>science_image.forced_photometry.&lt;band&gt;.psf.flux.mean</code> and its <code>.error</code> leaf. Legacy
   <code>fpFluxMean</code> fields, rounded astrometry, unverified first and last epochs,
   and the rolling 12-month DiaSource count stay raw.</li>
 <li><strong>Other reviewed fields.</strong> ZTF forced-photometry readout channel <code>rcid</code>

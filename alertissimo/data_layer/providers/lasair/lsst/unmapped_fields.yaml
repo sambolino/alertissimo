@@ -79,12 +79,6 @@ unmapped:
 - object#lasairData.sherlock.major_axis_arcsec:
     reason: unestablished meaning
     note: Angular axis in arcsec; verify the deployed full-axis or semi-axis convention.
-- diaForcedSourcesList#scienceFlux:
-    reason: 'specialist detail: kept raw, mapped on request'
-    note: Visit image forced PSF flux/error, nJy; hold distinct per-visit science image shape.
-- diaForcedSourcesList#scienceFluxErr:
-    reason: 'specialist detail: kept raw, mapped on request'
-    note: Visit image forced PSF flux/error, nJy; hold distinct per-visit science image shape.
 - cone_objects#separation:
     reason: 'specialist detail: kept raw, mapped on request'
     note: Arcsec from search center; held for the plan’s query-context design.
@@ -371,51 +365,51 @@ unmapped:
 - object#diaObject.g_fpFluxMean:
     reason: 'specialist detail: kept raw, mapped on request'
     note: Legacy forced mean/error has no finite value in this row in evidence. Prefer reviewed scienceFluxMean
-      family for summary@lsst:lasair.forced_photometry.g.psf.flux.mean.
+      family for summary@lsst:lasair.science_image.forced_photometry.g.psf.flux.mean.
 - object#diaObject.g_fpFluxMeanErr:
     reason: 'specialist detail: kept raw, mapped on request'
     note: Legacy forced mean/error has no finite value in this row in evidence. Prefer reviewed scienceFluxMean
-      family for summary@lsst:lasair.forced_photometry.g.psf.flux.mean.error.
+      family for summary@lsst:lasair.science_image.forced_photometry.g.psf.flux.mean.error.
 - object#diaObject.i_fpFluxMean:
     reason: 'specialist detail: kept raw, mapped on request'
     note: Legacy forced mean/error has no finite value in this row in evidence. Prefer reviewed scienceFluxMean
-      family for summary@lsst:lasair.forced_photometry.i.psf.flux.mean.
+      family for summary@lsst:lasair.science_image.forced_photometry.i.psf.flux.mean.
 - object#diaObject.i_fpFluxMeanErr:
     reason: 'specialist detail: kept raw, mapped on request'
     note: Legacy forced mean/error has no finite value in this row in evidence. Prefer reviewed scienceFluxMean
-      family for summary@lsst:lasair.forced_photometry.i.psf.flux.mean.error.
+      family for summary@lsst:lasair.science_image.forced_photometry.i.psf.flux.mean.error.
 - object#diaObject.r_fpFluxMean:
     reason: 'specialist detail: kept raw, mapped on request'
     note: Legacy forced mean/error has no finite value in this row in evidence. Prefer reviewed scienceFluxMean
-      family for summary@lsst:lasair.forced_photometry.r.psf.flux.mean.
+      family for summary@lsst:lasair.science_image.forced_photometry.r.psf.flux.mean.
 - object#diaObject.r_fpFluxMeanErr:
     reason: 'specialist detail: kept raw, mapped on request'
     note: Legacy forced mean/error has no finite value in this row in evidence. Prefer reviewed scienceFluxMean
-      family for summary@lsst:lasair.forced_photometry.r.psf.flux.mean.error.
+      family for summary@lsst:lasair.science_image.forced_photometry.r.psf.flux.mean.error.
 - object#diaObject.u_fpFluxMean:
     reason: 'specialist detail: kept raw, mapped on request'
     note: Legacy forced mean/error has no finite value in this row in evidence. Prefer reviewed scienceFluxMean
-      family for summary@lsst:lasair.forced_photometry.u.psf.flux.mean.
+      family for summary@lsst:lasair.science_image.forced_photometry.u.psf.flux.mean.
 - object#diaObject.u_fpFluxMeanErr:
     reason: 'specialist detail: kept raw, mapped on request'
     note: Legacy forced mean/error has no finite value in this row in evidence. Prefer reviewed scienceFluxMean
-      family for summary@lsst:lasair.forced_photometry.u.psf.flux.mean.error.
+      family for summary@lsst:lasair.science_image.forced_photometry.u.psf.flux.mean.error.
 - object#diaObject.y_fpFluxMean:
     reason: 'specialist detail: kept raw, mapped on request'
     note: Legacy forced mean/error has no finite value in this row in evidence. Prefer reviewed scienceFluxMean
-      family for summary@lsst:lasair.forced_photometry.y.psf.flux.mean.
+      family for summary@lsst:lasair.science_image.forced_photometry.y.psf.flux.mean.
 - object#diaObject.y_fpFluxMeanErr:
     reason: 'specialist detail: kept raw, mapped on request'
     note: Legacy forced mean/error has no finite value in this row in evidence. Prefer reviewed scienceFluxMean
-      family for summary@lsst:lasair.forced_photometry.y.psf.flux.mean.error.
+      family for summary@lsst:lasair.science_image.forced_photometry.y.psf.flux.mean.error.
 - object#diaObject.z_fpFluxMean:
     reason: 'specialist detail: kept raw, mapped on request'
     note: Legacy forced mean/error has no finite value in this row in evidence. Prefer reviewed scienceFluxMean
-      family for summary@lsst:lasair.forced_photometry.z.psf.flux.mean.
+      family for summary@lsst:lasair.science_image.forced_photometry.z.psf.flux.mean.
 - object#diaObject.z_fpFluxMeanErr:
     reason: 'specialist detail: kept raw, mapped on request'
     note: Legacy forced mean/error has no finite value in this row in evidence. Prefer reviewed scienceFluxMean
-      family for summary@lsst:lasair.forced_photometry.z.psf.flux.mean.error.
+      family for summary@lsst:lasair.science_image.forced_photometry.z.psf.flux.mean.error.
 - sherlock_position_crossmatches#classification:
     reason: 'specialist detail: kept raw, mapped on request'
     note: Legacy Sherlock classification fallback. The explicit association_type supplies the per-match hypothesis.
@@ -430,3 +424,17 @@ unmapped:
     reason: 'specialist detail: kept raw, mapped on request'
     note: Name of the Sherlock catalogue search rule. Kept in the raw row; classificationReliability supplies
       the transient hypothesis method.
+- object#lasairData.u_fpFluxMean: &legacy_forced_mean
+    reason: unestablished meaning
+    note: Legacy aggregate with no verified image or unit for the delivered column. The Rubin PPDB DiaObject schema documents scienceFluxMean separately. https://sdm-schemas.lsst.io/ppdb.html#diaobject
+- object#lasairData.u_fpFluxMeanErr: *legacy_forced_mean
+- object#lasairData.g_fpFluxMean: *legacy_forced_mean
+- object#lasairData.g_fpFluxMeanErr: *legacy_forced_mean
+- object#lasairData.r_fpFluxMean: *legacy_forced_mean
+- object#lasairData.r_fpFluxMeanErr: *legacy_forced_mean
+- object#lasairData.i_fpFluxMean: *legacy_forced_mean
+- object#lasairData.i_fpFluxMeanErr: *legacy_forced_mean
+- object#lasairData.z_fpFluxMean: *legacy_forced_mean
+- object#lasairData.z_fpFluxMeanErr: *legacy_forced_mean
+- object#lasairData.y_fpFluxMean: *legacy_forced_mean
+- object#lasairData.y_fpFluxMeanErr: *legacy_forced_mean

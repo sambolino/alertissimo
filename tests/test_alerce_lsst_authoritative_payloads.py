@@ -99,13 +99,13 @@ def test_real_detection_maps_safe_identity_astrometry_photometry_and_provenance(
     assert f["image_metrics.is_positive"] is True
     assert f["time.processed_mjd"] == row["timeProcessedMjdTai"] == 61217.42270213738
     assert f["time.invalidated_mjd"] is None
-    assert f["forced_photometry.g.psf.flux"] == row["scienceFlux"] == 4041.9963
-    assert f["forced_photometry.g.psf.flux.error"] == row["scienceFluxErr"] == 136.00594
+    assert f["science_image.forced_photometry.g.psf.flux"] == row["scienceFlux"] == 4041.9963
+    assert f["science_image.forced_photometry.g.psf.flux.error"] == row["scienceFluxErr"] == 136.00594
     assert f["reference_image.forced_photometry.g.psf.flux"] == row["templateFlux"] == 1294.5573
     assert f["reference_image.forced_photometry.g.psf.flux.error"] == row["templateFluxErr"] == 37.687428
-    assert f["forced_photometry.g.psf.flags.failed"] is False
-    assert f["forced_photometry.g.psf.flags.edge"] is False
-    assert f["forced_photometry.g.psf.flags.no_good_pixels"] is False
+    assert f["science_image.forced_photometry.g.psf.flags.failed"] is False
+    assert f["science_image.forced_photometry.g.psf.flags.edge"] is False
+    assert f["science_image.forced_photometry.g.psf.flags.no_good_pixels"] is False
 
 def test_later_detection_proves_object_and_measurement_id_are_distinct_integers():
     row = fixture("query_detections")[1]
@@ -284,8 +284,8 @@ def test_legacy_forced_flux_and_rounded_astrometry_stay_out_of_rubin_magstats_su
     assert fields["photometry.u.psf.flux.measurement_count"] == 0
     assert "photometry.u.psf.flux.mean" not in fields
     assert "photometry.z.psf.flux.maximum_slope" not in fields
-    assert fields["forced_photometry.g.psf.flux.mean"] == row["g_scienceFluxMean"]
-    assert fields["forced_photometry.g.psf.flux.mean.error"] == row["g_scienceFluxMeanErr"]
+    assert fields["science_image.forced_photometry.g.psf.flux.mean"] == row["g_scienceFluxMean"]
+    assert fields["science_image.forced_photometry.g.psf.flux.mean.error"] == row["g_scienceFluxMeanErr"]
     assert not any(key.startswith("position.") for key in fields)
     assert {"time.first_mjd", "time.last_mjd", "detection_count"}.isdisjoint(fields)
 

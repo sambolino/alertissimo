@@ -993,6 +993,7 @@ levels:
           description: "True if no usable pixels were available for the PSF-flux measurement"
           type: boolean
 <forced_photometry>:
+  description: "Forced photometry on the difference image when no image qualifier is present"
   $ref: <_photometry>
 
 <quality>:
@@ -1903,6 +1904,7 @@ levels:
   $ref: <position>(L0)
   $ref: <photometry>(L0)
   $ref: <forced_photometry>(L0)
+  $ref: <science_image>(L0)
   $ref: <flags>(L0)
   $ref: <provenance>
   <photometry>:
@@ -1934,6 +1936,10 @@ levels:
     type: integer
   [{field}]:
     description: "Origin- or mediator-specific aggregate field"
+
+<science_image>:
+  description: "Science (visit) image information"
+  $ref: <forced_photometry> # forced measurement at the source position on the science image
 
 <reference_image>:
   level: L1
@@ -2362,6 +2368,7 @@ levels:
   $ref: <forced_photometry>(L1)
   $ref: <image_metrics>
   $ref: <reference_image>
+  $ref: <science_image>(L1)
   $ref: <calibration>
   $ref: <color>
 

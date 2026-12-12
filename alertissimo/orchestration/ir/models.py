@@ -14,7 +14,9 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator, model_serializer, model_validator
 
-from alertissimo.data_layer.semantic_model.semantic_paths import ALERCE_CATSHTM_CATALOGUE_VERSION
+from alertissimo.data_layer.semantic_model.semantic_paths import (
+    ALERCE_CATSHTM_CATALOGUE_VERSION, RUBIN_FORCED_IMAGE_VERSION,
+)
 
 from .predicates import Predicate, SemanticReference
 
@@ -25,7 +27,7 @@ CONTEST_QUANTIFIER_VERSION = 31
 CONTEST_EVERY_VERSION = 32
 SUMMARY_RETRIEVAL_VERSION = 37
 WITH_AND_COUNT_VERSION = 38
-CURRENT_DSL_VERSION = WITH_AND_COUNT_VERSION
+CURRENT_DSL_VERSION = RUBIN_FORCED_IMAGE_VERSION
 LIGHTCURVE_DERIVATION_METHOD = "photometry_v1"
 LIGHTCURVE_DERIVATION_ARRAYS = frozenset({"points", "forced_photometry_points", "magnitude_rate_points", "color_points"})
 
@@ -926,6 +928,9 @@ class WorkflowIR(IRModel):
                 source.get("broker") in (None, "lasair") and source.get("origin") in (None, "lsst")
             ) for source in sources
         )
+        origins = {source["origin"] for source in sources
+                   if isinstance(source, dict) and source.get("origin")}
+        rubin_possible = not origins or "lsst" in origins
 
         antares_sources = [
             source for source in sources if not isinstance(source, dict) or source.get("broker") in (None, "antares")
@@ -949,6 +954,7 @@ class WorkflowIR(IRModel):
                 path, fink_possible=fink_possible, lasair_lsst_possible=lasair_lsst_possible,
                 classification_membership=membership, summary_membership=membership,
                 antares_possible=antares_possible, antares_lsst_possible=antares_lsst_possible,
+                rubin_possible=rubin_possible,
             )
             if type(version) is int and version < required:
                 raise ValueError(
