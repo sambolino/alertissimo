@@ -1,0 +1,654 @@
+diff --git a/alertissimo/data_layer/semantic_model/semantic_paths.py b/alertissimo/data_layer/semantic_model/semantic_paths.py
+index 5af069221f94621bab2410afdb217675cc0a5437..f4696ca0590db1f2e0170aab62271ae925ee5865 100644
+--- a/alertissimo/data_layer/semantic_model/semantic_paths.py
++++ b/alertissimo/data_layer/semantic_model/semantic_paths.py
+@@ -600,6 +600,37 @@ class SemanticPathModel:
+         return tuple(sorted({origin for node in self._path_nodes(parameter_path)
+                              for origin in node.domains}))
+ 
++    def validate_fixed_bands(self, semantic_path: str, origins: tuple[str, ...] = ()) -> None:
++        """Check fixed filter values against the applicable authored domains."""
++        bands = tuple(dict.fromkeys(
++            prefix.rsplit(".", 1)[-1] for prefix, parameter in self.parameter_scopes(semantic_path)
++            if parameter == "filter" and not prefix.rsplit(".", 1)[-1].startswith("{")
++        ))
++        if not bands:
++            return
++        head = semantic_path.partition(".")[0]
++        noun, _, qualifier = head.partition("@")
++        producer = qualifier.partition(":")[0]
++        parameter_path = "photometry.{filter}"
++        if noun == "crossmatch":
++            if not producer:
++                return
++            domains = (self.parameter_domain(parameter_path, "", producer=producer),)
++            scope = producer
++        else:
++            if producer in self.parameter_origins(parameter_path):
++                origins = (producer,)
++            domains = tuple(self.parameter_domain(parameter_path, origin) for origin in origins)
++            scope = ", ".join(origins)
++        if not domains or any(domain is None for domain in domains):
++            return
++        declared = tuple(dict.fromkeys(band for domain in domains for band in domain))
++        for band in bands:
++            if band not in declared:
++                allowed = ", ".join(declared) or "none"
++                raise ValueError(f"band {band!r} is outside the declared domain for {scope} "
++                                 f"in {semantic_path!r} (declared bands: {allowed})")
++
+     def is_valid_element_path(self, collection_path: str, relative_path: str) -> bool:
+         """Validate against declared items, never another Portfolio record."""
+         if (retired_quantity_path(collection_path + "." + relative_path)
+diff --git a/alertissimo/dsl/validation.py b/alertissimo/dsl/validation.py
+index 6089d3ef80e26f86f3697444733e3e0e1a067347..93838f9852b5ca60e3980f374b6b899717d78998 100644
+--- a/alertissimo/dsl/validation.py
++++ b/alertissimo/dsl/validation.py
+@@ -86,6 +86,8 @@ class _SemanticPaths(Protocol):
+ 
+     def is_valid(self, semantic_path: str) -> bool: ...
+ 
++    def validate_fixed_bands(self, semantic_path: str, origins: tuple[str, ...]) -> None: ...
++
+ 
+ _WORD = re.compile(r"[A-Za-z][A-Za-z0-9_-]*")
+ 
+@@ -354,7 +356,15 @@ def resolve_order_reference(expression, surface, semantic_paths, *, base_workflo
+         producer, channel = next(iter(products))
+         reference = reference.model_copy(update={"producer": reference.producer or producer,
+                                                  "channel": reference.channel or channel})
+-    return reference.qualified_record_type + "." + reference.field_path
++    path = reference.qualified_record_type + "." + reference.field_path
++    _validate_fixed_bands(semantic_paths, path, surface.candidates.origins)
++    return path
++
++
++def _validate_fixed_bands(model: _SemanticPaths, path: str, origins: tuple[str, ...]) -> None:
++    validate = getattr(model, "validate_fixed_bands", None)
++    if validate is not None:
++        validate(path, origins)
+ 
+ 
+ def _reference_display(reference: ReferenceExpression) -> str:
+@@ -506,6 +516,7 @@ def _validate_expression_paths(
+         field = ".".join(reference.path)
+         try:
+             reject_renamed_output_path(head + "." + field)
++            _validate_fixed_bands(model, head + "." + field, origins)
+         except ValueError as exc:
+             issues.append(SurfaceValidationIssue(severity=ValidationSeverity.ERROR, code=code,
+                                                  message=str(exc), clause_index=clause_index))
+@@ -634,6 +645,13 @@ def validate_surface_semantics(
+                         head += "@" + (clause.source or "*") + (":" + broker if broker else "")
+                     full_path = head + "." + component
+                     replacement = renamed_output_path(full_path)
++                    try:
++                        _validate_fixed_bands(model, full_path, surface.candidates.origins)
++                    except ValueError as error:
++                        issues.append(SurfaceValidationIssue(
++                            severity=ValidationSeverity.ERROR, code="invalid_requirement_band",
++                            message=str(error), clause_index=index,
++                        ))
+                     if replacement:
+                         issues.append(SurfaceValidationIssue(
+                             severity=ValidationSeverity.ERROR, code="unknown_requirement_component",
+diff --git a/alertissimo/orchestration/ir/models.py b/alertissimo/orchestration/ir/models.py
+index 7f20abb1424d1645a2d897db97a1f87b86542017..91bf2566ac0c818542083acde04abf6c400db0c6 100644
+--- a/alertissimo/orchestration/ir/models.py
++++ b/alertissimo/orchestration/ir/models.py
+@@ -27,7 +27,8 @@ CONTEST_QUANTIFIER_VERSION = 31
+ CONTEST_EVERY_VERSION = 32
+ SUMMARY_RETRIEVAL_VERSION = 37
+ WITH_AND_COUNT_VERSION = 38
+-CURRENT_DSL_VERSION = RUBIN_FORCED_IMAGE_VERSION
++FIXED_BAND_VALIDATION_VERSION = 40
++CURRENT_DSL_VERSION = FIXED_BAND_VALIDATION_VERSION
+ LIGHTCURVE_DERIVATION_METHOD = "photometry_v1"
+ LIGHTCURVE_DERIVATION_ARRAYS = frozenset({"points", "forced_photometry_points", "magnitude_rate_points", "color_points"})
+ 
+@@ -655,6 +656,34 @@ class WorkflowIR(IRModel):
+                 # checked by orchestration validation, not provider-independent IR.
+         return self
+ 
++    @model_validator(mode="after")
++    def fixed_band_contract(self):
++        from .predicates import _collection_paths, iter_semantic_references
++
++        origins = tuple(dict.fromkeys(source.origin for step in self.steps[:1]
++                                      for source in step.sources if source.origin))
++        paths = None
++        for step in self.steps:
++            references = list(getattr(step, "required_components", ()))
++            if predicate := getattr(step, "predicate", None):
++                references.extend(iter_semantic_references(predicate))
++            for reference in references:
++                if not reference.field_path:
++                    continue
++                paths = paths or _collection_paths()
++                try:
++                    paths.validate_fixed_bands(
++                        reference.qualified_record_type + "." + reference.field_path, origins,
++                    )
++                except ValueError as error:
++                    if self.dsl_version < FIXED_BAND_VALIDATION_VERSION:
++                        raise ValueError(
++                            f"{error}. Fixed-band validation changed in version "
++                            f"{FIXED_BAND_VALIDATION_VERSION}; recompile from its DSL text"
++                        ) from error
++                    raise
++        return self
++
+     @model_validator(mode="after")
+     def initial_evidence_contract(self):
+         population = None
+diff --git a/docs/diversity/measurement.md b/docs/diversity/measurement.md
+index 7f8e69eb73e18c7653cd32729c61bd63343e8a17..1b3a1aa62c15d33a64ce8108d77855b3d4efe76f 100644
+--- a/docs/diversity/measurement.md
++++ b/docs/diversity/measurement.md
+@@ -323,7 +323,7 @@ Lasair's SQL discovery cannot filter on full-history counts or first epochs. Use
+ 
+ **Not mapped yet.** Some delivered values aren't mapped, each with a recorded reason. On Fink/Rubin's statistics route, for example, legacy forced-photometry means, rounded astrometry and the rolling 12-month source count stay in the receipt. Every unmapped field is listed in its pair's ledger.
+ 
+-**Band names in fixed paths aren't checked yet.** A path that names a band directly, such as `photometry.y.psf.mag` on a ZTF object, is accepted even though ZTF has no y band; the condition is then unknown, never true. Quantifiers such as `for every {filter}` do use the declared bands.
++**Band names in fixed paths.** Alertissimo v40 checks fixed band names against the survey's or catalogue producer's declared bands. For example, `photometry.y.psf.mag` on a ZTF measurement fails validation and lists `g`, `r` and `i`. The Rubin domain includes `y`, and a Gaia DR3 crossmatch uses Gaia's own bands. Quantifiers such as `for every {filter}` use the same declarations.
+ 
+ **Not computed by Alertissimo.** Alertissimo doesn't convert magnitudes and fluxes, correct for extinction, recompute limits, merge light curves or fit models. Those are scientific choices, and the data you get back is the brokers' own, ready for them.
+ 
+diff --git a/docs/html/measurement-diversity.html b/docs/html/measurement-diversity.html
+index f7afa9c12553f1d2b99e82fc9df840e8483109df..1794ec45975e7307573eca81bc3611f7ef720db8 100644
+--- a/docs/html/measurement-diversity.html
++++ b/docs/html/measurement-diversity.html
+@@ -628,7 +628,7 @@ Counts are distinct (time, band) pairs from the 9 December 2026 captures, normal
+ <aside class="callout limitation"><p class="callout-title">Limitation</p><p>
+ <strong>Two Rubin cone searches fail.</strong> ALeRCE's Rubin cone search asks for 1000 rows per page, and ALeRCE's Rubin service accepts at most 200, so it fails every time. ANTARES's Rubin cone search returns every ANTARES locus in the circle, and Alertissimo labels loci that have no Rubin identity, such as ZTF-only ones, as Rubin objects without an object ID. Near 3C 273 it returned two such loci.</p>
+ </aside><p><strong>Not mapped yet.</strong> Some delivered values aren't mapped, each with a recorded reason. On Fink/Rubin's statistics route, for example, legacy forced-photometry means, rounded astrometry and the rolling 12-month source count stay in the receipt. Every unmapped field is listed in its pair's ledger.</p>
+-<p><strong>Band names in fixed paths aren't checked yet.</strong> A path that names a band directly, such as <code>photometry.y.psf.mag</code> on a ZTF object, is accepted even though ZTF has no y band; the condition is then unknown, never true. Quantifiers such as <code>for every {filter}</code> do use the declared bands.</p>
++<p><strong>Band names in fixed paths.</strong> Alertissimo v40 checks fixed band names against the survey's or catalogue producer's declared bands. For example, <code>photometry.y.psf.mag</code> on a ZTF measurement fails validation and lists <code>g</code>, <code>r</code> and <code>i</code>. The Rubin domain includes <code>y</code>, and a Gaia DR3 crossmatch uses Gaia's own bands. Quantifiers such as <code>for every {filter}</code> use the same declarations.</p>
+ <p><strong>Not computed by Alertissimo.</strong> Alertissimo doesn't convert magnitudes and fluxes, correct for extinction, recompute limits, merge light curves or fit models. Those are scientific choices, and the data you get back is the brokers' own, ready for them.</p>
+ <details class="callout for-astronomers"><summary>For astronomers</summary><p>
+ Lasair/ZTF: <code>objectData.discMjd</code> supplies <code>summary.time.first_mjd</code> and <code>count_all_candidates</code> supplies <code>summary.detection_count</code>. The windowed <code>jdmin</code> and <code>ncand</code> stay in the raw receipts. <code>jdmax</code> still supplies <code>summary.time.last_mjd</code>: for SN 2023ixf it is MJD 61076.49521. The <a href="https://lasair-ztf.lsst.ac.uk/schema/">Lasair ZTF schema</a> lists the windowed SQL columns. Rubin: <code>DiaForcedSource.psfFlux</code> maps to <code>forced_photometry.&lt;band&gt;.psf.flux</code>. <code>DiaSource.scienceFlux</code> and the delivered <code>DiaForcedSource.scienceFlux</code> map under <code>science_image.forced_photometry</code>. The <code>forced_PsfFlux_flag*</code> fields describe the visit-image measurement and follow it. Legacy Fink and Lasair <code>fpFluxMean</code> aggregates stay in the receipt until their image and unit are established. <a href="https://sdm-schemas.lsst.io/ppdb.html">Rubin PPDB schema</a> Ledgers: each pair's <code>unmapped_fields.yaml</code>. Rubin cones: ALeRCE's request takes the execution policy's <code>default_auto_page_size</code> (1000), and ALeRCE/Rubin's <code>query_objects</code> declares no <code>auto_page_size_max</code>, so the service answers 422 (<code>page_size</code> ≤ 200). ANTARES's Rubin cone returned loci ANT2020fcb44 and ANT2020h7ata as <code>summary@lsst:antares</code> with an ANTARES locus ID and position but no <code>identity.object_id</code>.</p>
+diff --git a/tests/test_antares_locus_summary.py b/tests/test_antares_locus_summary.py
+index 4093b94883c9974584f85715b90b0d23f4a6933e..b5013d689e9d8944b42bc7a220e6ed2e7f5dd4ef 100644
+--- a/tests/test_antares_locus_summary.py
++++ b/tests/test_antares_locus_summary.py
+@@ -261,7 +261,7 @@ def test_discovery_predicate_and_continuation_use_the_relocated_feature():
+     snapshot = first.to_dict()
+     child = execute_dsl(f"filter {NEW} > 0.1", executor=executor, continue_from=first)
+     assert len(child.portfolios) == 1
+-    assert child.workflow.dsl_version == 39
++    assert child.workflow.dsl_version == 40
+     assert calls == [("antares", "lsst", "cone_search")]
+     assert first.to_dict() == snapshot
+     assert not validate_dsl(f"filter {OLD} > 0.1", continue_from=first).is_valid
+diff --git a/tests/test_antares_registry_architecture.py b/tests/test_antares_registry_architecture.py
+index 123443be8a56e93c8fa8df9b462fa0c98e41a8fc..d69b4afe38ae1d6b931482bc1ef7e2e9c8328555 100644
+--- a/tests/test_antares_registry_architecture.py
++++ b/tests/test_antares_registry_architecture.py
+@@ -846,9 +846,11 @@ def test_literal_gaia_and_allwise_bands_execute_and_replay_with_exact_fixture_va
+     continued = execute_dsl(f'filter crossmatch@gaia_dr3:antares.photometry.G.mag = {g}',
+                             executor=executor, continue_from=result)
+     assert len(continued.portfolios) == 1 and len(executor.calls) == 1
+-    wrong_case = execute_dsl('filter crossmatch@gaia_dr3:antares.photometry.g.mag < 30',
+-                             executor=executor, continue_from=result)
+-    assert not wrong_case.portfolios and len(executor.calls) == 1
++    wrong_case = validate_dsl('filter crossmatch@gaia_dr3:antares.photometry.g.mag < 30',
++                              continue_from=result)
++    assert not wrong_case.is_runnable
++    assert 'declared bands: G, BP, RP, Grvs' in wrong_case.semantic.errors[0].message
++    assert len(executor.calls) == 1
+ 
+ 
+ @pytest.mark.parametrize('index', range(3))
+@@ -960,7 +962,7 @@ def test_milliquas_capture_query_reuses_its_locus_receipt_for_replay_and_continu
+     assert dict(replayed_record.fields) == dict(record.fields)
+     continued = execute_dsl('filter crossmatch@milliquas:antares.redshift < 2', executor=Executor(), continue_from=result)
+     assert {summary_object_identity(item) for item in continued.portfolios} == {('lsst', oid)}
+-    assert result.workflow.dsl_version == 39 and payload == snapshot and len(calls) == 1
++    assert result.workflow.dsl_version == 40 and payload == snapshot and len(calls) == 1
+ 
+ 
+ NED_FIELDS = {
+@@ -1145,7 +1147,7 @@ def test_ned_captured_locus_executes_and_reuses_receipts_without_new_calls(condi
+     assert dict(replayed_record.fields) == dict(record.fields)
+     continued = execute_dsl('filter crossmatch@ned:antares.color.B-V.reddening < 1', executor=Executor(), continue_from=result)
+     assert {summary_object_identity(item) for item in continued.portfolios} == {('lsst', oid)}
+-    assert result.workflow.dsl_version == 39 and payload == snapshot and len(calls) == 1
++    assert result.workflow.dsl_version == 40 and payload == snapshot and len(calls) == 1
+ 
+ 
+ @pytest.mark.parametrize('origin', ['ztf', 'lsst'])
+diff --git a/tests/test_classification_native_taxon.py b/tests/test_classification_native_taxon.py
+index 39be814988ae5963c87ab0a50ec911e86c7e0e11..b5219db4c8445b77c490bd5bef0931ec748ec7bc 100644
+--- a/tests/test_classification_native_taxon.py
++++ b/tests/test_classification_native_taxon.py
+@@ -276,7 +276,7 @@ def test_qualified_native_taxon_runs_through_public_facade_and_continuation(grap
+     source = start + (("with classification\nfilter " if placement == "filter" else "where ") + condition)
+     validation = validate_dsl(source, graph=graph, continue_from=None)
+     assert validation.is_runnable, validation.lowering_error
+-    assert validation.compilation.workflow.dsl_version == 39
++    assert validation.compilation.workflow.dsl_version == 40
+     executor = Executor()
+     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+     assert [summary_object_identity(p)[1] for p in result.portfolios] == [IDS[0]]
+@@ -285,7 +285,7 @@ def test_qualified_native_taxon_runs_through_public_facade_and_continuation(grap
+     before, calls = result.to_dict(), deepcopy(executor.calls)
+     child = execute_dsl("filter " + condition, graph=graph, executor=executor, continue_from=result)
+     assert [summary_object_identity(p)[1] for p in child.portfolios] == [IDS[0]]
+-    assert child.workflow.dsl_version == 39 and executor.calls == calls and result.to_dict() == before
++    assert child.workflow.dsl_version == 40 and executor.calls == calls and result.to_dict() == before
+     assert WorkflowIR.model_validate_json(child.workflow.model_dump_json()) == child.workflow
+     assert all("taxon" not in str(params) for _, params in executor.calls)
+ 
+@@ -436,7 +436,7 @@ def test_reused_raw_material_keeps_its_existing_native_interpretation(monkeypatc
+ 
+ def test_unversioned_native_interpretation_load_is_refused_and_current_construction_is_explicit():
+     steps = [FilterStep(predicate=predicate(f'classification@{BHRF}:alerce.best.taxon = "tde"'))]
+-    assert WorkflowIR(steps=steps).dsl_version == 39
++    assert WorkflowIR(steps=steps).dsl_version == 40
+     raw = {"steps": [step.model_dump(mode="json") for step in steps]}
+     with pytest.raises(ValidationError, match="meaning changed in version 6; recompile"):
+         WorkflowIR.model_validate(raw)
+diff --git a/tests/test_dsl_alerce_features.py b/tests/test_dsl_alerce_features.py
+index ff95c51812f3afecf27b4e1eff82f4c5bfe0e020..9cc652ec019a7ef68d56ec00a9e19036a439a520 100644
+--- a/tests/test_dsl_alerce_features.py
++++ b/tests/test_dsl_alerce_features.py
+@@ -86,7 +86,7 @@ def test_feature_retrieval_uses_exact_version_and_replays_original_receipts(
+         "with summary.color.g-r.feature via alerce",
+         executor=executor, continue_from=None,
+     )
+-    assert result.workflow.dsl_version == 39
++    assert result.workflow.dsl_version == 40
+     assert executor.calls == [
+         (origin, "query_object", {"oid": oid}),
+         (origin, "query_features", {"oid": oid, **({"version": "27.9.0"} if origin == "lsst" else {})}),
+diff --git a/tests/test_dsl_alerce_lsst_temporal.py b/tests/test_dsl_alerce_lsst_temporal.py
+index 9262dde0d69247919384f7dd4237398886287973..6c813908a3f2e64d5c302c91837a2e67c8edf3d5 100644
+--- a/tests/test_dsl_alerce_lsst_temporal.py
++++ b/tests/test_dsl_alerce_lsst_temporal.py
+@@ -228,7 +228,7 @@ def test_version_fourteen_run_loads_and_continues_without_scale_fields(graph):
+ def test_current_run_is_refused_by_version_fourteen_runtime(graph, monkeypatch):
+     from alertissimo.orchestration.ir import models
+     current = execute_dsl("objects from lsst via alerce\nlatest 1", graph=graph, executor=Executor(), continue_from=None)
+-    assert current.workflow.dsl_version == 39
++    assert current.workflow.dsl_version == 40
+     snapshot = current.run.model_dump_json()
+     monkeypatch.setattr(models, "CURRENT_DSL_VERSION", 14)
+     with pytest.raises(ValidationError, match="newer than supported version 14"):
+diff --git a/tests/test_dsl_collection_syntax.py b/tests/test_dsl_collection_syntax.py
+index ecac07cf8afa3e8fc625a45a51440f44e0d99929..c4f188fdba6de234321bb4759b3a0b3e975c88d3 100644
+--- a/tests/test_dsl_collection_syntax.py
++++ b/tests/test_dsl_collection_syntax.py
+@@ -226,6 +226,43 @@ def test_lsst_explicit_filter_members_use_lsst_domain():
+     assert not result.is_runnable
+ 
+ 
++@pytest.mark.parametrize("clause", [
++    "filter count(measurement@ztf:alerce where photometry.y.psf.mag < 30) >= 1",
++    "filter min(lightcurve.points.photometry.y.psf.mag) < 30",
++    "filter exists measurement@ztf:alerce.forced_photometry.y.psf.flux",
++    "with summary.photometry.y.psf.mag.mean via alerce",
++    "order by summary.photometry.y.psf.mag.mean",
++])
++def test_fixed_band_rejection_lists_ztf_domain(clause):
++    source = "object ZTF23aaklqou from ztf via alerce\nwith lightcurve via alerce\n" + clause
++    result = validate_dsl(source, continue_from=None)
++    assert not result.is_valid
++    assert result.plan is None
++    (issue,) = result.semantic.errors
++    assert "band 'y' is outside the declared domain for ztf" in issue.message
++    assert "declared bands: g, r, i" in issue.message
++
++
++def test_fixed_band_on_mixed_surveys_respects_the_producer_qualifier():
++    source = ("objects from ztf, lsst via alerce\ninside (120, -6, 5arcsec)\n"
++              "with lightcurve via alerce\nfilter exists measurement.photometry.y.psf.mag")
++    assert validate_dsl(source, continue_from=None).is_runnable
++    qualified = source.replace("measurement.", "measurement@ztf:alerce.")
++    result = validate_dsl(qualified, continue_from=None)
++    assert not result.is_valid
++    assert "declared bands: g, r, i" in result.semantic.errors[0].message
++
++
++def test_fixed_catalogue_band_uses_the_producers_case_sensitive_domain():
++    source = ("object ZTF23aaklqou from ztf via alerce\nwith crossmatch from gaia_dr2 via alerce\n"
++              "filter count(crossmatch@gaia_dr2:alerce where photometry.G.mag < 20) >= 1")
++    result = validate_dsl(source, continue_from=None)
++    assert result.is_runnable, result.lowering_error
++    rejected = validate_dsl(source.replace("photometry.G.", "photometry.g."), continue_from=None)
++    assert not rejected.is_valid
++    assert "declared bands: G, BP, RP" in rejected.semantic.errors[0].message
++
++
+ def test_comments_between_function_tokens_inside_an_open_body():
+     source = PREFIX + """filter for any {filter}: (
+         min # comment before the argument parenthesis
+diff --git a/tests/test_dsl_confirm.py b/tests/test_dsl_confirm.py
+index cebc2469df43ef7df7eb42d7f68a7a1000d22d36..b9d1180a84863ca60d2e44582be672e1347a79e5 100644
+--- a/tests/test_dsl_confirm.py
++++ b/tests/test_dsl_confirm.py
+@@ -222,7 +222,7 @@ def test_producer_voice_syntax_keeps_candidate_origin_and_broker_separate():
+     )
+     assert result.is_runnable, result.lowering_error
+     step = result.compilation.workflow.steps[-1]
+-    assert result.compilation.workflow.dsl_version == 39
++    assert result.compilation.workflow.dsl_version == 40
+     assert [(source.origin, source.broker, source.producer) for source in step.sources] == [
+         ("ztf", "alerce", None), ("ztf", "alerce", "lc_classifier_bhrf_forced_phot"),
+     ]
+diff --git a/tests/test_dsl_confirm_latest.py b/tests/test_dsl_confirm_latest.py
+index 749c8d70a2c3b138e75aaec73645afa9e392ac6f..d0e3e89f88e674a8da9b70f23a43f5a499bc5211 100644
+--- a/tests/test_dsl_confirm_latest.py
++++ b/tests/test_dsl_confirm_latest.py
+@@ -86,7 +86,7 @@ def test_new_programs_rank_confirmed_survivors_independently_of_clause_order(gra
+     validation = validate_dsl(source, graph=graph, continue_from=None)
+     assert validation.is_runnable, validation.lowering_error
+     workflow = validation.compilation.workflow
+-    assert workflow.dsl_version == 39
++    assert workflow.dsl_version == 40
+     assert [step.op for step in workflow.steps] == ["cone_search", "confirm"]
+     assert workflow.steps[0].selection.after_step == 1
+     assert validation.plan.expected_calls["ztf/fink"]["evidence_calls_worst_case"] is None
+@@ -170,7 +170,7 @@ def test_version_5_runtime_refuses_version_6_workflow(graph, monkeypatch):
+     from alertissimo.orchestration.ir import models
+     workflow = validate_dsl(CONE + WHERE + CONFIRM + "latest 1\n", graph=graph,
+                             continue_from=None).compilation.workflow
+-    assert workflow.dsl_version == 39
++    assert workflow.dsl_version == 40
+     monkeypatch.setattr(models, "CURRENT_DSL_VERSION", 5)
+     with pytest.raises(ValidationError, match="newer than supported"):
+         WorkflowIR.model_validate_json(workflow.model_dump_json())
+diff --git a/tests/test_dsl_counterpart_match.py b/tests/test_dsl_counterpart_match.py
+index 73aee6160b8350be9df53fd5908d0417ddc077e1..c411c37b9173bba331466639d5cd93f9fe046e72 100644
+--- a/tests/test_dsl_counterpart_match.py
++++ b/tests/test_dsl_counterpart_match.py
+@@ -109,7 +109,7 @@ def test_counterparts_acquired_per_candidate_with_symmetric_edges_and_no_identit
+     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+     other = "lsst" if origin == "ztf" else "ztf"
+     assert len(result.workflow.steps) == 2 and result.workflow.steps[1].op == "match"
+-    assert result.workflow.dsl_version == 39
++    assert result.workflow.dsl_version == 40
+     assert identities(result.portfolios) == {(origin, IDS[0]), (other, IDS[0])}
+     cones = [call for call in executor.calls if call[1] == other and call[2] != "objects"]
+     assert len(cones) == 2 and [call[3]["ra"] for call in cones] == [120., 121.]
+diff --git a/tests/test_dsl_crossmatch_catalogues.py b/tests/test_dsl_crossmatch_catalogues.py
+index b5e3ce4d27df8912b5c75add066ee2c3e0fa0356..8c4fca6343c997bee83862a56f093896843e3eee 100644
+--- a/tests/test_dsl_crossmatch_catalogues.py
++++ b/tests/test_dsl_crossmatch_catalogues.py
+@@ -690,7 +690,7 @@ def test_v36_catshtm_rename_at_dsl_and_stored_intent(graph, old, new):
+                              graph=graph, continue_from=None)
+     assert execution.is_runnable
+     raw = execution.compilation.workflow.model_dump(mode="json")
+-    assert raw["dsl_version"] == 39
++    assert raw["dsl_version"] == 40
+     raw["dsl_version"] = 35
+     raw["steps"][-1]["catalog"] = old
+     with pytest.raises(ValidationError, match=rf"renamed to .*{new}.*version 36; recompile"):
+diff --git a/tests/test_dsl_expressions.py b/tests/test_dsl_expressions.py
+index a6c322df32e3b0163c39de8bd3e49fa03eda6304..be19c4f9159d8e301e3f2fa0d17bb017116aa9bd 100644
+--- a/tests/test_dsl_expressions.py
++++ b/tests/test_dsl_expressions.py
+@@ -324,7 +324,7 @@ def test_literal_case_sensitive_alerce_output_matches_captured_probability(quali
+                for record in portfolio.records_of_type('classification@lc_classifier:alerce'))
+     assert result.workflow.steps[-1].predicate.left.field_path == 'assessment.SNIa.probability'
+     assert result.workflow.steps[-1].predicate.left.qualified_record_type == 'classification@lc_classifier:alerce'
+-    assert result.workflow.dsl_version == 39
++    assert result.workflow.dsl_version == 40
+     from alertissimo.api import validate_dsl
+     lower = f'filter classification@lc_classifier:alerce.assessment.snia.probability = {value}'
+     validation = validate_dsl(lower, continue_from=result)
+diff --git a/tests/test_dsl_fink_classifier_remodel.py b/tests/test_dsl_fink_classifier_remodel.py
+index df383e8d5171f708ca5479bb271fba60c92c664f..53a62f21553a829e0d57b8f2ceec804e687fa5f5 100644
+--- a/tests/test_dsl_fink_classifier_remodel.py
++++ b/tests/test_dsl_fink_classifier_remodel.py
+@@ -271,7 +271,7 @@ def test_paired_contest_quantifier_uses_existing_offline_material(placement):
+     executor = Executor()
+     result = execute_dsl(source, executor=executor, continue_from=None)
+     assert len(result.portfolios) == 1 and executor.calls == [('ztf', 'objects')]
+-    assert result.workflow.dsl_version == 39
++    assert result.workflow.dsl_version == 40
+     assert WorkflowRun.model_validate_json(result.run.model_dump_json()).workflow == result.workflow
+     assert len(normalize_workflow_execution(result.staged.execution).steps[-1].portfolios) == 1
+ 
+diff --git a/tests/test_dsl_initial_classification_evidence.py b/tests/test_dsl_initial_classification_evidence.py
+index 7a3536df9f137e25e4df96c66827f2786d4e4da0..7294ecaf4560c551445d8cd207c29af8a1f0ebf6 100644
+--- a/tests/test_dsl_initial_classification_evidence.py
++++ b/tests/test_dsl_initial_classification_evidence.py
+@@ -293,7 +293,7 @@ def test_missing_initial_material_precedes_attached_confirmation_and_latest(grap
+     assert validation.is_runnable, validation.lowering_error
+     workflow = validation.compilation.workflow
+     assert [step.op for step in workflow.steps] == ["cone_search", "get_classification", "filter", "confirm"]
+-    assert workflow.dsl_version == 39 and workflow.steps[1].evidence_for == 2
++    assert workflow.dsl_version == 40 and workflow.steps[1].evidence_for == 2
+     assert workflow.steps[0].selection.after_step == 3
+     assert workflow.steps[2].predicate == workflow.steps[3].predicate
+     checks = [check for check in validation.capabilities.checks if check.subject == "confirm"]
+diff --git a/tests/test_dsl_initial_evidence.py b/tests/test_dsl_initial_evidence.py
+index c06ba1d2311b27ce943e4b37a8c1460b45c0e750..1608652d66332221b1cade3506e4ab68a7ba9049 100644
+--- a/tests/test_dsl_initial_evidence.py
++++ b/tests/test_dsl_initial_evidence.py
+@@ -222,7 +222,7 @@ def test_evidence_index_requires_an_initial_filter_and_only_gets_accept_it():
+ def test_evidence_version_and_unset_serialization(monkeypatch):
+     from alertissimo.orchestration.ir import models
+     workflow = evidence_workflow()
+-    assert workflow.dsl_version == 39
++    assert workflow.dsl_version == 40
+     assert "evidence_for" not in GetMeasurementStep().model_dump()
+     raw = workflow.model_dump()
+     raw["dsl_version"] = 3
+diff --git a/tests/test_dsl_latest_walk.py b/tests/test_dsl_latest_walk.py
+index a39f00e4698a5aa90bab6efc0bd5c226c6b684e2..6dacb035c770120b23666604e85ddda484bebf7c 100644
+--- a/tests/test_dsl_latest_walk.py
++++ b/tests/test_dsl_latest_walk.py
+@@ -114,7 +114,7 @@ def test_alerce_walk_verifies_only_an_ordered_prefix_and_never_refills(graph, mo
+     assert walk.status == "completed" and walk.cutoff is not None and walk.exhausted_plan_indexes == ()
+     assert walk.cutoff.object_id == expected[-1]
+     assert walk.cutoff.mjd == executor.recency[expected[-1]]
+-    assert result.workflow.dsl_version == 39
++    assert result.workflow.dsl_version == 40
+     assert WorkflowRun.model_validate_json(result.run.model_dump_json()) == result.run
+     snapshot, calls = result.to_dict(), deepcopy(executor.calls)
+     def forbidden(*args, **kwargs):
+diff --git a/tests/test_dsl_measurement_retrieval.py b/tests/test_dsl_measurement_retrieval.py
+index 4fe31e1dd8d2794eb38b81ad90c15e1d94efd366..66448b6024d91a2378023e6a638cc0f43fc502be 100644
+--- a/tests/test_dsl_measurement_retrieval.py
++++ b/tests/test_dsl_measurement_retrieval.py
+@@ -130,7 +130,7 @@ def test_measurement_is_a_distinct_step_with_a_declared_bound_recipe(graph, brok
+     result = validate_dsl(source, graph=graph, continue_from=None)
+     assert result.is_valid and result.is_runnable, result.lowering_error
+     workflow = result.compilation.workflow
+-    assert workflow.dsl_version == 39
++    assert workflow.dsl_version == 40
+     assert [step.op for step in workflow.steps] == ["lookup", "get_measurement"]
+     assert isinstance(workflow.steps[-1], GetMeasurementStep)
+     assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
+diff --git a/tests/test_dsl_photometry.py b/tests/test_dsl_photometry.py
+index ec0b6f3548ee74f71836058231b284483b576375..58182b9fb95ef5f60ef865780bdc8039bb739647 100644
+--- a/tests/test_dsl_photometry.py
++++ b/tests/test_dsl_photometry.py
+@@ -119,7 +119,7 @@ def test_local_step_owns_no_calls_and_filters_derived_material_before_replay(gra
+     assert validation.compilation.workflow.steps[1].required_components == ()
+     result = execute_dsl(source, executor=executor, graph=graph, continue_from=None)
+     assert len(result.portfolios) == 1
+-    assert result.workflow.dsl_version == 39
++    assert result.workflow.dsl_version == 40
+     assert [s.op for s in result.workflow.steps] == ['lookup', 'get_lightcurve', 'lightcurve', 'filter']
+     assert result.run.steps[2].state.value == 'succeeded'
+     assert result.run.steps[2].endpoint_plans == result.run.steps[2].execution_ids == ()
+diff --git a/tests/test_dsl_source_lists.py b/tests/test_dsl_source_lists.py
+index 981abe46cf23d0ca8ad1754af5047de775a8d75b..ec03e29d0b57bd0f528bfae65a9ba03504dad237 100644
+--- a/tests/test_dsl_source_lists.py
++++ b/tests/test_dsl_source_lists.py
+@@ -89,7 +89,7 @@ def test_each_cone_pair_runs_and_merges_only_within_its_survey(graph, origins, b
+     expected = {(origin, broker) for origin in origins.split(", ")
+                 for broker in brokers.split(", ")}
+     workflow = validated.compilation.workflow
+-    assert workflow.dsl_version == 39
++    assert workflow.dsl_version == 40
+     assert {(s.origin, s.broker) for s in workflow.steps[0].sources} == expected
+     assert {(p.origin, p.broker) for p in validated.plan.steps[0].endpoint_plans} == expected
+     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+@@ -231,7 +231,7 @@ def test_multi_broker_continuation_uses_saved_pairs_and_leaves_the_prefix_immuta
+     assert extended.steps[:len(saved.steps)] == saved.steps
+     assert [(s.broker, s.producer) for s in extended.steps[-1].sources] == [
+         ("fink", None), ("alerce", None)]
+-    assert extended.dsl_version == 39
++    assert extended.dsl_version == 40
+     # Neither record supplies the other's value to a conjunctive scalar witness.
+     rejected = execute_dsl("filter summary.detection_count >= 8 and summary.time.first_mjd > 59000",
+                            graph=graph, executor=executor, continue_from=first)
+@@ -575,7 +575,7 @@ def test_discovery_evidence_topups_and_receipt_only_replay(graph, case, monkeypa
+     if case == "budget":
+         executor.policy = ExecutionPolicy(2, 3, Path("topup-budget"), 1, 9, 9)
+     result = execute_dsl(source, graph=effective, executor=executor, continue_from=None)
+-    assert result.workflow.dsl_version == 39
++    assert result.workflow.dsl_version == 40
+     refs = [plan for step in result.run.steps for plan in step.endpoint_plans if plan.discovery_evidence_from]
+     assert refs
+     assert all(plan.candidate_input_from is not None and plan.execution_reuse_from is None for plan in refs)
+diff --git a/tests/test_fink_lsst_authoritative_payloads.py b/tests/test_fink_lsst_authoritative_payloads.py
+index bb0529ad2a99e7141abd82b9a69c7b3e63defb0b..0a9f6e5610c0860d675822a45534d2f8623b58da 100644
+--- a/tests/test_fink_lsst_authoritative_payloads.py
++++ b/tests/test_fink_lsst_authoritative_payloads.py
+@@ -473,7 +473,7 @@ def test_at_2026qhm_keeps_visit_and_difference_forced_fluxes_at_the_same_epoch()
+         "forced_photometry.r.psf.flux < 3000 and science_image.forced_photometry.r.psf.flux > 5500) >= 1"
+     )
+     result = execute_dsl(program, executor=CaptureExecutor(), continue_from=None)
+-    assert result.workflow.dsl_version == 39
++    assert result.workflow.dsl_version == 40
+     assert len(result.portfolios) == 1
+ 
+ 
+diff --git a/tests/test_orchestration_evidence_budget.py b/tests/test_orchestration_evidence_budget.py
+index d6ba00e2257b05e5b1b96c0108772cc400b3dfdf..8f0caa92821260fc248a9fc47ec6010d8779d47f 100644
+--- a/tests/test_orchestration_evidence_budget.py
++++ b/tests/test_orchestration_evidence_budget.py
+@@ -85,7 +85,7 @@ def test_batching_is_one_evidence_call_and_costs_are_transient(graph):
+     assert "expected_calls" not in result.plan.model_dump()
+     assert "plan_warnings" not in result.plan.model_dump()
+     assert WorkflowRun.model_validate_json(result.plan.model_dump_json()) == result.plan
+-    assert result.compilation.workflow.dsl_version == 39
++    assert result.compilation.workflow.dsl_version == 40
+ 
+ 
+ def test_soft_limit_is_global_and_changes_only_the_plan_warning(graph):
+diff --git a/tests/test_orchestration_fink_time.py b/tests/test_orchestration_fink_time.py
+index c9239ad9119d60f87a8cd4dde7519b1e4f737023..7ca27e316cea5d63f18a70054d3cb39bc6f0d723 100644
+--- a/tests/test_orchestration_fink_time.py
++++ b/tests/test_orchestration_fink_time.py
+@@ -317,7 +317,7 @@ def test_anomaly_tag_replays_raw_alerts_and_rechecks_the_exact_utc_window(graph)
+     after = at(IDS[2], "2023-01-26T06:00:01Z", 103)
+     transport = AnomalyReplay([after, last, ANOMALIES[0], first, *ANOMALIES[1:]])
+     result = execute(anomaly_program(), graph, transport)
+-    assert result.workflow.dsl_version == 39
++    assert result.workflow.dsl_version == 40
+     assert [step.op for step in result.workflow.steps] == ["semantic_search"]
+     assert identities(result.portfolios) == {ANOMALIES[0]["i:objectId"], IDS[0], IDS[1]}
+     assert len(transport.calls) == 1
+diff --git a/tests/test_orchestration_ir_models.py b/tests/test_orchestration_ir_models.py
+index 1e82af82f88b9ce2627227db5a38a2cdc01355dd..b5dedd5fea67aeb613078dae77bf8de1ccb0658a 100644
+--- a/tests/test_orchestration_ir_models.py
++++ b/tests/test_orchestration_ir_models.py
+@@ -284,7 +284,7 @@ def test_confirm_producer_source_round_trip_and_unset_wire_omission(producer):
+     source = Source(broker="alerce", origin="ztf", producer=producer)
+     workflow = WorkflowIR(steps=[ConfirmStep(sources=[source])])
+     raw = workflow.model_dump(mode="json")
+-    assert workflow.dsl_version == 39
++    assert workflow.dsl_version == 40
+     assert ("producer" in raw["steps"][0]["sources"][0]) is (producer is not None)
+     assert WorkflowIR.model_validate(raw) == workflow
+     assert WorkflowIR.model_validate_json(json.dumps(raw)) == workflow
+diff --git a/tests/test_orchestration_lasair_classification.py b/tests/test_orchestration_lasair_classification.py
+index 19f61c5f1a24967434141a06127622c303078c9d..ac73de3b55951f6ea1edf19caa65195e9741ca6b 100644
+--- a/tests/test_orchestration_lasair_classification.py
++++ b/tests/test_orchestration_lasair_classification.py
+@@ -123,7 +123,7 @@ def test_r0b_retrieval_keeps_its_edge_through_execution_and_selection(graph):
+     executor = Executor("lsst")
+     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+     assert executor.calls == ["object"]
+-    assert result.workflow.dsl_version == 39
++    assert result.workflow.dsl_version == 40
+     with pytest.raises(ValidationError, match="version 30; recompile"):
+         WorkflowIR.model_validate({**result.workflow.model_dump(), "dsl_version": 29})
+     legacy_lookup = WorkflowIR(steps=result.workflow.steps[:1], dsl_version=29)
+diff --git a/tests/test_workflow_language_version.py b/tests/test_workflow_language_version.py
+index f6e4bff5f98debcaf5982055762e236e02f503fa..0ab65559bfc029c04d8391cfb5de14e5e0195036 100644
+--- a/tests/test_workflow_language_version.py
++++ b/tests/test_workflow_language_version.py
+@@ -12,10 +12,10 @@ from alertissimo.orchestration.runtime.models import WorkflowRun
+ 
+ def test_new_ir_defaults_to_current_and_round_trips_without_version_drift():
+     workflow = WorkflowIR(steps=[])
+-    assert workflow.dsl_version == CURRENT_DSL_VERSION == 39
++    assert workflow.dsl_version == CURRENT_DSL_VERSION == 40
+     assert WorkflowIR.model_validate(workflow.model_dump()) == workflow
+     assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
+-    assert WorkflowIR.model_json_schema()["properties"]["dsl_version"]["default"] == 39
++    assert WorkflowIR.model_json_schema()["properties"]["dsl_version"]["default"] == 40
+ 
+ 
+ def test_unversioned_ir_loads_as_legacy_without_mutating_the_input():
+@@ -35,7 +35,7 @@ def test_nested_and_adapter_deserialization_also_use_the_legacy_version():
+     assert adapter.validate_python([{"steps": []}])[0].dsl_version == 1
+     assert adapter.validate_json('[{"steps": []}]')[0].dsl_version == 1
+     workflow = WorkflowIR(steps=[])
+-    assert WorkflowRun(workflow=workflow, steps=()).workflow.dsl_version == 39
++    assert WorkflowRun(workflow=workflow, steps=()).workflow.dsl_version == 40
+ 
+ 
+ @pytest.mark.parametrize("version", [0, -1, True, False, 1.0, "1", None])
+@@ -641,13 +641,13 @@ def test_new_fragment_cannot_upgrade_away_an_unsafe_old_prefix():
+     from alertissimo.orchestration.ir import FilterStep, ExistsPredicate, SemanticReference, LookupStep, Source, TargetSelector
+     current = WorkflowIR(steps=[
+         LookupStep(target=TargetSelector(ids=['A'], kind='object'), sources=[Source(broker='antares', origin='ztf')]),
+-        FilterStep(predicate=ExistsPredicate(reference=SemanticReference(
+-            semantic_type='crossmatch', producer='gaia_dr3', channel='antares', field_path='photometry.g.mag'))),
+     ])
+     # Simulate an in-memory object from the preceding runtime, rather than a
+     # deserialization that would already refuse this folded prefix.
+-    stale = current.model_copy(update={'dsl_version': 21})
+-    with pytest.raises(SurfaceLoweringError, match='recompile from its DSL text'):
++    folded = FilterStep(predicate=ExistsPredicate(reference=SemanticReference(
++        semantic_type='crossmatch', producer='gaia_dr3', channel='antares', field_path='photometry.g.mag')))
++    stale = current.model_copy(update={'dsl_version': 21, 'steps': [*current.steps, folded]})
++    with pytest.raises(SurfaceLoweringError, match='version 22; recompile from its DSL text'):
+         compile_surface_fragment(parse_surface_fragment('with crossmatch from gaia_dr3 via antares'), stale)
+ 
+ 
+@@ -849,7 +849,7 @@ def test_lasair_sherlock_taxon_plans_from_match_class_and_old_spelling_is_reject
+              'filter crossmatch@sdss_dr12:lasair.transient.classification.best.taxon = "snia"')
+     current = validate_dsl(query, continue_from=None)
+     assert current.plan is not None
+-    assert current.compilation.workflow.dsl_version == 39
++    assert current.compilation.workflow.dsl_version == 40
+     old = query.replace('transient.classification.best.taxon = "snia"',
+                         'classification.assessment.sherlock.class = "SN"')
+     rejected = validate_dsl(old, continue_from=None)
+@@ -873,7 +873,7 @@ def test_v38_rubin_forced_flux_predicates_require_recompilation(expression):
+     result = validate_dsl(program, continue_from=None)
+     assert result.is_runnable, result.lowering_error
+     workflow = result.compilation.workflow
+-    assert workflow.dsl_version == 39
++    assert workflow.dsl_version == 40
+     raw = workflow.model_dump(mode="json")
+     raw["dsl_version"] = 38
+     with pytest.raises(ValidationError, match="version 39; recompile"):
+@@ -890,3 +890,19 @@ def test_v38_ztf_forced_photometry_stays_loadable():
+     raw = result.compilation.workflow.model_dump(mode="json")
+     raw["dsl_version"] = 38
+     assert WorkflowIR.model_validate(raw).dsl_version == 38
++
++
++def test_v39_loads_with_valid_fixed_bands_and_refuses_out_of_domain_bands():
++    from alertissimo.api import validate_dsl
++
++    source = ("object ZTF23aaklqou from ztf via alerce\nwith lightcurve via alerce\n"
++              "filter count(measurement@ztf:alerce where photometry.g.psf.mag < 30) >= 1")
++    result = validate_dsl(source, continue_from=None)
++    assert result.is_runnable, result.lowering_error
++    raw = result.compilation.workflow.model_dump(mode="json")
++    raw["dsl_version"] = 39
++    assert WorkflowIR.model_validate_json(json.dumps(raw)).dsl_version == 39
++    condition = raw["steps"][-1]["predicate"]["left"]["condition"]
++    condition["left"]["field_path"] = "photometry.y.psf.mag"
++    with pytest.raises(ValidationError, match="version 40; recompile from its DSL text"):
++        WorkflowIR.model_validate_json(json.dumps(raw))
