@@ -38,8 +38,9 @@ derived only from the wire string `"nan"`.
 
 On Rubin `objects` and `conesearch`, `scienceFluxMean` and
 `scienceFluxMeanErr` represent the DiaObject weighted mean of science-image
-forced PSF photometry and its standard error in nJy. They fill the existing
-forced-photometry summary paths when the legacy pair for that band is absent.
+forced PSF photometry and its standard error in nJy. They map under
+`summary@lsst:fink.science_image.forced_photometry`. The legacy `fpFluxMean`
+family stays raw pending verification of image and unit.
 The difference-image statistics remain under `photometry`. On `sources` and
 `conesearch`, `templateMjdMin` and `templateMjdMax` carry the earliest and
 latest times of coadd input exposures covering that DiaSource centroid. They
@@ -1563,7 +1564,7 @@ both statistics and features acquires both receipts.
   maximum signed time-ordered slope is in nJy/day. Adjacent observations in the
   same capture reproduce the large g and r slopes over roughly 46 and 37 seconds.
   Science-image weighted means and their uncertainties map to
-  `forced_photometry.<band>.psf.flux.mean` and its `.error` leaf. Legacy
+  `science_image.forced_photometry.<band>.psf.flux.mean` and its `.error` leaf. Legacy
   `fpFluxMean` fields, rounded astrometry, unverified first and last epochs,
   and the rolling 12-month DiaSource count stay raw.
 - **Other reviewed fields.** ZTF forced-photometry readout channel `rcid`

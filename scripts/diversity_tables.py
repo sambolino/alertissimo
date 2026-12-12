@@ -205,7 +205,8 @@ def taxonomy_unions() -> str:
 # Alert-level families of measurement records, in display order.
 MEASUREMENT_FAMILIES = (
     ("photometry", "Photometry (detections and limits)"),
-    ("forced_photometry", "Forced photometry"),
+    ("forced_photometry", "Difference-image forced photometry"),
+    ("science_image", "Science-image forced photometry"),
     ("calibration", "Calibration"),
     ("image_metrics", "Image diagnostics"),
     ("quality", "Real/bogus and quality"),

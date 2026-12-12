@@ -737,14 +737,6 @@ unmapped:
     reason: redundancy
     candidate_meaning: Numeric band code. Same-row band_name is the mapped binding. Retain and check against the survey
       band lookup if used as a fallback.
-- query_forced_photometry#scienceFlux:
-    reason: 'specialist detail: kept raw, mapped on request'
-    candidate_meaning: Forced PSF flux or 1σ error measured on the science visit image, nJy. Keep a separate raw science-flux
-      series pending an approved shape and retain the signed difference-image series.
-- query_forced_photometry#scienceFluxErr:
-    reason: 'specialist detail: kept raw, mapped on request'
-    candidate_meaning: Forced PSF flux or 1σ error measured on the science visit image, nJy. Keep a separate raw science-flux
-      series pending an approved shape and retain the signed difference-image series.
 - query_lightcurve.detections#band:
     reason: redundancy
     candidate_meaning: Numeric band code. Same-row band_name is the mapped binding. Retain and check against the survey
@@ -764,14 +756,6 @@ unmapped:
     reason: redundancy
     candidate_meaning: Numeric band code. Same-row band_name is the mapped binding. Retain and check against the survey
       band lookup if used as a fallback.
-- query_lightcurve.forced_photometry#scienceFlux:
-    reason: 'specialist detail: kept raw, mapped on request'
-    candidate_meaning: Forced PSF flux or 1σ error measured on the science visit image, nJy. Keep a separate raw science-flux
-      series pending an approved shape and retain the signed difference-image series.
-- query_lightcurve.forced_photometry#scienceFluxErr:
-    reason: 'specialist detail: kept raw, mapped on request'
-    candidate_meaning: Forced PSF flux or 1σ error measured on the science visit image, nJy. Keep a separate raw science-flux
-      series pending an approved shape and retain the signed difference-image series.
 - catshtm_crossmatch#GALEX.Dec.unit: *id001
 - catshtm_crossmatch#GALEX.NUV_FWHM_WORLD.unit: *id001
 - catshtm_crossmatch#GALEX.NUV_FWHM_WORLD.value: *id002

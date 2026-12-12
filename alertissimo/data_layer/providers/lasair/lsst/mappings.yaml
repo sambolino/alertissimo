@@ -127,12 +127,11 @@ mappings:
   summary@lsst:lasair.photometry.u.psf.flux.sigma:
   - object#lasairData.u_psfFluxSigma
   - object#diaObject.u_psfFluxSigma
-  summary@lsst:lasair.forced_photometry.u.psf.flux.mean:
-  - object#lasairData.u_fpFluxMean
+  # DiaObject scienceFluxMean and scienceFluxMeanErr. https://sdm-schemas.lsst.io/ppdb.html
+  summary@lsst:lasair.science_image.forced_photometry.u.psf.flux.mean:
   - object#lasairData.u_scienceFluxMean
   - object#diaObject.u_scienceFluxMean
-  summary@lsst:lasair.forced_photometry.u.psf.flux.mean.error:
-  - object#lasairData.u_fpFluxMeanErr
+  summary@lsst:lasair.science_image.forced_photometry.u.psf.flux.mean.error:
   - object#lasairData.u_scienceFluxMeanErr
   - object#diaObject.u_scienceFluxMeanErr
   summary@lsst:lasair.photometry.g.psf.flux.error.mean:
@@ -159,12 +158,10 @@ mappings:
   summary@lsst:lasair.photometry.g.psf.flux.sigma:
   - object#lasairData.g_psfFluxSigma
   - object#diaObject.g_psfFluxSigma
-  summary@lsst:lasair.forced_photometry.g.psf.flux.mean:
-  - object#lasairData.g_fpFluxMean
+  summary@lsst:lasair.science_image.forced_photometry.g.psf.flux.mean:
   - object#lasairData.g_scienceFluxMean
   - object#diaObject.g_scienceFluxMean
-  summary@lsst:lasair.forced_photometry.g.psf.flux.mean.error:
-  - object#lasairData.g_fpFluxMeanErr
+  summary@lsst:lasair.science_image.forced_photometry.g.psf.flux.mean.error:
   - object#lasairData.g_scienceFluxMeanErr
   - object#diaObject.g_scienceFluxMeanErr
   summary@lsst:lasair.photometry.r.psf.flux.error.mean:
@@ -191,12 +188,10 @@ mappings:
   summary@lsst:lasair.photometry.r.psf.flux.sigma:
   - object#lasairData.r_psfFluxSigma
   - object#diaObject.r_psfFluxSigma
-  summary@lsst:lasair.forced_photometry.r.psf.flux.mean:
-  - object#lasairData.r_fpFluxMean
+  summary@lsst:lasair.science_image.forced_photometry.r.psf.flux.mean:
   - object#lasairData.r_scienceFluxMean
   - object#diaObject.r_scienceFluxMean
-  summary@lsst:lasair.forced_photometry.r.psf.flux.mean.error:
-  - object#lasairData.r_fpFluxMeanErr
+  summary@lsst:lasair.science_image.forced_photometry.r.psf.flux.mean.error:
   - object#lasairData.r_scienceFluxMeanErr
   - object#diaObject.r_scienceFluxMeanErr
   summary@lsst:lasair.photometry.i.psf.flux.error.mean:
@@ -223,12 +218,10 @@ mappings:
   summary@lsst:lasair.photometry.i.psf.flux.sigma:
   - object#lasairData.i_psfFluxSigma
   - object#diaObject.i_psfFluxSigma
-  summary@lsst:lasair.forced_photometry.i.psf.flux.mean:
-  - object#lasairData.i_fpFluxMean
+  summary@lsst:lasair.science_image.forced_photometry.i.psf.flux.mean:
   - object#lasairData.i_scienceFluxMean
   - object#diaObject.i_scienceFluxMean
-  summary@lsst:lasair.forced_photometry.i.psf.flux.mean.error:
-  - object#lasairData.i_fpFluxMeanErr
+  summary@lsst:lasair.science_image.forced_photometry.i.psf.flux.mean.error:
   - object#lasairData.i_scienceFluxMeanErr
   - object#diaObject.i_scienceFluxMeanErr
   summary@lsst:lasair.photometry.z.psf.flux.error.mean:
@@ -255,12 +248,10 @@ mappings:
   summary@lsst:lasair.photometry.z.psf.flux.sigma:
   - object#lasairData.z_psfFluxSigma
   - object#diaObject.z_psfFluxSigma
-  summary@lsst:lasair.forced_photometry.z.psf.flux.mean:
-  - object#lasairData.z_fpFluxMean
+  summary@lsst:lasair.science_image.forced_photometry.z.psf.flux.mean:
   - object#lasairData.z_scienceFluxMean
   - object#diaObject.z_scienceFluxMean
-  summary@lsst:lasair.forced_photometry.z.psf.flux.mean.error:
-  - object#lasairData.z_fpFluxMeanErr
+  summary@lsst:lasair.science_image.forced_photometry.z.psf.flux.mean.error:
   - object#lasairData.z_scienceFluxMeanErr
   - object#diaObject.z_scienceFluxMeanErr
   summary@lsst:lasair.photometry.y.psf.flux.error.mean:
@@ -287,12 +278,10 @@ mappings:
   summary@lsst:lasair.photometry.y.psf.flux.sigma:
   - object#lasairData.y_psfFluxSigma
   - object#diaObject.y_psfFluxSigma
-  summary@lsst:lasair.forced_photometry.y.psf.flux.mean:
-  - object#lasairData.y_fpFluxMean
+  summary@lsst:lasair.science_image.forced_photometry.y.psf.flux.mean:
   - object#lasairData.y_scienceFluxMean
   - object#diaObject.y_scienceFluxMean
-  summary@lsst:lasair.forced_photometry.y.psf.flux.mean.error:
-  - object#lasairData.y_fpFluxMeanErr
+  summary@lsst:lasair.science_image.forced_photometry.y.psf.flux.mean.error:
   - object#lasairData.y_scienceFluxMeanErr
   - object#diaObject.y_scienceFluxMeanErr
   summary@lsst:lasair.time.snapshot_mjd:
@@ -483,17 +472,23 @@ mappings:
   - diaSourcesList#trail_flag_edge
   measurement@lsst:lasair.image_metrics.is_positive:
   - diaSourcesList#isNegative
+  # DiaForcedSource difference-image psfFlux and psfFluxErr. https://sdm-schemas.lsst.io/ppdb.html
   measurement@lsst:lasair.forced_photometry.{filter}.psf.flux:
-  - diaSourcesList#scienceFlux
   - diaForcedSourcesList#psfFlux
+  # Rubin PPDB visit-image PSF flux and its uncertainty. https://sdm-schemas.lsst.io/ppdb.html
+  measurement@lsst:lasair.science_image.forced_photometry.{filter}.psf.flux:
+  - diaSourcesList#scienceFlux
+  - diaForcedSourcesList#scienceFlux
   measurement@lsst:lasair.forced_photometry.{filter}.psf.flux.error:
-  - diaSourcesList#scienceFluxErr
   - diaForcedSourcesList#psfFluxErr
-  measurement@lsst:lasair.forced_photometry.{filter}.psf.flags.failed:
+  measurement@lsst:lasair.science_image.forced_photometry.{filter}.psf.flux.error:
+  - diaSourcesList#scienceFluxErr
+  - diaForcedSourcesList#scienceFluxErr
+  measurement@lsst:lasair.science_image.forced_photometry.{filter}.psf.flags.failed:
   - diaSourcesList#forced_PsfFlux_flag
-  measurement@lsst:lasair.forced_photometry.{filter}.psf.flags.edge:
+  measurement@lsst:lasair.science_image.forced_photometry.{filter}.psf.flags.edge:
   - diaSourcesList#forced_PsfFlux_flag_edge
-  measurement@lsst:lasair.forced_photometry.{filter}.psf.flags.no_good_pixels:
+  measurement@lsst:lasair.science_image.forced_photometry.{filter}.psf.flags.no_good_pixels:
   - diaSourcesList#forced_PsfFlux_flag_noGoodPixels
   measurement@lsst:lasair.reference_image.forced_photometry.{filter}.psf.flux:
   - diaSourcesList#templateFlux
@@ -516,6 +511,8 @@ mappings:
   measurement@lsst:lasair.photometry.{filter}.upper_limit:
   - diaSourcesList#band
   measurement@lsst:lasair.forced_photometry.{filter}:
+  - diaForcedSourcesList#band
+  measurement@lsst:lasair.science_image.forced_photometry.{filter}:
   - diaSourcesList#band
   - diaForcedSourcesList#band
   lightcurve@lsst:lasair.points.identity.source_id:
@@ -825,7 +822,7 @@ transforms:
       map:
         0: null
       skip_null: true
-  measurement@lsst:lasair.forced_photometry.{filter}.psf.flags.failed:
+  measurement@lsst:lasair.science_image.forced_photometry.{filter}.psf.flags.failed:
     diaSourcesList#forced_PsfFlux_flag:
       type: value_map
       map:
@@ -833,7 +830,7 @@ transforms:
         1: true
       default: null
       skip_null: true
-  measurement@lsst:lasair.forced_photometry.{filter}.psf.flags.edge:
+  measurement@lsst:lasair.science_image.forced_photometry.{filter}.psf.flags.edge:
     diaSourcesList#forced_PsfFlux_flag_edge:
       type: value_map
       map:
@@ -841,7 +838,7 @@ transforms:
         1: true
       default: null
       skip_null: true
-  measurement@lsst:lasair.forced_photometry.{filter}.psf.flags.no_good_pixels:
+  measurement@lsst:lasair.science_image.forced_photometry.{filter}.psf.flags.no_good_pixels:
     diaSourcesList#forced_PsfFlux_flag_noGoodPixels:
       type: value_map
       map:
@@ -1399,113 +1396,77 @@ transforms:
       skip_null: true
     object#diaObject.y_psfFluxSigma:
       skip_null: true
-  summary@lsst:lasair.forced_photometry.u.psf.flux.mean:
-    object#lasairData.u_fpFluxMean:
-      skip_null: true
+  summary@lsst:lasair.science_image.forced_photometry.u.psf.flux.mean:
     object#lasairData.u_scienceFluxMean:
-      requires_missing: [lasairData.u_fpFluxMean, lasairData.u_fpFluxMeanErr]
       skip_null: true
     object#diaObject.u_scienceFluxMean:
-      requires_missing: [lasairData.u_fpFluxMean, lasairData.u_fpFluxMeanErr, lasairData.u_scienceFluxMean, lasairData.u_scienceFluxMeanErr]
+      requires_missing: [lasairData.u_scienceFluxMean, lasairData.u_scienceFluxMeanErr]
       skip_null: true
-  summary@lsst:lasair.forced_photometry.u.psf.flux.mean.error:
-    object#lasairData.u_fpFluxMeanErr:
-      skip_null: true
+  summary@lsst:lasair.science_image.forced_photometry.u.psf.flux.mean.error:
     object#lasairData.u_scienceFluxMeanErr:
-      requires_missing: [lasairData.u_fpFluxMean, lasairData.u_fpFluxMeanErr]
       skip_null: true
     object#diaObject.u_scienceFluxMeanErr:
-      requires_missing: [lasairData.u_fpFluxMean, lasairData.u_fpFluxMeanErr, lasairData.u_scienceFluxMean, lasairData.u_scienceFluxMeanErr]
+      requires_missing: [lasairData.u_scienceFluxMean, lasairData.u_scienceFluxMeanErr]
       skip_null: true
-  summary@lsst:lasair.forced_photometry.g.psf.flux.mean:
-    object#lasairData.g_fpFluxMean:
-      skip_null: true
+  summary@lsst:lasair.science_image.forced_photometry.g.psf.flux.mean:
     object#lasairData.g_scienceFluxMean:
-      requires_missing: [lasairData.g_fpFluxMean, lasairData.g_fpFluxMeanErr]
       skip_null: true
     object#diaObject.g_scienceFluxMean:
-      requires_missing: [lasairData.g_fpFluxMean, lasairData.g_fpFluxMeanErr, lasairData.g_scienceFluxMean, lasairData.g_scienceFluxMeanErr]
+      requires_missing: [lasairData.g_scienceFluxMean, lasairData.g_scienceFluxMeanErr]
       skip_null: true
-  summary@lsst:lasair.forced_photometry.g.psf.flux.mean.error:
-    object#lasairData.g_fpFluxMeanErr:
-      skip_null: true
+  summary@lsst:lasair.science_image.forced_photometry.g.psf.flux.mean.error:
     object#lasairData.g_scienceFluxMeanErr:
-      requires_missing: [lasairData.g_fpFluxMean, lasairData.g_fpFluxMeanErr]
       skip_null: true
     object#diaObject.g_scienceFluxMeanErr:
-      requires_missing: [lasairData.g_fpFluxMean, lasairData.g_fpFluxMeanErr, lasairData.g_scienceFluxMean, lasairData.g_scienceFluxMeanErr]
+      requires_missing: [lasairData.g_scienceFluxMean, lasairData.g_scienceFluxMeanErr]
       skip_null: true
-  summary@lsst:lasair.forced_photometry.r.psf.flux.mean:
-    object#lasairData.r_fpFluxMean:
-      skip_null: true
+  summary@lsst:lasair.science_image.forced_photometry.r.psf.flux.mean:
     object#lasairData.r_scienceFluxMean:
-      requires_missing: [lasairData.r_fpFluxMean, lasairData.r_fpFluxMeanErr]
       skip_null: true
     object#diaObject.r_scienceFluxMean:
-      requires_missing: [lasairData.r_fpFluxMean, lasairData.r_fpFluxMeanErr, lasairData.r_scienceFluxMean, lasairData.r_scienceFluxMeanErr]
+      requires_missing: [lasairData.r_scienceFluxMean, lasairData.r_scienceFluxMeanErr]
       skip_null: true
-  summary@lsst:lasair.forced_photometry.r.psf.flux.mean.error:
-    object#lasairData.r_fpFluxMeanErr:
-      skip_null: true
+  summary@lsst:lasair.science_image.forced_photometry.r.psf.flux.mean.error:
     object#lasairData.r_scienceFluxMeanErr:
-      requires_missing: [lasairData.r_fpFluxMean, lasairData.r_fpFluxMeanErr]
       skip_null: true
     object#diaObject.r_scienceFluxMeanErr:
-      requires_missing: [lasairData.r_fpFluxMean, lasairData.r_fpFluxMeanErr, lasairData.r_scienceFluxMean, lasairData.r_scienceFluxMeanErr]
+      requires_missing: [lasairData.r_scienceFluxMean, lasairData.r_scienceFluxMeanErr]
       skip_null: true
-  summary@lsst:lasair.forced_photometry.i.psf.flux.mean:
-    object#lasairData.i_fpFluxMean:
-      skip_null: true
+  summary@lsst:lasair.science_image.forced_photometry.i.psf.flux.mean:
     object#lasairData.i_scienceFluxMean:
-      requires_missing: [lasairData.i_fpFluxMean, lasairData.i_fpFluxMeanErr]
       skip_null: true
     object#diaObject.i_scienceFluxMean:
-      requires_missing: [lasairData.i_fpFluxMean, lasairData.i_fpFluxMeanErr, lasairData.i_scienceFluxMean, lasairData.i_scienceFluxMeanErr]
+      requires_missing: [lasairData.i_scienceFluxMean, lasairData.i_scienceFluxMeanErr]
       skip_null: true
-  summary@lsst:lasair.forced_photometry.i.psf.flux.mean.error:
-    object#lasairData.i_fpFluxMeanErr:
-      skip_null: true
+  summary@lsst:lasair.science_image.forced_photometry.i.psf.flux.mean.error:
     object#lasairData.i_scienceFluxMeanErr:
-      requires_missing: [lasairData.i_fpFluxMean, lasairData.i_fpFluxMeanErr]
       skip_null: true
     object#diaObject.i_scienceFluxMeanErr:
-      requires_missing: [lasairData.i_fpFluxMean, lasairData.i_fpFluxMeanErr, lasairData.i_scienceFluxMean, lasairData.i_scienceFluxMeanErr]
+      requires_missing: [lasairData.i_scienceFluxMean, lasairData.i_scienceFluxMeanErr]
       skip_null: true
-  summary@lsst:lasair.forced_photometry.z.psf.flux.mean:
-    object#lasairData.z_fpFluxMean:
-      skip_null: true
+  summary@lsst:lasair.science_image.forced_photometry.z.psf.flux.mean:
     object#lasairData.z_scienceFluxMean:
-      requires_missing: [lasairData.z_fpFluxMean, lasairData.z_fpFluxMeanErr]
       skip_null: true
     object#diaObject.z_scienceFluxMean:
-      requires_missing: [lasairData.z_fpFluxMean, lasairData.z_fpFluxMeanErr, lasairData.z_scienceFluxMean, lasairData.z_scienceFluxMeanErr]
+      requires_missing: [lasairData.z_scienceFluxMean, lasairData.z_scienceFluxMeanErr]
       skip_null: true
-  summary@lsst:lasair.forced_photometry.z.psf.flux.mean.error:
-    object#lasairData.z_fpFluxMeanErr:
-      skip_null: true
+  summary@lsst:lasair.science_image.forced_photometry.z.psf.flux.mean.error:
     object#lasairData.z_scienceFluxMeanErr:
-      requires_missing: [lasairData.z_fpFluxMean, lasairData.z_fpFluxMeanErr]
       skip_null: true
     object#diaObject.z_scienceFluxMeanErr:
-      requires_missing: [lasairData.z_fpFluxMean, lasairData.z_fpFluxMeanErr, lasairData.z_scienceFluxMean, lasairData.z_scienceFluxMeanErr]
+      requires_missing: [lasairData.z_scienceFluxMean, lasairData.z_scienceFluxMeanErr]
       skip_null: true
-  summary@lsst:lasair.forced_photometry.y.psf.flux.mean:
-    object#lasairData.y_fpFluxMean:
-      skip_null: true
+  summary@lsst:lasair.science_image.forced_photometry.y.psf.flux.mean:
     object#lasairData.y_scienceFluxMean:
-      requires_missing: [lasairData.y_fpFluxMean, lasairData.y_fpFluxMeanErr]
       skip_null: true
     object#diaObject.y_scienceFluxMean:
-      requires_missing: [lasairData.y_fpFluxMean, lasairData.y_fpFluxMeanErr, lasairData.y_scienceFluxMean, lasairData.y_scienceFluxMeanErr]
+      requires_missing: [lasairData.y_scienceFluxMean, lasairData.y_scienceFluxMeanErr]
       skip_null: true
-  summary@lsst:lasair.forced_photometry.y.psf.flux.mean.error:
-    object#lasairData.y_fpFluxMeanErr:
-      skip_null: true
+  summary@lsst:lasair.science_image.forced_photometry.y.psf.flux.mean.error:
     object#lasairData.y_scienceFluxMeanErr:
-      requires_missing: [lasairData.y_fpFluxMean, lasairData.y_fpFluxMeanErr]
       skip_null: true
     object#diaObject.y_scienceFluxMeanErr:
-      requires_missing: [lasairData.y_fpFluxMean, lasairData.y_fpFluxMeanErr, lasairData.y_scienceFluxMean, lasairData.y_scienceFluxMeanErr]
+      requires_missing: [lasairData.y_scienceFluxMean, lasairData.y_scienceFluxMeanErr]
       skip_null: true
   summary@lsst:lasair.time.snapshot_mjd:
     object#lasairData.validityStartMjdTai:

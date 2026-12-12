@@ -1721,16 +1721,20 @@ def _lower_fragment_intent(
             new_references.extend(getattr(step, "required_components", ()))
             if getattr(step, "predicate", None) is not None:
                 new_references.extend(iter_semantic_references(step.predicate))
-        from alertissimo.data_layer.semantic_model.semantic_paths import quantity_namespace_version
+        from alertissimo.data_layer.semantic_model.semantic_paths import (
+            RUBIN_FORCED_IMAGE_VERSION, quantity_namespace_version,
+        )
         sources = [source for step in steps for source in getattr(step, "sources", ()) or ()]
         lasair_lsst_possible = not sources or any(
             source.broker in (None, "lasair") and source.origin in (None, "lsst") for source in sources
         )
         antares_sources = [source for source in sources if source.broker in (None, "antares")]
+        origins = {source.origin for source in sources if source.origin}
         namespace_version = max((quantity_namespace_version(
             path, lasair_lsst_possible=lasair_lsst_possible, classification_membership=True,
             antares_possible=not sources or bool(antares_sources),
             antares_lsst_possible=not sources or any(source.origin in (None, "lsst") for source in antares_sources),
+            rubin_possible=not origins or "lsst" in origins,
         ) for path in (
             *(ref.qualified_record_type + "." + ref.field_path for ref in new_references),
             *(key.expression for key in view.order_by or ()),
@@ -1740,6 +1744,13 @@ def _lower_fragment_intent(
             *("classification@r0b_lvra:lasair" for step in new_steps if
               isinstance(step, GetClassificationStep) and step.classifier == "r0b_lvra"),
         )), default=1)
+        if base_workflow.dsl_version < RUBIN_FORCED_IMAGE_VERSION <= namespace_version:
+            prefix_origins = {source.origin for step in base_workflow.steps for source in step.sources if source.origin}
+            if not prefix_origins or "lsst" in prefix_origins:
+                raise ValueError(
+                    "Rubin forced-photometry image paths changed in version 39; "
+                    "start a fresh workflow to use them with old Rubin material"
+                )
         spelling_version = 22 if (
             any(literal_parameters(ref.ontology_path) for ref in new_references)
             or any(literal_parameters(key.expression) for key in view.order_by or ())

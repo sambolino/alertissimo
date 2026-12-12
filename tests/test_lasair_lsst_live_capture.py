@@ -167,7 +167,7 @@ def test_lsst_non_crossmatch_aliases_keep_packet_units_and_unknowns(variant, bra
     assert summary.get('photometry.g.psf.flux.maximum_slope') is None
     assert summary.get('photometry.g.psf.flux.measurement_count') == row['g_psfFluxNdata']
     for band in ('g', 'r'):
-        path = f'forced_photometry.{band}.psf.flux.mean'
+        path = f'science_image.forced_photometry.{band}.psf.flux.mean'
         assert summary.get(path) == row[f'{band}_scienceFluxMean']
         assert summary.get(path + '.error') == row[f'{band}_scienceFluxMeanErr']
     if branch == 'lasairData':
@@ -195,10 +195,11 @@ def test_lsst_forced_means_do_not_mix_unit_compatible_but_distinct_input_familie
     second.update(trailAlgorithm=99, trail_flag=None)
     portfolio = _build('object', payload)
     summary = next(record for record in portfolio.records if record.semantic_type == 'summary@lsst:lasair')
-    assert summary.get('forced_photometry.g.psf.flux.mean') == 0.0
-    assert summary.get('forced_photometry.g.psf.flux.mean.error') is None
-    assert summary.get('forced_photometry.i.psf.flux.mean') == -1.0
-    assert summary.get('forced_photometry.i.psf.flux.mean.error') is None
+    assert summary.get('forced_photometry.g.psf.flux.mean') is None
+    assert summary.get('science_image.forced_photometry.g.psf.flux.mean') == context['g_scienceFluxMean']
+    assert summary.get('science_image.forced_photometry.g.psf.flux.mean.error') == context['g_scienceFluxMeanErr']
+    assert summary.get('science_image.forced_photometry.i.psf.flux.mean') == -1.0
+    assert summary.get('science_image.forced_photometry.i.psf.flux.mean.error') is None
     detections = {r.get('identity.source_id'): r for r in portfolio.records if
                   r.semantic_type == 'measurement@lsst:lasair' and r.internal_source.payload_key == 'diaSourcesList'}
     resolved = detections[first['diaSourceId']]

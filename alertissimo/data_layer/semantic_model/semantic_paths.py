@@ -77,6 +77,7 @@ def quantity_namespace_version(
     semantic_path: str, *, fink_possible: bool = True, lasair_lsst_possible: bool = True,
     classification_membership: bool = False, antares_lsst_possible: bool = True,
     antares_possible: bool = True, summary_membership: bool = False,
+    rubin_possible: bool = True,
 ) -> int:
     """Version that assigns meaning to a previously generic semantic path.
 
@@ -88,6 +89,14 @@ def quantity_namespace_version(
         return 29
     noun, _, qualifiers = head.partition("@")
     producer, _, channel = qualifiers.partition(":")
+    if noun in {"measurement", "summary"}:
+        if tail == "science_image" or tail.startswith("science_image."):
+            return RUBIN_FORCED_IMAGE_VERSION
+        if (producer == "lsst" or producer in {"", "*", "dsl"} and rubin_possible) and (
+            re.fullmatch(r"forced_photometry(?:\.[^.]+(?:\.psf)?)?", tail)
+            or re.match(r"^forced_photometry\.[^.]+\.psf\.(?:flux|flags)(?:\.|$)", tail)
+        ):
+            return RUBIN_FORCED_IMAGE_VERSION
     rename = _output_rename(semantic_path)
     if rename is not None and rename[1] in {PACKET_CATALOGUE_DISTANCE_VERSION, LASAIR_SHERLOCK_MATCH_VERSION}:
         return rename[1]
@@ -202,6 +211,7 @@ ANTARES_LOCUS_FEATURE_VERSION = 33
 PACKET_CATALOGUE_DISTANCE_VERSION = 34
 LASAIR_SHERLOCK_MATCH_VERSION = 35
 ALERCE_CATSHTM_CATALOGUE_VERSION = 36
+RUBIN_FORCED_IMAGE_VERSION = 39
 _ALERCE_CATALOGUE_RENAMES = {"wise": "wise_allsky", "decals": "decals_dr5", "ukidss": "ukidss_dr10"}
 # Retired shared photometry leaves had a single mapped source: ANTARES/LSST.
 _ANTARES_PHOTOMETRY_RENAMES = {
@@ -238,6 +248,10 @@ def _output_rename(semantic_path: str, workflow_version: int | None = None):
     producer, colon, channel = qualifier.partition(":")
     producer = producer if at and producer not in {"dsl", "*"} else None
     channel = channel if colon else None
+    if (producer == "lsst" and noun == "summary"
+        and re.match(r"^forced_photometry\.[^.]+\.psf\.flux\.mean(?:\.|$)", tail)
+        and (workflow_version is None or workflow_version < RUBIN_FORCED_IMAGE_VERSION)):
+        return head + ".science_image." + tail, RUBIN_FORCED_IMAGE_VERSION
     if (noun == "crossmatch" and channel in (None, "*", "alerce")
         and producer in _ALERCE_CATALOGUE_RENAMES
         and (workflow_version is None or workflow_version < ALERCE_CATSHTM_CATALOGUE_VERSION)):

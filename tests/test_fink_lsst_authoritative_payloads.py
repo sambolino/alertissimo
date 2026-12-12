@@ -224,7 +224,7 @@ def test_real_source_and_boolean_not_end_to_end(tmp_path):
     assert len(records) == 2
     first, second = map(lambda record: dict(record.fields), records)
     band = row["r:band"]
-    exact = {"identity.object_id": "r:diaObjectId", "identity.source_id": "r:diaSourceId", "identity.visit_id": "r:visit", "identity.detector_id": "r:detector", "time.mjd": "r:midpointMjdTai", "position.ra": "r:ra", "position.dec": "r:dec", "position.ra.error": "r:raErr", "position.dec.error": "r:decErr", "position.ra_dec_covariance": "r:ra_dec_Cov", "position.image_x": "r:x", "position.image_x.error": "r:xErr", "position.image_y": "r:y", "position.image_y.error": "r:yErr", f"photometry.{band}.psf.flux": "r:psfFlux", f"photometry.{band}.psf.flux.error": "r:psfFluxErr", f"forced_photometry.{band}.psf.flux": "r:scienceFlux", f"forced_photometry.{band}.psf.flux.error": "r:scienceFluxErr", f"forced_photometry.{band}.psf.flags.failed": "r:forced_PsfFlux_flag", f"forced_photometry.{band}.psf.flags.edge": "r:forced_PsfFlux_flag_edge", f"forced_photometry.{band}.psf.flags.no_good_pixels": "r:forced_PsfFlux_flag_noGoodPixels", f"reference_image.forced_photometry.{band}.psf.flux": "r:templateFlux", f"reference_image.forced_photometry.{band}.psf.flux.error": "r:templateFluxErr", f"photometry.{band}.psf.fit_chi2": "r:psfChi2", f"photometry.{band}.psf.fit_ndata": "r:psfNdata", f"photometry.{band}.aperture.flux": "r:apFlux", f"photometry.{band}.aperture.flux.error": "r:apFluxErr", "quality.signal_to_noise": "r:snr", "quality.reliability": "r:reliability", "image_metrics.centroid_flag": "r:centroid_flag", "image_metrics.dipole.ndata": "r:dipoleNdata", "image_metrics.trail.ndata": "r:trailNdata", "image_metrics.trail.flag_edge": "r:trail_flag_edge"}
+    exact = {"identity.object_id": "r:diaObjectId", "identity.source_id": "r:diaSourceId", "identity.visit_id": "r:visit", "identity.detector_id": "r:detector", "time.mjd": "r:midpointMjdTai", "position.ra": "r:ra", "position.dec": "r:dec", "position.ra.error": "r:raErr", "position.dec.error": "r:decErr", "position.ra_dec_covariance": "r:ra_dec_Cov", "position.image_x": "r:x", "position.image_x.error": "r:xErr", "position.image_y": "r:y", "position.image_y.error": "r:yErr", f"photometry.{band}.psf.flux": "r:psfFlux", f"photometry.{band}.psf.flux.error": "r:psfFluxErr", f"science_image.forced_photometry.{band}.psf.flux": "r:scienceFlux", f"science_image.forced_photometry.{band}.psf.flux.error": "r:scienceFluxErr", f"science_image.forced_photometry.{band}.psf.flags.failed": "r:forced_PsfFlux_flag", f"science_image.forced_photometry.{band}.psf.flags.edge": "r:forced_PsfFlux_flag_edge", f"science_image.forced_photometry.{band}.psf.flags.no_good_pixels": "r:forced_PsfFlux_flag_noGoodPixels", f"reference_image.forced_photometry.{band}.psf.flux": "r:templateFlux", f"reference_image.forced_photometry.{band}.psf.flux.error": "r:templateFluxErr", f"photometry.{band}.psf.fit_chi2": "r:psfChi2", f"photometry.{band}.psf.fit_ndata": "r:psfNdata", f"photometry.{band}.aperture.flux": "r:apFlux", f"photometry.{band}.aperture.flux.error": "r:apFluxErr", "quality.signal_to_noise": "r:snr", "quality.reliability": "r:reliability", "image_metrics.centroid_flag": "r:centroid_flag", "image_metrics.dipole.ndata": "r:dipoleNdata", "image_metrics.trail.ndata": "r:trailNdata", "image_metrics.trail.flag_edge": "r:trail_flag_edge"}
     assert all(first[semantic] == row[raw] for semantic, raw in exact.items())
     assert first["image_metrics.is_positive"] is True and second["image_metrics.is_positive"] is False
 
@@ -413,23 +413,68 @@ def test_science_image_forced_means_preserve_the_native_object_values():
     rows = fixture("objects")
     summary = summary_at("objects", rows)
     for band in "ugrizy":
-        leaf = f"forced_photometry.{band}.psf.flux.mean"
+        leaf = f"science_image.forced_photometry.{band}.psf.flux.mean"
         assert summary.get(leaf) == rows[0][f"r:{band}_scienceFluxMean"]
         assert summary.get(leaf + ".error") == rows[0][f"r:{band}_scienceFluxMeanErr"]
 
-    g_mean = "forced_photometry.g.psf.flux.mean"
+    g_mean = "science_image.forced_photometry.g.psf.flux.mean"
     cone = summary_at("conesearch", fixture("coverage_depth")["science_flux_cone"]["payload"])
     assert cone.get(g_mean) == summary.get(g_mean) == 4003.887
     assert cone.get(g_mean + ".error") == summary.get(g_mean + ".error") == 68.35306
     assert "photometry.g.psf.flux.mean" not in cone.fields
 
-    # The newer error must not be attached to the legacy mean.
-    legacy = summary_at("objects", [{**rows[0], "r:g_fpFluxMean": -10.0}])
-    assert legacy.get(g_mean) == -10.0
-    assert legacy.get(g_mean + ".error") is None
-    paired = summary_at("objects", [{**rows[0], "r:g_fpFluxMean": -10.0, "r:g_fpFluxMeanErr": 2.0}])
-    assert paired.get(g_mean) == -10.0
-    assert paired.get(g_mean + ".error") == 2.0
+    # Legacy aggregates have no established image or unit in the capture.
+    legacy = summary_at("objects", [{**rows[0], "r:g_fpFluxMean": -10.0, "r:g_fpFluxMeanErr": 2.0}])
+    assert legacy.get(g_mean) == summary.get(g_mean)
+    assert legacy.get(g_mean + ".error") == summary.get(g_mean + ".error")
+    assert legacy.get("forced_photometry.g.psf.flux.mean") is None
+
+
+def test_at_2026qhm_keeps_visit_and_difference_forced_fluxes_at_the_same_epoch():
+    epoch = 61230.417929722
+    records = {}
+    for endpoint in ("sources", "fp"):
+        row, = [row for row in fixture(endpoint) if row["r:midpointMjdTai"] == epoch and row["r:band"] == "r"]
+        execution = ExecutionResult([row], InternalExecutionProvenance(
+            InternalExecutionId(f"execution:at2026qhm:{endpoint}"), "fink", "lsst", endpoint,
+        ))
+        portfolio, = build_portfolios_from_execution(execution, validate_semantic_model=True)
+        records[endpoint], = portfolio.records_of_type("measurement@lsst:fink")
+        assert records[endpoint].get("time.mjd") == epoch
+        assert records[endpoint].get("identity.object_id") == 170587117485817955
+        assert records[endpoint].get("science_image.forced_photometry.r.psf.flux.error") == row["r:scienceFluxErr"]
+        if endpoint == "fp":
+            lightcurve, = portfolio.records_of_type("lightcurve@lsst:fink")
+            point, = lightcurve.get("forced_photometry_points")
+            assert point["forced_photometry.r.psf.flux"] == 2695.3289
+            assert point["forced_photometry.r.psf.flux.error"] == row["r:psfFluxErr"]
+
+    assert records["sources"].get("photometry.r.psf.flux") == 2630.4128
+    assert records["sources"].get("forced_photometry.r.psf.flux") is None
+    assert records["sources"].get("science_image.forced_photometry.r.psf.flux") == 5706.092
+    assert records["fp"].get("forced_photometry.r.psf.flux") == 2695.3289
+    assert records["fp"].get("science_image.forced_photometry.r.psf.flux") == 5581.43
+
+    from alertissimo.api import execute_dsl
+
+    class CaptureExecutor:
+        def execute(self, broker, origin, endpoint, params=None, headers=None):
+            return ExecutionResult(fixture(endpoint), InternalExecutionProvenance(
+                InternalExecutionId(f"execution:documented:{endpoint}"), broker, origin, endpoint,
+                params=dict(params or {}),
+            ))
+
+    # On the same r-band measurement, the forced difference flux is positive
+    # and below 3000 nJy, while the associated visit flux exceeds 5500 nJy.
+    program = (
+        "object 170587117485817955 from lsst via fink\n"
+        "with lightcurve.forced_photometry_points via fink\n"
+        "filter count(measurement@lsst:fink where forced_photometry.r.psf.flux > 0 and "
+        "forced_photometry.r.psf.flux < 3000 and science_image.forced_photometry.r.psf.flux > 5500) >= 1"
+    )
+    result = execute_dsl(program, executor=CaptureExecutor(), continue_from=None)
+    assert result.workflow.dsl_version == 39
+    assert len(result.portfolios) == 1
 
 
 @pytest.mark.parametrize(("route", "capture", "expected"), [

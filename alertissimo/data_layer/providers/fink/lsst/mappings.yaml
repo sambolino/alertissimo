@@ -124,14 +124,11 @@ mappings:
   summary@lsst:fink.photometry.u.psf.flux.sigma:
   - objects#r:u_psfFluxSigma
   - conesearch#r:u_psfFluxSigma
-  summary@lsst:fink.forced_photometry.u.psf.flux.mean:
-  - objects#r:u_fpFluxMean
-  - conesearch#r:u_fpFluxMean
+  # DiaObject scienceFluxMean and scienceFluxMeanErr. https://sdm-schemas.lsst.io/ppdb.html
+  summary@lsst:fink.science_image.forced_photometry.u.psf.flux.mean:
   - objects#r:u_scienceFluxMean
   - conesearch#r:u_scienceFluxMean
-  summary@lsst:fink.forced_photometry.u.psf.flux.mean.error:
-  - objects#r:u_fpFluxMeanErr
-  - conesearch#r:u_fpFluxMeanErr
+  summary@lsst:fink.science_image.forced_photometry.u.psf.flux.mean.error:
   - objects#r:u_scienceFluxMeanErr
   - conesearch#r:u_scienceFluxMeanErr
   summary@lsst:fink.photometry.g.psf.flux.error.mean:
@@ -158,14 +155,10 @@ mappings:
   summary@lsst:fink.photometry.g.psf.flux.sigma:
   - objects#r:g_psfFluxSigma
   - conesearch#r:g_psfFluxSigma
-  summary@lsst:fink.forced_photometry.g.psf.flux.mean:
-  - objects#r:g_fpFluxMean
-  - conesearch#r:g_fpFluxMean
+  summary@lsst:fink.science_image.forced_photometry.g.psf.flux.mean:
   - objects#r:g_scienceFluxMean
   - conesearch#r:g_scienceFluxMean
-  summary@lsst:fink.forced_photometry.g.psf.flux.mean.error:
-  - objects#r:g_fpFluxMeanErr
-  - conesearch#r:g_fpFluxMeanErr
+  summary@lsst:fink.science_image.forced_photometry.g.psf.flux.mean.error:
   - objects#r:g_scienceFluxMeanErr
   - conesearch#r:g_scienceFluxMeanErr
   summary@lsst:fink.photometry.r.psf.flux.error.mean:
@@ -192,14 +185,10 @@ mappings:
   summary@lsst:fink.photometry.r.psf.flux.sigma:
   - objects#r:r_psfFluxSigma
   - conesearch#r:r_psfFluxSigma
-  summary@lsst:fink.forced_photometry.r.psf.flux.mean:
-  - objects#r:r_fpFluxMean
-  - conesearch#r:r_fpFluxMean
+  summary@lsst:fink.science_image.forced_photometry.r.psf.flux.mean:
   - objects#r:r_scienceFluxMean
   - conesearch#r:r_scienceFluxMean
-  summary@lsst:fink.forced_photometry.r.psf.flux.mean.error:
-  - objects#r:r_fpFluxMeanErr
-  - conesearch#r:r_fpFluxMeanErr
+  summary@lsst:fink.science_image.forced_photometry.r.psf.flux.mean.error:
   - objects#r:r_scienceFluxMeanErr
   - conesearch#r:r_scienceFluxMeanErr
   summary@lsst:fink.photometry.i.psf.flux.error.mean:
@@ -226,14 +215,10 @@ mappings:
   summary@lsst:fink.photometry.i.psf.flux.sigma:
   - objects#r:i_psfFluxSigma
   - conesearch#r:i_psfFluxSigma
-  summary@lsst:fink.forced_photometry.i.psf.flux.mean:
-  - objects#r:i_fpFluxMean
-  - conesearch#r:i_fpFluxMean
+  summary@lsst:fink.science_image.forced_photometry.i.psf.flux.mean:
   - objects#r:i_scienceFluxMean
   - conesearch#r:i_scienceFluxMean
-  summary@lsst:fink.forced_photometry.i.psf.flux.mean.error:
-  - objects#r:i_fpFluxMeanErr
-  - conesearch#r:i_fpFluxMeanErr
+  summary@lsst:fink.science_image.forced_photometry.i.psf.flux.mean.error:
   - objects#r:i_scienceFluxMeanErr
   - conesearch#r:i_scienceFluxMeanErr
   summary@lsst:fink.photometry.z.psf.flux.error.mean:
@@ -260,14 +245,10 @@ mappings:
   summary@lsst:fink.photometry.z.psf.flux.sigma:
   - objects#r:z_psfFluxSigma
   - conesearch#r:z_psfFluxSigma
-  summary@lsst:fink.forced_photometry.z.psf.flux.mean:
-  - objects#r:z_fpFluxMean
-  - conesearch#r:z_fpFluxMean
+  summary@lsst:fink.science_image.forced_photometry.z.psf.flux.mean:
   - objects#r:z_scienceFluxMean
   - conesearch#r:z_scienceFluxMean
-  summary@lsst:fink.forced_photometry.z.psf.flux.mean.error:
-  - objects#r:z_fpFluxMeanErr
-  - conesearch#r:z_fpFluxMeanErr
+  summary@lsst:fink.science_image.forced_photometry.z.psf.flux.mean.error:
   - objects#r:z_scienceFluxMeanErr
   - conesearch#r:z_scienceFluxMeanErr
   summary@lsst:fink.photometry.y.psf.flux.error.mean:
@@ -294,14 +275,10 @@ mappings:
   summary@lsst:fink.photometry.y.psf.flux.sigma:
   - objects#r:y_psfFluxSigma
   - conesearch#r:y_psfFluxSigma
-  summary@lsst:fink.forced_photometry.y.psf.flux.mean:
-  - objects#r:y_fpFluxMean
-  - conesearch#r:y_fpFluxMean
+  summary@lsst:fink.science_image.forced_photometry.y.psf.flux.mean:
   - objects#r:y_scienceFluxMean
   - conesearch#r:y_scienceFluxMean
-  summary@lsst:fink.forced_photometry.y.psf.flux.mean.error:
-  - objects#r:y_fpFluxMeanErr
-  - conesearch#r:y_fpFluxMeanErr
+  summary@lsst:fink.science_image.forced_photometry.y.psf.flux.mean.error:
   - objects#r:y_scienceFluxMeanErr
   - conesearch#r:y_scienceFluxMeanErr
   measurement@lsst:fink.identity.source_id:
@@ -433,29 +410,37 @@ mappings:
   - conesearch#r:apFlux_flag_apertureTruncated
   - sso#r:apFlux_flag_apertureTruncated
   measurement@lsst:fink.forced_photometry.{filter}:
+  - fp#r:band
+  measurement@lsst:fink.science_image.forced_photometry.{filter}:
   - sources#r:band
   - conesearch#r:band
   - sso#r:band
   - fp#r:band
+  # DiaForcedSource difference-image psfFlux and psfFluxErr. https://sdm-schemas.lsst.io/ppdb.html
   measurement@lsst:fink.forced_photometry.{filter}.psf.flux:
+  - fp#r:psfFlux
+  # Rubin PPDB visit-image PSF flux and its uncertainty. https://sdm-schemas.lsst.io/ppdb.html
+  measurement@lsst:fink.science_image.forced_photometry.{filter}.psf.flux:
   - sources#r:scienceFlux
   - conesearch#r:scienceFlux
   - sso#r:scienceFlux
-  - fp#r:psfFlux
+  - fp#r:scienceFlux
   measurement@lsst:fink.forced_photometry.{filter}.psf.flux.error:
+  - fp#r:psfFluxErr
+  measurement@lsst:fink.science_image.forced_photometry.{filter}.psf.flux.error:
   - sources#r:scienceFluxErr
   - conesearch#r:scienceFluxErr
   - sso#r:scienceFluxErr
-  - fp#r:psfFluxErr
-  measurement@lsst:fink.forced_photometry.{filter}.psf.flags.failed:
+  - fp#r:scienceFluxErr
+  measurement@lsst:fink.science_image.forced_photometry.{filter}.psf.flags.failed:
   - sources#r:forced_PsfFlux_flag
   - conesearch#r:forced_PsfFlux_flag
   - sso#r:forced_PsfFlux_flag
-  measurement@lsst:fink.forced_photometry.{filter}.psf.flags.edge:
+  measurement@lsst:fink.science_image.forced_photometry.{filter}.psf.flags.edge:
   - sources#r:forced_PsfFlux_flag_edge
   - conesearch#r:forced_PsfFlux_flag_edge
   - sso#r:forced_PsfFlux_flag_edge
-  measurement@lsst:fink.forced_photometry.{filter}.psf.flags.no_good_pixels:
+  measurement@lsst:fink.science_image.forced_photometry.{filter}.psf.flags.no_good_pixels:
   - sources#r:forced_PsfFlux_flag_noGoodPixels
   - conesearch#r:forced_PsfFlux_flag_noGoodPixels
   - sso#r:forced_PsfFlux_flag_noGoodPixels
@@ -1078,95 +1063,59 @@ transforms:
       skip_null: true
       note: Latest input mid-exposure time covering the DiaSource centroid, in TAI MJD.
     conesearch#r:templateMjdMax: *template_last_mjd
-  summary@lsst:fink.forced_photometry.u.psf.flux.mean:
-    objects#r:u_fpFluxMean: {skip_null: true}
-    conesearch#r:u_fpFluxMean: {skip_null: true}
+  summary@lsst:fink.science_image.forced_photometry.u.psf.flux.mean:
     objects#r:u_scienceFluxMean: &u_science_flux_mean
-      requires_missing: [r:u_fpFluxMean, r:u_fpFluxMeanErr]
       skip_null: true
       note: DiaObject aggregate of science-image forced PSF flux, in nJy.
     conesearch#r:u_scienceFluxMean: *u_science_flux_mean
-  summary@lsst:fink.forced_photometry.u.psf.flux.mean.error:
-    objects#r:u_fpFluxMeanErr: {skip_null: true}
-    conesearch#r:u_fpFluxMeanErr: {skip_null: true}
+  summary@lsst:fink.science_image.forced_photometry.u.psf.flux.mean.error:
     objects#r:u_scienceFluxMeanErr: &u_science_flux_mean_error
-      requires_missing: [r:u_fpFluxMean, r:u_fpFluxMeanErr]
       skip_null: true
       type: positive_float
       note: Standard error on the DiaObject science-image forced PSF mean, in nJy.
     conesearch#r:u_scienceFluxMeanErr: *u_science_flux_mean_error
-  summary@lsst:fink.forced_photometry.g.psf.flux.mean:
-    objects#r:g_fpFluxMean: {skip_null: true}
-    conesearch#r:g_fpFluxMean: {skip_null: true}
+  summary@lsst:fink.science_image.forced_photometry.g.psf.flux.mean:
     objects#r:g_scienceFluxMean: &g_science_flux_mean
-      requires_missing: [r:g_fpFluxMean, r:g_fpFluxMeanErr]
       skip_null: true
     conesearch#r:g_scienceFluxMean: *g_science_flux_mean
-  summary@lsst:fink.forced_photometry.g.psf.flux.mean.error:
-    objects#r:g_fpFluxMeanErr: {skip_null: true}
-    conesearch#r:g_fpFluxMeanErr: {skip_null: true}
+  summary@lsst:fink.science_image.forced_photometry.g.psf.flux.mean.error:
     objects#r:g_scienceFluxMeanErr: &g_science_flux_mean_error
-      requires_missing: [r:g_fpFluxMean, r:g_fpFluxMeanErr]
       skip_null: true
       type: positive_float
     conesearch#r:g_scienceFluxMeanErr: *g_science_flux_mean_error
-  summary@lsst:fink.forced_photometry.r.psf.flux.mean:
-    objects#r:r_fpFluxMean: {skip_null: true}
-    conesearch#r:r_fpFluxMean: {skip_null: true}
+  summary@lsst:fink.science_image.forced_photometry.r.psf.flux.mean:
     objects#r:r_scienceFluxMean: &r_science_flux_mean
-      requires_missing: [r:r_fpFluxMean, r:r_fpFluxMeanErr]
       skip_null: true
     conesearch#r:r_scienceFluxMean: *r_science_flux_mean
-  summary@lsst:fink.forced_photometry.r.psf.flux.mean.error:
-    objects#r:r_fpFluxMeanErr: {skip_null: true}
-    conesearch#r:r_fpFluxMeanErr: {skip_null: true}
+  summary@lsst:fink.science_image.forced_photometry.r.psf.flux.mean.error:
     objects#r:r_scienceFluxMeanErr: &r_science_flux_mean_error
-      requires_missing: [r:r_fpFluxMean, r:r_fpFluxMeanErr]
       skip_null: true
       type: positive_float
     conesearch#r:r_scienceFluxMeanErr: *r_science_flux_mean_error
-  summary@lsst:fink.forced_photometry.i.psf.flux.mean:
-    objects#r:i_fpFluxMean: {skip_null: true}
-    conesearch#r:i_fpFluxMean: {skip_null: true}
+  summary@lsst:fink.science_image.forced_photometry.i.psf.flux.mean:
     objects#r:i_scienceFluxMean: &i_science_flux_mean
-      requires_missing: [r:i_fpFluxMean, r:i_fpFluxMeanErr]
       skip_null: true
     conesearch#r:i_scienceFluxMean: *i_science_flux_mean
-  summary@lsst:fink.forced_photometry.i.psf.flux.mean.error:
-    objects#r:i_fpFluxMeanErr: {skip_null: true}
-    conesearch#r:i_fpFluxMeanErr: {skip_null: true}
+  summary@lsst:fink.science_image.forced_photometry.i.psf.flux.mean.error:
     objects#r:i_scienceFluxMeanErr: &i_science_flux_mean_error
-      requires_missing: [r:i_fpFluxMean, r:i_fpFluxMeanErr]
       skip_null: true
       type: positive_float
     conesearch#r:i_scienceFluxMeanErr: *i_science_flux_mean_error
-  summary@lsst:fink.forced_photometry.z.psf.flux.mean:
-    objects#r:z_fpFluxMean: {skip_null: true}
-    conesearch#r:z_fpFluxMean: {skip_null: true}
+  summary@lsst:fink.science_image.forced_photometry.z.psf.flux.mean:
     objects#r:z_scienceFluxMean: &z_science_flux_mean
-      requires_missing: [r:z_fpFluxMean, r:z_fpFluxMeanErr]
       skip_null: true
     conesearch#r:z_scienceFluxMean: *z_science_flux_mean
-  summary@lsst:fink.forced_photometry.z.psf.flux.mean.error:
-    objects#r:z_fpFluxMeanErr: {skip_null: true}
-    conesearch#r:z_fpFluxMeanErr: {skip_null: true}
+  summary@lsst:fink.science_image.forced_photometry.z.psf.flux.mean.error:
     objects#r:z_scienceFluxMeanErr: &z_science_flux_mean_error
-      requires_missing: [r:z_fpFluxMean, r:z_fpFluxMeanErr]
       skip_null: true
       type: positive_float
     conesearch#r:z_scienceFluxMeanErr: *z_science_flux_mean_error
-  summary@lsst:fink.forced_photometry.y.psf.flux.mean:
-    objects#r:y_fpFluxMean: {skip_null: true}
-    conesearch#r:y_fpFluxMean: {skip_null: true}
+  summary@lsst:fink.science_image.forced_photometry.y.psf.flux.mean:
     objects#r:y_scienceFluxMean: &y_science_flux_mean
-      requires_missing: [r:y_fpFluxMean, r:y_fpFluxMeanErr]
       skip_null: true
     conesearch#r:y_scienceFluxMean: *y_science_flux_mean
-  summary@lsst:fink.forced_photometry.y.psf.flux.mean.error:
-    objects#r:y_fpFluxMeanErr: {skip_null: true}
-    conesearch#r:y_fpFluxMeanErr: {skip_null: true}
+  summary@lsst:fink.science_image.forced_photometry.y.psf.flux.mean.error:
     objects#r:y_scienceFluxMeanErr: &y_science_flux_mean_error
-      requires_missing: [r:y_fpFluxMean, r:y_fpFluxMeanErr]
       skip_null: true
       type: positive_float
     conesearch#r:y_scienceFluxMeanErr: *y_science_flux_mean_error
