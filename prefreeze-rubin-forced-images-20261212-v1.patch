@@ -1,0 +1,1985 @@
+diff --git a/alertissimo/data_layer/providers/alerce/lsst/mappings.yaml b/alertissimo/data_layer/providers/alerce/lsst/mappings.yaml
+index 5c4ebe01df56b09beee4005b5b493d10c2686622..08ec80f2aea6bfe3ca8dbf5fbb2d0263d619cd30 100644
+--- a/alertissimo/data_layer/providers/alerce/lsst/mappings.yaml
++++ b/alertissimo/data_layer/providers/alerce/lsst/mappings.yaml
+@@ -490,9 +490,10 @@ mappings:
+   - query_magstats#u_psfFluxMaxSlope
+   summary@lsst:alerce.photometry.u.psf.flux.error.mean:
+   - query_magstats#u_psfFluxErrMean
+-  summary@lsst:alerce.forced_photometry.u.psf.flux.mean:
++  # DiaObject scienceFluxMean and scienceFluxMeanErr. https://sdm-schemas.lsst.io/ppdb.html
++  summary@lsst:alerce.science_image.forced_photometry.u.psf.flux.mean:
+   - query_magstats#u_scienceFluxMean
+-  summary@lsst:alerce.forced_photometry.u.psf.flux.mean.error:
++  summary@lsst:alerce.science_image.forced_photometry.u.psf.flux.mean.error:
+   - query_magstats#u_scienceFluxMeanErr
+   summary@lsst:alerce.photometry.g.psf.flux.mean:
+   - query_magstats#g_psfFluxMean
+@@ -510,9 +511,9 @@ mappings:
+   - query_magstats#g_psfFluxMaxSlope
+   summary@lsst:alerce.photometry.g.psf.flux.error.mean:
+   - query_magstats#g_psfFluxErrMean
+-  summary@lsst:alerce.forced_photometry.g.psf.flux.mean:
++  summary@lsst:alerce.science_image.forced_photometry.g.psf.flux.mean:
+   - query_magstats#g_scienceFluxMean
+-  summary@lsst:alerce.forced_photometry.g.psf.flux.mean.error:
++  summary@lsst:alerce.science_image.forced_photometry.g.psf.flux.mean.error:
+   - query_magstats#g_scienceFluxMeanErr
+   summary@lsst:alerce.photometry.r.psf.flux.mean:
+   - query_magstats#r_psfFluxMean
+@@ -530,9 +531,9 @@ mappings:
+   - query_magstats#r_psfFluxMaxSlope
+   summary@lsst:alerce.photometry.r.psf.flux.error.mean:
+   - query_magstats#r_psfFluxErrMean
+-  summary@lsst:alerce.forced_photometry.r.psf.flux.mean:
++  summary@lsst:alerce.science_image.forced_photometry.r.psf.flux.mean:
+   - query_magstats#r_scienceFluxMean
+-  summary@lsst:alerce.forced_photometry.r.psf.flux.mean.error:
++  summary@lsst:alerce.science_image.forced_photometry.r.psf.flux.mean.error:
+   - query_magstats#r_scienceFluxMeanErr
+   summary@lsst:alerce.photometry.i.psf.flux.mean:
+   - query_magstats#i_psfFluxMean
+@@ -550,9 +551,9 @@ mappings:
+   - query_magstats#i_psfFluxMaxSlope
+   summary@lsst:alerce.photometry.i.psf.flux.error.mean:
+   - query_magstats#i_psfFluxErrMean
+-  summary@lsst:alerce.forced_photometry.i.psf.flux.mean:
++  summary@lsst:alerce.science_image.forced_photometry.i.psf.flux.mean:
+   - query_magstats#i_scienceFluxMean
+-  summary@lsst:alerce.forced_photometry.i.psf.flux.mean.error:
++  summary@lsst:alerce.science_image.forced_photometry.i.psf.flux.mean.error:
+   - query_magstats#i_scienceFluxMeanErr
+   summary@lsst:alerce.photometry.z.psf.flux.mean:
+   - query_magstats#z_psfFluxMean
+@@ -570,9 +571,9 @@ mappings:
+   - query_magstats#z_psfFluxMaxSlope
+   summary@lsst:alerce.photometry.z.psf.flux.error.mean:
+   - query_magstats#z_psfFluxErrMean
+-  summary@lsst:alerce.forced_photometry.z.psf.flux.mean:
++  summary@lsst:alerce.science_image.forced_photometry.z.psf.flux.mean:
+   - query_magstats#z_scienceFluxMean
+-  summary@lsst:alerce.forced_photometry.z.psf.flux.mean.error:
++  summary@lsst:alerce.science_image.forced_photometry.z.psf.flux.mean.error:
+   - query_magstats#z_scienceFluxMeanErr
+   summary@lsst:alerce.photometry.y.psf.flux.mean:
+   - query_magstats#y_psfFluxMean
+@@ -590,9 +591,9 @@ mappings:
+   - query_magstats#y_psfFluxMaxSlope
+   summary@lsst:alerce.photometry.y.psf.flux.error.mean:
+   - query_magstats#y_psfFluxErrMean
+-  summary@lsst:alerce.forced_photometry.y.psf.flux.mean:
++  summary@lsst:alerce.science_image.forced_photometry.y.psf.flux.mean:
+   - query_magstats#y_scienceFluxMean
+-  summary@lsst:alerce.forced_photometry.y.psf.flux.mean.error:
++  summary@lsst:alerce.science_image.forced_photometry.y.psf.flux.mean.error:
+   - query_magstats#y_scienceFluxMeanErr
+   classification@{producer}:alerce.provenance.producer.name:
+   - query_objects#classifier_name
+@@ -907,27 +908,38 @@ mappings:
+   - query_detections#isNegative
+   - query_lightcurve.detections#isNegative
+   measurement@lsst:alerce.forced_photometry.{filter}:
++  - query_forced_photometry#band_name
++  - query_lightcurve.forced_photometry#band_name
++  measurement@lsst:alerce.science_image.forced_photometry.{filter}:
+   - query_detections#band_name
+   - query_lightcurve.detections#band_name
+   - query_forced_photometry#band_name
+   - query_lightcurve.forced_photometry#band_name
++  # DiaForcedSource difference-image psfFlux and psfFluxErr. https://sdm-schemas.lsst.io/ppdb.html
+   measurement@lsst:alerce.forced_photometry.{filter}.psf.flux:
+-  - query_detections#scienceFlux
+-  - query_lightcurve.detections#scienceFlux
+   - query_forced_photometry#psfFlux
+   - query_lightcurve.forced_photometry#psfFlux
++  # Rubin PPDB visit-image PSF flux and its uncertainty. https://sdm-schemas.lsst.io/ppdb.html
++  measurement@lsst:alerce.science_image.forced_photometry.{filter}.psf.flux:
++  - query_detections#scienceFlux
++  - query_lightcurve.detections#scienceFlux
++  - query_forced_photometry#scienceFlux
++  - query_lightcurve.forced_photometry#scienceFlux
+   measurement@lsst:alerce.forced_photometry.{filter}.psf.flux.error:
+-  - query_detections#scienceFluxErr
+-  - query_lightcurve.detections#scienceFluxErr
+   - query_forced_photometry#psfFluxErr
+   - query_lightcurve.forced_photometry#psfFluxErr
+-  measurement@lsst:alerce.forced_photometry.{filter}.psf.flags.failed:
++  measurement@lsst:alerce.science_image.forced_photometry.{filter}.psf.flux.error:
++  - query_detections#scienceFluxErr
++  - query_lightcurve.detections#scienceFluxErr
++  - query_forced_photometry#scienceFluxErr
++  - query_lightcurve.forced_photometry#scienceFluxErr
++  measurement@lsst:alerce.science_image.forced_photometry.{filter}.psf.flags.failed:
+   - query_detections#forced_PsfFlux_flag
+   - query_lightcurve.detections#forced_PsfFlux_flag
+-  measurement@lsst:alerce.forced_photometry.{filter}.psf.flags.edge:
++  measurement@lsst:alerce.science_image.forced_photometry.{filter}.psf.flags.edge:
+   - query_detections#forced_PsfFlux_flag_edge
+   - query_lightcurve.detections#forced_PsfFlux_flag_edge
+-  measurement@lsst:alerce.forced_photometry.{filter}.psf.flags.no_good_pixels:
++  measurement@lsst:alerce.science_image.forced_photometry.{filter}.psf.flags.no_good_pixels:
+   - query_detections#forced_PsfFlux_flag_noGoodPixels
+   - query_lightcurve.detections#forced_PsfFlux_flag_noGoodPixels
+   measurement@lsst:alerce.reference_image.forced_photometry.{filter}.psf.flux:
+@@ -1029,9 +1041,9 @@ transforms:
+     query_magstats#u_psfFluxMaxSlope: {skip_null: true}
+   summary@lsst:alerce.photometry.u.psf.flux.error.mean:
+     query_magstats#u_psfFluxErrMean: {skip_null: true}
+-  summary@lsst:alerce.forced_photometry.u.psf.flux.mean:
++  summary@lsst:alerce.science_image.forced_photometry.u.psf.flux.mean:
+     query_magstats#u_scienceFluxMean: {skip_null: true}
+-  summary@lsst:alerce.forced_photometry.u.psf.flux.mean.error:
++  summary@lsst:alerce.science_image.forced_photometry.u.psf.flux.mean.error:
+     query_magstats#u_scienceFluxMeanErr: {skip_null: true}
+   summary@lsst:alerce.photometry.g.psf.flux.mean:
+     query_magstats#g_psfFluxMean: {skip_null: true}
+@@ -1049,9 +1061,9 @@ transforms:
+     query_magstats#g_psfFluxMaxSlope: {skip_null: true}
+   summary@lsst:alerce.photometry.g.psf.flux.error.mean:
+     query_magstats#g_psfFluxErrMean: {skip_null: true}
+-  summary@lsst:alerce.forced_photometry.g.psf.flux.mean:
++  summary@lsst:alerce.science_image.forced_photometry.g.psf.flux.mean:
+     query_magstats#g_scienceFluxMean: {skip_null: true}
+-  summary@lsst:alerce.forced_photometry.g.psf.flux.mean.error:
++  summary@lsst:alerce.science_image.forced_photometry.g.psf.flux.mean.error:
+     query_magstats#g_scienceFluxMeanErr: {skip_null: true}
+   summary@lsst:alerce.photometry.r.psf.flux.mean:
+     query_magstats#r_psfFluxMean: {skip_null: true}
+@@ -1069,9 +1081,9 @@ transforms:
+     query_magstats#r_psfFluxMaxSlope: {skip_null: true}
+   summary@lsst:alerce.photometry.r.psf.flux.error.mean:
+     query_magstats#r_psfFluxErrMean: {skip_null: true}
+-  summary@lsst:alerce.forced_photometry.r.psf.flux.mean:
++  summary@lsst:alerce.science_image.forced_photometry.r.psf.flux.mean:
+     query_magstats#r_scienceFluxMean: {skip_null: true}
+-  summary@lsst:alerce.forced_photometry.r.psf.flux.mean.error:
++  summary@lsst:alerce.science_image.forced_photometry.r.psf.flux.mean.error:
+     query_magstats#r_scienceFluxMeanErr: {skip_null: true}
+   summary@lsst:alerce.photometry.i.psf.flux.mean:
+     query_magstats#i_psfFluxMean: {skip_null: true}
+@@ -1089,9 +1101,9 @@ transforms:
+     query_magstats#i_psfFluxMaxSlope: {skip_null: true}
+   summary@lsst:alerce.photometry.i.psf.flux.error.mean:
+     query_magstats#i_psfFluxErrMean: {skip_null: true}
+-  summary@lsst:alerce.forced_photometry.i.psf.flux.mean:
++  summary@lsst:alerce.science_image.forced_photometry.i.psf.flux.mean:
+     query_magstats#i_scienceFluxMean: {skip_null: true}
+-  summary@lsst:alerce.forced_photometry.i.psf.flux.mean.error:
++  summary@lsst:alerce.science_image.forced_photometry.i.psf.flux.mean.error:
+     query_magstats#i_scienceFluxMeanErr: {skip_null: true}
+   summary@lsst:alerce.photometry.z.psf.flux.mean:
+     query_magstats#z_psfFluxMean: {skip_null: true}
+@@ -1109,9 +1121,9 @@ transforms:
+     query_magstats#z_psfFluxMaxSlope: {skip_null: true}
+   summary@lsst:alerce.photometry.z.psf.flux.error.mean:
+     query_magstats#z_psfFluxErrMean: {skip_null: true}
+-  summary@lsst:alerce.forced_photometry.z.psf.flux.mean:
++  summary@lsst:alerce.science_image.forced_photometry.z.psf.flux.mean:
+     query_magstats#z_scienceFluxMean: {skip_null: true}
+-  summary@lsst:alerce.forced_photometry.z.psf.flux.mean.error:
++  summary@lsst:alerce.science_image.forced_photometry.z.psf.flux.mean.error:
+     query_magstats#z_scienceFluxMeanErr: {skip_null: true}
+   summary@lsst:alerce.photometry.y.psf.flux.mean:
+     query_magstats#y_psfFluxMean: {skip_null: true}
+@@ -1129,9 +1141,9 @@ transforms:
+     query_magstats#y_psfFluxMaxSlope: {skip_null: true}
+   summary@lsst:alerce.photometry.y.psf.flux.error.mean:
+     query_magstats#y_psfFluxErrMean: {skip_null: true}
+-  summary@lsst:alerce.forced_photometry.y.psf.flux.mean:
++  summary@lsst:alerce.science_image.forced_photometry.y.psf.flux.mean:
+     query_magstats#y_scienceFluxMean: {skip_null: true}
+-  summary@lsst:alerce.forced_photometry.y.psf.flux.mean.error:
++  summary@lsst:alerce.science_image.forced_photometry.y.psf.flux.mean.error:
+     query_magstats#y_scienceFluxMeanErr: {skip_null: true}
+   crossmatch@twomass_psc:alerce.position.ra:
+     catshtm_crossmatch#2MASS.RA.value:
+@@ -2232,17 +2244,17 @@ transforms:
+       map: {0: null}
+       skip_null: true
+     query_lightcurve.detections#ssObjectId: *optional_ss_object_id
+-  measurement@lsst:alerce.forced_photometry.{filter}.psf.flags.failed:
++  measurement@lsst:alerce.science_image.forced_photometry.{filter}.psf.flags.failed:
+     query_detections#forced_PsfFlux_flag: &strict_forced_psf_flag
+       type: value_map
+       map: {0: false, 1: true}
+       default: null
+       skip_null: true
+     query_lightcurve.detections#forced_PsfFlux_flag: *strict_forced_psf_flag
+-  measurement@lsst:alerce.forced_photometry.{filter}.psf.flags.edge:
++  measurement@lsst:alerce.science_image.forced_photometry.{filter}.psf.flags.edge:
+     query_detections#forced_PsfFlux_flag_edge: *strict_forced_psf_flag
+     query_lightcurve.detections#forced_PsfFlux_flag_edge: *strict_forced_psf_flag
+-  measurement@lsst:alerce.forced_photometry.{filter}.psf.flags.no_good_pixels:
++  measurement@lsst:alerce.science_image.forced_photometry.{filter}.psf.flags.no_good_pixels:
+     query_detections#forced_PsfFlux_flag_noGoodPixels: *strict_forced_psf_flag
+     query_lightcurve.detections#forced_PsfFlux_flag_noGoodPixels: *strict_forced_psf_flag
+   measurement@lsst:alerce.photometry.{filter}.psf.flags.failed:
+diff --git a/alertissimo/data_layer/providers/alerce/lsst/unmapped_fields.yaml b/alertissimo/data_layer/providers/alerce/lsst/unmapped_fields.yaml
+index fd8654de552b8fcb65228861c9fed078c7b98adb..8087c7ddb02e8e9bc52ff0ee407c821f7faf6736 100644
+--- a/alertissimo/data_layer/providers/alerce/lsst/unmapped_fields.yaml
++++ b/alertissimo/data_layer/providers/alerce/lsst/unmapped_fields.yaml
+@@ -737,14 +737,6 @@ unmapped:
+     reason: redundancy
+     candidate_meaning: Numeric band code. Same-row band_name is the mapped binding. Retain and check against the survey
+       band lookup if used as a fallback.
+-- query_forced_photometry#scienceFlux:
+-    reason: 'specialist detail: kept raw, mapped on request'
+-    candidate_meaning: Forced PSF flux or 1σ error measured on the science visit image, nJy. Keep a separate raw science-flux
+-      series pending an approved shape and retain the signed difference-image series.
+-- query_forced_photometry#scienceFluxErr:
+-    reason: 'specialist detail: kept raw, mapped on request'
+-    candidate_meaning: Forced PSF flux or 1σ error measured on the science visit image, nJy. Keep a separate raw science-flux
+-      series pending an approved shape and retain the signed difference-image series.
+ - query_lightcurve.detections#band:
+     reason: redundancy
+     candidate_meaning: Numeric band code. Same-row band_name is the mapped binding. Retain and check against the survey
+@@ -764,14 +756,6 @@ unmapped:
+     reason: redundancy
+     candidate_meaning: Numeric band code. Same-row band_name is the mapped binding. Retain and check against the survey
+       band lookup if used as a fallback.
+-- query_lightcurve.forced_photometry#scienceFlux:
+-    reason: 'specialist detail: kept raw, mapped on request'
+-    candidate_meaning: Forced PSF flux or 1σ error measured on the science visit image, nJy. Keep a separate raw science-flux
+-      series pending an approved shape and retain the signed difference-image series.
+-- query_lightcurve.forced_photometry#scienceFluxErr:
+-    reason: 'specialist detail: kept raw, mapped on request'
+-    candidate_meaning: Forced PSF flux or 1σ error measured on the science visit image, nJy. Keep a separate raw science-flux
+-      series pending an approved shape and retain the signed difference-image series.
+ - catshtm_crossmatch#GALEX.Dec.unit: *id001
+ - catshtm_crossmatch#GALEX.NUV_FWHM_WORLD.unit: *id001
+ - catshtm_crossmatch#GALEX.NUV_FWHM_WORLD.value: *id002
+diff --git a/alertissimo/data_layer/providers/antares/lsst/mappings.yaml b/alertissimo/data_layer/providers/antares/lsst/mappings.yaml
+index 5498dcf393f888339940fba02c0d6aeb6dfa7ca3..ecf643b9e199e06471ac95f5bcc42571937273ac 100644
+--- a/alertissimo/data_layer/providers/antares/lsst/mappings.yaml
++++ b/alertissimo/data_layer/providers/antares/lsst/mappings.yaml
+@@ -981,15 +981,16 @@ mappings:
+   - locus_alerts#properties.lsst_diaSource_apFlux_flag_apertureTruncated
+   measurement@lsst:antares.solar_system.identity.object_id:
+   - locus_alerts#properties.lsst_diaSource_ssObjectId
+-  measurement@lsst:antares.forced_photometry.{filter}.psf.flux:
++  # Rubin PPDB visit-image PSF flux and its uncertainty. https://sdm-schemas.lsst.io/ppdb.html
++  measurement@lsst:antares.science_image.forced_photometry.{filter}.psf.flux:
+   - locus_alerts#properties.lsst_diaSource_scienceFlux
+-  measurement@lsst:antares.forced_photometry.{filter}.psf.flux.error:
++  measurement@lsst:antares.science_image.forced_photometry.{filter}.psf.flux.error:
+   - locus_alerts#properties.lsst_diaSource_scienceFluxErr
+-  measurement@lsst:antares.forced_photometry.{filter}.psf.flags.failed:
++  measurement@lsst:antares.science_image.forced_photometry.{filter}.psf.flags.failed:
+   - locus_alerts#properties.lsst_diaSource_forced_PsfFlux_flag
+-  measurement@lsst:antares.forced_photometry.{filter}.psf.flags.edge:
++  measurement@lsst:antares.science_image.forced_photometry.{filter}.psf.flags.edge:
+   - locus_alerts#properties.lsst_diaSource_forced_PsfFlux_flag_edge
+-  measurement@lsst:antares.forced_photometry.{filter}.psf.flags.no_good_pixels:
++  measurement@lsst:antares.science_image.forced_photometry.{filter}.psf.flags.no_good_pixels:
+   - locus_alerts#properties.lsst_diaSource_forced_PsfFlux_flag_noGoodPixels
+   measurement@lsst:antares.reference_image.forced_photometry.{filter}.psf.flux:
+   - locus_alerts#properties.lsst_diaSource_templateFlux
+@@ -1885,48 +1886,49 @@ mappings:
+   measurement@lsst:antares.provenance.producer.program.target_name:
+   - locus_alerts#properties.lsst_target_name
+   # description: properties.lsst_diaObject_g_scienceFluxMean. DiaObject snapshot inverse-variance weighted forced science-image PSF flux in nJy. https://sdm-schemas.lsst.io/apdb.html#DiaObject
+-  summary@lsst:antares.forced_photometry.g.psf.flux.mean:
++  # DiaObject scienceFluxMean and scienceFluxMeanErr. https://sdm-schemas.lsst.io/ppdb.html
++  summary@lsst:antares.science_image.forced_photometry.g.psf.flux.mean:
+   - locus_alerts#properties.lsst_diaObject_g_scienceFluxMean
+   # description: properties.lsst_diaObject_g_scienceFluxMeanErr. Standard error of the same snapshot weighted forced science-image PSF mean in nJy. https://sdm-schemas.lsst.io/apdb.html#DiaObject
+-  summary@lsst:antares.forced_photometry.g.psf.flux.mean.error:
++  summary@lsst:antares.science_image.forced_photometry.g.psf.flux.mean.error:
+   - locus_alerts#properties.lsst_diaObject_g_scienceFluxMeanErr
+   # description: properties.lsst_diaObject_r_scienceFluxMean. DiaObject snapshot inverse-variance weighted forced science-image PSF flux in nJy. https://sdm-schemas.lsst.io/apdb.html#DiaObject
+-  summary@lsst:antares.forced_photometry.r.psf.flux.mean:
++  summary@lsst:antares.science_image.forced_photometry.r.psf.flux.mean:
+   - locus_alerts#properties.lsst_diaObject_r_scienceFluxMean
+   # description: properties.lsst_diaObject_r_scienceFluxMeanErr. Standard error of the same snapshot weighted forced science-image PSF mean in nJy. https://sdm-schemas.lsst.io/apdb.html#DiaObject
+-  summary@lsst:antares.forced_photometry.r.psf.flux.mean.error:
++  summary@lsst:antares.science_image.forced_photometry.r.psf.flux.mean.error:
+   - locus_alerts#properties.lsst_diaObject_r_scienceFluxMeanErr
+   # description: properties.lsst_diaObject_i_scienceFluxMean. DiaObject snapshot inverse-variance weighted forced science-image PSF flux in nJy. https://sdm-schemas.lsst.io/apdb.html#DiaObject
+-  summary@lsst:antares.forced_photometry.i.psf.flux.mean:
++  summary@lsst:antares.science_image.forced_photometry.i.psf.flux.mean:
+   - locus_alerts#properties.lsst_diaObject_i_scienceFluxMean
+   # description: properties.lsst_diaObject_i_scienceFluxMeanErr. Standard error of the same snapshot weighted forced science-image PSF mean in nJy. https://sdm-schemas.lsst.io/apdb.html#DiaObject
+-  summary@lsst:antares.forced_photometry.i.psf.flux.mean.error:
++  summary@lsst:antares.science_image.forced_photometry.i.psf.flux.mean.error:
+   - locus_alerts#properties.lsst_diaObject_i_scienceFluxMeanErr
+   # description: properties.lsst_diaObject_z_scienceFluxMean. DiaObject snapshot inverse-variance weighted forced science-image PSF flux in nJy. https://sdm-schemas.lsst.io/apdb.html#DiaObject
+-  summary@lsst:antares.forced_photometry.z.psf.flux.mean:
++  summary@lsst:antares.science_image.forced_photometry.z.psf.flux.mean:
+   - locus_alerts#properties.lsst_diaObject_z_scienceFluxMean
+   # description: properties.lsst_diaObject_z_scienceFluxMeanErr. Standard error of the same snapshot weighted forced science-image PSF mean in nJy. https://sdm-schemas.lsst.io/apdb.html#DiaObject
+-  summary@lsst:antares.forced_photometry.z.psf.flux.mean.error:
++  summary@lsst:antares.science_image.forced_photometry.z.psf.flux.mean.error:
+   - locus_alerts#properties.lsst_diaObject_z_scienceFluxMeanErr
+ 
+ transforms:
+   measurement@lsst:antares.provenance.producer.program.target_name:
+     locus_alerts#properties.lsst_target_name: {skip_null: true, skip_empty: true}
+-  summary@lsst:antares.forced_photometry.g.psf.flux.mean:
++  summary@lsst:antares.science_image.forced_photometry.g.psf.flux.mean:
+     locus_alerts#properties.lsst_diaObject_g_scienceFluxMean: {skip_null: true}
+-  summary@lsst:antares.forced_photometry.g.psf.flux.mean.error:
++  summary@lsst:antares.science_image.forced_photometry.g.psf.flux.mean.error:
+     locus_alerts#properties.lsst_diaObject_g_scienceFluxMeanErr: {skip_null: true}
+-  summary@lsst:antares.forced_photometry.r.psf.flux.mean:
++  summary@lsst:antares.science_image.forced_photometry.r.psf.flux.mean:
+     locus_alerts#properties.lsst_diaObject_r_scienceFluxMean: {skip_null: true}
+-  summary@lsst:antares.forced_photometry.r.psf.flux.mean.error:
++  summary@lsst:antares.science_image.forced_photometry.r.psf.flux.mean.error:
+     locus_alerts#properties.lsst_diaObject_r_scienceFluxMeanErr: {skip_null: true}
+-  summary@lsst:antares.forced_photometry.i.psf.flux.mean:
++  summary@lsst:antares.science_image.forced_photometry.i.psf.flux.mean:
+     locus_alerts#properties.lsst_diaObject_i_scienceFluxMean: {skip_null: true}
+-  summary@lsst:antares.forced_photometry.i.psf.flux.mean.error:
++  summary@lsst:antares.science_image.forced_photometry.i.psf.flux.mean.error:
+     locus_alerts#properties.lsst_diaObject_i_scienceFluxMeanErr: {skip_null: true}
+-  summary@lsst:antares.forced_photometry.z.psf.flux.mean:
++  summary@lsst:antares.science_image.forced_photometry.z.psf.flux.mean:
+     locus_alerts#properties.lsst_diaObject_z_scienceFluxMean: {skip_null: true}
+-  summary@lsst:antares.forced_photometry.z.psf.flux.mean.error:
++  summary@lsst:antares.science_image.forced_photometry.z.psf.flux.mean.error:
+     locus_alerts#properties.lsst_diaObject_z_scienceFluxMeanErr: {skip_null: true}
+   summary@lsst:antares.detection_count:
+     locus#properties.num_mag_values: &antares_locus_detection_count
+diff --git a/alertissimo/data_layer/providers/fink/lsst/mappings.yaml b/alertissimo/data_layer/providers/fink/lsst/mappings.yaml
+index f92d6a54ac7f08c4530e732b3c3e0a1d2269aa30..fc282ae9181c33dae4ca1338657d32cee6fa012d 100644
+--- a/alertissimo/data_layer/providers/fink/lsst/mappings.yaml
++++ b/alertissimo/data_layer/providers/fink/lsst/mappings.yaml
+@@ -124,14 +124,11 @@ mappings:
+   summary@lsst:fink.photometry.u.psf.flux.sigma:
+   - objects#r:u_psfFluxSigma
+   - conesearch#r:u_psfFluxSigma
+-  summary@lsst:fink.forced_photometry.u.psf.flux.mean:
+-  - objects#r:u_fpFluxMean
+-  - conesearch#r:u_fpFluxMean
++  # DiaObject scienceFluxMean and scienceFluxMeanErr. https://sdm-schemas.lsst.io/ppdb.html
++  summary@lsst:fink.science_image.forced_photometry.u.psf.flux.mean:
+   - objects#r:u_scienceFluxMean
+   - conesearch#r:u_scienceFluxMean
+-  summary@lsst:fink.forced_photometry.u.psf.flux.mean.error:
+-  - objects#r:u_fpFluxMeanErr
+-  - conesearch#r:u_fpFluxMeanErr
++  summary@lsst:fink.science_image.forced_photometry.u.psf.flux.mean.error:
+   - objects#r:u_scienceFluxMeanErr
+   - conesearch#r:u_scienceFluxMeanErr
+   summary@lsst:fink.photometry.g.psf.flux.error.mean:
+@@ -158,14 +155,10 @@ mappings:
+   summary@lsst:fink.photometry.g.psf.flux.sigma:
+   - objects#r:g_psfFluxSigma
+   - conesearch#r:g_psfFluxSigma
+-  summary@lsst:fink.forced_photometry.g.psf.flux.mean:
+-  - objects#r:g_fpFluxMean
+-  - conesearch#r:g_fpFluxMean
++  summary@lsst:fink.science_image.forced_photometry.g.psf.flux.mean:
+   - objects#r:g_scienceFluxMean
+   - conesearch#r:g_scienceFluxMean
+-  summary@lsst:fink.forced_photometry.g.psf.flux.mean.error:
+-  - objects#r:g_fpFluxMeanErr
+-  - conesearch#r:g_fpFluxMeanErr
++  summary@lsst:fink.science_image.forced_photometry.g.psf.flux.mean.error:
+   - objects#r:g_scienceFluxMeanErr
+   - conesearch#r:g_scienceFluxMeanErr
+   summary@lsst:fink.photometry.r.psf.flux.error.mean:
+@@ -192,14 +185,10 @@ mappings:
+   summary@lsst:fink.photometry.r.psf.flux.sigma:
+   - objects#r:r_psfFluxSigma
+   - conesearch#r:r_psfFluxSigma
+-  summary@lsst:fink.forced_photometry.r.psf.flux.mean:
+-  - objects#r:r_fpFluxMean
+-  - conesearch#r:r_fpFluxMean
++  summary@lsst:fink.science_image.forced_photometry.r.psf.flux.mean:
+   - objects#r:r_scienceFluxMean
+   - conesearch#r:r_scienceFluxMean
+-  summary@lsst:fink.forced_photometry.r.psf.flux.mean.error:
+-  - objects#r:r_fpFluxMeanErr
+-  - conesearch#r:r_fpFluxMeanErr
++  summary@lsst:fink.science_image.forced_photometry.r.psf.flux.mean.error:
+   - objects#r:r_scienceFluxMeanErr
+   - conesearch#r:r_scienceFluxMeanErr
+   summary@lsst:fink.photometry.i.psf.flux.error.mean:
+@@ -226,14 +215,10 @@ mappings:
+   summary@lsst:fink.photometry.i.psf.flux.sigma:
+   - objects#r:i_psfFluxSigma
+   - conesearch#r:i_psfFluxSigma
+-  summary@lsst:fink.forced_photometry.i.psf.flux.mean:
+-  - objects#r:i_fpFluxMean
+-  - conesearch#r:i_fpFluxMean
++  summary@lsst:fink.science_image.forced_photometry.i.psf.flux.mean:
+   - objects#r:i_scienceFluxMean
+   - conesearch#r:i_scienceFluxMean
+-  summary@lsst:fink.forced_photometry.i.psf.flux.mean.error:
+-  - objects#r:i_fpFluxMeanErr
+-  - conesearch#r:i_fpFluxMeanErr
++  summary@lsst:fink.science_image.forced_photometry.i.psf.flux.mean.error:
+   - objects#r:i_scienceFluxMeanErr
+   - conesearch#r:i_scienceFluxMeanErr
+   summary@lsst:fink.photometry.z.psf.flux.error.mean:
+@@ -260,14 +245,10 @@ mappings:
+   summary@lsst:fink.photometry.z.psf.flux.sigma:
+   - objects#r:z_psfFluxSigma
+   - conesearch#r:z_psfFluxSigma
+-  summary@lsst:fink.forced_photometry.z.psf.flux.mean:
+-  - objects#r:z_fpFluxMean
+-  - conesearch#r:z_fpFluxMean
++  summary@lsst:fink.science_image.forced_photometry.z.psf.flux.mean:
+   - objects#r:z_scienceFluxMean
+   - conesearch#r:z_scienceFluxMean
+-  summary@lsst:fink.forced_photometry.z.psf.flux.mean.error:
+-  - objects#r:z_fpFluxMeanErr
+-  - conesearch#r:z_fpFluxMeanErr
++  summary@lsst:fink.science_image.forced_photometry.z.psf.flux.mean.error:
+   - objects#r:z_scienceFluxMeanErr
+   - conesearch#r:z_scienceFluxMeanErr
+   summary@lsst:fink.photometry.y.psf.flux.error.mean:
+@@ -294,14 +275,10 @@ mappings:
+   summary@lsst:fink.photometry.y.psf.flux.sigma:
+   - objects#r:y_psfFluxSigma
+   - conesearch#r:y_psfFluxSigma
+-  summary@lsst:fink.forced_photometry.y.psf.flux.mean:
+-  - objects#r:y_fpFluxMean
+-  - conesearch#r:y_fpFluxMean
++  summary@lsst:fink.science_image.forced_photometry.y.psf.flux.mean:
+   - objects#r:y_scienceFluxMean
+   - conesearch#r:y_scienceFluxMean
+-  summary@lsst:fink.forced_photometry.y.psf.flux.mean.error:
+-  - objects#r:y_fpFluxMeanErr
+-  - conesearch#r:y_fpFluxMeanErr
++  summary@lsst:fink.science_image.forced_photometry.y.psf.flux.mean.error:
+   - objects#r:y_scienceFluxMeanErr
+   - conesearch#r:y_scienceFluxMeanErr
+   measurement@lsst:fink.identity.source_id:
+@@ -433,29 +410,37 @@ mappings:
+   - conesearch#r:apFlux_flag_apertureTruncated
+   - sso#r:apFlux_flag_apertureTruncated
+   measurement@lsst:fink.forced_photometry.{filter}:
++  - fp#r:band
++  measurement@lsst:fink.science_image.forced_photometry.{filter}:
+   - sources#r:band
+   - conesearch#r:band
+   - sso#r:band
+   - fp#r:band
++  # DiaForcedSource difference-image psfFlux and psfFluxErr. https://sdm-schemas.lsst.io/ppdb.html
+   measurement@lsst:fink.forced_photometry.{filter}.psf.flux:
++  - fp#r:psfFlux
++  # Rubin PPDB visit-image PSF flux and its uncertainty. https://sdm-schemas.lsst.io/ppdb.html
++  measurement@lsst:fink.science_image.forced_photometry.{filter}.psf.flux:
+   - sources#r:scienceFlux
+   - conesearch#r:scienceFlux
+   - sso#r:scienceFlux
+-  - fp#r:psfFlux
++  - fp#r:scienceFlux
+   measurement@lsst:fink.forced_photometry.{filter}.psf.flux.error:
++  - fp#r:psfFluxErr
++  measurement@lsst:fink.science_image.forced_photometry.{filter}.psf.flux.error:
+   - sources#r:scienceFluxErr
+   - conesearch#r:scienceFluxErr
+   - sso#r:scienceFluxErr
+-  - fp#r:psfFluxErr
+-  measurement@lsst:fink.forced_photometry.{filter}.psf.flags.failed:
++  - fp#r:scienceFluxErr
++  measurement@lsst:fink.science_image.forced_photometry.{filter}.psf.flags.failed:
+   - sources#r:forced_PsfFlux_flag
+   - conesearch#r:forced_PsfFlux_flag
+   - sso#r:forced_PsfFlux_flag
+-  measurement@lsst:fink.forced_photometry.{filter}.psf.flags.edge:
++  measurement@lsst:fink.science_image.forced_photometry.{filter}.psf.flags.edge:
+   - sources#r:forced_PsfFlux_flag_edge
+   - conesearch#r:forced_PsfFlux_flag_edge
+   - sso#r:forced_PsfFlux_flag_edge
+-  measurement@lsst:fink.forced_photometry.{filter}.psf.flags.no_good_pixels:
++  measurement@lsst:fink.science_image.forced_photometry.{filter}.psf.flags.no_good_pixels:
+   - sources#r:forced_PsfFlux_flag_noGoodPixels
+   - conesearch#r:forced_PsfFlux_flag_noGoodPixels
+   - sso#r:forced_PsfFlux_flag_noGoodPixels
+@@ -1078,95 +1063,59 @@ transforms:
+       skip_null: true
+       note: Latest input mid-exposure time covering the DiaSource centroid, in TAI MJD.
+     conesearch#r:templateMjdMax: *template_last_mjd
+-  summary@lsst:fink.forced_photometry.u.psf.flux.mean:
+-    objects#r:u_fpFluxMean: {skip_null: true}
+-    conesearch#r:u_fpFluxMean: {skip_null: true}
++  summary@lsst:fink.science_image.forced_photometry.u.psf.flux.mean:
+     objects#r:u_scienceFluxMean: &u_science_flux_mean
+-      requires_missing: [r:u_fpFluxMean, r:u_fpFluxMeanErr]
+       skip_null: true
+       note: DiaObject aggregate of science-image forced PSF flux, in nJy.
+     conesearch#r:u_scienceFluxMean: *u_science_flux_mean
+-  summary@lsst:fink.forced_photometry.u.psf.flux.mean.error:
+-    objects#r:u_fpFluxMeanErr: {skip_null: true}
+-    conesearch#r:u_fpFluxMeanErr: {skip_null: true}
++  summary@lsst:fink.science_image.forced_photometry.u.psf.flux.mean.error:
+     objects#r:u_scienceFluxMeanErr: &u_science_flux_mean_error
+-      requires_missing: [r:u_fpFluxMean, r:u_fpFluxMeanErr]
+       skip_null: true
+       type: positive_float
+       note: Standard error on the DiaObject science-image forced PSF mean, in nJy.
+     conesearch#r:u_scienceFluxMeanErr: *u_science_flux_mean_error
+-  summary@lsst:fink.forced_photometry.g.psf.flux.mean:
+-    objects#r:g_fpFluxMean: {skip_null: true}
+-    conesearch#r:g_fpFluxMean: {skip_null: true}
++  summary@lsst:fink.science_image.forced_photometry.g.psf.flux.mean:
+     objects#r:g_scienceFluxMean: &g_science_flux_mean
+-      requires_missing: [r:g_fpFluxMean, r:g_fpFluxMeanErr]
+       skip_null: true
+     conesearch#r:g_scienceFluxMean: *g_science_flux_mean
+-  summary@lsst:fink.forced_photometry.g.psf.flux.mean.error:
+-    objects#r:g_fpFluxMeanErr: {skip_null: true}
+-    conesearch#r:g_fpFluxMeanErr: {skip_null: true}
++  summary@lsst:fink.science_image.forced_photometry.g.psf.flux.mean.error:
+     objects#r:g_scienceFluxMeanErr: &g_science_flux_mean_error
+-      requires_missing: [r:g_fpFluxMean, r:g_fpFluxMeanErr]
+       skip_null: true
+       type: positive_float
+     conesearch#r:g_scienceFluxMeanErr: *g_science_flux_mean_error
+-  summary@lsst:fink.forced_photometry.r.psf.flux.mean:
+-    objects#r:r_fpFluxMean: {skip_null: true}
+-    conesearch#r:r_fpFluxMean: {skip_null: true}
++  summary@lsst:fink.science_image.forced_photometry.r.psf.flux.mean:
+     objects#r:r_scienceFluxMean: &r_science_flux_mean
+-      requires_missing: [r:r_fpFluxMean, r:r_fpFluxMeanErr]
+       skip_null: true
+     conesearch#r:r_scienceFluxMean: *r_science_flux_mean
+-  summary@lsst:fink.forced_photometry.r.psf.flux.mean.error:
+-    objects#r:r_fpFluxMeanErr: {skip_null: true}
+-    conesearch#r:r_fpFluxMeanErr: {skip_null: true}
++  summary@lsst:fink.science_image.forced_photometry.r.psf.flux.mean.error:
+     objects#r:r_scienceFluxMeanErr: &r_science_flux_mean_error
+-      requires_missing: [r:r_fpFluxMean, r:r_fpFluxMeanErr]
+       skip_null: true
+       type: positive_float
+     conesearch#r:r_scienceFluxMeanErr: *r_science_flux_mean_error
+-  summary@lsst:fink.forced_photometry.i.psf.flux.mean:
+-    objects#r:i_fpFluxMean: {skip_null: true}
+-    conesearch#r:i_fpFluxMean: {skip_null: true}
++  summary@lsst:fink.science_image.forced_photometry.i.psf.flux.mean:
+     objects#r:i_scienceFluxMean: &i_science_flux_mean
+-      requires_missing: [r:i_fpFluxMean, r:i_fpFluxMeanErr]
+       skip_null: true
+     conesearch#r:i_scienceFluxMean: *i_science_flux_mean
+-  summary@lsst:fink.forced_photometry.i.psf.flux.mean.error:
+-    objects#r:i_fpFluxMeanErr: {skip_null: true}
+-    conesearch#r:i_fpFluxMeanErr: {skip_null: true}
++  summary@lsst:fink.science_image.forced_photometry.i.psf.flux.mean.error:
+     objects#r:i_scienceFluxMeanErr: &i_science_flux_mean_error
+-      requires_missing: [r:i_fpFluxMean, r:i_fpFluxMeanErr]
+       skip_null: true
+       type: positive_float
+     conesearch#r:i_scienceFluxMeanErr: *i_science_flux_mean_error
+-  summary@lsst:fink.forced_photometry.z.psf.flux.mean:
+-    objects#r:z_fpFluxMean: {skip_null: true}
+-    conesearch#r:z_fpFluxMean: {skip_null: true}
++  summary@lsst:fink.science_image.forced_photometry.z.psf.flux.mean:
+     objects#r:z_scienceFluxMean: &z_science_flux_mean
+-      requires_missing: [r:z_fpFluxMean, r:z_fpFluxMeanErr]
+       skip_null: true
+     conesearch#r:z_scienceFluxMean: *z_science_flux_mean
+-  summary@lsst:fink.forced_photometry.z.psf.flux.mean.error:
+-    objects#r:z_fpFluxMeanErr: {skip_null: true}
+-    conesearch#r:z_fpFluxMeanErr: {skip_null: true}
++  summary@lsst:fink.science_image.forced_photometry.z.psf.flux.mean.error:
+     objects#r:z_scienceFluxMeanErr: &z_science_flux_mean_error
+-      requires_missing: [r:z_fpFluxMean, r:z_fpFluxMeanErr]
+       skip_null: true
+       type: positive_float
+     conesearch#r:z_scienceFluxMeanErr: *z_science_flux_mean_error
+-  summary@lsst:fink.forced_photometry.y.psf.flux.mean:
+-    objects#r:y_fpFluxMean: {skip_null: true}
+-    conesearch#r:y_fpFluxMean: {skip_null: true}
++  summary@lsst:fink.science_image.forced_photometry.y.psf.flux.mean:
+     objects#r:y_scienceFluxMean: &y_science_flux_mean
+-      requires_missing: [r:y_fpFluxMean, r:y_fpFluxMeanErr]
+       skip_null: true
+     conesearch#r:y_scienceFluxMean: *y_science_flux_mean
+-  summary@lsst:fink.forced_photometry.y.psf.flux.mean.error:
+-    objects#r:y_fpFluxMeanErr: {skip_null: true}
+-    conesearch#r:y_fpFluxMeanErr: {skip_null: true}
++  summary@lsst:fink.science_image.forced_photometry.y.psf.flux.mean.error:
+     objects#r:y_scienceFluxMeanErr: &y_science_flux_mean_error
+-      requires_missing: [r:y_fpFluxMean, r:y_fpFluxMeanErr]
+       skip_null: true
+       type: positive_float
+     conesearch#r:y_scienceFluxMeanErr: *y_science_flux_mean_error
+diff --git a/alertissimo/data_layer/providers/fink/lsst/unmapped_fields.yaml b/alertissimo/data_layer/providers/fink/lsst/unmapped_fields.yaml
+index 4efbc1dc9addde54db55fc98a5e86310a28f7e4c..d863f54b89d58357d4ed5d18c4a41e6610f37670 100644
+--- a/alertissimo/data_layer/providers/fink/lsst/unmapped_fields.yaml
++++ b/alertissimo/data_layer/providers/fink/lsst/unmapped_fields.yaml
+@@ -27,20 +27,6 @@ unmapped:
+       the semantic model represents such parent relationships on the edge plane rather
+       than as intrinsic record identity. Promote when mapping-driven edge construction
+       and non-sentinel authoritative evidence are available.
+-- fp#r:scienceFlux:
+-    reason: 'specialist detail: kept raw, mapped on request'
+-    note: DiaForcedSource contains both psfFlux and scienceFlux as distinct Rubin-defined
+-      measurements. psfFlux is already canonically represented as the forced-source
+-      PSF measurement across brokers; scienceFlux is separately defined as forced
+-      photometry on the visit image. The current ontology/convergence model needs
+-      a dedicated decision before both can coexist without semantic collision.
+-- fp#r:scienceFluxErr:
+-    reason: 'specialist detail: kept raw, mapped on request'
+-    note: DiaForcedSource contains both psfFlux and scienceFlux as distinct Rubin-defined
+-      measurements. psfFlux is already canonically represented as the forced-source
+-      PSF measurement across brokers; scienceFlux is separately defined as forced
+-      photometry on the visit image. The current ontology/convergence model needs
+-      a dedicated decision before both can coexist without semantic collision.
+ - sources#r:salt:
+     reason: bookkeeping
+     note: Fink-internal HBase salting value added at ingestion for row-key/storage
+@@ -55,3 +41,29 @@ unmapped:
+     reason: 'specialist detail: kept raw, mapped on request'
+     note: Cone query-centre offset in degrees; it is not an assertion-relative transient association separation. Retained in raw
+       receipts after retiring separation.from_search_center; no replacement offset is inferred. https://github.com/astrolabsoftware/fink-object-api/tree/1bd5c161497f515b0d0b343a42c10f2bc8f3fd2c
++- objects#r:u_fpFluxMean: &legacy_forced_mean
++    reason: unestablished meaning
++    note: Legacy aggregate with no verified image or unit for the delivered column. The Rubin PPDB DiaObject schema documents scienceFluxMean separately. https://sdm-schemas.lsst.io/ppdb.html#diaobject
++- objects#r:u_fpFluxMeanErr: *legacy_forced_mean
++- objects#r:g_fpFluxMean: *legacy_forced_mean
++- objects#r:g_fpFluxMeanErr: *legacy_forced_mean
++- objects#r:r_fpFluxMean: *legacy_forced_mean
++- objects#r:r_fpFluxMeanErr: *legacy_forced_mean
++- objects#r:i_fpFluxMean: *legacy_forced_mean
++- objects#r:i_fpFluxMeanErr: *legacy_forced_mean
++- objects#r:z_fpFluxMean: *legacy_forced_mean
++- objects#r:z_fpFluxMeanErr: *legacy_forced_mean
++- objects#r:y_fpFluxMean: *legacy_forced_mean
++- objects#r:y_fpFluxMeanErr: *legacy_forced_mean
++- conesearch#r:u_fpFluxMean: *legacy_forced_mean
++- conesearch#r:u_fpFluxMeanErr: *legacy_forced_mean
++- conesearch#r:g_fpFluxMean: *legacy_forced_mean
++- conesearch#r:g_fpFluxMeanErr: *legacy_forced_mean
++- conesearch#r:r_fpFluxMean: *legacy_forced_mean
++- conesearch#r:r_fpFluxMeanErr: *legacy_forced_mean
++- conesearch#r:i_fpFluxMean: *legacy_forced_mean
++- conesearch#r:i_fpFluxMeanErr: *legacy_forced_mean
++- conesearch#r:z_fpFluxMean: *legacy_forced_mean
++- conesearch#r:z_fpFluxMeanErr: *legacy_forced_mean
++- conesearch#r:y_fpFluxMean: *legacy_forced_mean
++- conesearch#r:y_fpFluxMeanErr: *legacy_forced_mean
+diff --git a/alertissimo/data_layer/providers/lasair/lsst/mappings.yaml b/alertissimo/data_layer/providers/lasair/lsst/mappings.yaml
+index 227de384e41965449b6296fe10f9de459c9ef1d9..983c15afd58fa6395fe6c042dacea9120c64fd21 100644
+--- a/alertissimo/data_layer/providers/lasair/lsst/mappings.yaml
++++ b/alertissimo/data_layer/providers/lasair/lsst/mappings.yaml
+@@ -127,12 +127,11 @@ mappings:
+   summary@lsst:lasair.photometry.u.psf.flux.sigma:
+   - object#lasairData.u_psfFluxSigma
+   - object#diaObject.u_psfFluxSigma
+-  summary@lsst:lasair.forced_photometry.u.psf.flux.mean:
+-  - object#lasairData.u_fpFluxMean
++  # DiaObject scienceFluxMean and scienceFluxMeanErr. https://sdm-schemas.lsst.io/ppdb.html
++  summary@lsst:lasair.science_image.forced_photometry.u.psf.flux.mean:
+   - object#lasairData.u_scienceFluxMean
+   - object#diaObject.u_scienceFluxMean
+-  summary@lsst:lasair.forced_photometry.u.psf.flux.mean.error:
+-  - object#lasairData.u_fpFluxMeanErr
++  summary@lsst:lasair.science_image.forced_photometry.u.psf.flux.mean.error:
+   - object#lasairData.u_scienceFluxMeanErr
+   - object#diaObject.u_scienceFluxMeanErr
+   summary@lsst:lasair.photometry.g.psf.flux.error.mean:
+@@ -159,12 +158,10 @@ mappings:
+   summary@lsst:lasair.photometry.g.psf.flux.sigma:
+   - object#lasairData.g_psfFluxSigma
+   - object#diaObject.g_psfFluxSigma
+-  summary@lsst:lasair.forced_photometry.g.psf.flux.mean:
+-  - object#lasairData.g_fpFluxMean
++  summary@lsst:lasair.science_image.forced_photometry.g.psf.flux.mean:
+   - object#lasairData.g_scienceFluxMean
+   - object#diaObject.g_scienceFluxMean
+-  summary@lsst:lasair.forced_photometry.g.psf.flux.mean.error:
+-  - object#lasairData.g_fpFluxMeanErr
++  summary@lsst:lasair.science_image.forced_photometry.g.psf.flux.mean.error:
+   - object#lasairData.g_scienceFluxMeanErr
+   - object#diaObject.g_scienceFluxMeanErr
+   summary@lsst:lasair.photometry.r.psf.flux.error.mean:
+@@ -191,12 +188,10 @@ mappings:
+   summary@lsst:lasair.photometry.r.psf.flux.sigma:
+   - object#lasairData.r_psfFluxSigma
+   - object#diaObject.r_psfFluxSigma
+-  summary@lsst:lasair.forced_photometry.r.psf.flux.mean:
+-  - object#lasairData.r_fpFluxMean
++  summary@lsst:lasair.science_image.forced_photometry.r.psf.flux.mean:
+   - object#lasairData.r_scienceFluxMean
+   - object#diaObject.r_scienceFluxMean
+-  summary@lsst:lasair.forced_photometry.r.psf.flux.mean.error:
+-  - object#lasairData.r_fpFluxMeanErr
++  summary@lsst:lasair.science_image.forced_photometry.r.psf.flux.mean.error:
+   - object#lasairData.r_scienceFluxMeanErr
+   - object#diaObject.r_scienceFluxMeanErr
+   summary@lsst:lasair.photometry.i.psf.flux.error.mean:
+@@ -223,12 +218,10 @@ mappings:
+   summary@lsst:lasair.photometry.i.psf.flux.sigma:
+   - object#lasairData.i_psfFluxSigma
+   - object#diaObject.i_psfFluxSigma
+-  summary@lsst:lasair.forced_photometry.i.psf.flux.mean:
+-  - object#lasairData.i_fpFluxMean
++  summary@lsst:lasair.science_image.forced_photometry.i.psf.flux.mean:
+   - object#lasairData.i_scienceFluxMean
+   - object#diaObject.i_scienceFluxMean
+-  summary@lsst:lasair.forced_photometry.i.psf.flux.mean.error:
+-  - object#lasairData.i_fpFluxMeanErr
++  summary@lsst:lasair.science_image.forced_photometry.i.psf.flux.mean.error:
+   - object#lasairData.i_scienceFluxMeanErr
+   - object#diaObject.i_scienceFluxMeanErr
+   summary@lsst:lasair.photometry.z.psf.flux.error.mean:
+@@ -255,12 +248,10 @@ mappings:
+   summary@lsst:lasair.photometry.z.psf.flux.sigma:
+   - object#lasairData.z_psfFluxSigma
+   - object#diaObject.z_psfFluxSigma
+-  summary@lsst:lasair.forced_photometry.z.psf.flux.mean:
+-  - object#lasairData.z_fpFluxMean
++  summary@lsst:lasair.science_image.forced_photometry.z.psf.flux.mean:
+   - object#lasairData.z_scienceFluxMean
+   - object#diaObject.z_scienceFluxMean
+-  summary@lsst:lasair.forced_photometry.z.psf.flux.mean.error:
+-  - object#lasairData.z_fpFluxMeanErr
++  summary@lsst:lasair.science_image.forced_photometry.z.psf.flux.mean.error:
+   - object#lasairData.z_scienceFluxMeanErr
+   - object#diaObject.z_scienceFluxMeanErr
+   summary@lsst:lasair.photometry.y.psf.flux.error.mean:
+@@ -287,12 +278,10 @@ mappings:
+   summary@lsst:lasair.photometry.y.psf.flux.sigma:
+   - object#lasairData.y_psfFluxSigma
+   - object#diaObject.y_psfFluxSigma
+-  summary@lsst:lasair.forced_photometry.y.psf.flux.mean:
+-  - object#lasairData.y_fpFluxMean
++  summary@lsst:lasair.science_image.forced_photometry.y.psf.flux.mean:
+   - object#lasairData.y_scienceFluxMean
+   - object#diaObject.y_scienceFluxMean
+-  summary@lsst:lasair.forced_photometry.y.psf.flux.mean.error:
+-  - object#lasairData.y_fpFluxMeanErr
++  summary@lsst:lasair.science_image.forced_photometry.y.psf.flux.mean.error:
+   - object#lasairData.y_scienceFluxMeanErr
+   - object#diaObject.y_scienceFluxMeanErr
+   summary@lsst:lasair.time.snapshot_mjd:
+@@ -483,17 +472,23 @@ mappings:
+   - diaSourcesList#trail_flag_edge
+   measurement@lsst:lasair.image_metrics.is_positive:
+   - diaSourcesList#isNegative
++  # DiaForcedSource difference-image psfFlux and psfFluxErr. https://sdm-schemas.lsst.io/ppdb.html
+   measurement@lsst:lasair.forced_photometry.{filter}.psf.flux:
+-  - diaSourcesList#scienceFlux
+   - diaForcedSourcesList#psfFlux
++  # Rubin PPDB visit-image PSF flux and its uncertainty. https://sdm-schemas.lsst.io/ppdb.html
++  measurement@lsst:lasair.science_image.forced_photometry.{filter}.psf.flux:
++  - diaSourcesList#scienceFlux
++  - diaForcedSourcesList#scienceFlux
+   measurement@lsst:lasair.forced_photometry.{filter}.psf.flux.error:
+-  - diaSourcesList#scienceFluxErr
+   - diaForcedSourcesList#psfFluxErr
+-  measurement@lsst:lasair.forced_photometry.{filter}.psf.flags.failed:
++  measurement@lsst:lasair.science_image.forced_photometry.{filter}.psf.flux.error:
++  - diaSourcesList#scienceFluxErr
++  - diaForcedSourcesList#scienceFluxErr
++  measurement@lsst:lasair.science_image.forced_photometry.{filter}.psf.flags.failed:
+   - diaSourcesList#forced_PsfFlux_flag
+-  measurement@lsst:lasair.forced_photometry.{filter}.psf.flags.edge:
++  measurement@lsst:lasair.science_image.forced_photometry.{filter}.psf.flags.edge:
+   - diaSourcesList#forced_PsfFlux_flag_edge
+-  measurement@lsst:lasair.forced_photometry.{filter}.psf.flags.no_good_pixels:
++  measurement@lsst:lasair.science_image.forced_photometry.{filter}.psf.flags.no_good_pixels:
+   - diaSourcesList#forced_PsfFlux_flag_noGoodPixels
+   measurement@lsst:lasair.reference_image.forced_photometry.{filter}.psf.flux:
+   - diaSourcesList#templateFlux
+@@ -516,6 +511,8 @@ mappings:
+   measurement@lsst:lasair.photometry.{filter}.upper_limit:
+   - diaSourcesList#band
+   measurement@lsst:lasair.forced_photometry.{filter}:
++  - diaForcedSourcesList#band
++  measurement@lsst:lasair.science_image.forced_photometry.{filter}:
+   - diaSourcesList#band
+   - diaForcedSourcesList#band
+   lightcurve@lsst:lasair.points.identity.source_id:
+@@ -825,7 +822,7 @@ transforms:
+       map:
+         0: null
+       skip_null: true
+-  measurement@lsst:lasair.forced_photometry.{filter}.psf.flags.failed:
++  measurement@lsst:lasair.science_image.forced_photometry.{filter}.psf.flags.failed:
+     diaSourcesList#forced_PsfFlux_flag:
+       type: value_map
+       map:
+@@ -833,7 +830,7 @@ transforms:
+         1: true
+       default: null
+       skip_null: true
+-  measurement@lsst:lasair.forced_photometry.{filter}.psf.flags.edge:
++  measurement@lsst:lasair.science_image.forced_photometry.{filter}.psf.flags.edge:
+     diaSourcesList#forced_PsfFlux_flag_edge:
+       type: value_map
+       map:
+@@ -841,7 +838,7 @@ transforms:
+         1: true
+       default: null
+       skip_null: true
+-  measurement@lsst:lasair.forced_photometry.{filter}.psf.flags.no_good_pixels:
++  measurement@lsst:lasair.science_image.forced_photometry.{filter}.psf.flags.no_good_pixels:
+     diaSourcesList#forced_PsfFlux_flag_noGoodPixels:
+       type: value_map
+       map:
+@@ -1399,113 +1396,77 @@ transforms:
+       skip_null: true
+     object#diaObject.y_psfFluxSigma:
+       skip_null: true
+-  summary@lsst:lasair.forced_photometry.u.psf.flux.mean:
+-    object#lasairData.u_fpFluxMean:
+-      skip_null: true
++  summary@lsst:lasair.science_image.forced_photometry.u.psf.flux.mean:
+     object#lasairData.u_scienceFluxMean:
+-      requires_missing: [lasairData.u_fpFluxMean, lasairData.u_fpFluxMeanErr]
+       skip_null: true
+     object#diaObject.u_scienceFluxMean:
+-      requires_missing: [lasairData.u_fpFluxMean, lasairData.u_fpFluxMeanErr, lasairData.u_scienceFluxMean, lasairData.u_scienceFluxMeanErr]
+-      skip_null: true
+-  summary@lsst:lasair.forced_photometry.u.psf.flux.mean.error:
+-    object#lasairData.u_fpFluxMeanErr:
++      requires_missing: [lasairData.u_scienceFluxMean, lasairData.u_scienceFluxMeanErr]
+       skip_null: true
++  summary@lsst:lasair.science_image.forced_photometry.u.psf.flux.mean.error:
+     object#lasairData.u_scienceFluxMeanErr:
+-      requires_missing: [lasairData.u_fpFluxMean, lasairData.u_fpFluxMeanErr]
+       skip_null: true
+     object#diaObject.u_scienceFluxMeanErr:
+-      requires_missing: [lasairData.u_fpFluxMean, lasairData.u_fpFluxMeanErr, lasairData.u_scienceFluxMean, lasairData.u_scienceFluxMeanErr]
+-      skip_null: true
+-  summary@lsst:lasair.forced_photometry.g.psf.flux.mean:
+-    object#lasairData.g_fpFluxMean:
++      requires_missing: [lasairData.u_scienceFluxMean, lasairData.u_scienceFluxMeanErr]
+       skip_null: true
++  summary@lsst:lasair.science_image.forced_photometry.g.psf.flux.mean:
+     object#lasairData.g_scienceFluxMean:
+-      requires_missing: [lasairData.g_fpFluxMean, lasairData.g_fpFluxMeanErr]
+       skip_null: true
+     object#diaObject.g_scienceFluxMean:
+-      requires_missing: [lasairData.g_fpFluxMean, lasairData.g_fpFluxMeanErr, lasairData.g_scienceFluxMean, lasairData.g_scienceFluxMeanErr]
+-      skip_null: true
+-  summary@lsst:lasair.forced_photometry.g.psf.flux.mean.error:
+-    object#lasairData.g_fpFluxMeanErr:
++      requires_missing: [lasairData.g_scienceFluxMean, lasairData.g_scienceFluxMeanErr]
+       skip_null: true
++  summary@lsst:lasair.science_image.forced_photometry.g.psf.flux.mean.error:
+     object#lasairData.g_scienceFluxMeanErr:
+-      requires_missing: [lasairData.g_fpFluxMean, lasairData.g_fpFluxMeanErr]
+       skip_null: true
+     object#diaObject.g_scienceFluxMeanErr:
+-      requires_missing: [lasairData.g_fpFluxMean, lasairData.g_fpFluxMeanErr, lasairData.g_scienceFluxMean, lasairData.g_scienceFluxMeanErr]
+-      skip_null: true
+-  summary@lsst:lasair.forced_photometry.r.psf.flux.mean:
+-    object#lasairData.r_fpFluxMean:
++      requires_missing: [lasairData.g_scienceFluxMean, lasairData.g_scienceFluxMeanErr]
+       skip_null: true
++  summary@lsst:lasair.science_image.forced_photometry.r.psf.flux.mean:
+     object#lasairData.r_scienceFluxMean:
+-      requires_missing: [lasairData.r_fpFluxMean, lasairData.r_fpFluxMeanErr]
+       skip_null: true
+     object#diaObject.r_scienceFluxMean:
+-      requires_missing: [lasairData.r_fpFluxMean, lasairData.r_fpFluxMeanErr, lasairData.r_scienceFluxMean, lasairData.r_scienceFluxMeanErr]
+-      skip_null: true
+-  summary@lsst:lasair.forced_photometry.r.psf.flux.mean.error:
+-    object#lasairData.r_fpFluxMeanErr:
++      requires_missing: [lasairData.r_scienceFluxMean, lasairData.r_scienceFluxMeanErr]
+       skip_null: true
++  summary@lsst:lasair.science_image.forced_photometry.r.psf.flux.mean.error:
+     object#lasairData.r_scienceFluxMeanErr:
+-      requires_missing: [lasairData.r_fpFluxMean, lasairData.r_fpFluxMeanErr]
+       skip_null: true
+     object#diaObject.r_scienceFluxMeanErr:
+-      requires_missing: [lasairData.r_fpFluxMean, lasairData.r_fpFluxMeanErr, lasairData.r_scienceFluxMean, lasairData.r_scienceFluxMeanErr]
+-      skip_null: true
+-  summary@lsst:lasair.forced_photometry.i.psf.flux.mean:
+-    object#lasairData.i_fpFluxMean:
++      requires_missing: [lasairData.r_scienceFluxMean, lasairData.r_scienceFluxMeanErr]
+       skip_null: true
++  summary@lsst:lasair.science_image.forced_photometry.i.psf.flux.mean:
+     object#lasairData.i_scienceFluxMean:
+-      requires_missing: [lasairData.i_fpFluxMean, lasairData.i_fpFluxMeanErr]
+       skip_null: true
+     object#diaObject.i_scienceFluxMean:
+-      requires_missing: [lasairData.i_fpFluxMean, lasairData.i_fpFluxMeanErr, lasairData.i_scienceFluxMean, lasairData.i_scienceFluxMeanErr]
+-      skip_null: true
+-  summary@lsst:lasair.forced_photometry.i.psf.flux.mean.error:
+-    object#lasairData.i_fpFluxMeanErr:
++      requires_missing: [lasairData.i_scienceFluxMean, lasairData.i_scienceFluxMeanErr]
+       skip_null: true
++  summary@lsst:lasair.science_image.forced_photometry.i.psf.flux.mean.error:
+     object#lasairData.i_scienceFluxMeanErr:
+-      requires_missing: [lasairData.i_fpFluxMean, lasairData.i_fpFluxMeanErr]
+       skip_null: true
+     object#diaObject.i_scienceFluxMeanErr:
+-      requires_missing: [lasairData.i_fpFluxMean, lasairData.i_fpFluxMeanErr, lasairData.i_scienceFluxMean, lasairData.i_scienceFluxMeanErr]
+-      skip_null: true
+-  summary@lsst:lasair.forced_photometry.z.psf.flux.mean:
+-    object#lasairData.z_fpFluxMean:
++      requires_missing: [lasairData.i_scienceFluxMean, lasairData.i_scienceFluxMeanErr]
+       skip_null: true
++  summary@lsst:lasair.science_image.forced_photometry.z.psf.flux.mean:
+     object#lasairData.z_scienceFluxMean:
+-      requires_missing: [lasairData.z_fpFluxMean, lasairData.z_fpFluxMeanErr]
+       skip_null: true
+     object#diaObject.z_scienceFluxMean:
+-      requires_missing: [lasairData.z_fpFluxMean, lasairData.z_fpFluxMeanErr, lasairData.z_scienceFluxMean, lasairData.z_scienceFluxMeanErr]
+-      skip_null: true
+-  summary@lsst:lasair.forced_photometry.z.psf.flux.mean.error:
+-    object#lasairData.z_fpFluxMeanErr:
++      requires_missing: [lasairData.z_scienceFluxMean, lasairData.z_scienceFluxMeanErr]
+       skip_null: true
++  summary@lsst:lasair.science_image.forced_photometry.z.psf.flux.mean.error:
+     object#lasairData.z_scienceFluxMeanErr:
+-      requires_missing: [lasairData.z_fpFluxMean, lasairData.z_fpFluxMeanErr]
+       skip_null: true
+     object#diaObject.z_scienceFluxMeanErr:
+-      requires_missing: [lasairData.z_fpFluxMean, lasairData.z_fpFluxMeanErr, lasairData.z_scienceFluxMean, lasairData.z_scienceFluxMeanErr]
+-      skip_null: true
+-  summary@lsst:lasair.forced_photometry.y.psf.flux.mean:
+-    object#lasairData.y_fpFluxMean:
++      requires_missing: [lasairData.z_scienceFluxMean, lasairData.z_scienceFluxMeanErr]
+       skip_null: true
++  summary@lsst:lasair.science_image.forced_photometry.y.psf.flux.mean:
+     object#lasairData.y_scienceFluxMean:
+-      requires_missing: [lasairData.y_fpFluxMean, lasairData.y_fpFluxMeanErr]
+       skip_null: true
+     object#diaObject.y_scienceFluxMean:
+-      requires_missing: [lasairData.y_fpFluxMean, lasairData.y_fpFluxMeanErr, lasairData.y_scienceFluxMean, lasairData.y_scienceFluxMeanErr]
+-      skip_null: true
+-  summary@lsst:lasair.forced_photometry.y.psf.flux.mean.error:
+-    object#lasairData.y_fpFluxMeanErr:
++      requires_missing: [lasairData.y_scienceFluxMean, lasairData.y_scienceFluxMeanErr]
+       skip_null: true
++  summary@lsst:lasair.science_image.forced_photometry.y.psf.flux.mean.error:
+     object#lasairData.y_scienceFluxMeanErr:
+-      requires_missing: [lasairData.y_fpFluxMean, lasairData.y_fpFluxMeanErr]
+       skip_null: true
+     object#diaObject.y_scienceFluxMeanErr:
+-      requires_missing: [lasairData.y_fpFluxMean, lasairData.y_fpFluxMeanErr, lasairData.y_scienceFluxMean, lasairData.y_scienceFluxMeanErr]
++      requires_missing: [lasairData.y_scienceFluxMean, lasairData.y_scienceFluxMeanErr]
+       skip_null: true
+   summary@lsst:lasair.time.snapshot_mjd:
+     object#lasairData.validityStartMjdTai:
+diff --git a/alertissimo/data_layer/providers/lasair/lsst/unmapped_fields.yaml b/alertissimo/data_layer/providers/lasair/lsst/unmapped_fields.yaml
+index df62d97735b26303fdb2c3495a8a8342db48fc79..8e187cae235195679e1a57e48a85d0332af3b48a 100644
+--- a/alertissimo/data_layer/providers/lasair/lsst/unmapped_fields.yaml
++++ b/alertissimo/data_layer/providers/lasair/lsst/unmapped_fields.yaml
+@@ -79,12 +79,6 @@ unmapped:
+ - object#lasairData.sherlock.major_axis_arcsec:
+     reason: unestablished meaning
+     note: Angular axis in arcsec; verify the deployed full-axis or semi-axis convention.
+-- diaForcedSourcesList#scienceFlux:
+-    reason: 'specialist detail: kept raw, mapped on request'
+-    note: Visit image forced PSF flux/error, nJy; hold distinct per-visit science image shape.
+-- diaForcedSourcesList#scienceFluxErr:
+-    reason: 'specialist detail: kept raw, mapped on request'
+-    note: Visit image forced PSF flux/error, nJy; hold distinct per-visit science image shape.
+ - cone_objects#separation:
+     reason: 'specialist detail: kept raw, mapped on request'
+     note: Arcsec from search center; held for the plan’s query-context design.
+@@ -371,51 +365,51 @@ unmapped:
+ - object#diaObject.g_fpFluxMean:
+     reason: 'specialist detail: kept raw, mapped on request'
+     note: Legacy forced mean/error has no finite value in this row in evidence. Prefer reviewed scienceFluxMean
+-      family for summary@lsst:lasair.forced_photometry.g.psf.flux.mean.
++      family for summary@lsst:lasair.science_image.forced_photometry.g.psf.flux.mean.
+ - object#diaObject.g_fpFluxMeanErr:
+     reason: 'specialist detail: kept raw, mapped on request'
+     note: Legacy forced mean/error has no finite value in this row in evidence. Prefer reviewed scienceFluxMean
+-      family for summary@lsst:lasair.forced_photometry.g.psf.flux.mean.error.
++      family for summary@lsst:lasair.science_image.forced_photometry.g.psf.flux.mean.error.
+ - object#diaObject.i_fpFluxMean:
+     reason: 'specialist detail: kept raw, mapped on request'
+     note: Legacy forced mean/error has no finite value in this row in evidence. Prefer reviewed scienceFluxMean
+-      family for summary@lsst:lasair.forced_photometry.i.psf.flux.mean.
++      family for summary@lsst:lasair.science_image.forced_photometry.i.psf.flux.mean.
+ - object#diaObject.i_fpFluxMeanErr:
+     reason: 'specialist detail: kept raw, mapped on request'
+     note: Legacy forced mean/error has no finite value in this row in evidence. Prefer reviewed scienceFluxMean
+-      family for summary@lsst:lasair.forced_photometry.i.psf.flux.mean.error.
++      family for summary@lsst:lasair.science_image.forced_photometry.i.psf.flux.mean.error.
+ - object#diaObject.r_fpFluxMean:
+     reason: 'specialist detail: kept raw, mapped on request'
+     note: Legacy forced mean/error has no finite value in this row in evidence. Prefer reviewed scienceFluxMean
+-      family for summary@lsst:lasair.forced_photometry.r.psf.flux.mean.
++      family for summary@lsst:lasair.science_image.forced_photometry.r.psf.flux.mean.
+ - object#diaObject.r_fpFluxMeanErr:
+     reason: 'specialist detail: kept raw, mapped on request'
+     note: Legacy forced mean/error has no finite value in this row in evidence. Prefer reviewed scienceFluxMean
+-      family for summary@lsst:lasair.forced_photometry.r.psf.flux.mean.error.
++      family for summary@lsst:lasair.science_image.forced_photometry.r.psf.flux.mean.error.
+ - object#diaObject.u_fpFluxMean:
+     reason: 'specialist detail: kept raw, mapped on request'
+     note: Legacy forced mean/error has no finite value in this row in evidence. Prefer reviewed scienceFluxMean
+-      family for summary@lsst:lasair.forced_photometry.u.psf.flux.mean.
++      family for summary@lsst:lasair.science_image.forced_photometry.u.psf.flux.mean.
+ - object#diaObject.u_fpFluxMeanErr:
+     reason: 'specialist detail: kept raw, mapped on request'
+     note: Legacy forced mean/error has no finite value in this row in evidence. Prefer reviewed scienceFluxMean
+-      family for summary@lsst:lasair.forced_photometry.u.psf.flux.mean.error.
++      family for summary@lsst:lasair.science_image.forced_photometry.u.psf.flux.mean.error.
+ - object#diaObject.y_fpFluxMean:
+     reason: 'specialist detail: kept raw, mapped on request'
+     note: Legacy forced mean/error has no finite value in this row in evidence. Prefer reviewed scienceFluxMean
+-      family for summary@lsst:lasair.forced_photometry.y.psf.flux.mean.
++      family for summary@lsst:lasair.science_image.forced_photometry.y.psf.flux.mean.
+ - object#diaObject.y_fpFluxMeanErr:
+     reason: 'specialist detail: kept raw, mapped on request'
+     note: Legacy forced mean/error has no finite value in this row in evidence. Prefer reviewed scienceFluxMean
+-      family for summary@lsst:lasair.forced_photometry.y.psf.flux.mean.error.
++      family for summary@lsst:lasair.science_image.forced_photometry.y.psf.flux.mean.error.
+ - object#diaObject.z_fpFluxMean:
+     reason: 'specialist detail: kept raw, mapped on request'
+     note: Legacy forced mean/error has no finite value in this row in evidence. Prefer reviewed scienceFluxMean
+-      family for summary@lsst:lasair.forced_photometry.z.psf.flux.mean.
++      family for summary@lsst:lasair.science_image.forced_photometry.z.psf.flux.mean.
+ - object#diaObject.z_fpFluxMeanErr:
+     reason: 'specialist detail: kept raw, mapped on request'
+     note: Legacy forced mean/error has no finite value in this row in evidence. Prefer reviewed scienceFluxMean
+-      family for summary@lsst:lasair.forced_photometry.z.psf.flux.mean.error.
++      family for summary@lsst:lasair.science_image.forced_photometry.z.psf.flux.mean.error.
+ - sherlock_position_crossmatches#classification:
+     reason: 'specialist detail: kept raw, mapped on request'
+     note: Legacy Sherlock classification fallback. The explicit association_type supplies the per-match hypothesis.
+@@ -430,3 +424,17 @@ unmapped:
+     reason: 'specialist detail: kept raw, mapped on request'
+     note: Name of the Sherlock catalogue search rule. Kept in the raw row; classificationReliability supplies
+       the transient hypothesis method.
++- object#lasairData.u_fpFluxMean: &legacy_forced_mean
++    reason: unestablished meaning
++    note: Legacy aggregate with no verified image or unit for the delivered column. The Rubin PPDB DiaObject schema documents scienceFluxMean separately. https://sdm-schemas.lsst.io/ppdb.html#diaobject
++- object#lasairData.u_fpFluxMeanErr: *legacy_forced_mean
++- object#lasairData.g_fpFluxMean: *legacy_forced_mean
++- object#lasairData.g_fpFluxMeanErr: *legacy_forced_mean
++- object#lasairData.r_fpFluxMean: *legacy_forced_mean
++- object#lasairData.r_fpFluxMeanErr: *legacy_forced_mean
++- object#lasairData.i_fpFluxMean: *legacy_forced_mean
++- object#lasairData.i_fpFluxMeanErr: *legacy_forced_mean
++- object#lasairData.z_fpFluxMean: *legacy_forced_mean
++- object#lasairData.z_fpFluxMeanErr: *legacy_forced_mean
++- object#lasairData.y_fpFluxMean: *legacy_forced_mean
++- object#lasairData.y_fpFluxMeanErr: *legacy_forced_mean
+diff --git a/alertissimo/data_layer/semantic_model/ontology.yaml b/alertissimo/data_layer/semantic_model/ontology.yaml
+index 5238b57aefe32329e3df62fac24a912b6d04768f..170ea5a389fcb03ab439a5f4048f0be8e3abffcc 100644
+--- a/alertissimo/data_layer/semantic_model/ontology.yaml
++++ b/alertissimo/data_layer/semantic_model/ontology.yaml
+@@ -993,6 +993,7 @@ levels:
+           description: "True if no usable pixels were available for the PSF-flux measurement"
+           type: boolean
+ <forced_photometry>:
++  description: "Forced photometry on the difference image when no image qualifier is present"
+   $ref: <_photometry>
+ 
+ <quality>:
+@@ -1903,6 +1904,7 @@ levels:
+   $ref: <position>(L0)
+   $ref: <photometry>(L0)
+   $ref: <forced_photometry>(L0)
++  $ref: <science_image>(L0)
+   $ref: <flags>(L0)
+   $ref: <provenance>
+   <photometry>:
+@@ -1935,6 +1937,10 @@ levels:
+   [{field}]:
+     description: "Origin- or mediator-specific aggregate field"
+ 
++<science_image>:
++  description: "Science (visit) image information"
++  $ref: <forced_photometry> # forced measurement at the source position on the science image
++
+ <reference_image>:
+   level: L1
+   description: "Reference image information"
+@@ -2362,6 +2368,7 @@ levels:
+   $ref: <forced_photometry>(L1)
+   $ref: <image_metrics>
+   $ref: <reference_image>
++  $ref: <science_image>(L1)
+   $ref: <calibration>
+   $ref: <color>
+ 
+diff --git a/alertissimo/data_layer/semantic_model/semantic_paths.py b/alertissimo/data_layer/semantic_model/semantic_paths.py
+index 6a16ec3cd71168b9f8af5b96f456d5924893b66f..5af069221f94621bab2410afdb217675cc0a5437 100644
+--- a/alertissimo/data_layer/semantic_model/semantic_paths.py
++++ b/alertissimo/data_layer/semantic_model/semantic_paths.py
+@@ -77,6 +77,7 @@ def quantity_namespace_version(
+     semantic_path: str, *, fink_possible: bool = True, lasair_lsst_possible: bool = True,
+     classification_membership: bool = False, antares_lsst_possible: bool = True,
+     antares_possible: bool = True, summary_membership: bool = False,
++    rubin_possible: bool = True,
+ ) -> int:
+     """Version that assigns meaning to a previously generic semantic path.
+ 
+@@ -88,6 +89,14 @@ def quantity_namespace_version(
+         return 29
+     noun, _, qualifiers = head.partition("@")
+     producer, _, channel = qualifiers.partition(":")
++    if noun in {"measurement", "summary"}:
++        if tail == "science_image" or tail.startswith("science_image."):
++            return RUBIN_FORCED_IMAGE_VERSION
++        if (producer == "lsst" or producer in {"", "*", "dsl"} and rubin_possible) and (
++            re.fullmatch(r"forced_photometry(?:\.[^.]+(?:\.psf)?)?", tail)
++            or re.match(r"^forced_photometry\.[^.]+\.psf\.(?:flux|flags)(?:\.|$)", tail)
++        ):
++            return RUBIN_FORCED_IMAGE_VERSION
+     rename = _output_rename(semantic_path)
+     if rename is not None and rename[1] in {PACKET_CATALOGUE_DISTANCE_VERSION, LASAIR_SHERLOCK_MATCH_VERSION}:
+         return rename[1]
+@@ -202,6 +211,7 @@ ANTARES_LOCUS_FEATURE_VERSION = 33
+ PACKET_CATALOGUE_DISTANCE_VERSION = 34
+ LASAIR_SHERLOCK_MATCH_VERSION = 35
+ ALERCE_CATSHTM_CATALOGUE_VERSION = 36
++RUBIN_FORCED_IMAGE_VERSION = 39
+ _ALERCE_CATALOGUE_RENAMES = {"wise": "wise_allsky", "decals": "decals_dr5", "ukidss": "ukidss_dr10"}
+ # Retired shared photometry leaves had a single mapped source: ANTARES/LSST.
+ _ANTARES_PHOTOMETRY_RENAMES = {
+@@ -238,6 +248,10 @@ def _output_rename(semantic_path: str, workflow_version: int | None = None):
+     producer, colon, channel = qualifier.partition(":")
+     producer = producer if at and producer not in {"dsl", "*"} else None
+     channel = channel if colon else None
++    if (producer == "lsst" and noun == "summary"
++        and re.match(r"^forced_photometry\.[^.]+\.psf\.flux\.mean(?:\.|$)", tail)
++        and (workflow_version is None or workflow_version < RUBIN_FORCED_IMAGE_VERSION)):
++        return head + ".science_image." + tail, RUBIN_FORCED_IMAGE_VERSION
+     if (noun == "crossmatch" and channel in (None, "*", "alerce")
+         and producer in _ALERCE_CATALOGUE_RENAMES
+         and (workflow_version is None or workflow_version < ALERCE_CATSHTM_CATALOGUE_VERSION)):
+diff --git a/alertissimo/dsl/lowering.py b/alertissimo/dsl/lowering.py
+index c5ca2ee46110d0bd4d14b1312e518bb65e8818fe..79760a1644336d2963e05b6283a97441e39484e6 100644
+--- a/alertissimo/dsl/lowering.py
++++ b/alertissimo/dsl/lowering.py
+@@ -1721,16 +1721,20 @@ def _lower_fragment_intent(
+             new_references.extend(getattr(step, "required_components", ()))
+             if getattr(step, "predicate", None) is not None:
+                 new_references.extend(iter_semantic_references(step.predicate))
+-        from alertissimo.data_layer.semantic_model.semantic_paths import quantity_namespace_version
++        from alertissimo.data_layer.semantic_model.semantic_paths import (
++            RUBIN_FORCED_IMAGE_VERSION, quantity_namespace_version,
++        )
+         sources = [source for step in steps for source in getattr(step, "sources", ()) or ()]
+         lasair_lsst_possible = not sources or any(
+             source.broker in (None, "lasair") and source.origin in (None, "lsst") for source in sources
+         )
+         antares_sources = [source for source in sources if source.broker in (None, "antares")]
++        origins = {source.origin for source in sources if source.origin}
+         namespace_version = max((quantity_namespace_version(
+             path, lasair_lsst_possible=lasair_lsst_possible, classification_membership=True,
+             antares_possible=not sources or bool(antares_sources),
+             antares_lsst_possible=not sources or any(source.origin in (None, "lsst") for source in antares_sources),
++            rubin_possible=not origins or "lsst" in origins,
+         ) for path in (
+             *(ref.qualified_record_type + "." + ref.field_path for ref in new_references),
+             *(key.expression for key in view.order_by or ()),
+@@ -1740,6 +1744,13 @@ def _lower_fragment_intent(
+             *("classification@r0b_lvra:lasair" for step in new_steps if
+               isinstance(step, GetClassificationStep) and step.classifier == "r0b_lvra"),
+         )), default=1)
++        if base_workflow.dsl_version < RUBIN_FORCED_IMAGE_VERSION <= namespace_version:
++            prefix_origins = {source.origin for step in base_workflow.steps for source in step.sources if source.origin}
++            if not prefix_origins or "lsst" in prefix_origins:
++                raise ValueError(
++                    "Rubin forced-photometry image paths changed in version 39; "
++                    "start a fresh workflow to use them with old Rubin material"
++                )
+         spelling_version = 22 if (
+             any(literal_parameters(ref.ontology_path) for ref in new_references)
+             or any(literal_parameters(key.expression) for key in view.order_by or ())
+diff --git a/alertissimo/orchestration/ir/models.py b/alertissimo/orchestration/ir/models.py
+index 9b16567328b1745e2e71f29520d79703910f8bc2..7f20abb1424d1645a2d897db97a1f87b86542017 100644
+--- a/alertissimo/orchestration/ir/models.py
++++ b/alertissimo/orchestration/ir/models.py
+@@ -14,7 +14,9 @@ from typing import Annotated, Any, Literal
+ 
+ from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator, model_serializer, model_validator
+ 
+-from alertissimo.data_layer.semantic_model.semantic_paths import ALERCE_CATSHTM_CATALOGUE_VERSION
++from alertissimo.data_layer.semantic_model.semantic_paths import (
++    ALERCE_CATSHTM_CATALOGUE_VERSION, RUBIN_FORCED_IMAGE_VERSION,
++)
+ 
+ from .predicates import Predicate, SemanticReference
+ 
+@@ -25,7 +27,7 @@ CONTEST_QUANTIFIER_VERSION = 31
+ CONTEST_EVERY_VERSION = 32
+ SUMMARY_RETRIEVAL_VERSION = 37
+ WITH_AND_COUNT_VERSION = 38
+-CURRENT_DSL_VERSION = WITH_AND_COUNT_VERSION
++CURRENT_DSL_VERSION = RUBIN_FORCED_IMAGE_VERSION
+ LIGHTCURVE_DERIVATION_METHOD = "photometry_v1"
+ LIGHTCURVE_DERIVATION_ARRAYS = frozenset({"points", "forced_photometry_points", "magnitude_rate_points", "color_points"})
+ 
+@@ -926,6 +928,9 @@ class WorkflowIR(IRModel):
+                 source.get("broker") in (None, "lasair") and source.get("origin") in (None, "lsst")
+             ) for source in sources
+         )
++        origins = {source["origin"] for source in sources
++                   if isinstance(source, dict) and source.get("origin")}
++        rubin_possible = not origins or "lsst" in origins
+ 
+         antares_sources = [
+             source for source in sources if not isinstance(source, dict) or source.get("broker") in (None, "antares")
+@@ -949,6 +954,7 @@ class WorkflowIR(IRModel):
+                 path, fink_possible=fink_possible, lasair_lsst_possible=lasair_lsst_possible,
+                 classification_membership=membership, summary_membership=membership,
+                 antares_possible=antares_possible, antares_lsst_possible=antares_lsst_possible,
++                rubin_possible=rubin_possible,
+             )
+             if type(version) is int and version < required:
+                 raise ValueError(
+diff --git a/docs/diversity/measurement.md b/docs/diversity/measurement.md
+index c31c01fd7873b3c16aceaa898de924eb657d3a07..30b2325ed53ca1ced2100acea441f5e2773573e8 100644
+--- a/docs/diversity/measurement.md
++++ b/docs/diversity/measurement.md
+@@ -31,6 +31,8 @@ For SN 2023ixf the brokers deliver ZTF magnitudes; for AT 2026qhm, Rubin fluxes:
+ | Where nothing was detected | upper limits (limiting magnitudes) | forced photometry, which can be negative |
+ | Bands | g, r, i | u, g, r, i, z, y |
+ 
++Rubin exposes the forced difference-image flux at `forced_photometry.<band>.psf.flux` and the forced visit-image flux at `science_image.forced_photometry.<band>.psf.flux`. The same distinction applies to their uncertainties. A visit-image measurement can include light from the host galaxy. [Rubin PPDB schema](https://sdm-schemas.lsst.io/ppdb.html)
++
+ **One supernova, two surveys.** SN 2026gzf was observed by both. Matching the ZTF set against Rubin by position finds its Rubin counterpart:
+ 
+ ```dsl
+@@ -42,7 +44,7 @@ Two matches: SN 2026gzf (`ZTF26aaonmha` with Rubin's `314003014107006318`) and A
+ 
+ At its brightest, SN 2026gzf was r = 16.98 in ZTF on 5 April 2026, and 571,275 nJy in Rubin's r band the next night, which is magnitude 17.01. The same supernova, in two units, from two telescopes, agrees to a few hundredths of a magnitude. The bands are not identical, so a small difference is expected; Alertissimo keeps both as delivered and never converts one into the other.
+ 
+-**Measuring "nothing".** Forced photometry on Rubin can be negative:
++**Measuring "nothing".** Rubin's forced photometry on the difference image can be negative:
+ 
+ ```dsl
+ objects 170587117485817955, 170032917163016282, 314003014107006318, 170503521580875964 from lsst via lasair
+@@ -177,7 +179,8 @@ Brokers pass on very different amounts of this detail. The table counts the dist
+ | Family | ALeRCE ZTF | ALeRCE LSST | Fink ZTF | Fink LSST | Lasair ZTF | Lasair LSST | ANTARES ZTF | ANTARES LSST |
+ |---|---|---|---|---|---|---|---|---|
+ | Photometry (detections and limits) | 12 | 14 | 12 | 14 | 5 | 14 | 12 | 15 |
+-| Forced photometry | 7 | 6 |  | 6 |  | 6 |  | 5 |
++| Difference-image forced photometry | 7 | 3 |  | 3 |  | 3 |  |  |
++| Science-image forced photometry |  | 6 |  | 6 |  | 6 |  | 5 |
+ | Calibration | 5 |  | 10 |  | 1 |  | 9 |  |
+ | Image diagnostics | 1 | 58 | 16 | 60 | 1 | 60 | 16 | 50 |
+ | Real/bogus and quality | 6 | 2 | 4 | 3 | 1 | 2 | 4 | 3 |
+@@ -325,8 +328,7 @@ first within ["2023-05-01T00:00:00Z", "2023-06-01T00:00:00Z"]
+ 
+ Today this returns nothing, although SN 2023ixf was discovered in that window.
+ 
+-> **Limitation**
+-> **On Rubin, one forced-photometry path holds two different measurements.** `forced_photometry.<band>.psf.flux` receives both Rubin's forced flux on the *difference* image (from forced-source rows) and its forced flux on the *science* image (from detection rows). For AT 2026qhm on 9 July, the r band shows 2695 nJy and 5706 nJy at the same moment: the first is the transient's change, the second includes its host galaxy. They are different quantities and must not share a path. Until the fix, compare forced fluxes only with their receipts at hand.
++**Rubin forced flux by image.** At MJD 61230.41793 TAI, the AT 2026qhm r-band Fink capture gives 2695.3 nJy on the difference image at the DiaObject position and 5706.1 nJy on the visit image at the DiaSource position. The same forced-source row also gives 5581.4 nJy on the visit image at the DiaObject position. Alertissimo v39 keeps the visit and difference fluxes on separate paths and preserves the source row for each. DiaObject science-image weighted means and their uncertainties use `summary@lsst:<broker>.science_image.forced_photometry.<band>.psf.flux.mean` and its `.error` leaf.
+ 
+ > **Limitation**
+ > **Two Rubin cone searches fail.** ALeRCE's Rubin cone search asks for 1000 rows per page, and ALeRCE's Rubin service accepts at most 200, so it fails every time. ANTARES's Rubin cone search returns every ANTARES locus in the circle, and Alertissimo labels loci that have no Rubin identity, such as ZTF-only ones, as Rubin objects without an object ID. Near 3C 273 it returned two such loci.
+@@ -338,4 +340,4 @@ Today this returns nothing, although SN 2023ixf was discovered in that window.
+ **Not computed by Alertissimo.** Alertissimo doesn't convert magnitudes and fluxes, correct for extinction, recompute limits, merge light curves or fit models. Those are scientific choices, and the data you get back is the brokers' own, ready for them.
+ 
+ > **For astronomers**
+-> Lasair/ZTF: for SN 2023ixf, `objectData.jdmin` = JD 2461049.9927 (MJD 61049.49271) and `ncand` = 13 match exactly the 13 detections within 30 days before the last detection (MJD 61076.49521); `discMjd` = 60083.32300 and `count_all_candidates` = 111 match the full history. The mappings list `jdmin` before `discMjd` for `summary.time.first_mjd`, and `ncand` before `count_all_candidates` for `detection_count`; Lasair's SQL route (`query#jdmin`, `query#ncand`) has only the windowed columns. Rubin: `forced_photometry.<band>.psf.flux` maps `DiaSource.scienceFlux` (science image) and `DiaForcedSource.psfFlux` (difference image) on ALeRCE, Fink and Lasair; the DiaObject `scienceFluxMean` summaries use the same family. Ledgers: each pair's `unmapped_fields.yaml`. Rubin cones: ALeRCE's request takes the execution policy's `default_auto_page_size` (1000), and ALeRCE/Rubin's `query_objects` declares no `auto_page_size_max`, so the service answers 422 (`page_size` ≤ 200). ANTARES's Rubin cone returned loci ANT2020fcb44 and ANT2020h7ata as `summary@lsst:antares` with an ANTARES locus ID and position but no `identity.object_id`.
++> Lasair/ZTF: for SN 2023ixf, `objectData.jdmin` = JD 2461049.9927 (MJD 61049.49271) and `ncand` = 13 match exactly the 13 detections within 30 days before the last detection (MJD 61076.49521); `discMjd` = 60083.32300 and `count_all_candidates` = 111 match the full history. The mappings list `jdmin` before `discMjd` for `summary.time.first_mjd`, and `ncand` before `count_all_candidates` for `detection_count`; Lasair's SQL route (`query#jdmin`, `query#ncand`) has only the windowed columns. Rubin: `DiaForcedSource.psfFlux` maps to `forced_photometry.<band>.psf.flux`. `DiaSource.scienceFlux` and the delivered `DiaForcedSource.scienceFlux` map under `science_image`. The `forced_PsfFlux_flag*` fields describe the visit-image measurement and follow it. Legacy Fink and Lasair `fpFluxMean` aggregates stay in the receipt until their image and unit are established. [Rubin PPDB schema](https://sdm-schemas.lsst.io/ppdb.html) Ledgers: each pair's `unmapped_fields.yaml`. Rubin cones: ALeRCE's request takes the execution policy's `default_auto_page_size` (1000), and ALeRCE/Rubin's `query_objects` declares no `auto_page_size_max`, so the service answers 422 (`page_size` ≤ 200). ANTARES's Rubin cone returned loci ANT2020fcb44 and ANT2020h7ata as `summary@lsst:antares` with an ANTARES locus ID and position but no `identity.object_id`.
+diff --git a/docs/html/measurement-diversity.html b/docs/html/measurement-diversity.html
+index 2d386378a0534af578048405dfabac12a10a0fa4..e5a5a7c2b38234e386d72f68cefb4a6e669dd3ca 100644
+--- a/docs/html/measurement-diversity.html
++++ b/docs/html/measurement-diversity.html
+@@ -115,14 +115,15 @@
+ </tr>
+ </tbody>
+ </table>
+-</div><p><strong>One supernova, two surveys.</strong> SN 2026gzf was observed by both. Matching the ZTF set against Rubin by position finds its Rubin counterpart:</p>
++</div><p>Rubin exposes the forced difference-image flux at <code>forced_photometry.&lt;band&gt;.psf.flux</code> and the forced visit-image flux at <code>science_image.forced_photometry.&lt;band&gt;.psf.flux</code>. The same distinction applies to their uncertainties. A visit-image measurement can include light from the host galaxy. <a href="https://sdm-schemas.lsst.io/ppdb.html">Rubin PPDB schema</a></p>
++<p><strong>One supernova, two surveys.</strong> SN 2026gzf was observed by both. Matching the ZTF set against Rubin by position finds its Rubin counterpart:</p>
+ <div class="code-block" data-lang="dsl"><div class="highlight"><pre><span></span><code><span class="k">objects</span><span class="w"> </span><span class="n">ZTF23aaklqou</span><span class="p">,</span><span class="w"> </span><span class="n">ZTF26aaonmha</span><span class="p">,</span><span class="w"> </span><span class="n">ZTF26abbrrpr</span><span class="p">,</span><span class="w"> </span><span class="n">ZTF20aaywnna</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">ztf</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">lasair</span>
+ <span class="k">match</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">lsst</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">lasair</span><span class="w"> </span><span class="k">on</span><span class="w"> </span><span class="n">position</span><span class="w"> </span><span class="k">inside</span><span class="w"> </span><span class="m">1arcsec</span>
+ </code></pre></div>
+ </div>
+ <p>Two matches: SN 2026gzf (<code>ZTF26aaonmha</code> with Rubin's <code>314003014107006318</code>) and AT 2026pab (<code>ZTF26abbrrpr</code> with <code>170503521580875964</code>). SN 2023ixf and 3C 273 have no Rubin counterpart and are dropped. Each object keeps its own survey identity; the pair is linked, not merged.</p>
+ <p>At its brightest, SN 2026gzf was r = 16.98 in ZTF on 5 April 2026, and 571,275 nJy in Rubin's r band the next night, which is magnitude 17.01. The same supernova, in two units, from two telescopes, agrees to a few hundredths of a magnitude. The bands are not identical, so a small difference is expected; Alertissimo keeps both as delivered and never converts one into the other.</p>
+-<p><strong>Measuring "nothing".</strong> Forced photometry on Rubin can be negative:</p>
++<p><strong>Measuring "nothing".</strong> Rubin's forced photometry on the difference image can be negative:</p>
+ <div class="code-block" data-lang="dsl"><div class="highlight"><pre><span></span><code><span class="k">objects</span><span class="w"> </span><span class="m">170587117485817955</span><span class="p">,</span><span class="w"> </span><span class="m">170032917163016282</span><span class="p">,</span><span class="w"> </span><span class="m">314003014107006318</span><span class="p">,</span><span class="w"> </span><span class="m">170503521580875964</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">lsst</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">lasair</span>
+ <span class="k">with</span><span class="w"> </span><span class="n">lightcurve</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">lasair</span>
+ <span class="k">filter</span><span class="w"> </span><span class="k">count</span><span class="p">(</span><span class="nb">measurement</span><span class="nd">@lsst:lasair</span><span class="w"> </span><span class="k">where</span><span class="w"> </span><span class="n">forced_photometry.z.psf.flux</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="m">0</span><span class="p">)</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="m">1</span>
+@@ -308,8 +309,19 @@ ALeRCE features come from its feature step (<code>query_features</code>), filter
+ <td>15</td>
+ </tr>
+ <tr>
+-<td>Forced photometry</td>
++<td>Difference-image forced photometry</td>
+ <td>7</td>
++<td>3</td>
++<td></td>
++<td>3</td>
++<td></td>
++<td>3</td>
++<td></td>
++<td></td>
++</tr>
++<tr>
++<td>Science-image forced photometry</td>
++<td></td>
+ <td>6</td>
+ <td></td>
+ <td>6</td>
+@@ -621,15 +633,14 @@ Counts are distinct (time, band) pairs from the 9 December 2026 captures, normal
+ </code></pre></div>
+ </div>
+ <p>Today this returns nothing, although SN 2023ixf was discovered in that window.</p>
++<p><strong>Rubin forced flux by image.</strong> At MJD 61230.41793 TAI, the AT 2026qhm r-band Fink capture gives 2695.3 nJy on the difference image at the DiaObject position and 5706.1 nJy on the visit image at the DiaSource position. The same forced-source row also gives 5581.4 nJy on the visit image at the DiaObject position. Alertissimo v39 keeps the visit and difference fluxes on separate paths and preserves the source row for each. DiaObject science-image weighted means and their uncertainties use <code>summary@lsst:&lt;broker&gt;.science_image.forced_photometry.&lt;band&gt;.psf.flux.mean</code> and its <code>.error</code> leaf.</p>
+ <aside class="callout limitation"><p class="callout-title">Limitation</p><p>
+-<strong>On Rubin, one forced-photometry path holds two different measurements.</strong> <code>forced_photometry.&lt;band&gt;.psf.flux</code> receives both Rubin's forced flux on the <em>difference</em> image (from forced-source rows) and its forced flux on the <em>science</em> image (from detection rows). For AT 2026qhm on 9 July, the r band shows 2695 nJy and 5706 nJy at the same moment: the first is the transient's change, the second includes its host galaxy. They are different quantities and must not share a path. Until the fix, compare forced fluxes only with their receipts at hand.</p>
+-</aside><aside class="callout limitation"><p class="callout-title">Limitation</p><p>
+ <strong>Two Rubin cone searches fail.</strong> ALeRCE's Rubin cone search asks for 1000 rows per page, and ALeRCE's Rubin service accepts at most 200, so it fails every time. ANTARES's Rubin cone search returns every ANTARES locus in the circle, and Alertissimo labels loci that have no Rubin identity, such as ZTF-only ones, as Rubin objects without an object ID. Near 3C 273 it returned two such loci.</p>
+ </aside><p><strong>Not mapped yet.</strong> Some delivered values aren't mapped, each with a recorded reason. On Fink/Rubin's statistics route, for example, legacy forced-photometry means, rounded astrometry and the rolling 12-month source count stay in the receipt. Every unmapped field is listed in its pair's ledger.</p>
+ <p><strong>Band names in fixed paths aren't checked yet.</strong> A path that names a band directly, such as <code>photometry.y.psf.mag</code> on a ZTF object, is accepted even though ZTF has no y band; the condition is then unknown, never true. Quantifiers such as <code>for every {filter}</code> do use the declared bands.</p>
+ <p><strong>Not computed by Alertissimo.</strong> Alertissimo doesn't convert magnitudes and fluxes, correct for extinction, recompute limits, merge light curves or fit models. Those are scientific choices, and the data you get back is the brokers' own, ready for them.</p>
+ <details class="callout for-astronomers"><summary>For astronomers</summary><p>
+-Lasair/ZTF: for SN 2023ixf, <code>objectData.jdmin</code> = JD 2461049.9927 (MJD 61049.49271) and <code>ncand</code> = 13 match exactly the 13 detections within 30 days before the last detection (MJD 61076.49521); <code>discMjd</code> = 60083.32300 and <code>count_all_candidates</code> = 111 match the full history. The mappings list <code>jdmin</code> before <code>discMjd</code> for <code>summary.time.first_mjd</code>, and <code>ncand</code> before <code>count_all_candidates</code> for <code>detection_count</code>; Lasair's SQL route (<code>query#jdmin</code>, <code>query#ncand</code>) has only the windowed columns. Rubin: <code>forced_photometry.&lt;band&gt;.psf.flux</code> maps <code>DiaSource.scienceFlux</code> (science image) and <code>DiaForcedSource.psfFlux</code> (difference image) on ALeRCE, Fink and Lasair; the DiaObject <code>scienceFluxMean</code> summaries use the same family. Ledgers: each pair's <code>unmapped_fields.yaml</code>. Rubin cones: ALeRCE's request takes the execution policy's <code>default_auto_page_size</code> (1000), and ALeRCE/Rubin's <code>query_objects</code> declares no <code>auto_page_size_max</code>, so the service answers 422 (<code>page_size</code> ≤ 200). ANTARES's Rubin cone returned loci ANT2020fcb44 and ANT2020h7ata as <code>summary@lsst:antares</code> with an ANTARES locus ID and position but no <code>identity.object_id</code>.</p>
++Lasair/ZTF: for SN 2023ixf, <code>objectData.jdmin</code> = JD 2461049.9927 (MJD 61049.49271) and <code>ncand</code> = 13 match exactly the 13 detections within 30 days before the last detection (MJD 61076.49521); <code>discMjd</code> = 60083.32300 and <code>count_all_candidates</code> = 111 match the full history. The mappings list <code>jdmin</code> before <code>discMjd</code> for <code>summary.time.first_mjd</code>, and <code>ncand</code> before <code>count_all_candidates</code> for <code>detection_count</code>; Lasair's SQL route (<code>query#jdmin</code>, <code>query#ncand</code>) has only the windowed columns. Rubin: <code>DiaForcedSource.psfFlux</code> maps to <code>forced_photometry.&lt;band&gt;.psf.flux</code>. <code>DiaSource.scienceFlux</code> and the delivered <code>DiaForcedSource.scienceFlux</code> map under <code>science_image</code>. The <code>forced_PsfFlux_flag*</code> fields describe the visit-image measurement and follow it. Legacy Fink and Lasair <code>fpFluxMean</code> aggregates stay in the receipt until their image and unit are established. <a href="https://sdm-schemas.lsst.io/ppdb.html">Rubin PPDB schema</a> Ledgers: each pair's <code>unmapped_fields.yaml</code>. Rubin cones: ALeRCE's request takes the execution policy's <code>default_auto_page_size</code> (1000), and ALeRCE/Rubin's <code>query_objects</code> declares no <code>auto_page_size_max</code>, so the service answers 422 (<code>page_size</code> ≤ 200). ANTARES's Rubin cone returned loci ANT2020fcb44 and ANT2020h7ata as <code>summary@lsst:antares</code> with an ANTARES locus ID and position but no <code>identity.object_id</code>.</p>
+ </details>
+     </article>
+     <footer class="page-footer">Generated from <a href="https://github.com/sambolino/alertissimo/blob/main/docs/diversity/measurement.md"><code>docs/diversity/measurement.md</code></a> by <code>scripts/build_docs.py</code>. Edit the Markdown, not this page.</footer>
+diff --git a/docs/html/provider-field-coverage.html b/docs/html/provider-field-coverage.html
+index 84f89c0718eb5b666144b3ec233631bad1039450..94cc14f4b892017c6a17029a86b01a721cd10d08 100644
+--- a/docs/html/provider-field-coverage.html
++++ b/docs/html/provider-field-coverage.html
+@@ -162,8 +162,9 @@ and a default zero error stays unknown. The ZTF SSO route omits TNS records
+ derived only from the wire string <code>"nan"</code>.</p>
+ <p>On Rubin <code>objects</code> and <code>conesearch</code>, <code>scienceFluxMean</code> and
+ <code>scienceFluxMeanErr</code> represent the DiaObject weighted mean of science-image
+-forced PSF photometry and its standard error in nJy. They fill the existing
+-forced-photometry summary paths when the legacy pair for that band is absent.
++forced PSF photometry and its standard error in nJy. They map under
++<code>summary@lsst:fink.science_image.forced_photometry</code>. The legacy <code>fpFluxMean</code>
++family stays raw pending verification of image and unit.
+ The difference-image statistics remain under <code>photometry</code>. On <code>sources</code> and
+ <code>conesearch</code>, <code>templateMjdMin</code> and <code>templateMjdMax</code> carry the earliest and
+ latest times of coadd input exposures covering that DiaSource centroid. They
+@@ -2620,7 +2621,7 @@ both statistics and features acquires both receipts.</p>
+   maximum signed time-ordered slope is in nJy/day. Adjacent observations in the
+   same capture reproduce the large g and r slopes over roughly 46 and 37 seconds.
+   Science-image weighted means and their uncertainties map to
+-  <code>forced_photometry.&lt;band&gt;.psf.flux.mean</code> and its <code>.error</code> leaf. Legacy
++  <code>science_image.forced_photometry.&lt;band&gt;.psf.flux.mean</code> and its <code>.error</code> leaf. Legacy
+   <code>fpFluxMean</code> fields, rounded astrometry, unverified first and last epochs,
+   and the rolling 12-month DiaSource count stay raw.</li>
+ <li><strong>Other reviewed fields.</strong> ZTF forced-photometry readout channel <code>rcid</code>
+diff --git a/docs/provider_field_coverage.md b/docs/provider_field_coverage.md
+index 5fb7126d3252b30f79f9bc3586c1e5d10c964516..3c97dfda7f3f313d37e7aa6f693facdae51aa21c 100644
+--- a/docs/provider_field_coverage.md
++++ b/docs/provider_field_coverage.md
+@@ -38,8 +38,9 @@ derived only from the wire string `"nan"`.
+ 
+ On Rubin `objects` and `conesearch`, `scienceFluxMean` and
+ `scienceFluxMeanErr` represent the DiaObject weighted mean of science-image
+-forced PSF photometry and its standard error in nJy. They fill the existing
+-forced-photometry summary paths when the legacy pair for that band is absent.
++forced PSF photometry and its standard error in nJy. They map under
++`summary@lsst:fink.science_image.forced_photometry`. The legacy `fpFluxMean`
++family stays raw pending verification of image and unit.
+ The difference-image statistics remain under `photometry`. On `sources` and
+ `conesearch`, `templateMjdMin` and `templateMjdMax` carry the earliest and
+ latest times of coadd input exposures covering that DiaSource centroid. They
+@@ -1563,7 +1564,7 @@ both statistics and features acquires both receipts.
+   maximum signed time-ordered slope is in nJy/day. Adjacent observations in the
+   same capture reproduce the large g and r slopes over roughly 46 and 37 seconds.
+   Science-image weighted means and their uncertainties map to
+-  `forced_photometry.<band>.psf.flux.mean` and its `.error` leaf. Legacy
++  `science_image.forced_photometry.<band>.psf.flux.mean` and its `.error` leaf. Legacy
+   `fpFluxMean` fields, rounded astrometry, unverified first and last epochs,
+   and the rolling 12-month DiaSource count stay raw.
+ - **Other reviewed fields.** ZTF forced-photometry readout channel `rcid`
+diff --git a/scripts/diversity_tables.py b/scripts/diversity_tables.py
+index bab0e21084e6b043b459f443e6f55a3e8823750c..0c73ac52e2b88bd7ae9b35cba1301a710437becd 100644
+--- a/scripts/diversity_tables.py
++++ b/scripts/diversity_tables.py
+@@ -205,7 +205,8 @@ def taxonomy_unions() -> str:
+ # Alert-level families of measurement records, in display order.
+ MEASUREMENT_FAMILIES = (
+     ("photometry", "Photometry (detections and limits)"),
+-    ("forced_photometry", "Forced photometry"),
++    ("forced_photometry", "Difference-image forced photometry"),
++    ("science_image", "Science-image forced photometry"),
+     ("calibration", "Calibration"),
+     ("image_metrics", "Image diagnostics"),
+     ("quality", "Real/bogus and quality"),
+diff --git a/tests/test_alerce_lsst_authoritative_payloads.py b/tests/test_alerce_lsst_authoritative_payloads.py
+index 398a275b8ad074edb1b8cb844d3453fe6aeac16a..4e11b05d61be5f5c8217506a8de6e7687f1c0e0f 100644
+--- a/tests/test_alerce_lsst_authoritative_payloads.py
++++ b/tests/test_alerce_lsst_authoritative_payloads.py
+@@ -99,13 +99,13 @@ def test_real_detection_maps_safe_identity_astrometry_photometry_and_provenance(
+     assert f["image_metrics.is_positive"] is True
+     assert f["time.processed_mjd"] == row["timeProcessedMjdTai"] == 61217.42270213738
+     assert f["time.invalidated_mjd"] is None
+-    assert f["forced_photometry.g.psf.flux"] == row["scienceFlux"] == 4041.9963
+-    assert f["forced_photometry.g.psf.flux.error"] == row["scienceFluxErr"] == 136.00594
++    assert f["science_image.forced_photometry.g.psf.flux"] == row["scienceFlux"] == 4041.9963
++    assert f["science_image.forced_photometry.g.psf.flux.error"] == row["scienceFluxErr"] == 136.00594
+     assert f["reference_image.forced_photometry.g.psf.flux"] == row["templateFlux"] == 1294.5573
+     assert f["reference_image.forced_photometry.g.psf.flux.error"] == row["templateFluxErr"] == 37.687428
+-    assert f["forced_photometry.g.psf.flags.failed"] is False
+-    assert f["forced_photometry.g.psf.flags.edge"] is False
+-    assert f["forced_photometry.g.psf.flags.no_good_pixels"] is False
++    assert f["science_image.forced_photometry.g.psf.flags.failed"] is False
++    assert f["science_image.forced_photometry.g.psf.flags.edge"] is False
++    assert f["science_image.forced_photometry.g.psf.flags.no_good_pixels"] is False
+ 
+ def test_later_detection_proves_object_and_measurement_id_are_distinct_integers():
+     row = fixture("query_detections")[1]
+@@ -284,8 +284,8 @@ def test_legacy_forced_flux_and_rounded_astrometry_stay_out_of_rubin_magstats_su
+     assert fields["photometry.u.psf.flux.measurement_count"] == 0
+     assert "photometry.u.psf.flux.mean" not in fields
+     assert "photometry.z.psf.flux.maximum_slope" not in fields
+-    assert fields["forced_photometry.g.psf.flux.mean"] == row["g_scienceFluxMean"]
+-    assert fields["forced_photometry.g.psf.flux.mean.error"] == row["g_scienceFluxMeanErr"]
++    assert fields["science_image.forced_photometry.g.psf.flux.mean"] == row["g_scienceFluxMean"]
++    assert fields["science_image.forced_photometry.g.psf.flux.mean.error"] == row["g_scienceFluxMeanErr"]
+     assert not any(key.startswith("position.") for key in fields)
+     assert {"time.first_mjd", "time.last_mjd", "detection_count"}.isdisjoint(fields)
+ 
+diff --git a/tests/test_antares_locus_summary.py b/tests/test_antares_locus_summary.py
+index b294eaaa31a5a3fa63b438c45923380aba50f54e..4093b94883c9974584f85715b90b0d23f4a6933e 100644
+--- a/tests/test_antares_locus_summary.py
++++ b/tests/test_antares_locus_summary.py
+@@ -261,7 +261,7 @@ def test_discovery_predicate_and_continuation_use_the_relocated_feature():
+     snapshot = first.to_dict()
+     child = execute_dsl(f"filter {NEW} > 0.1", executor=executor, continue_from=first)
+     assert len(child.portfolios) == 1
+-    assert child.workflow.dsl_version == 38
++    assert child.workflow.dsl_version == 39
+     assert calls == [("antares", "lsst", "cone_search")]
+     assert first.to_dict() == snapshot
+     assert not validate_dsl(f"filter {OLD} > 0.1", continue_from=first).is_valid
+diff --git a/tests/test_antares_lsst_authoritative_payloads.py b/tests/test_antares_lsst_authoritative_payloads.py
+index 98588a09e8520042137fa21e3e157476e32a5abc..7ac9be7dd943e930a419c6da0a90b2dbea1a3b77 100644
+--- a/tests/test_antares_lsst_authoritative_payloads.py
++++ b/tests/test_antares_lsst_authoritative_payloads.py
+@@ -40,13 +40,13 @@ def test_authoritative_alert_semantics_and_aliases():
+  assert f['quality.reliability.version']==props['lsst_diaSource_reliabilityVersion']
+  assert f['image_metrics.trail.algorithm']=={1:'sdss_shape',2:'hsm_shape'}[props['lsst_diaSource_trailAlgorithm']]
+  assert f['image_metrics.trail.fit_failed'] is props['lsst_diaSource_trail_flag'] is False
+- assert f[f'forced_photometry.{band}.psf.flux']==props['lsst_diaSource_scienceFlux']
+- assert f[f'forced_photometry.{band}.psf.flux.error']==props['lsst_diaSource_scienceFluxErr']
++ assert f[f'science_image.forced_photometry.{band}.psf.flux']==props['lsst_diaSource_scienceFlux']
++ assert f[f'science_image.forced_photometry.{band}.psf.flux.error']==props['lsst_diaSource_scienceFluxErr']
+  assert f[f'reference_image.forced_photometry.{band}.psf.flux']==props['lsst_diaSource_templateFlux']
+  assert f[f'reference_image.forced_photometry.{band}.psf.flux.error']==props['lsst_diaSource_templateFluxErr']
+- assert f[f'forced_photometry.{band}.psf.flags.failed'] is props['lsst_diaSource_forced_PsfFlux_flag']
+- assert f[f'forced_photometry.{band}.psf.flags.edge'] is props['lsst_diaSource_forced_PsfFlux_flag_edge']
+- assert f[f'forced_photometry.{band}.psf.flags.no_good_pixels'] is props['lsst_diaSource_forced_PsfFlux_flag_noGoodPixels']
++ assert f[f'science_image.forced_photometry.{band}.psf.flags.failed'] is props['lsst_diaSource_forced_PsfFlux_flag']
++ assert f[f'science_image.forced_photometry.{band}.psf.flags.edge'] is props['lsst_diaSource_forced_PsfFlux_flag_edge']
++ assert f[f'science_image.forced_photometry.{band}.psf.flags.no_good_pixels'] is props['lsst_diaSource_forced_PsfFlux_flag_noGoodPixels']
+ def test_strict_unknown_band_is_omitted():
+  x=rich_locus();x['alerts']=[copy.deepcopy(x['alerts'][0])];x['alerts'][0]['properties']['lsst_diaSource_band']='X';f=dict(records(build('get_by_lsst_dia_object_id',x),'measurement@lsst:antares')[0].fields);assert not any(k.startswith(('photometry.','calibration.')) or '{filter}' in k or 'photometry.X' in k for k in f)
+ def test_optional_ss_object_id_suppresses_zero_and_preserves_integer():
+@@ -133,7 +133,7 @@ def test_diaobject_science_flux_means_preserve_njy_and_snapshot_membership():
+     measurements = records(portfolio, 'measurement@lsst:antares')
+     for index, raw in enumerate(alerts):
+         for band in 'griz':
+-            mean = f'forced_photometry.{band}.psf.flux.mean'
++            mean = f'science_image.forced_photometry.{band}.psf.flux.mean'
+             key = f'lsst_diaObject_{band}_scienceFluxMean'
+             assert snapshots[index].get(mean) == raw['properties'].get(key)
+             assert snapshots[index].get(mean + '.error') == raw['properties'].get(key + 'Err')
+@@ -144,6 +144,6 @@ def test_diaobject_science_flux_means_preserve_njy_and_snapshot_membership():
+         raw_rows = [item['properties'] for item in alerts if item['properties']['lsst_diaSource_band'] == band]
+         weights = [1 / raw['lsst_diaSource_scienceFluxErr'] ** 2 for raw in raw_rows]
+         weighted = fsum(raw['lsst_diaSource_scienceFlux'] * w for raw, w in zip(raw_rows, weights, strict=True))
+-        mean = f'forced_photometry.{band}.psf.flux.mean'
++        mean = f'science_image.forced_photometry.{band}.psf.flux.mean'
+         assert final.get(mean) == pytest.approx(weighted / fsum(weights), rel=2e-7)
+         assert final.get(mean + '.error') == pytest.approx(sqrt(1 / fsum(weights)), rel=2e-7)
+diff --git a/tests/test_antares_registry_architecture.py b/tests/test_antares_registry_architecture.py
+index adf822a34cd847c2c4f6908033967804d7c8e65d..123443be8a56e93c8fa8df9b462fa0c98e41a8fc 100644
+--- a/tests/test_antares_registry_architecture.py
++++ b/tests/test_antares_registry_architecture.py
+@@ -960,7 +960,7 @@ def test_milliquas_capture_query_reuses_its_locus_receipt_for_replay_and_continu
+     assert dict(replayed_record.fields) == dict(record.fields)
+     continued = execute_dsl('filter crossmatch@milliquas:antares.redshift < 2', executor=Executor(), continue_from=result)
+     assert {summary_object_identity(item) for item in continued.portfolios} == {('lsst', oid)}
+-    assert result.workflow.dsl_version == 38 and payload == snapshot and len(calls) == 1
++    assert result.workflow.dsl_version == 39 and payload == snapshot and len(calls) == 1
+ 
+ 
+ NED_FIELDS = {
+@@ -1145,7 +1145,7 @@ def test_ned_captured_locus_executes_and_reuses_receipts_without_new_calls(condi
+     assert dict(replayed_record.fields) == dict(record.fields)
+     continued = execute_dsl('filter crossmatch@ned:antares.color.B-V.reddening < 1', executor=Executor(), continue_from=result)
+     assert {summary_object_identity(item) for item in continued.portfolios} == {('lsst', oid)}
+-    assert result.workflow.dsl_version == 38 and payload == snapshot and len(calls) == 1
++    assert result.workflow.dsl_version == 39 and payload == snapshot and len(calls) == 1
+ 
+ 
+ @pytest.mark.parametrize('origin', ['ztf', 'lsst'])
+diff --git a/tests/test_classification_native_taxon.py b/tests/test_classification_native_taxon.py
+index e71b79f120d148e4bf0aaab23d493313da866194..39be814988ae5963c87ab0a50ec911e86c7e0e11 100644
+--- a/tests/test_classification_native_taxon.py
++++ b/tests/test_classification_native_taxon.py
+@@ -276,7 +276,7 @@ def test_qualified_native_taxon_runs_through_public_facade_and_continuation(grap
+     source = start + (("with classification\nfilter " if placement == "filter" else "where ") + condition)
+     validation = validate_dsl(source, graph=graph, continue_from=None)
+     assert validation.is_runnable, validation.lowering_error
+-    assert validation.compilation.workflow.dsl_version == 38
++    assert validation.compilation.workflow.dsl_version == 39
+     executor = Executor()
+     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+     assert [summary_object_identity(p)[1] for p in result.portfolios] == [IDS[0]]
+@@ -285,7 +285,7 @@ def test_qualified_native_taxon_runs_through_public_facade_and_continuation(grap
+     before, calls = result.to_dict(), deepcopy(executor.calls)
+     child = execute_dsl("filter " + condition, graph=graph, executor=executor, continue_from=result)
+     assert [summary_object_identity(p)[1] for p in child.portfolios] == [IDS[0]]
+-    assert child.workflow.dsl_version == 38 and executor.calls == calls and result.to_dict() == before
++    assert child.workflow.dsl_version == 39 and executor.calls == calls and result.to_dict() == before
+     assert WorkflowIR.model_validate_json(child.workflow.model_dump_json()) == child.workflow
+     assert all("taxon" not in str(params) for _, params in executor.calls)
+ 
+@@ -436,7 +436,7 @@ def test_reused_raw_material_keeps_its_existing_native_interpretation(monkeypatc
+ 
+ def test_unversioned_native_interpretation_load_is_refused_and_current_construction_is_explicit():
+     steps = [FilterStep(predicate=predicate(f'classification@{BHRF}:alerce.best.taxon = "tde"'))]
+-    assert WorkflowIR(steps=steps).dsl_version == 38
++    assert WorkflowIR(steps=steps).dsl_version == 39
+     raw = {"steps": [step.model_dump(mode="json") for step in steps]}
+     with pytest.raises(ValidationError, match="meaning changed in version 6; recompile"):
+         WorkflowIR.model_validate(raw)
+diff --git a/tests/test_dsl_alerce_features.py b/tests/test_dsl_alerce_features.py
+index 4a8ed2bc953616619a4e7f0555ce461a9969532b..ff95c51812f3afecf27b4e1eff82f4c5bfe0e020 100644
+--- a/tests/test_dsl_alerce_features.py
++++ b/tests/test_dsl_alerce_features.py
+@@ -86,7 +86,7 @@ def test_feature_retrieval_uses_exact_version_and_replays_original_receipts(
+         "with summary.color.g-r.feature via alerce",
+         executor=executor, continue_from=None,
+     )
+-    assert result.workflow.dsl_version == 38
++    assert result.workflow.dsl_version == 39
+     assert executor.calls == [
+         (origin, "query_object", {"oid": oid}),
+         (origin, "query_features", {"oid": oid, **({"version": "27.9.0"} if origin == "lsst" else {})}),
+diff --git a/tests/test_dsl_alerce_lsst_temporal.py b/tests/test_dsl_alerce_lsst_temporal.py
+index d468058deafb8cccfc722866c95d07b6da74be7d..9262dde0d69247919384f7dd4237398886287973 100644
+--- a/tests/test_dsl_alerce_lsst_temporal.py
++++ b/tests/test_dsl_alerce_lsst_temporal.py
+@@ -228,7 +228,7 @@ def test_version_fourteen_run_loads_and_continues_without_scale_fields(graph):
+ def test_current_run_is_refused_by_version_fourteen_runtime(graph, monkeypatch):
+     from alertissimo.orchestration.ir import models
+     current = execute_dsl("objects from lsst via alerce\nlatest 1", graph=graph, executor=Executor(), continue_from=None)
+-    assert current.workflow.dsl_version == 38
++    assert current.workflow.dsl_version == 39
+     snapshot = current.run.model_dump_json()
+     monkeypatch.setattr(models, "CURRENT_DSL_VERSION", 14)
+     with pytest.raises(ValidationError, match="newer than supported version 14"):
+diff --git a/tests/test_dsl_confirm.py b/tests/test_dsl_confirm.py
+index 2b6bc9977b989966cf2f12cb5f01c2ea3a4f5eaf..cebc2469df43ef7df7eb42d7f68a7a1000d22d36 100644
+--- a/tests/test_dsl_confirm.py
++++ b/tests/test_dsl_confirm.py
+@@ -222,7 +222,7 @@ def test_producer_voice_syntax_keeps_candidate_origin_and_broker_separate():
+     )
+     assert result.is_runnable, result.lowering_error
+     step = result.compilation.workflow.steps[-1]
+-    assert result.compilation.workflow.dsl_version == 38
++    assert result.compilation.workflow.dsl_version == 39
+     assert [(source.origin, source.broker, source.producer) for source in step.sources] == [
+         ("ztf", "alerce", None), ("ztf", "alerce", "lc_classifier_bhrf_forced_phot"),
+     ]
+diff --git a/tests/test_dsl_confirm_latest.py b/tests/test_dsl_confirm_latest.py
+index e5ed1592f4b7b59d17ddc324ce687cfc87c894f2..749c8d70a2c3b138e75aaec73645afa9e392ac6f 100644
+--- a/tests/test_dsl_confirm_latest.py
++++ b/tests/test_dsl_confirm_latest.py
+@@ -86,7 +86,7 @@ def test_new_programs_rank_confirmed_survivors_independently_of_clause_order(gra
+     validation = validate_dsl(source, graph=graph, continue_from=None)
+     assert validation.is_runnable, validation.lowering_error
+     workflow = validation.compilation.workflow
+-    assert workflow.dsl_version == 38
++    assert workflow.dsl_version == 39
+     assert [step.op for step in workflow.steps] == ["cone_search", "confirm"]
+     assert workflow.steps[0].selection.after_step == 1
+     assert validation.plan.expected_calls["ztf/fink"]["evidence_calls_worst_case"] is None
+@@ -170,7 +170,7 @@ def test_version_5_runtime_refuses_version_6_workflow(graph, monkeypatch):
+     from alertissimo.orchestration.ir import models
+     workflow = validate_dsl(CONE + WHERE + CONFIRM + "latest 1\n", graph=graph,
+                             continue_from=None).compilation.workflow
+-    assert workflow.dsl_version == 38
++    assert workflow.dsl_version == 39
+     monkeypatch.setattr(models, "CURRENT_DSL_VERSION", 5)
+     with pytest.raises(ValidationError, match="newer than supported"):
+         WorkflowIR.model_validate_json(workflow.model_dump_json())
+diff --git a/tests/test_dsl_counterpart_match.py b/tests/test_dsl_counterpart_match.py
+index 6e4947efc63dd35520414878ac639a8f71929cec..73aee6160b8350be9df53fd5908d0417ddc077e1 100644
+--- a/tests/test_dsl_counterpart_match.py
++++ b/tests/test_dsl_counterpart_match.py
+@@ -109,7 +109,7 @@ def test_counterparts_acquired_per_candidate_with_symmetric_edges_and_no_identit
+     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+     other = "lsst" if origin == "ztf" else "ztf"
+     assert len(result.workflow.steps) == 2 and result.workflow.steps[1].op == "match"
+-    assert result.workflow.dsl_version == 38
++    assert result.workflow.dsl_version == 39
+     assert identities(result.portfolios) == {(origin, IDS[0]), (other, IDS[0])}
+     cones = [call for call in executor.calls if call[1] == other and call[2] != "objects"]
+     assert len(cones) == 2 and [call[3]["ra"] for call in cones] == [120., 121.]
+diff --git a/tests/test_dsl_crossmatch_catalogues.py b/tests/test_dsl_crossmatch_catalogues.py
+index f8afff4f848534f377d5aa8ab028445670701f76..b5e3ce4d27df8912b5c75add066ee2c3e0fa0356 100644
+--- a/tests/test_dsl_crossmatch_catalogues.py
++++ b/tests/test_dsl_crossmatch_catalogues.py
+@@ -690,7 +690,7 @@ def test_v36_catshtm_rename_at_dsl_and_stored_intent(graph, old, new):
+                              graph=graph, continue_from=None)
+     assert execution.is_runnable
+     raw = execution.compilation.workflow.model_dump(mode="json")
+-    assert raw["dsl_version"] == 38
++    assert raw["dsl_version"] == 39
+     raw["dsl_version"] = 35
+     raw["steps"][-1]["catalog"] = old
+     with pytest.raises(ValidationError, match=rf"renamed to .*{new}.*version 36; recompile"):
+diff --git a/tests/test_dsl_expressions.py b/tests/test_dsl_expressions.py
+index f12afa6dc1f88937f0d6d354ad21ee615ccfa83e..a6c322df32e3b0163c39de8bd3e49fa03eda6304 100644
+--- a/tests/test_dsl_expressions.py
++++ b/tests/test_dsl_expressions.py
+@@ -324,7 +324,7 @@ def test_literal_case_sensitive_alerce_output_matches_captured_probability(quali
+                for record in portfolio.records_of_type('classification@lc_classifier:alerce'))
+     assert result.workflow.steps[-1].predicate.left.field_path == 'assessment.SNIa.probability'
+     assert result.workflow.steps[-1].predicate.left.qualified_record_type == 'classification@lc_classifier:alerce'
+-    assert result.workflow.dsl_version == 38
++    assert result.workflow.dsl_version == 39
+     from alertissimo.api import validate_dsl
+     lower = f'filter classification@lc_classifier:alerce.assessment.snia.probability = {value}'
+     validation = validate_dsl(lower, continue_from=result)
+diff --git a/tests/test_dsl_fink_classifier_remodel.py b/tests/test_dsl_fink_classifier_remodel.py
+index 873723a67f508aec0b2af2b286eca63f53019618..df383e8d5171f708ca5479bb271fba60c92c664f 100644
+--- a/tests/test_dsl_fink_classifier_remodel.py
++++ b/tests/test_dsl_fink_classifier_remodel.py
+@@ -271,7 +271,7 @@ def test_paired_contest_quantifier_uses_existing_offline_material(placement):
+     executor = Executor()
+     result = execute_dsl(source, executor=executor, continue_from=None)
+     assert len(result.portfolios) == 1 and executor.calls == [('ztf', 'objects')]
+-    assert result.workflow.dsl_version == 38
++    assert result.workflow.dsl_version == 39
+     assert WorkflowRun.model_validate_json(result.run.model_dump_json()).workflow == result.workflow
+     assert len(normalize_workflow_execution(result.staged.execution).steps[-1].portfolios) == 1
+ 
+diff --git a/tests/test_dsl_initial_classification_evidence.py b/tests/test_dsl_initial_classification_evidence.py
+index e15d09986ca38b02f0b67b013a27d241f9a56c77..7a3536df9f137e25e4df96c66827f2786d4e4da0 100644
+--- a/tests/test_dsl_initial_classification_evidence.py
++++ b/tests/test_dsl_initial_classification_evidence.py
+@@ -293,7 +293,7 @@ def test_missing_initial_material_precedes_attached_confirmation_and_latest(grap
+     assert validation.is_runnable, validation.lowering_error
+     workflow = validation.compilation.workflow
+     assert [step.op for step in workflow.steps] == ["cone_search", "get_classification", "filter", "confirm"]
+-    assert workflow.dsl_version == 38 and workflow.steps[1].evidence_for == 2
++    assert workflow.dsl_version == 39 and workflow.steps[1].evidence_for == 2
+     assert workflow.steps[0].selection.after_step == 3
+     assert workflow.steps[2].predicate == workflow.steps[3].predicate
+     checks = [check for check in validation.capabilities.checks if check.subject == "confirm"]
+diff --git a/tests/test_dsl_initial_evidence.py b/tests/test_dsl_initial_evidence.py
+index 1b5f4e6a322832b015c33b2ff17f1867ca5cf90a..c06ba1d2311b27ce943e4b37a8c1460b45c0e750 100644
+--- a/tests/test_dsl_initial_evidence.py
++++ b/tests/test_dsl_initial_evidence.py
+@@ -222,7 +222,7 @@ def test_evidence_index_requires_an_initial_filter_and_only_gets_accept_it():
+ def test_evidence_version_and_unset_serialization(monkeypatch):
+     from alertissimo.orchestration.ir import models
+     workflow = evidence_workflow()
+-    assert workflow.dsl_version == 38
++    assert workflow.dsl_version == 39
+     assert "evidence_for" not in GetMeasurementStep().model_dump()
+     raw = workflow.model_dump()
+     raw["dsl_version"] = 3
+diff --git a/tests/test_dsl_latest_walk.py b/tests/test_dsl_latest_walk.py
+index 619800188098a0a39996db73cc591c45f72cb4a7..4dbcf58740429cae7ecb5bc28b7286eed078ab32 100644
+--- a/tests/test_dsl_latest_walk.py
++++ b/tests/test_dsl_latest_walk.py
+@@ -114,7 +114,7 @@ def test_alerce_walk_verifies_only_an_ordered_prefix_and_never_refills(graph, mo
+     assert walk.status == "completed" and walk.cutoff is not None and walk.exhausted_plan_indexes == ()
+     assert walk.cutoff.object_id == expected[-1]
+     assert walk.cutoff.mjd == executor.recency[expected[-1]]
+-    assert result.workflow.dsl_version == 38
++    assert result.workflow.dsl_version == 39
+     assert WorkflowRun.model_validate_json(result.run.model_dump_json()) == result.run
+     snapshot, calls = result.to_dict(), deepcopy(executor.calls)
+     def forbidden(*args, **kwargs):
+diff --git a/tests/test_dsl_measurement_retrieval.py b/tests/test_dsl_measurement_retrieval.py
+index d2706e4022ddeca76b3bbe91fa674263dd713253..4fe31e1dd8d2794eb38b81ad90c15e1d94efd366 100644
+--- a/tests/test_dsl_measurement_retrieval.py
++++ b/tests/test_dsl_measurement_retrieval.py
+@@ -130,7 +130,7 @@ def test_measurement_is_a_distinct_step_with_a_declared_bound_recipe(graph, brok
+     result = validate_dsl(source, graph=graph, continue_from=None)
+     assert result.is_valid and result.is_runnable, result.lowering_error
+     workflow = result.compilation.workflow
+-    assert workflow.dsl_version == 38
++    assert workflow.dsl_version == 39
+     assert [step.op for step in workflow.steps] == ["lookup", "get_measurement"]
+     assert isinstance(workflow.steps[-1], GetMeasurementStep)
+     assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
+diff --git a/tests/test_dsl_photometry.py b/tests/test_dsl_photometry.py
+index 312c5d648bf54d76defc2c5789ccc64454d73c13..ec0b6f3548ee74f71836058231b284483b576375 100644
+--- a/tests/test_dsl_photometry.py
++++ b/tests/test_dsl_photometry.py
+@@ -119,7 +119,7 @@ def test_local_step_owns_no_calls_and_filters_derived_material_before_replay(gra
+     assert validation.compilation.workflow.steps[1].required_components == ()
+     result = execute_dsl(source, executor=executor, graph=graph, continue_from=None)
+     assert len(result.portfolios) == 1
+-    assert result.workflow.dsl_version == 38
++    assert result.workflow.dsl_version == 39
+     assert [s.op for s in result.workflow.steps] == ['lookup', 'get_lightcurve', 'lightcurve', 'filter']
+     assert result.run.steps[2].state.value == 'succeeded'
+     assert result.run.steps[2].endpoint_plans == result.run.steps[2].execution_ids == ()
+diff --git a/tests/test_dsl_source_lists.py b/tests/test_dsl_source_lists.py
+index 633a15d6b6ac858bf23edbf3bdc7f57f0ce180a3..981abe46cf23d0ca8ad1754af5047de775a8d75b 100644
+--- a/tests/test_dsl_source_lists.py
++++ b/tests/test_dsl_source_lists.py
+@@ -89,7 +89,7 @@ def test_each_cone_pair_runs_and_merges_only_within_its_survey(graph, origins, b
+     expected = {(origin, broker) for origin in origins.split(", ")
+                 for broker in brokers.split(", ")}
+     workflow = validated.compilation.workflow
+-    assert workflow.dsl_version == 38
++    assert workflow.dsl_version == 39
+     assert {(s.origin, s.broker) for s in workflow.steps[0].sources} == expected
+     assert {(p.origin, p.broker) for p in validated.plan.steps[0].endpoint_plans} == expected
+     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+@@ -231,7 +231,7 @@ def test_multi_broker_continuation_uses_saved_pairs_and_leaves_the_prefix_immuta
+     assert extended.steps[:len(saved.steps)] == saved.steps
+     assert [(s.broker, s.producer) for s in extended.steps[-1].sources] == [
+         ("fink", None), ("alerce", None)]
+-    assert extended.dsl_version == 38
++    assert extended.dsl_version == 39
+     # Neither record supplies the other's value to a conjunctive scalar witness.
+     rejected = execute_dsl("filter summary.detection_count >= 8 and summary.time.first_mjd > 59000",
+                            graph=graph, executor=executor, continue_from=first)
+@@ -575,7 +575,7 @@ def test_discovery_evidence_topups_and_receipt_only_replay(graph, case, monkeypa
+     if case == "budget":
+         executor.policy = ExecutionPolicy(2, 3, Path("topup-budget"), 1, 9, 9)
+     result = execute_dsl(source, graph=effective, executor=executor, continue_from=None)
+-    assert result.workflow.dsl_version == 38
++    assert result.workflow.dsl_version == 39
+     refs = [plan for step in result.run.steps for plan in step.endpoint_plans if plan.discovery_evidence_from]
+     assert refs
+     assert all(plan.candidate_input_from is not None and plan.execution_reuse_from is None for plan in refs)
+diff --git a/tests/test_fink_lsst_authoritative_payloads.py b/tests/test_fink_lsst_authoritative_payloads.py
+index 3775f3b712004392a55572fd49816464b8ca2926..bb0529ad2a99e7141abd82b9a69c7b3e63defb0b 100644
+--- a/tests/test_fink_lsst_authoritative_payloads.py
++++ b/tests/test_fink_lsst_authoritative_payloads.py
+@@ -224,7 +224,7 @@ def test_real_source_and_boolean_not_end_to_end(tmp_path):
+     assert len(records) == 2
+     first, second = map(lambda record: dict(record.fields), records)
+     band = row["r:band"]
+-    exact = {"identity.object_id": "r:diaObjectId", "identity.source_id": "r:diaSourceId", "identity.visit_id": "r:visit", "identity.detector_id": "r:detector", "time.mjd": "r:midpointMjdTai", "position.ra": "r:ra", "position.dec": "r:dec", "position.ra.error": "r:raErr", "position.dec.error": "r:decErr", "position.ra_dec_covariance": "r:ra_dec_Cov", "position.image_x": "r:x", "position.image_x.error": "r:xErr", "position.image_y": "r:y", "position.image_y.error": "r:yErr", f"photometry.{band}.psf.flux": "r:psfFlux", f"photometry.{band}.psf.flux.error": "r:psfFluxErr", f"forced_photometry.{band}.psf.flux": "r:scienceFlux", f"forced_photometry.{band}.psf.flux.error": "r:scienceFluxErr", f"forced_photometry.{band}.psf.flags.failed": "r:forced_PsfFlux_flag", f"forced_photometry.{band}.psf.flags.edge": "r:forced_PsfFlux_flag_edge", f"forced_photometry.{band}.psf.flags.no_good_pixels": "r:forced_PsfFlux_flag_noGoodPixels", f"reference_image.forced_photometry.{band}.psf.flux": "r:templateFlux", f"reference_image.forced_photometry.{band}.psf.flux.error": "r:templateFluxErr", f"photometry.{band}.psf.fit_chi2": "r:psfChi2", f"photometry.{band}.psf.fit_ndata": "r:psfNdata", f"photometry.{band}.aperture.flux": "r:apFlux", f"photometry.{band}.aperture.flux.error": "r:apFluxErr", "quality.signal_to_noise": "r:snr", "quality.reliability": "r:reliability", "image_metrics.centroid_flag": "r:centroid_flag", "image_metrics.dipole.ndata": "r:dipoleNdata", "image_metrics.trail.ndata": "r:trailNdata", "image_metrics.trail.flag_edge": "r:trail_flag_edge"}
++    exact = {"identity.object_id": "r:diaObjectId", "identity.source_id": "r:diaSourceId", "identity.visit_id": "r:visit", "identity.detector_id": "r:detector", "time.mjd": "r:midpointMjdTai", "position.ra": "r:ra", "position.dec": "r:dec", "position.ra.error": "r:raErr", "position.dec.error": "r:decErr", "position.ra_dec_covariance": "r:ra_dec_Cov", "position.image_x": "r:x", "position.image_x.error": "r:xErr", "position.image_y": "r:y", "position.image_y.error": "r:yErr", f"photometry.{band}.psf.flux": "r:psfFlux", f"photometry.{band}.psf.flux.error": "r:psfFluxErr", f"science_image.forced_photometry.{band}.psf.flux": "r:scienceFlux", f"science_image.forced_photometry.{band}.psf.flux.error": "r:scienceFluxErr", f"science_image.forced_photometry.{band}.psf.flags.failed": "r:forced_PsfFlux_flag", f"science_image.forced_photometry.{band}.psf.flags.edge": "r:forced_PsfFlux_flag_edge", f"science_image.forced_photometry.{band}.psf.flags.no_good_pixels": "r:forced_PsfFlux_flag_noGoodPixels", f"reference_image.forced_photometry.{band}.psf.flux": "r:templateFlux", f"reference_image.forced_photometry.{band}.psf.flux.error": "r:templateFluxErr", f"photometry.{band}.psf.fit_chi2": "r:psfChi2", f"photometry.{band}.psf.fit_ndata": "r:psfNdata", f"photometry.{band}.aperture.flux": "r:apFlux", f"photometry.{band}.aperture.flux.error": "r:apFluxErr", "quality.signal_to_noise": "r:snr", "quality.reliability": "r:reliability", "image_metrics.centroid_flag": "r:centroid_flag", "image_metrics.dipole.ndata": "r:dipoleNdata", "image_metrics.trail.ndata": "r:trailNdata", "image_metrics.trail.flag_edge": "r:trail_flag_edge"}
+     assert all(first[semantic] == row[raw] for semantic, raw in exact.items())
+     assert first["image_metrics.is_positive"] is True and second["image_metrics.is_positive"] is False
+ 
+@@ -413,23 +413,68 @@ def test_science_image_forced_means_preserve_the_native_object_values():
+     rows = fixture("objects")
+     summary = summary_at("objects", rows)
+     for band in "ugrizy":
+-        leaf = f"forced_photometry.{band}.psf.flux.mean"
++        leaf = f"science_image.forced_photometry.{band}.psf.flux.mean"
+         assert summary.get(leaf) == rows[0][f"r:{band}_scienceFluxMean"]
+         assert summary.get(leaf + ".error") == rows[0][f"r:{band}_scienceFluxMeanErr"]
+ 
+-    g_mean = "forced_photometry.g.psf.flux.mean"
++    g_mean = "science_image.forced_photometry.g.psf.flux.mean"
+     cone = summary_at("conesearch", fixture("coverage_depth")["science_flux_cone"]["payload"])
+     assert cone.get(g_mean) == summary.get(g_mean) == 4003.887
+     assert cone.get(g_mean + ".error") == summary.get(g_mean + ".error") == 68.35306
+     assert "photometry.g.psf.flux.mean" not in cone.fields
+ 
+-    # The newer error must not be attached to the legacy mean.
+-    legacy = summary_at("objects", [{**rows[0], "r:g_fpFluxMean": -10.0}])
+-    assert legacy.get(g_mean) == -10.0
+-    assert legacy.get(g_mean + ".error") is None
+-    paired = summary_at("objects", [{**rows[0], "r:g_fpFluxMean": -10.0, "r:g_fpFluxMeanErr": 2.0}])
+-    assert paired.get(g_mean) == -10.0
+-    assert paired.get(g_mean + ".error") == 2.0
++    # Legacy aggregates have no established image or unit in the capture.
++    legacy = summary_at("objects", [{**rows[0], "r:g_fpFluxMean": -10.0, "r:g_fpFluxMeanErr": 2.0}])
++    assert legacy.get(g_mean) == summary.get(g_mean)
++    assert legacy.get(g_mean + ".error") == summary.get(g_mean + ".error")
++    assert legacy.get("forced_photometry.g.psf.flux.mean") is None
++
++
++def test_at_2026qhm_keeps_visit_and_difference_forced_fluxes_at_the_same_epoch():
++    epoch = 61230.417929722
++    records = {}
++    for endpoint in ("sources", "fp"):
++        row, = [row for row in fixture(endpoint) if row["r:midpointMjdTai"] == epoch and row["r:band"] == "r"]
++        execution = ExecutionResult([row], InternalExecutionProvenance(
++            InternalExecutionId(f"execution:at2026qhm:{endpoint}"), "fink", "lsst", endpoint,
++        ))
++        portfolio, = build_portfolios_from_execution(execution, validate_semantic_model=True)
++        records[endpoint], = portfolio.records_of_type("measurement@lsst:fink")
++        assert records[endpoint].get("time.mjd") == epoch
++        assert records[endpoint].get("identity.object_id") == 170587117485817955
++        assert records[endpoint].get("science_image.forced_photometry.r.psf.flux.error") == row["r:scienceFluxErr"]
++        if endpoint == "fp":
++            lightcurve, = portfolio.records_of_type("lightcurve@lsst:fink")
++            point, = lightcurve.get("forced_photometry_points")
++            assert point["forced_photometry.r.psf.flux"] == 2695.3289
++            assert point["forced_photometry.r.psf.flux.error"] == row["r:psfFluxErr"]
++
++    assert records["sources"].get("photometry.r.psf.flux") == 2630.4128
++    assert records["sources"].get("forced_photometry.r.psf.flux") is None
++    assert records["sources"].get("science_image.forced_photometry.r.psf.flux") == 5706.092
++    assert records["fp"].get("forced_photometry.r.psf.flux") == 2695.3289
++    assert records["fp"].get("science_image.forced_photometry.r.psf.flux") == 5581.43
++
++    from alertissimo.api import execute_dsl
++
++    class CaptureExecutor:
++        def execute(self, broker, origin, endpoint, params=None, headers=None):
++            return ExecutionResult(fixture(endpoint), InternalExecutionProvenance(
++                InternalExecutionId(f"execution:documented:{endpoint}"), broker, origin, endpoint,
++                params=dict(params or {}),
++            ))
++
++    # On the same r-band measurement, the forced difference flux is positive
++    # and below 3000 nJy, while the associated visit flux exceeds 5500 nJy.
++    program = (
++        "object 170587117485817955 from lsst via fink\n"
++        "with lightcurve.forced_photometry_points via fink\n"
++        "filter count(measurement@lsst:fink where forced_photometry.r.psf.flux > 0 and "
++        "forced_photometry.r.psf.flux < 3000 and science_image.forced_photometry.r.psf.flux > 5500) >= 1"
++    )
++    result = execute_dsl(program, executor=CaptureExecutor(), continue_from=None)
++    assert result.workflow.dsl_version == 39
++    assert len(result.portfolios) == 1
+ 
+ 
+ @pytest.mark.parametrize(("route", "capture", "expected"), [
+diff --git a/tests/test_lasair_lsst_live_capture.py b/tests/test_lasair_lsst_live_capture.py
+index b392c62f0439d4873e5216008bb038d13b18a6af..b64d3a97f1fe9042711cc2522ece7278582bef15 100644
+--- a/tests/test_lasair_lsst_live_capture.py
++++ b/tests/test_lasair_lsst_live_capture.py
+@@ -167,7 +167,7 @@ def test_lsst_non_crossmatch_aliases_keep_packet_units_and_unknowns(variant, bra
+     assert summary.get('photometry.g.psf.flux.maximum_slope') is None
+     assert summary.get('photometry.g.psf.flux.measurement_count') == row['g_psfFluxNdata']
+     for band in ('g', 'r'):
+-        path = f'forced_photometry.{band}.psf.flux.mean'
++        path = f'science_image.forced_photometry.{band}.psf.flux.mean'
+         assert summary.get(path) == row[f'{band}_scienceFluxMean']
+         assert summary.get(path + '.error') == row[f'{band}_scienceFluxMeanErr']
+     if branch == 'lasairData':
+@@ -195,10 +195,11 @@ def test_lsst_forced_means_do_not_mix_unit_compatible_but_distinct_input_familie
+     second.update(trailAlgorithm=99, trail_flag=None)
+     portfolio = _build('object', payload)
+     summary = next(record for record in portfolio.records if record.semantic_type == 'summary@lsst:lasair')
+-    assert summary.get('forced_photometry.g.psf.flux.mean') == 0.0
+-    assert summary.get('forced_photometry.g.psf.flux.mean.error') is None
+-    assert summary.get('forced_photometry.i.psf.flux.mean') == -1.0
+-    assert summary.get('forced_photometry.i.psf.flux.mean.error') is None
++    assert summary.get('forced_photometry.g.psf.flux.mean') is None
++    assert summary.get('science_image.forced_photometry.g.psf.flux.mean') == context['g_scienceFluxMean']
++    assert summary.get('science_image.forced_photometry.g.psf.flux.mean.error') == context['g_scienceFluxMeanErr']
++    assert summary.get('science_image.forced_photometry.i.psf.flux.mean') == -1.0
++    assert summary.get('science_image.forced_photometry.i.psf.flux.mean.error') is None
+     detections = {r.get('identity.source_id'): r for r in portfolio.records if
+                   r.semantic_type == 'measurement@lsst:lasair' and r.internal_source.payload_key == 'diaSourcesList'}
+     resolved = detections[first['diaSourceId']]
+diff --git a/tests/test_orchestration_evidence_budget.py b/tests/test_orchestration_evidence_budget.py
+index 40687fa3625b87602c7777f0dc2597b721ade50b..d6ba00e2257b05e5b1b96c0108772cc400b3dfdf 100644
+--- a/tests/test_orchestration_evidence_budget.py
++++ b/tests/test_orchestration_evidence_budget.py
+@@ -85,7 +85,7 @@ def test_batching_is_one_evidence_call_and_costs_are_transient(graph):
+     assert "expected_calls" not in result.plan.model_dump()
+     assert "plan_warnings" not in result.plan.model_dump()
+     assert WorkflowRun.model_validate_json(result.plan.model_dump_json()) == result.plan
+-    assert result.compilation.workflow.dsl_version == 38
++    assert result.compilation.workflow.dsl_version == 39
+ 
+ 
+ def test_soft_limit_is_global_and_changes_only_the_plan_warning(graph):
+diff --git a/tests/test_orchestration_fink_time.py b/tests/test_orchestration_fink_time.py
+index 0072a773b4139b8212c54eedc1e1a6bfb0985933..c9239ad9119d60f87a8cd4dde7519b1e4f737023 100644
+--- a/tests/test_orchestration_fink_time.py
++++ b/tests/test_orchestration_fink_time.py
+@@ -317,7 +317,7 @@ def test_anomaly_tag_replays_raw_alerts_and_rechecks_the_exact_utc_window(graph)
+     after = at(IDS[2], "2023-01-26T06:00:01Z", 103)
+     transport = AnomalyReplay([after, last, ANOMALIES[0], first, *ANOMALIES[1:]])
+     result = execute(anomaly_program(), graph, transport)
+-    assert result.workflow.dsl_version == 38
++    assert result.workflow.dsl_version == 39
+     assert [step.op for step in result.workflow.steps] == ["semantic_search"]
+     assert identities(result.portfolios) == {ANOMALIES[0]["i:objectId"], IDS[0], IDS[1]}
+     assert len(transport.calls) == 1
+diff --git a/tests/test_orchestration_ir_models.py b/tests/test_orchestration_ir_models.py
+index 5632c2a66138b9f4d9c643fc991e3a8d2e9a1e6e..1e82af82f88b9ce2627227db5a38a2cdc01355dd 100644
+--- a/tests/test_orchestration_ir_models.py
++++ b/tests/test_orchestration_ir_models.py
+@@ -284,7 +284,7 @@ def test_confirm_producer_source_round_trip_and_unset_wire_omission(producer):
+     source = Source(broker="alerce", origin="ztf", producer=producer)
+     workflow = WorkflowIR(steps=[ConfirmStep(sources=[source])])
+     raw = workflow.model_dump(mode="json")
+-    assert workflow.dsl_version == 38
++    assert workflow.dsl_version == 39
+     assert ("producer" in raw["steps"][0]["sources"][0]) is (producer is not None)
+     assert WorkflowIR.model_validate(raw) == workflow
+     assert WorkflowIR.model_validate_json(json.dumps(raw)) == workflow
+diff --git a/tests/test_orchestration_lasair_classification.py b/tests/test_orchestration_lasair_classification.py
+index dba053650c6c0efe7dbfb31d62cee219f462ac7a..19f61c5f1a24967434141a06127622c303078c9d 100644
+--- a/tests/test_orchestration_lasair_classification.py
++++ b/tests/test_orchestration_lasair_classification.py
+@@ -123,7 +123,7 @@ def test_r0b_retrieval_keeps_its_edge_through_execution_and_selection(graph):
+     executor = Executor("lsst")
+     result = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+     assert executor.calls == ["object"]
+-    assert result.workflow.dsl_version == 38
++    assert result.workflow.dsl_version == 39
+     with pytest.raises(ValidationError, match="version 30; recompile"):
+         WorkflowIR.model_validate({**result.workflow.model_dump(), "dsl_version": 29})
+     legacy_lookup = WorkflowIR(steps=result.workflow.steps[:1], dsl_version=29)
+diff --git a/tests/test_workflow_language_version.py b/tests/test_workflow_language_version.py
+index fa21237a38f08f8061ad57ca92f0d03a0c6b23f0..f6e4bff5f98debcaf5982055762e236e02f503fa 100644
+--- a/tests/test_workflow_language_version.py
++++ b/tests/test_workflow_language_version.py
+@@ -12,10 +12,10 @@ from alertissimo.orchestration.runtime.models import WorkflowRun
+ 
+ def test_new_ir_defaults_to_current_and_round_trips_without_version_drift():
+     workflow = WorkflowIR(steps=[])
+-    assert workflow.dsl_version == CURRENT_DSL_VERSION == 38
++    assert workflow.dsl_version == CURRENT_DSL_VERSION == 39
+     assert WorkflowIR.model_validate(workflow.model_dump()) == workflow
+     assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
+-    assert WorkflowIR.model_json_schema()["properties"]["dsl_version"]["default"] == 38
++    assert WorkflowIR.model_json_schema()["properties"]["dsl_version"]["default"] == 39
+ 
+ 
+ def test_unversioned_ir_loads_as_legacy_without_mutating_the_input():
+@@ -35,7 +35,7 @@ def test_nested_and_adapter_deserialization_also_use_the_legacy_version():
+     assert adapter.validate_python([{"steps": []}])[0].dsl_version == 1
+     assert adapter.validate_json('[{"steps": []}]')[0].dsl_version == 1
+     workflow = WorkflowIR(steps=[])
+-    assert WorkflowRun(workflow=workflow, steps=()).workflow.dsl_version == 38
++    assert WorkflowRun(workflow=workflow, steps=()).workflow.dsl_version == 39
+ 
+ 
+ @pytest.mark.parametrize("version", [0, -1, True, False, 1.0, "1", None])
+@@ -849,10 +849,44 @@ def test_lasair_sherlock_taxon_plans_from_match_class_and_old_spelling_is_reject
+              'filter crossmatch@sdss_dr12:lasair.transient.classification.best.taxon = "snia"')
+     current = validate_dsl(query, continue_from=None)
+     assert current.plan is not None
+-    assert current.compilation.workflow.dsl_version == 38
++    assert current.compilation.workflow.dsl_version == 39
+     old = query.replace('transient.classification.best.taxon = "snia"',
+                         'classification.assessment.sherlock.class = "SN"')
+     rejected = validate_dsl(old, continue_from=None)
+     assert rejected.plan is None
+     assert any('renamed to' in issue.message and 'transient.classification.best.class' in issue.message
+                for issue in rejected.semantic.issues)
++
++
++@pytest.mark.parametrize("expression", [
++    "count(measurement@lsst:fink where forced_photometry.r.psf.flux < 0) >= 1",
++    "count(measurement where science_image.forced_photometry.r.psf.flux < 0) >= 1",
++])
++def test_v38_rubin_forced_flux_predicates_require_recompilation(expression):
++    from alertissimo.api import validate_dsl
++
++    program = (
++        "object 170587117485817955 from lsst via fink\n"
++        "with lightcurve.forced_photometry_points via fink\n"
++        f"filter {expression}"
++    )
++    result = validate_dsl(program, continue_from=None)
++    assert result.is_runnable, result.lowering_error
++    workflow = result.compilation.workflow
++    assert workflow.dsl_version == 39
++    raw = workflow.model_dump(mode="json")
++    raw["dsl_version"] = 38
++    with pytest.raises(ValidationError, match="version 39; recompile"):
++        WorkflowIR.model_validate_json(json.dumps(raw))
++
++
++def test_v38_ztf_forced_photometry_stays_loadable():
++    from alertissimo.api import validate_dsl
++
++    program = ("object ZTF23aaklqou from ztf via alerce\nwith lightcurve via alerce\n"
++               "filter exists measurement@ztf:alerce.forced_photometry.r.psf.flux")
++    result = validate_dsl(program, continue_from=None)
++    assert result.is_runnable, result.lowering_error
++    raw = result.compilation.workflow.model_dump(mode="json")
++    raw["dsl_version"] = 38
++    assert WorkflowIR.model_validate(raw).dsl_version == 38
