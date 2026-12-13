@@ -1,0 +1,2077 @@
+diff --git a/.github/workflows/classifier-audit.yml b/.github/workflows/classifier-audit.yml
+index 1e90279a084e28139e252cf6bdf5fa19431fbc76..2fe98c6e5382fcc92677e43f02afddcea9481185 100644
+--- a/.github/workflows/classifier-audit.yml
++++ b/.github/workflows/classifier-audit.yml
+@@ -34,7 +34,8 @@ jobs:
+           'astropy>=6.1.4'
+           'alerce>=2.3.0' 'antares-client==1.14.0'
+           'marshmallow==3.21.1' 'marshmallow-jsonapi==0.24.0'
+-      - name: Compare live classifier inventories and probe responses
++          'Markdown==3.11.4' 'Pygments==2.21.0'
++      - name: Audit live classifier inventories and provider limits
+         env:
+           GH_TOKEN: ${{ github.token }}
+           LASAIR_ZTF_TOKEN: ${{ secrets.LASAIR_ZTF_TOKEN }}
+diff --git a/.github/workflows/docs.yml b/.github/workflows/docs.yml
+index 7c593496bbc31905f544564b3ecfea699312923d..6a16a531b232ca5ee62b298d66f483b5fec28e4e 100644
+--- a/.github/workflows/docs.yml
++++ b/.github/workflows/docs.yml
+@@ -11,6 +11,9 @@ on:
+       - 'tests/test_build_docs.py'
+       - 'tests/test_diversity_docs.py'
+       - 'scripts/diversity_tables.py'
++      - 'scripts/provider_limits.py'
++      - 'docs/limits-audit.json'
++      - 'alertissimo/data_layer/execution/policy.yaml'
+       - 'alertissimo/dsl/**'
+       - 'alertissimo/data_layer/providers/**/*.yaml'
+       - 'alertissimo/data_layer/semantic_model/**'
+@@ -38,5 +41,7 @@ jobs:
+         run: PYTHONPATH=. python -m pytest -q tests/test_build_docs.py tests/test_diversity_docs.py
+       - name: Generated documentation tables match the mappings
+         run: python scripts/diversity_tables.py --check
++      - name: Generated provider limits match declarations and audit state
++        run: python scripts/provider_limits.py --check
+       - name: Committed HTML matches its Markdown
+         run: python scripts/build_docs.py --check
+diff --git a/alertissimo/data_layer/execution/__init__.py b/alertissimo/data_layer/execution/__init__.py
+index 03ba8de75240ecafbe5cc0f8800bcf2d52dfafb6..c76a32a9ebbd298186cce3dfb535249cf3dd1c62 100644
+--- a/alertissimo/data_layer/execution/__init__.py
++++ b/alertissimo/data_layer/execution/__init__.py
+@@ -5,6 +5,7 @@ from .executor import (
+     EndpointPaginationError,
+     ExecutionPolicyLimitError,
+     MissingEndpointCredentialError,
++    ProviderLimitMismatchError,
+     RegistryEndpointExecutor,
+ )
+ from .models import EndpointSpec, ExecutionResult, TransportResult
+@@ -22,6 +23,7 @@ __all__ = (
+     "EndpointPaginationError",
+     "ExecutionPolicyLimitError",
+     "MissingEndpointCredentialError",
++    "ProviderLimitMismatchError",
+     "RegistryEndpointExecutor",
+     "EndpointRegistry",
+     "EndpointSpec",
+diff --git a/alertissimo/data_layer/execution/executor.py b/alertissimo/data_layer/execution/executor.py
+index 1386c13123f0d6bd90c664d66573a253f5245116..008384cf7c669fb5716e05f5cedf8f7db7d75cf0 100644
+--- a/alertissimo/data_layer/execution/executor.py
++++ b/alertissimo/data_layer/execution/executor.py
+@@ -4,6 +4,7 @@ from __future__ import annotations
+ 
+ from datetime import datetime, timezone
+ import os
++import re
+ from time import perf_counter
+ from typing import Any, Callable, Mapping
+ 
+@@ -13,7 +14,7 @@ from .ids import new_internal_execution_id
+ from .models import EndpointSpec, ExecutionResult, TransportResult
+ from .policy import ExecutionPolicy, load_execution_policy
+ from .registry import EndpointRegistry
+-from .transports import PythonClientTransport, RestTransport
++from .transports import PythonClientTransport, RestTransport, http_error_detail
+ 
+ 
+ class MissingEndpointCredentialError(RuntimeError):
+@@ -28,6 +29,10 @@ class ExecutionPolicyLimitError(EndpointPaginationError):
+     """A physical execution reached a configured operational safety limit."""
+ 
+ 
++class ProviderLimitMismatchError(EndpointPaginationError):
++    """The provider rejected the declared physical page-size contract."""
++
++
+ class RegistryEndpointExecutor:
+     @staticmethod
+     def _check_required_matrices(spec: EndpointSpec, result: TransportResult) -> None:
+@@ -166,6 +171,15 @@ class RegistryEndpointExecutor:
+                 )
+         return offset, limit
+ 
++    @staticmethod
++    def automatic_page_size(spec: EndpointSpec, name: str, default: int) -> int:
++        contract = spec.params[name]
++        size = contract.get("auto_page_size", default)
++        ceiling = contract.get("auto_page_size_max", size)
++        if type(size) is not int or size <= 0 or type(ceiling) is not int or ceiling <= 0:
++            raise EndpointPaginationError("automatic page size and ceiling must be positive integers")
++        return min(size, ceiling)
++
+     def _auto_paginated_params(
+         self,
+         spec: EndpointSpec,
+@@ -188,22 +202,24 @@ class RegistryEndpointExecutor:
+         if caller_supplied_page or page_parameters is None:
+             return prepared
+         _, page_size_param = page_parameters
+-        if page_size_param is None or page_size_param in prepared:
++        if page_size_param is None:
+             return prepared
+-
+-        contract = spec.params.get(page_size_param) or {}
+-        auto_page_size = contract.get(
+-            "auto_page_size", self.policy.default_auto_page_size
+-        )
+-        if isinstance(auto_page_size, bool):
+-            raise EndpointPaginationError("auto_page_size must be a positive integer")
+-        try:
+-            auto_page_size = int(auto_page_size)
+-        except (TypeError, ValueError, OverflowError) as exc:
+-            raise EndpointPaginationError("auto_page_size must be a positive integer") from exc
+-        if auto_page_size <= 0:
+-            raise EndpointPaginationError("auto_page_size must be a positive integer")
+-        prepared[page_size_param] = auto_page_size
++        if page_size_param in prepared:
++            size = prepared[page_size_param]
++            ceiling = spec.params[page_size_param].get("auto_page_size_max")
++            if type(size) is not int or size <= 0:
++                raise EndpointPaginationError(f"{page_size_param} must be a positive integer")
++            if ceiling is not None and (type(ceiling) is not int or ceiling <= 0):
++                raise EndpointPaginationError("auto_page_size_max must be a positive integer")
++            if ceiling is not None and size > ceiling:
++                raise EndpointPaginationError(
++                    f"automatic pagination requires {page_size_param} <= "
++                    f"auto_page_size_max={ceiling}. Use a safe page size or select an explicit page."
++                )
++        else:
++            prepared[page_size_param] = self.automatic_page_size(
++                spec, page_size_param, self.policy.default_auto_page_size,
++            )
+         return prepared
+ 
+     @staticmethod
+@@ -213,11 +229,26 @@ class RegistryEndpointExecutor:
+         params: Mapping[str, Any],
+         headers: Mapping[str, str] | None,
+     ) -> TransportResult:
+-        result = (
+-            transport.execute(spec, params, headers)
+-            if headers is not None
+-            else transport.execute(spec, params)
+-        )
++        try:
++            result = (
++                transport.execute(spec, params, headers)
++                if headers is not None
++                else transport.execute(spec, params)
++            )
++        except Exception as error:
++            for name, contract in spec.params.items():
++                ceiling = (contract or {}).get("auto_page_size_max")
++                if ceiling is None or name not in params:
++                    continue
++                status, detail = http_error_detail(error)
++                if (status is not None and 400 <= status < 500 and status != 429
++                        and re.search(rf"\b{re.escape(name)}\b", detail)):
++                    route = f"{spec.broker}/{spec.origin}/{spec.endpoint}"
++                    raise ProviderLimitMismatchError(
++                        f"provider_limit_mismatch: {route} returned HTTP {status} for "
++                        f"{name}={params[name]} (declared maximum {ceiling})."
++                    ) from error
++            raise
+         if not isinstance(result, TransportResult):
+             raise TypeError("endpoint transports must return TransportResult")
+         return result
+@@ -254,7 +285,7 @@ class RegistryEndpointExecutor:
+             "automatic pagination reached configured execution-policy limit "
+             f"max_auto_pages={self.policy.max_auto_pages} for "
+             f"{spec.broker}/{spec.origin}/{spec.endpoint}; policy source: "
+-            f"{self.policy.source_path}. Refine the query or deliberately change "
++            f"{self.policy.source_path}. Please narrow your search or deliberately change "
+             "the physical execution policy; results are not silently truncated."
+         )
+ 
+diff --git a/alertissimo/data_layer/execution/registry.py b/alertissimo/data_layer/execution/registry.py
+index e91a4324c1fdf7452073cf5c73c0d4afd10683c3..a0ff7d4420b0787b5e2e219baa92b44c8e44002c 100644
+--- a/alertissimo/data_layer/execution/registry.py
++++ b/alertissimo/data_layer/execution/registry.py
+@@ -65,6 +65,14 @@ class EndpointRegistry:
+             url = urljoin(f"{str(base_url).rstrip('/')}/", str(top_path).lstrip("/"))
+ 
+         output = endpoint_data.get("output") or {}
++        params = endpoint_data.get("params") or {}
++        pagination = {name for name, declaration in params.items()
++                      if (declaration or {}).get("role") == "pagination"}
++        if pagination:
++            size = "limit" if "offset" in pagination else "page_size"
++            maximum = (params.get(size) or {}).get("auto_page_size_max")
++            if size not in pagination or type(maximum) is not int or maximum <= 0:
++                raise ValueError(f"{path}: {endpoint}.{size} requires a positive auto_page_size_max")
+         if output.get("required_matrices") and output.get("type") != "object":
+             raise ValueError("required_matrices requires an object output contract")
+         return EndpointSpec(
+@@ -73,7 +81,7 @@ class EndpointRegistry:
+             endpoint=endpoint,
+             transport_kind=kind,
+             request_encoding=transport.get("request_encoding", "json"),
+-            params=endpoint_data.get("params") or {},
++            params=params,
+             fixed_params=transport["fixed_params"],
+             method=transport.get("http_method") or (top_method if kind == "rest" else None),
+             url=url,
+diff --git a/alertissimo/data_layer/execution/transports.py b/alertissimo/data_layer/execution/transports.py
+index 77a8e1810f09d9757876b69365fdb1777f7a1780..76e06dbe1d8a5292bc6fb0e4d034d45915b191cf 100644
+--- a/alertissimo/data_layer/execution/transports.py
++++ b/alertissimo/data_layer/execution/transports.py
+@@ -7,11 +7,32 @@ import json
+ from collections.abc import Iterator
+ from typing import Any, Mapping
+ from urllib.parse import urlencode
++from urllib.error import HTTPError
+ from urllib.request import Request, urlopen
+ 
+ from .models import EndpointSpec, TransportResult
+ 
+ 
++def http_error_detail(error: Exception) -> tuple[int | None, str]:
++    """Extract transport status and a bounded response detail for classification."""
++    response = getattr(error, "response", None)
++    status = getattr(response, "status_code", None)
++    if type(status) is not int:
++        status = getattr(error, "code", None)
++    if type(status) is not int or not 400 <= status < 500:
++        return status if type(status) is int else None, ""
++    if isinstance(error, HTTPError):
++        # Peek when available so an unrelated failure leaves its body readable.
++        stream = getattr(error, "fp", None)
++        try:
++            data = stream.peek(8192) if callable(getattr(stream, "peek", None)) else error.read(8192)
++        except (OSError, ValueError):
++            return status, ""
++        return status, data[:8192].decode("utf-8", "replace")
++    detail = getattr(response, "text", "") or getattr(error, "message", "")
++    return status, str(detail)[:8192]
++
++
+ def _sanitized(headers: Mapping[str, str]) -> dict[str, str]:
+     secret_names = {"authorization", "proxy-authorization", "x-api-key", "api-key"}
+     return {key: "<redacted>" if key.lower() in secret_names else value for key, value in headers.items()}
+diff --git a/alertissimo/data_layer/providers/alerce/lsst/endpoints.yaml b/alertissimo/data_layer/providers/alerce/lsst/endpoints.yaml
+index 4746430c193241fedd49960fec8903069897a390..6cf56b4dc774015c315a17d26935d1931d7d99a7 100644
+--- a/alertissimo/data_layer/providers/alerce/lsst/endpoints.yaml
++++ b/alertissimo/data_layer/providers/alerce/lsst/endpoints.yaml
+@@ -119,7 +119,8 @@ endpoints:
+         type: integer
+         required: false
+         role: pagination
+-        description: Physical page_size parameter accepted by query_objects.
++        auto_page_size_max: 200
++        description: Rubin object_api/list_objects accepted 200 and rejected 201 with HTTP 422 naming page_size on 2026-12-13.
+       count:
+         type: boolean
+         required: false
+diff --git a/alertissimo/data_layer/providers/alerce/ztf/endpoints.yaml b/alertissimo/data_layer/providers/alerce/ztf/endpoints.yaml
+index 592a5a14e6eda5cf6abbcd6e6651059e35ef806d..9cfba2ab23b05524a18978aae702a66d87120115 100644
+--- a/alertissimo/data_layer/providers/alerce/ztf/endpoints.yaml
++++ b/alertissimo/data_layer/providers/alerce/ztf/endpoints.yaml
+@@ -152,7 +152,8 @@ endpoints:
+         type: integer
+         required: false
+         role: pagination
+-        description: Physical page_size parameter accepted by query_objects.
++        auto_page_size_max: 1000
++        description: Safe automatic page size verified 2026-12-13 at api.alerce.online/ztf/v1/objects. Both pages returned 1000 distinct rows and a request for 1001 returned 1001, so this is an Alertissimo ceiling.
+       count:
+         type: boolean
+         required: false
+diff --git a/alertissimo/data_layer/providers/antares/lsst/mappings.yaml b/alertissimo/data_layer/providers/antares/lsst/mappings.yaml
+index ecf643b9e199e06471ac95f5bcc42571937273ac..4cb3669bca81505c7f6dc9fea0e0f051e3e4a787 100644
+--- a/alertissimo/data_layer/providers/antares/lsst/mappings.yaml
++++ b/alertissimo/data_layer/providers/antares/lsst/mappings.yaml
+@@ -20,6 +20,7 @@ payloads:
+   cone_loci:
+     endpoint: cone_search
+     path: '[]'
++    description: Survey candidate view requires a Rubin dia_object_id. Mixed-survey loci with a Rubin ID are eligible. All loci remain in the cone receipt.
+     object_partition:
+       mode: field
+       field: locus_id
+diff --git a/alertissimo/data_layer/providers/fink/lsst/endpoints.yaml b/alertissimo/data_layer/providers/fink/lsst/endpoints.yaml
+index cfa1f3ab0a2bbc8b19825078a44d83365ddbdf77..0617e32ab6d06b0de5ff927d91c49a6dae6d59ac 100644
+--- a/alertissimo/data_layer/providers/fink/lsst/endpoints.yaml
++++ b/alertissimo/data_layer/providers/fink/lsst/endpoints.yaml
+@@ -375,7 +375,7 @@ endpoints:
+     citations: [simbad, ssodnet, tns]
+     path: /api/v1/resolver
+     method: GET
+-    description: Resolve astronomical names to LSST identifiers, or LSST identifiers back to external names.
++    description: Resolve astronomical names to LSST identifiers, or LSST identifiers back to external names. Unused by Alertissimo capabilities.
+     transport:
+       kind: rest
+     params:
+@@ -527,7 +527,7 @@ endpoints:
+     citations: [none]
+     path: /api/v1/tags
+     method: GET
+-    description: Retrieve LSST alert data from the Fink database by Fink tag.
++    description: Retrieve LSST alert data from the Fink database by Fink tag. Unused by Alertissimo capabilities.
+     transport:
+       kind: rest
+     params:
+diff --git a/alertissimo/data_layer/providers/lasair/lsst/endpoints.yaml b/alertissimo/data_layer/providers/lasair/lsst/endpoints.yaml
+index 59418ac16b8f7c6ade7bd9062b94071276f91135..1e876b6d1e3490a8ce5d6089e3031e503b311a6e 100644
+--- a/alertissimo/data_layer/providers/lasair/lsst/endpoints.yaml
++++ b/alertissimo/data_layer/providers/lasair/lsst/endpoints.yaml
+@@ -121,7 +121,7 @@ endpoints:
+         default: 1000
+         role: pagination
+         auto_page_size_max: 1000
+-        description: Maximum number of records to return.
++        description: Safe automatic page size of 1000, the documented Lasair query default (Lasair API 4.1.0, reviewed 2026-12-13). Account-specific limits can be higher.
+       offset:
+         required: false
+         type: integer
+diff --git a/alertissimo/data_layer/providers/lasair/ztf/endpoints.yaml b/alertissimo/data_layer/providers/lasair/ztf/endpoints.yaml
+index 6d4930bc57ee2f5302ef4dcbaa7d9762109ef97b..37f14f5e44329cb49e9ce7588ca3c5b44a354b25 100644
+--- a/alertissimo/data_layer/providers/lasair/ztf/endpoints.yaml
++++ b/alertissimo/data_layer/providers/lasair/ztf/endpoints.yaml
+@@ -149,7 +149,7 @@ endpoints:
+         default: 1000
+         role: pagination
+         auto_page_size_max: 1000
+-        description: Maximum number of records to return.
++        description: Safe automatic page size of 1000, the documented Lasair query default (Lasair API 4.1.0, reviewed 2026-12-13). Account-specific limits can be higher.
+       offset:
+         required: false
+         type: integer
+diff --git a/alertissimo/data_layer/runtime/record_builder.py b/alertissimo/data_layer/runtime/record_builder.py
+index 7af537fb3820d8b8cca4f94f32a3007db103e5a5..7de0eb77131121e12e312cab387a1a5322c137b6 100644
+--- a/alertissimo/data_layer/runtime/record_builder.py
++++ b/alertissimo/data_layer/runtime/record_builder.py
+@@ -31,7 +31,7 @@ from alertissimo.data_layer.semantic_model.index import (
+ from alertissimo.data_layer.semantic_model.validation import (
+     validate_portfolio_against_semantic_model,
+ )
+-from alertissimo.data_layer.transforms.antares import LOCUS_PAYLOADS, excluded_locus_fields
++from alertissimo.data_layer.transforms.antares import LOCUS_PAYLOADS, excluded_locus_fields, has_rubin_object_id
+ 
+ from .capability_graph import split_semantic_path
+ from .classification_headline import derive_output_taxa, load_policy
+@@ -704,8 +704,13 @@ def build_portfolios_from_execution(
+                 records_by_object.setdefault(("single",), []).append(assembled)
+             continue
+         antares_locus = broker == "antares" and payload_key in LOCUS_PAYLOADS
++        rubin_cone = antares_locus and origin == "lsst" and payload_key == "cone_loci"
++        missing_rubin_id = 0
+         for item in items:
+             row = item.value
++            if rubin_cone and not has_rubin_object_id(row):
++                missing_rubin_id += 1
++                continue
+             excluded_raw_fields = excluded_locus_fields(row, origin) if antares_locus else ()
+             blame = None
+             if broker == "lasair" and origin == "lsst" and payload_key == "annotations":
+@@ -856,6 +861,12 @@ def build_portfolios_from_execution(
+                     )
+                 )
+ 
++        if missing_rubin_id and diagnostics is not None:
++            diagnostics.append(
++                f"candidate_survey_identity_missing: {broker}/{origin}/{endpoint} "
++                f"excluded {missing_rubin_id} loci without a Rubin object ID"
++            )
++
+     try:
+         records_by_object = {
+             partition_key: list(collect_intrinsic_array_records(records))
+diff --git a/alertissimo/data_layer/transforms/antares.py b/alertissimo/data_layer/transforms/antares.py
+index 88a6995bc9d78021eb2ad48bf0fac9d781cbe64e..7124d08a76f3f2a8118d1a4dfbf15a3cebc62680 100644
+--- a/alertissimo/data_layer/transforms/antares.py
++++ b/alertissimo/data_layer/transforms/antares.py
+@@ -14,6 +14,19 @@ _LOCUS_NUMBERS = frozenset({
+ })
+ 
+ 
++def _valid_rubin_object_id(value):
++    return ((type(value) is int and value > 0)
++            or (isinstance(value, str) and value.isascii() and value.isdecimal() and bool(value.lstrip("0"))))
++
++
++def has_rubin_object_id(row):
++    """Check the same native identity slot used by the Rubin locus mapping."""
++    try:
++        return _valid_rubin_object_id(extract_raw_field(row, "properties.survey.lsst.dia_object_id.0"))
++    except RawFieldMissing:
++        return False
++
++
+ def _single_survey(properties, origin):
+     surveys = properties.get("survey", {})
+     if not isinstance(surveys, Mapping):
+@@ -35,10 +48,7 @@ def _single_survey(properties, origin):
+         ids = members.get("dia_object_id", ())
+         if properties.get("ztf_object_id") or not isinstance(ids, (list, tuple)) or len(ids) != 1:
+             return False
+-        object_id = ids[0]
+-        if isinstance(object_id, str) and object_id.isdecimal():
+-            object_id = int(object_id)
+-        return type(object_id) is int and object_id > 0
++        return _valid_rubin_object_id(ids[0])
+     return False
+ 
+ 
+diff --git a/alertissimo/orchestration/incremental.py b/alertissimo/orchestration/incremental.py
+index 6d907b0a382f3f7ab25a2ac08973c8565471d4e3..134c962cbbfb0ece59b8f6fdde16f6be8f05a6e4 100644
+--- a/alertissimo/orchestration/incremental.py
++++ b/alertissimo/orchestration/incremental.py
+@@ -204,6 +204,7 @@ def _require_extension_prefix(
+         if any(not (warning.startswith(OUTPUT_WARNING_PREFIXES) or warning.startswith((
+                     "ambiguous_product:", "terminal_value_conflict:",
+                     "candidate_position_ambiguous:", "candidate_position_missing:",
++                    "candidate_survey_identity_missing:",
+                     )) or
+                     previous_step_run.latest_walk is not None and warning.startswith("recency_order_violation:") or
+                     ((isinstance(previous_steps[index], GetStep) and previous_steps[index].evidence_for is not None)
+diff --git a/alertissimo/orchestration/pipeline.py b/alertissimo/orchestration/pipeline.py
+index 2563e1ae47291521f619e19f0d5523c2e7eabc66..f4ded144d860cc28032d7d61eba425155a54aa46 100644
+--- a/alertissimo/orchestration/pipeline.py
++++ b/alertissimo/orchestration/pipeline.py
+@@ -1185,10 +1185,9 @@ def _execute_latest_walk(run, registry, executor, graph, *, validate_semantic_mo
+         if page_contract is None and offset_contract is None:
+             raise CandidateFlowError("ordered discovery lacks declared pagination")
+         size = policy.default_auto_page_size
+-        if offset_contract:
+-            ceiling = spec.params[offset_contract[1]].get("auto_page_size_max")
+-            if ceiling is not None:
+-                size = min(size, ceiling)
++        size_parameter = (page_contract or offset_contract)[1]
++        if size_parameter is not None:
++            size = RegistryEndpointExecutor.automatic_page_size(spec, size_parameter, size)
+         previous = None
+         seen = set()
+         group = []
+diff --git a/docs/build.yaml b/docs/build.yaml
+index ed1c743d627f77b8a5bd97db45915bc06ffa4c35..8c46b9047fd2983c5aca21a0b50399de9c67be33 100644
+--- a/docs/build.yaml
++++ b/docs/build.yaml
+@@ -66,6 +66,12 @@ documents:
+     group: Language
+     summary: How discovery behaviour is verified against live brokers.
+ 
++  - source: docs/limits.md
++    output: limits.html
++    title: Provider limits
++    group: Language
++    summary: Page sizes, scan caps, evidence call budgets, and the latest provider audit results.
++
+   - source: docs/classification_headline_policy.md
+     output: classification-policy.html
+     title: Classifier inventory and confirmation policy
+diff --git a/docs/diversity/measurement.md b/docs/diversity/measurement.md
+index 1b3a1aa62c15d33a64ce8108d77855b3d4efe76f..f5aed519cd8d7a92fe242986e30f57ad95857cfb 100644
+--- a/docs/diversity/measurement.md
++++ b/docs/diversity/measurement.md
+@@ -232,12 +232,12 @@ A cone of radius 5″ around the quasar 3C 273 shows bigger differences, on both
+ 
+ | Broker | ZTF | Rubin |
+ |---|---|---|
+-| ALeRCE | 3: ZTF20aaywnna (3C 273) and two older ZTF objects, ZTF18acvgvir and ZTF19aailyqo | failed: Alertissimo asked for more rows per page than ALeRCE's Rubin service allows |
++| ALeRCE | 3: ZTF20aaywnna (3C 273) and two older ZTF objects, ZTF18acvgvir and ZTF19aailyqo | nothing on the 13 December retest, using the 200-row page size |
+ | Lasair | the same 3 | nothing |
+-| ANTARES | 2: ZTF20aaywnna and ZTF18acvgvir | 2 results, both ANTARES loci with ZTF object IDs and no Rubin identity |
++| ANTARES | 2: ZTF20aaywnna and ZTF18acvgvir | nothing on replay, with a warning counting the two loci without a Rubin ID |
+ | Fink | nothing, with the incompleteness warning | nothing, with the incompleteness warning |
+ 
+-Fink returning nothing for one of the best-known objects in the sky is exactly what the warning is for: an empty answer from Fink's cone search is not evidence of absence. The two Rubin failures are Alertissimo's, and are described in [chapter 8](#8-what-is-not-there-and-why).
++The warning on Fink's empty response means its scan may have missed objects. [Provider limits](../limits.md) describes the scan cap and the page-size rules.
+ 
+ **Why the warning on Fink?** Fink's cone search reads a limited number of alert rows from each fixed patch of sky before it applies the circle. In a crowded patch, rows can be cut before your object is reached, and the response doesn't say so. Alertissimo sends the largest limit Fink allows on ZTF, and still marks every Fink cone result as possibly incomplete. On Rubin the limit is lower and can't be raised, and live checks found objects missing even below it. That is why time windows and `latest` aren't offered on Fink cones.
+ 
+@@ -318,8 +318,7 @@ Lasair's SQL discovery cannot filter on full-history counts or first epochs. Use
+ 
+ **Rubin forced flux by image.** At MJD 61230.41793 TAI, the AT 2026qhm r-band Fink capture gives 2695.3 nJy on the difference image at the DiaObject position and 5706.1 nJy on the visit image at the DiaSource position. The same forced-source row also gives 5581.4 nJy on the visit image at the DiaObject position. Alertissimo v39 keeps the visit and difference fluxes on separate paths and preserves the source row for each. DiaObject science-image weighted means and their uncertainties use `summary@lsst:<broker>.science_image.forced_photometry.<band>.psf.flux.mean` and its `.error` leaf.
+ 
+-> **Limitation**
+-> **Two Rubin cone searches fail.** ALeRCE's Rubin cone search asks for 1000 rows per page, and ALeRCE's Rubin service accepts at most 200, so it fails every time. ANTARES's Rubin cone search returns every ANTARES locus in the circle, and Alertissimo labels loci that have no Rubin identity, such as ZTF-only ones, as Rubin objects without an object ID. Near 3C 273 it returned two such loci.
++**Rubin cone requests.** Alertissimo caps ALeRCE/Rubin requests at 200 rows per page. At 3C 273 the service responded successfully with zero object rows on 13 December 2026. The ANTARES/Rubin cone keeps loci with a Rubin object ID. Replaying the 12 December capture excluded both ZTF-only loci, and the warning reports the count. The original loci are available in the receipt.
+ 
+ **Not mapped yet.** Some delivered values aren't mapped, each with a recorded reason. On Fink/Rubin's statistics route, for example, legacy forced-photometry means, rounded astrometry and the rolling 12-month source count stay in the receipt. Every unmapped field is listed in its pair's ledger.
+ 
+@@ -328,4 +327,4 @@ Lasair's SQL discovery cannot filter on full-history counts or first epochs. Use
+ **Not computed by Alertissimo.** Alertissimo doesn't convert magnitudes and fluxes, correct for extinction, recompute limits, merge light curves or fit models. Those are scientific choices, and the data you get back is the brokers' own, ready for them.
+ 
+ > **For astronomers**
+-> Lasair/ZTF: `objectData.discMjd` supplies `summary.time.first_mjd` and `count_all_candidates` supplies `summary.detection_count`. The windowed `jdmin` and `ncand` stay in the raw receipts. `jdmax` still supplies `summary.time.last_mjd`: for SN 2023ixf it is MJD 61076.49521. The [Lasair ZTF schema](https://lasair-ztf.lsst.ac.uk/schema/) lists the windowed SQL columns. Rubin: `DiaForcedSource.psfFlux` maps to `forced_photometry.<band>.psf.flux`. `DiaSource.scienceFlux` and the delivered `DiaForcedSource.scienceFlux` map under `science_image.forced_photometry`. The `forced_PsfFlux_flag*` fields describe the visit-image measurement and follow it. Legacy Fink and Lasair `fpFluxMean` aggregates stay in the receipt until their image and unit are established. [Rubin PPDB schema](https://sdm-schemas.lsst.io/ppdb.html) Ledgers: each pair's `unmapped_fields.yaml`. Rubin cones: ALeRCE's request takes the execution policy's `default_auto_page_size` (1000), and ALeRCE/Rubin's `query_objects` declares no `auto_page_size_max`, so the service answers 422 (`page_size` ≤ 200). ANTARES's Rubin cone returned loci ANT2020fcb44 and ANT2020h7ata as `summary@lsst:antares` with an ANTARES locus ID and position but no `identity.object_id`.
++> Lasair/ZTF: `objectData.discMjd` supplies `summary.time.first_mjd` and `count_all_candidates` supplies `summary.detection_count`. The windowed `jdmin` and `ncand` stay in the raw receipts. `jdmax` still supplies `summary.time.last_mjd`: for SN 2023ixf it is MJD 61076.49521. The [Lasair ZTF schema](https://lasair-ztf.lsst.ac.uk/schema/) lists the windowed SQL columns. Rubin: `DiaForcedSource.psfFlux` maps to `forced_photometry.<band>.psf.flux`. `DiaSource.scienceFlux` and the delivered `DiaForcedSource.scienceFlux` map under `science_image.forced_photometry`. The `forced_PsfFlux_flag*` fields describe the visit-image measurement and follow it. Legacy Fink and Lasair `fpFluxMean` aggregates stay in the receipt until their image and unit are established. [Rubin PPDB schema](https://sdm-schemas.lsst.io/ppdb.html) Ledgers: each pair's `unmapped_fields.yaml`. Rubin cones: ALeRCE's query_objects declares auto_page_size_max of 200. ANTARES loci ANT2020fcb44 and ANT2020h7ata are excluded from the Rubin candidate view because neither has a Rubin diaObject ID.
+diff --git a/docs/html/architecture.html b/docs/html/architecture.html
+index 9dd1dc628e494f04293e79c0203a67665bb723e4..aaaa0b9a2a7bebdcf8a7096795e772e3d114c57b 100644
+--- a/docs/html/architecture.html
++++ b/docs/html/architecture.html
+@@ -31,6 +31,7 @@
+ <li><a href="dsl-collections.html">Collection expressions</a></li>
+ <li><a href="discovery-integration.html">Discovery support</a></li>
+ <li><a href="discovery-live-acceptance.html">Live discovery acceptance</a></li>
++<li><a href="limits.html">Provider limits</a></li>
+ </ul>
+ <p class="nav-group">Data and semantics</p><ul>
+ <li><a href="classification-policy.html">Classifier inventory and confirmation policy</a></li>
+diff --git a/docs/html/classification-comparison-view.html b/docs/html/classification-comparison-view.html
+index bd66801825d94a4984150057c4460f8ccb308e13..c73b801120a1c9fd2a7a5954af57354eac01ae11 100644
+--- a/docs/html/classification-comparison-view.html
++++ b/docs/html/classification-comparison-view.html
+@@ -31,6 +31,7 @@
+ <li><a href="dsl-collections.html">Collection expressions</a></li>
+ <li><a href="discovery-integration.html">Discovery support</a></li>
+ <li><a href="discovery-live-acceptance.html">Live discovery acceptance</a></li>
++<li><a href="limits.html">Provider limits</a></li>
+ </ul>
+ <p class="nav-group">Data and semantics</p><ul>
+ <li><a href="classification-policy.html">Classifier inventory and confirmation policy</a></li>
+diff --git a/docs/html/classification-diversity.html b/docs/html/classification-diversity.html
+index 60d9dd4c6870eb04aa159554b4caf2c5e23c367b..0393dadc845a35bc151cf1e48ae4cd61a9a66fcf 100644
+--- a/docs/html/classification-diversity.html
++++ b/docs/html/classification-diversity.html
+@@ -31,6 +31,7 @@
+ <li><a href="dsl-collections.html">Collection expressions</a></li>
+ <li><a href="discovery-integration.html">Discovery support</a></li>
+ <li><a href="discovery-live-acceptance.html">Live discovery acceptance</a></li>
++<li><a href="limits.html">Provider limits</a></li>
+ </ul>
+ <p class="nav-group">Data and semantics</p><ul>
+ <li><a href="classification-policy.html">Classifier inventory and confirmation policy</a></li>
+diff --git a/docs/html/classification-policy.html b/docs/html/classification-policy.html
+index 85d60ce0c4f839b8432680439b325a04bff6d16e..04062455d933fb3baaed9ca8d24bdb9ac9b721a0 100644
+--- a/docs/html/classification-policy.html
++++ b/docs/html/classification-policy.html
+@@ -31,6 +31,7 @@
+ <li><a href="dsl-collections.html">Collection expressions</a></li>
+ <li><a href="discovery-integration.html">Discovery support</a></li>
+ <li><a href="discovery-live-acceptance.html">Live discovery acceptance</a></li>
++<li><a href="limits.html">Provider limits</a></li>
+ </ul>
+ <p class="nav-group">Data and semantics</p><ul>
+ <li><a href="classification-policy.html" aria-current="page">Classifier inventory and confirmation policy</a></li>
+diff --git a/docs/html/crossmatch-diversity.html b/docs/html/crossmatch-diversity.html
+index 3f32ebd66af125c654140004a388438666d899d7..1d05fe28affec6195fef4267a05cc3da546fbcfb 100644
+--- a/docs/html/crossmatch-diversity.html
++++ b/docs/html/crossmatch-diversity.html
+@@ -31,6 +31,7 @@
+ <li><a href="dsl-collections.html">Collection expressions</a></li>
+ <li><a href="discovery-integration.html">Discovery support</a></li>
+ <li><a href="discovery-live-acceptance.html">Live discovery acceptance</a></li>
++<li><a href="limits.html">Provider limits</a></li>
+ </ul>
+ <p class="nav-group">Data and semantics</p><ul>
+ <li><a href="classification-policy.html">Classifier inventory and confirmation policy</a></li>
+diff --git a/docs/html/discovery-integration.html b/docs/html/discovery-integration.html
+index d8f2ed1d400215e630afb5bbd0a0e06432f77adb..eefe30dd4bbb98eaf2ecd96237ce0654afc9f4ca 100644
+--- a/docs/html/discovery-integration.html
++++ b/docs/html/discovery-integration.html
+@@ -31,6 +31,7 @@
+ <li><a href="dsl-collections.html">Collection expressions</a></li>
+ <li><a href="discovery-integration.html" aria-current="page">Discovery support</a></li>
+ <li><a href="discovery-live-acceptance.html">Live discovery acceptance</a></li>
++<li><a href="limits.html">Provider limits</a></li>
+ </ul>
+ <p class="nav-group">Data and semantics</p><ul>
+ <li><a href="classification-policy.html">Classifier inventory and confirmation policy</a></li>
+diff --git a/docs/html/discovery-live-acceptance.html b/docs/html/discovery-live-acceptance.html
+index 5b6488736143aaf743a84ca647d447911b999266..a45f3437cc2f0a9d2ae4f7ee2b1a3a40ecc5e884 100644
+--- a/docs/html/discovery-live-acceptance.html
++++ b/docs/html/discovery-live-acceptance.html
+@@ -31,6 +31,7 @@
+ <li><a href="dsl-collections.html">Collection expressions</a></li>
+ <li><a href="discovery-integration.html">Discovery support</a></li>
+ <li><a href="discovery-live-acceptance.html" aria-current="page">Live discovery acceptance</a></li>
++<li><a href="limits.html">Provider limits</a></li>
+ </ul>
+ <p class="nav-group">Data and semantics</p><ul>
+ <li><a href="classification-policy.html">Classifier inventory and confirmation policy</a></li>
+diff --git a/docs/html/diversity.html b/docs/html/diversity.html
+index 29164b257e15fdfa69d53fd620fd07bab9cc79a1..d1f07ff19f75a56c3b76bbb2df3c93387503c00a 100644
+--- a/docs/html/diversity.html
++++ b/docs/html/diversity.html
+@@ -31,6 +31,7 @@
+ <li><a href="dsl-collections.html">Collection expressions</a></li>
+ <li><a href="discovery-integration.html">Discovery support</a></li>
+ <li><a href="discovery-live-acceptance.html">Live discovery acceptance</a></li>
++<li><a href="limits.html">Provider limits</a></li>
+ </ul>
+ <p class="nav-group">Data and semantics</p><ul>
+ <li><a href="classification-policy.html">Classifier inventory and confirmation policy</a></li>
+diff --git a/docs/html/dsl-collections.html b/docs/html/dsl-collections.html
+index 32971ac9efacef42df007727f53519832cc45fbf..7e0ef1c0ec0089ce691acf7a6a1c5a7f85da6767 100644
+--- a/docs/html/dsl-collections.html
++++ b/docs/html/dsl-collections.html
+@@ -31,6 +31,7 @@
+ <li><a href="dsl-collections.html" aria-current="page">Collection expressions</a></li>
+ <li><a href="discovery-integration.html">Discovery support</a></li>
+ <li><a href="discovery-live-acceptance.html">Live discovery acceptance</a></li>
++<li><a href="limits.html">Provider limits</a></li>
+ </ul>
+ <p class="nav-group">Data and semantics</p><ul>
+ <li><a href="classification-policy.html">Classifier inventory and confirmation policy</a></li>
+diff --git a/docs/html/glossary.html b/docs/html/glossary.html
+index efe4fd96651af5f64695de23d4a3c267e9738dfb..7508dc2a5463be2a9e826ab52720927247caebef 100644
+--- a/docs/html/glossary.html
++++ b/docs/html/glossary.html
+@@ -31,6 +31,7 @@
+ <li><a href="dsl-collections.html">Collection expressions</a></li>
+ <li><a href="discovery-integration.html">Discovery support</a></li>
+ <li><a href="discovery-live-acceptance.html">Live discovery acceptance</a></li>
++<li><a href="limits.html">Provider limits</a></li>
+ </ul>
+ <p class="nav-group">Data and semantics</p><ul>
+ <li><a href="classification-policy.html">Classifier inventory and confirmation policy</a></li>
+diff --git a/docs/html/index.html b/docs/html/index.html
+index e7653ce139d455d84ee5f50eda7a507a617fc086..29b8fb5dec712c6d891851ac99a6fd8a7a10245e 100644
+--- a/docs/html/index.html
++++ b/docs/html/index.html
+@@ -31,6 +31,7 @@
+ <li><a href="dsl-collections.html">Collection expressions</a></li>
+ <li><a href="discovery-integration.html">Discovery support</a></li>
+ <li><a href="discovery-live-acceptance.html">Live discovery acceptance</a></li>
++<li><a href="limits.html">Provider limits</a></li>
+ </ul>
+ <p class="nav-group">Data and semantics</p><ul>
+ <li><a href="classification-policy.html">Classifier inventory and confirmation policy</a></li>
+@@ -82,6 +83,8 @@
+ <dd>Which broker and survey pairs support which discovery and temporal forms.</dd>
+ <dt><a href="discovery-live-acceptance.html">Live discovery acceptance</a></dt>
+ <dd>How discovery behaviour is verified against live brokers.</dd>
++<dt><a href="limits.html">Provider limits</a></dt>
++<dd>Page sizes, scan caps, evidence call budgets, and the latest provider audit results.</dd>
+ </dl>
+ <h2 id="data-and-semantics">Data and semantics</h2>
+ <dl class="doc-list">
+diff --git a/docs/html/limits.html b/docs/html/limits.html
+new file mode 100644
+index 0000000000000000000000000000000000000000..ef03ed3e634ae78bcd9c5654d0384a340e16b34e
+--- /dev/null
++++ b/docs/html/limits.html
+@@ -0,0 +1,400 @@
++<!doctype html>
++<html lang="en">
++<head>
++<meta charset="utf-8">
++<meta name="viewport" content="width=device-width, initial-scale=1">
++<meta name="color-scheme" content="light dark">
++<title>Provider limits · Alertissimo documentation</title>
++<link rel="stylesheet" href="assets/style.css">
++<link rel="stylesheet" href="assets/pygments.css">
++</head>
++<body>
++<header class="site-header">
++  <a class="site-title" href="index.html">Alertissimo documentation</a>
++</header>
++<div class="layout">
++  <nav class="sidebar" aria-label="Documentation">
++    <div class="sidebar-section">
++<p class="nav-home"><a href="index.html">All documents</a></p>
++<p class="nav-group">Broker diversity</p><ul>
++<li><a href="diversity.html">Broker diversity</a></li>
++<li><a href="crossmatch-diversity.html">Crossmatch diversity</a></li>
++<li><a href="classification-diversity.html">Classification diversity</a></li>
++<li><a href="measurement-diversity.html">Light, time and completeness</a></li>
++<li><a href="glossary.html">Glossary</a></li>
++</ul>
++<p class="nav-group">Introduction</p><ul>
++<li><a href="overview.html">Overview</a></li>
++<li><a href="architecture.html">Architecture and development contract</a></li>
++</ul>
++<p class="nav-group">Language</p><ul>
++<li><a href="dsl-collections.html">Collection expressions</a></li>
++<li><a href="discovery-integration.html">Discovery support</a></li>
++<li><a href="discovery-live-acceptance.html">Live discovery acceptance</a></li>
++<li><a href="limits.html" aria-current="page">Provider limits</a></li>
++</ul>
++<p class="nav-group">Data and semantics</p><ul>
++<li><a href="classification-policy.html">Classifier inventory and confirmation policy</a></li>
++<li><a href="provider-field-coverage.html">Provider field coverage</a></li>
++<li><a href="recipe-runtime.html">Recipe runtime</a></li>
++<li><a href="portfolio-access.html">Application access to results</a></li>
++</ul>
++<p class="nav-group">Interface</p><ul>
++<li><a href="classification-comparison-view.html">Classification comparison view</a></li>
++<li><a href="ui-state.html">UI state and remaining work</a></li>
++</ul>
++<p class="nav-group">Project</p><ul>
++<li><a href="next-functional-work.html">Next functional work</a></li>
++</ul>
++    </div>
++    <div class="sidebar-section toc">
++<p class="toc-title">On this page</p>
++<div class="toc">
++<ul>
++<li><a href="#alerce-lsst">alerce / LSST</a></li>
++<li><a href="#alerce-ztf">alerce / ZTF</a></li>
++<li><a href="#antares-lsst">antares / LSST</a></li>
++<li><a href="#antares-ztf">antares / ZTF</a></li>
++<li><a href="#fink-lsst">fink / LSST</a></li>
++<li><a href="#fink-ztf">fink / ZTF</a></li>
++<li><a href="#lasair-lsst">lasair / LSST</a></li>
++<li><a href="#lasair-ztf">lasair / ZTF</a></li>
++</ul>
++</div>
++
++    </div>
++  </nav>
++  <main class="content">
++    <article>
++<h1 id="provider-limits">Provider limits<a class="headerlink" href="#provider-limits" title="Link to this section">#</a></h1>
++<p>One row is one item returned by a provider. ALeRCE and Lasair object queries return object rows. Fink can return several alert rows for the same object. ANTARES returns loci, which can contain alerts from more than one survey.</p>
++<ul>
++<li><strong>Page size</strong> is the number of rows per request. Alertissimo follows pages until the provider indicates exhaustion or a page is short. A safe requested size can be lower than the provider's maximum.</li>
++<li><strong>Pages followed</strong> is Alertissimo's ceiling on a paginated scan. When another page is required beyond that ceiling, Alertissimo fails and asks you to narrow the search.</li>
++<li><strong>Result ceiling</strong> is the maximum rows in a single limited response. When the response reaches the ceiling, Alertissimo fails because more rows may exist.</li>
++<li><strong>Scan cap</strong> limits how many rows a provider reads before filtering. Alertissimo warns because an empty response can still be incomplete.</li>
++<li><strong>Client-managed paging</strong> is followed by the provider's client. Alertissimo consumes the iterator until it ends.</li>
++</ul>
++<p>Evidence calls also have run-wide planning and execution budgets. A policy stop means the search stopped before completeness was established.</p>
++<p>The weekly audit checks declared requests and records availability. It reports differences for review and leaves the declarations for a normal PR.</p>
++<h2 id="alerce-lsst">alerce / LSST<a class="headerlink" href="#alerce-lsst" title="Link to this section">#</a></h2>
++<div class="table-wrap"><table>
++<thead>
++<tr>
++<th>Route</th>
++<th>Row</th>
++<th>Limit</th>
++<th>Declared value</th>
++<th>Alertissimo behaviour</th>
++<th>Latest audit</th>
++</tr>
++</thead>
++<tbody>
++<tr>
++<td><code>query_objects</code></td>
++<td>object</td>
++<td>Page size</td>
++<td><code>page_size</code> = 200 (automatic default capped from 1000 where applicable)</td>
++<td>Follow another page after a full page</td>
++<td>Verified (2026-12-13). Pages returned 200 and 200 rows, with zero overlapping rows when ordered by oid. 201 rejected (HTTP 422).</td>
++</tr>
++<tr>
++<td><code>query_objects</code></td>
++<td>object</td>
++<td>Pages followed</td>
++<td>3</td>
++<td>Fail if another page is needed. Narrow the search</td>
++<td>Local execution policy</td>
++</tr>
++<tr>
++<td>Evidence calls</td>
++<td>—</td>
++<td>Run budget</td>
++<td>Warn above 200, fail before exceeding 1000 (including latest walks at 1000)</td>
++<td>Warn or fail as indicated</td>
++<td>Local execution policy</td>
++</tr>
++</tbody>
++</table>
++</div><h2 id="alerce-ztf">alerce / ZTF<a class="headerlink" href="#alerce-ztf" title="Link to this section">#</a></h2>
++<div class="table-wrap"><table>
++<thead>
++<tr>
++<th>Route</th>
++<th>Row</th>
++<th>Limit</th>
++<th>Declared value</th>
++<th>Alertissimo behaviour</th>
++<th>Latest audit</th>
++</tr>
++</thead>
++<tbody>
++<tr>
++<td><code>query_objects</code></td>
++<td>object</td>
++<td>Page size</td>
++<td><code>page_size</code> = 1000 (automatic default capped from 1000 where applicable)</td>
++<td>Follow another page after a full page</td>
++<td>Verified (2026-12-13). Pages returned 1000 and 1000 rows, with zero overlapping rows. 1001 accepted (1001 rows).</td>
++</tr>
++<tr>
++<td><code>query_objects</code></td>
++<td>object</td>
++<td>Pages followed</td>
++<td>3</td>
++<td>Fail if another page is needed. Narrow the search</td>
++<td>Local execution policy</td>
++</tr>
++<tr>
++<td>Evidence calls</td>
++<td>—</td>
++<td>Run budget</td>
++<td>Warn above 200, fail before exceeding 1000 (including latest walks at 1000)</td>
++<td>Warn or fail as indicated</td>
++<td>Local execution policy</td>
++</tr>
++</tbody>
++</table>
++</div><h2 id="antares-lsst">antares / LSST<a class="headerlink" href="#antares-lsst" title="Link to this section">#</a></h2>
++<div class="table-wrap"><table>
++<thead>
++<tr>
++<th>Route</th>
++<th>Row</th>
++<th>Limit</th>
++<th>Declared value</th>
++<th>Alertissimo behaviour</th>
++<th>Latest audit</th>
++</tr>
++</thead>
++<tbody>
++<tr>
++<td><code>cone_search</code></td>
++<td>locus</td>
++<td>Client-managed paging</td>
++<td>Provider iterator</td>
++<td>Consume the iterator until the provider ends it</td>
++<td>Not measurable (2026-12-13). Availability not yet probed.</td>
++</tr>
++<tr>
++<td><code>search</code></td>
++<td>locus</td>
++<td>Client-managed paging</td>
++<td>Provider iterator</td>
++<td>Consume the iterator until the provider ends it</td>
++<td>Not measurable (2026-12-13). Availability not yet probed.</td>
++</tr>
++<tr>
++<td>Evidence calls</td>
++<td>—</td>
++<td>Run budget</td>
++<td>Warn above 200, fail before exceeding 1000 (including latest walks at 1000)</td>
++<td>Warn or fail as indicated</td>
++<td>Local execution policy</td>
++</tr>
++</tbody>
++</table>
++</div><h2 id="antares-ztf">antares / ZTF<a class="headerlink" href="#antares-ztf" title="Link to this section">#</a></h2>
++<div class="table-wrap"><table>
++<thead>
++<tr>
++<th>Route</th>
++<th>Row</th>
++<th>Limit</th>
++<th>Declared value</th>
++<th>Alertissimo behaviour</th>
++<th>Latest audit</th>
++</tr>
++</thead>
++<tbody>
++<tr>
++<td><code>cone_search</code></td>
++<td>locus</td>
++<td>Client-managed paging</td>
++<td>Provider iterator</td>
++<td>Consume the iterator until the provider ends it</td>
++<td>Not measurable (2026-12-13). Availability not yet probed.</td>
++</tr>
++<tr>
++<td><code>search</code></td>
++<td>locus</td>
++<td>Client-managed paging</td>
++<td>Provider iterator</td>
++<td>Consume the iterator until the provider ends it</td>
++<td>Not measurable (2026-12-13). Availability not yet probed.</td>
++</tr>
++<tr>
++<td>Evidence calls</td>
++<td>—</td>
++<td>Run budget</td>
++<td>Warn above 200, fail before exceeding 1000 (including latest walks at 1000)</td>
++<td>Warn or fail as indicated</td>
++<td>Local execution policy</td>
++</tr>
++</tbody>
++</table>
++</div><h2 id="fink-lsst">fink / LSST<a class="headerlink" href="#fink-lsst" title="Link to this section">#</a></h2>
++<div class="table-wrap"><table>
++<thead>
++<tr>
++<th>Route</th>
++<th>Row</th>
++<th>Limit</th>
++<th>Declared value</th>
++<th>Alertissimo behaviour</th>
++<th>Latest audit</th>
++</tr>
++</thead>
++<tbody>
++<tr>
++<td><code>conesearch</code></td>
++<td>alert</td>
++<td>Scan cap</td>
++<td><code>n</code> = 100 alert rows per HEALPix pixel</td>
++<td>Warn that the provider may have scanned an incomplete population</td>
++<td>Not measurable (2026-12-13). Availability not yet probed.</td>
++</tr>
++<tr>
++<td>Evidence calls</td>
++<td>—</td>
++<td>Run budget</td>
++<td>Warn above 200, fail before exceeding 1000 (including latest walks at 1000)</td>
++<td>Warn or fail as indicated</td>
++<td>Local execution policy</td>
++</tr>
++</tbody>
++</table>
++</div><p><code>tags</code> and <code>resolver</code> are unused by Alertissimo capabilities.</p>
++<h2 id="fink-ztf">fink / ZTF<a class="headerlink" href="#fink-ztf" title="Link to this section">#</a></h2>
++<div class="table-wrap"><table>
++<thead>
++<tr>
++<th>Route</th>
++<th>Row</th>
++<th>Limit</th>
++<th>Declared value</th>
++<th>Alertissimo behaviour</th>
++<th>Latest audit</th>
++</tr>
++</thead>
++<tbody>
++<tr>
++<td><code>conesearch</code></td>
++<td>alert</td>
++<td>Scan cap</td>
++<td><code>n</code> = 10000 alert rows per HEALPix pixel</td>
++<td>Warn that the provider may have scanned an incomplete population</td>
++<td>Not measurable (2026-12-13). Availability not yet probed.</td>
++</tr>
++<tr>
++<td><code>latests</code></td>
++<td>alert</td>
++<td>Result ceiling</td>
++<td><code>n</code> = 100</td>
++<td>Fail when the returned row count reaches the ceiling</td>
++<td>Verified (2026-12-13). Requested 3, received 3 alert rows.</td>
++</tr>
++<tr>
++<td><code>anomaly</code></td>
++<td>alert</td>
++<td>Result ceiling</td>
++<td><code>n</code> = 1000</td>
++<td>Fail when the returned row count reaches the ceiling</td>
++<td>Verified (2026-12-13). Requested 3, received 3 alert rows.</td>
++</tr>
++<tr>
++<td>Evidence calls</td>
++<td>—</td>
++<td>Run budget</td>
++<td>Warn above 200, fail before exceeding 1000 (including latest walks at 1000)</td>
++<td>Warn or fail as indicated</td>
++<td>Local execution policy</td>
++</tr>
++</tbody>
++</table>
++</div><h2 id="lasair-lsst">lasair / LSST<a class="headerlink" href="#lasair-lsst" title="Link to this section">#</a></h2>
++<div class="table-wrap"><table>
++<thead>
++<tr>
++<th>Route</th>
++<th>Row</th>
++<th>Limit</th>
++<th>Declared value</th>
++<th>Alertissimo behaviour</th>
++<th>Latest audit</th>
++</tr>
++</thead>
++<tbody>
++<tr>
++<td><code>query</code></td>
++<td>object</td>
++<td>Page size</td>
++<td><code>limit</code> = 1000 (automatic default capped from 1000 where applicable)</td>
++<td>Follow another page after a full page</td>
++<td>Unavailable (2026-12-13). Credentials were unavailable for the initial check.</td>
++</tr>
++<tr>
++<td><code>query</code></td>
++<td>object</td>
++<td>Pages followed</td>
++<td>3</td>
++<td>Fail if another page is needed. Narrow the search</td>
++<td>Local execution policy</td>
++</tr>
++<tr>
++<td>Evidence calls</td>
++<td>—</td>
++<td>Run budget</td>
++<td>Warn above 200, fail before exceeding 1000 (including latest walks at 1000)</td>
++<td>Warn or fail as indicated</td>
++<td>Local execution policy</td>
++</tr>
++</tbody>
++</table>
++</div><h2 id="lasair-ztf">lasair / ZTF<a class="headerlink" href="#lasair-ztf" title="Link to this section">#</a></h2>
++<div class="table-wrap"><table>
++<thead>
++<tr>
++<th>Route</th>
++<th>Row</th>
++<th>Limit</th>
++<th>Declared value</th>
++<th>Alertissimo behaviour</th>
++<th>Latest audit</th>
++</tr>
++</thead>
++<tbody>
++<tr>
++<td><code>query</code></td>
++<td>object</td>
++<td>Page size</td>
++<td><code>limit</code> = 1000 (automatic default capped from 1000 where applicable)</td>
++<td>Follow another page after a full page</td>
++<td>Unavailable (2026-12-13). Credentials were unavailable for the initial check.</td>
++</tr>
++<tr>
++<td><code>query</code></td>
++<td>object</td>
++<td>Pages followed</td>
++<td>3</td>
++<td>Fail if another page is needed. Narrow the search</td>
++<td>Local execution policy</td>
++</tr>
++<tr>
++<td>Evidence calls</td>
++<td>—</td>
++<td>Run budget</td>
++<td>Warn above 200, fail before exceeding 1000 (including latest walks at 1000)</td>
++<td>Warn or fail as indicated</td>
++<td>Local execution policy</td>
++</tr>
++</tbody>
++</table>
++</div>
++    </article>
++    <footer class="page-footer">Generated from <a href="https://github.com/sambolino/alertissimo/blob/main/docs/limits.md"><code>docs/limits.md</code></a> by <code>scripts/build_docs.py</code>. Edit the Markdown, not this page.</footer>
++  </main>
++</div>
++
++</body>
++</html>
+diff --git a/docs/html/measurement-diversity.html b/docs/html/measurement-diversity.html
+index 1794ec45975e7307573eca81bc3611f7ef720db8..9f550bdc003fa287380c54882a4c2730e6c5a131 100644
+--- a/docs/html/measurement-diversity.html
++++ b/docs/html/measurement-diversity.html
+@@ -31,6 +31,7 @@
+ <li><a href="dsl-collections.html">Collection expressions</a></li>
+ <li><a href="discovery-integration.html">Discovery support</a></li>
+ <li><a href="discovery-live-acceptance.html">Live discovery acceptance</a></li>
++<li><a href="limits.html">Provider limits</a></li>
+ </ul>
+ <p class="nav-group">Data and semantics</p><ul>
+ <li><a href="classification-policy.html">Classifier inventory and confirmation policy</a></li>
+@@ -501,7 +502,7 @@ ZTF <code>rb</code> (random forest, version string such as <code>t17_f5_c3</code
+ <tr>
+ <td>ALeRCE</td>
+ <td>3: ZTF20aaywnna (3C 273) and two older ZTF objects, ZTF18acvgvir and ZTF19aailyqo</td>
+-<td>failed: Alertissimo asked for more rows per page than ALeRCE's Rubin service allows</td>
++<td>nothing on the 13 December retest, using the 200-row page size</td>
+ </tr>
+ <tr>
+ <td>Lasair</td>
+@@ -511,7 +512,7 @@ ZTF <code>rb</code> (random forest, version string such as <code>t17_f5_c3</code
+ <tr>
+ <td>ANTARES</td>
+ <td>2: ZTF20aaywnna and ZTF18acvgvir</td>
+-<td>2 results, both ANTARES loci with ZTF object IDs and no Rubin identity</td>
++<td>nothing on replay, with a warning counting the two loci without a Rubin ID</td>
+ </tr>
+ <tr>
+ <td>Fink</td>
+@@ -520,7 +521,7 @@ ZTF <code>rb</code> (random forest, version string such as <code>t17_f5_c3</code
+ </tr>
+ </tbody>
+ </table>
+-</div><p>Fink returning nothing for one of the best-known objects in the sky is exactly what the warning is for: an empty answer from Fink's cone search is not evidence of absence. The two Rubin failures are Alertissimo's, and are described in <a href="#8-what-is-not-there-and-why">chapter 8</a>.</p>
++</div><p>The warning on Fink's empty response means its scan may have missed objects. <a href="limits.html">Provider limits</a> describes the scan cap and the page-size rules.</p>
+ <p><strong>Why the warning on Fink?</strong> Fink's cone search reads a limited number of alert rows from each fixed patch of sky before it applies the circle. In a crowded patch, rows can be cut before your object is reached, and the response doesn't say so. Alertissimo sends the largest limit Fink allows on ZTF, and still marks every Fink cone result as possibly incomplete. On Rubin the limit is lower and can't be raised, and live checks found objects missing even below it. That is why time windows and <code>latest</code> aren't offered on Fink cones.</p>
+ <p><strong>Alertissimo fails rather than truncates.</strong> When a response reaches a broker's row limit, the result might be cut, and an empty or short answer would look like a real one. Alertissimo treats that as a failure with a reason, not as a complete answer. "Nothing found" is reported only when the search was complete.</p>
+ <p><strong>More brokers, more complete.</strong> Searching several brokers at once covers each one's gaps, and you can then ask any broker about every object found:</p>
+@@ -625,13 +626,12 @@ Counts are distinct (time, band) pairs from the 9 December 2026 captures, normal
+ </div>
+ <p>Lasair's SQL discovery cannot filter on full-history counts or first epochs. Use an object lookup for a local summary filter, or a cone to select by first detection.</p>
+ <p><strong>Rubin forced flux by image.</strong> At MJD 61230.41793 TAI, the AT 2026qhm r-band Fink capture gives 2695.3 nJy on the difference image at the DiaObject position and 5706.1 nJy on the visit image at the DiaSource position. The same forced-source row also gives 5581.4 nJy on the visit image at the DiaObject position. Alertissimo v39 keeps the visit and difference fluxes on separate paths and preserves the source row for each. DiaObject science-image weighted means and their uncertainties use <code>summary@lsst:&lt;broker&gt;.science_image.forced_photometry.&lt;band&gt;.psf.flux.mean</code> and its <code>.error</code> leaf.</p>
+-<aside class="callout limitation"><p class="callout-title">Limitation</p><p>
+-<strong>Two Rubin cone searches fail.</strong> ALeRCE's Rubin cone search asks for 1000 rows per page, and ALeRCE's Rubin service accepts at most 200, so it fails every time. ANTARES's Rubin cone search returns every ANTARES locus in the circle, and Alertissimo labels loci that have no Rubin identity, such as ZTF-only ones, as Rubin objects without an object ID. Near 3C 273 it returned two such loci.</p>
+-</aside><p><strong>Not mapped yet.</strong> Some delivered values aren't mapped, each with a recorded reason. On Fink/Rubin's statistics route, for example, legacy forced-photometry means, rounded astrometry and the rolling 12-month source count stay in the receipt. Every unmapped field is listed in its pair's ledger.</p>
++<p><strong>Rubin cone requests.</strong> Alertissimo caps ALeRCE/Rubin requests at 200 rows per page. At 3C 273 the service responded successfully with zero object rows on 13 December 2026. The ANTARES/Rubin cone keeps loci with a Rubin object ID. Replaying the 12 December capture excluded both ZTF-only loci, and the warning reports the count. The original loci are available in the receipt.</p>
++<p><strong>Not mapped yet.</strong> Some delivered values aren't mapped, each with a recorded reason. On Fink/Rubin's statistics route, for example, legacy forced-photometry means, rounded astrometry and the rolling 12-month source count stay in the receipt. Every unmapped field is listed in its pair's ledger.</p>
+ <p><strong>Band names in fixed paths.</strong> Alertissimo v40 checks fixed band names against the survey's or catalogue producer's declared bands. For example, <code>photometry.y.psf.mag</code> on a ZTF measurement fails validation and lists <code>g</code>, <code>r</code> and <code>i</code>. The Rubin domain includes <code>y</code>, and a Gaia DR3 crossmatch uses Gaia's own bands. Quantifiers such as <code>for every {filter}</code> use the same declarations.</p>
+ <p><strong>Not computed by Alertissimo.</strong> Alertissimo doesn't convert magnitudes and fluxes, correct for extinction, recompute limits, merge light curves or fit models. Those are scientific choices, and the data you get back is the brokers' own, ready for them.</p>
+ <details class="callout for-astronomers"><summary>For astronomers</summary><p>
+-Lasair/ZTF: <code>objectData.discMjd</code> supplies <code>summary.time.first_mjd</code> and <code>count_all_candidates</code> supplies <code>summary.detection_count</code>. The windowed <code>jdmin</code> and <code>ncand</code> stay in the raw receipts. <code>jdmax</code> still supplies <code>summary.time.last_mjd</code>: for SN 2023ixf it is MJD 61076.49521. The <a href="https://lasair-ztf.lsst.ac.uk/schema/">Lasair ZTF schema</a> lists the windowed SQL columns. Rubin: <code>DiaForcedSource.psfFlux</code> maps to <code>forced_photometry.&lt;band&gt;.psf.flux</code>. <code>DiaSource.scienceFlux</code> and the delivered <code>DiaForcedSource.scienceFlux</code> map under <code>science_image.forced_photometry</code>. The <code>forced_PsfFlux_flag*</code> fields describe the visit-image measurement and follow it. Legacy Fink and Lasair <code>fpFluxMean</code> aggregates stay in the receipt until their image and unit are established. <a href="https://sdm-schemas.lsst.io/ppdb.html">Rubin PPDB schema</a> Ledgers: each pair's <code>unmapped_fields.yaml</code>. Rubin cones: ALeRCE's request takes the execution policy's <code>default_auto_page_size</code> (1000), and ALeRCE/Rubin's <code>query_objects</code> declares no <code>auto_page_size_max</code>, so the service answers 422 (<code>page_size</code> ≤ 200). ANTARES's Rubin cone returned loci ANT2020fcb44 and ANT2020h7ata as <code>summary@lsst:antares</code> with an ANTARES locus ID and position but no <code>identity.object_id</code>.</p>
++Lasair/ZTF: <code>objectData.discMjd</code> supplies <code>summary.time.first_mjd</code> and <code>count_all_candidates</code> supplies <code>summary.detection_count</code>. The windowed <code>jdmin</code> and <code>ncand</code> stay in the raw receipts. <code>jdmax</code> still supplies <code>summary.time.last_mjd</code>: for SN 2023ixf it is MJD 61076.49521. The <a href="https://lasair-ztf.lsst.ac.uk/schema/">Lasair ZTF schema</a> lists the windowed SQL columns. Rubin: <code>DiaForcedSource.psfFlux</code> maps to <code>forced_photometry.&lt;band&gt;.psf.flux</code>. <code>DiaSource.scienceFlux</code> and the delivered <code>DiaForcedSource.scienceFlux</code> map under <code>science_image.forced_photometry</code>. The <code>forced_PsfFlux_flag*</code> fields describe the visit-image measurement and follow it. Legacy Fink and Lasair <code>fpFluxMean</code> aggregates stay in the receipt until their image and unit are established. <a href="https://sdm-schemas.lsst.io/ppdb.html">Rubin PPDB schema</a> Ledgers: each pair's <code>unmapped_fields.yaml</code>. Rubin cones: ALeRCE's query_objects declares auto_page_size_max of 200. ANTARES loci ANT2020fcb44 and ANT2020h7ata are excluded from the Rubin candidate view because neither has a Rubin diaObject ID.</p>
+ </details>
+     </article>
+     <footer class="page-footer">Generated from <a href="https://github.com/sambolino/alertissimo/blob/main/docs/diversity/measurement.md"><code>docs/diversity/measurement.md</code></a> by <code>scripts/build_docs.py</code>. Edit the Markdown, not this page.</footer>
+diff --git a/docs/html/next-functional-work.html b/docs/html/next-functional-work.html
+index c5dbdc9f605a5e82f8e87033807de2d965eea778..0ab489b8ed6f05a08736045e5ed8799bae24ea87 100644
+--- a/docs/html/next-functional-work.html
++++ b/docs/html/next-functional-work.html
+@@ -31,6 +31,7 @@
+ <li><a href="dsl-collections.html">Collection expressions</a></li>
+ <li><a href="discovery-integration.html">Discovery support</a></li>
+ <li><a href="discovery-live-acceptance.html">Live discovery acceptance</a></li>
++<li><a href="limits.html">Provider limits</a></li>
+ </ul>
+ <p class="nav-group">Data and semantics</p><ul>
+ <li><a href="classification-policy.html">Classifier inventory and confirmation policy</a></li>
+diff --git a/docs/html/overview.html b/docs/html/overview.html
+index b2da394e5b940928753864a05f54b727d4d65735..ca9164901779cf27e276e8705d0d93629f92ee2a 100644
+--- a/docs/html/overview.html
++++ b/docs/html/overview.html
+@@ -31,6 +31,7 @@
+ <li><a href="dsl-collections.html">Collection expressions</a></li>
+ <li><a href="discovery-integration.html">Discovery support</a></li>
+ <li><a href="discovery-live-acceptance.html">Live discovery acceptance</a></li>
++<li><a href="limits.html">Provider limits</a></li>
+ </ul>
+ <p class="nav-group">Data and semantics</p><ul>
+ <li><a href="classification-policy.html">Classifier inventory and confirmation policy</a></li>
+diff --git a/docs/html/portfolio-access.html b/docs/html/portfolio-access.html
+index c641543247cadda9cc07041ced7f114a44bd944a..bbb183b29381c1493657b2a7fcb7eceb51d40190 100644
+--- a/docs/html/portfolio-access.html
++++ b/docs/html/portfolio-access.html
+@@ -31,6 +31,7 @@
+ <li><a href="dsl-collections.html">Collection expressions</a></li>
+ <li><a href="discovery-integration.html">Discovery support</a></li>
+ <li><a href="discovery-live-acceptance.html">Live discovery acceptance</a></li>
++<li><a href="limits.html">Provider limits</a></li>
+ </ul>
+ <p class="nav-group">Data and semantics</p><ul>
+ <li><a href="classification-policy.html">Classifier inventory and confirmation policy</a></li>
+diff --git a/docs/html/provider-field-coverage.html b/docs/html/provider-field-coverage.html
+index 94cc14f4b892017c6a17029a86b01a721cd10d08..ce5dbd77306a2fd6d98a77fd60ff3e078240bded 100644
+--- a/docs/html/provider-field-coverage.html
++++ b/docs/html/provider-field-coverage.html
+@@ -31,6 +31,7 @@
+ <li><a href="dsl-collections.html">Collection expressions</a></li>
+ <li><a href="discovery-integration.html">Discovery support</a></li>
+ <li><a href="discovery-live-acceptance.html">Live discovery acceptance</a></li>
++<li><a href="limits.html">Provider limits</a></li>
+ </ul>
+ <p class="nav-group">Data and semantics</p><ul>
+ <li><a href="classification-policy.html">Classifier inventory and confirmation policy</a></li>
+diff --git a/docs/html/recipe-runtime.html b/docs/html/recipe-runtime.html
+index 8176af3f897eab0b8714cfc6a913e759263eece7..2174230849c04c6f86945bc653acbd4080a2e02c 100644
+--- a/docs/html/recipe-runtime.html
++++ b/docs/html/recipe-runtime.html
+@@ -31,6 +31,7 @@
+ <li><a href="dsl-collections.html">Collection expressions</a></li>
+ <li><a href="discovery-integration.html">Discovery support</a></li>
+ <li><a href="discovery-live-acceptance.html">Live discovery acceptance</a></li>
++<li><a href="limits.html">Provider limits</a></li>
+ </ul>
+ <p class="nav-group">Data and semantics</p><ul>
+ <li><a href="classification-policy.html">Classifier inventory and confirmation policy</a></li>
+diff --git a/docs/html/ui-state.html b/docs/html/ui-state.html
+index 87e08742aab7d7e29478ba39eb364dca6d0fd987..97ea9725562723c29aaa61ba23d2cb759de6f8cb 100644
+--- a/docs/html/ui-state.html
++++ b/docs/html/ui-state.html
+@@ -31,6 +31,7 @@
+ <li><a href="dsl-collections.html">Collection expressions</a></li>
+ <li><a href="discovery-integration.html">Discovery support</a></li>
+ <li><a href="discovery-live-acceptance.html">Live discovery acceptance</a></li>
++<li><a href="limits.html">Provider limits</a></li>
+ </ul>
+ <p class="nav-group">Data and semantics</p><ul>
+ <li><a href="classification-policy.html">Classifier inventory and confirmation policy</a></li>
+diff --git a/docs/limits-audit.json b/docs/limits-audit.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..6de5e6bc24de2862db95b84b8853ba5cb21dfe84
+--- /dev/null
++++ b/docs/limits-audit.json
+@@ -0,0 +1,62 @@
++{
++  "alerce/lsst/query_objects": {
++    "date": "2026-12-13",
++    "observed": "Pages returned 200 and 200 rows, with zero overlapping rows when ordered by oid. 201 rejected (HTTP 422).",
++    "status": "verified"
++  },
++  "alerce/ztf/query_objects": {
++    "date": "2026-12-13",
++    "observed": "Pages returned 1000 and 1000 rows, with zero overlapping rows. 1001 accepted (1001 rows).",
++    "status": "verified"
++  },
++  "antares/lsst/cone_search": {
++    "date": "2026-12-13",
++    "observed": "Availability not yet probed.",
++    "status": "not measurable"
++  },
++  "antares/lsst/search": {
++    "date": "2026-12-13",
++    "observed": "Availability not yet probed.",
++    "status": "not measurable"
++  },
++  "antares/ztf/cone_search": {
++    "date": "2026-12-13",
++    "observed": "Availability not yet probed.",
++    "status": "not measurable"
++  },
++  "antares/ztf/search": {
++    "date": "2026-12-13",
++    "observed": "Availability not yet probed.",
++    "status": "not measurable"
++  },
++  "fink/lsst/conesearch": {
++    "date": "2026-12-13",
++    "observed": "Availability not yet probed.",
++    "status": "not measurable"
++  },
++  "fink/ztf/anomaly": {
++    "date": "2026-12-13",
++    "observed": "Requested 3, received 3 alert rows.",
++    "status": "verified"
++  },
++  "fink/ztf/conesearch": {
++    "date": "2026-12-13",
++    "observed": "Availability not yet probed.",
++    "status": "not measurable"
++  },
++  "fink/ztf/latests": {
++    "date": "2026-12-13",
++    "observed": "Requested 3, received 3 alert rows.",
++    "status": "verified"
++  },
++  "lasair/lsst/query": {
++    "date": "2026-12-13",
++    "observed": "Credentials were unavailable for the initial check.",
++    "status": "unavailable"
++  },
++  "lasair/ztf/query": {
++    "date": "2026-12-13",
++    "observed": "Credentials were unavailable for the initial check.",
++    "status": "unavailable"
++  }
++}
+diff --git a/docs/limits.md b/docs/limits.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..549b42d661f701696c81122f3effe691dcb673b5
+--- /dev/null
++++ b/docs/limits.md
+@@ -0,0 +1,79 @@
++# Provider limits
++
++One row is one item returned by a provider. ALeRCE and Lasair object queries return object rows. Fink can return several alert rows for the same object. ANTARES returns loci, which can contain alerts from more than one survey.
++
++- **Page size** is the number of rows per request. Alertissimo follows pages until the provider indicates exhaustion or a page is short. A safe requested size can be lower than the provider's maximum.
++- **Pages followed** is Alertissimo's ceiling on a paginated scan. When another page is required beyond that ceiling, Alertissimo fails and asks you to narrow the search.
++- **Result ceiling** is the maximum rows in a single limited response. When the response reaches the ceiling, Alertissimo fails because more rows may exist.
++- **Scan cap** limits how many rows a provider reads before filtering. Alertissimo warns because an empty response can still be incomplete.
++- **Client-managed paging** is followed by the provider's client. Alertissimo consumes the iterator until it ends.
++
++Evidence calls also have run-wide planning and execution budgets. A policy stop means the search stopped before completeness was established.
++
++The weekly audit checks declared requests and records availability. It reports differences for review and leaves the declarations for a normal PR.
++
++## alerce / LSST
++
++| Route | Row | Limit | Declared value | Alertissimo behaviour | Latest audit |
++|---|---|---|---|---|---|
++| `query_objects` | object | Page size | `page_size` = 200 (automatic default capped from 1000 where applicable) | Follow another page after a full page | Verified (2026-12-13). Pages returned 200 and 200 rows, with zero overlapping rows when ordered by oid. 201 rejected (HTTP 422). |
++| `query_objects` | object | Pages followed | 3 | Fail if another page is needed. Narrow the search | Local execution policy |
++| Evidence calls | — | Run budget | Warn above 200, fail before exceeding 1000 (including latest walks at 1000) | Warn or fail as indicated | Local execution policy |
++
++## alerce / ZTF
++
++| Route | Row | Limit | Declared value | Alertissimo behaviour | Latest audit |
++|---|---|---|---|---|---|
++| `query_objects` | object | Page size | `page_size` = 1000 (automatic default capped from 1000 where applicable) | Follow another page after a full page | Verified (2026-12-13). Pages returned 1000 and 1000 rows, with zero overlapping rows. 1001 accepted (1001 rows). |
++| `query_objects` | object | Pages followed | 3 | Fail if another page is needed. Narrow the search | Local execution policy |
++| Evidence calls | — | Run budget | Warn above 200, fail before exceeding 1000 (including latest walks at 1000) | Warn or fail as indicated | Local execution policy |
++
++## antares / LSST
++
++| Route | Row | Limit | Declared value | Alertissimo behaviour | Latest audit |
++|---|---|---|---|---|---|
++| `cone_search` | locus | Client-managed paging | Provider iterator | Consume the iterator until the provider ends it | Not measurable (2026-12-13). Availability not yet probed. |
++| `search` | locus | Client-managed paging | Provider iterator | Consume the iterator until the provider ends it | Not measurable (2026-12-13). Availability not yet probed. |
++| Evidence calls | — | Run budget | Warn above 200, fail before exceeding 1000 (including latest walks at 1000) | Warn or fail as indicated | Local execution policy |
++
++## antares / ZTF
++
++| Route | Row | Limit | Declared value | Alertissimo behaviour | Latest audit |
++|---|---|---|---|---|---|
++| `cone_search` | locus | Client-managed paging | Provider iterator | Consume the iterator until the provider ends it | Not measurable (2026-12-13). Availability not yet probed. |
++| `search` | locus | Client-managed paging | Provider iterator | Consume the iterator until the provider ends it | Not measurable (2026-12-13). Availability not yet probed. |
++| Evidence calls | — | Run budget | Warn above 200, fail before exceeding 1000 (including latest walks at 1000) | Warn or fail as indicated | Local execution policy |
++
++## fink / LSST
++
++| Route | Row | Limit | Declared value | Alertissimo behaviour | Latest audit |
++|---|---|---|---|---|---|
++| `conesearch` | alert | Scan cap | `n` = 100 alert rows per HEALPix pixel | Warn that the provider may have scanned an incomplete population | Not measurable (2026-12-13). Availability not yet probed. |
++| Evidence calls | — | Run budget | Warn above 200, fail before exceeding 1000 (including latest walks at 1000) | Warn or fail as indicated | Local execution policy |
++
++`tags` and `resolver` are unused by Alertissimo capabilities.
++
++## fink / ZTF
++
++| Route | Row | Limit | Declared value | Alertissimo behaviour | Latest audit |
++|---|---|---|---|---|---|
++| `conesearch` | alert | Scan cap | `n` = 10000 alert rows per HEALPix pixel | Warn that the provider may have scanned an incomplete population | Not measurable (2026-12-13). Availability not yet probed. |
++| `latests` | alert | Result ceiling | `n` = 100 | Fail when the returned row count reaches the ceiling | Verified (2026-12-13). Requested 3, received 3 alert rows. |
++| `anomaly` | alert | Result ceiling | `n` = 1000 | Fail when the returned row count reaches the ceiling | Verified (2026-12-13). Requested 3, received 3 alert rows. |
++| Evidence calls | — | Run budget | Warn above 200, fail before exceeding 1000 (including latest walks at 1000) | Warn or fail as indicated | Local execution policy |
++
++## lasair / LSST
++
++| Route | Row | Limit | Declared value | Alertissimo behaviour | Latest audit |
++|---|---|---|---|---|---|
++| `query` | object | Page size | `limit` = 1000 (automatic default capped from 1000 where applicable) | Follow another page after a full page | Unavailable (2026-12-13). Credentials were unavailable for the initial check. |
++| `query` | object | Pages followed | 3 | Fail if another page is needed. Narrow the search | Local execution policy |
++| Evidence calls | — | Run budget | Warn above 200, fail before exceeding 1000 (including latest walks at 1000) | Warn or fail as indicated | Local execution policy |
++
++## lasair / ZTF
++
++| Route | Row | Limit | Declared value | Alertissimo behaviour | Latest audit |
++|---|---|---|---|---|---|
++| `query` | object | Page size | `limit` = 1000 (automatic default capped from 1000 where applicable) | Follow another page after a full page | Unavailable (2026-12-13). Credentials were unavailable for the initial check. |
++| `query` | object | Pages followed | 3 | Fail if another page is needed. Narrow the search | Local execution policy |
++| Evidence calls | — | Run budget | Warn above 200, fail before exceeding 1000 (including latest walks at 1000) | Warn or fail as indicated | Local execution policy |
+diff --git a/scripts/audit_classifiers.py b/scripts/audit_classifiers.py
+index 184a7afbc8fcbbdf59286953d8a305813c3198b4..4172f57abf3e9fb10ef5ea58203e6fd52b4d7236 100644
+--- a/scripts/audit_classifiers.py
++++ b/scripts/audit_classifiers.py
+@@ -15,6 +15,7 @@ import json
+ import math
+ import os
+ from pathlib import Path
++import re
+ import subprocess
+ import tempfile
+ from urllib.request import urlopen
+@@ -25,6 +26,8 @@ from alertissimo.data_layer.runtime.classification_headline import load_policy,
+ from alertissimo.data_layer.runtime.record_builder import _semantic_identifier
+ from alertissimo.data_layer.transforms.temporal import _bundled_leap_seconds
+ 
++from scripts.provider_limits import declared_limits
++
+ ROOT = Path(__file__).resolve().parents[1]
+ TITLE = "Classifier drift audit"
+ ELIGIBLE_KINDS = {"model", "contextual", "broker_composite"}
+@@ -490,6 +493,137 @@ def collect(policy, *, executor=None, registry=None, graph=None, pending=None):
+     return result, updated
+ 
+ 
++# Fixed, dense audit selections. Use a stable object ordering and compare full
++# rows: ALeRCE can return multiple classifier rows for a single object.
++LIMIT_PAGE_PROBES = {
++    ("alerce", "ztf"): {"firstmjd": [59300], "order_by": "firstmjd", "order_mode": "ASC"},
++    ("alerce", "lsst"): {"firstmjd": [61230, 61231], "order_by": "oid", "order_mode": "ASC"},
++    ("lasair", "ztf"): {"selected": "objectId", "tables": "objects",
++                       "conditions": "objectId LIKE 'ZTF20%' ORDER BY objectId"},
++    ("lasair", "lsst"): {"selected": "diaObjectId", "tables": "objects",
++                        "conditions": "firstDiaSourceMjdTai >= 61230 AND firstDiaSourceMjdTai < 61231 ORDER BY diaObjectId"},
++}
++LIMIT_RESULT_PROBES = {
++    "latests": {"class": "SN candidate", "startdate": "2025-01-01 00:00:00",
++                "stopdate": "2026-12-01 00:00:00", "columns": "i:candid"},
++    "anomaly": {"start_date": "2025-01-01", "stop_date": "2026-12-01", "columns": "i:candid"},
++}
++
++
++def _limit_probe(route, params, registry, transports):
++    """Observe one physical response, before any automated exhaustion checks."""
++    from alertissimo.data_layer.execution import RegistryEndpointExecutor
++
++    spec = registry.resolve(route.broker, route.survey, route.route)
++    supplied = RegistryEndpointExecutor._validated_params(spec, params)
++    headers = RegistryEndpointExecutor._resolved_headers(spec, None)
++    result = transports[spec.transport_kind].execute(spec, supplied, headers)
++    if result.status_code is not None and result.status_code >= 400:
++        raise ValueError("probe transport returned an unsuccessful response")
++    return result.payload
++
++
++def _limit_rows(payload):
++    rows = payload.get("items") if isinstance(payload, dict) else payload
++    if not isinstance(rows, list) or any(not isinstance(row, dict) for row in rows):
++        raise ValueError("limit probe did not return object rows")
++    return rows
++
++
++def _check_page_limit(route, probe):
++    from alertissimo.data_layer.execution.transports import http_error_detail
++
++    limit = int(route.value)
++    base = LIMIT_PAGE_PROBES[route.broker, route.survey]
++    first, second = ({"offset": 0}, {"offset": limit}) if route.parameter == "limit" else ({"page": 1}, {"page": 2})
++    left = _limit_rows(probe({**base, **first, route.parameter: limit}))
++    right = _limit_rows(probe({**base, **second, route.parameter: limit}))
++    left_keys, right_keys = ({json.dumps(row, sort_keys=True) for row in page} for page in (left, right))
++    overlap = len(left_keys & right_keys)
++    try:
++        above = len(_limit_rows(probe({**base, **first, route.parameter: limit + 1})))
++    except Exception as error:
++        status, detail = http_error_detail(error)
++        # Throttling, auth and unrelated rejects are availability failures.
++        if status not in (400, 422) or not re.search(rf"\b{re.escape(route.parameter)}\b", detail):
++            raise
++        above = None
++        observation = f"{limit + 1} rejected (HTTP {status})"
++    else:
++        behaviour = "clamped" if above == limit else "accepted" if above == limit + 1 else "returned"
++        observation = f"{limit + 1} {behaviour} ({above} rows)"
++    strict_maximum = (route.broker, route.survey) == ("alerce", "lsst")
++    expected_above = above in (None, limit) or above == limit + 1 and not strict_maximum
++    ok = len(left) == limit and 0 < len(right) <= limit and not overlap and expected_above
++    return ("verified" if ok else "drift",
++            f"Pages returned {len(left)} and {len(right)} rows with {overlap} overlapping rows. {observation}.")
++
++
++def _availability_params(route):
++    if route.kind == "Scan cap":
++        return {"ra": 187.27791596, "dec": 2.05238857, "radius": 5,
++                "n": int(route.value), "columns": "i:objectId" if route.survey == "ztf" else "r:diaObjectId"}
++    if route.route == "search":
++        field, object_id = (("properties.ztf_object_id", "ZTF23aaklqou") if route.survey == "ztf"
++                            else ("properties.survey.lsst.dia_object_id", 170587117485817955))
++        return {"query": {"query": {"term": {field: object_id}}}}
++    from alertissimo.data_layer.transforms.astropy import angle_arcsec, skycoord_icrs_degrees
++
++    return {"center": skycoord_icrs_degrees(ra=187.27791596, dec=2.05238857),
++            "radius": angle_arcsec(radius=5)}
++
++
++def collect_limits(*, registry=None, transports=None, now=None):
++    """Measure the declared pages and ceilings and check iterator availability."""
++    from alertissimo.data_layer.execution import EndpointRegistry, PythonClientTransport, RestTransport
++
++    registry = registry or EndpointRegistry()
++    transports = transports or {"rest": RestTransport(), "python_client": PythonClientTransport()}
++    day = (now or datetime.now(timezone.utc)).date().isoformat()
++    state = {}
++    for route in declared_limits(registry.root):
++        def probe(params):
++            return _limit_probe(route, params, registry, transports)
++
++        try:
++            if route.kind == "Page size":
++                status, detail = _check_page_limit(route, probe)
++            elif route.kind == "Result ceiling":
++                size = 3
++                actual = len(_limit_rows(probe({**LIMIT_RESULT_PROBES[route.route], route.parameter: size})))
++                status = "verified" if actual == size else "drift"
++                detail = f"Requested {size}, received {actual} alert rows."
++            else:
++                probe(_availability_params(route))
++                status, detail = "not measurable", "Availability probe succeeded."
++        except Exception:
++            # Upstream responses can contain credentials. Keep only fixed status text.
++            status = "unavailable" if route.kind in {"Page size", "Result ceiling"} else "not measurable"
++            detail = "Probe unavailable."
++        state[route.key] = {"date": day, "status": status, "observed": detail}
++    return state
++
++
++def render_limit_audit(state):
++    return "\n".join(["", "## Provider limits", ""] + [
++        f"- {route}: {entry['status']}. {entry['observed']}" for route, entry in sorted(state.items())
++    ]) + "\n"
++
++
++def limit_files(state):
++    if not state:
++        return {}
++    from scripts import build_docs, provider_limits
++
++    source = "docs/limits.md"
++    page = provider_limits.render(state)
++    config = build_docs.load_config(build_docs.DEFAULT_CONFIG)
++    html = build_docs.build(config, source_overrides={source: page})["limits.html"]
++    generated = {"docs/limits-audit.json": json.dumps(state, sort_keys=True, indent=2) + "\n",
++                 source: page, "docs/html/limits.html": html}
++    return {path: value for path, value in generated.items() if (ROOT / path).read_text() != value}
++
++
+ def render(results):
+     lines = ["# Classifier drift audit", "", "Probe absence is not a removal; only complete listings can report removals.",
+              "Suggestions need manual review and never change headline selection."]
+@@ -521,6 +655,18 @@ def gh(*args, input_text=None):
+     return completed.stdout
+ 
+ 
++def _api(repository, path, payload, *, method="POST"):
++    return json.loads(gh("api", "--method", method, f"repos/{repository}/{path}", "--input", "-",
++                         input_text=json.dumps(payload)))
++
++
++def _audit_tree(repository, revision, changes):
++    blobs = [{"path": path, "mode": "100644", "type": "blob", "content": content}
++             for path, content in sorted(changes.items())]
++    base = json.loads(gh("api", f"repos/{repository}/git/commits/{revision}"))
++    return _api(repository, "git/trees", {"base_tree": base["tree"]["sha"], "tree": blobs})["sha"]
++
++
+ def find_issues(repository):
+     issues = json.loads(gh("issue", "list", "--repo", repository, "--state", "all", "--search", TITLE + " in:title", "--json", "number,title,body,state", "--limit", "1000"))
+     if len(issues) >= 1000:
+@@ -574,20 +720,48 @@ def publish(report, changes, *, repository, revision, now=None, issues=None):
+             raise ValueError("audit PR lookup limit reached; narrow your search")
+         if prs:
+             return
+-        def api(path, payload):
+-            return json.loads(gh("api", "--method", "POST", f"repos/{repository}/{path}", "--input", "-", input_text=json.dumps(payload)))
+-        blobs = [{"path": path, "mode": "100644", "type": "blob", "content": content} for path, content in sorted(changes.items())]
+-        base = json.loads(gh("api", f"repos/{repository}/git/commits/{revision}"))
+-        tree = api("git/trees", {"base_tree": base["tree"]["sha"], "tree": blobs})
+-        commit = api("git/commits", {"message": "Inventory unreviewed classifier drift", "tree": tree["sha"], "parents": [revision]})
++        tree = _audit_tree(repository, revision, changes)
++        commit = _api(repository, "git/commits",
++                      {"message": "Inventory unreviewed classifier drift", "tree": tree, "parents": [revision]})
+         # A previous interrupted publication can already have created this exact ref.
+         refs = json.loads(gh("api", f"repos/{repository}/git/matching-refs/heads/{branch}"))
+         if not any(ref["ref"] == "refs/heads/" + branch for ref in refs):
+-            api("git/refs", {"ref": "refs/heads/" + branch, "sha": commit["sha"]})
++            _api(repository, "git/refs", {"ref": "refs/heads/" + branch, "sha": commit["sha"]})
+         gh("pr", "create", "--repo", repository, "--base", "main", "--head", branch,
+            "--draft", "--title", "Classifier drift: unreviewed additions " + day, "--body-file", str(body))
+ 
+ 
++def publish_limits(changes, *, repository, revision):
++    """Update one draft from current main, fast-forwarding its dedicated branch."""
++    if not changes:
++        return
++    if not repository.strip() or not revision.strip():
++        raise ValueError("publication requires repository and pinned main revision")
++    branch = "audit/provider-limits"
++    ref = f"refs/heads/{branch}"
++    refs = json.loads(gh("api", f"repos/{repository}/git/matching-refs/heads/{branch}"))
++    previous = next((item["object"]["sha"] for item in refs if item["ref"] == ref), None)
++    tree = _audit_tree(repository, revision, changes)
++    previous_tree = (json.loads(gh("api", f"repos/{repository}/git/commits/{previous}"))["tree"]["sha"]
++                     if previous else None)
++    if tree != previous_tree:
++        # Preserve the branch history while building the tree on current main.
++        parents = list(dict.fromkeys(parent for parent in (revision, previous) if parent))
++        commit = _api(repository, "git/commits", {
++            "message": "Refresh provider limits audit", "tree": tree, "parents": parents,
++        })
++        if previous:
++            _api(repository, f"git/refs/heads/{branch}", {"sha": commit["sha"], "force": False}, method="PATCH")
++        else:
++            _api(repository, "git/refs", {"ref": ref, "sha": commit["sha"]})
++    prs = json.loads(gh("pr", "list", "--repo", repository, "--state", "open", "--head", branch,
++                        "--base", "main", "--json", "number"))
++    if not prs:
++        gh("pr", "create", "--repo", repository, "--base", "main", "--head", branch, "--draft",
++           "--title", "Refresh weekly provider limits audit",
++           "--body", "Updates the observed provider limits, the limits reference page, and its generated HTML.")
++
++
+ def leap_second_notice(*, now=None):
+     """Report approaching (or passed) bundled expiry without refreshing the table."""
+     expiry = _bundled_leap_seconds().expires.to_datetime().date()
+@@ -620,9 +794,19 @@ def main(argv=None):
+     notice = leap_second_notice()
+     if notice:
+         report += "\n" + notice + "\n"
++    limits = collect_limits()
++    if limits:
++        report += render_limit_audit(limits)
+     print(report)
+-    if args.publish and (notice or any(result["findings"] for result in results.values())):
+-        publish(report, changes, repository=os.environ.get("GITHUB_REPOSITORY", ""), revision=os.environ.get("GITHUB_SHA", ""), issues=issues)
++    if args.publish:
++        revision = os.environ.get("GITHUB_SHA", "")
++        if notice or any(result["findings"] for result in results.values()) or any(
++            entry["status"] == "drift" for entry in limits.values()
++        ):
++            publish(report, changes, repository=repository, revision=revision, issues=issues)
++        generated = limit_files(limits)
++        if generated:
++            publish_limits(generated, repository=repository, revision=revision)
+     return 0
+ 
+ 
+diff --git a/scripts/build_docs.py b/scripts/build_docs.py
+index 32c2e64be3929ce999ba5a5e8b67b02ab075ecfc..de6d0313d421058fd416a97207b1382d11d8b748 100644
+--- a/scripts/build_docs.py
++++ b/scripts/build_docs.py
+@@ -428,7 +428,7 @@ def pygments_css() -> str:
+             f"{light}\n@media (prefers-color-scheme: dark) {{\n{dark}\n}}\n")
+ 
+ 
+-def build(config: Config) -> dict[str, str]:
++def build(config: Config, *, source_overrides: dict[str, str] | None = None) -> dict[str, str]:
+     """Return every generated file, keyed by its path relative to the output directory."""
+     template = (config.theme / "page.html").read_text(encoding="utf-8")
+     outputs = {
+@@ -438,7 +438,9 @@ def build(config: Config) -> dict[str, str]:
+                            body=index_body(config), toc="", uses_mermaid=False, source=None),
+     }
+     for doc in config.documents:
+-        text = (ROOT / doc.source).read_text(encoding="utf-8")
++        text = (source_overrides or {}).get(doc.source)
++        if text is None:
++            text = (ROOT / doc.source).read_text(encoding="utf-8")
+         body, toc, uses_mermaid = render_markdown(text, config, doc)
+         outputs[doc.output] = page(config, template, title=doc.title, output=doc.output, body=body,
+                                    toc=toc, uses_mermaid=uses_mermaid, source=doc.source)
+diff --git a/scripts/provider_limits.py b/scripts/provider_limits.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..209ccce7d29aa86491e98226c1ebd79459be44ff
+--- /dev/null
++++ b/scripts/provider_limits.py
+@@ -0,0 +1,147 @@
++"""Generate the provider limits page from Alertissimo's declarations and last audit."""
++
++from __future__ import annotations
++
++import argparse
++from dataclasses import dataclass
++import json
++from pathlib import Path
++
++import yaml
++
++ROOT = Path(__file__).resolve().parents[1]
++PROVIDERS = ROOT / "alertissimo/data_layer/providers"
++POLICY = ROOT / "alertissimo/data_layer/execution/policy.yaml"
++STATE = ROOT / "docs/limits-audit.json"
++PAGE = ROOT / "docs/limits.md"
++
++
++@dataclass(frozen=True)
++class RouteLimit:
++    broker: str
++    survey: str
++    route: str
++    kind: str
++    parameter: str | None = None
++    value: str = ""
++
++    @property
++    def key(self):
++        return f"{self.broker}/{self.survey}/{self.route}"
++
++
++def declared_limits(providers=PROVIDERS):
++    for path in sorted(providers.glob("*/*/endpoints.yaml")):
++        broker, survey = path.parent.parent.name, path.parent.name
++        endpoints = yaml.safe_load(path.read_text())["endpoints"]
++        recipes = yaml.safe_load(path.with_name("capabilities.yaml").read_text())["recipes"]
++        for route, endpoint in endpoints.items():
++            calls = [call for variants in recipes.values() for recipe in variants
++                     for call in recipe["calls"] if call["endpoint"] == route]
++            params = endpoint.get("params", {})
++            output = endpoint.get("output", {})
++            sizes = [name for name in ("page_size", "limit") if params.get(name, {}).get("role") == "pagination"]
++            if any(param.get("role") == "pagination" for param in params.values()):
++                if len(sizes) != 1:
++                    raise ValueError(f"{broker}/{survey}/{route}: expected one declared page-size parameter")
++                name, = sizes
++                maximum = params[name].get("auto_page_size_max")
++                if type(maximum) is not int or maximum <= 0:
++                    raise ValueError(f"{broker}/{survey}/{route}: {name} requires a positive auto_page_size_max")
++                yield RouteLimit(broker, survey, route, "Page size", name, str(maximum))
++            caps = [name for name, param in params.items() if param.get("role") == "result_limit"]
++            scan_cap = any(warning.startswith("provider_truncation_possible:") for warning in output.get("warnings", ()))
++            if calls and "n" in params and (("n" in caps) == scan_cap):
++                raise ValueError(f"{broker}/{survey}/{route}: n needs exactly one result-limit role or scan-cap warning")
++            for name in caps + (["n"] if scan_cap and "n" in params else []):
++                options = {call.get("params", {}).get(name, {}).get("value", params[name].get("default"))
++                           for call in calls} or {params[name].get("default")}
++                values = "/".join(str(value) for value in sorted(options) if value is not None)
++                yield RouteLimit(broker, survey, route, "Scan cap" if scan_cap else "Result ceiling", name, values)
++            if output.get("type") == "iterator":
++                yield RouteLimit(broker, survey, route, "Client-managed paging")
++
++
++_ROW = {"alerce": "object", "antares": "locus", "fink": "alert", "lasair": "object"}
++_BEHAVIOUR = {
++    "Page size": "Follow another page after a full page",
++    "Result ceiling": "Fail when the returned row count reaches the ceiling",
++    "Scan cap": "Warn that the provider may have scanned an incomplete population",
++    "Client-managed paging": "Consume the iterator until the provider ends it",
++}
++
++
++def _observation(entry):
++    if not entry:
++        return "Unavailable (not yet audited)"
++    message = f"{entry['status'].capitalize()} ({entry['date']})"
++    return (message + ". " + entry["observed"]).replace("|", r"\|")
++
++
++def render(state, *, providers=PROVIDERS, policy_path=POLICY):
++    policy = yaml.safe_load(policy_path.read_text())
++    pagination = policy["pagination"]
++    lines = [
++        "# Provider limits",
++        "",
++        "One row is one item returned by a provider. ALeRCE and Lasair object queries return object rows. "
++        "Fink can return several alert rows for the same object. ANTARES returns loci, which can contain alerts from more than one survey.",
++        "",
++        "- **Page size** is the number of rows per request. Alertissimo follows pages until the provider indicates exhaustion or a page is short. "
++        "A safe requested size can be lower than the provider's maximum.",
++        "- **Pages followed** is Alertissimo's ceiling on a paginated scan. When another page is required beyond that ceiling, "
++        "Alertissimo fails and asks you to narrow the search.",
++        "- **Result ceiling** is the maximum rows in a single limited response. When the response reaches the ceiling, "
++        "Alertissimo fails because more rows may exist.",
++        "- **Scan cap** limits how many rows a provider reads before filtering. Alertissimo warns because an empty response can still be incomplete.",
++        "- **Client-managed paging** is followed by the provider's client. Alertissimo consumes the iterator until it ends.",
++        "",
++        "Evidence calls also have run-wide planning and execution budgets. A policy stop means the search stopped before completeness was established.",
++        "",
++        "The weekly audit checks declared requests and records availability. It reports differences for review and leaves the declarations for a normal PR.",
++        "",
++    ]
++    routes = list(declared_limits(providers))
++    pairs = sorted((path.parent.parent.name, path.parent.name) for path in providers.glob("*/*/endpoints.yaml"))
++    for broker, survey in pairs:
++        lines.extend([
++            f"## {broker} / {survey.upper()}", "",
++            "| Route | Row | Limit | Declared value | Alertissimo behaviour | Latest audit |",
++            "|---|---|---|---|---|---|",
++        ])
++        for route in (item for item in routes if (item.broker, item.survey) == (broker, survey)):
++            value = f"`{route.parameter}` = {route.value}" if route.parameter else "Provider iterator"
++            if route.kind == "Page size":
++                value += f" (automatic default capped from {pagination['default_auto_page_size']} where applicable)"
++            if route.kind == "Scan cap":
++                value += " alert rows per HEALPix pixel"
++            lines.append(f"| `{route.route}` | {_ROW[broker]} | {route.kind} | {value} | "
++                         f"{_BEHAVIOUR[route.kind]} | {_observation(state.get(route.key))} |")
++            if route.kind == "Page size":
++                lines.append(f"| `{route.route}` | {_ROW[broker]} | Pages followed | {pagination['max_auto_pages']} "
++                             "| Fail if another page is needed. Narrow the search | Local execution policy |")
++        lines.append(f"| Evidence calls | — | Run budget | Warn above {policy['evidence_soft_calls']}, "
++                     f"fail before exceeding {policy['evidence_max_calls']} (including latest walks at "
++                     f"{policy['evidence_latest_walk_max_calls']}) | Warn or fail as indicated | Local execution policy |")
++        if (broker, survey) == ("fink", "lsst"):
++            lines.extend(["", "`tags` and `resolver` are unused by Alertissimo capabilities."])
++        lines.append("")
++    return "\n".join(lines)
++
++
++def main(argv=None):
++    parser = argparse.ArgumentParser(description=__doc__)
++    parser.add_argument("--check", action="store_true")
++    args = parser.parse_args(argv)
++    generated = render(json.loads(STATE.read_text()))
++    if args.check:
++        if not PAGE.is_file() or PAGE.read_text() != generated:
++            print(f"{PAGE.relative_to(ROOT)} is stale. Run python scripts/provider_limits.py.")
++            return 1
++    else:
++        PAGE.write_text(generated)
++    return 0
++
++
++if __name__ == "__main__":
++    raise SystemExit(main())
+diff --git a/tests/test_audit_classifiers.py b/tests/test_audit_classifiers.py
+index 685a580ab26262699222c4eed96956e2aa79b424..a4d49210a53392ba157ccc37e4aa3c4c78ce41c7 100644
+--- a/tests/test_audit_classifiers.py
++++ b/tests/test_audit_classifiers.py
+@@ -9,6 +9,7 @@ import pytest
+ import yaml
+ 
+ from scripts import audit_classifiers as audit
++from scripts.audit_classifiers import collect_limits as _collect_limits
+ from alertissimo.data_layer.execution import EndpointRegistry
+ from alertissimo.data_layer.runtime.classification_headline import (
+     HeadlinePolicyError, load_policy, validate_policy, derive_headline_fields,
+@@ -28,6 +29,7 @@ def no_network(monkeypatch):
+         raise AssertionError("offline audit test attempted external I/O")
+     monkeypatch.setattr(audit, "urlopen", forbidden)
+     monkeypatch.setattr(audit.subprocess, "run", forbidden)
++    monkeypatch.setattr(audit, "collect_limits", lambda: {})
+ 
+ 
+ def observed(producer, labels=(), *, versions=(), kind=None):
+@@ -567,3 +569,123 @@ def test_antares_ztf_packet_score_is_observed_as_sextractor():
+     mapped = audit.mapping_outputs("antares", "ztf")
+     packet = {"properties": {"ztf_classtar": 0.85, "ztf_sgscore1": 0.97}}
+     assert list(audit.native_outputs("antares", "ztf", packet, mapped)) == [("sextractor", None)]
++
++
++def test_every_active_n_route_declares_its_limit_kind(tmp_path):
++    from scripts.provider_limits import PROVIDERS, declared_limits
++
++    active = {limit.key: limit.kind for limit in declared_limits()}
++    assert {route: kind for route, kind in active.items() if route.startswith("fink/")} == {
++        "fink/lsst/conesearch": "Scan cap",
++        "fink/ztf/conesearch": "Scan cap",
++        "fink/ztf/latests": "Result ceiling",
++        "fink/ztf/anomaly": "Result ceiling",
++    }
++    source = PROVIDERS / "fink/ztf"
++    pair = tmp_path / "fink/ztf"
++    pair.mkdir(parents=True)
++    (pair / "capabilities.yaml").write_text((source / "capabilities.yaml").read_text())
++    endpoints = yaml.safe_load((source / "endpoints.yaml").read_text())
++    endpoints["endpoints"]["anomaly"]["params"]["n"].pop("role")
++    (pair / "endpoints.yaml").write_text(yaml.safe_dump(endpoints))
++    with pytest.raises(ValueError, match="fink/ztf/anomaly: n needs exactly one"):
++        list(declared_limits(tmp_path))
++
++
++@pytest.mark.parametrize("fault", [None, "overlap", "network"])
++def test_weekly_limits_audit_distinguishes_drift_from_unavailable(monkeypatch, fault):
++    from alertissimo.data_layer.execution import TransportResult
++
++    class Probes:
++        def __init__(self):
++            self.calls = []
++
++        def execute(self, spec, params, headers):
++            key = (spec.broker, spec.origin, spec.endpoint)
++            self.calls.append(key)
++            if key[:2] == ("alerce", "lsst"):
++                limit = params["page_size"]
++                if limit > 200:
++                    raise FixtureHTTPError()
++                if fault == "network":
++                    raise TimeoutError("secret provider text")
++                start = 0 if fault == "overlap" else (params["page"] - 1) * limit
++                return TransportResult({"items": [{"oid": oid} for oid in range(start, start + limit)]})
++            if key[0] in {"alerce", "lasair"}:
++                size = params.get("page_size") or params["limit"]
++                start = params.get("offset", (params.get("page", 1) - 1) * size)
++                return TransportResult([{"oid": oid} for oid in range(start, start + size)])
++            if key[2] in ("latests", "anomaly"):
++                return TransportResult([{"candid": value} for value in range(params["n"])])
++            return TransportResult([])
++
++    class FixtureHTTPError(RuntimeError):
++        code = 422
++        message = {"detail": [{"loc": ["query", "page_size"]}]}
++
++    monkeypatch.setenv("LASAIR_ZTF_TOKEN", "fixture-token")
++    monkeypatch.setenv("LASAIR_LSST_TOKEN", "fixture-token")
++    transports = Probes()
++    state = _collect_limits(transports={"rest": transports, "python_client": transports},
++                            now=datetime(2026, 12, 13, tzinfo=timezone.utc))
++    expected = {None: "verified", "overlap": "drift", "network": "unavailable"}[fault]
++    assert state["alerce/lsst/query_objects"]["status"] == expected
++    assert state["alerce/ztf/query_objects"]["observed"].endswith("1001 accepted (1001 rows).")
++    assert state["fink/ztf/anomaly"]["status"] == "verified"
++    assert state["antares/lsst/cone_search"]["status"] == "not measurable"
++    assert "secret provider text" not in audit.render_limit_audit(state)
++    assert len(transports.calls) == (18 if fault == "network" else 20)
++
++
++@pytest.mark.parametrize("previous,same_tree", [(None, False), ("old-head", False), ("old-head", True)])
++def test_limits_publish_one_rolling_draft(monkeypatch, previous, same_tree):
++    commands = []
++
++    def gh(*args, input_text=None):
++        payload = json.loads(input_text) if input_text else None
++        commands.append((args, payload))
++        if args[:2] == ("pr", "list"):
++            return json.dumps([{"number": 42}] if previous else [])
++        if args[:2] == ("pr", "create"):
++            return ""
++        if "/git/matching-refs/" in args[-1]:
++            return json.dumps([{"ref": "refs/heads/audit/provider-limits", "object": {"sha": previous}}] if previous else [])
++        if args[-1].endswith("/git/commits/main-sha"):
++            return '{"tree":{"sha":"base-tree"}}'
++        if args[-1].endswith("/git/commits/old-head"):
++            return json.dumps({"tree": {"sha": "fresh-tree" if same_tree else "old-tree"}})
++        if args[-3].endswith("/git/trees"):
++            assert payload["base_tree"] == "base-tree"
++            return '{"sha":"fresh-tree"}'
++        return '{"sha":"new-head"}'
++
++    monkeypatch.setattr(audit, "gh", gh)
++    audit.publish_limits({"docs/limits-audit.json": "{}"}, repository="owner/repo", revision="main-sha")
++    ref_updates = [(args, payload) for args, payload in commands if payload and "sha" in payload]
++    if same_tree:
++        assert not ref_updates
++    elif previous:
++        [(args, payload)] = ref_updates
++        assert args[2] == "PATCH" and payload == {"sha": "new-head", "force": False}
++        [commit] = [payload for _, payload in commands if payload and "parents" in payload]
++        assert commit["parents"] == ["main-sha", "old-head"]
++    else:
++        [(args, payload)] = ref_updates
++        assert args[2] == "POST" and payload["ref"] == "refs/heads/audit/provider-limits"
++    assert sum(args[:2] == ("pr", "create") for args, _ in commands) == int(previous is None)
++
++
++def test_limits_drift_uses_the_rolling_issue_and_regenerates_the_page(monkeypatch, capsys):
++    state = {"alerce/lsst/query_objects": {"status": "drift", "date": "2026-12-13", "observed": "page overlap"}}
++    changes = {"docs/limits-audit.json": json.dumps(state)}
++    publications = []
++    monkeypatch.setattr(audit, "collect", lambda policy: ({"findings": [], "coverage": "offline"}, policy))
++    monkeypatch.setattr(audit, "leap_second_notice", lambda: None)
++    monkeypatch.setattr(audit, "collect_limits", lambda: state)
++    monkeypatch.setattr(audit, "limit_files", lambda value: changes if value == state else {})
++    monkeypatch.setattr(audit, "publish", lambda report, _, **kwargs: publications.append(report))
++    monkeypatch.setattr(audit, "publish_limits", lambda files, **kwargs: publications.append(files))
++    assert audit.main(["--publish"]) == 0
++    assert "alerce/lsst/query_objects: drift. page overlap" in publications[0]
++    assert publications[1] == changes
++    assert "Provider limits" in capsys.readouterr().out
+diff --git a/tests/test_build_docs.py b/tests/test_build_docs.py
+index 8debe39ac5b4d9cacf289fdfce29c63a815bdd42..e551c90f3a03f2f11acc4c89d344c2f12290632b 100644
+--- a/tests/test_build_docs.py
++++ b/tests/test_build_docs.py
+@@ -154,3 +154,19 @@ def test_main_check_exit_code_on_stale_output(sample, tmp_path):
+     assert build_docs.main(["--check", "--config", str(tmp_path / "build.yaml")]) == 1
+     assert build_docs.main(["--config", str(tmp_path / "build.yaml")]) == 0
+     assert build_docs.main(["--check", "--config", str(tmp_path / "build.yaml")]) == 0
++
++
++def test_provider_limits_audit_renders_state_and_html_without_editing_the_checkout():
++    import json
++    from scripts import audit_classifiers, provider_limits
++
++    original = provider_limits.STATE.read_text()
++    state = json.loads(original)
++    state["alerce/lsst/query_objects"] = {
++        "status": "drift", "date": "2026-12-14", "observed": "Controlled overlapping rows.",
++    }
++    changes = audit_classifiers.limit_files(state)
++    assert set(changes) == {"docs/limits-audit.json", "docs/limits.md", "docs/html/limits.html"}
++    assert "Drift (2026-12-14). Controlled overlapping rows." in changes["docs/html/limits.html"]
++    assert provider_limits.STATE.read_text() == original
++    assert "Controlled overlapping rows." not in provider_limits.PAGE.read_text()
+diff --git a/tests/test_dsl_alerce_lsst_temporal.py b/tests/test_dsl_alerce_lsst_temporal.py
+index 6c813908a3f2e64d5c302c91837a2e67c8edf3d5..65b7c5cff1a18247e9f74a44291e431fe03619b1 100644
+--- a/tests/test_dsl_alerce_lsst_temporal.py
++++ b/tests/test_dsl_alerce_lsst_temporal.py
+@@ -249,6 +249,16 @@ def test_tai_walk_stops_early_with_stable_ties_and_replay(graph):
+     assert identities(replay.steps[-1].portfolios) == expected
+ 
+ 
++def test_rubin_latest_walk_uses_the_declared_page_size_ceiling(graph):
++    executor = Executor({"lsst": {f"object-{i}": [END-i*SECOND] for i in range(205)}})
++    executor.policy = replace(executor.policy, default_auto_page_size=1000)
++    result = execute_dsl("objects from lsst via alerce\nlatest 1", graph=graph,
++                         executor=executor, continue_from=None)
++    assert result.run.steps[0].latest_walk.status == "completed"
++    assert identities(result.portfolios) == {("lsst", executor.ids["lsst", "object-0"])}
++    assert [params["page_size"] for _, _, params in executor.calls] == [200]
++
++
+ def test_out_of_order_tai_pages_fall_back_and_discarded_calls_stay_out_of_replay(graph):
+     population = {f"object-{i}": [END-i*SECOND] for i in range(8)}
+     executor = Executor({"lsst": population}, disorder=True)
+diff --git a/tests/test_orchestration_antares_time.py b/tests/test_orchestration_antares_time.py
+index 3d0e82bfdb72705b7d2ea72d0a49c9602a668022..118bdce93e0f90ca00c389ddd940c705638e1d81 100644
+--- a/tests/test_orchestration_antares_time.py
++++ b/tests/test_orchestration_antares_time.py
+@@ -17,7 +17,7 @@ import pytest
+ import yaml
+ 
+ from alertissimo.api import execute_dsl, validate_dsl
+-from alertissimo.data_layer.execution import ExecutionPolicy, EndpointRegistry, RegistryEndpointExecutor
++from alertissimo.data_layer.execution import ExecutionPolicy, EndpointRegistry, RegistryEndpointExecutor, TransportResult
+ from alertissimo.data_layer.paths import PROVIDERS_ROOT
+ from alertissimo.data_layer.runtime.capability_graph import CapabilityGraphError, build_capability_graph
+ from alertissimo.orchestration.normalization import SearchSelectionError, TimeSelectionError, normalize_workflow_execution, summary_object_identity
+@@ -119,6 +119,42 @@ def identities(portfolios):
+     return {summary_object_identity(p)[1] for p in portfolios}
+ 
+ 
++@pytest.mark.parametrize("include_rubin", [False, True])
++def test_rubin_3c273_cone_excludes_foreign_loci_without_discarding_receipts(graph, include_rubin):
++    # Identity and coordinates from the 12 December measurement capture.
++    locations = [("ANT2020fcb44", "ZTF18acvgvir", 187.27788072230695, 2.0523448998433906),
++                 ("ANT2020h7ata", "ZTF20aaywnna", 187.2779699, 2.0528796)]
++    loci = [{"locus_id": locus_id, "ra": ra, "dec": dec,
++             "properties": {"ztf_object_id": ztf, "survey": {"lsst": {"dia_object_id": []}}}}
++            for locus_id, ztf, ra, dec in locations]
++    rubin_id = 170587117485817955
++    if include_rubin:
++        loci.append({**deepcopy(loci[0]), "locus_id": "ANT-fixture-mixed"})
++        loci[-1]["properties"]["survey"]["lsst"]["dia_object_id"] = [rubin_id]
++
++    class ConeTransport:
++        def execute(self, spec, params):
++            assert spec.endpoint == "cone_search"
++            return TransportResult(deepcopy(loci))
++
++    engine = RegistryEndpointExecutor(transports={"python_client": ConeTransport()})
++    result = execute_dsl("objects from lsst via antares\ninside (187.27791596, 2.05238857, 5arcsec)",
++                         graph=graph, executor=engine, continue_from=None)
++    expected = {str(rubin_id)} if include_rubin else set()
++    assert identities(result.portfolios) == expected
++    execution, = result.staged.execution.steps[0].executions
++    assert execution.payload == loci
++    warning = "candidate_survey_identity_missing: antares/lsst/cone_search excluded 2 loci without a Rubin object ID"
++    assert result.run.steps[0].warnings == (warning,)
++    replayed = normalize_workflow_execution(result.staged.execution, graph=graph)
++    assert identities(replayed.steps[0].portfolios) == expected
++    assert replayed.run.steps[0].warnings == (warning,)
++    child = execute_dsl("filter exists summary.identity.object_id", graph=graph, executor=engine,
++                        continue_from=result)
++    assert identities(child.portfolios) == expected
++    assert child.run.steps[0].warnings == (warning,)
++
++
+ @pytest.fixture(scope="module")
+ def graph():
+     return build_capability_graph()
+diff --git a/tests/test_orchestration_endpoint_pagination.py b/tests/test_orchestration_endpoint_pagination.py
+index 0a92383761a15058831f86a3f7bb73c43342522c..f11d6e2f3327748c495eb3a7f14240f57abee7eb 100644
+--- a/tests/test_orchestration_endpoint_pagination.py
++++ b/tests/test_orchestration_endpoint_pagination.py
+@@ -1,6 +1,8 @@
+ from dataclasses import replace
++from io import BytesIO
+ import json
+ from pathlib import Path
++from urllib.error import HTTPError
+ 
+ import pytest
+ 
+@@ -8,6 +10,7 @@ from alertissimo.data_layer.execution import (
+     EndpointPaginationError,
+     EndpointRegistry,
+     EndpointSpec,
++    ProviderLimitMismatchError,
+     RegistryEndpointExecutor,
+     TransportResult,
+ )
+@@ -97,13 +100,50 @@ def test_alerce_query_objects_contracts_activate_batched_page_pagination():
+     registry = EndpointRegistry()
+     executor = RegistryEndpointExecutor(registry=registry)
+ 
+-    for origin in ("lsst", "ztf"):
++    for origin, expected in (("lsst", 200), ("ztf", 1000)):
+         spec = registry.resolve("alerce", origin, "query_objects")
+         assert RegistryEndpointExecutor._page_parameters(spec) == ("page", "page_size")
+         prepared = executor._auto_paginated_params(
+             spec, {}, caller_supplied_page=False
+         )
+-        assert prepared["page_size"] == 1000
++        assert prepared["page_size"] == expected
++
++
++def test_rubin_cone_page_size_is_fixed_until_a_short_page():
++    class RubinTransport:
++        def __init__(self):
++            self.calls = []
++
++        def execute(self, spec, params):
++            self.calls.append(dict(params))
++            if params.get("page", 1) == 1:
++                return TransportResult([{"oid": row} for row in range(200)])
++            return TransportResult([{"oid": 200}])
++
++    transport = RubinTransport()
++    from alertissimo.api import execute_dsl
++    executor = RegistryEndpointExecutor(transports={"python_client": transport})
++    result = execute_dsl("objects from lsst via alerce\ninside (187.27791596, 2.05238857, 5arcsec)",
++                         executor=executor, continue_from=None)
++    assert len(result.portfolios) == 201
++    assert [(params.get("page", 1), params["page_size"]) for params in transport.calls] == [(1, 200), (2, 200)]
++    receipt, = result.staged.execution.steps[0].executions
++    assert receipt.execution_provenance.params["page_size"] == 200
++
++
++@pytest.mark.parametrize("status,field,mismatch", [(422, "page_size", True), (422, "radius", False),
++                                                 (429, "page_size", False), (503, "page_size", False)])
++def test_page_size_error_only_reports_a_matching_upstream_4xx(status, field, mismatch):
++    class RejectingTransport:
++        def execute(self, spec, params):
++            data = json.dumps({"detail": [{"loc": ["query", field]}]}).encode()
++            raise HTTPError("https://example.invalid", status, "unavailable", {}, BytesIO(data))
++
++    executor = RegistryEndpointExecutor(transports={"python_client": RejectingTransport()})
++    error = ProviderLimitMismatchError if mismatch else HTTPError
++    match = r"provider_limit_mismatch: alerce/lsst/query_objects.*page_size=200.*declared maximum 200" if mismatch else None
++    with pytest.raises(error, match=match):
++        executor.execute("alerce", "lsst", "query_objects")
+ 
+ 
+ def test_executor_exhausts_wrapper_pagination_as_one_logical_execution():
