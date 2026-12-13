@@ -812,6 +812,16 @@ endpoints:
             apass: APASS
             galex_dr6plus7: GALEX
             skymapper: SkyMapper
+            crts_periodic_variables: CRTS_per_var
+            cosmos: Cosmos
+            iphas_dr2: IPHAS
+            spitzer_irac_gc: IRACgc
+            spitzer_sage: SAGE
+            ptf_photometric_catalogue: PTFpc
+            sdss_dr14_spectroscopic: SpecSDSS
+            vista_viking: VISTAviking
+            vst_atlas_dr3: VSTatlas
+            vst_kids_dr3: VSTkids
         response_key_from: catalog_name
     params:
       ra:
@@ -859,6 +869,16 @@ endpoints:
         - apass
         - galex_dr6plus7
         - skymapper
+        - crts_periodic_variables
+        - cosmos
+        - iphas_dr2
+        - spitzer_irac_gc
+        - spitzer_sage
+        - ptf_photometric_catalogue
+        - sdss_dr14_spectroscopic
+        - vista_viking
+        - vst_atlas_dr3
+        - vst_kids_dr3
       format:
         type: string
         default: json

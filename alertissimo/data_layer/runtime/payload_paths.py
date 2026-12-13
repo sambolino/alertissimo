@@ -53,6 +53,15 @@ def _mapping_path(value: Any, path: str, *, allow_literal_suffix: bool = False) 
             suffix = ".".join(parts[start:])
             if suffix in mapping:
                 return mapping[suffix]
+        # A native dotted key can itself wrap a value and its metadata.
+        for start, mapping in reversed(mappings):
+            for end in range(len(parts) - 1, start + 1, -1):
+                native_key = ".".join(parts[start:end])
+                if native_key in mapping:
+                    try:
+                        return _mapping_path(mapping[native_key], ".".join(parts[end:]), allow_literal_suffix=True)
+                    except RawFieldMissing:
+                        continue
         raise RawFieldMissing(path)
     return current
 
@@ -142,7 +151,7 @@ def resolve_payload_items(
 
 
 def extract_raw_field(value: Any, field_path: str) -> Any:
-    """Traverse a raw field path, with an exact dotted-key fallback in mappings."""
+    """Traverse a raw field path, with a literal dotted-key fallback in mappings."""
     if not isinstance(field_path, str) or not field_path or any(
         not part for part in field_path.split(".")
     ):

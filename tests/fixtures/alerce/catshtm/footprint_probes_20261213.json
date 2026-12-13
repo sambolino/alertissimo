@@ -1,0 +1,916 @@
+{
+  "captured_at": "2026-12-13T10:29:26.982329+00:00",
+  "probes": {
+    "AKARI": {
+      "target": "Vega in the all-sky IRC survey",
+      "footprint_source": "https://data.darts.isas.jaxa.jp/pub/akari/AKARI-IRC_Catalogue_AllSky_PointSource_1.0/AKARI-IRC_PSC_V1_RN.pdf",
+      "params": {
+        "ra": 279.234735,
+        "dec": 38.783689,
+        "radius": 60
+      },
+      "url": "https://catshtm.alerce.online/crossmatch?catalog=AKARI&ra=279.234735&dec=38.783689&radius=60",
+      "status": 200,
+      "response": {}
+    },
+    "CRTS_per_var": {
+      "target": "CSS_J001812.9+210201 from the catalogue table",
+      "footprint_source": "https://academic.oup.com/view-large/92792085",
+      "params": {
+        "ra": 4.554042,
+        "dec": 21.03375,
+        "radius": 60
+      },
+      "url": "https://catshtm.alerce.online/crossmatch?catalog=CRTS_per_var&ra=4.554042&dec=21.03375&radius=60",
+      "status": 200,
+      "response": {
+        "Amplitude": {
+          "unit": "mag",
+          "value": 0.3400000035762787
+        },
+        "Dec": {
+          "unit": "deg",
+          "value": 21.033749999999994
+        },
+        "MeanMag": {
+          "unit": "mag",
+          "value": 14.539999961853027
+        },
+        "Period": {
+          "unit": "d",
+          "value": 0.41616
+        },
+        "RA": {
+          "unit": "deg",
+          "value": 4.554041666666666
+        },
+        "distance": {
+          "unit": "arcsec",
+          "value": 0.0011200430052165167
+        }
+      }
+    },
+    "Cosmos": {
+      "target": "COSMOS field centre",
+      "footprint_source": "https://cosmos.astro.caltech.edu/page/astronomers",
+      "params": {
+        "ra": 150.11916667,
+        "dec": 2.20583333,
+        "radius": 60
+      },
+      "url": "https://catshtm.alerce.online/crossmatch?catalog=Cosmos&ra=150.11916667&dec=2.20583333&radius=60",
+      "status": 200,
+      "response": {
+        "Bmag": {
+          "unit": "mag",
+          "value": 25.0282
+        },
+        "Dec": {
+          "unit": "deg",
+          "value": 2.20579
+        },
+        "F814W": {
+          "unit": "mag",
+          "value": 24.3622
+        },
+        "Kmag": {
+          "unit": "mag",
+          "value": 22.7279
+        },
+        "NB816": {
+          "unit": "mag",
+          "value": 24.2949
+        },
+        "RA": {
+          "unit": "deg",
+          "value": 150.11845999999997
+        },
+        "Tphot": {
+          "unit": " ",
+          "value": 4.829999923706055
+        },
+        "Vmag": {
+          "unit": "mag",
+          "value": 24.5559
+        },
+        "distance": {
+          "unit": "arcsec",
+          "value": 2.546908241977793
+        },
+        "e_Bmag": {
+          "unit": "mag",
+          "value": 0.0752
+        },
+        "e_F814W": {
+          "unit": "mag",
+          "value": 0.5426
+        },
+        "e_Kmag": {
+          "unit": "mag",
+          "value": 0.6775
+        },
+        "e_NB816": {
+          "unit": "mag",
+          "value": 0.0839
+        },
+        "e_Vmag": {
+          "unit": "mag",
+          "value": 0.0543
+        },
+        "e_gmag": {
+          "unit": "mag",
+          "value": 0.0769
+        },
+        "e_imag": {
+          "unit": "mag",
+          "value": 0.0465
+        },
+        "e_rmag": {
+          "unit": "mag",
+          "value": 0.05
+        },
+        "e_umag": {
+          "unit": "mag",
+          "value": 0.08
+        },
+        "e_zmag": {
+          "unit": "mag",
+          "value": 0.0784
+        },
+        "gmag": {
+          "unit": "mag",
+          "value": 25.1306
+        },
+        "imag": {
+          "unit": "mag",
+          "value": 24.2613
+        },
+        "istar": {
+          "unit": " ",
+          "value": 0.14000000059604645
+        },
+        "rmag": {
+          "unit": "mag",
+          "value": 24.4389
+        },
+        "umag": {
+          "unit": "mag",
+          "value": 25.3849
+        },
+        "z68max": {
+          "unit": " ",
+          "value": 0.41999998688697815
+        },
+        "z68min": {
+          "unit": " ",
+          "value": 0.28999999165534973
+        },
+        "zmag": {
+          "unit": "mag",
+          "value": 24.0187
+        },
+        "zphot": {
+          "unit": " ",
+          "value": 0.4000000059604645
+        }
+      }
+    },
+    "IPHAS": {
+      "target": "NGC 7027 in the northern Galactic plane",
+      "footprint_source": "https://www.iphas.org/data.html",
+      "params": {
+        "ra": 316.7515,
+        "dec": 42.2363,
+        "radius": 60
+      },
+      "url": "https://catshtm.alerce.online/crossmatch?catalog=IPHAS&ra=316.7515&dec=42.2363&radius=60",
+      "status": 200,
+      "response": {
+        "Dec": {
+          "unit": "deg",
+          "value": 42.23606
+        },
+        "RA": {
+          "unit": "deg",
+          "value": 316.75054
+        },
+        "distance": {
+          "unit": "arcsec",
+          "value": 2.7006886840817494
+        },
+        "ha": {
+          "unit": "mag",
+          "value": 16.049999237060547
+        },
+        "haErr": {
+          "unit": "mag",
+          "value": 0.009999999776482582
+        },
+        "haMJD": {
+          "unit": "d",
+          "value": 53217.125
+        },
+        "i": {
+          "unit": "mag",
+          "value": 17.459999084472656
+        },
+        "iErr": {
+          "unit": "mag",
+          "value": 0.029999999329447746
+        },
+        "iMJD": {
+          "unit": "d",
+          "value": 53217.1281
+        },
+        "mergedClass": {
+          "unit": " ",
+          "value": 1.0
+        },
+        "mergedClassStat": {
+          "unit": " ",
+          "value": 62.619998931884766
+        },
+        "pGalaxy": {
+          "unit": " ",
+          "value": 1.0
+        },
+        "pNoise": {
+          "unit": " ",
+          "value": 0.0
+        },
+        "pStar": {
+          "unit": " ",
+          "value": 0.0
+        },
+        "posErr": {
+          "unit": "arcsec",
+          "value": 0.07000000029802322
+        },
+        "r": {
+          "unit": "mag",
+          "value": 18.1200008392334
+        },
+        "rErr": {
+          "unit": "mag",
+          "value": 0.019999999552965164
+        },
+        "rMJD": {
+          "unit": "d",
+          "value": 53217.12737
+        }
+      }
+    },
+    "IRACgc": {
+      "target": "Sgr A* in the central Galactic Centre footprint",
+      "footprint_source": "https://www.ipac.caltech.edu/doi/10.26131/IRSA505",
+      "params": {
+        "ra": 266.416837,
+        "dec": -29.00781,
+        "radius": 60
+      },
+      "url": "https://catshtm.alerce.online/crossmatch?catalog=IRACgc&ra=266.416837&dec=-29.00781&radius=60",
+      "status": 200,
+      "response": {
+        "Dec": {
+          "unit": "deg",
+          "value": -29.008527777777775
+        },
+        "ErrH": {
+          "unit": "magVega",
+          "value": -9.119119840596153e-36
+        },
+        "ErrK": {
+          "unit": "magVega",
+          "value": -9.119119840596153e-36
+        },
+        "ErrMag3.6": {
+          "unit": "magVega",
+          "value": 0.010999999940395355
+        },
+        "ErrMag4.5": {
+          "unit": "magVega",
+          "value": 0.006000000052154064
+        },
+        "ErrMag5.8": {
+          "unit": "magVega",
+          "value": 0.004999999888241291
+        },
+        "ErrMag8.0": {
+          "unit": "magVega",
+          "value": 0.004000000189989805
+        },
+        "H": {
+          "unit": "magVega",
+          "value": -9.119119840596153e-36
+        },
+        "J": {
+          "unit": "magVega",
+          "value": -9.119119840596153e-36
+        },
+        "K": {
+          "unit": "magVega",
+          "value": -9.119119840596153e-36
+        },
+        "Mag3.6": {
+          "unit": "magVega",
+          "value": 6.193999767303467
+        },
+        "Mag4.5": {
+          "unit": "magVega",
+          "value": 4.598999977111816
+        },
+        "Mag5.8": {
+          "unit": "magVega",
+          "value": 3.1389999389648438
+        },
+        "Mag8.0": {
+          "unit": "magVega",
+          "value": 1.7259999513626099
+        },
+        "RA": {
+          "unit": "deg",
+          "value": 266.4174583333333
+        },
+        "distance": {
+          "unit": "arcsec",
+          "value": 3.2409495250085905
+        }
+      }
+    },
+    "SAGE": {
+      "target": "30 Doradus in the LMC",
+      "footprint_source": "https://irsa.ipac.caltech.edu/data/SPITZER/SAGE/overview.html",
+      "params": {
+        "ra": 84.703995,
+        "dec": -69.07911,
+        "radius": 60
+      },
+      "url": "https://catshtm.alerce.online/crossmatch?catalog=SAGE&ra=84.703995&dec=-69.07911&radius=60",
+      "status": 200,
+      "response": {
+        "Dec": {
+          "unit": "deg",
+          "value": -69.075682
+        },
+        "ErrMag3.6": {
+          "unit": "mag",
+          "value": null
+        },
+        "ErrMag4.5": {
+          "unit": "mag",
+          "value": 0.19200000166893005
+        },
+        "ErrMag5.8": {
+          "unit": "mag",
+          "value": null
+        },
+        "ErrMag8.0": {
+          "unit": "mag",
+          "value": null
+        },
+        "Hmag": {
+          "unit": "mag",
+          "value": 15.515999794006348
+        },
+        "Jmag": {
+          "unit": "mag",
+          "value": 15.468000411987305
+        },
+        "Kmag": {
+          "unit": "mag",
+          "value": 14.704000473022461
+        },
+        "Mag3.6": {
+          "unit": "mag",
+          "value": null
+        },
+        "Mag4.5": {
+          "unit": "mag",
+          "value": 13.5649995803833
+        },
+        "Mag5.8": {
+          "unit": "mag",
+          "value": null
+        },
+        "Mag8.0": {
+          "unit": "mag",
+          "value": null
+        },
+        "RA": {
+          "unit": "deg",
+          "value": 84.709403
+        },
+        "distance": {
+          "unit": "arcsec",
+          "value": 14.164452153914219
+        },
+        "e_Hmag": {
+          "unit": "mag",
+          "value": 0.1340000033378601
+        },
+        "e_Jmag": {
+          "unit": "mag",
+          "value": 0.09000000357627869
+        },
+        "e_Kmag": {
+          "unit": "mag",
+          "value": 0.13099999725818634
+        }
+      }
+    },
+    "PTFpc": {
+      "target": "M101 field imaged for PTF11kly",
+      "footprint_source": "https://doi.org/10.1086/666978",
+      "params": {
+        "ra": 210.77421,
+        "dec": 54.27372,
+        "radius": 60
+      },
+      "url": "https://catshtm.alerce.online/crossmatch?catalog=PTFpc&ra=210.77421&dec=54.27372&radius=60",
+      "status": 200,
+      "response": {
+        "BestRMS": {
+          "unit": "mag",
+          "value": 0.021
+        },
+        "CCDID": {
+          "unit": " ",
+          "value": 10.0
+        },
+        "Dec": {
+          "unit": "deg",
+          "value": 54.285146
+        },
+        "Flag": {
+          "unit": " ",
+          "value": 1.0
+        },
+        "MuType": {
+          "unit": "mag",
+          "value": 0.077
+        },
+        "Nnight": {
+          "unit": " ",
+          "value": 4.0
+        },
+        "Nobs": {
+          "unit": " ",
+          "value": 4.0
+        },
+        "PTFFIELD": {
+          "unit": " ",
+          "value": 4907.0
+        },
+        "RA": {
+          "unit": "deg",
+          "value": 210.775797
+        },
+        "R_PTF": {
+          "unit": "mag",
+          "value": 17.003
+        },
+        "distance": {
+          "unit": "arcsec",
+          "value": 41.26861957553019
+        },
+        "errMuType": {
+          "unit": "mag",
+          "value": 0.124
+        },
+        "errR_PTF": {
+          "unit": "mag",
+          "value": 0.021
+        },
+        "lowerrR_PTF": {
+          "unit": "mag",
+          "value": 0.02
+        },
+        "uperrR_PTF": {
+          "unit": "mag",
+          "value": 0.022
+        }
+      },
+      "target_source": "https://www.wis-tns.org/object/2011fe"
+    },
+    "SWIREz": {
+      "target": "Lockman Hole survey field",
+      "footprint_source": "https://irsa.ipac.caltech.edu/data/SPITZER/SWIRE/",
+      "params": {
+        "ra": 161.25,
+        "dec": 58.0,
+        "radius": 60
+      },
+      "url": "https://catshtm.alerce.online/crossmatch?catalog=SWIREz&ra=161.25&dec=58.0&radius=60",
+      "status": 200,
+      "response": {}
+    },
+    "SpecSDSS": {
+      "target": "3C 273 within the SDSS spectroscopic footprint",
+      "footprint_source": "https://www.sdss4.org/dr14/spectro/",
+      "params": {
+        "ra": 187.2779167,
+        "dec": 2.0523889,
+        "radius": 60
+      },
+      "url": "https://catshtm.alerce.online/crossmatch?catalog=SpecSDSS&ra=187.2779167&dec=2.0523889&radius=60",
+      "status": 200,
+      "response": {
+        "Class": {
+          "unit": " ",
+          "value": 1.0
+        },
+        "DOF": {
+          "unit": " ",
+          "value": 3558.0
+        },
+        "Dec": {
+          "unit": "deg",
+          "value": 2.0461892
+        },
+        "RA": {
+          "unit": "deg",
+          "value": 187.28033
+        },
+        "distance": {
+          "unit": "arcsec",
+          "value": 23.9482135416077
+        },
+        "elodieBV": {
+          "unit": "mag",
+          "value": 0.0
+        },
+        "elodieFeH": {
+          "unit": "FeH",
+          "value": 0.0
+        },
+        "elodieLogG": {
+          "unit": "logg",
+          "value": 0.0
+        },
+        "elodieTEff": {
+          "unit": "K",
+          "value": 0.0
+        },
+        "fiberID": {
+          "unit": " ",
+          "value": 272.0
+        },
+        "fracNSigma_10": {
+          "unit": " ",
+          "value": 0.0
+        },
+        "fracNSigma_5": {
+          "unit": " ",
+          "value": 0.0005610098
+        },
+        "fracNSigma_8": {
+          "unit": " ",
+          "value": 0.0
+        },
+        "mjd": {
+          "unit": "MJD",
+          "value": 52288.0
+        },
+        "modelMagErr_g": {
+          "unit": "mag",
+          "value": 0.1311425
+        },
+        "modelMagErr_i": {
+          "unit": "mag",
+          "value": 0.04817965
+        },
+        "modelMagErr_r": {
+          "unit": "mag",
+          "value": 0.05368103
+        },
+        "modelMagErr_u": {
+          "unit": "mag",
+          "value": 0.5397211
+        },
+        "modelMagErr_z": {
+          "unit": "mag",
+          "value": 0.1560118
+        },
+        "modelMag_g": {
+          "unit": "mag",
+          "value": 22.06966
+        },
+        "modelMag_i": {
+          "unit": "mag",
+          "value": 20.01281
+        },
+        "modelMag_r": {
+          "unit": "mag",
+          "value": 20.55662
+        },
+        "modelMag_u": {
+          "unit": "mag",
+          "value": 22.67414
+        },
+        "modelMag_z": {
+          "unit": "mag",
+          "value": 19.76239
+        },
+        "plate": {
+          "unit": " ",
+          "value": 520.0
+        },
+        "rChi2": {
+          "unit": " ",
+          "value": 1.231977
+        },
+        "snMedian_r": {
+          "unit": " ",
+          "value": 3.113829
+        },
+        "subClass": {
+          "unit": " ",
+          "value": 156.0
+        },
+        "velDisp": {
+          "unit": "km/s",
+          "value": 69.0576
+        },
+        "velDispErr": {
+          "unit": "km/s",
+          "value": 52.6219
+        },
+        "z": {
+          "unit": " ",
+          "value": 0.3616039
+        },
+        "zErr": {
+          "unit": " ",
+          "value": 0.0002081147
+        },
+        "zWarning": {
+          "unit": " ",
+          "value": 4.0
+        }
+      }
+    },
+    "VISTAviking": {
+      "target": "GAMA09 equatorial field",
+      "footprint_source": "https://doi.eso.org/10.18727/archive/59",
+      "params": {
+        "ra": 135.0,
+        "dec": 0.0,
+        "radius": 60
+      },
+      "url": "https://catshtm.alerce.online/crossmatch?catalog=VISTAviking&ra=135.0&dec=0.0&radius=60",
+      "status": 200,
+      "response": {
+        "Dec": {
+          "unit": "deg",
+          "value": -0.00085
+        },
+        "Hap3": {
+          "unit": "mag",
+          "value": null
+        },
+        "Jap3": {
+          "unit": "mag",
+          "value": null
+        },
+        "Ksap3": {
+          "unit": "mag",
+          "value": 19.84149932861328
+        },
+        "Mclass": {
+          "unit": " ",
+          "value": -2.0
+        },
+        "Mstat": {
+          "unit": " ",
+          "value": 0.6761
+        },
+        "RA": {
+          "unit": "deg",
+          "value": 134.99903
+        },
+        "Yap3": {
+          "unit": "mag",
+          "value": null
+        },
+        "Zap3": {
+          "unit": "mag",
+          "value": 22.37420082092285
+        },
+        "distance": {
+          "unit": "arcsec",
+          "value": 4.6430231529668315
+        },
+        "e_Hap3": {
+          "unit": "mag",
+          "value": null
+        },
+        "e_Jap3": {
+          "unit": "mag",
+          "value": null
+        },
+        "e_Ksap3": {
+          "unit": "mag",
+          "value": 0.3299
+        },
+        "e_Yap3": {
+          "unit": "mag",
+          "value": null
+        },
+        "e_Zap3": {
+          "unit": "mag",
+          "value": 0.2256
+        },
+        "pGal": {
+          "unit": " ",
+          "value": 0.486486
+        },
+        "pNoise": {
+          "unit": " ",
+          "value": 0.027027
+        },
+        "pStar": {
+          "unit": " ",
+          "value": 0.486486
+        },
+        "prim": {
+          "unit": " ",
+          "value": 1.0
+        }
+      }
+    },
+    "VSTatlas": {
+      "target": "Interior of the southern Galactic cap survey region",
+      "footprint_source": "https://satlas.dev/surveys/vst-atlas",
+      "params": {
+        "ra": 10.0,
+        "dec": -30.0,
+        "radius": 60
+      },
+      "url": "https://catshtm.alerce.online/crossmatch?catalog=VSTatlas&ra=10.0&dec=-30.0&radius=60",
+      "status": 200,
+      "response": {
+        "Dec": {
+          "unit": "deg",
+          "value": -30.001027
+        },
+        "Gap3": {
+          "unit": "mag",
+          "value": null
+        },
+        "Iap3": {
+          "unit": "mag",
+          "value": 21.555299758911133
+        },
+        "Mclass": {
+          "unit": " ",
+          "value": 1.0
+        },
+        "Mstat": {
+          "unit": " ",
+          "value": 0.9638
+        },
+        "RA": {
+          "unit": "deg",
+          "value": 10.000289
+        },
+        "Rap3": {
+          "unit": "mag",
+          "value": 22.60650062561035
+        },
+        "Uap3": {
+          "unit": "mag",
+          "value": null
+        },
+        "Zap3": {
+          "unit": "mag",
+          "value": null
+        },
+        "distance": {
+          "unit": "arcsec",
+          "value": 3.8054045197187496
+        },
+        "e_Gap3": {
+          "unit": "mag",
+          "value": null
+        },
+        "e_Iap3": {
+          "unit": "mag",
+          "value": 0.1221
+        },
+        "e_Rap3": {
+          "unit": "mag",
+          "value": 0.187
+        },
+        "e_Uap3": {
+          "unit": "mag",
+          "value": null
+        },
+        "e_Zap3": {
+          "unit": "mag",
+          "value": null
+        }
+      }
+    },
+    "VSTkids": {
+      "target": "GAMA09 equatorial field overlapping KiDS-North",
+      "footprint_source": "https://doi.org/10.1051/0004-6361/201834714",
+      "params": {
+        "ra": 135.0,
+        "dec": 0.0,
+        "radius": 60
+      },
+      "url": "https://catshtm.alerce.online/crossmatch?catalog=VSTkids&ra=135.0&dec=0.0&radius=60",
+      "status": 200,
+      "response": {
+        "A": {
+          "unit": "pix",
+          "value": 1.3456
+        },
+        "B": {
+          "unit": "pix",
+          "value": 0.6149
+        },
+        "Dec": {
+          "unit": "deg",
+          "value": -9.3e-05
+        },
+        "PA": {
+          "unit": "deg",
+          "value": 26.665000915527344
+        },
+        "RA": {
+          "unit": "deg",
+          "value": 135.000412
+        },
+        "S_G": {
+          "unit": " ",
+          "value": 0.5170000195503235
+        },
+        "TB": {
+          "unit": " ",
+          "value": 4.0
+        },
+        "distance": {
+          "unit": "arcsec",
+          "value": 1.5205174382820619
+        },
+        "e_gmag": {
+          "unit": "mag",
+          "value": 0.21953
+        },
+        "e_imag": {
+          "unit": "mag",
+          "value": null
+        },
+        "e_rmag": {
+          "unit": "mag",
+          "value": 0.14767
+        },
+        "e_umag": {
+          "unit": "mag",
+          "value": null
+        },
+        "gFWHM": {
+          "unit": "pix",
+          "value": 5.4151
+        },
+        "gmag": {
+          "unit": "mag",
+          "value": 25.16411018371582
+        },
+        "iFWHM": {
+          "unit": "pix",
+          "value": -9.1191291391491e-36
+        },
+        "imag": {
+          "unit": "mag",
+          "value": null
+        },
+        "mClass": {
+          "unit": " ",
+          "value": 0.0
+        },
+        "rFWHM": {
+          "unit": "pix",
+          "value": 5.4151
+        },
+        "rmag": {
+          "unit": "mag",
+          "value": 24.679290771484375
+        },
+        "uFWHM": {
+          "unit": "pix",
+          "value": -9.1191291391491e-36
+        },
+        "umag": {
+          "unit": "mag",
+          "value": null
+        },
+        "zbest": {
+          "unit": " ",
+          "value": 0.10000000149011612
+        }
+      }
+    }
+  }
+}
