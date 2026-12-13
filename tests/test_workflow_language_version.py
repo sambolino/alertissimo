@@ -12,10 +12,10 @@ from alertissimo.orchestration.runtime.models import WorkflowRun
 
 def test_new_ir_defaults_to_current_and_round_trips_without_version_drift():
     workflow = WorkflowIR(steps=[])
-    assert workflow.dsl_version == CURRENT_DSL_VERSION == 39
+    assert workflow.dsl_version == CURRENT_DSL_VERSION == 40
     assert WorkflowIR.model_validate(workflow.model_dump()) == workflow
     assert WorkflowIR.model_validate_json(workflow.model_dump_json()) == workflow
-    assert WorkflowIR.model_json_schema()["properties"]["dsl_version"]["default"] == 39
+    assert WorkflowIR.model_json_schema()["properties"]["dsl_version"]["default"] == 40
 
 
 def test_unversioned_ir_loads_as_legacy_without_mutating_the_input():
@@ -35,7 +35,7 @@ def test_nested_and_adapter_deserialization_also_use_the_legacy_version():
     assert adapter.validate_python([{"steps": []}])[0].dsl_version == 1
     assert adapter.validate_json('[{"steps": []}]')[0].dsl_version == 1
     workflow = WorkflowIR(steps=[])
-    assert WorkflowRun(workflow=workflow, steps=()).workflow.dsl_version == 39
+    assert WorkflowRun(workflow=workflow, steps=()).workflow.dsl_version == 40
 
 
 @pytest.mark.parametrize("version", [0, -1, True, False, 1.0, "1", None])
@@ -641,13 +641,13 @@ def test_new_fragment_cannot_upgrade_away_an_unsafe_old_prefix():
     from alertissimo.orchestration.ir import FilterStep, ExistsPredicate, SemanticReference, LookupStep, Source, TargetSelector
     current = WorkflowIR(steps=[
         LookupStep(target=TargetSelector(ids=['A'], kind='object'), sources=[Source(broker='antares', origin='ztf')]),
-        FilterStep(predicate=ExistsPredicate(reference=SemanticReference(
-            semantic_type='crossmatch', producer='gaia_dr3', channel='antares', field_path='photometry.g.mag'))),
     ])
     # Simulate an in-memory object from the preceding runtime, rather than a
     # deserialization that would already refuse this folded prefix.
-    stale = current.model_copy(update={'dsl_version': 21})
-    with pytest.raises(SurfaceLoweringError, match='recompile from its DSL text'):
+    folded = FilterStep(predicate=ExistsPredicate(reference=SemanticReference(
+        semantic_type='crossmatch', producer='gaia_dr3', channel='antares', field_path='photometry.g.mag')))
+    stale = current.model_copy(update={'dsl_version': 21, 'steps': [*current.steps, folded]})
+    with pytest.raises(SurfaceLoweringError, match='version 22; recompile from its DSL text'):
         compile_surface_fragment(parse_surface_fragment('with crossmatch from gaia_dr3 via antares'), stale)
 
 
@@ -849,7 +849,7 @@ def test_lasair_sherlock_taxon_plans_from_match_class_and_old_spelling_is_reject
              'filter crossmatch@sdss_dr12:lasair.transient.classification.best.taxon = "snia"')
     current = validate_dsl(query, continue_from=None)
     assert current.plan is not None
-    assert current.compilation.workflow.dsl_version == 39
+    assert current.compilation.workflow.dsl_version == 40
     old = query.replace('transient.classification.best.taxon = "snia"',
                         'classification.assessment.sherlock.class = "SN"')
     rejected = validate_dsl(old, continue_from=None)
@@ -873,7 +873,7 @@ def test_v38_rubin_forced_flux_predicates_require_recompilation(expression):
     result = validate_dsl(program, continue_from=None)
     assert result.is_runnable, result.lowering_error
     workflow = result.compilation.workflow
-    assert workflow.dsl_version == 39
+    assert workflow.dsl_version == 40
     raw = workflow.model_dump(mode="json")
     raw["dsl_version"] = 38
     with pytest.raises(ValidationError, match="version 39; recompile"):
@@ -890,3 +890,19 @@ def test_v38_ztf_forced_photometry_stays_loadable():
     raw = result.compilation.workflow.model_dump(mode="json")
     raw["dsl_version"] = 38
     assert WorkflowIR.model_validate(raw).dsl_version == 38
+
+
+def test_v39_loads_with_valid_fixed_bands_and_refuses_out_of_domain_bands():
+    from alertissimo.api import validate_dsl
+
+    source = ("object ZTF23aaklqou from ztf via alerce\nwith lightcurve via alerce\n"
+              "filter count(measurement@ztf:alerce where photometry.g.psf.mag < 30) >= 1")
+    result = validate_dsl(source, continue_from=None)
+    assert result.is_runnable, result.lowering_error
+    raw = result.compilation.workflow.model_dump(mode="json")
+    raw["dsl_version"] = 39
+    assert WorkflowIR.model_validate_json(json.dumps(raw)).dsl_version == 39
+    condition = raw["steps"][-1]["predicate"]["left"]["condition"]
+    condition["left"]["field_path"] = "photometry.y.psf.mag"
+    with pytest.raises(ValidationError, match="version 40; recompile from its DSL text"):
+        WorkflowIR.model_validate_json(json.dumps(raw))

@@ -86,6 +86,8 @@ class _SemanticPaths(Protocol):
 
     def is_valid(self, semantic_path: str) -> bool: ...
 
+    def validate_fixed_bands(self, semantic_path: str, origins: tuple[str, ...]) -> None: ...
+
 
 _WORD = re.compile(r"[A-Za-z][A-Za-z0-9_-]*")
 
@@ -354,7 +356,15 @@ def resolve_order_reference(expression, surface, semantic_paths, *, base_workflo
         producer, channel = next(iter(products))
         reference = reference.model_copy(update={"producer": reference.producer or producer,
                                                  "channel": reference.channel or channel})
-    return reference.qualified_record_type + "." + reference.field_path
+    path = reference.qualified_record_type + "." + reference.field_path
+    _validate_fixed_bands(semantic_paths, path, surface.candidates.origins)
+    return path
+
+
+def _validate_fixed_bands(model: _SemanticPaths, path: str, origins: tuple[str, ...]) -> None:
+    validate = getattr(model, "validate_fixed_bands", None)
+    if validate is not None:
+        validate(path, origins)
 
 
 def _reference_display(reference: ReferenceExpression) -> str:
@@ -506,6 +516,7 @@ def _validate_expression_paths(
         field = ".".join(reference.path)
         try:
             reject_renamed_output_path(head + "." + field)
+            _validate_fixed_bands(model, head + "." + field, origins)
         except ValueError as exc:
             issues.append(SurfaceValidationIssue(severity=ValidationSeverity.ERROR, code=code,
                                                  message=str(exc), clause_index=clause_index))
@@ -634,6 +645,13 @@ def validate_surface_semantics(
                         head += "@" + (clause.source or "*") + (":" + broker if broker else "")
                     full_path = head + "." + component
                     replacement = renamed_output_path(full_path)
+                    try:
+                        _validate_fixed_bands(model, full_path, surface.candidates.origins)
+                    except ValueError as error:
+                        issues.append(SurfaceValidationIssue(
+                            severity=ValidationSeverity.ERROR, code="invalid_requirement_band",
+                            message=str(error), clause_index=index,
+                        ))
                     if replacement:
                         issues.append(SurfaceValidationIssue(
                             severity=ValidationSeverity.ERROR, code="unknown_requirement_component",
