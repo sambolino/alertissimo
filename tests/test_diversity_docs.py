@@ -117,3 +117,14 @@ def test_documentation_set_confirmations_match_the_classification_evidence():
                 for record in sets["set_lsst"]["programs"]["multi_classification"]["records"]
                 if record["semantic_type"] == "classification@sherlock:lasair"}
     assert sherlock["314003014107006318"] == "NT"
+
+
+def test_documentation_set_crossmatches_match_the_evidence():
+    evidence = json.loads((DOCS / "evidence" / "2026-12-12-crossmatch.json").read_text(encoding="utf-8"))
+    ztf = evidence["objects"]["set_ztf"]["programs"]
+    vsx = {record["object"] for record in ztf["alerce_crossmatch"]["records"]
+           if record["semantic_type"] == "crossmatch@vsx:alerce"}
+    assert vsx == {"ZTF20aaywnna"}
+    tns = {record["object"]: record["fields"]["identity.object_id"] for record in ztf["lasair_crossmatch"]["records"]
+           if record["semantic_type"] == "crossmatch@tns:lasair"}
+    assert tns["ZTF26aaonmha"] == "2018mtl" and tns["ZTF20aaywnna"] == "2019cgu"
