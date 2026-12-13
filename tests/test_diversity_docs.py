@@ -104,3 +104,16 @@ def test_documentation_set_tallies_support_the_negative_forced_flux_example():
     tallies = evidence["objects"]["set_lsst"]["programs"]["lasair_lightcurve"]["tallies"]
     negative_z = {obj: tally["negative_forced"].get("z", 0) for obj, tally in tallies.items()}
     assert {obj for obj, n in negative_z.items() if n} == {"170587117485817955", "314003014107006318"}
+
+
+def test_documentation_set_confirmations_match_the_classification_evidence():
+    evidence = json.loads((DOCS / "evidence" / "2026-12-12-classification.json").read_text(encoding="utf-8"))
+    sets = evidence["objects"]
+    assert sets["set_ztf"]["programs"]["multi_confirm_supernova"]["confirmed"] == [
+        "ZTF26aahjpbx", "ZTF26aaonmha", "ZTF26abbrrpr"]
+    assert sets["set_lsst"]["programs"]["multi_confirm_supernova"]["confirmed"] == [
+        "170032917163016282", "170503521580875964", "170587117485817955"]
+    sherlock = {record["object"]: record["fields"]["best.class"]
+                for record in sets["set_lsst"]["programs"]["multi_classification"]["records"]
+                if record["semantic_type"] == "classification@sherlock:lasair"}
+    assert sherlock["314003014107006318"] == "NT"
