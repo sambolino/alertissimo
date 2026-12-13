@@ -581,7 +581,7 @@ On Fink/Rubin, in fink-science 8.52.0, the SuperNNova binary processor can retur
 
 ### SIMBAD lookup failures
 
-Fink/Rubin copies the SIMBAD type into its embedded crossmatch assessment. Alertissimo treats `Fail` (lookup failure) and `nan` (missing type) as unknown in both places. The original AT 2026qhm capture preserves those values. See the [crossmatch document](crossmatch.md#9-limitations).
+Fink uses `Fail` for a failed SIMBAD lookup and ZTF can append an HTTP status. Alertissimo treats both forms as unknown on ZTF and Rubin. Rubin also treats `nan` as a missing type and applies the same rules to its embedded crossmatch assessment. Raw values stay in the receipts. The [12 December capture](evidence/2026-12-12-crossmatch.json) recorded `Fail 400`, `Fail 502` and `Fail 503` on ZTF.
 
 ### The weekly audit
 

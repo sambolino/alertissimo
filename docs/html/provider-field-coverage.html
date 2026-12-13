@@ -108,6 +108,7 @@
 <li><a href="#per-field-transform-options">Per-field transform options</a></li>
 <li><a href="#required-audit-trail">Required audit trail</a></li>
 <li><a href="#phase-2-item-10-names-assertion-coverage-and-routes">Phase 2 item 10: names, assertion coverage and routes</a><ul>
+<li><a href="#sherlock-catalogue-names-from-the-december-12-ztf-set">Sherlock catalogue names from the December 12 ZTF set</a></li>
 <li><a href="#alerce-catshtm-associations">ALeRCE catsHTM associations</a></li>
 </ul>
 </li>
@@ -2501,6 +2502,77 @@ not remove <code>d:x3hsp</code> or <code>d:x4lac</code>. They use the existing m
 and sentinel policy. A fixture's missing column did not establish an upstream
 limitation. Controlled tests cover populated and sentinel values; no new nonempty
 live match is claimed.</p>
+<h3 id="sherlock-catalogue-names-from-the-december-12-ztf-set">Sherlock catalogue names from the December 12 ZTF set<a class="headerlink" href="#sherlock-catalogue-names-from-the-december-12-ztf-set" title="Link to this section">#</a></h3>
+<p>The <a href="https://github.com/sambolino/alertissimo/blob/main/docs/diversity/evidence/2026-12-12-crossmatch.json">12 December extract</a> records
+these exact labels and matched-source IDs. The broker keeps its original label
+in <code>provenance.producer.name</code>. The source views establish the following
+producer qualifiers.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Native label</th>
+<th>Qualifier</th>
+<th>Evidence and limits</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>NED</code></td>
+<td><code>ned</code></td>
+<td>Sherlock's NED stream imports the same NASA/IPAC NED service credited for the existing family. The separate NED-D views retain <code>ned_d</code>.</td>
+</tr>
+<tr>
+<td><code>2MASS XSC</code></td>
+<td><code>twomass_xsc</code></td>
+<td>Sherlock's extended-source galaxy view is <code>tcs_view_galaxy_2mass_xsc_final</code>.</td>
+</tr>
+<tr>
+<td><code>Gaia DR2</code></td>
+<td><code>gaia_dr2</code></td>
+<td>The native label identifies DR2. DR3 has its own qualifier.</td>
+</tr>
+<tr>
+<td><code>GSC v2.3</code></td>
+<td><code>gsc_v2_3</code></td>
+<td>Sherlock's Guide Star Catalogue views and native label establish v2.3. ANTARES uses <code>gsc</code> with an unverified release.</td>
+</tr>
+<tr>
+<td><code>Million Quasars (MILLIQUAS) Catalog v5.2</code></td>
+<td><code>milliquas_v5_2</code></td>
+<td>The native release matches <a href="https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VII/280">VizieR VII/280</a>.</td>
+</tr>
+<tr>
+<td><code>2MASS/PS1</code></td>
+<td><code>2mass_ps1</code></td>
+<td>Composite view. Component releases and the source of individual fields are unverified.</td>
+</tr>
+<tr>
+<td><code>NED/SDSS/PS1</code></td>
+<td><code>ned_sdss_ps1</code></td>
+<td>Composite view. Component releases and the source of individual fields are unverified.</td>
+</tr>
+<tr>
+<td><code>NED/SDSS/MILLIQUAS/GAIA</code></td>
+<td><code>ned_sdss_milliquas_gaia</code></td>
+<td>Composite view. Component releases and the source of individual fields are unverified.</td>
+</tr>
+<tr>
+<td><code>NED/SDSS/MILLIQUAS/GSC/GAIA</code></td>
+<td><code>ned_sdss_milliquas_gsc_gaia</code></td>
+<td>Composite view. Component releases and the source of individual fields are unverified.</td>
+</tr>
+</tbody>
+</table>
+</div><p>The <a href="https://github.com/thespacedoctor/sherlock/blob/37ef9298925bc42680116984aeee6acd95f0fe52/sherlock/advanced_settings.yaml">Sherlock search configuration</a>
+identifies the NED stream, NED-D, 2MASS XSC and GSC views. The
+<a href="https://github.com/thespacedoctor/sherlock/blob/37ef9298925bc42680116984aeee6acd95f0fe52/sherlock/imports/ned.py">NED importer</a>
+identifies the upstream service for the stream. Composite names establish catalogue
+membership at the view level. Each composite yields one match record per broker
+row and the row's fields stay on that record.</p>
+<p>The successful archived Rubin responses use already covered names such as
+<code>DESI</code>. The 12 December Rubin set returned HTTP 400 at capture time. The new
+labels use the same Sherlock mapping on Rubin and are exercised offline against
+its object and Sherlock response shapes.</p>
 <h3 id="alerce-catshtm-associations">ALeRCE catsHTM associations<a class="headerlink" href="#alerce-catshtm-associations" title="Link to this section">#</a></h3>
 <p><code>with crossmatch via alerce</code> uses one <code>catshtm_crossmatch</code> call <strong>per candidate</strong>
 at <code>candidate.summary.position.ra/dec</code>, through the position owner also used by

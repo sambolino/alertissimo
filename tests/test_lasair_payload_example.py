@@ -320,6 +320,44 @@ def test_sherlock_route_aliases_keep_unknown_filters_unbanded(origin, endpoint, 
     assert "photometry.unbanded.mag" not in record.fields
 
 
+@pytest.mark.parametrize(("origin", "endpoint"), [
+    ("ztf", "object"), ("ztf", "objects"), ("ztf", "sherlock_objects"),
+    ("ztf", "sherlock_object"), ("ztf", "sherlock_position"),
+    ("lsst", "object"), ("lsst", "sherlock_object"), ("lsst", "sherlock_position"),
+])
+def test_sherlock_catalogue_names_from_december_crossmatch_capture(origin, endpoint):
+    evidence = Path(__file__).parents[1] / "docs/diversity/evidence/2026-12-12-crossmatch.json"
+    records = json.loads(evidence.read_text())["objects"]["set_ztf"]["programs"]["lasair_crossmatch"]["records"]
+    expected = {
+        "NED": "ned", "2MASS XSC": "twomass_xsc", "2MASS/PS1": "2mass_ps1",
+        "Gaia DR2": "gaia_dr2", "GSC v2.3": "gsc_v2_3",
+        "Million Quasars (MILLIQUAS) Catalog v5.2": "milliquas_v5_2",
+        "NED/SDSS/PS1": "ned_sdss_ps1", "NED/SDSS/MILLIQUAS/GAIA": "ned_sdss_milliquas_gaia",
+        "NED/SDSS/MILLIQUAS/GSC/GAIA": "ned_sdss_milliquas_gsc_gaia",
+    }
+    observed = {r["fields"].get("provenance.producer.name"): r["fields"].get("identity.object_id")
+                for r in records if r["semantic_type"] == "crossmatch@unknown:lasair"}
+    assert set(observed) == set(expected)
+
+    # Reconstruct only the native fields retained in the evidence extract.
+    oid = "ZTF20aaywnna" if origin == "ztf" else "170587117485817955"
+    for name, native_id in observed.items():
+        row = {"transient_object_id": oid, "catalogue_table_name": name, "catalogue_object_id": native_id}
+        if endpoint in {"object", "objects"}:
+            payload = ({"objectId": oid, "sherlock": row} if origin == "ztf" else
+                       {"diaObjectId": oid, "lasairData": {"sherlock": row}})
+            if endpoint == "objects":
+                payload = [payload]
+        else:
+            payload = {"crossmatches": [row]}
+        match, = (r for r in _build_endpoint_payload(payload, endpoint, origin=origin).records
+                  if r.semantic_type.startswith("crossmatch@"))
+        assert match.semantic_type == f"crossmatch@{expected[name]}:lasair"
+        assert match.get("provenance.producer.name") == name
+        assert match.get("provenance.producer.id") == expected[name]
+        assert match.get("identity.object_id") == native_id
+
+
 def test_sherlock_crossmatch_observed_producers_normalize():
     payload = {
         "crossmatches": [

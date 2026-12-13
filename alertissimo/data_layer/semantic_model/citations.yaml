@@ -67,6 +67,10 @@ services:
     references:
     - transient_name_server
 producers:
+  2mass_ps1:
+    references:
+    - skrutskie2006twomass
+    - chambers2016panstarrs
   3hsp:
     references:
     - chang2019hsp
@@ -141,6 +145,9 @@ producers:
     references:
     - samus2017gcvs
   gsc:
+    references:
+    - lasker2008gsc
+  gsc_v2_3:
     references:
     - lasker2008gsc
   hsc_v2:
@@ -221,6 +228,9 @@ producers:
   milliquas:
     references:
     - milliquas_release
+  milliquas_v5_2:
+    references:
+    - flesch2017milliquas
   milliquas_v8:
     references:
     - flesch2023milliquas
@@ -231,6 +241,24 @@ producers:
     references:
     - ned_service
     - steer2017nedd
+  ned_sdss_milliquas_gaia:
+    references:
+    - ned_service
+    - york2000sdss
+    - milliquas_release
+    - gaia2016mission
+  ned_sdss_milliquas_gsc_gaia:
+    references:
+    - ned_service
+    - york2000sdss
+    - milliquas_release
+    - lasker2008gsc
+    - gaia2016mission
+  ned_sdss_ps1:
+    references:
+    - ned_service
+    - york2000sdss
+    - chambers2016panstarrs
   nvss:
     references:
     - condon1998nvss
@@ -671,6 +699,15 @@ references:
     bibtex:
       title: Fink Science software
       author: Fink Science contributors
+  flesch2017milliquas:
+    text: Flesch (2017). The Million Quasars (Milliquas) catalogue, version 5.2. VizieR VII/280.
+    verified: true
+    citation_page: https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VII/280
+    verified_on: '2026-12-13'
+    bibtex:
+      title: The Million Quasars (Milliquas) catalogue, version 5.2
+      author: Flesch, Eric Wim
+      year: '2017'
   flesch2023milliquas:
     text: The Million Quasars (Milliquas) Catalogue, v8
     verified: true

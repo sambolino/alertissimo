@@ -1463,6 +1463,37 @@ and sentinel policy. A fixture's missing column did not establish an upstream
 limitation. Controlled tests cover populated and sentinel values; no new nonempty
 live match is claimed.
 
+### Sherlock catalogue names from the December 12 ZTF set
+
+The [12 December extract](diversity/evidence/2026-12-12-crossmatch.json) records
+these exact labels and matched-source IDs. The broker keeps its original label
+in `provenance.producer.name`. The source views establish the following
+producer qualifiers.
+
+| Native label | Qualifier | Evidence and limits |
+|---|---|---|
+| `NED` | `ned` | Sherlock's NED stream imports the same NASA/IPAC NED service credited for the existing family. The separate NED-D views retain `ned_d`. |
+| `2MASS XSC` | `twomass_xsc` | Sherlock's extended-source galaxy view is `tcs_view_galaxy_2mass_xsc_final`. |
+| `Gaia DR2` | `gaia_dr2` | The native label identifies DR2. DR3 has its own qualifier. |
+| `GSC v2.3` | `gsc_v2_3` | Sherlock's Guide Star Catalogue views and native label establish v2.3. ANTARES uses `gsc` with an unverified release. |
+| `Million Quasars (MILLIQUAS) Catalog v5.2` | `milliquas_v5_2` | The native release matches [VizieR VII/280](https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VII/280). |
+| `2MASS/PS1` | `2mass_ps1` | Composite view. Component releases and the source of individual fields are unverified. |
+| `NED/SDSS/PS1` | `ned_sdss_ps1` | Composite view. Component releases and the source of individual fields are unverified. |
+| `NED/SDSS/MILLIQUAS/GAIA` | `ned_sdss_milliquas_gaia` | Composite view. Component releases and the source of individual fields are unverified. |
+| `NED/SDSS/MILLIQUAS/GSC/GAIA` | `ned_sdss_milliquas_gsc_gaia` | Composite view. Component releases and the source of individual fields are unverified. |
+
+The [Sherlock search configuration](https://github.com/thespacedoctor/sherlock/blob/37ef9298925bc42680116984aeee6acd95f0fe52/sherlock/advanced_settings.yaml)
+identifies the NED stream, NED-D, 2MASS XSC and GSC views. The
+[NED importer](https://github.com/thespacedoctor/sherlock/blob/37ef9298925bc42680116984aeee6acd95f0fe52/sherlock/imports/ned.py)
+identifies the upstream service for the stream. Composite names establish catalogue
+membership at the view level. Each composite yields one match record per broker
+row and the row's fields stay on that record.
+
+The successful archived Rubin responses use already covered names such as
+`DESI`. The 12 December Rubin set returned HTTP 400 at capture time. The new
+labels use the same Sherlock mapping on Rubin and are exercised offline against
+its object and Sherlock response shapes.
+
 ### ALeRCE catsHTM associations
 
 `with crossmatch via alerce` uses one `catshtm_crossmatch` call **per candidate**
