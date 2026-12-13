@@ -1886,42 +1886,21 @@ transforms:
         : null
       skip_null: true
   crossmatch@simbad:fink.classification.assessment.catalogue.class:
-    objects#d:cdsxmatch:
+    objects#d:cdsxmatch: &simbad_class
+      requires_match:
+        field: d:cdsxmatch
+        pattern: '(?s)(?!Fail(?:[ \t]+[1-5][0-9]{2})?\Z).*'
       type: value_map
       map:
         Unknown: null
         ? ''
         : null
       skip_null: true
-    conesearch#d:cdsxmatch:
-      type: value_map
-      map:
-        Unknown: null
-        ? ''
-        : null
-      skip_null: true
-    sso#d:cdsxmatch:
-      type: value_map
-      map:
-        Unknown: null
-        Fail: null
-        ? ''
-        : null
-      skip_null: true
-    latests#d:cdsxmatch:
-      type: value_map
-      map:
-        Unknown: null
-        ? ''
-        : null
-      skip_null: true
-    anomaly#d:cdsxmatch:
-      type: value_map
-      map:
-        Unknown: null
-        ? ''
-        : null
-      skip_null: true
+      note: SIMBAD service failures are Fail or Fail followed by an HTTP status. The receipt preserves the native value.
+    conesearch#d:cdsxmatch: *simbad_class
+    sso#d:cdsxmatch: *simbad_class
+    latests#d:cdsxmatch: *simbad_class
+    anomaly#d:cdsxmatch: *simbad_class
   crossmatch@gcvs:fink.classification.assessment.catalogue.class:
     sso#d:gcvs:
       type: value_map

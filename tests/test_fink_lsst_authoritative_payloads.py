@@ -345,19 +345,20 @@ def test_empty_crossmatch_modules_create_no_records(endpoint):
     ("conesearch", "f:main_label_crossmatch", "classification@fink", "assessment.crossmatch.class"),
 ])
 def test_crossmatch_failure_is_unknown_but_native_labels_survive(endpoint, raw_field, semantic_type, leaf):
+    values = ["Fail", "Fail 429", "Fail 503", "nan", "QSO", "QSO?"]
     rows = [
         {"r:diaObjectId": object_id, "r:diaSourceId": object_id, raw_field: value}
-        for object_id, value in [(1, "Fail"), (2, "nan"), (3, "QSO")]
+        for object_id, value in enumerate(values, 1)
     ]
     execution = ExecutionResult(rows, InternalExecutionProvenance(
         InternalExecutionId("execution:crossmatch"), "fink", "lsst", endpoint,
     ))
     portfolios = build_portfolios_from_execution(execution, validate_semantic_model=True)
     records = [record for portfolio in portfolios for record in portfolio.records_of_type(semantic_type)]
-    assert [record.fields[leaf] for record in records if leaf in record.fields] == ["QSO"]
+    assert [record.fields[leaf] for record in records if leaf in record.fields] == ["QSO", "QSO?"]
     if semantic_type == "crossmatch@simbad:fink":
-        assert len(records) == 1
-    assert execution.payload[0][raw_field] == "Fail"
+        assert len(records) == 2
+    assert [row[raw_field] for row in execution.payload] == values
 
 
 def test_rubin_native_destinations_converge_with_alerce_and_antares():

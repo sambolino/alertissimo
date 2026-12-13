@@ -887,7 +887,7 @@ transforms:
   crossmatch@{producer}:lasair.provenance.producer.id:
     object#lasairData.sherlock.catalogue_table_name:
       type: value_map
-      map:
+      map: &sherlock_catalogues
         SDSS: sdss
         SDSS/2MASS/PS1: sdss_2mass_ps1
         2MASS PSC: twomass_psc
@@ -901,40 +901,23 @@ transforms:
         Gaia DR3: gaia_dr3
         DESI Legacy Survey DR10: legacy_survey_dr10
         DESI: desi
+        NED: ned
+        2MASS XSC: twomass_xsc
+        2MASS/PS1: 2mass_ps1
+        Gaia DR2: gaia_dr2
+        GSC v2.3: gsc_v2_3
+        Million Quasars (MILLIQUAS) Catalog v5.2: milliquas_v5_2
+        NED/SDSS/PS1: ned_sdss_ps1
+        NED/SDSS/MILLIQUAS/GAIA: ned_sdss_milliquas_gaia
+        NED/SDSS/MILLIQUAS/GSC/GAIA: ned_sdss_milliquas_gsc_gaia
       default: unknown
     sherlock_position_crossmatches#catalogue_table_name:
       type: value_map
-      map:
-        SDSS: sdss
-        SDSS/2MASS/PS1: sdss_2mass_ps1
-        2MASS PSC: twomass_psc
-        PanSTARRS DR1: panstarrs_dr1
-        PS1: panstarrs_dr1
-        NED D: ned_d
-        NED_D: ned_d
-        SDSS DR12 PhotoObjAll Table: sdss_dr12
-        SDSS/MILLIQUAS/GAIA/DESI/PS1: sdss_milliquas_gaia_desi_ps1
-        Million Quasars (MILLIQUAS) Catalog v8.0: milliquas_v8
-        Gaia DR3: gaia_dr3
-        DESI Legacy Survey DR10: legacy_survey_dr10
-        DESI: desi
+      map: *sherlock_catalogues
       default: unknown
     sherlock_object_crossmatches#catalogue_table_name:
       type: value_map
-      map:
-        SDSS: sdss
-        SDSS/2MASS/PS1: sdss_2mass_ps1
-        2MASS PSC: twomass_psc
-        PanSTARRS DR1: panstarrs_dr1
-        PS1: panstarrs_dr1
-        NED D: ned_d
-        NED_D: ned_d
-        SDSS DR12 PhotoObjAll Table: sdss_dr12
-        SDSS/MILLIQUAS/GAIA/DESI/PS1: sdss_milliquas_gaia_desi_ps1
-        Million Quasars (MILLIQUAS) Catalog v8.0: milliquas_v8
-        Gaia DR3: gaia_dr3
-        DESI Legacy Survey DR10: legacy_survey_dr10
-        DESI: desi
+      map: *sherlock_catalogues
       default: unknown
   crossmatch@{producer}:lasair.position.ra:
     object#lasairData.sherlock.raDeg:

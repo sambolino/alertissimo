@@ -342,6 +342,30 @@ def test_frozen_service_failures_are_never_scientific_values():
     )
 
 
+@pytest.mark.parametrize("endpoint", ["objects", "conesearch", "sso", "latests", "anomaly"])
+def test_simbad_service_failures_from_december_crossmatch_capture(endpoint):
+    evidence = ROOT.parent / "docs/diversity/evidence/2026-12-12-crossmatch.json"
+    records = json.loads(evidence.read_text())["objects"]["set_ztf"]["programs"]["fink_crossmatch"]["records"]
+    leaf = "classification.assessment.catalogue.class"
+    semantic_type = "crossmatch@simbad:fink"
+    captured = [(r["object"], r["fields"][leaf]) for r in records
+                if r["semantic_type"] == semantic_type and r["fields"][leaf].startswith("Fail ")]
+    assert {value for _, value in captured} == {"Fail 400", "Fail 502", "Fail 503"}
+
+    # The evidence extract records the native scalar and object ID, not the entire row.
+    values = captured + [("ZTF20aaaaaaa", value) for value in ("Fail", "Fail 429", "Unknown", "", "QSO?")]
+    for oid, value in values:
+        payload = [{"i:objectId": oid, "d:cdsxmatch": value}]
+        if endpoint == "sso":
+            payload[0]["sso_number"] = 1
+        execution = ExecutionResult(payload, InternalExecutionProvenance(
+            InternalExecutionId("execution:simbad"), "fink", "ztf", endpoint,
+        ))
+        portfolio, = build_portfolios_from_execution(execution, validate_semantic_model=True)
+        assert [r.get(leaf) for r in _records(portfolio, semantic_type)] == ([value] if value == "QSO?" else [])
+        assert execution.payload[0]["d:cdsxmatch"] == value
+
+
 def test_statistics_are_mapped_but_not_object_portfolios():
     document = yaml.safe_load(MAPPINGS.read_text(encoding="utf-8"))
     assert document["payloads"]["statistics"]["object_partition"] == {"mode": "none"}

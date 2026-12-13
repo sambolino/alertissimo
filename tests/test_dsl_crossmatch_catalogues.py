@@ -363,10 +363,21 @@ def test_unchanged_catalogue_names_keep_loading_old_workflows():
         assert WorkflowIR.model_validate({"steps": [step.model_dump()], "dsl_version": 13}).dsl_version == 13
 
 
-def test_audit_reports_new_sherlock_catalogues_without_guessing_a_mapping():
-    findings = sherlock_catalogue_findings("ztf", [{"crossmatches": [
-        {"catalogue_table_name": "New Catalogue 2030"}, {"catalogue_table_name": "Gaia DR3"}]}])
+@pytest.mark.parametrize("origin", ["ztf", "lsst"])
+def test_audit_reports_new_sherlock_catalogues_without_guessing_a_mapping(origin):
+    findings = sherlock_catalogue_findings(origin, [{"crossmatches": [
+        {"catalogue_table_name": "New Catalogue 2030"}, {"catalogue_table_name": "Gaia DR3"},
+        {"catalogue_table_name": "NED/SDSS/MILLIQUAS/GAIA"}, {"catalogue_table_name": "Gaia DR2"}]}])
     assert len(findings) == 1 and "New Catalogue 2030" in findings[0] and "unknown" in findings[0]
+
+
+@pytest.mark.parametrize(("origin", "oid"), [("ztf", "ZTF20aaywnna"), ("lsst", "170587117485817955")])
+@pytest.mark.parametrize("catalogue", ["ned", "2mass_ps1", "gsc_v2_3", "milliquas_v5_2", "ned_sdss_milliquas_gaia"])
+def test_reviewed_sherlock_catalogues_can_be_requested(graph, origin, oid, catalogue):
+    source = f"object {oid} from {origin} via lasair\nwith crossmatch from {catalogue} via lasair"
+    validated = validate_dsl(source, graph=graph, continue_from=None)
+    assert validated.is_runnable, validated
+    assert validated.compilation.workflow.steps[-1].catalog == catalogue
 
 
 def test_same_position_candidates_keep_receipt_ownership_even_after_empty_call(graph):

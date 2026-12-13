@@ -1120,11 +1120,15 @@ transforms:
       type: positive_float
     conesearch#r:y_scienceFluxMeanErr: *y_science_flux_mean_error
   classification@fink.assessment.crossmatch.class:
-    objects#f:main_label_crossmatch: &skip_crossmatch_failure
+    objects#f:main_label_crossmatch: &simbad_embedded_class
+      requires_match:
+        field: f:main_label_crossmatch
+        pattern: &simbad_success '(?s)(?!Fail(?:[ \t]+[1-5][0-9]{2})?\Z).*'
       type: value_map
-      map: {Fail: null, "nan": null}
+      map: &simbad_missing_type {"nan": null}
       skip_null: true
-    conesearch#f:main_label_crossmatch: *skip_crossmatch_failure
+      note: Embedded SIMBAD type. Fail with or without an HTTP status indicates a service failure.
+    conesearch#f:main_label_crossmatch: *simbad_embedded_class
   crossmatch@milliquas:fink.classification.assessment.catalogue.class:
     sources#f:xm_milliquas_type: {skip_null: true}
     conesearch#f:xm_milliquas_type: {skip_null: true}
@@ -1144,8 +1148,14 @@ transforms:
     sources#f:xm_vsx_Type: {skip_null: true}
     conesearch#f:xm_vsx_Type: {skip_null: true}
   crossmatch@simbad:fink.classification.assessment.catalogue.class:
-    sources#f:xm_simbad_otype: *skip_crossmatch_failure
-    conesearch#f:xm_simbad_otype: *skip_crossmatch_failure
+    sources#f:xm_simbad_otype: &simbad_class
+      requires_match:
+        field: f:xm_simbad_otype
+        pattern: *simbad_success
+      type: value_map
+      map: *simbad_missing_type
+      skip_null: true
+    conesearch#f:xm_simbad_otype: *simbad_class
   crossmatch@spicy:fink.classification.assessment.catalogue.class:
     sources#f:xm_spicy_class: {skip_null: true}
     conesearch#f:xm_spicy_class: {skip_null: true}

@@ -78,6 +78,7 @@ The matrix below lists every catalogue producer that at least one pair can deliv
 <!-- generated:crossmatch-matrix -->
 | Catalogue producer | ALeRCE ZTF | ALeRCE LSST | Fink ZTF | Fink LSST | Lasair ZTF | Lasair LSST | ANTARES ZTF | ANTARES LSST |
 |---|---|---|---|---|---|---|---|---|
+| `2mass_ps1` |  |  |  |  | IPMZLH | IPMZLH |  |  |
 | `3hsp` |  |  | I | L |  |  |  |  |
 | `4lac` |  |  | I | L |  |  |  |  |
 | `allwise` |  |  |  |  |  |  | IPML | IPML |
@@ -89,21 +90,26 @@ The matrix below lists every catalogue producer that at least one pair can deliv
 | `desi` |  |  |  |  | IPMZLH | IPMZLH |  |  |
 | `first` | P | P |  |  |  |  |  |  |
 | `gaia_dr1` | PAM | PAM | M |  |  |  | M |  |
-| `gaia_dr2` | PAM | PAM |  |  |  |  |  |  |
+| `gaia_dr2` | PAM | PAM |  |  | IPMZLH | IPMZLH |  |  |
 | `gaia_dr3` |  |  | IAL | IAL | IPMZLH | IPMZLH | IPAMZL | IPAMZL |
 | `gaia_dr3_variability` |  |  | L |  |  |  | IPL | IPL |
 | `galex_dr6plus7` | PM | PM |  |  |  |  |  |  |
 | `gcvs` |  |  | L | L |  |  |  |  |
 | `gsc` |  |  |  |  |  |  | IPAML | IPAML |
+| `gsc_v2_3` |  |  |  |  | IPMZLH | IPMZLH |  |  |
 | `hsc_v2` | IP | IP |  |  |  |  |  |  |
 | `iphas_dr2` | PM | PM |  |  |  |  |  |  |
 | `legacy_survey_dr10` |  |  |  |  | IPMZLH | IPMZLH |  |  |
 | `legacy_survey_dr8` |  |  |  | ZL |  |  |  |  |
 | `mangrove` |  |  | IZ | IZ |  |  |  |  |
 | `milliquas` |  |  |  | L |  |  |  | IPMZL |
+| `milliquas_v5_2` |  |  |  |  | IPMZLH | IPMZLH |  |  |
 | `milliquas_v8` |  |  |  |  | IPMZLH | IPMZLH |  |  |
-| `ned` | PZ | PZ |  |  |  |  |  | IPAMZL |
+| `ned` | PZ | PZ |  |  | IPMZLH | IPMZLH |  | IPAMZL |
 | `ned_d` |  |  |  |  | IPMZLH | IPMZLH |  |  |
+| `ned_sdss_milliquas_gaia` |  |  |  |  | IPMZLH | IPMZLH |  |  |
+| `ned_sdss_milliquas_gsc_gaia` |  |  |  |  | IPMZLH | IPMZLH |  |  |
+| `ned_sdss_ps1` |  |  |  |  | IPMZLH | IPMZLH |  |  |
 | `nvss` | P | P |  |  |  |  |  |  |
 | `panstarrs_dr1` |  |  | IML |  | IPMZLH | IPMZLH | IML |  |
 | `ptf_photometric_catalogue` | PM | PM |  |  |  |  |  |  |
@@ -121,7 +127,7 @@ The matrix below lists every catalogue producer that at least one pair can deliv
 | `spitzer_sage` | PM | PM |  |  |  |  |  |  |
 | `tns` |  |  | L | IZL | IPMZ | IP |  |  |
 | `twomass_psc` | PAM | PAM |  |  | IPMZLH | IPMZLH | IPAML |  |
-| `twomass_xsc` | PM | PM |  |  |  |  |  |  |
+| `twomass_xsc` | PM | PM |  |  | IPMZLH | IPMZLH |  |  |
 | `ucac4` | IP | IP |  |  |  |  |  |  |
 | `ukidss_dr10` | PL | PL |  |  |  |  |  |  |
 | `unwise` | PM | PM |  |  |  |  |  |  |
