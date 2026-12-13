@@ -145,16 +145,14 @@ endpoints:
     citations: [sherlock]
     path: /api/sherlock/object/
     method: POST
-    description: Retrieve Sherlock context for one or more comma-separated LSST diaObjectIds.
+    description: Retrieve Sherlock context for one LSST diaObjectId per request.
     headers: *id001
     params:
       objectId:
         required: true
         type: string
         bind: target_id
-        binding:
-          collection: csv
-        description: One or more comma-separated LSST diaObjectIds.
+        description: A single integer diaObjectId, sent as text in the form body.
       lite:
         required: false
         type: boolean

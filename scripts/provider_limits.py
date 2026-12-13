@@ -94,11 +94,16 @@ def render(state, *, providers=PROVIDERS, policy_path=POLICY):
         "- **Result ceiling** is the maximum rows in a single limited response. When the response reaches the ceiling, "
         "Alertissimo fails because more rows may exist.",
         "- **Scan cap** limits how many rows a provider reads before filtering. Alertissimo warns because an empty response can still be incomplete.",
-        "- **Client-managed paging** is followed by the provider's client. Alertissimo consumes the iterator until it ends.",
+        "- **Client-managed paging** is followed by the provider's client. Alertissimo materializes the entire ANTARES iterator. "
+        "There is no local row or page ceiling for it, so a wide cone can pull every locus in the cone.",
         "",
-        "Evidence calls also have run-wide planning and execution budgets. A policy stop means the search stopped before completeness was established.",
+        f"**Run-wide evidence budgets.** Alertissimo warns above {policy['evidence_soft_calls']} planned evidence calls "
+        f"and fails before exceeding {policy['evidence_max_calls']} actual evidence calls. "
+        f"A latest walk has its own ceiling of {policy['evidence_latest_walk_max_calls']} evidence calls. "
+        "A policy stop means the search stopped before completeness was established.",
         "",
         "The weekly audit checks declared requests and records availability. It reports differences for review and leaves the declarations for a normal PR.",
+        "Before merging an audit draft, the maintainer runs or approves the Documentation pages workflow on the draft branch and checks that it passes.",
         "",
     ]
     routes = list(declared_limits(providers))
@@ -111,18 +116,22 @@ def render(state, *, providers=PROVIDERS, policy_path=POLICY):
         ])
         for route in (item for item in routes if (item.broker, item.survey) == (broker, survey)):
             value = f"`{route.parameter}` = {route.value}" if route.parameter else "Provider iterator"
+            behaviour = _BEHAVIOUR[route.kind]
             if route.kind == "Page size":
-                value += f" (automatic default capped from {pagination['default_auto_page_size']} where applicable)"
+                value = f"{route.value} rows per page"
+                behaviour = f"Alertissimo asks for up to {route.value} rows per page and follows full pages"
+                if (broker, survey) == ("alerce", "lsst"):
+                    behaviour += f". The provider rejects more than {route.value}"
             if route.kind == "Scan cap":
                 value += " alert rows per HEALPix pixel"
             lines.append(f"| `{route.route}` | {_ROW[broker]} | {route.kind} | {value} | "
-                         f"{_BEHAVIOUR[route.kind]} | {_observation(state.get(route.key))} |")
+                         f"{behaviour} | {_observation(state.get(route.key))} |")
             if route.kind == "Page size":
-                lines.append(f"| `{route.route}` | {_ROW[broker]} | Pages followed | {pagination['max_auto_pages']} "
+                pages = pagination["max_auto_pages"]
+                maximum = int(route.value) * pages
+                lines.append(f"| `{route.route}` | {_ROW[broker]} | Pages followed | "
+                             f"{route.value} × {pages} = {maximum} {_ROW[broker]} rows per paginated execution "
                              "| Fail if another page is needed. Narrow the search | Local execution policy |")
-        lines.append(f"| Evidence calls | — | Run budget | Warn above {policy['evidence_soft_calls']}, "
-                     f"fail before exceeding {policy['evidence_max_calls']} (including latest walks at "
-                     f"{policy['evidence_latest_walk_max_calls']}) | Warn or fail as indicated | Local execution policy |")
         if (broker, survey) == ("fink", "lsst"):
             lines.extend(["", "`tags` and `resolver` are unused by Alertissimo capabilities."])
         lines.append("")

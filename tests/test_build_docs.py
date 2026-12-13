@@ -168,5 +168,11 @@ def test_provider_limits_audit_renders_state_and_html_without_editing_the_checko
     changes = audit_classifiers.limit_files(state)
     assert set(changes) == {"docs/limits-audit.json", "docs/limits.md", "docs/html/limits.html"}
     assert "Drift (2026-12-14). Controlled overlapping rows." in changes["docs/html/limits.html"]
+    limits = changes["docs/limits.md"]
+    assert "200 × 3 = 600 object rows per paginated execution" in limits
+    assert limits.count("1000 × 3 = 3000 object rows per paginated execution") == 3
+    assert limits.count("Run-wide evidence budgets") == 1
+    assert "There is no local row or page ceiling" in limits
+    assert "maintainer runs or approves the Documentation pages workflow" in limits
     assert provider_limits.STATE.read_text() == original
     assert "Controlled overlapping rows." not in provider_limits.PAGE.read_text()

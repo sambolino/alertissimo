@@ -30,6 +30,10 @@ from scripts.provider_limits import declared_limits
 
 ROOT = Path(__file__).resolve().parents[1]
 TITLE = "Classifier drift audit"
+AUDIT_DOCS_CHECK = (
+    "Before merging, run or approve the Documentation pages workflow on this draft branch "
+    "and verify that it passes."
+)
 ELIGIBLE_KINDS = {"model", "contextual", "broker_composite"}
 PENDING_START = "<!-- classifier-audit-unresolved\n"
 PENDING_END = "\n-->"
@@ -727,6 +731,8 @@ def publish(report, changes, *, repository, revision, now=None, issues=None):
         refs = json.loads(gh("api", f"repos/{repository}/git/matching-refs/heads/{branch}"))
         if not any(ref["ref"] == "refs/heads/" + branch for ref in refs):
             _api(repository, "git/refs", {"ref": "refs/heads/" + branch, "sha": commit["sha"]})
+        with body.open("a", encoding="utf-8") as stream:
+            stream.write("\n" + AUDIT_DOCS_CHECK + "\n")
         gh("pr", "create", "--repo", repository, "--base", "main", "--head", branch,
            "--draft", "--title", "Classifier drift: unreviewed additions " + day, "--body-file", str(body))
 
@@ -759,7 +765,8 @@ def publish_limits(changes, *, repository, revision):
     if not prs:
         gh("pr", "create", "--repo", repository, "--base", "main", "--head", branch, "--draft",
            "--title", "Refresh weekly provider limits audit",
-           "--body", "Updates the observed provider limits, the limits reference page, and its generated HTML.")
+           "--body", "Updates the observed provider limits, the limits reference page, and its generated HTML.\n\n"
+                     + AUDIT_DOCS_CHECK)
 
 
 def leap_second_notice(*, now=None):

@@ -73,10 +73,11 @@
 <li><strong>Pages followed</strong> is Alertissimo's ceiling on a paginated scan. When another page is required beyond that ceiling, Alertissimo fails and asks you to narrow the search.</li>
 <li><strong>Result ceiling</strong> is the maximum rows in a single limited response. When the response reaches the ceiling, Alertissimo fails because more rows may exist.</li>
 <li><strong>Scan cap</strong> limits how many rows a provider reads before filtering. Alertissimo warns because an empty response can still be incomplete.</li>
-<li><strong>Client-managed paging</strong> is followed by the provider's client. Alertissimo consumes the iterator until it ends.</li>
+<li><strong>Client-managed paging</strong> is followed by the provider's client. Alertissimo materializes the entire ANTARES iterator. There is no local row or page ceiling for it, so a wide cone can pull every locus in the cone.</li>
 </ul>
-<p>Evidence calls also have run-wide planning and execution budgets. A policy stop means the search stopped before completeness was established.</p>
-<p>The weekly audit checks declared requests and records availability. It reports differences for review and leaves the declarations for a normal PR.</p>
+<p><strong>Run-wide evidence budgets.</strong> Alertissimo warns above 200 planned evidence calls and fails before exceeding 1000 actual evidence calls. A latest walk has its own ceiling of 1000 evidence calls. A policy stop means the search stopped before completeness was established.</p>
+<p>The weekly audit checks declared requests and records availability. It reports differences for review and leaves the declarations for a normal PR.
+Before merging an audit draft, the maintainer runs or approves the Documentation pages workflow on the draft branch and checks that it passes.</p>
 <h2 id="alerce-lsst">alerce / LSST<a class="headerlink" href="#alerce-lsst" title="Link to this section">#</a></h2>
 <div class="table-wrap"><table>
 <thead>
@@ -94,24 +95,16 @@
 <td><code>query_objects</code></td>
 <td>object</td>
 <td>Page size</td>
-<td><code>page_size</code> = 200 (automatic default capped from 1000 where applicable)</td>
-<td>Follow another page after a full page</td>
+<td>200 rows per page</td>
+<td>Alertissimo asks for up to 200 rows per page and follows full pages. The provider rejects more than 200</td>
 <td>Verified (2026-12-13). Pages returned 200 and 200 rows, with zero overlapping rows when ordered by oid. 201 rejected (HTTP 422).</td>
 </tr>
 <tr>
 <td><code>query_objects</code></td>
 <td>object</td>
 <td>Pages followed</td>
-<td>3</td>
+<td>200 × 3 = 600 object rows per paginated execution</td>
 <td>Fail if another page is needed. Narrow the search</td>
-<td>Local execution policy</td>
-</tr>
-<tr>
-<td>Evidence calls</td>
-<td>—</td>
-<td>Run budget</td>
-<td>Warn above 200, fail before exceeding 1000 (including latest walks at 1000)</td>
-<td>Warn or fail as indicated</td>
 <td>Local execution policy</td>
 </tr>
 </tbody>
@@ -133,24 +126,16 @@
 <td><code>query_objects</code></td>
 <td>object</td>
 <td>Page size</td>
-<td><code>page_size</code> = 1000 (automatic default capped from 1000 where applicable)</td>
-<td>Follow another page after a full page</td>
+<td>1000 rows per page</td>
+<td>Alertissimo asks for up to 1000 rows per page and follows full pages</td>
 <td>Verified (2026-12-13). Pages returned 1000 and 1000 rows, with zero overlapping rows. 1001 accepted (1001 rows).</td>
 </tr>
 <tr>
 <td><code>query_objects</code></td>
 <td>object</td>
 <td>Pages followed</td>
-<td>3</td>
+<td>1000 × 3 = 3000 object rows per paginated execution</td>
 <td>Fail if another page is needed. Narrow the search</td>
-<td>Local execution policy</td>
-</tr>
-<tr>
-<td>Evidence calls</td>
-<td>—</td>
-<td>Run budget</td>
-<td>Warn above 200, fail before exceeding 1000 (including latest walks at 1000)</td>
-<td>Warn or fail as indicated</td>
 <td>Local execution policy</td>
 </tr>
 </tbody>
@@ -184,14 +169,6 @@
 <td>Consume the iterator until the provider ends it</td>
 <td>Not measurable (2026-12-13). Availability not yet probed.</td>
 </tr>
-<tr>
-<td>Evidence calls</td>
-<td>—</td>
-<td>Run budget</td>
-<td>Warn above 200, fail before exceeding 1000 (including latest walks at 1000)</td>
-<td>Warn or fail as indicated</td>
-<td>Local execution policy</td>
-</tr>
 </tbody>
 </table>
 </div><h2 id="antares-ztf">antares / ZTF<a class="headerlink" href="#antares-ztf" title="Link to this section">#</a></h2>
@@ -223,14 +200,6 @@
 <td>Consume the iterator until the provider ends it</td>
 <td>Not measurable (2026-12-13). Availability not yet probed.</td>
 </tr>
-<tr>
-<td>Evidence calls</td>
-<td>—</td>
-<td>Run budget</td>
-<td>Warn above 200, fail before exceeding 1000 (including latest walks at 1000)</td>
-<td>Warn or fail as indicated</td>
-<td>Local execution policy</td>
-</tr>
 </tbody>
 </table>
 </div><h2 id="fink-lsst">fink / LSST<a class="headerlink" href="#fink-lsst" title="Link to this section">#</a></h2>
@@ -253,14 +222,6 @@
 <td><code>n</code> = 100 alert rows per HEALPix pixel</td>
 <td>Warn that the provider may have scanned an incomplete population</td>
 <td>Not measurable (2026-12-13). Availability not yet probed.</td>
-</tr>
-<tr>
-<td>Evidence calls</td>
-<td>—</td>
-<td>Run budget</td>
-<td>Warn above 200, fail before exceeding 1000 (including latest walks at 1000)</td>
-<td>Warn or fail as indicated</td>
-<td>Local execution policy</td>
 </tr>
 </tbody>
 </table>
@@ -302,14 +263,6 @@
 <td>Fail when the returned row count reaches the ceiling</td>
 <td>Verified (2026-12-13). Requested 3, received 3 alert rows.</td>
 </tr>
-<tr>
-<td>Evidence calls</td>
-<td>—</td>
-<td>Run budget</td>
-<td>Warn above 200, fail before exceeding 1000 (including latest walks at 1000)</td>
-<td>Warn or fail as indicated</td>
-<td>Local execution policy</td>
-</tr>
 </tbody>
 </table>
 </div><h2 id="lasair-lsst">lasair / LSST<a class="headerlink" href="#lasair-lsst" title="Link to this section">#</a></h2>
@@ -329,24 +282,16 @@
 <td><code>query</code></td>
 <td>object</td>
 <td>Page size</td>
-<td><code>limit</code> = 1000 (automatic default capped from 1000 where applicable)</td>
-<td>Follow another page after a full page</td>
+<td>1000 rows per page</td>
+<td>Alertissimo asks for up to 1000 rows per page and follows full pages</td>
 <td>Unavailable (2026-12-13). Credentials were unavailable for the initial check.</td>
 </tr>
 <tr>
 <td><code>query</code></td>
 <td>object</td>
 <td>Pages followed</td>
-<td>3</td>
+<td>1000 × 3 = 3000 object rows per paginated execution</td>
 <td>Fail if another page is needed. Narrow the search</td>
-<td>Local execution policy</td>
-</tr>
-<tr>
-<td>Evidence calls</td>
-<td>—</td>
-<td>Run budget</td>
-<td>Warn above 200, fail before exceeding 1000 (including latest walks at 1000)</td>
-<td>Warn or fail as indicated</td>
 <td>Local execution policy</td>
 </tr>
 </tbody>
@@ -368,24 +313,16 @@
 <td><code>query</code></td>
 <td>object</td>
 <td>Page size</td>
-<td><code>limit</code> = 1000 (automatic default capped from 1000 where applicable)</td>
-<td>Follow another page after a full page</td>
+<td>1000 rows per page</td>
+<td>Alertissimo asks for up to 1000 rows per page and follows full pages</td>
 <td>Unavailable (2026-12-13). Credentials were unavailable for the initial check.</td>
 </tr>
 <tr>
 <td><code>query</code></td>
 <td>object</td>
 <td>Pages followed</td>
-<td>3</td>
+<td>1000 × 3 = 3000 object rows per paginated execution</td>
 <td>Fail if another page is needed. Narrow the search</td>
-<td>Local execution policy</td>
-</tr>
-<tr>
-<td>Evidence calls</td>
-<td>—</td>
-<td>Run budget</td>
-<td>Warn above 200, fail before exceeding 1000 (including latest walks at 1000)</td>
-<td>Warn or fail as indicated</td>
 <td>Local execution policy</td>
 </tr>
 </tbody>

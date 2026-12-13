@@ -1,6 +1,8 @@
 from alertissimo.data_layer.runtime.serialization import portfolio_to_dict
 from examples.build_lasair_portfolio import build_example_portfolio
-from tools.portfolio_browser import _field_tree, _semantic_type_parts, render_portfolio_html
+from tools.portfolio_browser import _field_tree, _fields_tree, _semantic_type_parts, render_portfolio_html
+
+import pytest
 
 
 def test_browser_renders_content_and_escapes_values():
@@ -25,7 +27,21 @@ def test_browser_renders_content_and_escapes_values():
 
 def test_field_tree_nests_dot_path_segments():
     tree = _field_tree({"photometry.g.psf.mag": 18.2})
-    assert tree["photometry"]["g"]["psf"]["mag"] == 18.2
+    assert tree["photometry"].children["g"].children["psf"].children["mag"].value == 18.2
+
+
+@pytest.mark.parametrize("paths", [
+    [("position.ra", 121.4), ("position.ra.error", 0.04)],
+    [("position.ra.error", 0.04), ("position.ra", 121.4)],
+])
+def test_field_can_have_both_a_value_and_children(paths):
+    fields = dict(paths)
+    fields["decision"] = {"code": "<check>"}
+    page = _fields_tree(fields)
+    assert 'data-search="position.ra ra 121.4 ' in page
+    assert 'data-search="position.ra.error error 0.04 ' in page
+    assert "&lt;check&gt;" in page
+    assert "decision.code" not in page
 
 
 def test_semantic_type_parts_are_tolerant():
