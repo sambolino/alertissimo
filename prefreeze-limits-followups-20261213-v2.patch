@@ -1,0 +1,164 @@
+diff --git a/tests/test_orchestration_binding.py b/tests/test_orchestration_binding.py
+index 9c9f38c2933541e8655b9db629104a069522aee6..bbb590229254975c1272f21fc12c0cdf8beec9e9 100644
+--- a/tests/test_orchestration_binding.py
++++ b/tests/test_orchestration_binding.py
+@@ -248,7 +248,7 @@ def test_lasair_sherlock_physical_bindings_are_registry_driven():
+         GetClassificationStep(target=TargetSelector(ids=["123"], kind="object")),
+         plan("lasair", "lsst", "sherlock_object"), registry,
+     )
+-    lsst_batch = bind_endpoint(
++    lsst_calls = bind_endpoint_calls(
+         GetCrossmatchStep(target=TargetSelector(ids=["123", "456"], kind="object")),
+         plan("lasair", "lsst", "sherlock_object"), registry,
+     )
+@@ -256,8 +256,8 @@ def test_lasair_sherlock_physical_bindings_are_registry_driven():
+     assert ztf_scalar.params == {"objectId": "ZTF-A"}
+     assert ztf_batch.params == {"objectIds": "ZTF-A,ZTF-B"}
+     assert lsst_scalar.params == {"objectId": "123"}
+-    assert lsst_batch.params == {"objectId": "123,456"}
+-    assert lsst_batch.endpoint_plan.endpoint == "sherlock_object"
++    assert [call.params for call in lsst_calls] == [{"objectId": "123"}, {"objectId": "456"}]
++    assert all(call.endpoint_plan.endpoint == "sherlock_object" for call in lsst_calls)
+ 
+ 
+ def test_collection_limit_is_enforced_before_execution():
+diff --git a/tests/test_orchestration_normalization.py b/tests/test_orchestration_normalization.py
+index b0aebde67a74e1cb941db79ced3a8553bbf15c63..d0bd8b4b19aa4786dac3facf961f9156725813d1 100644
+--- a/tests/test_orchestration_normalization.py
++++ b/tests/test_orchestration_normalization.py
+@@ -369,76 +369,56 @@ def test_one_multi_id_execution_normalizes_to_two_object_portfolios():
+     [("ztf", "sherlock_objects", "objectIds"),
+      ("lsst", "sherlock_object", "objectId")],
+ )
+-def test_synthetic_lasair_sherlock_aggregate_keeps_two_objects_separate(
++def test_synthetic_lasair_sherlock_receipts_keep_two_objects_separate(
+     origin, endpoint, physical_name
+ ):
+     """Synthetic contract: no provider capture or entity resolution is involved."""
+     from alertissimo.data_layer.execution import EndpointRegistry
+-    from alertissimo.orchestration.binding import bind_endpoint
++    from alertissimo.orchestration.binding import bind_endpoint_calls
+     from alertissimo.orchestration.ir import GetCrossmatchStep
+ 
+-    payload = {
+-        "classifications": {
+-            "A": ["SN", "description A"],
+-            "B": ["AGN", "description B"],
+-        },
+-        "crossmatches": [
+-            {"transient_object_id": "A", "catalogue_table_name": "Gaia DR3",
+-             "catalogue_object_id": "catalogue-A"},
+-            {"transient_object_id": "B", "catalogue_table_name": "Gaia DR3",
+-             "catalogue_object_id": "catalogue-B"},
+-        ],
+-    }
++    ids = ("A", "B") if origin == "ztf" else ("123", "456")
++    classes = dict(zip(ids, ("SN", "AGN"), strict=True))
+     plan = EndpointPlan(broker="lasair", origin=origin, endpoint=endpoint)
+-    call = bind_endpoint(
+-        GetCrossmatchStep(target=TargetSelector(ids=["A", "B"], kind="object")), plan, EndpointRegistry()
++    calls = bind_endpoint_calls(
++        GetCrossmatchStep(target=TargetSelector(ids=list(ids), kind="object")), plan, EndpointRegistry()
+     )
+-    assert call.params == {physical_name: "A,B"}  # one bound physical call
+-
+-    provenance = InternalExecutionProvenance(
+-        InternalExecutionId(f"execution:lasair:{origin}:sherlock:synthetic"),
+-        "lasair", origin, endpoint, params=call.params,
+-    )
+-    execution = ExecutionResult(payload=payload, execution_provenance=provenance)
+-    executions = (execution,)
+-    assert len(executions) == 1
++    groups = (ids,) if origin == "ztf" else tuple((object_id,) for object_id in ids)
++    assert [call.params for call in calls] == [{physical_name: ",".join(group)} for group in groups]
++    executions = []
++    for index, (call, group) in enumerate(zip(calls, groups, strict=True)):
++        payload = {
++            "classifications": {object_id: [classes[object_id], f"description {object_id}"]
++                                for object_id in group},
++            "crossmatches": [
++                {"transient_object_id": object_id, "catalogue_table_name": "Gaia DR3",
++                 "catalogue_object_id": f"catalogue-{object_id}"}
++                for object_id in group
++            ],
++        }
++        provenance = InternalExecutionProvenance(
++            InternalExecutionId(f"execution:lasair:{origin}:sherlock:synthetic:{index}"),
++            "lasair", origin, endpoint, params=call.params,
++        )
++        executions.append(ExecutionResult(payload=payload, execution_provenance=provenance))
+     normalized = normalize_step_execution(
+-        StepExecutionResult(step_index=0, executions=executions)
++        StepExecutionResult(step_index=0, executions=tuple(executions))
+     )
+-    assert len(normalized.executions) == 1  # one ExecutionPortfolioResult
+-    wrapper = normalized.executions[0]
+-    assert len(wrapper.portfolios) == 2
+-    assert len({p.internal_portfolio_id for p in wrapper.portfolios}) == 2
+-
+-    raw_ids_by_index = {
+-        "sherlock_object_classifications": ("A", "B"),
+-        "sherlock_objects_classifications": ("A", "B"),
+-        "sherlock_object_crossmatches": ("A", "B"),
+-        "sherlock_objects_crossmatches": ("A", "B"),
+-    }
++    assert len({portfolio.internal_portfolio_id for portfolio in normalized.portfolios}) == len(ids)
++    payload_keys = {f"{endpoint}_classifications", f"{endpoint}_crossmatches"}
+     seen = set()
+-    for portfolio in wrapper.portfolios:
+-        raw_ids = {
+-            raw_ids_by_index[record.internal_source.payload_key][
+-                record.internal_source.payload_index
+-            ]
+-            for record in portfolio.records
+-            if record.internal_source is not None
+-            and record.internal_source.payload_key in raw_ids_by_index
+-        }
+-        assert len(raw_ids) == 1
+-        (transient_id,) = tuple(raw_ids)
+-        seen.add(transient_id)
+-        assert {r.internal_source.payload_key.split("_")[-1]
+-                for r in portfolio.records if r.internal_source is not None} >= {
+-                    "classifications", "crossmatches"
+-                }
+-        assert portfolio.executions == (provenance,)
+-        assert portfolio.edges == ()  # no composition/entity-resolution stage
+-        catalogue_ids = {
+-            r.fields.get("identity.object_id") for r in portfolio.records
+-            if r.semantic_type == "crossmatch@gaia_dr3:lasair"
+-        }
+-        assert catalogue_ids == {f"catalogue-{transient_id}"}
+-        assert transient_id not in catalogue_ids
+-    assert seen == {"A", "B"}
++    for wrapper, execution, group in zip(normalized.executions, executions, groups, strict=True):
++        assert len(wrapper.portfolios) == len(group)
++        for portfolio in wrapper.portfolios:
++            sources = [record.internal_source for record in portfolio.records
++                       if record.internal_source is not None and record.internal_source.payload_key in payload_keys]
++            transient_id, = {group[source.payload_index] for source in sources}
++            seen.add(transient_id)
++            assert {source.payload_key for source in sources} == payload_keys
++            assert all(source.internal_execution_id == execution.internal_execution_id for source in sources)
++            assert portfolio.executions == (execution.execution_provenance,)
++            assert portfolio.edges == ()
++            catalogue_ids = {record.fields.get("identity.object_id") for record in portfolio.records
++                             if record.semantic_type == "crossmatch@gaia_dr3:lasair"}
++            assert catalogue_ids == {f"catalogue-{transient_id}"}
++    assert seen == set(ids)
+diff --git a/tests/test_orchestration_planner.py b/tests/test_orchestration_planner.py
+index c0860231282ae7a081a9aabe44c95fb6e4f56d6b..590b83959791cf313b801bb6cbe3f47bf25c8342 100644
+--- a/tests/test_orchestration_planner.py
++++ b/tests/test_orchestration_planner.py
+@@ -466,10 +466,9 @@ def test_lasair_crossmatch_plans_full_recipe_with_survey_target_encoding(graph,
+     assert all(plan.required for plan in plans)
+     assert plans[1].request_params["lite"] is False
+     _assert_resolves(plans)
++    # Rubin uses singular object and Sherlock calls. ZTF batches both.
++    expected_ids = [",".join(ids)] if origin == "ztf" else list(ids)
+     for plan in plans:
+-        # LSST object context is singular; its Sherlock route explicitly binds
+-        # CSV despite the singular endpoint name. ZTF batches both calls.
+-        expected_ids = [",".join(ids)] if origin == "ztf" or plan.endpoint == associations else list(ids)
+         calls = bind_endpoint_calls(step, plan, EndpointRegistry())
+         assert [call.params[parameter] for call in calls] == expected_ids
+         if plan.endpoint == associations:
