@@ -1,0 +1,782 @@
+diff --git a/alertissimo/data_layer/providers/fink/lsst/mappings.yaml b/alertissimo/data_layer/providers/fink/lsst/mappings.yaml
+index fc282ae9181c33dae4ca1338657d32cee6fa012d..103817dcac4c2d0e43d213f7f840d3e7e2654c8c 100644
+--- a/alertissimo/data_layer/providers/fink/lsst/mappings.yaml
++++ b/alertissimo/data_layer/providers/fink/lsst/mappings.yaml
+@@ -1120,11 +1120,15 @@ transforms:
+       type: positive_float
+     conesearch#r:y_scienceFluxMeanErr: *y_science_flux_mean_error
+   classification@fink.assessment.crossmatch.class:
+-    objects#f:main_label_crossmatch: &skip_crossmatch_failure
++    objects#f:main_label_crossmatch: &simbad_embedded_class
++      requires_match:
++        field: f:main_label_crossmatch
++        pattern: &simbad_success '(?s)(?!Fail(?:[ \t]+[1-5][0-9]{2})?\Z).*'
+       type: value_map
+-      map: {Fail: null, "nan": null}
++      map: &simbad_missing_type {"nan": null}
+       skip_null: true
+-    conesearch#f:main_label_crossmatch: *skip_crossmatch_failure
++      note: Embedded SIMBAD type. Fail with or without an HTTP status indicates a service failure.
++    conesearch#f:main_label_crossmatch: *simbad_embedded_class
+   crossmatch@milliquas:fink.classification.assessment.catalogue.class:
+     sources#f:xm_milliquas_type: {skip_null: true}
+     conesearch#f:xm_milliquas_type: {skip_null: true}
+@@ -1144,8 +1148,14 @@ transforms:
+     sources#f:xm_vsx_Type: {skip_null: true}
+     conesearch#f:xm_vsx_Type: {skip_null: true}
+   crossmatch@simbad:fink.classification.assessment.catalogue.class:
+-    sources#f:xm_simbad_otype: *skip_crossmatch_failure
+-    conesearch#f:xm_simbad_otype: *skip_crossmatch_failure
++    sources#f:xm_simbad_otype: &simbad_class
++      requires_match:
++        field: f:xm_simbad_otype
++        pattern: *simbad_success
++      type: value_map
++      map: *simbad_missing_type
++      skip_null: true
++    conesearch#f:xm_simbad_otype: *simbad_class
+   crossmatch@spicy:fink.classification.assessment.catalogue.class:
+     sources#f:xm_spicy_class: {skip_null: true}
+     conesearch#f:xm_spicy_class: {skip_null: true}
+diff --git a/alertissimo/data_layer/providers/fink/ztf/mappings.yaml b/alertissimo/data_layer/providers/fink/ztf/mappings.yaml
+index 729d2ae215a21c2daa464aca299c598d036c23bf..f54f6794e7223fe166c5fdfbe16c9bba2b8b4daa 100644
+--- a/alertissimo/data_layer/providers/fink/ztf/mappings.yaml
++++ b/alertissimo/data_layer/providers/fink/ztf/mappings.yaml
+@@ -1886,42 +1886,21 @@ transforms:
+         : null
+       skip_null: true
+   crossmatch@simbad:fink.classification.assessment.catalogue.class:
+-    objects#d:cdsxmatch:
+-      type: value_map
+-      map:
+-        Unknown: null
+-        ? ''
+-        : null
+-      skip_null: true
+-    conesearch#d:cdsxmatch:
+-      type: value_map
+-      map:
+-        Unknown: null
+-        ? ''
+-        : null
+-      skip_null: true
+-    sso#d:cdsxmatch:
+-      type: value_map
+-      map:
+-        Unknown: null
+-        Fail: null
+-        ? ''
+-        : null
+-      skip_null: true
+-    latests#d:cdsxmatch:
+-      type: value_map
+-      map:
+-        Unknown: null
+-        ? ''
+-        : null
+-      skip_null: true
+-    anomaly#d:cdsxmatch:
++    objects#d:cdsxmatch: &simbad_class
++      requires_match:
++        field: d:cdsxmatch
++        pattern: '(?s)(?!Fail(?:[ \t]+[1-5][0-9]{2})?\Z).*'
+       type: value_map
+       map:
+         Unknown: null
+         ? ''
+         : null
+       skip_null: true
++      note: SIMBAD service failures are Fail or Fail followed by an HTTP status. The receipt preserves the native value.
++    conesearch#d:cdsxmatch: *simbad_class
++    sso#d:cdsxmatch: *simbad_class
++    latests#d:cdsxmatch: *simbad_class
++    anomaly#d:cdsxmatch: *simbad_class
+   crossmatch@gcvs:fink.classification.assessment.catalogue.class:
+     sso#d:gcvs:
+       type: value_map
+diff --git a/alertissimo/data_layer/providers/lasair/lsst/mappings.yaml b/alertissimo/data_layer/providers/lasair/lsst/mappings.yaml
+index 983c15afd58fa6395fe6c042dacea9120c64fd21..8adb772a8aaac4c752df15148393b1b0fee59628 100644
+--- a/alertissimo/data_layer/providers/lasair/lsst/mappings.yaml
++++ b/alertissimo/data_layer/providers/lasair/lsst/mappings.yaml
+@@ -887,7 +887,7 @@ transforms:
+   crossmatch@{producer}:lasair.provenance.producer.id:
+     object#lasairData.sherlock.catalogue_table_name:
+       type: value_map
+-      map:
++      map: &sherlock_catalogues
+         SDSS: sdss
+         SDSS/2MASS/PS1: sdss_2mass_ps1
+         2MASS PSC: twomass_psc
+@@ -901,40 +901,23 @@ transforms:
+         Gaia DR3: gaia_dr3
+         DESI Legacy Survey DR10: legacy_survey_dr10
+         DESI: desi
++        NED: ned
++        2MASS XSC: twomass_xsc
++        2MASS/PS1: 2mass_ps1
++        Gaia DR2: gaia_dr2
++        GSC v2.3: gsc_v2_3
++        Million Quasars (MILLIQUAS) Catalog v5.2: milliquas_v5_2
++        NED/SDSS/PS1: ned_sdss_ps1
++        NED/SDSS/MILLIQUAS/GAIA: ned_sdss_milliquas_gaia
++        NED/SDSS/MILLIQUAS/GSC/GAIA: ned_sdss_milliquas_gsc_gaia
+       default: unknown
+     sherlock_position_crossmatches#catalogue_table_name:
+       type: value_map
+-      map:
+-        SDSS: sdss
+-        SDSS/2MASS/PS1: sdss_2mass_ps1
+-        2MASS PSC: twomass_psc
+-        PanSTARRS DR1: panstarrs_dr1
+-        PS1: panstarrs_dr1
+-        NED D: ned_d
+-        NED_D: ned_d
+-        SDSS DR12 PhotoObjAll Table: sdss_dr12
+-        SDSS/MILLIQUAS/GAIA/DESI/PS1: sdss_milliquas_gaia_desi_ps1
+-        Million Quasars (MILLIQUAS) Catalog v8.0: milliquas_v8
+-        Gaia DR3: gaia_dr3
+-        DESI Legacy Survey DR10: legacy_survey_dr10
+-        DESI: desi
++      map: *sherlock_catalogues
+       default: unknown
+     sherlock_object_crossmatches#catalogue_table_name:
+       type: value_map
+-      map:
+-        SDSS: sdss
+-        SDSS/2MASS/PS1: sdss_2mass_ps1
+-        2MASS PSC: twomass_psc
+-        PanSTARRS DR1: panstarrs_dr1
+-        PS1: panstarrs_dr1
+-        NED D: ned_d
+-        NED_D: ned_d
+-        SDSS DR12 PhotoObjAll Table: sdss_dr12
+-        SDSS/MILLIQUAS/GAIA/DESI/PS1: sdss_milliquas_gaia_desi_ps1
+-        Million Quasars (MILLIQUAS) Catalog v8.0: milliquas_v8
+-        Gaia DR3: gaia_dr3
+-        DESI Legacy Survey DR10: legacy_survey_dr10
+-        DESI: desi
++      map: *sherlock_catalogues
+       default: unknown
+   crossmatch@{producer}:lasair.position.ra:
+     object#lasairData.sherlock.raDeg:
+diff --git a/alertissimo/data_layer/providers/lasair/ztf/mappings.yaml b/alertissimo/data_layer/providers/lasair/ztf/mappings.yaml
+index d8c427c1f24c2795d8d9d1e62a823f05013bca6d..2fd1a65ffbdff5d3a67691d4870100381d45244e 100644
+--- a/alertissimo/data_layer/providers/lasair/ztf/mappings.yaml
++++ b/alertissimo/data_layer/providers/lasair/ztf/mappings.yaml
+@@ -674,7 +674,7 @@ transforms:
+   crossmatch@{producer}:lasair.provenance.producer.id:
+     object#sherlock.catalogue_table_name:
+       type: value_map
+-      map: &id004
++      map: &sherlock_catalogues
+         SDSS: sdss
+         SDSS/2MASS/PS1: sdss_2mass_ps1
+         2MASS PSC: twomass_psc
+@@ -688,35 +688,31 @@ transforms:
+         Gaia DR3: gaia_dr3
+         DESI Legacy Survey DR10: legacy_survey_dr10
+         DESI: desi
++        NED: ned
++        2MASS XSC: twomass_xsc
++        2MASS/PS1: 2mass_ps1
++        Gaia DR2: gaia_dr2
++        GSC v2.3: gsc_v2_3
++        Million Quasars (MILLIQUAS) Catalog v5.2: milliquas_v5_2
++        NED/SDSS/PS1: ned_sdss_ps1
++        NED/SDSS/MILLIQUAS/GAIA: ned_sdss_milliquas_gaia
++        NED/SDSS/MILLIQUAS/GSC/GAIA: ned_sdss_milliquas_gsc_gaia
+       default: unknown
+     sherlock_position_crossmatches#catalogue_table_name:
+       type: value_map
+-      map: *id004
++      map: *sherlock_catalogues
+       default: unknown
+     sherlock_objects_crossmatches#catalogue_table_name:
+       type: value_map
+-      map: *id004
++      map: *sherlock_catalogues
+       default: unknown
+     sherlock_object_crossmatches#catalogue_table_name:
+       type: value_map
+-      map: *id004
++      map: *sherlock_catalogues
+       default: unknown
+     objects#sherlock.catalogue_table_name:
+       type: value_map
+-      map:
+-        SDSS: sdss
+-        SDSS/2MASS/PS1: sdss_2mass_ps1
+-        2MASS PSC: twomass_psc
+-        PanSTARRS DR1: panstarrs_dr1
+-        PS1: panstarrs_dr1
+-        NED D: ned_d
+-        NED_D: ned_d
+-        SDSS DR12 PhotoObjAll Table: sdss_dr12
+-        SDSS/MILLIQUAS/GAIA/DESI/PS1: sdss_milliquas_gaia_desi_ps1
+-        Million Quasars (MILLIQUAS) Catalog v8.0: milliquas_v8
+-        Gaia DR3: gaia_dr3
+-        DESI Legacy Survey DR10: legacy_survey_dr10
+-        DESI: desi
++      map: *sherlock_catalogues
+       default: unknown
+   crossmatch@{producer}:lasair.position.ra:
+     object#sherlock.raDeg:
+diff --git a/alertissimo/data_layer/semantic_model/citations.yaml b/alertissimo/data_layer/semantic_model/citations.yaml
+index b7d7a908d6b60c4d6ddbb414cd454a7d09498c1e..a3ad0a30fe038f0ab502ad98d133eef6c386c309 100644
+--- a/alertissimo/data_layer/semantic_model/citations.yaml
++++ b/alertissimo/data_layer/semantic_model/citations.yaml
+@@ -67,6 +67,10 @@ services:
+     references:
+     - transient_name_server
+ producers:
++  2mass_ps1:
++    references:
++    - skrutskie2006twomass
++    - chambers2016panstarrs
+   3hsp:
+     references:
+     - chang2019hsp
+@@ -143,6 +147,9 @@ producers:
+   gsc:
+     references:
+     - lasker2008gsc
++  gsc_v2_3:
++    references:
++    - lasker2008gsc
+   hsc_v2:
+     references:
+     - whitmore2016hsc
+@@ -221,6 +228,9 @@ producers:
+   milliquas:
+     references:
+     - milliquas_release
++  milliquas_v5_2:
++    references:
++    - flesch2017milliquas
+   milliquas_v8:
+     references:
+     - flesch2023milliquas
+@@ -231,6 +241,24 @@ producers:
+     references:
+     - ned_service
+     - steer2017nedd
++  ned_sdss_milliquas_gaia:
++    references:
++    - ned_service
++    - york2000sdss
++    - milliquas_release
++    - gaia2016mission
++  ned_sdss_milliquas_gsc_gaia:
++    references:
++    - ned_service
++    - york2000sdss
++    - milliquas_release
++    - lasker2008gsc
++    - gaia2016mission
++  ned_sdss_ps1:
++    references:
++    - ned_service
++    - york2000sdss
++    - chambers2016panstarrs
+   nvss:
+     references:
+     - condon1998nvss
+@@ -671,6 +699,15 @@ references:
+     bibtex:
+       title: Fink Science software
+       author: Fink Science contributors
++  flesch2017milliquas:
++    text: Flesch (2017). The Million Quasars (Milliquas) catalogue, version 5.2. VizieR VII/280.
++    verified: true
++    citation_page: https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VII/280
++    verified_on: '2026-12-13'
++    bibtex:
++      title: The Million Quasars (Milliquas) catalogue, version 5.2
++      author: Flesch, Eric Wim
++      year: '2017'
+   flesch2023milliquas:
+     text: The Million Quasars (Milliquas) Catalogue, v8
+     verified: true
+diff --git a/docs/diversity/classification.md b/docs/diversity/classification.md
+index a90a74e48cf94efc41f100f121faa28e0466d1f0..66acfb0e6aa805d46399916f03637cba25051beb 100644
+--- a/docs/diversity/classification.md
++++ b/docs/diversity/classification.md
+@@ -581,7 +581,7 @@ On Fink/Rubin, in fink-science 8.52.0, the SuperNNova binary processor can retur
+ 
+ ### SIMBAD lookup failures
+ 
+-Fink/Rubin copies the SIMBAD type into its embedded crossmatch assessment. Alertissimo treats `Fail` (lookup failure) and `nan` (missing type) as unknown in both places. The original AT 2026qhm capture preserves those values. See the [crossmatch document](crossmatch.md#9-limitations).
++Fink uses `Fail` for a failed SIMBAD lookup and ZTF can append an HTTP status. Alertissimo treats both forms as unknown on ZTF and Rubin. Rubin also treats `nan` as a missing type and applies the same rules to its embedded crossmatch assessment. Raw values stay in the receipts. The [12 December capture](evidence/2026-12-12-crossmatch.json) recorded `Fail 400`, `Fail 502` and `Fail 503` on ZTF.
+ 
+ ### The weekly audit
+ 
+diff --git a/docs/diversity/crossmatch.md b/docs/diversity/crossmatch.md
+index 18efa6b2104137178f50ff95f6a56c0b132f9dd1..785c37b60c7ca5511432535ec68e6c70b188102a 100644
+--- a/docs/diversity/crossmatch.md
++++ b/docs/diversity/crossmatch.md
+@@ -78,6 +78,7 @@ The matrix below lists every catalogue producer that at least one pair can deliv
+ <!-- generated:crossmatch-matrix -->
+ | Catalogue producer | ALeRCE ZTF | ALeRCE LSST | Fink ZTF | Fink LSST | Lasair ZTF | Lasair LSST | ANTARES ZTF | ANTARES LSST |
+ |---|---|---|---|---|---|---|---|---|
++| `2mass_ps1` |  |  |  |  | IPMZLH | IPMZLH |  |  |
+ | `3hsp` |  |  | I | L |  |  |  |  |
+ | `4lac` |  |  | I | L |  |  |  |  |
+ | `allwise` |  |  |  |  |  |  | IPML | IPML |
+@@ -89,21 +90,26 @@ The matrix below lists every catalogue producer that at least one pair can deliv
+ | `desi` |  |  |  |  | IPMZLH | IPMZLH |  |  |
+ | `first` | P | P |  |  |  |  |  |  |
+ | `gaia_dr1` | PAM | PAM | M |  |  |  | M |  |
+-| `gaia_dr2` | PAM | PAM |  |  |  |  |  |  |
++| `gaia_dr2` | PAM | PAM |  |  | IPMZLH | IPMZLH |  |  |
+ | `gaia_dr3` |  |  | IAL | IAL | IPMZLH | IPMZLH | IPAMZL | IPAMZL |
+ | `gaia_dr3_variability` |  |  | L |  |  |  | IPL | IPL |
+ | `galex_dr6plus7` | PM | PM |  |  |  |  |  |  |
+ | `gcvs` |  |  | L | L |  |  |  |  |
+ | `gsc` |  |  |  |  |  |  | IPAML | IPAML |
++| `gsc_v2_3` |  |  |  |  | IPMZLH | IPMZLH |  |  |
+ | `hsc_v2` | IP | IP |  |  |  |  |  |  |
+ | `iphas_dr2` | PM | PM |  |  |  |  |  |  |
+ | `legacy_survey_dr10` |  |  |  |  | IPMZLH | IPMZLH |  |  |
+ | `legacy_survey_dr8` |  |  |  | ZL |  |  |  |  |
+ | `mangrove` |  |  | IZ | IZ |  |  |  |  |
+ | `milliquas` |  |  |  | L |  |  |  | IPMZL |
++| `milliquas_v5_2` |  |  |  |  | IPMZLH | IPMZLH |  |  |
+ | `milliquas_v8` |  |  |  |  | IPMZLH | IPMZLH |  |  |
+-| `ned` | PZ | PZ |  |  |  |  |  | IPAMZL |
++| `ned` | PZ | PZ |  |  | IPMZLH | IPMZLH |  | IPAMZL |
+ | `ned_d` |  |  |  |  | IPMZLH | IPMZLH |  |  |
++| `ned_sdss_milliquas_gaia` |  |  |  |  | IPMZLH | IPMZLH |  |  |
++| `ned_sdss_milliquas_gsc_gaia` |  |  |  |  | IPMZLH | IPMZLH |  |  |
++| `ned_sdss_ps1` |  |  |  |  | IPMZLH | IPMZLH |  |  |
+ | `nvss` | P | P |  |  |  |  |  |  |
+ | `panstarrs_dr1` |  |  | IML |  | IPMZLH | IPMZLH | IML |  |
+ | `ptf_photometric_catalogue` | PM | PM |  |  |  |  |  |  |
+@@ -121,7 +127,7 @@ The matrix below lists every catalogue producer that at least one pair can deliv
+ | `spitzer_sage` | PM | PM |  |  |  |  |  |  |
+ | `tns` |  |  | L | IZL | IPMZ | IP |  |  |
+ | `twomass_psc` | PAM | PAM |  |  | IPMZLH | IPMZLH | IPAML |  |
+-| `twomass_xsc` | PM | PM |  |  |  |  |  |  |
++| `twomass_xsc` | PM | PM |  |  | IPMZLH | IPMZLH |  |  |
+ | `ucac4` | IP | IP |  |  |  |  |  |  |
+ | `ukidss_dr10` | PL | PL |  |  |  |  |  |  |
+ | `unwise` | PM | PM |  |  |  |  |  |  |
+diff --git a/docs/html/classification-diversity.html b/docs/html/classification-diversity.html
+index b5207909232a632ba1a7b81043606c942ce216bd..fc6f45aa650419af2feaa0d66a596b701af0a26c 100644
+--- a/docs/html/classification-diversity.html
++++ b/docs/html/classification-diversity.html
+@@ -1146,7 +1146,7 @@ Lineage is a <code>--derived_from--&gt;</code> edge from the classification reco
+ <p>On Fink/ZTF, SuperNNova (both contests), the random-forest Ia model, the kilonova model and the microlensing model use <code>0.0</code> for alerts they do not score. Alertissimo treats exact zero as unknown, including a genuine zero score, because the native output cannot distinguish the two. The raw values stay in receipts. This follows the same rule as the anomaly score.</p>
+ <p>On Fink/Rubin, in fink-science 8.52.0, the SuperNNova binary processor can return zero for a batch whose formatted light curves are empty. The early-Ia random forest returns <code>-1</code> when it cannot fit the features. CATS fills unscored probability vectors with zeros, and Alertissimo already treats the resulting zero maximum as unknown. The score changes above apply to ZTF. See <a href="https://github.com/astrolabsoftware/fink-science/blob/8.52.0/fink_science/rubin/snn/processor.py">SuperNNova</a>, <a href="https://github.com/astrolabsoftware/fink-science/blob/8.52.0/fink_science/rubin/random_forest_snia/processor.py">early Ia</a> and <a href="https://github.com/astrolabsoftware/fink-science/blob/8.52.0/fink_science/rubin/cats/processor.py">CATS</a>.</p>
+ <h3 id="simbad-lookup-failures">SIMBAD lookup failures<a class="headerlink" href="#simbad-lookup-failures" title="Link to this section">#</a></h3>
+-<p>Fink/Rubin copies the SIMBAD type into its embedded crossmatch assessment. Alertissimo treats <code>Fail</code> (lookup failure) and <code>nan</code> (missing type) as unknown in both places. The original AT 2026qhm capture preserves those values. See the <a href="crossmatch-diversity.html#9-limitations">crossmatch document</a>.</p>
++<p>Fink uses <code>Fail</code> for a failed SIMBAD lookup and ZTF can append an HTTP status. Alertissimo treats both forms as unknown on ZTF and Rubin. Rubin also treats <code>nan</code> as a missing type and applies the same rules to its embedded crossmatch assessment. Raw values stay in the receipts. The <a href="https://github.com/sambolino/alertissimo/blob/main/docs/diversity/evidence/2026-12-12-crossmatch.json">12 December capture</a> recorded <code>Fail 400</code>, <code>Fail 502</code> and <code>Fail 503</code> on ZTF.</p>
+ <h3 id="the-weekly-audit">The weekly audit<a class="headerlink" href="#the-weekly-audit" title="Link to this section">#</a></h3>
+ <p>A scheduled check compares every pair's live classifier outputs with its inventory and reports new labels, new producers, new versions and labels that disappeared, so that new vocabulary gets reviewed. It reports in a rolling issue and may open a draft pull request for safe additions; nothing is merged without a maintainer's review.</p>
+ <details class="callout for-astronomers"><summary>For astronomers</summary><p>
+diff --git a/docs/html/crossmatch-diversity.html b/docs/html/crossmatch-diversity.html
+index 951af4b77227c7ce3740970592088daa702d403e..ee32399db1674910bafa4fc84e45ba70ca76ca41 100644
+--- a/docs/html/crossmatch-diversity.html
++++ b/docs/html/crossmatch-diversity.html
+@@ -205,6 +205,17 @@ Alertissimo names catalogues as <strong>family plus release</strong> (<code>gaia
+ </thead>
+ <tbody>
+ <tr>
++<td><code>2mass_ps1</code></td>
++<td></td>
++<td></td>
++<td></td>
++<td></td>
++<td>IPMZLH</td>
++<td>IPMZLH</td>
++<td></td>
++<td></td>
++</tr>
++<tr>
+ <td><code>3hsp</code></td>
+ <td></td>
+ <td></td>
+@@ -331,8 +342,8 @@ Alertissimo names catalogues as <strong>family plus release</strong> (<code>gaia
+ <td>PAM</td>
+ <td></td>
+ <td></td>
+-<td></td>
+-<td></td>
++<td>IPMZLH</td>
++<td>IPMZLH</td>
+ <td></td>
+ <td></td>
+ </tr>
+@@ -392,6 +403,17 @@ Alertissimo names catalogues as <strong>family plus release</strong> (<code>gaia
+ <td>IPAML</td>
+ </tr>
+ <tr>
++<td><code>gsc_v2_3</code></td>
++<td></td>
++<td></td>
++<td></td>
++<td></td>
++<td>IPMZLH</td>
++<td>IPMZLH</td>
++<td></td>
++<td></td>
++</tr>
++<tr>
+ <td><code>hsc_v2</code></td>
+ <td>IP</td>
+ <td>IP</td>
+@@ -458,6 +480,17 @@ Alertissimo names catalogues as <strong>family plus release</strong> (<code>gaia
+ <td>IPMZL</td>
+ </tr>
+ <tr>
++<td><code>milliquas_v5_2</code></td>
++<td></td>
++<td></td>
++<td></td>
++<td></td>
++<td>IPMZLH</td>
++<td>IPMZLH</td>
++<td></td>
++<td></td>
++</tr>
++<tr>
+ <td><code>milliquas_v8</code></td>
+ <td></td>
+ <td></td>
+@@ -474,8 +507,8 @@ Alertissimo names catalogues as <strong>family plus release</strong> (<code>gaia
+ <td>PZ</td>
+ <td></td>
+ <td></td>
+-<td></td>
+-<td></td>
++<td>IPMZLH</td>
++<td>IPMZLH</td>
+ <td></td>
+ <td>IPAMZL</td>
+ </tr>
+@@ -491,6 +524,39 @@ Alertissimo names catalogues as <strong>family plus release</strong> (<code>gaia
+ <td></td>
+ </tr>
+ <tr>
++<td><code>ned_sdss_milliquas_gaia</code></td>
++<td></td>
++<td></td>
++<td></td>
++<td></td>
++<td>IPMZLH</td>
++<td>IPMZLH</td>
++<td></td>
++<td></td>
++</tr>
++<tr>
++<td><code>ned_sdss_milliquas_gsc_gaia</code></td>
++<td></td>
++<td></td>
++<td></td>
++<td></td>
++<td>IPMZLH</td>
++<td>IPMZLH</td>
++<td></td>
++<td></td>
++</tr>
++<tr>
++<td><code>ned_sdss_ps1</code></td>
++<td></td>
++<td></td>
++<td></td>
++<td></td>
++<td>IPMZLH</td>
++<td>IPMZLH</td>
++<td></td>
++<td></td>
++</tr>
++<tr>
+ <td><code>nvss</code></td>
+ <td>P</td>
+ <td>P</td>
+@@ -683,8 +749,8 @@ Alertissimo names catalogues as <strong>family plus release</strong> (<code>gaia
+ <td>PM</td>
+ <td></td>
+ <td></td>
+-<td></td>
+-<td></td>
++<td>IPMZLH</td>
++<td>IPMZLH</td>
+ <td></td>
+ <td></td>
+ </tr>
+diff --git a/docs/html/provider-field-coverage.html b/docs/html/provider-field-coverage.html
+index 58add89f230cdcaf33bea9c3590e0ff84cc2767d..b58dabd16fe4742342551adab28d008ebdd36172 100644
+--- a/docs/html/provider-field-coverage.html
++++ b/docs/html/provider-field-coverage.html
+@@ -108,6 +108,7 @@
+ <li><a href="#per-field-transform-options">Per-field transform options</a></li>
+ <li><a href="#required-audit-trail">Required audit trail</a></li>
+ <li><a href="#phase-2-item-10-names-assertion-coverage-and-routes">Phase 2 item 10: names, assertion coverage and routes</a><ul>
++<li><a href="#sherlock-catalogue-names-from-the-december-12-ztf-set">Sherlock catalogue names from the December 12 ZTF set</a></li>
+ <li><a href="#alerce-catshtm-associations">ALeRCE catsHTM associations</a></li>
+ </ul>
+ </li>
+@@ -2501,6 +2502,77 @@ not remove <code>d:x3hsp</code> or <code>d:x4lac</code>. They use the existing m
+ and sentinel policy. A fixture's missing column did not establish an upstream
+ limitation. Controlled tests cover populated and sentinel values; no new nonempty
+ live match is claimed.</p>
++<h3 id="sherlock-catalogue-names-from-the-december-12-ztf-set">Sherlock catalogue names from the December 12 ZTF set<a class="headerlink" href="#sherlock-catalogue-names-from-the-december-12-ztf-set" title="Link to this section">#</a></h3>
++<p>The <a href="https://github.com/sambolino/alertissimo/blob/main/docs/diversity/evidence/2026-12-12-crossmatch.json">12 December extract</a> records
++these exact labels and matched-source IDs. The broker keeps its original label
++in <code>provenance.producer.name</code>. The source views establish the following
++producer qualifiers.</p>
++<div class="table-wrap"><table>
++<thead>
++<tr>
++<th>Native label</th>
++<th>Qualifier</th>
++<th>Evidence and limits</th>
++</tr>
++</thead>
++<tbody>
++<tr>
++<td><code>NED</code></td>
++<td><code>ned</code></td>
++<td>Sherlock's NED stream imports the same NASA/IPAC NED service credited for the existing family. The separate NED-D views retain <code>ned_d</code>.</td>
++</tr>
++<tr>
++<td><code>2MASS XSC</code></td>
++<td><code>twomass_xsc</code></td>
++<td>Sherlock's extended-source galaxy view is <code>tcs_view_galaxy_2mass_xsc_final</code>.</td>
++</tr>
++<tr>
++<td><code>Gaia DR2</code></td>
++<td><code>gaia_dr2</code></td>
++<td>The native label identifies DR2. DR3 has its own qualifier.</td>
++</tr>
++<tr>
++<td><code>GSC v2.3</code></td>
++<td><code>gsc_v2_3</code></td>
++<td>Sherlock's Guide Star Catalogue views and native label establish v2.3. ANTARES uses <code>gsc</code> with an unverified release.</td>
++</tr>
++<tr>
++<td><code>Million Quasars (MILLIQUAS) Catalog v5.2</code></td>
++<td><code>milliquas_v5_2</code></td>
++<td>The native release matches <a href="https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VII/280">VizieR VII/280</a>.</td>
++</tr>
++<tr>
++<td><code>2MASS/PS1</code></td>
++<td><code>2mass_ps1</code></td>
++<td>Composite view. Component releases and the source of individual fields are unverified.</td>
++</tr>
++<tr>
++<td><code>NED/SDSS/PS1</code></td>
++<td><code>ned_sdss_ps1</code></td>
++<td>Composite view. Component releases and the source of individual fields are unverified.</td>
++</tr>
++<tr>
++<td><code>NED/SDSS/MILLIQUAS/GAIA</code></td>
++<td><code>ned_sdss_milliquas_gaia</code></td>
++<td>Composite view. Component releases and the source of individual fields are unverified.</td>
++</tr>
++<tr>
++<td><code>NED/SDSS/MILLIQUAS/GSC/GAIA</code></td>
++<td><code>ned_sdss_milliquas_gsc_gaia</code></td>
++<td>Composite view. Component releases and the source of individual fields are unverified.</td>
++</tr>
++</tbody>
++</table>
++</div><p>The <a href="https://github.com/thespacedoctor/sherlock/blob/37ef9298925bc42680116984aeee6acd95f0fe52/sherlock/advanced_settings.yaml">Sherlock search configuration</a>
++identifies the NED stream, NED-D, 2MASS XSC and GSC views. The
++<a href="https://github.com/thespacedoctor/sherlock/blob/37ef9298925bc42680116984aeee6acd95f0fe52/sherlock/imports/ned.py">NED importer</a>
++identifies the upstream service for the stream. Composite names establish catalogue
++membership at the view level. Each composite yields one match record per broker
++row and the row's fields stay on that record.</p>
++<p>The successful archived Rubin responses use already covered names such as
++<code>DESI</code>. The 12 December Rubin set returned HTTP 400 at capture time. The new
++labels use the same Sherlock mapping on Rubin and are exercised offline against
++its object and Sherlock response shapes.</p>
+ <h3 id="alerce-catshtm-associations">ALeRCE catsHTM associations<a class="headerlink" href="#alerce-catshtm-associations" title="Link to this section">#</a></h3>
+ <p><code>with crossmatch via alerce</code> uses one <code>catshtm_crossmatch</code> call <strong>per candidate</strong>
+ at <code>candidate.summary.position.ra/dec</code>, through the position owner also used by
+diff --git a/docs/provider_field_coverage.md b/docs/provider_field_coverage.md
+index fca3e0cd7a038344634ac1ef85b66b09ca05903f..d1486e1aa36dbf743482c2e7c1cba7d434c60f86 100644
+--- a/docs/provider_field_coverage.md
++++ b/docs/provider_field_coverage.md
+@@ -1463,6 +1463,37 @@ and sentinel policy. A fixture's missing column did not establish an upstream
+ limitation. Controlled tests cover populated and sentinel values; no new nonempty
+ live match is claimed.
+ 
++### Sherlock catalogue names from the December 12 ZTF set
++
++The [12 December extract](diversity/evidence/2026-12-12-crossmatch.json) records
++these exact labels and matched-source IDs. The broker keeps its original label
++in `provenance.producer.name`. The source views establish the following
++producer qualifiers.
++
++| Native label | Qualifier | Evidence and limits |
++|---|---|---|
++| `NED` | `ned` | Sherlock's NED stream imports the same NASA/IPAC NED service credited for the existing family. The separate NED-D views retain `ned_d`. |
++| `2MASS XSC` | `twomass_xsc` | Sherlock's extended-source galaxy view is `tcs_view_galaxy_2mass_xsc_final`. |
++| `Gaia DR2` | `gaia_dr2` | The native label identifies DR2. DR3 has its own qualifier. |
++| `GSC v2.3` | `gsc_v2_3` | Sherlock's Guide Star Catalogue views and native label establish v2.3. ANTARES uses `gsc` with an unverified release. |
++| `Million Quasars (MILLIQUAS) Catalog v5.2` | `milliquas_v5_2` | The native release matches [VizieR VII/280](https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VII/280). |
++| `2MASS/PS1` | `2mass_ps1` | Composite view. Component releases and the source of individual fields are unverified. |
++| `NED/SDSS/PS1` | `ned_sdss_ps1` | Composite view. Component releases and the source of individual fields are unverified. |
++| `NED/SDSS/MILLIQUAS/GAIA` | `ned_sdss_milliquas_gaia` | Composite view. Component releases and the source of individual fields are unverified. |
++| `NED/SDSS/MILLIQUAS/GSC/GAIA` | `ned_sdss_milliquas_gsc_gaia` | Composite view. Component releases and the source of individual fields are unverified. |
++
++The [Sherlock search configuration](https://github.com/thespacedoctor/sherlock/blob/37ef9298925bc42680116984aeee6acd95f0fe52/sherlock/advanced_settings.yaml)
++identifies the NED stream, NED-D, 2MASS XSC and GSC views. The
++[NED importer](https://github.com/thespacedoctor/sherlock/blob/37ef9298925bc42680116984aeee6acd95f0fe52/sherlock/imports/ned.py)
++identifies the upstream service for the stream. Composite names establish catalogue
++membership at the view level. Each composite yields one match record per broker
++row and the row's fields stay on that record.
++
++The successful archived Rubin responses use already covered names such as
++`DESI`. The 12 December Rubin set returned HTTP 400 at capture time. The new
++labels use the same Sherlock mapping on Rubin and are exercised offline against
++its object and Sherlock response shapes.
++
+ ### ALeRCE catsHTM associations
+ 
+ `with crossmatch via alerce` uses one `catshtm_crossmatch` call **per candidate**
+diff --git a/tests/test_dsl_crossmatch_catalogues.py b/tests/test_dsl_crossmatch_catalogues.py
+index 5cc0e1e01e07d786d9704c51f0ab4caf68a1d27e..194c0d0e79bd3051aca8db35b101de67a030e204 100644
+--- a/tests/test_dsl_crossmatch_catalogues.py
++++ b/tests/test_dsl_crossmatch_catalogues.py
+@@ -363,12 +363,23 @@ def test_unchanged_catalogue_names_keep_loading_old_workflows():
+         assert WorkflowIR.model_validate({"steps": [step.model_dump()], "dsl_version": 13}).dsl_version == 13
+ 
+ 
+-def test_audit_reports_new_sherlock_catalogues_without_guessing_a_mapping():
+-    findings = sherlock_catalogue_findings("ztf", [{"crossmatches": [
+-        {"catalogue_table_name": "New Catalogue 2030"}, {"catalogue_table_name": "Gaia DR3"}]}])
++@pytest.mark.parametrize("origin", ["ztf", "lsst"])
++def test_audit_reports_new_sherlock_catalogues_without_guessing_a_mapping(origin):
++    findings = sherlock_catalogue_findings(origin, [{"crossmatches": [
++        {"catalogue_table_name": "New Catalogue 2030"}, {"catalogue_table_name": "Gaia DR3"},
++        {"catalogue_table_name": "NED/SDSS/MILLIQUAS/GAIA"}, {"catalogue_table_name": "Gaia DR2"}]}])
+     assert len(findings) == 1 and "New Catalogue 2030" in findings[0] and "unknown" in findings[0]
+ 
+ 
++@pytest.mark.parametrize(("origin", "oid"), [("ztf", "ZTF20aaywnna"), ("lsst", "170587117485817955")])
++@pytest.mark.parametrize("catalogue", ["ned", "2mass_ps1", "gsc_v2_3", "milliquas_v5_2", "ned_sdss_milliquas_gaia"])
++def test_reviewed_sherlock_catalogues_can_be_requested(graph, origin, oid, catalogue):
++    source = f"object {oid} from {origin} via lasair\nwith crossmatch from {catalogue} via lasair"
++    validated = validate_dsl(source, graph=graph, continue_from=None)
++    assert validated.is_runnable, validated
++    assert validated.compilation.workflow.steps[-1].catalog == catalogue
++
++
+ def test_same_position_candidates_keep_receipt_ownership_even_after_empty_call(graph):
+     class SharedPosition(Executor):
+         def execute(self, broker, origin, endpoint, params=None, headers=None):
+diff --git a/tests/test_fink_lsst_authoritative_payloads.py b/tests/test_fink_lsst_authoritative_payloads.py
+index 0a9f6e5610c0860d675822a45534d2f8623b58da..ca65ce6bc8d17b90990a8a8251e184049dbb3563 100644
+--- a/tests/test_fink_lsst_authoritative_payloads.py
++++ b/tests/test_fink_lsst_authoritative_payloads.py
+@@ -345,19 +345,20 @@ def test_empty_crossmatch_modules_create_no_records(endpoint):
+     ("conesearch", "f:main_label_crossmatch", "classification@fink", "assessment.crossmatch.class"),
+ ])
+ def test_crossmatch_failure_is_unknown_but_native_labels_survive(endpoint, raw_field, semantic_type, leaf):
++    values = ["Fail", "Fail 429", "Fail 503", "nan", "QSO", "QSO?"]
+     rows = [
+         {"r:diaObjectId": object_id, "r:diaSourceId": object_id, raw_field: value}
+-        for object_id, value in [(1, "Fail"), (2, "nan"), (3, "QSO")]
++        for object_id, value in enumerate(values, 1)
+     ]
+     execution = ExecutionResult(rows, InternalExecutionProvenance(
+         InternalExecutionId("execution:crossmatch"), "fink", "lsst", endpoint,
+     ))
+     portfolios = build_portfolios_from_execution(execution, validate_semantic_model=True)
+     records = [record for portfolio in portfolios for record in portfolio.records_of_type(semantic_type)]
+-    assert [record.fields[leaf] for record in records if leaf in record.fields] == ["QSO"]
++    assert [record.fields[leaf] for record in records if leaf in record.fields] == ["QSO", "QSO?"]
+     if semantic_type == "crossmatch@simbad:fink":
+-        assert len(records) == 1
+-    assert execution.payload[0][raw_field] == "Fail"
++        assert len(records) == 2
++    assert [row[raw_field] for row in execution.payload] == values
+ 
+ 
+ def test_rubin_native_destinations_converge_with_alerce_and_antares():
+diff --git a/tests/test_fink_ztf_authoritative_payloads.py b/tests/test_fink_ztf_authoritative_payloads.py
+index 3a0f28ed4bbe55bc91830b9b8a9e531a3e391881..dda06d76bf86296cdbeb76c65d0d9f31456de57d 100644
+--- a/tests/test_fink_ztf_authoritative_payloads.py
++++ b/tests/test_fink_ztf_authoritative_payloads.py
+@@ -342,6 +342,30 @@ def test_frozen_service_failures_are_never_scientific_values():
+     )
+ 
+ 
++@pytest.mark.parametrize("endpoint", ["objects", "conesearch", "sso", "latests", "anomaly"])
++def test_simbad_service_failures_from_december_crossmatch_capture(endpoint):
++    evidence = ROOT.parent / "docs/diversity/evidence/2026-12-12-crossmatch.json"
++    records = json.loads(evidence.read_text())["objects"]["set_ztf"]["programs"]["fink_crossmatch"]["records"]
++    leaf = "classification.assessment.catalogue.class"
++    semantic_type = "crossmatch@simbad:fink"
++    captured = [(r["object"], r["fields"][leaf]) for r in records
++                if r["semantic_type"] == semantic_type and r["fields"][leaf].startswith("Fail ")]
++    assert {value for _, value in captured} == {"Fail 400", "Fail 502", "Fail 503"}
++
++    # The evidence extract records the native scalar and object ID, not the entire row.
++    values = captured + [("ZTF20aaaaaaa", value) for value in ("Fail", "Fail 429", "Unknown", "", "QSO?")]
++    for oid, value in values:
++        payload = [{"i:objectId": oid, "d:cdsxmatch": value}]
++        if endpoint == "sso":
++            payload[0]["sso_number"] = 1
++        execution = ExecutionResult(payload, InternalExecutionProvenance(
++            InternalExecutionId("execution:simbad"), "fink", "ztf", endpoint,
++        ))
++        portfolio, = build_portfolios_from_execution(execution, validate_semantic_model=True)
++        assert [r.get(leaf) for r in _records(portfolio, semantic_type)] == ([value] if value == "QSO?" else [])
++        assert execution.payload[0]["d:cdsxmatch"] == value
++
++
+ def test_statistics_are_mapped_but_not_object_portfolios():
+     document = yaml.safe_load(MAPPINGS.read_text(encoding="utf-8"))
+     assert document["payloads"]["statistics"]["object_partition"] == {"mode": "none"}
+diff --git a/tests/test_lasair_payload_example.py b/tests/test_lasair_payload_example.py
+index 140cb0f0cc26cbe4c6416d3952beae4aa04f8685..a4a6f47c20f25cda073b97db3ed692b9dc50856c 100644
+--- a/tests/test_lasair_payload_example.py
++++ b/tests/test_lasair_payload_example.py
+@@ -320,6 +320,44 @@ def test_sherlock_route_aliases_keep_unknown_filters_unbanded(origin, endpoint,
+     assert "photometry.unbanded.mag" not in record.fields
+ 
+ 
++@pytest.mark.parametrize(("origin", "endpoint"), [
++    ("ztf", "object"), ("ztf", "objects"), ("ztf", "sherlock_objects"),
++    ("ztf", "sherlock_object"), ("ztf", "sherlock_position"),
++    ("lsst", "object"), ("lsst", "sherlock_object"), ("lsst", "sherlock_position"),
++])
++def test_sherlock_catalogue_names_from_december_crossmatch_capture(origin, endpoint):
++    evidence = Path(__file__).parents[1] / "docs/diversity/evidence/2026-12-12-crossmatch.json"
++    records = json.loads(evidence.read_text())["objects"]["set_ztf"]["programs"]["lasair_crossmatch"]["records"]
++    expected = {
++        "NED": "ned", "2MASS XSC": "twomass_xsc", "2MASS/PS1": "2mass_ps1",
++        "Gaia DR2": "gaia_dr2", "GSC v2.3": "gsc_v2_3",
++        "Million Quasars (MILLIQUAS) Catalog v5.2": "milliquas_v5_2",
++        "NED/SDSS/PS1": "ned_sdss_ps1", "NED/SDSS/MILLIQUAS/GAIA": "ned_sdss_milliquas_gaia",
++        "NED/SDSS/MILLIQUAS/GSC/GAIA": "ned_sdss_milliquas_gsc_gaia",
++    }
++    observed = {r["fields"].get("provenance.producer.name"): r["fields"].get("identity.object_id")
++                for r in records if r["semantic_type"] == "crossmatch@unknown:lasair"}
++    assert set(observed) == set(expected)
++
++    # Reconstruct only the native fields retained in the evidence extract.
++    oid = "ZTF20aaywnna" if origin == "ztf" else "170587117485817955"
++    for name, native_id in observed.items():
++        row = {"transient_object_id": oid, "catalogue_table_name": name, "catalogue_object_id": native_id}
++        if endpoint in {"object", "objects"}:
++            payload = ({"objectId": oid, "sherlock": row} if origin == "ztf" else
++                       {"diaObjectId": oid, "lasairData": {"sherlock": row}})
++            if endpoint == "objects":
++                payload = [payload]
++        else:
++            payload = {"crossmatches": [row]}
++        match, = (r for r in _build_endpoint_payload(payload, endpoint, origin=origin).records
++                  if r.semantic_type.startswith("crossmatch@"))
++        assert match.semantic_type == f"crossmatch@{expected[name]}:lasair"
++        assert match.get("provenance.producer.name") == name
++        assert match.get("provenance.producer.id") == expected[name]
++        assert match.get("identity.object_id") == native_id
++
++
+ def test_sherlock_crossmatch_observed_producers_normalize():
+     payload = {
+         "crossmatches": [
