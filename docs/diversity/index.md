@@ -1,8 +1,8 @@
 # Broker diversity: an introduction
 
-Every night, telescopes that survey the sky report thousands of things that changed: a star that brightened, a new point of light in a galaxy, an asteroid that moved. Four public **alert brokers** read those reports, add what they know, and pass them on. They don't add the same things. Alertissimo is built on the idea that this diversity is valuable: seeing what every broker says, side by side and without blending their answers into one, tells you more than any single broker can.
+Every night, telescopes that survey the sky report thousands of things that changed: a star that brightened, a new point of light in a galaxy, an asteroid that moved. Four public **alert brokers** read those reports, add what they know, and pass them on. Each broker adds something different. Alertissimo shows every broker's answer side by side, without blending them into one, because together they tell you more than any single broker can.
 
-This series explains that diversity concretely. It is written for two readers at once:
+This series describes those differences with real examples. It is written for two readers at once:
 
 - **If you are new to astronomy,** read the plain text of each chapter. It assumes school physics (light, brightness, colour, distance) and defines every other term the first time it appears, with a link to the [glossary](glossary.md).
 - **If you are an astronomer,** open the boxes titled *For astronomers*. They give exact field names, units, conventions, releases and sources, and they point to the evidence.
@@ -68,7 +68,7 @@ flowchart LR
   P -.- p1["path:<br/>which fact (Sherlock's hypothesis, as a taxon)"]
 ```
 
-All records about one object form its **portfolio**. Records from different brokers are never merged into one averaged record: if three brokers report the same galaxy, the portfolio holds three records, and their differences stay visible. That is the design choice this whole series illustrates.
+All records about one object form its **portfolio**. Records from different brokers are never merged into one averaged record: if three brokers report the same galaxy, the portfolio holds three records, and their differences stay visible. The documents in this series show what that choice makes possible.
 
 A program then runs through a fixed pipeline:
 
@@ -86,7 +86,7 @@ The same objects appear throughout the series, so you can follow one transient t
 | **SN 2023ixf** (`ZTF23aaklqou`) | A supernova, the explosion of a massive star, in the nearby spiral galaxy M101 (the Pinwheel Galaxy), discovered in May 2023 | One of the brightest and closest supernovae in years, well studied, in a famous host galaxy, and covered by all four brokers on ZTF |
 | **AT 2026qhm** (`170587117485817955`) | A faint Rubin transient in a distant galaxy | Shows the Rubin side: fainter objects, different catalogues, different broker coverage |
 
-Its ZTF identifier wasn't assumed: each broker was asked for objects within 10 arcseconds of the supernova's reported position. All four returned `ZTF23aaklqou`; ALeRCE and ANTARES also returned an older, unrelated object about 8 arcseconds away. Fink returned the right object but no position for it, because Fink's ZTF objects carry no object-level position (only their individual alerts do).
+To find its ZTF identifier, each broker was asked for objects within 10 arcseconds of the supernova's reported position. All four returned `ZTF23aaklqou`; ALeRCE and ANTARES also returned an older, unrelated object about 8 arcseconds away. Fink returned the right object but no position for it, because Fink's ZTF objects carry no object-level position (only their individual alerts do).
 
 > **For astronomers**
 > The examples come from read-only captures made on 9 December 2026 at commit `4dc8eaa` (DSL version 37), with `scripts/capture_doc_examples.py`. The committed [evidence file](evidence/2026-12-09-crossmatch.json) holds every crossmatch record the documents quote, deduplicated, with the requests that produced them; the [capture summary](evidence/2026-12-09-capture-summary.md) lists every program and its outcome. Raw provider payloads (41 MB) are kept outside the repository and can be regenerated with the script.
@@ -108,7 +108,7 @@ A filter or a `confirm` selects among candidates, so the documents show them wor
 
 **The ZTF set** is `ZTF23aaklqou, ZTF26aaonmha, ZTF26abbrrpr, ZTF20aaywnna, ZTF26aahjpbx`; **the Rubin set** is `170587117485817955, 170032917163016282, 314003014107006318, 170503521580875964`.
 
-The pairs weren't assumed either. Each set was matched against the other survey by position, within 1 arcsecond, and the matches found exactly these three pairs. 3C 273 was found on ZTF by a 5-arcsecond cone through every broker; on Rubin no broker returned an object for it.
+The pairs were found by matching each set against the other survey by position, within 1 arcsecond; the matches found these three pairs and no others. 3C 273 was found on ZTF by a 5-arcsecond cone through every broker; on Rubin no broker returned an object for it.
 
 > **For astronomers**
 > Captured on 12 December 2026 at commit `cf946ad` (DSL version 38) with `scripts/capture_doc_examples.py`; programs and outcomes are in the [capture summary](evidence/2026-12-12-capture-summary.md), and the records the documents quote are in [`2026-12-12-measurement.json`](evidence/2026-12-12-measurement.json). Sources for the objects: SN 2026gzf, arXiv:2606.10011 and arXiv:2606.10009; AT 2026pab, its TNS report; AT 2026ekf, TNS AstroNote 2026-67. 3C 273: RA 187.27791596°, Dec +2.05238857°.
