@@ -171,7 +171,7 @@ def test_lasair_crossmatch_candidates_keep_the_full_recipe_at_each_cardinality(
     # Batching describes physical calls, not competing semantic candidates.
     sherlock = next(item for item in graph.endpoints_for("lasair", origin)
                     if item.endpoint == associations)
-    assert sherlock.collection_binding_roles == ("target_id",)
+    assert sherlock.collection_binding_roles == (("target_id",) if origin == "ztf" else ())
 
 
 def test_lasair_sherlock_compiled_binding_roles():
@@ -186,7 +186,7 @@ def test_lasair_sherlock_compiled_binding_roles():
     assert capabilities[("ztf", "sherlock_objects")].binding_roles == ("target_id",)
     assert capabilities[("ztf", "sherlock_objects")].collection_binding_roles == ("target_id",)
     assert capabilities[("lsst", "sherlock_object")].binding_roles == ("target_id",)
-    assert capabilities[("lsst", "sherlock_object")].collection_binding_roles == ("target_id",)
+    assert capabilities[("lsst", "sherlock_object")].collection_binding_roles == ()
 
 
 def test_classification_retrieval_requires_semantic_capability():

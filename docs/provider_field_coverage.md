@@ -1442,7 +1442,7 @@ ANTARES/LSST's MILLIQUAS release remains unestablished.
 | Fink/ZTF | Existing `objects` ID lookup, now also mapping `d:x3hsp` / `d:x4lac`. Other endpoint-only mappings are not automatically promised by this recipe. |
 | Fink/LSST | Existing `sources` lookup; `f:xm_milliquas_type` now maps to `crossmatch@milliquas:fink.classification.assessment.catalogue.class`. |
 | Lasair/ZTF | One composed recipe: batched `objects` for TNS context and `sherlock_objects(lite=false)` for full Sherlock assertions. |
-| Lasair/LSST | One composed recipe: `object` fans out per ID, while `sherlock_object(lite=false)` uses its declared CSV binding. No plural LSST Sherlock endpoint is invented. |
+| Lasair/LSST | One composed recipe with singular `object` and `sherlock_object(lite=false)` requests per ID. The Rubin Sherlock form requires one integer `objectId`. |
 | ANTARES/ZTF | Existing `get_by_ztf_object_id`; canonical releases above, assertion scope retained. |
 | ANTARES/LSST | Existing `get_by_lsst_dia_object_id`; canonical releases above, survey-specific material retained. |
 

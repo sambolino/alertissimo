@@ -1,12 +1,19 @@
 """Targeted crossmatch recipes keep catalog evidence and radius intent distinct."""
 
 from dataclasses import replace
+from email.message import Message
+from io import BytesIO
+import json
+from pathlib import Path
 import shutil
+from urllib.error import HTTPError
+from urllib.parse import parse_qsl
 
 import pytest
 import yaml
 
-from alertissimo.data_layer.execution import EndpointRegistry
+from alertissimo.api import execute_dsl
+from alertissimo.data_layer.execution import EndpointRegistry, transports
 from alertissimo.data_layer.paths import PROVIDERS_ROOT
 from alertissimo.data_layer.runtime.capability_graph import (
     EndpointCapability, SemanticRecordCapability, build_capability_graph,
@@ -15,6 +22,7 @@ from alertissimo.orchestration.binding import bind_endpoint_calls
 from alertissimo.orchestration.ir import (
     FilterStep, GetCrossmatchStep, LookupStep, Source, TargetSelector, WorkflowIR,
 )
+from alertissimo.orchestration.normalization import normalize_workflow_execution, summary_object_identity
 from alertissimo.orchestration.planner import (
     PlanningAmbiguityError, PlanningDeferredError, UnsupportedStepError,
     plan_step, plan_workflow,
@@ -78,6 +86,58 @@ def test_declared_dynamic_lasair_catalogs_have_full_routes(graph, origin):
     plans = plan_step(crossmatch("lasair", origin, "gaia_dr3"), graph)
     assert len(plans) == 2
     assert plans[1].request_params["lite"] is False
+
+
+@pytest.mark.parametrize("count", [1, 4])
+def test_lasair_rubin_crossmatch_sends_one_integer_id_per_sherlock_form(graph, monkeypatch, count):
+    ids = ("170587117485817955", "170032917163016282", "314003014107006318", "170503521580875964")[:count]
+    fixtures = Path(__file__).parent / "fixtures/lasair/lsst"
+    object_fixture = json.loads((fixtures / "object.json").read_text())
+    full = json.loads((fixtures / "capture_20260813T140948Z/sherlock_object_full.json").read_text())
+    context_row = full["crossmatches"][0]
+    calls = []
+
+    def urlopen(request):
+        assert request.method == "POST"
+        form = dict(parse_qsl(request.data.decode()))
+        object_id = form["objectId"]
+        sherlock = request.full_url.endswith("/api/sherlock/object/")
+        calls.append((sherlock, form))
+        if sherlock:
+            # Rubin's upstream serializer rejected the former comma-separated form.
+            if not object_id.isdecimal():
+                error = b'{"objectId":["A valid integer is required."]}'
+                raise HTTPError(request.full_url, 400, "Bad Request", {}, BytesIO(error))
+            payload = {"classifications": {object_id: ["SN", "Fixture"]},
+                       "crossmatches": [{**context_row, "transient_object_id": object_id,
+                                         "catalogue_object_id": "fixture-" + object_id}]}
+        else:
+            assert request.full_url.endswith("/api/object/")
+            payload = {"diaObjectId": int(object_id), "diaObject": object_fixture["diaObject"],
+                       "diaSourcesList": [], "diaForcedSourcesList": []}
+        response = BytesIO(json.dumps(payload).encode())
+        response.status = 200
+        response.headers = Message()
+        response.headers["Content-Type"] = "application/json"
+        return response
+
+    monkeypatch.setattr(transports, "urlopen", urlopen)
+    monkeypatch.setenv("LASAIR_LSST_TOKEN", "fixture-only")
+    source = "objects " + ", ".join(ids) + " from lsst via lasair\nwith crossmatch via lasair"
+    result = execute_dsl(source, graph=graph, continue_from=None)
+    assert [form["objectId"] for is_sherlock, form in calls if not is_sherlock] == list(ids)
+    assert [form for is_sherlock, form in calls if is_sherlock] == [
+        {"objectId": object_id, "lite": "false"} for object_id in ids
+    ]
+    replay = normalize_workflow_execution(result.staged.execution, graph=graph)
+    for portfolios in (result.portfolios, replay.steps[-1].portfolios):
+        assert {summary_object_identity(portfolio) for portfolio in portfolios} == {
+            ("lsst", object_id) for object_id in ids
+        }
+        for portfolio in portfolios:
+            object_id = summary_object_identity(portfolio)[1]
+            rows = [record for record in portfolio.records if record.semantic_type.startswith("crossmatch@")]
+            assert [record.get("identity.object_id") for record in rows] == ["fixture-" + object_id]
 
 
 @pytest.mark.parametrize("origin", ["ztf", "lsst"])

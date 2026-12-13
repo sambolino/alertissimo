@@ -374,6 +374,15 @@ with crossmatch from desi via lasair
 filter count(crossmatch@desi:lasair where separation.total < 2 and classification.assessment.catalogue.class = "galaxy") >= 1
 ```
 
+**Lasair/Rubin crossmatches for a set.**
+
+```dsl
+objects 170587117485817955, 170032917163016282, 314003014107006318, 170503521580875964 from lsst via lasair
+with crossmatch via lasair
+```
+
+The 12 December capture stopped at the Sherlock request. Replaying that form through Lasair's upstream request handler reproduced HTTP 400 because `objectId` was a comma-separated string and the handler requires a single integer. Alertissimo now sends one full Sherlock request per object. The offline regression replays the four IDs with one request and one portfolio per ID, and checks that each portfolio retains only its own matches. [Lasair Rubin request serializer](https://github.com/lsst-uk/lasair-lsst/blob/b4c59a59bfe736a7b1294899f2dad983c46da894/webserver/lasairapi/serializers.py#L207)
+
 **Catalogue fields still held**, each recorded in the pair's ledger with a reason.
 
 - **Radio, X-ray and isophotal shapes.** FIRST and NVSS fluxes, ROSAT count rates, XMM fluxes, hardness ratios and extent, and 2MASS XSC shapes wait for a shared representation for these measurements.

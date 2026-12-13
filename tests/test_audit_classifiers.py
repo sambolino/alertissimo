@@ -437,6 +437,7 @@ def test_publish_deduplicates_issue_and_creates_only_additive_draft(monkeypatch)
     trees=[p for c,p in fake.payloads if c[-3].endswith("git/trees")]
     assert trees==[{"base_tree":"base-tree","tree":[{"path":path,"mode":"100644","type":"blob","content":"safe contents"}]}]
     assert "Source revision: base" in fake.report
+    assert audit.AUDIT_DOCS_CHECK in fake.report
 
 
 @pytest.mark.parametrize("interrupted",[False,True])
@@ -673,6 +674,9 @@ def test_limits_publish_one_rolling_draft(monkeypatch, previous, same_tree):
         [(args, payload)] = ref_updates
         assert args[2] == "POST" and payload["ref"] == "refs/heads/audit/provider-limits"
     assert sum(args[:2] == ("pr", "create") for args, _ in commands) == int(previous is None)
+    if previous is None:
+        [created] = [args for args, _ in commands if args[:2] == ("pr", "create")]
+        assert audit.AUDIT_DOCS_CHECK in created[created.index("--body") + 1]
 
 
 def test_limits_drift_uses_the_rolling_issue_and_regenerates_the_page(monkeypatch, capsys):
