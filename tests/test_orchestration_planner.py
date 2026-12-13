@@ -466,10 +466,9 @@ def test_lasair_crossmatch_plans_full_recipe_with_survey_target_encoding(graph, 
     assert all(plan.required for plan in plans)
     assert plans[1].request_params["lite"] is False
     _assert_resolves(plans)
+    # Rubin uses singular object and Sherlock calls. ZTF batches both.
+    expected_ids = [",".join(ids)] if origin == "ztf" else list(ids)
     for plan in plans:
-        # LSST object context is singular; its Sherlock route explicitly binds
-        # CSV despite the singular endpoint name. ZTF batches both calls.
-        expected_ids = [",".join(ids)] if origin == "ztf" or plan.endpoint == associations else list(ids)
         calls = bind_endpoint_calls(step, plan, EndpointRegistry())
         assert [call.params[parameter] for call in calls] == expected_ids
         if plan.endpoint == associations:
