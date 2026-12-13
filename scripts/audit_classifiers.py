@@ -15,6 +15,7 @@ import json
 import math
 import os
 from pathlib import Path
+import re
 import subprocess
 import tempfile
 from urllib.request import urlopen
@@ -24,6 +25,8 @@ from alertissimo.data_layer.runtime import safe_load_yaml
 from alertissimo.data_layer.runtime.classification_headline import load_policy, load_taxonomy, validate_policy
 from alertissimo.data_layer.runtime.record_builder import _semantic_identifier
 from alertissimo.data_layer.transforms.temporal import _bundled_leap_seconds
+
+from scripts.provider_limits import declared_limits
 
 ROOT = Path(__file__).resolve().parents[1]
 TITLE = "Classifier drift audit"
@@ -490,6 +493,137 @@ def collect(policy, *, executor=None, registry=None, graph=None, pending=None):
     return result, updated
 
 
+# Fixed, dense audit selections. Use a stable object ordering and compare full
+# rows: ALeRCE can return multiple classifier rows for a single object.
+LIMIT_PAGE_PROBES = {
+    ("alerce", "ztf"): {"firstmjd": [59300], "order_by": "firstmjd", "order_mode": "ASC"},
+    ("alerce", "lsst"): {"firstmjd": [61230, 61231], "order_by": "oid", "order_mode": "ASC"},
+    ("lasair", "ztf"): {"selected": "objectId", "tables": "objects",
+                       "conditions": "objectId LIKE 'ZTF20%' ORDER BY objectId"},
+    ("lasair", "lsst"): {"selected": "diaObjectId", "tables": "objects",
+                        "conditions": "firstDiaSourceMjdTai >= 61230 AND firstDiaSourceMjdTai < 61231 ORDER BY diaObjectId"},
+}
+LIMIT_RESULT_PROBES = {
+    "latests": {"class": "SN candidate", "startdate": "2025-01-01 00:00:00",
+                "stopdate": "2026-12-01 00:00:00", "columns": "i:candid"},
+    "anomaly": {"start_date": "2025-01-01", "stop_date": "2026-12-01", "columns": "i:candid"},
+}
+
+
+def _limit_probe(route, params, registry, transports):
+    """Observe one physical response, before any automated exhaustion checks."""
+    from alertissimo.data_layer.execution import RegistryEndpointExecutor
+
+    spec = registry.resolve(route.broker, route.survey, route.route)
+    supplied = RegistryEndpointExecutor._validated_params(spec, params)
+    headers = RegistryEndpointExecutor._resolved_headers(spec, None)
+    result = transports[spec.transport_kind].execute(spec, supplied, headers)
+    if result.status_code is not None and result.status_code >= 400:
+        raise ValueError("probe transport returned an unsuccessful response")
+    return result.payload
+
+
+def _limit_rows(payload):
+    rows = payload.get("items") if isinstance(payload, dict) else payload
+    if not isinstance(rows, list) or any(not isinstance(row, dict) for row in rows):
+        raise ValueError("limit probe did not return object rows")
+    return rows
+
+
+def _check_page_limit(route, probe):
+    from alertissimo.data_layer.execution.transports import http_error_detail
+
+    limit = int(route.value)
+    base = LIMIT_PAGE_PROBES[route.broker, route.survey]
+    first, second = ({"offset": 0}, {"offset": limit}) if route.parameter == "limit" else ({"page": 1}, {"page": 2})
+    left = _limit_rows(probe({**base, **first, route.parameter: limit}))
+    right = _limit_rows(probe({**base, **second, route.parameter: limit}))
+    left_keys, right_keys = ({json.dumps(row, sort_keys=True) for row in page} for page in (left, right))
+    overlap = len(left_keys & right_keys)
+    try:
+        above = len(_limit_rows(probe({**base, **first, route.parameter: limit + 1})))
+    except Exception as error:
+        status, detail = http_error_detail(error)
+        # Throttling, auth and unrelated rejects are availability failures.
+        if status not in (400, 422) or not re.search(rf"\b{re.escape(route.parameter)}\b", detail):
+            raise
+        above = None
+        observation = f"{limit + 1} rejected (HTTP {status})"
+    else:
+        behaviour = "clamped" if above == limit else "accepted" if above == limit + 1 else "returned"
+        observation = f"{limit + 1} {behaviour} ({above} rows)"
+    strict_maximum = (route.broker, route.survey) == ("alerce", "lsst")
+    expected_above = above in (None, limit) or above == limit + 1 and not strict_maximum
+    ok = len(left) == limit and 0 < len(right) <= limit and not overlap and expected_above
+    return ("verified" if ok else "drift",
+            f"Pages returned {len(left)} and {len(right)} rows with {overlap} overlapping rows. {observation}.")
+
+
+def _availability_params(route):
+    if route.kind == "Scan cap":
+        return {"ra": 187.27791596, "dec": 2.05238857, "radius": 5,
+                "n": int(route.value), "columns": "i:objectId" if route.survey == "ztf" else "r:diaObjectId"}
+    if route.route == "search":
+        field, object_id = (("properties.ztf_object_id", "ZTF23aaklqou") if route.survey == "ztf"
+                            else ("properties.survey.lsst.dia_object_id", 170587117485817955))
+        return {"query": {"query": {"term": {field: object_id}}}}
+    from alertissimo.data_layer.transforms.astropy import angle_arcsec, skycoord_icrs_degrees
+
+    return {"center": skycoord_icrs_degrees(ra=187.27791596, dec=2.05238857),
+            "radius": angle_arcsec(radius=5)}
+
+
+def collect_limits(*, registry=None, transports=None, now=None):
+    """Measure the declared pages and ceilings and check iterator availability."""
+    from alertissimo.data_layer.execution import EndpointRegistry, PythonClientTransport, RestTransport
+
+    registry = registry or EndpointRegistry()
+    transports = transports or {"rest": RestTransport(), "python_client": PythonClientTransport()}
+    day = (now or datetime.now(timezone.utc)).date().isoformat()
+    state = {}
+    for route in declared_limits(registry.root):
+        def probe(params):
+            return _limit_probe(route, params, registry, transports)
+
+        try:
+            if route.kind == "Page size":
+                status, detail = _check_page_limit(route, probe)
+            elif route.kind == "Result ceiling":
+                size = 3
+                actual = len(_limit_rows(probe({**LIMIT_RESULT_PROBES[route.route], route.parameter: size})))
+                status = "verified" if actual == size else "drift"
+                detail = f"Requested {size}, received {actual} alert rows."
+            else:
+                probe(_availability_params(route))
+                status, detail = "not measurable", "Availability probe succeeded."
+        except Exception:
+            # Upstream responses can contain credentials. Keep only fixed status text.
+            status = "unavailable" if route.kind in {"Page size", "Result ceiling"} else "not measurable"
+            detail = "Probe unavailable."
+        state[route.key] = {"date": day, "status": status, "observed": detail}
+    return state
+
+
+def render_limit_audit(state):
+    return "\n".join(["", "## Provider limits", ""] + [
+        f"- {route}: {entry['status']}. {entry['observed']}" for route, entry in sorted(state.items())
+    ]) + "\n"
+
+
+def limit_files(state):
+    if not state:
+        return {}
+    from scripts import build_docs, provider_limits
+
+    source = "docs/limits.md"
+    page = provider_limits.render(state)
+    config = build_docs.load_config(build_docs.DEFAULT_CONFIG)
+    html = build_docs.build(config, source_overrides={source: page})["limits.html"]
+    generated = {"docs/limits-audit.json": json.dumps(state, sort_keys=True, indent=2) + "\n",
+                 source: page, "docs/html/limits.html": html}
+    return {path: value for path, value in generated.items() if (ROOT / path).read_text() != value}
+
+
 def render(results):
     lines = ["# Classifier drift audit", "", "Probe absence is not a removal; only complete listings can report removals.",
              "Suggestions need manual review and never change headline selection."]
@@ -519,6 +653,18 @@ def gh(*args, input_text=None):
     if completed.returncode:
         raise RuntimeError("GitHub audit publication failed (credentials and response omitted)")
     return completed.stdout
+
+
+def _api(repository, path, payload, *, method="POST"):
+    return json.loads(gh("api", "--method", method, f"repos/{repository}/{path}", "--input", "-",
+                         input_text=json.dumps(payload)))
+
+
+def _audit_tree(repository, revision, changes):
+    blobs = [{"path": path, "mode": "100644", "type": "blob", "content": content}
+             for path, content in sorted(changes.items())]
+    base = json.loads(gh("api", f"repos/{repository}/git/commits/{revision}"))
+    return _api(repository, "git/trees", {"base_tree": base["tree"]["sha"], "tree": blobs})["sha"]
 
 
 def find_issues(repository):
@@ -574,18 +720,46 @@ def publish(report, changes, *, repository, revision, now=None, issues=None):
             raise ValueError("audit PR lookup limit reached; narrow your search")
         if prs:
             return
-        def api(path, payload):
-            return json.loads(gh("api", "--method", "POST", f"repos/{repository}/{path}", "--input", "-", input_text=json.dumps(payload)))
-        blobs = [{"path": path, "mode": "100644", "type": "blob", "content": content} for path, content in sorted(changes.items())]
-        base = json.loads(gh("api", f"repos/{repository}/git/commits/{revision}"))
-        tree = api("git/trees", {"base_tree": base["tree"]["sha"], "tree": blobs})
-        commit = api("git/commits", {"message": "Inventory unreviewed classifier drift", "tree": tree["sha"], "parents": [revision]})
+        tree = _audit_tree(repository, revision, changes)
+        commit = _api(repository, "git/commits",
+                      {"message": "Inventory unreviewed classifier drift", "tree": tree, "parents": [revision]})
         # A previous interrupted publication can already have created this exact ref.
         refs = json.loads(gh("api", f"repos/{repository}/git/matching-refs/heads/{branch}"))
         if not any(ref["ref"] == "refs/heads/" + branch for ref in refs):
-            api("git/refs", {"ref": "refs/heads/" + branch, "sha": commit["sha"]})
+            _api(repository, "git/refs", {"ref": "refs/heads/" + branch, "sha": commit["sha"]})
         gh("pr", "create", "--repo", repository, "--base", "main", "--head", branch,
            "--draft", "--title", "Classifier drift: unreviewed additions " + day, "--body-file", str(body))
+
+
+def publish_limits(changes, *, repository, revision):
+    """Update one draft from current main, fast-forwarding its dedicated branch."""
+    if not changes:
+        return
+    if not repository.strip() or not revision.strip():
+        raise ValueError("publication requires repository and pinned main revision")
+    branch = "audit/provider-limits"
+    ref = f"refs/heads/{branch}"
+    refs = json.loads(gh("api", f"repos/{repository}/git/matching-refs/heads/{branch}"))
+    previous = next((item["object"]["sha"] for item in refs if item["ref"] == ref), None)
+    tree = _audit_tree(repository, revision, changes)
+    previous_tree = (json.loads(gh("api", f"repos/{repository}/git/commits/{previous}"))["tree"]["sha"]
+                     if previous else None)
+    if tree != previous_tree:
+        # Preserve the branch history while building the tree on current main.
+        parents = list(dict.fromkeys(parent for parent in (revision, previous) if parent))
+        commit = _api(repository, "git/commits", {
+            "message": "Refresh provider limits audit", "tree": tree, "parents": parents,
+        })
+        if previous:
+            _api(repository, f"git/refs/heads/{branch}", {"sha": commit["sha"], "force": False}, method="PATCH")
+        else:
+            _api(repository, "git/refs", {"ref": ref, "sha": commit["sha"]})
+    prs = json.loads(gh("pr", "list", "--repo", repository, "--state", "open", "--head", branch,
+                        "--base", "main", "--json", "number"))
+    if not prs:
+        gh("pr", "create", "--repo", repository, "--base", "main", "--head", branch, "--draft",
+           "--title", "Refresh weekly provider limits audit",
+           "--body", "Updates the observed provider limits, the limits reference page, and its generated HTML.")
 
 
 def leap_second_notice(*, now=None):
@@ -620,9 +794,19 @@ def main(argv=None):
     notice = leap_second_notice()
     if notice:
         report += "\n" + notice + "\n"
+    limits = collect_limits()
+    if limits:
+        report += render_limit_audit(limits)
     print(report)
-    if args.publish and (notice or any(result["findings"] for result in results.values())):
-        publish(report, changes, repository=os.environ.get("GITHUB_REPOSITORY", ""), revision=os.environ.get("GITHUB_SHA", ""), issues=issues)
+    if args.publish:
+        revision = os.environ.get("GITHUB_SHA", "")
+        if notice or any(result["findings"] for result in results.values()) or any(
+            entry["status"] == "drift" for entry in limits.values()
+        ):
+            publish(report, changes, repository=repository, revision=revision, issues=issues)
+        generated = limit_files(limits)
+        if generated:
+            publish_limits(generated, repository=repository, revision=revision)
     return 0
 
 

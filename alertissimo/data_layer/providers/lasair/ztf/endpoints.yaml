@@ -149,7 +149,7 @@ endpoints:
         default: 1000
         role: pagination
         auto_page_size_max: 1000
-        description: Maximum number of records to return.
+        description: Safe automatic page size of 1000, the documented Lasair query default (Lasair API 4.1.0, reviewed 2026-12-13). Account-specific limits can be higher.
       offset:
         required: false
         type: integer

@@ -1,0 +1,62 @@
+{
+  "alerce/lsst/query_objects": {
+    "date": "2026-12-13",
+    "observed": "Pages returned 200 and 200 rows, with zero overlapping rows when ordered by oid. 201 rejected (HTTP 422).",
+    "status": "verified"
+  },
+  "alerce/ztf/query_objects": {
+    "date": "2026-12-13",
+    "observed": "Pages returned 1000 and 1000 rows, with zero overlapping rows. 1001 accepted (1001 rows).",
+    "status": "verified"
+  },
+  "antares/lsst/cone_search": {
+    "date": "2026-12-13",
+    "observed": "Availability not yet probed.",
+    "status": "not measurable"
+  },
+  "antares/lsst/search": {
+    "date": "2026-12-13",
+    "observed": "Availability not yet probed.",
+    "status": "not measurable"
+  },
+  "antares/ztf/cone_search": {
+    "date": "2026-12-13",
+    "observed": "Availability not yet probed.",
+    "status": "not measurable"
+  },
+  "antares/ztf/search": {
+    "date": "2026-12-13",
+    "observed": "Availability not yet probed.",
+    "status": "not measurable"
+  },
+  "fink/lsst/conesearch": {
+    "date": "2026-12-13",
+    "observed": "Availability not yet probed.",
+    "status": "not measurable"
+  },
+  "fink/ztf/anomaly": {
+    "date": "2026-12-13",
+    "observed": "Requested 3, received 3 alert rows.",
+    "status": "verified"
+  },
+  "fink/ztf/conesearch": {
+    "date": "2026-12-13",
+    "observed": "Availability not yet probed.",
+    "status": "not measurable"
+  },
+  "fink/ztf/latests": {
+    "date": "2026-12-13",
+    "observed": "Requested 3, received 3 alert rows.",
+    "status": "verified"
+  },
+  "lasair/lsst/query": {
+    "date": "2026-12-13",
+    "observed": "Credentials were unavailable for the initial check.",
+    "status": "unavailable"
+  },
+  "lasair/ztf/query": {
+    "date": "2026-12-13",
+    "observed": "Credentials were unavailable for the initial check.",
+    "status": "unavailable"
+  }
+}

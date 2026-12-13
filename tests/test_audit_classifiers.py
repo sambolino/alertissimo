@@ -9,6 +9,7 @@ import pytest
 import yaml
 
 from scripts import audit_classifiers as audit
+from scripts.audit_classifiers import collect_limits as _collect_limits
 from alertissimo.data_layer.execution import EndpointRegistry
 from alertissimo.data_layer.runtime.classification_headline import (
     HeadlinePolicyError, load_policy, validate_policy, derive_headline_fields,
@@ -28,6 +29,7 @@ def no_network(monkeypatch):
         raise AssertionError("offline audit test attempted external I/O")
     monkeypatch.setattr(audit, "urlopen", forbidden)
     monkeypatch.setattr(audit.subprocess, "run", forbidden)
+    monkeypatch.setattr(audit, "collect_limits", lambda: {})
 
 
 def observed(producer, labels=(), *, versions=(), kind=None):
@@ -567,3 +569,123 @@ def test_antares_ztf_packet_score_is_observed_as_sextractor():
     mapped = audit.mapping_outputs("antares", "ztf")
     packet = {"properties": {"ztf_classtar": 0.85, "ztf_sgscore1": 0.97}}
     assert list(audit.native_outputs("antares", "ztf", packet, mapped)) == [("sextractor", None)]
+
+
+def test_every_active_n_route_declares_its_limit_kind(tmp_path):
+    from scripts.provider_limits import PROVIDERS, declared_limits
+
+    active = {limit.key: limit.kind for limit in declared_limits()}
+    assert {route: kind for route, kind in active.items() if route.startswith("fink/")} == {
+        "fink/lsst/conesearch": "Scan cap",
+        "fink/ztf/conesearch": "Scan cap",
+        "fink/ztf/latests": "Result ceiling",
+        "fink/ztf/anomaly": "Result ceiling",
+    }
+    source = PROVIDERS / "fink/ztf"
+    pair = tmp_path / "fink/ztf"
+    pair.mkdir(parents=True)
+    (pair / "capabilities.yaml").write_text((source / "capabilities.yaml").read_text())
+    endpoints = yaml.safe_load((source / "endpoints.yaml").read_text())
+    endpoints["endpoints"]["anomaly"]["params"]["n"].pop("role")
+    (pair / "endpoints.yaml").write_text(yaml.safe_dump(endpoints))
+    with pytest.raises(ValueError, match="fink/ztf/anomaly: n needs exactly one"):
+        list(declared_limits(tmp_path))
+
+
+@pytest.mark.parametrize("fault", [None, "overlap", "network"])
+def test_weekly_limits_audit_distinguishes_drift_from_unavailable(monkeypatch, fault):
+    from alertissimo.data_layer.execution import TransportResult
+
+    class Probes:
+        def __init__(self):
+            self.calls = []
+
+        def execute(self, spec, params, headers):
+            key = (spec.broker, spec.origin, spec.endpoint)
+            self.calls.append(key)
+            if key[:2] == ("alerce", "lsst"):
+                limit = params["page_size"]
+                if limit > 200:
+                    raise FixtureHTTPError()
+                if fault == "network":
+                    raise TimeoutError("secret provider text")
+                start = 0 if fault == "overlap" else (params["page"] - 1) * limit
+                return TransportResult({"items": [{"oid": oid} for oid in range(start, start + limit)]})
+            if key[0] in {"alerce", "lasair"}:
+                size = params.get("page_size") or params["limit"]
+                start = params.get("offset", (params.get("page", 1) - 1) * size)
+                return TransportResult([{"oid": oid} for oid in range(start, start + size)])
+            if key[2] in ("latests", "anomaly"):
+                return TransportResult([{"candid": value} for value in range(params["n"])])
+            return TransportResult([])
+
+    class FixtureHTTPError(RuntimeError):
+        code = 422
+        message = {"detail": [{"loc": ["query", "page_size"]}]}
+
+    monkeypatch.setenv("LASAIR_ZTF_TOKEN", "fixture-token")
+    monkeypatch.setenv("LASAIR_LSST_TOKEN", "fixture-token")
+    transports = Probes()
+    state = _collect_limits(transports={"rest": transports, "python_client": transports},
+                            now=datetime(2026, 12, 13, tzinfo=timezone.utc))
+    expected = {None: "verified", "overlap": "drift", "network": "unavailable"}[fault]
+    assert state["alerce/lsst/query_objects"]["status"] == expected
+    assert state["alerce/ztf/query_objects"]["observed"].endswith("1001 accepted (1001 rows).")
+    assert state["fink/ztf/anomaly"]["status"] == "verified"
+    assert state["antares/lsst/cone_search"]["status"] == "not measurable"
+    assert "secret provider text" not in audit.render_limit_audit(state)
+    assert len(transports.calls) == (18 if fault == "network" else 20)
+
+
+@pytest.mark.parametrize("previous,same_tree", [(None, False), ("old-head", False), ("old-head", True)])
+def test_limits_publish_one_rolling_draft(monkeypatch, previous, same_tree):
+    commands = []
+
+    def gh(*args, input_text=None):
+        payload = json.loads(input_text) if input_text else None
+        commands.append((args, payload))
+        if args[:2] == ("pr", "list"):
+            return json.dumps([{"number": 42}] if previous else [])
+        if args[:2] == ("pr", "create"):
+            return ""
+        if "/git/matching-refs/" in args[-1]:
+            return json.dumps([{"ref": "refs/heads/audit/provider-limits", "object": {"sha": previous}}] if previous else [])
+        if args[-1].endswith("/git/commits/main-sha"):
+            return '{"tree":{"sha":"base-tree"}}'
+        if args[-1].endswith("/git/commits/old-head"):
+            return json.dumps({"tree": {"sha": "fresh-tree" if same_tree else "old-tree"}})
+        if args[-3].endswith("/git/trees"):
+            assert payload["base_tree"] == "base-tree"
+            return '{"sha":"fresh-tree"}'
+        return '{"sha":"new-head"}'
+
+    monkeypatch.setattr(audit, "gh", gh)
+    audit.publish_limits({"docs/limits-audit.json": "{}"}, repository="owner/repo", revision="main-sha")
+    ref_updates = [(args, payload) for args, payload in commands if payload and "sha" in payload]
+    if same_tree:
+        assert not ref_updates
+    elif previous:
+        [(args, payload)] = ref_updates
+        assert args[2] == "PATCH" and payload == {"sha": "new-head", "force": False}
+        [commit] = [payload for _, payload in commands if payload and "parents" in payload]
+        assert commit["parents"] == ["main-sha", "old-head"]
+    else:
+        [(args, payload)] = ref_updates
+        assert args[2] == "POST" and payload["ref"] == "refs/heads/audit/provider-limits"
+    assert sum(args[:2] == ("pr", "create") for args, _ in commands) == int(previous is None)
+
+
+def test_limits_drift_uses_the_rolling_issue_and_regenerates_the_page(monkeypatch, capsys):
+    state = {"alerce/lsst/query_objects": {"status": "drift", "date": "2026-12-13", "observed": "page overlap"}}
+    changes = {"docs/limits-audit.json": json.dumps(state)}
+    publications = []
+    monkeypatch.setattr(audit, "collect", lambda policy: ({"findings": [], "coverage": "offline"}, policy))
+    monkeypatch.setattr(audit, "leap_second_notice", lambda: None)
+    monkeypatch.setattr(audit, "collect_limits", lambda: state)
+    monkeypatch.setattr(audit, "limit_files", lambda value: changes if value == state else {})
+    monkeypatch.setattr(audit, "publish", lambda report, _, **kwargs: publications.append(report))
+    monkeypatch.setattr(audit, "publish_limits", lambda files, **kwargs: publications.append(files))
+    assert audit.main(["--publish"]) == 0
+    assert "alerce/lsst/query_objects: drift. page overlap" in publications[0]
+    assert publications[1] == changes
+    assert "Provider limits" in capsys.readouterr().out

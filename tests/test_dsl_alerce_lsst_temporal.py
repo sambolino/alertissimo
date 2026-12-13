@@ -249,6 +249,16 @@ def test_tai_walk_stops_early_with_stable_ties_and_replay(graph):
     assert identities(replay.steps[-1].portfolios) == expected
 
 
+def test_rubin_latest_walk_uses_the_declared_page_size_ceiling(graph):
+    executor = Executor({"lsst": {f"object-{i}": [END-i*SECOND] for i in range(205)}})
+    executor.policy = replace(executor.policy, default_auto_page_size=1000)
+    result = execute_dsl("objects from lsst via alerce\nlatest 1", graph=graph,
+                         executor=executor, continue_from=None)
+    assert result.run.steps[0].latest_walk.status == "completed"
+    assert identities(result.portfolios) == {("lsst", executor.ids["lsst", "object-0"])}
+    assert [params["page_size"] for _, _, params in executor.calls] == [200]
+
+
 def test_out_of_order_tai_pages_fall_back_and_discarded_calls_stay_out_of_replay(graph):
     population = {f"object-{i}": [END-i*SECOND] for i in range(8)}
     executor = Executor({"lsst": population}, disorder=True)

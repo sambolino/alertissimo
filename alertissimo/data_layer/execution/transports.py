@@ -7,9 +7,30 @@ import json
 from collections.abc import Iterator
 from typing import Any, Mapping
 from urllib.parse import urlencode
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 from .models import EndpointSpec, TransportResult
+
+
+def http_error_detail(error: Exception) -> tuple[int | None, str]:
+    """Extract transport status and a bounded response detail for classification."""
+    response = getattr(error, "response", None)
+    status = getattr(response, "status_code", None)
+    if type(status) is not int:
+        status = getattr(error, "code", None)
+    if type(status) is not int or not 400 <= status < 500:
+        return status if type(status) is int else None, ""
+    if isinstance(error, HTTPError):
+        # Peek when available so an unrelated failure leaves its body readable.
+        stream = getattr(error, "fp", None)
+        try:
+            data = stream.peek(8192) if callable(getattr(stream, "peek", None)) else error.read(8192)
+        except (OSError, ValueError):
+            return status, ""
+        return status, data[:8192].decode("utf-8", "replace")
+    detail = getattr(response, "text", "") or getattr(error, "message", "")
+    return status, str(detail)[:8192]
 
 
 def _sanitized(headers: Mapping[str, str]) -> dict[str, str]:

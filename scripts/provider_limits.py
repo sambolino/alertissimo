@@ -1,0 +1,147 @@
+"""Generate the provider limits page from Alertissimo's declarations and last audit."""
+
+from __future__ import annotations
+
+import argparse
+from dataclasses import dataclass
+import json
+from pathlib import Path
+
+import yaml
+
+ROOT = Path(__file__).resolve().parents[1]
+PROVIDERS = ROOT / "alertissimo/data_layer/providers"
+POLICY = ROOT / "alertissimo/data_layer/execution/policy.yaml"
+STATE = ROOT / "docs/limits-audit.json"
+PAGE = ROOT / "docs/limits.md"
+
+
+@dataclass(frozen=True)
+class RouteLimit:
+    broker: str
+    survey: str
+    route: str
+    kind: str
+    parameter: str | None = None
+    value: str = ""
+
+    @property
+    def key(self):
+        return f"{self.broker}/{self.survey}/{self.route}"
+
+
+def declared_limits(providers=PROVIDERS):
+    for path in sorted(providers.glob("*/*/endpoints.yaml")):
+        broker, survey = path.parent.parent.name, path.parent.name
+        endpoints = yaml.safe_load(path.read_text())["endpoints"]
+        recipes = yaml.safe_load(path.with_name("capabilities.yaml").read_text())["recipes"]
+        for route, endpoint in endpoints.items():
+            calls = [call for variants in recipes.values() for recipe in variants
+                     for call in recipe["calls"] if call["endpoint"] == route]
+            params = endpoint.get("params", {})
+            output = endpoint.get("output", {})
+            sizes = [name for name in ("page_size", "limit") if params.get(name, {}).get("role") == "pagination"]
+            if any(param.get("role") == "pagination" for param in params.values()):
+                if len(sizes) != 1:
+                    raise ValueError(f"{broker}/{survey}/{route}: expected one declared page-size parameter")
+                name, = sizes
+                maximum = params[name].get("auto_page_size_max")
+                if type(maximum) is not int or maximum <= 0:
+                    raise ValueError(f"{broker}/{survey}/{route}: {name} requires a positive auto_page_size_max")
+                yield RouteLimit(broker, survey, route, "Page size", name, str(maximum))
+            caps = [name for name, param in params.items() if param.get("role") == "result_limit"]
+            scan_cap = any(warning.startswith("provider_truncation_possible:") for warning in output.get("warnings", ()))
+            if calls and "n" in params and (("n" in caps) == scan_cap):
+                raise ValueError(f"{broker}/{survey}/{route}: n needs exactly one result-limit role or scan-cap warning")
+            for name in caps + (["n"] if scan_cap and "n" in params else []):
+                options = {call.get("params", {}).get(name, {}).get("value", params[name].get("default"))
+                           for call in calls} or {params[name].get("default")}
+                values = "/".join(str(value) for value in sorted(options) if value is not None)
+                yield RouteLimit(broker, survey, route, "Scan cap" if scan_cap else "Result ceiling", name, values)
+            if output.get("type") == "iterator":
+                yield RouteLimit(broker, survey, route, "Client-managed paging")
+
+
+_ROW = {"alerce": "object", "antares": "locus", "fink": "alert", "lasair": "object"}
+_BEHAVIOUR = {
+    "Page size": "Follow another page after a full page",
+    "Result ceiling": "Fail when the returned row count reaches the ceiling",
+    "Scan cap": "Warn that the provider may have scanned an incomplete population",
+    "Client-managed paging": "Consume the iterator until the provider ends it",
+}
+
+
+def _observation(entry):
+    if not entry:
+        return "Unavailable (not yet audited)"
+    message = f"{entry['status'].capitalize()} ({entry['date']})"
+    return (message + ". " + entry["observed"]).replace("|", r"\|")
+
+
+def render(state, *, providers=PROVIDERS, policy_path=POLICY):
+    policy = yaml.safe_load(policy_path.read_text())
+    pagination = policy["pagination"]
+    lines = [
+        "# Provider limits",
+        "",
+        "One row is one item returned by a provider. ALeRCE and Lasair object queries return object rows. "
+        "Fink can return several alert rows for the same object. ANTARES returns loci, which can contain alerts from more than one survey.",
+        "",
+        "- **Page size** is the number of rows per request. Alertissimo follows pages until the provider indicates exhaustion or a page is short. "
+        "A safe requested size can be lower than the provider's maximum.",
+        "- **Pages followed** is Alertissimo's ceiling on a paginated scan. When another page is required beyond that ceiling, "
+        "Alertissimo fails and asks you to narrow the search.",
+        "- **Result ceiling** is the maximum rows in a single limited response. When the response reaches the ceiling, "
+        "Alertissimo fails because more rows may exist.",
+        "- **Scan cap** limits how many rows a provider reads before filtering. Alertissimo warns because an empty response can still be incomplete.",
+        "- **Client-managed paging** is followed by the provider's client. Alertissimo consumes the iterator until it ends.",
+        "",
+        "Evidence calls also have run-wide planning and execution budgets. A policy stop means the search stopped before completeness was established.",
+        "",
+        "The weekly audit checks declared requests and records availability. It reports differences for review and leaves the declarations for a normal PR.",
+        "",
+    ]
+    routes = list(declared_limits(providers))
+    pairs = sorted((path.parent.parent.name, path.parent.name) for path in providers.glob("*/*/endpoints.yaml"))
+    for broker, survey in pairs:
+        lines.extend([
+            f"## {broker} / {survey.upper()}", "",
+            "| Route | Row | Limit | Declared value | Alertissimo behaviour | Latest audit |",
+            "|---|---|---|---|---|---|",
+        ])
+        for route in (item for item in routes if (item.broker, item.survey) == (broker, survey)):
+            value = f"`{route.parameter}` = {route.value}" if route.parameter else "Provider iterator"
+            if route.kind == "Page size":
+                value += f" (automatic default capped from {pagination['default_auto_page_size']} where applicable)"
+            if route.kind == "Scan cap":
+                value += " alert rows per HEALPix pixel"
+            lines.append(f"| `{route.route}` | {_ROW[broker]} | {route.kind} | {value} | "
+                         f"{_BEHAVIOUR[route.kind]} | {_observation(state.get(route.key))} |")
+            if route.kind == "Page size":
+                lines.append(f"| `{route.route}` | {_ROW[broker]} | Pages followed | {pagination['max_auto_pages']} "
+                             "| Fail if another page is needed. Narrow the search | Local execution policy |")
+        lines.append(f"| Evidence calls | — | Run budget | Warn above {policy['evidence_soft_calls']}, "
+                     f"fail before exceeding {policy['evidence_max_calls']} (including latest walks at "
+                     f"{policy['evidence_latest_walk_max_calls']}) | Warn or fail as indicated | Local execution policy |")
+        if (broker, survey) == ("fink", "lsst"):
+            lines.extend(["", "`tags` and `resolver` are unused by Alertissimo capabilities."])
+        lines.append("")
+    return "\n".join(lines)
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check", action="store_true")
+    args = parser.parse_args(argv)
+    generated = render(json.loads(STATE.read_text()))
+    if args.check:
+        if not PAGE.is_file() or PAGE.read_text() != generated:
+            print(f"{PAGE.relative_to(ROOT)} is stale. Run python scripts/provider_limits.py.")
+            return 1
+    else:
+        PAGE.write_text(generated)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

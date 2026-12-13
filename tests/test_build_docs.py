@@ -154,3 +154,19 @@ def test_main_check_exit_code_on_stale_output(sample, tmp_path):
     assert build_docs.main(["--check", "--config", str(tmp_path / "build.yaml")]) == 1
     assert build_docs.main(["--config", str(tmp_path / "build.yaml")]) == 0
     assert build_docs.main(["--check", "--config", str(tmp_path / "build.yaml")]) == 0
+
+
+def test_provider_limits_audit_renders_state_and_html_without_editing_the_checkout():
+    import json
+    from scripts import audit_classifiers, provider_limits
+
+    original = provider_limits.STATE.read_text()
+    state = json.loads(original)
+    state["alerce/lsst/query_objects"] = {
+        "status": "drift", "date": "2026-12-14", "observed": "Controlled overlapping rows.",
+    }
+    changes = audit_classifiers.limit_files(state)
+    assert set(changes) == {"docs/limits-audit.json", "docs/limits.md", "docs/html/limits.html"}
+    assert "Drift (2026-12-14). Controlled overlapping rows." in changes["docs/html/limits.html"]
+    assert provider_limits.STATE.read_text() == original
+    assert "Controlled overlapping rows." not in provider_limits.PAGE.read_text()

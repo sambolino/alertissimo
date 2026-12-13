@@ -66,6 +66,12 @@ documents:
     group: Language
     summary: How discovery behaviour is verified against live brokers.
 
+  - source: docs/limits.md
+    output: limits.html
+    title: Provider limits
+    group: Language
+    summary: Page sizes, scan caps, evidence call budgets, and the latest provider audit results.
+
   - source: docs/classification_headline_policy.md
     output: classification-policy.html
     title: Classifier inventory and confirmation policy

@@ -14,6 +14,19 @@ _LOCUS_NUMBERS = frozenset({
 })
 
 
+def _valid_rubin_object_id(value):
+    return ((type(value) is int and value > 0)
+            or (isinstance(value, str) and value.isascii() and value.isdecimal() and bool(value.lstrip("0"))))
+
+
+def has_rubin_object_id(row):
+    """Check the same native identity slot used by the Rubin locus mapping."""
+    try:
+        return _valid_rubin_object_id(extract_raw_field(row, "properties.survey.lsst.dia_object_id.0"))
+    except RawFieldMissing:
+        return False
+
+
 def _single_survey(properties, origin):
     surveys = properties.get("survey", {})
     if not isinstance(surveys, Mapping):
@@ -35,10 +48,7 @@ def _single_survey(properties, origin):
         ids = members.get("dia_object_id", ())
         if properties.get("ztf_object_id") or not isinstance(ids, (list, tuple)) or len(ids) != 1:
             return False
-        object_id = ids[0]
-        if isinstance(object_id, str) and object_id.isdecimal():
-            object_id = int(object_id)
-        return type(object_id) is int and object_id > 0
+        return _valid_rubin_object_id(ids[0])
     return False
 
 

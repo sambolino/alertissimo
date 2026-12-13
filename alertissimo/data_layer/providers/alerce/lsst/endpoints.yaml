@@ -119,7 +119,8 @@ endpoints:
         type: integer
         required: false
         role: pagination
-        description: Physical page_size parameter accepted by query_objects.
+        auto_page_size_max: 200
+        description: Rubin object_api/list_objects accepted 200 and rejected 201 with HTTP 422 naming page_size on 2026-12-13.
       count:
         type: boolean
         required: false
