@@ -152,7 +152,8 @@ endpoints:
         type: integer
         required: false
         role: pagination
-        description: Physical page_size parameter accepted by query_objects.
+        auto_page_size_max: 1000
+        description: Safe automatic page size verified 2026-12-13 at api.alerce.online/ztf/v1/objects. Both pages returned 1000 distinct rows and a request for 1001 returned 1001, so this is an Alertissimo ceiling.
       count:
         type: boolean
         required: false

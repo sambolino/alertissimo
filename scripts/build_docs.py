@@ -428,7 +428,7 @@ def pygments_css() -> str:
             f"{light}\n@media (prefers-color-scheme: dark) {{\n{dark}\n}}\n")
 
 
-def build(config: Config) -> dict[str, str]:
+def build(config: Config, *, source_overrides: dict[str, str] | None = None) -> dict[str, str]:
     """Return every generated file, keyed by its path relative to the output directory."""
     template = (config.theme / "page.html").read_text(encoding="utf-8")
     outputs = {
@@ -438,7 +438,9 @@ def build(config: Config) -> dict[str, str]:
                            body=index_body(config), toc="", uses_mermaid=False, source=None),
     }
     for doc in config.documents:
-        text = (ROOT / doc.source).read_text(encoding="utf-8")
+        text = (source_overrides or {}).get(doc.source)
+        if text is None:
+            text = (ROOT / doc.source).read_text(encoding="utf-8")
         body, toc, uses_mermaid = render_markdown(text, config, doc)
         outputs[doc.output] = page(config, template, title=doc.title, output=doc.output, body=body,
                                    toc=toc, uses_mermaid=uses_mermaid, source=doc.source)

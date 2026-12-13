@@ -31,6 +31,7 @@
 <li><a href="dsl-collections.html">Collection expressions</a></li>
 <li><a href="discovery-integration.html">Discovery support</a></li>
 <li><a href="discovery-live-acceptance.html">Live discovery acceptance</a></li>
+<li><a href="limits.html">Provider limits</a></li>
 </ul>
 <p class="nav-group">Data and semantics</p><ul>
 <li><a href="classification-policy.html">Classifier inventory and confirmation policy</a></li>
@@ -501,7 +502,7 @@ ZTF <code>rb</code> (random forest, version string such as <code>t17_f5_c3</code
 <tr>
 <td>ALeRCE</td>
 <td>3: ZTF20aaywnna (3C 273) and two older ZTF objects, ZTF18acvgvir and ZTF19aailyqo</td>
-<td>failed: Alertissimo asked for more rows per page than ALeRCE's Rubin service allows</td>
+<td>nothing on the 13 December retest, using the 200-row page size</td>
 </tr>
 <tr>
 <td>Lasair</td>
@@ -511,7 +512,7 @@ ZTF <code>rb</code> (random forest, version string such as <code>t17_f5_c3</code
 <tr>
 <td>ANTARES</td>
 <td>2: ZTF20aaywnna and ZTF18acvgvir</td>
-<td>2 results, both ANTARES loci with ZTF object IDs and no Rubin identity</td>
+<td>nothing on replay, with a warning counting the two loci without a Rubin ID</td>
 </tr>
 <tr>
 <td>Fink</td>
@@ -520,7 +521,7 @@ ZTF <code>rb</code> (random forest, version string such as <code>t17_f5_c3</code
 </tr>
 </tbody>
 </table>
-</div><p>Fink returning nothing for one of the best-known objects in the sky is exactly what the warning is for: an empty answer from Fink's cone search is not evidence of absence. The two Rubin failures are Alertissimo's, and are described in <a href="#8-what-is-not-there-and-why">chapter 8</a>.</p>
+</div><p>The warning on Fink's empty response means its scan may have missed objects. <a href="limits.html">Provider limits</a> describes the scan cap and the page-size rules.</p>
 <p><strong>Why the warning on Fink?</strong> Fink's cone search reads a limited number of alert rows from each fixed patch of sky before it applies the circle. In a crowded patch, rows can be cut before your object is reached, and the response doesn't say so. Alertissimo sends the largest limit Fink allows on ZTF, and still marks every Fink cone result as possibly incomplete. On Rubin the limit is lower and can't be raised, and live checks found objects missing even below it. That is why time windows and <code>latest</code> aren't offered on Fink cones.</p>
 <p><strong>Alertissimo fails rather than truncates.</strong> When a response reaches a broker's row limit, the result might be cut, and an empty or short answer would look like a real one. Alertissimo treats that as a failure with a reason, not as a complete answer. "Nothing found" is reported only when the search was complete.</p>
 <p><strong>More brokers, more complete.</strong> Searching several brokers at once covers each one's gaps, and you can then ask any broker about every object found:</p>
@@ -625,13 +626,12 @@ Counts are distinct (time, band) pairs from the 9 December 2026 captures, normal
 </div>
 <p>Lasair's SQL discovery cannot filter on full-history counts or first epochs. Use an object lookup for a local summary filter, or a cone to select by first detection.</p>
 <p><strong>Rubin forced flux by image.</strong> At MJD 61230.41793 TAI, the AT 2026qhm r-band Fink capture gives 2695.3 nJy on the difference image at the DiaObject position and 5706.1 nJy on the visit image at the DiaSource position. The same forced-source row also gives 5581.4 nJy on the visit image at the DiaObject position. Alertissimo v39 keeps the visit and difference fluxes on separate paths and preserves the source row for each. DiaObject science-image weighted means and their uncertainties use <code>summary@lsst:&lt;broker&gt;.science_image.forced_photometry.&lt;band&gt;.psf.flux.mean</code> and its <code>.error</code> leaf.</p>
-<aside class="callout limitation"><p class="callout-title">Limitation</p><p>
-<strong>Two Rubin cone searches fail.</strong> ALeRCE's Rubin cone search asks for 1000 rows per page, and ALeRCE's Rubin service accepts at most 200, so it fails every time. ANTARES's Rubin cone search returns every ANTARES locus in the circle, and Alertissimo labels loci that have no Rubin identity, such as ZTF-only ones, as Rubin objects without an object ID. Near 3C 273 it returned two such loci.</p>
-</aside><p><strong>Not mapped yet.</strong> Some delivered values aren't mapped, each with a recorded reason. On Fink/Rubin's statistics route, for example, legacy forced-photometry means, rounded astrometry and the rolling 12-month source count stay in the receipt. Every unmapped field is listed in its pair's ledger.</p>
+<p><strong>Rubin cone requests.</strong> Alertissimo caps ALeRCE/Rubin requests at 200 rows per page. At 3C 273 the service responded successfully with zero object rows on 13 December 2026. The ANTARES/Rubin cone keeps loci with a Rubin object ID. Replaying the 12 December capture excluded both ZTF-only loci, and the warning reports the count. The original loci are available in the receipt.</p>
+<p><strong>Not mapped yet.</strong> Some delivered values aren't mapped, each with a recorded reason. On Fink/Rubin's statistics route, for example, legacy forced-photometry means, rounded astrometry and the rolling 12-month source count stay in the receipt. Every unmapped field is listed in its pair's ledger.</p>
 <p><strong>Band names in fixed paths.</strong> Alertissimo v40 checks fixed band names against the survey's or catalogue producer's declared bands. For example, <code>photometry.y.psf.mag</code> on a ZTF measurement fails validation and lists <code>g</code>, <code>r</code> and <code>i</code>. The Rubin domain includes <code>y</code>, and a Gaia DR3 crossmatch uses Gaia's own bands. Quantifiers such as <code>for every {filter}</code> use the same declarations.</p>
 <p><strong>Not computed by Alertissimo.</strong> Alertissimo doesn't convert magnitudes and fluxes, correct for extinction, recompute limits, merge light curves or fit models. Those are scientific choices, and the data you get back is the brokers' own, ready for them.</p>
 <details class="callout for-astronomers"><summary>For astronomers</summary><p>
-Lasair/ZTF: <code>objectData.discMjd</code> supplies <code>summary.time.first_mjd</code> and <code>count_all_candidates</code> supplies <code>summary.detection_count</code>. The windowed <code>jdmin</code> and <code>ncand</code> stay in the raw receipts. <code>jdmax</code> still supplies <code>summary.time.last_mjd</code>: for SN 2023ixf it is MJD 61076.49521. The <a href="https://lasair-ztf.lsst.ac.uk/schema/">Lasair ZTF schema</a> lists the windowed SQL columns. Rubin: <code>DiaForcedSource.psfFlux</code> maps to <code>forced_photometry.&lt;band&gt;.psf.flux</code>. <code>DiaSource.scienceFlux</code> and the delivered <code>DiaForcedSource.scienceFlux</code> map under <code>science_image.forced_photometry</code>. The <code>forced_PsfFlux_flag*</code> fields describe the visit-image measurement and follow it. Legacy Fink and Lasair <code>fpFluxMean</code> aggregates stay in the receipt until their image and unit are established. <a href="https://sdm-schemas.lsst.io/ppdb.html">Rubin PPDB schema</a> Ledgers: each pair's <code>unmapped_fields.yaml</code>. Rubin cones: ALeRCE's request takes the execution policy's <code>default_auto_page_size</code> (1000), and ALeRCE/Rubin's <code>query_objects</code> declares no <code>auto_page_size_max</code>, so the service answers 422 (<code>page_size</code> ≤ 200). ANTARES's Rubin cone returned loci ANT2020fcb44 and ANT2020h7ata as <code>summary@lsst:antares</code> with an ANTARES locus ID and position but no <code>identity.object_id</code>.</p>
+Lasair/ZTF: <code>objectData.discMjd</code> supplies <code>summary.time.first_mjd</code> and <code>count_all_candidates</code> supplies <code>summary.detection_count</code>. The windowed <code>jdmin</code> and <code>ncand</code> stay in the raw receipts. <code>jdmax</code> still supplies <code>summary.time.last_mjd</code>: for SN 2023ixf it is MJD 61076.49521. The <a href="https://lasair-ztf.lsst.ac.uk/schema/">Lasair ZTF schema</a> lists the windowed SQL columns. Rubin: <code>DiaForcedSource.psfFlux</code> maps to <code>forced_photometry.&lt;band&gt;.psf.flux</code>. <code>DiaSource.scienceFlux</code> and the delivered <code>DiaForcedSource.scienceFlux</code> map under <code>science_image.forced_photometry</code>. The <code>forced_PsfFlux_flag*</code> fields describe the visit-image measurement and follow it. Legacy Fink and Lasair <code>fpFluxMean</code> aggregates stay in the receipt until their image and unit are established. <a href="https://sdm-schemas.lsst.io/ppdb.html">Rubin PPDB schema</a> Ledgers: each pair's <code>unmapped_fields.yaml</code>. Rubin cones: ALeRCE's query_objects declares auto_page_size_max of 200. ANTARES loci ANT2020fcb44 and ANT2020h7ata are excluded from the Rubin candidate view because neither has a Rubin diaObject ID.</p>
 </details>
     </article>
     <footer class="page-footer">Generated from <a href="https://github.com/sambolino/alertissimo/blob/main/docs/diversity/measurement.md"><code>docs/diversity/measurement.md</code></a> by <code>scripts/build_docs.py</code>. Edit the Markdown, not this page.</footer>

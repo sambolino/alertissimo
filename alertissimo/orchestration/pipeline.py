@@ -1185,10 +1185,9 @@ def _execute_latest_walk(run, registry, executor, graph, *, validate_semantic_mo
         if page_contract is None and offset_contract is None:
             raise CandidateFlowError("ordered discovery lacks declared pagination")
         size = policy.default_auto_page_size
-        if offset_contract:
-            ceiling = spec.params[offset_contract[1]].get("auto_page_size_max")
-            if ceiling is not None:
-                size = min(size, ceiling)
+        size_parameter = (page_contract or offset_contract)[1]
+        if size_parameter is not None:
+            size = RegistryEndpointExecutor.automatic_page_size(spec, size_parameter, size)
         previous = None
         seen = set()
         group = []

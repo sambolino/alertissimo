@@ -17,7 +17,7 @@ import pytest
 import yaml
 
 from alertissimo.api import execute_dsl, validate_dsl
-from alertissimo.data_layer.execution import ExecutionPolicy, EndpointRegistry, RegistryEndpointExecutor
+from alertissimo.data_layer.execution import ExecutionPolicy, EndpointRegistry, RegistryEndpointExecutor, TransportResult
 from alertissimo.data_layer.paths import PROVIDERS_ROOT
 from alertissimo.data_layer.runtime.capability_graph import CapabilityGraphError, build_capability_graph
 from alertissimo.orchestration.normalization import SearchSelectionError, TimeSelectionError, normalize_workflow_execution, summary_object_identity
@@ -117,6 +117,42 @@ def program(window="10d", tail="", mode="detection", *, cone=False):
 
 def identities(portfolios):
     return {summary_object_identity(p)[1] for p in portfolios}
+
+
+@pytest.mark.parametrize("include_rubin", [False, True])
+def test_rubin_3c273_cone_excludes_foreign_loci_without_discarding_receipts(graph, include_rubin):
+    # Identity and coordinates from the 12 December measurement capture.
+    locations = [("ANT2020fcb44", "ZTF18acvgvir", 187.27788072230695, 2.0523448998433906),
+                 ("ANT2020h7ata", "ZTF20aaywnna", 187.2779699, 2.0528796)]
+    loci = [{"locus_id": locus_id, "ra": ra, "dec": dec,
+             "properties": {"ztf_object_id": ztf, "survey": {"lsst": {"dia_object_id": []}}}}
+            for locus_id, ztf, ra, dec in locations]
+    rubin_id = 170587117485817955
+    if include_rubin:
+        loci.append({**deepcopy(loci[0]), "locus_id": "ANT-fixture-mixed"})
+        loci[-1]["properties"]["survey"]["lsst"]["dia_object_id"] = [rubin_id]
+
+    class ConeTransport:
+        def execute(self, spec, params):
+            assert spec.endpoint == "cone_search"
+            return TransportResult(deepcopy(loci))
+
+    engine = RegistryEndpointExecutor(transports={"python_client": ConeTransport()})
+    result = execute_dsl("objects from lsst via antares\ninside (187.27791596, 2.05238857, 5arcsec)",
+                         graph=graph, executor=engine, continue_from=None)
+    expected = {str(rubin_id)} if include_rubin else set()
+    assert identities(result.portfolios) == expected
+    execution, = result.staged.execution.steps[0].executions
+    assert execution.payload == loci
+    warning = "candidate_survey_identity_missing: antares/lsst/cone_search excluded 2 loci without a Rubin object ID"
+    assert result.run.steps[0].warnings == (warning,)
+    replayed = normalize_workflow_execution(result.staged.execution, graph=graph)
+    assert identities(replayed.steps[0].portfolios) == expected
+    assert replayed.run.steps[0].warnings == (warning,)
+    child = execute_dsl("filter exists summary.identity.object_id", graph=graph, executor=engine,
+                        continue_from=result)
+    assert identities(child.portfolios) == expected
+    assert child.run.steps[0].warnings == (warning,)
 
 
 @pytest.fixture(scope="module")

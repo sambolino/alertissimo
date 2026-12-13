@@ -20,6 +20,7 @@ payloads:
   cone_loci:
     endpoint: cone_search
     path: '[]'
+    description: Survey candidate view requires a Rubin dia_object_id. Mixed-survey loci with a Rubin ID are eligible. All loci remain in the cone receipt.
     object_partition:
       mode: field
       field: locus_id

@@ -31,7 +31,7 @@ from alertissimo.data_layer.semantic_model.index import (
 from alertissimo.data_layer.semantic_model.validation import (
     validate_portfolio_against_semantic_model,
 )
-from alertissimo.data_layer.transforms.antares import LOCUS_PAYLOADS, excluded_locus_fields
+from alertissimo.data_layer.transforms.antares import LOCUS_PAYLOADS, excluded_locus_fields, has_rubin_object_id
 
 from .capability_graph import split_semantic_path
 from .classification_headline import derive_output_taxa, load_policy
@@ -704,8 +704,13 @@ def build_portfolios_from_execution(
                 records_by_object.setdefault(("single",), []).append(assembled)
             continue
         antares_locus = broker == "antares" and payload_key in LOCUS_PAYLOADS
+        rubin_cone = antares_locus and origin == "lsst" and payload_key == "cone_loci"
+        missing_rubin_id = 0
         for item in items:
             row = item.value
+            if rubin_cone and not has_rubin_object_id(row):
+                missing_rubin_id += 1
+                continue
             excluded_raw_fields = excluded_locus_fields(row, origin) if antares_locus else ()
             blame = None
             if broker == "lasair" and origin == "lsst" and payload_key == "annotations":
@@ -855,6 +860,12 @@ def build_portfolios_from_execution(
                         ),
                     )
                 )
+
+        if missing_rubin_id and diagnostics is not None:
+            diagnostics.append(
+                f"candidate_survey_identity_missing: {broker}/{origin}/{endpoint} "
+                f"excluded {missing_rubin_id} loci without a Rubin object ID"
+            )
 
     try:
         records_by_object = {

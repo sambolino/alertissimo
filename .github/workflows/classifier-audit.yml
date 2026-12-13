@@ -34,7 +34,8 @@ jobs:
           'astropy>=6.1.4'
           'alerce>=2.3.0' 'antares-client==1.14.0'
           'marshmallow==3.21.1' 'marshmallow-jsonapi==0.24.0'
-      - name: Compare live classifier inventories and probe responses
+          'Markdown==3.11.4' 'Pygments==2.21.0'
+      - name: Audit live classifier inventories and provider limits
         env:
           GH_TOKEN: ${{ github.token }}
           LASAIR_ZTF_TOKEN: ${{ secrets.LASAIR_ZTF_TOKEN }}

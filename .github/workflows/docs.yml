@@ -11,6 +11,9 @@ on:
       - 'tests/test_build_docs.py'
       - 'tests/test_diversity_docs.py'
       - 'scripts/diversity_tables.py'
+      - 'scripts/provider_limits.py'
+      - 'docs/limits-audit.json'
+      - 'alertissimo/data_layer/execution/policy.yaml'
       - 'alertissimo/dsl/**'
       - 'alertissimo/data_layer/providers/**/*.yaml'
       - 'alertissimo/data_layer/semantic_model/**'
@@ -38,5 +41,7 @@ jobs:
         run: PYTHONPATH=. python -m pytest -q tests/test_build_docs.py tests/test_diversity_docs.py
       - name: Generated documentation tables match the mappings
         run: python scripts/diversity_tables.py --check
+      - name: Generated provider limits match declarations and audit state
+        run: python scripts/provider_limits.py --check
       - name: Committed HTML matches its Markdown
         run: python scripts/build_docs.py --check

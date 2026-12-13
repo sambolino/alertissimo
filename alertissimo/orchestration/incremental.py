@@ -204,6 +204,7 @@ def _require_extension_prefix(
         if any(not (warning.startswith(OUTPUT_WARNING_PREFIXES) or warning.startswith((
                     "ambiguous_product:", "terminal_value_conflict:",
                     "candidate_position_ambiguous:", "candidate_position_missing:",
+                    "candidate_survey_identity_missing:",
                     )) or
                     previous_step_run.latest_walk is not None and warning.startswith("recency_order_violation:") or
                     ((isinstance(previous_steps[index], GetStep) and previous_steps[index].evidence_for is not None)

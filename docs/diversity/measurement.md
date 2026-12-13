@@ -232,12 +232,12 @@ A cone of radius 5″ around the quasar 3C 273 shows bigger differences, on both
 
 | Broker | ZTF | Rubin |
 |---|---|---|
-| ALeRCE | 3: ZTF20aaywnna (3C 273) and two older ZTF objects, ZTF18acvgvir and ZTF19aailyqo | failed: Alertissimo asked for more rows per page than ALeRCE's Rubin service allows |
+| ALeRCE | 3: ZTF20aaywnna (3C 273) and two older ZTF objects, ZTF18acvgvir and ZTF19aailyqo | nothing on the 13 December retest, using the 200-row page size |
 | Lasair | the same 3 | nothing |
-| ANTARES | 2: ZTF20aaywnna and ZTF18acvgvir | 2 results, both ANTARES loci with ZTF object IDs and no Rubin identity |
+| ANTARES | 2: ZTF20aaywnna and ZTF18acvgvir | nothing on replay, with a warning counting the two loci without a Rubin ID |
 | Fink | nothing, with the incompleteness warning | nothing, with the incompleteness warning |
 
-Fink returning nothing for one of the best-known objects in the sky is exactly what the warning is for: an empty answer from Fink's cone search is not evidence of absence. The two Rubin failures are Alertissimo's, and are described in [chapter 8](#8-what-is-not-there-and-why).
+The warning on Fink's empty response means its scan may have missed objects. [Provider limits](../limits.md) describes the scan cap and the page-size rules.
 
 **Why the warning on Fink?** Fink's cone search reads a limited number of alert rows from each fixed patch of sky before it applies the circle. In a crowded patch, rows can be cut before your object is reached, and the response doesn't say so. Alertissimo sends the largest limit Fink allows on ZTF, and still marks every Fink cone result as possibly incomplete. On Rubin the limit is lower and can't be raised, and live checks found objects missing even below it. That is why time windows and `latest` aren't offered on Fink cones.
 
@@ -318,8 +318,7 @@ Lasair's SQL discovery cannot filter on full-history counts or first epochs. Use
 
 **Rubin forced flux by image.** At MJD 61230.41793 TAI, the AT 2026qhm r-band Fink capture gives 2695.3 nJy on the difference image at the DiaObject position and 5706.1 nJy on the visit image at the DiaSource position. The same forced-source row also gives 5581.4 nJy on the visit image at the DiaObject position. Alertissimo v39 keeps the visit and difference fluxes on separate paths and preserves the source row for each. DiaObject science-image weighted means and their uncertainties use `summary@lsst:<broker>.science_image.forced_photometry.<band>.psf.flux.mean` and its `.error` leaf.
 
-> **Limitation**
-> **Two Rubin cone searches fail.** ALeRCE's Rubin cone search asks for 1000 rows per page, and ALeRCE's Rubin service accepts at most 200, so it fails every time. ANTARES's Rubin cone search returns every ANTARES locus in the circle, and Alertissimo labels loci that have no Rubin identity, such as ZTF-only ones, as Rubin objects without an object ID. Near 3C 273 it returned two such loci.
+**Rubin cone requests.** Alertissimo caps ALeRCE/Rubin requests at 200 rows per page. At 3C 273 the service responded successfully with zero object rows on 13 December 2026. The ANTARES/Rubin cone keeps loci with a Rubin object ID. Replaying the 12 December capture excluded both ZTF-only loci, and the warning reports the count. The original loci are available in the receipt.
 
 **Not mapped yet.** Some delivered values aren't mapped, each with a recorded reason. On Fink/Rubin's statistics route, for example, legacy forced-photometry means, rounded astrometry and the rolling 12-month source count stay in the receipt. Every unmapped field is listed in its pair's ledger.
 
@@ -328,4 +327,4 @@ Lasair's SQL discovery cannot filter on full-history counts or first epochs. Use
 **Not computed by Alertissimo.** Alertissimo doesn't convert magnitudes and fluxes, correct for extinction, recompute limits, merge light curves or fit models. Those are scientific choices, and the data you get back is the brokers' own, ready for them.
 
 > **For astronomers**
-> Lasair/ZTF: `objectData.discMjd` supplies `summary.time.first_mjd` and `count_all_candidates` supplies `summary.detection_count`. The windowed `jdmin` and `ncand` stay in the raw receipts. `jdmax` still supplies `summary.time.last_mjd`: for SN 2023ixf it is MJD 61076.49521. The [Lasair ZTF schema](https://lasair-ztf.lsst.ac.uk/schema/) lists the windowed SQL columns. Rubin: `DiaForcedSource.psfFlux` maps to `forced_photometry.<band>.psf.flux`. `DiaSource.scienceFlux` and the delivered `DiaForcedSource.scienceFlux` map under `science_image.forced_photometry`. The `forced_PsfFlux_flag*` fields describe the visit-image measurement and follow it. Legacy Fink and Lasair `fpFluxMean` aggregates stay in the receipt until their image and unit are established. [Rubin PPDB schema](https://sdm-schemas.lsst.io/ppdb.html) Ledgers: each pair's `unmapped_fields.yaml`. Rubin cones: ALeRCE's request takes the execution policy's `default_auto_page_size` (1000), and ALeRCE/Rubin's `query_objects` declares no `auto_page_size_max`, so the service answers 422 (`page_size` ≤ 200). ANTARES's Rubin cone returned loci ANT2020fcb44 and ANT2020h7ata as `summary@lsst:antares` with an ANTARES locus ID and position but no `identity.object_id`.
+> Lasair/ZTF: `objectData.discMjd` supplies `summary.time.first_mjd` and `count_all_candidates` supplies `summary.detection_count`. The windowed `jdmin` and `ncand` stay in the raw receipts. `jdmax` still supplies `summary.time.last_mjd`: for SN 2023ixf it is MJD 61076.49521. The [Lasair ZTF schema](https://lasair-ztf.lsst.ac.uk/schema/) lists the windowed SQL columns. Rubin: `DiaForcedSource.psfFlux` maps to `forced_photometry.<band>.psf.flux`. `DiaSource.scienceFlux` and the delivered `DiaForcedSource.scienceFlux` map under `science_image.forced_photometry`. The `forced_PsfFlux_flag*` fields describe the visit-image measurement and follow it. Legacy Fink and Lasair `fpFluxMean` aggregates stay in the receipt until their image and unit are established. [Rubin PPDB schema](https://sdm-schemas.lsst.io/ppdb.html) Ledgers: each pair's `unmapped_fields.yaml`. Rubin cones: ALeRCE's query_objects declares auto_page_size_max of 200. ANTARES loci ANT2020fcb44 and ANT2020h7ata are excluded from the Rubin candidate view because neither has a Rubin diaObject ID.

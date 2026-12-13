@@ -375,7 +375,7 @@ endpoints:
     citations: [simbad, ssodnet, tns]
     path: /api/v1/resolver
     method: GET
-    description: Resolve astronomical names to LSST identifiers, or LSST identifiers back to external names.
+    description: Resolve astronomical names to LSST identifiers, or LSST identifiers back to external names. Unused by Alertissimo capabilities.
     transport:
       kind: rest
     params:
@@ -527,7 +527,7 @@ endpoints:
     citations: [none]
     path: /api/v1/tags
     method: GET
-    description: Retrieve LSST alert data from the Fink database by Fink tag.
+    description: Retrieve LSST alert data from the Fink database by Fink tag. Unused by Alertissimo capabilities.
     transport:
       kind: rest
     params:

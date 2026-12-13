@@ -1,6 +1,8 @@
 from dataclasses import replace
+from io import BytesIO
 import json
 from pathlib import Path
+from urllib.error import HTTPError
 
 import pytest
 
@@ -8,6 +10,7 @@ from alertissimo.data_layer.execution import (
     EndpointPaginationError,
     EndpointRegistry,
     EndpointSpec,
+    ProviderLimitMismatchError,
     RegistryEndpointExecutor,
     TransportResult,
 )
@@ -97,13 +100,50 @@ def test_alerce_query_objects_contracts_activate_batched_page_pagination():
     registry = EndpointRegistry()
     executor = RegistryEndpointExecutor(registry=registry)
 
-    for origin in ("lsst", "ztf"):
+    for origin, expected in (("lsst", 200), ("ztf", 1000)):
         spec = registry.resolve("alerce", origin, "query_objects")
         assert RegistryEndpointExecutor._page_parameters(spec) == ("page", "page_size")
         prepared = executor._auto_paginated_params(
             spec, {}, caller_supplied_page=False
         )
-        assert prepared["page_size"] == 1000
+        assert prepared["page_size"] == expected
+
+
+def test_rubin_cone_page_size_is_fixed_until_a_short_page():
+    class RubinTransport:
+        def __init__(self):
+            self.calls = []
+
+        def execute(self, spec, params):
+            self.calls.append(dict(params))
+            if params.get("page", 1) == 1:
+                return TransportResult([{"oid": row} for row in range(200)])
+            return TransportResult([{"oid": 200}])
+
+    transport = RubinTransport()
+    from alertissimo.api import execute_dsl
+    executor = RegistryEndpointExecutor(transports={"python_client": transport})
+    result = execute_dsl("objects from lsst via alerce\ninside (187.27791596, 2.05238857, 5arcsec)",
+                         executor=executor, continue_from=None)
+    assert len(result.portfolios) == 201
+    assert [(params.get("page", 1), params["page_size"]) for params in transport.calls] == [(1, 200), (2, 200)]
+    receipt, = result.staged.execution.steps[0].executions
+    assert receipt.execution_provenance.params["page_size"] == 200
+
+
+@pytest.mark.parametrize("status,field,mismatch", [(422, "page_size", True), (422, "radius", False),
+                                                 (429, "page_size", False), (503, "page_size", False)])
+def test_page_size_error_only_reports_a_matching_upstream_4xx(status, field, mismatch):
+    class RejectingTransport:
+        def execute(self, spec, params):
+            data = json.dumps({"detail": [{"loc": ["query", field]}]}).encode()
+            raise HTTPError("https://example.invalid", status, "unavailable", {}, BytesIO(data))
+
+    executor = RegistryEndpointExecutor(transports={"python_client": RejectingTransport()})
+    error = ProviderLimitMismatchError if mismatch else HTTPError
+    match = r"provider_limit_mismatch: alerce/lsst/query_objects.*page_size=200.*declared maximum 200" if mismatch else None
+    with pytest.raises(error, match=match):
+        executor.execute("alerce", "lsst", "query_objects")
 
 
 def test_executor_exhausts_wrapper_pagination_as_one_logical_execution():

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 import os
+import re
 from time import perf_counter
 from typing import Any, Callable, Mapping
 
@@ -13,7 +14,7 @@ from .ids import new_internal_execution_id
 from .models import EndpointSpec, ExecutionResult, TransportResult
 from .policy import ExecutionPolicy, load_execution_policy
 from .registry import EndpointRegistry
-from .transports import PythonClientTransport, RestTransport
+from .transports import PythonClientTransport, RestTransport, http_error_detail
 
 
 class MissingEndpointCredentialError(RuntimeError):
@@ -26,6 +27,10 @@ class EndpointPaginationError(RuntimeError):
 
 class ExecutionPolicyLimitError(EndpointPaginationError):
     """A physical execution reached a configured operational safety limit."""
+
+
+class ProviderLimitMismatchError(EndpointPaginationError):
+    """The provider rejected the declared physical page-size contract."""
 
 
 class RegistryEndpointExecutor:
@@ -166,6 +171,15 @@ class RegistryEndpointExecutor:
                 )
         return offset, limit
 
+    @staticmethod
+    def automatic_page_size(spec: EndpointSpec, name: str, default: int) -> int:
+        contract = spec.params[name]
+        size = contract.get("auto_page_size", default)
+        ceiling = contract.get("auto_page_size_max", size)
+        if type(size) is not int or size <= 0 or type(ceiling) is not int or ceiling <= 0:
+            raise EndpointPaginationError("automatic page size and ceiling must be positive integers")
+        return min(size, ceiling)
+
     def _auto_paginated_params(
         self,
         spec: EndpointSpec,
@@ -188,22 +202,24 @@ class RegistryEndpointExecutor:
         if caller_supplied_page or page_parameters is None:
             return prepared
         _, page_size_param = page_parameters
-        if page_size_param is None or page_size_param in prepared:
+        if page_size_param is None:
             return prepared
-
-        contract = spec.params.get(page_size_param) or {}
-        auto_page_size = contract.get(
-            "auto_page_size", self.policy.default_auto_page_size
-        )
-        if isinstance(auto_page_size, bool):
-            raise EndpointPaginationError("auto_page_size must be a positive integer")
-        try:
-            auto_page_size = int(auto_page_size)
-        except (TypeError, ValueError, OverflowError) as exc:
-            raise EndpointPaginationError("auto_page_size must be a positive integer") from exc
-        if auto_page_size <= 0:
-            raise EndpointPaginationError("auto_page_size must be a positive integer")
-        prepared[page_size_param] = auto_page_size
+        if page_size_param in prepared:
+            size = prepared[page_size_param]
+            ceiling = spec.params[page_size_param].get("auto_page_size_max")
+            if type(size) is not int or size <= 0:
+                raise EndpointPaginationError(f"{page_size_param} must be a positive integer")
+            if ceiling is not None and (type(ceiling) is not int or ceiling <= 0):
+                raise EndpointPaginationError("auto_page_size_max must be a positive integer")
+            if ceiling is not None and size > ceiling:
+                raise EndpointPaginationError(
+                    f"automatic pagination requires {page_size_param} <= "
+                    f"auto_page_size_max={ceiling}. Use a safe page size or select an explicit page."
+                )
+        else:
+            prepared[page_size_param] = self.automatic_page_size(
+                spec, page_size_param, self.policy.default_auto_page_size,
+            )
         return prepared
 
     @staticmethod
@@ -213,11 +229,26 @@ class RegistryEndpointExecutor:
         params: Mapping[str, Any],
         headers: Mapping[str, str] | None,
     ) -> TransportResult:
-        result = (
-            transport.execute(spec, params, headers)
-            if headers is not None
-            else transport.execute(spec, params)
-        )
+        try:
+            result = (
+                transport.execute(spec, params, headers)
+                if headers is not None
+                else transport.execute(spec, params)
+            )
+        except Exception as error:
+            for name, contract in spec.params.items():
+                ceiling = (contract or {}).get("auto_page_size_max")
+                if ceiling is None or name not in params:
+                    continue
+                status, detail = http_error_detail(error)
+                if (status is not None and 400 <= status < 500 and status != 429
+                        and re.search(rf"\b{re.escape(name)}\b", detail)):
+                    route = f"{spec.broker}/{spec.origin}/{spec.endpoint}"
+                    raise ProviderLimitMismatchError(
+                        f"provider_limit_mismatch: {route} returned HTTP {status} for "
+                        f"{name}={params[name]} (declared maximum {ceiling})."
+                    ) from error
+            raise
         if not isinstance(result, TransportResult):
             raise TypeError("endpoint transports must return TransportResult")
         return result
@@ -254,7 +285,7 @@ class RegistryEndpointExecutor:
             "automatic pagination reached configured execution-policy limit "
             f"max_auto_pages={self.policy.max_auto_pages} for "
             f"{spec.broker}/{spec.origin}/{spec.endpoint}; policy source: "
-            f"{self.policy.source_path}. Refine the query or deliberately change "
+            f"{self.policy.source_path}. Please narrow your search or deliberately change "
             "the physical execution policy; results are not silently truncated."
         )
 

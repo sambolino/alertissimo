@@ -65,6 +65,14 @@ class EndpointRegistry:
             url = urljoin(f"{str(base_url).rstrip('/')}/", str(top_path).lstrip("/"))
 
         output = endpoint_data.get("output") or {}
+        params = endpoint_data.get("params") or {}
+        pagination = {name for name, declaration in params.items()
+                      if (declaration or {}).get("role") == "pagination"}
+        if pagination:
+            size = "limit" if "offset" in pagination else "page_size"
+            maximum = (params.get(size) or {}).get("auto_page_size_max")
+            if size not in pagination or type(maximum) is not int or maximum <= 0:
+                raise ValueError(f"{path}: {endpoint}.{size} requires a positive auto_page_size_max")
         if output.get("required_matrices") and output.get("type") != "object":
             raise ValueError("required_matrices requires an object output contract")
         return EndpointSpec(
@@ -73,7 +81,7 @@ class EndpointRegistry:
             endpoint=endpoint,
             transport_kind=kind,
             request_encoding=transport.get("request_encoding", "json"),
-            params=endpoint_data.get("params") or {},
+            params=params,
             fixed_params=transport["fixed_params"],
             method=transport.get("http_method") or (top_method if kind == "rest" else None),
             url=url,
