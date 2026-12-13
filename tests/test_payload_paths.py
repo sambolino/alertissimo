@@ -119,3 +119,17 @@ def test_extract_raw_field_falls_back_to_the_exact_dotted_key():
     assert extract_raw_field({"properties": properties}, f"properties.{native}") == 0.375
     with pytest.raises(RawFieldMissing):
         extract_raw_field({"properties": properties}, f"properties.{native[:-1]}r")
+
+
+def test_extract_raw_field_traverses_a_native_dotted_key_with_metadata():
+    raw = {"IRACgc": {
+        "Mag3.6": {"value": 6.2, "unit": "magVega"},
+    }}
+    assert extract_raw_field(raw, "IRACgc.Mag3.6.value") == 6.2
+    assert extract_raw_field(raw, "IRACgc.Mag3.6.unit") == "magVega"
+    raw["IRACgc"]["Mag3.6.value"] = 4.5
+    assert extract_raw_field(raw, "IRACgc.Mag3.6.value") == 4.5
+    raw["IRACgc"]["Mag3"] = {"6": {"value": 2.5}}
+    assert extract_raw_field(raw, "IRACgc.Mag3.6.value") == 2.5
+    with pytest.raises(RawFieldMissing):
+        extract_raw_field(raw, "IRACgc.Mag3.6.error")

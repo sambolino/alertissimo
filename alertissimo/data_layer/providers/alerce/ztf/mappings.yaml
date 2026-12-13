@@ -127,6 +127,135 @@ payloads:
     endpoint: query_lightcurve
     description: Rows from the non_detections collection in the light-curve bundle.
 mappings:
+  # ALeRCE catsHTM footprint probes on 2026-12-13.
+  # Matched-source geometry for the CRTS periodic variable catalogue.
+  crossmatch@crts_periodic_variables:alerce.position.ra: [catshtm_crossmatch#CRTS_per_var.RA.value]
+  crossmatch@crts_periodic_variables:alerce.position.dec: [catshtm_crossmatch#CRTS_per_var.Dec.value]
+  crossmatch@crts_periodic_variables:alerce.separation.total: [catshtm_crossmatch#CRTS_per_var.distance.value]
+  # COSMOS multiband catalogue magnitude.
+  crossmatch@cosmos:alerce.position.ra: [catshtm_crossmatch#Cosmos.RA.value]
+  crossmatch@cosmos:alerce.position.dec: [catshtm_crossmatch#Cosmos.Dec.value]
+  crossmatch@cosmos:alerce.separation.total: [catshtm_crossmatch#Cosmos.distance.value]
+  crossmatch@cosmos:alerce.photometry.u.mag: [catshtm_crossmatch#Cosmos.umag.value]
+  crossmatch@cosmos:alerce.photometry.u.mag.error: [catshtm_crossmatch#Cosmos.e_umag.value]
+  crossmatch@cosmos:alerce.photometry.B.mag: [catshtm_crossmatch#Cosmos.Bmag.value]
+  crossmatch@cosmos:alerce.photometry.B.mag.error: [catshtm_crossmatch#Cosmos.e_Bmag.value]
+  crossmatch@cosmos:alerce.photometry.V.mag: [catshtm_crossmatch#Cosmos.Vmag.value]
+  crossmatch@cosmos:alerce.photometry.V.mag.error: [catshtm_crossmatch#Cosmos.e_Vmag.value]
+  crossmatch@cosmos:alerce.photometry.g.mag: [catshtm_crossmatch#Cosmos.gmag.value]
+  crossmatch@cosmos:alerce.photometry.g.mag.error: [catshtm_crossmatch#Cosmos.e_gmag.value]
+  crossmatch@cosmos:alerce.photometry.r.mag: [catshtm_crossmatch#Cosmos.rmag.value]
+  crossmatch@cosmos:alerce.photometry.r.mag.error: [catshtm_crossmatch#Cosmos.e_rmag.value]
+  crossmatch@cosmos:alerce.photometry.i.mag: [catshtm_crossmatch#Cosmos.imag.value]
+  crossmatch@cosmos:alerce.photometry.i.mag.error: [catshtm_crossmatch#Cosmos.e_imag.value]
+  crossmatch@cosmos:alerce.photometry.z.mag: [catshtm_crossmatch#Cosmos.zmag.value]
+  crossmatch@cosmos:alerce.photometry.z.mag.error: [catshtm_crossmatch#Cosmos.e_zmag.value]
+  crossmatch@cosmos:alerce.photometry.Ks.mag: [catshtm_crossmatch#Cosmos.Kmag.value]
+  crossmatch@cosmos:alerce.photometry.Ks.mag.error: [catshtm_crossmatch#Cosmos.e_Kmag.value]
+  crossmatch@cosmos:alerce.photometry.F814W.mag: [catshtm_crossmatch#Cosmos.F814W.value]
+  crossmatch@cosmos:alerce.photometry.F814W.mag.error: [catshtm_crossmatch#Cosmos.e_F814W.value]
+  crossmatch@cosmos:alerce.photometry.NB816.mag: [catshtm_crossmatch#Cosmos.NB816.value]
+  crossmatch@cosmos:alerce.photometry.NB816.mag.error: [catshtm_crossmatch#Cosmos.e_NB816.value]
+  # IPHAS DR2 Vega magnitude in the default aperture.
+  crossmatch@iphas_dr2:alerce.position.ra: [catshtm_crossmatch#IPHAS.RA.value]
+  crossmatch@iphas_dr2:alerce.position.dec: [catshtm_crossmatch#IPHAS.Dec.value]
+  crossmatch@iphas_dr2:alerce.separation.total: [catshtm_crossmatch#IPHAS.distance.value]
+  crossmatch@iphas_dr2:alerce.photometry.r.aperture.mag: [catshtm_crossmatch#IPHAS.r.value]
+  crossmatch@iphas_dr2:alerce.photometry.r.aperture.mag.error: [catshtm_crossmatch#IPHAS.rErr.value]
+  crossmatch@iphas_dr2:alerce.photometry.i.aperture.mag: [catshtm_crossmatch#IPHAS.i.value]
+  crossmatch@iphas_dr2:alerce.photometry.i.aperture.mag.error: [catshtm_crossmatch#IPHAS.iErr.value]
+  crossmatch@iphas_dr2:alerce.photometry.Ha.aperture.mag: [catshtm_crossmatch#IPHAS.ha.value]
+  crossmatch@iphas_dr2:alerce.photometry.Ha.aperture.mag.error: [catshtm_crossmatch#IPHAS.haErr.value]
+  # GALCEN native IRAC Vega magnitude.
+  crossmatch@spitzer_irac_gc:alerce.position.ra: [catshtm_crossmatch#IRACgc.RA.value]
+  crossmatch@spitzer_irac_gc:alerce.position.dec: [catshtm_crossmatch#IRACgc.Dec.value]
+  crossmatch@spitzer_irac_gc:alerce.separation.total: [catshtm_crossmatch#IRACgc.distance.value]
+  crossmatch@spitzer_irac_gc:alerce.photometry.IRAC1.mag: [catshtm_crossmatch#IRACgc.Mag3.6.value]
+  crossmatch@spitzer_irac_gc:alerce.photometry.IRAC1.mag.error: [catshtm_crossmatch#IRACgc.ErrMag3.6.value]
+  crossmatch@spitzer_irac_gc:alerce.photometry.IRAC2.mag: [catshtm_crossmatch#IRACgc.Mag4.5.value]
+  crossmatch@spitzer_irac_gc:alerce.photometry.IRAC2.mag.error: [catshtm_crossmatch#IRACgc.ErrMag4.5.value]
+  crossmatch@spitzer_irac_gc:alerce.photometry.IRAC3.mag: [catshtm_crossmatch#IRACgc.Mag5.8.value]
+  crossmatch@spitzer_irac_gc:alerce.photometry.IRAC3.mag.error: [catshtm_crossmatch#IRACgc.ErrMag5.8.value]
+  crossmatch@spitzer_irac_gc:alerce.photometry.IRAC4.mag: [catshtm_crossmatch#IRACgc.Mag8.0.value]
+  crossmatch@spitzer_irac_gc:alerce.photometry.IRAC4.mag.error: [catshtm_crossmatch#IRACgc.ErrMag8.0.value]
+  # SAGE IRAC catalogue magnitude or matched 2MASS magnitude in JHK.
+  crossmatch@spitzer_sage:alerce.position.ra: [catshtm_crossmatch#SAGE.RA.value]
+  crossmatch@spitzer_sage:alerce.position.dec: [catshtm_crossmatch#SAGE.Dec.value]
+  crossmatch@spitzer_sage:alerce.separation.total: [catshtm_crossmatch#SAGE.distance.value]
+  crossmatch@spitzer_sage:alerce.photometry.IRAC1.mag: [catshtm_crossmatch#SAGE.Mag3.6.value]
+  crossmatch@spitzer_sage:alerce.photometry.IRAC1.mag.error: [catshtm_crossmatch#SAGE.ErrMag3.6.value]
+  crossmatch@spitzer_sage:alerce.photometry.IRAC2.mag: [catshtm_crossmatch#SAGE.Mag4.5.value]
+  crossmatch@spitzer_sage:alerce.photometry.IRAC2.mag.error: [catshtm_crossmatch#SAGE.ErrMag4.5.value]
+  crossmatch@spitzer_sage:alerce.photometry.IRAC3.mag: [catshtm_crossmatch#SAGE.Mag5.8.value]
+  crossmatch@spitzer_sage:alerce.photometry.IRAC3.mag.error: [catshtm_crossmatch#SAGE.ErrMag5.8.value]
+  crossmatch@spitzer_sage:alerce.photometry.IRAC4.mag: [catshtm_crossmatch#SAGE.Mag8.0.value]
+  crossmatch@spitzer_sage:alerce.photometry.IRAC4.mag.error: [catshtm_crossmatch#SAGE.ErrMag8.0.value]
+  crossmatch@spitzer_sage:alerce.photometry.J.mag: [catshtm_crossmatch#SAGE.Jmag.value]
+  crossmatch@spitzer_sage:alerce.photometry.J.mag.error: [catshtm_crossmatch#SAGE.e_Jmag.value]
+  crossmatch@spitzer_sage:alerce.photometry.H.mag: [catshtm_crossmatch#SAGE.Hmag.value]
+  crossmatch@spitzer_sage:alerce.photometry.H.mag.error: [catshtm_crossmatch#SAGE.e_Hmag.value]
+  crossmatch@spitzer_sage:alerce.photometry.K.mag: [catshtm_crossmatch#SAGE.Kmag.value]
+  crossmatch@spitzer_sage:alerce.photometry.K.mag.error: [catshtm_crossmatch#SAGE.e_Kmag.value]
+  # Calibrated magnitude in the native PTF R passband.
+  crossmatch@ptf_photometric_catalogue:alerce.position.ra: [catshtm_crossmatch#PTFpc.RA.value]
+  crossmatch@ptf_photometric_catalogue:alerce.position.dec: [catshtm_crossmatch#PTFpc.Dec.value]
+  crossmatch@ptf_photometric_catalogue:alerce.separation.total: [catshtm_crossmatch#PTFpc.distance.value]
+  crossmatch@ptf_photometric_catalogue:alerce.photometry.R_PTF.mag: [catshtm_crossmatch#PTFpc.R_PTF.value]
+  crossmatch@ptf_photometric_catalogue:alerce.photometry.R_PTF.mag.error: [catshtm_crossmatch#PTFpc.errR_PTF.value]
+  # SDSS DR14 model magnitude paired with the spectroscopic source.
+  crossmatch@sdss_dr14_spectroscopic:alerce.position.ra: [catshtm_crossmatch#SpecSDSS.RA.value]
+  crossmatch@sdss_dr14_spectroscopic:alerce.position.dec: [catshtm_crossmatch#SpecSDSS.Dec.value]
+  crossmatch@sdss_dr14_spectroscopic:alerce.separation.total: [catshtm_crossmatch#SpecSDSS.distance.value]
+  crossmatch@sdss_dr14_spectroscopic:alerce.photometry.u.mag: [catshtm_crossmatch#SpecSDSS.modelMag_u.value]
+  crossmatch@sdss_dr14_spectroscopic:alerce.photometry.u.mag.error: [catshtm_crossmatch#SpecSDSS.modelMagErr_u.value]
+  crossmatch@sdss_dr14_spectroscopic:alerce.photometry.g.mag: [catshtm_crossmatch#SpecSDSS.modelMag_g.value]
+  crossmatch@sdss_dr14_spectroscopic:alerce.photometry.g.mag.error: [catshtm_crossmatch#SpecSDSS.modelMagErr_g.value]
+  crossmatch@sdss_dr14_spectroscopic:alerce.photometry.r.mag: [catshtm_crossmatch#SpecSDSS.modelMag_r.value]
+  crossmatch@sdss_dr14_spectroscopic:alerce.photometry.r.mag.error: [catshtm_crossmatch#SpecSDSS.modelMagErr_r.value]
+  crossmatch@sdss_dr14_spectroscopic:alerce.photometry.i.mag: [catshtm_crossmatch#SpecSDSS.modelMag_i.value]
+  crossmatch@sdss_dr14_spectroscopic:alerce.photometry.i.mag.error: [catshtm_crossmatch#SpecSDSS.modelMagErr_i.value]
+  crossmatch@sdss_dr14_spectroscopic:alerce.photometry.z.mag: [catshtm_crossmatch#SpecSDSS.modelMag_z.value]
+  crossmatch@sdss_dr14_spectroscopic:alerce.photometry.z.mag.error: [catshtm_crossmatch#SpecSDSS.modelMagErr_z.value]
+  # VISTA VIKING AperMag3 magnitude.
+  crossmatch@vista_viking:alerce.position.ra: [catshtm_crossmatch#VISTAviking.RA.value]
+  crossmatch@vista_viking:alerce.position.dec: [catshtm_crossmatch#VISTAviking.Dec.value]
+  crossmatch@vista_viking:alerce.separation.total: [catshtm_crossmatch#VISTAviking.distance.value]
+  crossmatch@vista_viking:alerce.photometry.Z.aperture.mag: [catshtm_crossmatch#VISTAviking.Zap3.value]
+  crossmatch@vista_viking:alerce.photometry.Z.aperture.mag.error: [catshtm_crossmatch#VISTAviking.e_Zap3.value]
+  crossmatch@vista_viking:alerce.photometry.Y.aperture.mag: [catshtm_crossmatch#VISTAviking.Yap3.value]
+  crossmatch@vista_viking:alerce.photometry.Y.aperture.mag.error: [catshtm_crossmatch#VISTAviking.e_Yap3.value]
+  crossmatch@vista_viking:alerce.photometry.J.aperture.mag: [catshtm_crossmatch#VISTAviking.Jap3.value]
+  crossmatch@vista_viking:alerce.photometry.J.aperture.mag.error: [catshtm_crossmatch#VISTAviking.e_Jap3.value]
+  crossmatch@vista_viking:alerce.photometry.H.aperture.mag: [catshtm_crossmatch#VISTAviking.Hap3.value]
+  crossmatch@vista_viking:alerce.photometry.H.aperture.mag.error: [catshtm_crossmatch#VISTAviking.e_Hap3.value]
+  crossmatch@vista_viking:alerce.photometry.Ks.aperture.mag: [catshtm_crossmatch#VISTAviking.Ksap3.value]
+  crossmatch@vista_viking:alerce.photometry.Ks.aperture.mag.error: [catshtm_crossmatch#VISTAviking.e_Ksap3.value]
+  # VST ATLAS DR3 AperMag3 magnitude.
+  crossmatch@vst_atlas_dr3:alerce.position.ra: [catshtm_crossmatch#VSTatlas.RA.value]
+  crossmatch@vst_atlas_dr3:alerce.position.dec: [catshtm_crossmatch#VSTatlas.Dec.value]
+  crossmatch@vst_atlas_dr3:alerce.separation.total: [catshtm_crossmatch#VSTatlas.distance.value]
+  crossmatch@vst_atlas_dr3:alerce.photometry.u.aperture.mag: [catshtm_crossmatch#VSTatlas.Uap3.value]
+  crossmatch@vst_atlas_dr3:alerce.photometry.u.aperture.mag.error: [catshtm_crossmatch#VSTatlas.e_Uap3.value]
+  crossmatch@vst_atlas_dr3:alerce.photometry.g.aperture.mag: [catshtm_crossmatch#VSTatlas.Gap3.value]
+  crossmatch@vst_atlas_dr3:alerce.photometry.g.aperture.mag.error: [catshtm_crossmatch#VSTatlas.e_Gap3.value]
+  crossmatch@vst_atlas_dr3:alerce.photometry.r.aperture.mag: [catshtm_crossmatch#VSTatlas.Rap3.value]
+  crossmatch@vst_atlas_dr3:alerce.photometry.r.aperture.mag.error: [catshtm_crossmatch#VSTatlas.e_Rap3.value]
+  crossmatch@vst_atlas_dr3:alerce.photometry.i.aperture.mag: [catshtm_crossmatch#VSTatlas.Iap3.value]
+  crossmatch@vst_atlas_dr3:alerce.photometry.i.aperture.mag.error: [catshtm_crossmatch#VSTatlas.e_Iap3.value]
+  crossmatch@vst_atlas_dr3:alerce.photometry.z.aperture.mag: [catshtm_crossmatch#VSTatlas.Zap3.value]
+  crossmatch@vst_atlas_dr3:alerce.photometry.z.aperture.mag.error: [catshtm_crossmatch#VSTatlas.e_Zap3.value]
+  # KiDS DR3 magnitude as served by catsHTM.
+  crossmatch@vst_kids_dr3:alerce.position.ra: [catshtm_crossmatch#VSTkids.RA.value]
+  crossmatch@vst_kids_dr3:alerce.position.dec: [catshtm_crossmatch#VSTkids.Dec.value]
+  crossmatch@vst_kids_dr3:alerce.separation.total: [catshtm_crossmatch#VSTkids.distance.value]
+  crossmatch@vst_kids_dr3:alerce.photometry.u.mag: [catshtm_crossmatch#VSTkids.umag.value]
+  crossmatch@vst_kids_dr3:alerce.photometry.u.mag.error: [catshtm_crossmatch#VSTkids.e_umag.value]
+  crossmatch@vst_kids_dr3:alerce.photometry.g.mag: [catshtm_crossmatch#VSTkids.gmag.value]
+  crossmatch@vst_kids_dr3:alerce.photometry.g.mag.error: [catshtm_crossmatch#VSTkids.e_gmag.value]
+  crossmatch@vst_kids_dr3:alerce.photometry.r.mag: [catshtm_crossmatch#VSTkids.rmag.value]
+  crossmatch@vst_kids_dr3:alerce.photometry.r.mag.error: [catshtm_crossmatch#VSTkids.e_rmag.value]
+  crossmatch@vst_kids_dr3:alerce.photometry.i.mag: [catshtm_crossmatch#VSTkids.imag.value]
+  crossmatch@vst_kids_dr3:alerce.photometry.i.mag.error: [catshtm_crossmatch#VSTkids.e_imag.value]
   crossmatch@twomass_psc:alerce.position.ra:
   - catshtm_crossmatch#2MASS.RA.value
   crossmatch@twomass_psc:alerce.position.dec:
@@ -823,6 +952,242 @@ mappings:
   lightcurve@ztf:alerce.forced_photometry_points.time.exposure:
   - query_forced_photometry#exptime
 transforms:
+  crossmatch@crts_periodic_variables:alerce.position.ra:
+    catshtm_crossmatch#CRTS_per_var.RA.value: {type: to_float, requires_match: {field: CRTS_per_var.RA.unit, pattern: 'deg'}, skip_null: true}
+  crossmatch@crts_periodic_variables:alerce.position.dec:
+    catshtm_crossmatch#CRTS_per_var.Dec.value: {type: to_float, requires_match: {field: CRTS_per_var.Dec.unit, pattern: 'deg'}, skip_null: true}
+  crossmatch@crts_periodic_variables:alerce.separation.total:
+    catshtm_crossmatch#CRTS_per_var.distance.value: {type: to_float, requires_match: {field: CRTS_per_var.distance.unit, pattern: 'arcsec'}, skip_null: true}
+  crossmatch@cosmos:alerce.position.ra:
+    catshtm_crossmatch#Cosmos.RA.value: {type: to_float, requires_match: {field: Cosmos.RA.unit, pattern: 'deg'}, skip_null: true}
+  crossmatch@cosmos:alerce.position.dec:
+    catshtm_crossmatch#Cosmos.Dec.value: {type: to_float, requires_match: {field: Cosmos.Dec.unit, pattern: 'deg'}, skip_null: true}
+  crossmatch@cosmos:alerce.separation.total:
+    catshtm_crossmatch#Cosmos.distance.value: {type: to_float, requires_match: {field: Cosmos.distance.unit, pattern: 'arcsec'}, skip_null: true}
+  crossmatch@cosmos:alerce.photometry.u.mag:
+    catshtm_crossmatch#Cosmos.umag.value: {type: value_map, requires_match: {field: Cosmos.umag.unit, pattern: 'mag'}, skip_null: true, map: {-99: null, 99: null}}
+  crossmatch@cosmos:alerce.photometry.u.mag.error:
+    catshtm_crossmatch#Cosmos.e_umag.value: {type: positive_float, requires_match: {field: Cosmos.e_umag.unit, pattern: 'mag'}, skip_null: true, requires: [Cosmos.umag.value], uncertainty_guard: {field: Cosmos.umag.value, invalid_values: [-99, 99]}}
+  crossmatch@cosmos:alerce.photometry.B.mag:
+    catshtm_crossmatch#Cosmos.Bmag.value: {type: value_map, requires_match: {field: Cosmos.Bmag.unit, pattern: 'mag'}, skip_null: true, map: {-99: null, 99: null}}
+  crossmatch@cosmos:alerce.photometry.B.mag.error:
+    catshtm_crossmatch#Cosmos.e_Bmag.value: {type: positive_float, requires_match: {field: Cosmos.e_Bmag.unit, pattern: 'mag'}, skip_null: true, requires: [Cosmos.Bmag.value], uncertainty_guard: {field: Cosmos.Bmag.value, invalid_values: [-99, 99]}}
+  crossmatch@cosmos:alerce.photometry.V.mag:
+    catshtm_crossmatch#Cosmos.Vmag.value: {type: value_map, requires_match: {field: Cosmos.Vmag.unit, pattern: 'mag'}, skip_null: true, map: {-99: null, 99: null}}
+  crossmatch@cosmos:alerce.photometry.V.mag.error:
+    catshtm_crossmatch#Cosmos.e_Vmag.value: {type: positive_float, requires_match: {field: Cosmos.e_Vmag.unit, pattern: 'mag'}, skip_null: true, requires: [Cosmos.Vmag.value], uncertainty_guard: {field: Cosmos.Vmag.value, invalid_values: [-99, 99]}}
+  crossmatch@cosmos:alerce.photometry.g.mag:
+    catshtm_crossmatch#Cosmos.gmag.value: {type: value_map, requires_match: {field: Cosmos.gmag.unit, pattern: 'mag'}, skip_null: true, map: {-99: null, 99: null}}
+  crossmatch@cosmos:alerce.photometry.g.mag.error:
+    catshtm_crossmatch#Cosmos.e_gmag.value: {type: positive_float, requires_match: {field: Cosmos.e_gmag.unit, pattern: 'mag'}, skip_null: true, requires: [Cosmos.gmag.value], uncertainty_guard: {field: Cosmos.gmag.value, invalid_values: [-99, 99]}}
+  crossmatch@cosmos:alerce.photometry.r.mag:
+    catshtm_crossmatch#Cosmos.rmag.value: {type: value_map, requires_match: {field: Cosmos.rmag.unit, pattern: 'mag'}, skip_null: true, map: {-99: null, 99: null}}
+  crossmatch@cosmos:alerce.photometry.r.mag.error:
+    catshtm_crossmatch#Cosmos.e_rmag.value: {type: positive_float, requires_match: {field: Cosmos.e_rmag.unit, pattern: 'mag'}, skip_null: true, requires: [Cosmos.rmag.value], uncertainty_guard: {field: Cosmos.rmag.value, invalid_values: [-99, 99]}}
+  crossmatch@cosmos:alerce.photometry.i.mag:
+    catshtm_crossmatch#Cosmos.imag.value: {type: value_map, requires_match: {field: Cosmos.imag.unit, pattern: 'mag'}, skip_null: true, map: {-99: null, 99: null}}
+  crossmatch@cosmos:alerce.photometry.i.mag.error:
+    catshtm_crossmatch#Cosmos.e_imag.value: {type: positive_float, requires_match: {field: Cosmos.e_imag.unit, pattern: 'mag'}, skip_null: true, requires: [Cosmos.imag.value], uncertainty_guard: {field: Cosmos.imag.value, invalid_values: [-99, 99]}}
+  crossmatch@cosmos:alerce.photometry.z.mag:
+    catshtm_crossmatch#Cosmos.zmag.value: {type: value_map, requires_match: {field: Cosmos.zmag.unit, pattern: 'mag'}, skip_null: true, map: {-99: null, 99: null}}
+  crossmatch@cosmos:alerce.photometry.z.mag.error:
+    catshtm_crossmatch#Cosmos.e_zmag.value: {type: positive_float, requires_match: {field: Cosmos.e_zmag.unit, pattern: 'mag'}, skip_null: true, requires: [Cosmos.zmag.value], uncertainty_guard: {field: Cosmos.zmag.value, invalid_values: [-99, 99]}}
+  crossmatch@cosmos:alerce.photometry.Ks.mag:
+    catshtm_crossmatch#Cosmos.Kmag.value: {type: value_map, requires_match: {field: Cosmos.Kmag.unit, pattern: 'mag'}, skip_null: true, map: {-99: null, 99: null}}
+  crossmatch@cosmos:alerce.photometry.Ks.mag.error:
+    catshtm_crossmatch#Cosmos.e_Kmag.value: {type: positive_float, requires_match: {field: Cosmos.e_Kmag.unit, pattern: 'mag'}, skip_null: true, requires: [Cosmos.Kmag.value], uncertainty_guard: {field: Cosmos.Kmag.value, invalid_values: [-99, 99]}}
+  crossmatch@cosmos:alerce.photometry.F814W.mag:
+    catshtm_crossmatch#Cosmos.F814W.value: {type: value_map, requires_match: {field: Cosmos.F814W.unit, pattern: 'mag'}, skip_null: true, map: {-99: null, 99: null}}
+  crossmatch@cosmos:alerce.photometry.F814W.mag.error:
+    catshtm_crossmatch#Cosmos.e_F814W.value: {type: positive_float, requires_match: {field: Cosmos.e_F814W.unit, pattern: 'mag'}, skip_null: true, requires: [Cosmos.F814W.value], uncertainty_guard: {field: Cosmos.F814W.value, invalid_values: [-99, 99]}}
+  crossmatch@cosmos:alerce.photometry.NB816.mag:
+    catshtm_crossmatch#Cosmos.NB816.value: {type: value_map, requires_match: {field: Cosmos.NB816.unit, pattern: 'mag'}, skip_null: true, map: {-99: null, 99: null}}
+  crossmatch@cosmos:alerce.photometry.NB816.mag.error:
+    catshtm_crossmatch#Cosmos.e_NB816.value: {type: positive_float, requires_match: {field: Cosmos.e_NB816.unit, pattern: 'mag'}, skip_null: true, requires: [Cosmos.NB816.value], uncertainty_guard: {field: Cosmos.NB816.value, invalid_values: [-99, 99]}}
+  crossmatch@iphas_dr2:alerce.position.ra:
+    catshtm_crossmatch#IPHAS.RA.value: {type: to_float, requires_match: {field: IPHAS.RA.unit, pattern: 'deg'}, skip_null: true}
+  crossmatch@iphas_dr2:alerce.position.dec:
+    catshtm_crossmatch#IPHAS.Dec.value: {type: to_float, requires_match: {field: IPHAS.Dec.unit, pattern: 'deg'}, skip_null: true}
+  crossmatch@iphas_dr2:alerce.separation.total:
+    catshtm_crossmatch#IPHAS.distance.value: {type: to_float, requires_match: {field: IPHAS.distance.unit, pattern: 'arcsec'}, skip_null: true}
+  crossmatch@iphas_dr2:alerce.photometry.r.aperture.mag:
+    catshtm_crossmatch#IPHAS.r.value: {type: to_float, requires_match: {field: IPHAS.r.unit, pattern: 'mag'}, skip_null: true}
+  crossmatch@iphas_dr2:alerce.photometry.r.aperture.mag.error:
+    catshtm_crossmatch#IPHAS.rErr.value: {type: positive_float, requires_match: {field: IPHAS.rErr.unit, pattern: 'mag'}, skip_null: true, requires: [IPHAS.r.value]}
+  crossmatch@iphas_dr2:alerce.photometry.i.aperture.mag:
+    catshtm_crossmatch#IPHAS.i.value: {type: to_float, requires_match: {field: IPHAS.i.unit, pattern: 'mag'}, skip_null: true}
+  crossmatch@iphas_dr2:alerce.photometry.i.aperture.mag.error:
+    catshtm_crossmatch#IPHAS.iErr.value: {type: positive_float, requires_match: {field: IPHAS.iErr.unit, pattern: 'mag'}, skip_null: true, requires: [IPHAS.i.value]}
+  crossmatch@iphas_dr2:alerce.photometry.Ha.aperture.mag:
+    catshtm_crossmatch#IPHAS.ha.value: {type: to_float, requires_match: {field: IPHAS.ha.unit, pattern: 'mag'}, skip_null: true}
+  crossmatch@iphas_dr2:alerce.photometry.Ha.aperture.mag.error:
+    catshtm_crossmatch#IPHAS.haErr.value: {type: positive_float, requires_match: {field: IPHAS.haErr.unit, pattern: 'mag'}, skip_null: true, requires: [IPHAS.ha.value]}
+  crossmatch@spitzer_irac_gc:alerce.position.ra:
+    catshtm_crossmatch#IRACgc.RA.value: {type: to_float, requires_match: {field: IRACgc.RA.unit, pattern: 'deg'}, skip_null: true}
+  crossmatch@spitzer_irac_gc:alerce.position.dec:
+    catshtm_crossmatch#IRACgc.Dec.value: {type: to_float, requires_match: {field: IRACgc.Dec.unit, pattern: 'deg'}, skip_null: true}
+  crossmatch@spitzer_irac_gc:alerce.separation.total:
+    catshtm_crossmatch#IRACgc.distance.value: {type: to_float, requires_match: {field: IRACgc.distance.unit, pattern: 'arcsec'}, skip_null: true}
+  crossmatch@spitzer_irac_gc:alerce.photometry.IRAC1.mag:
+    catshtm_crossmatch#IRACgc.Mag3.6.value: {type: to_float, requires_match: {field: IRACgc.Mag3.6.unit, pattern: 'magVega'}, skip_null: true}
+  crossmatch@spitzer_irac_gc:alerce.photometry.IRAC1.mag.error:
+    catshtm_crossmatch#IRACgc.ErrMag3.6.value: {type: positive_float, requires_match: {field: IRACgc.ErrMag3.6.unit, pattern: 'magVega'}, skip_null: true, requires: [IRACgc.Mag3.6.value]}
+  crossmatch@spitzer_irac_gc:alerce.photometry.IRAC2.mag:
+    catshtm_crossmatch#IRACgc.Mag4.5.value: {type: to_float, requires_match: {field: IRACgc.Mag4.5.unit, pattern: 'magVega'}, skip_null: true}
+  crossmatch@spitzer_irac_gc:alerce.photometry.IRAC2.mag.error:
+    catshtm_crossmatch#IRACgc.ErrMag4.5.value: {type: positive_float, requires_match: {field: IRACgc.ErrMag4.5.unit, pattern: 'magVega'}, skip_null: true, requires: [IRACgc.Mag4.5.value]}
+  crossmatch@spitzer_irac_gc:alerce.photometry.IRAC3.mag:
+    catshtm_crossmatch#IRACgc.Mag5.8.value: {type: to_float, requires_match: {field: IRACgc.Mag5.8.unit, pattern: 'magVega'}, skip_null: true}
+  crossmatch@spitzer_irac_gc:alerce.photometry.IRAC3.mag.error:
+    catshtm_crossmatch#IRACgc.ErrMag5.8.value: {type: positive_float, requires_match: {field: IRACgc.ErrMag5.8.unit, pattern: 'magVega'}, skip_null: true, requires: [IRACgc.Mag5.8.value]}
+  crossmatch@spitzer_irac_gc:alerce.photometry.IRAC4.mag:
+    catshtm_crossmatch#IRACgc.Mag8.0.value: {type: to_float, requires_match: {field: IRACgc.Mag8.0.unit, pattern: 'magVega'}, skip_null: true}
+  crossmatch@spitzer_irac_gc:alerce.photometry.IRAC4.mag.error:
+    catshtm_crossmatch#IRACgc.ErrMag8.0.value: {type: positive_float, requires_match: {field: IRACgc.ErrMag8.0.unit, pattern: 'magVega'}, skip_null: true, requires: [IRACgc.Mag8.0.value]}
+  crossmatch@spitzer_sage:alerce.position.ra:
+    catshtm_crossmatch#SAGE.RA.value: {type: to_float, requires_match: {field: SAGE.RA.unit, pattern: 'deg'}, skip_null: true}
+  crossmatch@spitzer_sage:alerce.position.dec:
+    catshtm_crossmatch#SAGE.Dec.value: {type: to_float, requires_match: {field: SAGE.Dec.unit, pattern: 'deg'}, skip_null: true}
+  crossmatch@spitzer_sage:alerce.separation.total:
+    catshtm_crossmatch#SAGE.distance.value: {type: to_float, requires_match: {field: SAGE.distance.unit, pattern: 'arcsec'}, skip_null: true}
+  crossmatch@spitzer_sage:alerce.photometry.IRAC1.mag:
+    catshtm_crossmatch#SAGE.Mag3.6.value: {type: to_float, requires_match: {field: SAGE.Mag3.6.unit, pattern: 'mag'}, skip_null: true}
+  crossmatch@spitzer_sage:alerce.photometry.IRAC1.mag.error:
+    catshtm_crossmatch#SAGE.ErrMag3.6.value: {type: positive_float, requires_match: {field: SAGE.ErrMag3.6.unit, pattern: 'mag'}, skip_null: true, requires: [SAGE.Mag3.6.value]}
+  crossmatch@spitzer_sage:alerce.photometry.IRAC2.mag:
+    catshtm_crossmatch#SAGE.Mag4.5.value: {type: to_float, requires_match: {field: SAGE.Mag4.5.unit, pattern: 'mag'}, skip_null: true}
+  crossmatch@spitzer_sage:alerce.photometry.IRAC2.mag.error:
+    catshtm_crossmatch#SAGE.ErrMag4.5.value: {type: positive_float, requires_match: {field: SAGE.ErrMag4.5.unit, pattern: 'mag'}, skip_null: true, requires: [SAGE.Mag4.5.value]}
+  crossmatch@spitzer_sage:alerce.photometry.IRAC3.mag:
+    catshtm_crossmatch#SAGE.Mag5.8.value: {type: to_float, requires_match: {field: SAGE.Mag5.8.unit, pattern: 'mag'}, skip_null: true}
+  crossmatch@spitzer_sage:alerce.photometry.IRAC3.mag.error:
+    catshtm_crossmatch#SAGE.ErrMag5.8.value: {type: positive_float, requires_match: {field: SAGE.ErrMag5.8.unit, pattern: 'mag'}, skip_null: true, requires: [SAGE.Mag5.8.value]}
+  crossmatch@spitzer_sage:alerce.photometry.IRAC4.mag:
+    catshtm_crossmatch#SAGE.Mag8.0.value: {type: to_float, requires_match: {field: SAGE.Mag8.0.unit, pattern: 'mag'}, skip_null: true}
+  crossmatch@spitzer_sage:alerce.photometry.IRAC4.mag.error:
+    catshtm_crossmatch#SAGE.ErrMag8.0.value: {type: positive_float, requires_match: {field: SAGE.ErrMag8.0.unit, pattern: 'mag'}, skip_null: true, requires: [SAGE.Mag8.0.value]}
+  crossmatch@spitzer_sage:alerce.photometry.J.mag:
+    catshtm_crossmatch#SAGE.Jmag.value: {type: to_float, requires_match: {field: SAGE.Jmag.unit, pattern: 'mag'}, skip_null: true}
+  crossmatch@spitzer_sage:alerce.photometry.J.mag.error:
+    catshtm_crossmatch#SAGE.e_Jmag.value: {type: positive_float, requires_match: {field: SAGE.e_Jmag.unit, pattern: 'mag'}, skip_null: true, requires: [SAGE.Jmag.value]}
+  crossmatch@spitzer_sage:alerce.photometry.H.mag:
+    catshtm_crossmatch#SAGE.Hmag.value: {type: to_float, requires_match: {field: SAGE.Hmag.unit, pattern: 'mag'}, skip_null: true}
+  crossmatch@spitzer_sage:alerce.photometry.H.mag.error:
+    catshtm_crossmatch#SAGE.e_Hmag.value: {type: positive_float, requires_match: {field: SAGE.e_Hmag.unit, pattern: 'mag'}, skip_null: true, requires: [SAGE.Hmag.value]}
+  crossmatch@spitzer_sage:alerce.photometry.K.mag:
+    catshtm_crossmatch#SAGE.Kmag.value: {type: to_float, requires_match: {field: SAGE.Kmag.unit, pattern: 'mag'}, skip_null: true}
+  crossmatch@spitzer_sage:alerce.photometry.K.mag.error:
+    catshtm_crossmatch#SAGE.e_Kmag.value: {type: positive_float, requires_match: {field: SAGE.e_Kmag.unit, pattern: 'mag'}, skip_null: true, requires: [SAGE.Kmag.value]}
+  crossmatch@ptf_photometric_catalogue:alerce.position.ra:
+    catshtm_crossmatch#PTFpc.RA.value: {type: to_float, requires_match: {field: PTFpc.RA.unit, pattern: 'deg'}, skip_null: true}
+  crossmatch@ptf_photometric_catalogue:alerce.position.dec:
+    catshtm_crossmatch#PTFpc.Dec.value: {type: to_float, requires_match: {field: PTFpc.Dec.unit, pattern: 'deg'}, skip_null: true}
+  crossmatch@ptf_photometric_catalogue:alerce.separation.total:
+    catshtm_crossmatch#PTFpc.distance.value: {type: to_float, requires_match: {field: PTFpc.distance.unit, pattern: 'arcsec'}, skip_null: true}
+  crossmatch@ptf_photometric_catalogue:alerce.photometry.R_PTF.mag:
+    catshtm_crossmatch#PTFpc.R_PTF.value: {type: to_float, requires_match: {field: PTFpc.R_PTF.unit, pattern: 'mag'}, skip_null: true}
+  crossmatch@ptf_photometric_catalogue:alerce.photometry.R_PTF.mag.error:
+    catshtm_crossmatch#PTFpc.errR_PTF.value: {type: positive_float, requires_match: {field: PTFpc.errR_PTF.unit, pattern: 'mag'}, skip_null: true, requires: [PTFpc.R_PTF.value]}
+  crossmatch@sdss_dr14_spectroscopic:alerce.position.ra:
+    catshtm_crossmatch#SpecSDSS.RA.value: {type: to_float, requires_match: {field: SpecSDSS.RA.unit, pattern: 'deg'}, skip_null: true}
+  crossmatch@sdss_dr14_spectroscopic:alerce.position.dec:
+    catshtm_crossmatch#SpecSDSS.Dec.value: {type: to_float, requires_match: {field: SpecSDSS.Dec.unit, pattern: 'deg'}, skip_null: true}
+  crossmatch@sdss_dr14_spectroscopic:alerce.separation.total:
+    catshtm_crossmatch#SpecSDSS.distance.value: {type: to_float, requires_match: {field: SpecSDSS.distance.unit, pattern: 'arcsec'}, skip_null: true}
+  crossmatch@sdss_dr14_spectroscopic:alerce.photometry.u.mag:
+    catshtm_crossmatch#SpecSDSS.modelMag_u.value: {type: to_float, requires_match: {field: SpecSDSS.modelMag_u.unit, pattern: 'mag'}, skip_null: true}
+  crossmatch@sdss_dr14_spectroscopic:alerce.photometry.u.mag.error:
+    catshtm_crossmatch#SpecSDSS.modelMagErr_u.value: {type: positive_float, requires_match: {field: SpecSDSS.modelMagErr_u.unit, pattern: 'mag'}, skip_null: true, requires: [SpecSDSS.modelMag_u.value]}
+  crossmatch@sdss_dr14_spectroscopic:alerce.photometry.g.mag:
+    catshtm_crossmatch#SpecSDSS.modelMag_g.value: {type: to_float, requires_match: {field: SpecSDSS.modelMag_g.unit, pattern: 'mag'}, skip_null: true}
+  crossmatch@sdss_dr14_spectroscopic:alerce.photometry.g.mag.error:
+    catshtm_crossmatch#SpecSDSS.modelMagErr_g.value: {type: positive_float, requires_match: {field: SpecSDSS.modelMagErr_g.unit, pattern: 'mag'}, skip_null: true, requires: [SpecSDSS.modelMag_g.value]}
+  crossmatch@sdss_dr14_spectroscopic:alerce.photometry.r.mag:
+    catshtm_crossmatch#SpecSDSS.modelMag_r.value: {type: to_float, requires_match: {field: SpecSDSS.modelMag_r.unit, pattern: 'mag'}, skip_null: true}
+  crossmatch@sdss_dr14_spectroscopic:alerce.photometry.r.mag.error:
+    catshtm_crossmatch#SpecSDSS.modelMagErr_r.value: {type: positive_float, requires_match: {field: SpecSDSS.modelMagErr_r.unit, pattern: 'mag'}, skip_null: true, requires: [SpecSDSS.modelMag_r.value]}
+  crossmatch@sdss_dr14_spectroscopic:alerce.photometry.i.mag:
+    catshtm_crossmatch#SpecSDSS.modelMag_i.value: {type: to_float, requires_match: {field: SpecSDSS.modelMag_i.unit, pattern: 'mag'}, skip_null: true}
+  crossmatch@sdss_dr14_spectroscopic:alerce.photometry.i.mag.error:
+    catshtm_crossmatch#SpecSDSS.modelMagErr_i.value: {type: positive_float, requires_match: {field: SpecSDSS.modelMagErr_i.unit, pattern: 'mag'}, skip_null: true, requires: [SpecSDSS.modelMag_i.value]}
+  crossmatch@sdss_dr14_spectroscopic:alerce.photometry.z.mag:
+    catshtm_crossmatch#SpecSDSS.modelMag_z.value: {type: to_float, requires_match: {field: SpecSDSS.modelMag_z.unit, pattern: 'mag'}, skip_null: true}
+  crossmatch@sdss_dr14_spectroscopic:alerce.photometry.z.mag.error:
+    catshtm_crossmatch#SpecSDSS.modelMagErr_z.value: {type: positive_float, requires_match: {field: SpecSDSS.modelMagErr_z.unit, pattern: 'mag'}, skip_null: true, requires: [SpecSDSS.modelMag_z.value]}
+  crossmatch@vista_viking:alerce.position.ra:
+    catshtm_crossmatch#VISTAviking.RA.value: {type: to_float, requires_match: {field: VISTAviking.RA.unit, pattern: 'deg'}, skip_null: true}
+  crossmatch@vista_viking:alerce.position.dec:
+    catshtm_crossmatch#VISTAviking.Dec.value: {type: to_float, requires_match: {field: VISTAviking.Dec.unit, pattern: 'deg'}, skip_null: true}
+  crossmatch@vista_viking:alerce.separation.total:
+    catshtm_crossmatch#VISTAviking.distance.value: {type: to_float, requires_match: {field: VISTAviking.distance.unit, pattern: 'arcsec'}, skip_null: true}
+  crossmatch@vista_viking:alerce.photometry.Z.aperture.mag:
+    catshtm_crossmatch#VISTAviking.Zap3.value: {type: to_float, requires_match: {field: VISTAviking.Zap3.unit, pattern: 'mag'}, skip_null: true}
+  crossmatch@vista_viking:alerce.photometry.Z.aperture.mag.error:
+    catshtm_crossmatch#VISTAviking.e_Zap3.value: {type: positive_float, requires_match: {field: VISTAviking.e_Zap3.unit, pattern: 'mag'}, skip_null: true, requires: [VISTAviking.Zap3.value]}
+  crossmatch@vista_viking:alerce.photometry.Y.aperture.mag:
+    catshtm_crossmatch#VISTAviking.Yap3.value: {type: to_float, requires_match: {field: VISTAviking.Yap3.unit, pattern: 'mag'}, skip_null: true}
+  crossmatch@vista_viking:alerce.photometry.Y.aperture.mag.error:
+    catshtm_crossmatch#VISTAviking.e_Yap3.value: {type: positive_float, requires_match: {field: VISTAviking.e_Yap3.unit, pattern: 'mag'}, skip_null: true, requires: [VISTAviking.Yap3.value]}
+  crossmatch@vista_viking:alerce.photometry.J.aperture.mag:
+    catshtm_crossmatch#VISTAviking.Jap3.value: {type: to_float, requires_match: {field: VISTAviking.Jap3.unit, pattern: 'mag'}, skip_null: true}
+  crossmatch@vista_viking:alerce.photometry.J.aperture.mag.error:
+    catshtm_crossmatch#VISTAviking.e_Jap3.value: {type: positive_float, requires_match: {field: VISTAviking.e_Jap3.unit, pattern: 'mag'}, skip_null: true, requires: [VISTAviking.Jap3.value]}
+  crossmatch@vista_viking:alerce.photometry.H.aperture.mag:
+    catshtm_crossmatch#VISTAviking.Hap3.value: {type: to_float, requires_match: {field: VISTAviking.Hap3.unit, pattern: 'mag'}, skip_null: true}
+  crossmatch@vista_viking:alerce.photometry.H.aperture.mag.error:
+    catshtm_crossmatch#VISTAviking.e_Hap3.value: {type: positive_float, requires_match: {field: VISTAviking.e_Hap3.unit, pattern: 'mag'}, skip_null: true, requires: [VISTAviking.Hap3.value]}
+  crossmatch@vista_viking:alerce.photometry.Ks.aperture.mag:
+    catshtm_crossmatch#VISTAviking.Ksap3.value: {type: to_float, requires_match: {field: VISTAviking.Ksap3.unit, pattern: 'mag'}, skip_null: true}
+  crossmatch@vista_viking:alerce.photometry.Ks.aperture.mag.error:
+    catshtm_crossmatch#VISTAviking.e_Ksap3.value: {type: positive_float, requires_match: {field: VISTAviking.e_Ksap3.unit, pattern: 'mag'}, skip_null: true, requires: [VISTAviking.Ksap3.value]}
+  crossmatch@vst_atlas_dr3:alerce.position.ra:
+    catshtm_crossmatch#VSTatlas.RA.value: {type: to_float, requires_match: {field: VSTatlas.RA.unit, pattern: 'deg'}, skip_null: true}
+  crossmatch@vst_atlas_dr3:alerce.position.dec:
+    catshtm_crossmatch#VSTatlas.Dec.value: {type: to_float, requires_match: {field: VSTatlas.Dec.unit, pattern: 'deg'}, skip_null: true}
+  crossmatch@vst_atlas_dr3:alerce.separation.total:
+    catshtm_crossmatch#VSTatlas.distance.value: {type: to_float, requires_match: {field: VSTatlas.distance.unit, pattern: 'arcsec'}, skip_null: true}
+  crossmatch@vst_atlas_dr3:alerce.photometry.u.aperture.mag:
+    catshtm_crossmatch#VSTatlas.Uap3.value: {type: to_float, requires_match: {field: VSTatlas.Uap3.unit, pattern: 'mag'}, skip_null: true}
+  crossmatch@vst_atlas_dr3:alerce.photometry.u.aperture.mag.error:
+    catshtm_crossmatch#VSTatlas.e_Uap3.value: {type: positive_float, requires_match: {field: VSTatlas.e_Uap3.unit, pattern: 'mag'}, skip_null: true, requires: [VSTatlas.Uap3.value]}
+  crossmatch@vst_atlas_dr3:alerce.photometry.g.aperture.mag:
+    catshtm_crossmatch#VSTatlas.Gap3.value: {type: to_float, requires_match: {field: VSTatlas.Gap3.unit, pattern: 'mag'}, skip_null: true}
+  crossmatch@vst_atlas_dr3:alerce.photometry.g.aperture.mag.error:
+    catshtm_crossmatch#VSTatlas.e_Gap3.value: {type: positive_float, requires_match: {field: VSTatlas.e_Gap3.unit, pattern: 'mag'}, skip_null: true, requires: [VSTatlas.Gap3.value]}
+  crossmatch@vst_atlas_dr3:alerce.photometry.r.aperture.mag:
+    catshtm_crossmatch#VSTatlas.Rap3.value: {type: to_float, requires_match: {field: VSTatlas.Rap3.unit, pattern: 'mag'}, skip_null: true}
+  crossmatch@vst_atlas_dr3:alerce.photometry.r.aperture.mag.error:
+    catshtm_crossmatch#VSTatlas.e_Rap3.value: {type: positive_float, requires_match: {field: VSTatlas.e_Rap3.unit, pattern: 'mag'}, skip_null: true, requires: [VSTatlas.Rap3.value]}
+  crossmatch@vst_atlas_dr3:alerce.photometry.i.aperture.mag:
+    catshtm_crossmatch#VSTatlas.Iap3.value: {type: to_float, requires_match: {field: VSTatlas.Iap3.unit, pattern: 'mag'}, skip_null: true}
+  crossmatch@vst_atlas_dr3:alerce.photometry.i.aperture.mag.error:
+    catshtm_crossmatch#VSTatlas.e_Iap3.value: {type: positive_float, requires_match: {field: VSTatlas.e_Iap3.unit, pattern: 'mag'}, skip_null: true, requires: [VSTatlas.Iap3.value]}
+  crossmatch@vst_atlas_dr3:alerce.photometry.z.aperture.mag:
+    catshtm_crossmatch#VSTatlas.Zap3.value: {type: to_float, requires_match: {field: VSTatlas.Zap3.unit, pattern: 'mag'}, skip_null: true}
+  crossmatch@vst_atlas_dr3:alerce.photometry.z.aperture.mag.error:
+    catshtm_crossmatch#VSTatlas.e_Zap3.value: {type: positive_float, requires_match: {field: VSTatlas.e_Zap3.unit, pattern: 'mag'}, skip_null: true, requires: [VSTatlas.Zap3.value]}
+  crossmatch@vst_kids_dr3:alerce.position.ra:
+    catshtm_crossmatch#VSTkids.RA.value: {type: to_float, requires_match: {field: VSTkids.RA.unit, pattern: 'deg'}, skip_null: true}
+  crossmatch@vst_kids_dr3:alerce.position.dec:
+    catshtm_crossmatch#VSTkids.Dec.value: {type: to_float, requires_match: {field: VSTkids.Dec.unit, pattern: 'deg'}, skip_null: true}
+  crossmatch@vst_kids_dr3:alerce.separation.total:
+    catshtm_crossmatch#VSTkids.distance.value: {type: to_float, requires_match: {field: VSTkids.distance.unit, pattern: 'arcsec'}, skip_null: true}
+  crossmatch@vst_kids_dr3:alerce.photometry.u.mag:
+    catshtm_crossmatch#VSTkids.umag.value: {type: to_float, requires_match: {field: VSTkids.umag.unit, pattern: 'mag'}, skip_null: true}
+  crossmatch@vst_kids_dr3:alerce.photometry.u.mag.error:
+    catshtm_crossmatch#VSTkids.e_umag.value: {type: positive_float, requires_match: {field: VSTkids.e_umag.unit, pattern: 'mag'}, skip_null: true, requires: [VSTkids.umag.value]}
+  crossmatch@vst_kids_dr3:alerce.photometry.g.mag:
+    catshtm_crossmatch#VSTkids.gmag.value: {type: to_float, requires_match: {field: VSTkids.gmag.unit, pattern: 'mag'}, skip_null: true}
+  crossmatch@vst_kids_dr3:alerce.photometry.g.mag.error:
+    catshtm_crossmatch#VSTkids.e_gmag.value: {type: positive_float, requires_match: {field: VSTkids.e_gmag.unit, pattern: 'mag'}, skip_null: true, requires: [VSTkids.gmag.value]}
+  crossmatch@vst_kids_dr3:alerce.photometry.r.mag:
+    catshtm_crossmatch#VSTkids.rmag.value: {type: to_float, requires_match: {field: VSTkids.rmag.unit, pattern: 'mag'}, skip_null: true}
+  crossmatch@vst_kids_dr3:alerce.photometry.r.mag.error:
+    catshtm_crossmatch#VSTkids.e_rmag.value: {type: positive_float, requires_match: {field: VSTkids.e_rmag.unit, pattern: 'mag'}, skip_null: true, requires: [VSTkids.rmag.value]}
+  crossmatch@vst_kids_dr3:alerce.photometry.i.mag:
+    catshtm_crossmatch#VSTkids.imag.value: {type: to_float, requires_match: {field: VSTkids.imag.unit, pattern: 'mag'}, skip_null: true}
+  crossmatch@vst_kids_dr3:alerce.photometry.i.mag.error:
+    catshtm_crossmatch#VSTkids.e_imag.value: {type: positive_float, requires_match: {field: VSTkids.e_imag.unit, pattern: 'mag'}, skip_null: true, requires: [VSTkids.imag.value]}
   lightcurve@ztf:alerce.forced_photometry_points.provenance.producer.rcid:
     query_forced_photometry#rcid: {skip_null: true}
   measurement@ztf:alerce.provenance.producer.rcid:

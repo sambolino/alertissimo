@@ -2454,7 +2454,7 @@ ANTARES/LSST's MILLIQUAS release remains unestablished.</p>
 <tbody>
 <tr>
 <td>ALeRCE/ZTF</td>
-<td><code>catshtm_crossmatch</code> at each candidate's own summary position; 19 mapped catalogues below.</td>
+<td><code>catshtm_crossmatch</code> at each candidate's own summary position. See the 30 mapped catalogues below.</td>
 </tr>
 <tr>
 <td>ALeRCE/LSST</td>
@@ -2551,6 +2551,26 @@ responses. Replay uses receipts only; continuation never retries completed calls
 <td><code>GALEX</code>, <code>SkyMapper</code></td>
 <td><code>galex_dr6plus7</code>, <code>skymapper</code></td>
 </tr>
+<tr>
+<td><code>XMM</code></td>
+<td><code>xmm_dr7</code></td>
+</tr>
+<tr>
+<td><code>CRTS_per_var</code>, <code>Cosmos</code>, <code>IPHAS</code></td>
+<td><code>crts_periodic_variables</code>, <code>cosmos</code>, <code>iphas_dr2</code></td>
+</tr>
+<tr>
+<td><code>IRACgc</code>, <code>SAGE</code>, <code>PTFpc</code></td>
+<td><code>spitzer_irac_gc</code>, <code>spitzer_sage</code>, <code>ptf_photometric_catalogue</code></td>
+</tr>
+<tr>
+<td><code>SpecSDSS</code>, <code>VISTAviking</code></td>
+<td><code>sdss_dr14_spectroscopic</code>, <code>vista_viking</code></td>
+</tr>
+<tr>
+<td><code>VSTatlas</code>, <code>VSTkids</code></td>
+<td><code>vst_atlas_dr3</code>, <code>vst_kids_dr3</code></td>
+</tr>
 </tbody>
 </table>
 </div><p>The three captures in <code>tests/fixtures/alerce/catshtm</code> retain the maintainer's raw
@@ -2560,8 +2580,14 @@ arcsec, so those captures do not assert that every row lies within the recipe's
 Each mapped catalogue keeps its reported <code>distance</code> as separation in arcsec.
 Only reported IDs are mapped: no object ID is manufactured for WISE, Gaia or
 other catalogues without one. Units are declared in the mapping/ontology, not
-copied from arbitrary broker strings; WISE's <code>ErrDec</code> unit typo <code>arcse</code> is recorded.
-Version 36 adds matched-source positions and reviewed photometry, astrometry,
+copied from arbitrary broker strings; WISE's <code>ErrDec</code> unit typo <code>arcse</code> is recorded.</p>
+<p>The <a href="https://github.com/sambolino/alertissimo/blob/main/tests/fixtures/alerce/catshtm/footprint_probes_20261213.json">13 December footprint probes</a>
+used a 60″ radius. Ten catalogues returned one row each, with positions and
+separations that passed the 0.01″ receipt-centre geometry check. The returned
+rows carried no catalogue object IDs. AKARI and SWIRE returned empty responses
+and remain unmapped. The fixture records each request, footprint source and
+response. <a href="https://webhome.weizmann.ac.il/home/eofek/matlab/doc/catsHTMcredit_Content.html">catsHTM catalogue credits</a></p>
+<p>Version 36 adds matched-source positions and reviewed photometry, astrometry,
 and catalogue classification outputs on both surveys. The three old producer names
 <code>wise</code>, <code>decals</code> and <code>ukidss</code> require recompilation. Named requests translate
 the new producer names to the same upstream catalogue tokens. A match retains

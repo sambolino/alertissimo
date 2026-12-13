@@ -1437,7 +1437,7 @@ ANTARES/LSST's MILLIQUAS release remains unestablished.
 
 | Pair | Admitted targeted route and assertion-level changes |
 |---|---|
-| ALeRCE/ZTF | `catshtm_crossmatch` at each candidate's own summary position; 19 mapped catalogues below. |
+| ALeRCE/ZTF | `catshtm_crossmatch` at each candidate's own summary position. See the 30 mapped catalogues below. |
 | ALeRCE/LSST | The same survey-independent positional service, with separate candidate/survey ownership. |
 | Fink/ZTF | Existing `objects` ID lookup, now also mapping `d:x3hsp` / `d:x4lac`. Other endpoint-only mappings are not automatically promised by this recipe. |
 | Fink/LSST | Existing `sources` lookup; `f:xm_milliquas_type` now maps to `crossmatch@milliquas:fink.classification.assessment.catalogue.class`. |
@@ -1485,6 +1485,11 @@ responses. Replay uses receipts only; continuation never retries completed calls
 | `FIRST`, `NVSS` | `first`, `nvss` |
 | `WISE`, `unWISE`, `DECaLS`, `UKIDSS`, `APASS` | `wise_allsky`, `unwise`, `decals_dr5`, `ukidss_dr10`, `apass` |
 | `GALEX`, `SkyMapper` | `galex_dr6plus7`, `skymapper` |
+| `XMM` | `xmm_dr7` |
+| `CRTS_per_var`, `Cosmos`, `IPHAS` | `crts_periodic_variables`, `cosmos`, `iphas_dr2` |
+| `IRACgc`, `SAGE`, `PTFpc` | `spitzer_irac_gc`, `spitzer_sage`, `ptf_photometric_catalogue` |
+| `SpecSDSS`, `VISTAviking` | `sdss_dr14_spectroscopic`, `vista_viking` |
+| `VSTatlas`, `VSTkids` | `vst_atlas_dr3`, `vst_kids_dr3` |
 
 The three captures in `tests/fixtures/alerce/catshtm` retain the maintainer's raw
 service responses. The first used 10 arcsec; the redshift diagnostics used 30
@@ -1494,6 +1499,14 @@ Each mapped catalogue keeps its reported `distance` as separation in arcsec.
 Only reported IDs are mapped: no object ID is manufactured for WISE, Gaia or
 other catalogues without one. Units are declared in the mapping/ontology, not
 copied from arbitrary broker strings; WISE's `ErrDec` unit typo `arcse` is recorded.
+
+The [13 December footprint probes](../tests/fixtures/alerce/catshtm/footprint_probes_20261213.json)
+used a 60″ radius. Ten catalogues returned one row each, with positions and
+separations that passed the 0.01″ receipt-centre geometry check. The returned
+rows carried no catalogue object IDs. AKARI and SWIRE returned empty responses
+and remain unmapped. The fixture records each request, footprint source and
+response. [catsHTM catalogue credits](https://webhome.weizmann.ac.il/home/eofek/matlab/doc/catsHTMcredit_Content.html)
+
 Version 36 adds matched-source positions and reviewed photometry, astrometry,
 and catalogue classification outputs on both surveys. The three old producer names
 `wise`, `decals` and `ukidss` require recompilation. Named requests translate

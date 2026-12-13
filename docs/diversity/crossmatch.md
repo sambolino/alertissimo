@@ -83,6 +83,8 @@ The matrix below lists every catalogue producer that at least one pair can deliv
 | `allwise` |  |  |  |  |  |  | IPML | IPML |
 | `apass` | IPM | IPM |  |  |  |  |  |  |
 | `bailer_jones_edr3` |  |  |  |  |  |  | IPZ |  |
+| `cosmos` | PM | PM |  |  |  |  |  |  |
+| `crts_periodic_variables` | P | P |  |  |  |  |  |  |
 | `decals_dr5` | PM | PM |  |  |  |  |  |  |
 | `desi` |  |  |  |  | IPMZLH | IPMZLH |  |  |
 | `first` | P | P |  |  |  |  |  |  |
@@ -94,6 +96,7 @@ The matrix below lists every catalogue producer that at least one pair can deliv
 | `gcvs` |  |  | L | L |  |  |  |  |
 | `gsc` |  |  |  |  |  |  | IPAML | IPAML |
 | `hsc_v2` | IP | IP |  |  |  |  |  |  |
+| `iphas_dr2` | PM | PM |  |  |  |  |  |  |
 | `legacy_survey_dr10` |  |  |  |  | IPMZLH | IPMZLH |  |  |
 | `legacy_survey_dr8` |  |  |  | ZL |  |  |  |  |
 | `mangrove` |  |  | IZ | IZ |  |  |  |  |
@@ -103,21 +106,28 @@ The matrix below lists every catalogue producer that at least one pair can deliv
 | `ned_d` |  |  |  |  | IPMZLH | IPMZLH |  |  |
 | `nvss` | P | P |  |  |  |  |  |  |
 | `panstarrs_dr1` |  |  | IML |  | IPMZLH | IPMZLH | IML |  |
+| `ptf_photometric_catalogue` | PM | PM |  |  |  |  |  |  |
 | `rosat_fsc` | P | P |  |  |  |  |  |  |
 | `sdss` |  |  |  |  | IPMZLH | IPMZLH |  |  |
 | `sdss_2mass_ps1` |  |  |  |  | IPMZLH | IPMZLH |  |  |
 | `sdss_dr10` | PML | PML |  |  |  |  |  |  |
 | `sdss_dr12` |  |  |  |  | IPMZLH | IPMZLH |  |  |
+| `sdss_dr14_spectroscopic` | PM | PM |  |  |  |  |  |  |
 | `sdss_milliquas_gaia_desi_ps1` |  |  |  |  | IPMZLH | IPMZLH |  |  |
 | `simbad` |  |  | L | L |  |  |  |  |
 | `skymapper` | P | P |  |  |  |  |  |  |
 | `spicy` |  |  | IL | L |  |  |  |  |
+| `spitzer_irac_gc` | PM | PM |  |  |  |  |  |  |
+| `spitzer_sage` | PM | PM |  |  |  |  |  |  |
 | `tns` |  |  | L | IZL | IPMZ | IP |  |  |
 | `twomass_psc` | PAM | PAM |  |  | IPMZLH | IPMZLH | IPAML |  |
 | `twomass_xsc` | PM | PM |  |  |  |  |  |  |
 | `ucac4` | IP | IP |  |  |  |  |  |  |
 | `ukidss_dr10` | PL | PL |  |  |  |  |  |  |
 | `unwise` | PM | PM |  |  |  |  |  |  |
+| `vista_viking` | PM | PM |  |  |  |  |  |  |
+| `vst_atlas_dr3` | PM | PM |  |  |  |  |  |  |
+| `vst_kids_dr3` | PM | PM |  |  |  |  |  |  |
 | `vsx` | P | P | L | L |  |  |  |  |
 | `wise_allsky` | PM | PM |  |  |  |  |  |  |
 | `xmm_dr7` | P | P |  |  |  |  |  |  |

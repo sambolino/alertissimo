@@ -29,6 +29,19 @@ NAMES = {'2MASS':'twomass_psc', '2MASSxsc':'twomass_xsc', 'GAIA/DR1':'gaia_dr1',
          'NVSS':'nvss', 'WISE':'wise_allsky', 'unWISE':'unwise', 'DECaLS':'decals_dr5',
          'UKIDSS':'ukidss_dr10', 'APASS':'apass'}
 
+FOOTPRINT_PROBES = json.loads((FIXTURES / "footprint_probes_20261213.json").read_text())["probes"]
+FOOTPRINT_CATALOGUES = [
+    ("CRTS_per_var", "crts_periodic_variables", None, None, None),
+    ("Cosmos", "cosmos", "Bmag", "e_Bmag", "photometry.B.mag"),
+    ("IPHAS", "iphas_dr2", "ha", "haErr", "photometry.Ha.aperture.mag"),
+    ("IRACgc", "spitzer_irac_gc", "Mag3.6", "ErrMag3.6", "photometry.IRAC1.mag"),
+    ("SAGE", "spitzer_sage", "Mag4.5", "ErrMag4.5", "photometry.IRAC2.mag"),
+    ("PTFpc", "ptf_photometric_catalogue", "R_PTF", "errR_PTF", "photometry.R_PTF.mag"),
+    ("SpecSDSS", "sdss_dr14_spectroscopic", "modelMag_g", "modelMagErr_g", "photometry.g.mag"),
+    ("VISTAviking", "vista_viking", "Ksap3", "e_Ksap3", "photometry.Ks.aperture.mag"),
+    ("VSTatlas", "vst_atlas_dr3", "Rap3", "e_Rap3", "photometry.r.aperture.mag"),
+    ("VSTkids", "vst_kids_dr3", "gmag", "e_gmag", "photometry.g.mag"),
+]
 
 @pytest.fixture(scope="module")
 def graph():
@@ -142,6 +155,89 @@ def test_catshtm_geometry_guards_each_catalogue_and_keeps_raw_rows(origin):
     assert record.get("separation.total") == 2.009
     assert execution.payload == raw
     assert not build_portfolios_from_execution(result(raw, origin))
+
+
+@pytest.mark.parametrize("origin", ["ztf", "lsst"])
+@pytest.mark.parametrize("native, producer, mag, error, path", FOOTPRINT_CATALOGUES)
+def test_footprint_catalogue_keeps_verified_geometry_and_photometry(graph, origin, native, producer, mag, error, path):
+    captured = FOOTPRINT_PROBES[native]
+    row = captured["response"]
+    execution = result([{native: row}], origin, params=captured["params"])
+    portfolio, = build_portfolios_from_execution(execution, validate_semantic_model=True)
+    match, = portfolio.records
+    assert match.semantic_type == f"crossmatch@{producer}:alerce"
+    assert {
+        "position.ra": match.get("position.ra"),
+        "position.dec": match.get("position.dec"),
+        "separation.total": match.get("separation.total"),
+        "search_radius": match.get("search_radius"),
+    } == {
+        "position.ra": row["RA"]["value"], "position.dec": row["Dec"]["value"],
+        "separation.total": row["distance"]["value"], "search_radius": 60,
+    }
+    assert match.get("identity.object_id") is None
+    if path is None:
+        assert len(match.fields) == 4
+    else:
+        assert match.get(path) == row[mag]["value"]
+        assert match.get(f"{path}.error") == row[error]["value"]
+
+    displaced = {**captured["params"], "dec": captured["params"]["dec"] + 0.001}
+    assert not build_portfolios_from_execution(result(execution.payload, origin, params=displaced))
+    assert execution.payload == [{native: row}]
+
+    oid = "ZTF23aaklqou" if origin == "ztf" else "170587117485817955"
+    validation = validate_dsl(f"object {oid} from {origin} via alerce\nwith crossmatch from {producer} via alerce",
+                              graph=graph, continue_from=None)
+    assert validation.is_runnable, validation.lowering_error
+    plan, = validation.plan.steps[-1].endpoint_plans
+    assert plan.endpoint == "catshtm_crossmatch"
+
+
+@pytest.mark.parametrize("origin", ["ztf", "lsst"])
+def test_all_footprint_probe_leaves_are_accounted(origin):
+    from tools.audit_payload_mapping_coverage import audit_payload
+
+    payload = [{native: probe["response"]} for native, probe in FOOTPRINT_PROBES.items()]
+    report = audit_payload(payload, broker="alerce", origin=origin, endpoint="catshtm_crossmatch")
+    assert "Observed leaves: 378" in report
+    assert "Mapped leaves: 118" in report
+    assert "Intentionally unmapped leaves: 260" in report
+    assert "Unaccounted leaves: 0" in report
+    for native in ("AKARI", "SWIREz"):
+        probe = FOOTPRINT_PROBES[native]
+        assert probe["status"] == 200 and probe["response"] == {}
+        assert not build_portfolios_from_execution(result([{native: probe["response"]}], origin, params=probe["params"]))
+
+
+@pytest.mark.parametrize("origin", ["ztf", "lsst"])
+def test_footprint_photometry_respects_dotted_units_and_native_missing_values(origin):
+    probe = FOOTPRINT_PROBES["IRACgc"]
+    irac = deepcopy(probe["response"])
+    irac["Mag3.6"]["unit"] = "Jy"
+    portfolio, = build_portfolios_from_execution(result([{"IRACgc": irac}], origin, params=probe["params"]))
+    match, = portfolio.records
+    assert match.get("photometry.IRAC1.mag") is None
+    for code, wave in enumerate(("4.5", "5.8", "8.0"), 2):
+        assert match.get(f"photometry.IRAC{code}.mag") == irac[f"Mag{wave}"]["value"]
+        assert match.get(f"photometry.IRAC{code}.mag.error") == irac[f"ErrMag{wave}"]["value"]
+    assert match.get("photometry.K.mag") is None
+
+    probe = FOOTPRINT_PROBES["SAGE"]
+    portfolio, = build_portfolios_from_execution(result([{"SAGE": probe["response"]}], origin, params=probe["params"]))
+    match, = portfolio.records
+    assert match.get("photometry.IRAC1.mag") is None
+    assert match.get("photometry.IRAC1.mag.error") is None
+
+    probe = FOOTPRINT_PROBES["Cosmos"]
+    cosmos = deepcopy(probe["response"])
+    cosmos["Bmag"]["value"] = 99
+    cosmos["Vmag"]["value"] = -99
+    portfolio, = build_portfolios_from_execution(result([{"Cosmos": cosmos}], origin, params=probe["params"]))
+    match, = portfolio.records
+    for band in ("B", "V"):
+        assert match.get(f"photometry.{band}.mag") is None
+        assert match.get(f"photometry.{band}.mag.error") is None
 
 
 class Executor:
@@ -578,7 +674,9 @@ def test_candidate_position_bindings_cannot_escape_their_declared_owner(tmp_path
 
 
 @pytest.mark.parametrize("origin", ["ztf", "lsst"])
-@pytest.mark.parametrize("catalogue,native", [("gaia_dr2", "GAIA/DR2"), ("xmm_dr7", "XMM")])
+@pytest.mark.parametrize("catalogue,native", [
+    ("gaia_dr2", "GAIA/DR2"), ("xmm_dr7", "XMM"), ("spitzer_irac_gc", "IRACgc"), ("spitzer_sage", "SAGE"),
+])
 def test_catshtm_registry_transport_clears_client_defaults_before_the_physical_call(monkeypatch, origin, catalogue, native):
     from alertissimo.data_layer.execution import RegistryEndpointExecutor
     seen, closed = [], []

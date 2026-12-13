@@ -92,10 +92,16 @@ producers:
   cats:
     references:
     - fink_classifier_benchmarks
+  cosmos:
+    references:
+    - capak2007cosmos
   crossmatch:
     references:
     - wenger2000simbad
     - pineau2020cdsxmatch
+  crts_periodic_variables:
+    references:
+    - drake2014crts_periodic
   decals_dr5:
     references:
     - dey2019legacy
@@ -141,6 +147,9 @@ producers:
     references:
     - whitmore2016hsc
     - hsc_v2_release
+  iphas_dr2:
+    references:
+    - barentsen2014iphas
   isolation_forest:
     references:
     - isolation_forest
@@ -228,6 +237,9 @@ producers:
   panstarrs_dr1:
     references:
     - chambers2016panstarrs
+  ptf_photometric_catalogue:
+    references:
+    - ofek2012ptf_photometric
   r0b_lvra:
     references:
     - r0b_lvra
@@ -253,6 +265,10 @@ producers:
     references:
     - york2000sdss
     - alam2015sdssdr12
+  sdss_dr14_spectroscopic:
+    references:
+    - york2000sdss
+    - abolfathi2018sdssdr14
   sdss_milliquas_gaia_desi_ps1:
     references:
     - york2000sdss
@@ -278,6 +294,15 @@ producers:
   spicy:
     references:
     - kuhn2021spicy
+  spitzer_irac_gc:
+    references:
+    - ramirez2008irac_gc
+    - spitzer_galcen_dataset
+  spitzer_sage:
+    references:
+    - meixner2006sage
+    - spitzer_sage_dataset
+    - skrutskie2006twomass
   stamp_classifier:
     references:
     - carrascodavis2021stamp
@@ -320,6 +345,17 @@ producers:
     references:
     - schlafly2019unwise
     - unwise_dataset
+  vista_viking:
+    references:
+    - edge2013viking
+    - viking_dataset
+  vst_atlas_dr3:
+    references:
+    - shanks2015vst_atlas
+    - vst_atlas_dataset
+  vst_kids_dr3:
+    references:
+    - dejong2017kids_dr3
   vsx:
     references:
     - aavso_vsx
@@ -1268,3 +1304,228 @@ references:
       year: '2013'
       title: The Fourth US Naval Observatory CCD Astrograph Catalog (UCAC4)
       journal: The Astronomical Journal
+  drake2014crts_periodic:
+    text: Drake et al. (2014). The Catalina Surveys Periodic Variable Star Catalog. The Astrophysical Journal Supplement
+      Series, 213, 9.
+    verified: true
+    citation_page: https://doi.org/10.1088/0067-0049/213/1/9
+    verified_on: '2026-12-12'
+    identifiers:
+      ads: 2014ApJS..213....9D
+      doi: 10.1088/0067-0049/213/1/9
+    bibtex:
+      entry_type: article
+      author: Drake, A. J. and others
+      year: '2014'
+      title: The Catalina Surveys Periodic Variable Star Catalog
+      journal: The Astrophysical Journal Supplement Series
+      volume: '213'
+      pages: '9'
+  capak2007cosmos:
+    text: Capak et al. (2007). The First Release COSMOS Optical and Near-IR Data and Catalog. The Astrophysical Journal
+      Supplement Series, 172, 99–116.
+    verified: true
+    citation_page: https://doi.org/10.1086/519081
+    verified_on: '2026-12-12'
+    identifiers:
+      ads: 2007ApJS..172...99C
+      doi: 10.1086/519081
+    bibtex:
+      entry_type: article
+      author: Capak, P. and others
+      year: '2007'
+      title: The First Release COSMOS Optical and Near-IR Data and Catalog
+      journal: The Astrophysical Journal Supplement Series
+      volume: '172'
+      pages: 99--116
+  barentsen2014iphas:
+    text: Barentsen et al. (2014). The second data release of the INT Photometric Hα Survey of the Northern Galactic Plane
+      (IPHAS DR2). Monthly Notices of the Royal Astronomical Society, 444, 3230–3257.
+    verified: true
+    citation_page: https://doi.org/10.1093/mnras/stu1651
+    verified_on: '2026-12-12'
+    identifiers:
+      ads: 2014MNRAS.444.3230B
+      doi: 10.1093/mnras/stu1651
+    bibtex:
+      entry_type: article
+      author: Barentsen, G. and others
+      year: '2014'
+      title: The second data release of the INT Photometric Hα Survey of the Northern Galactic Plane (IPHAS DR2)
+      journal: Monthly Notices of the Royal Astronomical Society
+      volume: '444'
+      pages: 3230--3257
+  ramirez2008irac_gc:
+    text: Ramírez et al. (2008). Point Sources from a Spitzer IRAC Survey of the Galactic Center. The Astrophysical Journal
+      Supplement Series, 175, 147–164.
+    verified: true
+    citation_page: https://doi.org/10.1086/524015
+    verified_on: '2026-12-12'
+    identifiers:
+      ads: 2008ApJS..175..147R
+      doi: 10.1086/524015
+    bibtex:
+      entry_type: article
+      author: Ramírez, S. V. and others
+      year: '2008'
+      title: Point Sources from a Spitzer IRAC Survey of the Galactic Center
+      journal: The Astrophysical Journal Supplement Series
+      volume: '175'
+      pages: 147--164
+  spitzer_galcen_dataset:
+    text: Ramírez et al. (2021). Point Sources from a Spitzer/IRAC Survey of the Galactic Center (GALCEN). IPAC.
+    verified: true
+    citation_page: https://www.ipac.caltech.edu/doi/10.26131/IRSA505
+    verified_on: '2026-12-12'
+    identifiers:
+      doi: 10.26131/IRSA505
+    bibtex:
+      entry_type: misc
+      author: Ramírez, S. V. and others
+      year: '2021'
+      title: Point Sources from a Spitzer/IRAC Survey of the Galactic Center (GALCEN)
+      howpublished: IPAC
+  meixner2006sage:
+    text: 'Meixner et al. (2006). Spitzer Survey of the Large Magellanic Cloud: Surveying the Agents of a Galaxy''s Evolution
+      (SAGE). I. Overview and Initial Results. The Astronomical Journal, 132, 2268–2288.'
+    verified: true
+    citation_page: https://doi.org/10.1086/508185
+    verified_on: '2026-12-12'
+    identifiers:
+      ads: 2006AJ....132.2268M
+      doi: 10.1086/508185
+    bibtex:
+      entry_type: article
+      author: Meixner, M. and others
+      year: '2006'
+      title: 'Spitzer Survey of the Large Magellanic Cloud: Surveying the Agents of a Galaxy''s Evolution (SAGE). I. Overview
+        and Initial Results'
+      journal: The Astronomical Journal
+      volume: '132'
+      pages: 2268--2288
+  spitzer_sage_dataset:
+    text: SAGE Team (2020). Surveying the Agents of a Galaxy's Evolution (SAGE). IPAC.
+    verified: true
+    citation_page: https://www.ipac.caltech.edu/doi/10.26131/IRSA404
+    verified_on: '2026-12-12'
+    identifiers:
+      doi: 10.26131/IRSA404
+    bibtex:
+      entry_type: misc
+      author: '{SAGE Team}'
+      year: '2020'
+      title: Surveying the Agents of a Galaxy's Evolution (SAGE)
+      howpublished: IPAC
+  ofek2012ptf_photometric:
+    text: Ofek et al. (2012). The Palomar Transient Factory Photometric Catalog 1.0. Publications of the Astronomical
+      Society of the Pacific, 124, 854–860.
+    verified: true
+    citation_page: https://doi.org/10.1086/666978
+    verified_on: '2026-12-12'
+    identifiers:
+      ads: 2012PASP..124..854O
+      doi: 10.1086/666978
+    bibtex:
+      entry_type: article
+      author: Ofek, E. O. and others
+      year: '2012'
+      title: The Palomar Transient Factory Photometric Catalog 1.0
+      journal: Publications of the Astronomical Society of the Pacific
+      volume: '124'
+      pages: 854--860
+  abolfathi2018sdssdr14:
+    text: 'Abolfathi et al. (2018). The Fourteenth Data Release of the Sloan Digital Sky Survey: First Spectroscopic Data
+      from the Extended Baryon Oscillation Spectroscopic Survey and from the Second Phase of the Apache Point Observatory
+      Galactic Evolution Experiment. The Astrophysical Journal Supplement Series, 235, 42.'
+    verified: true
+    citation_page: https://doi.org/10.3847/1538-4365/aa9e8a
+    verified_on: '2026-12-12'
+    identifiers:
+      ads: 2018ApJS..235...42A
+      doi: 10.3847/1538-4365/aa9e8a
+    bibtex:
+      entry_type: article
+      author: Abolfathi, B. and others
+      year: '2018'
+      title: 'The Fourteenth Data Release of the Sloan Digital Sky Survey: First Spectroscopic Data from the Extended
+        Baryon Oscillation Spectroscopic Survey and from the Second Phase of the Apache Point Observatory Galactic Evolution
+        Experiment'
+      journal: The Astrophysical Journal Supplement Series
+      volume: '235'
+      pages: '42'
+  edge2013viking:
+    text: 'Edge et al. (2013). The VISTA Kilo-degree Infrared Galaxy (VIKING) Survey: Bridging the Gap between Low and
+      High Redshift. The Messenger, 154, 32–34.'
+    verified: true
+    citation_page: https://www.eso.org/sci/publications/messenger/archive/no.154-dec13/messenger-no154.pdf#page=34
+    verified_on: '2026-12-12'
+    identifiers:
+      ads: 2013Msngr.154...32E
+    bibtex:
+      entry_type: article
+      author: Edge, A. and others
+      year: '2013'
+      title: 'The VISTA Kilo-degree Infrared Galaxy (VIKING) Survey: Bridging the Gap between Low and High Redshift'
+      journal: The Messenger
+      volume: '154'
+      pages: 32--34
+  viking_dataset:
+    text: Edge (2013). VIKING - VISTA Kilo-degree Infrared Galaxy Survey. ESO Science Archive Facility.
+    verified: true
+    citation_page: https://doi.eso.org/10.18727/archive/59
+    verified_on: '2026-12-12'
+    identifiers:
+      doi: 10.18727/archive/59
+    bibtex:
+      entry_type: misc
+      author: Edge, A.
+      year: '2013'
+      title: VIKING - VISTA Kilo-degree Infrared Galaxy Survey
+      howpublished: ESO Science Archive Facility
+  shanks2015vst_atlas:
+    text: Shanks et al. (2015). The VLT Survey Telescope ATLAS. Monthly Notices of the Royal Astronomical Society, 451,
+      4238–4252.
+    verified: true
+    citation_page: https://doi.org/10.1093/mnras/stv1130
+    verified_on: '2026-12-12'
+    identifiers:
+      ads: 2015MNRAS.451.4238S
+      doi: 10.1093/mnras/stv1130
+    bibtex:
+      entry_type: article
+      author: Shanks, T. and others
+      year: '2015'
+      title: The VLT Survey Telescope ATLAS
+      journal: Monthly Notices of the Royal Astronomical Society
+      volume: '451'
+      pages: 4238--4252
+  vst_atlas_dataset:
+    text: Shanks (2013). The VST Atlas Survey. ESO Science Archive Facility.
+    verified: true
+    citation_page: https://doi.eso.org/10.18727/archive/66
+    verified_on: '2026-12-12'
+    identifiers:
+      doi: 10.18727/archive/66
+    bibtex:
+      entry_type: misc
+      author: Shanks, T.
+      year: '2013'
+      title: The VST Atlas Survey
+      howpublished: ESO Science Archive Facility
+  dejong2017kids_dr3:
+    text: de Jong et al. (2017). The third data release of the Kilo-Degree Survey and associated data products. Astronomy
+      & Astrophysics, 604, A134.
+    verified: true
+    citation_page: https://doi.org/10.1051/0004-6361/201730747
+    verified_on: '2026-12-12'
+    identifiers:
+      ads: 2017A&A...604A.134D
+      doi: 10.1051/0004-6361/201730747
+    bibtex:
+      entry_type: article
+      author: '{de Jong}, J. T. A. and others'
+      year: '2017'
+      title: The third data release of the Kilo-Degree Survey and associated data products
+      journal: Astronomy & Astrophysics
+      volume: '604'
+      pages: A134
