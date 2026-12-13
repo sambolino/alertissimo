@@ -1,0 +1,732 @@
+diff --git a/alertissimo/data_layer/providers/lasair/lsst/endpoints.yaml b/alertissimo/data_layer/providers/lasair/lsst/endpoints.yaml
+index 1e876b6d1e3490a8ce5d6089e3031e503b311a6e..5d53a96257b43844bb3ae36c38296adc949c255a 100644
+--- a/alertissimo/data_layer/providers/lasair/lsst/endpoints.yaml
++++ b/alertissimo/data_layer/providers/lasair/lsst/endpoints.yaml
+@@ -145,16 +145,14 @@ endpoints:
+     citations: [sherlock]
+     path: /api/sherlock/object/
+     method: POST
+-    description: Retrieve Sherlock context for one or more comma-separated LSST diaObjectIds.
++    description: Retrieve Sherlock context for one LSST diaObjectId per request.
+     headers: *id001
+     params:
+       objectId:
+         required: true
+         type: string
+         bind: target_id
+-        binding:
+-          collection: csv
+-        description: One or more comma-separated LSST diaObjectIds.
++        description: A single integer diaObjectId, sent as text in the form body.
+       lite:
+         required: false
+         type: boolean
+diff --git a/docs/diversity/crossmatch.md b/docs/diversity/crossmatch.md
+index cde2e9336226c64811dad64a212a22e6bd618be6..852a354ff9d860e3756e2696528293603e342b42 100644
+--- a/docs/diversity/crossmatch.md
++++ b/docs/diversity/crossmatch.md
+@@ -374,6 +374,15 @@ with crossmatch from desi via lasair
+ filter count(crossmatch@desi:lasair where separation.total < 2 and classification.assessment.catalogue.class = "galaxy") >= 1
+ ```
+ 
++**Lasair/Rubin crossmatches for a set.**
++
++```dsl
++objects 170587117485817955, 170032917163016282, 314003014107006318, 170503521580875964 from lsst via lasair
++with crossmatch via lasair
++```
++
++The 12 December capture stopped at the Sherlock request. Replaying that form through Lasair's upstream request handler reproduced HTTP 400 because `objectId` was a comma-separated string and the handler requires a single integer. Alertissimo now sends one full Sherlock request per object. The offline regression replays the four IDs with one request and one portfolio per ID, and checks that each portfolio retains only its own matches. [Lasair Rubin request serializer](https://github.com/lsst-uk/lasair-lsst/blob/b4c59a59bfe736a7b1294899f2dad983c46da894/webserver/lasairapi/serializers.py#L207)
++
+ **Catalogue fields still held**, each recorded in the pair's ledger with a reason.
+ 
+ - **Radio, X-ray and isophotal shapes.** FIRST and NVSS fluxes, ROSAT count rates, XMM fluxes, hardness ratios and extent, and 2MASS XSC shapes wait for a shared representation for these measurements.
+diff --git a/docs/html/crossmatch-diversity.html b/docs/html/crossmatch-diversity.html
+index 1d05fe28affec6195fef4267a05cc3da546fbcfb..ac602358ca47f1e453718242c99b5e00a93702a2 100644
+--- a/docs/html/crossmatch-diversity.html
++++ b/docs/html/crossmatch-diversity.html
+@@ -874,6 +874,12 @@ The redshift implied by Mangrove's two distances, through D_L = (1 + z)² D_A, i
+ <span class="k">filter</span><span class="w"> </span><span class="k">count</span><span class="p">(</span><span class="nb">crossmatch</span><span class="nd">@desi:lasair</span><span class="w"> </span><span class="k">where</span><span class="w"> </span><span class="n">separation.total</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="m">2</span><span class="w"> </span><span class="k">and</span><span class="w"> </span><span class="n">classification.assessment.catalogue.class</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"galaxy"</span><span class="p">)</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="m">1</span>
+ </code></pre></div>
+ </div>
++<p><strong>Lasair/Rubin crossmatches for a set.</strong></p>
++<div class="code-block" data-lang="dsl"><div class="highlight"><pre><span></span><code><span class="k">objects</span><span class="w"> </span><span class="m">170587117485817955</span><span class="p">,</span><span class="w"> </span><span class="m">170032917163016282</span><span class="p">,</span><span class="w"> </span><span class="m">314003014107006318</span><span class="p">,</span><span class="w"> </span><span class="m">170503521580875964</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">lsst</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">lasair</span>
++<span class="k">with</span><span class="w"> </span><span class="n">crossmatch</span><span class="w"> </span><span class="k">via</span><span class="w"> </span><span class="n">lasair</span>
++</code></pre></div>
++</div>
++<p>The 12 December capture stopped at the Sherlock request. Replaying that form through Lasair's upstream request handler reproduced HTTP 400 because <code>objectId</code> was a comma-separated string and the handler requires a single integer. Alertissimo now sends one full Sherlock request per object. The offline regression replays the four IDs with one request and one portfolio per ID, and checks that each portfolio retains only its own matches. <a href="https://github.com/lsst-uk/lasair-lsst/blob/b4c59a59bfe736a7b1294899f2dad983c46da894/webserver/lasairapi/serializers.py#L207">Lasair Rubin request serializer</a></p>
+ <p><strong>Catalogue fields still held</strong>, each recorded in the pair's ledger with a reason.</p>
+ <ul>
+ <li><strong>Radio, X-ray and isophotal shapes.</strong> FIRST and NVSS fluxes, ROSAT count rates, XMM fluxes, hardness ratios and extent, and 2MASS XSC shapes wait for a shared representation for these measurements.</li>
+diff --git a/docs/html/limits.html b/docs/html/limits.html
+index ef03ed3e634ae78bcd9c5654d0384a340e16b34e..9f73b22566635546ff367b169415f49ec39e31b5 100644
+--- a/docs/html/limits.html
++++ b/docs/html/limits.html
+@@ -73,10 +73,11 @@
+ <li><strong>Pages followed</strong> is Alertissimo's ceiling on a paginated scan. When another page is required beyond that ceiling, Alertissimo fails and asks you to narrow the search.</li>
+ <li><strong>Result ceiling</strong> is the maximum rows in a single limited response. When the response reaches the ceiling, Alertissimo fails because more rows may exist.</li>
+ <li><strong>Scan cap</strong> limits how many rows a provider reads before filtering. Alertissimo warns because an empty response can still be incomplete.</li>
+-<li><strong>Client-managed paging</strong> is followed by the provider's client. Alertissimo consumes the iterator until it ends.</li>
++<li><strong>Client-managed paging</strong> is followed by the provider's client. Alertissimo materializes the entire ANTARES iterator. There is no local row or page ceiling for it, so a wide cone can pull every locus in the cone.</li>
+ </ul>
+-<p>Evidence calls also have run-wide planning and execution budgets. A policy stop means the search stopped before completeness was established.</p>
+-<p>The weekly audit checks declared requests and records availability. It reports differences for review and leaves the declarations for a normal PR.</p>
++<p><strong>Run-wide evidence budgets.</strong> Alertissimo warns above 200 planned evidence calls and fails before exceeding 1000 actual evidence calls. A latest walk has its own ceiling of 1000 evidence calls. A policy stop means the search stopped before completeness was established.</p>
++<p>The weekly audit checks declared requests and records availability. It reports differences for review and leaves the declarations for a normal PR.
++Before merging an audit draft, the maintainer runs or approves the Documentation pages workflow on the draft branch and checks that it passes.</p>
+ <h2 id="alerce-lsst">alerce / LSST<a class="headerlink" href="#alerce-lsst" title="Link to this section">#</a></h2>
+ <div class="table-wrap"><table>
+ <thead>
+@@ -94,26 +95,18 @@
+ <td><code>query_objects</code></td>
+ <td>object</td>
+ <td>Page size</td>
+-<td><code>page_size</code> = 200 (automatic default capped from 1000 where applicable)</td>
+-<td>Follow another page after a full page</td>
++<td>200 rows per page</td>
++<td>Alertissimo asks for up to 200 rows per page and follows full pages. The provider rejects more than 200</td>
+ <td>Verified (2026-12-13). Pages returned 200 and 200 rows, with zero overlapping rows when ordered by oid. 201 rejected (HTTP 422).</td>
+ </tr>
+ <tr>
+ <td><code>query_objects</code></td>
+ <td>object</td>
+ <td>Pages followed</td>
+-<td>3</td>
++<td>200 × 3 = 600 object rows per paginated execution</td>
+ <td>Fail if another page is needed. Narrow the search</td>
+ <td>Local execution policy</td>
+ </tr>
+-<tr>
+-<td>Evidence calls</td>
+-<td>—</td>
+-<td>Run budget</td>
+-<td>Warn above 200, fail before exceeding 1000 (including latest walks at 1000)</td>
+-<td>Warn or fail as indicated</td>
+-<td>Local execution policy</td>
+-</tr>
+ </tbody>
+ </table>
+ </div><h2 id="alerce-ztf">alerce / ZTF<a class="headerlink" href="#alerce-ztf" title="Link to this section">#</a></h2>
+@@ -133,26 +126,18 @@
+ <td><code>query_objects</code></td>
+ <td>object</td>
+ <td>Page size</td>
+-<td><code>page_size</code> = 1000 (automatic default capped from 1000 where applicable)</td>
+-<td>Follow another page after a full page</td>
++<td>1000 rows per page</td>
++<td>Alertissimo asks for up to 1000 rows per page and follows full pages</td>
+ <td>Verified (2026-12-13). Pages returned 1000 and 1000 rows, with zero overlapping rows. 1001 accepted (1001 rows).</td>
+ </tr>
+ <tr>
+ <td><code>query_objects</code></td>
+ <td>object</td>
+ <td>Pages followed</td>
+-<td>3</td>
++<td>1000 × 3 = 3000 object rows per paginated execution</td>
+ <td>Fail if another page is needed. Narrow the search</td>
+ <td>Local execution policy</td>
+ </tr>
+-<tr>
+-<td>Evidence calls</td>
+-<td>—</td>
+-<td>Run budget</td>
+-<td>Warn above 200, fail before exceeding 1000 (including latest walks at 1000)</td>
+-<td>Warn or fail as indicated</td>
+-<td>Local execution policy</td>
+-</tr>
+ </tbody>
+ </table>
+ </div><h2 id="antares-lsst">antares / LSST<a class="headerlink" href="#antares-lsst" title="Link to this section">#</a></h2>
+@@ -184,14 +169,6 @@
+ <td>Consume the iterator until the provider ends it</td>
+ <td>Not measurable (2026-12-13). Availability not yet probed.</td>
+ </tr>
+-<tr>
+-<td>Evidence calls</td>
+-<td>—</td>
+-<td>Run budget</td>
+-<td>Warn above 200, fail before exceeding 1000 (including latest walks at 1000)</td>
+-<td>Warn or fail as indicated</td>
+-<td>Local execution policy</td>
+-</tr>
+ </tbody>
+ </table>
+ </div><h2 id="antares-ztf">antares / ZTF<a class="headerlink" href="#antares-ztf" title="Link to this section">#</a></h2>
+@@ -223,14 +200,6 @@
+ <td>Consume the iterator until the provider ends it</td>
+ <td>Not measurable (2026-12-13). Availability not yet probed.</td>
+ </tr>
+-<tr>
+-<td>Evidence calls</td>
+-<td>—</td>
+-<td>Run budget</td>
+-<td>Warn above 200, fail before exceeding 1000 (including latest walks at 1000)</td>
+-<td>Warn or fail as indicated</td>
+-<td>Local execution policy</td>
+-</tr>
+ </tbody>
+ </table>
+ </div><h2 id="fink-lsst">fink / LSST<a class="headerlink" href="#fink-lsst" title="Link to this section">#</a></h2>
+@@ -254,14 +223,6 @@
+ <td>Warn that the provider may have scanned an incomplete population</td>
+ <td>Not measurable (2026-12-13). Availability not yet probed.</td>
+ </tr>
+-<tr>
+-<td>Evidence calls</td>
+-<td>—</td>
+-<td>Run budget</td>
+-<td>Warn above 200, fail before exceeding 1000 (including latest walks at 1000)</td>
+-<td>Warn or fail as indicated</td>
+-<td>Local execution policy</td>
+-</tr>
+ </tbody>
+ </table>
+ </div><p><code>tags</code> and <code>resolver</code> are unused by Alertissimo capabilities.</p>
+@@ -302,14 +263,6 @@
+ <td>Fail when the returned row count reaches the ceiling</td>
+ <td>Verified (2026-12-13). Requested 3, received 3 alert rows.</td>
+ </tr>
+-<tr>
+-<td>Evidence calls</td>
+-<td>—</td>
+-<td>Run budget</td>
+-<td>Warn above 200, fail before exceeding 1000 (including latest walks at 1000)</td>
+-<td>Warn or fail as indicated</td>
+-<td>Local execution policy</td>
+-</tr>
+ </tbody>
+ </table>
+ </div><h2 id="lasair-lsst">lasair / LSST<a class="headerlink" href="#lasair-lsst" title="Link to this section">#</a></h2>
+@@ -329,26 +282,18 @@
+ <td><code>query</code></td>
+ <td>object</td>
+ <td>Page size</td>
+-<td><code>limit</code> = 1000 (automatic default capped from 1000 where applicable)</td>
+-<td>Follow another page after a full page</td>
++<td>1000 rows per page</td>
++<td>Alertissimo asks for up to 1000 rows per page and follows full pages</td>
+ <td>Unavailable (2026-12-13). Credentials were unavailable for the initial check.</td>
+ </tr>
+ <tr>
+ <td><code>query</code></td>
+ <td>object</td>
+ <td>Pages followed</td>
+-<td>3</td>
++<td>1000 × 3 = 3000 object rows per paginated execution</td>
+ <td>Fail if another page is needed. Narrow the search</td>
+ <td>Local execution policy</td>
+ </tr>
+-<tr>
+-<td>Evidence calls</td>
+-<td>—</td>
+-<td>Run budget</td>
+-<td>Warn above 200, fail before exceeding 1000 (including latest walks at 1000)</td>
+-<td>Warn or fail as indicated</td>
+-<td>Local execution policy</td>
+-</tr>
+ </tbody>
+ </table>
+ </div><h2 id="lasair-ztf">lasair / ZTF<a class="headerlink" href="#lasair-ztf" title="Link to this section">#</a></h2>
+@@ -368,26 +313,18 @@
+ <td><code>query</code></td>
+ <td>object</td>
+ <td>Page size</td>
+-<td><code>limit</code> = 1000 (automatic default capped from 1000 where applicable)</td>
+-<td>Follow another page after a full page</td>
++<td>1000 rows per page</td>
++<td>Alertissimo asks for up to 1000 rows per page and follows full pages</td>
+ <td>Unavailable (2026-12-13). Credentials were unavailable for the initial check.</td>
+ </tr>
+ <tr>
+ <td><code>query</code></td>
+ <td>object</td>
+ <td>Pages followed</td>
+-<td>3</td>
++<td>1000 × 3 = 3000 object rows per paginated execution</td>
+ <td>Fail if another page is needed. Narrow the search</td>
+ <td>Local execution policy</td>
+ </tr>
+-<tr>
+-<td>Evidence calls</td>
+-<td>—</td>
+-<td>Run budget</td>
+-<td>Warn above 200, fail before exceeding 1000 (including latest walks at 1000)</td>
+-<td>Warn or fail as indicated</td>
+-<td>Local execution policy</td>
+-</tr>
+ </tbody>
+ </table>
+ </div>
+diff --git a/docs/html/provider-field-coverage.html b/docs/html/provider-field-coverage.html
+index ce5dbd77306a2fd6d98a77fd60ff3e078240bded..78b5075c170656e0638cca4e55c390926c2572dc 100644
+--- a/docs/html/provider-field-coverage.html
++++ b/docs/html/provider-field-coverage.html
+@@ -2474,7 +2474,7 @@ ANTARES/LSST's MILLIQUAS release remains unestablished.</p>
+ </tr>
+ <tr>
+ <td>Lasair/LSST</td>
+-<td>One composed recipe: <code>object</code> fans out per ID, while <code>sherlock_object(lite=false)</code> uses its declared CSV binding. No plural LSST Sherlock endpoint is invented.</td>
++<td>One composed recipe with singular <code>object</code> and <code>sherlock_object(lite=false)</code> requests per ID. The Rubin Sherlock form requires one integer <code>objectId</code>.</td>
+ </tr>
+ <tr>
+ <td>ANTARES/ZTF</td>
+diff --git a/docs/limits.md b/docs/limits.md
+index 549b42d661f701696c81122f3effe691dcb673b5..c60a7426b85e8e7e8b4f7edb91b98cb199455fd4 100644
+--- a/docs/limits.md
++++ b/docs/limits.md
+@@ -6,27 +6,26 @@ One row is one item returned by a provider. ALeRCE and Lasair object queries ret
+ - **Pages followed** is Alertissimo's ceiling on a paginated scan. When another page is required beyond that ceiling, Alertissimo fails and asks you to narrow the search.
+ - **Result ceiling** is the maximum rows in a single limited response. When the response reaches the ceiling, Alertissimo fails because more rows may exist.
+ - **Scan cap** limits how many rows a provider reads before filtering. Alertissimo warns because an empty response can still be incomplete.
+-- **Client-managed paging** is followed by the provider's client. Alertissimo consumes the iterator until it ends.
++- **Client-managed paging** is followed by the provider's client. Alertissimo materializes the entire ANTARES iterator. There is no local row or page ceiling for it, so a wide cone can pull every locus in the cone.
+ 
+-Evidence calls also have run-wide planning and execution budgets. A policy stop means the search stopped before completeness was established.
++**Run-wide evidence budgets.** Alertissimo warns above 200 planned evidence calls and fails before exceeding 1000 actual evidence calls. A latest walk has its own ceiling of 1000 evidence calls. A policy stop means the search stopped before completeness was established.
+ 
+ The weekly audit checks declared requests and records availability. It reports differences for review and leaves the declarations for a normal PR.
++Before merging an audit draft, the maintainer runs or approves the Documentation pages workflow on the draft branch and checks that it passes.
+ 
+ ## alerce / LSST
+ 
+ | Route | Row | Limit | Declared value | Alertissimo behaviour | Latest audit |
+ |---|---|---|---|---|---|
+-| `query_objects` | object | Page size | `page_size` = 200 (automatic default capped from 1000 where applicable) | Follow another page after a full page | Verified (2026-12-13). Pages returned 200 and 200 rows, with zero overlapping rows when ordered by oid. 201 rejected (HTTP 422). |
+-| `query_objects` | object | Pages followed | 3 | Fail if another page is needed. Narrow the search | Local execution policy |
+-| Evidence calls | — | Run budget | Warn above 200, fail before exceeding 1000 (including latest walks at 1000) | Warn or fail as indicated | Local execution policy |
++| `query_objects` | object | Page size | 200 rows per page | Alertissimo asks for up to 200 rows per page and follows full pages. The provider rejects more than 200 | Verified (2026-12-13). Pages returned 200 and 200 rows, with zero overlapping rows when ordered by oid. 201 rejected (HTTP 422). |
++| `query_objects` | object | Pages followed | 200 × 3 = 600 object rows per paginated execution | Fail if another page is needed. Narrow the search | Local execution policy |
+ 
+ ## alerce / ZTF
+ 
+ | Route | Row | Limit | Declared value | Alertissimo behaviour | Latest audit |
+ |---|---|---|---|---|---|
+-| `query_objects` | object | Page size | `page_size` = 1000 (automatic default capped from 1000 where applicable) | Follow another page after a full page | Verified (2026-12-13). Pages returned 1000 and 1000 rows, with zero overlapping rows. 1001 accepted (1001 rows). |
+-| `query_objects` | object | Pages followed | 3 | Fail if another page is needed. Narrow the search | Local execution policy |
+-| Evidence calls | — | Run budget | Warn above 200, fail before exceeding 1000 (including latest walks at 1000) | Warn or fail as indicated | Local execution policy |
++| `query_objects` | object | Page size | 1000 rows per page | Alertissimo asks for up to 1000 rows per page and follows full pages | Verified (2026-12-13). Pages returned 1000 and 1000 rows, with zero overlapping rows. 1001 accepted (1001 rows). |
++| `query_objects` | object | Pages followed | 1000 × 3 = 3000 object rows per paginated execution | Fail if another page is needed. Narrow the search | Local execution policy |
+ 
+ ## antares / LSST
+ 
+@@ -34,7 +33,6 @@ The weekly audit checks declared requests and records availability. It reports d
+ |---|---|---|---|---|---|
+ | `cone_search` | locus | Client-managed paging | Provider iterator | Consume the iterator until the provider ends it | Not measurable (2026-12-13). Availability not yet probed. |
+ | `search` | locus | Client-managed paging | Provider iterator | Consume the iterator until the provider ends it | Not measurable (2026-12-13). Availability not yet probed. |
+-| Evidence calls | — | Run budget | Warn above 200, fail before exceeding 1000 (including latest walks at 1000) | Warn or fail as indicated | Local execution policy |
+ 
+ ## antares / ZTF
+ 
+@@ -42,14 +40,12 @@ The weekly audit checks declared requests and records availability. It reports d
+ |---|---|---|---|---|---|
+ | `cone_search` | locus | Client-managed paging | Provider iterator | Consume the iterator until the provider ends it | Not measurable (2026-12-13). Availability not yet probed. |
+ | `search` | locus | Client-managed paging | Provider iterator | Consume the iterator until the provider ends it | Not measurable (2026-12-13). Availability not yet probed. |
+-| Evidence calls | — | Run budget | Warn above 200, fail before exceeding 1000 (including latest walks at 1000) | Warn or fail as indicated | Local execution policy |
+ 
+ ## fink / LSST
+ 
+ | Route | Row | Limit | Declared value | Alertissimo behaviour | Latest audit |
+ |---|---|---|---|---|---|
+ | `conesearch` | alert | Scan cap | `n` = 100 alert rows per HEALPix pixel | Warn that the provider may have scanned an incomplete population | Not measurable (2026-12-13). Availability not yet probed. |
+-| Evidence calls | — | Run budget | Warn above 200, fail before exceeding 1000 (including latest walks at 1000) | Warn or fail as indicated | Local execution policy |
+ 
+ `tags` and `resolver` are unused by Alertissimo capabilities.
+ 
+@@ -60,20 +56,17 @@ The weekly audit checks declared requests and records availability. It reports d
+ | `conesearch` | alert | Scan cap | `n` = 10000 alert rows per HEALPix pixel | Warn that the provider may have scanned an incomplete population | Not measurable (2026-12-13). Availability not yet probed. |
+ | `latests` | alert | Result ceiling | `n` = 100 | Fail when the returned row count reaches the ceiling | Verified (2026-12-13). Requested 3, received 3 alert rows. |
+ | `anomaly` | alert | Result ceiling | `n` = 1000 | Fail when the returned row count reaches the ceiling | Verified (2026-12-13). Requested 3, received 3 alert rows. |
+-| Evidence calls | — | Run budget | Warn above 200, fail before exceeding 1000 (including latest walks at 1000) | Warn or fail as indicated | Local execution policy |
+ 
+ ## lasair / LSST
+ 
+ | Route | Row | Limit | Declared value | Alertissimo behaviour | Latest audit |
+ |---|---|---|---|---|---|
+-| `query` | object | Page size | `limit` = 1000 (automatic default capped from 1000 where applicable) | Follow another page after a full page | Unavailable (2026-12-13). Credentials were unavailable for the initial check. |
+-| `query` | object | Pages followed | 3 | Fail if another page is needed. Narrow the search | Local execution policy |
+-| Evidence calls | — | Run budget | Warn above 200, fail before exceeding 1000 (including latest walks at 1000) | Warn or fail as indicated | Local execution policy |
++| `query` | object | Page size | 1000 rows per page | Alertissimo asks for up to 1000 rows per page and follows full pages | Unavailable (2026-12-13). Credentials were unavailable for the initial check. |
++| `query` | object | Pages followed | 1000 × 3 = 3000 object rows per paginated execution | Fail if another page is needed. Narrow the search | Local execution policy |
+ 
+ ## lasair / ZTF
+ 
+ | Route | Row | Limit | Declared value | Alertissimo behaviour | Latest audit |
+ |---|---|---|---|---|---|
+-| `query` | object | Page size | `limit` = 1000 (automatic default capped from 1000 where applicable) | Follow another page after a full page | Unavailable (2026-12-13). Credentials were unavailable for the initial check. |
+-| `query` | object | Pages followed | 3 | Fail if another page is needed. Narrow the search | Local execution policy |
+-| Evidence calls | — | Run budget | Warn above 200, fail before exceeding 1000 (including latest walks at 1000) | Warn or fail as indicated | Local execution policy |
++| `query` | object | Page size | 1000 rows per page | Alertissimo asks for up to 1000 rows per page and follows full pages | Unavailable (2026-12-13). Credentials were unavailable for the initial check. |
++| `query` | object | Pages followed | 1000 × 3 = 3000 object rows per paginated execution | Fail if another page is needed. Narrow the search | Local execution policy |
+diff --git a/docs/provider_field_coverage.md b/docs/provider_field_coverage.md
+index 3c97dfda7f3f313d37e7aa6f693facdae51aa21c..0b9dc2141479543f1270625c36bd6eeac369ea2d 100644
+--- a/docs/provider_field_coverage.md
++++ b/docs/provider_field_coverage.md
+@@ -1442,7 +1442,7 @@ ANTARES/LSST's MILLIQUAS release remains unestablished.
+ | Fink/ZTF | Existing `objects` ID lookup, now also mapping `d:x3hsp` / `d:x4lac`. Other endpoint-only mappings are not automatically promised by this recipe. |
+ | Fink/LSST | Existing `sources` lookup; `f:xm_milliquas_type` now maps to `crossmatch@milliquas:fink.classification.assessment.catalogue.class`. |
+ | Lasair/ZTF | One composed recipe: batched `objects` for TNS context and `sherlock_objects(lite=false)` for full Sherlock assertions. |
+-| Lasair/LSST | One composed recipe: `object` fans out per ID, while `sherlock_object(lite=false)` uses its declared CSV binding. No plural LSST Sherlock endpoint is invented. |
++| Lasair/LSST | One composed recipe with singular `object` and `sherlock_object(lite=false)` requests per ID. The Rubin Sherlock form requires one integer `objectId`. |
+ | ANTARES/ZTF | Existing `get_by_ztf_object_id`; canonical releases above, assertion scope retained. |
+ | ANTARES/LSST | Existing `get_by_lsst_dia_object_id`; canonical releases above, survey-specific material retained. |
+ 
+diff --git a/scripts/audit_classifiers.py b/scripts/audit_classifiers.py
+index 4172f57abf3e9fb10ef5ea58203e6fd52b4d7236..d08a0564e4f3fdc36604ad6c2f19711454fe1f24 100644
+--- a/scripts/audit_classifiers.py
++++ b/scripts/audit_classifiers.py
+@@ -30,6 +30,10 @@ from scripts.provider_limits import declared_limits
+ 
+ ROOT = Path(__file__).resolve().parents[1]
+ TITLE = "Classifier drift audit"
++AUDIT_DOCS_CHECK = (
++    "Before merging, run or approve the Documentation pages workflow on this draft branch "
++    "and verify that it passes."
++)
+ ELIGIBLE_KINDS = {"model", "contextual", "broker_composite"}
+ PENDING_START = "<!-- classifier-audit-unresolved\n"
+ PENDING_END = "\n-->"
+@@ -727,6 +731,8 @@ def publish(report, changes, *, repository, revision, now=None, issues=None):
+         refs = json.loads(gh("api", f"repos/{repository}/git/matching-refs/heads/{branch}"))
+         if not any(ref["ref"] == "refs/heads/" + branch for ref in refs):
+             _api(repository, "git/refs", {"ref": "refs/heads/" + branch, "sha": commit["sha"]})
++        with body.open("a", encoding="utf-8") as stream:
++            stream.write("\n" + AUDIT_DOCS_CHECK + "\n")
+         gh("pr", "create", "--repo", repository, "--base", "main", "--head", branch,
+            "--draft", "--title", "Classifier drift: unreviewed additions " + day, "--body-file", str(body))
+ 
+@@ -759,7 +765,8 @@ def publish_limits(changes, *, repository, revision):
+     if not prs:
+         gh("pr", "create", "--repo", repository, "--base", "main", "--head", branch, "--draft",
+            "--title", "Refresh weekly provider limits audit",
+-           "--body", "Updates the observed provider limits, the limits reference page, and its generated HTML.")
++           "--body", "Updates the observed provider limits, the limits reference page, and its generated HTML.\n\n"
++                     + AUDIT_DOCS_CHECK)
+ 
+ 
+ def leap_second_notice(*, now=None):
+diff --git a/scripts/provider_limits.py b/scripts/provider_limits.py
+index 209ccce7d29aa86491e98226c1ebd79459be44ff..4d7cfd7abf19662f54c1def04d818fd3c205e03e 100644
+--- a/scripts/provider_limits.py
++++ b/scripts/provider_limits.py
+@@ -94,11 +94,16 @@ def render(state, *, providers=PROVIDERS, policy_path=POLICY):
+         "- **Result ceiling** is the maximum rows in a single limited response. When the response reaches the ceiling, "
+         "Alertissimo fails because more rows may exist.",
+         "- **Scan cap** limits how many rows a provider reads before filtering. Alertissimo warns because an empty response can still be incomplete.",
+-        "- **Client-managed paging** is followed by the provider's client. Alertissimo consumes the iterator until it ends.",
++        "- **Client-managed paging** is followed by the provider's client. Alertissimo materializes the entire ANTARES iterator. "
++        "There is no local row or page ceiling for it, so a wide cone can pull every locus in the cone.",
+         "",
+-        "Evidence calls also have run-wide planning and execution budgets. A policy stop means the search stopped before completeness was established.",
++        f"**Run-wide evidence budgets.** Alertissimo warns above {policy['evidence_soft_calls']} planned evidence calls "
++        f"and fails before exceeding {policy['evidence_max_calls']} actual evidence calls. "
++        f"A latest walk has its own ceiling of {policy['evidence_latest_walk_max_calls']} evidence calls. "
++        "A policy stop means the search stopped before completeness was established.",
+         "",
+         "The weekly audit checks declared requests and records availability. It reports differences for review and leaves the declarations for a normal PR.",
++        "Before merging an audit draft, the maintainer runs or approves the Documentation pages workflow on the draft branch and checks that it passes.",
+         "",
+     ]
+     routes = list(declared_limits(providers))
+@@ -111,18 +116,22 @@ def render(state, *, providers=PROVIDERS, policy_path=POLICY):
+         ])
+         for route in (item for item in routes if (item.broker, item.survey) == (broker, survey)):
+             value = f"`{route.parameter}` = {route.value}" if route.parameter else "Provider iterator"
++            behaviour = _BEHAVIOUR[route.kind]
+             if route.kind == "Page size":
+-                value += f" (automatic default capped from {pagination['default_auto_page_size']} where applicable)"
++                value = f"{route.value} rows per page"
++                behaviour = f"Alertissimo asks for up to {route.value} rows per page and follows full pages"
++                if (broker, survey) == ("alerce", "lsst"):
++                    behaviour += f". The provider rejects more than {route.value}"
+             if route.kind == "Scan cap":
+                 value += " alert rows per HEALPix pixel"
+             lines.append(f"| `{route.route}` | {_ROW[broker]} | {route.kind} | {value} | "
+-                         f"{_BEHAVIOUR[route.kind]} | {_observation(state.get(route.key))} |")
++                         f"{behaviour} | {_observation(state.get(route.key))} |")
+             if route.kind == "Page size":
+-                lines.append(f"| `{route.route}` | {_ROW[broker]} | Pages followed | {pagination['max_auto_pages']} "
++                pages = pagination["max_auto_pages"]
++                maximum = int(route.value) * pages
++                lines.append(f"| `{route.route}` | {_ROW[broker]} | Pages followed | "
++                             f"{route.value} × {pages} = {maximum} {_ROW[broker]} rows per paginated execution "
+                              "| Fail if another page is needed. Narrow the search | Local execution policy |")
+-        lines.append(f"| Evidence calls | — | Run budget | Warn above {policy['evidence_soft_calls']}, "
+-                     f"fail before exceeding {policy['evidence_max_calls']} (including latest walks at "
+-                     f"{policy['evidence_latest_walk_max_calls']}) | Warn or fail as indicated | Local execution policy |")
+         if (broker, survey) == ("fink", "lsst"):
+             lines.extend(["", "`tags` and `resolver` are unused by Alertissimo capabilities."])
+         lines.append("")
+diff --git a/tests/test_audit_classifiers.py b/tests/test_audit_classifiers.py
+index a4d49210a53392ba157ccc37e4aa3c4c78ce41c7..dffbb2cff1c4d85ededc5a9fc9761c7477f6d20f 100644
+--- a/tests/test_audit_classifiers.py
++++ b/tests/test_audit_classifiers.py
+@@ -437,6 +437,7 @@ def test_publish_deduplicates_issue_and_creates_only_additive_draft(monkeypatch)
+     trees=[p for c,p in fake.payloads if c[-3].endswith("git/trees")]
+     assert trees==[{"base_tree":"base-tree","tree":[{"path":path,"mode":"100644","type":"blob","content":"safe contents"}]}]
+     assert "Source revision: base" in fake.report
++    assert audit.AUDIT_DOCS_CHECK in fake.report
+ 
+ 
+ @pytest.mark.parametrize("interrupted",[False,True])
+@@ -673,6 +674,9 @@ def test_limits_publish_one_rolling_draft(monkeypatch, previous, same_tree):
+         [(args, payload)] = ref_updates
+         assert args[2] == "POST" and payload["ref"] == "refs/heads/audit/provider-limits"
+     assert sum(args[:2] == ("pr", "create") for args, _ in commands) == int(previous is None)
++    if previous is None:
++        [created] = [args for args, _ in commands if args[:2] == ("pr", "create")]
++        assert audit.AUDIT_DOCS_CHECK in created[created.index("--body") + 1]
+ 
+ 
+ def test_limits_drift_uses_the_rolling_issue_and_regenerates_the_page(monkeypatch, capsys):
+diff --git a/tests/test_build_docs.py b/tests/test_build_docs.py
+index e551c90f3a03f2f11acc4c89d344c2f12290632b..7323329ae12e26be44da9ef9a8ffc1880696fb9b 100644
+--- a/tests/test_build_docs.py
++++ b/tests/test_build_docs.py
+@@ -168,5 +168,11 @@ def test_provider_limits_audit_renders_state_and_html_without_editing_the_checko
+     changes = audit_classifiers.limit_files(state)
+     assert set(changes) == {"docs/limits-audit.json", "docs/limits.md", "docs/html/limits.html"}
+     assert "Drift (2026-12-14). Controlled overlapping rows." in changes["docs/html/limits.html"]
++    limits = changes["docs/limits.md"]
++    assert "200 × 3 = 600 object rows per paginated execution" in limits
++    assert limits.count("1000 × 3 = 3000 object rows per paginated execution") == 3
++    assert limits.count("Run-wide evidence budgets") == 1
++    assert "There is no local row or page ceiling" in limits
++    assert "maintainer runs or approves the Documentation pages workflow" in limits
+     assert provider_limits.STATE.read_text() == original
+     assert "Controlled overlapping rows." not in provider_limits.PAGE.read_text()
+diff --git a/tests/test_orchestration_capability_validation.py b/tests/test_orchestration_capability_validation.py
+index b878e4708292ae762073a3ecd56115919f46aa32..f4b67ad19fa12cf5c0fddea94a14857346afa89f 100644
+--- a/tests/test_orchestration_capability_validation.py
++++ b/tests/test_orchestration_capability_validation.py
+@@ -171,7 +171,7 @@ def test_lasair_crossmatch_candidates_keep_the_full_recipe_at_each_cardinality(
+     # Batching describes physical calls, not competing semantic candidates.
+     sherlock = next(item for item in graph.endpoints_for("lasair", origin)
+                     if item.endpoint == associations)
+-    assert sherlock.collection_binding_roles == ("target_id",)
++    assert sherlock.collection_binding_roles == (("target_id",) if origin == "ztf" else ())
+ 
+ 
+ def test_lasair_sherlock_compiled_binding_roles():
+@@ -186,7 +186,7 @@ def test_lasair_sherlock_compiled_binding_roles():
+     assert capabilities[("ztf", "sherlock_objects")].binding_roles == ("target_id",)
+     assert capabilities[("ztf", "sherlock_objects")].collection_binding_roles == ("target_id",)
+     assert capabilities[("lsst", "sherlock_object")].binding_roles == ("target_id",)
+-    assert capabilities[("lsst", "sherlock_object")].collection_binding_roles == ("target_id",)
++    assert capabilities[("lsst", "sherlock_object")].collection_binding_roles == ()
+ 
+ 
+ def test_classification_retrieval_requires_semantic_capability():
+diff --git a/tests/test_orchestration_crossmatch_recipes.py b/tests/test_orchestration_crossmatch_recipes.py
+index a8b1684f32e00460ee8241b4ebb873597ff76c3a..6b6921390687dc1d7d4cfd0ce0f93fd9c7670876 100644
+--- a/tests/test_orchestration_crossmatch_recipes.py
++++ b/tests/test_orchestration_crossmatch_recipes.py
+@@ -1,12 +1,19 @@
+ """Targeted crossmatch recipes keep catalog evidence and radius intent distinct."""
+ 
+ from dataclasses import replace
++from email.message import Message
++from io import BytesIO
++import json
++from pathlib import Path
+ import shutil
++from urllib.error import HTTPError
++from urllib.parse import parse_qsl
+ 
+ import pytest
+ import yaml
+ 
+-from alertissimo.data_layer.execution import EndpointRegistry
++from alertissimo.api import execute_dsl
++from alertissimo.data_layer.execution import EndpointRegistry, transports
+ from alertissimo.data_layer.paths import PROVIDERS_ROOT
+ from alertissimo.data_layer.runtime.capability_graph import (
+     EndpointCapability, SemanticRecordCapability, build_capability_graph,
+@@ -15,6 +22,7 @@ from alertissimo.orchestration.binding import bind_endpoint_calls
+ from alertissimo.orchestration.ir import (
+     FilterStep, GetCrossmatchStep, LookupStep, Source, TargetSelector, WorkflowIR,
+ )
++from alertissimo.orchestration.normalization import normalize_workflow_execution, summary_object_identity
+ from alertissimo.orchestration.planner import (
+     PlanningAmbiguityError, PlanningDeferredError, UnsupportedStepError,
+     plan_step, plan_workflow,
+@@ -80,6 +88,58 @@ def test_declared_dynamic_lasair_catalogs_have_full_routes(graph, origin):
+     assert plans[1].request_params["lite"] is False
+ 
+ 
++@pytest.mark.parametrize("count", [1, 4])
++def test_lasair_rubin_crossmatch_sends_one_integer_id_per_sherlock_form(graph, monkeypatch, count):
++    ids = ("170587117485817955", "170032917163016282", "314003014107006318", "170503521580875964")[:count]
++    fixtures = Path(__file__).parent / "fixtures/lasair/lsst"
++    object_fixture = json.loads((fixtures / "object.json").read_text())
++    full = json.loads((fixtures / "capture_20260813T140948Z/sherlock_object_full.json").read_text())
++    context_row = full["crossmatches"][0]
++    calls = []
++
++    def urlopen(request):
++        assert request.method == "POST"
++        form = dict(parse_qsl(request.data.decode()))
++        object_id = form["objectId"]
++        sherlock = request.full_url.endswith("/api/sherlock/object/")
++        calls.append((sherlock, form))
++        if sherlock:
++            # Rubin's upstream serializer rejected the former comma-separated form.
++            if not object_id.isdecimal():
++                error = b'{"objectId":["A valid integer is required."]}'
++                raise HTTPError(request.full_url, 400, "Bad Request", {}, BytesIO(error))
++            payload = {"classifications": {object_id: ["SN", "Fixture"]},
++                       "crossmatches": [{**context_row, "transient_object_id": object_id,
++                                         "catalogue_object_id": "fixture-" + object_id}]}
++        else:
++            assert request.full_url.endswith("/api/object/")
++            payload = {"diaObjectId": int(object_id), "diaObject": object_fixture["diaObject"],
++                       "diaSourcesList": [], "diaForcedSourcesList": []}
++        response = BytesIO(json.dumps(payload).encode())
++        response.status = 200
++        response.headers = Message()
++        response.headers["Content-Type"] = "application/json"
++        return response
++
++    monkeypatch.setattr(transports, "urlopen", urlopen)
++    monkeypatch.setenv("LASAIR_LSST_TOKEN", "fixture-only")
++    source = "objects " + ", ".join(ids) + " from lsst via lasair\nwith crossmatch via lasair"
++    result = execute_dsl(source, graph=graph, continue_from=None)
++    assert [form["objectId"] for is_sherlock, form in calls if not is_sherlock] == list(ids)
++    assert [form for is_sherlock, form in calls if is_sherlock] == [
++        {"objectId": object_id, "lite": "false"} for object_id in ids
++    ]
++    replay = normalize_workflow_execution(result.staged.execution, graph=graph)
++    for portfolios in (result.portfolios, replay.steps[-1].portfolios):
++        assert {summary_object_identity(portfolio) for portfolio in portfolios} == {
++            ("lsst", object_id) for object_id in ids
++        }
++        for portfolio in portfolios:
++            object_id = summary_object_identity(portfolio)[1]
++            rows = [record for record in portfolio.records if record.semantic_type.startswith("crossmatch@")]
++            assert [record.get("identity.object_id") for record in rows] == ["fixture-" + object_id]
++
++
+ @pytest.mark.parametrize("origin", ["ztf", "lsst"])
+ def test_alerce_does_not_acquire_crossmatch_capability_from_other_material(graph, origin):
+     with pytest.raises(UnsupportedStepError):
+diff --git a/tests/test_portfolio_browser.py b/tests/test_portfolio_browser.py
+index fd0dc4e655ae6f52220ca29431d2ba16f10b241f..3ee64656868267d4a918bbe8262fbb4cfcd4ef7a 100644
+--- a/tests/test_portfolio_browser.py
++++ b/tests/test_portfolio_browser.py
+@@ -1,6 +1,8 @@
+ from alertissimo.data_layer.runtime.serialization import portfolio_to_dict
+ from examples.build_lasair_portfolio import build_example_portfolio
+-from tools.portfolio_browser import _field_tree, _semantic_type_parts, render_portfolio_html
++from tools.portfolio_browser import _field_tree, _fields_tree, _semantic_type_parts, render_portfolio_html
++
++import pytest
+ 
+ 
+ def test_browser_renders_content_and_escapes_values():
+@@ -25,7 +27,21 @@ def test_browser_renders_content_and_escapes_values():
+ 
+ def test_field_tree_nests_dot_path_segments():
+     tree = _field_tree({"photometry.g.psf.mag": 18.2})
+-    assert tree["photometry"]["g"]["psf"]["mag"] == 18.2
++    assert tree["photometry"].children["g"].children["psf"].children["mag"].value == 18.2
++
++
++@pytest.mark.parametrize("paths", [
++    [("position.ra", 121.4), ("position.ra.error", 0.04)],
++    [("position.ra.error", 0.04), ("position.ra", 121.4)],
++])
++def test_field_can_have_both_a_value_and_children(paths):
++    fields = dict(paths)
++    fields["decision"] = {"code": "<check>"}
++    page = _fields_tree(fields)
++    assert 'data-search="position.ra ra 121.4 ' in page
++    assert 'data-search="position.ra.error error 0.04 ' in page
++    assert "&lt;check&gt;" in page
++    assert "decision.code" not in page
+ 
+ 
+ def test_semantic_type_parts_are_tolerant():
+diff --git a/tools/portfolio_browser.py b/tools/portfolio_browser.py
+index 0cee994eac1dd52290c15ae1c7cd8acbf8d9b36c..47cd33cf738a962bae57608f5b902f95b196154b 100644
+--- a/tools/portfolio_browser.py
++++ b/tools/portfolio_browser.py
+@@ -4,6 +4,7 @@
+ from __future__ import annotations
+ 
+ import argparse
++from dataclasses import dataclass, field
+ import html
+ import json
+ import sys
+@@ -53,39 +54,51 @@ def _value_kind(value: Any) -> str:
+     return "string"
+ 
+ 
+-def _field_tree(fields: dict[str, Any]) -> dict[str, Any]:
+-    """Turn dot-separated field paths into a nested dictionary."""
+-    tree: dict[str, Any] = {}
++_MISSING = object()
++
++
++@dataclass
++class _FieldNode:
++    value: Any = _MISSING
++    children: dict[str, _FieldNode] = field(default_factory=dict)
++
++
++def _field_tree(fields: dict[str, Any]) -> dict[str, _FieldNode]:
++    """Keep a node's own value alongside any child fields."""
++    root = _FieldNode()
+     for path, value in fields.items():
+-        branch = tree
+-        segments = path.split(".")
+-        for segment in segments[:-1]:
+-            branch = branch.setdefault(segment, {})
+-        branch[segments[-1]] = value
+-    return tree
++        node = root
++        for segment in path.split("."):
++            node = node.children.setdefault(segment, _FieldNode())
++        node.value = value
++    return root.children
+ 
+ 
+-def _render_field_tree(tree: dict[str, Any], prefix: str = "", semantic_type: str = "") -> str:
++def _render_field_tree(tree: dict[str, _FieldNode], prefix: str = "", semantic_type: str = "") -> str:
+     """Render a nested field tree with collapsible branches and searchable leaves."""
+     parts: list[str] = []
+-    for key, value in tree.items():
++    for key, node in tree.items():
+         path = f"{prefix}.{key}" if prefix else key
+-        if isinstance(value, dict):
+-            parts.append(
+-                f'<details class="tree-node" open><summary><span class="folder-icon">◇</span>'
+-                f'<span>{_text(key)}</span><code>{_text(path)}</code></summary>'
+-                f'<div class="tree-children">{_render_field_tree(value, path, semantic_type)}</div></details>'
+-            )
+-        else:
+-            formatted = _format_value(value)
++        own = ""
++        if node.value is not _MISSING:
++            formatted = _format_value(node.value)
+             searchable = f"{path} {key} {formatted} {semantic_type}".lower()
+-            kind = _value_kind(value)
+-            parts.append(
++            kind = _value_kind(node.value)
++            own = (
+                 f'<div class="field-leaf" data-search="{_text(searchable)}">'
+                 f'<span class="field-key">{_text(key)}</span>'
+                 f'<span class="full-path">{_text(path)}</span>'
+                 f'<span class="value value-{kind}">{_text(formatted)}</span></div>'
+             )
++        if node.children:
++            children = _render_field_tree(node.children, path, semantic_type)
++            parts.append(
++                f'<details class="tree-node" open><summary><span class="folder-icon">◇</span>'
++                f'<span>{_text(key)}</span><code>{_text(path)}</code></summary>'
++                f'<div class="tree-children">{own}{children}</div></details>'
++            )
++        else:
++            parts.append(own)
+     return "".join(parts)
+ 
+ 
