@@ -600,6 +600,37 @@ class SemanticPathModel:
         return tuple(sorted({origin for node in self._path_nodes(parameter_path)
                              for origin in node.domains}))
 
+    def validate_fixed_bands(self, semantic_path: str, origins: tuple[str, ...] = ()) -> None:
+        """Check fixed filter values against the applicable authored domains."""
+        bands = tuple(dict.fromkeys(
+            prefix.rsplit(".", 1)[-1] for prefix, parameter in self.parameter_scopes(semantic_path)
+            if parameter == "filter" and not prefix.rsplit(".", 1)[-1].startswith("{")
+        ))
+        if not bands:
+            return
+        head = semantic_path.partition(".")[0]
+        noun, _, qualifier = head.partition("@")
+        producer = qualifier.partition(":")[0]
+        parameter_path = "photometry.{filter}"
+        if noun == "crossmatch":
+            if not producer:
+                return
+            domains = (self.parameter_domain(parameter_path, "", producer=producer),)
+            scope = producer
+        else:
+            if producer in self.parameter_origins(parameter_path):
+                origins = (producer,)
+            domains = tuple(self.parameter_domain(parameter_path, origin) for origin in origins)
+            scope = ", ".join(origins)
+        if not domains or any(domain is None for domain in domains):
+            return
+        declared = tuple(dict.fromkeys(band for domain in domains for band in domain))
+        for band in bands:
+            if band not in declared:
+                allowed = ", ".join(declared) or "none"
+                raise ValueError(f"band {band!r} is outside the declared domain for {scope} "
+                                 f"in {semantic_path!r} (declared bands: {allowed})")
+
     def is_valid_element_path(self, collection_path: str, relative_path: str) -> bool:
         """Validate against declared items, never another Portfolio record."""
         if (retired_quantity_path(collection_path + "." + relative_path)

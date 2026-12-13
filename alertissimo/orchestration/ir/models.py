@@ -27,7 +27,8 @@ CONTEST_QUANTIFIER_VERSION = 31
 CONTEST_EVERY_VERSION = 32
 SUMMARY_RETRIEVAL_VERSION = 37
 WITH_AND_COUNT_VERSION = 38
-CURRENT_DSL_VERSION = RUBIN_FORCED_IMAGE_VERSION
+FIXED_BAND_VALIDATION_VERSION = 40
+CURRENT_DSL_VERSION = FIXED_BAND_VALIDATION_VERSION
 LIGHTCURVE_DERIVATION_METHOD = "photometry_v1"
 LIGHTCURVE_DERIVATION_ARRAYS = frozenset({"points", "forced_photometry_points", "magnitude_rate_points", "color_points"})
 
@@ -653,6 +654,34 @@ class WorkflowIR(IRModel):
                 validate_collection_predicate(predicate, origins=origins)
                 # Product/array ambiguity depends on provider declarations and is
                 # checked by orchestration validation, not provider-independent IR.
+        return self
+
+    @model_validator(mode="after")
+    def fixed_band_contract(self):
+        from .predicates import _collection_paths, iter_semantic_references
+
+        origins = tuple(dict.fromkeys(source.origin for step in self.steps[:1]
+                                      for source in step.sources if source.origin))
+        paths = None
+        for step in self.steps:
+            references = list(getattr(step, "required_components", ()))
+            if predicate := getattr(step, "predicate", None):
+                references.extend(iter_semantic_references(predicate))
+            for reference in references:
+                if not reference.field_path:
+                    continue
+                paths = paths or _collection_paths()
+                try:
+                    paths.validate_fixed_bands(
+                        reference.qualified_record_type + "." + reference.field_path, origins,
+                    )
+                except ValueError as error:
+                    if self.dsl_version < FIXED_BAND_VALIDATION_VERSION:
+                        raise ValueError(
+                            f"{error}. Fixed-band validation changed in version "
+                            f"{FIXED_BAND_VALIDATION_VERSION}; recompile from its DSL text"
+                        ) from error
+                    raise
         return self
 
     @model_validator(mode="after")

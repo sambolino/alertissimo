@@ -846,9 +846,11 @@ def test_literal_gaia_and_allwise_bands_execute_and_replay_with_exact_fixture_va
     continued = execute_dsl(f'filter crossmatch@gaia_dr3:antares.photometry.G.mag = {g}',
                             executor=executor, continue_from=result)
     assert len(continued.portfolios) == 1 and len(executor.calls) == 1
-    wrong_case = execute_dsl('filter crossmatch@gaia_dr3:antares.photometry.g.mag < 30',
-                             executor=executor, continue_from=result)
-    assert not wrong_case.portfolios and len(executor.calls) == 1
+    wrong_case = validate_dsl('filter crossmatch@gaia_dr3:antares.photometry.g.mag < 30',
+                              continue_from=result)
+    assert not wrong_case.is_runnable
+    assert 'declared bands: G, BP, RP, Grvs' in wrong_case.semantic.errors[0].message
+    assert len(executor.calls) == 1
 
 
 @pytest.mark.parametrize('index', range(3))
@@ -960,7 +962,7 @@ def test_milliquas_capture_query_reuses_its_locus_receipt_for_replay_and_continu
     assert dict(replayed_record.fields) == dict(record.fields)
     continued = execute_dsl('filter crossmatch@milliquas:antares.redshift < 2', executor=Executor(), continue_from=result)
     assert {summary_object_identity(item) for item in continued.portfolios} == {('lsst', oid)}
-    assert result.workflow.dsl_version == 39 and payload == snapshot and len(calls) == 1
+    assert result.workflow.dsl_version == 40 and payload == snapshot and len(calls) == 1
 
 
 NED_FIELDS = {
@@ -1145,7 +1147,7 @@ def test_ned_captured_locus_executes_and_reuses_receipts_without_new_calls(condi
     assert dict(replayed_record.fields) == dict(record.fields)
     continued = execute_dsl('filter crossmatch@ned:antares.color.B-V.reddening < 1', executor=Executor(), continue_from=result)
     assert {summary_object_identity(item) for item in continued.portfolios} == {('lsst', oid)}
-    assert result.workflow.dsl_version == 39 and payload == snapshot and len(calls) == 1
+    assert result.workflow.dsl_version == 40 and payload == snapshot and len(calls) == 1
 
 
 @pytest.mark.parametrize('origin', ['ztf', 'lsst'])

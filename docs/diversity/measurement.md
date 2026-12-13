@@ -323,7 +323,7 @@ Lasair's SQL discovery cannot filter on full-history counts or first epochs. Use
 
 **Not mapped yet.** Some delivered values aren't mapped, each with a recorded reason. On Fink/Rubin's statistics route, for example, legacy forced-photometry means, rounded astrometry and the rolling 12-month source count stay in the receipt. Every unmapped field is listed in its pair's ledger.
 
-**Band names in fixed paths aren't checked yet.** A path that names a band directly, such as `photometry.y.psf.mag` on a ZTF object, is accepted even though ZTF has no y band; the condition is then unknown, never true. Quantifiers such as `for every {filter}` do use the declared bands.
+**Band names in fixed paths.** Alertissimo v40 checks fixed band names against the survey's or catalogue producer's declared bands. For example, `photometry.y.psf.mag` on a ZTF measurement fails validation and lists `g`, `r` and `i`. The Rubin domain includes `y`, and a Gaia DR3 crossmatch uses Gaia's own bands. Quantifiers such as `for every {filter}` use the same declarations.
 
 **Not computed by Alertissimo.** Alertissimo doesn't convert magnitudes and fluxes, correct for extinction, recompute limits, merge light curves or fit models. Those are scientific choices, and the data you get back is the brokers' own, ready for them.
 

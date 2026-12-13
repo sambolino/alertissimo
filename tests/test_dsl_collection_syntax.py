@@ -226,6 +226,43 @@ def test_lsst_explicit_filter_members_use_lsst_domain():
     assert not result.is_runnable
 
 
+@pytest.mark.parametrize("clause", [
+    "filter count(measurement@ztf:alerce where photometry.y.psf.mag < 30) >= 1",
+    "filter min(lightcurve.points.photometry.y.psf.mag) < 30",
+    "filter exists measurement@ztf:alerce.forced_photometry.y.psf.flux",
+    "with summary.photometry.y.psf.mag.mean via alerce",
+    "order by summary.photometry.y.psf.mag.mean",
+])
+def test_fixed_band_rejection_lists_ztf_domain(clause):
+    source = "object ZTF23aaklqou from ztf via alerce\nwith lightcurve via alerce\n" + clause
+    result = validate_dsl(source, continue_from=None)
+    assert not result.is_valid
+    assert result.plan is None
+    (issue,) = result.semantic.errors
+    assert "band 'y' is outside the declared domain for ztf" in issue.message
+    assert "declared bands: g, r, i" in issue.message
+
+
+def test_fixed_band_on_mixed_surveys_respects_the_producer_qualifier():
+    source = ("objects from ztf, lsst via alerce\ninside (120, -6, 5arcsec)\n"
+              "with lightcurve via alerce\nfilter exists measurement.photometry.y.psf.mag")
+    assert validate_dsl(source, continue_from=None).is_runnable
+    qualified = source.replace("measurement.", "measurement@ztf:alerce.")
+    result = validate_dsl(qualified, continue_from=None)
+    assert not result.is_valid
+    assert "declared bands: g, r, i" in result.semantic.errors[0].message
+
+
+def test_fixed_catalogue_band_uses_the_producers_case_sensitive_domain():
+    source = ("object ZTF23aaklqou from ztf via alerce\nwith crossmatch from gaia_dr2 via alerce\n"
+              "filter count(crossmatch@gaia_dr2:alerce where photometry.G.mag < 20) >= 1")
+    result = validate_dsl(source, continue_from=None)
+    assert result.is_runnable, result.lowering_error
+    rejected = validate_dsl(source.replace("photometry.G.", "photometry.g."), continue_from=None)
+    assert not rejected.is_valid
+    assert "declared bands: G, BP, RP" in rejected.semantic.errors[0].message
+
+
 def test_comments_between_function_tokens_inside_an_open_body():
     source = PREFIX + """filter for any {filter}: (
         min # comment before the argument parenthesis
