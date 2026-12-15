@@ -1,0 +1,101 @@
+name: Probe provider data availability
+
+on:
+  workflow_dispatch:
+    inputs:
+      survey:
+        description: Survey observed tonight
+        type: choice
+        options: [ztf, lsst]
+        required: true
+      night:
+        description: Local observing-night start date (YYYY-MM-DD)
+        type: string
+        required: true
+      ra:
+        description: Observed field right ascension in degrees
+        type: string
+        required: true
+      dec:
+        description: Observed field declination in degrees
+        type: string
+        required: true
+      radius:
+        description: Cone radius in arcseconds
+        type: string
+        default: '300'
+        required: true
+
+permissions: {}
+
+jobs:
+  probe:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install probe dependencies
+        run: >-
+          python -m pip install --disable-pip-version-check
+          PyYAML 'pydantic==2.11.7' 'python-dotenv==1.1.1' 'lark==1.2.2'
+          'astropy>=6.1.4' 'alerce>=2.3.0' 'antares-client==1.14.0'
+          'marshmallow==3.21.1' 'marshmallow-jsonapi==0.24.0'
+      - name: Sample discovery routes every 15 minutes
+        env:
+          LASAIR_ZTF_TOKEN: ${{ secrets.LASAIR_ZTF_TOKEN }}
+          LASAIR_LSST_TOKEN: ${{ secrets.LASAIR_LSST_TOKEN }}
+          PROBE_SURVEY: ${{ inputs.survey }}
+          PROBE_NIGHT: ${{ inputs.night }}
+          PROBE_RA: ${{ inputs.ra }}
+          PROBE_DEC: ${{ inputs.dec }}
+          PROBE_RADIUS: ${{ inputs.radius }}
+        run: >-
+          PYTHONPATH=. python scripts/probe_data_availability.py
+          --survey "$PROBE_SURVEY" --night "$PROBE_NIGHT"
+          --ra="$PROBE_RA" --dec="$PROBE_DEC" --radius="$PROBE_RADIUS"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: provider-data-availability
+          path: availability.json
+          if-no-files-found: error
+
+  publish:
+    needs: probe
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: provider-audit-publication
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          name: provider-data-availability
+      - name: Install documentation dependencies
+        run: >-
+          python -m pip install --disable-pip-version-check
+          PyYAML 'pydantic==2.11.7' 'python-dotenv==1.1.1' 'lark==1.2.2'
+          'Markdown==3.11.4' 'Pygments==2.21.0'
+      - name: Update the provider limits audit draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          AVAILABILITY_BASE_REVISION="$(git rev-parse HEAD)"
+          PYTHONPATH=. python scripts/probe_data_availability.py --publish availability.json
