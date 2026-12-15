@@ -280,7 +280,7 @@ def test_registry_resolves_antares_python_endpoint():
     spec = EndpointRegistry(REGISTRY).resolve("antares", "ztf", "get_by_ztf_object_id")
 
     assert spec.transport_kind == "python_client"
-    assert spec.module == "antares_client.search"
+    assert spec.module == "alertissimo.data_layer.execution.antares"
     assert spec.client_method == "get_by_ztf_object_id"
 
 

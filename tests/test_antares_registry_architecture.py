@@ -22,9 +22,12 @@ def test_python_client_endpoints(origin):
     endpoints = load(origin, "endpoints.yaml")["endpoints"]
     assert set(endpoints) == EXPECTED_ENDPOINTS[origin]
     assert "spatial_search" not in endpoints["cone_search"].get("operation_types", [])
-    for endpoint in endpoints.values():
+    for name, endpoint in endpoints.items():
         assert endpoint["method"] == "python"
-        assert endpoint["path"].startswith("antares_client.search.")
+        module = ("alertissimo.data_layer.execution.antares" if name in {
+            "get_by_ztf_object_id", "get_by_lsst_dia_object_id"
+        } else "antares_client.search")
+        assert endpoint["path"] == f"{module}.{name}"
         assert endpoint["path"] not in OLD_REST_PATHS
         assert not FORBIDDEN_ENDPOINT_KEYS & endpoint.keys()
         assert "survey" not in endpoint.get("params", {})
@@ -56,7 +59,9 @@ def test_minimal_mappings_and_payload_shapes(origin):
         assert payload["endpoint"] in endpoints
         path = payload["path"]
         assert path in {".", "[]"} or path.endswith("[]")
-        assert "row_filter" not in payload
+        if "row_filter" in payload:
+            assert path == "catalog_match_response.data[]"
+            assert set(payload["row_filter"]) == {"meta.catalog_name"}
     for refs in document["mappings"].values():
         assert isinstance(refs, list) and refs
         for ref in refs:
@@ -1201,3 +1206,130 @@ def test_ned_search_centre_offset_stays_raw_and_cannot_be_an_association_offset(
     assert debt['locus_catalog_ned#Distance_arcmin']['reason'] == 'specialist detail: kept raw, mapped on request'
     for alias in ('redshift_2', 'redshift_unc', 'Velocity_1', 'velocity_2'):
         assert debt['locus_catalog_ned#' + alias]['reason'] == 'unestablished meaning'
+
+
+@pytest.fixture(scope="module")
+def december_catalogues():
+    import json
+
+    return json.loads(Path("tests/fixtures/antares/catalogue_matches_20261213.json").read_text())
+
+
+@pytest.mark.parametrize(("oid", "catalogue", "leaf", "value"), [
+    ("ZTF23aaklqou", "rc3", "identity.object_id", "PGC50063"),
+    ("ZTF23aaklqou", "tns", "photometry.unbanded.mag", 14.899999618530273),
+    ("ZTF20aaywnna", "twomass_xsc", "photometry.J.aperture.mag", 11.726),
+    ("ZTF20aaywnna", "xmm_dr8", "identity.source_id", "101127702010001"),
+    ("ZTF26aahjpbx", "sdss_gals", "identity.object_id", "588017730300150367"),
+    ("ZTF26aaonmha", "sdss_stars", "photometry.u.aperture.mag", 21.080900192260742),
+    ("170032917163016282", "sdss_gals", "identity.object_id", "588017730300150367"),
+    ("314003014107006318", "sdss_stars", "identity.object_id", "588848900436394145"),
+    ("170503521580875964", "twomass_xsc", "identity.object_id", "16505342-1500143"),
+])
+def test_december_catalogue_rows_execute_and_replay(december_catalogues, oid, catalogue, leaf, value):
+    from copy import deepcopy
+
+    from alertissimo.api import execute_dsl
+    from alertissimo.data_layer.execution import ExecutionResult
+    from alertissimo.data_layer.representations import InternalExecutionId, InternalExecutionProvenance
+    from alertissimo.orchestration.normalization import normalize_workflow_execution, summary_object_identity
+
+    lookup = december_catalogues["lookups"][oid]
+    capture = december_catalogues["loci"][lookup["locus_id"]]
+    origin = lookup["origin"]
+    endpoint = "get_by_ztf_object_id" if origin == "ztf" else "get_by_lsst_dia_object_id"
+    payload = {"locus_id": lookup["locus_id"], "properties": lookup["properties"],
+               "ra": capture["ra"], "dec": capture["dec"], "catalog_match_response": capture["response"]}
+    calls = []
+    route = ("antares", origin, endpoint)
+
+    class Executor:
+        def execute(self, broker, origin, endpoint, params=None, headers=None):
+            assert (broker, origin, endpoint) == route
+            calls.append(endpoint)
+            return ExecutionResult(deepcopy(payload), InternalExecutionProvenance(
+                InternalExecutionId(f"catalogues:{len(calls)}"), broker, origin, endpoint, params=params))
+
+    native_name = {"rc3": "RC3", "tns": "tns_public_objects", "twomass_xsc": "2mass_xsc",
+                   "xmm_dr8": "xmm3_dr8"}.get(catalogue, catalogue)
+    native = [row for row in capture["response"]["data"] if row["meta"]["catalog_name"] == native_name]
+    semantic_type = f"crossmatch@{catalogue}:antares"
+    source = f"objects {oid} from {origin} via antares\nwith crossmatch from {catalogue} via antares"
+    executed = execute_dsl(source, executor=Executor(), continue_from=None)
+    replayed = normalize_workflow_execution(executed.staged.execution)
+
+    for portfolios in (executed.portfolios, replayed.steps[-1].portfolios):
+        portfolio, = portfolios
+        assert summary_object_identity(portfolio) == (origin, oid)
+        records = portfolio.records_of_type(semantic_type)
+        assert len(records) == len(native)
+        assert value in [record.get(leaf) for record in records]
+        assert sorted((r.get("position.ra"), r.get("position.dec"), r.get("separation.total")) for r in records) == sorted(
+            (r["attributes"]["ra"], r["attributes"]["dec"], r["meta"]["separation"]) for r in native)
+        assert not any(r.semantic_type == "classification@tns:antares" for r in portfolio.records)
+        if catalogue == "xmm_dr8":
+            assert len(records) == 7
+            assert len({r.get("identity.source_id") for r in records}) == 7
+            assert {r.get("identity.object_id") for r in records} == {"3XMM J122906.7+020308"}
+    assert calls == [endpoint]
+    assert executed.staged.execution.steps[0].executions[0].payload["catalog_match_response"] == capture["response"]
+
+
+@pytest.mark.parametrize("origin", ["ztf", "lsst"])
+def test_december_match_payloads_account_for_every_reviewed_row_leaf(december_catalogues, origin):
+    from alertissimo.data_layer.runtime.payload_paths import payload_rows
+    from tools.audit_payload_mapping_coverage import _leaf_paths
+
+    document = load(origin, "mappings.yaml")
+    unmapped = {next(iter(entry)) for entry in load(origin, "unmapped_fields.yaml")["unmapped"]}
+    mapped = {ref for refs in document["mappings"].values() for ref in refs}
+    for key, definition in document["payloads"].items():
+        if not key.startswith("locus_match_"):
+            continue
+        rows = [item.value for lookup in december_catalogues["lookups"].values() if lookup["origin"] == origin
+                for item in payload_rows({"catalog_match_response": december_catalogues["loci"][lookup["locus_id"]]["response"]},
+                                         key=key, definition=definition)]
+        assert rows, key
+        assert {f"{key}#{field}" for row in rows for field in _leaf_paths(row)} <= mapped | unmapped
+
+
+@pytest.mark.parametrize(("origin", "oid"), [("ztf", "ZTF26aaonmha"), ("lsst", "314003014107006318")])
+def test_registered_client_preserves_match_metadata_and_the_existing_sdk_cache(december_catalogues, origin, oid, monkeypatch):
+    import io
+    import json
+    import sys
+    from types import SimpleNamespace
+
+    from alertissimo.data_layer.execution import EndpointRegistry
+    from alertissimo.data_layer.execution import antares
+    from alertissimo.data_layer.execution.transports import PythonClientTransport
+
+    lookup = december_catalogues["lookups"][oid]
+    capture = december_catalogues["loci"][lookup["locus_id"]]
+    locus = SimpleNamespace(locus_id=lookup["locus_id"])
+    endpoint = "get_by_ztf_object_id" if origin == "ztf" else "get_by_lsst_dia_object_id"
+    target = "ztf_object_id" if origin == "ztf" else "lsst_object_id"
+    requests = []
+
+    def lookup_locus(value):
+        assert value == oid
+        return locus
+
+    def fetch(url, *, timeout):
+        assert timeout == 5
+        assert url == capture["url"]
+        requests.append(url)
+        return io.BytesIO(json.dumps(capture["response"]).encode())
+
+    monkeypatch.setitem(sys.modules, "antares_client.search", SimpleNamespace(**{endpoint: lookup_locus}))
+    monkeypatch.setitem(sys.modules, "antares_client.config", SimpleNamespace(config={
+        "ANTARES_API_BASE_URL": "https://api.antares.noirlab.edu/v1/", "API_TIMEOUT": 5,
+    }))
+    monkeypatch.setattr(antares, "urlopen", fetch)
+    spec = EndpointRegistry().resolve("antares", origin, endpoint)
+    result = PythonClientTransport().execute(spec, {target: oid})
+    assert result.payload is locus
+    assert requests == [capture["url"]]
+    assert locus.catalog_match_response == capture["response"]
+    gaia, = locus.catalog_objects["gaia_dr3_gaia_source"]
+    assert gaia["source_id"] == 3833530685621513728

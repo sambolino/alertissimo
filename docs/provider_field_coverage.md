@@ -1494,6 +1494,34 @@ The successful archived Rubin responses use already covered names such as
 labels use the same Sherlock mapping on Rubin and are exercised offline against
 its object and Sherlock response shapes.
 
+### ANTARES locus catalogue matches from the December documentation set
+
+The survey object-ID lookups preserve the ANTARES catalogue-match response in
+their receipts. The existing SDK property groups come from the same response.
+The native locus `catalogs` list can differ from the match rows, so the receipt's
+rows determine what is available for normalization and replay. See the
+[13 December captures](../tests/fixtures/antares/catalogue_matches_20261213.json).
+
+| ANTARES label | Producer | Positive capture | Reviewed fields |
+|---|---|---|---|
+| `RC3` | `rc3` | SN 2023ixf, ZTF | PGC name, matched position and separation. [RC3](https://heasarc.gsfc.nasa.gov/W3Browse/all/rc3.html) |
+| `tns_public_objects` | `tns` | SN 2023ixf and other ZTF and Rubin loci | TNS name, matched position, separation and discovery magnitude with its native filter label when present. [TNS](https://www.wis-tns.org/content/faq) |
+| `sdss_gals` | `sdss_gals` | AT 2026ekf, ZTF and Rubin | SDSS ObjID, matched position, separation and Petrosian `ugriz` magnitudes and errors. [SDSS photometry](https://www.sdss4.org/dr12/imaging/understanding-the-imaging-data/) |
+| `sdss_stars` | `sdss_stars` | SN 2026gzf, ZTF and Rubin | SDSS ObjID, matched position, separation and Petrosian `ugriz` magnitudes and errors. [SDSS photometry](https://www.sdss4.org/dr12/imaging/understanding-the-imaging-data/) |
+| `2mass_xsc` | `twomass_xsc` | 3C 273 on ZTF and AT 2026pab on ZTF and Rubin | Designation, matched position, separation, fiducial elliptical-aperture and extrapolated total Vega `J`, `H` and `K` magnitudes and errors. [2MASS XSC photometry](https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec4_5.html) |
+| `xmm3_dr8` | `xmm_dr8` | 3C 273, ZTF | One source name across seven matched detections, each retaining its own detection ID, position and separation. [3XMM-DR8](https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/IX/55) |
+| `galex` | Pending a positive match row | The 3C 273 locus lists GALEX. Its match response contains no GALEX row. | The catalogue roster stays in the receipt. |
+
+The native `meta.separation` is in arcseconds and can differ from an angular
+distance recomputed from the current locus coordinates. For example, the
+3C 273 2MASS row has a reported 1.418″ separation and a 2.053″ offset from
+the current locus position. The two SDSS views have unestablished releases.
+The TNS associations describe positional matches, including the TNS row
+near 3C 273. They do not supply a candidate classification. The remaining
+properties of the reviewed rows, including X-ray photometry and diagnostics,
+are accounted for in the per-survey ledgers. A Chandra detection also appears
+in the 3C 273 response and stays in the receipt.
+
 ### ALeRCE catsHTM associations
 
 `with crossmatch via alerce` uses one `catshtm_crossmatch` call **per candidate**
