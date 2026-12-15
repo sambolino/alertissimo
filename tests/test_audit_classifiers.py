@@ -634,8 +634,63 @@ def test_weekly_limits_audit_distinguishes_drift_from_unavailable(monkeypatch, f
     assert state["alerce/ztf/query_objects"]["observed"].endswith("1001 accepted (1001 rows).")
     assert state["fink/ztf/anomaly"]["status"] == "verified"
     assert state["antares/lsst/cone_search"]["status"] == "not measurable"
+    if fault == "network":
+        assert state["alerce/lsst/query_objects"]["failure"] == "Timeout"
+        assert state["alerce/lsst/query_objects"]["last_verified"]["date"] == "2026-12-13"
     assert "secret provider text" not in audit.render_limit_audit(state)
     assert len(transports.calls) == (18 if fault == "network" else 20)
+
+
+def test_limits_keep_legacy_verification_through_repeated_failures_and_refresh_it(monkeypatch):
+    from alertissimo.data_layer.execution import TransportResult
+
+    route = "fink/ztf/latests"
+    verified = {"date": "2026-12-13", "observed": "Requested 3, received 3 alert rows."}
+
+    class OfflineTransport:
+        def execute(self, spec, params, headers):
+            if spec.endpoint == "latests":
+                return TransportResult({"detail": "secret provider body"}, status_code=503)
+            raise RuntimeError("secret provider text")
+
+    transport = OfflineTransport()
+    transports = {"rest": transport, "python_client": transport}
+    prior = {route: {**verified, "status": "verified"}}
+    for day in (14, 15):
+        prior = _collect_limits(transports=transports, previous=prior,
+                                now=datetime(2026, 12, day, tzinfo=timezone.utc))
+        assert prior[route] == {
+            "status": "unavailable", "date": f"2026-12-{day}", "observed": "Probe unavailable.",
+            "failure": "HTTP 503", "last_verified": verified,
+        }
+        assert prior["fink/ztf/anomaly"]["failure"] == "RuntimeError"
+        assert "secret provider" not in json.dumps(prior)
+
+    monkeypatch.setattr(transport, "execute", lambda spec, params, headers:
+                        TransportResult([{"candid": value} for value in range(3)]))
+    recovered = _collect_limits(transports=transports, previous=prior,
+                                now=datetime(2026, 12, 16, tzinfo=timezone.utc))
+    assert recovered[route]["status"] == "verified"
+    assert recovered[route]["last_verified"] == {**verified, "date": "2026-12-16"}
+    assert "failure" not in recovered[route]
+
+
+def test_limits_publish_retains_verification_from_an_unmerged_audit(monkeypatch):
+    route = "lasair/ztf/query"
+    attempt = {route: {"status": "unavailable", "date": "2026-12-16",
+                       "observed": "Probe unavailable.", "failure": "HTTP 503"}}
+    verified = {"date": "2026-12-15", "observed": "The previous draft verified both pages."}
+    monkeypatch.setenv("GITHUB_REPOSITORY", "owner/repo")
+    monkeypatch.setattr(audit, "find_issues", lambda repository: [])
+    monkeypatch.setattr(audit, "collect", lambda policy: ({"findings": [], "coverage": "offline"}, policy))
+    monkeypatch.setattr(audit, "leap_second_notice", lambda: None)
+    monkeypatch.setattr(audit, "collect_limits", lambda: attempt)
+    monkeypatch.setattr(audit, "_limit_audit_head", lambda repository: "audit-commit")
+    monkeypatch.setattr(audit, "gh", lambda *args: json.dumps({route: {**verified, "status": "verified"}}))
+    monkeypatch.setattr(audit, "limit_files", lambda state: {})
+
+    assert audit.main(["--publish"]) == 0
+    assert attempt[route]["last_verified"] == verified
 
 
 @pytest.mark.parametrize("previous,same_tree", [(None, False), ("old-head", False), ("old-head", True)])

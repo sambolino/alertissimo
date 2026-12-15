@@ -71,11 +71,22 @@ _BEHAVIOUR = {
 }
 
 
+def limit_attempt(entry):
+    message = entry["observed"]
+    if failure := entry.get("failure"):
+        message += f" Failure class: {failure}."
+    if (verified := entry.get("last_verified")) and (
+        entry["status"] != "verified" or verified["date"] != entry["date"]
+    ):
+        message += f" Last verified ({verified['date']}). {verified['observed']}"
+    return message
+
+
 def _observation(entry):
     if not entry:
         return "Unavailable (not yet audited)"
     message = f"{entry['status'].capitalize()} ({entry['date']})"
-    return (message + ". " + entry["observed"]).replace("|", r"\|")
+    return (message + ". " + limit_attempt(entry)).replace("|", r"\|")
 
 
 def render(state, *, providers=PROVIDERS, policy_path=POLICY):
@@ -102,7 +113,8 @@ def render(state, *, providers=PROVIDERS, policy_path=POLICY):
         f"A latest walk has its own ceiling of {policy['evidence_latest_walk_max_calls']} evidence calls. "
         "A policy stop means the search stopped before completeness was established.",
         "",
-        "The weekly audit checks declared requests and records availability. It reports differences for review and leaves the declarations for a normal PR.",
+        "The weekly audit checks declared requests and records availability. A failed probe records its failure class and retains the last verification. "
+        "The audit reports differences for review and leaves the declarations for a normal PR.",
         "Before merging an audit draft, the maintainer runs or approves the Documentation pages workflow on the draft branch and checks that it passes.",
         "",
     ]

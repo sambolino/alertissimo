@@ -18,6 +18,7 @@ from pathlib import Path
 import re
 import subprocess
 import tempfile
+from urllib.error import HTTPError, URLError
 from urllib.request import urlopen
 
 from alertissimo.data_layer.paths import PROVIDERS_ROOT
@@ -26,7 +27,7 @@ from alertissimo.data_layer.runtime.classification_headline import load_policy, 
 from alertissimo.data_layer.runtime.record_builder import _semantic_identifier
 from alertissimo.data_layer.transforms.temporal import _bundled_leap_seconds
 
-from scripts.provider_limits import declared_limits
+from scripts.provider_limits import STATE as LIMIT_STATE, declared_limits, limit_attempt
 
 ROOT = Path(__file__).resolve().parents[1]
 TITLE = "Classifier drift audit"
@@ -34,6 +35,7 @@ AUDIT_DOCS_CHECK = (
     "Before merging, run or approve the Documentation pages workflow on this draft branch "
     "and verify that it passes."
 )
+LIMIT_AUDIT_BRANCH = "audit/provider-limits"
 ELIGIBLE_KINDS = {"model", "contextual", "broker_composite"}
 PENDING_START = "<!-- classifier-audit-unresolved\n"
 PENDING_END = "\n-->"
@@ -523,8 +525,20 @@ def _limit_probe(route, params, registry, transports):
     headers = RegistryEndpointExecutor._resolved_headers(spec, None)
     result = transports[spec.transport_kind].execute(spec, supplied, headers)
     if result.status_code is not None and result.status_code >= 400:
-        raise ValueError("probe transport returned an unsuccessful response")
+        raise HTTPError(None, result.status_code, "Unsuccessful probe", None, None)
     return result.payload
+
+
+def _limit_failure(error):
+    from alertissimo.data_layer.execution.transports import http_error_status
+
+    status = http_error_status(error)
+    if status is not None:
+        return f"HTTP {status}"
+    cause = error.reason if isinstance(error, URLError) else error
+    if isinstance(cause, TimeoutError):
+        return "Timeout"
+    return type(error).__name__
 
 
 def _limit_rows(payload):
@@ -577,7 +591,19 @@ def _availability_params(route):
             "radius": angle_arcsec(radius=5)}
 
 
-def collect_limits(*, registry=None, transports=None, now=None):
+def _keep_verified_limits(state, previous):
+    """Carry a verification forward from either state format."""
+    for key, entry in state.items():
+        saved = previous.get(key, {})
+        verified = saved.get("last_verified")
+        if verified is None and saved.get("status") == "verified":
+            verified = {field: saved[field] for field in ("date", "observed")}
+        current = entry.get("last_verified")
+        if verified and (current is None or verified["date"] > current["date"]):
+            entry["last_verified"] = verified
+
+
+def collect_limits(*, registry=None, transports=None, now=None, previous=None):
     """Measure the declared pages and ceilings and check iterator availability."""
     from alertissimo.data_layer.execution import EndpointRegistry, PythonClientTransport, RestTransport
 
@@ -600,17 +626,20 @@ def collect_limits(*, registry=None, transports=None, now=None):
             else:
                 probe(_availability_params(route))
                 status, detail = "not measurable", "Availability probe succeeded."
-        except Exception:
-            # Upstream responses can contain credentials. Keep only fixed status text.
+        except Exception as error:
             status = "unavailable" if route.kind in {"Page size", "Result ceiling"} else "not measurable"
             detail = "Probe unavailable."
-        state[route.key] = {"date": day, "status": status, "observed": detail}
+            entry = {"failure": _limit_failure(error)}
+        else:
+            entry = {"last_verified": {"date": day, "observed": detail}} if status == "verified" else {}
+        state[route.key] = {**entry, "date": day, "status": status, "observed": detail}
+    _keep_verified_limits(state, json.loads(LIMIT_STATE.read_text()) if previous is None else previous)
     return state
 
 
 def render_limit_audit(state):
     return "\n".join(["", "## Provider limits", ""] + [
-        f"- {route}: {entry['status']}. {entry['observed']}" for route, entry in sorted(state.items())
+        f"- {route}: {entry['status']}. {limit_attempt(entry)}" for route, entry in sorted(state.items())
     ]) + "\n"
 
 
@@ -737,16 +766,21 @@ def publish(report, changes, *, repository, revision, now=None, issues=None):
            "--draft", "--title", "Classifier drift: unreviewed additions " + day, "--body-file", str(body))
 
 
+def _limit_audit_head(repository):
+    ref = f"refs/heads/{LIMIT_AUDIT_BRANCH}"
+    refs = json.loads(gh("api", f"repos/{repository}/git/matching-refs/heads/{LIMIT_AUDIT_BRANCH}"))
+    return next((item["object"]["sha"] for item in refs if item["ref"] == ref), None)
+
+
 def publish_limits(changes, *, repository, revision):
     """Update one draft from current main, fast-forwarding its dedicated branch."""
     if not changes:
         return
     if not repository.strip() or not revision.strip():
         raise ValueError("publication requires repository and pinned main revision")
-    branch = "audit/provider-limits"
+    branch = LIMIT_AUDIT_BRANCH
     ref = f"refs/heads/{branch}"
-    refs = json.loads(gh("api", f"repos/{repository}/git/matching-refs/heads/{branch}"))
-    previous = next((item["object"]["sha"] for item in refs if item["ref"] == ref), None)
+    previous = _limit_audit_head(repository)
     tree = _audit_tree(repository, revision, changes)
     previous_tree = (json.loads(gh("api", f"repos/{repository}/git/commits/{previous}"))["tree"]["sha"]
                      if previous else None)
@@ -803,6 +837,10 @@ def main(argv=None):
         report += "\n" + notice + "\n"
     limits = collect_limits()
     if limits:
+        if args.publish and repository and (previous := _limit_audit_head(repository)):
+            saved = gh("api", f"repos/{repository}/contents/docs/limits-audit.json?ref={previous}",
+                       "-H", "Accept: application/vnd.github.raw+json")
+            _keep_verified_limits(limits, json.loads(saved))
         report += render_limit_audit(limits)
     print(report)
     if args.publish:
