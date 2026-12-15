@@ -97,7 +97,7 @@ Before merging an audit draft, the maintainer runs or approves the Documentation
 <td>Page size</td>
 <td>200 rows per page</td>
 <td>Alertissimo asks for up to 200 rows per page and follows full pages. The provider rejects more than 200</td>
-<td>Verified (2026-12-13). Pages returned 200 and 200 rows, with zero overlapping rows when ordered by oid. 201 rejected (HTTP 422).</td>
+<td>Unavailable (2026-12-15). Probe unavailable. Failure class: HTTP 504. Last verified (2026-12-13). Pages returned 200 and 200 rows, with zero overlapping rows when ordered by oid. 201 rejected (HTTP 422).</td>
 </tr>
 <tr>
 <td><code>query_objects</code></td>
@@ -128,7 +128,7 @@ Before merging an audit draft, the maintainer runs or approves the Documentation
 <td>Page size</td>
 <td>1000 rows per page</td>
 <td>Alertissimo asks for up to 1000 rows per page and follows full pages</td>
-<td>Verified (2026-12-13). Pages returned 1000 and 1000 rows, with zero overlapping rows. 1001 accepted (1001 rows).</td>
+<td>Verified (2026-12-15). Pages returned 1000 and 1000 rows with 0 overlapping rows. 1001 accepted (1001 rows).</td>
 </tr>
 <tr>
 <td><code>query_objects</code></td>
@@ -159,7 +159,7 @@ Before merging an audit draft, the maintainer runs or approves the Documentation
 <td>Client-managed paging</td>
 <td>Provider iterator, local ceiling of 3000 loci</td>
 <td>Follow the iterator to exhaustion or fail at the local result ceiling</td>
-<td>Not measurable (2026-12-13). Availability not yet probed.</td>
+<td>Not measurable (2026-12-15). Availability probe succeeded.</td>
 </tr>
 <tr>
 <td><code>search</code></td>
@@ -167,7 +167,7 @@ Before merging an audit draft, the maintainer runs or approves the Documentation
 <td>Client-managed paging</td>
 <td>Provider iterator, local ceiling of 3000 loci</td>
 <td>Follow the iterator to exhaustion or fail at the local result ceiling</td>
-<td>Not measurable (2026-12-13). Availability not yet probed.</td>
+<td>Not measurable (2026-12-15). Availability probe succeeded.</td>
 </tr>
 </tbody>
 </table>
@@ -190,7 +190,7 @@ Before merging an audit draft, the maintainer runs or approves the Documentation
 <td>Client-managed paging</td>
 <td>Provider iterator, local ceiling of 3000 loci</td>
 <td>Follow the iterator to exhaustion or fail at the local result ceiling</td>
-<td>Not measurable (2026-12-13). Availability not yet probed.</td>
+<td>Not measurable (2026-12-15). Probe unavailable. Failure class: AntaresException.</td>
 </tr>
 <tr>
 <td><code>search</code></td>
@@ -198,7 +198,7 @@ Before merging an audit draft, the maintainer runs or approves the Documentation
 <td>Client-managed paging</td>
 <td>Provider iterator, local ceiling of 3000 loci</td>
 <td>Follow the iterator to exhaustion or fail at the local result ceiling</td>
-<td>Not measurable (2026-12-13). Availability not yet probed.</td>
+<td>Not measurable (2026-12-15). Availability probe succeeded.</td>
 </tr>
 </tbody>
 </table>
@@ -221,7 +221,7 @@ Before merging an audit draft, the maintainer runs or approves the Documentation
 <td>Scan cap</td>
 <td><code>n</code> = 100 alert rows per HEALPix pixel</td>
 <td>Warn that the provider may have scanned an incomplete population</td>
-<td>Not measurable (2026-12-13). Availability not yet probed.</td>
+<td>Not measurable (2026-12-15). Availability probe succeeded.</td>
 </tr>
 </tbody>
 </table>
@@ -245,7 +245,7 @@ Before merging an audit draft, the maintainer runs or approves the Documentation
 <td>Scan cap</td>
 <td><code>n</code> = 10000 alert rows per HEALPix pixel</td>
 <td>Warn that the provider may have scanned an incomplete population</td>
-<td>Not measurable (2026-12-13). Availability not yet probed.</td>
+<td>Not measurable (2026-12-15). Availability probe succeeded.</td>
 </tr>
 <tr>
 <td><code>latests</code></td>
@@ -253,7 +253,7 @@ Before merging an audit draft, the maintainer runs or approves the Documentation
 <td>Result ceiling</td>
 <td><code>n</code> = 100</td>
 <td>Fail when the returned row count reaches the ceiling</td>
-<td>Verified (2026-12-13). Requested 3, received 3 alert rows.</td>
+<td>Verified (2026-12-15). Requested 3, received 3 alert rows.</td>
 </tr>
 <tr>
 <td><code>anomaly</code></td>
@@ -261,7 +261,7 @@ Before merging an audit draft, the maintainer runs or approves the Documentation
 <td>Result ceiling</td>
 <td><code>n</code> = 1000</td>
 <td>Fail when the returned row count reaches the ceiling</td>
-<td>Verified (2026-12-13). Requested 3, received 3 alert rows.</td>
+<td>Verified (2026-12-15). Requested 3, received 3 alert rows.</td>
 </tr>
 </tbody>
 </table>
@@ -284,7 +284,7 @@ Before merging an audit draft, the maintainer runs or approves the Documentation
 <td>Page size</td>
 <td>1000 rows per page</td>
 <td>Alertissimo asks for up to 1000 rows per page and follows full pages</td>
-<td>Unavailable (2026-12-13). Credentials were unavailable for the initial check.</td>
+<td>Verified (2026-12-15). Pages returned 1000 and 1000 rows with 0 overlapping rows. 1001 accepted (1001 rows).</td>
 </tr>
 <tr>
 <td><code>query</code></td>
@@ -315,7 +315,7 @@ Before merging an audit draft, the maintainer runs or approves the Documentation
 <td>Page size</td>
 <td>1000 rows per page</td>
 <td>Alertissimo asks for up to 1000 rows per page and follows full pages</td>
-<td>Unavailable (2026-12-13). Credentials were unavailable for the initial check.</td>
+<td>Verified (2026-12-15). Pages returned 1000 and 1000 rows with 0 overlapping rows. 1001 accepted (1001 rows).</td>
 </tr>
 <tr>
 <td><code>query</code></td>
