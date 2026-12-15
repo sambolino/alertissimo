@@ -5,7 +5,7 @@
 The ZTF pipeline uses Pan-STARRS DR1 for the ranked alert packet source fields.
 Fink/ZTF and ANTARES/ZTF now emit `crossmatch@panstarrs_dr1` on their respective
 channels. For PS1 source 111471938187377161, the DR1 position reproduces fourteen
-packet separations within 0.00000052 arcsec. The DR2 position differs by
+packet separations to 0.00000052 arcsec. The DR2 position differs by
 0.136–0.138 arcsec. See the [ZTF pipeline specification](https://irsa.ipac.caltech.edu/data/ZTF/docs/ztf_pipelines_deliverables.pdf)
 and [MAST Pan-STARRS API](https://catalogs.mast.stsci.edu/docs/panstarrs.html).
 

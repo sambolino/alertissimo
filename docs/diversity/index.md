@@ -86,7 +86,7 @@ The same objects appear throughout the series, so you can follow one transient t
 | **SN 2023ixf** (`ZTF23aaklqou`) | A supernova, the explosion of a massive star, in the nearby spiral galaxy M101 (the Pinwheel Galaxy), discovered in May 2023 | One of the brightest and closest supernovae in years, well studied, in a famous host galaxy, and covered by all four brokers on ZTF |
 | **AT 2026qhm** (`170587117485817955`) | A faint Rubin transient in a distant galaxy | Shows the Rubin side: fainter objects, different catalogues, different broker coverage |
 
-To find its ZTF identifier, each broker was asked for objects within 10 arcseconds of the supernova's reported position. All four returned `ZTF23aaklqou`; ALeRCE and ANTARES also returned an older, unrelated object about 8 arcseconds away. Fink returned the right object but no position for it, because Fink's ZTF objects carry no object-level position (only their individual alerts do).
+To find its ZTF identifier, each broker was asked for objects inside a 10-arcsecond radius around the supernova's reported position. All four returned `ZTF23aaklqou`; ALeRCE and ANTARES also returned an older, unrelated object about 8 arcseconds away. Fink returned the right object but no position for it, because Fink's ZTF objects carry no object-level position (only their individual alerts do).
 
 > **For astronomers**
 > The examples come from read-only captures made on 9 December 2026 at commit `4dc8eaa` (DSL version 37), with `scripts/capture_doc_examples.py`. The committed [evidence file](evidence/2026-12-09-crossmatch.json) holds every crossmatch record the documents quote, deduplicated, with the requests that produced them; the [capture summary](evidence/2026-12-09-capture-summary.md) lists every program and its outcome. Raw provider payloads (41 MB) are kept outside the repository and can be regenerated with the script.
@@ -108,7 +108,7 @@ A filter or a `confirm` selects among candidates, so the documents show them wor
 
 **The ZTF set** is `ZTF23aaklqou, ZTF26aaonmha, ZTF26abbrrpr, ZTF20aaywnna, ZTF26aahjpbx`; **the Rubin set** is `170587117485817955, 170032917163016282, 314003014107006318, 170503521580875964`.
 
-The pairs were found by matching each set against the other survey by position, within 1 arcsecond; the matches found these three pairs and no others. 3C 273 was found on ZTF by a 5-arcsecond cone through every broker; on Rubin no broker returned an object for it.
+The pairs were found by matching each set against the other survey by position, inside a 1-arcsecond radius; the matches found these three pairs and no others. 3C 273 was found on ZTF by a 5-arcsecond cone through every broker; on Rubin no broker returned an object for it.
 
 > **For astronomers**
 > Captured on 12 December 2026 at commit `cf946ad` (DSL version 38) with `scripts/capture_doc_examples.py`; programs and outcomes are in the [capture summary](evidence/2026-12-12-capture-summary.md), and the records the documents quote are in [`2026-12-12-measurement.json`](evidence/2026-12-12-measurement.json). Sources for the objects: SN 2026gzf, arXiv:2606.10011 and arXiv:2606.10009; AT 2026pab, its TNS report; AT 2026ekf, TNS AstroNote 2026-67. 3C 273: RA 187.27791596°, Dec +2.05238857°.

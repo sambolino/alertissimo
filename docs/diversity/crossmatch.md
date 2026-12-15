@@ -21,11 +21,11 @@ SN 2023ixf shows how much this matters. Its position falls inside M101, a spiral
 
 ## 2. How a crossmatch is made
 
-A broker takes the transient's position, looks within some **search radius** around it, and reports the catalogue sources it finds there, usually with their **separation** from the transient.
+A broker takes the transient's position, looks inside some **search radius** around it, and reports the catalogue sources it finds there, usually with their **separation** from the transient.
 
 ```mermaid
 flowchart TD
-  P["Transient position<br/>(RA, Dec, and its uncertainty)"] --> R{"Search within a radius<br/>of each catalogue"}
+  P["Transient position<br/>(RA, Dec, and its uncertainty)"] --> R{"Search inside a radius<br/>of each catalogue"}
   R --> N["Nearest source only<br/>(one per catalogue)"]
   R --> K["All sources, ranked<br/>by how plausible an association is"]
   N --> S["Separation in arcseconds,<br/>source facts as catalogued"]
@@ -45,7 +45,7 @@ Even for the same position, brokers can disagree, for reasons that are all legit
 >
 > | Pair | What is matched | Radius and rule |
 > |---|---|---|
-> | ALeRCE (both) | catsHTM catalogues at the candidate's own summary position | nearest source per catalogue within 10″ (`crossmatch_all`, explicit `radius=10`) |
+> | ALeRCE (both) | catsHTM catalogues at the candidate's own summary position | nearest source per catalogue inside a 10″ radius (`crossmatch_all`, explicit `radius=10`) |
 > | Fink ZTF | per-alert module matches (SIMBAD via the CDS xMatch service, GCVS, VSX, SPICY, 3HSP, 4LAC, TNS, Gaia DR3, Mangrove), plus the ZTF packet's own PS1 and Gaia DR1 neighbours | module-specific; packet neighbours as computed by the ZTF pipeline |
 > | Fink LSST | per-source module matches (adds MILLIQUAS and Legacy Survey DR8) | module-specific |
 > | Lasair (both) | Sherlock contextual matches over its catalogue library, plus TNS | per-catalogue radii, scaled by galaxy size where catalogued; ranked |
@@ -170,13 +170,13 @@ with crossmatch via alerce
 | Lasair ZTF | 10 ranked Sherlock matches, plus TNS | rank 1: M101 itself, from NED's distance catalogue, 264″ from its core; ranks 2–10: Pan-STARRS sources in M101's disc; TNS: 2023ixf at 0.011″ |
 | ANTARES ZTF | 2 producers, repeated for each of 26 alerts | the same Pan-STARRS DR1 and Gaia DR1 neighbours as Fink, from the ZTF packet |
 
-Each broker contributes something different. ALeRCE reports what lies within 10″. Lasair alone recognises the host galaxy and puts the supernova 8.7 kiloparsecs from its centre. Fink alone brings SIMBAD's and Mangrove's view. The brokers that read the ZTF packet agree on its neighbours to the last digit.
+Each broker contributes something different. ALeRCE reports what lies inside a 10″ radius. Lasair alone recognises the host galaxy and puts the supernova 8.7 kiloparsecs from its centre. Fink alone brings SIMBAD's and Mangrove's view. The brokers that read the ZTF packet agree on its neighbours to the last digit.
 
 > **For astronomers**
 > Values quoted from the evidence file (`sn2023ixf` programs):
 >
 > - **ALeRCE catsHTM:** `hsc_v2` ID 11065530 at 0.100″; `gaia_dr1` G = 20.444 ± 0.024 at 5.278″, astrometric excess noise 13.9 mas (significance 82); `gaia_dr2` G = 20.696 at 5.299″, epoch 2015.5; `unwise` W1 = 16.677 ± 0.005 (AB) at 7.778″; `first` at 7.746″. Search radius 10″ on every record.
-> - **Fink packet and modules (71 alert rows):** `panstarrs_dr1` ID 173172109125834198 at 4.01–4.22″, i = 21.512, z = 20.995, star/galaxy score 0.643, 38–39 PS1 sources within 30″; `gaia_dr1` G = 20.444 at 5.26–5.47″; `simbad` "Supernova" (65 rows); `tns` "SN II" (taxon 2224); `mangrove` host SDSSJ140339.83+541856.8 with D_L = 11.128 Mpc and D_A = 11.089 Mpc.
+> - **Fink packet and modules (71 alert rows):** `panstarrs_dr1` ID 173172109125834198 at 4.01–4.22″, i = 21.512, z = 20.995, star/galaxy score 0.643, 38–39 PS1 sources inside 30″; `gaia_dr1` G = 20.444 at 5.26–5.47″; `simbad` "Supernova" (65 rows); `tns` "SN II" (taxon 2224); `mangrove` host SDSSJ140339.83+541856.8 with D_L = 11.128 Mpc and D_A = 11.089 Mpc.
 > - **Lasair Sherlock:** rank 1 MESSIER101 from table `NED D` (`ned_d`), 264.2″, projected 8.67 kpc, direct distance 6.77 Mpc (modulus 29.15, scale 0.0328 kpc/″), search radius 2073.6″, association SN; ranks 2–10 PS1 sources at 4.3–43.9″, associations SN or BS; TNS 2023ixf at 0.011″, z = 0.0008, discovery magnitude 14.9 (Clear).
 > - **ANTARES packet (26 alert rows):** `panstarrs_dr1` ID 173172109125834198 at 4.13–4.15″, score 0.643; `gaia_dr1` G = 20.444 at 5.26″.
 >
@@ -184,14 +184,14 @@ Each broker contributes something different. ALeRCE reports what lies within 10�
 
 ### 4.2 The ZTF set
 
-Across the ZTF set, the brokers' views differ just as much. ALeRCE's nearest sources within 10″ and Lasair's top-ranked Sherlock match:
+Across the ZTF set, the brokers' views differ just as much. ALeRCE's nearest sources inside a 10″ radius and Lasair's top-ranked Sherlock match:
 
 | Object | ALeRCE (nearest per catalogue) | Lasair (Sherlock rank 1, and TNS) |
 |---|---|---|
 | SN 2023ixf | 6 catalogues: HSC 0.10″, Gaia DR1 and DR2 5.3″, XMM 5.0″, FIRST and unWISE 7.8″ | M101, 264″, 8.7 kpc; TNS 2023ixf |
 | SN 2026gzf | 8 catalogues: Gaia DR2 0.09″, NED 0.17″ (z = 0.0345), SDSS DR10 "star" 0.20″, GALEX, WISE and others | a NED galaxy 0.19″ away, "NT"; TNS 2018mtl at 0.39″ |
 | AT 2026pab | 9 catalogues from 5.0″: 2MASS point and extended sources, NED (z = 0.0265), SkyMapper, unWISE, WISE, APASS, and Gaia DR1 and DR2 (a star 7.0″ away) | the 2MASS/Pan-STARRS galaxy 5.2″ away, "SN"; TNS 2026pab |
-| 3C 273 | 16 catalogues within 1.3″, including XMM 0.14″, FIRST radio 0.71″, VSX 0.94″ and NED (z = 0.158), plus NVSS radio 6.3″ | 3C 273 itself, "AGN"; TNS 2019cgu at 0.5″ |
+| 3C 273 | 16 catalogues inside 1.3″, including XMM 0.14″, FIRST radio 0.71″, VSX 0.94″ and NED (z = 0.158), plus NVSS radio 6.3″ | 3C 273 itself, "AGN"; TNS 2019cgu at 0.5″ |
 | AT 2026ekf | 5 catalogues: SDSS DR10 galaxy 0.39″, DECaLS 0.52″, UKIDSS, unWISE, WISE | an SDSS galaxy 0.23″ away, "SN"; TNS 2026ekf |
 
 Fink adds SIMBAD, TNS, Mangrove and the ZTF packet's Pan-STARRS and Gaia DR1 neighbours for the four objects it knows; it has no record of 3C 273. ANTARES repeats the packet neighbours.
@@ -240,16 +240,14 @@ The two can point in opposite directions. In SN 2023ixf's portfolio, one Pan-STA
 
 ```dsl
 objects ZTF23aaklqou, ZTF26aaonmha, ZTF26abbrrpr, ZTF20aaywnna, ZTF26aahjpbx from ztf via lasair
-with crossmatch via lasair
-filter count(crossmatch where transient.classification.best.taxon = "supernova") >= 1
+where count(crossmatch where transient.classification.best.taxon = "supernova") >= 1
 ```
 
 This keeps SN 2023ixf, AT 2026pab and AT 2026ekf, where some Sherlock match says "a supernova in this galaxy". The taxon comes from Lasair's reviewed Sherlock vocabulary, so `"supernova"` matches Sherlock's `SN`. SN 2026gzf and 3C 273 are unknown: Sherlock's "NT" and "AGN" don't settle whether the transient is a supernova, and a count can't show that no match says so. The catalogue's own label answers a different question:
 
 ```dsl
 objects ZTF23aaklqou, ZTF26aaonmha, ZTF26abbrrpr, ZTF20aaywnna, ZTF26aahjpbx from ztf via lasair
-with crossmatch via lasair
-filter count(crossmatch where classification.assessment.catalogue.class = "agn") >= 1
+where count(crossmatch where classification.assessment.catalogue.class = "agn") >= 1
 ```
 
 This keeps 3C 273, which NED and MILLIQUAS list as an AGN.
@@ -278,8 +276,7 @@ This keeps 3C 273 (W1 11.1, W2 10.8) and AT 2026pab, whose unWISE source is the 
 <!-- dsl-check: expect-error "qualify catalogue crossmatches by producer" -->
 ```dsl
 objects ZTF23aaklqou, ZTF26aaonmha, ZTF26abbrrpr, ZTF20aaywnna, ZTF26aahjpbx from ztf via alerce
-with crossmatch via alerce
-filter for every {filter}: (crossmatch.photometry.{filter}.mag < 18)
+where for every {filter}: (crossmatch.photometry.{filter}.mag < 18)
 ```
 
 ### Separate records for the same source
@@ -316,7 +313,7 @@ with crossmatch via fink
 filter crossmatch@gaia_dr1:alerce.photometry.G.mag < 21 and crossmatch@gaia_dr1:fink.photometry.G.mag < 21
 ```
 
-This asks both routes about Gaia DR1 and keeps an object only if both report a source brighter than magnitude 21. It keeps SN 2023ixf (G = 20.444 from both) and AT 2026pab (G = 16.874 from both, a star 7″ away). The other three are unknown: ALeRCE has no Gaia DR1 match within 10″ for SN 2026gzf and AT 2026ekf, and Fink has no record of 3C 273.
+This asks both routes about Gaia DR1 and keeps an object only if both report a source brighter than magnitude 21. It keeps SN 2023ixf (G = 20.444 from both) and AT 2026pab (G = 16.874 from both, a star 7″ away). The other three are unknown: ALeRCE has no Gaia DR1 match inside 10″ for SN 2026gzf and AT 2026ekf, and Fink has no record of 3C 273.
 
 ### Disagreement
 
@@ -346,7 +343,7 @@ For SN 2023ixf's position, ALeRCE returned two objects: `ZTF23aaklqou` (0.07″)
 
 ### A galaxy at the position
 
-A galaxy within 2″ in SDSS DR10, through ALeRCE:
+A galaxy less than 2″ away in SDSS DR10, through ALeRCE:
 
 ```dsl
 objects ZTF23aaklqou, ZTF26aaonmha, ZTF26abbrrpr, ZTF20aaywnna, ZTF26aahjpbx from ztf via alerce
@@ -356,14 +353,13 @@ filter count(crossmatch@sdss_dr10:alerce where separation.total < 2 and classifi
 
 This keeps AT 2026ekf (0.39″). SDSS DR10 calls the sources at SN 2026gzf and 3C 273 stars, because both are point-like in SDSS images: the bright nucleus of SN 2026gzf's host and the quasar. Those two are unknown, as are the objects with no SDSS match, because a count can't show that no record qualifies.
 
-### A host within 20 kiloparsecs
+### A host closer than 20 kiloparsecs
 
-Keep objects where some match is a plausible host within 20 kiloparsecs, according to Lasair:
+Keep objects where some match is a plausible host closer than 20 kiloparsecs, according to Lasair:
 
 ```dsl
 objects ZTF23aaklqou, ZTF26aaonmha, ZTF26abbrrpr, ZTF20aaywnna, ZTF26aahjpbx from ztf via lasair
-with crossmatch via lasair
-filter count(crossmatch where transient.classification.best.taxon = "supernova" and separation.projected < 20) >= 1
+where count(crossmatch where transient.classification.best.taxon = "supernova" and separation.projected < 20) >= 1
 ```
 
 This keeps SN 2023ixf (M101, 8.67 kpc), AT 2026pab and AT 2026ekf. SN 2026gzf is unknown: Sherlock's label for its host match, 0.13 kpc away, is "NT".
@@ -396,14 +392,13 @@ with crossmatch via alerce
 filter exists crossmatch@vsx:alerce.position.ra
 ```
 
-This keeps 3C 273, listed in VSX 0.94″ away, and drops the others. `exists` asks whether ALeRCE returned a VSX match within its 10″, so a dropped object only means that this broker found no VSX star in this search. The same form with `xmm_dr7` keeps 3C 273 (0.14″) and SN 2023ixf, whose XMM source is 5.0″ away.
+This keeps 3C 273, listed in VSX 0.94″ away, and drops the others. `exists` asks whether ALeRCE returned a VSX match inside its 10″ radius, so a dropped object only means that this broker found no VSX star in this search. The same form with `xmm_dr7` keeps 3C 273 (0.14″) and SN 2023ixf, whose XMM source is 5.0″ away.
 
 ### The TNS type
 
 ```dsl
 objects ZTF23aaklqou, ZTF26aaonmha, ZTF26abbrrpr, ZTF20aaywnna, ZTF26aahjpbx from ztf via fink
-with crossmatch via fink
-filter crossmatch@tns:fink.classification.assessment.catalogue.taxon = "supernova"
+where crossmatch@tns:fink.classification.assessment.catalogue.taxon = "supernova"
 ```
 
 This keeps SN 2023ixf ("SN II"), SN 2026gzf ("SN Ic-BL") and AT 2026ekf ("SN Ia"), each under "supernova" in the taxonomy. AT 2026pab is unknown because Fink has no TNS record for it, and 3C 273 because Fink has no record of it.
@@ -412,8 +407,7 @@ This keeps SN 2023ixf ("SN II"), SN 2026gzf ("SN Ic-BL") and AT 2026ekf ("SN Ia"
 
 ```dsl
 objects ZTF23aaklqou, ZTF26aaonmha, ZTF26abbrrpr, ZTF20aaywnna, ZTF26aahjpbx from ztf via fink
-with crossmatch via fink
-filter crossmatch@mangrove:fink.distance.estimate.cosmological.luminosity < 50
+where crossmatch@mangrove:fink.distance.estimate.cosmological.luminosity < 50
 ```
 
 This keeps SN 2023ixf (11.1 Mpc) and drops SN 2026gzf (153 Mpc) and AT 2026pab (118 Mpc). Compare SN 2023ixf's value with Lasair's redshift-independent 6.77 Mpc in [chapter 7](#7-using-several-brokers).
@@ -469,7 +463,7 @@ Fink/ZTF reports a failed SIMBAD lookup as "Fail" followed by an HTTP status, su
 >
 > - Lasair: Sherlock's `NED D` and `NED_D` aliases resolve to `ned_d`, the redshift-independent distance catalogue, and `PS1` resolves to `panstarrs_dr1`. The native table spelling remains in `provenance.producer.name`. M101's unclassified filter `unk` is carried as `photometry.unbanded.band_label`, with its 8.31 mag value at `photometry.unbanded.mag`. TNS discovery dates are normalised only when Lasair's display date agrees with its same-row MJD within one second (SN 2023ixf: `2023-05-19T17:27:15+00:00`). On Rubin, Alertissimo sends one Sherlock request per object, because Lasair's Rubin endpoint accepts a single integer `objectId` ([request serializer](https://github.com/lsst-uk/lasair-lsst/blob/b4c59a59bfe736a7b1294899f2dad983c46da894/webserver/lasairapi/serializers.py#L207)).
 > - Fink/Rubin: a catalogue contributes a crossmatch record only when at least one mapped field has a value; SIMBAD's `Fail` and `nan` leave the catalogue class unknown, and raw values remain in the receipt.
-> - ALeRCE catsHTM: the search is centred on the retrieving broker's own summary position, and when that is missing, on a single position the other summaries agree on; if they disagree, the call is skipped with `candidate_position_ambiguous` and the associations stay unknown. Every catsHTM catalogue with mapped positions and service separations must agree with the query centre within 0.01″; rows without verified geometry stay in the raw receipt. After ALeRCE repaired XMM coordinates and separations, 30″ probes at (255.654048°, 51.868080°) and NGC 4526 returned matches at 16.02″ and 1.87″ ([fresh capture](../../tests/fixtures/alerce/catshtm/xmm_repaired.json)). ALeRCE returns no XMM source ID. Unit-dependent values require a reviewed native unit label on the same row; WISE declination errors accept `arcsec` and the older `arcse`. HSC, UCAC4 and APASS integral numeric IDs are exposed as strings such as `"11065530"`.
+> - ALeRCE catsHTM: the search is centred on the retrieving broker's own summary position, and when that is missing, on a single position the other summaries agree on; if they disagree, the call is skipped with `candidate_position_ambiguous` and the associations stay unknown. Every catsHTM catalogue with mapped positions and service separations must agree with the query centre to 0.01″; rows without verified geometry stay in the raw receipt. After ALeRCE repaired XMM coordinates and separations, 30″ probes at (255.654048°, 51.868080°) and NGC 4526 returned matches at 16.02″ and 1.87″ ([fresh capture](../../tests/fixtures/alerce/catshtm/xmm_repaired.json)). ALeRCE returns no XMM source ID. Unit-dependent values require a reviewed native unit label on the same row; WISE declination errors accept `arcsec` and the older `arcse`. HSC, UCAC4 and APASS integral numeric IDs are exposed as strings such as `"11065530"`.
 
 ## 10. For astronomers: conventions reference
 
