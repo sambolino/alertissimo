@@ -17,6 +17,7 @@ from alertissimo.data_layer.runtime.record_builder import build_portfolios_from_
 from alertissimo.orchestration.ir import WorkflowIR, ExistsPredicate, FilterStep, GetCrossmatchStep, SemanticReference, Source
 from alertissimo.orchestration.normalization import normalize_workflow_execution, summary_object_identity
 from alertissimo.orchestration.local_semantics import finalize_local_semantics
+from alertissimo.orchestration.runtime import WorkflowExecutionError
 from scripts.audit_classifiers import sherlock_catalogue_findings
 
 FIXTURES = Path(__file__).parent / "fixtures/alerce/catshtm"
@@ -292,6 +293,34 @@ def test_candidate_position_is_used_for_each_call_and_replay_never_calls(graph, 
             for record in p.records if record.semantic_type.startswith("crossmatch@")] == [10, 10]
     child = execute_dsl('filter summary.identity.object_id exists', graph=graph, executor=executor, continue_from=execution)
     assert len(child.portfolios) == 2 and executor.calls == before
+
+
+@pytest.mark.parametrize("origin", ["ztf", "lsst"])
+@pytest.mark.parametrize("fail_all", [False, True])
+def test_where_positional_evidence_retains_receipt_alignment(graph, origin, fail_all):
+    class SparseExecutor(Executor):
+        def execute(self, broker, origin, endpoint, params=None, headers=None):
+            if endpoint == "catshtm_crossmatch" and (fail_all or params["ra"] == 189.5):
+                self.calls.append((endpoint, dict(params)))
+                raise TimeoutError("fixture catalogue unavailable")
+            return super().execute(broker, origin, endpoint, params, headers)
+
+    executor = SparseExecutor(origin)
+    source = (f'objects {", ".join(executor.ids)} from {origin} via alerce\n'
+              'where crossmatch@wise_allsky:alerce.separation.total < 3')
+    if fail_all:
+        with pytest.raises(WorkflowExecutionError, match="all requested candidates lack required evidence"):
+            execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+    else:
+        execution = execute_dsl(source, graph=graph, executor=executor, continue_from=None)
+        assert execution.run.steps[1].execution_plan_indexes == (0,)
+        assert any("evidence_unavailable:" in warning for warning in execution.run.steps[1].warnings)
+        assert [summary_object_identity(p) for p in execution.portfolios] == [(origin, executor.ids[0])]
+        replay = normalize_workflow_execution(execution.staged.execution, graph=graph)
+        assert [summary_object_identity(p) for p in replay.steps[-1].portfolios] == [(origin, executor.ids[0])]
+    assert [(p["ra"], p["dec"]) for name, p in executor.calls if name == "catshtm_crossmatch"] == [
+        (188.5, 7.7), (189.5, 7.7),
+    ]
 
 
 @pytest.mark.parametrize("missing", [False, True])

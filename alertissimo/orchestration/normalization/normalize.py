@@ -234,8 +234,7 @@ def _initial_evidence_availability(step, step_run, executions, source, registry,
         message = (f"evidence_unavailable: {origin}/{broker}/{step.op} for initial Filter "
                    f"{step.evidence_for}: count={len(missing)}, ids={sample!r}")
         budget_unknown = any(warning.startswith("evidence_topup_budget:") for warning in step_run.warnings)
-        if (missing == population and not budget_unknown and not allow_all_unknown
-                and (origin, broker) not in positional_routes):
+        if missing == population and not budget_unknown and not allow_all_unknown:
             raise WorkflowNormalizationAlignmentError("all requested candidates lack required evidence; " + message)
         if (origin, broker) in positional_routes:
             # Missing coordinates leave this route's assertions unknown. Keep

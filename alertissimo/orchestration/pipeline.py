@@ -126,7 +126,7 @@ def _candidate_origin(portfolio: Portfolio) -> str:
 
 
 def _execution_plan_indexes(
-    step_run: StepRun, result: StepExecutionResult
+    step_run: StepRun, result: StepExecutionResult, *, checked_evidence: bool = False,
 ) -> tuple[int, ...]:
     if step_run.execution_plan_indexes:
         if len(step_run.execution_plan_indexes) != len(result.executions):
@@ -137,11 +137,11 @@ def _execution_plan_indexes(
         return step_run.execution_plan_indexes
     if len(step_run.endpoint_plans) == len(result.executions):
         return tuple(range(len(result.executions)))
-    if not result.executions and all(
+    if not result.executions and (checked_evidence or all(
         index in step_run.vacuous_plan_indexes
         or plan.discovery_evidence_from and any(warning.startswith("evidence_topup_budget:") for warning in step_run.warnings)
         for index, plan in enumerate(step_run.endpoint_plans)
-    ):
+    )):
         return ()
     raise CandidateFlowError(
         f"candidate source step_index {step_run.step_index} is not execution-aligned"
@@ -155,13 +155,14 @@ def _candidate_view_from_step(
     material_source: StepPortfolioResult | None = None,
     normalized_execution_cache: dict[str, tuple[Portfolio, ...]],
     validate_semantic_model: bool,
+    checked_evidence: bool = False,
     graph=None,
     diagnostics: list[str] | None = None,
 ) -> StepPortfolioResult:
     """Build the semantic candidate/material view needed during staged execution."""
 
     step_run, result = active_step_execution(step_run, result)
-    plan_indexes = _execution_plan_indexes(step_run, result)
+    plan_indexes = _execution_plan_indexes(step_run, result, checked_evidence=checked_evidence)
     validate_time_selection_payloads(step_run, result, graph=graph)
     validate_latest_selection_payloads(step_run, result, graph=graph)
     executions: list[ExecutionPortfolioResult] = []
@@ -915,7 +916,8 @@ def execute_staged_workflow_run(
         result = StepExecutionResult(step_index=step_index, executions=tuple(executions))
         step_results.append(result)
         unavailable = frozenset()
-        if isinstance(step, GetStep) and step.evidence_for is not None and step_index >= len(_prior_steps):
+        checked_evidence = isinstance(step, GetStep) and step.evidence_for is not None and step_index >= len(_prior_steps)
+        if checked_evidence:
             receipt = original_step_run.model_copy(update={"execution_plan_indexes": tuple(execution_plan_indexes),
                                                            "vacuous_plan_indexes": tuple(vacuous_plan_indexes), "warnings": tuple(warnings)})
             source = candidate_views_by_step[original_step_run.material_input_from.step_index]
@@ -967,6 +969,7 @@ def execute_staged_workflow_run(
                 material_source=material_source,
                 normalized_execution_cache=normalized_execution_cache,
                 graph=graph,
+                checked_evidence=checked_evidence,
                 validate_semantic_model=validate_semantic_model, diagnostics=warnings,
             )
             view = _prune_unavailable_evidence(view, unavailable)
