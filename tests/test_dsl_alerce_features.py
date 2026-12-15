@@ -207,6 +207,25 @@ def test_summary_recipe_scope_and_spelling_hints():
         WorkflowIR.model_validate(raw)
 
 
+@pytest.mark.parametrize("origin,oid,band", [("ztf", ZTFOID, "fid"), ("lsst", RUBINOID, "band")])
+@pytest.mark.parametrize("value", [999, 3, None])
+def test_where_fetches_features_for_the_declared_version(origin, oid, band, value):
+    rows = [{band: 0, "name": "Timespan", "value": 1300, "version": "foreign-version"}]
+    if value is not None:
+        rows.append({**rows[0], "version": VERSIONS[origin], "value": value})
+    executor = CapturedExecutor(rows)
+    result = execute_dsl(
+        f"object {oid} from {origin} via alerce\nwhere summary@{origin}:alerce.feature.Timespan > 900",
+        executor=executor, continue_from=None,
+    )
+    assert [step.op for step in result.workflow.steps] == ["lookup", "get_summary", "filter"]
+    assert result.workflow.steps[1].evidence_for == 2
+    assert [endpoint for _, endpoint, _ in executor.calls] == ["query_object", "query_features"]
+    expected = 1 if value == 999 else 0
+    assert len(result.portfolios) == expected
+    assert len(normalize_workflow_execution(result.staged.execution).steps[-1].portfolios) == expected
+
+
 def test_v36_continuation_upgrades_only_when_it_adds_a_summary_get():
     lookup = validate_dsl(f"object {ZTFOID} from ztf via alerce", continue_from=None)
     previous = WorkflowIR.model_validate({**lookup.compilation.workflow.model_dump(), "dsl_version": 36})

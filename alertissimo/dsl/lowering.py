@@ -303,6 +303,10 @@ def _scoped_requirement_predicate(
     return and_predicates(predicates)
 
 
+def _summary_feature_reference(ref):
+    return ref.semantic_type == "summary" and "feature" in ref.field_path.split(".")
+
+
 def _initial_evidence_predicate(surface, *, record_types, graph=None):
     """Initial conditions requiring shared evidence, proved separately per pair."""
     sources = _candidate_sources(surface)
@@ -354,9 +358,12 @@ def _initial_evidence_predicate(surface, *, record_types, graph=None):
             or contains_collection_predicate(predicate)
             or validate_step_capabilities(candidate, graph).status == "supported"):
             return None
-    classification_only = all(ref.semantic_type in {"summary", "classification"}
-                              for ref in iter_semantic_references(predicate))
-    if classification_only:
+    references = tuple(iter_semantic_references(predicate))
+    classification_only = all(ref.semantic_type in {"summary", "classification"} for ref in references)
+    if classification_only and not (
+        any(_summary_feature_reference(ref) for ref in references)
+        and all(ref.semantic_type == "summary" for ref in references)
+    ):
         try:
             candidate, _ = _candidate_operation(surface, record_types=record_types)
         except SurfaceLoweringError:
@@ -469,11 +476,13 @@ def _append_pair_initial_evidence(steps, predicate, graph, surface, record_types
     for ref in references:
         label = ref.qualified_record_type + ("." + ref.field_path if ref.field_path else "")
         needs_headline = label in headline_labels - retrieved_headlines
-        if (label not in missing and not needs_headline) or ref.semantic_type == "summary":
+        if label not in missing and not needs_headline:
+            continue
+        if ref.semantic_type == "summary" and not _summary_feature_reference(ref):
             continue
         channel = ref.channel or surface.candidates.broker
         producer = ref.producer
-        if ref.semantic_type in {"measurement", "lightcurve"} and producer in surface.candidates.origins:
+        if ref.semantic_type in {"summary", "measurement", "lightcurve"} and producer in surface.candidates.origins:
             producer = None
         if ref.semantic_type == "classification":
             producer = None  # Retain alternatives needed by the whole condition.
