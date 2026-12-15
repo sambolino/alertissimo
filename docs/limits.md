@@ -10,7 +10,7 @@ One row is one item returned by a provider. ALeRCE and Lasair object queries ret
 
 **Run-wide evidence budgets.** Alertissimo warns above 200 planned evidence calls and fails before exceeding 1000 actual evidence calls. A latest walk has its own ceiling of 1000 evidence calls. A policy stop means the search stopped before completeness was established.
 
-The weekly audit checks declared requests and records availability. It reports differences for review and leaves the declarations for a normal PR.
+The weekly audit checks declared requests and records availability. A failed probe records its failure class and retains the last verification. The audit reports differences for review and leaves the declarations for a normal PR.
 Before merging an audit draft, the maintainer runs or approves the Documentation pages workflow on the draft branch and checks that it passes.
 
 ## alerce / LSST

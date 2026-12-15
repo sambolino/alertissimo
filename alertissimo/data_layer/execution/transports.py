@@ -13,14 +13,19 @@ from urllib.request import Request, urlopen
 from .models import EndpointSpec, TransportResult
 
 
-def http_error_detail(error: Exception) -> tuple[int | None, str]:
-    """Extract transport status and a bounded response detail for classification."""
-    response = getattr(error, "response", None)
-    status = getattr(response, "status_code", None)
+def http_error_status(error: Exception) -> int | None:
+    """Extract the status without reading response text."""
+    status = getattr(getattr(error, "response", None), "status_code", None)
     if type(status) is not int:
         status = getattr(error, "code", None)
-    if type(status) is not int or not 400 <= status < 500:
-        return status if type(status) is int else None, ""
+    return status if type(status) is int and 100 <= status <= 599 else None
+
+
+def http_error_detail(error: Exception) -> tuple[int | None, str]:
+    """Extract transport status and a bounded response detail for classification."""
+    status = http_error_status(error)
+    if status is None or not 400 <= status < 500:
+        return status, ""
     if isinstance(error, HTTPError):
         # Peek when available so an unrelated failure leaves its body readable.
         stream = getattr(error, "fp", None)
@@ -29,7 +34,7 @@ def http_error_detail(error: Exception) -> tuple[int | None, str]:
         except (OSError, ValueError):
             return status, ""
         return status, data[:8192].decode("utf-8", "replace")
-    detail = getattr(response, "text", "") or getattr(error, "message", "")
+    detail = getattr(getattr(error, "response", None), "text", "") or getattr(error, "message", "")
     return status, str(detail)[:8192]
 
 
