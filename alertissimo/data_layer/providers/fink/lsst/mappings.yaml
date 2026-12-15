@@ -2,6 +2,10 @@
 broker: fink
 origin: lsst
 payloads:
+  cutouts_array:
+    endpoint: cutouts_array
+    path: .
+    object_partition: {mode: single}
   sources:
     endpoint: sources
     path: "[]"
@@ -744,7 +748,20 @@ mappings:
   - sso#r:topo_vz
   measurement@lsst:fink.solar_system.topocentric.velocity.total:
   - sso#r:topo_vtot
+  data_product@lsst:fink.identity.object_id:
+  - cutouts_array#object_id
+  data_product@lsst:fink.identity.source_id:
+  - cutouts_array#source_id
+  data_product@lsst:fink.time.mjd:
+  - cutouts_array#mjd
+  data_product@lsst:fink.type:
+  - cutouts_array#type
+  data_product@lsst:fink.format:
+  - cutouts_array#format
   data_product@lsst:fink.payload:
+  - cutouts_array#b:cutoutScience
+  - cutouts_array#b:cutoutTemplate
+  - cutouts_array#b:cutoutDifference
   - cutouts#b:cutoutScience
   - cutouts#b:cutoutTemplate
   - cutouts#b:cutoutDifference
@@ -1053,6 +1070,10 @@ mappings:
   - sources#r:templateMjdMax
   - conesearch#r:templateMjdMax
 transforms:
+  data_product@lsst:fink.payload:
+    cutouts_array#b:cutoutScience: {object_key: science}
+    cutouts_array#b:cutoutTemplate: {object_key: template}
+    cutouts_array#b:cutoutDifference: {object_key: difference}
   measurement@lsst:fink.reference_image.time.first_mjd:
     sources#r:templateMjdMin: &template_first_mjd
       skip_null: true

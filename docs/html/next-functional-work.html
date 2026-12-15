@@ -743,9 +743,13 @@ products, quantity/kind/limits and evidence outcomes distinct.</p>
 critical live/replay/continuation flows and scientific boundary checks. No replacement
 framework or hosted session/database/service architecture.</p>
 <h2 id="9-cutouts-last-required-feature-expansion">9. Cutouts — last required feature expansion<a class="headerlink" href="#9-cutouts-last-required-feature-expansion" title="Link to this section">#</a></h2>
-<p><strong>Current:</strong> Fink/ZTF object-centric <code>data_product</code> plans. ALeRCE products lack mapped
-material; Fink/LSST is alert-targeted; Lasair/ANTARES have no admitted product Get
-in the checked contract.</p>
+<p><strong>Current:</strong> Fink and ALeRCE admit object-level <code>data_product</code> stamp arrays on both
+surveys. Fink/ZTF uses its latest archived alert. Fink/LSST and both ALeRCE
+routes select the latest detection by observation time, breaking ties with the
+higher native source ID. The combined receipt retains the source lookup and
+stamp material. The product identifies the selected source and carries science,
+template and difference arrays. An unavailable or incomplete latest triplet
+fails the required call. Lasair and ANTARES link products remain pending.</p>
 <p><strong>Target/work:</strong> investigate verified native stamps/image links/thumbnails and
 ownership after higher-priority work. Reuse existing data-product structures/enums.</p>
 <p><strong>Completion:</strong> truthful admitted routes, normalized products, shape/ownership and

@@ -1193,3 +1193,6 @@ unmapped:
 - catshtm_crossmatch#VSTkids.umag.unit: *id001
 - catshtm_crossmatch#VSTkids.zbest.unit: *id001
 - catshtm_crossmatch#VSTkids.zbest.value: *id002
+- get_stamps_array#detections:
+    reason: bookkeeping
+    note: Native source history retained to prove latest detection and stamp ownership.

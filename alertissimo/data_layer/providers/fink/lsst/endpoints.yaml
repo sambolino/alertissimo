@@ -298,6 +298,28 @@ endpoints:
     post_filter: false
     projection:
       supports_columns: false
+  cutouts_array:
+    citations: [none]
+    description: Retrieve science, template and difference image arrays for the latest detection of one object.
+    transport:
+      kind: python
+      module: alertissimo.data_layer.execution.transports
+      method: fink_lsst_latest_stamp_arrays
+    params:
+      diaObjectId:
+        type: string
+        required: true
+        bind: target_id
+        description: Survey object identifier for the source history and the selected stamps.
+    output:
+      type: object
+      item: cutout_bundle
+      required_matrices:
+      - b:cutoutScience
+      - b:cutoutTemplate
+      - b:cutoutDifference
+    server_filters: [diaObjectId]
+    post_filter: false
   schema:
     citations: [none]
     path: /api/v1/schema

@@ -66,6 +66,11 @@ recipes:
           params:
             diaObjectId: {from: step.target.ids}
   get_cutout:
+    - target_kind: object
+      calls:
+        - endpoint: cutouts_array
+          params:
+            diaObjectId: {from: step.target.ids}
     - target_kind: alert
       calls:
         - endpoint: cutouts
@@ -74,6 +79,11 @@ recipes:
             kind: {value: All}
             output-format: {value: array}
   get_data_product:
+    - target_kind: object
+      calls:
+        - endpoint: cutouts_array
+          params:
+            diaObjectId: {from: step.target.ids}
     - target_kind: alert
       calls:
         - endpoint: cutouts

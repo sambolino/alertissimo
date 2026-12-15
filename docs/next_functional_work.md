@@ -641,9 +641,13 @@ framework or hosted session/database/service architecture.
 
 ## 9. Cutouts — last required feature expansion
 
-**Current:** Fink/ZTF object-centric `data_product` plans. ALeRCE products lack mapped
-material; Fink/LSST is alert-targeted; Lasair/ANTARES have no admitted product Get
-in the checked contract.
+**Current:** Fink and ALeRCE admit object-level `data_product` stamp arrays on both
+surveys. Fink/ZTF uses its latest archived alert. Fink/LSST and both ALeRCE
+routes select the latest detection by observation time, breaking ties with the
+higher native source ID. The combined receipt retains the source lookup and
+stamp material. The product identifies the selected source and carries science,
+template and difference arrays. An unavailable or incomplete latest triplet
+fails the required call. Lasair and ANTARES link products remain pending.
 
 **Target/work:** investigate verified native stamps/image links/thumbnails and
 ownership after higher-priority work. Reuse existing data-product structures/enums.

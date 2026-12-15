@@ -24,7 +24,7 @@ def source(broker="fink", origin="ztf", tail="with enrichment"):
 
 @pytest.mark.parametrize("broker,expected", [
     ("fink", {"get_classification", "get_crossmatch", "get_data_product", "get_lightcurve"}),
-    ("alerce", {"get_classification", "get_crossmatch", "get_lightcurve"}),
+    ("alerce", {"get_classification", "get_crossmatch", "get_data_product", "get_lightcurve"}),
     ("lasair", {"get_classification", "get_crossmatch", "get_lightcurve"}),
     ("antares", {"get_classification", "get_crossmatch", "get_lightcurve"}),
 ])
@@ -60,7 +60,9 @@ def test_broker_override_and_origin_specific_availability(graph):
     )
     workflow = compile_surface_to_ir(surface, graph=graph)
     product, = [step for step in workflow.steps if step.op == "get_data_product"]
-    assert [(item.broker, item.origin) for item in product.sources] == [("fink", "ztf")]
+    assert [(item.broker, item.origin) for item in product.sources] == [
+        ("fink", "ztf"), ("fink", "lsst"),
+    ]
     lightcurve, = [step for step in workflow.steps if step.op == "get_lightcurve"]
     assert [(item.broker, item.origin) for item in lightcurve.sources] == [
         ("fink", "ztf"), ("fink", "lsst"),

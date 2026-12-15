@@ -762,6 +762,9 @@ def test_old_unqualified_selector_checks_enrichment_brokers_not_only_discovery()
 def test_alerce_enrichment_family_includes_crossmatch_with_position_owned_calls(graph, origin, missing):
     class FamilyExecutor(Executor):
         def execute(self, broker, origin, endpoint, params=None, headers=None):
+            if endpoint == "get_stamps_array":
+                payload = {"science": [[1]], "template": [[2]], "difference": [[-1]], "source_id": 123}
+                return result(payload, origin, endpoint, params, f"call:{next(self.sequence)}")
             if endpoint in {"query_probabilities", "query_lightcurve", "query_forced_photometry"}:
                 params = dict(params or {})
                 self.calls.append((endpoint, deepcopy(params)))
@@ -772,7 +775,7 @@ def test_alerce_enrichment_family_includes_crossmatch_with_position_owned_calls(
     executed = execute_dsl(f'object {executor.ids[0]} from {origin} via alerce\nwith enrichment',
                            graph=graph, executor=executor, continue_from=None)
     assert {step.op for step in executed.workflow.steps[1:]} == {
-        "get_classification", "get_crossmatch", "get_lightcurve"}
+        "get_classification", "get_crossmatch", "get_data_product", "get_lightcurve"}
     assert {summary_object_identity(p) for p in executed.portfolios} == {(origin, executor.ids[0])}
     calls = [params for endpoint, params in executor.calls if endpoint == "catshtm_crossmatch"]
     assert [(p["ra"], p["dec"], p["radius"]) for p in calls] == ([] if missing else [(188.5, 7.7, 10)])

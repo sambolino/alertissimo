@@ -2,6 +2,10 @@ broker: alerce
 origin: lsst
 description: Authoritative semantic mappings for captured ALeRCE 2.3.1 LSST payloads.
 payloads:
+  get_stamps_array:
+    endpoint: get_stamps_array
+    path: .
+    object_partition: {mode: single}
   catshtm_crossmatch:
     crossmatch_distance_tolerance_arcsec: 0.01
     endpoint: catshtm_crossmatch
@@ -102,6 +106,20 @@ payloads:
     endpoint: query_lightcurve
     description: Forced-photometry rows delegated from the light-curve bundle.
 mappings:
+  data_product@lsst:alerce.identity.object_id:
+  - get_stamps_array#object_id
+  data_product@lsst:alerce.identity.source_id:
+  - get_stamps_array#source_id
+  data_product@lsst:alerce.time.mjd:
+  - get_stamps_array#mjd
+  data_product@lsst:alerce.type:
+  - get_stamps_array#type
+  data_product@lsst:alerce.format:
+  - get_stamps_array#format
+  data_product@lsst:alerce.payload:
+  - get_stamps_array#science
+  - get_stamps_array#template
+  - get_stamps_array#difference
   # ALeRCE catsHTM footprint probes on 2026-12-13.
   # Matched-source geometry for the CRTS periodic variable catalogue.
   crossmatch@crts_periodic_variables:alerce.position.ra: [catshtm_crossmatch#CRTS_per_var.RA.value]
@@ -1148,6 +1166,10 @@ mappings:
   - query_forced_photometry#psfFluxErr
   - query_lightcurve.forced_photometry#psfFluxErr
 transforms:
+  data_product@lsst:alerce.payload:
+    get_stamps_array#science: {object_key: science}
+    get_stamps_array#template: {object_key: template}
+    get_stamps_array#difference: {object_key: difference}
   crossmatch@crts_periodic_variables:alerce.position.ra:
     catshtm_crossmatch#CRTS_per_var.RA.value: {type: to_float, requires_match: {field: CRTS_per_var.RA.unit, pattern: 'deg'}, skip_null: true}
   crossmatch@crts_periodic_variables:alerce.position.dec:

@@ -67,3 +67,6 @@ unmapped:
 - conesearch#r:z_fpFluxMeanErr: *legacy_forced_mean
 - conesearch#r:y_fpFluxMean: *legacy_forced_mean
 - conesearch#r:y_fpFluxMeanErr: *legacy_forced_mean
+- cutouts_array#sources:
+    reason: bookkeeping
+    note: Native source history retained to prove latest detection and stamp ownership.
