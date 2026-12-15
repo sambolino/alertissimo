@@ -1,0 +1,18 @@
+diff --git a/tests/test_dsl_retrieval_recipes.py b/tests/test_dsl_retrieval_recipes.py
+index 539c4a0..74f2bfb 100644
+--- a/tests/test_dsl_retrieval_recipes.py
++++ b/tests/test_dsl_retrieval_recipes.py
+@@ -26,9 +26,10 @@ def graph():
+     ("antares", "ztf", "lightcurve", "supported"),
+     ("alerce", "lsst", "lightcurve", "supported"),
+     ("fink", "ztf", "data_product", "supported"),
+-    ("fink", "lsst", "data_product", "unsupported"),
+-    ("alerce", "ztf", "data_product", "deferred"),
+-    ("alerce", "lsst", "data_product", "deferred"),
++    ("fink", "lsst", "data_product", "supported"),
++    ("alerce", "ztf", "data_product", "supported"),
++    ("alerce", "lsst", "data_product", "supported"),
++    ("lasair", "lsst", "data_product", "unsupported"),
+ ])
+ def test_retrieval_report_matches_canonical_ir(graph, broker, origin, product, status):
+     surface = parse_surface_script(
