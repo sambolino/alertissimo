@@ -73,6 +73,7 @@ def executor(monkeypatch, client):
     monkeypatch.setitem(sys.modules, "antares_client.search", SimpleNamespace(
         search=client.search, get_by_ztf_object_id=client.get_by_ztf_object_id,
     ))
+    monkeypatch.setattr("alertissimo.data_layer.execution.antares._with_catalogue_matches", lambda locus: locus)
     return RegistryEndpointExecutor()
 
 

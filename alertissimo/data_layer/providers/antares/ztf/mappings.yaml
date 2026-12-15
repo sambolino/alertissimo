@@ -58,6 +58,42 @@ payloads:
     object_partition:
       mode: field
       field: locus_id
+  locus_match_rc3:
+    endpoint: get_by_ztf_object_id
+    path: catalog_match_response.data[]
+    row_filter: {meta.catalog_name: RC3}
+    object_partition:
+      mode: single
+  locus_match_tns:
+    endpoint: get_by_ztf_object_id
+    path: catalog_match_response.data[]
+    row_filter: {meta.catalog_name: tns_public_objects}
+    object_partition:
+      mode: single
+  locus_match_twomass_xsc:
+    endpoint: get_by_ztf_object_id
+    path: catalog_match_response.data[]
+    row_filter: {meta.catalog_name: 2mass_xsc}
+    object_partition:
+      mode: single
+  locus_match_sdss_gals:
+    endpoint: get_by_ztf_object_id
+    path: catalog_match_response.data[]
+    row_filter: {meta.catalog_name: sdss_gals}
+    object_partition:
+      mode: single
+  locus_match_sdss_stars:
+    endpoint: get_by_ztf_object_id
+    path: catalog_match_response.data[]
+    row_filter: {meta.catalog_name: sdss_stars}
+    object_partition:
+      mode: single
+  locus_match_xmm_dr8:
+    endpoint: get_by_ztf_object_id
+    path: catalog_match_response.data[]
+    row_filter: {meta.catalog_name: xmm3_dr8}
+    object_partition:
+      mode: single
 mappings:
   # Locus snapshot summaries. The route and survey attribution are part of each record.
   # description: properties.num_alerts. Alert count in this locus snapshot, including non-detections. https://antares.noirlab.edu/properties
@@ -1995,6 +2031,183 @@ mappings:
   crossmatch@panstarrs_dr1:antares.photometry.z.psf.mag:
   - locus_alerts#properties.ztf_szmag1
 
+  # Public source identifier. https://heasarc.gsfc.nasa.gov/W3Browse/all/rc3.html
+  crossmatch@rc3:antares.identity.object_id:
+  - locus_match_rc3#attributes.object_name
+  # Matched catalogue row coordinate in degrees.
+  crossmatch@rc3:antares.position.ra:
+  - locus_match_rc3#attributes.ra
+  # Matched catalogue row coordinate in degrees.
+  crossmatch@rc3:antares.position.dec:
+  - locus_match_rc3#attributes.dec
+  # Native locus match separation in arcseconds at match time.
+  crossmatch@rc3:antares.separation.total:
+  - locus_match_rc3#meta.separation
+  # Public source identifier. https://www.wis-tns.org/node/41146
+  crossmatch@tns:antares.identity.object_id:
+  - locus_match_tns#attributes.object_name
+  # Matched catalogue row coordinate in degrees.
+  crossmatch@tns:antares.position.ra:
+  - locus_match_tns#attributes.ra
+  # Matched catalogue row coordinate in degrees.
+  crossmatch@tns:antares.position.dec:
+  - locus_match_tns#attributes.dec
+  # Native locus match separation in arcseconds at match time.
+  crossmatch@tns:antares.separation.total:
+  - locus_match_tns#meta.separation
+  # TNS discovery magnitude. https://www.wis-tns.org/node/41146
+  crossmatch@tns:antares.photometry.unbanded.mag:
+  - locus_match_tns#attributes.properties.discoverymag
+  # Native label of the reported TNS discovery band.
+  crossmatch@tns:antares.photometry.unbanded.band_label:
+  - locus_match_tns#attributes.properties.filter
+  # Public source identifier. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec4_5.html
+  crossmatch@twomass_xsc:antares.identity.object_id:
+  - locus_match_twomass_xsc#attributes.properties.designation
+  # Matched catalogue row coordinate in degrees.
+  crossmatch@twomass_xsc:antares.position.ra:
+  - locus_match_twomass_xsc#attributes.ra
+  # Matched catalogue row coordinate in degrees.
+  crossmatch@twomass_xsc:antares.position.dec:
+  - locus_match_twomass_xsc#attributes.dec
+  # Native locus match separation in arcseconds at match time.
+  crossmatch@twomass_xsc:antares.separation.total:
+  - locus_match_twomass_xsc#meta.separation
+  # 2MASS XSC Vega magnitude in the fiducial K-band isophotal elliptical aperture. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec4_5.html
+  crossmatch@twomass_xsc:antares.photometry.J.aperture.mag:
+  - locus_match_twomass_xsc#attributes.properties.j_m_k20fe
+  # Native magnitude uncertainty in the same aperture. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec4_5.html
+  crossmatch@twomass_xsc:antares.photometry.J.aperture.mag.error:
+  - locus_match_twomass_xsc#attributes.properties.j_msig_k20fe
+  # Extrapolated total 2MASS XSC Vega magnitude. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec4_5.html
+  crossmatch@twomass_xsc:antares.photometry.J.mag:
+  - locus_match_twomass_xsc#attributes.properties.j_m_ext
+  # Native uncertainty of the extrapolated total magnitude. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec4_5.html
+  crossmatch@twomass_xsc:antares.photometry.J.mag.error:
+  - locus_match_twomass_xsc#attributes.properties.j_msig_ext
+  # 2MASS XSC Vega magnitude in the fiducial K-band isophotal elliptical aperture. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec4_5.html
+  crossmatch@twomass_xsc:antares.photometry.H.aperture.mag:
+  - locus_match_twomass_xsc#attributes.properties.h_m_k20fe
+  # Native magnitude uncertainty in the same aperture. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec4_5.html
+  crossmatch@twomass_xsc:antares.photometry.H.aperture.mag.error:
+  - locus_match_twomass_xsc#attributes.properties.h_msig_k20fe
+  # Extrapolated total 2MASS XSC Vega magnitude. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec4_5.html
+  crossmatch@twomass_xsc:antares.photometry.H.mag:
+  - locus_match_twomass_xsc#attributes.properties.h_m_ext
+  # Native uncertainty of the extrapolated total magnitude. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec4_5.html
+  crossmatch@twomass_xsc:antares.photometry.H.mag.error:
+  - locus_match_twomass_xsc#attributes.properties.h_msig_ext
+  # 2MASS XSC Vega magnitude in the fiducial K-band isophotal elliptical aperture. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec4_5.html
+  crossmatch@twomass_xsc:antares.photometry.K.aperture.mag:
+  - locus_match_twomass_xsc#attributes.properties.k_m_k20fe
+  # Native magnitude uncertainty in the same aperture. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec4_5.html
+  crossmatch@twomass_xsc:antares.photometry.K.aperture.mag.error:
+  - locus_match_twomass_xsc#attributes.properties.k_msig_k20fe
+  # Extrapolated total 2MASS XSC Vega magnitude. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec4_5.html
+  crossmatch@twomass_xsc:antares.photometry.K.mag:
+  - locus_match_twomass_xsc#attributes.properties.k_m_ext
+  # Native uncertainty of the extrapolated total magnitude. https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec4_5.html
+  crossmatch@twomass_xsc:antares.photometry.K.mag.error:
+  - locus_match_twomass_xsc#attributes.properties.k_msig_ext
+  # Public source identifier. https://www.sdss4.org/dr12/imaging/understanding-the-imaging-data/
+  crossmatch@sdss_gals:antares.identity.object_id:
+  - locus_match_sdss_gals#attributes.properties.Objid
+  # Matched catalogue row coordinate in degrees.
+  crossmatch@sdss_gals:antares.position.ra:
+  - locus_match_sdss_gals#attributes.ra
+  # Matched catalogue row coordinate in degrees.
+  crossmatch@sdss_gals:antares.position.dec:
+  - locus_match_sdss_gals#attributes.dec
+  # Native locus match separation in arcseconds at match time.
+  crossmatch@sdss_gals:antares.separation.total:
+  - locus_match_sdss_gals#meta.separation
+  # SDSS Petrosian magnitude. https://www.sdss4.org/dr12/imaging/understanding-the-imaging-data/
+  crossmatch@sdss_gals:antares.photometry.u.aperture.mag:
+  - locus_match_sdss_gals#attributes.properties.petroMag_u
+  # Native Petrosian magnitude uncertainty. https://www.sdss4.org/dr12/imaging/understanding-the-imaging-data/
+  crossmatch@sdss_gals:antares.photometry.u.aperture.mag.error:
+  - locus_match_sdss_gals#attributes.properties.petroMagErr_u
+  # SDSS Petrosian magnitude. https://www.sdss4.org/dr12/imaging/understanding-the-imaging-data/
+  crossmatch@sdss_gals:antares.photometry.g.aperture.mag:
+  - locus_match_sdss_gals#attributes.properties.petroMag_g
+  # Native Petrosian magnitude uncertainty. https://www.sdss4.org/dr12/imaging/understanding-the-imaging-data/
+  crossmatch@sdss_gals:antares.photometry.g.aperture.mag.error:
+  - locus_match_sdss_gals#attributes.properties.petroMagErr_g
+  # SDSS Petrosian magnitude. https://www.sdss4.org/dr12/imaging/understanding-the-imaging-data/
+  crossmatch@sdss_gals:antares.photometry.r.aperture.mag:
+  - locus_match_sdss_gals#attributes.properties.petroMag_r
+  # Native Petrosian magnitude uncertainty. https://www.sdss4.org/dr12/imaging/understanding-the-imaging-data/
+  crossmatch@sdss_gals:antares.photometry.r.aperture.mag.error:
+  - locus_match_sdss_gals#attributes.properties.petroMagErr_r
+  # SDSS Petrosian magnitude. https://www.sdss4.org/dr12/imaging/understanding-the-imaging-data/
+  crossmatch@sdss_gals:antares.photometry.i.aperture.mag:
+  - locus_match_sdss_gals#attributes.properties.petroMag_i
+  # Native Petrosian magnitude uncertainty. https://www.sdss4.org/dr12/imaging/understanding-the-imaging-data/
+  crossmatch@sdss_gals:antares.photometry.i.aperture.mag.error:
+  - locus_match_sdss_gals#attributes.properties.petroMagErr_i
+  # SDSS Petrosian magnitude. https://www.sdss4.org/dr12/imaging/understanding-the-imaging-data/
+  crossmatch@sdss_gals:antares.photometry.z.aperture.mag:
+  - locus_match_sdss_gals#attributes.properties.petroMag_z
+  # Native Petrosian magnitude uncertainty. https://www.sdss4.org/dr12/imaging/understanding-the-imaging-data/
+  crossmatch@sdss_gals:antares.photometry.z.aperture.mag.error:
+  - locus_match_sdss_gals#attributes.properties.petroMagErr_z
+  # Public source identifier. https://www.sdss4.org/dr12/imaging/understanding-the-imaging-data/
+  crossmatch@sdss_stars:antares.identity.object_id:
+  - locus_match_sdss_stars#attributes.properties.Objid
+  # Matched catalogue row coordinate in degrees.
+  crossmatch@sdss_stars:antares.position.ra:
+  - locus_match_sdss_stars#attributes.ra
+  # Matched catalogue row coordinate in degrees.
+  crossmatch@sdss_stars:antares.position.dec:
+  - locus_match_sdss_stars#attributes.dec
+  # Native locus match separation in arcseconds at match time.
+  crossmatch@sdss_stars:antares.separation.total:
+  - locus_match_sdss_stars#meta.separation
+  # SDSS Petrosian magnitude. https://www.sdss4.org/dr12/imaging/understanding-the-imaging-data/
+  crossmatch@sdss_stars:antares.photometry.u.aperture.mag:
+  - locus_match_sdss_stars#attributes.properties.petroMag_u
+  # Native Petrosian magnitude uncertainty. https://www.sdss4.org/dr12/imaging/understanding-the-imaging-data/
+  crossmatch@sdss_stars:antares.photometry.u.aperture.mag.error:
+  - locus_match_sdss_stars#attributes.properties.petroMagErr_u
+  # SDSS Petrosian magnitude. https://www.sdss4.org/dr12/imaging/understanding-the-imaging-data/
+  crossmatch@sdss_stars:antares.photometry.g.aperture.mag:
+  - locus_match_sdss_stars#attributes.properties.petroMag_g
+  # Native Petrosian magnitude uncertainty. https://www.sdss4.org/dr12/imaging/understanding-the-imaging-data/
+  crossmatch@sdss_stars:antares.photometry.g.aperture.mag.error:
+  - locus_match_sdss_stars#attributes.properties.petroMagErr_g
+  # SDSS Petrosian magnitude. https://www.sdss4.org/dr12/imaging/understanding-the-imaging-data/
+  crossmatch@sdss_stars:antares.photometry.r.aperture.mag:
+  - locus_match_sdss_stars#attributes.properties.petroMag_r
+  # Native Petrosian magnitude uncertainty. https://www.sdss4.org/dr12/imaging/understanding-the-imaging-data/
+  crossmatch@sdss_stars:antares.photometry.r.aperture.mag.error:
+  - locus_match_sdss_stars#attributes.properties.petroMagErr_r
+  # SDSS Petrosian magnitude. https://www.sdss4.org/dr12/imaging/understanding-the-imaging-data/
+  crossmatch@sdss_stars:antares.photometry.i.aperture.mag:
+  - locus_match_sdss_stars#attributes.properties.petroMag_i
+  # Native Petrosian magnitude uncertainty. https://www.sdss4.org/dr12/imaging/understanding-the-imaging-data/
+  crossmatch@sdss_stars:antares.photometry.i.aperture.mag.error:
+  - locus_match_sdss_stars#attributes.properties.petroMagErr_i
+  # SDSS Petrosian magnitude. https://www.sdss4.org/dr12/imaging/understanding-the-imaging-data/
+  crossmatch@sdss_stars:antares.photometry.z.aperture.mag:
+  - locus_match_sdss_stars#attributes.properties.petroMag_z
+  # Native Petrosian magnitude uncertainty. https://www.sdss4.org/dr12/imaging/understanding-the-imaging-data/
+  crossmatch@sdss_stars:antares.photometry.z.aperture.mag.error:
+  - locus_match_sdss_stars#attributes.properties.petroMagErr_z
+  # Public source identifier. https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/IX/55
+  crossmatch@xmm_dr8:antares.identity.object_id:
+  - locus_match_xmm_dr8#attributes.properties.iauname
+  # Detection identifier within the 3XMM-DR8 catalogue. https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/IX/55
+  crossmatch@xmm_dr8:antares.identity.source_id:
+  - locus_match_xmm_dr8#attributes.properties.detid
+  # Matched catalogue row coordinate in degrees.
+  crossmatch@xmm_dr8:antares.position.ra:
+  - locus_match_xmm_dr8#attributes.ra
+  # Matched catalogue row coordinate in degrees.
+  crossmatch@xmm_dr8:antares.position.dec:
+  - locus_match_xmm_dr8#attributes.dec
+  # Native locus match separation in arcseconds at match time.
+  crossmatch@xmm_dr8:antares.separation.total:
+  - locus_match_xmm_dr8#meta.separation
 transforms:
   measurement@ztf:antares.image_metrics.aimage:
     locus_alerts#properties.ztf_aimage: {skip_null: true}
@@ -2702,3 +2915,121 @@ transforms:
       skip_null: true
       note: The standard-aperture flag bit 32 denotes a 95% brightness upper limit. Test that bit only; bit 8 alone is not sufficient to assert
         an aperture limit. The band-level upper_limit independently describes primary profile-fit photometry. https://irsa.ipac.caltech.edu/data/WISE/docs/release/AllWISE/expsup/sec2_1a.html
+  crossmatch@rc3:antares.identity.object_id:
+    locus_match_rc3#attributes.object_name: {type: to_string_strip, skip_null: true, skip_empty: true}
+  crossmatch@rc3:antares.position.ra:
+    locus_match_rc3#attributes.ra: {type: to_float, skip_null: true}
+  crossmatch@rc3:antares.position.dec:
+    locus_match_rc3#attributes.dec: {type: to_float, skip_null: true}
+  crossmatch@rc3:antares.separation.total:
+    locus_match_rc3#meta.separation: {type: to_float, skip_null: true}
+  crossmatch@tns:antares.identity.object_id:
+    locus_match_tns#attributes.object_name: {type: to_string_strip, skip_null: true, skip_empty: true}
+  crossmatch@tns:antares.position.ra:
+    locus_match_tns#attributes.ra: {type: to_float, skip_null: true}
+  crossmatch@tns:antares.position.dec:
+    locus_match_tns#attributes.dec: {type: to_float, skip_null: true}
+  crossmatch@tns:antares.separation.total:
+    locus_match_tns#meta.separation: {type: to_float, skip_null: true}
+  crossmatch@tns:antares.photometry.unbanded.mag:
+    locus_match_tns#attributes.properties.discoverymag: {type: to_float, skip_null: true}
+  crossmatch@tns:antares.photometry.unbanded.band_label:
+    locus_match_tns#attributes.properties.filter: {type: to_string_strip, skip_null: true, skip_empty: true, requires: [attributes.properties.discoverymag]}
+  crossmatch@twomass_xsc:antares.identity.object_id:
+    locus_match_twomass_xsc#attributes.properties.designation: {type: to_string_strip, skip_null: true, skip_empty: true}
+  crossmatch@twomass_xsc:antares.position.ra:
+    locus_match_twomass_xsc#attributes.ra: {type: to_float, skip_null: true}
+  crossmatch@twomass_xsc:antares.position.dec:
+    locus_match_twomass_xsc#attributes.dec: {type: to_float, skip_null: true}
+  crossmatch@twomass_xsc:antares.separation.total:
+    locus_match_twomass_xsc#meta.separation: {type: to_float, skip_null: true}
+  crossmatch@twomass_xsc:antares.photometry.J.aperture.mag:
+    locus_match_twomass_xsc#attributes.properties.j_m_k20fe: {type: to_float, skip_null: true}
+  crossmatch@twomass_xsc:antares.photometry.J.aperture.mag.error:
+    locus_match_twomass_xsc#attributes.properties.j_msig_k20fe: {type: positive_float, skip_null: true, requires: [attributes.properties.j_m_k20fe]}
+  crossmatch@twomass_xsc:antares.photometry.J.mag:
+    locus_match_twomass_xsc#attributes.properties.j_m_ext: {type: to_float, skip_null: true}
+  crossmatch@twomass_xsc:antares.photometry.J.mag.error:
+    locus_match_twomass_xsc#attributes.properties.j_msig_ext: {type: positive_float, skip_null: true, requires: [attributes.properties.j_m_ext]}
+  crossmatch@twomass_xsc:antares.photometry.H.aperture.mag:
+    locus_match_twomass_xsc#attributes.properties.h_m_k20fe: {type: to_float, skip_null: true}
+  crossmatch@twomass_xsc:antares.photometry.H.aperture.mag.error:
+    locus_match_twomass_xsc#attributes.properties.h_msig_k20fe: {type: positive_float, skip_null: true, requires: [attributes.properties.h_m_k20fe]}
+  crossmatch@twomass_xsc:antares.photometry.H.mag:
+    locus_match_twomass_xsc#attributes.properties.h_m_ext: {type: to_float, skip_null: true}
+  crossmatch@twomass_xsc:antares.photometry.H.mag.error:
+    locus_match_twomass_xsc#attributes.properties.h_msig_ext: {type: positive_float, skip_null: true, requires: [attributes.properties.h_m_ext]}
+  crossmatch@twomass_xsc:antares.photometry.K.aperture.mag:
+    locus_match_twomass_xsc#attributes.properties.k_m_k20fe: {type: to_float, skip_null: true}
+  crossmatch@twomass_xsc:antares.photometry.K.aperture.mag.error:
+    locus_match_twomass_xsc#attributes.properties.k_msig_k20fe: {type: positive_float, skip_null: true, requires: [attributes.properties.k_m_k20fe]}
+  crossmatch@twomass_xsc:antares.photometry.K.mag:
+    locus_match_twomass_xsc#attributes.properties.k_m_ext: {type: to_float, skip_null: true}
+  crossmatch@twomass_xsc:antares.photometry.K.mag.error:
+    locus_match_twomass_xsc#attributes.properties.k_msig_ext: {type: positive_float, skip_null: true, requires: [attributes.properties.k_m_ext]}
+  crossmatch@sdss_gals:antares.identity.object_id:
+    locus_match_sdss_gals#attributes.properties.Objid: {type: to_string_strip, skip_null: true, skip_empty: true}
+  crossmatch@sdss_gals:antares.position.ra:
+    locus_match_sdss_gals#attributes.ra: {type: to_float, skip_null: true}
+  crossmatch@sdss_gals:antares.position.dec:
+    locus_match_sdss_gals#attributes.dec: {type: to_float, skip_null: true}
+  crossmatch@sdss_gals:antares.separation.total:
+    locus_match_sdss_gals#meta.separation: {type: to_float, skip_null: true}
+  crossmatch@sdss_gals:antares.photometry.u.aperture.mag:
+    locus_match_sdss_gals#attributes.properties.petroMag_u: {type: to_float, skip_null: true}
+  crossmatch@sdss_gals:antares.photometry.u.aperture.mag.error:
+    locus_match_sdss_gals#attributes.properties.petroMagErr_u: {type: positive_float, skip_null: true, requires: [attributes.properties.petroMag_u]}
+  crossmatch@sdss_gals:antares.photometry.g.aperture.mag:
+    locus_match_sdss_gals#attributes.properties.petroMag_g: {type: to_float, skip_null: true}
+  crossmatch@sdss_gals:antares.photometry.g.aperture.mag.error:
+    locus_match_sdss_gals#attributes.properties.petroMagErr_g: {type: positive_float, skip_null: true, requires: [attributes.properties.petroMag_g]}
+  crossmatch@sdss_gals:antares.photometry.r.aperture.mag:
+    locus_match_sdss_gals#attributes.properties.petroMag_r: {type: to_float, skip_null: true}
+  crossmatch@sdss_gals:antares.photometry.r.aperture.mag.error:
+    locus_match_sdss_gals#attributes.properties.petroMagErr_r: {type: positive_float, skip_null: true, requires: [attributes.properties.petroMag_r]}
+  crossmatch@sdss_gals:antares.photometry.i.aperture.mag:
+    locus_match_sdss_gals#attributes.properties.petroMag_i: {type: to_float, skip_null: true}
+  crossmatch@sdss_gals:antares.photometry.i.aperture.mag.error:
+    locus_match_sdss_gals#attributes.properties.petroMagErr_i: {type: positive_float, skip_null: true, requires: [attributes.properties.petroMag_i]}
+  crossmatch@sdss_gals:antares.photometry.z.aperture.mag:
+    locus_match_sdss_gals#attributes.properties.petroMag_z: {type: to_float, skip_null: true}
+  crossmatch@sdss_gals:antares.photometry.z.aperture.mag.error:
+    locus_match_sdss_gals#attributes.properties.petroMagErr_z: {type: positive_float, skip_null: true, requires: [attributes.properties.petroMag_z]}
+  crossmatch@sdss_stars:antares.identity.object_id:
+    locus_match_sdss_stars#attributes.properties.Objid: {type: to_string_strip, skip_null: true, skip_empty: true}
+  crossmatch@sdss_stars:antares.position.ra:
+    locus_match_sdss_stars#attributes.ra: {type: to_float, skip_null: true}
+  crossmatch@sdss_stars:antares.position.dec:
+    locus_match_sdss_stars#attributes.dec: {type: to_float, skip_null: true}
+  crossmatch@sdss_stars:antares.separation.total:
+    locus_match_sdss_stars#meta.separation: {type: to_float, skip_null: true}
+  crossmatch@sdss_stars:antares.photometry.u.aperture.mag:
+    locus_match_sdss_stars#attributes.properties.petroMag_u: {type: to_float, skip_null: true}
+  crossmatch@sdss_stars:antares.photometry.u.aperture.mag.error:
+    locus_match_sdss_stars#attributes.properties.petroMagErr_u: {type: positive_float, skip_null: true, requires: [attributes.properties.petroMag_u]}
+  crossmatch@sdss_stars:antares.photometry.g.aperture.mag:
+    locus_match_sdss_stars#attributes.properties.petroMag_g: {type: to_float, skip_null: true}
+  crossmatch@sdss_stars:antares.photometry.g.aperture.mag.error:
+    locus_match_sdss_stars#attributes.properties.petroMagErr_g: {type: positive_float, skip_null: true, requires: [attributes.properties.petroMag_g]}
+  crossmatch@sdss_stars:antares.photometry.r.aperture.mag:
+    locus_match_sdss_stars#attributes.properties.petroMag_r: {type: to_float, skip_null: true}
+  crossmatch@sdss_stars:antares.photometry.r.aperture.mag.error:
+    locus_match_sdss_stars#attributes.properties.petroMagErr_r: {type: positive_float, skip_null: true, requires: [attributes.properties.petroMag_r]}
+  crossmatch@sdss_stars:antares.photometry.i.aperture.mag:
+    locus_match_sdss_stars#attributes.properties.petroMag_i: {type: to_float, skip_null: true}
+  crossmatch@sdss_stars:antares.photometry.i.aperture.mag.error:
+    locus_match_sdss_stars#attributes.properties.petroMagErr_i: {type: positive_float, skip_null: true, requires: [attributes.properties.petroMag_i]}
+  crossmatch@sdss_stars:antares.photometry.z.aperture.mag:
+    locus_match_sdss_stars#attributes.properties.petroMag_z: {type: to_float, skip_null: true}
+  crossmatch@sdss_stars:antares.photometry.z.aperture.mag.error:
+    locus_match_sdss_stars#attributes.properties.petroMagErr_z: {type: positive_float, skip_null: true, requires: [attributes.properties.petroMag_z]}
+  crossmatch@xmm_dr8:antares.identity.object_id:
+    locus_match_xmm_dr8#attributes.properties.iauname: {type: to_string_strip, skip_null: true, skip_empty: true}
+  crossmatch@xmm_dr8:antares.identity.source_id:
+    locus_match_xmm_dr8#attributes.properties.detid: {type: to_string_strip, skip_null: true, skip_empty: true}
+  crossmatch@xmm_dr8:antares.position.ra:
+    locus_match_xmm_dr8#attributes.ra: {type: to_float, skip_null: true}
+  crossmatch@xmm_dr8:antares.position.dec:
+    locus_match_xmm_dr8#attributes.dec: {type: to_float, skip_null: true}
+  crossmatch@xmm_dr8:antares.separation.total:
+    locus_match_xmm_dr8#meta.separation: {type: to_float, skip_null: true}

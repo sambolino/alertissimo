@@ -113,21 +113,24 @@ The matrix below lists every catalogue producer that at least one pair can deliv
 | `nvss` | P | P |  |  |  |  |  |  |
 | `panstarrs_dr1` |  |  | IML |  | IPMZLH | IPMZLH | IML |  |
 | `ptf_photometric_catalogue` | PM | PM |  |  |  |  |  |  |
+| `rc3` |  |  |  |  |  |  | IP |  |
 | `rosat_fsc` | P | P |  |  |  |  |  |  |
 | `sdss` |  |  |  |  | IPMZLH | IPMZLH |  |  |
 | `sdss_2mass_ps1` |  |  |  |  | IPMZLH | IPMZLH |  |  |
 | `sdss_dr10` | PML | PML |  |  |  |  |  |  |
 | `sdss_dr12` |  |  |  |  | IPMZLH | IPMZLH |  |  |
 | `sdss_dr14_spectroscopic` | PM | PM |  |  |  |  |  |  |
+| `sdss_gals` |  |  |  |  |  |  | IPM | IPM |
 | `sdss_milliquas_gaia_desi_ps1` |  |  |  |  | IPMZLH | IPMZLH |  |  |
+| `sdss_stars` |  |  |  |  |  |  | IPM | IPM |
 | `simbad` |  |  | L | L |  |  |  |  |
 | `skymapper` | P | P |  |  |  |  |  |  |
 | `spicy` |  |  | IL | L |  |  |  |  |
 | `spitzer_irac_gc` | PM | PM |  |  |  |  |  |  |
 | `spitzer_sage` | PM | PM |  |  |  |  |  |  |
-| `tns` |  |  | L | IZL | IPMZ | IP |  |  |
+| `tns` |  |  | L | IZL | IPMZ | IP | IPM | IPM |
 | `twomass_psc` | PAM | PAM |  |  | IPMZLH | IPMZLH | IPAML |  |
-| `twomass_xsc` | PM | PM |  |  | IPMZLH | IPMZLH |  |  |
+| `twomass_xsc` | PM | PM |  |  | IPMZLH | IPMZLH | IPM | IPM |
 | `ucac4` | IP | IP |  |  |  |  |  |  |
 | `ukidss_dr10` | PL | PL |  |  |  |  |  |  |
 | `unwise` | PM | PM |  |  |  |  |  |  |
@@ -137,6 +140,7 @@ The matrix below lists every catalogue producer that at least one pair can deliv
 | `vsx` | P | P | L | L |  |  |  |  |
 | `wise_allsky` | PM | PM |  |  |  |  |  |  |
 | `xmm_dr7` | P | P |  |  |  |  |  |  |
+| `xmm_dr8` |  |  |  |  |  |  | IP |  |
 
 Letters: **I** identity; **P** position; **A** astrometry and physical parameters; **M** photometry; **Z** redshift or distance; **L** the catalogue's own label or classifier output; **H** a broker hypothesis about the transient; **·** matched, with only separation or bookkeeping mapped.
 <!-- /generated:crossmatch-matrix -->

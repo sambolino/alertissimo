@@ -274,6 +274,9 @@ producers:
   random_forest_snia:
     references:
     - fink_classifier_benchmarks
+  rc3:
+    references:
+    - devaucouleurs1991rc3
   rosat_fsc:
     references:
     - voges2000rosat
@@ -297,6 +300,12 @@ producers:
     references:
     - york2000sdss
     - abolfathi2018sdssdr14
+  sdss_gals:
+    references:
+    - york2000sdss
+  sdss_stars:
+    references:
+    - york2000sdss
   sdss_milliquas_gaia_desi_ps1:
     references:
     - york2000sdss
@@ -393,6 +402,10 @@ producers:
   xmm_dr7:
     references:
     - rosen2016xmm
+  xmm_dr8:
+    references:
+    - rosen2016xmm
+    - xmm2018dr8
 references:
   vujcic2026alertissimo:
     text: Vujčić, Srećković & Babarogić (2026). Alertissimo - a tool for orchestration of LSST broker streams. Contributions
@@ -654,6 +667,16 @@ references:
       title: 'Superphot+: Realtime Fitting and Classification of Supernova Light Curves'
       author: de Soto and others
       year: '2024'
+  devaucouleurs1991rc3:
+    text: de Vaucouleurs et al. (1991). Third Reference Catalogue of Bright Galaxies.
+    verified: true
+    citation_page: https://heasarc.gsfc.nasa.gov/W3Browse/all/rc3.html
+    verified_on: '2026-12-13'
+    bibtex:
+      entry_type: book
+      title: Third Reference Catalogue of Bright Galaxies
+      author: de Vaucouleurs and others
+      year: '1991'
   dey2019legacy:
     text: Dey et al. (2019). Overview of the DESI Legacy Imaging Surveys. The Astronomical Journal.
     verified: true
@@ -1315,6 +1338,15 @@ references:
       year: '2010'
       title: 'The Wide-field Infrared Survey Explorer (WISE): Mission Description and Initial On-orbit Performance'
       journal: The Astronomical Journal
+  xmm2018dr8:
+    text: XMM-Newton Survey Science Centre (2018). 3XMM-DR8. VizieR IX/55.
+    verified: true
+    citation_page: https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/IX/55
+    verified_on: '2026-12-13'
+    bibtex:
+      title: XMM-Newton Serendipitous Source Catalogue 3XMM-DR8
+      author: '{XMM-Newton Survey Science Centre}'
+      year: '2018'
   york2000sdss:
     text: 'York et al. (2000). The Sloan Digital Sky Survey: Technical Summary. The Astronomical Journal.'
     verified: true

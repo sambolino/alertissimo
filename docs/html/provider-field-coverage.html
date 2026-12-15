@@ -109,6 +109,7 @@
 <li><a href="#required-audit-trail">Required audit trail</a></li>
 <li><a href="#phase-2-item-10-names-assertion-coverage-and-routes">Phase 2 item 10: names, assertion coverage and routes</a><ul>
 <li><a href="#sherlock-catalogue-names-from-the-december-12-ztf-set">Sherlock catalogue names from the December 12 ZTF set</a></li>
+<li><a href="#antares-locus-catalogue-matches-from-the-december-documentation-set">ANTARES locus catalogue matches from the December documentation set</a></li>
 <li><a href="#alerce-catshtm-associations">ALeRCE catsHTM associations</a></li>
 </ul>
 </li>
@@ -2573,6 +2574,75 @@ row and the row's fields stay on that record.</p>
 <code>DESI</code>. The 12 December Rubin set returned HTTP 400 at capture time. The new
 labels use the same Sherlock mapping on Rubin and are exercised offline against
 its object and Sherlock response shapes.</p>
+<h3 id="antares-locus-catalogue-matches-from-the-december-documentation-set">ANTARES locus catalogue matches from the December documentation set<a class="headerlink" href="#antares-locus-catalogue-matches-from-the-december-documentation-set" title="Link to this section">#</a></h3>
+<p>The survey object-ID lookups preserve the ANTARES catalogue-match response in
+their receipts. The existing SDK property groups come from the same response.
+The native locus <code>catalogs</code> list can differ from the match rows, so the receipt's
+rows determine what is available for normalization and replay. See the
+<a href="https://github.com/sambolino/alertissimo/blob/main/tests/fixtures/antares/catalogue_matches_20261213.json">13 December captures</a>.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>ANTARES label</th>
+<th>Producer</th>
+<th>Positive capture</th>
+<th>Reviewed fields</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>RC3</code></td>
+<td><code>rc3</code></td>
+<td>SN 2023ixf, ZTF</td>
+<td>PGC name, matched position and separation. <a href="https://heasarc.gsfc.nasa.gov/W3Browse/all/rc3.html">RC3</a></td>
+</tr>
+<tr>
+<td><code>tns_public_objects</code></td>
+<td><code>tns</code></td>
+<td>SN 2023ixf and other ZTF and Rubin loci</td>
+<td>TNS name, matched position, separation and discovery magnitude with its native filter label when present. <a href="https://www.wis-tns.org/content/faq">TNS</a></td>
+</tr>
+<tr>
+<td><code>sdss_gals</code></td>
+<td><code>sdss_gals</code></td>
+<td>AT 2026ekf, ZTF and Rubin</td>
+<td>SDSS ObjID, matched position, separation and Petrosian <code>ugriz</code> magnitudes and errors. <a href="https://www.sdss4.org/dr12/imaging/understanding-the-imaging-data/">SDSS photometry</a></td>
+</tr>
+<tr>
+<td><code>sdss_stars</code></td>
+<td><code>sdss_stars</code></td>
+<td>SN 2026gzf, ZTF and Rubin</td>
+<td>SDSS ObjID, matched position, separation and Petrosian <code>ugriz</code> magnitudes and errors. <a href="https://www.sdss4.org/dr12/imaging/understanding-the-imaging-data/">SDSS photometry</a></td>
+</tr>
+<tr>
+<td><code>2mass_xsc</code></td>
+<td><code>twomass_xsc</code></td>
+<td>3C 273 on ZTF and AT 2026pab on ZTF and Rubin</td>
+<td>Designation, matched position, separation, fiducial elliptical-aperture and extrapolated total Vega <code>J</code>, <code>H</code> and <code>K</code> magnitudes and errors. <a href="https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec4_5.html">2MASS XSC photometry</a></td>
+</tr>
+<tr>
+<td><code>xmm3_dr8</code></td>
+<td><code>xmm_dr8</code></td>
+<td>3C 273, ZTF</td>
+<td>One source name across seven matched detections, each retaining its own detection ID, position and separation. <a href="https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/IX/55">3XMM-DR8</a></td>
+</tr>
+<tr>
+<td><code>galex</code></td>
+<td>Pending a positive match row</td>
+<td>The 3C 273 locus lists GALEX. Its match response contains no GALEX row.</td>
+<td>The catalogue roster stays in the receipt.</td>
+</tr>
+</tbody>
+</table>
+</div><p>The native <code>meta.separation</code> is in arcseconds and can differ from an angular
+distance recomputed from the current locus coordinates. For example, the
+3C 273 2MASS row has a reported 1.418″ separation and a 2.053″ offset from
+the current locus position. The two SDSS views have unestablished releases.
+The TNS associations describe positional matches, including the TNS row
+near 3C 273. They do not supply a candidate classification. The remaining
+properties of the reviewed rows, including X-ray photometry and diagnostics,
+are accounted for in the per-survey ledgers. A Chandra detection also appears
+in the 3C 273 response and stays in the receipt.</p>
 <h3 id="alerce-catshtm-associations">ALeRCE catsHTM associations<a class="headerlink" href="#alerce-catshtm-associations" title="Link to this section">#</a></h3>
 <p><code>with crossmatch via alerce</code> uses one <code>catshtm_crossmatch</code> call <strong>per candidate</strong>
 at <code>candidate.summary.position.ra/dec</code>, through the position owner also used by

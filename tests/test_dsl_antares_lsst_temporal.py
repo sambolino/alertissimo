@@ -106,6 +106,7 @@ def graph():
 @pytest.fixture(autouse=True)
 def offline(monkeypatch):
     from astropy.utils import data, iers
+    monkeypatch.setattr("alertissimo.data_layer.execution.antares._with_catalogue_matches", lambda locus: locus)
     def forbidden(*args,**kwargs):
         pytest.fail("offline temporal test attempted network access")
     monkeypatch.setattr("urllib.request.urlopen",forbidden)

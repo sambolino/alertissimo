@@ -2064,3 +2064,130 @@ unmapped:
     reason: 'specialist detail: kept raw, mapped on request'
     note: NED search-centre offset in arcmin; it is not a separation from the transient. Retained in raw receipts after retiring
       separation.from_search_center; no replacement offset is inferred. https://ned.ipac.caltech.edu/help/objresult_help.html
+# Native catalogue-match envelopes captured for the December documentation set.
+- locus_match_tns#attributes.object_id: &dec23_match_metadata
+    reason: retained raw
+    candidate_meaning: Match selector, broker row identifier or transport metadata. Public source identity is mapped separately.
+- locus_match_tns#attributes.properties.creationdate: &dec23_tns_detail
+    reason: retained raw
+    candidate_meaning: Native TNS submission, classification, time and source metadata retained raw. The positional match does not identify the candidate as the TNS object.
+- locus_match_tns#attributes.properties.declination: *dec23_tns_detail
+- locus_match_tns#attributes.properties.discmagfilter: *dec23_tns_detail
+- locus_match_tns#attributes.properties.discoverydate: *dec23_tns_detail
+- locus_match_tns#attributes.properties.internal_names: *dec23_tns_detail
+- locus_match_tns#attributes.properties.lastmodified: *dec23_tns_detail
+- locus_match_tns#attributes.properties.name: *dec23_tns_detail
+- locus_match_tns#attributes.properties.name_prefix: *dec23_tns_detail
+- locus_match_tns#attributes.properties.objid: *dec23_tns_detail
+- locus_match_tns#attributes.properties.ra: *dec23_tns_detail
+- locus_match_tns#attributes.properties.redshift: *dec23_tns_detail
+- locus_match_tns#attributes.properties.reporters: *dec23_tns_detail
+- locus_match_tns#attributes.properties.reporting_group: *dec23_tns_detail
+- locus_match_tns#attributes.properties.reporting_groupid: *dec23_tns_detail
+- locus_match_tns#attributes.properties.reports: *dec23_tns_detail
+- locus_match_tns#attributes.properties.source_group: *dec23_tns_detail
+- locus_match_tns#attributes.properties.source_groupid: *dec23_tns_detail
+- locus_match_tns#attributes.properties.time_received: *dec23_tns_detail
+- locus_match_tns#attributes.properties.type: *dec23_tns_detail
+- locus_match_tns#attributes.properties.typeid: *dec23_tns_detail
+- locus_match_tns#id: *dec23_match_metadata
+- locus_match_tns#links.self: *dec23_match_metadata
+- locus_match_tns#meta.catalog_name: *dec23_match_metadata
+- locus_match_tns#meta.radius: &dec23_match_radius
+    reason: retained raw
+    candidate_meaning: Broker match-rule radius retained with the native match metadata.
+- locus_match_tns#type: *dec23_match_metadata
+- locus_match_twomass_xsc#attributes.object_id: *dec23_match_metadata
+- locus_match_twomass_xsc#attributes.object_name: &dec23_xsc_detail
+    reason: retained raw
+    candidate_meaning: Catalogue flags, shape, aperture definitions, duplicate coordinates or internal cross-identifiers retained raw.
+- locus_match_twomass_xsc#attributes.properties.cx: *dec23_xsc_detail
+- locus_match_twomass_xsc#attributes.properties.cy: *dec23_xsc_detail
+- locus_match_twomass_xsc#attributes.properties.cz: *dec23_xsc_detail
+- locus_match_twomass_xsc#attributes.properties.decl: *dec23_xsc_detail
+- locus_match_twomass_xsc#attributes.properties.h_flg_k20fe: *dec23_xsc_detail
+- locus_match_twomass_xsc#attributes.properties.htm16ID: *dec23_xsc_detail
+- locus_match_twomass_xsc#attributes.properties.htm20ID: *dec23_xsc_detail
+- locus_match_twomass_xsc#attributes.properties.id: *dec23_xsc_detail
+- locus_match_twomass_xsc#attributes.properties.j_flg_k20fe: *dec23_xsc_detail
+- locus_match_twomass_xsc#attributes.properties.k_ba: *dec23_xsc_detail
+- locus_match_twomass_xsc#attributes.properties.k_flg_k20fe: *dec23_xsc_detail
+- locus_match_twomass_xsc#attributes.properties.k_phi: *dec23_xsc_detail
+- locus_match_twomass_xsc#attributes.properties.r_ext: *dec23_xsc_detail
+- locus_match_twomass_xsc#attributes.properties.r_k20fe: *dec23_xsc_detail
+- locus_match_twomass_xsc#attributes.properties.ra: *dec23_xsc_detail
+- locus_match_twomass_xsc#attributes.properties.sid: *dec23_xsc_detail
+- locus_match_twomass_xsc#attributes.properties.sup_ba: *dec23_xsc_detail
+- locus_match_twomass_xsc#attributes.properties.sup_phi: *dec23_xsc_detail
+- locus_match_twomass_xsc#id: *dec23_match_metadata
+- locus_match_twomass_xsc#links.self: *dec23_match_metadata
+- locus_match_twomass_xsc#meta.catalog_name: *dec23_match_metadata
+- locus_match_twomass_xsc#meta.radius: *dec23_match_radius
+- locus_match_twomass_xsc#type: *dec23_match_metadata
+- locus_match_sdss_gals#attributes.object_id: *dec23_match_metadata
+- locus_match_sdss_gals#attributes.object_name: &dec23_sdss_detail
+    reason: retained raw
+    candidate_meaning: SDSS import bookkeeping, duplicate coordinates, derived quantities and additional catalogue context retained raw.
+- locus_match_sdss_gals#attributes.properties.absMag_g: *dec23_sdss_detail
+- locus_match_sdss_gals#attributes.properties.absMag_i: *dec23_sdss_detail
+- locus_match_sdss_gals#attributes.properties.absMag_r: *dec23_sdss_detail
+- locus_match_sdss_gals#attributes.properties.absMag_u: *dec23_sdss_detail
+- locus_match_sdss_gals#attributes.properties.absMag_z: *dec23_sdss_detail
+- locus_match_sdss_gals#attributes.properties.cx: *dec23_sdss_detail
+- locus_match_sdss_gals#attributes.properties.cy: *dec23_sdss_detail
+- locus_match_sdss_gals#attributes.properties.cz: *dec23_sdss_detail
+- locus_match_sdss_gals#attributes.properties.dec_: *dec23_sdss_detail
+- locus_match_sdss_gals#attributes.properties.dmod: *dec23_sdss_detail
+- locus_match_sdss_gals#attributes.properties.extinction_g: *dec23_sdss_detail
+- locus_match_sdss_gals#attributes.properties.extinction_i: *dec23_sdss_detail
+- locus_match_sdss_gals#attributes.properties.extinction_r: *dec23_sdss_detail
+- locus_match_sdss_gals#attributes.properties.extinction_u: *dec23_sdss_detail
+- locus_match_sdss_gals#attributes.properties.extinction_z: *dec23_sdss_detail
+- locus_match_sdss_gals#attributes.properties.htm16ID: *dec23_sdss_detail
+- locus_match_sdss_gals#attributes.properties.htm20ID: *dec23_sdss_detail
+- locus_match_sdss_gals#attributes.properties.id: *dec23_sdss_detail
+- locus_match_sdss_gals#attributes.properties.mode: *dec23_sdss_detail
+- locus_match_sdss_gals#attributes.properties.ra: *dec23_sdss_detail
+- locus_match_sdss_gals#attributes.properties.rest_gr: *dec23_sdss_detail
+- locus_match_sdss_gals#attributes.properties.rest_iz: *dec23_sdss_detail
+- locus_match_sdss_gals#attributes.properties.rest_ri: *dec23_sdss_detail
+- locus_match_sdss_gals#attributes.properties.rest_ug: *dec23_sdss_detail
+- locus_match_sdss_gals#attributes.properties.sid: *dec23_sdss_detail
+- locus_match_sdss_gals#attributes.properties.specObjID: *dec23_sdss_detail
+- locus_match_sdss_gals#attributes.properties.type: *dec23_sdss_detail
+- locus_match_sdss_gals#attributes.properties.z: *dec23_sdss_detail
+- locus_match_sdss_gals#attributes.properties.zErr: *dec23_sdss_detail
+- locus_match_sdss_gals#id: *dec23_match_metadata
+- locus_match_sdss_gals#links.self: *dec23_match_metadata
+- locus_match_sdss_gals#meta.catalog_name: *dec23_match_metadata
+- locus_match_sdss_gals#meta.radius: *dec23_match_radius
+- locus_match_sdss_gals#type: *dec23_match_metadata
+- locus_match_sdss_stars#attributes.object_id: *dec23_match_metadata
+- locus_match_sdss_stars#attributes.object_name: *dec23_sdss_detail
+- locus_match_sdss_stars#attributes.properties.cx: *dec23_sdss_detail
+- locus_match_sdss_stars#attributes.properties.cy: *dec23_sdss_detail
+- locus_match_sdss_stars#attributes.properties.cz: *dec23_sdss_detail
+- locus_match_sdss_stars#attributes.properties.dec_: *dec23_sdss_detail
+- locus_match_sdss_stars#attributes.properties.extinction_g: *dec23_sdss_detail
+- locus_match_sdss_stars#attributes.properties.extinction_i: *dec23_sdss_detail
+- locus_match_sdss_stars#attributes.properties.extinction_r: *dec23_sdss_detail
+- locus_match_sdss_stars#attributes.properties.extinction_u: *dec23_sdss_detail
+- locus_match_sdss_stars#attributes.properties.extinction_z: *dec23_sdss_detail
+- locus_match_sdss_stars#attributes.properties.htm16ID: *dec23_sdss_detail
+- locus_match_sdss_stars#attributes.properties.htm20ID: *dec23_sdss_detail
+- locus_match_sdss_stars#attributes.properties.mode: *dec23_sdss_detail
+- locus_match_sdss_stars#attributes.properties.ra: *dec23_sdss_detail
+- locus_match_sdss_stars#attributes.properties.sid: *dec23_sdss_detail
+- locus_match_sdss_stars#attributes.properties.specObjID: *dec23_sdss_detail
+- locus_match_sdss_stars#attributes.properties.type: *dec23_sdss_detail
+- locus_match_sdss_stars#id: *dec23_match_metadata
+- locus_match_sdss_stars#links.self: *dec23_match_metadata
+- locus_match_sdss_stars#meta.catalog_name: *dec23_match_metadata
+- locus_match_sdss_stars#meta.radius: *dec23_match_radius
+- locus_match_sdss_stars#type: *dec23_match_metadata
+- locus#catalog_match_response.links.self:
+    reason: bookkeeping
+    candidate_meaning: Match response envelope metadata, retained in the receipt.
+- locus#catalog_match_response.meta.count:
+    reason: bookkeeping
+    candidate_meaning: Match response envelope metadata, retained in the receipt.

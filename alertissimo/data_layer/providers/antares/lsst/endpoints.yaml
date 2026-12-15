@@ -3,9 +3,9 @@ origin: lsst
 endpoints:
   get_by_lsst_dia_object_id:
     citations: [none]
-    path: antares_client.search.get_by_lsst_dia_object_id
+    path: alertissimo.data_layer.execution.antares.get_by_lsst_dia_object_id
     method: python
-    description: Get one ANTARES locus by LSST diaObjectId using the official antares_client Python client.
+    description: Get one ANTARES locus by LSST diaObjectId with the native catalogue-match response.
     params:
       lsst_object_id:
         required: true
