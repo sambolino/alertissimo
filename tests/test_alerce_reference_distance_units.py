@@ -94,6 +94,7 @@ def test_retrieval_retains_distance_units_under_existing_supplement_policy(expli
                 "query_object": fixture("query_object"),
                 "query_objects": {"items": [fixture("query_object")]},
                 "query_probabilities": fixture("query_probabilities")[:1],
+                "get_stamps_array": {"science": [[1]], "template": [[2]], "difference": [[-1]], "source_id": 123},
                 "query_lightcurve": payload("query_lightcurve", first_row("query_lightcurve")),
                 "query_forced_photometry": [first_row("query_forced_photometry")],
                 # Controlled empty association receipt; the unit-bearing rows
@@ -135,7 +136,7 @@ def test_retrieval_retains_distance_units_under_existing_supplement_policy(expli
         lightcurve, = [step for step in result.workflow.steps if step.op == "get_lightcurve"]
         assert lightcurve.target is None
         expected_calls = {"query_object", "query_objects", "query_probabilities", "query_lightcurve",
-                          "catshtm_crossmatch"}
+                          "catshtm_crossmatch", "get_stamps_array"}
     assert set(transport.calls) == expected_calls
     assert len(transport.calls) == len(expected_calls) + (0 if explicit_target else 1)
     assert all(not step.warnings for step in staged.run.steps)

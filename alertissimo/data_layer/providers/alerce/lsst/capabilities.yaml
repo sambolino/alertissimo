@@ -221,13 +221,12 @@ recipes:
   get_cutout:
     - target_kind: object
       calls:
-        - endpoint: get_stamps
+        - endpoint: get_stamps_array
           params:
             oid: {from: step.target.ids}
-            format: {from: step.format}
   get_data_product:
     - target_kind: object
       calls:
-        - endpoint: get_stamps
+        - endpoint: get_stamps_array
           params:
             oid: {from: step.target.ids}

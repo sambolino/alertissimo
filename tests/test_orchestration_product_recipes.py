@@ -1,11 +1,16 @@
 """Product calls require explicit identity and compatible normalization evidence."""
 
 import shutil
+import sys
+from types import SimpleNamespace
 
+import numpy as np
 import pytest
 import yaml
 
-from alertissimo.data_layer.execution import EndpointRegistry, ExecutionResult
+from alertissimo.api import execute_dsl
+from alertissimo.data_layer.execution import EndpointRegistry, ExecutionResult, RegistryEndpointExecutor, TransportResult
+from alertissimo.data_layer.execution.transports import RestTransport
 from alertissimo.data_layer.paths import PROVIDERS_ROOT
 from alertissimo.data_layer.representations import InternalExecutionId, InternalExecutionProvenance
 from alertissimo.data_layer.runtime.capability_graph import CapabilityGraphError, build_capability_graph
@@ -15,7 +20,8 @@ from alertissimo.orchestration.ir import (
     FilterStep, GetCutoutStep, GetDataProductStep, LookupStep, Source, TargetSelector, WorkflowIR,
 )
 from alertissimo.orchestration.planner import PlanningDeferredError, UnsupportedStepError, plan_step, plan_workflow
-from alertissimo.orchestration.runtime import CandidateInputRef, WorkflowRun
+from alertissimo.orchestration.normalization import normalize_workflow_execution
+from alertissimo.orchestration.runtime import CandidateInputRef, WorkflowExecutionError, WorkflowRun
 from alertissimo.orchestration.validation import validate_step_capabilities
 
 
@@ -45,25 +51,20 @@ def edit_yaml(path, update):
 
 
 @pytest.mark.parametrize("step_type", [GetCutoutStep, GetDataProductStep])
-@pytest.mark.parametrize("broker,origin,kind,reason", [
-    ("alerce", "ztf", "object", "no mapped data_product material"),
-    ("alerce", "lsst", "object", "no mapped data_product material"),
-    ("fink", "lsst", "alert", "identity ownership lacks normalization evidence"),
-])
-def test_production_product_gaps_are_deferred_without_tag_fallback(graph, step_type, broker, origin, kind, reason):
-    step = product(step_type, broker, origin, kind)
+def test_fink_lsst_explicit_alert_product_still_requires_ownership_evidence(graph, step_type):
+    step = product(step_type, "fink", "lsst", "alert")
     result = validate_step_capabilities(step, graph)
     assert result.status == "deferred"
     assert result.candidates == ()
-    with pytest.raises(PlanningDeferredError, match=reason):
+    with pytest.raises(PlanningDeferredError, match="identity ownership lacks normalization evidence"):
         plan_step(step, graph)
 
 
 @pytest.mark.parametrize("step_type", [GetCutoutStep, GetDataProductStep])
-def test_lsst_alert_contract_never_accepts_object_or_implicit_candidate_ids(graph, step_type):
+def test_lsst_object_and_implicit_candidate_ids_use_the_object_recipe(graph, step_type):
     for ids in (("1",), None):
-        with pytest.raises(UnsupportedStepError, match="target kind 'object'"):
-            plan_step(product(step_type, origin="lsst", ids=ids), graph)
+        plan, = plan_step(product(step_type, origin="lsst", ids=ids), graph)
+        assert plan.endpoint == "cutouts_array"
     with pytest.raises(PlanningDeferredError, match="namespace is unspecified"):
         plan_step(product(step_type, origin="lsst", kind=None), graph)
 
@@ -76,7 +77,8 @@ def test_object_product_recipes_do_not_accept_alert_ids(graph, step_type):
 
 def test_output_format_controls_are_compiled_from_existing_physical_roles(graph):
     for origin in ("ztf", "lsst"):
-        recipe, = graph.query_recipes(broker="fink", origin=origin, op="get_cutout")
+        kind = "object" if origin == "ztf" else "alert"
+        recipe, = (r for r in graph.query_recipes(broker="fink", origin=origin, op="get_cutout") if r.target_kind == kind)
         call, = recipe.calls
         endpoint, = (item for item in graph.endpoints_for("fink", origin)
                      if item.endpoint == call.endpoint)
@@ -202,3 +204,90 @@ def test_recipe_target_assignment_preserves_cutout_candidate_flow(tmp_path):
     assert plan.execution_reuse_from is None
     calls = bind_endpoint_calls(get, plan, EndpointRegistry(root), runtime_values={"target_id": ["2"]})
     assert calls[0].params == {"objectId": "2"}
+
+
+def _image_product(result, origin, broker):
+    record, = (r for p in result.portfolios for r in p.records if r.semantic_type == f"data_product@{origin}:{broker}")
+    return record
+
+
+@pytest.mark.parametrize("origin,oid,source_field", [
+    ("ztf", "ZTF20aaaaaaa", "candid"), ("lsst", 170587117485817955, "measurement_id"),
+])
+@pytest.mark.parametrize("archive_missing", [False, True])
+def test_alerce_object_product_explicitly_requests_the_newest_detection(graph, monkeypatch, origin, oid, source_field,
+                                                                      archive_missing):
+    calls = []
+    rows = [
+        {source_field: "303", "mjd": 61231.1, "oid": oid},
+        {source_field: "304", "mjd": 61231.1, "oid": oid},
+        {source_field: "309", "mjd": 61230.2, "oid": oid},
+    ]
+
+    class Client:
+        session = SimpleNamespace(close=lambda: None)
+
+        def query_object(self, oid, **kwargs):
+            return {"oid": oid}
+
+        def query_detections(self, oid, **kwargs):
+            calls.append(("query_detections", str(oid), kwargs))
+            return rows
+
+        def get_stamps(self, oid, **kwargs):
+            calls.append(("get_stamps", str(oid), kwargs))
+            return None if archive_missing else [np.array([[9.0, np.nan]]), np.array([[2.0]]), np.array([[-3.0]])]
+
+    monkeypatch.setitem(sys.modules, "alerce.core", SimpleNamespace(Alerce=Client))
+    program = f"object {oid} from {origin} via alerce\nwith data_product"
+    if archive_missing:
+        with pytest.raises(WorkflowExecutionError, match="source 304 has no complete archive stamp triplet"):
+            execute_dsl(program, graph=graph, continue_from=None)
+    else:
+        result = execute_dsl(program, graph=graph, continue_from=None)
+        record = _image_product(result, origin, "alerce")
+        expected = {"science": [[9.0, None]], "template": [[2.0]], "difference": [[-3.0]]}
+        assert record.get("payload") == expected
+        assert str(record.get("identity.object_id")) == str(oid)
+        assert str(record.get("identity.source_id")) == "304"
+        assert record.get("time.mjd") == 61231.1
+        receipt, = result.staged.execution.steps[1].executions
+        assert receipt.payload["detections"] == rows
+        replay = normalize_workflow_execution(result.staged.execution, graph=graph)
+        assert _image_product(replay.steps[-1], origin, "alerce").get("payload") == expected
+    assert calls == [
+        ("query_detections", str(oid), {"format": "json", "survey": origin}),
+        ("get_stamps", str(oid), {"measurement_id": 304, "format": "numpy", "survey": origin}),
+    ]
+
+
+@pytest.mark.parametrize("foreign", [False, True])
+def test_fink_rubin_object_product_binds_latest_diasource_and_keeps_native_receipts(graph, monkeypatch, foreign):
+    oid = 170587117485817955
+    latest = oid + 500000
+    rows = [{"r:diaObjectId": oid, "r:diaSourceId": latest, "r:midpointMjdTai": 61223.1},
+            {"r:diaObjectId": oid + int(foreign), "r:diaSourceId": oid, "r:midpointMjdTai": 61217.4}]
+    stamps = {"b:cutoutScience": [[10.]], "b:cutoutTemplate": [[12.]], "b:cutoutDifference": [[-2.]]}
+    calls = []
+
+    def execute(_, spec, params, headers=None):
+        calls.append((spec.endpoint, dict(params)))
+        payload = {"objects": [{"r:diaObjectId": oid}], "sources": rows, "cutouts": stamps}[spec.endpoint]
+        return TransportResult(payload)
+
+    monkeypatch.setattr(RestTransport, "execute", execute)
+    source = f"object {oid} from lsst via fink\nwith data_product"
+    if foreign:
+        with pytest.raises(WorkflowExecutionError, match="cutout source history contains a different object"):
+            execute_dsl(source, graph=graph, continue_from=None)
+        assert [name for name, _ in calls] == ["objects", "sources"]
+        return
+    result = execute_dsl(source, graph=graph, executor=RegistryEndpointExecutor(), continue_from=None)
+    assert [name for name, _ in calls] == ["objects", "sources", "cutouts"]
+    assert calls[-1][1] == {"diaSourceId": str(latest), "kind": "All", "output-format": "array"}
+    receipt, = result.staged.execution.steps[1].executions
+    assert receipt.payload["sources"] == rows
+    assert {key: receipt.payload[key] for key in stamps} == stamps
+    product_record = _image_product(result, "lsst", "fink")
+    assert product_record.get("identity.source_id") == latest
+    assert product_record.get("payload") == {"science": [[10.]], "template": [[12.]], "difference": [[-2.]]}

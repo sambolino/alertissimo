@@ -790,6 +790,30 @@ endpoints:
     - class_vocabulary
     server_filters: []
     post_filter: true
+  get_stamps_array:
+    citations: [none]
+    description: Retrieve science, template and difference image arrays for the latest detection of one object.
+    transport:
+      kind: python
+      module: alertissimo.data_layer.execution.transports
+      client: null
+      method: alerce_latest_stamp_arrays
+      fixed_params: {survey: ztf, source_field: candid}
+    params:
+      oid:
+        type: string
+        required: true
+        bind: target_id
+        description: Survey object identifier for the source history and the selected stamps.
+    output:
+      type: object
+      item: cutout_bundle
+      required_matrices:
+      - science
+      - template
+      - difference
+    server_filters: [oid]
+    post_filter: false
   get_stamps:
     citations: [none]
     enabled: true
