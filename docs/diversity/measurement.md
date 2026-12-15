@@ -52,8 +52,7 @@ Rubin's forced photometry on the difference image can be negative:
 
 ```dsl
 objects 170587117485817955, 170032917163016282, 314003014107006318, 170503521580875964 from lsst via lasair
-with lightcurve via lasair
-filter count(measurement@lsst:lasair where forced_photometry.z.psf.flux < 0) >= 1
+where count(measurement@lsst:lasair where forced_photometry.z.psf.flux < 0) >= 1
 ```
 
 Keeps AT 2026qhm and SN 2026gzf. For AT 2026qhm, one z-band forced measurement on 9 July 2026 is −2172 ± 549 nJy, consistent with nothing there. The other two are **unknown** and stay in the result. A count can show that at least one measurement qualifies, but it can't show that none does, because a broker's history is not known to be complete. Chapter 6 comes back to completeness.
@@ -64,8 +63,7 @@ On ZTF, an upper limit records how faint a source could have been and still been
 
 ```dsl
 objects ZTF23aaklqou, ZTF26aaonmha, ZTF26abbrrpr, ZTF20aaywnna, ZTF26aahjpbx from ztf via lasair
-with lightcurve via lasair
-filter count(measurement@ztf:lasair where photometry.r.upper_limit = true and photometry.r.limit.mag > 20.5) >= 1
+where count(measurement@ztf:lasair where photometry.r.upper_limit = true and photometry.r.limit.mag > 20.5) >= 1
 ```
 
 Keeps SN 2023ixf and AT 2026ekf's ZTF counterpart, where ZTF looked in the r band and saw nothing down to fainter than magnitude 20.5. For SN 2023ixf the earliest limit is from 21 April 2023, four weeks before the first detection. The other three are unknown, for the reason above.
@@ -118,16 +116,14 @@ The first detection depends on the survey. SN 2026gzf exploded on 21 March 2026,
 
 ```dsl
 objects 170587117485817955, 170032917163016282, 314003014107006318, 170503521580875964 from lsst via alerce
-with lightcurve via alerce
-filter summary@lsst:alerce.time.first_mjd < 61120
+where summary@lsst:alerce.time.first_mjd < 61120
 ```
 
 On Rubin this keeps SN 2026gzf and AT 2026ekf, and drops AT 2026qhm and AT 2026pab. The same question on ZTF:
 
 ```dsl
 objects ZTF23aaklqou, ZTF26aaonmha, ZTF26abbrrpr, ZTF20aaywnna, ZTF26aahjpbx from ztf via alerce
-with lightcurve via alerce
-filter summary@ztf:alerce.time.first_mjd < 61120
+where summary@ztf:alerce.time.first_mjd < 61120
 ```
 
 On ZTF it keeps SN 2023ixf, 3C 273 and AT 2026ekf, and drops SN 2026gzf and AT 2026pab.
@@ -184,7 +180,7 @@ A summary's detection count and first detection time come from the broker. Asked
 
 ```dsl
 objects ZTF23aaklqou, ZTF26aaonmha, ZTF26abbrrpr, ZTF20aaywnna, ZTF26aahjpbx from ztf via lasair
-filter summary@ztf:lasair.detection_count > 20
+where summary@ztf:lasair.detection_count > 20
 ```
 
 This keeps SN 2023ixf (111 detections), SN 2026gzf (39) and AT 2026ekf (28), and drops AT 2026pab (14) and 3C 273 (3). With `via alerce` and `summary@ztf:alerce` the result is the same. The two brokers agree on four of the five objects. For 3C 273, ALeRCE counts four detections from 16 April 2020 and Lasair three from 9 May 2020.
@@ -229,8 +225,7 @@ On ZTF, Fink and ANTARES pass on most of the alert packet; ALeRCE and Lasair pas
 
 ```dsl
 objects ZTF23aaklqou, ZTF26aaonmha, ZTF26abbrrpr, ZTF20aaywnna, ZTF26aahjpbx from ztf via fink
-with lightcurve via fink
-filter count(measurement@ztf:fink where quality.real_bogus < 0.5) >= 1
+where count(measurement@ztf:fink where quality.real_bogus < 0.5) >= 1
 ```
 
 Keeps SN 2023ixf: one of its alerts has a deep-learning real/bogus score of 0.46, while most score above 0.9. One low score among many high ones is a reason to inspect that alert. Three other objects are unknown, as with every count, and 3C 273 doesn't appear because Fink has no record of it.
